@@ -15,24 +15,37 @@
  * - The editor's mouse hints never pop up during a call.
  * - sfm.batch(label, fn) makes everything fn does one undo step.
  */
-import { BUILTIN_TEXTURES } from '../assets/builtin';
-import { decodeImage } from '../editor/art';
-import { LOOKS, normalizeSheet, type LookId, type SpriteSheet } from '../project/media';
+import { BUILTIN_TEXTURES, decorationProps } from '../assets/builtin';
+import { CREATURE_GROUPS, MOVES, TEMPERS } from '../assets/creatures';
+import { PROP_MOUNTS } from '../assets/props';
+import { CREATURE_LIST, PROP_LIST, getCreature, getProp, type Creature, type Prop } from '../assets/library';
+import { enemyDefaults, enemySettingsOf, normalizeRules, withEnemySettings } from '../project/rules';
+import { decodeImage, MAX_PICTURE_SIDE, pictureSize } from '../editor/art';
+import { LOOKS, normalizeSheet, SHEET_LIMITS, type LookId, type SpriteSheet } from '../project/media';
 import { dataUrlBytes } from '../studio/bytes';
 import { commands, floorAbove } from '../editor/commands';
 import type { GameState } from '../editor/components/PlayView';
 import { getActiveGame, getShell, requestDifficulty } from '../player/active';
-import { newCampaign, newEpisode, parseTarget, type Campaign, type Episode } from '../project/campaign';
+import { newCampaign, newEpisode, parseTarget, type Campaign, type Episode, type PlayTarget } from '../project/campaign';
 import {
   DOC_KINDS,
   DOC_STYLES,
+  GOALS,
+  newObjective,
+  type GoalKind,
+  type Objective,
   newCutscene,
   newDocument,
   newEvent,
   newSequence,
   newSlide,
+  normalizeLevelStory,
+  TRIGGERS,
+  type ArtifactInfo,
+  type AssetCheck,
   type Cutscene,
   type DocKind,
+  type SignStyle,
   type GameEvent,
   type Slide,
   type StoryDocument,
@@ -69,7 +82,7 @@ import {
 } from '../project/dialogue';
 import { voiceLog } from '../player/voice';
 import type { Actions, Controls, QuickSave } from '../runtime/game';
-import type { Preset } from '../runtime/renderer';
+import { gpuLimits, type Preset } from '../runtime/renderer';
 import { store } from '../editor/store';
 import { levelProblems } from '../editor/problems';
 import { fixFor, fixProblem } from '../editor/fixes';
@@ -77,6 +90,8 @@ import { TEMPLATES, type TemplateId } from '../project/templates';
 import { buildLevel, type LevelPlan } from '../project/build';
 import { createPresetRoom, getRoomPreset, ROOM_PRESETS } from '../project/presets';
 import {
+  MAX_MAP_SIZE,
+  MIN_MAP_SIZE,
   OPEN,
   type AmmoType,
   type Cell,
@@ -84,6 +99,7 @@ import {
   type Difficulty,
   type Environment,
   type Floor,
+  type EnemySettings,
   type GameSettings,
   type HazardKind,
   type Level,
@@ -91,14 +107,19 @@ import {
   type LightFx,
   type Project,
   type ThingType,
+  type WeatherKind,
+  WEATHER_KINDS,
+  WEATHER_NAMES,
 } from '../project/types';
+import { EMITTERS } from '../runtime/effects';
 import { copyArea, pasteArea, type MapClip } from '../project/clip';
 import { HAZARDS, POWERS } from '../project/powers';
 import { GLOVES, HAND_FINISHES, SKINS, SLEEVES, normalizeHands, rgbToHex, type HandSettings } from '../project/hands';
 import { currentAngle, type WaterPatch } from '../project/water';
-import { PLACEABLE, isSwitch, isThingType, isWallThing, thingInfo, type WeaponId } from '../project/things';
+import { PLACEABLE, isEnemy, isSwitch, isThingType, isWallThing, thingInfo, type WeaponId } from '../project/things';
 import { DIFFICULTIES, WEAPON_IDS } from '../project/rules';
 import { AIM_STYLES } from '../project/aiming';
+import { BOSS_BARS, CROSSHAIRS, HUD_LIMITS, HUD_STYLES, hudOf, normalizeHud, type HudSettings } from '../project/hud';
 import { SKIES } from '../project/skies';
 import { DEFAULT_TEXTURES } from '../project/defaults';
 import { cannotAddFloor } from '../project/maps';
@@ -114,8 +135,10 @@ import {
   didYouMean,
   fail,
   failNull,
+  int,
   isObject,
   lastError,
+  num,
   onlyKeys,
   quoteList,
   setError,
@@ -188,7 +211,7 @@ let copied: MapClip | null = null;
 let quickSaved: QuickSave | null = null;
 const batches: BatchRecord[] = [];
 
-const ENV_KEYS = ['sky', 'fogColor', 'fogDensity', 'ambientLight', 'lightTint', 'music', 'rain'] as const;
+const ENV_KEYS = ['sky', 'fogColor', 'fogDensity', 'ambientLight', 'lightTint', 'music', 'rain', 'weather', 'weatherStrength'] as const;
 const HEX = /^#[0-9a-f]{6}$/i;
 const SETTINGS_KEYS = [
   'difficulty',
@@ -241,6 +264,42 @@ const CAMPAIGN_KEYS = [
   'preview',
   'transitionMusic',
 ] as const;
+
+/** Settings every placed object can have: on each difficulty (false: left out), the multiplayer modes, hidden until an event shows it. */
+const COMMON_PROPS = ['easy', 'medium', 'hard', 'insane', 'modes', 'hidden'] as const;
+const ENEMY_PROPS: readonly (keyof EnemySettings | 'ambush' | 'boss' | 'name')[] = [
+  'health',
+  'damage',
+  'speed',
+  'aggression',
+  'sight',
+  'ambush',
+  'boss',
+  'name',
+];
+const SIGN_PROPS: readonly (keyof SignStyle | 'template' | 'size' | 'image')[] = ['template', 'text', 'fg', 'bg', 'border', 'font', 'icon', 'size', 'image'];
+const ARTIFACT_PROPS: readonly (keyof ArtifactInfo)[] = ['name', 'text', 'detail', 'art', 'image', 'collect', 'key', 'sequence', 'sound'];
+/** The settings of each kind of object besides those (Thing in src/project/types.ts; signStyle and artifactInfo in story.ts). */
+const TYPE_PROPS: Partial<Record<ThingType, readonly string[]>> = {
+  switch: ['exit'],
+  button: ['exit'],
+  teleporter: ['to'],
+  teleport_dest: ['name'],
+  decoration: ['art', 'size', 'solid'],
+  sign: SIGN_PROPS,
+  sign_post: SIGN_PROPS,
+  document: ['doc', 'art'],
+  terminal: ['doc'],
+  computer: ['doc'],
+  artifact: ARTIFACT_PROPS,
+  npc: ['name', 'dialogue', 'art', 'color'],
+};
+
+/** An object's settings may only be ones its type has: a misspelt one would do nothing. */
+function checkProps(type: ThingType, props: Record<string, unknown>, what: string): void {
+  const allowed = [...COMMON_PROPS, ...(isEnemy(type) ? ENEMY_PROPS : (TYPE_PROPS[type] ?? []))];
+  onlyKeys(props, allowed, `${what} (a ${thingInfo(type).name.toLowerCase()})`);
+}
 
 /** A tune's recipe from a built-in tune id or one of the project's made tunes. */
 function recipeOf(id: string, call: string): MusicRecipe {
@@ -365,13 +424,27 @@ const api = {
   },
   /** Change the map's atmosphere, e.g. setEnvironment({ rain: true }). Choosing a sky sets the fog colour to suit it, as in the editor. */
   setEnvironment(patch: Partial<Environment>): boolean {
-    onlyKeys(patch, ENV_KEYS, 'setEnvironment');
-    for (const k of ['fogColor', 'lightTint'] as const)
-      if (patch[k] !== undefined && !HEX.test(patch[k]!)) bad(`setEnvironment: ${k} must be a colour like "#405060", not ${shown(patch[k])}.`);
-    for (const k of ['fogDensity', 'ambientLight'] as const)
-      if (patch[k] !== undefined && (patch[k]! < 0 || patch[k]! > 100)) bad(`setEnvironment: ${k} must be from 0 to 100, not ${patch[k]}.`);
-    const full = patch.sky !== undefined && patch.fogColor === undefined ? { ...patch, fogColor: SKIES[patch.sky].fog } : patch;
-    return store.setEnvironment(full);
+    const full = environmentPatch(patch, 'setEnvironment');
+    // A map that already looks as asked answers true too.
+    return store.setEnvironment(full) || (Object.keys(full) as (keyof Environment)[]).every((k) => needLevel().environment[k] === full[k]);
+  },
+  /** The map's weather (snow, a storm, a sandstorm…; 'none' for none) and how strong it is, 0 to 100. A storm also turns the rain on. */
+  setWeather(kind: WeatherKind, strength?: number): boolean {
+    oneOfOr(kind, WEATHER_KINDS, 'setWeather: kind');
+    if (strength !== undefined && (typeof strength !== 'number' || strength < 0 || strength > 100))
+      bad(`setWeather: strength must be from 0 to 100, not ${shown(strength)}.`);
+    return api.setEnvironment({ weather: kind, ...(strength !== undefined ? { weatherStrength: Math.round(strength) } : {}) });
+  },
+  /** Every kind of weather a map can have: id, name and what it does. */
+  weatherKinds() {
+    return WEATHER_KINDS.map((id) => ({ id, ...WEATHER_NAMES[id] }));
+  },
+  /**
+   * The placeable effects (fires, steam vents, drips, sparks, portals, spell glows, bleeding walls,
+   * ghosts…): place one with placeThing(x, y, 'decoration', { props: { art: id } }); props.size scales it.
+   */
+  effects() {
+    return Object.entries(EMITTERS).map(([id, e]) => ({ id, name: e.name, ...(e.stand ? { stands: true } : {}), ...(e.mount ? { mount: e.mount } : {}) }));
   },
   /** Problems on the current map, as shown in the Problems panel. */
   /** Problems on the current map, as shown in the Problems panel; `fix` says what sfm.fixProblem(id) would do (null: fix it by hand). */
@@ -447,7 +520,10 @@ const api = {
 
   // --- projects
   newProject(name: string, template: TemplateId = 'starter-room'): Promise<void> {
-    return store.createProject(name, templateOf(template));
+    const t = templateOf(template);
+    // Unsaved changes of the open project get a recovery copy first: the app offers them back when it is opened again.
+    // The owner may start drawing while that copy is written: the new project waits until they let go.
+    return store.flushAutosave(true).then(strokeOver).then(() => store.createProject(name, t));
   },
   openProject(id: string): Promise<void> {
     if (!store.getState().projects.some((p) => p.id === id))
@@ -457,9 +533,14 @@ const api = {
           store.getState().projects.map((p) => p.id),
         )} sfm.listProjects() lists them.`,
       );
-    return store.openProject(id);
+    // Unsaved changes of the open project get a recovery copy first (see newProject).
+    return store.flushAutosave(true).then(strokeOver).then(() => store.openProject(id));
   },
   save(): Promise<boolean> {
+    const st = store.getState();
+    if (!st.project) return Promise.resolve(fail('no_project', 'No project is open.', 'Open or create one first: await sfm.newProject(name, "empty").'));
+    if (st.saving) return Promise.resolve(fail('saving', 'The project is being saved already.', 'Wait for that save (await it), then save again.'));
+    // When it was saved in another tab meanwhile, nothing is written and the owner is asked what to keep: its reason is in lastError().
     return store.save();
   },
   /**
@@ -485,19 +566,29 @@ const api = {
     }
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    const before = new Set(store.getState().projects.map((p) => p.id));
-    await store.importPackage(new Blob([bytes]), 'backup.sfm');
-    const d = store.getState().dialog;
-    if (d?.kind === 'import-conflict') d.onCopy();
-    if (d?.kind === 'notice') {
-      store.closeDialog();
-      return failNull('import_failed', `The file could not be imported: ${d.message}`, 'Give a .sfm backup file (or an exported game .html), base64-encoded.');
+    // Unsaved changes of the open project get a recovery copy first (see newProject).
+    await store.flushAutosave(true);
+    const added = await store.importPackage(new Blob([bytes]), 'backup.sfm', { asCopy: true });
+    if (!added) {
+      const d = store.getState().dialog;
+      if (d?.kind === 'notice') store.closeDialog();
+      return failNull(
+        'import_failed',
+        `The file could not be imported: ${d?.kind === 'notice' ? d.message : 'it could not be read.'}`,
+        'Give a .sfm backup file (or an exported game .html), base64-encoded.',
+      );
     }
-    const newOne = () => store.getState().projects.find((p) => !before.has(p.id));
-    for (let i = 0; i < 100 && !newOne(); i++) await new Promise((r) => setTimeout(r, 30));
-    const added = newOne();
-    if (!added) return failNull('import_failed', 'The file was read, but no project was added.', 'Try again, or open it by hand with Open → Import.');
+    await strokeOver();
     await store.openProject(added.id);
+    // Imported with repairs is still imported; the owner sees what was fixed (opening it closed that note).
+    const open = store.getState();
+    if (added.repairs.length && open.project?.id === added.id && !open.dialog)
+      store.openDialog({
+        kind: 'notice',
+        title: 'Imported with repairs',
+        message: `"${open.project.name}" was imported. Some parts needed fixing:`,
+        items: added.repairs,
+      });
     return added.id;
   },
   addMap(template: TemplateId = 'empty', name?: string): string {
@@ -588,21 +679,41 @@ const api = {
     return true;
   },
   roomPresets() {
-    return ROOM_PRESETS.map(({ id, name, description, wall, floor, ceiling }) => ({ id, name, description, wall, floor, ceiling }));
+    return ROOM_PRESETS.map(({ id, name, group, description, wall, floor, ceiling, centre }) => ({
+      id,
+      name,
+      group,
+      description,
+      wall,
+      floor,
+      ceiling,
+      ...(centre ? { centre: { ...centre, ...(centre.water ? { water: { ...centre.water } } : {}) } } : {}),
+    }));
   },
   buildLevel(plan: LevelPlan, opts: { replace?: boolean } = {}): { mapId: string; notes: string[]; problems: { severity: string; message: string }[] } {
     const project = store.getState().project;
     if (!project) throw new Error('No project is open. Open or create a project first: await sfm.newProject(name, "empty").');
-    // Textures are checked here, so a typo throws with "did you mean" like every other call.
-    for (const r of plan.rooms ?? []) {
-      if (typeof r !== 'object' || r === null) bad('sfm.buildLevel: every room must be an object { id, x, y, w, h, … }.');
+    // Textures, sizes, the atmosphere and objects' settings are checked here, so a typo throws with "did you mean" like every other call.
+    if (!Array.isArray(plan.rooms)) bad(`sfm.buildLevel: plan.rooms must be a list of rooms [{ id, x, y, w, h, … }], not ${shown(plan.rooms)}.`);
+    if (typeof plan.start !== 'string') bad(`sfm.buildLevel: plan.start must be the id of the room the player starts in, not ${shown(plan.start)}.`);
+    for (const k of ['width', 'height'] as const)
+      if (plan[k] !== undefined && (int(plan[k], `sfm.buildLevel: plan.${k}`) < MIN_MAP_SIZE || plan[k] > MAX_MAP_SIZE))
+        bad(`sfm.buildLevel: plan.${k} must be from ${MIN_MAP_SIZE} to ${MAX_MAP_SIZE} cells, not ${plan[k]}.`);
+    const environment = plan.environment === undefined ? undefined : environmentPatch(plan.environment, 'sfm.buildLevel: plan.environment');
+    const each = (list: unknown[] | undefined, what: string, like: string) =>
+      (list ?? []).map((v, i) => (isObject(v) ? v : bad(`sfm.buildLevel: every ${what} must be an object ${like}, not ${shown(v)} (${what}s[${i}]).`)));
+    for (const r of each(plan.rooms, 'room', '{ id, x, y, w, h, … }') as unknown as LevelPlan['rooms'])
       for (const k of ['wall', 'floor', 'ceiling'] as const) if (r[k] !== undefined) tex(r[k], k);
-    }
-    for (const l of plan.links ?? []) {
+    for (const l of each(plan.links, 'link', '{ from, to, door?, key?, … }') as unknown as NonNullable<LevelPlan['links']>) {
       for (const k of ['wall', 'floor', 'ceiling'] as const) if (l[k] !== undefined) tex(l[k], k);
       if (typeof l.door === 'string') tex(l.door, 'door');
     }
-    const { level, notes } = buildLevel(plan);
+    each(plan.things, 'thing', '{ type, room, count?, props? }').forEach((t, i) => {
+      if (t.props === undefined) return;
+      if (!isObject(t.props)) bad(`sfm.buildLevel: things[${i}].props must be an object like { ambush: true }, not ${shown(t.props)}.`);
+      checkProps(typeof t.type === 'string' && isThingType(t.type) ? t.type : 'decoration', t.props, `sfm.buildLevel: things[${i}].props`);
+    });
+    const { level, notes } = buildLevel(environment ? { ...plan, environment } : plan);
     const current = store.getState().levelId;
     let mapId = level.id;
     if (opts.replace && current) {
@@ -750,13 +861,17 @@ const api = {
     if ((type as string) === 'player_start') bad('The player start is placed with sfm.placePlayerStart(x, y, angle).');
     if (!isThingType(type))
       bad(
-        `"${type}" is not an object type.${didYouMean(type, [...PLACEABLE.map((t) => t.type), 'decoration'])} Use one from sfm.thingTypes() (or 'decoration').`,
+        `"${type}" is not an object type.${didYouMean(type, [...PLACEABLE.map((t) => t.type), ...CREATURE_LIST.map((c) => `enemy_${c.id}`), 'decoration'])} Use one from sfm.thingTypes(), 'enemy_' + an id from sfm.creatures(), or 'decoration'.`,
       );
-    const props = opts.props ?? {};
+    let props = opts.props ?? {};
     if (!isObject(props)) bad(`placeThing: props must be an object like { ambush: true }, not ${shown(props)}.`);
     for (const [k, v] of Object.entries(props))
       if (!['string', 'number', 'boolean'].includes(typeof v)) bad(`placeThing: props.${k} must be a string, number or boolean, not ${shown(v)}.`);
-    if (type === 'decoration' && !props.art) bad('A decoration needs props.art: one of your sprites (sfm.art()), e.g. { props: { art: id } }.');
+    checkProps(type, props, 'placeThing: props');
+    if (type === 'decoration' && !props.art)
+      bad('A decoration needs props.art: a prop from sfm.props() or one of your sprites (sfm.art()), e.g. { props: { art: id } }.');
+    // A library prop that blocks the way is solid unless props.solid says otherwise (as in the editor).
+    if (type === 'decoration' && typeof props.art === 'string' && getProp(props.art)) props = { ...decorationProps(props.art), ...props };
     const floor = needFloor();
     const cell = cellAt(floor, x, y);
     const name = thingInfo(type).name.toLowerCase();
@@ -769,6 +884,12 @@ const api = {
         'not_open_floor',
         `(${x}, ${y}) is ${whatIs(cell)}: objects go on open floor.`,
         'Pick a cell inside a room (getCell(x, y).kind is "floor").',
+      );
+    if (cell.door && isEnemy(type))
+      return failNull(
+        'door_cell',
+        `(${x}, ${y}) is a doorway: the door closes there, so an enemy cannot stand in it.`,
+        'Put it on open floor beside the door.',
       );
     let angle = opts.angle;
     if (isWallThing(type)) {
@@ -801,7 +922,10 @@ const api = {
     for (const [k, v] of Object.entries(patch))
       if (v !== undefined && !['string', 'number', 'boolean'].includes(typeof v))
         bad(`setThingProps: ${k} must be a string, number or boolean (or undefined to remove it), not ${shown(v)}.`);
-    if (!needThing(id)) return fail('no_such_thing', `There is no object "${id}" on the floor being edited.`, whereIs(id).trim());
+    const thing = needThing(id);
+    if (!thing) return fail('no_such_thing', `There is no object "${id}" on the floor being edited.`, whereIs(id).trim());
+    // A setting may be taken away (undefined) whatever it is called; a new one must be one the object has.
+    checkProps(thing.type, Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)), 'setThingProps: patch');
     commands.setThingProps(id, patch);
     return true;
   },
@@ -841,15 +965,13 @@ const api = {
    */
   setLift(cells: CellPos[], lift: Partial<Lift> | null = {}): boolean {
     if (!onOpenFloor(cells, 'lift', (c) => !c.door && !c.window)) return false;
-    api.select(cells);
-    commands.setSelectionLift(lift);
+    onCells(cells, () => commands.setSelectionLift(lift));
     return true;
   },
   /** Mark cells as a secret area (counted on the score screen when the player steps in). */
   setSecret(cells: CellPos[], on = true): boolean {
     if (!onOpenFloor(cells, 'secret area')) return false;
-    api.select(cells);
-    commands.setSelectionSecret(on);
+    onCells(cells, () => commands.setSelectionSecret(on));
     return true;
   },
   /**
@@ -858,15 +980,13 @@ const api = {
    */
   setHazard(cells: CellPos[], kind: HazardKind | null, texture = true): boolean {
     if (!onOpenFloor(cells, 'floor that hurts')) return false;
-    api.select(cells);
-    commands.setSelectionHazard(kind, texture);
+    onCells(cells, () => commands.setSelectionHazard(kind, texture));
     return true;
   },
   /** A light effect: 'flicker', 'pulse', 'strobe' or 'fire' (null: steady light). */
   setLightEffect(cells: CellPos[], fx: LightFx | null): boolean {
     if (!onOpenFloor(cells, 'light effect')) return false;
-    api.select(cells);
-    commands.setSelectionLightFx(fx);
+    onCells(cells, () => commands.setSelectionLightFx(fx));
     return true;
   },
   /**
@@ -894,7 +1014,7 @@ const api = {
       keepFloor?: boolean;
     } | null = {},
   ): boolean {
-    const cells = areaCells(area, 'setWater: area');
+    const cells = areaCells(area, 'setWater: area', needFloor());
     if (opts && typeof opts.depth === 'number' && (opts.depth < 1 || opts.depth > 64))
       bad(`setWater: depth must be 1 to 64 steps (or 'shallow' or 'deep'), not ${opts.depth}.`);
     if (opts?.current) {
@@ -908,9 +1028,8 @@ const api = {
         bad(`setWater: current.speed must be 0 to 8 cells a second, not ${shown(c.speed)}.`);
     }
     if (!onOpenFloor(cells, 'water', (c) => !c.door && !c.window && !c.lift)) return false;
-    api.select(cells);
     if (opts === null) {
-      commands.setSelectionWater(null);
+      onCells(cells, () => commands.setSelectionWater(null));
       return true;
     }
     const patch: WaterPatch = {};
@@ -921,7 +1040,7 @@ const api = {
       patch.current = opts.current ? { angle: currentAngle(opts.current.angle ?? opts.current.dir), speed: opts.current.speed ?? 2 } : null;
     if (opts.hazard !== undefined) patch.hazard = opts.hazard;
     if (opts.sink !== undefined) patch.sink = opts.sink;
-    commands.setSelectionWater(patch, { keepFloor: opts.keepFloor });
+    onCells(cells, () => commands.setSelectionWater(patch, { keepFloor: opts.keepFloor }));
     return true;
   },
   /** The water in a cell of the floor being edited, or null when it is dry (version 10). */
@@ -943,6 +1062,26 @@ const api = {
     opts: { destFloor?: string | number; angle?: number } = {},
   ): { teleporter: string; destination: string } | null {
     const here = needFloor().id;
+    const floors = needLevel().floors;
+    const there =
+      opts.destFloor === undefined ? here : (typeof opts.destFloor === 'number' ? floors[opts.destFloor] : floors.find((f) => f.id === opts.destFloor))?.id;
+    if (there === here && x === destX && y === destY)
+      return failNull(
+        'same_point',
+        `The teleporter and its destination would both be at (${x}, ${y}) on this floor: one object per cell, so the pad would replace its own destination.`,
+        'Put the destination on another cell, or on another floor (opts.destFloor).',
+      );
+    // One object per cell: a pad or destination on the exit would replace it, and the map would have no way out.
+    const exitAt = (floorId: string | undefined, cx: number, cy: number) =>
+      floors.find((f) => f.id === floorId)?.things.some((t) => t.type === 'exit' && Math.floor(t.x) === cx && Math.floor(t.y) === cy) ?? false;
+    const onExit = exitAt(here, x, y) ? [x, y] : exitAt(there, destX, destY) ? [destX, destY] : null;
+    if (onExit)
+      return failNull(
+        'exit_in_the_way',
+        `The exit is at (${onExit[0]}, ${onExit[1]}): one object per cell, so the teleporter would replace it and the map would have no way out.`,
+        'Put the teleporter and its destination on cells beside the exit.',
+      );
+    const selection = store.getState().selection;
     store.beginBatch('Place teleporter');
     let ok = false;
     try {
@@ -957,12 +1096,14 @@ const api = {
     } finally {
       store.endBatch(ok);
       if (needFloor().id !== here) store.switchFloor(here);
+      // Going to the other floor and back clears the selection: the owner's is put back.
+      if (store.getState().selection !== selection) store.setSelection(selection);
     }
   },
   /** Copy part of the floor being edited (a rectangle, or a list of cells) with the objects in it. Returns its size, or null. */
   copyArea(area: { x: number; y: number; w: number; h: number } | CellPos[]): { w: number; h: number } | null {
     const l = needFloor();
-    const cells = areaCells(area, 'copyArea: area');
+    const cells = areaCells(area, 'copyArea: area', l);
     const idx = cells.filter((c) => inBounds(l, c.x, c.y)).map((c) => cellIndex(l, c.x, c.y));
     const clip = copyArea(l, idx);
     if (!clip)
@@ -998,10 +1139,49 @@ const api = {
     const base = needProject().settings;
     checkSettings(patch as Record<string, unknown>, base);
     if (patch.hands) checkHands(patch.hands as Partial<HandSettings>);
-    store.updateGameSettings('Change game settings', (s) => {
-      const out = merge(s, patch);
-      return { ...out, hands: normalizeHands(out.hands), hazardEnemies: out.hazardEnemies !== false };
-    });
+    // Library creatures' numbers start from their pack's; only changed ones are kept.
+    const libraryIds = Object.keys(patch.enemies ?? {}).filter((id) => getCreature(id));
+    const out = merge({ ...base, enemies: Object.fromEntries(Object.entries(base.enemies).filter(([id]) => !libraryIds.includes(id))) }, patch);
+    let enemies = { ...base.enemies, ...out.enemies } as GameSettings['enemies'];
+    for (const id of libraryIds)
+      enemies = withEnemySettings(enemies, id, { ...enemySettingsOf(base, id), ...(patch.enemies as Record<string, Partial<EnemySettings>>)[id] });
+    const next: GameSettings = { ...out, enemies, hands: normalizeHands(out.hands), hazardEnemies: out.hazardEnemies !== false };
+    // What is played now is what a saved game plays: the parts changed are kept as the game keeps them when it loads them.
+    const kept = checkKept('setGameSettings', patch, next, (v) => normalizeRules(v as Record<string, unknown>)) as Record<string, unknown>;
+    const settings = { ...next, ...Object.fromEntries(Object.keys(patch).flatMap((k) => (k in kept ? [[k, kept[k]]] : []))) } as GameSettings;
+    store.updateGameSettings('Change game settings', (s) => (JSON.stringify(s) === JSON.stringify(settings) ? s : settings));
+  },
+  /** The game's HUD: its style, crosshair, which helpers it shows, the boss bar's look and the end credits. */
+  hud(): HudSettings {
+    return clone(hudOf(needProject().settings));
+  },
+  /** The HUD styles, crosshairs and boss bar looks there are, and the crosshair size limits. */
+  hudStyles() {
+    return {
+      styles: HUD_STYLES.map((s) => ({ ...s })),
+      crosshairs: CROSSHAIRS.map((c) => ({ ...c })),
+      bossBars: BOSS_BARS.map((b) => ({ ...b })),
+      crosshairSize: [...HUD_LIMITS.crosshairSize],
+    };
+  },
+  /** Change the HUD, e.g. setHud({ style: 'scifi', compass: true }). Only what is given changes. */
+  setHud(patch: Partial<HudSettings>): void {
+    const have = hudOf(needProject().settings) as unknown as Record<string, unknown>;
+    if (!isObject(patch)) bad(`setHud needs an object like { style: 'scifi' }, not ${shown(patch)}.`);
+    onlyKeys(patch as Record<string, unknown>, Object.keys(have), 'setHud: patch');
+    const ids = (l: readonly { id: string }[]) => l.map((x) => x.id);
+    if (patch.style !== undefined) oneOfOr(patch.style, ids(HUD_STYLES), 'setHud: style');
+    if (patch.crosshair !== undefined) oneOfOr(patch.crosshair, ids(CROSSHAIRS), 'setHud: crosshair');
+    if (patch.bossBar !== undefined) oneOfOr(patch.bossBar, ids(BOSS_BARS), 'setHud: bossBar');
+    if (patch.crosshairColor !== undefined && (typeof patch.crosshairColor !== 'string' || !HEX.test(patch.crosshairColor)))
+      bad(`setHud: crosshairColor must be a colour like '#ffecc8', not ${shown(patch.crosshairColor)}.`);
+    const [lo, hi] = HUD_LIMITS.crosshairSize;
+    if (patch.crosshairSize !== undefined && (typeof patch.crosshairSize !== 'number' || !(patch.crosshairSize >= lo && patch.crosshairSize <= hi)))
+      bad(`setHud: crosshairSize must be a number from ${lo} to ${hi}, not ${shown(patch.crosshairSize)}.`);
+    if (patch.credits !== undefined && typeof patch.credits !== 'string') bad(`setHud: credits must be text, not ${shown(patch.credits)}.`);
+    for (const [k, v] of Object.entries(patch))
+      if (typeof have[k] === 'boolean' && typeof v !== 'boolean') bad(`setHud: ${k} must be true or false, not ${shown(v)}.`);
+    store.updateGameSettings('Change the HUD', (s) => ({ ...s, hud: normalizeHud({ ...hudOf(s), ...patch }) }));
   },
   /**
    * The looks the player's hands can have in first person: skins (people of every skin tone,
@@ -1026,7 +1206,7 @@ const api = {
   setHands(patch: Partial<HandSettings>): HandSettings {
     const cur = needProject().settings.hands;
     checkHands(patch);
-    const hands = normalizeHands({ ...cur, ...patch });
+    const hands = checkKept('setHands', patch, { ...cur, ...patch }, normalizeHands) as HandSettings;
     store.updateGameSettings('Change the hands', (s) => ({ ...s, hands }));
     return clone(hands);
   },
@@ -1087,7 +1267,8 @@ const api = {
   /** The current map's music: one of the project's sounds or tunes (sfm.sounds()), a built-in tune id (added to the project first), or null for none. */
   setMapMusic(id: string | null): boolean {
     needLevel();
-    return withMusic(id, 'setMapMusic', (m) => store.setMusic(m));
+    // The map already playing that tune is as asked: true.
+    return withMusic(id, 'setMapMusic', (m) => store.setMusic(m) || needLevel().environment.music === m);
   },
   /** The title screen's music, the same way as setMapMusic (a campaign's own title music wins in a campaign). */
   setTitleMusic(id: string | null): boolean {
@@ -1106,8 +1287,26 @@ const api = {
    * studio.exportSheet() gives them. Returns its id.
    */
   async addSheet(name: string, png: string, sheet: SpriteSheet): Promise<string> {
-    const img = await decodeImage(dataUrlBytes(png));
-    if (!img) throw new SfmInputError('The sheet picture could not be read. Give a PNG as a data URL ("data:image/png;base64,…").');
+    const bytes = dataUrlBytes(png);
+    // Too big a picture is refused before it is decoded, saying how big it may be.
+    const big = (w: number, h: number) =>
+      bad(
+        `addSheet: the picture is ${w} × ${h} pixels; a sprite sheet can be up to ${SHEET_LIMITS.maxImage} × ${SHEET_LIMITS.maxImage}. Use fewer or smaller frames.`,
+      );
+    const size = pictureSize(bytes);
+    if (size && (size.w > SHEET_LIMITS.maxImage || size.h > SHEET_LIMITS.maxImage)) big(size.w, size.h);
+    const img = await decodeImage(bytes);
+    if (!img)
+      throw new SfmInputError(
+        `The sheet picture could not be read. Give a PNG as a data URL ("data:image/png;base64,…"), up to ${Math.min(MAX_PICTURE_SIDE, SHEET_LIMITS.maxImage)} pixels across.`,
+      );
+    if (img.width > SHEET_LIMITS.maxImage || img.height > SHEET_LIMITS.maxImage) big(img.width, img.height);
+    if (!isObject(sheet)) bad(`addSheet: sheet must be an object like { frameW: 32, frameH: 48, animations: […] }, not ${shown(sheet)}.`);
+    for (const k of ['frameW', 'frameH'] as const) {
+      const v = num(sheet[k], `addSheet: sheet.${k}`, [SHEET_LIMITS.minFrame, SHEET_LIMITS.maxFrame]);
+      if (v > (k === 'frameW' ? img.width : img.height))
+        bad(`addSheet: sheet.${k} is ${v} pixels, but the picture is only ${k === 'frameW' ? `${img.width} wide` : `${img.height} high`}.`);
+    }
     const s = normalizeSheet(sheet, img.width, img.height);
     if (!s) throw new SfmInputError('The sheet description could not be used with this picture: see docs/SPRITE_SHEETS.md.');
     const id = await store.saveSheet({ name, canvas: img, sheet: s });
@@ -1167,6 +1366,79 @@ const api = {
   thingTypes() {
     return PLACEABLE.map(({ type, name, tab }) => ({ type, name, tab }));
   },
+  /**
+   * The creature library: monsters, animals and people from the creature packs (place one with
+   * placeThing(x, y, 'enemy_' + id)). filter: words to search for, or { search, group, pack, temper, moves }.
+   */
+  creatures(filter?: string | { search?: string; group?: string; pack?: string; temper?: string; moves?: string }) {
+    const f = typeof filter === 'string' ? { search: filter } : (filter ?? {});
+    if (f.group !== undefined)
+      oneOfOr(
+        f.group,
+        CREATURE_GROUPS.map((g) => g.id),
+        'creatures: filter.group',
+      );
+    if (f.temper !== undefined) oneOfOr(f.temper, TEMPERS, 'creatures: filter.temper');
+    if (f.moves !== undefined) oneOfOr(f.moves, MOVES, 'creatures: filter.moves');
+    const words = libraryWords(f.search);
+    const text = (c: Creature) =>
+      [c.id, c.name, c.family, c.group, CREATURE_GROUPS.find((g) => g.id === c.group)?.name ?? '', c.temper, c.moves, ...c.tags, ...c.packs]
+        .join(' ')
+        .toLowerCase();
+    return CREATURE_LIST.filter(
+      (c) =>
+        (f.group === undefined || c.group === f.group) &&
+        (f.pack === undefined || c.packs.includes(f.pack)) &&
+        (f.temper === undefined || c.temper === f.temper) &&
+        (f.moves === undefined || c.moves === f.moves) &&
+        words.every((w) => text(c).includes(w)),
+    ).map((c) => ({
+      id: c.id,
+      type: `enemy_${c.id}`,
+      name: c.name,
+      group: c.group,
+      family: c.family,
+      temper: c.temper,
+      moves: c.moves,
+      packs: [...c.packs],
+      tags: [...c.tags],
+      enemy: c.counts,
+      boss: c.boss,
+      size: c.sheet.tiles,
+      radius: c.def.radius,
+      height: c.def.height,
+      flyHeight: c.flyHeight,
+      numbers: clone(enemyDefaults(c.id)),
+    }));
+  },
+  /**
+   * The prop library: furniture, machines, plants, lamps and more from the prop packs (place one with
+   * placeThing(x, y, 'decoration', { props: { art: id } })). filter: words, or { search, group, pack, mount }.
+   */
+  props(filter?: string | { search?: string; group?: string; pack?: string; mount?: string }) {
+    const f = typeof filter === 'string' ? { search: filter } : (filter ?? {});
+    if (f.mount !== undefined) oneOfOr(f.mount, PROP_MOUNTS, 'props: filter.mount');
+    const words = libraryWords(f.search);
+    const text = (p: Prop) => [p.id, p.name, p.group, p.mount, ...p.tags, ...p.packs].join(' ').toLowerCase();
+    return PROP_LIST.filter(
+      (p) =>
+        (f.group === undefined || p.group.toLowerCase() === f.group.toLowerCase()) &&
+        (f.pack === undefined || p.packs.includes(f.pack)) &&
+        (f.mount === undefined || p.mount === f.mount) &&
+        words.every((w) => text(p).includes(w)),
+    ).map((p) => ({
+      id: p.id,
+      name: p.name,
+      group: p.group,
+      mount: p.mount,
+      views: p.views,
+      solid: p.solid,
+      size: p.size,
+      light: p.light ? clone(p.light) : null,
+      packs: [...p.packs],
+      tags: [...p.tags],
+    }));
+  },
   /** The creator's "Players can jump" setting. */
   setAllowJump(on: boolean): void {
     store.setAllowJump(on);
@@ -1222,7 +1494,8 @@ const api = {
   /** Select cells, then use setHeights / setLight / setTexture on them. */
   select(cells: CellPos[]): void {
     const l = needFloor();
-    store.setSelection({ cells: cells.filter((c) => inBounds(l, c.x, c.y)).map((c) => cellIndex(l, c.x, c.y)) });
+    const list = cellList(cells, 'select: cells');
+    store.setSelection({ cells: list.filter((c) => inBounds(l, c.x, c.y)).map((c) => cellIndex(l, c.x, c.y)) });
   },
   selectRoom(x: number, y: number): number {
     commands.selectRoom({ x, y });
@@ -1252,10 +1525,12 @@ const api = {
   undo(): void {
     if (store.inBatch)
       bad('sfm.undo() cannot be used inside sfm.batch: the batch becomes one undo step when it ends. Throw an error inside the batch to undo all of it.');
+    if (store.inStroke) whileDrawing('undo');
     store.undo();
   },
   redo(): void {
     if (store.inBatch) bad('sfm.redo() cannot be used inside sfm.batch.');
+    if (store.inStroke) whileDrawing('redo');
     store.redo();
   },
   setTool(tool: ToolId): void {
@@ -1282,6 +1557,19 @@ const api = {
    */
   addSpeaker(name: string, opts: Partial<Omit<Speaker, 'id' | 'name'>> = {}): string {
     if (!name.trim()) bad('A speaker needs a name, e.g. sfm.addSpeaker("Control", { style: "radio" }).');
+    // The same limits the game keeps a speaker to when it loads the project (dialogue.ts).
+    if (opts.pitch !== undefined) num(opts.pitch, 'addSpeaker: opts.pitch', [0, 2]);
+    if (opts.rate !== undefined) num(opts.rate, 'addSpeaker: opts.rate', [0.5, 2]);
+    if (opts.color !== undefined && !HEX.test(opts.color)) bad(`addSpeaker: opts.color must be a colour like '#ffcf5a', not ${shown(opts.color)}.`);
+    if (opts.voice !== undefined && opts.voice.length > 200) bad(`addSpeaker: opts.voice must be a voice name of up to 200 letters, not ${shown(opts.voice)}.`);
+    const pictures = needProject().assets.filter((a) => a.kind === 'texture' || a.kind === 'sprite' || a.kind === 'sky');
+    if (opts.portrait != null && !pictures.some((a) => a.id === opts.portrait))
+      bad(
+        `addSpeaker: opts.portrait "${opts.portrait}" is not one of your pictures.${didYouMean(
+          String(opts.portrait),
+          pictures.map((a) => a.id),
+        )} sfm.art() lists them; null for none.`,
+      );
     const sp = newSpeaker(name.trim().slice(0, 60), opts);
     store.editStory('New speaker', (s) => ({ ...s, speakers: [...s.speakers, sp] }));
     return sp.id;
@@ -1396,12 +1684,12 @@ const api = {
   triggerDialogue(dialogueId: string, on: TriggerSpec, opts: { once?: boolean; name?: string } = {}): string {
     const d = needDialogue(dialogueId);
     const trigger = triggerOf(on);
-    const e = {
-      ...newEvent(opts.name ?? `Say: ${d.name}`, trigger.kind),
+    const e = keptStory('triggerDialogue', 'events', {
+      ...newEvent(opts.name ?? `Say: ${d.name}`.slice(0, 80), trigger.kind),
       trigger,
       actions: [{ do: 'dialogue' as const, id: d.id }],
       once: opts.once !== false,
-    };
+    });
     store.editLevelStory('New event', (s) => ({ ...s, events: [...s.events, e] }));
     return e.id;
   },
@@ -1456,14 +1744,14 @@ const api = {
     addEvent(name: string, trigger: GameEvent['trigger'] | TriggerSpec, actions: GameEvent['actions'], once = true): string {
       const t = isObject(trigger) && 'kind' in trigger ? checkTrigger(trigger as GameEvent['trigger']) : triggerOf(trigger as TriggerSpec);
       const list = checkActions<GameEvent['actions'][number]>(actions, 'story.addEvent: actions', ACTION_KINDS);
-      const e = { ...newEvent(name, t.kind), trigger: t, actions: list, once };
+      const e = keptStory('story.addEvent', 'events', { ...newEvent(name, t.kind), trigger: t, actions: list, once });
       store.editLevelStory('New event', (s) => ({ ...s, events: [...s.events, e] }));
       return e.id;
     },
     /** A cutscene on the current map. */
     addCutscene(name: string, steps: Cutscene['steps'], skippable = true): string {
       const list = checkActions<Cutscene['steps'][number]>(steps, 'story.addCutscene: steps', STEP_KINDS);
-      const c = { ...newCutscene(name), steps: list, skippable };
+      const c = keptStory('story.addCutscene', 'cutscenes', { ...newCutscene(name), steps: list, skippable });
       store.editLevelStory('New cutscene', (s) => ({ ...s, cutscenes: [...s.cutscenes, c] }));
       return c.id;
     },
@@ -1479,6 +1767,53 @@ const api = {
             )} Make one with sfm.story.addSequence and use the id it returns, or null.`,
           );
       store.editLevelStory('Change map story', (s) => ({ ...s, ...patch }));
+    },
+    /** The current map's objectives, in order, and whether they come one after another. */
+    objectives(): { chain: boolean; list: Objective[] } {
+      const st = needLevel().story;
+      return { chain: st.chain !== false, list: clone(st.objectives ?? []) };
+    },
+    /**
+     * An objective on the current map, shown on the HUD until it is done. goal: what finishes it
+     * ('take', 'kill', 'reach', 'read' need patch.thing; 'flag' needs patch.flag; 'event' needs patch.event).
+     */
+    addObjective(text: string, goal: GoalKind = 'exit', patch: Partial<Omit<Objective, 'id' | 'text' | 'goal'>> = {}): string {
+      const level = needLevel();
+      if (typeof text !== 'string' || !text.trim()) bad(`story.addObjective: text must say what to do, like 'Find the red key', not ${shown(text)}.`);
+      oneOfOr(
+        goal,
+        GOALS.map((g) => g.id),
+        'story.addObjective: goal',
+      );
+      onlyKeys(patch as Record<string, unknown>, ['thing', 'flag', 'event', 'optional', 'marker'], 'story.addObjective: patch');
+      const need = GOALS.find((g) => g.id === goal)!.needs;
+      const things = level.floors.flatMap((f) => f.things.map((t) => t.id));
+      if (patch.thing != null && !things.includes(patch.thing))
+        bad(`story.addObjective: thing "${patch.thing}" is not on this map.${didYouMean(String(patch.thing), things)} Use an id from sfm.things().`);
+      if (need === 'thing' && !patch.thing)
+        bad(`story.addObjective: a '${goal}' objective needs patch.thing, the id of a thing on this map (see sfm.things()).`);
+      if (need === 'flag' && !(typeof patch.flag === 'string' && patch.flag.trim()))
+        bad("story.addObjective: a 'flag' objective needs patch.flag, the flag's name.");
+      const events = level.story.events.map((e) => e.id);
+      if (need === 'event' && !(typeof patch.event === 'string' && events.includes(patch.event)))
+        bad(
+          `story.addObjective: an 'event' objective needs patch.event, the id of an event on this map.${didYouMean(String(patch.event ?? ''), events)} Make one with sfm.story.addEvent.`,
+        );
+      const o = newObjective(text.trim().slice(0, 120), goal, patch);
+      store.editLevelStory('New objective', (s) => ({ ...s, objectives: [...(s.objectives ?? []), o] }));
+      return o.id;
+    },
+    /** true: objectives show one after another (the next when the last is done); false: all at once. */
+    setObjectiveChain(on: boolean): void {
+      needLevel();
+      store.editLevelStory(on ? 'Objectives in order' : 'Objectives all at once', (s) => ({ ...s, chain: on }));
+    },
+    /** Remove an objective from the current map. */
+    removeObjective(id: string): boolean {
+      if (!(needLevel().story.objectives ?? []).some((o) => o.id === id))
+        return fail('no_such_objective', `No objective "${id}" on this map.`, 'See sfm.story.objectives().');
+      store.editLevelStory('Remove an objective', (s) => ({ ...s, objectives: (s.objectives ?? []).filter((o) => o.id !== id) }));
+      return true;
     },
     /** An episode: map ids in play order. */
     addEpisode(name: string, levels: string[], patch: Partial<Episode> = {}): string {
@@ -1534,30 +1869,48 @@ const api = {
   play: {
     /** Start playing the current map. Resolves once the game is running (false if it cannot start). */
     async start(timeoutMs = 10_000): Promise<boolean> {
-      if (!store.startPlay() && !store.getState().play) return false;
+      needLevel();
+      if (!store.getState().play && !startPlaying(parseTarget('maps'), false)) return false;
       const until = Date.now() + timeoutMs;
       while (Date.now() < until) {
         const g = getActiveGame();
         if (g && g.frames > 0) return true;
         await new Promise((r) => setTimeout(r, 30));
       }
-      return false;
+      return fail('timeout', `The game did not start within ${timeoutMs} ms.`, 'Try again with a longer timeout, e.g. sfm.play.start(20000).');
     },
     /** Play the whole game ('maps', 'episode:<id>', 'campaign:<id>') from its title screen. Resolves when the title screen shows. */
     async startGame(target = 'maps', timeoutMs = 10_000): Promise<boolean> {
-      if (!store.startPlay(parseTarget(target), true)) return false;
+      const project = needProject();
+      const t = parseTarget(target);
+      const ids =
+        t.kind === 'map' ? project.levels.map((l) => l.id) : t.kind === 'episode' ? project.episodes.map((e) => e.id) : project.campaigns.map((c) => c.id);
+      if (t.kind === 'maps' ? target !== 'maps' : !ids.includes(t.id))
+        bad(
+          `play.startGame: ${shown(target)} is not something to play.${t.kind === 'maps' ? '' : didYouMean(t.id, ids)} Use 'maps', 'map:<id>', 'episode:<id>' or 'campaign:<id>'.`,
+        );
+      if (store.getState().play) return fail('already_playing', 'A game is already running.', 'Stop it first with sfm.play.stop().');
+      if (!startPlaying(t, true)) return false;
       const until = Date.now() + timeoutMs;
       while (Date.now() < until) {
         if (getShell()?.screen() === 'title') return true;
         await new Promise((r) => setTimeout(r, 30));
       }
-      return false;
+      return fail('timeout', `The title screen did not show within ${timeoutMs} ms.`, 'Try again with a longer timeout.');
     },
     stop(): void {
       store.stopPlay();
     },
     playCutscene(id: string): boolean {
-      return needGame().playCutscene(id);
+      const g = needGame();
+      if (g.playCutscene(id)) return true;
+      const ids = (g.level.story?.cutscenes ?? []).map((c) => c.id);
+      if (g.match && g.match.mode !== 'coop') return fail('not_here', 'Cutscenes do not play in this multiplayer mode.', 'Play the map alone or in co-op.');
+      return fail(
+        'no_such_cutscene',
+        `The running map has no cutscene "${id}".${didYouMean(id, ids)}`,
+        ids.length ? `Its cutscenes: ${ids.join(', ')}.` : 'Add one with sfm.story.addCutscene, then start the game again.',
+      );
     },
     skipCutscene(): void {
       needGame().skipCutscene();
@@ -1571,7 +1924,16 @@ const api = {
     },
     /** Start a dialogue now. */
     talk(dialogueId: string): boolean {
-      return needGame().startDialogue(dialogueId);
+      const g = needGame();
+      if (g.startDialogue(dialogueId)) return true;
+      if (g.match && g.match.mode !== 'coop') return fail('not_here', 'Dialogues do not play in this multiplayer mode.', 'Play the map alone or in co-op.');
+      const ids = (store.getState().play?.bundle.project ?? needProject()).story.dialogues.map((d) => d.id);
+      if (ids.includes(dialogueId)) return fail('not_here', 'In an online co-op game only the host starts dialogues.', 'Call it on the host.');
+      return fail(
+        'no_such_dialogue',
+        `The running game has no dialogue "${dialogueId}".${didYouMean(dialogueId, ids)}`,
+        ids.length ? `Its dialogues: ${ids.join(', ')}.` : 'Add one with sfm.addDialogue, then start the game again.',
+      );
     },
     /** Go on to the next line (as Space does). */
     dialogueNext(): void {
@@ -1579,7 +1941,12 @@ const api = {
     },
     /** Pick choice i (from 0) of the line on screen. */
     choose(i: number): boolean {
-      return needGame().talk.choose(i);
+      const g = needGame();
+      if (g.talk.choose(i)) return true;
+      const v = g.talk.view();
+      if (!v) return fail('no_dialogue', 'No dialogue line is on screen.', 'Start one with sfm.play.talk(id) first.');
+      if (!v.choices.length) return fail('no_choices', 'The line on screen has no choices.', 'Go on with sfm.play.dialogueNext().');
+      return fail('no_such_choice', `The line on screen has no choice ${i}: it has ${v.choices.length}, from 0.`, `Its choices: ${v.choices.join(' / ')}.`);
     },
     /** What was read aloud or played as voices so far: text, voice, pitch, speed, radio. */
     voices() {
@@ -1596,21 +1963,25 @@ const api = {
     /** Come back after dying in a multiplayer game (when the wait is over). */
     respawn(): boolean {
       const g = needGame();
-      if (!g.dead || g.deadTime < g.respawnWait()) return false;
+      if (!g.match) return fail('not_multiplayer', 'Only a multiplayer game brings the player back.', 'Alone, sfm.play.restart() starts the map again.');
+      if (!g.dead) return fail('not_dead', 'The player is alive.', 'There is nothing to come back from.');
+      const wait = g.respawnWait() - g.deadTime;
+      if (wait > 0)
+        return fail('too_soon', `The player can come back in ${Math.ceil(wait)} s.`, 'Let time pass with sfm.play.simulate({}, seconds), then try again.');
       g.respawnLocal();
       return true;
     },
     /** Hold the given controls for `seconds` of game time (runs instantly), then draw a frame. */
     simulate(controls: Partial<Controls> & Actions, seconds: number): GameState {
       const g = needGame();
-      g.simulate(controls, seconds);
+      g.simulate(controls, gameSeconds(seconds, 'play.simulate'));
       return g.state();
     },
-    /** Turn to face a compass angle in degrees (0 east, 90 south, 180 west, 270 north). */
+    /** Turn to face a compass angle in degrees (0 east, 90 south, 180 west, 270 north); pitch in radians, kept within ±1.15 as the mouse is. */
     face(angle: number, pitch = 0): GameState {
       const g = needGame();
       g.player.yaw = (angle * Math.PI) / 180;
-      g.player.pitch = pitch;
+      g.player.pitch = Number.isFinite(pitch) ? Math.max(-1.15, Math.min(1.15, pitch)) : 0;
       g.simulate({}, 0);
       return g.state();
     },
@@ -1623,6 +1994,26 @@ const api = {
     setRain(on: boolean): void {
       needGame().setRain(on);
     },
+    /** Change the weather in the running game (not the map setting: see setWeather). */
+    setWeather(kind: WeatherKind, strength = 50): GameState {
+      oneOfOr(kind, WEATHER_KINDS, 'play.setWeather: kind');
+      const g = needGame();
+      g.setWeather(kind, strength);
+      return g.state();
+    },
+    /** Make an effect at a map position in the running game: any effect kind ('sparks', 'smoke', 'blast', 'blood'…) or 'explosion'. */
+    effect(kind: string, x: number, y: number, height?: number): boolean {
+      const g = needGame();
+      if (!g.spawnEffect(kind, x, y, height))
+        bad(`play.effect: "${kind}" is not an effect. Try 'sparks', 'dust', 'smoke', 'blast', 'explosion', 'heal' or 'ghost'.`);
+      return true;
+    },
+    /** The fear screen effect (a dark pulsing edge, the picture wavering) for some seconds; strength 0 … 1. */
+    fear(seconds = 3, strength = 1): GameState {
+      const g = needGame();
+      g.fear(seconds, strength);
+      return g.state();
+    },
     setPreset(preset: Preset): void {
       needGame().setPreset(preset);
     },
@@ -1632,6 +2023,18 @@ const api = {
     /** Brightness and coverage of the last picture drawn. */
     sample() {
       return needGame().renderer.sample();
+    },
+    /**
+     * Tests: pretend the graphics card holds at most `layers` pictures in one texture array (every
+     * card holds 256; most 2048), from the next play start. null: as the card says.
+     */
+    limitGpu(limits: { layers: number | null }): void {
+      gpuLimits.layers = limits.layers === null ? null : Math.max(2, Math.floor(Number(limits.layers) || 256));
+    },
+    /** How the running game's pictures sit on the graphics card: layers in each texture array, the bigger pictures, any left out. */
+    gpu() {
+      const r = needGame().renderer;
+      return { ...structuredClone(r.textureStats), lost: r.lost };
     },
     /**
      * Stop game time from running by itself (true), so that only simulate() and fire()
@@ -1645,7 +2048,7 @@ const api = {
     /** Hold fire for `seconds` (with any other controls), then draw a frame. */
     fire(seconds = 0.05, controls: Partial<Controls> & Actions = {}): GameState {
       const g = needGame();
-      g.simulate({ ...controls, fire: true }, seconds);
+      g.simulate({ ...controls, fire: true }, gameSeconds(seconds, 'play.fire'));
       return g.state();
     },
     /** Turn the flashlight on or off (like F). Does nothing when the game has no flashlight. */
@@ -1665,7 +2068,7 @@ const api = {
     /** Draw a bow for `seconds`, then let go (it shoots). Other weapons just fire for that long. */
     drawAndRelease(seconds: number, controls: Partial<Controls> & Actions = {}): GameState {
       const g = needGame();
-      g.simulate({ ...controls, fire: true }, seconds);
+      g.simulate({ ...controls, fire: true }, gameSeconds(seconds, 'play.drawAndRelease'));
       g.simulate({ ...controls, fire: false }, 1 / 60);
       return g.state();
     },
@@ -1728,7 +2131,7 @@ const api = {
     /** Press E once (doors, switches, buttons) and let `seconds` pass. */
     use(seconds = 0.05): GameState {
       const g = needGame();
-      g.simulate({ use: true }, seconds);
+      g.simulate({ use: true }, gameSeconds(seconds, 'play.use'));
       return g.state();
     },
     /** Quick save (like F5 in the game). False when it cannot save now (dead, finished, in a cutscene). */
@@ -1758,6 +2161,13 @@ const api = {
 };
 
 type DeepPartial<T> = { [K in keyof T]?: NonNullable<T[K]> extends object ? DeepPartial<NonNullable<T[K]>> : T[K] };
+
+/** Search words for creatures() and props(). */
+function libraryWords(search: unknown): string[] {
+  if (search === undefined) return [];
+  if (typeof search !== 'string') bad(`filter.search must be a string, not ${shown(search)}.`);
+  return search.toLowerCase().split(/\s+/).filter(Boolean);
+}
 
 function merge<T>(base: T, patch: unknown): T {
   if (typeof patch !== 'object' || patch === null || Array.isArray(patch)) return (patch === undefined ? base : patch) as T;
@@ -1797,6 +2207,50 @@ function onOpenFloor(cells: CellPos[], what: string, can: (c: Cell) => boolean =
   );
 }
 
+/** Run an editor command that works on the selected cells on `cells` instead; the owner's selection is left as it was. */
+function onCells<T>(cells: CellPos[], fn: () => T): T {
+  const keep = store.getState().selection;
+  api.select(cells);
+  try {
+    return fn();
+  } finally {
+    store.setSelection(keep);
+  }
+}
+
+/**
+ * A checked change to a map's atmosphere (setEnvironment, buildLevel's plan.environment), with what
+ * goes with it as in the editor: a sky brings its fog colour, 'none' takes the weather away and a
+ * storm brings the rain unless told otherwise.
+ */
+function environmentPatch(patch: unknown, call: string): Partial<Environment> {
+  if (!isObject(patch)) bad(`${call} must be an object like { sky: 'night', fogDensity: 30 }, not ${shown(patch)}.`);
+  onlyKeys(patch, ENV_KEYS, call);
+  const p = patch as Partial<Environment>;
+  if (p.sky !== undefined) oneOfOr(p.sky, Object.keys(SKIES), `${call}: sky`);
+  for (const k of ['fogColor', 'lightTint'] as const) {
+    const v: unknown = p[k];
+    if (v !== undefined && (typeof v !== 'string' || !HEX.test(v))) bad(`${call}: ${k} must be a colour like "#405060", not ${shown(v)}.`);
+  }
+  for (const k of ['fogDensity', 'ambientLight', 'weatherStrength'] as const) if (p[k] !== undefined) num(p[k], `${call}: ${k}`, [0, 100]);
+  if (p.rain !== undefined && typeof p.rain !== 'boolean') bad(`${call}: rain must be true or false, not ${shown(p.rain)}.`);
+  if (p.weather !== undefined) oneOfOr(p.weather, WEATHER_KINDS, `${call}: weather`);
+  if (p.music != null) {
+    const sounds = needProject().assets.filter((a) => a.kind === 'sound' || a.kind === 'music');
+    if (!sounds.some((a) => a.id === p.music))
+      bad(
+        `${call}: music ${shown(p.music)} is not one of the project's sounds or tunes.${didYouMean(
+          String(p.music),
+          sounds.map((a) => a.id),
+        )} sfm.sounds() lists them; for a built-in tune use sfm.setMapMusic('hospital-ward'), which adds it first.`,
+      );
+  }
+  let full: Partial<Environment> = p.sky !== undefined && p.fogColor === undefined ? { ...p, fogColor: SKIES[p.sky].fog } : { ...p };
+  if (full.weather === 'none') full = { ...full, weather: undefined };
+  else if (full.weather === 'storm' && full.rain === undefined) full = { ...full, rain: true };
+  return full;
+}
+
 /** A template id from TEMPLATES (the list is read from the templates, so it never drifts), or throw listing them. */
 function templateOf(id: unknown): TemplateId {
   const ids = TEMPLATES.map((t) => t.id);
@@ -1830,29 +2284,115 @@ function currentFloorId(): string {
   return store.getState().floorId ?? store.level?.floors[0]?.id ?? '';
 }
 
-/** Event actions or cutscene steps: each { do: kind, … }; a missing floor becomes the floor being edited. */
+type Step = Cutscene['steps'][number];
+
+/** The fields each event action and cutscene step has besides `do` (EventAction and CutsceneStep in src/project/story.ts). */
+const STEP_FIELDS: { [K in Step['do']]: readonly Exclude<keyof Extract<Step, { do: K }>, 'do'>[] } = {
+  sequence: ['id'],
+  cutscene: ['id'],
+  document: ['id'],
+  dialogue: ['id'],
+  message: ['text'],
+  sound: ['sound'],
+  music: ['asset'],
+  door: ['floor', 'x', 'y', 'open'],
+  show: ['thing'],
+  hide: ['thing'],
+  light: ['level'],
+  give: ['item'],
+  flag: ['flag', 'on'],
+  end: [],
+  camera: ['floor', 'x', 'y', 'angle', 'pitch', 'seconds'],
+  wait: ['seconds'],
+  fade: ['out', 'seconds'],
+  text: ['text', 'seconds'],
+  walk: ['thing', 'x', 'y'],
+};
+
+/** Event actions or cutscene steps: each { do: kind, … } with that kind's fields only; a missing floor becomes the floor being edited. */
 function checkActions<T extends { do: string }>(list: unknown, what: string, kinds: readonly string[]): T[] {
   if (!Array.isArray(list)) bad(`${what} must be a list like [{ do: 'message', text: 'Hello' }], not ${shown(list)}.`);
   return list.map((a, i) => {
     if (!isObject(a)) bad(`${what}[${i}] must be an object like { do: 'message', text: 'Hello' }, not ${shown(a)}.`);
     if (typeof a.do !== 'string' || !kinds.includes(a.do)) bad(`${what}[${i}].do must be one of ${quoteList(kinds)}, not ${shown(a.do)}.`);
+    onlyKeys(a, ['do', ...(STEP_FIELDS[a.do as Step['do']] ?? [])], `${what}[${i}] ({ do: '${a.do}' })`);
+    // A step that starts something which is not there would be dropped when the project is loaded again.
+    const story = needProject().story;
+    const starts: Partial<Record<string, { id: string }[]>> = {
+      sequence: story.sequences,
+      document: story.documents,
+      dialogue: story.dialogues,
+      cutscene: needLevel().story.cutscenes,
+    };
+    const there = starts[a.do]?.map((x) => x.id);
+    if (there && !there.includes(a.id as string))
+      bad(
+        `${what}[${i}].id ${shown(a.id)} is not a ${a.do} of this ${a.do === 'cutscene' ? 'map' : 'project'}.${didYouMean(String(a.id), there)} Make it first and use the id it returns.`,
+      );
     const needsFloor = a.do === 'door' || a.do === 'camera';
     return (needsFloor && a.floor === undefined ? { ...a, floor: currentFloorId() } : a) as unknown as T;
   });
 }
 
-/** A full trigger { kind, … }: check the kind and fill in a missing floor. */
+/** The floor a trigger is on: a floor id of this map, or the floor being edited when left out. */
+function triggerFloor(v: unknown, what: string): string {
+  if (v === undefined) return currentFloorId();
+  const floors = needLevel().floors.map((f) => f.id);
+  if (typeof v === 'string' && floors.includes(v)) return v;
+  bad(`${what} must be a floor id of this map (${quoteList(floors)}), not ${shown(v)}. Leave it out for the floor being edited.`);
+}
+
+/** A cell of a trigger (an area's corner, a door) on the map. */
+function triggerCell(v: Record<string, unknown>, what: string): { x: number; y: number } {
+  const l = needLevel();
+  const x = int(v.x, `${what}.x`);
+  const y = int(v.y, `${what}.y`);
+  if (x < 0 || y < 0 || x >= l.width || y >= l.height) bad(`${what} (${x}, ${y}) is off the map, which is ${l.width} × ${l.height} cells.`);
+  return { x, y };
+}
+
+/** A trigger's area { x, y, w, h } (and floor), every number given: a half-given one could never happen. */
+function triggerArea(v: unknown, what: string, withFloor: boolean): { floor: string; x: number; y: number; w: number; h: number } {
+  if (!isObject(v)) bad(`${what} must be an area like { x: 12, y: 5, w: 2, h: 8 }, not ${shown(v)}.`);
+  onlyKeys(v, withFloor ? ['floor', 'x', 'y', 'w', 'h'] : ['x', 'y', 'w', 'h'], what);
+  const floor = triggerFloor(v.floor, `${what}.floor`);
+  const { x, y } = triggerCell(v, what);
+  const w = int(v.w, `${what}.w`);
+  const h = int(v.h, `${what}.h`);
+  if (w < 1 || h < 1 || w > 256 || h > 256) bad(`${what}.w and ${what}.h must be from 1 to 256 cells, not ${w} × ${h}.`);
+  return { floor, x, y, w, h };
+}
+
+/** A trigger's door cell { x, y } (and floor). */
+function triggerDoor(v: unknown, what: string, withFloor: boolean): { floor: string; x: number; y: number } {
+  if (!isObject(v)) bad(`${what} must be a door cell like { x: 13, y: 6 }, not ${shown(v)}.`);
+  onlyKeys(v, withFloor ? ['floor', 'x', 'y'] : ['x', 'y'], what);
+  return { floor: triggerFloor(v.floor, `${what}.floor`), ...triggerCell(v, what) };
+}
+
+/** Seconds after the map starts, as the game keeps them (0 to an hour). */
+const triggerSeconds = (v: unknown, what: string) => num(v, what, [0, 3600]);
+
+/** A flag a trigger waits for. */
+function triggerFlag(v: unknown, what: string): string {
+  const f = typeof v === 'string' ? flagName(v) : '';
+  if (!f) bad(`${what} must be a flag name, e.g. "door_opened", not ${shown(v)}.`);
+  return f;
+}
+
+/** A full trigger { kind, … }: the kind and the one thing it needs (area, thing, door, seconds or flag), all given; a missing floor is filled in. */
 function checkTrigger(t: GameEvent['trigger']): GameEvent['trigger'] {
-  oneOfOr(t.kind, TRIGGER_KINDS, 'story.addEvent: trigger.kind');
-  if (t.kind === 'enter') {
-    if (!isObject(t.area)) bad("story.addEvent: an 'enter' trigger needs area: { x, y, w, h } (and floor, the floor id).");
-    return { ...t, area: { ...t.area, floor: t.area.floor ?? currentFloorId() } };
-  }
-  if (t.kind === 'door') {
-    if (!isObject(t.door)) bad("story.addEvent: a 'door' trigger needs door: { x, y } (and floor, the floor id).");
-    return { ...t, door: { ...t.door, floor: t.door.floor ?? currentFloorId() } };
-  }
-  return t;
+  const what = 'story.addEvent: trigger';
+  oneOfOr(t.kind, TRIGGER_KINDS, `${what}.kind`);
+  const need = TRIGGERS.find((x) => x.id === t.kind)?.needs;
+  onlyKeys(t as unknown as Record<string, unknown>, need ? ['kind', need] : ['kind'], `${what} (kind '${t.kind}')`);
+  if (need === 'area') return { kind: t.kind, area: triggerArea(t.area, `${what}.area`, true) };
+  if (need === 'door') return { kind: t.kind, door: triggerDoor(t.door, `${what}.door`, true) };
+  if (need === 'seconds') return { kind: t.kind, seconds: triggerSeconds(t.seconds, `${what}.seconds`) };
+  if (need === 'flag') return { kind: t.kind, flag: triggerFlag(t.flag, `${what}.flag`) };
+  if (need === 'thing' && t.thing != null && (typeof t.thing !== 'string' || !t.thing))
+    bad(`${what}.thing must be an object id (sfm.things()), or left out for any, not ${shown(t.thing)}.`);
+  return { ...t };
 }
 
 /** The parts of the game settings, and what their keys are called in messages. */
@@ -1872,6 +2412,9 @@ function checkSettings(patch: Record<string, unknown>, base: GameSettings): void
     if (!(SETTINGS_KEYS as readonly string[]).includes(k))
       bad(`setGameSettings: "${k}" is not a game setting you can change here.${didYouMean(k, SETTINGS_KEYS)} Use: ${SETTINGS_KEYS.join(', ')}.`);
   const walk = (path: string, have: unknown, v: unknown): void => {
+    // A library creature's numbers can be changed before any is placed: they start from its pack's.
+    if (path === 'enemies' && isObject(have) && isObject(v))
+      have = { ...Object.fromEntries(Object.keys(v).flatMap((k) => (getCreature(k) ? [[k, enemyDefaults(k)]] : []))), ...have };
     if (v === undefined || have === undefined || have === null) return;
     if (isObject(have)) {
       if (!isObject(v)) bad(`setGameSettings: ${path} must be an object (see gameSettings().${path}), not ${shown(v)}.`);
@@ -1927,6 +2470,71 @@ function checkHands(patch: Partial<HandSettings>): void {
     bad(`"${patch.sleeve}" is not a sleeve. Use one of: ${SLEEVES.map((s) => s.id).join(', ')}, or a colour like "#334455".`);
 }
 
+/** The value at a path of keys (array places too), or undefined. */
+const valueAt = (v: unknown, path: readonly string[]): unknown =>
+  path.reduce<unknown>((o, k) => (typeof o === 'object' && o !== null ? (o as Record<string, unknown>)[k] : undefined), v);
+
+/** A path as it is written in code: actions[0].text. */
+const pathName = (path: readonly string[]) => path.reduce((s, k) => (/^\d+$/.test(k) ? `${s}[${k}]` : s ? `${s}.${k}` : k), '');
+
+/**
+ * What a call is about to store, as the game keeps it when it loads the project again (`normalize`,
+ * the loader's own repair): a call never stores what would change on the next load. Every value the
+ * caller gave (`given`) is compared with what is kept: a number out of range throws naming the range
+ * (what the loader makes of a huge and a tiny number), a text that would be cut throws with its
+ * limit, a list that would be cut throws with its length, anything else replaced throws saying what
+ * the game keeps. Rounding (and a colour's capitals) is fine. Returns the kept value, to be stored.
+ */
+function checkKept(call: string, given: unknown, next: unknown, normalize: (v: unknown) => unknown): unknown {
+  const kept = normalize(next);
+  const range = (path: string[]) =>
+    [-1e12, 1e12].map((n) => {
+      const probe = structuredClone(next);
+      const parent = valueAt(probe, path.slice(0, -1));
+      if (typeof parent === 'object' && parent !== null) (parent as Record<string, unknown>)[path.at(-1)!] = n;
+      return valueAt(normalize(probe), path);
+    });
+  const walk = (v: unknown, path: string[]): void => {
+    const got = valueAt(kept, path);
+    const where = `${call}: ${pathName(path)}`;
+    if (Array.isArray(v)) {
+      if (Array.isArray(got) && got.length < v.length) bad(`${where} has ${v.length} entries; the game keeps only ${got.length}.`);
+      v.forEach((x, i) => walk(x, [...path, String(i)]));
+    } else if (isObject(v)) for (const [k, x] of Object.entries(v)) walk(x, [...path, k]);
+    else if (typeof v === 'number' && typeof got === 'number' && got !== v) {
+      const [lo, hi] = range(path);
+      const isRange = typeof lo === 'number' && typeof hi === 'number' && lo < hi;
+      if (isRange && (v < lo || v > hi)) bad(`${where} must be from ${lo} to ${hi}, not ${v}.`);
+      // Not a range (a fixed value, or one the game puts back to its own): anything but rounding is refused.
+      if (!isRange || Math.abs(got - v) > 0.5) bad(`${where} cannot be ${v}: the game keeps ${got} there.`);
+    } else if (typeof v === 'string' && (typeof got === 'string' || got === null) && got !== v && got?.toLowerCase() !== v.toLowerCase()) {
+      if (got && v.startsWith(got)) bad(`${where} is ${v.length} letters long; the game keeps up to ${got.length}.`);
+      bad(`${where} cannot be ${shown(v)}: the game keeps ${got === null ? 'none' : shown(got)} there.`);
+    } else if (typeof v === 'boolean' && typeof got === 'boolean' && got !== v) bad(`${where} cannot be ${v}: the game keeps ${got} there.`);
+  };
+  walk(given, []);
+  return kept;
+}
+
+/** The project's pictures and sounds, checked as the loader checks them (normalize.ts). */
+function assetCheck(): AssetCheck {
+  const kinds = new Map(needProject().assets.map((a) => [a.id, a.kind]));
+  return (v, want) => {
+    const k = typeof v === 'string' ? kinds.get(v) : undefined;
+    const ok = want === 'picture' ? k === 'texture' || k === 'sprite' || k === 'sky' : k === 'sound' || k === 'music';
+    return ok ? (v as string) : null;
+  };
+}
+
+/** How many of each a map's story keeps when it is loaded (normalizeLevelStory). */
+const STORY_LIMITS = { events: 500, cutscenes: 200 } as const;
+
+/** A new event or cutscene as the loader keeps it (or throw saying what it would change), and room for it on the map. */
+function keptStory<T extends GameEvent | Cutscene>(call: string, list: 'events' | 'cutscenes', item: T): T {
+  if (needLevel().story[list].length >= STORY_LIMITS[list]) bad(`${call}: this map already has ${STORY_LIMITS[list]} ${list}, as many as the game keeps.`);
+  return checkKept(call, item, item, (v) => normalizeLevelStory({ [list]: [v] }, assetCheck())[list][0]) as T;
+}
+
 type TriggerSpec =
   | 'start'
   | 'finish'
@@ -1941,31 +2549,24 @@ type TriggerSpec =
   | { time: number }
   | { flag: string };
 
+const SHORT_TRIGGERS = ['enter', 'use', 'pickup', 'kill', 'read', 'artifact', 'door', 'time', 'flag'] as const;
+
+/** A short-form trigger ('start', { enter: { x, y, w, h } }, { time: 5 }…) as a full one; every part must be given. */
 function triggerOf(on: TriggerSpec): GameEvent['trigger'] {
-  const floor = currentFloorId();
   if (on === 'start' || on === 'finish' || on === 'all_killed') return { kind: on };
-  if (typeof on !== 'object' || on === null)
-    bad(`${shown(on)} is not a trigger. Use 'start', 'finish', 'all_killed' or an object such as { enter: { x, y, w, h } }.`);
-  if ('enter' in on)
-    return {
-      kind: 'enter',
-      area: { floor, x: Math.floor(on.enter.x), y: Math.floor(on.enter.y), w: Math.max(1, Math.round(on.enter.w)), h: Math.max(1, Math.round(on.enter.h)) },
-    };
-  if ('use' in on) return { kind: 'use', thing: on.use };
-  if ('pickup' in on) return { kind: 'pickup', thing: on.pickup };
-  if ('kill' in on) return { kind: 'kill', thing: on.kill };
-  if ('read' in on) return { kind: 'read', thing: on.read };
-  if ('artifact' in on) return { kind: 'artifact', thing: on.artifact };
-  if ('door' in on) return { kind: 'door', door: { floor, x: Math.floor(on.door.x), y: Math.floor(on.door.y) } };
-  if ('time' in on) return { kind: 'time', seconds: Math.max(0, on.time) };
-  if ('flag' in on) {
-    const f = flagName(on.flag);
-    if (!f) bad('A flag trigger needs a flag name, e.g. { flag: "door_opened" }.');
-    return { kind: 'flag', flag: f };
-  }
-  bad(
-    `Unknown trigger ${JSON.stringify(on)}. Use 'start', 'finish', 'all_killed', { enter }, { use }, { pickup }, { kill }, { read }, { artifact }, { door }, { time } or { flag }.`,
-  );
+  const kinds = `'start', 'finish', 'all_killed', ${SHORT_TRIGGERS.map((k) => `{ ${k} }`).join(', ')}`;
+  if (!isObject(on)) bad(`${shown(on)} is not a trigger. Use ${kinds}.`);
+  const keys = Object.keys(on);
+  const kind = keys[0] as (typeof SHORT_TRIGGERS)[number];
+  if (keys.length !== 1 || !SHORT_TRIGGERS.includes(kind)) bad(`${shown(on)} is not a trigger: give one of ${kinds}.`);
+  const v = (on as Record<string, unknown>)[kind];
+  const what = `The trigger's ${kind}`;
+  if (kind === 'enter') return { kind, area: triggerArea(v, what, false) };
+  if (kind === 'door') return { kind, door: triggerDoor(v, what, false) };
+  if (kind === 'time') return { kind, seconds: triggerSeconds(v, `${what} (seconds after the map starts)`) };
+  if (kind === 'flag') return { kind, flag: triggerFlag(v, what) };
+  if (typeof v !== 'string' || !v) bad(`${what} must be an object id (sfm.things()), not ${shown(v)}.`);
+  return { kind, thing: v };
 }
 
 function needDialogue(id: string): Dialogue {
@@ -2011,8 +2612,13 @@ function needGame() {
 /** What each call running now has heard (an async call counts until it settles). */
 const listening = new Set<string[]>();
 let unhush: (() => void) | null = null;
+/** Changes the editor refused while calls ran, because the owner was drawing with the mouse (a stroke). */
+let refusedWhileDrawing = 0;
 
-/** Keep the editor's hints out of sight while `heard` listens; returns the way to stop. */
+/**
+ * Keep the editor's hints out of sight while `heard` listens, and count changes refused because
+ * the owner is in the middle of a mouse stroke; returns the way to stop.
+ */
 function hush(heard: string[]): () => void {
   listening.add(heard);
   if (!unhush) {
@@ -2022,9 +2628,17 @@ function hush(heard: string[]): () => void {
       if (toast) for (const h of listening) h.push(message);
       prev.call(store, level, message, false, area);
     };
+    const ownEdit = Object.prototype.hasOwnProperty.call(store, 'edit');
+    const prevEdit = store.edit;
+    store.edit = (...a: Parameters<typeof store.edit>) => {
+      if (store.inStroke) refusedWhileDrawing++;
+      return prevEdit.apply(store, a);
+    };
     unhush = () => {
       if (own) store.log = prev;
       else delete (store as unknown as { log?: unknown }).log;
+      if (ownEdit) store.edit = prevEdit;
+      else delete (store as unknown as { edit?: unknown }).edit;
     };
   }
   return () => {
@@ -2041,7 +2655,7 @@ function hush(heard: string[]): () => void {
  * toast goes only to the activity log, and is remembered (it may explain a failure). An async
  * call stays quiet until it settles.
  */
-function quietly<T>(heard: string[], fn: () => T): T {
+function quietly<T>(heard: string[], fn: () => T, untilSettled = true): T {
   const done = hush(heard);
   let out: T;
   try {
@@ -2050,7 +2664,7 @@ function quietly<T>(heard: string[], fn: () => T): T {
     done();
     throw e;
   }
-  if (out instanceof Promise) return out.finally(done) as T;
+  if (untilSettled && out instanceof Promise) return out.finally(done) as T;
   done();
   return out;
 }
@@ -2075,28 +2689,133 @@ function noted(name: string, e: unknown): unknown {
   return e;
 }
 
+/**
+ * The owner is drawing on the map with the mouse (a stroke), and the editor takes no other change
+ * until the button is let go: the call changed nothing. It answers as it does when it cannot work
+ * here (false, null or the reason), or throws when it has no such answer.
+ */
+function whileDrawing(name: string): unknown {
+  const e = {
+    code: 'busy',
+    message: `The owner is drawing on the map with the mouse right now, so sfm.${name} changed nothing.`,
+    hint: 'Call it again once the mouse button is let go.',
+  };
+  setError(e);
+  const fails = HELP[name]?.fails;
+  if (fails === 'false') return false;
+  if (fails === 'null') return null;
+  if (fails === 'string') return e.message;
+  throw new Error(`${e.message} ${e.hint}`);
+}
+
+/** Game time one call may run: it runs at once, so ten minutes is already a long wait for the page. */
+const MAX_GAME_SECONDS = 600;
+const gameSeconds = (v: unknown, call: string) => num(v, `${call}: seconds`, [0, MAX_GAME_SECONDS]);
+
+/**
+ * Start the playtest (store.startPlay). When the map is not ready the owner is shown why; a call
+ * gets the same reasons in lastError() instead, and no notice is left open in front of the owner.
+ */
+function startPlaying(target: PlayTarget, fromTitle: boolean): boolean {
+  const before = store.getState().dialog;
+  if (store.startPlay(target, fromTitle)) return true;
+  const d = store.getState().dialog;
+  if (d && d !== before && d.kind === 'notice') {
+    store.closeDialog();
+    return fail('not_ready', `${d.title}: ${[d.message, ...(d.items ?? [])].join(' ')}`, 'Fix that (sfm.problems() lists it), then start again.');
+  }
+  return fail('cannot_play', 'The game cannot start now.', 'Is a game already running? sfm.play.stop() ends it.');
+}
+
+/** Resolves once the owner lets go of the mouse (at once when they are not drawing). */
+function strokeOver(): Promise<void> {
+  return new Promise((done) => {
+    const check = () => (store.inStroke ? setTimeout(check, 30) : done());
+    check();
+  });
+}
+
+/** Calls that only read: they work while the owner draws with the mouse. Every other call that is not the game's answers 'busy' then. */
+const READS_ONLY = new Set([
+  'help',
+  'lastError',
+  'changes',
+  'history',
+  'isDirty',
+  'listProjects',
+  'backupFile',
+  'getProject',
+  'templates',
+  'getLevel',
+  'floors',
+  'weatherKinds',
+  'effects',
+  'problems',
+  'roomPresets',
+  'getCell',
+  'textures',
+  'getWater',
+  'copyArea',
+  'things',
+  'thingTypes',
+  'creatures',
+  'props',
+  'gameSettings',
+  'powerUps',
+  'hazards',
+  'hud',
+  'hudStyles',
+  'handLooks',
+  'art',
+  'sounds',
+  'musicLibrary',
+  'musicStyles',
+  'speakers',
+  'dialogues',
+  'story.objectives',
+  'getView',
+]);
+
 /** Calls that only tell about earlier calls: they keep lastError() as it is. */
 const KEEPS_ERROR = new Set(['lastError', 'help', 'changes']);
 
 function guarded(name: string, fn: (...args: unknown[]) => unknown) {
   if (KEEPS_ERROR.has(name)) return fn;
+  // A batch's own calls answer for themselves; the game and its screens never change the project.
+  const edits = name !== 'batch' && !name.startsWith('play.') && !name.startsWith('shell.');
+  const waits = HELP[name]?.returns.startsWith('Promise') ?? false;
+  const changes = name === 'batch' || (edits && !READS_ONLY.has(name));
   const call = (...args: unknown[]) => {
     clearError();
+    // The owner is drawing with the mouse: a call that would change the project, map, floor,
+    // selection or view does nothing and says so (one guard for them all; only reading goes on).
+    if (changes && store.inStroke) return waits ? Promise.resolve().then(() => whileDrawing(name)) : whileDrawing(name);
     const heard: string[] = [];
+    const refused = refusedWhileDrawing;
+    const busy = () => edits && refusedWhileDrawing > refused;
+    let out: unknown;
     try {
       checkArgs(name, args);
-      const out = quietly(heard, () => fn(...args));
-      if (out instanceof Promise)
-        return out.then(
-          (v) => settle(name, v, heard),
-          (e) => {
-            throw noted(name, e);
-          },
-        );
-      return settle(name, out, heard);
+      // A call is the script's (its changes are the script's, not the owner's) only while its own code
+      // runs: the owner may work while an async call waits (save, addArt…), and an edit made then is
+      // the owner's. (What a call changes after it waited stays the script's: see store.caller.)
+      // Hints stay quiet until a call settles, but sfm.batch's calls inside it count for themselves:
+      // an AI batch left waiting must not keep the owner's hints hidden.
+      const whole = name !== 'batch';
+      out = store.asScript(() => quietly(heard, () => fn(...args), whole), false);
     } catch (e) {
+      if (busy()) return whileDrawing(name);
       throw noted(name, e);
     }
+    if (out instanceof Promise)
+      return out.then(
+        (v) => (busy() ? whileDrawing(name) : settle(name, v, heard)),
+        (e) => {
+          if (busy()) return whileDrawing(name);
+          throw noted(name, e);
+        },
+      );
+    return busy() ? whileDrawing(name) : settle(name, out, heard);
   };
   Object.defineProperty(call, 'name', { value: name.split('.').pop() });
   return call;
@@ -2112,35 +2831,71 @@ function guardAll<T extends object>(obj: T, prefix = ''): T {
   return out as T;
 }
 
+const AsyncFunction = (async () => {}).constructor;
+const isThenable = (v: unknown): v is PromiseLike<unknown> =>
+  (typeof v === 'object' || typeof v === 'function') && v !== null && typeof (v as { then?: unknown }).then === 'function';
+
 /**
  * Run fn; every change it makes becomes ONE undo step called `label`. If fn throws (or its
  * promise rejects), what it changed is undone and the error passed on. Returns what fn returns.
+ *
+ * An async fn runs on while it waits, and the owner may work meanwhile: their changes are kept
+ * apart (they stay if the batch fails). Only one async batch runs at a time: another one started
+ * meanwhile is refused, unless it is started with the sfm fn is given (`given`), or while fn's
+ * code runs: then it is a batch inside this one. One that does not wait, started meanwhile by
+ * other code, is a step of its own, kept apart like the owner's work.
  */
-function batch<R>(label: string, fn: (sfm: Automation) => R): R {
-  if (!label.trim()) bad('sfm.batch needs a label for the undo step, e.g. sfm.batch("AI: build the hospital", () => { … }).');
-  store.beginBatch(label.trim());
+function batch<R>(label: string, fn: (sfm: Automation) => R, given = false): R {
+  const name = label.trim();
+  if (!name) bad('sfm.batch needs a label for the undo step, e.g. sfm.batch("AI: build the hospital", () => { … }).');
+  const running = store.asyncBatch;
+  // Another batch is waiting: one more that waits too is refused (one that does not wait is a batch inside it).
+  const refusable = running !== null && !given && !store.inBatchCode;
+  const refusal = (started: boolean) =>
+    new SfmInputError(
+      `sfm.batch("${name}"): another batch, "${running}", is still running. Two at once would undo each other's changes.` +
+        (started ? ' Its function had started: what it did before it first waited was taken back, but what it does after that cannot be stopped.' : ''),
+      "Wait for it to finish first (await it). To start a batch inside it, use the sfm its function is given: sfm.batch('…', async (s) => { await s.batch('…', …) }).",
+    );
+  if (refusable && fn instanceof AsyncFunction) return Promise.reject(refusal(false)) as R;
+  if (refusable) return batchApart(name, fn, refusal);
+  const h = store.beginBatch(name);
   const end = (ok: boolean, err?: unknown) => {
-    const before = store.endBatch(ok);
-    if (store.inBatch) return; // a batch inside a batch: the outer one keeps the record
-    const rec = ok && before ? describeChanges(label.trim(), before, store.getState().project) : describeChanges(label.trim(), null, null);
-    if (!ok) Object.assign(rec, { ok: false, error: err instanceof Error ? err.message : String(err) });
+    const before = store.endBatch(ok, h);
+    const root = h.root;
+    if (!ok) root.error ??= err instanceof Error ? err.message : String(err);
+    // The outermost batch keeps the record, once it and every batch inside it have ended.
+    if (root.open.length || root.recorded || !root.finished) return;
+    root.recorded = true;
+    const fine = root.closed ? !root.error : !!root.ok;
+    const rec = fine && before ? describeChanges(root.label, before, store.getState().project) : describeChanges(root.label, null, null);
+    if (!fine) Object.assign(rec, { ok: false, error: root.error ?? 'It did not finish.' });
     else if (before) {
       // Say in the Activity list what the script changed, with a Show button; one note on screen too.
       const { text, area } = plainChanges(rec);
-      store.announce('info', `${label.trim()}: ${text}. Ctrl+Z undoes all of it.`, area ?? undefined);
+      store.announce('info', `${root.label}: ${text}. Ctrl+Z undoes all of it.`, area ?? undefined);
     }
+    if (root.closed && !fine)
+      store.announce('warning', `"${root.label}" stopped with an error after it was ended early. What it changed is kept: Ctrl+Z undoes it.`);
     batches.push(rec);
     if (batches.length > 10) batches.shift();
   };
   let out: R;
   try {
-    out = fn(automation);
+    out = store.runBatch(h, () => fn(insideBatch));
   } catch (e) {
     end(false, e);
     throw e;
   }
-  if (out instanceof Promise)
-    return out.then(
+  if (isThenable(out)) {
+    if (refusable) {
+      // A function that returns a promise without being async (.then, or code a tool made): known only now.
+      store.endBatch(false, h);
+      Promise.resolve(out).then(undefined, () => {});
+      return Promise.reject(refusal(true)) as R;
+    }
+    store.markBatchAsync(h);
+    return Promise.resolve(out).then(
       (v) => {
         end(true);
         return v;
@@ -2150,8 +2905,39 @@ function batch<R>(label: string, fn: (sfm: Automation) => R): R {
         throw e;
       },
     ) as R;
+  }
   end(true);
   return out;
+}
+
+/**
+ * A batch that does not wait, started by other code while another batch waits (a second request):
+ * one undo step of its own, kept if the waiting batch fails, with its own record in sfm.changes().
+ * One that returns a promise is refused (two waiting batches would undo each other's changes).
+ */
+function batchApart<R>(name: string, fn: (sfm: Automation) => R, refusal: (started: boolean) => Error): R {
+  const record = (rec: ReturnType<typeof describeChanges>) => {
+    batches.push(rec);
+    if (batches.length > 10) batches.shift();
+  };
+  let ran: { out: R; before: Project | null; refused: boolean };
+  try {
+    ran = store.runApart(name, () => fn(automation), isThenable);
+  } catch (e) {
+    record(Object.assign(describeChanges(name, null, null), { ok: false, error: e instanceof Error ? e.message : String(e) }));
+    throw e;
+  }
+  if (ran.refused) {
+    Promise.resolve(ran.out).then(undefined, () => {});
+    return Promise.reject(refusal(true)) as R;
+  }
+  const rec = ran.before ? describeChanges(name, ran.before, store.getState().project) : describeChanges(name, null, null);
+  if (ran.before) {
+    const { text, area } = plainChanges(rec);
+    store.announce('info', `${name}: ${text}. Ctrl+Z undoes all of it.`, area ?? undefined);
+  }
+  record(rec);
+  return ran.out;
 }
 
 type Api = typeof api;
@@ -2162,6 +2948,12 @@ export interface Automation extends Api {
 }
 
 export const automation: Automation = guardAll({ ...api, batch });
+
+/** The sfm a batch's function is given: a batch started with it belongs inside that batch, even after an await. */
+const insideBatch: Automation = {
+  ...automation,
+  batch: guarded('batch', (...a: unknown[]) => batch(a[0] as string, a[1] as (sfm: Automation) => unknown, true)) as Automation['batch'],
+};
 
 declare global {
   interface Window {

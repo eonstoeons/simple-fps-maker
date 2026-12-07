@@ -121,7 +121,12 @@ function TextureGridPopover({
     const down = (e: PointerEvent) => {
       if (!ref.current?.contains(e.target as Node) && !anchor.contains(e.target as Node)) onClose();
     };
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      // Esc closes just the pop-up: the map selection stays.
+      e.stopPropagation();
+      onClose();
+    };
     window.addEventListener('pointerdown', down, true);
     window.addEventListener('keydown', key, true);
     return () => {

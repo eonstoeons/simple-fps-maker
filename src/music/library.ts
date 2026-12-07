@@ -181,4 +181,28 @@ export const MUSIC_LIBRARY: readonly LibraryTrack[] = [
   t('quiet-menu', 'Quiet Menu', 'A calm pause or options screen.', ['menu', 'pause'], 'menu', 'calm', 0.2, 100),
   t('dark-menu', 'Dark Menu', 'A mysterious title screen for a darker game.', ['menu', 'title'], 'menu', 'mysterious', 0.3, 101),
   t('end-credits', 'End Credits', 'A triumphant theme to roll the credits.', ['credits', 'victory'], 'menu', 'triumphant', 0.6, 102),
+
+  // Wild country and prehistoric adventure.
+  t(
+    'wild-country',
+    'Wild Country',
+    'Wildlife and open land: a gentle flute over a harp and hand drums.',
+    ['wildlife', 'jungle', 'nature', 'explore'],
+    'fantasy',
+    'calm',
+    0.35,
+    1859,
+    { scale: 'pentatonic-major', instruments: { melody: 'flute', arp: 'harp' } },
+  ),
+  t(
+    'first-hunters',
+    'First Hunters',
+    'Prehistoric adventure: pounding hand drums and a bold horn tune across a wide valley.',
+    ['prehistoric', 'dinosaur', 'adventure', 'combat'],
+    'fantasy',
+    'driving',
+    0.7,
+    65000,
+    { key: 'E', scale: 'pentatonic-minor', instruments: { lead: 'brass', drums: 'kit-folk' } },
+  ),
 ];

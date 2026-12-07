@@ -1,0 +1,589 @@
+{
+ "pack": "props-military",
+ "props": {
+  "bunk_bed": {
+   "name": "Bunk bed",
+   "group": "Military",
+   "tags": [
+    "bunk",
+    "bed",
+    "barracks",
+    "dormitory",
+    "steel",
+    "cot"
+   ],
+   "packs": [
+    "military",
+    "horror",
+    "survival"
+   ],
+   "file": "bunk_bed.png",
+   "views": 5,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "stretcher_field": {
+   "name": "Field stretcher",
+   "group": "Military",
+   "tags": [
+    "stretcher",
+    "litter",
+    "field",
+    "medic",
+    "army",
+    "canvas"
+   ],
+   "packs": [
+    "military",
+    "survival",
+    "horror"
+   ],
+   "file": "stretcher_field.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "jersey_barrier": {
+   "name": "Concrete barrier",
+   "group": "Military",
+   "tags": [
+    "barrier",
+    "concrete",
+    "jersey",
+    "road",
+    "block",
+    "wall",
+    "checkpoint"
+   ],
+   "packs": [
+    "military",
+    "urban",
+    "survival"
+   ],
+   "file": "jersey_barrier.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "roadblock": {
+   "name": "Striped roadblock",
+   "group": "Military",
+   "tags": [
+    "roadblock",
+    "barrier",
+    "striped",
+    "sawhorse",
+    "checkpoint",
+    "warning",
+    "lamp"
+   ],
+   "packs": [
+    "military",
+    "urban",
+    "survival"
+   ],
+   "file": "roadblock.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#ff9a20",
+    "radius": 2,
+    "flicker": true
+   },
+   "notes": ""
+  },
+  "weapon_case": {
+   "name": "Weapon case",
+   "group": "Military",
+   "tags": [
+    "weapon",
+    "case",
+    "rifle",
+    "hard",
+    "case",
+    "open",
+    "foam",
+    "gun",
+    "storage"
+   ],
+   "packs": [
+    "military",
+    "urban",
+    "scifi",
+    "survival"
+   ],
+   "file": "weapon_case.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "supply_crates": {
+   "name": "Military supply crates",
+   "group": "Military",
+   "tags": [
+    "supply",
+    "crates",
+    "boxes",
+    "military",
+    "olive",
+    "stencil",
+    "stack"
+   ],
+   "packs": [
+    "military",
+    "survival",
+    "scifi"
+   ],
+   "file": "supply_crates.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "tent_military": {
+   "name": "Military tent",
+   "group": "Military",
+   "tags": [
+    "tent",
+    "military",
+    "camp",
+    "canvas",
+    "ridge",
+    "shelter",
+    "bivouac"
+   ],
+   "packs": [
+    "military",
+    "survival"
+   ],
+   "file": "tent_military.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 2.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "field_kit": {
+   "name": "Field kit",
+   "group": "Military",
+   "tags": [
+    "backpack",
+    "helmet",
+    "canteen",
+    "bedroll",
+    "gear",
+    "field",
+    "equipment",
+    "kit",
+    "soldier"
+   ],
+   "packs": [
+    "military",
+    "survival"
+   ],
+   "file": "field_kit.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "radar_dish": {
+   "name": "Radar dish",
+   "group": "Military",
+   "tags": [
+    "radar",
+    "dish",
+    "antenna",
+    "satellite",
+    "tracking",
+    "mount",
+    "base"
+   ],
+   "packs": [
+    "military",
+    "scifi",
+    "survival"
+   ],
+   "file": "radar_dish.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "comms_station": {
+   "name": "Field radio station",
+   "group": "Military",
+   "tags": [
+    "radio",
+    "station",
+    "communications",
+    "field",
+    "table",
+    "antenna",
+    "handset",
+    "signals"
+   ],
+   "packs": [
+    "military",
+    "survival",
+    "scifi"
+   ],
+   "file": "comms_station.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#ffcf6a",
+    "radius": 1,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "tactical_table": {
+   "name": "Tactical map table",
+   "group": "Military",
+   "tags": [
+    "map",
+    "table",
+    "tactical",
+    "briefing",
+    "planning",
+    "military",
+    "markers",
+    "lamp"
+   ],
+   "packs": [
+    "military",
+    "survival",
+    "scifi"
+   ],
+   "file": "tactical_table.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "command_console": {
+   "name": "Command console",
+   "group": "Military",
+   "tags": [
+    "console",
+    "command",
+    "control",
+    "screens",
+    "military",
+    "operator",
+    "desk",
+    "monitor"
+   ],
+   "packs": [
+    "military",
+    "scifi"
+   ],
+   "file": "command_console.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#7ad6a8",
+    "radius": 2,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "boom_barrier": {
+   "name": "Checkpoint boom barrier",
+   "group": "Military",
+   "tags": [
+    "boom",
+    "barrier",
+    "checkpoint",
+    "gate",
+    "arm",
+    "striped",
+    "booth"
+   ],
+   "packs": [
+    "military",
+    "urban"
+   ],
+   "file": "boom_barrier.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "camo_net": {
+   "name": "Camouflage net",
+   "group": "Military",
+   "tags": [
+    "camouflage",
+    "net",
+    "camo",
+    "cover",
+    "canopy",
+    "poles",
+    "hide"
+   ],
+   "packs": [
+    "military",
+    "survival"
+   ],
+   "file": "camo_net.png",
+   "views": 1,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 2.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "security_camera": {
+   "name": "Security camera",
+   "group": "Military",
+   "tags": [
+    "security",
+    "camera",
+    "cctv",
+    "surveillance",
+    "wall",
+    "bracket"
+   ],
+   "packs": [
+    "military",
+    "urban",
+    "scifi",
+    "horror"
+   ],
+   "file": "security_camera.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "spotting_scope": {
+   "name": "Tripod binoculars",
+   "group": "Military",
+   "tags": [
+    "binoculars",
+    "tripod",
+    "spotting",
+    "scope",
+    "observation",
+    "lookout"
+   ],
+   "packs": [
+    "military",
+    "survival"
+   ],
+   "file": "spotting_scope.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "target_dummy": {
+   "name": "Shooting target",
+   "group": "Military",
+   "tags": [
+    "target",
+    "shooting",
+    "range",
+    "practice",
+    "silhouette",
+    "training",
+    "stand"
+   ],
+   "packs": [
+    "military",
+    "urban",
+    "survival"
+   ],
+   "file": "target_dummy.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "ration_boxes": {
+   "name": "Ration boxes",
+   "group": "Military",
+   "tags": [
+    "rations",
+    "boxes",
+    "food",
+    "supplies",
+    "cardboard",
+    "stack",
+    "meals"
+   ],
+   "packs": [
+    "military",
+    "survival",
+    "urban"
+   ],
+   "file": "ration_boxes.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "map_board": {
+   "name": "Map board",
+   "group": "Military",
+   "tags": [
+    "map",
+    "board",
+    "easel",
+    "briefing",
+    "pins",
+    "plan",
+    "strategy"
+   ],
+   "packs": [
+    "military",
+    "survival",
+    "urban"
+   ],
+   "file": "map_board.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "generator_portable": {
+   "name": "Portable generator",
+   "group": "Military",
+   "tags": [
+    "generator",
+    "portable",
+    "fuel",
+    "engine",
+    "power",
+    "frame"
+   ],
+   "packs": [
+    "military",
+    "survival",
+    "urban"
+   ],
+   "file": "generator_portable.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "antenna_mast": {
+   "name": "Antenna mast",
+   "group": "Military",
+   "tags": [
+    "antenna",
+    "mast",
+    "radio",
+    "aerial",
+    "guyed",
+    "tripod",
+    "signal",
+    "array"
+   ],
+   "packs": [
+    "military",
+    "survival",
+    "scifi"
+   ],
+   "file": "antenna_mast.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "field_toilet": {
+   "name": "Portable toilet",
+   "group": "Military",
+   "tags": [
+    "portable",
+    "toilet",
+    "latrine",
+    "portaloo",
+    "field",
+    "camp",
+    "site",
+    "cabin"
+   ],
+   "packs": [
+    "military",
+    "urban",
+    "survival"
+   ],
+   "file": "field_toilet.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  }
+ }
+}

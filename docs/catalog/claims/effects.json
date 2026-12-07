@@ -1,0 +1,1304 @@
+[
+ {
+  "name": "Clear daylight",
+  "cat": "Nature, biomes and weather",
+  "sub": "Weather and atmospheric environment",
+  "covers": [
+   "sky:sunny"
+  ],
+  "notes": "Existing sky."
+ },
+ {
+  "name": "Overcast",
+  "cat": "Nature, biomes and weather",
+  "sub": "Weather and atmospheric environment",
+  "covers": [
+   "sky:cloudy"
+  ],
+  "notes": "Existing sky."
+ },
+ {
+  "name": "Sunrise",
+  "cat": "Nature, biomes and weather",
+  "sub": "Weather and atmospheric environment",
+  "covers": [
+   "sky:dusk"
+  ],
+  "notes": "The dusk sky (low warm sun) serves for sunrise too; there is no separate sunrise sky."
+ },
+ {
+  "name": "Sunset",
+  "cat": "Nature, biomes and weather",
+  "sub": "Weather and atmospheric environment",
+  "covers": [
+   "sky:dusk"
+  ],
+  "notes": "Existing sky."
+ },
+ {
+  "name": "Night",
+  "cat": "Nature, biomes and weather",
+  "sub": "Weather and atmospheric environment",
+  "covers": [
+   "sky:night"
+  ],
+  "notes": "Existing sky."
+ },
+ {
+  "name": "Moonlight",
+  "cat": "Nature, biomes and weather",
+  "sub": "Weather and atmospheric environment",
+  "covers": [
+   "sky:night"
+  ],
+  "notes": "The night sky has a moon and its pale light."
+ },
+ {
+  "name": "Rain",
+  "cat": "Nature, biomes and weather",
+  "sub": "Weather and atmospheric environment",
+  "covers": [
+   "feature:rain"
+  ],
+  "notes": "Unchanged; a Storm or Wind weather now blows it sideways."
+ },
+ {
+  "name": "Heavy rain",
+  "cat": "Nature, biomes and weather",
+  "sub": "Weather and atmospheric environment",
+  "covers": [
+   "feature:rain",
+   "ui:prop-weather"
+  ],
+  "notes": "Weather: Storm (strength 0-100) adds wind that drives the rain sideways, lightning and thunder. The number of drops is the same as plain rain."
+ },
+ {
+  "name": "Thunderstorm",
+  "cat": "Nature, biomes and weather",
+  "sub": "Weather and atmospheric environment",
+  "covers": [
+   "ui:prop-weather",
+   "feature:rain",
+   "sound:thunder",
+   "sound:thunder-distant"
+  ],
+  "notes": "Weather: Storm. Turns the rain on, lightning lights the sky softly (at most two pulses, strikes at least 5 s apart, never strobing), thunder follows after a delay."
+ },
+ {
+  "name": "Lightning",
+  "cat": "Nature, biomes and weather",
+  "sub": "Weather and atmospheric environment",
+  "covers": [
+   "ui:prop-weather",
+   "sound:thunder"
+  ],
+  "notes": "Part of Weather: Storm: a jagged bolt far off, the sky and the map under it light up for a moment."
+ },
+ {
+  "name": "Falling snow",
+  "cat": "Nature, biomes and weather",
+  "sub": "Weather and atmospheric environment",
+  "covers": [
+   "ui:prop-weather"
+  ],
+  "notes": "Weather: Snow. Flakes drift down wherever the sky is open; none under a roof."
+ },
+ {
+  "name": "Blizzard",
+  "cat": "Nature, biomes and weather",
+  "sub": "Weather and atmospheric environment",
+  "covers": [
+   "ui:prop-weather",
+   "sound:wind-gust"
+  ],
+  "notes": "Weather: Blizzard. Thick snow driven by wind, a white fog and sky outdoors, wind gusts."
+ },
+ {
+  "name": "Fog",
+  "cat": "Nature, biomes and weather",
+  "sub": "Weather and atmospheric environment",
+  "covers": [
+   "feature:fog"
+  ],
+  "notes": "Existing; weathers with fog (blizzard, sandstorm, dust, ash, mist) colour it outdoors and thin it indoors."
+ },
+ {
+  "name": "Ground fog",
+  "cat": "Nature, biomes and weather",
+  "sub": "Weather and atmospheric environment",
+  "covers": [
+   "ui:prop-weather",
+   "sprite:fx_mist",
+   "deco:emit_mist"
+  ],
+  "notes": "Weather: Mist lays low banks of mist on the open ground; the Mist decoration puts one anywhere."
+ },
+ {
+  "name": "Mist",
+  "cat": "Nature, biomes and weather",
+  "sub": "Weather and atmospheric environment",
+  "covers": [
+   "ui:prop-weather",
+   "sprite:fx_mist"
+  ],
+  "notes": "Weather: Mist (pale fog plus low drifting banks)."
+ },
+ {
+  "name": "Wind",
+  "cat": "Nature, biomes and weather",
+  "sub": "Weather and atmospheric environment",
+  "covers": [
+   "ui:prop-weather",
+   "sound:wind-gust",
+   "sprite:fx_debris"
+  ],
+  "notes": "Weather: Wind. Blows rain and specks sideways, throws leaves and bits of debris along the ground, gusts."
+ },
+ {
+  "name": "Sandstorm",
+  "cat": "Nature, biomes and weather",
+  "sub": "Weather and atmospheric environment",
+  "covers": [
+   "ui:prop-weather"
+  ],
+  "notes": "Weather: Sandstorm. Driven sand streaks, a brown fog and sky."
+ },
+ {
+  "name": "Dust storm",
+  "cat": "Nature, biomes and weather",
+  "sub": "Weather and atmospheric environment",
+  "covers": [
+   "ui:prop-weather"
+  ],
+  "notes": "Weather: Dust storm. Grey-brown dust specks and haze."
+ },
+ {
+  "name": "Ash fall",
+  "cat": "Nature, biomes and weather",
+  "sub": "Weather and atmospheric environment",
+  "covers": [
+   "ui:prop-weather"
+  ],
+  "notes": "Weather: Falling ash. Grey flakes drift down, a dim haze."
+ },
+ {
+  "name": "Volcanic smoke",
+  "cat": "Nature, biomes and weather",
+  "sub": "Weather and atmospheric environment",
+  "covers": [
+   "sprite:fx_smoke",
+   "deco:emit_smoke",
+   "ui:prop-weather"
+  ],
+  "notes": "Smoke column decoration, with Weather: Falling ash or Drifting embers for the air."
+ },
+ {
+  "name": "Heat haze",
+  "cat": "Nature, biomes and weather",
+  "sub": "Weather and atmospheric environment",
+  "covers": [
+   "ui:prop-weather"
+  ],
+  "notes": "Weather: Heat haze. A gentle shimmer band low on the screen, outdoors only, not underwater."
+ },
+ {
+  "name": "Falling leaves",
+  "cat": "Nature, biomes and weather",
+  "sub": "Weather and atmospheric environment",
+  "covers": [
+   "ui:prop-weather",
+   "sprite:fx_leaf",
+   "deco:emit_leaves"
+  ],
+  "notes": "Weather: Blowing leaves, or the Falling leaves decoration under a tree."
+ },
+ {
+  "name": "Pollen",
+  "cat": "Nature, biomes and weather",
+  "sub": "Weather and atmospheric environment",
+  "covers": [
+   "ui:prop-weather"
+  ],
+  "notes": "Weather: Pollen. Slow yellow specks."
+ },
+ {
+  "name": "Spores",
+  "cat": "Nature, biomes and weather",
+  "sub": "Weather and atmospheric environment",
+  "covers": [
+   "ui:prop-weather",
+   "deco:emit_spores"
+  ],
+  "notes": "Weather: Spores, or the Floating spores decoration."
+ },
+ {
+  "name": "Drifting embers",
+  "cat": "Nature, biomes and weather",
+  "sub": "Weather and atmospheric environment",
+  "covers": [
+   "ui:prop-weather",
+   "sprite:fx_ember",
+   "deco:emit_embers"
+  ],
+  "notes": "Weather: Drifting embers (glowing), or the Rising embers decoration."
+ },
+ {
+  "name": "Underwater bubbles",
+  "cat": "Nature, biomes and weather",
+  "sub": "Weather and atmospheric environment",
+  "covers": [
+   "feature:water_bubbles"
+  ],
+  "notes": "Existing."
+ },
+ {
+  "name": "Wind-driven vegetation",
+  "cat": "Nature, biomes and weather",
+  "sub": "Weather and atmospheric environment",
+  "blocked": "Swaying plants and trees means animating the decoration pictures, which belongs to the props/engine code (not mine). The weather already knows the wind (direction and strength) for whoever builds it."
+ },
+ {
+  "name": "Wet surfaces",
+  "cat": "Nature, biomes and weather",
+  "sub": "Weather and atmospheric environment",
+  "covers": [
+   "texture:floor_leaves_wet"
+  ],
+  "notes": "Only as a wet-looking texture; floors do not turn wet or shiny when it rains."
+ },
+ {
+  "name": "Puddles",
+  "cat": "Nature, biomes and weather",
+  "sub": "Weather and atmospheric environment",
+  "covers": [
+   "feature:water"
+  ],
+  "notes": "A shallow Water area is a puddle (splashes when walked through)."
+ },
+ {
+  "name": "Flowing water",
+  "cat": "Nature, biomes and weather",
+  "sub": "Weather and atmospheric environment",
+  "covers": [
+   "feature:water_current"
+  ],
+  "notes": "Existing."
+ },
+ {
+  "name": "Dripping cave water",
+  "cat": "Nature, biomes and weather",
+  "sub": "Weather and atmospheric environment",
+  "covers": [
+   "deco:emit_drip",
+   "sprite:fx_drip",
+   "sound:drip"
+  ],
+  "notes": "Dripping water decoration: drops fall from the ceiling, splash and tick."
+ },
+ {
+  "name": "Pistol muzzle flash",
+  "cat": "Effects",
+  "sub": "Combat effects",
+  "covers": [
+   "weapon:pistol",
+   "sprite:fx_casing"
+  ],
+  "notes": "Existing flash; a brass casing now flies out of the gun and rolls on the floor."
+ },
+ {
+  "name": "Rifle muzzle flash",
+  "cat": "Effects",
+  "sub": "Combat effects",
+  "covers": [
+   "weapon:rifle",
+   "sprite:fx_casing"
+  ],
+  "notes": "Existing flash; casings now fly out, and every few shots leave a tracer."
+ },
+ {
+  "name": "Shotgun muzzle flash",
+  "cat": "Effects",
+  "sub": "Combat effects",
+  "covers": [
+   "weapon:shotgun",
+   "sprite:fx_shell"
+  ],
+  "notes": "Existing flash; a red shell is thrown out."
+ },
+ {
+  "name": "Heavy-weapon muzzle flash",
+  "cat": "Effects",
+  "sub": "Combat effects",
+  "covers": [
+   "weapon:minigun",
+   "sprite:fx_casing"
+  ],
+  "notes": "Existing flash; a stream of casings and tracers."
+ },
+ {
+  "name": "Energy discharge",
+  "cat": "Effects",
+  "sub": "Combat effects",
+  "covers": [
+   "sprite:fx_arc",
+   "sprite:fx_zap"
+  ],
+  "notes": "Electric arcs and the plasma zap."
+ },
+ {
+  "name": "Rocket trail",
+  "cat": "Effects",
+  "sub": "Combat effects",
+  "covers": [
+   "sprite:fx_trail"
+  ],
+  "notes": "Rockets now leave a smoke and flame trail."
+ },
+ {
+  "name": "Grenade explosion",
+  "cat": "Effects",
+  "sub": "Combat effects",
+  "covers": [
+   "sprite:fx_boom",
+   "sprite:fx_blast",
+   "sprite:fx_debris"
+  ],
+  "notes": "Big blasts draw a large fireball, throw debris and light the room."
+ },
+ {
+  "name": "Rocket explosion",
+  "cat": "Effects",
+  "sub": "Combat effects",
+  "covers": [
+   "sprite:fx_boom",
+   "sprite:fx_blast"
+  ],
+  "notes": "As grenade."
+ },
+ {
+  "name": "Plasma impact",
+  "cat": "Effects",
+  "sub": "Combat effects",
+  "covers": [
+   "sprite:fx_zap"
+  ],
+  "notes": "Existing."
+ },
+ {
+  "name": "Laser impact",
+  "cat": "Effects",
+  "sub": "Combat effects",
+  "covers": [
+   "sprite:fx_zap"
+  ],
+  "notes": "There is no laser weapon; the energy zap is the impact any beam weapon would use."
+ },
+ {
+  "name": "Bullet impact",
+  "cat": "Effects",
+  "sub": "Combat effects",
+  "covers": [
+   "sprite:fx_puff",
+   "sprite:fx_dust",
+   "sprite:fx_sparks"
+  ],
+  "notes": "Shots now hit by surface: sparks on metal, dust on stone, chips on wood, dirt on earth, shards on glass, powder on snow, frost on ice, ripples on water."
+ },
+ {
+  "name": "Concrete impact",
+  "cat": "Effects",
+  "sub": "Combat effects",
+  "covers": [
+   "sprite:fx_dust"
+  ],
+  "notes": "Stone and concrete walls and floors."
+ },
+ {
+  "name": "Metal impact",
+  "cat": "Effects",
+  "sub": "Combat effects",
+  "covers": [
+   "sprite:fx_sparks",
+   "sound:bullet-ricochet"
+  ],
+  "notes": "Sparks; sometimes a ricochet whine."
+ },
+ {
+  "name": "Wood impact",
+  "cat": "Effects",
+  "sub": "Combat effects",
+  "covers": [
+   "sprite:fx_splinter"
+  ],
+  "notes": "Wood walls and floors now throw splinters."
+ },
+ {
+  "name": "Glass impact",
+  "cat": "Effects",
+  "sub": "Combat effects",
+  "covers": [
+   "sprite:fx_glass"
+  ],
+  "notes": "Glass and window textures."
+ },
+ {
+  "name": "Blood splatter",
+  "cat": "Effects",
+  "sub": "Combat effects",
+  "covers": [
+   "sprite:fx_blood",
+   "sprite:fx_ichor"
+  ],
+  "notes": "Red blood, green ichor; black oil exists as fx_oil (textures.ts)."
+ },
+ {
+  "name": "Enemy hit flash",
+  "cat": "Effects",
+  "sub": "Combat effects",
+  "blocked": "Enemies are drawn by the creature code in game.ts/renderer.ts, which the engine agent owns; a brief tint on a hit enemy needs a per-sprite tint there. Asked for in the report."
+ },
+ {
+  "name": "Enemy death",
+  "cat": "Effects",
+  "sub": "Combat effects",
+  "covers": [
+   "feature:enemy_death"
+  ],
+  "notes": "Existing."
+ },
+ {
+  "name": "Disintegration",
+  "cat": "Effects",
+  "sub": "Combat effects",
+  "blocked": "Dissolving an enemy body needs the creature drawing code (engine agent). Pieces for it exist: fx_sparkle, fx_tele, fx_curse."
+ },
+ {
+  "name": "Electrical discharge",
+  "cat": "Effects",
+  "sub": "Combat effects",
+  "covers": [
+   "sprite:fx_arc",
+   "deco:emit_arcs",
+   "deco:emit_sparks"
+  ],
+  "notes": "Electrical arcs and broken-wire sparks decorations (with light)."
+ },
+ {
+  "name": "Fire",
+  "cat": "Effects",
+  "sub": "Combat effects",
+  "covers": [
+   "sprite:fx_flame",
+   "deco:emit_flames",
+   "deco:emit_firebarrel",
+   "deco:emit_brazier"
+  ],
+  "notes": "Fire, fire barrel and brazier decorations, with flickering light; rockets and fireballs leave fire trails."
+ },
+ {
+  "name": "Smoke",
+  "cat": "Effects",
+  "sub": "Combat effects",
+  "covers": [
+   "sprite:fx_smoke",
+   "deco:emit_smoke"
+  ],
+  "notes": "Smoke column decoration; smoke after big blasts and from fires."
+ },
+ {
+  "name": "Explosion debris",
+  "cat": "Effects",
+  "sub": "Combat effects",
+  "covers": [
+   "sprite:fx_debris"
+  ],
+  "notes": "Big blasts throw debris that bounces and rests."
+ },
+ {
+  "name": "Sparks",
+  "cat": "Effects",
+  "sub": "Combat effects",
+  "covers": [
+   "sprite:fx_sparks",
+   "sprite:fx_spark",
+   "deco:emit_sparks"
+  ]
+ },
+ {
+  "name": "Acid impact",
+  "cat": "Effects",
+  "sub": "Combat effects",
+  "covers": [
+   "sprite:fx_acid"
+  ],
+  "notes": "Shots into acid and slime."
+ },
+ {
+  "name": "Ice impact",
+  "cat": "Effects",
+  "sub": "Combat effects",
+  "covers": [
+   "sprite:fx_frost"
+  ],
+  "notes": "Shots into ice textures."
+ },
+ {
+  "name": "Magic impact",
+  "cat": "Effects",
+  "sub": "Combat effects",
+  "covers": [
+   "sprite:fx_magic"
+  ],
+  "notes": "A magic burst; spawn with play.effect or let a spell weapon use it."
+ },
+ {
+  "name": "Shield impact",
+  "cat": "Effects",
+  "sub": "Combat effects",
+  "covers": [
+   "sprite:fx_shield"
+  ],
+  "notes": "A shield ripple burst; available to scripts (play.effect). No shielded enemy uses it yet."
+ },
+ {
+  "name": "Projectile trails",
+  "cat": "Effects",
+  "sub": "Combat effects",
+  "covers": [
+   "sprite:fx_trail",
+   "sprite:fx_ember"
+  ],
+  "notes": "Rockets smoke, fireballs drop embers, plasma leaves sparks."
+ },
+ {
+  "name": "Arrow impact",
+  "cat": "Effects",
+  "sub": "Combat effects",
+  "covers": [
+   "sprite:fx_splinter"
+  ],
+  "notes": "Existing."
+ },
+ {
+  "name": "Bolt impact",
+  "cat": "Effects",
+  "sub": "Combat effects",
+  "covers": [
+   "sprite:fx_splinter"
+  ],
+  "notes": "Existing."
+ },
+ {
+  "name": "Arrow/bolt stuck-in-surface effect",
+  "cat": "Effects",
+  "sub": "Combat effects",
+  "covers": [
+   "sprite:fx_arrow_stuck",
+   "sprite:fx_quarrel_stuck"
+  ],
+  "notes": "Existing."
+ },
+ {
+  "name": "Ricochet",
+  "cat": "Effects",
+  "sub": "Combat effects",
+  "covers": [
+   "sound:bullet-ricochet",
+   "sprite:fx_sparks"
+  ],
+  "notes": "About one shot in three into metal whines off."
+ },
+ {
+  "name": "Dust",
+  "cat": "Effects",
+  "sub": "Environmental effects",
+  "covers": [
+   "deco:emit_motes",
+   "sprite:fx_dust"
+  ],
+  "notes": "Dust motes decoration (drifting specks in the light)."
+ },
+ {
+  "name": "Falling dust",
+  "cat": "Effects",
+  "sub": "Environmental effects",
+  "covers": [
+   "deco:emit_motes"
+  ],
+  "notes": "Dust motes sink and drift slowly; there is no sudden falling dust from the ceiling."
+ },
+ {
+  "name": "Thick smoke",
+  "cat": "Effects",
+  "sub": "Environmental effects",
+  "covers": [
+   "deco:emit_smoke",
+   "sprite:fx_smoke"
+  ]
+ },
+ {
+  "name": "Steam",
+  "cat": "Effects",
+  "sub": "Environmental effects",
+  "covers": [
+   "deco:emit_steam",
+   "sprite:fx_steam",
+   "sound:steam-burst"
+  ],
+  "notes": "Steam vent decoration (flat on the floor), with bursts."
+ },
+ {
+  "name": "Fog",
+  "cat": "Effects",
+  "sub": "Environmental effects",
+  "covers": [
+   "feature:fog"
+  ],
+  "notes": "Existing."
+ },
+ {
+  "name": "Ground fog",
+  "cat": "Effects",
+  "sub": "Environmental effects",
+  "covers": [
+   "deco:emit_mist",
+   "sprite:fx_mist",
+   "ui:prop-weather"
+  ],
+  "notes": "Mist decoration or Weather: Mist."
+ },
+ {
+  "name": "Toxic gas",
+  "cat": "Effects",
+  "sub": "Environmental effects",
+  "covers": [
+   "deco:emit_gas",
+   "sprite:fx_gas"
+  ],
+  "notes": "Green gas with a faint glow."
+ },
+ {
+  "name": "Chemical fumes",
+  "cat": "Effects",
+  "sub": "Environmental effects",
+  "covers": [
+   "deco:emit_gas",
+   "hazard:acid"
+  ],
+  "notes": "Toxic gas over an acid floor."
+ },
+ {
+  "name": "Rain",
+  "cat": "Effects",
+  "sub": "Environmental effects",
+  "covers": [
+   "feature:rain"
+  ],
+  "notes": "Existing."
+ },
+ {
+  "name": "Snow",
+  "cat": "Effects",
+  "sub": "Environmental effects",
+  "covers": [
+   "ui:prop-weather"
+  ],
+  "notes": "Weather: Snow or Blizzard."
+ },
+ {
+  "name": "Ash",
+  "cat": "Effects",
+  "sub": "Environmental effects",
+  "covers": [
+   "ui:prop-weather"
+  ],
+  "notes": "Weather: Falling ash."
+ },
+ {
+  "name": "Embers",
+  "cat": "Effects",
+  "sub": "Environmental effects",
+  "covers": [
+   "deco:emit_embers",
+   "sprite:fx_ember"
+  ],
+  "notes": "Rising embers decoration; Weather: Drifting embers."
+ },
+ {
+  "name": "Falling debris",
+  "cat": "Effects",
+  "sub": "Environmental effects",
+  "covers": [
+   "sprite:fx_debris"
+  ],
+  "notes": "From big blasts, and blown by Weather: Wind."
+ },
+ {
+  "name": "Dripping water",
+  "cat": "Effects",
+  "sub": "Environmental effects",
+  "covers": [
+   "deco:emit_drip",
+   "sound:drip"
+  ]
+ },
+ {
+  "name": "Splashes",
+  "cat": "Effects",
+  "sub": "Environmental effects",
+  "covers": [
+   "feature:water_splash"
+  ],
+  "notes": "Existing; shots into water now also leave a ripple."
+ },
+ {
+  "name": "Floating spores",
+  "cat": "Effects",
+  "sub": "Environmental effects",
+  "covers": [
+   "deco:emit_spores"
+  ]
+ },
+ {
+  "name": "Pollen",
+  "cat": "Effects",
+  "sub": "Environmental effects",
+  "covers": [
+   "ui:prop-weather"
+  ],
+  "notes": "Weather: Pollen."
+ },
+ {
+  "name": "Fireflies",
+  "cat": "Effects",
+  "sub": "Environmental effects",
+  "covers": [
+   "deco:emit_fireflies"
+  ],
+  "notes": "Blinking glowing specks."
+ },
+ {
+  "name": "Magical particles",
+  "cat": "Effects",
+  "sub": "Environmental effects",
+  "covers": [
+   "deco:emit_magic",
+   "sprite:fx_sparkle"
+  ]
+ },
+ {
+  "name": "Alien spores",
+  "cat": "Effects",
+  "sub": "Environmental effects",
+  "covers": [
+   "deco:emit_spores"
+  ],
+  "notes": "The spores glow green; there is no separate alien colour."
+ },
+ {
+  "name": "Electrical arcs",
+  "cat": "Effects",
+  "sub": "Environmental effects",
+  "covers": [
+   "deco:emit_arcs",
+   "sprite:fx_arc"
+  ]
+ },
+ {
+  "name": "Energy fields",
+  "cat": "Effects",
+  "sub": "Environmental effects",
+  "covers": [
+   "deco:emit_barrier",
+   "sprite:fx_barrier"
+  ],
+  "notes": "A shimmering blue field (looks only; it does not block)."
+ },
+ {
+  "name": "Radiation",
+  "cat": "Effects",
+  "sub": "Environmental effects",
+  "covers": [
+   "deco:emit_radiation"
+  ],
+  "notes": "A green glow with rising specks."
+ },
+ {
+  "name": "Heat distortion",
+  "cat": "Effects",
+  "sub": "Environmental effects",
+  "covers": [
+   "ui:prop-weather"
+  ],
+  "notes": "Weather: Heat haze shimmers the whole view outdoors; there is no shimmer around single fires."
+ },
+ {
+  "name": "Sandstorms",
+  "cat": "Effects",
+  "sub": "Environmental effects",
+  "covers": [
+   "ui:prop-weather"
+  ],
+  "notes": "Weather: Sandstorm."
+ },
+ {
+  "name": "Wind-blown debris",
+  "cat": "Effects",
+  "sub": "Environmental effects",
+  "covers": [
+   "ui:prop-weather",
+   "sprite:fx_debris"
+  ],
+  "notes": "Weather: Wind."
+ },
+ {
+  "name": "Falling leaves",
+  "cat": "Effects",
+  "sub": "Environmental effects",
+  "covers": [
+   "deco:emit_leaves",
+   "sprite:fx_leaf"
+  ]
+ },
+ {
+  "name": "Flying insects",
+  "cat": "Effects",
+  "sub": "Environmental effects",
+  "covers": [
+   "deco:emit_insects"
+  ],
+  "notes": "A buzzing cloud of flies."
+ },
+ {
+  "name": "Dust storms",
+  "cat": "Effects",
+  "sub": "Environmental effects",
+  "covers": [
+   "ui:prop-weather"
+  ],
+  "notes": "Weather: Dust storm."
+ },
+ {
+  "name": "Underwater bubbles",
+  "cat": "Effects",
+  "sub": "Environmental effects",
+  "covers": [
+   "feature:water_bubbles"
+  ],
+  "notes": "Existing."
+ },
+ {
+  "name": "Lava particles",
+  "cat": "Effects",
+  "sub": "Environmental effects",
+  "covers": [
+   "deco:emit_lava",
+   "sprite:fx_lava",
+   "hazard:lava"
+  ],
+  "notes": "Bubbling, spitting lava with light."
+ },
+ {
+  "name": "Volcanic ash",
+  "cat": "Effects",
+  "sub": "Environmental effects",
+  "covers": [
+   "ui:prop-weather",
+   "deco:emit_embers"
+  ],
+  "notes": "Weather: Falling ash."
+ },
+ {
+  "name": "Mist",
+  "cat": "Effects",
+  "sub": "Environmental effects",
+  "covers": [
+   "deco:emit_mist",
+   "sprite:fx_mist"
+  ]
+ },
+ {
+  "name": "Waterfall spray",
+  "cat": "Effects",
+  "sub": "Environmental effects",
+  "covers": [
+   "deco:emit_mist"
+  ],
+  "notes": "The Mist decoration is the waterfall spray (mist with bright droplets)."
+ },
+ {
+  "name": "Dripping blood",
+  "cat": "Effects",
+  "sub": "Horror effects",
+  "covers": [
+   "deco:emit_blooddrip",
+   "sprite:fx_bleed"
+  ],
+  "notes": "Drops fall, splash and spread."
+ },
+ {
+  "name": "Blood pools",
+  "cat": "Effects",
+  "sub": "Horror effects",
+  "covers": [
+   "texture:floor_tile_blood"
+  ],
+  "notes": "Only as a blood-stained floor texture; there is no separate pool decal."
+ },
+ {
+  "name": "Moving shadows",
+  "cat": "Effects",
+  "sub": "Horror effects",
+  "covers": [
+   "deco:emit_shadow",
+   "sprite:fx_shade"
+  ],
+  "notes": "A dark shape that slides past and fades."
+ },
+ {
+  "name": "Crawling organic growth",
+  "cat": "Effects",
+  "sub": "Horror effects",
+  "blocked": "Growth that spreads across walls over time needs animated wall textures (engine/texture code). Nearest: the Breathing flesh wall decoration (emit_flesh)."
+ },
+ {
+  "name": "Pulsating flesh",
+  "cat": "Effects",
+  "sub": "Horror effects",
+  "covers": [
+   "deco:emit_flesh",
+   "sprite:fx_flesh"
+  ],
+  "notes": "A flesh patch on a wall that swells and breathes."
+ },
+ {
+  "name": "Floating particles",
+  "cat": "Effects",
+  "sub": "Horror effects",
+  "covers": [
+   "deco:emit_motes",
+   "deco:emit_wisps"
+  ]
+ },
+ {
+  "name": "Unnatural mist",
+  "cat": "Effects",
+  "sub": "Horror effects",
+  "covers": [
+   "deco:emit_gloom",
+   "sprite:fx_gloom"
+  ],
+  "notes": "Dark purple mist."
+ },
+ {
+  "name": "Hallucination",
+  "cat": "Effects",
+  "sub": "Horror effects",
+  "covers": [
+   "deco:emit_dread"
+  ],
+  "notes": "Fear zone: near it the screen edges darken red, the view sways gently and grain appears. No flashing."
+ },
+ {
+  "name": "Screen distortion",
+  "cat": "Effects",
+  "sub": "Horror effects",
+  "covers": [
+   "deco:emit_dread"
+  ],
+  "notes": "Fear zone (also play.fear in scripts)."
+ },
+ {
+  "name": "Flickering imagery",
+  "cat": "Effects",
+  "sub": "Horror effects",
+  "covers": [
+   "deco:emit_shadow",
+   "lightfx:flicker"
+  ],
+  "notes": "A shadow that flickers in and out; flickering lights. Slow, never strobing."
+ },
+ {
+  "name": "Supernatural apparition",
+  "cat": "Effects",
+  "sub": "Horror effects",
+  "covers": [
+   "deco:emit_ghost",
+   "sprite:fx_ghost"
+  ],
+  "notes": "A pale figure fades in, drifts and fades out."
+ },
+ {
+  "name": "Ghostly silhouette",
+  "cat": "Effects",
+  "sub": "Horror effects",
+  "covers": [
+   "deco:emit_ghost"
+  ]
+ },
+ {
+  "name": "Shadow movement",
+  "cat": "Effects",
+  "sub": "Horror effects",
+  "covers": [
+   "deco:emit_shadow"
+  ]
+ },
+ {
+  "name": "Environmental breathing",
+  "cat": "Effects",
+  "sub": "Horror effects",
+  "covers": [
+   "deco:emit_flesh",
+   "sound:breathing"
+  ],
+  "notes": "The flesh wall swells in time with slow breathing."
+ },
+ {
+  "name": "Organic wall animation",
+  "cat": "Effects",
+  "sub": "Horror effects",
+  "covers": [
+   "deco:emit_bleedwall",
+   "deco:emit_flesh"
+  ],
+  "notes": "Bleeding wall (blood runs down) and the breathing flesh wall."
+ },
+ {
+  "name": "Creature nest effects",
+  "cat": "Effects",
+  "sub": "Horror effects",
+  "covers": [
+   "deco:emit_nest",
+   "sprite:fx_nest"
+  ],
+  "notes": "A pulsing nest with flies."
+ },
+ {
+  "name": "Disturbing transitions",
+  "cat": "Effects",
+  "sub": "Horror effects",
+  "blocked": "Fades and transitions between maps or scenes belong to the game flow and screens code, not to effects."
+ },
+ {
+  "name": "Supernatural lighting",
+  "cat": "Effects",
+  "sub": "Horror effects",
+  "covers": [
+   "lightfx:pulse",
+   "deco:emit_wisps",
+   "deco:emit_curse"
+  ],
+  "notes": "Pulsing lights; wisps and dark energy cast coloured light."
+ },
+ {
+  "name": "Distant silhouettes",
+  "cat": "Effects",
+  "sub": "Horror effects",
+  "covers": [
+   "deco:emit_shadow"
+  ],
+  "notes": "Place a Flickering shadow far down a corridor."
+ },
+ {
+  "name": "Unsettling visual interference",
+  "cat": "Effects",
+  "sub": "Horror effects",
+  "covers": [
+   "deco:emit_dread"
+  ],
+  "notes": "Fear zone grain and edge darkening."
+ },
+ {
+  "name": "Fireball",
+  "cat": "Effects",
+  "sub": "Fantasy effects",
+  "covers": [
+   "sprite:fx_fireball",
+   "deco:emit_orbfire"
+  ],
+  "notes": "Existing projectile, now with an ember trail; fire spell glow decoration."
+ },
+ {
+  "name": "Ice projectile",
+  "cat": "Effects",
+  "sub": "Fantasy effects",
+  "blocked": "A thrown ice spell is a weapon or creature attack (weapons and creature code, not mine). Its look is ready: the Ice spell glow (emit_orbice) and the frost impact (fx_frost)."
+ },
+ {
+  "name": "Lightning bolt",
+  "cat": "Effects",
+  "sub": "Fantasy effects",
+  "covers": [
+   "deco:emit_orbshock",
+   "sprite:fx_arc",
+   "ui:prop-weather"
+  ],
+  "notes": "Lightning spell glow with arcs; storm lightning in the sky."
+ },
+ {
+  "name": "Magical explosion",
+  "cat": "Effects",
+  "sub": "Fantasy effects",
+  "covers": [
+   "sprite:fx_magic",
+   "sprite:fx_sparkle"
+  ],
+  "notes": "A magic burst with sparkles (play.effect)."
+ },
+ {
+  "name": "Healing particles",
+  "cat": "Effects",
+  "sub": "Fantasy effects",
+  "covers": [
+   "deco:emit_heal",
+   "sprite:fx_heal"
+  ],
+  "notes": "Rising green crosses; the Healing light decoration heals the player slowly while near."
+ },
+ {
+  "name": "Arcane circle",
+  "cat": "Effects",
+  "sub": "Fantasy effects",
+  "covers": [
+   "deco:emit_runes",
+   "sprite:fx_runes"
+  ],
+  "notes": "Glowing rune circle on the floor."
+ },
+ {
+  "name": "Summoning portal",
+  "cat": "Effects",
+  "sub": "Fantasy effects",
+  "covers": [
+   "deco:emit_portal",
+   "deco:emit_summon"
+  ],
+  "notes": "A swirling portal, and a red summoning circle."
+ },
+ {
+  "name": "Teleportation",
+  "cat": "Effects",
+  "sub": "Fantasy effects",
+  "covers": [
+   "sprite:fx_tele"
+  ],
+  "notes": "Teleports now show a swirl of light."
+ },
+ {
+  "name": "Enchanted weapon trail",
+  "cat": "Effects",
+  "sub": "Fantasy effects",
+  "blocked": "The first-person weapon is drawn by the weapons code (weapons.ts, not mine)."
+ },
+ {
+  "name": "Soul particles",
+  "cat": "Effects",
+  "sub": "Fantasy effects",
+  "covers": [
+   "deco:emit_wisps",
+   "sprite:fx_wisp"
+  ]
+ },
+ {
+  "name": "Shadow cloud",
+  "cat": "Effects",
+  "sub": "Fantasy effects",
+  "covers": [
+   "deco:emit_gloom",
+   "deco:emit_orbshadow"
+  ]
+ },
+ {
+  "name": "Holy light",
+  "cat": "Effects",
+  "sub": "Fantasy effects",
+  "covers": [
+   "deco:emit_holy",
+   "sprite:fx_holy"
+  ],
+  "notes": "A beam of warm light with motes."
+ },
+ {
+  "name": "Dark energy",
+  "cat": "Effects",
+  "sub": "Fantasy effects",
+  "covers": [
+   "deco:emit_curse",
+   "deco:emit_orbshadow"
+  ]
+ },
+ {
+  "name": "Rune activation",
+  "cat": "Effects",
+  "sub": "Fantasy effects",
+  "covers": [
+   "deco:emit_runes"
+  ],
+  "notes": "The rune circle glows and pulses; it does not switch on from a trigger by itself."
+ },
+ {
+  "name": "Magical barrier",
+  "cat": "Effects",
+  "sub": "Fantasy effects",
+  "covers": [
+   "deco:emit_barrier"
+  ],
+  "notes": "Looks only; it does not block."
+ },
+ {
+  "name": "Elemental effects",
+  "cat": "Effects",
+  "sub": "Fantasy effects",
+  "covers": [
+   "deco:emit_orbfire",
+   "deco:emit_orbice",
+   "deco:emit_orbshock",
+   "deco:emit_orbpoison"
+  ],
+  "notes": "Fire, ice, lightning and poison spell glows (plus holy and shadow)."
+ },
+ {
+  "name": "Magical healing",
+  "cat": "Effects",
+  "sub": "Fantasy effects",
+  "covers": [
+   "deco:emit_heal"
+  ]
+ },
+ {
+  "name": "Ancient curse",
+  "cat": "Effects",
+  "sub": "Fantasy effects",
+  "covers": [
+   "deco:emit_curse",
+   "sprite:fx_curse"
+  ]
+ },
+ {
+  "name": "Spirit manifestation",
+  "cat": "Effects",
+  "sub": "Fantasy effects",
+  "covers": [
+   "deco:emit_ghost",
+   "deco:emit_wisps"
+  ]
+ },
+ {
+  "name": "Glowing glyphs",
+  "cat": "Effects",
+  "sub": "Fantasy effects",
+  "covers": [
+   "deco:emit_runes"
+  ]
+ },
+ {
+  "name": "Magical shield",
+  "cat": "Effects",
+  "sub": "Fantasy effects",
+  "covers": [
+   "deco:emit_barrier",
+   "sprite:fx_shield"
+  ]
+ }
+]

@@ -11,9 +11,26 @@
  * The creator's numbers (health, damage, speed, aggression, sight) come from
  * the Game settings and each placed enemy, already adjusted for difficulty
  * (see enemyStats in src/project/rules.ts).
+ *
+ * Creatures from the library (src/assets/library.ts) use the same brain, with
+ * their pack's temper and way of moving:
+ *
+ *   hostile    like the nine classic enemies
+ *   defensive  wanders and grazes until hurt or crowded, then fights
+ *   skittish   wanders, and runs when it sees the player or hears gunfire
+ *   passive    wanders and grazes; runs when hurt or startled
+ *   friendly   the same, and never attacks
+ *
+ *   wander     calm creatures stroll about near where they were placed
+ *   flee       running from the player for a few seconds
+ *
+ * Fliers hover (the game keeps them at their height and brings them down to
+ * bite); swimmers stay in deep water; static creatures turn but never move.
  */
 import enemyManifest from '../assets/builtin/enemies/enemies.json';
-import { MAX_STEP_UP, PLAYER_HEIGHT, type EnemyId, type EnemySettings } from '../project/types';
+import { getCreature, type Creature } from '../assets/library';
+import { countsAsEnemy, type Moves, type Temper } from '../assets/creatures';
+import { MAX_STEP_UP, PLAYER_HEIGHT, type ClassicEnemyId, type EnemyId, type EnemySettings } from '../project/types';
 import { FAR, type Nav } from './nav';
 import { PLAYER_RADIUS, type Body, type PlayerState } from './player';
 
@@ -24,7 +41,10 @@ export interface Target {
 }
 import { UNIT } from './mesh';
 
-export type EnemyMode = 'idle' | 'chase' | 'attack' | 'pain' | 'dead';
+export type EnemyMode = 'idle' | 'chase' | 'attack' | 'pain' | 'dead' | 'wander' | 'flee';
+export type { Moves, Temper };
+/** What a library creature says (see src/runtime/voices.ts). */
+export type VoiceKind = 'idle' | 'alert' | 'attack' | 'pain' | 'death' | 'step';
 
 export interface AttackStep {
   frame: string;
@@ -60,16 +80,32 @@ export interface EnemyDef {
   painChance: number;
   /** Keeps this far from the player while it can see them (0 = walks right up). */
   keepAway: number;
-  blood: 'blood' | 'ichor';
-  /** Dropped when it dies. */
-  drop?: { type: 'ammo_bullets'; amount: number };
+  /** What comes out when it is hit: red blood, green ichor, black oil (machines), or nothing (ghosts, plants). */
+  blood: 'blood' | 'ichor' | 'oil' | 'none';
+  /** Dropped when it dies (an ammo or pickup object type). */
+  drop?: { type: string; amount: number };
   /** It bursts when killed: a blast this many times its damage, this wide (map units). */
   burst?: { damage: number; radius: number };
   /** It swims in deep water (the others will not go in). */
   swims?: boolean;
+  /** How it behaves (library creatures; absent: hostile, like the classic enemies). */
+  temper?: Temper;
+  /** How it gets about (library creatures; absent: walks). */
+  moves?: Moves;
+  /** Fliers: how high they hover over the floor, in height steps. */
+  flyHeight?: number;
+  /** Library creatures: the voice it speaks with (src/runtime/voices.ts). */
+  voice?: { preset: string; pitch: number };
+  /** Shows a boss health bar with its name. */
+  boss?: boolean;
+  /** It has graze frames (eating, resting) for calm moments. */
+  graze?: boolean;
 }
 
-export const ENEMY_DEFS: Record<EnemyId, EnemyDef> = {
+/** It counts as an enemy: music tension, kill counts, "all killed" events (hostile and defensive creatures do). */
+export const countsAsFoe = (d: EnemyDef): boolean => !d.temper || countsAsEnemy(d.temper);
+
+export const ENEMY_DEFS: Record<ClassicEnemyId, EnemyDef> = {
   soldier: {
     id: 'soldier',
     name: 'Soldier',
@@ -347,7 +383,94 @@ export interface EnemySheet {
   /** A big enemy's frames are tiles x tiles game textures (2 for the boss: 128 x 128 pictures). */
   tiles?: number;
 }
-export const ENEMY_SHEETS = (enemyManifest as unknown as { enemies: Record<EnemyId, EnemySheet> }).enemies;
+export const ENEMY_SHEETS = (enemyManifest as unknown as { enemies: Record<ClassicEnemyId, EnemySheet> }).enemies;
+
+const creatureDefs = new Map<string, EnemyDef>();
+function creatureDef(c: Creature): EnemyDef {
+  const d = c.def;
+  return {
+    id: c.id,
+    name: c.name,
+    radius: d.radius,
+    height: d.height,
+    stride: d.stride,
+    attacks: c.temper === 'friendly' ? [] : d.attacks,
+    painChance: d.painChance,
+    keepAway: d.keepAway,
+    blood: d.blood,
+    ...(d.drop ? { drop: d.drop } : {}),
+    ...(d.burst ? { burst: d.burst } : {}),
+    ...(c.moves === 'swim' || d.swims ? { swims: true } : {}),
+    temper: c.temper,
+    moves: c.moves,
+    ...(c.moves === 'fly' ? { flyHeight: c.flyHeight } : {}),
+    voice: c.voice,
+    ...(c.boss ? { boss: true } : {}),
+    ...(c.graze ? { graze: true } : {}),
+  };
+}
+
+/** Any creature's definition: one of the nine classic enemies, or a library creature. Undefined when unknown. */
+export function enemyDef(id: EnemyId): EnemyDef | undefined {
+  if (Object.hasOwn(ENEMY_DEFS, id)) return ENEMY_DEFS[id as ClassicEnemyId];
+  let d = creatureDefs.get(id);
+  if (!d) {
+    const c = getCreature(id);
+    if (!c) return undefined;
+    d = creatureDef(c);
+    creatureDefs.set(id, d);
+  }
+  return d;
+}
+
+/** Any creature's sprite sheet layout. Undefined when unknown. */
+export function enemySheet(id: EnemyId): EnemySheet | undefined {
+  if (Object.hasOwn(ENEMY_SHEETS, id)) return ENEMY_SHEETS[id as ClassicEnemyId];
+  return getCreature(id)?.sheet;
+}
+
+/** The picture (url) of any creature's sprite sheet: a library creature's, or '' for the classic ones (see enemySheetUrl in builtin.ts). */
+export const creatureSheetUrl = (id: EnemyId): string => getCreature(id)?.url ?? '';
+
+type PlayVoice = (ctx: BaseAudioContext, dest: AudioNode, preset: string, kind: VoiceKind, pitch?: number, gain?: number) => void;
+// The creature voices (src/runtime/voices.ts) when that file is there; a small stand-in voice until then.
+const voiceModule = Object.values(import.meta.glob<{ playVoice?: PlayVoice }>('./voices.ts', { eager: true }))[0];
+
+/** A library creature's voice into `dest`: its preset's sound for this moment, at its pitch, `gain` loud (0 to 1). */
+export function playCreatureVoice(ctx: BaseAudioContext, dest: AudioNode, preset: string, kind: VoiceKind, pitch = 1, gain = 1): void {
+  const play = voiceModule?.playVoice;
+  if (play)
+    try {
+      play(ctx, dest, preset, kind, pitch, gain);
+      return;
+    } catch (err) {
+      console.warn(`Simple FPS Maker: the voice "${preset}" could not play (${String(err)}).`);
+    }
+  standInVoice(ctx, dest, kind, pitch, gain);
+}
+
+/** A short growl, chirp or cry made on the spot (used when there is no voice file). */
+function standInVoice(ctx: BaseAudioContext, dest: AudioNode, kind: VoiceKind, pitch: number, gain: number): void {
+  if (kind === 'step') return;
+  const t = ctx.currentTime;
+  const len = { idle: 0.32, alert: 0.4, attack: 0.2, pain: 0.18, death: 0.7 }[kind];
+  const from = { idle: 150, alert: 230, attack: 190, pain: 320, death: 210 }[kind] * pitch;
+  const to = { idle: 120, alert: 160, attack: 120, pain: 200, death: 60 }[kind] * pitch;
+  const osc = ctx.createOscillator();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(from, t);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + len);
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = Math.min(8000, 1100 * pitch);
+  const env = ctx.createGain();
+  env.gain.setValueAtTime(0.0001, t);
+  env.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.3 * gain), t + 0.03);
+  env.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  osc.connect(filter).connect(env).connect(dest);
+  osc.start(t);
+  osc.stop(t + len + 0.05);
+}
 
 /** Seconds each death frame shows; the last one stays. */
 const DEATH_TIMES = [0.1, 0.12, 0.14, 0.16];
@@ -389,6 +512,8 @@ export interface Enemy {
   span: number;
   /** Seconds it has been trying to move without getting anywhere. */
   stuck: number;
+  /** Seconds it has been held up on its way (by others in a crowd, mostly): it steps round them, then squeezes past. */
+  jam: number;
   /** Seconds left of walking straight at the player (or along the map after being stuck). */
   detour: number;
   /** Seconds until its next idle noise. */
@@ -399,6 +524,28 @@ export interface Enemy {
   foeCheck?: number;
   /** Seconds until a floor (or water) that hurts hurts it again. */
   burnIn?: number;
+  /** Where it was placed: calm creatures wander near it. */
+  homeX: number;
+  homeY: number;
+  /** The height it started at (a calm flier cruises relative to it, so it does not sink into a pit it crosses). */
+  homeZ: number;
+  /** A defensive creature that was hurt or crowded: it fights like a hostile one from now on. */
+  provoked: boolean;
+  /** Seconds left of running away. */
+  fleeFor: number;
+  /** Turned this far off its way when running into something (radians). */
+  fleeBias: number;
+  /** Calm creatures: seconds before strolling on, and where to. */
+  restFor: number;
+  wanderX: number;
+  wanderY: number;
+  /** Eating or resting (graze frames) while it stands. */
+  grazing: boolean;
+  /** Seconds the player has been crowding a defensive creature. */
+  crowd: number;
+  /** Fliers: the floor below (kept by the game), and diving to bite. */
+  ground: number;
+  swoop: boolean;
 }
 
 /** What an enemy needs from the game around it. */
@@ -406,11 +553,19 @@ export interface EnemyHost {
   /** The player this enemy is after now. */
   target(e: Enemy): Target;
   readonly nav: Nav;
+  /** The way to the player for fliers (over pits and water), when the map has any. */
+  readonly flyNav?: Nav | null;
+  /** The way to the player round deep water, for creatures that do not swim (when the map has deep water). */
+  readonly dryNav?: Nav | null;
+  /** The ceiling over an enemy (height steps; Infinity under the sky): it looks and shoots from below it. */
+  ceilingOf?(e: Enemy): number;
   rand(): number;
   /** Nothing solid between two points (z in height steps). */
   lineClear(ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean;
-  /** Walk; returns whether it moved at all. */
-  moveEnemy(e: Enemy, dx: number, dy: number, dt: number): boolean;
+  /** Walk; returns whether it moved at all. `squeeze`: pass through other enemies (jammed in a crowd). */
+  moveEnemy(e: Enemy, dx: number, dy: number, dt: number, squeeze?: boolean): boolean;
+  /** Is another enemy or a solid prop right in its way, going (dx, dy)? (Not a wall or a low ceiling.) */
+  crowded?(e: Enemy, dx: number, dy: number): boolean;
   spanOf(e: Enemy): number;
   /** It wants to go through this column: open the door there if it may. */
   openDoorFor(column: number): void;
@@ -424,10 +579,12 @@ export interface EnemyHost {
   /** How likely the enemy's attack on this target is to miss on purpose (a shadow cloak), 0 to 1. */
   missChance(t: Target): number;
   sound(id: string, x: number, y: number): void;
+  /** A library creature's voice, at its position. */
+  voice?(e: Enemy, kind: VoiceKind): void;
 }
 
 export function makeEnemy(id: string, enemy: EnemyId, stats: EnemySettings, x: number, y: number, z: number, angle: number, ambush: boolean): Enemy {
-  const def = ENEMY_DEFS[enemy];
+  const def = enemyDef(enemy) ?? ENEMY_DEFS.zombie;
   return {
     id,
     def,
@@ -454,15 +611,41 @@ export function makeEnemy(id: string, enemy: EnemyId, stats: EnemySettings, x: n
     walk: 0,
     span: -1,
     stuck: 0,
+    jam: 0,
     detour: 0,
     // Spread the first growls out by position, not Math.random, so a game replays the same way.
     noiseIn: 2 + ((Math.floor(x) * 7 + Math.floor(y) * 13) % 16) / 4,
     light: 1,
+    homeX: x,
+    homeY: y,
+    homeZ: z,
+    provoked: false,
+    fleeFor: 0,
+    fleeBias: 0,
+    // Calm creatures start their first stroll at different times.
+    restFor: 1 + ((Math.floor(x) * 11 + Math.floor(y) * 5) % 12) / 3,
+    wanderX: x,
+    wanderY: y,
+    grazing: !!def.graze && (Math.floor(x) + Math.floor(y)) % 2 === 0,
+    crowd: 0,
+    ground: z,
+    swoop: false,
   };
 }
 
+/** Fights: a hostile creature (all classic enemies), or a defensive one that was provoked. */
+export const isHostile = (e: Enemy): boolean => !e.def.temper || e.def.temper === 'hostile' || e.provoked;
+
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const agg = (e: Enemy) => e.stats.aggression / 100;
+/** Seconds held up in a crowd before an enemy squeezes past the others. */
+const JAM_SQUEEZE = 1;
+/** Which way an enemy steps round one in its way: left (1) or right (−1), fixed by its id. */
+function sideOf(id: string): 1 | -1 {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0;
+  return h & 1 ? 1 : -1;
+}
 
 /** The picture to draw for an enemy seen from (vx, vy): frame name and whether to mirror it. */
 /**
@@ -475,7 +658,7 @@ export function viewOf(yaw: number, x: number, y: number, vx: number, vy: number
 }
 
 export function enemyFrame(e: Enemy, vx: number, vy: number, time: number): { frame: string; flip: boolean } {
-  const sheet = ENEMY_SHEETS[e.def.id];
+  const sheet = enemySheet(e.def.id) ?? ENEMY_SHEETS.zombie;
   if (e.mode === 'dead') {
     let t = e.modeTime;
     let i = 0;
@@ -492,24 +675,60 @@ export function enemyFrame(e: Enemy, vx: number, vy: number, time: number): { fr
   const rel = wrap(e.yaw - toViewer);
   const k = Math.min(4, Math.round(Math.abs(rel) / (Math.PI / 4)));
   const flip = rel > 0 && k > 0 && k < 4;
-  const moving = e.mode === 'chase' && e.walk > 0;
-  const base = moving ? `walk${Math.floor(e.walk) % 4}` : 'idle';
-  void time;
+  const moving = (e.mode === 'chase' || e.mode === 'wander' || e.mode === 'flee') && e.walk > 0;
+  // Calm creatures with graze frames eat or rest while they stand.
+  const base = moving ? `walk${Math.floor(e.walk) % 4}` : e.grazing && e.def.graze && e.mode === 'idle' ? `graze${Math.floor(time * 1.5) % 2}` : 'idle';
   return { frame: `${base}_r${k}`, flip };
 }
 
 export class EnemyBrain {
   constructor(private host: EnemyHost) {}
 
-  /** Wake an enemy (it heard gunfire, or was hurt). */
+  /** A sound from an enemy: a classic enemy's own sound, or a library creature's voice. */
+  private say(e: Enemy, kind: VoiceKind): void {
+    if (e.def.voice) {
+      this.host.voice?.(e, kind);
+      return;
+    }
+    const sound = { idle: 'idle', alert: 'sight', attack: 'attack', pain: 'pain', death: 'death', step: '' }[kind];
+    if (sound) this.host.sound(`${e.def.id}_${sound}`, e.x, e.y);
+  }
+
+  /** Wake an enemy (it heard gunfire, or was hurt). Calm creatures are startled instead (the timid ones run). */
   wake(e: Enemy, byNoise = false): void {
     if (e.mode === 'dead' || e.awake) return;
+    if (!isHostile(e)) {
+      if (e.def.temper === 'defensive') {
+        // Gunfire does not bother it; being called on by a map event does.
+        if (!byNoise) this.provoke(e);
+      } else this.startle(e, 2.5 + this.host.rand() * 2);
+      return;
+    }
     if (byNoise && e.ambush) return;
     e.awake = true;
     // Reaction time before the first attack: quicker when more aggressive.
     e.cooldown = Math.max(e.cooldown, 0.25 + (1 - agg(e)) * 0.8 + this.host.rand() * 0.3);
-    if (e.mode === 'idle') this.setMode(e, 'chase');
-    this.host.sound(`${e.def.id}_sight`, e.x, e.y);
+    if (e.mode === 'idle' || e.mode === 'wander' || e.mode === 'flee') this.setMode(e, 'chase');
+    this.say(e, 'alert');
+  }
+
+  /** A defensive creature fights back from now on. */
+  private provoke(e: Enemy): void {
+    if (e.provoked || e.mode === 'dead') return;
+    e.provoked = true;
+    e.grazing = false;
+    e.fleeFor = 0;
+    this.wake(e);
+  }
+
+  /** A calm creature runs from the player for a while. */
+  private startle(e: Enemy, seconds: number): void {
+    if (e.mode === 'dead' || isHostile(e) || e.def.moves === 'static') return;
+    const was = e.fleeFor;
+    e.fleeFor = Math.max(e.fleeFor, seconds);
+    e.grazing = false;
+    if (was <= 0) this.say(e, 'alert');
+    if (e.mode === 'idle' || e.mode === 'wander') this.setMode(e, 'flee');
   }
 
   hurt(e: Enemy, amount: number): boolean {
@@ -520,8 +739,22 @@ export class EnemyBrain {
       this.setMode(e, 'dead');
       e.body.solid = false;
       e.leap = null;
-      this.host.sound(`${e.def.id}_death`, e.x, e.y);
+      e.grazing = false;
+      this.say(e, 'death');
       return true;
+    }
+    if (!isHostile(e)) {
+      // Calm creatures: a defensive one fights back, the others run.
+      if (e.def.temper === 'defensive') this.provoke(e);
+      else {
+        const fleeing = e.fleeFor > 0;
+        this.startle(e, 4 + this.host.rand() * 2);
+        if (!fleeing || this.host.rand() < e.def.painChance) {
+          this.setMode(e, 'pain');
+          this.say(e, 'pain');
+        }
+        return false;
+      }
     }
     const wasAwake = e.awake;
     e.awake = true;
@@ -529,8 +762,8 @@ export class EnemyBrain {
     // A leap in mid-air carries on; anything else may be interrupted.
     if (!e.leap && this.host.rand() < e.def.painChance) {
       this.setMode(e, 'pain');
-      this.host.sound(`${e.def.id}_pain`, e.x, e.y);
-    } else if (e.mode === 'idle') this.setMode(e, 'chase');
+      this.say(e, 'pain');
+    } else if (e.mode === 'idle' || e.mode === 'wander' || e.mode === 'flee') this.setMode(e, 'chase');
     return false;
   }
 
@@ -541,6 +774,7 @@ export class EnemyBrain {
       e.attack = null;
       e.leap = null;
     }
+    if (mode !== 'idle') e.grazing = false;
   }
 
   update(e: Enemy, dt: number): void {
@@ -548,7 +782,8 @@ export class EnemyBrain {
     e.modeTime += dt;
     e.span = h.spanOf(e);
     if (e.mode === 'dead') {
-      e.vz = 0;
+      // A body killed in mid-air falls on (the game drops it).
+      if (e.onGround) e.vz = 0;
       return;
     }
     e.cooldown = Math.max(0, e.cooldown - dt);
@@ -558,6 +793,13 @@ export class EnemyBrain {
     const dy = p.y - e.y;
     const dist = Math.hypot(dx, dy);
 
+    if (!isHostile(e)) {
+      this.calm(e, t, dist, dt);
+      e.body.x = e.x;
+      e.body.y = e.y;
+      e.body.z = e.z;
+      return;
+    }
     // Looking for the player a few times a second.
     e.lookIn -= dt;
     if (e.lookIn <= 0) {
@@ -569,9 +811,11 @@ export class EnemyBrain {
       e.noiseIn -= dt;
       if (e.noiseIn <= 0) {
         e.noiseIn = 3 + h.rand() * 5;
-        h.sound(`${e.def.id}_idle`, e.x, e.y);
+        this.say(e, 'idle');
       }
     }
+    // Fliers dive to bite and claw, and keep their height to shoot.
+    if (e.def.moves === 'fly') e.swoop = e.awake && dist < 3.5 && e.def.attacks.some((a) => a.kind === 'melee' || a.kind === 'leap');
 
     switch (e.mode) {
       case 'idle':
@@ -581,6 +825,12 @@ export class EnemyBrain {
         if (e.modeTime >= PAIN_TIME) this.setMode(e, 'chase');
         break;
       case 'chase':
+        // Not after anyone yet (a cutscene walked it somewhere): it stands and waits.
+        if (!e.awake) {
+          this.setMode(e, 'idle');
+          e.walk = 0;
+          break;
+        }
         if (t.dead) {
           e.walk = 0;
           break;
@@ -597,6 +847,144 @@ export class EnemyBrain {
     e.body.z = e.z;
   }
 
+  /**
+   * A creature that does not fight (yet): it stands, grazes and strolls about near
+   * where it was placed, and runs when it has a reason to.
+   */
+  private calm(e: Enemy, t: Target, dist: number, dt: number): void {
+    const h = this.host;
+    const p = t.p;
+    const temper = e.def.temper;
+    e.lookIn -= dt;
+    if (e.lookIn <= 0) {
+      e.lookIn = 0.2 + h.rand() * 0.15;
+      e.seesPlayer = !t.dead && this.canSee(e, p, dist);
+      // Skittish creatures run when they see the player coming.
+      if (temper === 'skittish' && e.seesPlayer && dist < Math.min(e.stats.sight, 9)) this.startle(e, 2 + h.rand() * 1.5);
+    }
+    // A defensive creature crowded for a moment turns on the player.
+    if (temper === 'defensive' && !t.dead && dist < e.def.radius + 1.3 && Math.abs(p.z - e.z) <= MAX_STEP_UP + 1) {
+      e.crowd += dt;
+      if (e.crowd > 1.2) {
+        this.provoke(e);
+        return;
+      }
+    } else e.crowd = Math.max(0, e.crowd - dt);
+    // Now and then a sound, wherever it is (the game makes it quiet when far away).
+    e.noiseIn -= dt;
+    if (e.noiseIn <= 0) {
+      e.noiseIn = 6 + h.rand() * 9;
+      this.say(e, 'idle');
+    }
+    if (e.fleeFor > 0) e.fleeFor = Math.max(0, e.fleeFor - dt);
+    if (e.def.moves === 'fly') e.swoop = false;
+    switch (e.mode) {
+      case 'pain':
+        if (e.modeTime >= PAIN_TIME) this.setMode(e, e.fleeFor > 0 ? 'flee' : 'idle');
+        break;
+      case 'flee':
+        if (e.fleeFor <= 0) {
+          this.setMode(e, 'idle');
+          e.restFor = 1 + h.rand() * 2;
+          e.walk = 0;
+        } else this.flee(e, p, dt);
+        break;
+      case 'wander':
+        if (e.fleeFor > 0) this.setMode(e, 'flee');
+        else this.stroll(e, dt);
+        break;
+      default:
+        // Standing (or grazing): after a while, a stroll.
+        e.walk = 0;
+        if (e.fleeFor > 0) {
+          this.setMode(e, 'flee');
+          break;
+        }
+        e.restFor -= dt;
+        if (e.restFor <= 0 && e.def.moves !== 'static' && e.stats.speed > 0) {
+          const a = h.rand() * Math.PI * 2;
+          const len = 1 + h.rand() * 2.5;
+          let tx = e.x + Math.cos(a) * len;
+          let ty = e.y + Math.sin(a) * len;
+          // Strayed far from home: head back that way.
+          if (Math.hypot(tx - e.homeX, ty - e.homeY) > 4.5) {
+            tx = e.homeX + (h.rand() - 0.5) * 2;
+            ty = e.homeY + (h.rand() - 0.5) * 2;
+          }
+          e.wanderX = tx;
+          e.wanderY = ty;
+          e.stuck = 0;
+          this.setMode(e, 'wander');
+        } else if (e.restFor <= 0) e.restFor = 3 + h.rand() * 4;
+    }
+  }
+
+  /** A calm stroll to (wanderX, wanderY), at a gentle pace. */
+  private stroll(e: Enemy, dt: number): void {
+    const h = this.host;
+    const tx = e.wanderX;
+    const ty = e.wanderY;
+    const len = Math.hypot(tx - e.x, ty - e.y);
+    const stepLen = Math.min(len, Math.max(0.3, e.stats.speed * 0.45) * dt);
+    if (len < 0.15 || stepLen <= 1e-4) {
+      this.rest(e);
+      return;
+    }
+    const want = Math.atan2(ty - e.y, tx - e.x);
+    e.yaw += Math.max(-6 * dt, Math.min(6 * dt, wrap(want - e.yaw)));
+    const x0 = e.x;
+    const y0 = e.y;
+    h.moveEnemy(e, ((tx - e.x) / len) * stepLen, ((ty - e.y) / len) * stepLen, dt);
+    const moved = Math.hypot(e.x - x0, e.y - y0);
+    e.walk += moved / e.def.stride;
+    if (moved < stepLen * 0.25) {
+      e.stuck += dt;
+      if (e.stuck > 0.5) this.rest(e);
+    } else e.stuck = Math.max(0, e.stuck - dt);
+  }
+
+  /** Stop strolling: stand (or graze) for a few seconds. */
+  private rest(e: Enemy): void {
+    const h = this.host;
+    this.setMode(e, 'idle');
+    e.walk = 0;
+    e.stuck = 0;
+    e.restFor = 2 + h.rand() * 4;
+    e.grazing = !!e.def.graze && h.rand() < 0.6;
+  }
+
+  /** Running from the player: along the map away from them, turning aside when something is in the way. */
+  private flee(e: Enemy, p: PlayerState, dt: number): void {
+    const h = this.host;
+    const speed = e.def.moves === 'static' ? 0 : e.stats.speed * dt;
+    if (speed <= 0) {
+      e.walk = 0;
+      return;
+    }
+    const nav = e.def.moves === 'fly' && h.flyNav ? h.flyNav : h.nav;
+    const away = nav.dist[e.span] !== FAR ? nav.away(e.span) : null;
+    const base = away && Math.hypot(p.x - e.x, p.y - e.y) < 12 ? Math.atan2(away.y - e.y, away.x - e.x) : Math.atan2(e.y - p.y, e.x - p.x);
+    const want = base + e.fleeBias;
+    e.yaw += Math.max(-10 * dt, Math.min(10 * dt, wrap(want - e.yaw)));
+    const x0 = e.x;
+    const y0 = e.y;
+    h.moveEnemy(e, Math.cos(want) * speed, Math.sin(want) * speed, dt);
+    const moved = Math.hypot(e.x - x0, e.y - y0);
+    e.walk += moved / e.def.stride;
+    if (moved < speed * 0.25) {
+      // Cornered or blocked: try another way next time.
+      e.stuck += dt;
+      if (e.stuck > 0.15) {
+        e.stuck = 0;
+        e.fleeBias = e.fleeBias > 0 ? -e.fleeBias - 0.7 : -e.fleeBias + 0.7;
+        if (Math.abs(e.fleeBias) > Math.PI) e.fleeBias = 0;
+      }
+    } else {
+      e.stuck = Math.max(0, e.stuck - dt);
+      e.fleeBias *= Math.max(0, 1 - dt * 0.8);
+    }
+  }
+
   private canSee(e: Enemy, p: PlayerState, dist: number): boolean {
     if (dist > e.stats.sight) return false;
     if (Math.abs(p.z - e.z) > 40) return false;
@@ -605,7 +993,12 @@ export class EnemyBrain {
       const rel = wrap(Math.atan2(p.y - e.y, p.x - e.x) - e.yaw);
       if (Math.abs(rel) > (110 * Math.PI) / 180) return false;
     }
-    return this.host.lineClear(e.x, e.y, e.z + e.def.height * 0.85, p.x, p.y, p.eyeZ);
+    return this.host.lineClear(e.x, e.y, this.eye(e, 0.85), p.x, p.y, p.eyeZ);
+  }
+
+  /** Where it looks (0.85) or shoots (0.75) from: under the ceiling over it (see enemyEye). */
+  private eye(e: Enemy, k: number): number {
+    return enemyEye(e, k, this.host.ceilingOf?.(e));
   }
 
   private tryAttack(e: Enemy, t: Target, dist: number, dt: number): boolean {
@@ -613,6 +1006,8 @@ export class EnemyBrain {
     const p = t.p;
     for (const a of e.def.attacks) {
       if (dist < a.minRange || dist > Math.min(a.maxRange, e.stats.sight)) continue;
+      // Static creatures (turrets, plants) and ones set to speed 0 do not leap.
+      if (a.kind === 'leap' && (e.def.moves === 'static' || e.stats.speed <= 0)) continue;
       if (a.kind === 'melee' || a.kind === 'leap') {
         // Must be on about the same level to bite or claw.
         if (Math.abs(p.z - e.z) > MAX_STEP_UP + 1) continue;
@@ -665,8 +1060,8 @@ export class EnemyBrain {
     const a = e.attack!;
     switch (a.kind) {
       case 'burst': {
-        h.sound(`${e.def.id}_attack`, e.x, e.y);
-        const sees = h.lineClear(e.x, e.y, e.z + e.def.height * 0.75, p.x, p.y, p.z + PLAYER_HEIGHT * 0.6);
+        this.say(e, 'attack');
+        const sees = h.lineClear(e.x, e.y, this.eye(e, 0.75), p.x, p.y, p.z + PLAYER_HEIGHT * 0.6);
         // Harder to hit from far away.
         const chance = sees ? Math.max(0.2, Math.min(0.8, 0.85 - dist * 0.035)) : 0;
         const hit = !t.dead && h.rand() < chance * (1 - h.missChance(t));
@@ -675,16 +1070,16 @@ export class EnemyBrain {
         break;
       }
       case 'melee':
-        h.sound(`${e.def.id}_attack`, e.x, e.y);
+        this.say(e, 'attack');
         if (!t.dead && dist <= a.maxRange + 0.3 && Math.abs(p.z - e.z) <= MAX_STEP_UP + 1 && h.rand() >= h.missChance(t) * 0.6)
           h.hurtTarget(e, t, Math.round(e.stats.damage * (0.8 + h.rand() * 0.4)));
         break;
       case 'fireball':
-        h.sound(`${e.def.id}_attack`, e.x, e.y);
+        this.say(e, 'attack');
         h.throwFireball(e, t, h.rand() < h.missChance(t) ? (h.rand() < 0.5 ? -1 : 1) * (0.18 + h.rand() * 0.2) : 0, a.missile ?? 'fire');
         break;
       case 'volley': {
-        h.sound(`${e.def.id}_attack`, e.x, e.y);
+        this.say(e, 'attack');
         // Three rockets a volley: the middle one aimed, the others a little to each side.
         const side = (e.step % 3) - 1;
         const miss = h.rand() < h.missChance(t) ? (h.rand() < 0.5 ? -1 : 1) * 0.25 : 0;
@@ -692,7 +1087,7 @@ export class EnemyBrain {
         break;
       }
       case 'leap': {
-        h.sound(`${e.def.id}_attack`, e.x, e.y);
+        this.say(e, 'attack');
         const speed = Math.max(5, e.stats.speed * 1.7);
         const len = Math.max(0.001, dist);
         e.leap = { vx: ((p.x - e.x) / len) * speed, vy: ((p.y - e.y) / len) * speed, hit: false };
@@ -715,32 +1110,101 @@ export class EnemyBrain {
     }
   }
 
+  /** Can it use this attack (its cooldown aside) on a player `dist` away? */
+  private usable(e: Enemy, a: AttackDef, p: PlayerState): boolean {
+    if (a.kind === 'leap' && (e.def.moves === 'static' || e.stats.speed <= 0)) return false;
+    return !((a.kind === 'melee' || a.kind === 'leap') && Math.abs(p.z - e.z) > MAX_STEP_UP + 1);
+  }
+
+  /** Does one of its attacks work from this distance? */
+  private attackFits(e: Enemy, p: PlayerState, dist: number): boolean {
+    return e.def.attacks.some((a) => dist >= a.minRange && dist <= Math.min(a.maxRange, e.stats.sight) && this.usable(e, a, p));
+  }
+
+  /** Is it too close for an attack it could use from further away (a fireball, rockets)? */
+  private needsRoom(e: Enemy, p: PlayerState, dist: number): boolean {
+    return e.def.attacks.some((a) => a.minRange > dist && a.minRange <= Math.min(a.maxRange, e.stats.sight) && this.usable(e, a, p));
+  }
+
+  /** Would coming closer bring one of its attacks into reach (a bite or claw)? */
+  private closerHelps(e: Enemy, dist: number): boolean {
+    return e.def.attacks.length === 0 || e.def.attacks.some((a) => a.maxRange < dist && (a.kind !== 'leap' || (e.def.moves !== 'static' && e.stats.speed > 0)));
+  }
+
+  /** Too close for every attack it has: back away from the player, still facing them (sideways along a wall). */
+  private backOff(e: Enemy, p: PlayerState, dist: number, speed: number, dt: number): void {
+    e.yaw = Math.atan2(p.y - e.y, p.x - e.x);
+    const ax = dist > 1e-3 ? (e.x - p.x) / dist : -Math.cos(e.yaw);
+    const ay = dist > 1e-3 ? (e.y - p.y) / dist : -Math.sin(e.yaw);
+    const x0 = e.x;
+    const y0 = e.y;
+    const ways = [
+      [ax, ay],
+      [-ay, ax],
+      [ay, -ax],
+    ];
+    for (let i = 0; i < ways.length; i++) {
+      // Time passes (for falling) only once.
+      this.host.moveEnemy(e, ways[i][0] * speed, ways[i][1] * speed, i ? 0 : dt);
+      if (Math.hypot(e.x - x0, e.y - y0) > speed * 0.25) break;
+    }
+    e.walk += Math.hypot(e.x - x0, e.y - y0) / e.def.stride;
+  }
+
   private chase(e: Enemy, p: PlayerState, dist: number, dt: number): void {
     const h = this.host;
-    const speed = e.stats.speed * dt;
+    const speed = e.def.moves === 'static' ? 0 : e.stats.speed * dt;
     if (speed <= 0) {
+      // Never moves: it only turns to face the player.
+      if (e.def.moves === 'static') e.yaw += Math.max(-4 * dt, Math.min(4 * dt, wrap(Math.atan2(p.y - e.y, p.x - e.x) - e.yaw)));
       e.walk = 0;
       return;
     }
     let tx: number;
     let ty: number;
-    const sameLevel = Math.abs(p.z - e.z) <= MAX_STEP_UP;
-    const direct = e.seesPlayer && sameLevel && e.detour <= 0;
+    const flies = e.def.moves === 'fly';
+    const sameLevel = Math.abs(p.z - (flies ? e.ground : e.z)) <= MAX_STEP_UP;
+    // Fliers go straight at a player they can see, over gaps and water.
+    const direct = e.seesPlayer && (sameLevel || flies) && e.detour <= 0;
     if (direct) {
-      // Ranged enemies keep their distance while they can shoot.
-      if (e.def.keepAway && dist <= e.def.keepAway) {
+      const fits = this.attackFits(e, p, dist);
+      // Ranged enemies keep their distance while they can shoot from there.
+      if (e.def.keepAway && dist <= e.def.keepAway && fits) {
         e.yaw = Math.atan2(p.y - e.y, p.x - e.x);
         e.walk = 0;
+        return;
+      }
+      // No attack works from here and none closer in: step back until one does.
+      if (!fits && !this.closerHelps(e, dist)) {
+        this.backOff(e, p, dist, speed, dt);
         return;
       }
       tx = p.x;
       ty = p.y;
     } else {
       e.detour = Math.max(0, e.detour - dt);
-      const next = h.nav.dist[e.span] === FAR ? null : h.nav.next(e.span);
+      // Non-swimmers go round deep water; with no dry way round, the plain map brings them to the water's edge, as near as they can get.
+      let nav = flies && h.flyNav ? h.flyNav : !e.def.swims && h.dryNav ? h.dryNav : h.nav;
+      let next = nav.next(e.span, flies ? undefined : e);
+      if (!next && nav === h.dryNav && nav.dist[e.span] === FAR) {
+        nav = h.nav;
+        next = nav.next(e.span, e);
+      }
+      // It sees a player it cannot walk up to (on a ledge, or no way there): it shoots from where it stands, or steps back until it can.
+      if (e.seesPlayer && !flies && (!next || nav.belowLedge(e.span))) {
+        if (this.attackFits(e, p, dist)) {
+          e.yaw = Math.atan2(p.y - e.y, p.x - e.x);
+          e.walk = 0;
+          return;
+        }
+        if (this.needsRoom(e, p, dist)) {
+          this.backOff(e, p, dist, speed, dt);
+          return;
+        }
+      }
       if (!next) {
-        // No way through (or already in the player's cell): go straight at them if close.
-        if (dist < 2.5 && sameLevel) {
+        // No way through (or already in the player's cell, or at the foot of the ledge they are on): go straight at them if close.
+        if (dist < 2.5 && Math.abs(p.z - (flies ? e.ground : e.z)) <= MAX_STEP_UP + 1) {
           tx = p.x;
           ty = p.y;
         } else {
@@ -767,9 +1231,17 @@ export class EnemyBrain {
     const my = ((ty - e.y) / len) * stepLen;
     const x0 = e.x;
     const y0 = e.y;
-    h.moveEnemy(e, mx, my, dt);
+    // Jammed a while (a crowd at a corridor's mouth): it squeezes past the other enemies.
+    const squeeze = e.jam > JAM_SQUEEZE;
+    h.moveEnemy(e, mx, my, dt, squeeze);
     const moved = Math.hypot(e.x - x0, e.y - y0);
-    e.walk += moved / e.def.stride;
+    if (moved < stepLen * 0.25 && h.crowded?.(e, mx, my)) {
+      // Held up by the one in front (or a prop): step round it, to its own side (two meeting do not mirror each other).
+      e.jam += dt;
+      const side = sideOf(e.id);
+      h.moveEnemy(e, -my * side, mx * side, 0, squeeze);
+    } else e.jam = Math.max(0, e.jam - dt * 2);
+    e.walk += Math.hypot(e.x - x0, e.y - y0) / e.def.stride;
     if (moved < stepLen * 0.25) {
       e.stuck += dt;
       // Walking straight is blocked (a corner, a pillar): follow the map for a while.
@@ -781,6 +1253,15 @@ export class EnemyBrain {
   }
 }
 
+/**
+ * How wide a creature is to shots, at least (map units): a lizard or a beetle from the library can be
+ * far thinner than that, and would be nearly impossible to hit. Every classic enemy is wider already.
+ */
+export const SHOT_MIN_RADIUS = 0.18;
+
+/** A creature's radius as far as shots go (see SHOT_MIN_RADIUS). */
+export const shotRadius = (e: Enemy): number => Math.max(e.def.radius, SHOT_MIN_RADIUS);
+
 /** Where a straight shot (origin o, direction d per map unit, z in height steps) meets an enemy, or null. */
 export function rayHitsEnemy(
   e: Enemy,
@@ -788,10 +1269,14 @@ export function rayHitsEnemy(
   d: { x: number; y: number; z: number },
   maxDist: number,
   aimHelp: number,
+  open?: OpenBetween,
 ): number | null {
   if (e.mode === 'dead') return null;
-  return rayHitsBody(e.x, e.y, e.z, e.def.radius, e.def.height, o, d, maxDist, aimHelp);
+  return rayHitsBody(e.x, e.y, e.z, shotRadius(e), e.def.height, o, d, maxDist, aimHelp, open);
 }
+
+/** Whether it is open air straight up or down from (x, y) at height `from` to height `to` (height steps): no floor or ceiling between. */
+export type OpenBetween = (x: number, y: number, from: number, to: number) => boolean;
 
 /** Where a straight shot meets an upright cylinder at (x, y), from z up h height steps, radius r; or null. */
 export function rayHitsBody(
@@ -804,6 +1289,7 @@ export function rayHitsBody(
   d: { x: number; y: number; z: number },
   maxDist: number,
   aimHelp: number,
+  open?: OpenBetween,
 ): number | null {
   const ox = o.x - x;
   const oy = o.y - y;
@@ -820,15 +1306,37 @@ export function rayHitsBody(
   const t = Math.max(0, t1);
   if (t > maxDist) return null;
   // Between t and t2 the shot is inside the body's circle: is it at body height (with a little aim help)?
+  // Only up to maxDist: there a wall, ceiling or floor stops the shot.
   const lo = z - aimHelp;
   const hi = z + h + aimHelp;
+  const end = Math.min(t2, maxDist);
   const za = o.z + d.z * t;
-  const zb = o.z + d.z * t2;
-  if (Math.max(za, zb) < lo || Math.min(za, zb) > hi) return null;
+  const zb = o.z + d.z * end;
+  const top = Math.max(za, zb);
+  const bottom = Math.min(za, zb);
+  if (top < lo || bottom > hi) return null;
+  // A near miss (aim help) counts only in the open: not through a ceiling or floor between the shot and the body,
+  // so a body on the floor above or below, or crouched behind a railing, is safe.
+  if (open && (top < z || bottom > z + h)) {
+    const under = top < z;
+    const at = (under ? za > zb : za < zb) ? t : end;
+    if (!open(o.x + d.x * at, o.y + d.y * at, under ? top : bottom, under ? z : z + h)) return null;
+  }
   return t;
 }
 
 /** Height (height steps) of an enemy's middle, for explosions and aiming at it. */
 export const enemyMiddle = (e: Enemy): number => e.z + e.def.height / 2;
+
+/**
+ * The height (height steps) an enemy looks or shoots from: `k` of the way up its body, but
+ * a step below the ceiling over it (and never lower than on a player-sized body), so a big
+ * creature in a low room sees and shoots as if stooping. Its picture keeps its full height.
+ */
+export function enemyEye(e: Enemy, k: number, ceiling = Infinity): number {
+  const full = e.def.height * k;
+  const stooped = Math.min(e.def.height, PLAYER_HEIGHT) * k;
+  return e.z + Math.min(full, Math.max(stooped, ceiling - e.z - 1));
+}
 
 export { UNIT };

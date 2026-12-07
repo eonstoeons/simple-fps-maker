@@ -20,9 +20,21 @@ import { decorationProps, getSprite } from '../assets/builtin';
 import { createLevel } from './defaults';
 import { replaceFloor, setMapPlayerStart } from './maps';
 import { createCorridor, createRoom, placeDoor, placeThing, MIN_ROOM_SIZE } from './ops';
-import { createPresetRoom, getRoomPreset, ROOM_PRESETS } from './presets';
+import { bodyReaches, createPresetRoom, getRoomPreset, ROOM_PRESETS, solidRadius } from './presets';
+import { floorHazard } from './powers';
 import { isThingType } from './things';
-import { KEY_COLORS, type CellPos, type Environment, type Floor, type KeyColor, type Level, type Rect, type ThingType } from './types';
+import {
+  KEY_COLORS,
+  MAX_MAP_SIZE,
+  MIN_MAP_SIZE,
+  type CellPos,
+  type Environment,
+  type Floor,
+  type KeyColor,
+  type Level,
+  type Rect,
+  type ThingType,
+} from './types';
 
 export interface PlanRoom {
   /** A name for the room, used by links and objects. */
@@ -148,14 +160,26 @@ function route(a: Rect, b: Rect): { from: CellPos; to: CellPos; bend: 'horizonta
 /** A deterministic scatter: cells in a well-mixed order, the same every time. */
 const mix = (p: CellPos) => ((p.x * 73856093) ^ (p.y * 19349663) ^ (p.x * p.y * 83492791)) >>> 0;
 
+/** A player's radius in map cells (PLAYER_RADIUS in runtime/player.ts). */
+const PLAYER_R = 0.24;
+
+/**
+ * Cells of a room where the start, a key, the exit or an object can go: open floor that is
+ * dry and does not hurt, with nothing on it or reaching into it (a big tree or vehicle
+ * reaches past its own cell), and not in a doorway.
+ */
 function freeCells(f: Floor, r: Rect, avoid: CellPos[]): CellPos[] {
   const { x0, y0, x1, y1 } = inner(r);
   const taken = new Set(f.things.map((t) => Math.floor(t.y) * f.width + Math.floor(t.x)));
+  const bodies = f.things.map((t) => ({ x: t.x, y: t.y, r: solidRadius(t) })).filter((b) => b.r > 0);
   const out: CellPos[] = [];
   for (let y = y0; y <= y1; y++)
     for (let x = x0; x <= x1; x++) {
       const c = f.cells[y * f.width + x];
       if (!c || c.kind !== 'floor' || c.door || taken.has(y * f.width + x)) continue;
+      if (c.water || floorHazard(c)) continue;
+      // Room for the player to stand in the middle of the cell.
+      if (bodies.some((b) => Math.hypot(b.x - (x + 0.5), b.y - (y + 0.5)) < b.r + PLAYER_R)) continue;
       // Not in a doorway: no door or opening right beside it in the room's wall.
       let doorway = false;
       for (const [dx, dy] of [
@@ -185,8 +209,8 @@ const facing = (from: CellPos, to: CellPos) => {
 /** Build a map from a plan. Never throws for a bad plan: what could not be done is in `notes`. */
 export function buildLevel(plan: LevelPlan): BuildResult {
   const notes: string[] = [];
-  const width = Math.max(16, Math.min(256, Math.round(plan.width ?? 48)));
-  const height = Math.max(16, Math.min(256, Math.round(plan.height ?? 48)));
+  const width = Math.max(MIN_MAP_SIZE, Math.min(MAX_MAP_SIZE, Math.round(plan.width ?? 48)));
+  const height = Math.max(MIN_MAP_SIZE, Math.min(MAX_MAP_SIZE, Math.round(plan.height ?? 48)));
   let level = createLevel(plan.name ?? 'Map 1', width, height);
   if (plan.environment) level = { ...level, environment: { ...level.environment, ...plan.environment } };
   let f = level.floors[0];
@@ -265,6 +289,7 @@ export function buildLevel(plan: LevelPlan): BuildResult {
     const c = centre(startRoom);
     const spots = freeCells(f, startRoom, []);
     start = spots.sort((p, q) => Math.hypot(p.x - c.x, p.y - c.y) - Math.hypot(q.x - c.x, q.y - c.y))[0] ?? c;
+    if (!spots.length) notes.push(`Room "${plan.start}" has no free, dry and safe spot, so the player start is in its middle. Check it.`);
     const out = (plan.links ?? []).find((l) => l.from === plan.start || l.to === plan.start);
     const other = out ? rooms.get(out.from === plan.start ? out.to : out.from) : undefined;
     const angle = other ? facing(start, centre(other)) : 0;
@@ -323,7 +348,7 @@ export function buildLevel(plan: LevelPlan): BuildResult {
   return { level: replaceFloor(level, f), notes };
 }
 
-/** Take out solid furniture standing right inside an opening in a room's wall. */
+/** Take out solid furniture standing right inside an opening in a room's wall, or reaching into that cell. */
 function clearDoorways(f: Floor, r: Rect): Floor {
   const { x0, y0, x1, y1 } = inner(r);
   const blocked = new Set<number>();
@@ -340,6 +365,11 @@ function clearDoorways(f: Floor, r: Rect): Floor {
     check(r.x + r.w - 1, y, x1, y);
   }
   if (!blocked.size) return f;
-  const things = f.things.filter((t) => !(t.type === 'decoration' && t.props.solid === true && blocked.has(Math.floor(t.y) * f.width + Math.floor(t.x))));
+  const cells = [...blocked].map((i) => ({ x: i % f.width, y: Math.floor(i / f.width) }));
+  const inTheWay = (t: Floor['things'][number]) =>
+    t.type === 'decoration' &&
+    t.props.solid === true &&
+    (blocked.has(Math.floor(t.y) * f.width + Math.floor(t.x)) || cells.some((c) => bodyReaches(t.x, t.y, solidRadius(t), c)));
+  const things = f.things.filter((t) => !inTheWay(t));
   return things.length === f.things.length ? f : { ...f, things };
 }

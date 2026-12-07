@@ -1,0 +1,1280 @@
+{
+ "pack": "props-lights",
+ "props": {
+  "desk_lamp": {
+   "name": "Desk lamp",
+   "group": "Lights",
+   "tags": [
+    "lamp",
+    "desk",
+    "light",
+    "office",
+    "reading",
+    "angle"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "file": "desk_lamp.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": {
+    "color": "#ffe2a8",
+    "radius": 2,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "fluorescent_ceiling": {
+   "name": "Fluorescent light",
+   "group": "Lights",
+   "tags": [
+    "fluorescent",
+    "tube",
+    "light",
+    "ceiling",
+    "office",
+    "corridor",
+    "batten",
+    "strip"
+   ],
+   "packs": [
+    "horror",
+    "urban",
+    "scifi",
+    "military"
+   ],
+   "file": "fluorescent_ceiling.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "ceiling",
+   "size": 1.0,
+   "solid": false,
+   "light": {
+    "color": "#e6eeff",
+    "radius": 4,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "fluorescent_broken": {
+   "name": "Broken fluorescent light",
+   "group": "Lights",
+   "tags": [
+    "fluorescent",
+    "broken",
+    "hanging",
+    "flickering",
+    "tube",
+    "damaged",
+    "light",
+    "chains"
+   ],
+   "packs": [
+    "horror",
+    "urban",
+    "scifi"
+   ],
+   "file": "fluorescent_broken.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "ceiling",
+   "size": 1.0,
+   "solid": false,
+   "light": {
+    "color": "#dfe8ff",
+    "radius": 3,
+    "flicker": true
+   },
+   "notes": ""
+  },
+  "ceiling_dome_light": {
+   "name": "Ceiling light (dome)",
+   "group": "Lights",
+   "tags": [
+    "ceiling",
+    "light",
+    "dome",
+    "round",
+    "flush",
+    "lamp",
+    "room",
+    "hallway"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "scifi"
+   ],
+   "file": "ceiling_dome_light.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "ceiling",
+   "size": 0.5,
+   "solid": false,
+   "light": {
+    "color": "#fff0d8",
+    "radius": 3,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "scifi_ceiling_light": {
+   "name": "Ceiling light (sci-fi)",
+   "group": "Lights",
+   "tags": [
+    "ceiling",
+    "light",
+    "sci-fi",
+    "hex",
+    "panel",
+    "glowing",
+    "ring",
+    "station",
+    "spaceship"
+   ],
+   "packs": [
+    "scifi"
+   ],
+   "file": "scifi_ceiling_light.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "ceiling",
+   "size": 1.0,
+   "solid": false,
+   "light": {
+    "color": "#9fe6ff",
+    "radius": 4,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "hanging_lamp": {
+   "name": "Hanging lamp",
+   "group": "Lights",
+   "tags": [
+    "hanging",
+    "lamp",
+    "pendant",
+    "shade",
+    "ceiling",
+    "kitchen",
+    "bar",
+    "table"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "file": "hanging_lamp.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "ceiling",
+   "size": 1.0,
+   "solid": false,
+   "light": {
+    "color": "#ffd8a0",
+    "radius": 3,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "industrial_pendant": {
+   "name": "Industrial pendant lamp",
+   "group": "Lights",
+   "tags": [
+    "pendant",
+    "lamp",
+    "industrial",
+    "metal",
+    "shade",
+    "warehouse",
+    "factory",
+    "hanging"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "military",
+    "survival"
+   ],
+   "file": "industrial_pendant.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "ceiling",
+   "size": 1.0,
+   "solid": false,
+   "light": {
+    "color": "#ffe0b0",
+    "radius": 4,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "bare_bulb": {
+   "name": "Bare bulb",
+   "group": "Lights",
+   "tags": [
+    "bulb",
+    "bare",
+    "hanging",
+    "cord",
+    "light",
+    "cellar",
+    "basement",
+    "flickering"
+   ],
+   "packs": [
+    "horror",
+    "urban",
+    "survival"
+   ],
+   "file": "bare_bulb.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "ceiling",
+   "size": 0.5,
+   "solid": false,
+   "light": {
+    "color": "#ffcf80",
+    "radius": 2,
+    "flicker": true
+   },
+   "notes": ""
+  },
+  "chandelier": {
+   "name": "Chandelier",
+   "group": "Lights",
+   "tags": [
+    "chandelier",
+    "candles",
+    "ceiling",
+    "hanging",
+    "iron",
+    "gold",
+    "castle",
+    "hall",
+    "manor"
+   ],
+   "packs": [
+    "fantasy",
+    "horror",
+    "ancient"
+   ],
+   "file": "chandelier.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "ceiling",
+   "size": 1.0,
+   "solid": false,
+   "light": {
+    "color": "#ffc070",
+    "radius": 5,
+    "flicker": true
+   },
+   "notes": ""
+  },
+  "wall_torch": {
+   "name": "Wall torch",
+   "group": "Lights",
+   "tags": [
+    "torch",
+    "wall",
+    "burning",
+    "fire",
+    "sconce",
+    "dungeon",
+    "castle",
+    "flame"
+   ],
+   "packs": [
+    "fantasy",
+    "horror",
+    "ancient",
+    "survival"
+   ],
+   "file": "wall_torch.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": {
+    "color": "#ff9a40",
+    "radius": 3,
+    "flicker": true
+   },
+   "notes": ""
+  },
+  "standing_torch": {
+   "name": "Standing torch",
+   "group": "Lights",
+   "tags": [
+    "torch",
+    "standing",
+    "pole",
+    "fire",
+    "basket",
+    "iron",
+    "outdoor",
+    "camp",
+    "temple"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient",
+    "survival",
+    "horror",
+    "prehistoric"
+   ],
+   "file": "standing_torch.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": false,
+   "light": {
+    "color": "#ff9a40",
+    "radius": 4,
+    "flicker": true
+   },
+   "notes": ""
+  },
+  "lantern": {
+   "name": "Oil lantern",
+   "group": "Lights",
+   "tags": [
+    "lantern",
+    "oil",
+    "hurricane",
+    "kerosene",
+    "camping",
+    "glass",
+    "handle"
+   ],
+   "packs": [
+    "survival",
+    "horror",
+    "fantasy",
+    "urban"
+   ],
+   "file": "lantern.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": {
+    "color": "#ffb060",
+    "radius": 2,
+    "flicker": true
+   },
+   "notes": ""
+  },
+  "mine_lantern": {
+   "name": "Mine lantern",
+   "group": "Lights",
+   "tags": [
+    "mine",
+    "lantern",
+    "caged",
+    "lamp",
+    "hook",
+    "tunnel",
+    "miner",
+    "wall"
+   ],
+   "packs": [
+    "survival",
+    "horror",
+    "urban",
+    "fantasy"
+   ],
+   "file": "mine_lantern.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": {
+    "color": "#ffc070",
+    "radius": 2,
+    "flicker": true
+   },
+   "notes": ""
+  },
+  "gas_lamp": {
+   "name": "Gas street lamp",
+   "group": "Lights",
+   "tags": [
+    "gas",
+    "lamp",
+    "street",
+    "lamppost",
+    "victorian",
+    "old",
+    "town",
+    "lantern",
+    "cast",
+    "iron"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "fantasy"
+   ],
+   "file": "gas_lamp.png",
+   "views": 1,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 2.0,
+   "solid": true,
+   "light": {
+    "color": "#ffd090",
+    "radius": 5,
+    "flicker": true
+   },
+   "notes": ""
+  },
+  "street_lamp": {
+   "name": "Street light",
+   "group": "Lights",
+   "tags": [
+    "street",
+    "light",
+    "lamp",
+    "post",
+    "road",
+    "highway",
+    "modern",
+    "city",
+    "cobra",
+    "head"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "military",
+    "survival"
+   ],
+   "file": "street_lamp.png",
+   "views": 1,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 3.0,
+   "solid": true,
+   "light": {
+    "color": "#ffe2b0",
+    "radius": 6,
+    "flicker": false
+   },
+   "notes": "Drawn at 43 pixels per map unit (a 128-pixel picture covering 3 units) so the lamp stands about 5.8 m tall."
+  },
+  "oil_lamp": {
+   "name": "Clay oil lamp",
+   "group": "Lights",
+   "tags": [
+    "oil",
+    "lamp",
+    "clay",
+    "ancient",
+    "flame",
+    "wick",
+    "roman",
+    "greek",
+    "temple"
+   ],
+   "packs": [
+    "ancient",
+    "fantasy"
+   ],
+   "file": "oil_lamp.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": {
+    "color": "#ffaa50",
+    "radius": 2,
+    "flicker": true
+   },
+   "notes": ""
+  },
+  "wall_sconce": {
+   "name": "Wall sconce",
+   "group": "Lights",
+   "tags": [
+    "sconce",
+    "wall",
+    "lamp",
+    "light",
+    "hotel",
+    "hallway",
+    "manor",
+    "uplighter"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "fantasy"
+   ],
+   "file": "wall_sconce.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": {
+    "color": "#ffd8a0",
+    "radius": 3,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "alarm_light_red": {
+   "name": "Red alarm light",
+   "group": "Lights",
+   "tags": [
+    "alarm",
+    "light",
+    "red",
+    "rotating",
+    "siren",
+    "lockdown",
+    "warning",
+    "wall"
+   ],
+   "packs": [
+    "horror",
+    "scifi",
+    "military",
+    "urban"
+   ],
+   "file": "alarm_light_red.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": {
+    "color": "#ff3020",
+    "radius": 3,
+    "flicker": true
+   },
+   "notes": ""
+  },
+  "security_light_blue": {
+   "name": "Blue security light",
+   "group": "Lights",
+   "tags": [
+    "security",
+    "light",
+    "blue",
+    "bulkhead",
+    "lamp",
+    "wall",
+    "police",
+    "checkpoint",
+    "lab"
+   ],
+   "packs": [
+    "scifi",
+    "military",
+    "urban",
+    "horror"
+   ],
+   "file": "security_light_blue.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": {
+    "color": "#3060ff",
+    "radius": 3,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "indicator_panel": {
+   "name": "Indicator lights",
+   "group": "Lights",
+   "tags": [
+    "indicator",
+    "green",
+    "light",
+    "status",
+    "panel",
+    "lamp",
+    "ready",
+    "go",
+    "signal"
+   ],
+   "packs": [
+    "scifi",
+    "military",
+    "urban"
+   ],
+   "file": "indicator_panel.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": {
+    "color": "#40ff70",
+    "radius": 1,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "floodlight_wall": {
+   "name": "Industrial floodlight",
+   "group": "Lights",
+   "tags": [
+    "floodlight",
+    "flood",
+    "lamp",
+    "industrial",
+    "yard",
+    "wall",
+    "bright",
+    "halogen"
+   ],
+   "packs": [
+    "urban",
+    "military",
+    "survival",
+    "horror"
+   ],
+   "file": "floodlight_wall.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": {
+    "color": "#f4f0e0",
+    "radius": 5,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "spotlight": {
+   "name": "Spotlight",
+   "group": "Lights",
+   "tags": [
+    "spotlight",
+    "stage",
+    "theatre",
+    "tripod",
+    "lamp",
+    "studio",
+    "beam"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "military"
+   ],
+   "file": "spotlight.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": false,
+   "light": {
+    "color": "#fff4d0",
+    "radius": 5,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "neon_sign": {
+   "name": "Neon sign \"OPEN\"",
+   "group": "Lights",
+   "tags": [
+    "neon",
+    "sign",
+    "open",
+    "glowing",
+    "tubes",
+    "shop",
+    "bar",
+    "diner",
+    "night",
+    "pink"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "file": "neon_sign.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": {
+    "color": "#ff40a0",
+    "radius": 3,
+    "flicker": true
+   },
+   "notes": ""
+  },
+  "led_strip": {
+   "name": "LED strip light",
+   "group": "Lights",
+   "tags": [
+    "led",
+    "strip",
+    "light",
+    "wall",
+    "glowing",
+    "line",
+    "modern",
+    "sci-fi",
+    "accent"
+   ],
+   "packs": [
+    "scifi",
+    "urban"
+   ],
+   "file": "led_strip.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": {
+    "color": "#60e0ff",
+    "radius": 3,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "reactor_light": {
+   "name": "Reactor light column",
+   "group": "Lights",
+   "tags": [
+    "reactor",
+    "light",
+    "column",
+    "glowing",
+    "energy",
+    "tube",
+    "core",
+    "plasma",
+    "sci-fi",
+    "pillar"
+   ],
+   "packs": [
+    "scifi"
+   ],
+   "file": "reactor_light.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#50ff90",
+    "radius": 5,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "energy_lamp": {
+   "name": "Energy orb lamp",
+   "group": "Lights",
+   "tags": [
+    "energy",
+    "orb",
+    "lamp",
+    "wall",
+    "sci-fi",
+    "plasma",
+    "ring",
+    "glowing",
+    "violet"
+   ],
+   "packs": [
+    "scifi",
+    "fantasy"
+   ],
+   "file": "energy_lamp.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": {
+    "color": "#b070ff",
+    "radius": 3,
+    "flicker": true
+   },
+   "notes": ""
+  },
+  "bioluminescent_pods": {
+   "name": "Glowing alien pods",
+   "group": "Lights",
+   "tags": [
+    "bioluminescence",
+    "alien",
+    "glowing",
+    "pods",
+    "plants",
+    "stalks",
+    "cave",
+    "organic",
+    "light"
+   ],
+   "packs": [
+    "scifi",
+    "fantasy",
+    "horror",
+    "prehistoric"
+   ],
+   "file": "bioluminescent_pods.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": false,
+   "light": {
+    "color": "#40ffd0",
+    "radius": 3,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "crystal_lamp": {
+   "name": "Floating magic crystal",
+   "group": "Lights",
+   "tags": [
+    "magic",
+    "crystal",
+    "floating",
+    "glowing",
+    "pedestal",
+    "arcane",
+    "mana",
+    "light"
+   ],
+   "packs": [
+    "fantasy",
+    "scifi",
+    "ancient"
+   ],
+   "file": "crystal_lamp.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#70b0ff",
+    "radius": 4,
+    "flicker": true
+   },
+   "notes": "Shown at about 0% of real size so it fits its picture."
+  },
+  "vehicle_headlight": {
+   "name": "Vehicle headlight lamp",
+   "group": "Lights",
+   "tags": [
+    "headlight",
+    "vehicle",
+    "lamp",
+    "round",
+    "chrome",
+    "off-road",
+    "truck",
+    "jeep",
+    "spotlight"
+   ],
+   "packs": [
+    "urban",
+    "military",
+    "survival",
+    "horror"
+   ],
+   "file": "vehicle_headlight.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": {
+    "color": "#fff8e8",
+    "radius": 4,
+    "flicker": false
+   },
+   "notes": "Shown at about 0% of real size so it fits its picture."
+  },
+  "strobe_light": {
+   "name": "Strobe light",
+   "group": "Lights",
+   "tags": [
+    "strobe",
+    "light",
+    "flashing",
+    "xenon",
+    "alarm",
+    "white",
+    "wall",
+    "emergency"
+   ],
+   "packs": [
+    "scifi",
+    "military",
+    "urban",
+    "horror"
+   ],
+   "file": "strobe_light.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": {
+    "color": "#ffffff",
+    "radius": 3,
+    "flicker": true
+   },
+   "notes": ""
+  },
+  "emergency_twin_light": {
+   "name": "Emergency twin-head light",
+   "group": "Lights",
+   "tags": [
+    "emergency",
+    "light",
+    "twin",
+    "head",
+    "battery",
+    "lamp",
+    "power",
+    "cut",
+    "exit",
+    "wall"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "military",
+    "scifi"
+   ],
+   "file": "emergency_twin_light.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": {
+    "color": "#fff2d0",
+    "radius": 4,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "fire_pit": {
+   "name": "Fire pit",
+   "group": "Lights",
+   "tags": [
+    "fire",
+    "pit",
+    "stone",
+    "ring",
+    "burning",
+    "logs",
+    "outdoor",
+    "camp",
+    "hearth"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "ancient",
+    "prehistoric",
+    "horror"
+   ],
+   "file": "fire_pit.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#ff9040",
+    "radius": 5,
+    "flicker": true
+   },
+   "notes": ""
+  },
+  "campfire": {
+   "name": "Campfire",
+   "group": "Lights",
+   "tags": [
+    "campfire",
+    "fire",
+    "logs",
+    "stones",
+    "camp",
+    "cooking",
+    "outdoor"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "military",
+    "prehistoric",
+    "horror"
+   ],
+   "file": "campfire.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": {
+    "color": "#ff9040",
+    "radius": 4,
+    "flicker": true
+   },
+   "notes": ""
+  },
+  "bonfire": {
+   "name": "Bonfire",
+   "group": "Lights",
+   "tags": [
+    "bonfire",
+    "big",
+    "fire",
+    "pile",
+    "burning",
+    "logs",
+    "festival",
+    "beacon"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "ancient",
+    "prehistoric",
+    "horror"
+   ],
+   "file": "bonfire.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#ff8030",
+    "radius": 7,
+    "flicker": true
+   },
+   "notes": ""
+  },
+  "lava_rocks": {
+   "name": "Lava rocks",
+   "group": "Lights",
+   "tags": [
+    "lava",
+    "rocks",
+    "glowing",
+    "magma",
+    "cracks",
+    "volcanic",
+    "hot",
+    "molten",
+    "light"
+   ],
+   "packs": [
+    "fantasy",
+    "prehistoric",
+    "scifi",
+    "horror",
+    "survival"
+   ],
+   "file": "lava_rocks.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#ff5010",
+    "radius": 4,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "underwater_light": {
+   "name": "Underwater lamp",
+   "group": "Lights",
+   "tags": [
+    "underwater",
+    "light",
+    "pool",
+    "lamp",
+    "sealed",
+    "bulkhead",
+    "submarine",
+    "porthole",
+    "aquarium"
+   ],
+   "packs": [
+    "scifi",
+    "survival",
+    "urban"
+   ],
+   "file": "underwater_light.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": {
+    "color": "#40c8ff",
+    "radius": 4,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "holo_projector": {
+   "name": "Hologram light",
+   "group": "Lights",
+   "tags": [
+    "hologram",
+    "projector",
+    "light",
+    "beam",
+    "emitter",
+    "sci-fi",
+    "floating",
+    "glowing",
+    "icon"
+   ],
+   "packs": [
+    "scifi"
+   ],
+   "file": "holo_projector.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": {
+    "color": "#40e0ff",
+    "radius": 3,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "moonbeam": {
+   "name": "Moonlit window",
+   "group": "Lights",
+   "tags": [
+    "moonlight",
+    "window",
+    "night",
+    "arched",
+    "pale",
+    "blue",
+    "glow",
+    "moon",
+    "light",
+    "source"
+   ],
+   "packs": [
+    "horror",
+    "fantasy",
+    "survival",
+    "ancient",
+    "urban"
+   ],
+   "file": "moonbeam.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": {
+    "color": "#9fb8ff",
+    "radius": 4,
+    "flicker": false
+   },
+   "notes": "An arched window glowing with pale moonlight; pair it with a night sky. Shown at about 0% of real size so it fits its picture."
+  },
+  "brazier_tripod": {
+   "name": "Tripod brazier",
+   "group": "Lights",
+   "tags": [
+    "brazier",
+    "tripod",
+    "fire",
+    "bowl",
+    "iron",
+    "temple",
+    "burning",
+    "coals"
+   ],
+   "packs": [
+    "ancient",
+    "fantasy",
+    "horror",
+    "survival"
+   ],
+   "file": "brazier_tripod.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#ff9040",
+    "radius": 4,
+    "flicker": true
+   },
+   "notes": ""
+  },
+  "candlestick": {
+   "name": "Candlestick",
+   "group": "Lights",
+   "tags": [
+    "candlestick",
+    "candle",
+    "holder",
+    "brass",
+    "single",
+    "light",
+    "table"
+   ],
+   "packs": [
+    "horror",
+    "fantasy",
+    "ancient",
+    "urban"
+   ],
+   "file": "candlestick.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": {
+    "color": "#ffb060",
+    "radius": 2,
+    "flicker": true
+   },
+   "notes": ""
+  }
+ }
+}

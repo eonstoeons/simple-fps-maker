@@ -54,9 +54,9 @@ test('places weapons and pickups on the map from the library', async ({ page }) 
   things = await page.evaluate(() => window.sfm.things());
   expect(things.filter((t) => t.type !== 'player_start')).toHaveLength(1);
 
-  // Objects tab: health and armor (5), 9 ammo boxes, a battery, 3 keys, switch, button, exit, barrel, teleporter and its destination, 2 wall stations; drag the health pack onto the room.
+  // Objects tab: health and armor (5), 9 ammo boxes, the max ammo box, a battery, 3 keys, switch, button, exit, barrel, teleporter and its destination, 2 wall stations; drag the health pack onto the room.
   await openTab(page, 'objects');
-  await expect(page.getByTestId('thing-grid-objects').locator('.thing-card')).toHaveCount(25);
+  await expect(page.getByTestId('thing-grid-objects').locator('.thing-card')).toHaveCount(26);
   const box = (await page.getByTestId('map-canvas').boundingBox())!;
   const at = await cellPoint(page, 24, 21);
   await page.getByTestId('thing-pickup_health').dragTo(page.getByTestId('map-canvas'), {
@@ -326,6 +326,7 @@ test('keyboard layouts: Space jumps (standard) or shoots (alternative), V jumps'
   await expect(page.getByTestId('play-menu')).toBeVisible();
   await page.getByTestId('play-controls-alternative').click();
   await expect(page.getByTestId('play-controls-note')).toContainText('V to jump');
+  await expect(page.getByTestId('play-controls-note')).toContainText('arrow keys to look up, down, left and right');
   await page.screenshot({ path: `${SHOTS}/w10-controls-menu.png` });
   expect(await page.evaluate(() => localStorage.getItem('sfm.play.controls'))).toBe('alternative');
   await page.getByTestId('play-resume').click();
@@ -341,6 +342,32 @@ test('keyboard layouts: Space jumps (standard) or shoots (alternative), V jumps'
   high = watchHighest(page);
   await page.keyboard.press('v');
   expect(await high).toBeGreaterThan(1.5);
+
+  // Alternative: the arrow keys look up, down, left and right (without walking).
+  const hold = async (key: string, ms = 300) => {
+    await page.keyboard.down(key);
+    await page.waitForTimeout(ms);
+    await page.keyboard.up(key);
+  };
+  let before = await state(page);
+  await hold('ArrowUp');
+  s = await state(page);
+  expect(s.pitch).toBeGreaterThan(before.pitch + 0.15);
+  expect(Math.hypot(s.x - before.x, s.y - before.y), 'looking up does not walk').toBeLessThan(0.05);
+  before = s;
+  await hold('ArrowDown', 500);
+  s = await state(page);
+  expect(s.pitch).toBeLessThan(before.pitch - 0.25);
+  before = s;
+  await hold('ArrowLeft');
+  s = await state(page);
+  const turned = ((s.yaw - before.yaw + 540) % 360) - 180; // degrees, negative is to the left
+  expect(turned).toBeLessThan(-15);
+  // Q aims down the sights (on for new games) while held, like the right mouse button.
+  await page.keyboard.down('q');
+  await expect.poll(async () => (await state(page)).aim.t).toBe(1);
+  await page.keyboard.up('q');
+  await expect.poll(async () => (await state(page)).aim.t).toBe(0);
 
   // R reloads, number keys and T change weapons.
   await page.keyboard.press('r');

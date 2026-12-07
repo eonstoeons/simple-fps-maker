@@ -8,7 +8,7 @@
  * in the browser, is in apk/.
  */
 import { createZip, type ZipEntry } from '../project/zip';
-import { defaultIconPng, safeFileName, xmlEscape } from './desktop/common';
+import { defaultIconPng } from './desktop/common';
 
 export interface AndroidOptions {
   title: string;
@@ -22,8 +22,47 @@ export interface AndroidOptions {
 
 const enc = new TextEncoder();
 
+/**
+ * Text for an Android string resource (res/values/strings.xml). Android's resource compiler reads an apostrophe or
+ * a double quote as quoting (an apostrophe on its own stops the build), a backslash as an escape, and a leading @
+ * or ? as a reference to another resource: all of those get a backslash. Line breaks become \n, then the XML
+ * specials are escaped.
+ */
+export function androidString(value: string): string {
+  return value
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '')
+    .replace(/\\/g, '\\\\')
+    .replace(/'/g, "\\'")
+    .replace(/"/g, '\\"')
+    .replace(/\r\n?|\n/g, '\\n')
+    .replace(/\t/g, '\\t')
+    .replace(/^[@?]/, (c) => `\\${c}`)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+/** The Gradle project's name: no characters Gradle refuses in project names, nothing that ends the quoted text. */
+export function gradleProjectName(title: string): string {
+  return title.replace(/[\u0000-\u001f\u007f/\\:<>"?*|$]/g, '').trim() || 'Game';
+}
+
+/**
+ * The project folder's name: plain ASCII letters, digits, dots, dashes and underscores (accents are dropped, é is e).
+ * The Android Gradle plugin on Windows refuses a project path with other letters, such as é or an emoji.
+ */
+export function androidFolderName(title: string): string {
+  const name = title
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^A-Za-z0-9._-]+/g, '')
+    .slice(0, 60)
+    .replace(/^[.-]+|\.+$/g, '');
+  return `${name || 'Game'}-android`;
+}
+
 export async function buildAndroidProject(html: Uint8Array, o: AndroidOptions): Promise<Uint8Array> {
-  const root = `${safeFileName(o.title).replace(/\s+/g, '')}-android`;
+  const root = androidFolderName(o.title);
   const pkg = o.packageId;
   const pkgPath = pkg.replace(/\./g, '/');
   const orientation = o.orientation === 'landscape' ? 'sensorLandscape' : o.orientation === 'portrait' ? 'sensorPortrait' : 'fullSensor';
@@ -46,7 +85,7 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "${o.title.replace(/["\\$]/g, '')}"
+rootProject.name = "${gradleProjectName(o.title)}"
 include ':app'
 `,
     ),
@@ -57,7 +96,12 @@ include ':app'
 }
 `,
     ),
-    text('gradle.properties', 'org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8\nandroid.useAndroidX=true\nandroid.nonTransitiveRClass=true\n'),
+    text(
+      'gradle.properties',
+      'org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8\nandroid.useAndroidX=true\nandroid.nonTransitiveRClass=true\n' +
+        '# Build even when the folder sits inside a path with letters such as é (on Windows the plugin refuses those otherwise).\n' +
+        'android.overridePathCheck=true\n',
+    ),
     text(
       'gradle/wrapper/gradle-wrapper.properties',
       `distributionBase=GRADLE_USER_HOME
@@ -185,15 +229,19 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        // Back pauses the game (like Esc) instead of closing it at once.
-        web.evaluateJavascript("window.dispatchEvent(new KeyboardEvent('keydown',{code:'Escape',key:'Escape'}))", null);
+        // Back pauses the game (like Esc) instead of closing it at once. A key goes down and comes up again, as on a
+        // keyboard, at what has the focus: a document or story screen open takes it, and the game does not pause as well.
+        web.evaluateJavascript("(function(){var o={code:'Escape',key:'Escape',keyCode:27,bubbles:true,cancelable:true};"
+                + "var t=document.activeElement||document.body;"
+                + "t.dispatchEvent(new KeyboardEvent('keydown',o));"
+                + "t.dispatchEvent(new KeyboardEvent('keyup',o));})()", null);
     }
 }
 `,
     ),
     text(
       'app/src/main/res/values/strings.xml',
-      `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <string name="app_name">${xmlEscape(o.title)}</string>\n</resources>\n`,
+      `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <string name="app_name" formatted="false">${androidString(o.title)}</string>\n</resources>\n`,
     ),
     { name: `${root}/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png`, data: icon },
     { name: `${root}/app/src/main/assets/game.html`, data: html },

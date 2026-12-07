@@ -1,0 +1,1511 @@
+{
+ "pack": "props-signs",
+ "props": {
+  "sign_exit_pictogram": {
+   "name": "Exit sign (running figure)",
+   "group": "Signs",
+   "tags": [
+    "sign",
+    "exit",
+    "escape",
+    "running",
+    "green",
+    "arrow"
+   ],
+   "packs": [
+    "horror",
+    "urban",
+    "military",
+    "scifi",
+    "boomer"
+   ],
+   "file": "sign_exit_pictogram.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "sign_emergency_exit": {
+   "name": "Emergency exit sign (lit)",
+   "group": "Signs",
+   "tags": [
+    "sign",
+    "exit",
+    "emergency",
+    "lit",
+    "glowing",
+    "red"
+   ],
+   "packs": [
+    "horror",
+    "urban",
+    "military",
+    "scifi",
+    "boomer"
+   ],
+   "file": "sign_emergency_exit.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": {
+    "color": "#ff5a40",
+    "radius": 1,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "sign_warning_triangle": {
+   "name": "Warning sign",
+   "group": "Signs",
+   "tags": [
+    "sign",
+    "warning",
+    "caution",
+    "hazard",
+    "triangle",
+    "yellow"
+   ],
+   "packs": [
+    "horror",
+    "urban",
+    "military",
+    "scifi",
+    "boomer",
+    "survival"
+   ],
+   "file": "sign_warning_triangle.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "sign_danger": {
+   "name": "Danger sign",
+   "group": "Signs",
+   "tags": [
+    "sign",
+    "danger",
+    "keep out",
+    "red",
+    "warning"
+   ],
+   "packs": [
+    "horror",
+    "urban",
+    "military",
+    "scifi",
+    "survival"
+   ],
+   "file": "sign_danger.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "sign_radiation": {
+   "name": "Radiation sign",
+   "group": "Signs",
+   "tags": [
+    "sign",
+    "radiation",
+    "nuclear",
+    "hazard",
+    "trefoil",
+    "yellow"
+   ],
+   "packs": [
+    "horror",
+    "military",
+    "scifi",
+    "survival",
+    "boomer"
+   ],
+   "file": "sign_radiation.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "sign_biohazard": {
+   "name": "Biohazard sign",
+   "group": "Signs",
+   "tags": [
+    "sign",
+    "biohazard",
+    "infection",
+    "virus",
+    "hazard"
+   ],
+   "packs": [
+    "horror",
+    "military",
+    "scifi",
+    "survival"
+   ],
+   "file": "sign_biohazard.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "sign_corrosive": {
+   "name": "Chemical hazard sign",
+   "group": "Signs",
+   "tags": [
+    "sign",
+    "chemical",
+    "corrosive",
+    "acid",
+    "hazard",
+    "lab"
+   ],
+   "packs": [
+    "horror",
+    "urban",
+    "scifi",
+    "survival"
+   ],
+   "file": "sign_corrosive.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "sign_high_voltage": {
+   "name": "High voltage sign",
+   "group": "Signs",
+   "tags": [
+    "sign",
+    "electric",
+    "voltage",
+    "shock",
+    "danger",
+    "hazard"
+   ],
+   "packs": [
+    "urban",
+    "military",
+    "scifi",
+    "horror"
+   ],
+   "file": "sign_high_voltage.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "sign_flammable": {
+   "name": "Flammable sign",
+   "group": "Signs",
+   "tags": [
+    "sign",
+    "flammable",
+    "fire",
+    "fuel",
+    "hazard"
+   ],
+   "packs": [
+    "urban",
+    "military",
+    "scifi",
+    "survival"
+   ],
+   "file": "sign_flammable.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "sign_military_zone": {
+   "name": "Military zone sign",
+   "group": "Signs",
+   "tags": [
+    "sign",
+    "military",
+    "restricted",
+    "army",
+    "base",
+    "no entry"
+   ],
+   "packs": [
+    "military",
+    "survival",
+    "urban"
+   ],
+   "file": "sign_military_zone.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "sign_authorized": {
+   "name": "Authorized personnel sign",
+   "group": "Signs",
+   "tags": [
+    "sign",
+    "authorized",
+    "personnel",
+    "staff",
+    "only",
+    "restricted"
+   ],
+   "packs": [
+    "horror",
+    "urban",
+    "military",
+    "scifi"
+   ],
+   "file": "sign_authorized.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "sign_security_level": {
+   "name": "Security level sign",
+   "group": "Signs",
+   "tags": [
+    "sign",
+    "security",
+    "level",
+    "clearance",
+    "keycard",
+    "access"
+   ],
+   "packs": [
+    "horror",
+    "military",
+    "scifi",
+    "urban"
+   ],
+   "file": "sign_security_level.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "sign_room_number": {
+   "name": "Room number plate",
+   "group": "Signs",
+   "tags": [
+    "sign",
+    "room",
+    "number",
+    "door",
+    "plate",
+    "label",
+    "office"
+   ],
+   "packs": [
+    "horror",
+    "urban",
+    "scifi",
+    "military"
+   ],
+   "file": "sign_room_number.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "sign_ward": {
+   "name": "Hospital ward sign",
+   "group": "Signs",
+   "tags": [
+    "sign",
+    "hospital",
+    "ward",
+    "department",
+    "beds",
+    "medical"
+   ],
+   "packs": [
+    "horror",
+    "urban"
+   ],
+   "file": "sign_ward.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "sign_surgery": {
+   "name": "Surgery department sign",
+   "group": "Signs",
+   "tags": [
+    "sign",
+    "hospital",
+    "surgery",
+    "operating",
+    "department",
+    "medical",
+    "green cross"
+   ],
+   "packs": [
+    "horror",
+    "urban"
+   ],
+   "file": "sign_surgery.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "sign_lab": {
+   "name": "Laboratory sign",
+   "group": "Signs",
+   "tags": [
+    "sign",
+    "laboratory",
+    "lab",
+    "science",
+    "research",
+    "flask"
+   ],
+   "packs": [
+    "horror",
+    "scifi",
+    "urban"
+   ],
+   "file": "sign_lab.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "sign_maintenance": {
+   "name": "Maintenance sign",
+   "group": "Signs",
+   "tags": [
+    "sign",
+    "maintenance",
+    "service",
+    "workshop",
+    "wrench",
+    "staff"
+   ],
+   "packs": [
+    "urban",
+    "scifi",
+    "horror"
+   ],
+   "file": "sign_maintenance.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "sign_lift": {
+   "name": "Lift sign",
+   "group": "Signs",
+   "tags": [
+    "sign",
+    "lift",
+    "elevator",
+    "floor",
+    "up",
+    "down"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "scifi"
+   ],
+   "file": "sign_lift.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "sign_stairs": {
+   "name": "Stairs sign",
+   "group": "Signs",
+   "tags": [
+    "sign",
+    "stairs",
+    "stairwell",
+    "steps",
+    "exit"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "scifi",
+    "military"
+   ],
+   "file": "sign_stairs.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "sign_directions": {
+   "name": "Direction sign",
+   "group": "Signs",
+   "tags": [
+    "sign",
+    "direction",
+    "arrows",
+    "wayfinding",
+    "labs",
+    "exit"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "scifi",
+    "military"
+   ],
+   "file": "sign_directions.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "sign_facility_map": {
+   "name": "Facility map board",
+   "group": "Signs",
+   "tags": [
+    "sign",
+    "map",
+    "plan",
+    "board",
+    "facility",
+    "you are here",
+    "floor"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "scifi",
+    "military"
+   ],
+   "file": "sign_facility_map.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "sign_directory": {
+   "name": "Building directory",
+   "group": "Signs",
+   "tags": [
+    "sign",
+    "directory",
+    "list",
+    "floors",
+    "board",
+    "lobby"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "scifi"
+   ],
+   "file": "sign_directory.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "sign_weapon_label": {
+   "name": "Weapon rack label",
+   "group": "Signs",
+   "tags": [
+    "sign",
+    "label",
+    "weapons",
+    "rifles",
+    "armory",
+    "stencil"
+   ],
+   "packs": [
+    "military",
+    "urban",
+    "scifi"
+   ],
+   "file": "sign_weapon_label.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "sign_cargo_label": {
+   "name": "Cargo label",
+   "group": "Signs",
+   "tags": [
+    "sign",
+    "label",
+    "cargo",
+    "fragile",
+    "this way up",
+    "crate",
+    "shipping"
+   ],
+   "packs": [
+    "urban",
+    "military",
+    "survival"
+   ],
+   "file": "sign_cargo_label.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "logo_omnivex": {
+   "name": "Company logo: Omnivex",
+   "group": "Signs",
+   "tags": [
+    "logo",
+    "company",
+    "corporation",
+    "brand",
+    "made up",
+    "sign"
+   ],
+   "packs": [
+    "scifi",
+    "urban",
+    "horror"
+   ],
+   "file": "logo_omnivex.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": "A made-up company."
+  },
+  "logo_quorva": {
+   "name": "Company logo: Quorva Biotech",
+   "group": "Signs",
+   "tags": [
+    "logo",
+    "company",
+    "biotech",
+    "corporation",
+    "made up",
+    "sign"
+   ],
+   "packs": [
+    "scifi",
+    "horror",
+    "urban"
+   ],
+   "file": "logo_quorva.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": "A made-up company."
+  },
+  "logo_braxton": {
+   "name": "Company logo: Braxton-Hale",
+   "group": "Signs",
+   "tags": [
+    "logo",
+    "company",
+    "industrial",
+    "corporation",
+    "made up",
+    "sign"
+   ],
+   "packs": [
+    "urban",
+    "military"
+   ],
+   "file": "logo_braxton.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": "A made-up company."
+  },
+  "insignia_chevrons": {
+   "name": "Rank chevrons",
+   "group": "Signs",
+   "tags": [
+    "insignia",
+    "rank",
+    "chevrons",
+    "military",
+    "stripes",
+    "emblem"
+   ],
+   "packs": [
+    "military"
+   ],
+   "file": "insignia_chevrons.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "insignia_wings": {
+   "name": "Winged badge",
+   "group": "Signs",
+   "tags": [
+    "insignia",
+    "badge",
+    "wings",
+    "military",
+    "pilot",
+    "emblem"
+   ],
+   "packs": [
+    "military",
+    "scifi"
+   ],
+   "file": "insignia_wings.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "unit_emblem": {
+   "name": "Unit emblem (7th)",
+   "group": "Signs",
+   "tags": [
+    "emblem",
+    "unit",
+    "patch",
+    "military",
+    "squad",
+    "badge"
+   ],
+   "packs": [
+    "military",
+    "scifi"
+   ],
+   "file": "unit_emblem.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "poster_propaganda": {
+   "name": "Propaganda poster",
+   "group": "Signs",
+   "tags": [
+    "poster",
+    "propaganda",
+    "regime",
+    "unity",
+    "fist",
+    "wall"
+   ],
+   "packs": [
+    "horror",
+    "urban",
+    "military",
+    "scifi",
+    "survival"
+   ],
+   "file": "poster_propaganda.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "poster_ad": {
+   "name": "Soda advertisement",
+   "group": "Signs",
+   "tags": [
+    "poster",
+    "advertisement",
+    "ad",
+    "soda",
+    "drink",
+    "made up",
+    "shop"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "file": "poster_ad.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": "A made-up drink."
+  },
+  "poster_recruit": {
+   "name": "Recruitment poster",
+   "group": "Signs",
+   "tags": [
+    "poster",
+    "recruitment",
+    "army",
+    "enlist",
+    "military"
+   ],
+   "packs": [
+    "military",
+    "urban",
+    "scifi",
+    "survival"
+   ],
+   "file": "poster_recruit.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "poster_film": {
+   "name": "Film poster",
+   "group": "Signs",
+   "tags": [
+    "poster",
+    "film",
+    "movie",
+    "cinema",
+    "night",
+    "wall"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "file": "poster_film.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": "A made-up film."
+  },
+  "symbol_sun_disc": {
+   "name": "Sun disc symbol",
+   "group": "Signs",
+   "tags": [
+    "symbol",
+    "religious",
+    "sun",
+    "holy",
+    "temple",
+    "emblem"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient",
+    "horror"
+   ],
+   "file": "symbol_sun_disc.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": "An invented sacred sign."
+  },
+  "symbol_cult": {
+   "name": "Cult sigil (painted)",
+   "group": "Signs",
+   "tags": [
+    "symbol",
+    "cult",
+    "sigil",
+    "occult",
+    "ritual",
+    "pentagram",
+    "blood",
+    "painted"
+   ],
+   "packs": [
+    "horror",
+    "fantasy"
+   ],
+   "file": "symbol_cult.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "runes_stone": {
+   "name": "Rune stone panel",
+   "group": "Signs",
+   "tags": [
+    "runes",
+    "ancient",
+    "stone",
+    "carving",
+    "glyphs",
+    "fantasy"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient",
+    "horror"
+   ],
+   "file": "runes_stone.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "alien_glyphs": {
+   "name": "Alien glyph panel",
+   "group": "Signs",
+   "tags": [
+    "alien",
+    "glyphs",
+    "symbols",
+    "writing",
+    "glowing",
+    "scifi"
+   ],
+   "packs": [
+    "scifi",
+    "horror"
+   ],
+   "file": "alien_glyphs.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": {
+    "color": "#60ff9a",
+    "radius": 1,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "holo_label": {
+   "name": "Holographic label",
+   "group": "Signs",
+   "tags": [
+    "hologram",
+    "label",
+    "scifi",
+    "screen",
+    "glowing",
+    "sign"
+   ],
+   "packs": [
+    "scifi"
+   ],
+   "file": "holo_label.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": {
+    "color": "#5ad8ff",
+    "radius": 1,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "heraldry_shield": {
+   "name": "Heraldic shield",
+   "group": "Signs",
+   "tags": [
+    "heraldry",
+    "shield",
+    "crest",
+    "coat of arms",
+    "fantasy",
+    "castle"
+   ],
+   "packs": [
+    "fantasy"
+   ],
+   "file": "heraldry_shield.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "ancient_inscription": {
+   "name": "Ancient inscription",
+   "group": "Signs",
+   "tags": [
+    "inscription",
+    "ancient",
+    "carved",
+    "stone",
+    "glyphs",
+    "writing"
+   ],
+   "packs": [
+    "ancient",
+    "fantasy"
+   ],
+   "file": "ancient_inscription.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "road_sign_stop": {
+   "name": "Stop sign",
+   "group": "Signs",
+   "tags": [
+    "sign",
+    "road",
+    "stop",
+    "traffic",
+    "street",
+    "octagon"
+   ],
+   "packs": [
+    "urban",
+    "survival",
+    "horror"
+   ],
+   "file": "road_sign_stop.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "road_sign_no_entry": {
+   "name": "No entry sign",
+   "group": "Signs",
+   "tags": [
+    "sign",
+    "road",
+    "no entry",
+    "traffic",
+    "street",
+    "round"
+   ],
+   "packs": [
+    "urban",
+    "survival",
+    "horror"
+   ],
+   "file": "road_sign_no_entry.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "road_sign_curve": {
+   "name": "Curve warning sign",
+   "group": "Signs",
+   "tags": [
+    "sign",
+    "road",
+    "curve",
+    "bend",
+    "warning",
+    "traffic",
+    "triangle"
+   ],
+   "packs": [
+    "urban",
+    "survival",
+    "horror"
+   ],
+   "file": "road_sign_curve.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "road_sign_speed": {
+   "name": "Speed limit sign",
+   "group": "Signs",
+   "tags": [
+    "sign",
+    "road",
+    "speed",
+    "limit",
+    "traffic",
+    "30"
+   ],
+   "packs": [
+    "urban",
+    "survival",
+    "horror"
+   ],
+   "file": "road_sign_speed.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "road_sign_parking": {
+   "name": "Parking sign",
+   "group": "Signs",
+   "tags": [
+    "sign",
+    "parking",
+    "p",
+    "street",
+    "car"
+   ],
+   "packs": [
+    "urban",
+    "survival",
+    "horror"
+   ],
+   "file": "road_sign_parking.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "street_name_sign": {
+   "name": "Street name sign",
+   "group": "Signs",
+   "tags": [
+    "sign",
+    "street",
+    "name",
+    "road",
+    "corner",
+    "city"
+   ],
+   "packs": [
+    "urban",
+    "survival",
+    "horror"
+   ],
+   "file": "street_name_sign.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "trail_marker": {
+   "name": "Trail marker post",
+   "group": "Signs",
+   "tags": [
+    "trail",
+    "marker",
+    "post",
+    "hiking",
+    "path",
+    "forest",
+    "arrow"
+   ],
+   "packs": [
+    "survival",
+    "urban"
+   ],
+   "file": "trail_marker.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "park_sign": {
+   "name": "Park sign",
+   "group": "Signs",
+   "tags": [
+    "park",
+    "sign",
+    "wooden",
+    "board",
+    "welcome",
+    "nature",
+    "trail"
+   ],
+   "packs": [
+    "survival",
+    "urban"
+   ],
+   "file": "park_sign.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "plaque_historic": {
+   "name": "Historical plaque",
+   "group": "Signs",
+   "tags": [
+    "plaque",
+    "historical",
+    "bronze",
+    "memorial",
+    "landmark"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "fantasy"
+   ],
+   "file": "plaque_historic.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "shop_bakery": {
+   "name": "Shop sign: Bakery",
+   "group": "Signs",
+   "tags": [
+    "sign",
+    "shop",
+    "bakery",
+    "store",
+    "town",
+    "street"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "fantasy"
+   ],
+   "file": "shop_bakery.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "shop_pawn": {
+   "name": "Shop sign: Pawn shop",
+   "group": "Signs",
+   "tags": [
+    "sign",
+    "shop",
+    "pawn",
+    "store",
+    "money",
+    "street"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "file": "shop_pawn.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "shop_diner": {
+   "name": "Shop sign: Molly's Diner",
+   "group": "Signs",
+   "tags": [
+    "sign",
+    "shop",
+    "diner",
+    "restaurant",
+    "cafe",
+    "food",
+    "street"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "file": "shop_diner.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": {
+    "color": "#ff8ab0",
+    "radius": 2,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "shop_pharmacy": {
+   "name": "Shop sign: Pharmacy",
+   "group": "Signs",
+   "tags": [
+    "sign",
+    "shop",
+    "pharmacy",
+    "chemist",
+    "medicine",
+    "green cross",
+    "street"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "survival"
+   ],
+   "file": "shop_pharmacy.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": {
+    "color": "#50ff80",
+    "radius": 2,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "shop_garage": {
+   "name": "Shop sign: Garage",
+   "group": "Signs",
+   "tags": [
+    "sign",
+    "shop",
+    "garage",
+    "mechanic",
+    "repairs",
+    "tyres",
+    "street"
+   ],
+   "packs": [
+    "urban",
+    "survival"
+   ],
+   "file": "shop_garage.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "number_plate_white": {
+   "name": "Number plate (white)",
+   "group": "Signs",
+   "tags": [
+    "number",
+    "plate",
+    "licence",
+    "car",
+    "vehicle",
+    "registration"
+   ],
+   "packs": [
+    "urban",
+    "survival",
+    "horror"
+   ],
+   "file": "number_plate_white.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "number_plate_yellow": {
+   "name": "Number plate (yellow)",
+   "group": "Signs",
+   "tags": [
+    "number",
+    "plate",
+    "licence",
+    "car",
+    "vehicle",
+    "registration"
+   ],
+   "packs": [
+    "urban",
+    "survival",
+    "horror"
+   ],
+   "file": "number_plate_yellow.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "scifi_deck_sign": {
+   "name": "Deck sign (sci-fi)",
+   "group": "Signs",
+   "tags": [
+    "sign",
+    "scifi",
+    "deck",
+    "station",
+    "ship",
+    "level",
+    "glowing"
+   ],
+   "packs": [
+    "scifi"
+   ],
+   "file": "scifi_deck_sign.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": {
+    "color": "#50d8ff",
+    "radius": 1,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "scifi_airlock_sign": {
+   "name": "Airlock warning (sci-fi)",
+   "group": "Signs",
+   "tags": [
+    "sign",
+    "scifi",
+    "airlock",
+    "vacuum",
+    "warning",
+    "hazard",
+    "station"
+   ],
+   "packs": [
+    "scifi"
+   ],
+   "file": "scifi_airlock_sign.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  }
+ }
+}

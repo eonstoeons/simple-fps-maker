@@ -55,14 +55,24 @@ function gathered(pc: RTCPeerConnection, ms: number): Promise<void> {
   });
 }
 
-/** Resolves with a Pipe when both channels are open; rejects if the connection fails or takes too long. */
-function opened(pc: RTCPeerConnection, ch: { rel: RTCDataChannel; fast: RTCDataChannel }, ms: number): Promise<Pipe> {
-  return new Promise((resolve, reject) => {
+/** Thrown (as the message) when the player cancelled before the connection opened. */
+export const CANCELLED = 'Cancelled.';
+
+/**
+ * Resolves with a Pipe when both channels are open; rejects if the connection
+ * fails or takes too long, or at once when `stop.now()` is called (cancelled).
+ */
+function opened(pc: RTCPeerConnection, ch: { rel: RTCDataChannel; fast: RTCDataChannel }, ms: number, stop: { now?: () => void } = {}): Promise<Pipe> {
+  const p = new Promise<Pipe>((resolve, reject) => {
+    let done = false;
     const fail = (why: string) => {
+      if (done) return;
+      done = true;
       clearTimeout(timer);
       pc.close();
       reject(new Error(why));
     };
+    stop.now = () => fail(CANCELLED);
     const timer = setTimeout(
       () => fail('The connection did not open in time. Check both codes were copied whole, or try "Same network only" if you are on the same Wi-Fi.'),
       ms,
@@ -72,7 +82,8 @@ function opened(pc: RTCPeerConnection, ch: { rel: RTCDataChannel; fast: RTCDataC
         fail('Could not connect. The two networks may block direct connections (some company and mobile networks do); try on the same Wi-Fi.');
     });
     const check = () => {
-      if (ch.rel.readyState === 'open' && ch.fast.readyState === 'open') {
+      if (!done && ch.rel.readyState === 'open' && ch.fast.readyState === 'open') {
+        done = true;
         clearTimeout(timer);
         resolve(wrap(pc, ch));
       }
@@ -81,6 +92,9 @@ function opened(pc: RTCPeerConnection, ch: { rel: RTCDataChannel; fast: RTCDataC
     ch.fast.addEventListener('open', check);
     check();
   });
+  // Nobody may be waiting any more when it is cancelled.
+  p.catch(() => {});
+  return p;
 }
 
 function wrap(pc: RTCPeerConnection, ch: { rel: RTCDataChannel; fast: RTCDataChannel }): Pipe {
@@ -142,6 +156,9 @@ export interface Invite {
   code: string;
   /** Paste their reply code: resolves when connected. */
   accept(reply: string): Promise<Pipe>;
+  /** A reply was tried with it: it cannot be used again (after a failed connection, make a new invite). */
+  readonly spent: boolean;
+  /** Close it; a connection still opening fails at once. */
   cancel(): void;
 }
 
@@ -152,22 +169,31 @@ export async function makeInvite(internet: boolean): Promise<Invite> {
   await pc.setLocalDescription(await pc.createOffer());
   await gathered(pc, internet ? 5000 : 2500);
   const code = packCode('invite', pc.localDescription!.sdp);
+  const stop: { now?: () => void } = {};
+  let spent = false;
   return {
     code,
     async accept(reply) {
       const r = unpackCode(reply);
       if (r.kind !== 'reply') throw new Error('That is an invite code. Paste the reply code the other player sent back.');
+      spent = true;
       await pc.setRemoteDescription({ type: 'answer', sdp: r.sdp });
-      return opened(pc, ch, 30000);
+      return opened(pc, ch, 30000, stop);
     },
-    cancel: () => pc.close(),
+    get spent() {
+      return spent;
+    },
+    cancel: () => {
+      stop.now?.();
+      pc.close();
+    },
   };
 }
 
 export interface Joining {
   /** The code to send back to the host. */
   reply: string;
-  /** Resolves when the host has pasted the reply and the connection is open. */
+  /** Resolves when the host has pasted the reply and the connection is open (rejects with CANCELLED after cancel()). */
   ready: Promise<Pipe>;
   cancel(): void;
 }
@@ -182,7 +208,15 @@ export async function answerInvite(code: string, internet: boolean): Promise<Joi
   await pc.setRemoteDescription({ type: 'offer', sdp: inv.sdp });
   await pc.setLocalDescription(await pc.createAnswer());
   await gathered(pc, internet ? 5000 : 2500);
-  return { reply: packCode('reply', pc.localDescription!.sdp), ready: opened(pc, ch, 10 * 60_000), cancel: () => pc.close() };
+  const stop: { now?: () => void } = {};
+  return {
+    reply: packCode('reply', pc.localDescription!.sdp),
+    ready: opened(pc, ch, 10 * 60_000, stop),
+    cancel: () => {
+      stop.now?.();
+      pc.close();
+    },
+  };
 }
 
 /** Two connected pipes in one page (tests, and playing against bots uses no pipe at all). */

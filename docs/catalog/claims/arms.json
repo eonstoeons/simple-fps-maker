@@ -1,0 +1,894 @@
+[
+  {
+    "name": "Tactical knife",
+    "cat": "Weapons",
+    "sub": "Melee weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:tactical_knife"
+    ],
+    "notes": "A black tanto-point blade with serrations. Pack: arms-melee."
+  },
+  {
+    "name": "Hunting knife",
+    "cat": "Weapons",
+    "sub": "Melee weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:hunting_knife"
+    ],
+    "notes": "A clip-point blade, brass guard and wooden handle. Pack: arms-melee."
+  },
+  {
+    "name": "Machete",
+    "cat": "Weapons",
+    "sub": "Melee weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:machete"
+    ],
+    "notes": "Pack: arms-melee."
+  },
+  {
+    "name": "Hatchet",
+    "cat": "Weapons",
+    "sub": "Melee weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:hatchet"
+    ],
+    "notes": "Pack: arms-melee."
+  },
+  {
+    "name": "Crowbar",
+    "cat": "Weapons",
+    "sub": "Melee weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:crowbar"
+    ],
+    "notes": "Pack: arms-melee."
+  },
+  {
+    "name": "Baseball bat",
+    "cat": "Weapons",
+    "sub": "Melee weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:baseball_bat",
+      "weapon:nail_bat"
+    ],
+    "notes": "A plain wooden bat, and a Nail bat with nails driven through and wire wound round. Pack: arms-melee."
+  },
+  {
+    "name": "Metal pipe",
+    "cat": "Weapons",
+    "sub": "Melee weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:metal_pipe"
+    ],
+    "notes": "Pack: arms-melee."
+  },
+  {
+    "name": "Wrench",
+    "cat": "Weapons",
+    "sub": "Melee weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:wrench"
+    ],
+    "notes": "A red pipe wrench (\"Pipe wrench\"). Pack: arms-melee."
+  },
+  {
+    "name": "Sledgehammer",
+    "cat": "Weapons",
+    "sub": "Melee weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:sledgehammer"
+    ],
+    "notes": "Pack: arms-melee."
+  },
+  {
+    "name": "Hammer",
+    "cat": "Weapons",
+    "sub": "Melee weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:claw_hammer"
+    ],
+    "notes": "A claw hammer. Pack: arms-melee."
+  },
+  {
+    "name": "Sword",
+    "cat": "Weapons",
+    "sub": "Melee weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:arming_sword",
+      "weapon:broadsword",
+      "weapon:sabre"
+    ],
+    "notes": "A one-handed cross-hilt Sword, a basket-hilted Broadsword and a curved Sabre with a knuckle bow. Pack: arms-melee."
+  },
+  {
+    "name": "Longsword",
+    "cat": "Weapons",
+    "sub": "Melee weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:longsword"
+    ],
+    "notes": "Pack: arms-melee."
+  },
+  {
+    "name": "Katana",
+    "cat": "Weapons",
+    "sub": "Melee weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:curved_longblade"
+    ],
+    "notes": "Named \"Curved longblade\" in the game: a single-edged curved two-hander with a round guard and a wrapped grip. Pack: arms-melee."
+  },
+  {
+    "name": "Spear",
+    "cat": "Weapons",
+    "sub": "Melee weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:spear"
+    ],
+    "notes": "Pack: arms-melee."
+  },
+  {
+    "name": "Trident",
+    "cat": "Weapons",
+    "sub": "Melee weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:trident"
+    ],
+    "notes": "Pack: arms-melee."
+  },
+  {
+    "name": "Warhammer",
+    "cat": "Weapons",
+    "sub": "Melee weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:warhammer"
+    ],
+    "notes": "Pack: arms-melee."
+  },
+  {
+    "name": "Battle axe",
+    "cat": "Weapons",
+    "sub": "Melee weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:battle_axe",
+      "weapon:double_axe"
+    ],
+    "notes": "A bearded Battle axe and a Double-headed axe. Pack: arms-melee."
+  },
+  {
+    "name": "Scythe",
+    "cat": "Weapons",
+    "sub": "Melee weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:scythe"
+    ],
+    "notes": "Named \"War scythe\". Pack: arms-melee."
+  },
+  {
+    "name": "Dagger",
+    "cat": "Weapons",
+    "sub": "Melee weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:dagger"
+    ],
+    "notes": "Pack: arms-melee."
+  },
+  {
+    "name": "Short sword",
+    "cat": "Weapons",
+    "sub": "Melee weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:short_sword"
+    ],
+    "notes": "Pack: arms-melee."
+  },
+  {
+    "name": "Greatsword",
+    "cat": "Weapons",
+    "sub": "Melee weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:greatsword"
+    ],
+    "notes": "Pack: arms-melee."
+  },
+  {
+    "name": "Club",
+    "cat": "Weapons",
+    "sub": "Melee weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:club"
+    ],
+    "notes": "Pack: arms-melee."
+  },
+  {
+    "name": "Mace",
+    "cat": "Weapons",
+    "sub": "Melee weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:mace",
+      "weapon:morningstar"
+    ],
+    "notes": "A flanged Mace and a spiked-ball Morningstar. Pack: arms-melee."
+  },
+  {
+    "name": "Polearm",
+    "cat": "Weapons",
+    "sub": "Melee weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:halberd"
+    ],
+    "notes": "The Halberd. Pack: arms-melee."
+  },
+  {
+    "name": "Staff",
+    "cat": "Weapons",
+    "sub": "Melee weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:quarterstaff"
+    ],
+    "notes": "Named \"Fighting staff\". Pack: arms-melee."
+  },
+  {
+    "name": "Improvised weapon",
+    "cat": "Weapons",
+    "sub": "Melee weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:chair_leg",
+      "weapon:nail_bat",
+      "weapon:metal_pipe",
+      "weapon:wrench",
+      "weapon:crowbar",
+      "weapon:shovel"
+    ],
+    "notes": "Made as Chair leg, Nail bat, Metal pipe, Pipe wrench, Crowbar, Shovel. Pack: arms-melee."
+  },
+  {
+    "name": "Improvised melee weapon",
+    "cat": "Weapons",
+    "sub": "Melee weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:chair_leg",
+      "weapon:nail_bat",
+      "weapon:metal_pipe",
+      "weapon:wrench",
+      "weapon:crowbar",
+      "weapon:shovel"
+    ],
+    "notes": "Made as Chair leg, Nail bat, Metal pipe, Pipe wrench, Crowbar, Shovel. Pack: arms-melee."
+  },
+  {
+    "name": "Magic staff",
+    "cat": "Weapons",
+    "sub": "Fantasy, unusual and experimental weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:magic_staff"
+    ],
+    "notes": "Pack: arms-magic."
+  },
+  {
+    "name": "Fire staff",
+    "cat": "Weapons",
+    "sub": "Fantasy, unusual and experimental weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:fire_staff"
+    ],
+    "notes": "Pack: arms-magic."
+  },
+  {
+    "name": "Ice staff",
+    "cat": "Weapons",
+    "sub": "Fantasy, unusual and experimental weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:ice_staff"
+    ],
+    "notes": "Pack: arms-magic."
+  },
+  {
+    "name": "Lightning staff",
+    "cat": "Weapons",
+    "sub": "Fantasy, unusual and experimental weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:lightning_staff"
+    ],
+    "notes": "Pack: arms-magic."
+  },
+  {
+    "name": "Arcane wand",
+    "cat": "Weapons",
+    "sub": "Fantasy, unusual and experimental weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:arcane_wand"
+    ],
+    "notes": "Pack: arms-magic."
+  },
+  {
+    "name": "Soul weapon",
+    "cat": "Weapons",
+    "sub": "Fantasy, unusual and experimental weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:soul_staff"
+    ],
+    "notes": "The Soul staff. Pack: arms-magic."
+  },
+  {
+    "name": "Poison launcher",
+    "cat": "Weapons",
+    "sub": "Fantasy, unusual and experimental weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:poison_launcher"
+    ],
+    "notes": "Pack: arms-energy."
+  },
+  {
+    "name": "Harpoon gun",
+    "cat": "Weapons",
+    "sub": "Fantasy, unusual and experimental weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:harpoon_gun"
+    ],
+    "notes": "Also claimed under Thrown weapons; fires the \"harpoons\" ammunition and works under water. Pack: arms-thrown."
+  },
+  {
+    "name": "Nail gun",
+    "cat": "Weapons",
+    "sub": "Fantasy, unusual and experimental weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:nail_gun"
+    ],
+    "notes": "Pack: arms-energy."
+  },
+  {
+    "name": "Freeze gun",
+    "cat": "Weapons",
+    "sub": "Fantasy, unusual and experimental weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:freeze_gun"
+    ],
+    "notes": "Pack: arms-energy."
+  },
+  {
+    "name": "Shock gun",
+    "cat": "Weapons",
+    "sub": "Fantasy, unusual and experimental weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:shock_gun"
+    ],
+    "notes": "Pack: arms-energy."
+  },
+  {
+    "name": "Rune launcher",
+    "cat": "Weapons",
+    "sub": "Fantasy, unusual and experimental weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:rune_launcher"
+    ],
+    "notes": "Pack: arms-magic."
+  },
+  {
+    "name": "Spirit bow",
+    "cat": "Weapons",
+    "sub": "Fantasy, unusual and experimental weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:fantasybow"
+    ],
+    "notes": "The existing Fantasy bow (pearl riser, glowing runes, glowing arrows) is the spirit bow."
+  },
+  {
+    "name": "Blood-magic weapon",
+    "cat": "Weapons",
+    "sub": "Fantasy, unusual and experimental weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:blood_scepter"
+    ],
+    "notes": "The Blood scepter. Pack: arms-magic."
+  },
+  {
+    "name": "Crystal cannon",
+    "cat": "Weapons",
+    "sub": "Fantasy, unusual and experimental weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:crystal_cannon"
+    ],
+    "notes": "Pack: arms-magic."
+  },
+  {
+    "name": "Elemental weapon",
+    "cat": "Weapons",
+    "sub": "Fantasy, unusual and experimental weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:elemental_staff"
+    ],
+    "notes": "The Elemental staff. Pack: arms-magic."
+  },
+  {
+    "name": "Cursed firearm",
+    "cat": "Weapons",
+    "sub": "Fantasy, unusual and experimental weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:cursed_revolver"
+    ],
+    "notes": "The Cursed revolver. Pack: arms-magic."
+  },
+  {
+    "name": "Ancient relic weapon",
+    "cat": "Weapons",
+    "sub": "Fantasy, unusual and experimental weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:relic_weapon"
+    ],
+    "notes": "Named \"Sun relic\". Pack: arms-magic."
+  },
+  {
+    "name": "Magical projectile launcher",
+    "cat": "Weapons",
+    "sub": "Fantasy, unusual and experimental weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:rune_launcher",
+      "weapon:crystal_cannon"
+    ],
+    "notes": "Made as Rune launcher, Crystal cannon. Pack: arms-magic."
+  },
+  {
+    "name": "Wand",
+    "cat": "Weapons",
+    "sub": "Fantasy, unusual and experimental weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:arcane_wand",
+      "weapon:blood_scepter"
+    ],
+    "notes": "Made as Arcane wand, Blood scepter. Pack: arms-magic."
+  },
+  {
+    "name": "Laser weapon",
+    "cat": "Weapons",
+    "sub": "Fantasy, unusual and experimental weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:laser_rifle",
+      "weapon:laser_pistol"
+    ],
+    "notes": "Made as Laser rifle, Laser pistol. Pack: arms-scifi."
+  },
+  {
+    "name": "Experimental firearm",
+    "cat": "Weapons",
+    "sub": "Fantasy, unusual and experimental weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:experimental_rifle"
+    ],
+    "notes": "Named \"Coil rifle\". Pack: arms-energy."
+  },
+  {
+    "name": "Alien weapon",
+    "cat": "Weapons",
+    "sub": "Fantasy, unusual and experimental weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:alien_rifle"
+    ],
+    "notes": "Named \"Alien rifle\". Pack: arms-scifi."
+  },
+  {
+    "name": "Ancient weapon",
+    "cat": "Weapons",
+    "sub": "Fantasy, unusual and experimental weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:relic_weapon",
+      "weapon:bronze_javelin",
+      "weapon:shepherds_sling"
+    ],
+    "notes": "Made as Sun relic, Bronze javelin, Shepherd's sling. Pack: arms-magic, arms-thrown."
+  },
+  {
+    "name": "Cursed weapon",
+    "cat": "Weapons",
+    "sub": "Fantasy, unusual and experimental weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:cursed_revolver",
+      "weapon:blood_scepter"
+    ],
+    "notes": "Made as Cursed revolver, Blood scepter. Pack: arms-magic."
+  },
+  {
+    "name": "Other genre-specific weapons",
+    "cat": "Weapons",
+    "sub": "Fantasy, unusual and experimental weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:nail_gun",
+      "weapon:harpoon_gun",
+      "weapon:blowgun",
+      "weapon:throwing_star"
+    ],
+    "notes": "Made as Nail gun, Harpoon gun, Blowgun, Throwing star. Pack: arms-energy, arms-thrown."
+  },
+  {
+    "name": "Gravity weapon",
+    "cat": "Weapons",
+    "sub": "Fantasy, unusual and experimental weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:gravity_gun"
+    ],
+    "notes": "Named \"Gravity gun\". Pack: arms-energy."
+  },
+  {
+    "name": "Tether weapon",
+    "cat": "Weapons",
+    "sub": "Fantasy, unusual and experimental weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:tether_gun"
+    ],
+    "notes": "Named \"Tether gun\". Pack: arms-energy."
+  },
+  {
+    "name": "Sci-fi pistol",
+    "cat": "Weapons",
+    "sub": "Pistols and sidearms",
+    "kind": "combat",
+    "covers": [
+      "weapon:scifi_pistol"
+    ],
+    "notes": "Pack: arms-scifi."
+  },
+  {
+    "name": "Energy pistol",
+    "cat": "Weapons",
+    "sub": "Pistols and sidearms",
+    "kind": "combat",
+    "covers": [
+      "weapon:energy_pistol"
+    ],
+    "notes": "Pack: arms-scifi."
+  },
+  {
+    "name": "Laser pistol",
+    "cat": "Weapons",
+    "sub": "Pistols and sidearms",
+    "kind": "combat",
+    "covers": [
+      "weapon:laser_pistol"
+    ],
+    "notes": "Pack: arms-scifi."
+  },
+  {
+    "name": "Sci-fi shotgun",
+    "cat": "Weapons",
+    "sub": "Shotguns",
+    "kind": "combat",
+    "covers": [
+      "weapon:scifi_shotgun"
+    ],
+    "notes": "Pack: arms-scifi."
+  },
+  {
+    "name": "Sci-fi assault rifle",
+    "cat": "Weapons",
+    "sub": "Assault rifles, battle rifles and carbines",
+    "kind": "combat",
+    "covers": [
+      "weapon:scifi_rifle"
+    ],
+    "notes": "Pack: arms-scifi."
+  },
+  {
+    "name": "Laser assault rifle",
+    "cat": "Weapons",
+    "sub": "Assault rifles, battle rifles and carbines",
+    "kind": "combat",
+    "covers": [
+      "weapon:laser_rifle"
+    ],
+    "notes": "The Laser rifle. Pack: arms-scifi."
+  },
+  {
+    "name": "Sci-fi SMG",
+    "cat": "Weapons",
+    "sub": "Submachine guns",
+    "kind": "combat",
+    "covers": [
+      "weapon:scifi_smg"
+    ],
+    "notes": "Pack: arms-scifi."
+  },
+  {
+    "name": "Sci-fi precision weapon",
+    "cat": "Weapons",
+    "sub": "Precision and sniper weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:scifi_sniper"
+    ],
+    "notes": "The Sci-fi precision rifle. Pack: arms-scifi."
+  },
+  {
+    "name": "Sci-fi heavy gun",
+    "cat": "Weapons",
+    "sub": "Heavy weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:energy_cannon"
+    ],
+    "notes": "The Energy cannon. Pack: arms-scifi."
+  },
+  {
+    "name": "Large experimental energy cannon",
+    "cat": "Weapons",
+    "sub": "Heavy weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:energy_cannon"
+    ],
+    "notes": "The Energy cannon. Pack: arms-scifi."
+  },
+  {
+    "name": "Crystal energy cannon",
+    "cat": "Weapons",
+    "sub": "Heavy weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:crystal_cannon"
+    ],
+    "notes": "The Crystal cannon. Pack: arms-magic."
+  },
+  {
+    "name": "Sci-fi explosive weapon",
+    "cat": "Weapons",
+    "sub": "Heavy weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:scifi_launcher"
+    ],
+    "notes": "The Sci-fi rocket launcher. Pack: arms-scifi."
+  },
+  {
+    "name": "Sci-fi energy bow",
+    "cat": "Weapons",
+    "sub": "Bows",
+    "kind": "combat",
+    "covers": [
+      "weapon:energybow"
+    ],
+    "notes": "White riser round a glowing core, glowing limb edges and a string of light. Pack: arms-bows."
+  },
+  {
+    "name": "Military bow",
+    "cat": "Weapons",
+    "sub": "Bows",
+    "kind": "combat",
+    "covers": [
+      "weapon:militarybow"
+    ],
+    "notes": "Olive take-down field bow with a sight ring, a stabiliser and black-tipped arrows. New entry. Pack: arms-bows."
+  },
+  {
+    "name": "Throwing rock (Stone Age)",
+    "cat": "Weapons",
+    "sub": "Thrown weapons (Stone and Bronze Age)",
+    "kind": "combat",
+    "covers": [
+      "weapon:throwing_rock"
+    ],
+    "notes": "New entry. Pack: arms-thrown."
+  },
+  {
+    "name": "Flint javelin (Stone Age)",
+    "cat": "Weapons",
+    "sub": "Thrown weapons (Stone and Bronze Age)",
+    "kind": "combat",
+    "covers": [
+      "weapon:flint_javelin"
+    ],
+    "notes": "New entry. Pack: arms-thrown."
+  },
+  {
+    "name": "Bronze javelin (Bronze Age)",
+    "cat": "Weapons",
+    "sub": "Thrown weapons (Stone and Bronze Age)",
+    "kind": "combat",
+    "covers": [
+      "weapon:bronze_javelin"
+    ],
+    "notes": "New entry. Pack: arms-thrown."
+  },
+  {
+    "name": "Shepherd's sling (Stone and Bronze Age)",
+    "cat": "Weapons",
+    "sub": "Thrown weapons (Stone and Bronze Age)",
+    "kind": "combat",
+    "covers": [
+      "weapon:shepherds_sling"
+    ],
+    "notes": "Shoots \"rocks\". New entry. Pack: arms-thrown."
+  },
+  {
+    "name": "Throwing rocks (ammunition)",
+    "cat": "Ammunition",
+    "sub": "Thrown weapons (Stone and Bronze Age)",
+    "kind": "collectible",
+    "covers": [
+      "weapon:throwing_rock"
+    ],
+    "notes": "\"ammo\": \"rocks\": the pile of rocks (throwing_rock.png) feeds the Throwing rock, both slingshots and the sling. New entry. Pack: arms-thrown."
+  },
+  {
+    "name": "Javelins (ammunition)",
+    "cat": "Ammunition",
+    "sub": "Thrown weapons (Stone and Bronze Age)",
+    "kind": "collectible",
+    "covers": [
+      "weapon:flint_javelin",
+      "weapon:bronze_javelin"
+    ],
+    "notes": "\"ammo\": \"javelins\": the bundles of three (flint_javelin.png, bronze_javelin.png). New entry. Pack: arms-thrown."
+  },
+  {
+    "name": "Throwing star (Feudal Japan)",
+    "cat": "Weapons",
+    "sub": "Thrown weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:throwing_star"
+    ],
+    "notes": "New entry. Pack: arms-thrown."
+  },
+  {
+    "name": "Throwing darts",
+    "cat": "Weapons",
+    "sub": "Thrown weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:throwing_darts"
+    ],
+    "notes": "New entry. Pack: arms-thrown."
+  },
+  {
+    "name": "Throwing stars (ammunition)",
+    "cat": "Ammunition",
+    "sub": "Thrown weapons",
+    "kind": "collectible",
+    "covers": [
+      "weapon:throwing_star"
+    ],
+    "notes": "\"ammo\": \"stars\": the small stack (throwing_star.png). New entry. Pack: arms-thrown."
+  },
+  {
+    "name": "Throwing darts (ammunition)",
+    "cat": "Ammunition",
+    "sub": "Thrown weapons",
+    "kind": "collectible",
+    "covers": [
+      "weapon:throwing_darts"
+    ],
+    "notes": "\"ammo\": \"darts\": the leather roll (throwing_darts.png). New entry. Pack: arms-thrown."
+  },
+  {
+    "name": "Blowgun",
+    "cat": "Weapons",
+    "sub": "Thrown weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:blowgun"
+    ],
+    "notes": "\"quiet\": true. New entry. Pack: arms-thrown."
+  },
+  {
+    "name": "Blowgun darts",
+    "cat": "Ammunition",
+    "sub": "Thrown weapons",
+    "kind": "collectible",
+    "covers": [
+      "weapon:blowgun"
+    ],
+    "notes": "\"ammo\": \"blowdarts\": the dart pouch (blowgun_ammo.png). New entry. Pack: arms-thrown."
+  },
+  {
+    "name": "Wooden slingshot",
+    "cat": "Weapons",
+    "sub": "Thrown weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:wooden_slingshot"
+    ],
+    "notes": "Shoots \"rocks\". New entry. Pack: arms-thrown."
+  },
+  {
+    "name": "Hunting slingshot",
+    "cat": "Weapons",
+    "sub": "Thrown weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:hunting_slingshot"
+    ],
+    "notes": "Shoots \"rocks\". New entry. Pack: arms-thrown."
+  },
+  {
+    "name": "Harpoon gun",
+    "cat": "Weapons",
+    "sub": "Thrown weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:harpoon_gun"
+    ],
+    "notes": "\"underwater\": true. New entry. Pack: arms-thrown."
+  },
+  {
+    "name": "Throwing harpoon",
+    "cat": "Weapons",
+    "sub": "Thrown weapons",
+    "kind": "combat",
+    "covers": [
+      "weapon:throwing_harpoon"
+    ],
+    "notes": "\"underwater\": true. New entry. Pack: arms-thrown."
+  },
+  {
+    "name": "Harpoons",
+    "cat": "Ammunition",
+    "sub": "Thrown weapons",
+    "kind": "collectible",
+    "covers": [
+      "weapon:throwing_harpoon",
+      "weapon:harpoon_gun"
+    ],
+    "notes": "\"ammo\": \"harpoons\": the bundle of throwing harpoons (throwing_harpoon.png) and the bundle of gun harpoons (harpoon_gun_ammo.png). New entry. Pack: arms-thrown."
+  },
+  {
+    "name": "Summoning weapon",
+    "cat": "Weapons",
+    "sub": "Fantasy, unusual and experimental weapons",
+    "blocked": "A weapon that calls up allies needs the engine to spawn friendly creatures from a weapon; weapons can only shoot or hit."
+  }
+]

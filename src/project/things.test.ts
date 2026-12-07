@@ -44,6 +44,7 @@ describe('things catalogue', () => {
       'ammo_cells',
       'ammo_arrows',
       'ammo_bolts',
+      'ammo_all',
       'charger',
       'medic_station',
       'key_red',

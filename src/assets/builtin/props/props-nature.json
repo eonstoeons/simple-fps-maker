@@ -1,0 +1,849 @@
+{
+ "pack": "props-nature",
+ "props": {
+  "leaves_scatter": {
+   "name": "Fallen leaves",
+   "group": "Nature props",
+   "tags": [
+    "leaves",
+    "fallen",
+    "autumn",
+    "ground",
+    "forest",
+    "floor"
+   ],
+   "packs": [
+    "survival",
+    "horror",
+    "fantasy",
+    "urban"
+   ],
+   "file": "leaves_scatter.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "feathers": {
+   "name": "Feathers",
+   "group": "Nature props",
+   "tags": [
+    "feathers",
+    "bird",
+    "nest",
+    "ground",
+    "scattered",
+    "white"
+   ],
+   "packs": [
+    "survival",
+    "horror",
+    "prehistoric"
+   ],
+   "file": "feathers.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "pebbles": {
+   "name": "Pebbles",
+   "group": "Nature props",
+   "tags": [
+    "pebbles",
+    "gravel",
+    "stones",
+    "small",
+    "ground",
+    "beach",
+    "river"
+   ],
+   "packs": [
+    "survival",
+    "prehistoric",
+    "ancient"
+   ],
+   "file": "pebbles.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "tree_stump": {
+   "name": "Tree stump",
+   "group": "Nature props",
+   "tags": [
+    "stump",
+    "tree",
+    "cut",
+    "wood",
+    "rings",
+    "forest"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "horror"
+   ],
+   "file": "tree_stump.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "log_fallen": {
+   "name": "Fallen log",
+   "group": "Nature props",
+   "tags": [
+    "log",
+    "fallen",
+    "wood",
+    "timber",
+    "forest",
+    "moss"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "horror"
+   ],
+   "file": "log_fallen.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "driftwood": {
+   "name": "Driftwood",
+   "group": "Nature props",
+   "tags": [
+    "driftwood",
+    "beach",
+    "bleached",
+    "wood",
+    "log",
+    "shore",
+    "sea"
+   ],
+   "packs": [
+    "survival",
+    "fantasy"
+   ],
+   "file": "driftwood.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "branches_pile": {
+   "name": "Fallen branches",
+   "group": "Nature props",
+   "tags": [
+    "branches",
+    "sticks",
+    "twigs",
+    "pile",
+    "forest",
+    "deadwood",
+    "kindling"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "horror"
+   ],
+   "file": "branches_pile.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "rocks_small": {
+   "name": "Rocks",
+   "group": "Nature props",
+   "tags": [
+    "rocks",
+    "stones",
+    "cluster",
+    "ground",
+    "grey",
+    "outdoor",
+    "cave"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "prehistoric",
+    "horror",
+    "military",
+    "urban"
+   ],
+   "file": "rocks_small.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "cliff_face": {
+   "name": "Rock cliff",
+   "group": "Nature props",
+   "tags": [
+    "cliff",
+    "rock",
+    "face",
+    "crag",
+    "outcrop",
+    "mountain",
+    "large",
+    "boulder",
+    "wall"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "prehistoric",
+    "military"
+   ],
+   "file": "cliff_face.png",
+   "views": 1,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 2.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "rock_arch": {
+   "name": "Natural rock arch",
+   "group": "Nature props",
+   "tags": [
+    "arch",
+    "natural",
+    "rock",
+    "bridge",
+    "formation",
+    "desert",
+    "canyon"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "prehistoric"
+   ],
+   "file": "rock_arch.png",
+   "views": 1,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 2.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "stalagmites": {
+   "name": "Stalagmites",
+   "group": "Nature props",
+   "tags": [
+    "stalagmites",
+    "cave",
+    "rock",
+    "formation",
+    "spikes",
+    "underground"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "prehistoric",
+    "horror"
+   ],
+   "file": "stalagmites.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "stalactites": {
+   "name": "Stalactites",
+   "group": "Nature props",
+   "tags": [
+    "stalactites",
+    "cave",
+    "ceiling",
+    "hanging",
+    "rock",
+    "formation",
+    "drip"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "prehistoric",
+    "horror"
+   ],
+   "file": "stalactites.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "ceiling",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "icicles": {
+   "name": "Icicles",
+   "group": "Nature props",
+   "tags": [
+    "icicles",
+    "ice",
+    "frozen",
+    "hanging",
+    "winter",
+    "ceiling",
+    "cold"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "horror"
+   ],
+   "file": "icicles.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "ceiling",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "ice_chunks": {
+   "name": "Ice chunks",
+   "group": "Nature props",
+   "tags": [
+    "ice",
+    "chunks",
+    "blocks",
+    "frozen",
+    "glacier",
+    "arctic",
+    "cold"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "scifi"
+   ],
+   "file": "ice_chunks.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "snowdrift": {
+   "name": "Snowdrift",
+   "group": "Nature props",
+   "tags": [
+    "snow",
+    "drift",
+    "pile",
+    "winter",
+    "mound",
+    "white"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "horror",
+    "military"
+   ],
+   "file": "snowdrift.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "crystals_natural": {
+   "name": "Quartz crystals",
+   "group": "Nature props",
+   "tags": [
+    "crystals",
+    "quartz",
+    "minerals",
+    "cave",
+    "geode",
+    "natural"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "prehistoric",
+    "scifi"
+   ],
+   "file": "crystals_natural.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "ore_vein": {
+   "name": "Mineral deposit",
+   "group": "Nature props",
+   "tags": [
+    "mineral",
+    "deposit",
+    "ore",
+    "vein",
+    "gold",
+    "copper",
+    "rock",
+    "mining"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "urban"
+   ],
+   "file": "ore_vein.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": "Shown at about 0% of real size so it fits its picture."
+  },
+  "bird_nest": {
+   "name": "Bird nest",
+   "group": "Nature props",
+   "tags": [
+    "nest",
+    "bird",
+    "eggs",
+    "twigs",
+    "tree"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "horror"
+   ],
+   "file": "bird_nest.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "burrow": {
+   "name": "Burrow",
+   "group": "Nature props",
+   "tags": [
+    "burrow",
+    "hole",
+    "mound",
+    "rabbit",
+    "animal",
+    "ground",
+    "den"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "horror",
+    "prehistoric"
+   ],
+   "file": "burrow.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "animal_den": {
+   "name": "Animal den",
+   "group": "Nature props",
+   "tags": [
+    "den",
+    "lair",
+    "cave",
+    "rocks",
+    "animal",
+    "wolf",
+    "bear",
+    "entrance",
+    "bones"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "horror",
+    "prehistoric"
+   ],
+   "file": "animal_den.png",
+   "views": 1,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 2.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "shells": {
+   "name": "Sea shells",
+   "group": "Nature props",
+   "tags": [
+    "shells",
+    "seashells",
+    "beach",
+    "conch",
+    "scallop",
+    "sea"
+   ],
+   "packs": [
+    "survival",
+    "fantasy"
+   ],
+   "file": "shells.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "coral": {
+   "name": "Coral",
+   "group": "Nature props",
+   "tags": [
+    "coral",
+    "reef",
+    "underwater",
+    "sea",
+    "colourful",
+    "branching"
+   ],
+   "packs": [
+    "survival",
+    "fantasy"
+   ],
+   "file": "coral.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "beach_debris": {
+   "name": "Beach debris",
+   "group": "Nature props",
+   "tags": [
+    "beach",
+    "debris",
+    "flotsam",
+    "bottle",
+    "rope",
+    "crate",
+    "driftwood",
+    "shells",
+    "shore",
+    "junk"
+   ],
+   "packs": [
+    "survival",
+    "urban"
+   ],
+   "file": "beach_debris.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "beehive": {
+   "name": "Beehive",
+   "group": "Nature props",
+   "tags": [
+    "beehive",
+    "bees",
+    "hive",
+    "wild",
+    "hanging",
+    "honey",
+    "nest"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "horror"
+   ],
+   "file": "beehive.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "ceiling",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "termite_mound": {
+   "name": "Termite mound",
+   "group": "Nature props",
+   "tags": [
+    "termite",
+    "mound",
+    "savanna",
+    "clay",
+    "tower",
+    "insects"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "prehistoric"
+   ],
+   "file": "termite_mound.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "anthill": {
+   "name": "Anthill",
+   "group": "Nature props",
+   "tags": [
+    "anthill",
+    "ant",
+    "hill",
+    "mound",
+    "insects",
+    "forest",
+    "dirt"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "horror"
+   ],
+   "file": "anthill.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "roots_exposed": {
+   "name": "Tree roots",
+   "group": "Nature props",
+   "tags": [
+    "roots",
+    "tree",
+    "exposed",
+    "gnarled",
+    "ground",
+    "forest"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "horror"
+   ],
+   "file": "roots_exposed.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "pond": {
+   "name": "Pond",
+   "group": "Nature props",
+   "tags": [
+    "pond",
+    "water",
+    "small",
+    "lake",
+    "reeds",
+    "lily",
+    "pads",
+    "bank",
+    "mud"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "horror",
+    "prehistoric",
+    "urban"
+   ],
+   "file": "pond.png",
+   "views": 1,
+   "tiles": 2,
+   "mount": "floor",
+   "size": 2.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "rock_pool": {
+   "name": "Rock pool",
+   "group": "Nature props",
+   "tags": [
+    "rock",
+    "pool",
+    "water",
+    "stones",
+    "small",
+    "natural",
+    "spring",
+    "basin"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "prehistoric"
+   ],
+   "file": "rock_pool.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "stream": {
+   "name": "Stream",
+   "group": "Nature props",
+   "tags": [
+    "stream",
+    "brook",
+    "creek",
+    "water",
+    "flowing",
+    "pebbles",
+    "narrow",
+    "river"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "prehistoric",
+    "horror"
+   ],
+   "file": "stream.png",
+   "views": 1,
+   "tiles": 2,
+   "mount": "floor",
+   "size": 2.0,
+   "solid": false,
+   "light": null,
+   "notes": "Shown at about 0% of real size so it fits its picture."
+  },
+  "riverbank": {
+   "name": "Riverbank",
+   "group": "Nature props",
+   "tags": [
+    "riverbank",
+    "river",
+    "bank",
+    "edge",
+    "water",
+    "shore",
+    "reeds",
+    "mud"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "prehistoric",
+    "horror"
+   ],
+   "file": "riverbank.png",
+   "views": 1,
+   "tiles": 2,
+   "mount": "floor",
+   "size": 2.0,
+   "solid": false,
+   "light": null,
+   "notes": "Shown at about 0% of real size so it fits its picture."
+  },
+  "waterfall": {
+   "name": "Waterfall",
+   "group": "Nature props",
+   "tags": [
+    "waterfall",
+    "cascade",
+    "falls",
+    "cliff",
+    "water",
+    "spray",
+    "pool",
+    "rocks"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "prehistoric"
+   ],
+   "file": "waterfall.png",
+   "views": 1,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 2.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  }
+ }
+}

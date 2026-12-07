@@ -1,14 +1,22 @@
 // Turns MANUAL.md and its pictures into one self-contained page:
 // release/Simple FPS Maker - Manual.html (pictures and fonts inside, works offline).
-// With --ship it is also copied to the user's Downloads folder.
-// Usage: npm run manual:html [-- --ship]
+// With --ship it is also copied to the user's Downloads folder; --out <file> writes it elsewhere.
+// Links to other files of the project (docs/…) point at them on GitHub: the page has no folder beside it.
+// Usage: npm run manual:html [-- --ship] [-- --out <file>]
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 const md = readFileSync('MANUAL.md', 'utf8').replace(/\r\n/g, '\n');
-const outFile = 'release/Simple FPS Maker - Manual.html';
+const outAt = process.argv.indexOf('--out');
+const outFile = outAt > 0 && process.argv[outAt + 1] ? process.argv[outAt + 1] : 'release/Simple FPS Maker - Manual.html';
+/** Where the project's own files are read online: its GitHub repository (package.json), main branch. */
+const repoUrl = String(pkg.repository?.url ?? pkg.repository ?? 'https://github.com/eonstoeons/simple-fps-maker')
+  .replace(/^git\+/, '')
+  .replace(/\.git$/, '');
+/** A link as the page needs it: a heading (#…) or a web address stays; a project file (docs/X.md) opens on GitHub. */
+const linkTo = (href) => (/^(#|[a-z][a-z0-9+.-]*:)/i.test(href) ? href : `${repoUrl}/blob/main/${href.replace(/^\.\//, '')}`);
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 /** The same anchors GitHub makes for headings, so the contents links work in both. */
@@ -44,7 +52,7 @@ function inline(text) {
   const codes = [];
   let s = text.replace(/`([^`]+)`/g, (_, c) => `\u0000${codes.push(c) - 1}\u0000`);
   s = esc(s);
-  s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, t, href) => `<a href="${href}">${t}</a>`);
+  s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, t, href) => `<a href="${linkTo(href)}">${t}</a>`);
   s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
   s = s.replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?!\w)/g, '$1<em>$2</em>');
   s = s.replace(/→/g, '<span class="arrow">→</span>');
@@ -53,6 +61,23 @@ function inline(text) {
 
 const lines = md.split('\n');
 const html = [];
+/** The list starting at line i with its items `indent` spaces in; an item's more indented list ("  - …") is its sub-list. */
+function list(indent, ordered) {
+  const pad = ' '.repeat(indent);
+  const mark = ordered ? /^\d+\. / : /^- /;
+  const items = [];
+  while (i < lines.length && lines[i].startsWith(pad) && mark.test(lines[i].slice(indent))) {
+    const item = { text: lines[i++].slice(indent).replace(mark, ''), sub: null };
+    const deeper = i < lines.length ? /^( +)(- |\d+\. )/.exec(lines[i]) : null;
+    if (deeper && deeper[1].length > indent) item.sub = { ordered: deeper[2] !== '- ', items: list(deeper[1].length, deeper[2] !== '- ') };
+    items.push(item);
+  }
+  return items;
+}
+const listHtml = (items, ordered) => {
+  const tag = ordered ? 'ol' : 'ul';
+  return `<${tag}>${items.map((t) => `<li>${inline(t.text)}${t.sub ? listHtml(t.sub.items, t.sub.ordered) : ''}</li>`).join('')}</${tag}>`;
+};
 const toc = [];
 let title = 'Manual';
 let i = 0;
@@ -110,14 +135,10 @@ while (i < lines.length) {
     );
   } else if (/^(- |\d+\. )/.test(line)) {
     const ordered = /^\d+\. /.test(line);
-    const items = [];
-    while (i < lines.length && (ordered ? /^\d+\. /.test(lines[i]) : lines[i].startsWith('- '))) {
-      items.push(lines[i++].replace(/^(- |\d+\. )/, ''));
-    }
+    const items = list(0, ordered);
     // The contents list is drawn in the side bar instead.
-    if (ordered && items.every((t) => /^\[[^\]]+\]\(#[^)]+\)$/.test(t))) continue;
-    const tag = ordered ? 'ol' : 'ul';
-    html.push(`<${tag}>${items.map((t) => `<li>${inline(t)}</li>`).join('')}</${tag}>`);
+    if (ordered && items.every((t) => !t.sub && /^\[[^\]]+\]\(#[^)]+\)$/.test(t.text))) continue;
+    html.push(listHtml(items, ordered));
   } else {
     const para = [];
     while (i < lines.length && !isBlockStart(lines[i])) para.push(lines[i++]);

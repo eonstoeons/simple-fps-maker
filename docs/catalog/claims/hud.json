@@ -1,0 +1,725 @@
+[
+  {
+    "name": "Retro pixel HUD",
+    "cat": "Story, HUD and menus",
+    "sub": "HUD styles and components",
+    "covers": [
+      "ui:gs-hud-style-"
+    ],
+    "notes": "Game settings → HUD → Retro pixel: notched pixel frames and blocky 3 × 5 pixel numbers. The same numbers as every other style."
+  },
+  {
+    "name": "Classic boomer-shooter HUD",
+    "cat": "Story, HUD and menus",
+    "sub": "HUD styles and components",
+    "covers": [
+      "ui:gs-hud-style-"
+    ],
+    "notes": "Game settings → HUD → Classic shooter: a riveted metal status bar along the bottom with big red numbers. The same numbers as every other style."
+  },
+  {
+    "name": "Modern military HUD",
+    "cat": "Story, HUD and menus",
+    "sub": "HUD styles and components",
+    "covers": [
+      "ui:gs-hud-style-"
+    ],
+    "notes": "Game settings → HUD → Military: thin olive lines, corner brackets and stencil-like letters. The same numbers as every other style."
+  },
+  {
+    "name": "Minimalist HUD",
+    "cat": "Story, HUD and menus",
+    "sub": "HUD styles and components",
+    "covers": [
+      "ui:gs-hud-style-"
+    ],
+    "notes": "Game settings → HUD → Minimal: no frames, just small numbers with a shadow. The same numbers as every other style."
+  },
+  {
+    "name": "Sci-fi HUD",
+    "cat": "Story, HUD and menus",
+    "sub": "HUD styles and components",
+    "covers": [
+      "ui:gs-hud-style-"
+    ],
+    "notes": "Game settings → HUD → Sci-fi: glowing cyan panels with cut corners and segmented bars. The same numbers as every other style."
+  },
+  {
+    "name": "Horror HUD",
+    "cat": "Story, HUD and menus",
+    "sub": "HUD styles and components",
+    "covers": [
+      "ui:gs-hud-style-"
+    ],
+    "notes": "Game settings → HUD → Horror: dark and worn, old serif letters, a dim red glow and a vignette. The same numbers as every other style."
+  },
+  {
+    "name": "Fantasy HUD",
+    "cat": "Story, HUD and menus",
+    "sub": "HUD styles and components",
+    "covers": [
+      "ui:gs-hud-style-"
+    ],
+    "notes": "Game settings → HUD → Fantasy: gold-trimmed panels, serif letters and a red health orb that empties. The same numbers as every other style."
+  },
+  {
+    "name": "Health bar",
+    "cat": "Story, HUD and menus",
+    "sub": "HUD styles and components",
+    "covers": [
+      "ui:play-health",
+      "ui:play-health-bar"
+    ],
+    "notes": "The number with a bar under it (the fantasy style shows an orb that empties). At 25 or less, a warning and a red edge show."
+  },
+  {
+    "name": "Armor bar",
+    "cat": "Story, HUD and menus",
+    "sub": "HUD styles and components",
+    "covers": [
+      "ui:play-armor",
+      "ui:play-armor-bar"
+    ],
+    "notes": "The number with a bar under it."
+  },
+  {
+    "name": "Ammunition counter",
+    "cat": "Story, HUD and menus",
+    "sub": "HUD styles and components",
+    "covers": [
+      "ui:play-ammo",
+      "ui:play-warning-ammo"
+    ],
+    "notes": "Rounds and spares; a \"Low ammo\" or \"No ammo\" warning when it runs low."
+  },
+  {
+    "name": "Weapon selection",
+    "cat": "Story, HUD and menus",
+    "sub": "HUD styles and components",
+    "covers": [
+      "ui:play-slot-",
+      "ui:play-inventory"
+    ],
+    "notes": "Number slots on the HUD (click or 1–0), and the inventory (I) lists every weapon with its spare ammunition."
+  },
+  {
+    "name": "Objective indicator",
+    "cat": "Story, HUD and menus",
+    "sub": "HUD styles and components",
+    "covers": [
+      "ui:play-objectives",
+      "ui:play-marker"
+    ],
+    "notes": "The objective to do now, top left, and a marker on its object with the distance (at the screen edge when it is behind)."
+  },
+  {
+    "name": "Compass",
+    "cat": "Story, HUD and menus",
+    "sub": "HUD styles and components",
+    "covers": [
+      "ui:play-compass"
+    ],
+    "notes": "Game settings → HUD → Compass: a strip across the top with the objective marker on it. Off by default."
+  },
+  {
+    "name": "Minimap",
+    "cat": "Story, HUD and menus",
+    "sub": "HUD styles and components",
+    "covers": [
+      "ui:play-minimap"
+    ],
+    "notes": "Game settings → HUD → Minimap: a small round map, top right, turning with the player. It shows only what the player has seen, doors in their key colour, the exit and the next objective. Off by default; not on phones or in multiplayer."
+  },
+  {
+    "name": "Inventory",
+    "cat": "Story, HUD and menus",
+    "sub": "HUD styles and components",
+    "covers": [
+      "ui:play-inventory"
+    ],
+    "notes": "I or the pause menu: weapons with their spare ammunition, keys, power-ups working now and the collectibles found."
+  },
+  {
+    "name": "Crosshair styles",
+    "cat": "Story, HUD and menus",
+    "sub": "HUD styles and components",
+    "covers": [
+      "ui:play-crosshair",
+      "ui:gs-hud-crosshair"
+    ],
+    "notes": "Dot, cross, circle or none, in any colour and size (Game settings → HUD); players can pick their own in the options."
+  },
+  {
+    "name": "Damage indicator",
+    "cat": "Story, HUD and menus",
+    "sub": "HUD styles and components",
+    "covers": [
+      "ui:play-damage-dir"
+    ],
+    "notes": "Red arcs round the middle of the screen point where an attack came from; a red edge all round for floors that hurt or drowning."
+  },
+  {
+    "name": "Enemy health indicator",
+    "cat": "Story, HUD and menus",
+    "sub": "HUD styles and components",
+    "covers": [
+      "ui:play-enemy-health"
+    ],
+    "notes": "Game settings → HUD → enemy health: the name and a bar of an enemy just hit. Off by default."
+  },
+  {
+    "name": "Boss health bar",
+    "cat": "Story, HUD and menus",
+    "sub": "HUD styles and components",
+    "covers": [
+      "ui:play-boss"
+    ],
+    "notes": "Four looks: classic, segmented, thin line, ornate; by default it follows the HUD style."
+  },
+  {
+    "name": "Mission objectives",
+    "cat": "Story, HUD and menus",
+    "sub": "HUD styles and components",
+    "covers": [
+      "ui:gs-objectives",
+      "ui:play-objectives",
+      "ui:play-objective-done"
+    ],
+    "notes": "Game settings → HUD → Objectives on this map: take, defeat, get to, read, collect all, find the secrets, a flag, an event, reach the exit. They tick themselves off."
+  },
+  {
+    "name": "Pickup notifications",
+    "cat": "Story, HUD and menus",
+    "sub": "HUD styles and components",
+    "covers": [
+      "ui:play-message"
+    ],
+    "notes": "Pickup notices now show by the health box, in green, instead of in the middle."
+  },
+  {
+    "name": "Terminal interface",
+    "cat": "Story, HUD and menus",
+    "sub": "HUD styles and components",
+    "covers": [
+      "thing:terminal"
+    ],
+    "notes": "A wall computer opens its document as a green computer screen."
+  },
+  {
+    "name": "Mission briefing",
+    "cat": "Story, HUD and menus",
+    "sub": "HUD styles and components",
+    "covers": [
+      "doc:briefing"
+    ],
+    "notes": "A \"Mission briefing\" document: dark blue paper with an amber heading."
+  },
+  {
+    "name": "Loading screen",
+    "cat": "Story, HUD and menus",
+    "sub": "HUD styles and components",
+    "covers": [
+      "ui:play-loading"
+    ],
+    "notes": "The map's name and a moving bar while the level is built. The test only checks it is gone once the game runs (it shows for a moment)."
+  },
+  {
+    "name": "Credits",
+    "cat": "Story, HUD and menus",
+    "sub": "HUD styles and components",
+    "covers": [
+      "ui:play-credits"
+    ],
+    "notes": "Game settings → HUD → End credits: rolled on the screen at the end of the game."
+  },
+  {
+    "name": "Hit markers (a red cross when a shot kills)",
+    "cat": "Story, HUD and menus",
+    "sub": "HUD styles and components",
+    "kind": "n/a",
+    "covers": [
+      "ui:play-hitmarker"
+    ],
+    "notes": "Game settings → HUD → Hit markers (on by default)."
+  },
+  {
+    "name": "Low health and low ammunition warnings",
+    "cat": "Story, HUD and menus",
+    "sub": "HUD styles and components",
+    "kind": "n/a",
+    "covers": [
+      "ui:play-warning-health",
+      "ui:play-warning-ammo",
+      "ui:play-lowhealth"
+    ],
+    "notes": "A blinking word and a red edge; they keep still with the calm screen option."
+  },
+  {
+    "name": "Controls",
+    "cat": "Story, HUD and menus",
+    "sub": "Menus and accessibility",
+    "covers": [
+      "ui:play-controls-",
+      "ui:play-keys-list"
+    ],
+    "notes": "Two layouts (standard; alternative: Space shoots, V jumps, arrows look, Q aims) and every key can be changed."
+  },
+  {
+    "name": "Accessibility",
+    "cat": "Story, HUD and menus",
+    "sub": "Menus and accessibility",
+    "covers": [
+      "ui:play-hud-colors",
+      "ui:play-contrast",
+      "ui:play-calm",
+      "ui:play-hud-size"
+    ],
+    "notes": "HUD colours for colour blindness, high contrast, a calm screen and the HUD size, in the pause menu and the title options."
+  },
+  {
+    "name": "Adjustable sensitivity",
+    "cat": "Story, HUD and menus",
+    "sub": "Menus and accessibility",
+    "covers": [
+      "ui:play-mouse",
+      "ui:play-turn-speed",
+      "ui:play-pad-look"
+    ],
+    "notes": "Mouse speed, turning speed with the keys, and controller look speed."
+  },
+  {
+    "name": "Invert look",
+    "cat": "Story, HUD and menus",
+    "sub": "Menus and accessibility",
+    "covers": [
+      "ui:play-invert",
+      "ui:play-pad-invert"
+    ],
+    "notes": "For the mouse and for controllers."
+  },
+  {
+    "name": "Remappable controls",
+    "cat": "Story, HUD and menus",
+    "sub": "Menus and accessibility",
+    "covers": [
+      "ui:play-keys-list"
+    ],
+    "notes": "Click an action, press its key. Ctrl is never a game key (Ctrl+W closes the tab); Alt, the system key, Esc, Enter, P, F5, F9, F11, F12 and the number keys are kept too. A key given to a new action leaves its old one, which says so. Choosing a layout puts its keys back."
+  },
+  {
+    "name": "Color/contrast options",
+    "cat": "Story, HUD and menus",
+    "sub": "Menus and accessibility",
+    "covers": [
+      "ui:play-hud-colors",
+      "ui:play-contrast"
+    ],
+    "notes": "Normal, red-green safe or blue-yellow safe HUD colours (keys also get letters), and a high-contrast HUD."
+  },
+  {
+    "name": "Screen shake toggle",
+    "cat": "Story, HUD and menus",
+    "sub": "Menus and accessibility",
+    "covers": [
+      "ui:play-calm"
+    ],
+    "notes": "The screen shakes a little when the player is hurt; \"Calm screen\" turns it off for the player (and the creator can turn it off in Game settings → HUD)."
+  },
+  {
+    "name": "Motion reduction",
+    "cat": "Story, HUD and menus",
+    "sub": "Menus and accessibility",
+    "covers": [
+      "ui:play-bob",
+      "ui:play-calm"
+    ],
+    "notes": "Head bob off; calm screen: no shaking, softer flashes, nothing blinks, no rolling credits."
+  },
+  {
+    "name": "Brightness",
+    "cat": "Story, HUD and menus",
+    "sub": "Menus and accessibility",
+    "covers": [
+      "ui:play-brightness"
+    ],
+    "notes": "50 to 200 percent, as a gamma curve (shadows lift, light does not wash out)."
+  },
+  {
+    "name": "Crosshair options",
+    "cat": "Story, HUD and menus",
+    "sub": "Menus and accessibility",
+    "covers": [
+      "ui:play-crosshair",
+      "ui:play-crosshair-color-"
+    ],
+    "notes": "The player's own crosshair style and colour over the game's."
+  },
+  {
+    "name": "HUD scaling",
+    "cat": "Story, HUD and menus",
+    "sub": "Menus and accessibility",
+    "covers": [
+      "ui:play-hud-size"
+    ],
+    "notes": "Small, normal, large or huge."
+  },
+  {
+    "name": "Campaign select",
+    "cat": "Story, HUD and menus",
+    "sub": "Menus and accessibility",
+    "covers": [
+      "ui:title-episode-"
+    ],
+    "notes": "A campaign with several episodes lets the player pick one on the title screen."
+  },
+  {
+    "name": "Press to aim and press to run (instead of holding)",
+    "cat": "Story, HUD and menus",
+    "sub": "Menus and accessibility",
+    "kind": "n/a",
+    "covers": [
+      "ui:play-toggle-aim",
+      "ui:play-toggle-run"
+    ],
+    "notes": "Per player, in the options."
+  },
+  {
+    "name": "Crouch (hold or press)",
+    "cat": "Story, HUD and menus",
+    "sub": "Menus and accessibility",
+    "kind": "n/a",
+    "blocked": "There is no crouch in the game yet: it needs a crouch move in src/runtime/game.ts (another agent’s file). The hold or press option is ready to follow the same way as aim and run."
+  },
+  {
+    "name": "FOV",
+    "cat": "Story, HUD and menus",
+    "sub": "Menus and accessibility",
+    "blocked": "The renderer draws a fixed 90° view across (src/runtime/renderer.ts, another agent’s file). It needs a field-of-view setting there; then a slider goes in the options and the HUD markers follow it (src/player/hudProbe.ts uses the same formula)."
+  },
+  {
+    "name": "Level select",
+    "cat": "Story, HUD and menus",
+    "sub": "Menus and accessibility",
+    "blocked": "The title screen (src/player/GameShell.tsx, another agent’s file) picks episodes, not single maps. A map list there is needed."
+  },
+  {
+    "name": "Confirmation dialogs",
+    "cat": "Story, HUD and menus",
+    "sub": "Menus and accessibility",
+    "blocked": "Restart and Exit in the pause menu act at once. A confirm step would change what many existing tests click (weapons, features and story specs use play-exit and play-restart); it needs the owner’s word first."
+  },
+  {
+    "name": "Military reports",
+    "cat": "Story, HUD and menus",
+    "sub": "Story and collectible content",
+    "covers": [
+      "doc:military"
+    ]
+  },
+  {
+    "name": "Security reports",
+    "cat": "Story, HUD and menus",
+    "sub": "Story and collectible content",
+    "covers": [
+      "doc:security"
+    ]
+  },
+  {
+    "name": "Incident reports",
+    "cat": "Story, HUD and menus",
+    "sub": "Story and collectible content",
+    "covers": [
+      "doc:incident"
+    ]
+  },
+  {
+    "name": "Patient files",
+    "cat": "Story, HUD and menus",
+    "sub": "Story and collectible content",
+    "covers": [
+      "doc:medical"
+    ],
+    "notes": "The medical record paper."
+  },
+  {
+    "name": "Personnel records",
+    "cat": "Story, HUD and menus",
+    "sub": "Story and collectible content",
+    "covers": [
+      "doc:personnel"
+    ],
+    "notes": "A file card with a photo box."
+  },
+  {
+    "name": "Mission briefings",
+    "cat": "Story, HUD and menus",
+    "sub": "Story and collectible content",
+    "covers": [
+      "doc:briefing"
+    ]
+  },
+  {
+    "name": "Audio recordings",
+    "cat": "Story, HUD and menus",
+    "sub": "Story and collectible content",
+    "covers": [
+      "doc:audio",
+      "ui:doc-voice"
+    ],
+    "notes": "Without a recording, audio logs are read aloud by the device voice (the speaker with the author’s name lends theirs)."
+  },
+  {
+    "name": "Video recordings",
+    "cat": "Story, HUD and menus",
+    "sub": "Story and collectible content",
+    "covers": [
+      "doc:video",
+      "ui:doc-voice"
+    ]
+  },
+  {
+    "name": "Radio transmissions",
+    "cat": "Story, HUD and menus",
+    "sub": "Story and collectible content",
+    "covers": [
+      "doc:radio",
+      "ui:doc-voice"
+    ],
+    "notes": "Read aloud with the radio sound."
+  },
+  {
+    "name": "Computer emails",
+    "cat": "Story, HUD and menus",
+    "sub": "Story and collectible content",
+    "covers": [
+      "doc:email"
+    ]
+  },
+  {
+    "name": "Security footage",
+    "cat": "Story, HUD and menus",
+    "sub": "Story and collectible content",
+    "covers": [
+      "doc:footage",
+      "ui:doc-voice"
+    ],
+    "notes": "A camera picture with REC and scan lines."
+  },
+  {
+    "name": "Photographs",
+    "cat": "Story, HUD and menus",
+    "sub": "Story and collectible content",
+    "covers": [
+      "doc:photo"
+    ],
+    "notes": "A tilted photo print with a handwritten caption."
+  },
+  {
+    "name": "Maps",
+    "cat": "Story, HUD and menus",
+    "sub": "Story and collectible content",
+    "covers": [
+      "doc:map"
+    ],
+    "notes": "Paper with a grid and a north mark."
+  },
+  {
+    "name": "Schematics",
+    "cat": "Story, HUD and menus",
+    "sub": "Story and collectible content",
+    "covers": [
+      "doc:schematic"
+    ]
+  },
+  {
+    "name": "Blueprints",
+    "cat": "Story, HUD and menus",
+    "sub": "Story and collectible content",
+    "covers": [
+      "doc:blueprint"
+    ]
+  },
+  {
+    "name": "Ancient scrolls",
+    "cat": "Story, HUD and menus",
+    "sub": "Story and collectible content",
+    "covers": [
+      "doc:scroll"
+    ],
+    "notes": "Rolled at both ends. In the world it still looks like a sheet of paper (no scroll picture yet)."
+  },
+  {
+    "name": "Historical documents",
+    "cat": "Story, HUD and menus",
+    "sub": "Story and collectible content",
+    "covers": [
+      "doc:charter"
+    ],
+    "notes": "Old charter paper with a wax seal."
+  },
+  {
+    "name": "Evidence files",
+    "cat": "Story, HUD and menus",
+    "sub": "Story and collectible content",
+    "covers": [
+      "doc:evidence"
+    ]
+  },
+  {
+    "name": "Confession recordings",
+    "cat": "Story, HUD and menus",
+    "sub": "Story and collectible content",
+    "covers": [
+      "doc:audio",
+      "ui:doc-voice"
+    ],
+    "notes": "An audio log, read aloud."
+  },
+  {
+    "name": "Scientific logs",
+    "cat": "Story, HUD and menus",
+    "sub": "Story and collectible content",
+    "covers": [
+      "doc:lab"
+    ]
+  },
+  {
+    "name": "Survivor testimonies",
+    "cat": "Story, HUD and menus",
+    "sub": "Story and collectible content",
+    "covers": [
+      "doc:transcript"
+    ]
+  },
+  {
+    "name": "Crew logs",
+    "cat": "Story, HUD and menus",
+    "sub": "Story and collectible content",
+    "covers": [
+      "doc:logbook"
+    ]
+  },
+  {
+    "name": "Ship logs",
+    "cat": "Story, HUD and menus",
+    "sub": "Story and collectible content",
+    "covers": [
+      "doc:logbook"
+    ]
+  },
+  {
+    "name": "Mission transcripts",
+    "cat": "Story, HUD and menus",
+    "sub": "Story and collectible content",
+    "covers": [
+      "doc:transcript"
+    ]
+  },
+  {
+    "name": "Hidden lore fragments",
+    "cat": "Story, HUD and menus",
+    "sub": "Story and collectible content",
+    "covers": [
+      "doc:fragment",
+      "ui:journal-codex"
+    ],
+    "notes": "A torn page; listed in the journal’s Codex."
+  },
+  {
+    "name": "Collectible artifacts",
+    "cat": "Story, HUD and menus",
+    "sub": "Story and collectible content",
+    "covers": [
+      "thing:artifact",
+      "ui:play-collectibles"
+    ],
+    "notes": "A \"found 1 / 3\" counter on the HUD, in the inventory and on the end-of-map screen."
+  },
+  {
+    "name": "Holographic memories",
+    "cat": "Story, HUD and menus",
+    "sub": "Story and collectible content",
+    "covers": [
+      "doc:hologram",
+      "ui:doc-voice"
+    ]
+  },
+  {
+    "name": "Field notebooks",
+    "cat": "Story, HUD and menus",
+    "sub": "Story and collectible content",
+    "covers": [
+      "doc:field"
+    ]
+  },
+  {
+    "name": "Excavation records",
+    "cat": "Story, HUD and menus",
+    "sub": "Story and collectible content",
+    "covers": [
+      "doc:field"
+    ],
+    "notes": "The field notebook paper."
+  },
+  {
+    "name": "Codex and lore entries in the journal",
+    "cat": "Story, HUD and menus",
+    "sub": "Story and collectible content",
+    "kind": "n/a",
+    "covers": [
+      "doc:codex",
+      "ui:journal-codex"
+    ],
+    "notes": "Codex and lore-fragment documents get their own list in the journal, under the objectives and the documents."
+  },
+  {
+    "name": "Ancient stone tablets (to read)",
+    "cat": "Story, HUD and menus",
+    "sub": "Story and collectible content",
+    "kind": "n/a",
+    "covers": [
+      "doc:tablet"
+    ],
+    "notes": "Carved stone to read; it uses the artifact tablet picture in the world."
+  },
+  {
+    "name": "Objective chains",
+    "cat": "Story, HUD and menus",
+    "sub": "Story and collectible content",
+    "kind": "n/a",
+    "covers": [
+      "ui:gs-objectives",
+      "ui:play-objective-done"
+    ],
+    "notes": "One after another (the next shows when the last is done) or all at once; side objectives show from the start."
+  },
+  {
+    "name": "Sign templates: notices, posters and hazard signs",
+    "cat": "Story, HUD and menus",
+    "sub": "Story and collectible content",
+    "kind": "n/a",
+    "covers": [
+      "sign:notice",
+      "sign:poster",
+      "sign:recruit",
+      "sign:wanted",
+      "sign:biohazard",
+      "sign:radiation",
+      "sign:voltage",
+      "sign:quarantine"
+    ]
+  },
+  {
+    "name": "Sign templates: scrawls, plaques, street signs, carved stone, sector markers",
+    "cat": "Story, HUD and menus",
+    "sub": "Story and collectible content",
+    "kind": "n/a",
+    "covers": [
+      "sign:scrawl",
+      "sign:plaque",
+      "sign:street",
+      "sign:stone",
+      "sign:sector"
+    ]
+  }
+]

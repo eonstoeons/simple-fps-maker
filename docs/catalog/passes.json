@@ -1,0 +1,30 @@
+[
+ {
+  "label": "Pass 1: audit and tracker (before new assets)",
+  "date": "2026-12-06",
+  "complete": 9.8,
+  "entries": 3119,
+  "inGame": 352,
+  "tested": 174,
+  "blocked": 23,
+  "byCategory": {
+   "Weapons": 11,
+   "Ammunition": 40,
+   "Enemies and monsters": 1,
+   "Animals and wildlife": 0,
+   "Dinosaurs and prehistoric creatures": 0,
+   "Characters and NPCs": 0,
+   "Pickups and items": 25,
+   "Props and decorations": 9,
+   "Architecture and level pieces": 16,
+   "Nature, biomes and weather": 7,
+   "Signs, lights and decals": 11,
+   "Interactive objects": 15,
+   "Effects": 13,
+   "Audio and music": 20,
+   "Story, HUD and menus": 40,
+   "Vehicles": 0,
+   "Genre packs": 0
+  }
+ }
+]

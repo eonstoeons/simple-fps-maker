@@ -1,0 +1,1937 @@
+{
+ "pack": "wildlife-insects",
+ "creatures": {
+  "centipede": {
+   "name": "Centipede",
+   "group": "animals",
+   "family": "Many-legged",
+   "tags": [
+    "centipede",
+    "arthropod",
+    "venomous",
+    "small",
+    "cave"
+   ],
+   "packs": [
+    "horror",
+    "survival"
+   ],
+   "sheet": {
+    "file": "centipede.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.31,
+    "height": 0.023,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     3.32,
+     3.28,
+     1.82,
+     2.94,
+     3.23,
+     3.6,
+     3.43,
+     1.8,
+     3.03,
+     3.3,
+     3.55,
+     3.43,
+     1.7,
+     2.88,
+     3.46,
+     3.6,
+     3.09,
+     1.88,
+     2.89,
+     3.3,
+     3.55,
+     3.15,
+     1.88,
+     2.98,
+     3.46,
+     4.14,
+     5.5,
+     3.8,
+     2.36,
+     1.5,
+     4.33,
+     6.61,
+     6.61
+    ]
+   },
+   "def": {
+    "radius": 0.07,
+    "height": 0.4,
+    "stride": 0.031,
+    "painChance": 0.4,
+    "keepAway": 0,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.43,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 5,
+    "damage": 4,
+    "speed": 2.6,
+    "aggression": 55,
+    "sight": 6
+   },
+   "temper": "defensive",
+   "moves": "walk",
+   "voice": {
+    "preset": "insect",
+    "pitch": 1.4
+   },
+   "boss": false,
+   "notes": "Flat, red-brown, a yellow leg on every segment and poison claws by its head; quick, bites if bothered."
+  },
+  "worm": {
+   "name": "Worm",
+   "group": "animals",
+   "family": "Worms and snails",
+   "tags": [
+    "worm",
+    "earthworm",
+    "soil",
+    "small"
+   ],
+   "packs": [
+    "survival",
+    "horror"
+   ],
+   "sheet": {
+    "file": "worm.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.22,
+    "height": 0.025,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     3.11,
+     2.45,
+     1.5,
+     2.57,
+     3.6,
+     3.78,
+     2.98,
+     1.5,
+     2.37,
+     3.89,
+     3.84,
+     2.9,
+     1.5,
+     2.82,
+     3.97,
+     3.78,
+     2.49,
+     1.5,
+     3.04,
+     3.89,
+     3.84,
+     2.64,
+     1.5,
+     2.66,
+     3.97,
+     4.02,
+     7.07,
+     3.17,
+     2.47,
+     2.33,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.06,
+    "height": 0.4,
+    "stride": 0.03,
+    "painChance": 0.4,
+    "keepAway": 0,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.42,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 2,
+    "damage": 0,
+    "speed": 0.3,
+    "aggression": 0,
+    "sight": 3
+   },
+   "temper": "passive",
+   "moves": "walk",
+   "voice": {
+    "preset": "parasite",
+    "pitch": 0.8
+   },
+   "boss": false,
+   "notes": "A pink earthworm; wriggles along the ground. Harmless."
+  },
+  "millipede": {
+   "name": "Millipede",
+   "group": "animals",
+   "family": "Many-legged",
+   "tags": [
+    "millipede",
+    "arthropod",
+    "small",
+    "forest",
+    "cave"
+   ],
+   "packs": [
+    "survival",
+    "horror"
+   ],
+   "sheet": {
+    "file": "millipede.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.26,
+    "height": 0.031,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     3.4,
+     3.09,
+     1.5,
+     2.99,
+     3.87,
+     3.73,
+     3.3,
+     1.5,
+     3.12,
+     3.98,
+     3.71,
+     3.27,
+     1.5,
+     3.05,
+     3.97,
+     3.73,
+     2.92,
+     1.5,
+     2.87,
+     3.98,
+     3.71,
+     3.01,
+     1.5,
+     3.03,
+     3.97,
+     4.27,
+     6.25,
+     3.63,
+     2.36,
+     1.5,
+     4.27,
+     7.19,
+     7.19
+    ]
+   },
+   "def": {
+    "radius": 0.06,
+    "height": 0.4,
+    "stride": 0.03,
+    "painChance": 0.4,
+    "keepAway": 0,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.42,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 4,
+    "damage": 1,
+    "speed": 0.6,
+    "aggression": 5,
+    "sight": 4
+   },
+   "temper": "passive",
+   "moves": "walk",
+   "voice": {
+    "preset": "insect",
+    "pitch": 1.5
+   },
+   "boss": false,
+   "notes": "A glossy dark millipede on a ripple of orange legs; slow and harmless."
+  },
+  "horseshoe_crab": {
+   "name": "Horseshoe crab",
+   "group": "animals",
+   "family": "Crustaceans",
+   "tags": [
+    "horseshoe crab",
+    "beach",
+    "ancient",
+    "sea"
+   ],
+   "packs": [
+    "survival",
+    "ancient"
+   ],
+   "sheet": {
+    "file": "horseshoe_crab.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.43,
+    "height": 0.079,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     2.06,
+     5.74,
+     10.01,
+     10.01
+    ]
+   },
+   "def": {
+    "radius": 0.09,
+    "height": 0.6,
+    "stride": 0.043,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "none",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.45,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 10,
+    "damage": 1,
+    "speed": 0.6,
+    "aggression": 5,
+    "sight": 6
+   },
+   "temper": "passive",
+   "moves": "walk",
+   "voice": {
+    "preset": "crab",
+    "pitch": 0.9
+   },
+   "boss": false,
+   "notes": "An ancient, helmet-shaped brown shell with a spike tail; crawls slowly along the sand."
+  },
+  "beetle": {
+   "name": "Beetle",
+   "group": "animals",
+   "family": "Insects",
+   "tags": [
+    "beetle",
+    "insect",
+    "bug",
+    "black"
+   ],
+   "packs": [
+    "survival",
+    "horror"
+   ],
+   "sheet": {
+    "file": "beetle.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.1,
+    "height": 0.029,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.97,
+     8.08,
+     8.08
+    ]
+   },
+   "def": {
+    "radius": 0.05,
+    "height": 0.4,
+    "stride": 0.03,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.41,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 2,
+    "damage": 1,
+    "speed": 0.8,
+    "aggression": 5,
+    "sight": 8
+   },
+   "temper": "passive",
+   "moves": "walk",
+   "voice": {
+    "preset": "insect",
+    "pitch": 1.5
+   },
+   "boss": false,
+   "notes": "A shiny black ground beetle."
+  },
+  "stag_beetle": {
+   "name": "Stag beetle",
+   "group": "animals",
+   "family": "Insects",
+   "tags": [
+    "beetle",
+    "stag beetle",
+    "insect",
+    "jaws"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "stag_beetle.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.14,
+    "height": 0.04,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     4.22,
+     8.53,
+     8.53
+    ]
+   },
+   "def": {
+    "radius": 0.05,
+    "height": 0.4,
+    "stride": 0.033,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.41,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 4,
+    "damage": 2,
+    "speed": 0.8,
+    "aggression": 30,
+    "sight": 8
+   },
+   "temper": "defensive",
+   "moves": "walk",
+   "voice": {
+    "preset": "insect",
+    "pitch": 1.3
+   },
+   "boss": false,
+   "notes": "A big dark-brown beetle with huge antler-like jaws."
+  },
+  "rhinoceros_beetle": {
+   "name": "Rhinoceros beetle",
+   "group": "animals",
+   "family": "Insects",
+   "tags": [
+    "beetle",
+    "rhinoceros beetle",
+    "insect",
+    "horn"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "rhinoceros_beetle.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.17,
+    "height": 0.064,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     4.41,
+     7.68,
+     7.68
+    ]
+   },
+   "def": {
+    "radius": 0.05,
+    "height": 0.5,
+    "stride": 0.037,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.41,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 5,
+    "damage": 2,
+    "speed": 0.7,
+    "aggression": 20,
+    "sight": 8
+   },
+   "temper": "passive",
+   "moves": "walk",
+   "voice": {
+    "preset": "insect",
+    "pitch": 1.2
+   },
+   "boss": false,
+   "notes": "A heavy chestnut beetle with a long curved horn."
+  },
+  "ladybug": {
+   "name": "Ladybug",
+   "group": "animals",
+   "family": "Insects",
+   "tags": [
+    "ladybug",
+    "ladybird",
+    "beetle",
+    "insect",
+    "red"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "ladybug.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.1,
+    "height": 0.028,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.05,
+    "height": 0.4,
+    "stride": 0.03,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.41,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 2,
+    "damage": 1,
+    "speed": 0.6,
+    "aggression": 0,
+    "sight": 8
+   },
+   "temper": "passive",
+   "moves": "walk",
+   "voice": {
+    "preset": "insect",
+    "pitch": 1.8
+   },
+   "boss": false,
+   "notes": "A round shiny red beetle with black spots."
+  },
+  "cockroach": {
+   "name": "Cockroach",
+   "group": "animals",
+   "family": "Insects",
+   "tags": [
+    "cockroach",
+    "roach",
+    "insect",
+    "urban",
+    "pest"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "survival"
+   ],
+   "sheet": {
+    "file": "cockroach.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.14,
+    "height": 0.041,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.97,
+     8.72,
+     17.63,
+     17.63
+    ]
+   },
+   "def": {
+    "radius": 0.05,
+    "height": 0.4,
+    "stride": 0.03,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.41,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 2,
+    "damage": 1,
+    "speed": 2.6,
+    "aggression": 5,
+    "sight": 8
+   },
+   "temper": "skittish",
+   "moves": "walk",
+   "voice": {
+    "preset": "insect",
+    "pitch": 1.5
+   },
+   "boss": false,
+   "notes": "A flat, glossy brown roach with long feelers; scurries fast."
+  },
+  "praying_mantis": {
+   "name": "Praying mantis",
+   "group": "animals",
+   "family": "Insects",
+   "tags": [
+    "mantis",
+    "praying mantis",
+    "insect",
+    "green",
+    "predator"
+   ],
+   "packs": [
+    "survival",
+    "fantasy"
+   ],
+   "sheet": {
+    "file": "praying_mantis.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.17,
+    "height": 0.091,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     5.77,
+     10.06,
+     10.06
+    ]
+   },
+   "def": {
+    "radius": 0.05,
+    "height": 0.7,
+    "stride": 0.043,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.41,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 3,
+    "damage": 2,
+    "speed": 0.8,
+    "aggression": 40,
+    "sight": 10
+   },
+   "temper": "defensive",
+   "moves": "walk",
+   "voice": {
+    "preset": "insect",
+    "pitch": 1.4
+   },
+   "boss": false,
+   "notes": "A long green mantis that rears up and folds its spiked front legs; snatches with them."
+  },
+  "stick_insect": {
+   "name": "Stick insect",
+   "group": "animals",
+   "family": "Insects",
+   "tags": [
+    "stick insect",
+    "insect",
+    "camouflage",
+    "twig"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "stick_insect.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.2,
+    "height": 0.038,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     3.84,
+     3.69,
+     2.59,
+     3.99,
+     3.82,
+     3.84,
+     3.69,
+     2.17,
+     3.99,
+     3.82,
+     4.27,
+     4.0,
+     2.61,
+     3.68,
+     4.25,
+     3.84,
+     2.94,
+     2.59,
+     3.23,
+     3.82,
+     4.27,
+     3.39,
+     2.61,
+     4.3,
+     4.25,
+     3.83,
+     3.85,
+     3.34,
+     1.81,
+     3.32,
+     6.2,
+     11.65,
+     11.65
+    ]
+   },
+   "def": {
+    "radius": 0.05,
+    "height": 0.4,
+    "stride": 0.047,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.41,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 2,
+    "damage": 1,
+    "speed": 0.4,
+    "aggression": 0,
+    "sight": 8
+   },
+   "temper": "passive",
+   "moves": "walk",
+   "voice": {
+    "preset": "insect",
+    "pitch": 1.6
+   },
+   "boss": false,
+   "notes": "A long, twig-thin brown insect on spindly legs; moves slowly."
+  },
+  "leaf_insect": {
+   "name": "Leaf insect",
+   "group": "animals",
+   "family": "Insects",
+   "tags": [
+    "leaf insect",
+    "insect",
+    "camouflage",
+    "green"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "leaf_insect.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.18,
+    "height": 0.03,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.05,
+    "height": 0.4,
+    "stride": 0.037,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.41,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 2,
+    "damage": 1,
+    "speed": 0.4,
+    "aggression": 0,
+    "sight": 8
+   },
+   "temper": "passive",
+   "moves": "walk",
+   "voice": {
+    "preset": "insect",
+    "pitch": 1.6
+   },
+   "boss": false,
+   "notes": "A flat bright-green insect shaped like a leaf, with leafy legs."
+  },
+  "grasshopper": {
+   "name": "Grasshopper",
+   "group": "animals",
+   "family": "Insects",
+   "tags": [
+    "grasshopper",
+    "insect",
+    "field",
+    "green"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "grasshopper.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.14,
+    "height": 0.039,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     3.35,
+     3.26,
+     1.5,
+     1.5,
+     1.5,
+     3.35,
+     3.26,
+     1.5,
+     1.5,
+     1.5,
+     3.35,
+     3.26,
+     1.5,
+     1.5,
+     1.5,
+     3.35,
+     3.26,
+     1.5,
+     1.5,
+     1.5,
+     3.35,
+     3.26,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     2.17,
+     5.54,
+     10.42,
+     10.42
+    ]
+   },
+   "def": {
+    "radius": 0.05,
+    "height": 0.4,
+    "stride": 0.031,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.41,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 2,
+    "damage": 1,
+    "speed": 2.2,
+    "aggression": 0,
+    "sight": 8
+   },
+   "temper": "skittish",
+   "moves": "walk",
+   "voice": {
+    "preset": "cricket",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A green grasshopper with big jumping hind legs."
+  },
+  "cricket": {
+   "name": "Cricket",
+   "group": "animals",
+   "family": "Insects",
+   "tags": [
+    "cricket",
+    "insect",
+    "night",
+    "brown"
+   ],
+   "packs": [
+    "survival",
+    "horror"
+   ],
+   "sheet": {
+    "file": "cricket.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.13,
+    "height": 0.036,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.76,
+     1.61,
+     1.5,
+     1.5,
+     1.5,
+     1.76,
+     1.61,
+     1.5,
+     1.5,
+     1.5,
+     1.76,
+     1.61,
+     1.5,
+     1.5,
+     1.5,
+     1.76,
+     1.61,
+     1.5,
+     1.5,
+     1.5,
+     1.76,
+     1.61,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.76,
+     8.55,
+     17.29,
+     17.29
+    ]
+   },
+   "def": {
+    "radius": 0.05,
+    "height": 0.4,
+    "stride": 0.03,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.41,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 2,
+    "damage": 1,
+    "speed": 2.0,
+    "aggression": 0,
+    "sight": 8
+   },
+   "temper": "skittish",
+   "moves": "walk",
+   "voice": {
+    "preset": "cricket",
+    "pitch": 1.1
+   },
+   "boss": false,
+   "notes": "A small dark-brown cricket with long feelers and jumping legs."
+  }
+ }
+}

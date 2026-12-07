@@ -1,0 +1,735 @@
+{
+ "pack": "props-industrial",
+ "props": {
+  "fuel_tank": {
+   "name": "Fuel tank",
+   "group": "Industrial",
+   "tags": [
+    "fuel",
+    "tank",
+    "diesel",
+    "storage",
+    "horizontal",
+    "cylinder",
+    "ladder"
+   ],
+   "packs": [
+    "urban",
+    "military",
+    "survival"
+   ],
+   "file": "fuel_tank.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "pressure_tank": {
+   "name": "Pressure tank",
+   "group": "Industrial",
+   "tags": [
+    "pressure",
+    "tank",
+    "vessel",
+    "air",
+    "gas",
+    "gauge",
+    "valve",
+    "boiler"
+   ],
+   "packs": [
+    "urban",
+    "scifi",
+    "military",
+    "survival"
+   ],
+   "file": "pressure_tank.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "storage_tank": {
+   "name": "Storage tank",
+   "group": "Industrial",
+   "tags": [
+    "storage",
+    "tank",
+    "silo",
+    "large",
+    "vertical",
+    "ladder",
+    "chemical",
+    "water"
+   ],
+   "packs": [
+    "urban",
+    "survival",
+    "scifi",
+    "military"
+   ],
+   "file": "storage_tank.png",
+   "views": 1,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 2.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "pipe_elbow": {
+   "name": "Pipe elbow",
+   "group": "Industrial",
+   "tags": [
+    "pipe",
+    "elbow",
+    "bend",
+    "industrial",
+    "flange",
+    "plumbing"
+   ],
+   "packs": [
+    "urban",
+    "scifi",
+    "military",
+    "survival"
+   ],
+   "file": "pipe_elbow.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "pipe_junction": {
+   "name": "Pipe junction",
+   "group": "Industrial",
+   "tags": [
+    "pipe",
+    "junction",
+    "tee",
+    "valve",
+    "wheel",
+    "plumbing"
+   ],
+   "packs": [
+    "urban",
+    "scifi",
+    "military",
+    "survival"
+   ],
+   "file": "pipe_junction.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "pump": {
+   "name": "Industrial pump",
+   "group": "Industrial",
+   "tags": [
+    "pump",
+    "motor",
+    "water",
+    "industrial",
+    "pipes",
+    "machine"
+   ],
+   "packs": [
+    "urban",
+    "survival",
+    "military",
+    "scifi"
+   ],
+   "file": "pump.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "transformer": {
+   "name": "Transformer",
+   "group": "Industrial",
+   "tags": [
+    "transformer",
+    "electrical",
+    "substation",
+    "power",
+    "high",
+    "voltage",
+    "insulators"
+   ],
+   "packs": [
+    "urban",
+    "survival",
+    "military"
+   ],
+   "file": "transformer.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "breaker_panel": {
+   "name": "Circuit breaker panel",
+   "group": "Industrial",
+   "tags": [
+    "breaker",
+    "panel",
+    "fuse",
+    "box",
+    "electrical",
+    "circuit",
+    "switches",
+    "wall"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "military",
+    "scifi",
+    "survival"
+   ],
+   "file": "breaker_panel.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "welding_cart": {
+   "name": "Welding cart",
+   "group": "Industrial",
+   "tags": [
+    "welding",
+    "welder",
+    "cart",
+    "gas",
+    "bottles",
+    "torch",
+    "mask",
+    "workshop"
+   ],
+   "packs": [
+    "urban",
+    "survival",
+    "military"
+   ],
+   "file": "welding_cart.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "machine_lathe": {
+   "name": "Lathe",
+   "group": "Industrial",
+   "tags": [
+    "lathe",
+    "machine",
+    "tool",
+    "workshop",
+    "factory",
+    "metalwork",
+    "industrial"
+   ],
+   "packs": [
+    "urban",
+    "survival",
+    "military"
+   ],
+   "file": "machine_lathe.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "conveyor": {
+   "name": "Conveyor belt",
+   "group": "Industrial",
+   "tags": [
+    "conveyor",
+    "belt",
+    "rollers",
+    "factory",
+    "warehouse",
+    "boxes",
+    "line"
+   ],
+   "packs": [
+    "urban",
+    "scifi"
+   ],
+   "file": "conveyor.png",
+   "views": 5,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "industrial_fan": {
+   "name": "Industrial fan",
+   "group": "Industrial",
+   "tags": [
+    "fan",
+    "industrial",
+    "drum",
+    "cooling",
+    "ventilation",
+    "floor",
+    "caged"
+   ],
+   "packs": [
+    "urban",
+    "survival",
+    "military",
+    "horror"
+   ],
+   "file": "industrial_fan.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "vent_unit": {
+   "name": "Ventilation unit",
+   "group": "Industrial",
+   "tags": [
+    "ventilation",
+    "hvac",
+    "air",
+    "conditioning",
+    "unit",
+    "duct",
+    "rooftop",
+    "fan"
+   ],
+   "packs": [
+    "urban",
+    "scifi",
+    "military",
+    "survival"
+   ],
+   "file": "vent_unit.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "air_compressor": {
+   "name": "Air compressor",
+   "group": "Industrial",
+   "tags": [
+    "compressor",
+    "air",
+    "tank",
+    "pump",
+    "workshop",
+    "wheels",
+    "hose"
+   ],
+   "packs": [
+    "urban",
+    "survival",
+    "military"
+   ],
+   "file": "air_compressor.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "hydraulic_press": {
+   "name": "Hydraulic press",
+   "group": "Industrial",
+   "tags": [
+    "press",
+    "hydraulic",
+    "machine",
+    "factory",
+    "workshop",
+    "piston"
+   ],
+   "packs": [
+    "urban",
+    "survival",
+    "military",
+    "scifi"
+   ],
+   "file": "hydraulic_press.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "jib_crane": {
+   "name": "Jib crane",
+   "group": "Industrial",
+   "tags": [
+    "crane",
+    "jib",
+    "hoist",
+    "workshop",
+    "lifting",
+    "chain",
+    "hook"
+   ],
+   "packs": [
+    "urban",
+    "survival",
+    "military"
+   ],
+   "file": "jib_crane.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "chain_hoist": {
+   "name": "Chain hoist",
+   "group": "Industrial",
+   "tags": [
+    "hoist",
+    "chain",
+    "block",
+    "hook",
+    "ceiling",
+    "beam",
+    "lifting"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "survival",
+    "military"
+   ],
+   "file": "chain_hoist.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "ceiling",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "warning_beacon": {
+   "name": "Warning beacon",
+   "group": "Industrial",
+   "tags": [
+    "beacon",
+    "warning",
+    "light",
+    "rotating",
+    "amber",
+    "alarm",
+    "flashing"
+   ],
+   "packs": [
+    "urban",
+    "scifi",
+    "military",
+    "horror",
+    "survival"
+   ],
+   "file": "warning_beacon.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": {
+    "color": "#ffa020",
+    "radius": 2,
+    "flicker": true
+   },
+   "notes": ""
+  },
+  "gauge_panel": {
+   "name": "Gauge panel",
+   "group": "Industrial",
+   "tags": [
+    "gauges",
+    "dials",
+    "pressure",
+    "panel",
+    "pipes",
+    "meters",
+    "wall",
+    "control"
+   ],
+   "packs": [
+    "urban",
+    "scifi",
+    "military",
+    "horror",
+    "survival"
+   ],
+   "file": "gauge_panel.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "electric_meter": {
+   "name": "Electricity meter",
+   "group": "Industrial",
+   "tags": [
+    "meter",
+    "electricity",
+    "power",
+    "dial",
+    "wall",
+    "box",
+    "utility"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "survival"
+   ],
+   "file": "electric_meter.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "pallet_rack": {
+   "name": "Pallet racking",
+   "group": "Industrial",
+   "tags": [
+    "shelving",
+    "racking",
+    "pallet",
+    "warehouse",
+    "storage",
+    "shelves",
+    "industrial"
+   ],
+   "packs": [
+    "urban",
+    "survival",
+    "military"
+   ],
+   "file": "pallet_rack.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": "Shown at about 0% of real size so it fits its picture."
+  },
+  "cable_spool": {
+   "name": "Cable spool",
+   "group": "Industrial",
+   "tags": [
+    "cable",
+    "spool",
+    "drum",
+    "reel",
+    "wooden",
+    "wire",
+    "construction"
+   ],
+   "packs": [
+    "urban",
+    "survival",
+    "military"
+   ],
+   "file": "cable_spool.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "hose_reel": {
+   "name": "Hose reel",
+   "group": "Industrial",
+   "tags": [
+    "hose",
+    "reel",
+    "fire",
+    "water",
+    "wall",
+    "coiled",
+    "nozzle"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "survival",
+    "military"
+   ],
+   "file": "hose_reel.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "machine_guard": {
+   "name": "Machine guard fence",
+   "group": "Industrial",
+   "tags": [
+    "guard",
+    "fence",
+    "mesh",
+    "safety",
+    "cage",
+    "panel",
+    "barrier",
+    "machinery"
+   ],
+   "packs": [
+    "urban",
+    "scifi",
+    "military"
+   ],
+   "file": "machine_guard.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "maintenance_cart": {
+   "name": "Maintenance cart",
+   "group": "Industrial",
+   "tags": [
+    "cart",
+    "maintenance",
+    "tools",
+    "utility",
+    "trolley",
+    "janitor",
+    "workshop"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "survival",
+    "military"
+   ],
+   "file": "maintenance_cart.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "shipping_crate": {
+   "name": "Shipping crate",
+   "group": "Industrial",
+   "tags": [
+    "crate",
+    "shipping",
+    "wooden",
+    "cargo",
+    "freight",
+    "stencil",
+    "box",
+    "large"
+   ],
+   "packs": [
+    "urban",
+    "military",
+    "survival"
+   ],
+   "file": "shipping_crate.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "cargo_container": {
+   "name": "Shipping container",
+   "group": "Industrial",
+   "tags": [
+    "shipping",
+    "container",
+    "cargo",
+    "intermodal",
+    "corrugated",
+    "steel",
+    "box",
+    "docks",
+    "port",
+    "yard"
+   ],
+   "packs": [
+    "urban",
+    "military",
+    "survival",
+    "horror"
+   ],
+   "file": "cargo_container.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 3.5,
+   "solid": true,
+   "light": null,
+   "notes": "5 views. A 128-pixel picture covering 3.5 map units (37 pixels per unit), so a full 6 m container fits."
+  }
+ }
+}

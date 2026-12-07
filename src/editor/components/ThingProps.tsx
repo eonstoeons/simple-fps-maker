@@ -14,7 +14,7 @@ import type { EnemySettings, Thing } from '../../project/types';
 import { wallSides } from '../../project/ops';
 import { commands } from '../commands';
 import { store, useEditor } from '../store';
-import { Field, Segmented, Stepper, Toggle } from './controls';
+import { Field, Segmented, Stepper, Toggle, escPutsBack } from './controls';
 import { ArtThumb } from './ArtThumb';
 import { SpriteThumb } from './SpriteThumb';
 
@@ -280,7 +280,10 @@ function OverrideNumber({
           data-testid={`prop-enemy-${field}`}
           onChange={(e) => setText(e.target.value)}
           onBlur={commit}
-          onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+            escPutsBack(e, () => setText(own === null ? '' : String(own)));
+          }}
         />
         {own !== null && (
           <button
@@ -396,7 +399,10 @@ function BossFields({ thing }: { thing: Thing }) {
             data-testid="prop-enemy-name"
             onChange={(e) => setText(e.target.value)}
             onBlur={commit}
-            onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+              escPutsBack(e, () => setText(name));
+            }}
           />
         </Field>
       )}
@@ -523,7 +529,10 @@ function DestProps({ thing }: { thing: Thing }) {
             data-testid="prop-dest-name"
             onChange={(e) => setText(e.target.value)}
             onBlur={() => text.trim() !== name && commands.setThingProps(thing.id, { name: text.trim() || undefined }, 'Name destination')}
-            onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+              escPutsBack(e, () => setText(name));
+            }}
           />
         </Field>
         <Compass thing={thing} hint="Which way the player faces on arrival." />

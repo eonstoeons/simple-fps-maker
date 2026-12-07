@@ -7,7 +7,7 @@ import { Segmented, Stepper } from './controls';
 import { TexturePicker } from './TexturePicker';
 import { commands } from '../commands';
 import { PLACEABLE, thingInfo } from '../../project/things';
-import { getRoomPreset, ROOM_PRESETS } from '../../project/presets';
+import { getRoomPreset, ROOM_PRESET_GROUPS, ROOM_PRESETS } from '../../project/presets';
 import { ArtThumb } from './ArtThumb';
 import { SpriteThumb } from './SpriteThumb';
 
@@ -68,10 +68,17 @@ export function ToolOptionsBar() {
               }}
             >
               <option value="">Plain room</option>
-              {ROOM_PRESETS.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
+              {/* Nearly 200 styles: listed under their groups (Modern, Industrial, Sci-fi…), A to Z in each. */}
+              {ROOM_PRESET_GROUPS.map((g) => (
+                <optgroup key={g} label={g}>
+                  {ROOM_PRESETS.filter((p) => p.group === g)
+                    .sort((a, b) => a.name.localeCompare(b.name))
+                    .map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                </optgroup>
               ))}
             </select>
           </Opt>
@@ -336,6 +343,7 @@ export function ViewControls() {
   const nextFit = useEditor(() => store.nextFit());
   const fitTip = nextFit === 'drawn' ? "Fit what's drawn in view. Press again for the whole map." : 'Show the whole map';
   const layers = useEditor((s) => s.layers);
+  const rightErase = useEditor((s) => s.settings.rightErase);
   const toggle = (k: keyof typeof layers, icon: ReactNode, tip: string, key?: string) => (
     <button
       className={`vc-btn${layers[k] !== false ? ' on' : ''}`}
@@ -376,6 +384,22 @@ export function ViewControls() {
       {toggle('ceilings', <Layers size={15} />, 'Show ceilings instead of floors', 'Shift+C')}
       {toggle('below', <Layers2 size={15} />, 'Show the floor below, faintly')}
       {toggle('problems', <TriangleAlert size={15} />, 'Mark problem areas on the map')}
+      <span className="vc-sep" />
+      <button
+        className={`vc-btn${rightErase ? ' on' : ''}`}
+        aria-pressed={rightErase}
+        aria-label="Right-click erase"
+        data-testid="right-erase"
+        data-tip={
+          rightErase
+            ? 'Right-click erase is on: hold the right mouse button and drag to erase cells (Shift + right-click for the menu). Click to turn it off.'
+            : 'Right-click erase: turn on to erase cells by holding the right mouse button and dragging. Off: right-click opens the menu.'
+        }
+        data-tip-side="above"
+        onClick={() => store.updateSettings({ rightErase: !rightErase })}
+      >
+        <Eraser size={15} />
+      </button>
     </div>
   );
 }

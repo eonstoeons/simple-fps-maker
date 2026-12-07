@@ -62,7 +62,13 @@ interface Run {
   n: number;
 }
 
-interface Saved {
+/** What a map starts with: what the player brought (weapons, health, story flags) and the rules for what is kept. */
+interface Resume {
+  carry: PlayerCarry | null;
+  keep: CarryRules | null;
+}
+
+interface Saved extends Partial<Resume> {
   target: string;
   pos: PlanPos;
   difficulty: Difficulty;
@@ -70,10 +76,38 @@ interface Saved {
 
 const saveKey = (projectId: string) => `sfm.save.${projectId}`;
 
+/** A key pressed on a focused button, link or field is that control's (Enter on "Continue" must not start a new game). */
+const onControl = (e: KeyboardEvent) => e.target instanceof Element && !!e.target.closest('button, a[href], input, select, textarea, [role="button"]');
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** A carry read back from storage, or null when it is missing or does not look right. */
+function savedCarry(v: unknown): PlayerCarry | null {
+  if (!isObj(v)) return null;
+  const ok =
+    typeof v.health === 'number' &&
+    typeof v.armor === 'number' &&
+    Array.isArray(v.owned) &&
+    isObj(v.mags) &&
+    isObj(v.reserve) &&
+    typeof v.weapon === 'string' &&
+    (v.backpack === undefined || typeof v.backpack === 'number') &&
+    (v.flags === undefined || (Array.isArray(v.flags) && v.flags.every((f) => typeof f === 'string')));
+  return ok ? (v as unknown as PlayerCarry) : null;
+}
+
+function savedKeep(v: unknown): CarryRules | null {
+  return isObj(v) && typeof v.health === 'boolean' && typeof v.ammo === 'boolean' && typeof v.weapons === 'boolean'
+    ? { health: v.health, ammo: v.ammo, weapons: v.weapons }
+    : null;
+}
+
 function readSave(projectId: string, target: string): Saved | null {
   try {
     const raw = JSON.parse(localStorage.getItem(saveKey(projectId)) ?? 'null') as Saved | null;
-    return raw && raw.target === target && DIFFICULTIES.includes(raw.difficulty) ? raw : null;
+    if (!raw || raw.target !== target || !DIFFICULTIES.includes(raw.difficulty)) return null;
+    // Older saves have no carry: Continue then starts the map with a fresh kit.
+    return { ...raw, carry: savedCarry(raw.carry), keep: savedKeep(raw.keep) };
   } catch {
     return null;
   }
@@ -145,8 +179,8 @@ export function GameShell({ bundle, target, startLevel = null, onExit, notReady,
     return out;
   };
 
-  /** Start a new game at an episode (from the title screen). */
-  const newGame = (episode = 0, from: PlanPos | null = null) => {
+  /** Start a new game at an episode (from the title screen); Continue gives the map's place and what the player brought into it. */
+  const newGame = (episode = 0, from: PlanPos | null = null, resume: Resume | null = null) => {
     const pos = from ?? { episode, level: 0 };
     const out: Step[] = [];
     const intro = seq(plan.campaign?.intro);
@@ -156,17 +190,17 @@ export function GameShell({ bundle, target, startLevel = null, onExit, notReady,
     setEpisodeTotals(ZERO);
     setGameTotals(ZERO);
     setJournal([]);
-    setRun((r) => ({ pos, carry: null, keep: null, n: r.n + 1 }));
+    setRun((r) => ({ pos, carry: resume?.carry ?? null, keep: resume?.keep ?? null, n: r.n + 1 }));
     setSteps(out);
     if (!inEditor && project.settings.export.fullscreen && touchWanted(bundle, false) && document.fullscreenElement === null)
       void document.documentElement.requestFullscreen?.().catch(() => {});
   };
 
-  // Remember where the player got to (exported games: Continue on the title screen).
+  // Remember where the player got to, and what they brought into that map (exported games: Continue on the title screen).
   useEffect(() => {
     if (inEditor || step.kind !== 'play') return;
-    writeSave(project.id, { target: targetKey(target), pos: run.pos, difficulty });
-  }, [inEditor, step.kind, run.pos, difficulty, project.id, target]);
+    writeSave(project.id, { target: targetKey(target), pos: run.pos, difficulty, carry: run.carry, keep: run.keep });
+  }, [inEditor, step.kind, run.pos, run.carry, run.keep, difficulty, project.id, target]);
 
   /** The map at run.pos is finished. */
   const mapDone = (carry: PlayerCarry, stats: LevelStats) => {
@@ -196,9 +230,9 @@ export function GameShell({ bundle, target, startLevel = null, onExit, notReady,
     if (ep?.episode && (plan.stats || plan.preview)) out.push({ kind: 'episode-done', episode: run.pos.episode });
     out.push(...episodeIntro(n.pos.episode));
     out.push({ kind: 'play' });
+    // The episode's carry rules decide what of the kit is kept; story flags always go on (they last the whole game).
     const keep = plan.carryEpisodes;
-    const keepsAny = keep.health || keep.ammo || keep.weapons;
-    setRun((r) => ({ pos: n.pos, carry: keepsAny ? carry : null, keep, n: r.n + 1 }));
+    setRun((r) => ({ pos: n.pos, carry, keep, n: r.n + 1 }));
     setSteps(out);
   };
 
@@ -257,6 +291,7 @@ export function GameShell({ bundle, target, startLevel = null, onExit, notReady,
         onExit={onExit}
         onStart={newGame}
         onMultiplayer={hasMultiplayer(project) ? () => setSteps([{ kind: 'multiplayer' }]) : undefined}
+        saveTarget={targetKey(target)}
       />
     );
   if (step.kind === 'multiplayer') return <MultiplayerShell bundle={bundle} plan={plan} getPackage={getPackage} onExit={() => setSteps([{ kind: 'title' }])} />;
@@ -423,6 +458,7 @@ function TitleScreen({
   onExit,
   onStart,
   onMultiplayer,
+  saveTarget,
 }: {
   bundle: GameBundle;
   plan: GamePlan;
@@ -430,24 +466,22 @@ function TitleScreen({
   setDifficulty: (d: Difficulty) => void;
   inEditor: boolean;
   onExit?: () => void;
-  onStart: (episode?: number, from?: PlanPos | null) => void;
+  onStart: (episode?: number, from?: PlanPos | null, resume?: Resume | null) => void;
   onMultiplayer?: () => void;
+  /** What the game plays, as its save is kept (targetKey): the save is read back under the same key it was written. */
+  saveTarget: string;
 }) {
   const project = bundle.project;
   const c = plan.campaign;
   const firstEp = plan.episodes[0]?.episode;
   const title = c?.name || project.settings.title || project.name;
   const description = c?.description || project.settings.export.description || '';
-  useMenuMusic(bundle, c ? c.titleMusic : (project.settings.titleMusic ?? null));
+  // A campaign with no title music of its own plays the game's.
+  useMenuMusic(bundle, c?.titleMusic ?? project.settings.titleMusic ?? null);
   const [options, setOptions] = useState(false);
   const [layoutOpen, setLayoutOpen] = useState(false);
   const [episode, setEpisode] = useState(0);
-  const saved = inEditor
-    ? null
-    : readSave(
-        project.id,
-        targetKey(c ? { kind: 'campaign', id: c.id } : plan.episodes.length === 1 && firstEp ? { kind: 'episode', id: firstEp.id } : { kind: 'maps' }),
-      );
+  const saved = inEditor ? null : readSave(project.id, saveTarget);
   const savedLevel = saved ? plan.episodes[saved.pos.episode]?.levels[saved.pos.level] : null;
   const savedName = savedLevel ? project.levels.find((l) => l.id === savedLevel)?.name : null;
   const many = plan.episodes.length > 1 && plan.episodes.every((e) => e.episode);
@@ -460,6 +494,14 @@ function TitleScreen({
   }, [title]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      // Esc (Android's Back) closes the on-screen controls editor, then the options, wherever the focus is.
+      if (e.code === 'Escape' && !e.defaultPrevented && (layoutOpen || options)) {
+        e.preventDefault();
+        if (layoutOpen) setLayoutOpen(false);
+        else setOptions(false);
+        return;
+      }
+      if (onControl(e)) return;
       if (e.code === 'Enter' && !options) {
         e.preventDefault();
         onStart(episode);
@@ -467,7 +509,7 @@ function TitleScreen({
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [episode, onStart, options]);
+  }, [episode, onStart, options, layoutOpen]);
 
   return (
     <div className="play-view shell title-screen" data-testid="title-screen">
@@ -503,7 +545,7 @@ function TitleScreen({
                   data-testid="title-continue"
                   onClick={() => {
                     setDifficulty(saved.difficulty);
-                    onStart(saved.pos.episode, saved.pos);
+                    onStart(saved.pos.episode, saved.pos, { carry: saved.carry ?? null, keep: saved.keep ?? null });
                   }}
                 >
                   <Play size={15} /> Continue: {savedName}
@@ -579,6 +621,7 @@ function EpisodeCard({
   go.current = onGo;
   useEffect(() => {
     const key = (ev: KeyboardEvent) => {
+      if (onControl(ev)) return;
       if (ev.code === 'Enter' || ev.code === 'Space') {
         ev.preventDefault();
         go.current();

@@ -1,0 +1,8 @@
+# Dinosaurs and prehistoric creatures
+
+- Theropods (tyrannosaurs, raptors, allosaurs, spinosaurs, horned and crested hunters, small and beaked theropods): `src/assets/builtin/creatures/dinos-theropods/` and `dinos-theropods.json`, animated sprite sheets built in code from simple shapes on a jointed skeleton and rendered with Cycles; made for Simple FPS Maker by its own scripts (tools/art/dinos.py). MIT.
+- Herbivores, armoured dinosaurs and sauropods (horned dinosaurs, stegosaurs, ankylosaurs, duck-bills, Iguanodon, Pachycephalosaurus, long-necked dinosaurs): `src/assets/builtin/creatures/dinos-herbivores/` and `dinos-herbivores.json`, animated sprite sheets built in code from simple shapes and rendered with Cycles; made for Simple FPS Maker by its own scripts (tools/art/dinos.py). MIT.
+- Pterosaurs, marine reptiles and Dunkleosteus: `src/assets/builtin/creatures/dinos-sea-and-sky/` and `dinos-sea-and-sky.json`, animated sprite sheets built in code from simple shapes (wing membranes rebuilt for every pose) and rendered with Cycles; made for Simple FPS Maker by its own scripts (tools/art/dinos.py). MIT.
+- Prehistoric mammals and other megafauna (mammoth, mastodon, woolly rhino, sabre-toothed cat, dire wolf, bears, ground sloth, glyptodonts, giant deer and others, terror bird, Deinosuchus): `src/assets/builtin/creatures/dinos-megafauna/` and `dinos-megafauna.json`, animated sprite sheets built in code from simple shapes and rendered with Cycles; made for Simple FPS Maker by its own scripts (tools/art/dinos.py). MIT.
+
+No downloaded models, textures, reference pictures or AI generation were used. The animals follow published science at a retro level of detail; no designs were taken from films or games.

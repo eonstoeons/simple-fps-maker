@@ -1,0 +1,3058 @@
+{
+ "pack": "wildlife-reptiles",
+ "creatures": {
+  "snake": {
+   "name": "Snake",
+   "group": "animals",
+   "family": "Reptiles",
+   "tags": [
+    "snake",
+    "reptile",
+    "grass",
+    "wild"
+   ],
+   "packs": [
+    "survival",
+    "horror",
+    "urban"
+   ],
+   "sheet": {
+    "file": "snake.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.52,
+    "height": 0.044,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.14,
+    "height": 0.4,
+    "stride": 0.062,
+    "painChance": 0.4,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.51,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 10,
+    "damage": 3,
+    "speed": 1.6,
+    "aggression": 25,
+    "sight": 12
+   },
+   "temper": "skittish",
+   "moves": "walk",
+   "voice": {
+    "preset": "snake",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A harmless olive grass snake with a yellow collar; slithers away from you."
+  },
+  "cobra": {
+   "name": "Cobra",
+   "group": "animals",
+   "family": "Reptiles",
+   "tags": [
+    "snake",
+    "cobra",
+    "venomous",
+    "reptile",
+    "desert"
+   ],
+   "packs": [
+    "survival",
+    "ancient",
+    "horror"
+   ],
+   "sheet": {
+    "file": "cobra.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.03,
+    "height": 0.066,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.27,
+    "height": 0.5,
+    "stride": 0.118,
+    "painChance": 0.4,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.76,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 24,
+    "damage": 16,
+    "speed": 1.8,
+    "aggression": 65,
+    "sight": 12
+   },
+   "temper": "defensive",
+   "moves": "walk",
+   "voice": {
+    "preset": "snake",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "Rears up and spreads its hood before it strikes; venomous bite."
+  },
+  "rattlesnake": {
+   "name": "Rattlesnake",
+   "group": "animals",
+   "family": "Reptiles",
+   "tags": [
+    "snake",
+    "rattlesnake",
+    "venomous",
+    "desert",
+    "viper"
+   ],
+   "packs": [
+    "survival",
+    "urban"
+   ],
+   "sheet": {
+    "file": "rattlesnake.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.75,
+    "height": 0.071,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.2,
+    "height": 0.6,
+    "stride": 0.087,
+    "painChance": 0.4,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.63,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 20,
+    "damage": 15,
+    "speed": 1.4,
+    "aggression": 60,
+    "sight": 10
+   },
+   "temper": "defensive",
+   "moves": "walk",
+   "voice": {
+    "preset": "rattlesnake",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "Diamond-backed desert snake that raises its rattling tail; venomous strike."
+  },
+  "crocodile": {
+   "name": "Crocodile",
+   "group": "animals",
+   "family": "Reptiles",
+   "tags": [
+    "crocodile",
+    "reptile",
+    "river",
+    "swamp",
+    "predator"
+   ],
+   "packs": [
+    "survival",
+    "ancient",
+    "horror"
+   ],
+   "sheet": {
+    "file": "crocodile.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 2.82,
+    "height": 0.333,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.64,
+    "height": 2.7,
+    "stride": 0.18,
+    "painChance": 0.2,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.48,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 160,
+    "damage": 32,
+    "speed": 2.2,
+    "aggression": 75,
+    "sight": 16
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "crocodile",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "Olive, armoured, a narrow V snout with its teeth showing; lunges with its jaws wide."
+  },
+  "lizard": {
+   "name": "Lizard",
+   "group": "animals",
+   "family": "Reptiles",
+   "tags": [
+    "lizard",
+    "reptile",
+    "small",
+    "wall",
+    "desert"
+   ],
+   "packs": [
+    "survival",
+    "urban",
+    "ancient"
+   ],
+   "sheet": {
+    "file": "lizard.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.3,
+    "height": 0.031,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.07,
+    "height": 0.4,
+    "stride": 0.03,
+    "painChance": 0.4,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.43,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 4,
+    "damage": 1,
+    "speed": 2.6,
+    "aggression": 10,
+    "sight": 8
+   },
+   "temper": "skittish",
+   "moves": "walk",
+   "voice": {
+    "preset": "snake",
+    "pitch": 1.4
+   },
+   "boss": false,
+   "notes": "A small brown spotted lizard that darts away."
+  },
+  "chameleon": {
+   "name": "Chameleon",
+   "group": "animals",
+   "family": "Reptiles",
+   "tags": [
+    "chameleon",
+    "lizard",
+    "reptile",
+    "jungle",
+    "tree"
+   ],
+   "packs": [
+    "survival",
+    "fantasy"
+   ],
+   "sheet": {
+    "file": "chameleon.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.42,
+    "height": 0.125,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.1,
+    "height": 1.0,
+    "stride": 0.03,
+    "painChance": 0.4,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.35
+       },
+       {
+        "frame": "attack1",
+        "time": 0.2,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.04,
+      "cooldown": 1.6
+     }
+    ]
+   },
+   "stats": {
+    "health": 6,
+    "damage": 2,
+    "speed": 0.4,
+    "aggression": 20,
+    "sight": 10
+   },
+   "temper": "passive",
+   "moves": "walk",
+   "voice": {
+    "preset": "snake",
+    "pitch": 1.5
+   },
+   "boss": false,
+   "notes": "Tall and flat-sided, a helmeted head, turret eyes and a curled tail; walks slowly and shoots its tongue."
+  },
+  "axolotl": {
+   "name": "Axolotl",
+   "group": "animals",
+   "family": "Amphibians",
+   "tags": [
+    "axolotl",
+    "amphibian",
+    "lake",
+    "water",
+    "pink"
+   ],
+   "packs": [
+    "survival",
+    "fantasy"
+   ],
+   "sheet": {
+    "file": "axolotl.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.3,
+    "height": 0.035,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.07,
+    "height": 0.4,
+    "stride": 0.03,
+    "painChance": 0.4,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.43,
+      "cooldown": 0.9
+     }
+    ],
+    "swims": true
+   },
+   "stats": {
+    "health": 5,
+    "damage": 1,
+    "speed": 0.8,
+    "aggression": 5,
+    "sight": 6
+   },
+   "temper": "passive",
+   "moves": "swim",
+   "voice": {
+    "preset": "fish",
+    "pitch": 1.2
+   },
+   "boss": false,
+   "notes": "Pink, with feathery red gills, a wide smiling head and a finned tail; swims slowly."
+  },
+  "viper": {
+   "name": "Viper",
+   "group": "animals",
+   "family": "Reptiles",
+   "tags": [
+    "snake",
+    "viper",
+    "adder",
+    "venomous",
+    "forest"
+   ],
+   "packs": [
+    "survival",
+    "horror"
+   ],
+   "sheet": {
+    "file": "viper.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.52,
+    "height": 0.048,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.13,
+    "height": 0.4,
+    "stride": 0.056,
+    "painChance": 0.4,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.49,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 14,
+    "damage": 13,
+    "speed": 1.2,
+    "aggression": 60,
+    "sight": 8
+   },
+   "temper": "defensive",
+   "moves": "walk",
+   "voice": {
+    "preset": "rattlesnake",
+    "pitch": 1.1
+   },
+   "boss": false,
+   "notes": "Short and stout, a broad arrow-shaped head and a dark zigzag back; quick venomous strike."
+  },
+  "mamba": {
+   "name": "Mamba",
+   "group": "animals",
+   "family": "Reptiles",
+   "tags": [
+    "snake",
+    "mamba",
+    "venomous",
+    "fast",
+    "savanna"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "mamba.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.33,
+    "height": 0.101,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.37,
+    "height": 0.8,
+    "stride": 0.162,
+    "painChance": 0.4,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.96,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 20,
+    "damage": 18,
+    "speed": 3.2,
+    "aggression": 70,
+    "sight": 14
+   },
+   "temper": "defensive",
+   "moves": "walk",
+   "voice": {
+    "preset": "snake",
+    "pitch": 0.95
+   },
+   "boss": false,
+   "notes": "Long, slender and olive-grey with an inky black mouth; very fast, holds its head high."
+  },
+  "sea_snake": {
+   "name": "Sea snake",
+   "group": "animals",
+   "family": "Reptiles",
+   "tags": [
+    "snake",
+    "sea",
+    "ocean",
+    "venomous",
+    "swimming",
+    "banded"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "sea_snake.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.65,
+    "height": 0.047,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.18,
+    "height": 0.4,
+    "stride": 0.081,
+    "painChance": 0.4,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.59,
+      "cooldown": 0.9
+     }
+    ],
+    "swims": true
+   },
+   "stats": {
+    "health": 14,
+    "damage": 12,
+    "speed": 1.6,
+    "aggression": 30,
+    "sight": 10
+   },
+   "temper": "passive",
+   "moves": "swim",
+   "voice": {
+    "preset": "snake",
+    "pitch": 1.1
+   },
+   "boss": false,
+   "notes": "Banded black and pale blue, with a flat paddle tail; swims, bites only when grabbed."
+  },
+  "caecilian": {
+   "name": "Caecilian",
+   "group": "animals",
+   "family": "Amphibians",
+   "tags": [
+    "amphibian",
+    "caecilian",
+    "legless",
+    "burrowing",
+    "jungle"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "caecilian.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.35,
+    "height": 0.036,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.1,
+    "height": 0.4,
+    "stride": 0.044,
+    "painChance": 0.4,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.46,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 6,
+    "damage": 2,
+    "speed": 0.8,
+    "aggression": 10,
+    "sight": 4
+   },
+   "temper": "passive",
+   "moves": "walk",
+   "voice": {
+    "preset": "parasite",
+    "pitch": 0.8
+   },
+   "boss": false,
+   "notes": "A legless burrowing amphibian, purple-grey and ringed like a big earthworm."
+  },
+  "alligator": {
+   "name": "Alligator",
+   "group": "animals",
+   "family": "Reptiles",
+   "tags": [
+    "alligator",
+    "reptile",
+    "swamp",
+    "river",
+    "predator"
+   ],
+   "packs": [
+    "survival",
+    "horror"
+   ],
+   "sheet": {
+    "file": "alligator.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 2.53,
+    "height": 0.296,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.57,
+    "height": 2.4,
+    "stride": 0.16,
+    "painChance": 0.2,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.34,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 140,
+    "damage": 28,
+    "speed": 2.0,
+    "aggression": 60,
+    "sight": 14
+   },
+   "temper": "defensive",
+   "moves": "walk",
+   "voice": {
+    "preset": "crocodile",
+    "pitch": 0.95
+   },
+   "boss": false,
+   "notes": "Almost black, with a broad rounded snout; bites hard when you come too close."
+  },
+  "caiman": {
+   "name": "Caiman",
+   "group": "animals",
+   "family": "Reptiles",
+   "tags": [
+    "caiman",
+    "reptile",
+    "river",
+    "jungle"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "caiman.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.36,
+    "height": 0.163,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.31,
+    "height": 1.3,
+    "stride": 0.088,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.84,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 70,
+    "damage": 18,
+    "speed": 2.2,
+    "aggression": 60,
+    "sight": 12
+   },
+   "temper": "defensive",
+   "moves": "walk",
+   "voice": {
+    "preset": "crocodile",
+    "pitch": 1.2
+   },
+   "boss": false,
+   "notes": "A smaller banded crocodilian with a bony ridge between the eyes."
+  },
+  "gharial": {
+   "name": "Gharial",
+   "group": "animals",
+   "family": "Reptiles",
+   "tags": [
+    "gharial",
+    "crocodilian",
+    "reptile",
+    "river"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "gharial.png",
+    "cols": 8,
+    "tiles": 3,
+    "size": 3.4,
+    "height": 0.315,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.71,
+    "height": 2.5,
+    "stride": 0.2,
+    "painChance": 0.2,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.62,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 120,
+    "damage": 14,
+    "speed": 1.6,
+    "aggression": 30,
+    "sight": 12
+   },
+   "temper": "defensive",
+   "moves": "walk",
+   "voice": {
+    "preset": "crocodile",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A long, grey-green river crocodilian with a needle-thin snout ending in a knob."
+  },
+  "gecko": {
+   "name": "Gecko",
+   "group": "animals",
+   "family": "Reptiles",
+   "tags": [
+    "gecko",
+    "lizard",
+    "reptile",
+    "small",
+    "night"
+   ],
+   "packs": [
+    "survival",
+    "urban"
+   ],
+   "sheet": {
+    "file": "gecko.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.24,
+    "height": 0.024,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.06,
+    "height": 0.4,
+    "stride": 0.03,
+    "painChance": 0.4,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.42,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 3,
+    "damage": 1,
+    "speed": 2.8,
+    "aggression": 5,
+    "sight": 8
+   },
+   "temper": "skittish",
+   "moves": "walk",
+   "voice": {
+    "preset": "snake",
+    "pitch": 1.6
+   },
+   "boss": false,
+   "notes": "Pale and banded, with big eyes and padded toes."
+  },
+  "iguana": {
+   "name": "Iguana",
+   "group": "animals",
+   "family": "Reptiles",
+   "tags": [
+    "iguana",
+    "lizard",
+    "reptile",
+    "jungle",
+    "green"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "iguana.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.87,
+    "height": 0.098,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.21,
+    "height": 0.8,
+    "stride": 0.06,
+    "painChance": 0.4,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.65,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 20,
+    "damage": 5,
+    "speed": 1.6,
+    "aggression": 25,
+    "sight": 10
+   },
+   "temper": "passive",
+   "moves": "walk",
+   "voice": {
+    "preset": "snake",
+    "pitch": 1.3
+   },
+   "boss": false,
+   "notes": "Big and green, a crest of spines down its back, a dewlap and a banded tail; calm."
+  },
+  "monitor_lizard": {
+   "name": "Monitor lizard",
+   "group": "animals",
+   "family": "Reptiles",
+   "tags": [
+    "monitor",
+    "lizard",
+    "reptile",
+    "river"
+   ],
+   "packs": [
+    "survival",
+    "ancient"
+   ],
+   "sheet": {
+    "file": "monitor_lizard.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.25,
+    "height": 0.121,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.26,
+    "height": 1.0,
+    "stride": 0.072,
+    "painChance": 0.4,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.74,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 50,
+    "damage": 12,
+    "speed": 2.6,
+    "aggression": 55,
+    "sight": 14
+   },
+   "temper": "defensive",
+   "moves": "walk",
+   "voice": {
+    "preset": "snake",
+    "pitch": 1.2
+   },
+   "boss": false,
+   "notes": "Dark with rows of yellow spots, a long neck and a flicking forked tongue."
+  },
+  "komodo_dragon": {
+   "name": "Komodo dragon",
+   "group": "animals",
+   "family": "Reptiles",
+   "tags": [
+    "komodo",
+    "monitor",
+    "lizard",
+    "reptile",
+    "predator",
+    "island"
+   ],
+   "packs": [
+    "survival",
+    "ancient",
+    "fantasy"
+   ],
+   "sheet": {
+    "file": "komodo_dragon.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 2.02,
+    "height": 0.218,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.4,
+    "height": 1.7,
+    "stride": 0.112,
+    "painChance": 0.25,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.01,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 110,
+    "damage": 22,
+    "speed": 2.2,
+    "aggression": 70,
+    "sight": 16
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "crocodile",
+    "pitch": 1.3
+   },
+   "boss": false,
+   "notes": "A huge heavy grey-brown monitor with a yellow forked tongue; hunts you down."
+  },
+  "skink": {
+   "name": "Skink",
+   "group": "animals",
+   "family": "Reptiles",
+   "tags": [
+    "skink",
+    "lizard",
+    "reptile",
+    "small"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "skink.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.26,
+    "height": 0.025,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.06,
+    "height": 0.4,
+    "stride": 0.03,
+    "painChance": 0.4,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.42,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 4,
+    "damage": 1,
+    "speed": 2.4,
+    "aggression": 5,
+    "sight": 8
+   },
+   "temper": "skittish",
+   "moves": "walk",
+   "voice": {
+    "preset": "snake",
+    "pitch": 1.5
+   },
+   "boss": false,
+   "notes": "Glossy and short-legged, striped, with a bright blue tail."
+  },
+  "anole": {
+   "name": "Anole",
+   "group": "animals",
+   "family": "Reptiles",
+   "tags": [
+    "anole",
+    "lizard",
+    "reptile",
+    "small",
+    "green"
+   ],
+   "packs": [
+    "survival",
+    "urban"
+   ],
+   "sheet": {
+    "file": "anole.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.24,
+    "height": 0.022,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.06,
+    "height": 0.4,
+    "stride": 0.03,
+    "painChance": 0.4,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.42,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 3,
+    "damage": 1,
+    "speed": 2.6,
+    "aggression": 5,
+    "sight": 8
+   },
+   "temper": "skittish",
+   "moves": "walk",
+   "voice": {
+    "preset": "snake",
+    "pitch": 1.6
+   },
+   "boss": false,
+   "notes": "A slim bright-green lizard that flashes a pink throat fan."
+  },
+  "salamander": {
+   "name": "Salamander",
+   "group": "animals",
+   "family": "Amphibians",
+   "tags": [
+    "salamander",
+    "amphibian",
+    "forest",
+    "small",
+    "poison"
+   ],
+   "packs": [
+    "survival",
+    "fantasy"
+   ],
+   "sheet": {
+    "file": "salamander.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.26,
+    "height": 0.028,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.06,
+    "height": 0.4,
+    "stride": 0.03,
+    "painChance": 0.4,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.42,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 5,
+    "damage": 1,
+    "speed": 0.8,
+    "aggression": 5,
+    "sight": 6
+   },
+   "temper": "passive",
+   "moves": "walk",
+   "voice": {
+    "preset": "sludge",
+    "pitch": 1.6
+   },
+   "boss": false,
+   "notes": "Glossy black with bright yellow spots; slow and harmless."
+  },
+  "newt": {
+   "name": "Newt",
+   "group": "animals",
+   "family": "Amphibians",
+   "tags": [
+    "newt",
+    "amphibian",
+    "pond",
+    "small"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "newt.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.21,
+    "height": 0.02,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.05,
+    "height": 0.4,
+    "stride": 0.03,
+    "painChance": 0.4,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.41,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 3,
+    "damage": 1,
+    "speed": 0.8,
+    "aggression": 5,
+    "sight": 6
+   },
+   "temper": "passive",
+   "moves": "walk",
+   "voice": {
+    "preset": "sludge",
+    "pitch": 1.7
+   },
+   "boss": false,
+   "notes": "Small and brown with an orange belly and a crested tail."
+  }
+ }
+}

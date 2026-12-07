@@ -5,6 +5,7 @@ import type { SignStyle } from '../../project/story';
 import { GAME_SOUNDS } from '../../project/media';
 import { drawSign } from '../../runtime/signs';
 import { store, useEditor, type PickKind, type PickResult } from '../store';
+import { escPutsBack } from './controls';
 
 /** Text that is saved when you leave the box (or press Enter in a one-line box), so typing is one undo step. */
 export function CommitText({
@@ -42,6 +43,7 @@ export function CommitText({
         data-testid={testId}
         onChange={(e) => setText(e.target.value)}
         onBlur={commit}
+        onKeyDown={(e) => escPutsBack(e, () => setText(value))}
       />
     );
   return (
@@ -55,6 +57,7 @@ export function CommitText({
       onBlur={commit}
       onKeyDown={(e) => {
         if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+        escPutsBack(e, () => setText(value));
       }}
     />
   );
@@ -101,6 +104,7 @@ export function CommitNumber({
         onBlur={commit}
         onKeyDown={(e) => {
           if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+          escPutsBack(e, () => setText(String(value)));
         }}
       />
       {suffix && <span className="num-suffix">{suffix}</span>}

@@ -1,0 +1,720 @@
+{
+ "pack": "dinos-sea-and-sky",
+ "creatures": {
+  "pteranodon": {
+   "name": "Pteranodon",
+   "group": "dinosaurs",
+   "family": "Pterosaurs",
+   "tags": [
+    "pterosaur",
+    "flying",
+    "crested",
+    "fish-eater",
+    "cretaceous"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "pteranodon.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 3.16,
+    "height": 0.365,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.6,
+    "height": 9.2,
+    "stride": 0.75,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.3
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.29,
+      "cooldown": 1.1
+     }
+    ]
+   },
+   "stats": {
+    "health": 60,
+    "damage": 12,
+    "speed": 5.0,
+    "aggression": 70,
+    "sight": 30
+   },
+   "temper": "hostile",
+   "moves": "fly",
+   "fly": {
+    "height": 14
+   },
+   "voice": {
+    "preset": "pterosaur",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A great glider with a long toothless beak and a crest sweeping back from its head; dives to stab with its beak."
+  },
+  "quetzalcoatlus": {
+   "name": "Quetzalcoatlus",
+   "group": "dinosaurs",
+   "family": "Pterosaurs",
+   "tags": [
+    "pterosaur",
+    "flying",
+    "azhdarchid",
+    "giant",
+    "cretaceous"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "quetzalcoatlus.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 5.17,
+    "height": 0.366,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.9,
+    "height": 15.1,
+    "stride": 0.675,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.3
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.59,
+      "cooldown": 1.1
+     }
+    ]
+   },
+   "stats": {
+    "health": 300,
+    "damage": 30,
+    "speed": 4.5,
+    "aggression": 75,
+    "sight": 34
+   },
+   "temper": "hostile",
+   "moves": "fly",
+   "fly": {
+    "height": 16
+   },
+   "voice": {
+    "preset": "pterosaur",
+    "pitch": 0.6
+   },
+   "boss": false,
+   "notes": "A flier as big as a small plane, with a giraffe-long neck and a spear of a beak; swoops on anything it can swallow."
+  },
+  "dimorphodon": {
+   "name": "Dimorphodon",
+   "group": "dinosaurs",
+   "family": "Pterosaurs",
+   "tags": [
+    "pterosaur",
+    "flying",
+    "long tail",
+    "jurassic",
+    "small"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "dimorphodon.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.7,
+    "height": 0.348,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.2,
+    "height": 1.9,
+    "stride": 0.825,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.3
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.89,
+      "cooldown": 1.1
+     }
+    ]
+   },
+   "stats": {
+    "health": 12,
+    "damage": 5,
+    "speed": 5.5,
+    "aggression": 75,
+    "sight": 18
+   },
+   "temper": "hostile",
+   "moves": "fly",
+   "fly": {
+    "height": 10
+   },
+   "voice": {
+    "preset": "pterosaur",
+    "pitch": 1.7
+   },
+   "boss": false,
+   "notes": "A small, dark flier with a big puffin-like head full of teeth and a long tail; comes in flocks."
+  },
+  "rhamphorhynchus": {
+   "name": "Rhamphorhynchus",
+   "group": "dinosaurs",
+   "family": "Pterosaurs",
+   "tags": [
+    "pterosaur",
+    "flying",
+    "long tail",
+    "fish-eater",
+    "jurassic",
+    "small"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "rhamphorhynchus.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.6,
+    "height": 0.34,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.18,
+    "height": 1.6,
+    "stride": 0.825,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.3
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.87,
+      "cooldown": 1.1
+     }
+    ]
+   },
+   "stats": {
+    "health": 10,
+    "damage": 4,
+    "speed": 5.5,
+    "aggression": 50,
+    "sight": 18
+   },
+   "temper": "defensive",
+   "moves": "fly",
+   "fly": {
+    "height": 10
+   },
+   "voice": {
+    "preset": "pterosaur",
+    "pitch": 1.9
+   },
+   "boss": false,
+   "notes": "A small fish-catcher with needle teeth and a long tail ending in a red diamond-shaped vane."
+  },
+  "pterodactylus": {
+   "name": "Pterodactylus",
+   "group": "dinosaurs",
+   "family": "Pterosaurs",
+   "tags": [
+    "pterosaur",
+    "flying",
+    "jurassic",
+    "small"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "pterodactylus.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.49,
+    "height": 0.338,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.16,
+    "height": 1.3,
+    "stride": 0.9,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.3
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.85,
+      "cooldown": 1.1
+     }
+    ]
+   },
+   "stats": {
+    "health": 8,
+    "damage": 3,
+    "speed": 6.0,
+    "aggression": 30,
+    "sight": 18
+   },
+   "temper": "skittish",
+   "moves": "fly",
+   "fly": {
+    "height": 9
+   },
+   "voice": {
+    "preset": "pterosaur",
+    "pitch": 2.0
+   },
+   "boss": false,
+   "notes": "A crow-sized flier with a slender toothy beak and a small soft crest; wheels about in flocks."
+  }
+ }
+}

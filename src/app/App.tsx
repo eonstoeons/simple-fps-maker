@@ -4,6 +4,7 @@ import { BottomPanel } from '../editor/components/BottomPanel';
 import { DialogHost } from '../editor/components/Dialogs';
 import { FloorBar } from '../editor/components/FloorBar';
 import { HomeScreen } from '../editor/components/HomeScreen';
+import { pixelArtUnsaved } from '../editor/components/PixelArtDialog';
 import { PlayView } from '../editor/components/PlayView';
 import { PropertiesPanel } from '../editor/components/PropertiesPanel';
 import { Sidebar } from '../editor/components/Sidebar';
@@ -14,6 +15,7 @@ import { TooltipLayer } from '../editor/components/Tooltips';
 import { MapCanvas } from '../editor/map/MapCanvas';
 import { installShortcuts } from '../editor/shortcuts';
 import { COMPACT_QUERY, store, useEditor } from '../editor/store';
+import { studio } from '../studio/session';
 
 const TOAST_ICON = {
   info: <Info size={16} />,
@@ -86,8 +88,10 @@ export function App() {
       if (document.visibilityState === 'hidden') void store.flushAutosave();
     };
     const leave = (e: BeforeUnloadEvent) => {
-      if (!store.dirty) return;
-      void store.flushAutosave();
+      // A drawing open in the pixel art maker or the Animation studio is not in the project yet.
+      const drawing = pixelArtUnsaved() || (!!studio.doc && studio.dirty);
+      if (!store.dirty && !drawing) return;
+      if (store.dirty) void store.flushAutosave();
       e.preventDefault();
     };
     document.addEventListener('visibilitychange', hide);

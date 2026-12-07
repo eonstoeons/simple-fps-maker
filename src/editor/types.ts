@@ -87,6 +87,12 @@ export interface EditorSettings {
    * debug; and in Game settings aiming, sounds, looks, phone controls, multiplayer).
    */
   basics: boolean;
+  /**
+   * Right-click erase: hold the right mouse button and drag on the map to erase cells (the
+   * Eraser's brush size). Off (the default): a right-click opens the map's menu. When on,
+   * Shift + right-click still opens the menu.
+   */
+  rightErase: boolean;
 }
 
 export type LogLevel = 'info' | 'success' | 'warning' | 'error';
@@ -109,7 +115,8 @@ export interface Toast {
 export type DialogState =
   | {
       kind: 'game-settings';
-      tab?: 'difficulty' | 'weapons' | 'enemies' | 'powerups' | 'player' | 'hands' | 'sounds' | 'looks' | 'touch' | 'multiplayer' | 'flashlight' | 'aiming';
+      tab?:
+        'difficulty' | 'weapons' | 'enemies' | 'powerups' | 'player' | 'hands' | 'sounds' | 'looks' | 'touch' | 'multiplayer' | 'flashlight' | 'aiming' | 'hud';
     }
   /** Story editors: a document, a story sequence (slides), and the current map's events and cutscenes. */
   | { kind: 'story-doc'; id: string }
@@ -171,7 +178,12 @@ export type DialogState =
       onConfirm: () => void;
       /** Optional third button, e.g. "Don't Save". */
       altLabel?: string;
+      /** The third button loses work (shown red). */
+      altDanger?: boolean;
       onAlt?: () => void;
+      /** Optional fourth button. */
+      moreLabel?: string;
+      onMore?: () => void;
     }
   | {
       kind: 'prompt';
@@ -181,8 +193,22 @@ export type DialogState =
       confirmLabel: string;
       onConfirm: (value: string) => void;
     }
-  | { kind: 'recover'; projectName: string; savedAt: number; recovered: Project }
-  | { kind: 'notice'; title: string; message: string; items?: string[] }
+  /**
+   * Unsaved changes left behind, offered back. `key`, `tab`: the recovery copy (one per browser tab),
+   * `base`: when the saved version they began from was saved; `next`: the next copy to offer.
+   */
+  | {
+      kind: 'recover';
+      projectName: string;
+      savedAt: number;
+      recovered: Project;
+      key?: string;
+      tab?: string;
+      base?: number | null;
+      next?: DialogState;
+    }
+  /** `next`: the window shown when this one is closed (e.g. the recovery offer after the repairs). */
+  | { kind: 'notice'; title: string; message: string; items?: string[]; next?: DialogState }
   | { kind: 'load-error'; projectId: string; message: string; hasBackup: boolean }
   | {
       kind: 'import-conflict';

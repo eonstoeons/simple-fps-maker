@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { StorySequence } from '../project/story';
 import { useMusicUrl } from './musicUrl';
 import { isPixelArt, pictureUrl, soundUrl, type GameBundle } from './bundle';
+import { pressesFocused } from './focusKeys';
 import { usePrefs } from './prefs';
 import { RichText } from './richText';
 
@@ -158,13 +159,16 @@ export function SequencePlayer({ bundle, sequence, onDone }: { bundle: GameBundl
   // Keys: Enter, Space or the right arrow go on; Esc skips.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      // A focused button (Skip, Next) takes its own Enter and Space.
+      if (pressesFocused(e)) return;
+      // Taken: nothing else sees the key, the game's own handler neither (not even for Android's Back, sent at window).
       if (e.code === 'Enter' || e.code === 'Space' || e.code === 'ArrowRight' || e.code === 'KeyE') {
         e.preventDefault();
-        e.stopPropagation();
+        e.stopImmediatePropagation();
         advanceRef.current();
       } else if (e.code === 'Escape' && sequence.skippable) {
         e.preventDefault();
-        e.stopPropagation();
+        e.stopImmediatePropagation();
         finish();
       }
     };

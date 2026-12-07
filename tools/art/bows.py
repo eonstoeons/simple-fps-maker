@@ -217,6 +217,10 @@ ARROWS = {
     'bolt_fantasy': dict(shaft=SILVER, r=0.006, head='leaf', headm=GLOW_VIOLET, fletch=(GLOW_BLUE, PEARL), nock=GOLD, vane='bolt'),
     'bolt_crude': dict(shaft=REBAR, r=0.0065, head='nail', headm=STEEL_DARK, fletch=(TAPE, TAPE), nock=TAPE_BLACK, vane='tape'),
     'bolt_medieval': dict(shaft=WOOD_LIGHT, r=0.0065, head='bodkin', headm=STEEL_DARK, fletch=(WOOD_ASH, WOOD_ASH), nock=WOOD_DARKER, vane='bolt'),
+    # the military bow's and the energy bow's arrows (added with those bows, tools/art/arms.py's pack)
+    'military': dict(shaft=CARBON, r=0.0038, head='broad', headm=STEEL_DARK, fletch=(OLIVE_D, TAPE_BLACK, TAPE_BLACK), nock=OLIVE_D, vane='vane'),
+    'energy': dict(shaft=lambda: mat('bow_energy_shaft', (0.75, 0.77, 0.8), 0.6, 0.3), r=0.004, head='leaf', headm=lambda: GLOW_CYAN(),
+                   fletch=(lambda: GLOW_CYAN(), ALU, ALU), nock=lambda: GLOW_CYAN(), vane='vane'),
 }
 
 
@@ -678,6 +682,67 @@ def parts_crudebow(root, spec, up, lo, f):
     return [grip]
 
 
+# ---- the military bow and the sci-fi energy bow (added for tools/art/arms.py's arms-bows pack)
+MIL_OLIVE = lambda: mat('bow_mil_olive', (0.085, 0.095, 0.05), 0.35, 0.5)
+MIL_BLACK = lambda: mat('bow_mil_black', (0.025, 0.026, 0.024), 0.4, 0.45)
+SCI_WHITE = lambda: mat('bow_sci_white', (0.72, 0.74, 0.77), 0.1, 0.35)
+SCI_GREY = lambda: mat('bow_sci_grey', (0.12, 0.13, 0.15), 0.6, 0.35)
+GLOW_CYAN = lambda: mat('bow_glow_cyan', (0.05, 0.6, 1.0), 0.0, 0.4, emit=(0.05, 0.62, 1.0), strength=2.6)
+CYAN_STRING = lambda: mat('bow_cyan_string', (0.1, 0.7, 1.0), 0.0, 0.4, emit=(0.1, 0.7, 1.0), strength=2.2)
+
+
+def parts_militarybow(root, spec, up, lo, f):
+    """A take-down field bow: a machined olive riser with windows, a sight ring with one glowing pin,
+    a short stabiliser, olive limbs bolted on, black tips."""
+    h = spec['half'] + 0.012
+    prof = [(-0.02, -h), (0.012, -h + 0.02), (0.02, -0.07), (0.022, 0.0), (0.026, 0.06), (0.022, 0.13), (0.01, h), (-0.008, h), (-0.018, 0.12),
+            (-0.024, 0.06), (-0.024, -0.07)]
+    prism(root, prof, 0.02, m=MIL_OLIVE(), bev=0.003, name='riser')
+    for k, (z0, z1) in enumerate(((0.075, 0.12), (-0.12, -0.075))):
+        box(root, (0.021, 0.018, z1 - z0), (0, 0.004, (z0 + z1) / 2), m=MIL_BLACK(), bev=0.002, name=f'window{k}')
+    grip = grip_mesh(root, 0.05, 0.03, 0.038, MIL_BLACK(), z0=-0.01, name='grip')
+    box(root, (0.012, 0.03, 0.006), (X_R + 0.002, 0.004, 0.043), m=MIL_BLACK(), bev=0.001, name='shelf')
+    # the sight: a bar forward from the riser, a ring and one glowing pin
+    box(root, (0.008, 0.08, 0.012), (0.012, 0.05, 0.085), m=MIL_BLACK(), bev=0.002, name='sight_bar')
+    M.torus(root, 0.016, 0.0035, (0.014, 0.095, 0.085), (90, 0, 0), m=MIL_BLACK(), seg=20, seg2=8, name='sight_ring')
+    rod(root, (0.03, 0.095, 0.085), (0.016, 0.095, 0.085), 0.0012, m=STEEL_B(), seg=6, name='sight_pin')
+    ball(root, 0.0022, (0.0155, 0.095, 0.085), m=PIN_G(), name='sight_dot')
+    # a short stabiliser forward from the lower riser
+    rod(root, (0, 0.022, -0.05), (0, 0.2, -0.06), 0.0075, m=MIL_BLACK(), seg=10, name='stabiliser')
+    rod(root, (0, 0.2, -0.06), (0, 0.23, -0.062), 0.012, m=MIL_BLACK(), seg=12, name='stabiliser_weight')
+    for pts, nm in ((up, 'u'), (lo, 'l')):
+        cyl(root, 0.0075, 0.03, pts[1] + Vector((0, 0.002, 0)), m=STEEL_DARK(), seg=12, axis='X', name=f'limb_bolt_{nm}')
+        limb_mesh(root, spec, pts, f'limb_{nm}')
+        nock_tip(root, pts, MIL_BLACK(), 0.0068, 0.04, name=f'tip_{nm}')
+    return [grip]
+
+
+def parts_energybow(root, spec, up, lo, f):
+    """A science-fiction bow: a white angular riser round a glowing core, thin white limbs with glowing
+    edges, emitter caps at the tips and a string of light."""
+    h = spec['half'] + 0.014
+    prof = [(-0.018, -h), (0.006, -h + 0.03), (0.034, -0.06), (0.04, 0.0), (0.034, 0.06), (0.006, h - 0.03), (-0.018, h), (-0.026, 0.05), (-0.026, -0.05)]
+    prism(root, prof, 0.022, m=SCI_GREY(), bev=0.003, name='riser')
+    for x in (-0.0112, 0.0112):
+        sweep(root, [Vector((x, y * 0.92 + 0.004, z * 0.92)) for y, z in prof[:7]], (0, 0, 1), 0.0024, 0.004, GLOW_CYAN(), seg=6, power=2, name=f'riser_glow{x}')
+    box(root, (0.024, 0.012, 0.05), (0, 0.028, 0.085), m=SCI_WHITE(), bev=0.002, name='core_housing')
+    box(root, (0.0245, 0.006, 0.034), (0, 0.035, 0.085), m=GLOW_CYAN(), bev=0.001, name='core')
+    grip = grip_mesh(root, 0.05, 0.029, 0.037, SCI_GREY(), name='grip')
+    box(root, (0.012, 0.03, 0.006), (X_R + 0.002, 0.004, 0.045), m=SCI_GREY(), bev=0.001, name='shelf')
+    M.point_light('core_glow', root, (0, 0.06, 0.09), 0.3, (0.35, 0.85, 1.0), radius=0.02)
+    for pts, nm in ((up, 'u'), (lo, 'l')):
+        limb_mesh(root, spec, pts, f'limb_{nm}')
+        n = len(pts)
+        for x in (-1, 1):
+            edge = [p + Vector((x * _l(spec['w'][0], spec['w'][1], i / (n - 1)) * 0.5, 0, 0)) for i, p in enumerate(pts)]
+            sweep(root, edge[2:-2], (0, 1, 0), 0.0026, 0.0036, GLOW_CYAN(), seg=6, power=2, name=f'edge_{nm}{x}')
+        a = pts[-1]
+        d = (pts[-1] - pts[-3]).normalized()
+        rod(root, a - d * 0.03, a + d * 0.006, 0.008, m=SCI_GREY(), r2=0.006, seg=10, name=f'emitter_{nm}')
+        ball(root, 0.0055, a + d * 0.008, m=GLOW_CYAN(), name=f'emitter_glow_{nm}')
+    return [grip]
+
+
 BOWS = {
     'shortbow': dict(name='Shortbow', parts=parts_shortbow, half=0.05, limb=0.29, phi0=8, rest=k_const(1.7), flex=lambda t: 1 - 0.45 * t,
                      w=(0.03, 0.012), th=(0.017, 0.009), draw=0.34, arrow=0.44, arrow_style='wood', string=STRING, string_r=0.0017),
@@ -700,6 +765,12 @@ BOWS = {
     'crudebow': dict(name='Improvised bow', parts=parts_crudebow, half=0.1, limb=0.27, phi0=18, root_u=-0.004, rest=k_const(0.15),
                      flex=lambda t: 2.2 * (1 - smooth_step(0.1, 0.6, t)) + 0.2, w=(0.024, 0.024), th=(0.024, 0.024), draw=0.34, arrow=0.44,
                      arrow_style='crude', string=CORD, string_r=0.0026),
+    'militarybow': dict(name='Military bow', parts=parts_militarybow, half=0.16, limb=0.26, phi0=3, root_u=-0.008, rest=k_recurve(4.2, -12, 0.6, 0.95),
+                        flex=lambda t: (1 - 0.5 * t) * (1 - smooth_step(0.6, 0.85, t)), limb_m=MIL_OLIVE, w=(0.036, 0.016), th=(0.012, 0.008),
+                        draw=0.38, arrow=0.47, arrow_style='military', string=STRING_DARK, string_r=0.0016, shelf=0.047, frames='arms'),
+    'energybow': dict(name='Sci-fi energy bow', parts=parts_energybow, half=0.14, limb=0.3, phi0=-4, root_u=0.002, rest=k_const(1.2),
+                      flex=lambda t: 1 - 0.4 * t, limb_m=SCI_WHITE, w=(0.034, 0.012), th=(0.014, 0.008), draw=0.38, arrow=0.47, arrow_style='energy',
+                      string=CYAN_STRING, string_r=0.0017, shelf=0.05, frames='arms'),
 }
 
 # How the bows sit in view. 'aim': the full-draw arrow tip at depth d on the screen centre,
@@ -720,6 +791,12 @@ BOW_FRAMES = {
     'fire1': (0.0, False, True, 'low'),
     'aim': (1.0, True, False, 'aim'),
 }
+# The bows added for tools/art/arms.py also have 'aimfire': the string just loosed while aiming.
+ARMS_BOW_FRAMES = dict(BOW_FRAMES, aimfire=(0.0, False, True, 'aim'))
+
+
+def frames_of_bow(spec):
+    return ARMS_BOW_FRAMES if spec.get('frames') == 'arms' else BOW_FRAMES
 
 
 def bow_pose(spec, name, tip_full):
@@ -800,7 +877,7 @@ def bow_string(root, spec, tu, tl, N, f):
 def bow_scene(bid, frame):
     """Builds one frame of a bow in first person. Returns (camera, root, muzzle, aim or None)."""
     spec = BOWS[bid]
-    f, with_arrow, snap, pose = BOW_FRAMES[frame]
+    f, with_arrow, snap, pose = frames_of_bow(spec)[frame]
     raised = pose == 'aim'
     cam = start_view()
     holder = empty('holder', None, (0, 0, 0))
@@ -861,12 +938,12 @@ def bow_scene(bid, frame):
     left.build(Wi @ (g + (LEFT_SHOULDER - g).normalized() * 0.3), seed=1)
     bpy.context.view_layer.update()
     muzzle = project(cam, root, tip if with_arrow else tip_full)
-    return cam, root, muzzle, (project(cam, root, tip) if raised else None)
+    return cam, root, muzzle, (project(cam, root, tip_full if snap else tip) if raised else None)
 
 
 def render_bow(bid, meta):
     info = {}
-    for frame in BOW_FRAMES:
+    for frame in frames_of_bow(BOWS[bid]):
         if ONLY and any(o.startswith(bid + ':') for o in ONLY) and f'{bid}:{frame}' not in ONLY:
             continue
         cam, root, muzzle, aim = bow_scene(bid, frame)

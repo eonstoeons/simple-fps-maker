@@ -4,6 +4,7 @@
  * decorations. The editor's library tabs, the map drawing, validation and the
  * game all read this one list.
  */
+import { CREATURE_LIST, getCreature, type Creature } from '../assets/library';
 import { POWERS } from './powers';
 import { ENEMY_IDS, WEAPON_IDS } from './rules';
 import type { AmmoType, EnemyId, KeyColor, ThingType, WeaponId } from './types';
@@ -345,6 +346,13 @@ export const THINGS: readonly ThingInfo[] = [
   { type: 'ammo_arrows', name: 'Arrows', tab: 'objects', sprite: 'ammo_arrows', ammo: 'arrows', hint: '12 arrows, for every bow.' },
   { type: 'ammo_bolts', name: 'Bolts', tab: 'objects', sprite: 'ammo_bolts', ammo: 'bolts', hint: '8 bolts, for every crossbow.' },
   {
+    type: 'ammo_all',
+    name: 'Max ammo box',
+    tab: 'objects',
+    sprite: 'ammo_all',
+    hint: 'Fills the ammo for every weapon to the maximum, and reloads the weapons the player carries.',
+  },
+  {
     type: 'charger',
     name: 'Recharge station',
     tab: 'objects',
@@ -444,11 +452,46 @@ export const MARKER_COLORS: Partial<Record<ThingType, string>> = {
 };
 export const isMarker = (type: ThingType): boolean => type in MARKER_COLORS;
 
-const byType = new Map(THINGS.map((t) => [t.type, t]));
+const TEMPER_HINTS: Record<Creature['temper'], string> = {
+  hostile: 'Attacks on sight.',
+  defensive: 'Leaves you alone until hurt or crowded.',
+  skittish: 'Runs from the player.',
+  passive: 'Wanders and grazes; runs when hurt.',
+  friendly: 'Never attacks; keeps out of fights.',
+};
+const MOVES_HINTS: Record<Creature['moves'], string> = { walk: '', fly: ' Flies.', swim: ' Swims (deep water only).', static: ' Never moves.' };
+
+/** One line about a library creature, for its card and tooltip. */
+export const creatureHint = (c: Creature): string =>
+  `${c.temper === 'passive' && !c.graze ? 'Wanders about; runs when hurt.' : TEMPER_HINTS[c.temper]}${MOVES_HINTS[c.moves]}${c.boss ? ' A boss, with a health bar.' : ''}`;
+
+/** Creatures from the built-in library (src/assets/library.ts), placed as enemy_<id>. The Creatures tab lists them after the nine classic enemies. */
+export const CREATURE_THINGS: readonly ThingInfo[] = CREATURE_LIST.map((c) => ({
+  type: `enemy_${c.id}` as ThingType,
+  name: c.name,
+  tab: 'enemies' as const,
+  sprite: `enemy_${c.id}`,
+  enemy: c.id,
+  facing: true,
+  hint: creatureHint(c),
+}));
+
+const byType = new Map([...THINGS, ...CREATURE_THINGS].map((t) => [t.type, t]));
 
 export function thingInfo(type: ThingType): ThingInfo {
   return byType.get(type)!;
 }
+
+/** A person from the creature library (group "people") that an NPC can look like: its npc `art` is "creature:<id>". */
+export const npcCreature = (art: unknown): Creature | undefined => {
+  const c = typeof art === 'string' && art.startsWith('creature:') ? getCreature(art.slice(9)) : undefined;
+  return c?.group === 'people' ? c : undefined;
+};
+/** The people an NPC can look like. */
+export const NPC_CREATURES: readonly Creature[] = CREATURE_LIST.filter((c) => c.group === 'people');
+
+/** A library creature's pack data, for an enemy_<id> type (undefined for the nine classic enemies and everything else). */
+export const creatureOf = (type: string): Creature | undefined => (type.startsWith('enemy_') ? getCreature(type.slice(6)) : undefined);
 
 export function isThingType(v: unknown): v is ThingType {
   return typeof v === 'string' && byType.has(v as ThingType);
@@ -462,7 +505,7 @@ export function weaponThing(weapon: WeaponId): ThingInfo {
 }
 
 export function enemyThing(enemy: EnemyId): ThingInfo {
-  return THINGS.find((t) => t.enemy === enemy)!;
+  return byType.get(`enemy_${enemy}` as ThingType)!;
 }
 
 export const isEnemy = (type: ThingType): boolean => type.startsWith('enemy_');

@@ -1,0 +1,519 @@
+[
+ {
+  "name": "Crocodile",
+  "cat": "Animals and wildlife",
+  "sub": "Reptiles and amphibians",
+  "covers": [
+   "creature:crocodile"
+  ],
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Alligator",
+  "cat": "Animals and wildlife",
+  "sub": "Reptiles and amphibians",
+  "covers": [
+   "creature:alligator"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Caiman",
+  "cat": "Animals and wildlife",
+  "sub": "Reptiles and amphibians",
+  "covers": [
+   "creature:caiman"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Gharial",
+  "cat": "Animals and wildlife",
+  "sub": "Reptiles and amphibians",
+  "covers": [
+   "creature:gharial"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Lizard",
+  "cat": "Animals and wildlife",
+  "sub": "Reptiles and amphibians",
+  "covers": [
+   "creature:lizard"
+  ],
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Gecko",
+  "cat": "Animals and wildlife",
+  "sub": "Reptiles and amphibians",
+  "covers": [
+   "creature:gecko"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Iguana",
+  "cat": "Animals and wildlife",
+  "sub": "Reptiles and amphibians",
+  "covers": [
+   "creature:iguana"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Chameleon",
+  "cat": "Animals and wildlife",
+  "sub": "Reptiles and amphibians",
+  "covers": [
+   "creature:chameleon"
+  ],
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Monitor lizard",
+  "cat": "Animals and wildlife",
+  "sub": "Reptiles and amphibians",
+  "covers": [
+   "creature:monitor_lizard"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Komodo dragon",
+  "cat": "Animals and wildlife",
+  "sub": "Reptiles and amphibians",
+  "covers": [
+   "creature:komodo_dragon"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Skink",
+  "cat": "Animals and wildlife",
+  "sub": "Reptiles and amphibians",
+  "covers": [
+   "creature:skink"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Anole",
+  "cat": "Animals and wildlife",
+  "sub": "Reptiles and amphibians",
+  "covers": [
+   "creature:anole"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Cobra",
+  "cat": "Animals and wildlife",
+  "sub": "Reptiles and amphibians",
+  "covers": [
+   "creature:cobra"
+  ],
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Rattlesnake",
+  "cat": "Animals and wildlife",
+  "sub": "Reptiles and amphibians",
+  "covers": [
+   "creature:rattlesnake"
+  ],
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Viper",
+  "cat": "Animals and wildlife",
+  "sub": "Reptiles and amphibians",
+  "covers": [
+   "creature:viper"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Mamba",
+  "cat": "Animals and wildlife",
+  "sub": "Reptiles and amphibians",
+  "covers": [
+   "creature:mamba"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Sea snake",
+  "cat": "Animals and wildlife",
+  "sub": "Reptiles and amphibians",
+  "covers": [
+   "creature:sea_snake"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Salamander",
+  "cat": "Animals and wildlife",
+  "sub": "Reptiles and amphibians",
+  "covers": [
+   "creature:salamander"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Newt",
+  "cat": "Animals and wildlife",
+  "sub": "Reptiles and amphibians",
+  "covers": [
+   "creature:newt"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Axolotl",
+  "cat": "Animals and wildlife",
+  "sub": "Reptiles and amphibians",
+  "covers": [
+   "creature:axolotl"
+  ],
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Caecilian",
+  "cat": "Animals and wildlife",
+  "sub": "Reptiles and amphibians",
+  "covers": [
+   "creature:caecilian"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Snake",
+  "cat": "Animals and wildlife",
+  "sub": "Reptiles and amphibians",
+  "covers": [
+   "creature:snake"
+  ],
+  "notes": "wildlife pack; checked on review pass 2 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Manta ray",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:manta_ray"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Stingray",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:stingray"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Electric ray",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:electric_ray"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Eel",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:eel"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Moray eel",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:moray_eel"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Seahorse",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:seahorse"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Octopus",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:octopus"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Cuttlefish",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:cuttlefish"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Jellyfish",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:jellyfish",
+   "creature:box_jellyfish",
+   "creature:lions_mane_jellyfish"
+  ],
+  "notes": "Also box jellyfish and lion's mane jellyfish. wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Coral",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "prop:coral"
+  ],
+  "notes": "The coral in props-nature (scenery); not made again as a creature, which would take the same id."
+ },
+ {
+  "name": "Lobster",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:lobster"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Shrimp",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:shrimp"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Prawn",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:shrimp"
+  ],
+  "notes": "Same creature as \"Shrimp\". wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Krill",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:krill_swarm"
+  ],
+  "notes": "A krill swarm. wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Sea star",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:sea_star"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Sea urchin",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:sea_urchin"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Sea cucumber",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:sea_cucumber"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Clam",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:clam"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Oyster",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:oyster"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Ray",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:stingray",
+   "creature:manta_ray",
+   "creature:electric_ray"
+  ],
+  "notes": "Stingray, manta and electric ray. wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Squid",
+  "cat": "Animals and wildlife",
+  "sub": "Marine life",
+  "covers": [
+   "creature:squid"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Beetle",
+  "cat": "Animals and wildlife",
+  "sub": "Invertebrates and insects",
+  "covers": [
+   "creature:beetle"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Stag beetle",
+  "cat": "Animals and wildlife",
+  "sub": "Invertebrates and insects",
+  "covers": [
+   "creature:stag_beetle"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Rhinoceros beetle",
+  "cat": "Animals and wildlife",
+  "sub": "Invertebrates and insects",
+  "covers": [
+   "creature:rhinoceros_beetle"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Ladybug",
+  "cat": "Animals and wildlife",
+  "sub": "Invertebrates and insects",
+  "covers": [
+   "creature:ladybug"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Grasshopper",
+  "cat": "Animals and wildlife",
+  "sub": "Invertebrates and insects",
+  "covers": [
+   "creature:grasshopper"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Cricket",
+  "cat": "Animals and wildlife",
+  "sub": "Invertebrates and insects",
+  "covers": [
+   "creature:cricket"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Praying mantis",
+  "cat": "Animals and wildlife",
+  "sub": "Invertebrates and insects",
+  "covers": [
+   "creature:praying_mantis"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Stick insect",
+  "cat": "Animals and wildlife",
+  "sub": "Invertebrates and insects",
+  "covers": [
+   "creature:stick_insect"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Leaf insect",
+  "cat": "Animals and wildlife",
+  "sub": "Invertebrates and insects",
+  "covers": [
+   "creature:leaf_insect"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Cockroach",
+  "cat": "Animals and wildlife",
+  "sub": "Invertebrates and insects",
+  "covers": [
+   "creature:cockroach"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Worm",
+  "cat": "Animals and wildlife",
+  "sub": "Invertebrates and insects",
+  "covers": [
+   "creature:worm"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Centipede",
+  "cat": "Animals and wildlife",
+  "sub": "Invertebrates and insects",
+  "covers": [
+   "creature:centipede"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Millipede",
+  "cat": "Animals and wildlife",
+  "sub": "Invertebrates and insects",
+  "covers": [
+   "creature:millipede"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ },
+ {
+  "name": "Horseshoe crab",
+  "cat": "Animals and wildlife",
+  "sub": "Invertebrates and insects",
+  "covers": [
+   "creature:horseshoe_crab"
+  ],
+  "notes": "wildlife pack; checked on review pass 1 (preview renders, 2026-12-06)."
+ }
+]

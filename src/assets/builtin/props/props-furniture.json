@@ -1,0 +1,541 @@
+{
+ "pack": "props-furniture",
+ "props": {
+  "desk_wood": {
+   "name": "Wooden office desk",
+   "group": "Furniture",
+   "tags": [
+    "desk",
+    "office",
+    "wood",
+    "drawers",
+    "furniture"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "file": "desk_wood.png",
+   "views": 5,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "desk_metal": {
+   "name": "Steel office desk",
+   "group": "Furniture",
+   "tags": [
+    "desk",
+    "office",
+    "steel",
+    "metal",
+    "grey",
+    "drawers"
+   ],
+   "packs": [
+    "urban",
+    "military",
+    "horror"
+   ],
+   "file": "desk_metal.png",
+   "views": 5,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "dining_table": {
+   "name": "Dining table",
+   "group": "Furniture",
+   "tags": [
+    "table",
+    "dining",
+    "wood",
+    "kitchen",
+    "furniture"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "survival"
+   ],
+   "file": "dining_table.png",
+   "views": 5,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "coffee_table": {
+   "name": "Coffee table",
+   "group": "Furniture",
+   "tags": [
+    "table",
+    "coffee",
+    "low",
+    "lounge",
+    "living room"
+   ],
+   "packs": [
+    "urban"
+   ],
+   "file": "coffee_table.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "chair_wood": {
+   "name": "Wooden chair",
+   "group": "Furniture",
+   "tags": [
+    "chair",
+    "wood",
+    "seat",
+    "kitchen",
+    "dining",
+    "furniture"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "fantasy",
+    "survival"
+   ],
+   "file": "chair_wood.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "stool_bar": {
+   "name": "Bar stool",
+   "group": "Furniture",
+   "tags": [
+    "stool",
+    "bar",
+    "seat",
+    "kitchen",
+    "pub"
+   ],
+   "packs": [
+    "urban"
+   ],
+   "file": "stool_bar.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "sofa": {
+   "name": "Sofa",
+   "group": "Furniture",
+   "tags": [
+    "sofa",
+    "couch",
+    "settee",
+    "living room",
+    "lounge",
+    "furniture"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "file": "sofa.png",
+   "views": 5,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "armchair": {
+   "name": "Armchair",
+   "group": "Furniture",
+   "tags": [
+    "armchair",
+    "chair",
+    "lounge",
+    "living room",
+    "seat"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "file": "armchair.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "bed_single": {
+   "name": "Single bed",
+   "group": "Furniture",
+   "tags": [
+    "bed",
+    "single",
+    "bedroom",
+    "sleep",
+    "furniture"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "survival"
+   ],
+   "file": "bed_single.png",
+   "views": 5,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.1,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "bed_double": {
+   "name": "Double bed",
+   "group": "Furniture",
+   "tags": [
+    "bed",
+    "double",
+    "bedroom",
+    "sleep",
+    "furniture"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "file": "bed_double.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 2.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "mattress": {
+   "name": "Mattress",
+   "group": "Furniture",
+   "tags": [
+    "mattress",
+    "bed",
+    "sleep",
+    "floor"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "survival"
+   ],
+   "file": "mattress.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "lockers": {
+   "name": "Steel lockers",
+   "group": "Furniture",
+   "tags": [
+    "lockers",
+    "locker",
+    "changing room",
+    "gym",
+    "school",
+    "steel"
+   ],
+   "packs": [
+    "urban",
+    "military",
+    "horror"
+   ],
+   "file": "lockers.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "wardrobe": {
+   "name": "Wardrobe",
+   "group": "Furniture",
+   "tags": [
+    "wardrobe",
+    "closet",
+    "armoire",
+    "bedroom",
+    "wood"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "fantasy"
+   ],
+   "file": "wardrobe.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "dresser": {
+   "name": "Chest of drawers",
+   "group": "Furniture",
+   "tags": [
+    "dresser",
+    "drawers",
+    "chest",
+    "bedroom",
+    "wood"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "file": "dresser.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "bookcase": {
+   "name": "Bookcase",
+   "group": "Furniture",
+   "tags": [
+    "bookcase",
+    "bookshelf",
+    "books",
+    "library",
+    "shelf",
+    "study"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "fantasy"
+   ],
+   "file": "bookcase.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "counter": {
+   "name": "Shop counter",
+   "group": "Furniture",
+   "tags": [
+    "counter",
+    "shop",
+    "store",
+    "till",
+    "bar",
+    "service"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "file": "counter.png",
+   "views": 5,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "reception_desk": {
+   "name": "Reception desk",
+   "group": "Furniture",
+   "tags": [
+    "reception",
+    "desk",
+    "lobby",
+    "front desk",
+    "office",
+    "hotel",
+    "hospital"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "scifi"
+   ],
+   "file": "reception_desk.png",
+   "views": 5,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "bench_wood": {
+   "name": "Wooden bench",
+   "group": "Furniture",
+   "tags": [
+    "bench",
+    "wood",
+    "seat",
+    "plank",
+    "hall",
+    "church",
+    "tavern"
+   ],
+   "packs": [
+    "fantasy",
+    "horror",
+    "survival",
+    "ancient",
+    "urban"
+   ],
+   "file": "bench_wood.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "cabinet_steel": {
+   "name": "Steel storage cabinet",
+   "group": "Furniture",
+   "tags": [
+    "cabinet",
+    "steel",
+    "storage",
+    "locker",
+    "cupboard",
+    "office",
+    "workshop"
+   ],
+   "packs": [
+    "urban",
+    "military",
+    "horror",
+    "scifi"
+   ],
+   "file": "cabinet_steel.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "coat_rack": {
+   "name": "Coat rack",
+   "group": "Furniture",
+   "tags": [
+    "coat",
+    "rack",
+    "stand",
+    "hat",
+    "hall",
+    "hooks"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "file": "coat_rack.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "display_shelves": {
+   "name": "Shop shelves",
+   "group": "Furniture",
+   "tags": [
+    "shelves",
+    "shop",
+    "store",
+    "supermarket",
+    "display",
+    "products",
+    "gondola"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "survival"
+   ],
+   "file": "display_shelves.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "cafe_table": {
+   "name": "Cafe table and chairs",
+   "group": "Furniture",
+   "tags": [
+    "table",
+    "restaurant",
+    "cafe",
+    "bistro",
+    "chairs",
+    "dining",
+    "tablecloth"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "file": "cafe_table.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  }
+ }
+}

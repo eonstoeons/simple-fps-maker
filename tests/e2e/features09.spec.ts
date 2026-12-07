@@ -315,10 +315,13 @@ test('crossbows: fire and reload; the repeater shoots eight first; bolts pierce,
   expect(errors).toEqual([]);
 });
 
-test('aiming down the sights is off at first; turned on it zooms, slows walking, and a sniper looks through a scope', async ({ page }) => {
+test('aiming down the sights is on at first (Hip-fire only turns it off): it zooms, slows walking, and a sniper looks through a scope', async ({ page }) => {
   const errors = collectErrors(page);
   await arena(page, 'Sights');
+  expect(await page.evaluate(() => window.sfm.gameSettings().aim.mode)).toBe('hold');
+  await page.evaluate(() => window.sfm.setGameSettings({ aim: { mode: 'off' } }));
   let s = await play(page);
+  await page.evaluate(() => window.sfm.play.simulate({}, 0.5));
   s = await page.evaluate(() => window.sfm.play.simulate({ aim: true }, 0.4));
   expect(s.aim.zoom).toBe(1);
   await page.evaluate(() => window.sfm.play.stop());
@@ -357,6 +360,13 @@ test('aiming down the sights is off at first; turned on it zooms, slows walking,
   await ready(page, 'rifle', 8.5, 8.5, 0);
   await page.evaluate(() => window.sfm.play.simulate({ aim: true }, 0.4));
   await expect(page.getByTestId('play-sight')).toHaveClass(/reflex/);
+  // Every ranged weapon aims, the minigun too (a simple zoom); melee weapons do not.
+  await ready(page, 'minigun', 8.5, 8.5, 0);
+  s = await page.evaluate(() => window.sfm.play.simulate({ aim: true }, 0.4));
+  expect(s.aim.zoom).toBeCloseTo(1.2, 2);
+  await ready(page, 'knife', 8.5, 8.5, 0);
+  s = await page.evaluate(() => window.sfm.play.simulate({ aim: true }, 0.4));
+  expect(s.aim.zoom).toBe(1);
   expect(errors).toEqual([]);
 });
 
@@ -567,7 +577,7 @@ test('game settings: arrow and bolt settings, aiming and the flashlight are kept
   await page.getByTestId('gs-archery-crossbow-pierce').press('Enter');
   await page.screenshot({ path: `${SHOTS}/n-settings-archery.png` });
   await page.getByTestId('game-settings-tabs').getByText('Aiming', { exact: true }).click();
-  await page.getByTestId('gs-aim-mode').getByText('Hold to aim').click();
+  await page.getByTestId('gs-aim-mode').getByText('Press to aim').click(); // not the default, so the save proves the buttons work
   await page.getByTestId('gs-aim-sniper-zoom').fill('6');
   await page.getByTestId('gs-aim-sniper-zoom').press('Enter');
   await page.screenshot({ path: `${SHOTS}/n-settings-aiming.png` });
@@ -587,11 +597,11 @@ test('game settings: arrow and bolt settings, aiming and the flashlight are kept
         light: g.flashlight.enabled,
       };
     });
-  expect(await check()).toEqual({ draw: 2, pierce: 3, mode: 'hold', zoom: 6, light: false });
+  expect(await check()).toEqual({ draw: 2, pierce: 3, mode: 'toggle', zoom: 6, light: false });
   expect(await page.evaluate(() => window.sfm.save())).toBe(true);
   await page.reload();
   await expect(page.getByTestId('editor')).toBeVisible();
-  expect(await check()).toEqual({ draw: 2, pierce: 3, mode: 'hold', zoom: 6, light: false });
+  expect(await check()).toEqual({ draw: 2, pierce: 3, mode: 'toggle', zoom: 6, light: false });
   expect(errors).toEqual([]);
 });
 

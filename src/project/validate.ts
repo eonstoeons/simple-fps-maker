@@ -5,8 +5,11 @@
  * as the game.
  */
 import { allPlayerStarts } from './maps';
-import { isSwitch, isWallThing, thingInfo } from './things';
-import { DIFFICULTIES } from './rules';
+import { creatureOf, isEnemy, isSwitch, isWallThing, thingInfo } from './things';
+import { getProp } from '../assets/library';
+import { isDeep } from './water';
+import { floorHazard } from './powers';
+import { DIFFICULTIES, storyWords } from './rules';
 import { cellAt, doorAxis, inBounds, wallSides } from './ops';
 import { SPAN_PIT, buildSpace, cellSpan, reachableSpans, spanAt, type Space } from './space';
 import { MAX_STEP_UP, OPEN, PLAYER_HEIGHT, SKY, type Cell, type CellPos, type Floor, type KeyColor, type Level } from './types';
@@ -140,7 +143,7 @@ export function reachableFromStart(level: Level, space = buildSpace(level)): Uin
 }
 
 /** Doors ("floorIndex:x:y") that the map's events or cutscenes open. */
-export function storyOpenedDoors(level: Level): Set<string> {
+export function storyOpenedDoors(level: Level, story?: Story): Set<string> {
   const out = new Set<string>();
   const add = (a: { do: string; floor?: string; x?: number; y?: number; open?: boolean }) => {
     if (a.do !== 'door' || !a.open) return;
@@ -149,6 +152,21 @@ export function storyOpenedDoors(level: Level): Set<string> {
   };
   for (const e of level.story?.events ?? []) e.actions.forEach(add);
   for (const c of level.story?.cutscenes ?? []) c.steps.forEach(add);
+  // Dialogue lines open doors too, but only those of a dialogue something on this map starts: a person, an event, a
+  // cutscene, or a line of such a dialogue. A dialogue nothing starts never opens its doors.
+  const talks = new Map((story?.dialogues ?? []).map((d) => [d.id, d]));
+  const started: string[] = [];
+  const start = (a: { do: string; id?: unknown }) => {
+    if (a.do === 'dialogue' && typeof a.id === 'string' && talks.has(a.id) && !started.includes(a.id)) started.push(a.id);
+  };
+  for (const f of level.floors) for (const t of f.things) if (t.type === 'npc') start({ do: 'dialogue', id: t.props.dialogue });
+  for (const e of level.story?.events ?? []) e.actions.forEach(start);
+  for (const c of level.story?.cutscenes ?? []) c.steps.forEach(start);
+  for (let i = 0; i < started.length; i++)
+    for (const l of talks.get(started[i])!.lines) {
+      l.actions.forEach(start);
+      l.actions.forEach(add);
+    }
   return out;
 }
 
@@ -166,7 +184,7 @@ export interface Progress {
  * can reach its key, and a switch-only door only once they can reach a
  * switch linked to it. Repeats until nothing new opens up.
  */
-export function progressReach(level: Level, space: Space, start: number): Progress {
+export function progressReach(level: Level, space: Space, start: number, story?: Story): Progress {
   const doors: { span: number; key: KeyColor | null; remote: boolean; id: string }[] = [];
   const keys: { span: number; color: KeyColor }[] = [];
   const switches: { span: number; f: number; links: CellPos[] }[] = [];
@@ -189,7 +207,7 @@ export function progressReach(level: Level, space: Space, start: number): Progre
   });
   const have = new Set<KeyColor>();
   // Doors an event opens count as open (the checker cannot tell when an event happens).
-  const opened = storyOpenedDoors(level);
+  const opened = storyOpenedDoors(level, story);
   const tele = teleportLinks(level, space);
   for (;;) {
     const blocked = new Uint8Array(space.spanCount);
@@ -220,7 +238,8 @@ export function progressReach(level: Level, space: Space, start: number): Progre
 
 const SEVERITY_ORDER: Record<Severity, number> = { error: 0, warning: 1, info: 2 };
 
-export function validateLevel(level: Level, textureExists: (id: string) => boolean): Problem[] {
+/** `story`: the project's story, for doors its dialogues open. */
+export function validateLevel(level: Level, textureExists: (id: string) => boolean, story?: Story): Problem[] {
   const out: Problem[] = [];
   const add = (p: Omit<Problem, 'levelId'>) => out.push({ ...p, levelId: level.id });
   const space = buildSpace(level);
@@ -284,6 +303,29 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
     }
   }
 
+  // The start, the keys and the exits on a floor that hurts (lava, acid, slime) or in deep water.
+  level.floors.forEach((floor) => {
+    for (const t of floor.things) {
+      const key = thingInfo(t.type).key;
+      const what = t.type === 'player_start' ? 'The player start' : t.type === 'exit' ? 'An exit' : key ? `The ${key} key` : '';
+      if (!what) continue;
+      const p = { x: Math.floor(t.x), y: Math.floor(t.y) };
+      const cell = cellAt(floor, p.x, p.y);
+      if (!cell || cell.kind !== 'floor') continue;
+      const hurts = floorHazard(cell);
+      if (!hurts && !isDeep(cell.water)) continue;
+      add({
+        id: `${hurts ? 'on-hazard' : 'in-deep-water'}:${t.id}`,
+        floorId: floor.id,
+        severity: 'warning',
+        message: `${what}${on(floor)} is ${hurts ? `on ${hurts}, which hurts` : 'at the bottom of deep water'}.`,
+        hint: 'Move it onto dry floor that does not hurt, with the Select tool.',
+        at: p,
+        cells: [p.y * floor.width + p.x],
+      });
+    }
+  });
+
   // Areas the player cannot reach, floor by floor.
   if (startOk) {
     const reach = reachableFromStart(level, space)!;
@@ -346,14 +388,25 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
           cells: [i],
         });
       }
+      if (cell?.kind === 'floor' && cell.door && isEnemy(t.type)) {
+        add({
+          id: `enemy-in-door:${t.id}`,
+          floorId: floor.id,
+          severity: 'warning',
+          message: `A ${name}${on(floor)} stands in a doorway, where the door closes: the game starts it on the floor beside the door instead.`,
+          hint: 'Move it onto open floor beside the door with the Select tool.',
+          at: p,
+          cells: [i],
+        });
+      }
     }
   });
 
   // Gameplay: locked doors, switches, the exit, objects left out of every difficulty.
-  const progress = startOk ? progressReach(level, space, startSpan(level, space)) : null;
+  const progress = startOk ? progressReach(level, space, startSpan(level, space), story) : null;
   let exits = 0;
   let exitReached = false;
-  const switchedDoors = storyOpenedDoors(level);
+  const switchedDoors = storyOpenedDoors(level, story);
   level.floors.forEach((floor, f) => {
     for (const t of floor.things) if (isSwitch(t.type)) for (const l of t.links ?? []) switchedDoors.add(`${f}:${l.x}:${l.y}`);
   });
@@ -638,12 +691,48 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
     });
   }
 
+  // Library creatures and props: a swimmer out of deep water, a wall prop with no wall beside it.
+  level.floors.forEach((floor) => {
+    for (const t of floor.things) {
+      const p = { x: Math.floor(t.x), y: Math.floor(t.y) };
+      const cell = cellAt(floor, p.x, p.y);
+      if (!cell || cell.kind !== 'floor') continue;
+      const i = p.y * floor.width + p.x;
+      const creature = creatureOf(t.type);
+      if (creature?.moves === 'swim' && !isDeep(cell.water)) {
+        add({
+          id: `swimmer-on-land:${t.id}`,
+          floorId: floor.id,
+          severity: 'warning',
+          message: `${creature.name}${on(floor)} swims, but it is not in deep water, so it cannot move.`,
+          hint: 'Move it into deep water (a floor cell with water at least waist deep), or pick a creature that walks.',
+          at: p,
+          cells: [i],
+        });
+      }
+      const prop = t.type === 'decoration' && typeof t.props.art === 'string' ? getProp(t.props.art) : undefined;
+      if (prop?.mount === 'wall' && !wallSides(floor, p).length) {
+        add({
+          id: `prop-off-wall:${t.id}`,
+          floorId: floor.id,
+          severity: 'warning',
+          message: `${prop.name}${on(floor)} goes on a wall, but there is no wall beside it.`,
+          hint: 'Move it to a floor cell right next to a wall: it hangs on the wall it faces, or the nearest one.',
+          at: p,
+          cells: [i],
+        });
+      }
+    }
+  });
+
   return out.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
 }
 
 /** Every check: the map's own (validateLevel) and its story (validateStory). */
 export function validateAll(level: Level, textureExists: (id: string) => boolean, story?: Story): Problem[] {
-  return [...validateLevel(level, textureExists), ...validateStory(level, story)].sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
+  return [...validateLevel(level, textureExists, story), ...validateStory(level, story)].sort(
+    (a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity],
+  );
 }
 
 /** "an object", "an object and a door", "an object, a door and a floor". */
@@ -750,6 +839,74 @@ export function validateStory(level: Level, story?: Story): Problem[] {
     for (const a of e.actions) if (check(a, gone)) blank = true;
     report('event', e.id, e.name, gone, blank, triggerGone);
   }
+
+  // "Every time" flag events that turn each other's flags off and on again: they go round and round.
+  const flagEvents = ls.events.filter((e) => !e.once && e.trigger.kind === 'flag' && e.trigger.flag);
+  const turnsOn = (e: (typeof ls.events)[number]) => e.actions.flatMap((a) => (a.do === 'flag' && a.on && a.flag ? [a.flag] : []));
+  const reaches = (from: string[], to: string): boolean => {
+    const seen = new Set<string>();
+    const todo = [...from];
+    while (todo.length) {
+      const f = todo.pop()!;
+      if (f === to) return true;
+      if (seen.has(f)) continue;
+      seen.add(f);
+      for (const e of flagEvents) if (e.trigger.flag === f) todo.push(...turnsOn(e));
+    }
+    return false;
+  };
+  const looping = flagEvents.filter((e) => reaches(turnsOn(e), e.trigger.flag!));
+  const loopFlags = new Set(looping.map((e) => e.trigger.flag!));
+  if (looping.some((e) => e.actions.some((a) => a.do === 'flag' && !a.on && loopFlags.has(a.flag))))
+    add({
+      id: `event-flag-loop:${looping[0].id}`,
+      severity: 'warning',
+      message:
+        looping.length === 1
+          ? `The event "${looping[0].name}" turns its own flag off and on again, over and over.`
+          : `The events ${andList(looping.map((e) => `"${e.name}"`))} turn each other's flags on again, over and over.`,
+      hint: 'Make one of them happen only the first time, or stop it turning the flag off first. In the game the loop never ends.',
+    });
+
+  // "Every enemy is defeated" on a map with no enemies that count, on some difficulty (an enemy's tick boxes leave it
+  // out there): there it happens as soon as the map starts, as in the game. (The enemy count never leaves out the last one.)
+  const cleared = ls.events.filter((e) => e.trigger.kind === 'all_killed');
+  const none = DIFFICULTIES.filter(
+    (d) => !level.floors.some((f) => f.things.some((t) => isEnemy(t.type) && t.props[d] !== false && creatureOf(t.type)?.counts !== false)),
+  );
+  if (cleared.length && none.length) {
+    const who = cleared.length === 1 ? `The event "${cleared[0].name}" waits` : `The events ${andList(cleared.map((e) => `"${e.name}"`))} wait`;
+    const where =
+      none.length === DIFFICULTIES.length
+        ? 'this map has no enemies'
+        : `on ${andList(none.map((d) => d[0].toUpperCase() + d.slice(1)))} this map has no enemies`;
+    add({
+      id: `event-no-enemies:${cleared[0].id}`,
+      severity: 'warning',
+      message: `${who} for every enemy to be defeated, but ${where} (animals and friends do not count). ${none.length === DIFFICULTIES.length ? 'It happens' : 'There it happens'} as soon as the map starts.`,
+      hint:
+        none.length === DIFFICULTIES.length
+          ? 'Place an enemy, or pick another "When…" for it.'
+          : 'Tick those difficulties on an enemy (select it), or place one for them, or pick another "When…".',
+    });
+  }
+
+  // An enemy the story names (an event, cutscene, objective or dialogue line) but its own tick boxes leave out on a difficulty:
+  // there, what waits for it never happens. (The enemy count never leaves one out: see thinnedEnemies.)
+  const named = storyWords(level, story);
+  for (const floor of level.floors)
+    for (const t of floor.things) {
+      if (!isEnemy(t.type) || !named.has(t.id)) continue;
+      const off = DIFFICULTIES.filter((d) => t.props[d] === false).map((d) => d[0].toUpperCase() + d.slice(1));
+      if (off.length)
+        add({
+          id: `story-enemy-left-out:${t.id}`,
+          severity: 'warning',
+          message: `The story waits for a ${thingInfo(t.type).name}${on(floor)}, but it is left out on ${andList(off)}: there, what waits for it never happens.`,
+          hint: 'Select it and tick those difficulties, or let the story go on without it.',
+        });
+    }
+
   for (const c of ls.cutscenes) {
     const gone = new Set<string>();
     let blank = false;

@@ -1,0 +1,1526 @@
+{
+ "pack": "firearms-rifles",
+ "weapons": {
+  "military_rifle": {
+   "name": "Military assault rifle",
+   "base": "rifle",
+   "group": "Assault rifles",
+   "packs": [
+    "military"
+   ],
+   "tags": [
+    "assault rifle",
+    "military",
+    "tan",
+    "holographic sight",
+    "fore grip",
+    "rail"
+   ],
+   "stats": {
+    "damage": 12,
+    "shotsPerSecond": 10,
+    "magazine": 30,
+    "reload": 1.6,
+    "range": 42
+   },
+   "frames": {
+    "idle": {
+     "file": "military_rifle_idle.png",
+     "x": 277,
+     "y": 208,
+     "w": 205,
+     "h": 192,
+     "muzzle": [
+      300,
+      224
+     ]
+    },
+    "fire1": {
+     "file": "military_rifle_fire1.png",
+     "x": 269,
+     "y": 186,
+     "w": 218,
+     "h": 214,
+     "muzzle": [
+      299,
+      215
+     ]
+    },
+    "fire2": {
+     "file": "military_rifle_fire2.png",
+     "x": 277,
+     "y": 200,
+     "w": 207,
+     "h": 200,
+     "muzzle": [
+      300,
+      220
+     ]
+    },
+    "reload1": {
+     "file": "military_rifle_reload1.png",
+     "x": 119,
+     "y": 68,
+     "w": 521,
+     "h": 332,
+     "muzzle": [
+      255,
+      141
+     ]
+    },
+    "reload2": {
+     "file": "military_rifle_reload2.png",
+     "x": 101,
+     "y": 68,
+     "w": 539,
+     "h": 332,
+     "muzzle": [
+      255,
+      141
+     ]
+    },
+    "reload3": {
+     "file": "military_rifle_reload3.png",
+     "x": 23,
+     "y": 135,
+     "w": 563,
+     "h": 265,
+     "muzzle": [
+      230,
+      194
+     ]
+    },
+    "aim": {
+     "file": "military_rifle_aim.png",
+     "x": 219,
+     "y": 153,
+     "w": 192,
+     "h": 247,
+     "muzzle": [
+      320,
+      233
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "military_rifle_aimfire.png",
+     "x": 214,
+     "y": 143,
+     "w": 201,
+     "h": 257,
+     "muzzle": [
+      320,
+      224
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    }
+   },
+   "anim": [
+    [
+     "fire1",
+     0.045
+    ],
+    [
+     "fire2",
+     0.045
+    ]
+   ],
+   "pickup": "military_rifle",
+   "sound": {
+    "preset": "rifle",
+    "pitch": 0.95
+   },
+   "notes": ""
+  },
+  "compact_rifle": {
+   "name": "Compact assault rifle",
+   "base": "rifle",
+   "group": "Assault rifles",
+   "packs": [
+    "military",
+    "urban"
+   ],
+   "tags": [
+    "assault rifle",
+    "compact",
+    "short barrel",
+    "folding stock",
+    "red dot"
+   ],
+   "stats": {
+    "damage": 10,
+    "shotsPerSecond": 11,
+    "magazine": 30,
+    "reload": 1.5,
+    "range": 34
+   },
+   "frames": {
+    "idle": {
+     "file": "compact_rifle_idle.png",
+     "x": 214,
+     "y": 221,
+     "w": 281,
+     "h": 179,
+     "muzzle": [
+      310,
+      237
+     ]
+    },
+    "fire1": {
+     "file": "compact_rifle_fire1.png",
+     "x": 210,
+     "y": 187,
+     "w": 291,
+     "h": 213,
+     "muzzle": [
+      309,
+      229
+     ]
+    },
+    "fire2": {
+     "file": "compact_rifle_fire2.png",
+     "x": 212,
+     "y": 204,
+     "w": 286,
+     "h": 196,
+     "muzzle": [
+      310,
+      233
+     ]
+    },
+    "reload1": {
+     "file": "compact_rifle_reload1.png",
+     "x": 127,
+     "y": 77,
+     "w": 513,
+     "h": 323,
+     "muzzle": [
+      265,
+      145
+     ]
+    },
+    "reload2": {
+     "file": "compact_rifle_reload2.png",
+     "x": 118,
+     "y": 77,
+     "w": 522,
+     "h": 323,
+     "muzzle": [
+      265,
+      145
+     ]
+    },
+    "reload3": {
+     "file": "compact_rifle_reload3.png",
+     "x": 23,
+     "y": 131,
+     "w": 549,
+     "h": 269,
+     "muzzle": [
+      246,
+      207
+     ]
+    },
+    "aim": {
+     "file": "compact_rifle_aim.png",
+     "x": 157,
+     "y": 158,
+     "w": 250,
+     "h": 242,
+     "muzzle": [
+      320,
+      237
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "compact_rifle_aimfire.png",
+     "x": 151,
+     "y": 150,
+     "w": 259,
+     "h": 250,
+     "muzzle": [
+      320,
+      228
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    }
+   },
+   "anim": [
+    [
+     "fire1",
+     0.045
+    ],
+    [
+     "fire2",
+     0.045
+    ]
+   ],
+   "pickup": "compact_rifle",
+   "sound": {
+    "preset": "rifle",
+    "pitch": 1.08
+   },
+   "notes": ""
+  },
+  "bullpup_rifle": {
+   "name": "Bullpup rifle",
+   "base": "rifle",
+   "group": "Assault rifles",
+   "packs": [
+    "military",
+    "scifi"
+   ],
+   "tags": [
+    "bullpup",
+    "assault rifle",
+    "green",
+    "holographic sight",
+    "compact"
+   ],
+   "stats": {
+    "damage": 11,
+    "shotsPerSecond": 11.5,
+    "magazine": 30,
+    "reload": 1.9,
+    "range": 42
+   },
+   "frames": {
+    "idle": {
+     "file": "bullpup_rifle_idle.png",
+     "x": 258,
+     "y": 204,
+     "w": 285,
+     "h": 196,
+     "muzzle": [
+      309,
+      236
+     ]
+    },
+    "fire1": {
+     "file": "bullpup_rifle_fire1.png",
+     "x": 256,
+     "y": 193,
+     "w": 293,
+     "h": 207,
+     "muzzle": [
+      308,
+      227
+     ]
+    },
+    "fire2": {
+     "file": "bullpup_rifle_fire2.png",
+     "x": 257,
+     "y": 201,
+     "w": 288,
+     "h": 199,
+     "muzzle": [
+      309,
+      232
+     ]
+    },
+    "reload1": {
+     "file": "bullpup_rifle_reload1.png",
+     "x": 108,
+     "y": 69,
+     "w": 532,
+     "h": 331,
+     "muzzle": [
+      298,
+      139
+     ]
+    },
+    "reload2": {
+     "file": "bullpup_rifle_reload2.png",
+     "x": 100,
+     "y": 69,
+     "w": 540,
+     "h": 331,
+     "muzzle": [
+      298,
+      139
+     ]
+    },
+    "reload3": {
+     "file": "bullpup_rifle_reload3.png",
+     "x": 0,
+     "y": 77,
+     "w": 640,
+     "h": 323,
+     "muzzle": [
+      245,
+      206
+     ]
+    },
+    "aim": {
+     "file": "bullpup_rifle_aim.png",
+     "x": 181,
+     "y": 153,
+     "w": 251,
+     "h": 247,
+     "muzzle": [
+      320,
+      243
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "bullpup_rifle_aimfire.png",
+     "x": 176,
+     "y": 144,
+     "w": 256,
+     "h": 256,
+     "muzzle": [
+      320,
+      234
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    }
+   },
+   "anim": [
+    [
+     "fire1",
+     0.045
+    ],
+    [
+     "fire2",
+     0.045
+    ]
+   ],
+   "pickup": "bullpup_rifle",
+   "sound": {
+    "preset": "rifle",
+    "pitch": 1.02
+   },
+   "notes": "The magazine sits behind the grip."
+  },
+  "burst_rifle": {
+   "name": "Burst-fire rifle",
+   "base": "rifle",
+   "group": "Assault rifles",
+   "packs": [
+    "military",
+    "boomer"
+   ],
+   "tags": [
+    "burst",
+    "three-round burst",
+    "carrying handle",
+    "assault rifle"
+   ],
+   "stats": {
+    "damage": 12,
+    "shotsPerSecond": 12,
+    "magazine": 30,
+    "reload": 1.6,
+    "range": 42,
+    "burst": 3
+   },
+   "frames": {
+    "idle": {
+     "file": "burst_rifle_idle.png",
+     "x": 215,
+     "y": 198,
+     "w": 275,
+     "h": 202,
+     "muzzle": [
+      300,
+      224
+     ]
+    },
+    "fire1": {
+     "file": "burst_rifle_fire1.png",
+     "x": 209,
+     "y": 186,
+     "w": 283,
+     "h": 214,
+     "muzzle": [
+      299,
+      215
+     ]
+    },
+    "fire2": {
+     "file": "burst_rifle_fire2.png",
+     "x": 212,
+     "y": 193,
+     "w": 278,
+     "h": 207,
+     "muzzle": [
+      300,
+      220
+     ]
+    },
+    "fire3": {
+     "file": "burst_rifle_fire3.png",
+     "x": 214,
+     "y": 194,
+     "w": 275,
+     "h": 206,
+     "muzzle": [
+      300,
+      222
+     ]
+    },
+    "reload1": {
+     "file": "burst_rifle_reload1.png",
+     "x": 119,
+     "y": 77,
+     "w": 521,
+     "h": 323,
+     "muzzle": [
+      255,
+      141
+     ]
+    },
+    "reload2": {
+     "file": "burst_rifle_reload2.png",
+     "x": 101,
+     "y": 77,
+     "w": 539,
+     "h": 323,
+     "muzzle": [
+      255,
+      141
+     ]
+    },
+    "reload3": {
+     "file": "burst_rifle_reload3.png",
+     "x": 23,
+     "y": 131,
+     "w": 572,
+     "h": 269,
+     "muzzle": [
+      230,
+      194
+     ]
+    },
+    "aim": {
+     "file": "burst_rifle_aim.png",
+     "x": 175,
+     "y": 187,
+     "w": 223,
+     "h": 213,
+     "muzzle": [
+      320,
+      236
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "burst_rifle_aimfire.png",
+     "x": 169,
+     "y": 182,
+     "w": 231,
+     "h": 218,
+     "muzzle": [
+      320,
+      226
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    }
+   },
+   "anim": [
+    [
+     "fire1",
+     0.04
+    ],
+    [
+     "fire2",
+     0.04
+    ],
+    [
+     "fire3",
+     0.12
+    ]
+   ],
+   "pickup": "burst_rifle",
+   "sound": {
+    "preset": "rifle",
+    "pitch": 1.0
+   },
+   "notes": "Three-round bursts (stats.burst 3)."
+  },
+  "heavy_rifle": {
+   "name": "Heavy assault rifle",
+   "base": "rifle",
+   "group": "Assault rifles",
+   "packs": [
+    "military",
+    "boomer"
+   ],
+   "tags": [
+    "heavy",
+    "automatic rifle",
+    "squad support",
+    "bipod",
+    "muzzle brake"
+   ],
+   "stats": {
+    "damage": 16,
+    "shotsPerSecond": 7,
+    "magazine": 20,
+    "reload": 2.0,
+    "range": 46
+   },
+   "frames": {
+    "idle": {
+     "file": "heavy_rifle_idle.png",
+     "x": 213,
+     "y": 214,
+     "w": 277,
+     "h": 186,
+     "muzzle": [
+      298,
+      221
+     ]
+    },
+    "fire1": {
+     "file": "heavy_rifle_fire1.png",
+     "x": 202,
+     "y": 169,
+     "w": 290,
+     "h": 231,
+     "muzzle": [
+      295,
+      202
+     ]
+    },
+    "fire2": {
+     "file": "heavy_rifle_fire2.png",
+     "x": 204,
+     "y": 201,
+     "w": 290,
+     "h": 199,
+     "muzzle": [
+      296,
+      208
+     ]
+    },
+    "reload1": {
+     "file": "heavy_rifle_reload1.png",
+     "x": 101,
+     "y": 77,
+     "w": 539,
+     "h": 323,
+     "muzzle": [
+      253,
+      140
+     ]
+    },
+    "reload2": {
+     "file": "heavy_rifle_reload2.png",
+     "x": 96,
+     "y": 77,
+     "w": 544,
+     "h": 323,
+     "muzzle": [
+      253,
+      140
+     ]
+    },
+    "reload3": {
+     "file": "heavy_rifle_reload3.png",
+     "x": 23,
+     "y": 131,
+     "w": 572,
+     "h": 269,
+     "muzzle": [
+      225,
+      191
+     ]
+    },
+    "aim": {
+     "file": "heavy_rifle_aim.png",
+     "x": 167,
+     "y": 158,
+     "w": 240,
+     "h": 242,
+     "muzzle": [
+      320,
+      227
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "heavy_rifle_aimfire.png",
+     "x": 161,
+     "y": 150,
+     "w": 249,
+     "h": 250,
+     "muzzle": [
+      320,
+      218
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    }
+   },
+   "anim": [
+    [
+     "fire1",
+     0.06
+    ],
+    [
+     "fire2",
+     0.08
+    ]
+   ],
+   "pickup": "heavy_rifle",
+   "sound": {
+    "preset": "rifle",
+    "pitch": 0.82
+   },
+   "notes": ""
+  },
+  "tactical_rifle": {
+   "name": "Tactical rifle",
+   "base": "rifle",
+   "group": "Assault rifles",
+   "packs": [
+    "military",
+    "urban"
+   ],
+   "tags": [
+    "tactical",
+    "modern",
+    "holographic sight",
+    "weapon light",
+    "fore grip"
+   ],
+   "stats": {
+    "damage": 11,
+    "shotsPerSecond": 11,
+    "magazine": 30,
+    "reload": 1.5,
+    "range": 44
+   },
+   "frames": {
+    "idle": {
+     "file": "tactical_rifle_idle.png",
+     "x": 272,
+     "y": 208,
+     "w": 210,
+     "h": 192,
+     "muzzle": [
+      300,
+      225
+     ]
+    },
+    "fire1": {
+     "file": "tactical_rifle_fire1.png",
+     "x": 269,
+     "y": 187,
+     "w": 218,
+     "h": 213,
+     "muzzle": [
+      300,
+      216
+     ]
+    },
+    "fire2": {
+     "file": "tactical_rifle_fire2.png",
+     "x": 271,
+     "y": 200,
+     "w": 213,
+     "h": 200,
+     "muzzle": [
+      300,
+      220
+     ]
+    },
+    "reload1": {
+     "file": "tactical_rifle_reload1.png",
+     "x": 119,
+     "y": 68,
+     "w": 521,
+     "h": 332,
+     "muzzle": [
+      256,
+      141
+     ]
+    },
+    "reload2": {
+     "file": "tactical_rifle_reload2.png",
+     "x": 101,
+     "y": 68,
+     "w": 539,
+     "h": 332,
+     "muzzle": [
+      256,
+      141
+     ]
+    },
+    "reload3": {
+     "file": "tactical_rifle_reload3.png",
+     "x": 23,
+     "y": 135,
+     "w": 563,
+     "h": 265,
+     "muzzle": [
+      230,
+      195
+     ]
+    },
+    "aim": {
+     "file": "tactical_rifle_aim.png",
+     "x": 216,
+     "y": 153,
+     "w": 195,
+     "h": 247,
+     "muzzle": [
+      320,
+      234
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "tactical_rifle_aimfire.png",
+     "x": 211,
+     "y": 143,
+     "w": 204,
+     "h": 257,
+     "muzzle": [
+      320,
+      224
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    }
+   },
+   "anim": [
+    [
+     "fire1",
+     0.045
+    ],
+    [
+     "fire2",
+     0.045
+    ]
+   ],
+   "pickup": "tactical_rifle",
+   "sound": {
+    "preset": "rifle",
+    "pitch": 1.0
+   },
+   "notes": ""
+  },
+  "battle_rifle": {
+   "name": "Battle rifle",
+   "base": "rifle",
+   "group": "Battle rifles",
+   "packs": [
+    "military",
+    "boomer"
+   ],
+   "tags": [
+    "battle rifle",
+    "full power",
+    "wood",
+    "iron sights"
+   ],
+   "stats": {
+    "damage": 18,
+    "shotsPerSecond": 6,
+    "magazine": 20,
+    "reload": 1.9,
+    "range": 48
+   },
+   "frames": {
+    "idle": {
+     "file": "battle_rifle_idle.png",
+     "x": 206,
+     "y": 205,
+     "w": 303,
+     "h": 195,
+     "muzzle": [
+      298,
+      222
+     ]
+    },
+    "fire1": {
+     "file": "battle_rifle_fire1.png",
+     "x": 198,
+     "y": 169,
+     "w": 318,
+     "h": 231,
+     "muzzle": [
+      296,
+      203
+     ]
+    },
+    "fire2": {
+     "file": "battle_rifle_fire2.png",
+     "x": 200,
+     "y": 192,
+     "w": 316,
+     "h": 208,
+     "muzzle": [
+      297,
+      209
+     ]
+    },
+    "reload1": {
+     "file": "battle_rifle_reload1.png",
+     "x": 101,
+     "y": 91,
+     "w": 539,
+     "h": 309,
+     "muzzle": [
+      254,
+      140
+     ]
+    },
+    "reload2": {
+     "file": "battle_rifle_reload2.png",
+     "x": 96,
+     "y": 91,
+     "w": 544,
+     "h": 309,
+     "muzzle": [
+      254,
+      140
+     ]
+    },
+    "reload3": {
+     "file": "battle_rifle_reload3.png",
+     "x": 18,
+     "y": 135,
+     "w": 603,
+     "h": 265,
+     "muzzle": [
+      227,
+      192
+     ]
+    },
+    "aim": {
+     "file": "battle_rifle_aim.png",
+     "x": 160,
+     "y": 182,
+     "w": 259,
+     "h": 218,
+     "muzzle": [
+      320,
+      227
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "battle_rifle_aimfire.png",
+     "x": 154,
+     "y": 178,
+     "w": 260,
+     "h": 222,
+     "muzzle": [
+      320,
+      217
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    }
+   },
+   "anim": [
+    [
+     "fire1",
+     0.06
+    ],
+    [
+     "fire2",
+     0.08
+    ]
+   ],
+   "pickup": "battle_rifle",
+   "sound": {
+    "preset": "rifle",
+    "pitch": 0.8
+   },
+   "notes": ""
+  },
+  "carbine": {
+   "name": "Carbine",
+   "base": "rifle",
+   "group": "Carbines",
+   "packs": [
+    "military",
+    "urban",
+    "survival"
+   ],
+   "tags": [
+    "carbine",
+    "service",
+    "iron sights",
+    "olive drab"
+   ],
+   "stats": {
+    "damage": 11,
+    "shotsPerSecond": 10,
+    "magazine": 30,
+    "reload": 1.5,
+    "range": 38
+   },
+   "frames": {
+    "idle": {
+     "file": "carbine_idle.png",
+     "x": 217,
+     "y": 208,
+     "w": 265,
+     "h": 192,
+     "muzzle": [
+      306,
+      232
+     ]
+    },
+    "fire1": {
+     "file": "carbine_fire1.png",
+     "x": 213,
+     "y": 190,
+     "w": 274,
+     "h": 210,
+     "muzzle": [
+      305,
+      223
+     ]
+    },
+    "fire2": {
+     "file": "carbine_fire2.png",
+     "x": 215,
+     "y": 203,
+     "w": 269,
+     "h": 197,
+     "muzzle": [
+      305,
+      227
+     ]
+    },
+    "reload1": {
+     "file": "carbine_reload1.png",
+     "x": 127,
+     "y": 91,
+     "w": 513,
+     "h": 309,
+     "muzzle": [
+      261,
+      144
+     ]
+    },
+    "reload2": {
+     "file": "carbine_reload2.png",
+     "x": 118,
+     "y": 91,
+     "w": 522,
+     "h": 309,
+     "muzzle": [
+      261,
+      144
+     ]
+    },
+    "reload3": {
+     "file": "carbine_reload3.png",
+     "x": 23,
+     "y": 135,
+     "w": 563,
+     "h": 265,
+     "muzzle": [
+      239,
+      201
+     ]
+    },
+    "aim": {
+     "file": "carbine_aim.png",
+     "x": 167,
+     "y": 182,
+     "w": 239,
+     "h": 218,
+     "muzzle": [
+      320,
+      232
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "carbine_aimfire.png",
+     "x": 161,
+     "y": 178,
+     "w": 245,
+     "h": 222,
+     "muzzle": [
+      320,
+      223
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    }
+   },
+   "anim": [
+    [
+     "fire1",
+     0.045
+    ],
+    [
+     "fire2",
+     0.045
+    ]
+   ],
+   "pickup": "carbine",
+   "sound": {
+    "preset": "rifle",
+    "pitch": 1.04
+   },
+   "notes": ""
+  },
+  "drum_rifle": {
+   "name": "Drum-fed rifle",
+   "base": "rifle",
+   "group": "Assault rifles",
+   "packs": [
+    "military",
+    "boomer"
+   ],
+   "tags": [
+    "drum magazine",
+    "high capacity",
+    "assault rifle"
+   ],
+   "stats": {
+    "damage": 11,
+    "shotsPerSecond": 10,
+    "magazine": 75,
+    "reload": 2.6,
+    "range": 40
+   },
+   "frames": {
+    "idle": {
+     "file": "drum_rifle_idle.png",
+     "x": 209,
+     "y": 218,
+     "w": 281,
+     "h": 182,
+     "muzzle": [
+      300,
+      224
+     ]
+    },
+    "fire1": {
+     "file": "drum_rifle_fire1.png",
+     "x": 204,
+     "y": 186,
+     "w": 288,
+     "h": 214,
+     "muzzle": [
+      299,
+      215
+     ]
+    },
+    "fire2": {
+     "file": "drum_rifle_fire2.png",
+     "x": 207,
+     "y": 199,
+     "w": 283,
+     "h": 201,
+     "muzzle": [
+      299,
+      219
+     ]
+    },
+    "reload1": {
+     "file": "drum_rifle_reload1.png",
+     "x": 79,
+     "y": 77,
+     "w": 561,
+     "h": 323,
+     "muzzle": [
+      255,
+      141
+     ]
+    },
+    "reload2": {
+     "file": "drum_rifle_reload2.png",
+     "x": 75,
+     "y": 77,
+     "w": 565,
+     "h": 323,
+     "muzzle": [
+      255,
+      141
+     ]
+    },
+    "reload3": {
+     "file": "drum_rifle_reload3.png",
+     "x": 23,
+     "y": 131,
+     "w": 572,
+     "h": 269,
+     "muzzle": [
+      229,
+      194
+     ]
+    },
+    "aim": {
+     "file": "drum_rifle_aim.png",
+     "x": 162,
+     "y": 158,
+     "w": 245,
+     "h": 242,
+     "muzzle": [
+      320,
+      229
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "drum_rifle_aimfire.png",
+     "x": 156,
+     "y": 150,
+     "w": 254,
+     "h": 250,
+     "muzzle": [
+      320,
+      219
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    }
+   },
+   "anim": [
+    [
+     "fire1",
+     0.045
+    ],
+    [
+     "fire2",
+     0.045
+    ]
+   ],
+   "pickup": "drum_rifle",
+   "sound": {
+    "preset": "rifle",
+    "pitch": 0.95
+   },
+   "notes": ""
+  },
+  "suppressed_rifle": {
+   "name": "Suppressed rifle",
+   "base": "rifle",
+   "group": "Assault rifles",
+   "packs": [
+    "military",
+    "urban",
+    "horror"
+   ],
+   "tags": [
+    "silenced",
+    "suppressor",
+    "stealth",
+    "quiet",
+    "olive drab"
+   ],
+   "stats": {
+    "damage": 10,
+    "shotsPerSecond": 10,
+    "magazine": 30,
+    "reload": 1.6,
+    "range": 38
+   },
+   "frames": {
+    "idle": {
+     "file": "suppressed_rifle_idle.png",
+     "x": 210,
+     "y": 208,
+     "w": 272,
+     "h": 192,
+     "muzzle": [
+      301,
+      225
+     ]
+    },
+    "fire1": {
+     "file": "suppressed_rifle_fire1.png",
+     "x": 204,
+     "y": 201,
+     "w": 283,
+     "h": 199,
+     "muzzle": [
+      300,
+      216
+     ]
+    },
+    "fire2": {
+     "file": "suppressed_rifle_fire2.png",
+     "x": 207,
+     "y": 204,
+     "w": 277,
+     "h": 196,
+     "muzzle": [
+      300,
+      220
+     ]
+    },
+    "reload1": {
+     "file": "suppressed_rifle_reload1.png",
+     "x": 119,
+     "y": 68,
+     "w": 521,
+     "h": 332,
+     "muzzle": [
+      256,
+      141
+     ]
+    },
+    "reload2": {
+     "file": "suppressed_rifle_reload2.png",
+     "x": 101,
+     "y": 68,
+     "w": 539,
+     "h": 332,
+     "muzzle": [
+      256,
+      141
+     ]
+    },
+    "reload3": {
+     "file": "suppressed_rifle_reload3.png",
+     "x": 23,
+     "y": 135,
+     "w": 563,
+     "h": 265,
+     "muzzle": [
+      231,
+      195
+     ]
+    },
+    "aim": {
+     "file": "suppressed_rifle_aim.png",
+     "x": 162,
+     "y": 153,
+     "w": 249,
+     "h": 247,
+     "muzzle": [
+      320,
+      234
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "suppressed_rifle_aimfire.png",
+     "x": 154,
+     "y": 143,
+     "w": 261,
+     "h": 257,
+     "muzzle": [
+      320,
+      224
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    }
+   },
+   "anim": [
+    [
+     "fire1",
+     0.045
+    ],
+    [
+     "fire2",
+     0.045
+    ]
+   ],
+   "pickup": "suppressed_rifle",
+   "sound": {
+    "preset": "rifle",
+    "pitch": 1.6
+   },
+   "notes": "Quiet shots (a muffled sound would suit it)."
+  },
+  "sporting_rifle": {
+   "name": "Semi-automatic rifle",
+   "base": "rifle",
+   "group": "Battle rifles",
+   "packs": [
+    "survival",
+    "boomer",
+    "urban"
+   ],
+   "tags": [
+    "semi-automatic",
+    "sporting",
+    "beech",
+    "iron sights",
+    "short magazine"
+   ],
+   "stats": {
+    "damage": 16,
+    "shotsPerSecond": 3.5,
+    "magazine": 10,
+    "reload": 1.7,
+    "range": 46
+   },
+   "frames": {
+    "idle": {
+     "file": "sporting_rifle_idle.png",
+     "x": 212,
+     "y": 206,
+     "w": 297,
+     "h": 194,
+     "muzzle": [
+      302,
+      227
+     ]
+    },
+    "fire1": {
+     "file": "sporting_rifle_fire1.png",
+     "x": 200,
+     "y": 178,
+     "w": 316,
+     "h": 222,
+     "muzzle": [
+      300,
+      209
+     ]
+    },
+    "fire2": {
+     "file": "sporting_rifle_fire2.png",
+     "x": 203,
+     "y": 193,
+     "w": 313,
+     "h": 207,
+     "muzzle": [
+      301,
+      215
+     ]
+    },
+    "reload1": {
+     "file": "sporting_rifle_reload1.png",
+     "x": 103,
+     "y": 91,
+     "w": 537,
+     "h": 309,
+     "muzzle": [
+      257,
+      142
+     ]
+    },
+    "reload2": {
+     "file": "sporting_rifle_reload2.png",
+     "x": 99,
+     "y": 91,
+     "w": 541,
+     "h": 309,
+     "muzzle": [
+      257,
+      142
+     ]
+    },
+    "reload3": {
+     "file": "sporting_rifle_reload3.png",
+     "x": 23,
+     "y": 135,
+     "w": 598,
+     "h": 265,
+     "muzzle": [
+      233,
+      197
+     ]
+    },
+    "aim": {
+     "file": "sporting_rifle_aim.png",
+     "x": 160,
+     "y": 182,
+     "w": 259,
+     "h": 218,
+     "muzzle": [
+      320,
+      229
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "sporting_rifle_aimfire.png",
+     "x": 155,
+     "y": 178,
+     "w": 259,
+     "h": 222,
+     "muzzle": [
+      320,
+      220
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    }
+   },
+   "anim": [
+    [
+     "fire1",
+     0.06
+    ],
+    [
+     "fire2",
+     0.08
+    ]
+   ],
+   "pickup": "sporting_rifle",
+   "sound": {
+    "preset": "rifle",
+    "pitch": 0.9
+   },
+   "notes": "One shot per pull (fired at the rate given)."
+  }
+ }
+}

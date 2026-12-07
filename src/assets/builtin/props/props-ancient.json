@@ -1,0 +1,774 @@
+{
+ "pack": "props-ancient",
+ "props": {
+  "clay_tablets": {
+   "name": "Clay tablets",
+   "group": "Ancient and Bronze Age",
+   "tags": [
+    "clay",
+    "tablets",
+    "cuneiform",
+    "writing",
+    "records",
+    "ancient",
+    "archive"
+   ],
+   "packs": [
+    "ancient",
+    "fantasy"
+   ],
+   "file": "clay_tablets.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "papyrus_table": {
+   "name": "Papyrus on a low table",
+   "group": "Ancient and Bronze Age",
+   "tags": [
+    "papyrus",
+    "scrolls",
+    "sheets",
+    "writing",
+    "low",
+    "table",
+    "scribe"
+   ],
+   "packs": [
+    "ancient",
+    "fantasy"
+   ],
+   "file": "papyrus_table.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "pottery_group": {
+   "name": "Clay pots",
+   "group": "Ancient and Bronze Age",
+   "tags": [
+    "pottery",
+    "pots",
+    "clay",
+    "bowls",
+    "jugs",
+    "ancient",
+    "storage",
+    "kitchen"
+   ],
+   "packs": [
+    "ancient",
+    "fantasy",
+    "survival"
+   ],
+   "file": "pottery_group.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "amphorae": {
+   "name": "Amphorae",
+   "group": "Ancient and Bronze Age",
+   "tags": [
+    "amphorae",
+    "amphora",
+    "jars",
+    "wine",
+    "oil",
+    "rack",
+    "trade",
+    "storage",
+    "pointed"
+   ],
+   "packs": [
+    "ancient",
+    "fantasy"
+   ],
+   "file": "amphorae.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "ceremonial_vessel": {
+   "name": "Bronze ceremonial vessel",
+   "group": "Ancient and Bronze Age",
+   "tags": [
+    "bronze",
+    "vessel",
+    "ceremonial",
+    "cauldron",
+    "tripod",
+    "ritual",
+    "offering"
+   ],
+   "packs": [
+    "ancient",
+    "fantasy"
+   ],
+   "file": "ceremonial_vessel.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "bronze_tools": {
+   "name": "Bronze tools",
+   "group": "Ancient and Bronze Age",
+   "tags": [
+    "bronze",
+    "tools",
+    "axe",
+    "sickle",
+    "chisel",
+    "adze",
+    "hammer",
+    "ancient",
+    "workshop"
+   ],
+   "packs": [
+    "ancient",
+    "fantasy",
+    "survival"
+   ],
+   "file": "bronze_tools.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "bronze_weapons": {
+   "name": "Bronze weapons rack",
+   "group": "Ancient and Bronze Age",
+   "tags": [
+    "bronze",
+    "weapons",
+    "swords",
+    "spears",
+    "shield",
+    "rack",
+    "ancient",
+    "armoury"
+   ],
+   "packs": [
+    "ancient",
+    "fantasy"
+   ],
+   "file": "bronze_weapons.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "bow_rack": {
+   "name": "Bows and quiver",
+   "group": "Ancient and Bronze Age",
+   "tags": [
+    "bows",
+    "quiver",
+    "arrows",
+    "archery",
+    "rack",
+    "hunting",
+    "ancient"
+   ],
+   "packs": [
+    "ancient",
+    "fantasy",
+    "prehistoric",
+    "survival"
+   ],
+   "file": "bow_rack.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "chariot": {
+   "name": "Chariot",
+   "group": "Ancient and Bronze Age",
+   "tags": [
+    "chariot",
+    "war",
+    "ancient",
+    "two",
+    "wheels",
+    "bronze",
+    "age",
+    "vehicle"
+   ],
+   "packs": [
+    "ancient",
+    "fantasy"
+   ],
+   "file": "chariot.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 2.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "ancient_chair": {
+   "name": "Carved chair",
+   "group": "Ancient and Bronze Age",
+   "tags": [
+    "chair",
+    "carved",
+    "ancient",
+    "royal",
+    "seat",
+    "furniture",
+    "wood",
+    "gold",
+    "inlay"
+   ],
+   "packs": [
+    "ancient",
+    "fantasy"
+   ],
+   "file": "ancient_chair.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "mummy_case": {
+   "name": "Mummy in a case",
+   "group": "Ancient and Bronze Age",
+   "tags": [
+    "mummy",
+    "wrapped",
+    "bandages",
+    "coffin",
+    "case",
+    "tomb",
+    "ancient",
+    "undead"
+   ],
+   "packs": [
+    "ancient",
+    "horror",
+    "fantasy"
+   ],
+   "file": "mummy_case.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "trade_goods": {
+   "name": "Trade goods",
+   "group": "Ancient and Bronze Age",
+   "tags": [
+    "trade",
+    "goods",
+    "sacks",
+    "bales",
+    "cloth",
+    "rolls",
+    "spices",
+    "market",
+    "cargo"
+   ],
+   "packs": [
+    "ancient",
+    "fantasy",
+    "survival"
+   ],
+   "file": "trade_goods.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "storage_jars": {
+   "name": "Storage jars",
+   "group": "Ancient and Bronze Age",
+   "tags": [
+    "storage",
+    "jars",
+    "pithos",
+    "big",
+    "clay",
+    "grain",
+    "oil",
+    "cellar"
+   ],
+   "packs": [
+    "ancient",
+    "fantasy"
+   ],
+   "file": "storage_jars.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "loom": {
+   "name": "Loom",
+   "group": "Ancient and Bronze Age",
+   "tags": [
+    "loom",
+    "weaving",
+    "cloth",
+    "textile",
+    "frame",
+    "warp",
+    "weights",
+    "ancient",
+    "craft"
+   ],
+   "packs": [
+    "ancient",
+    "fantasy"
+   ],
+   "file": "loom.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "pottery_wheel": {
+   "name": "Potter's wheel",
+   "group": "Ancient and Bronze Age",
+   "tags": [
+    "pottery",
+    "wheel",
+    "potter",
+    "clay",
+    "craft",
+    "workshop",
+    "spinning"
+   ],
+   "packs": [
+    "ancient",
+    "fantasy"
+   ],
+   "file": "pottery_wheel.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "grinding_stone": {
+   "name": "Grinding stone",
+   "group": "Ancient and Bronze Age",
+   "tags": [
+    "grinding",
+    "stone",
+    "quern",
+    "millstone",
+    "grain",
+    "flour",
+    "mortar"
+   ],
+   "packs": [
+    "ancient",
+    "prehistoric",
+    "fantasy",
+    "survival"
+   ],
+   "file": "grinding_stone.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "grain_basket": {
+   "name": "Grain basket",
+   "group": "Ancient and Bronze Age",
+   "tags": [
+    "grain",
+    "basket",
+    "wheat",
+    "woven",
+    "food",
+    "harvest",
+    "storage"
+   ],
+   "packs": [
+    "ancient",
+    "fantasy",
+    "prehistoric",
+    "survival"
+   ],
+   "file": "grain_basket.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "incense_burner": {
+   "name": "Incense burner",
+   "group": "Ancient and Bronze Age",
+   "tags": [
+    "incense",
+    "burner",
+    "censer",
+    "smoke",
+    "temple",
+    "bronze",
+    "ritual"
+   ],
+   "packs": [
+    "ancient",
+    "fantasy",
+    "horror"
+   ],
+   "file": "incense_burner.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": {
+    "color": "#ffa050",
+    "radius": 1,
+    "flicker": true
+   },
+   "notes": "Shown at about 0% of real size so it fits its picture."
+  },
+  "offering_table": {
+   "name": "Offering table",
+   "group": "Ancient and Bronze Age",
+   "tags": [
+    "offering",
+    "table",
+    "altar",
+    "food",
+    "bread",
+    "fruit",
+    "bowls",
+    "temple"
+   ],
+   "packs": [
+    "ancient",
+    "fantasy"
+   ],
+   "file": "offering_table.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "mask_wall": {
+   "name": "Ceremonial mask",
+   "group": "Ancient and Bronze Age",
+   "tags": [
+    "mask",
+    "ceremonial",
+    "golden",
+    "face",
+    "ritual",
+    "wall",
+    "tribal",
+    "funerary"
+   ],
+   "packs": [
+    "ancient",
+    "fantasy",
+    "horror"
+   ],
+   "file": "mask_wall.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "cylinder_seals": {
+   "name": "Seals and stamps",
+   "group": "Ancient and Bronze Age",
+   "tags": [
+    "seals",
+    "cylinder",
+    "seal",
+    "stamps",
+    "clay",
+    "impressions",
+    "signet",
+    "ancient"
+   ],
+   "packs": [
+    "ancient",
+    "fantasy"
+   ],
+   "file": "cylinder_seals.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "balance_scale": {
+   "name": "Balance scale and weights",
+   "group": "Ancient and Bronze Age",
+   "tags": [
+    "scale",
+    "balance",
+    "weights",
+    "measuring",
+    "trade",
+    "merchant",
+    "bronze"
+   ],
+   "packs": [
+    "ancient",
+    "fantasy"
+   ],
+   "file": "balance_scale.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "fishing_net": {
+   "name": "Fishing net",
+   "group": "Ancient and Bronze Age",
+   "tags": [
+    "fishing",
+    "net",
+    "drying",
+    "poles",
+    "floats",
+    "harbour",
+    "fisherman",
+    "rope"
+   ],
+   "packs": [
+    "ancient",
+    "fantasy",
+    "survival"
+   ],
+   "file": "fishing_net.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": "Shown at about 0% of real size so it fits its picture."
+  },
+  "anchor": {
+   "name": "Anchor",
+   "group": "Ancient and Bronze Age",
+   "tags": [
+    "anchor",
+    "ship",
+    "iron",
+    "stone",
+    "harbour",
+    "boat",
+    "sea"
+   ],
+   "packs": [
+    "ancient",
+    "fantasy",
+    "survival",
+    "urban"
+   ],
+   "file": "anchor.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "ship_fittings": {
+   "name": "Oars and rope",
+   "group": "Ancient and Bronze Age",
+   "tags": [
+    "oars",
+    "rope",
+    "coil",
+    "ship",
+    "fittings",
+    "boat",
+    "harbour",
+    "dock",
+    "steering",
+    "oar"
+   ],
+   "packs": [
+    "ancient",
+    "fantasy",
+    "survival"
+   ],
+   "file": "ship_fittings.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "ancient_instruments": {
+   "name": "Lyre and drum",
+   "group": "Ancient and Bronze Age",
+   "tags": [
+    "lyre",
+    "harp",
+    "drum",
+    "musical",
+    "instruments",
+    "ancient",
+    "music"
+   ],
+   "packs": [
+    "ancient",
+    "fantasy"
+   ],
+   "file": "ancient_instruments.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "obelisk": {
+   "name": "Obelisk",
+   "group": "Ancient and Bronze Age",
+   "tags": [
+    "obelisk",
+    "stone",
+    "monument",
+    "pillar",
+    "carved",
+    "hieroglyphs",
+    "tall"
+   ],
+   "packs": [
+    "ancient",
+    "fantasy"
+   ],
+   "file": "obelisk.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "stele": {
+   "name": "Carved stele",
+   "group": "Ancient and Bronze Age",
+   "tags": [
+    "stele",
+    "stela",
+    "stone",
+    "slab",
+    "carved",
+    "inscription",
+    "relief",
+    "monument"
+   ],
+   "packs": [
+    "ancient",
+    "fantasy"
+   ],
+   "file": "stele.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "boundary_stone": {
+   "name": "Boundary stone",
+   "group": "Ancient and Bronze Age",
+   "tags": [
+    "boundary",
+    "stone",
+    "marker",
+    "milestone",
+    "border",
+    "carved",
+    "short"
+   ],
+   "packs": [
+    "ancient",
+    "fantasy",
+    "survival"
+   ],
+   "file": "boundary_stone.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  }
+ }
+}

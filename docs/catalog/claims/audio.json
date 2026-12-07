@@ -1,0 +1,1150 @@
+[
+  {
+    "name": "Pistol",
+    "cat": "Audio and music",
+    "sub": "Weapons",
+    "covers": ["sound:pistol", "sound:heavy-pistol", "sound:suppressed"],
+    "notes": "The game's own pistol shot is kept as it was; heavy and suppressed pistols are new presets."
+  },
+  {
+    "name": "Heavy pistol",
+    "cat": "Audio and music",
+    "sub": "Weapons",
+    "covers": ["sound:heavy-pistol"]
+  },
+  {
+    "name": "Revolver",
+    "cat": "Audio and music",
+    "sub": "Weapons",
+    "covers": ["sound:revolver", "sound:magnum", "sound:reload-revolver"]
+  },
+  {
+    "name": "Shotgun",
+    "cat": "Audio and music",
+    "sub": "Weapons",
+    "covers": ["sound:shotgun", "sound:double", "sound:auto-shotgun", "sound:sawed-off", "sound:pump", "sound:reload-shotgun"]
+  },
+  {
+    "name": "Rifle",
+    "cat": "Audio and music",
+    "sub": "Weapons",
+    "covers": ["sound:rifle", "sound:carbine", "sound:battle-rifle", "sound:bolt-rifle", "sound:lever-rifle", "sound:musket"]
+  },
+  {
+    "name": "SMG",
+    "cat": "Audio and music",
+    "sub": "Weapons",
+    "covers": ["sound:smg", "sound:machine-pistol"]
+  },
+  {
+    "name": "Sniper",
+    "cat": "Audio and music",
+    "sub": "Weapons",
+    "covers": ["sound:sniper", "sound:anti-materiel", "sound:bolt-rifle"]
+  },
+  {
+    "name": "Machine gun",
+    "cat": "Audio and music",
+    "sub": "Weapons",
+    "covers": ["sound:lmg", "sound:hmg", "sound:belt-feed"]
+  },
+  {
+    "name": "Minigun",
+    "cat": "Audio and music",
+    "sub": "Weapons",
+    "covers": ["sound:minigun", "sound:spin"]
+  },
+  {
+    "name": "Rocket launch",
+    "cat": "Audio and music",
+    "sub": "Weapons",
+    "covers": ["sound:rocket", "sound:missile", "sound:reload-rocket"]
+  },
+  {
+    "name": "Grenade launch",
+    "cat": "Audio and music",
+    "sub": "Weapons",
+    "covers": ["sound:grenade", "sound:mortar", "sound:flak"]
+  },
+  {
+    "name": "Energy firing",
+    "cat": "Audio and music",
+    "sub": "Weapons",
+    "covers": ["sound:pulse", "sound:particle", "sound:tesla", "sound:sonic", "sound:gravity", "sound:freeze", "sound:energy-bow"]
+  },
+  {
+    "name": "Plasma firing",
+    "cat": "Audio and music",
+    "sub": "Weapons",
+    "covers": ["sound:plasma"]
+  },
+  {
+    "name": "Laser firing",
+    "cat": "Audio and music",
+    "sub": "Weapons",
+    "covers": ["sound:laser"]
+  },
+  {
+    "name": "Railgun firing",
+    "cat": "Audio and music",
+    "sub": "Weapons",
+    "covers": ["sound:railgun"]
+  },
+  {
+    "name": "Melee swing",
+    "cat": "Audio and music",
+    "sub": "Weapons",
+    "covers": [
+      "sound:swing-knife",
+      "sound:swing-sword",
+      "sound:swing-heavy",
+      "sound:swing-polearm",
+      "sound:sword",
+      "sound:blunt",
+      "sound:heavy-blunt",
+      "sound:knife",
+      "sound:axe",
+      "sound:spear",
+      "sound:fist",
+      "sound:claw"
+    ]
+  },
+  {
+    "name": "Knife impact",
+    "cat": "Audio and music",
+    "sub": "Weapons",
+    "covers": ["sound:knife-stab", "sound:blade-hit-flesh", "sound:blade-hit-wood", "sound:blade-hit-metal"]
+  },
+  {
+    "name": "Sword impact",
+    "cat": "Audio and music",
+    "sub": "Weapons",
+    "covers": ["sound:blade-hit-flesh", "sound:blade-hit-metal", "sound:blade-hit-wood", "sound:sword-block", "sound:blade-clash"]
+  },
+  {
+    "name": "Chainsaw",
+    "cat": "Audio and music",
+    "sub": "Weapons",
+    "covers": [
+      "sound:chainsaw",
+      "sound:chainsaw-start",
+      "sound:chainsaw-idle",
+      "sound:chainsaw-run",
+      "sound:chainsaw-rev",
+      "sound:chainsaw-cut-metal",
+      "sound:chainsaw-cut-flesh",
+      "sound:chainsaw-stop",
+      "sound:electric-saw"
+    ],
+    "notes": "Idle, running and cutting are endless loops (startLoop)."
+  },
+  {
+    "name": "Reload",
+    "cat": "Audio and music",
+    "sub": "Weapons",
+    "covers": [
+      "sound:reload",
+      "sound:reload-pistol",
+      "sound:reload-rifle",
+      "sound:reload-smg",
+      "sound:reload-shotgun",
+      "sound:reload-revolver",
+      "sound:reload-bolt",
+      "sound:reload-lmg",
+      "sound:reload-energy",
+      "sound:reload-rocket"
+    ]
+  },
+  {
+    "name": "Magazine insertion",
+    "cat": "Audio and music",
+    "sub": "Weapons",
+    "covers": ["sound:mag-in", "sound:mag-out", "sound:cell-in"]
+  },
+  {
+    "name": "Shell ejection",
+    "cat": "Audio and music",
+    "sub": "Weapons",
+    "covers": ["sound:shell-eject", "sound:shotgun-shell-drop"]
+  },
+  {
+    "name": "Empty magazine",
+    "cat": "Audio and music",
+    "sub": "Weapons",
+    "covers": ["sound:empty", "sound:mag-drop", "sound:dry-fire-heavy", "sound:dry-fire-energy"]
+  },
+  {
+    "name": "Weapon switch",
+    "cat": "Audio and music",
+    "sub": "Weapons",
+    "covers": ["sound:switch", "sound:draw", "sound:holster", "sound:unsheathe"]
+  },
+  {
+    "name": "Pickup",
+    "cat": "Audio and music",
+    "sub": "Weapons",
+    "covers": ["sound:pickup", "sound:item-pickup"]
+  },
+  {
+    "name": "Handling",
+    "cat": "Audio and music",
+    "sub": "Weapons",
+    "covers": [
+      "sound:inspect",
+      "sound:inspect-shing",
+      "sound:slide-back",
+      "sound:slide-release",
+      "sound:bolt-open",
+      "sound:bolt-close",
+      "sound:cylinder-open",
+      "sound:cylinder-spin",
+      "sound:cylinder-close",
+      "sound:overheat",
+      "sound:charge-up"
+    ]
+  },
+  {
+    "name": "Cocking",
+    "cat": "Audio and music",
+    "sub": "Weapons",
+    "covers": ["sound:cock", "sound:slide-back", "sound:pump", "sound:bolt-open", "sound:bolt-close"]
+  },
+  {
+    "name": "Bow draw",
+    "cat": "Audio and music",
+    "sub": "Weapons",
+    "covers": ["sound:bow_draw", "sound:arrow-nock"]
+  },
+  {
+    "name": "Bow release",
+    "cat": "Audio and music",
+    "sub": "Weapons",
+    "covers": ["sound:shortbow", "sound:longbow", "sound:recurve", "sound:compound", "sound:huntbow", "sound:fantasybow", "sound:crudebow"]
+  },
+  {
+    "name": "Arrow flight",
+    "cat": "Audio and music",
+    "sub": "Weapons",
+    "covers": ["sound:arrow-flight"]
+  },
+  {
+    "name": "Arrow impact",
+    "cat": "Audio and music",
+    "sub": "Weapons",
+    "covers": ["sound:arrow_hit", "sound:arrow-hit-wood", "sound:arrow-hit-flesh", "sound:arrow-hit-stone", "sound:arrow-hit-metal"]
+  },
+  {
+    "name": "Crossbow reload",
+    "cat": "Audio and music",
+    "sub": "Weapons",
+    "covers": ["sound:crossbow_reload", "sound:crossbow-cock", "sound:bolt-load"]
+  },
+  {
+    "name": "Bolt load",
+    "cat": "Audio and music",
+    "sub": "Weapons",
+    "covers": ["sound:bolt-load"]
+  },
+  {
+    "name": "Crossbow fire",
+    "cat": "Audio and music",
+    "sub": "Weapons",
+    "covers": [
+      "sound:crossbow",
+      "sound:heavyxbow",
+      "sound:repeater",
+      "sound:handxbow",
+      "sound:medievalxbow",
+      "sound:huntxbow",
+      "sound:fantasyxbow",
+      "sound:crudexbow"
+    ]
+  },
+  {
+    "name": "Bolt impact",
+    "cat": "Audio and music",
+    "sub": "Weapons",
+    "covers": ["sound:arrow_hit", "sound:arrow-hit-wood", "sound:arrow-hit-flesh", "sound:arrow-hit-stone", "sound:arrow-hit-metal"]
+  },
+  {
+    "name": "Scope/aim sounds",
+    "cat": "Audio and music",
+    "sub": "Weapons",
+    "covers": ["sound:scope-in", "sound:scope-out"]
+  },
+  {
+    "name": "Footsteps on concrete",
+    "cat": "Audio and music",
+    "sub": "Player",
+    "covers": ["sound:step-concrete"]
+  },
+  {
+    "name": "Footsteps on metal",
+    "cat": "Audio and music",
+    "sub": "Player",
+    "covers": ["sound:step-metal", "sound:step-grate"]
+  },
+  {
+    "name": "Footsteps on wood",
+    "cat": "Audio and music",
+    "sub": "Player",
+    "covers": ["sound:step-wood"]
+  },
+  {
+    "name": "Footsteps on stone",
+    "cat": "Audio and music",
+    "sub": "Player",
+    "covers": ["sound:step-stone", "sound:step-ancient"]
+  },
+  {
+    "name": "Footsteps on gravel",
+    "cat": "Audio and music",
+    "sub": "Player",
+    "covers": ["sound:step-gravel"]
+  },
+  {
+    "name": "Footsteps on dirt",
+    "cat": "Audio and music",
+    "sub": "Player",
+    "covers": ["sound:step-dirt", "sound:step-mud"]
+  },
+  {
+    "name": "Footsteps on snow",
+    "cat": "Audio and music",
+    "sub": "Player",
+    "covers": ["sound:step-snow", "sound:step-ice"]
+  },
+  {
+    "name": "Footsteps on water",
+    "cat": "Audio and music",
+    "sub": "Player",
+    "covers": ["sound:step-water", "sound:wade"]
+  },
+  {
+    "name": "Breathing",
+    "cat": "Audio and music",
+    "sub": "Player",
+    "covers": ["sound:breath-heavy", "sound:breath-scared", "sound:gasp"]
+  },
+  {
+    "name": "Exertion",
+    "cat": "Audio and music",
+    "sub": "Player",
+    "covers": ["sound:exertion"]
+  },
+  {
+    "name": "Pain",
+    "cat": "Audio and music",
+    "sub": "Player",
+    "covers": ["sound:hurt", "sound:human"],
+    "notes": "\"human\" is the creature voice (pain kind) for people."
+  },
+  {
+    "name": "Death",
+    "cat": "Audio and music",
+    "sub": "Player",
+    "covers": ["sound:death", "sound:human"]
+  },
+  {
+    "name": "Jump",
+    "cat": "Audio and music",
+    "sub": "Player",
+    "covers": ["sound:jump"]
+  },
+  {
+    "name": "Landing",
+    "cat": "Audio and music",
+    "sub": "Player",
+    "covers": ["sound:land"]
+  },
+  {
+    "name": "Swimming",
+    "cat": "Audio and music",
+    "sub": "Player",
+    "covers": ["sound:swim", "sound:water_in", "sound:water_out", "sound:bubbles"]
+  },
+  {
+    "name": "Flashlight toggle",
+    "cat": "Audio and music",
+    "sub": "Player",
+    "covers": ["sound:flashlight"]
+  },
+  {
+    "name": "Flashlight malfunction",
+    "cat": "Audio and music",
+    "sub": "Player",
+    "covers": ["sound:flashlight-flicker"]
+  },
+  {
+    "name": "Item pickup",
+    "cat": "Audio and music",
+    "sub": "Player",
+    "covers": ["sound:item-pickup", "sound:collectible", "sound:pickup-rock", "sound:pickup-javelin"]
+  },
+  {
+    "name": "Health pickup",
+    "cat": "Audio and music",
+    "sub": "Player",
+    "covers": ["sound:health", "sound:medic"]
+  },
+  {
+    "name": "Armor pickup",
+    "cat": "Audio and music",
+    "sub": "Player",
+    "covers": ["sound:armor"]
+  },
+  {
+    "name": "Ammunition pickup",
+    "cat": "Audio and music",
+    "sub": "Player",
+    "covers": ["sound:ammo"]
+  },
+  {
+    "name": "Key pickup",
+    "cat": "Audio and music",
+    "sub": "Player",
+    "covers": ["sound:key", "sound:keycard"]
+  },
+  {
+    "name": "Door interaction",
+    "cat": "Audio and music",
+    "sub": "Player",
+    "covers": ["sound:locked", "sound:door-open", "sound:door-close", "sound:door-unlock", "sound:door-lock", "sound:keycard", "sound:keycard-denied"]
+  },
+  {
+    "name": "Weapon switching",
+    "cat": "Audio and music",
+    "sub": "Player",
+    "covers": ["sound:switch", "sound:draw", "sound:holster"]
+  },
+  {
+    "name": "Zombie idle",
+    "cat": "Audio and music",
+    "sub": "Enemies and wildlife",
+    "covers": ["sound:zombie_idle", "sound:zombie"]
+  },
+  {
+    "name": "Zombie groan",
+    "cat": "Audio and music",
+    "sub": "Enemies and wildlife",
+    "covers": ["sound:zombie"],
+    "notes": "The zombie voice: idle moans and death groans."
+  },
+  {
+    "name": "Zombie growl",
+    "cat": "Audio and music",
+    "sub": "Enemies and wildlife",
+    "covers": ["sound:zombie_sight", "sound:zombie"]
+  },
+  {
+    "name": "Zombie attack",
+    "cat": "Audio and music",
+    "sub": "Enemies and wildlife",
+    "covers": ["sound:zombie_attack", "sound:zombie"]
+  },
+  {
+    "name": "Zombie death",
+    "cat": "Audio and music",
+    "sub": "Enemies and wildlife",
+    "covers": ["sound:zombie_death", "sound:zombie"]
+  },
+  {
+    "name": "Demon growl",
+    "cat": "Audio and music",
+    "sub": "Enemies and wildlife",
+    "covers": ["sound:demon_idle", "sound:demon", "sound:hellhound"]
+  },
+  {
+    "name": "Demon scream",
+    "cat": "Audio and music",
+    "sub": "Enemies and wildlife",
+    "covers": ["sound:demon_sight", "sound:demon", "sound:imp"]
+  },
+  {
+    "name": "Demon attack",
+    "cat": "Audio and music",
+    "sub": "Enemies and wildlife",
+    "covers": ["sound:demon_attack", "sound:demon"]
+  },
+  {
+    "name": "Spider movement",
+    "cat": "Audio and music",
+    "sub": "Enemies and wildlife",
+    "covers": ["sound:spider", "sound:skitter_idle"],
+    "notes": "The spider voice's step is a skitter of legs."
+  },
+  {
+    "name": "Spider attack",
+    "cat": "Audio and music",
+    "sub": "Enemies and wildlife",
+    "covers": ["sound:spider", "sound:skitter_attack"]
+  },
+  {
+    "name": "Alien vocalization",
+    "cat": "Audio and music",
+    "sub": "Enemies and wildlife",
+    "covers": ["sound:alien_sight", "sound:alien_idle", "sound:alien", "sound:xeno"]
+  },
+  {
+    "name": "Alien movement",
+    "cat": "Audio and music",
+    "sub": "Enemies and wildlife",
+    "covers": ["sound:xeno", "sound:alien"],
+    "notes": "Steps of the alien and xeno voices (claws)."
+  },
+  {
+    "name": "Alien attack",
+    "cat": "Audio and music",
+    "sub": "Enemies and wildlife",
+    "covers": ["sound:alien_attack", "sound:alien", "sound:xeno"]
+  },
+  {
+    "name": "Mutant breathing",
+    "cat": "Audio and music",
+    "sub": "Enemies and wildlife",
+    "covers": ["sound:mutant"],
+    "notes": "The mutant voice's idle: ragged, rasping breaths."
+  },
+  {
+    "name": "Mutant scream",
+    "cat": "Audio and music",
+    "sub": "Enemies and wildlife",
+    "covers": ["sound:mutant", "sound:screamer"]
+  },
+  {
+    "name": "Robot movement",
+    "cat": "Audio and music",
+    "sub": "Enemies and wildlife",
+    "covers": ["sound:robot", "sound:mech"],
+    "notes": "Servo whirs and clanking steps."
+  },
+  {
+    "name": "Robot attack",
+    "cat": "Audio and music",
+    "sub": "Enemies and wildlife",
+    "covers": ["sound:robot", "sound:turret", "sound:mech"]
+  },
+  {
+    "name": "Robot shutdown",
+    "cat": "Audio and music",
+    "sub": "Enemies and wildlife",
+    "covers": ["sound:robot", "sound:android", "sound:drone"],
+    "notes": "Their death: glitches and a power-down."
+  },
+  {
+    "name": "Boss introduction",
+    "cat": "Audio and music",
+    "sub": "Enemies and wildlife",
+    "covers": ["sound:boss_sight", "sound:demon-lord", "stinger:boss"]
+  },
+  {
+    "name": "Boss attacks",
+    "cat": "Audio and music",
+    "sub": "Enemies and wildlife",
+    "covers": ["sound:boss_attack", "sound:demon-lord"]
+  },
+  {
+    "name": "Boss damage",
+    "cat": "Audio and music",
+    "sub": "Enemies and wildlife",
+    "covers": ["sound:boss_pain", "sound:demon-lord"]
+  },
+  {
+    "name": "Boss death",
+    "cat": "Audio and music",
+    "sub": "Enemies and wildlife",
+    "covers": ["sound:boss_death", "sound:demon-lord"]
+  },
+  {
+    "name": "Human dialogue",
+    "cat": "Audio and music",
+    "sub": "Enemies and wildlife",
+    "blocked": "Spoken words cannot be made well in code, and recorded or AI voices are not allowed. What exists: wordless voices (sound:human, sound:soldier), garbled radio and PA speech (sound:transmission, sound:announcement), a crowd murmur (sound:crowd), and the dialogue feature (text, or the device's own voice)."
+  },
+  {
+    "name": "Enemy alert",
+    "cat": "Audio and music",
+    "sub": "Enemies and wildlife",
+    "covers": ["sound:*_sight"],
+    "notes": "Every creature voice also has an alert call (playVoice … \"alert\")."
+  },
+  {
+    "name": "Enemy footsteps",
+    "cat": "Audio and music",
+    "sub": "Enemies and wildlife",
+    "covers": ["sound:soldier", "sound:zombie", "sound:demon", "sound:insect", "sound:gunner", "sound:hellhound", "sound:mech"],
+    "notes": "Every creature voice has a step kind: boots, paws, hooves, claws, skitters, heavy and giant steps, slithers, wingbeats and servos."
+  },
+  {
+    "name": "Enemy detection",
+    "cat": "Audio and music",
+    "sub": "Enemies and wildlife",
+    "covers": ["sound:*_sight"]
+  },
+  {
+    "name": "Enemy searching",
+    "cat": "Audio and music",
+    "sub": "Enemies and wildlife",
+    "covers": ["sound:*_idle"],
+    "notes": "Every creature voice also has idle sounds."
+  },
+  {
+    "name": "Enemy pain",
+    "cat": "Audio and music",
+    "sub": "Enemies and wildlife",
+    "covers": ["sound:*_pain"]
+  },
+  {
+    "name": "Enemy spawn",
+    "cat": "Audio and music",
+    "sub": "Enemies and wildlife",
+    "covers": ["sound:teleport"]
+  },
+  {
+    "name": "Enemy death",
+    "cat": "Audio and music",
+    "sub": "Enemies and wildlife",
+    "covers": ["sound:*_death"]
+  },
+  {
+    "name": "Roar",
+    "cat": "Audio and music",
+    "sub": "Animal calls",
+    "covers": ["sound:big-cat", "sound:tiger", "sound:bear", "sound:dragon"]
+  },
+  {
+    "name": "Growl",
+    "cat": "Audio and music",
+    "sub": "Animal calls",
+    "covers": ["sound:wolf", "sound:bear", "sound:big-cat", "sound:dog", "sound:hellhound"]
+  },
+  {
+    "name": "Bark",
+    "cat": "Audio and music",
+    "sub": "Animal calls",
+    "covers": ["sound:dog", "sound:fox", "sound:seal", "sound:deer"]
+  },
+  {
+    "name": "Howl",
+    "cat": "Audio and music",
+    "sub": "Animal calls",
+    "covers": ["sound:wolf", "sound:werewolf"]
+  },
+  {
+    "name": "Chirp",
+    "cat": "Audio and music",
+    "sub": "Animal calls",
+    "covers": ["sound:songbird", "sound:rodent", "sound:bat", "sound:raptor", "sound:cricket"]
+  },
+  {
+    "name": "Screech",
+    "cat": "Audio and music",
+    "sub": "Animal calls",
+    "covers": ["sound:bird-of-prey", "sound:monkey", "sound:parrot", "sound:owl", "sound:bat", "sound:harpy"]
+  },
+  {
+    "name": "Hiss",
+    "cat": "Audio and music",
+    "sub": "Animal calls",
+    "covers": ["sound:snake", "sound:rattlesnake", "sound:cat", "sound:crocodile", "sound:goose"]
+  },
+  {
+    "name": "Croak",
+    "cat": "Audio and music",
+    "sub": "Animal calls",
+    "covers": ["sound:frog", "sound:pterosaur"]
+  },
+  {
+    "name": "Bird calls",
+    "cat": "Audio and music",
+    "sub": "Animal calls",
+    "covers": [
+      "sound:songbird",
+      "sound:crow",
+      "sound:owl",
+      "sound:bird-of-prey",
+      "sound:parrot",
+      "sound:chicken",
+      "sound:duck",
+      "sound:goose",
+      "sound:gull",
+      "sound:dove",
+      "sound:big-bird"
+    ]
+  },
+  {
+    "name": "Insect ambience",
+    "cat": "Audio and music",
+    "sub": "Animal calls",
+    "covers": ["sound:insects", "sound:cricket", "sound:wasp", "sound:swarm"]
+  },
+  {
+    "name": "Hoofbeats",
+    "cat": "Audio and music",
+    "sub": "Animal calls",
+    "covers": ["sound:horse", "sound:cattle", "sound:deer", "sound:goat", "sound:donkey"],
+    "notes": "The step kind of these voices (a two-part clop)."
+  },
+  {
+    "name": "Wingbeats",
+    "cat": "Audio and music",
+    "sub": "Animal calls",
+    "covers": ["sound:bird-of-prey", "sound:bat", "sound:pterosaur", "sound:birds-flutter"]
+  },
+  {
+    "name": "Animal swimming",
+    "cat": "Audio and music",
+    "sub": "Animal calls",
+    "covers": ["sound:fish", "sound:seal", "sound:dolphin"],
+    "notes": "Their step kind: splashes, tail strokes."
+  },
+  {
+    "name": "Underwater calls",
+    "cat": "Audio and music",
+    "sub": "Animal calls",
+    "covers": ["sound:whale", "sound:dolphin", "sound:marine-reptile"]
+  },
+  {
+    "name": "Bellowing",
+    "cat": "Audio and music",
+    "sub": "Dinosaur calls",
+    "covers": ["sound:sauropod", "sound:ceratopsian", "sound:theropod"]
+  },
+  {
+    "name": "Chirping",
+    "cat": "Audio and music",
+    "sub": "Dinosaur calls",
+    "covers": ["sound:raptor"]
+  },
+  {
+    "name": "Hissing",
+    "cat": "Audio and music",
+    "sub": "Dinosaur calls",
+    "covers": ["sound:raptor", "sound:theropod", "sound:crocodile"]
+  },
+  {
+    "name": "Footsteps",
+    "cat": "Audio and music",
+    "sub": "Dinosaur calls",
+    "covers": ["sound:theropod", "sound:sauropod", "sound:raptor", "sound:ceratopsian"],
+    "notes": "Their step kind: giant, heavy and clawed steps."
+  },
+  {
+    "name": "Herd calls",
+    "cat": "Audio and music",
+    "sub": "Dinosaur calls",
+    "covers": ["sound:hadrosaur", "sound:sauropod"]
+  },
+  {
+    "name": "Nesting calls",
+    "cat": "Audio and music",
+    "sub": "Dinosaur calls",
+    "covers": ["sound:raptor", "sound:hadrosaur"],
+    "notes": "Use a high pitch (1.6 to 2) for chicks."
+  },
+  {
+    "name": "Attack calls",
+    "cat": "Audio and music",
+    "sub": "Dinosaur calls",
+    "covers": ["sound:theropod", "sound:raptor"]
+  },
+  {
+    "name": "Door opening and closing",
+    "cat": "Audio and music",
+    "sub": "Environment",
+    "covers": ["sound:door-open", "sound:door-close", "sound:door-slam", "sound:door-creak", "sound:door-slide-open", "sound:door-slide-close"]
+  },
+  {
+    "name": "Metal door movement",
+    "cat": "Audio and music",
+    "sub": "Environment",
+    "covers": ["sound:door-metal-open", "sound:door-metal-close", "sound:gate-open", "sound:gate-close"]
+  },
+  {
+    "name": "Elevator",
+    "cat": "Audio and music",
+    "sub": "Environment",
+    "covers": ["sound:lift", "sound:elevator-start", "sound:elevator-stop", "sound:elevator-ding", "sound:elevator"]
+  },
+  {
+    "name": "Stairwell ambience",
+    "cat": "Audio and music",
+    "sub": "Environment",
+    "covers": ["sound:stairwell"]
+  },
+  {
+    "name": "Wind",
+    "cat": "Audio and music",
+    "sub": "Environment",
+    "covers": ["sound:wind", "sound:wind-howl", "sound:desert-wind", "sound:wind-gust"]
+  },
+  {
+    "name": "Rain",
+    "cat": "Audio and music",
+    "sub": "Environment",
+    "covers": ["sound:rain", "sound:rain-heavy"]
+  },
+  {
+    "name": "Thunder",
+    "cat": "Audio and music",
+    "sub": "Environment",
+    "covers": ["sound:thunder", "sound:thunder-distant"]
+  },
+  {
+    "name": "Dripping water",
+    "cat": "Audio and music",
+    "sub": "Environment",
+    "covers": ["sound:drip", "sound:drips"]
+  },
+  {
+    "name": "Machinery hum",
+    "cat": "Audio and music",
+    "sub": "Environment",
+    "covers": ["sound:machinery-hum"]
+  },
+  {
+    "name": "Ventilation",
+    "cat": "Audio and music",
+    "sub": "Environment",
+    "covers": ["sound:ventilation"]
+  },
+  {
+    "name": "Electrical buzz",
+    "cat": "Audio and music",
+    "sub": "Environment",
+    "covers": ["sound:electrical-hum", "sound:fuse-spark"]
+  },
+  {
+    "name": "Generator",
+    "cat": "Audio and music",
+    "sub": "Environment",
+    "covers": ["sound:generator", "sound:generator-start", "sound:generator-stop"]
+  },
+  {
+    "name": "Industrial machinery",
+    "cat": "Audio and music",
+    "sub": "Environment",
+    "covers": ["sound:factory", "sound:machine-start", "sound:machine-stop"]
+  },
+  {
+    "name": "Computer beeps",
+    "cat": "Audio and music",
+    "sub": "Environment",
+    "covers": ["sound:terminal-beep", "sound:terminal-accept", "sound:terminal-error", "sound:terminal-boot", "sound:computer-chatter", "sound:computer-room"]
+  },
+  {
+    "name": "Radio static",
+    "cat": "Audio and music",
+    "sub": "Environment",
+    "covers": ["sound:radio-static", "sound:static-burst", "sound:radio-interference"]
+  },
+  {
+    "name": "Alarms",
+    "cat": "Audio and music",
+    "sub": "Environment",
+    "covers": ["sound:alarm", "sound:klaxon", "sound:siren", "sound:alarm-distant"]
+  },
+  {
+    "name": "Security announcements",
+    "cat": "Audio and music",
+    "sub": "Environment",
+    "covers": ["sound:announcement", "sound:pa-chime"],
+    "notes": "Wordless: a chime and a garbled voice."
+  },
+  {
+    "name": "Distant explosions",
+    "cat": "Audio and music",
+    "sub": "Environment",
+    "covers": ["sound:explosion-distant", "sound:impact-distant"]
+  },
+  {
+    "name": "Distant gunfire",
+    "cat": "Audio and music",
+    "sub": "Environment",
+    "covers": ["sound:gunfire-distant"]
+  },
+  {
+    "name": "Creaking structures",
+    "cat": "Audio and music",
+    "sub": "Environment",
+    "covers": ["sound:creaking", "sound:metal-groan", "sound:creak-floor"]
+  },
+  {
+    "name": "Building settling",
+    "cat": "Audio and music",
+    "sub": "Environment",
+    "covers": ["sound:building-settle"]
+  },
+  {
+    "name": "Rattling pipes",
+    "cat": "Audio and music",
+    "sub": "Environment",
+    "covers": ["sound:pipe-rattle", "sound:pipe-knock", "sound:pipes"]
+  },
+  {
+    "name": "Breaking glass",
+    "cat": "Audio and music",
+    "sub": "Environment",
+    "covers": ["sound:glass-break"]
+  },
+  {
+    "name": "Metal impacts",
+    "cat": "Audio and music",
+    "sub": "Environment",
+    "covers": ["sound:metal-impact", "sound:hit-metal"]
+  },
+  {
+    "name": "Environmental destruction",
+    "cat": "Audio and music",
+    "sub": "Environment",
+    "covers": ["sound:collapse", "sound:rockfall", "sound:wood-break"]
+  },
+  {
+    "name": "Underground ambience",
+    "cat": "Audio and music",
+    "sub": "Environment",
+    "covers": ["sound:underground"]
+  },
+  {
+    "name": "Cave ambience",
+    "cat": "Audio and music",
+    "sub": "Environment",
+    "covers": ["sound:cave"]
+  },
+  {
+    "name": "Sewer ambience",
+    "cat": "Audio and music",
+    "sub": "Environment",
+    "covers": ["sound:sewer"]
+  },
+  {
+    "name": "Forest ambience",
+    "cat": "Audio and music",
+    "sub": "Environment",
+    "covers": ["sound:forest", "sound:forest-night"]
+  },
+  {
+    "name": "City ambience",
+    "cat": "Audio and music",
+    "sub": "Environment",
+    "covers": ["sound:city"]
+  },
+  {
+    "name": "Vehicle ambience",
+    "cat": "Audio and music",
+    "sub": "Environment",
+    "covers": ["sound:vehicle"]
+  },
+  {
+    "name": "Spacecraft ambience",
+    "cat": "Audio and music",
+    "sub": "Environment",
+    "covers": ["sound:spacecraft"]
+  },
+  {
+    "name": "Classic boomer-shooter combat",
+    "cat": "Audio and music",
+    "sub": "Music and ambience",
+    "covers": ["music:blast-radius", "music:last-stand"]
+  },
+  {
+    "name": "Heavy metal combat",
+    "cat": "Audio and music",
+    "sub": "Music and ambience",
+    "covers": ["music:boss-fight", "music:arena-of-ash", "music:steel-rain"]
+  },
+  {
+    "name": "Dark ambient horror",
+    "cat": "Audio and music",
+    "sub": "Music and ambience",
+    "covers": ["music:hospital-ward", "music:the-basement", "sound:horror-drone"]
+  },
+  {
+    "name": "Industrial horror",
+    "cat": "Audio and music",
+    "sub": "Music and ambience",
+    "covers": ["music:blood-forge", "music:demon-base", "music:assembly-line"]
+  },
+  {
+    "name": "Sci-fi tension",
+    "cat": "Audio and music",
+    "sub": "Music and ambience",
+    "covers": ["music:lost-signal", "music:scifi-station", "music:reactor-breach"]
+  },
+  {
+    "name": "Military action",
+    "cat": "Audio and music",
+    "sub": "Music and ambience",
+    "covers": ["music:march-of-iron", "music:beachhead", "music:military-bunker"]
+  },
+  {
+    "name": "Suspense",
+    "cat": "Audio and music",
+    "sub": "Music and ambience",
+    "covers": ["music:the-hunt", "music:tech-base"]
+  },
+  {
+    "name": "Boss battle",
+    "cat": "Audio and music",
+    "sub": "Music and ambience",
+    "covers": ["music:boss-fight", "stinger:boss"]
+  },
+  {
+    "name": "Exploration",
+    "cat": "Audio and music",
+    "sub": "Music and ambience",
+    "covers": ["music:fantasy-keep", "music:scifi-station", "music:wild-country"]
+  },
+  {
+    "name": "Fantasy dungeon",
+    "cat": "Audio and music",
+    "sub": "Music and ambience",
+    "covers": ["music:the-crypt", "music:fantasy-keep"]
+  },
+  {
+    "name": "Medieval battle",
+    "cat": "Audio and music",
+    "sub": "Music and ambience",
+    "covers": ["music:dragon-pass"]
+  },
+  {
+    "name": "Cyberpunk electronic",
+    "cat": "Audio and music",
+    "sub": "Music and ambience",
+    "covers": ["music:neon-corridor"]
+  },
+  {
+    "name": "Post-apocalyptic ambient",
+    "cat": "Audio and music",
+    "sub": "Music and ambience",
+    "covers": ["music:last-light", "music:frozen-outpost"]
+  },
+  {
+    "name": "Alien environment",
+    "cat": "Audio and music",
+    "sub": "Music and ambience",
+    "covers": ["music:lost-signal", "sound:alien"]
+  },
+  {
+    "name": "Underground cavern",
+    "cat": "Audio and music",
+    "sub": "Music and ambience",
+    "covers": ["music:sewer-crawl", "sound:cave"]
+  },
+  {
+    "name": "Haunted mansion",
+    "cat": "Audio and music",
+    "sub": "Music and ambience",
+    "covers": ["music:the-basement", "sound:haunted"]
+  },
+  {
+    "name": "Abandoned hospital",
+    "cat": "Audio and music",
+    "sub": "Music and ambience",
+    "covers": ["music:hospital-ward", "sound:hospital"]
+  },
+  {
+    "name": "Rainstorm",
+    "cat": "Audio and music",
+    "sub": "Music and ambience",
+    "covers": ["sound:rainstorm"]
+  },
+  {
+    "name": "Radio transmission",
+    "cat": "Audio and music",
+    "sub": "Music and ambience",
+    "covers": ["sound:transmission", "sound:radio-static"]
+  },
+  {
+    "name": "Distant voices",
+    "cat": "Audio and music",
+    "sub": "Music and ambience",
+    "covers": ["sound:crowd", "sound:whispers"]
+  },
+  {
+    "name": "Unsettling drones",
+    "cat": "Audio and music",
+    "sub": "Music and ambience",
+    "covers": ["sound:horror-drone", "sound:drone-swell"]
+  },
+  {
+    "name": "Musical stingers",
+    "cat": "Audio and music",
+    "sub": "Music and ambience",
+    "covers": ["stinger:victory", "stinger:death", "stinger:secret", "stinger:item", "stinger:boss", "stinger:level-start", "stinger:danger", "sound:stinger"]
+  },
+  {
+    "name": "Victory",
+    "cat": "Audio and music",
+    "sub": "Music and ambience",
+    "covers": ["music:victory-parade", "music:starfall", "stinger:victory"]
+  },
+  {
+    "name": "Defeat",
+    "cat": "Audio and music",
+    "sub": "Music and ambience",
+    "covers": ["stinger:death", "music:fallen-comrades", "music:last-light"],
+    "notes": "A dedicated \"Defeat\" tune is written but not added: the music library test caps the library at 40 tracks."
+  },
+  {
+    "name": "Ending",
+    "cat": "Audio and music",
+    "sub": "Music and ambience",
+    "covers": ["music:end-credits"]
+  },
+  {
+    "name": "Retro electronic",
+    "cat": "Audio and music",
+    "sub": "Music and ambience",
+    "covers": ["music:tech-base", "music:blast-radius", "music:sewer-crawl"]
+  },
+  {
+    "name": "Western",
+    "cat": "Audio and music",
+    "sub": "Music and ambience",
+    "blocked": "No western tune: the brief let the audio agent add tunes only for wildlife, ancient places, prehistoric adventure, victory, defeat and suspense, and the music library test caps the library at 40 tracks (it is at 40 now). Needs the cap raised and a go-ahead."
+  },
+  {
+    "name": "Mystery",
+    "cat": "Audio and music",
+    "sub": "Music and ambience",
+    "covers": ["music:dark-menu", "music:scifi-station"]
+  },
+  {
+    "name": "Survival horror",
+    "cat": "Audio and music",
+    "sub": "Music and ambience",
+    "covers": ["music:something-follows", "music:the-hunt", "music:frozen-outpost"]
+  },
+  {
+    "name": "Space exploration",
+    "cat": "Audio and music",
+    "sub": "Music and ambience",
+    "covers": ["music:scifi-station", "music:lost-signal", "music:hydroponics-bay", "sound:spacecraft"]
+  },
+  {
+    "name": "Prehistoric wilderness",
+    "cat": "Audio and music",
+    "sub": "Music and ambience",
+    "covers": ["music:first-hunters", "sound:prehistoric"]
+  },
+  {
+    "name": "Ancient temple",
+    "cat": "Audio and music",
+    "sub": "Music and ambience",
+    "covers": ["sound:temple", "music:ruins-in-rain"],
+    "notes": "The temple ambience, with \"Ruins in the Rain\". An \"Ancient Temple\" tune is written but not added: the music library test caps the library at 40 tracks."
+  },
+  {
+    "name": "Jungle",
+    "cat": "Audio and music",
+    "sub": "Music and ambience",
+    "covers": ["music:wild-country", "sound:jungle"]
+  },
+  {
+    "name": "Underwater ambience",
+    "cat": "Audio and music",
+    "sub": "Music and ambience",
+    "covers": ["sound:underwater"]
+  }
+]

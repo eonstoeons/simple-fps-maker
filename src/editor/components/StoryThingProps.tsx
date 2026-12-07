@@ -156,7 +156,7 @@ function DocProps({ thing }: { thing: Thing }) {
   const doc = docs.find((d) => d.id === id) ?? null;
   const computer = thing.type !== 'document';
   const create = () => {
-    const d = newDocument(computer ? 'Computer message' : 'New note', computer ? 'computer' : 'note');
+    const d = newDocument(computer ? 'Computer message' : 'New note', computer ? 'computer' : 'note', '');
     store.editStory('New document', (s) => ({ ...s, documents: [...s.documents, d] }));
     set(thing, { doc: d.id }, 'Choose document');
     store.openDialog({ kind: 'story-doc', id: d.id });

@@ -18,8 +18,9 @@ import { normalizeCampaigns, normalizeEpisodes } from './campaign';
 import { normalizeExportSettings } from './exporting';
 import { dropMissingDialogueRefs, dropMissingStoryRefs, normalizeLevelStory, normalizeStory, type AssetCheck } from './story';
 import { normalizeTouchSettings } from './touch';
+import { normalizeHud } from './hud';
 import { readRecipe } from './music';
-import { isThingType } from './things';
+import { isThingType, npcCreature } from './things';
 import {
   FLOOR_SPACING,
   HAZARD_KINDS,
@@ -30,7 +31,9 @@ import {
   MAX_WATER_DEPTH,
   MIN_ELEVATION,
   WATER_COLORS,
+  WEATHER_KINDS,
   MAX_MAP_SIZE,
+  MAX_TOTAL_CELLS,
   MIN_MAP_SIZE,
   PLAYER_HEIGHT,
   PROJECT_FORMAT,
@@ -48,6 +51,7 @@ import {
   type Project,
   type Water,
   type WaterColor,
+  type WeatherKind,
   type Thing,
 } from './types';
 
@@ -71,6 +75,40 @@ const num = (v: unknown, fallback: number) => (typeof v === 'number' && Number.i
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const color = (v: unknown, fallback: string) => (typeof v === 'string' && HEX.test(v) ? v : fallback);
+
+/** The most maps a project can have, and the most cells in all its maps (sixteen of the biggest). */
+export const MAX_LEVELS = 500;
+export const MAX_PROJECT_CELLS = 16 * MAX_TOTAL_CELLS;
+/**
+ * What a file may hold before maps are left out when it is opened: well past what the app lets a
+ * project grow to (above), so a project the app saved always opens whole. Only a damaged or made-up
+ * file goes past it.
+ */
+export const FILE_MAX_LEVELS = 2 * MAX_LEVELS;
+export const FILE_MAX_CELLS = 2 * MAX_PROJECT_CELLS;
+
+/** Cells in all the project's maps (width × height × floors). */
+export function projectCells(p: Pick<Project, 'levels'>): number {
+  let n = 0;
+  for (const l of p.levels) n += l.width * l.height * l.floors.length;
+  return n;
+}
+
+/**
+ * Why a change would take the project past what it can hold (MAX_LEVELS maps, MAX_PROJECT_CELLS
+ * cells), or null. A change that does not add maps or cells is always fine, even in a project that
+ * is already past it.
+ */
+export function projectTooBig(before: Pick<Project, 'levels'> | null, after: Pick<Project, 'levels'>): string | null {
+  if (before && after.levels === before.levels) return null;
+  const had = before?.levels.length ?? 0;
+  if (after.levels.length > MAX_LEVELS && after.levels.length > had)
+    return `A project can have up to ${MAX_LEVELS} maps, and this one has ${had}. Delete a map first, or start another project.`;
+  const cells = projectCells(after);
+  if (cells > MAX_PROJECT_CELLS && cells > (before ? projectCells(before) : 0))
+    return `That would make the project too big: all its maps together can have up to ${MAX_PROJECT_CELLS / MAX_TOTAL_CELLS} times the cells of the biggest map (${MAX_PROJECT_CELLS / MAX_TOTAL_CELLS} maps of 256 × 256 with 16 floors). Make maps smaller, delete floors or maps, or start another project.`;
+  return null;
+}
 
 const CELL_KINDS: readonly CellKind[] = ['empty', 'wall', 'floor'];
 const ASSET_KINDS: readonly AssetKind[] = ['texture', 'sky', 'sprite', 'sound', 'music'];
@@ -172,6 +210,13 @@ function normEnvironment(raw: unknown): Environment {
     lightTint: color(raw.lightTint, d.lightTint),
     music: typeof raw.music === 'string' ? raw.music : null,
     rain: raw.rain === true,
+    // Weather is kept only when set, so maps without it stay exactly as they were.
+    ...(typeof raw.weather === 'string' && raw.weather !== 'none' && (WEATHER_KINDS as readonly string[]).includes(raw.weather)
+      ? { weather: raw.weather as WeatherKind }
+      : {}),
+    ...(typeof raw.weatherStrength === 'number' && Number.isFinite(raw.weatherStrength)
+      ? { weatherStrength: clamp(Math.round(raw.weatherStrength), 0, 100) }
+      : {}),
   };
 }
 
@@ -312,6 +357,14 @@ function normLevel(raw: unknown, index: number, usedIds: Set<string>, repairs: s
       sorted[i] = { ...sorted[i], elevation: sorted[i - 1].elevation + 1 };
       fixed = true;
     }
+  // Pushed above the height limit: the top floors move down again, still one step apart.
+  for (let i = sorted.length - 1; i >= 0; i--) {
+    const top = MAX_ELEVATION - (sorted.length - 1 - i);
+    if (sorted[i].elevation > top) {
+      sorted[i] = { ...sorted[i], elevation: top };
+      fixed = true;
+    }
+  }
   if (fixed) repairs.push(`"${name}": the floors were out of order and have been sorted from bottom to top.`);
 
   const level: Level = { id, name, width, height, floors: sorted, environment: normEnvironment(raw.environment), story: normalizeLevelStory(raw.story, asset) };
@@ -390,10 +443,29 @@ export function normalizeProject(raw: unknown): NormalizeResult {
   const usedIds = new Set<string>();
   const levels: Level[] = [];
   const levelsRaw = Array.isArray(raw.levels) ? raw.levels : [];
+  // A damaged (or crafted) file cannot ask for more maps and cells than a browser can hold.
+  let cellsLeft = FILE_MAX_CELLS;
+  let leftOut = 0;
   levelsRaw.forEach((l, i) => {
+    if (levels.length >= FILE_MAX_LEVELS || cellsLeft <= 0) {
+      leftOut++;
+      return;
+    }
     const lvl = normLevel(l, i, usedIds, repairs, asset);
-    if (lvl) levels.push(lvl);
+    if (!lvl) return;
+    const cells = lvl.width * lvl.height * lvl.floors.length;
+    if (cells > cellsLeft) {
+      leftOut++;
+      cellsLeft = 0;
+      return;
+    }
+    cellsLeft -= cells;
+    levels.push(lvl);
   });
+  if (leftOut)
+    repairs.push(
+      `${leftOut} map${leftOut === 1 ? ' was' : 's were'} left out: this file has more maps than Simple FPS Maker can make (a project can have up to ${MAX_LEVELS} maps, and ${MAX_PROJECT_CELLS / MAX_TOTAL_CELLS} times the cells of the biggest map in all).`,
+    );
   if (!levels.length) {
     repairs.push('The project had no readable maps, so an empty map was added.');
     levels.push(createLevel('Map 1'));
@@ -427,7 +499,7 @@ export function normalizeProject(raw: unknown): NormalizeResult {
       for (const t of f.things) {
         if (t.type !== 'npc') continue;
         if (typeof t.props.dialogue === 'string' && !talkIds.has(t.props.dialogue)) delete t.props.dialogue;
-        if (typeof t.props.art === 'string' && t.props.art && kindOf.get(t.props.art) !== 'sprite') delete t.props.art;
+        if (typeof t.props.art === 'string' && t.props.art && kindOf.get(t.props.art) !== 'sprite' && !npcCreature(t.props.art)) delete t.props.art;
       }
   const seqIds = new Set(story.sequences.map((q) => q.id));
   const refs = {
@@ -453,6 +525,7 @@ export function normalizeProject(raw: unknown): NormalizeResult {
       ...rules,
       touch: normalizeTouchSettings(settingsRaw.touch),
       export: normalizeExportSettings(settingsRaw.export, str(settingsRaw.title, name), refs.picture),
+      ...(settingsRaw.hud !== undefined ? { hud: normalizeHud(settingsRaw.hud) } : {}),
     },
     levels,
     assets,
@@ -505,6 +578,11 @@ const packReplacer = (key: string, value: unknown) => (key === 'cells' && Array.
 /** A string that is equal for maps with equal content (cheap even for big maps). */
 export function levelsFingerprint(levels: readonly Level[]): string {
   return JSON.stringify(levels, packReplacer);
+}
+
+/** A string that is equal for projects with equal content: maps, settings, story, art, episodes… (when it was saved is left out). */
+export function projectFingerprint(project: Project): string {
+  return JSON.stringify({ ...project, updatedAt: 0 }, packReplacer);
 }
 
 /** Project JSON for backup files. Cells are packed, which makes big maps far smaller. */

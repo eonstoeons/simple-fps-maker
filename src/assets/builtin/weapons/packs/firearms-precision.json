@@ -1,0 +1,1144 @@
+{
+ "pack": "firearms-precision",
+ "weapons": {
+  "lever_rifle": {
+   "name": "Lever-action rifle",
+   "base": "sniper",
+   "group": "Lever-action guns",
+   "packs": [
+    "western",
+    "survival",
+    "horror"
+   ],
+   "tags": [
+    "lever action",
+    "western",
+    "iron sights",
+    "peep sight",
+    "walnut",
+    "tube magazine"
+   ],
+   "stats": {
+    "damage": 55,
+    "shotsPerSecond": 1.4,
+    "magazine": 8,
+    "reload": 2.6,
+    "range": 70,
+    "scope": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "lever_rifle_idle.png",
+     "x": 241,
+     "y": 211,
+     "w": 347,
+     "h": 189,
+     "muzzle": [
+      301,
+      227
+     ]
+    },
+    "fire1": {
+     "file": "lever_rifle_fire1.png",
+     "x": 233,
+     "y": 174,
+     "w": 378,
+     "h": 226,
+     "muzzle": [
+      298,
+      203
+     ]
+    },
+    "fire2": {
+     "file": "lever_rifle_fire2.png",
+     "x": 236,
+     "y": 194,
+     "w": 378,
+     "h": 206,
+     "muzzle": [
+      299,
+      210
+     ]
+    },
+    "fire3": {
+     "file": "lever_rifle_fire3.png",
+     "x": 242,
+     "y": 207,
+     "w": 358,
+     "h": 193,
+     "muzzle": [
+      301,
+      223
+     ]
+    },
+    "reload1": {
+     "file": "lever_rifle_reload1.png",
+     "x": 24,
+     "y": 134,
+     "w": 506,
+     "h": 266,
+     "muzzle": [
+      238,
+      167
+     ]
+    },
+    "reload2": {
+     "file": "lever_rifle_reload2.png",
+     "x": 24,
+     "y": 122,
+     "w": 506,
+     "h": 278,
+     "muzzle": [
+      238,
+      167
+     ]
+    },
+    "reload3": {
+     "file": "lever_rifle_reload3.png",
+     "x": 184,
+     "y": 186,
+     "w": 432,
+     "h": 214,
+     "muzzle": [
+      276,
+      202
+     ]
+    },
+    "aim": {
+     "file": "lever_rifle_aim.png",
+     "x": 0,
+     "y": 0,
+     "w": 640,
+     "h": 400,
+     "muzzle": [
+      320,
+      217
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "lever_rifle_aimfire.png",
+     "x": 0,
+     "y": 0,
+     "w": 640,
+     "h": 400,
+     "muzzle": [
+      320,
+      195
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    }
+   },
+   "anim": [
+    [
+     "fire1",
+     0.07
+    ],
+    [
+     "fire2",
+     0.25
+    ],
+    [
+     "fire3",
+     0.45
+    ]
+   ],
+   "pickup": "lever_rifle",
+   "sound": {
+    "preset": "sniper",
+    "pitch": 1.2
+   },
+   "notes": "Iron sights (stats.scope 0); worked by its lever (fire2, fire3); loaded through the gate on the right."
+  },
+  "classic_rifle": {
+   "name": "Bolt-action rifle",
+   "base": "sniper",
+   "group": "Bolt-action rifles",
+   "packs": [
+    "military",
+    "boomer",
+    "survival"
+   ],
+   "tags": [
+    "bolt action",
+    "historical",
+    "military",
+    "wood",
+    "iron sights",
+    "stripper clip"
+   ],
+   "stats": {
+    "damage": 85,
+    "shotsPerSecond": 0.8,
+    "magazine": 5,
+    "reload": 2.6,
+    "range": 90,
+    "scope": 0
+   },
+   "frames": {
+    "idle": {
+     "file": "classic_rifle_idle.png",
+     "x": 239,
+     "y": 206,
+     "w": 295,
+     "h": 194,
+     "muzzle": [
+      299,
+      221
+     ]
+    },
+    "fire1": {
+     "file": "classic_rifle_fire1.png",
+     "x": 233,
+     "y": 169,
+     "w": 315,
+     "h": 231,
+     "muzzle": [
+      298,
+      203
+     ]
+    },
+    "fire2": {
+     "file": "classic_rifle_fire2.png",
+     "x": 211,
+     "y": 153,
+     "w": 360,
+     "h": 247,
+     "muzzle": [
+      294,
+      169
+     ]
+    },
+    "fire3": {
+     "file": "classic_rifle_fire3.png",
+     "x": 121,
+     "y": 203,
+     "w": 504,
+     "h": 197,
+     "muzzle": [
+      131,
+      220
+     ]
+    },
+    "reload1": {
+     "file": "classic_rifle_reload1.png",
+     "x": 143,
+     "y": 194,
+     "w": 497,
+     "h": 206,
+     "muzzle": [
+      182,
+      210
+     ]
+    },
+    "reload2": {
+     "file": "classic_rifle_reload2.png",
+     "x": 0,
+     "y": 89,
+     "w": 640,
+     "h": 311,
+     "muzzle": [
+      182,
+      205
+     ]
+    },
+    "reload3": {
+     "file": "classic_rifle_reload3.png",
+     "x": 143,
+     "y": 194,
+     "w": 497,
+     "h": 206,
+     "muzzle": [
+      182,
+      210
+     ]
+    },
+    "aim": {
+     "file": "classic_rifle_aim.png",
+     "x": 165,
+     "y": 198,
+     "w": 399,
+     "h": 202,
+     "muzzle": [
+      320,
+      216
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "classic_rifle_aimfire.png",
+     "x": 151,
+     "y": 163,
+     "w": 457,
+     "h": 237,
+     "muzzle": [
+      320,
+      195
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    }
+   },
+   "anim": [
+    [
+     "fire1",
+     0.07
+    ],
+    [
+     "fire2",
+     0.25
+    ],
+    [
+     "fire3",
+     0.45
+    ]
+   ],
+   "pickup": "classic_rifle",
+   "sound": {
+    "preset": "sniper",
+    "pitch": 1.05
+   },
+   "notes": "Iron sights (stats.scope 0: it aims through its sights, not a scope)."
+  },
+  "hunting_rifle": {
+   "name": "Hunting rifle",
+   "base": "sniper",
+   "group": "Bolt-action rifles",
+   "packs": [
+    "survival",
+    "boomer",
+    "horror"
+   ],
+   "tags": [
+    "bolt action",
+    "hunting",
+    "scope",
+    "walnut"
+   ],
+   "stats": {
+    "damage": 90,
+    "shotsPerSecond": 0.8,
+    "magazine": 5,
+    "reload": 2.4,
+    "range": 100,
+    "scope": 3
+   },
+   "frames": {
+    "idle": {
+     "file": "hunting_rifle_idle.png",
+     "x": 244,
+     "y": 198,
+     "w": 327,
+     "h": 202,
+     "muzzle": [
+      302,
+      224
+     ]
+    },
+    "fire1": {
+     "file": "hunting_rifle_fire1.png",
+     "x": 238,
+     "y": 170,
+     "w": 336,
+     "h": 230,
+     "muzzle": [
+      301,
+      206
+     ]
+    },
+    "fire2": {
+     "file": "hunting_rifle_fire2.png",
+     "x": 217,
+     "y": 151,
+     "w": 379,
+     "h": 249,
+     "muzzle": [
+      297,
+      173
+     ]
+    },
+    "fire3": {
+     "file": "hunting_rifle_fire3.png",
+     "x": 133,
+     "y": 192,
+     "w": 507,
+     "h": 208,
+     "muzzle": [
+      138,
+      223
+     ]
+    },
+    "reload1": {
+     "file": "hunting_rifle_reload1.png",
+     "x": 153,
+     "y": 187,
+     "w": 487,
+     "h": 213,
+     "muzzle": [
+      188,
+      212
+     ]
+    },
+    "reload2": {
+     "file": "hunting_rifle_reload2.png",
+     "x": 0,
+     "y": 82,
+     "w": 640,
+     "h": 318,
+     "muzzle": [
+      187,
+      208
+     ]
+    },
+    "reload3": {
+     "file": "hunting_rifle_reload3.png",
+     "x": 153,
+     "y": 187,
+     "w": 487,
+     "h": 213,
+     "muzzle": [
+      188,
+      212
+     ]
+    }
+   },
+   "anim": [
+    [
+     "fire1",
+     0.07
+    ],
+    [
+     "fire2",
+     0.25
+    ],
+    [
+     "fire3",
+     0.45
+    ]
+   ],
+   "pickup": "hunting_rifle",
+   "sound": {
+    "preset": "sniper",
+    "pitch": 1.1
+   },
+   "notes": ""
+  },
+  "scoped_classic": {
+   "name": "Classic scoped rifle",
+   "base": "sniper",
+   "group": "Sniper rifles",
+   "packs": [
+    "military",
+    "boomer"
+   ],
+   "tags": [
+    "bolt action",
+    "historical",
+    "scope",
+    "wood",
+    "military"
+   ],
+   "stats": {
+    "damage": 100,
+    "shotsPerSecond": 0.75,
+    "magazine": 5,
+    "reload": 2.6,
+    "range": 110,
+    "scope": 3
+   },
+   "frames": {
+    "idle": {
+     "file": "scoped_classic_idle.png",
+     "x": 239,
+     "y": 202,
+     "w": 305,
+     "h": 198,
+     "muzzle": [
+      302,
+      224
+     ]
+    },
+    "fire1": {
+     "file": "scoped_classic_fire1.png",
+     "x": 233,
+     "y": 170,
+     "w": 323,
+     "h": 230,
+     "muzzle": [
+      301,
+      206
+     ]
+    },
+    "fire2": {
+     "file": "scoped_classic_fire2.png",
+     "x": 211,
+     "y": 159,
+     "w": 368,
+     "h": 241,
+     "muzzle": [
+      297,
+      173
+     ]
+    },
+    "fire3": {
+     "file": "scoped_classic_fire3.png",
+     "x": 133,
+     "y": 193,
+     "w": 492,
+     "h": 207,
+     "muzzle": [
+      138,
+      223
+     ]
+    },
+    "reload1": {
+     "file": "scoped_classic_reload1.png",
+     "x": 143,
+     "y": 188,
+     "w": 497,
+     "h": 212,
+     "muzzle": [
+      188,
+      212
+     ]
+    },
+    "reload2": {
+     "file": "scoped_classic_reload2.png",
+     "x": 0,
+     "y": 83,
+     "w": 640,
+     "h": 317,
+     "muzzle": [
+      187,
+      208
+     ]
+    },
+    "reload3": {
+     "file": "scoped_classic_reload3.png",
+     "x": 143,
+     "y": 188,
+     "w": 497,
+     "h": 212,
+     "muzzle": [
+      188,
+      212
+     ]
+    }
+   },
+   "anim": [
+    [
+     "fire1",
+     0.07
+    ],
+    [
+     "fire2",
+     0.25
+    ],
+    [
+     "fire3",
+     0.45
+    ]
+   ],
+   "pickup": "scoped_classic",
+   "sound": {
+    "preset": "sniper",
+    "pitch": 1.0
+   },
+   "notes": ""
+  },
+  "precision_rifle": {
+   "name": "Modern precision rifle",
+   "base": "sniper",
+   "group": "Sniper rifles",
+   "packs": [
+    "military"
+   ],
+   "tags": [
+    "bolt action",
+    "chassis",
+    "tan",
+    "bipod",
+    "big scope",
+    "fluted barrel"
+   ],
+   "stats": {
+    "damage": 120,
+    "shotsPerSecond": 0.75,
+    "magazine": 5,
+    "reload": 2.4,
+    "range": 130,
+    "scope": 5
+   },
+   "frames": {
+    "idle": {
+     "file": "precision_rifle_idle.png",
+     "x": 225,
+     "y": 194,
+     "w": 297,
+     "h": 206,
+     "muzzle": [
+      297,
+      218
+     ]
+    },
+    "fire1": {
+     "file": "precision_rifle_fire1.png",
+     "x": 217,
+     "y": 168,
+     "w": 320,
+     "h": 232,
+     "muzzle": [
+      295,
+      200
+     ]
+    },
+    "fire2": {
+     "file": "precision_rifle_fire2.png",
+     "x": 198,
+     "y": 145,
+     "w": 362,
+     "h": 255,
+     "muzzle": [
+      292,
+      166
+     ]
+    },
+    "fire3": {
+     "file": "precision_rifle_fire3.png",
+     "x": 116,
+     "y": 188,
+     "w": 426,
+     "h": 212,
+     "muzzle": [
+      126,
+      217
+     ]
+    },
+    "reload1": {
+     "file": "precision_rifle_reload1.png",
+     "x": 113,
+     "y": 109,
+     "w": 527,
+     "h": 291,
+     "muzzle": [
+      258,
+      150
+     ]
+    },
+    "reload2": {
+     "file": "precision_rifle_reload2.png",
+     "x": 118,
+     "y": 183,
+     "w": 522,
+     "h": 217,
+     "muzzle": [
+      178,
+      208
+     ]
+    },
+    "reload3": {
+     "file": "precision_rifle_reload3.png",
+     "x": 118,
+     "y": 183,
+     "w": 522,
+     "h": 217,
+     "muzzle": [
+      178,
+      208
+     ]
+    }
+   },
+   "anim": [
+    [
+     "fire1",
+     0.07
+    ],
+    [
+     "fire2",
+     0.25
+    ],
+    [
+     "fire3",
+     0.45
+    ]
+   ],
+   "pickup": "precision_rifle",
+   "sound": {
+    "preset": "sniper",
+    "pitch": 0.95
+   },
+   "notes": ""
+  },
+  "suppressed_sniper": {
+   "name": "Suppressed sniper rifle",
+   "base": "sniper",
+   "group": "Sniper rifles",
+   "packs": [
+    "military",
+    "horror"
+   ],
+   "tags": [
+    "bolt action",
+    "silenced",
+    "suppressor",
+    "stealth",
+    "olive drab"
+   ],
+   "stats": {
+    "damage": 100,
+    "shotsPerSecond": 0.75,
+    "magazine": 5,
+    "reload": 2.4,
+    "range": 110,
+    "scope": 4
+   },
+   "frames": {
+    "idle": {
+     "file": "suppressed_sniper_idle.png",
+     "x": 225,
+     "y": 196,
+     "w": 297,
+     "h": 204,
+     "muzzle": [
+      297,
+      218
+     ]
+    },
+    "fire1": {
+     "file": "suppressed_sniper_fire1.png",
+     "x": 217,
+     "y": 180,
+     "w": 320,
+     "h": 220,
+     "muzzle": [
+      295,
+      199
+     ]
+    },
+    "fire2": {
+     "file": "suppressed_sniper_fire2.png",
+     "x": 198,
+     "y": 147,
+     "w": 362,
+     "h": 253,
+     "muzzle": [
+      291,
+      165
+     ]
+    },
+    "fire3": {
+     "file": "suppressed_sniper_fire3.png",
+     "x": 115,
+     "y": 190,
+     "w": 427,
+     "h": 210,
+     "muzzle": [
+      125,
+      217
+     ]
+    },
+    "reload1": {
+     "file": "suppressed_sniper_reload1.png",
+     "x": 113,
+     "y": 109,
+     "w": 527,
+     "h": 291,
+     "muzzle": [
+      258,
+      149
+     ]
+    },
+    "reload2": {
+     "file": "suppressed_sniper_reload2.png",
+     "x": 118,
+     "y": 185,
+     "w": 522,
+     "h": 215,
+     "muzzle": [
+      178,
+      207
+     ]
+    },
+    "reload3": {
+     "file": "suppressed_sniper_reload3.png",
+     "x": 118,
+     "y": 185,
+     "w": 522,
+     "h": 215,
+     "muzzle": [
+      178,
+      207
+     ]
+    }
+   },
+   "anim": [
+    [
+     "fire1",
+     0.07
+    ],
+    [
+     "fire2",
+     0.25
+    ],
+    [
+     "fire3",
+     0.45
+    ]
+   ],
+   "pickup": "suppressed_sniper",
+   "sound": {
+    "preset": "sniper",
+    "pitch": 1.5
+   },
+   "notes": "Quiet shots (a muffled sound would suit it)."
+  },
+  "anti_materiel": {
+   "name": "Anti-materiel rifle",
+   "base": "sniper",
+   "group": "Sniper rifles",
+   "packs": [
+    "military",
+    "boomer"
+   ],
+   "tags": [
+    "anti-materiel",
+    "heavy",
+    "big bore",
+    "muzzle brake",
+    "bipod"
+   ],
+   "stats": {
+    "damage": 220,
+    "shotsPerSecond": 0.5,
+    "magazine": 5,
+    "reload": 3.0,
+    "range": 160,
+    "scope": 5
+   },
+   "frames": {
+    "idle": {
+     "file": "anti_materiel_idle.png",
+     "x": 220,
+     "y": 198,
+     "w": 414,
+     "h": 202,
+     "muzzle": [
+      296,
+      217
+     ]
+    },
+    "fire1": {
+     "file": "anti_materiel_fire1.png",
+     "x": 213,
+     "y": 155,
+     "w": 415,
+     "h": 245,
+     "muzzle": [
+      294,
+      199
+     ]
+    },
+    "fire2": {
+     "file": "anti_materiel_fire2.png",
+     "x": 195,
+     "y": 151,
+     "w": 365,
+     "h": 249,
+     "muzzle": [
+      290,
+      165
+     ]
+    },
+    "fire3": {
+     "file": "anti_materiel_fire3.png",
+     "x": 114,
+     "y": 192,
+     "w": 526,
+     "h": 208,
+     "muzzle": [
+      125,
+      216
+     ]
+    },
+    "reload1": {
+     "file": "anti_materiel_reload1.png",
+     "x": 129,
+     "y": 121,
+     "w": 511,
+     "h": 279,
+     "muzzle": [
+      257,
+      151
+     ]
+    },
+    "reload2": {
+     "file": "anti_materiel_reload2.png",
+     "x": 100,
+     "y": 187,
+     "w": 540,
+     "h": 213,
+     "muzzle": [
+      176,
+      207
+     ]
+    },
+    "reload3": {
+     "file": "anti_materiel_reload3.png",
+     "x": 100,
+     "y": 187,
+     "w": 540,
+     "h": 213,
+     "muzzle": [
+      176,
+      207
+     ]
+    }
+   },
+   "anim": [
+    [
+     "fire1",
+     0.07
+    ],
+    [
+     "fire2",
+     0.25
+    ],
+    [
+     "fire3",
+     0.45
+    ]
+   ],
+   "pickup": "anti_materiel",
+   "sound": {
+    "preset": "sniper",
+    "pitch": 0.7
+   },
+   "notes": ""
+  },
+  "marksman_rifle": {
+   "name": "Marksman rifle",
+   "base": "sniper",
+   "group": "Marksman rifles",
+   "packs": [
+    "military"
+   ],
+   "tags": [
+    "marksman",
+    "designated marksman",
+    "semi-automatic",
+    "scope",
+    "tan"
+   ],
+   "stats": {
+    "damage": 45,
+    "shotsPerSecond": 2.5,
+    "magazine": 20,
+    "reload": 2.0,
+    "range": 90,
+    "scope": 3
+   },
+   "frames": {
+    "idle": {
+     "file": "marksman_rifle_idle.png",
+     "x": 217,
+     "y": 201,
+     "w": 304,
+     "h": 199,
+     "muzzle": [
+      300,
+      223
+     ]
+    },
+    "fire1": {
+     "file": "marksman_rifle_fire1.png",
+     "x": 209,
+     "y": 175,
+     "w": 310,
+     "h": 225,
+     "muzzle": [
+      299,
+      205
+     ]
+    },
+    "fire2": {
+     "file": "marksman_rifle_fire2.png",
+     "x": 211,
+     "y": 190,
+     "w": 311,
+     "h": 210,
+     "muzzle": [
+      299,
+      211
+     ]
+    },
+    "reload1": {
+     "file": "marksman_rifle_reload1.png",
+     "x": 133,
+     "y": 91,
+     "w": 507,
+     "h": 309,
+     "muzzle": [
+      259,
+      145
+     ]
+    },
+    "reload2": {
+     "file": "marksman_rifle_reload2.png",
+     "x": 128,
+     "y": 91,
+     "w": 512,
+     "h": 309,
+     "muzzle": [
+      259,
+      145
+     ]
+    },
+    "reload3": {
+     "file": "marksman_rifle_reload3.png",
+     "x": 77,
+     "y": 141,
+     "w": 547,
+     "h": 259,
+     "muzzle": [
+      232,
+      193
+     ]
+    }
+   },
+   "anim": [
+    [
+     "fire1",
+     0.06
+    ],
+    [
+     "fire2",
+     0.08
+    ]
+   ],
+   "pickup": "marksman_rifle",
+   "sound": {
+    "preset": "sniper",
+    "pitch": 1.2
+   },
+   "notes": "Semi-automatic: fire1 and fire2 only (no bolt to work)."
+  },
+  "semi_sniper": {
+   "name": "Semi-automatic sniper rifle",
+   "base": "sniper",
+   "group": "Sniper rifles",
+   "packs": [
+    "military"
+   ],
+   "tags": [
+    "semi-automatic",
+    "sniper",
+    "scope",
+    "bipod",
+    "muzzle brake"
+   ],
+   "stats": {
+    "damage": 80,
+    "shotsPerSecond": 1.6,
+    "magazine": 10,
+    "reload": 2.4,
+    "range": 120,
+    "scope": 4
+   },
+   "frames": {
+    "idle": {
+     "file": "semi_sniper_idle.png",
+     "x": 217,
+     "y": 201,
+     "w": 304,
+     "h": 199,
+     "muzzle": [
+      296,
+      218
+     ]
+    },
+    "fire1": {
+     "file": "semi_sniper_fire1.png",
+     "x": 208,
+     "y": 169,
+     "w": 311,
+     "h": 231,
+     "muzzle": [
+      294,
+      200
+     ]
+    },
+    "fire2": {
+     "file": "semi_sniper_fire2.png",
+     "x": 211,
+     "y": 190,
+     "w": 311,
+     "h": 210,
+     "muzzle": [
+      295,
+      206
+     ]
+    },
+    "reload1": {
+     "file": "semi_sniper_reload1.png",
+     "x": 128,
+     "y": 91,
+     "w": 512,
+     "h": 309,
+     "muzzle": [
+      254,
+      143
+     ]
+    },
+    "reload2": {
+     "file": "semi_sniper_reload2.png",
+     "x": 124,
+     "y": 91,
+     "w": 516,
+     "h": 309,
+     "muzzle": [
+      254,
+      143
+     ]
+    },
+    "reload3": {
+     "file": "semi_sniper_reload3.png",
+     "x": 33,
+     "y": 90,
+     "w": 591,
+     "h": 310,
+     "muzzle": [
+      225,
+      188
+     ]
+    }
+   },
+   "anim": [
+    [
+     "fire1",
+     0.06
+    ],
+    [
+     "fire2",
+     0.08
+    ]
+   ],
+   "pickup": "semi_sniper",
+   "sound": {
+    "preset": "sniper",
+    "pitch": 1.0
+   },
+   "notes": "Semi-automatic: fire1 and fire2 only (no bolt to work)."
+  }
+ }
+}

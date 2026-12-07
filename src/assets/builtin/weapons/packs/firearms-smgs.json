@@ -1,0 +1,1099 @@
+{
+ "pack": "firearms-smgs",
+ "weapons": {
+  "military_smg": {
+   "name": "Military submachine gun",
+   "base": "smg",
+   "group": "Submachine guns",
+   "packs": [
+    "military"
+   ],
+   "tags": [
+    "smg",
+    "military",
+    "folding stock",
+    "fore grip",
+    "holographic sight"
+   ],
+   "stats": {
+    "damage": 8,
+    "shotsPerSecond": 13,
+    "magazine": 30,
+    "reload": 1.4,
+    "range": 30
+   },
+   "frames": {
+    "idle": {
+     "file": "military_smg_idle.png",
+     "x": 280,
+     "y": 185,
+     "w": 199,
+     "h": 215,
+     "muzzle": [
+      310,
+      232
+     ]
+    },
+    "fire1": {
+     "file": "military_smg_fire1.png",
+     "x": 273,
+     "y": 176,
+     "w": 213,
+     "h": 224,
+     "muzzle": [
+      309,
+      222
+     ]
+    },
+    "fire2": {
+     "file": "military_smg_fire2.png",
+     "x": 280,
+     "y": 181,
+     "w": 203,
+     "h": 219,
+     "muzzle": [
+      310,
+      227
+     ]
+    },
+    "reload1": {
+     "file": "military_smg_reload1.png",
+     "x": 114,
+     "y": 46,
+     "w": 343,
+     "h": 354,
+     "muzzle": [
+      262,
+      135
+     ]
+    },
+    "reload2": {
+     "file": "military_smg_reload2.png",
+     "x": 105,
+     "y": 46,
+     "w": 352,
+     "h": 354,
+     "muzzle": [
+      262,
+      135
+     ]
+    },
+    "reload3": {
+     "file": "military_smg_reload3.png",
+     "x": 0,
+     "y": 93,
+     "w": 468,
+     "h": 307,
+     "muzzle": [
+      251,
+      203
+     ]
+    },
+    "aim": {
+     "file": "military_smg_aim.png",
+     "x": 220,
+     "y": 155,
+     "w": 193,
+     "h": 245,
+     "muzzle": [
+      320,
+      250
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "military_smg_aimfire.png",
+     "x": 211,
+     "y": 144,
+     "w": 205,
+     "h": 256,
+     "muzzle": [
+      320,
+      241
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    }
+   },
+   "anim": [
+    [
+     "fire1",
+     0.035
+    ],
+    [
+     "fire2",
+     0.035
+    ]
+   ],
+   "pickup": "military_smg",
+   "sound": {
+    "preset": "smg",
+    "pitch": 1.0
+   },
+   "notes": ""
+  },
+  "tactical_smg": {
+   "name": "Tactical submachine gun",
+   "base": "smg",
+   "group": "Submachine guns",
+   "packs": [
+    "military",
+    "urban"
+   ],
+   "tags": [
+    "smg",
+    "tactical",
+    "red dot",
+    "weapon light",
+    "burst"
+   ],
+   "stats": {
+    "damage": 8,
+    "shotsPerSecond": 14,
+    "magazine": 30,
+    "reload": 1.3,
+    "range": 30,
+    "burst": 3
+   },
+   "frames": {
+    "idle": {
+     "file": "tactical_smg_idle.png",
+     "x": 214,
+     "y": 198,
+     "w": 333,
+     "h": 202,
+     "muzzle": [
+      308,
+      230
+     ]
+    },
+    "fire1": {
+     "file": "tactical_smg_fire1.png",
+     "x": 208,
+     "y": 187,
+     "w": 337,
+     "h": 213,
+     "muzzle": [
+      307,
+      220
+     ]
+    },
+    "fire2": {
+     "file": "tactical_smg_fire2.png",
+     "x": 211,
+     "y": 194,
+     "w": 334,
+     "h": 206,
+     "muzzle": [
+      307,
+      225
+     ]
+    },
+    "reload1": {
+     "file": "tactical_smg_reload1.png",
+     "x": 114,
+     "y": 54,
+     "w": 526,
+     "h": 346,
+     "muzzle": [
+      260,
+      134
+     ]
+    },
+    "reload2": {
+     "file": "tactical_smg_reload2.png",
+     "x": 105,
+     "y": 54,
+     "w": 535,
+     "h": 346,
+     "muzzle": [
+      260,
+      134
+     ]
+    },
+    "reload3": {
+     "file": "tactical_smg_reload3.png",
+     "x": 6,
+     "y": 111,
+     "w": 634,
+     "h": 289,
+     "muzzle": [
+      248,
+      201
+     ]
+    },
+    "aim": {
+     "file": "tactical_smg_aim.png",
+     "x": 159,
+     "y": 160,
+     "w": 250,
+     "h": 240,
+     "muzzle": [
+      320,
+      241
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "tactical_smg_aimfire.png",
+     "x": 153,
+     "y": 151,
+     "w": 260,
+     "h": 249,
+     "muzzle": [
+      320,
+      233
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    }
+   },
+   "anim": [
+    [
+     "fire1",
+     0.035
+    ],
+    [
+     "fire2",
+     0.035
+    ]
+   ],
+   "pickup": "tactical_smg",
+   "sound": {
+    "preset": "smg",
+    "pitch": 1.05
+   },
+   "notes": "Three-round bursts (stats.burst 3) once the engine fires bursts."
+  },
+  "heavy_smg": {
+   "name": "Heavy submachine gun",
+   "base": "smg",
+   "group": "Submachine guns",
+   "packs": [
+    "military",
+    "boomer"
+   ],
+   "tags": [
+    "smg",
+    "heavy",
+    "big bore",
+    "tan",
+    "muzzle brake"
+   ],
+   "stats": {
+    "damage": 11,
+    "shotsPerSecond": 10,
+    "magazine": 25,
+    "reload": 1.6,
+    "range": 32
+   },
+   "frames": {
+    "idle": {
+     "file": "heavy_smg_idle.png",
+     "x": 223,
+     "y": 196,
+     "w": 337,
+     "h": 204,
+     "muzzle": [
+      304,
+      227
+     ]
+    },
+    "fire1": {
+     "file": "heavy_smg_fire1.png",
+     "x": 217,
+     "y": 179,
+     "w": 340,
+     "h": 221,
+     "muzzle": [
+      304,
+      216
+     ]
+    },
+    "fire2": {
+     "file": "heavy_smg_fire2.png",
+     "x": 220,
+     "y": 191,
+     "w": 338,
+     "h": 209,
+     "muzzle": [
+      304,
+      222
+     ]
+    },
+    "reload1": {
+     "file": "heavy_smg_reload1.png",
+     "x": 105,
+     "y": 65,
+     "w": 535,
+     "h": 335,
+     "muzzle": [
+      257,
+      134
+     ]
+    },
+    "reload2": {
+     "file": "heavy_smg_reload2.png",
+     "x": 87,
+     "y": 65,
+     "w": 553,
+     "h": 335,
+     "muzzle": [
+      257,
+      134
+     ]
+    },
+    "reload3": {
+     "file": "heavy_smg_reload3.png",
+     "x": 1,
+     "y": 112,
+     "w": 639,
+     "h": 288,
+     "muzzle": [
+      242,
+      197
+     ]
+    },
+    "aim": {
+     "file": "heavy_smg_aim.png",
+     "x": 181,
+     "y": 183,
+     "w": 230,
+     "h": 217,
+     "muzzle": [
+      320,
+      237
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "heavy_smg_aimfire.png",
+     "x": 176,
+     "y": 177,
+     "w": 232,
+     "h": 223,
+     "muzzle": [
+      320,
+      228
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    }
+   },
+   "anim": [
+    [
+     "fire1",
+     0.035
+    ],
+    [
+     "fire2",
+     0.035
+    ]
+   ],
+   "pickup": "heavy_smg",
+   "sound": {
+    "preset": "smg",
+    "pitch": 0.85
+   },
+   "notes": ""
+  },
+  "suppressed_smg": {
+   "name": "Suppressed submachine gun",
+   "base": "smg",
+   "group": "Submachine guns",
+   "packs": [
+    "military",
+    "urban",
+    "horror"
+   ],
+   "tags": [
+    "smg",
+    "silenced",
+    "integral suppressor",
+    "stealth"
+   ],
+   "stats": {
+    "damage": 7,
+    "shotsPerSecond": 13,
+    "magazine": 30,
+    "reload": 1.5,
+    "range": 26
+   },
+   "frames": {
+    "idle": {
+     "file": "suppressed_smg_idle.png",
+     "x": 225,
+     "y": 199,
+     "w": 319,
+     "h": 201,
+     "muzzle": [
+      308,
+      231
+     ]
+    },
+    "fire1": {
+     "file": "suppressed_smg_fire1.png",
+     "x": 221,
+     "y": 188,
+     "w": 328,
+     "h": 212,
+     "muzzle": [
+      308,
+      220
+     ]
+    },
+    "fire2": {
+     "file": "suppressed_smg_fire2.png",
+     "x": 223,
+     "y": 194,
+     "w": 323,
+     "h": 206,
+     "muzzle": [
+      308,
+      226
+     ]
+    },
+    "reload1": {
+     "file": "suppressed_smg_reload1.png",
+     "x": 114,
+     "y": 65,
+     "w": 526,
+     "h": 335,
+     "muzzle": [
+      261,
+      135
+     ]
+    },
+    "reload2": {
+     "file": "suppressed_smg_reload2.png",
+     "x": 105,
+     "y": 65,
+     "w": 535,
+     "h": 335,
+     "muzzle": [
+      261,
+      135
+     ]
+    },
+    "reload3": {
+     "file": "suppressed_smg_reload3.png",
+     "x": 15,
+     "y": 109,
+     "w": 625,
+     "h": 291,
+     "muzzle": [
+      248,
+      201
+     ]
+    },
+    "aim": {
+     "file": "suppressed_smg_aim.png",
+     "x": 169,
+     "y": 183,
+     "w": 236,
+     "h": 217,
+     "muzzle": [
+      320,
+      239
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "suppressed_smg_aimfire.png",
+     "x": 164,
+     "y": 177,
+     "w": 244,
+     "h": 223,
+     "muzzle": [
+      320,
+      231
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    }
+   },
+   "anim": [
+    [
+     "fire1",
+     0.035
+    ],
+    [
+     "fire2",
+     0.035
+    ]
+   ],
+   "pickup": "suppressed_smg",
+   "sound": {
+    "preset": "smg",
+    "pitch": 1.6
+   },
+   "notes": "Quiet shots (a muffled sound would suit it)."
+  },
+  "classic_smg": {
+   "name": "Classic submachine gun",
+   "base": "smg",
+   "group": "Submachine guns",
+   "packs": [
+    "military",
+    "boomer",
+    "horror"
+   ],
+   "tags": [
+    "smg",
+    "classic",
+    "historical",
+    "wood stock"
+   ],
+   "stats": {
+    "damage": 9,
+    "shotsPerSecond": 11,
+    "magazine": 30,
+    "reload": 1.6,
+    "range": 28
+   },
+   "frames": {
+    "idle": {
+     "file": "classic_smg_idle.png",
+     "x": 215,
+     "y": 197,
+     "w": 359,
+     "h": 203,
+     "muzzle": [
+      306,
+      229
+     ]
+    },
+    "fire1": {
+     "file": "classic_smg_fire1.png",
+     "x": 210,
+     "y": 183,
+     "w": 366,
+     "h": 217,
+     "muzzle": [
+      305,
+      218
+     ]
+    },
+    "fire2": {
+     "file": "classic_smg_fire2.png",
+     "x": 213,
+     "y": 191,
+     "w": 361,
+     "h": 209,
+     "muzzle": [
+      306,
+      224
+     ]
+    },
+    "reload1": {
+     "file": "classic_smg_reload1.png",
+     "x": 114,
+     "y": 65,
+     "w": 526,
+     "h": 335,
+     "muzzle": [
+      259,
+      134
+     ]
+    },
+    "reload2": {
+     "file": "classic_smg_reload2.png",
+     "x": 105,
+     "y": 65,
+     "w": 535,
+     "h": 335,
+     "muzzle": [
+      259,
+      134
+     ]
+    },
+    "reload3": {
+     "file": "classic_smg_reload3.png",
+     "x": 9,
+     "y": 110,
+     "w": 631,
+     "h": 290,
+     "muzzle": [
+      245,
+      199
+     ]
+    },
+    "aim": {
+     "file": "classic_smg_aim.png",
+     "x": 162,
+     "y": 183,
+     "w": 257,
+     "h": 217,
+     "muzzle": [
+      320,
+      238
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "classic_smg_aimfire.png",
+     "x": 156,
+     "y": 177,
+     "w": 260,
+     "h": 223,
+     "muzzle": [
+      320,
+      230
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    }
+   },
+   "anim": [
+    [
+     "fire1",
+     0.035
+    ],
+    [
+     "fire2",
+     0.035
+    ]
+   ],
+   "pickup": "classic_smg",
+   "sound": {
+    "preset": "smg",
+    "pitch": 0.9
+   },
+   "notes": ""
+  },
+  "drum_smg": {
+   "name": "Drum-fed submachine gun",
+   "base": "smg",
+   "group": "Submachine guns",
+   "packs": [
+    "military",
+    "boomer",
+    "urban"
+   ],
+   "tags": [
+    "smg",
+    "drum magazine",
+    "high capacity"
+   ],
+   "stats": {
+    "damage": 8,
+    "shotsPerSecond": 13,
+    "magazine": 70,
+    "reload": 2.6,
+    "range": 28
+   },
+   "frames": {
+    "idle": {
+     "file": "drum_smg_idle.png",
+     "x": 216,
+     "y": 198,
+     "w": 344,
+     "h": 202,
+     "muzzle": [
+      311,
+      234
+     ]
+    },
+    "fire1": {
+     "file": "drum_smg_fire1.png",
+     "x": 211,
+     "y": 186,
+     "w": 346,
+     "h": 214,
+     "muzzle": [
+      311,
+      224
+     ]
+    },
+    "fire2": {
+     "file": "drum_smg_fire2.png",
+     "x": 214,
+     "y": 193,
+     "w": 344,
+     "h": 207,
+     "muzzle": [
+      311,
+      229
+     ]
+    },
+    "reload1": {
+     "file": "drum_smg_reload1.png",
+     "x": 64,
+     "y": 65,
+     "w": 576,
+     "h": 335,
+     "muzzle": [
+      263,
+      135
+     ]
+    },
+    "reload2": {
+     "file": "drum_smg_reload2.png",
+     "x": 60,
+     "y": 65,
+     "w": 580,
+     "h": 335,
+     "muzzle": [
+      263,
+      135
+     ]
+    },
+    "reload3": {
+     "file": "drum_smg_reload3.png",
+     "x": 9,
+     "y": 110,
+     "w": 631,
+     "h": 290,
+     "muzzle": [
+      253,
+      204
+     ]
+    },
+    "aim": {
+     "file": "drum_smg_aim.png",
+     "x": 161,
+     "y": 183,
+     "w": 250,
+     "h": 217,
+     "muzzle": [
+      320,
+      241
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "drum_smg_aimfire.png",
+     "x": 156,
+     "y": 177,
+     "w": 252,
+     "h": 223,
+     "muzzle": [
+      320,
+      233
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    }
+   },
+   "anim": [
+    [
+     "fire1",
+     0.035
+    ],
+    [
+     "fire2",
+     0.035
+    ]
+   ],
+   "pickup": "drum_smg",
+   "sound": {
+    "preset": "smg",
+    "pitch": 0.95
+   },
+   "notes": ""
+  },
+  "light_smg": {
+   "name": "Lightweight submachine gun",
+   "base": "smg",
+   "group": "Submachine guns",
+   "packs": [
+    "urban",
+    "military"
+   ],
+   "tags": [
+    "smg",
+    "light",
+    "compact",
+    "stainless",
+    "wire stock"
+   ],
+   "stats": {
+    "damage": 7,
+    "shotsPerSecond": 15,
+    "magazine": 20,
+    "reload": 1.2,
+    "range": 24
+   },
+   "frames": {
+    "idle": {
+     "file": "light_smg_idle.png",
+     "x": 201,
+     "y": 202,
+     "w": 343,
+     "h": 198,
+     "muzzle": [
+      323,
+      246
+     ]
+    },
+    "fire1": {
+     "file": "light_smg_fire1.png",
+     "x": 196,
+     "y": 192,
+     "w": 353,
+     "h": 208,
+     "muzzle": [
+      323,
+      237
+     ]
+    },
+    "fire2": {
+     "file": "light_smg_fire2.png",
+     "x": 198,
+     "y": 198,
+     "w": 348,
+     "h": 202,
+     "muzzle": [
+      323,
+      242
+     ]
+    },
+    "reload1": {
+     "file": "light_smg_reload1.png",
+     "x": 89,
+     "y": 65,
+     "w": 551,
+     "h": 335,
+     "muzzle": [
+      274,
+      139
+     ]
+    },
+    "reload2": {
+     "file": "light_smg_reload2.png",
+     "x": 84,
+     "y": 65,
+     "w": 556,
+     "h": 335,
+     "muzzle": [
+      274,
+      139
+     ]
+    },
+    "reload3": {
+     "file": "light_smg_reload3.png",
+     "x": 15,
+     "y": 109,
+     "w": 625,
+     "h": 291,
+     "muzzle": [
+      272,
+      216
+     ]
+    },
+    "aim": {
+     "file": "light_smg_aim.png",
+     "x": 125,
+     "y": 183,
+     "w": 280,
+     "h": 217,
+     "muzzle": [
+      320,
+      249
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "light_smg_aimfire.png",
+     "x": 119,
+     "y": 177,
+     "w": 289,
+     "h": 223,
+     "muzzle": [
+      320,
+      242
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    }
+   },
+   "anim": [
+    [
+     "fire1",
+     0.035
+    ],
+    [
+     "fire2",
+     0.035
+    ]
+   ],
+   "pickup": "light_smg",
+   "sound": {
+    "preset": "smg",
+    "pitch": 1.15
+   },
+   "notes": ""
+  },
+  "dual_smgs": {
+   "name": "Dual submachine guns",
+   "base": "smg",
+   "group": "Submachine guns",
+   "packs": [
+    "urban",
+    "boomer"
+   ],
+   "tags": [
+    "akimbo",
+    "two guns",
+    "smg",
+    "stockless"
+   ],
+   "stats": {
+    "damage": 7,
+    "shotsPerSecond": 22,
+    "magazine": 60,
+    "reload": 2.2,
+    "range": 22
+   },
+   "frames": {
+    "idle": {
+     "file": "dual_smgs_idle.png",
+     "x": 62,
+     "y": 197,
+     "w": 516,
+     "h": 203,
+     "muzzle": [
+      413,
+      240
+     ]
+    },
+    "fire1": {
+     "file": "dual_smgs_fire1.png",
+     "x": 54,
+     "y": 189,
+     "w": 532,
+     "h": 211,
+     "muzzle": [
+      415,
+      233
+     ]
+    },
+    "fire2": {
+     "file": "dual_smgs_fire2.png",
+     "x": 54,
+     "y": 189,
+     "w": 532,
+     "h": 211,
+     "muzzle": [
+      225,
+      233
+     ]
+    },
+    "reload1": {
+     "file": "dual_smgs_reload1.png",
+     "x": 76,
+     "y": 116,
+     "w": 488,
+     "h": 284,
+     "muzzle": [
+      401,
+      217
+     ]
+    },
+    "reload2": {
+     "file": "dual_smgs_reload2.png",
+     "x": 102,
+     "y": 110,
+     "w": 436,
+     "h": 290,
+     "muzzle": [
+      401,
+      230
+     ]
+    },
+    "reload3": {
+     "file": "dual_smgs_reload3.png",
+     "x": 58,
+     "y": 162,
+     "w": 524,
+     "h": 238,
+     "muzzle": [
+      415,
+      206
+     ]
+    },
+    "aim": {
+     "file": "dual_smgs_aim.png",
+     "x": 110,
+     "y": 190,
+     "w": 420,
+     "h": 210,
+     "muzzle": [
+      398,
+      236
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "dual_smgs_aimfire.png",
+     "x": 106,
+     "y": 188,
+     "w": 428,
+     "h": 212,
+     "muzzle": [
+      399,
+      231
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    }
+   },
+   "anim": [
+    [
+     "fire1",
+     0.035
+    ],
+    [
+     "fire2",
+     0.035
+    ]
+   ],
+   "pickup": "dual_smgs",
+   "sound": {
+    "preset": "smg",
+    "pitch": 1.05
+   },
+   "notes": "Fires right, then left (fire1, fire2); two muzzle points."
+  }
+ }
+}

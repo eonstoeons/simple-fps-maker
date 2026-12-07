@@ -9,6 +9,7 @@
  * and the small rules the editor, the map checker and the game share.
  */
 import { ENEMY_IDS } from './rules';
+import { getCreature } from '../assets/library';
 import type { EnemyId, Level, Thing } from './types';
 
 export type MatchMode = 'coop' | 'deathmatch' | 'team' | 'horde';
@@ -130,6 +131,12 @@ const num = (v: unknown, [lo, hi]: readonly [number, number], d: number) =>
   Math.round(Math.max(lo, Math.min(hi, typeof v === 'number' && Number.isFinite(v) ? v : d)));
 const bool = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d);
 
+/** A library creature that can come in horde waves: hostile, not a boss, and able to walk or fly to the players. */
+export function isHordeCreature(id: string): boolean {
+  const c = getCreature(id);
+  return !!c && c.temper === 'hostile' && !c.boss && (c.moves === 'walk' || c.moves === 'fly');
+}
+
 /** Repair multiplayer settings read from a file. */
 export function normalizeMultiplayer(raw: unknown): MultiplayerSettings {
   const d = structuredClone(DEFAULT_MULTIPLAYER);
@@ -146,7 +153,12 @@ export function normalizeMultiplayer(raw: unknown): MultiplayerSettings {
     weaponsStay: bool(x.weaponsStay, base.weaponsStay),
     enemies: bool(x.enemies, base.enemies),
   });
-  const enemies = Array.isArray(ho.enemies) ? ENEMY_IDS.filter((e) => e !== 'boss' && (ho.enemies as unknown[]).includes(e)) : d.horde.enemies;
+  const enemies: EnemyId[] = Array.isArray(ho.enemies)
+    ? [
+        ...ENEMY_IDS.filter((e) => e !== 'boss' && (ho.enemies as unknown[]).includes(e)),
+        ...[...new Set(ho.enemies)].filter((e): e is string => typeof e === 'string' && isHordeCreature(e)),
+      ]
+    : d.horde.enemies;
   return {
     enabled: r.enabled === true,
     deathmatch: match(dm, d.deathmatch),

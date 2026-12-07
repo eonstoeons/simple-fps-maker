@@ -1,0 +1,1295 @@
+{
+ "pack": "arms-thrown",
+ "weapons": {
+  "throwing_rock": {
+   "name": "Throwing rock",
+   "base": "shortbow",
+   "group": "Thrown weapons",
+   "packs": [
+    "prehistoric",
+    "survival",
+    "ancient"
+   ],
+   "tags": [
+    "rock",
+    "stone",
+    "thrown",
+    "stone age"
+   ],
+   "stats": {
+    "damage": 16,
+    "shotsPerSecond": 1.4,
+    "magazine": 1,
+    "reload": 0,
+    "range": 26
+   },
+   "frames": {
+    "idle": {
+     "file": "throwing_rock_idle.png",
+     "x": 446,
+     "y": 324,
+     "w": 176,
+     "h": 76,
+     "muzzle": [
+      563,
+      388
+     ]
+    },
+    "draw1": {
+     "file": "throwing_rock_draw1.png",
+     "x": 490,
+     "y": 188,
+     "w": 150,
+     "h": 212,
+     "muzzle": [
+      564,
+      306
+     ]
+    },
+    "draw2": {
+     "file": "throwing_rock_draw2.png",
+     "x": 533,
+     "y": 162,
+     "w": 107,
+     "h": 202,
+     "muzzle": [
+      622,
+      264
+     ]
+    },
+    "fire1": {
+     "file": "throwing_rock_fire1.png",
+     "x": 282,
+     "y": 232,
+     "w": 225,
+     "h": 168,
+     "muzzle": [
+      377,
+      307
+     ]
+    },
+    "aim": {
+     "file": "throwing_rock_aim.png",
+     "x": 226,
+     "y": 104,
+     "w": 270,
+     "h": 296,
+     "muzzle": [
+      320,
+      201
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "throwing_rock_aimfire.png",
+     "x": 252,
+     "y": 223,
+     "w": 223,
+     "h": 177,
+     "muzzle": [
+      342,
+      294
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    }
+   },
+   "pickup": "throwing_rock",
+   "sound": {
+    "preset": "throw-rock",
+    "pitch": 1.0
+   },
+   "notes": "",
+   "anim": [
+    [
+     "fire1",
+     0.2
+    ]
+   ],
+   "ammo": "rocks",
+   "projectile": {
+    "flying": "throwing_rock_flying.png",
+    "rest": "throwing_rock_rest.png",
+    "size": 0.5
+   }
+  },
+  "flint_javelin": {
+   "name": "Flint javelin",
+   "base": "longbow",
+   "group": "Thrown weapons",
+   "packs": [
+    "prehistoric",
+    "survival"
+   ],
+   "tags": [
+    "javelin",
+    "flint",
+    "stone age",
+    "thrown",
+    "sinew"
+   ],
+   "stats": {
+    "damage": 58,
+    "shotsPerSecond": 0.8,
+    "magazine": 1,
+    "reload": 0,
+    "range": 40
+   },
+   "frames": {
+    "idle": {
+     "file": "flint_javelin_idle.png",
+     "x": 325,
+     "y": 200,
+     "w": 315,
+     "h": 200,
+     "muzzle": [
+      328,
+      201
+     ]
+    },
+    "draw1": {
+     "file": "flint_javelin_draw1.png",
+     "x": 340,
+     "y": 173,
+     "w": 300,
+     "h": 204,
+     "muzzle": [
+      343,
+      176
+     ]
+    },
+    "draw2": {
+     "file": "flint_javelin_draw2.png",
+     "x": 353,
+     "y": 152,
+     "w": 287,
+     "h": 112,
+     "muzzle": [
+      356,
+      155
+     ]
+    },
+    "fire1": {
+     "file": "flint_javelin_fire1.png",
+     "x": 277,
+     "y": 212,
+     "w": 243,
+     "h": 188,
+     "muzzle": [
+      -75,
+      181
+     ]
+    },
+    "aim": {
+     "file": "flint_javelin_aim.png",
+     "x": 317,
+     "y": 199,
+     "w": 323,
+     "h": 201,
+     "muzzle": [
+      320,
+      201
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "flint_javelin_aimfire.png",
+     "x": 257,
+     "y": 204,
+     "w": 234,
+     "h": 196,
+     "muzzle": [
+      -78,
+      178
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    }
+   },
+   "pickup": "flint_javelin",
+   "sound": {
+    "preset": "throw-javelin",
+    "pitch": 1.0
+   },
+   "notes": "",
+   "anim": [
+    [
+     "fire1",
+     0.2
+    ]
+   ],
+   "ammo": "javelins",
+   "projectile": {
+    "flying": "flint_javelin_flying.png",
+    "stuck": "flint_javelin_stuck.png",
+    "size": 1.7
+   }
+  },
+  "bronze_javelin": {
+   "name": "Bronze javelin",
+   "base": "longbow",
+   "group": "Thrown weapons",
+   "packs": [
+    "ancient"
+   ],
+   "tags": [
+    "javelin",
+    "bronze",
+    "bronze age",
+    "thrown",
+    "leaf blade"
+   ],
+   "stats": {
+    "damage": 66,
+    "shotsPerSecond": 0.8,
+    "magazine": 1,
+    "reload": 0,
+    "range": 44
+   },
+   "frames": {
+    "idle": {
+     "file": "bronze_javelin_idle.png",
+     "x": 322,
+     "y": 198,
+     "w": 318,
+     "h": 202,
+     "muzzle": [
+      325,
+      199
+     ]
+    },
+    "draw1": {
+     "file": "bronze_javelin_draw1.png",
+     "x": 337,
+     "y": 172,
+     "w": 303,
+     "h": 204,
+     "muzzle": [
+      339,
+      174
+     ]
+    },
+    "draw2": {
+     "file": "bronze_javelin_draw2.png",
+     "x": 350,
+     "y": 151,
+     "w": 290,
+     "h": 111,
+     "muzzle": [
+      351,
+      154
+     ]
+    },
+    "fire1": {
+     "file": "bronze_javelin_fire1.png",
+     "x": 277,
+     "y": 212,
+     "w": 243,
+     "h": 188,
+     "muzzle": [
+      -94,
+      178
+     ]
+    },
+    "aim": {
+     "file": "bronze_javelin_aim.png",
+     "x": 318,
+     "y": 200,
+     "w": 322,
+     "h": 200,
+     "muzzle": [
+      320,
+      201
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "bronze_javelin_aimfire.png",
+     "x": 257,
+     "y": 204,
+     "w": 234,
+     "h": 196,
+     "muzzle": [
+      -96,
+      175
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    }
+   },
+   "pickup": "bronze_javelin",
+   "sound": {
+    "preset": "throw-javelin",
+    "pitch": 0.9
+   },
+   "notes": "",
+   "anim": [
+    [
+     "fire1",
+     0.2
+    ]
+   ],
+   "ammo": "javelins",
+   "projectile": {
+    "flying": "bronze_javelin_flying.png",
+    "stuck": "bronze_javelin_stuck.png",
+    "size": 1.7
+   }
+  },
+  "throwing_star": {
+   "name": "Throwing star",
+   "base": "handxbow",
+   "group": "Thrown weapons",
+   "packs": [
+    "ancient",
+    "urban"
+   ],
+   "tags": [
+    "throwing star",
+    "feudal japan",
+    "steel",
+    "thrown",
+    "spinning"
+   ],
+   "stats": {
+    "damage": 14,
+    "shotsPerSecond": 3,
+    "magazine": 1,
+    "reload": 0,
+    "range": 30
+   },
+   "frames": {
+    "idle": {
+     "file": "throwing_star_idle.png",
+     "x": 446,
+     "y": 255,
+     "w": 194,
+     "h": 145,
+     "muzzle": [
+      493,
+      315
+     ]
+    },
+    "draw1": {
+     "file": "throwing_star_draw1.png",
+     "x": 532,
+     "y": 164,
+     "w": 108,
+     "h": 178,
+     "muzzle": [
+      613,
+      261
+     ]
+    },
+    "fire1": {
+     "file": "throwing_star_fire1.png",
+     "x": 293,
+     "y": 170,
+     "w": 209,
+     "h": 230,
+     "muzzle": [
+      329,
+      280
+     ]
+    },
+    "aim": {
+     "file": "throwing_star_aim.png",
+     "x": 159,
+     "y": 135,
+     "w": 324,
+     "h": 265,
+     "muzzle": [
+      320,
+      201
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "throwing_star_aimfire.png",
+     "x": 277,
+     "y": 225,
+     "w": 154,
+     "h": 175,
+     "muzzle": [
+      314,
+      270
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    }
+   },
+   "pickup": "throwing_star",
+   "sound": {
+    "preset": "throw-star",
+    "pitch": 1.0
+   },
+   "notes": "",
+   "anim": [
+    [
+     "fire1",
+     0.14
+    ]
+   ],
+   "ammo": "stars",
+   "projectile": {
+    "flying": [
+     "throwing_star_flying0.png",
+     "throwing_star_flying1.png"
+    ],
+    "stuck": "throwing_star_stuck.png",
+    "size": 0.5
+   }
+  },
+  "throwing_darts": {
+   "name": "Throwing darts",
+   "base": "handxbow",
+   "group": "Thrown weapons",
+   "packs": [
+    "urban",
+    "survival"
+   ],
+   "tags": [
+    "darts",
+    "steel",
+    "thrown",
+    "fins"
+   ],
+   "stats": {
+    "damage": 12,
+    "shotsPerSecond": 3,
+    "magazine": 1,
+    "reload": 0,
+    "range": 28
+   },
+   "frames": {
+    "idle": {
+     "file": "throwing_darts_idle.png",
+     "x": 460,
+     "y": 252,
+     "w": 180,
+     "h": 148,
+     "muzzle": [
+      461,
+      310
+     ]
+    },
+    "draw1": {
+     "file": "throwing_darts_draw1.png",
+     "x": 558,
+     "y": 167,
+     "w": 82,
+     "h": 233,
+     "muzzle": [
+      558,
+      175
+     ]
+    },
+    "fire1": {
+     "file": "throwing_darts_fire1.png",
+     "x": 347,
+     "y": 100,
+     "w": 289,
+     "h": 300,
+     "muzzle": [
+      352,
+      253
+     ]
+    },
+    "aim": {
+     "file": "throwing_darts_aim.png",
+     "x": 318,
+     "y": 0,
+     "w": 322,
+     "h": 344,
+     "muzzle": [
+      320,
+      201
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "throwing_darts_aimfire.png",
+     "x": 325,
+     "y": 89,
+     "w": 262,
+     "h": 311,
+     "muzzle": [
+      330,
+      244
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    }
+   },
+   "pickup": "throwing_darts",
+   "sound": {
+    "preset": "throw-flick",
+    "pitch": 1.1
+   },
+   "notes": "",
+   "anim": [
+    [
+     "fire1",
+     0.14
+    ]
+   ],
+   "ammo": "darts",
+   "projectile": {
+    "flying": "throwing_darts_flying.png",
+    "stuck": "throwing_darts_stuck.png",
+    "size": 0.5
+   }
+  },
+  "blowgun": {
+   "name": "Blowgun",
+   "base": "handxbow",
+   "group": "Thrown weapons",
+   "packs": [
+    "prehistoric",
+    "survival",
+    "ancient"
+   ],
+   "tags": [
+    "blowgun",
+    "cane",
+    "darts",
+    "silent",
+    "tube"
+   ],
+   "stats": {
+    "damage": 10,
+    "shotsPerSecond": 1.2,
+    "magazine": 1,
+    "reload": 1.0,
+    "range": 34
+   },
+   "frames": {
+    "idle": {
+     "file": "blowgun_idle.png",
+     "x": 291,
+     "y": 224,
+     "w": 276,
+     "h": 176,
+     "muzzle": [
+      311,
+      227
+     ]
+    },
+    "fire1": {
+     "file": "blowgun_fire1.png",
+     "x": 211,
+     "y": 166,
+     "w": 429,
+     "h": 234,
+     "muzzle": [
+      320,
+      203
+     ]
+    },
+    "fire2": {
+     "file": "blowgun_fire2.png",
+     "x": 237,
+     "y": 182,
+     "w": 403,
+     "h": 218,
+     "muzzle": [
+      318,
+      197
+     ]
+    },
+    "aim": {
+     "file": "blowgun_aim.png",
+     "x": 210,
+     "y": 162,
+     "w": 430,
+     "h": 238,
+     "muzzle": [
+      320,
+      201
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "blowgun_aimfire.png",
+     "x": 210,
+     "y": 162,
+     "w": 430,
+     "h": 238,
+     "muzzle": [
+      320,
+      201
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "reload1": {
+     "file": "blowgun_reload1.png",
+     "x": 312,
+     "y": 85,
+     "w": 328,
+     "h": 315,
+     "muzzle": [
+      514,
+      89
+     ]
+    },
+    "reload2": {
+     "file": "blowgun_reload2.png",
+     "x": 133,
+     "y": 85,
+     "w": 507,
+     "h": 315,
+     "muzzle": [
+      514,
+      89
+     ]
+    }
+   },
+   "pickup": "blowgun",
+   "sound": {
+    "preset": "blowgun",
+    "pitch": 1.0
+   },
+   "notes": "",
+   "anim": [
+    [
+     "fire1",
+     0.08
+    ],
+    [
+     "fire2",
+     0.16
+    ]
+   ],
+   "ammoPickup": "blowgun_ammo",
+   "ammo": "blowdarts",
+   "projectile": {
+    "flying": "blowgun_flying.png",
+    "stuck": "blowgun_stuck.png",
+    "size": 0.5
+   },
+   "quiet": true
+  },
+  "wooden_slingshot": {
+   "name": "Wooden slingshot",
+   "base": "shortbow",
+   "group": "Thrown weapons",
+   "packs": [
+    "survival",
+    "urban",
+    "prehistoric"
+   ],
+   "tags": [
+    "slingshot",
+    "catapult",
+    "wood",
+    "rubber",
+    "stones"
+   ],
+   "stats": {
+    "damage": 14,
+    "shotsPerSecond": 1.6,
+    "magazine": 1,
+    "reload": 0,
+    "range": 30
+   },
+   "frames": {
+    "idle": {
+     "file": "wooden_slingshot_idle.png",
+     "x": 119,
+     "y": 175,
+     "w": 262,
+     "h": 225,
+     "muzzle": [
+      244,
+      221
+     ]
+    },
+    "draw1": {
+     "file": "wooden_slingshot_draw1.png",
+     "x": 117,
+     "y": 158,
+     "w": 381,
+     "h": 242,
+     "muzzle": [
+      271,
+      171
+     ]
+    },
+    "draw2": {
+     "file": "wooden_slingshot_draw2.png",
+     "x": 141,
+     "y": 147,
+     "w": 486,
+     "h": 253,
+     "muzzle": [
+      295,
+      159
+     ]
+    },
+    "fire1": {
+     "file": "wooden_slingshot_fire1.png",
+     "x": 141,
+     "y": 134,
+     "w": 499,
+     "h": 266,
+     "muzzle": [
+      295,
+      159
+     ]
+    },
+    "aim": {
+     "file": "wooden_slingshot_aim.png",
+     "x": 208,
+     "y": 191,
+     "w": 347,
+     "h": 209,
+     "muzzle": [
+      320,
+      201
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "wooden_slingshot_aimfire.png",
+     "x": 208,
+     "y": 157,
+     "w": 412,
+     "h": 243,
+     "muzzle": [
+      320,
+      201
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    }
+   },
+   "pickup": "wooden_slingshot",
+   "sound": {
+    "preset": "throw-rock",
+    "pitch": 1.35
+   },
+   "notes": "",
+   "anim": [
+    [
+     "fire1",
+     0.2
+    ]
+   ],
+   "ammo": "rocks",
+   "projectile": {
+    "flying": "wooden_slingshot_flying.png",
+    "size": 0.5
+   }
+  },
+  "hunting_slingshot": {
+   "name": "Hunting slingshot",
+   "base": "shortbow",
+   "group": "Thrown weapons",
+   "packs": [
+    "survival",
+    "urban"
+   ],
+   "tags": [
+    "slingshot",
+    "metal",
+    "wrist brace",
+    "hunting",
+    "stones"
+   ],
+   "stats": {
+    "damage": 18,
+    "shotsPerSecond": 1.7,
+    "magazine": 1,
+    "reload": 0,
+    "range": 34
+   },
+   "frames": {
+    "idle": {
+     "file": "hunting_slingshot_idle.png",
+     "x": 118,
+     "y": 167,
+     "w": 268,
+     "h": 233,
+     "muzzle": [
+      245,
+      213
+     ]
+    },
+    "draw1": {
+     "file": "hunting_slingshot_draw1.png",
+     "x": 116,
+     "y": 155,
+     "w": 387,
+     "h": 245,
+     "muzzle": [
+      271,
+      164
+     ]
+    },
+    "draw2": {
+     "file": "hunting_slingshot_draw2.png",
+     "x": 140,
+     "y": 145,
+     "w": 494,
+     "h": 255,
+     "muzzle": [
+      295,
+      153
+     ]
+    },
+    "fire1": {
+     "file": "hunting_slingshot_fire1.png",
+     "x": 140,
+     "y": 134,
+     "w": 500,
+     "h": 266,
+     "muzzle": [
+      295,
+      153
+     ]
+    },
+    "aim": {
+     "file": "hunting_slingshot_aim.png",
+     "x": 211,
+     "y": 195,
+     "w": 343,
+     "h": 205,
+     "muzzle": [
+      320,
+      201
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "hunting_slingshot_aimfire.png",
+     "x": 211,
+     "y": 161,
+     "w": 402,
+     "h": 239,
+     "muzzle": [
+      320,
+      201
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    }
+   },
+   "pickup": "hunting_slingshot",
+   "sound": {
+    "preset": "throw-rock",
+    "pitch": 1.45
+   },
+   "notes": "",
+   "anim": [
+    [
+     "fire1",
+     0.2
+    ]
+   ],
+   "ammo": "rocks",
+   "projectile": {
+    "flying": "hunting_slingshot_flying.png",
+    "size": 0.5
+   }
+  },
+  "shepherds_sling": {
+   "name": "Shepherd's sling",
+   "base": "shortbow",
+   "group": "Thrown weapons",
+   "packs": [
+    "prehistoric",
+    "ancient"
+   ],
+   "tags": [
+    "sling",
+    "leather",
+    "cord",
+    "stones",
+    "bronze age"
+   ],
+   "stats": {
+    "damage": 22,
+    "shotsPerSecond": 1.1,
+    "magazine": 1,
+    "reload": 0,
+    "range": 36
+   },
+   "frames": {
+    "idle": {
+     "file": "shepherds_sling_idle.png",
+     "x": 256,
+     "y": 271,
+     "w": 351,
+     "h": 129,
+     "muzzle": [
+      290,
+      360
+     ]
+    },
+    "draw1": {
+     "file": "shepherds_sling_draw1.png",
+     "x": 9,
+     "y": 0,
+     "w": 631,
+     "h": 294,
+     "muzzle": [
+      44,
+      30
+     ]
+    },
+    "draw2": {
+     "file": "shepherds_sling_draw2.png",
+     "x": 401,
+     "y": 0,
+     "w": 239,
+     "h": 172,
+     "muzzle": [
+      423,
+      28
+     ]
+    },
+    "fire1": {
+     "file": "shepherds_sling_fire1.png",
+     "x": 280,
+     "y": 171,
+     "w": 283,
+     "h": 229,
+     "muzzle": [
+      293,
+      182
+     ]
+    },
+    "aim": {
+     "file": "shepherds_sling_aim.png",
+     "x": 303,
+     "y": 53,
+     "w": 337,
+     "h": 284,
+     "muzzle": [
+      320,
+      248
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "shepherds_sling_aimfire.png",
+     "x": 301,
+     "y": 179,
+     "w": 258,
+     "h": 221,
+     "muzzle": [
+      312,
+      200
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    }
+   },
+   "pickup": "shepherds_sling",
+   "sound": {
+    "preset": "throw-rock",
+    "pitch": 0.85
+   },
+   "notes": "",
+   "anim": [
+    [
+     "fire1",
+     0.2
+    ]
+   ],
+   "ammo": "rocks",
+   "projectile": {
+    "flying": "shepherds_sling_flying.png",
+    "size": 0.5
+   }
+  },
+  "throwing_harpoon": {
+   "name": "Throwing harpoon",
+   "base": "longbow",
+   "group": "Thrown weapons",
+   "packs": [
+    "survival",
+    "prehistoric",
+    "ancient"
+   ],
+   "tags": [
+    "harpoon",
+    "barbed",
+    "rope",
+    "fishing",
+    "thrown"
+   ],
+   "stats": {
+    "damage": 62,
+    "shotsPerSecond": 0.8,
+    "magazine": 1,
+    "reload": 0,
+    "range": 36
+   },
+   "frames": {
+    "idle": {
+     "file": "throwing_harpoon_idle.png",
+     "x": 328,
+     "y": 202,
+     "w": 312,
+     "h": 198,
+     "muzzle": [
+      331,
+      204
+     ]
+    },
+    "draw1": {
+     "file": "throwing_harpoon_draw1.png",
+     "x": 344,
+     "y": 175,
+     "w": 296,
+     "h": 202,
+     "muzzle": [
+      347,
+      178
+     ]
+    },
+    "draw2": {
+     "file": "throwing_harpoon_draw2.png",
+     "x": 358,
+     "y": 154,
+     "w": 282,
+     "h": 141,
+     "muzzle": [
+      361,
+      157
+     ]
+    },
+    "fire1": {
+     "file": "throwing_harpoon_fire1.png",
+     "x": 277,
+     "y": 212,
+     "w": 243,
+     "h": 188,
+     "muzzle": [
+      -59,
+      184
+     ]
+    },
+    "aim": {
+     "file": "throwing_harpoon_aim.png",
+     "x": 316,
+     "y": 199,
+     "w": 324,
+     "h": 201,
+     "muzzle": [
+      320,
+      201
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "throwing_harpoon_aimfire.png",
+     "x": 257,
+     "y": 204,
+     "w": 234,
+     "h": 196,
+     "muzzle": [
+      -62,
+      180
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    }
+   },
+   "pickup": "throwing_harpoon",
+   "sound": {
+    "preset": "throw-javelin",
+    "pitch": 0.8
+   },
+   "notes": "",
+   "anim": [
+    [
+     "fire1",
+     0.2
+    ]
+   ],
+   "ammo": "harpoons",
+   "projectile": {
+    "flying": "throwing_harpoon_flying.png",
+    "stuck": "throwing_harpoon_stuck.png",
+    "size": 1.7
+   },
+   "underwater": true
+  },
+  "harpoon_gun": {
+   "name": "Harpoon gun",
+   "base": "crossbow",
+   "group": "Thrown weapons",
+   "packs": [
+    "survival",
+    "urban"
+   ],
+   "tags": [
+    "harpoon",
+    "spear gun",
+    "air",
+    "fishing",
+    "yellow"
+   ],
+   "stats": {
+    "damage": 85,
+    "shotsPerSecond": 0.7,
+    "magazine": 1,
+    "reload": 1.6,
+    "range": 45
+   },
+   "frames": {
+    "idle": {
+     "file": "harpoon_gun_idle.png",
+     "x": 213,
+     "y": 193,
+     "w": 315,
+     "h": 207,
+     "muzzle": [
+      289,
+      199
+     ]
+    },
+    "fire1": {
+     "file": "harpoon_gun_fire1.png",
+     "x": 221,
+     "y": 207,
+     "w": 370,
+     "h": 193,
+     "muzzle": [
+      293,
+      218
+     ]
+    },
+    "fire2": {
+     "file": "harpoon_gun_fire2.png",
+     "x": 218,
+     "y": 204,
+     "w": 337,
+     "h": 196,
+     "muzzle": [
+      291,
+      208
+     ]
+    },
+    "aim": {
+     "file": "harpoon_gun_aim.png",
+     "x": 175,
+     "y": 187,
+     "w": 228,
+     "h": 213,
+     "muzzle": [
+      320,
+      212
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "harpoon_gun_aimfire.png",
+     "x": 171,
+     "y": 181,
+     "w": 232,
+     "h": 219,
+     "muzzle": [
+      320,
+      202
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "reload1": {
+     "file": "harpoon_gun_reload1.png",
+     "x": 0,
+     "y": 80,
+     "w": 610,
+     "h": 320,
+     "muzzle": [
+      14,
+      122
+     ]
+    },
+    "reload2": {
+     "file": "harpoon_gun_reload2.png",
+     "x": 0,
+     "y": 102,
+     "w": 610,
+     "h": 298,
+     "muzzle": [
+      14,
+      122
+     ]
+    }
+   },
+   "pickup": "harpoon_gun",
+   "sound": {
+    "preset": "harpoon",
+    "pitch": 1.0
+   },
+   "notes": "",
+   "ammo": "harpoons",
+   "projectile": {
+    "flying": "harpoon_gun_flying.png",
+    "stuck": "harpoon_gun_stuck.png",
+    "size": 0.6
+   },
+   "underwater": true
+  }
+ }
+}

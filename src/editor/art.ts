@@ -19,11 +19,120 @@ export function ctx2d(c: HTMLCanvasElement): CanvasRenderingContext2D {
   return g;
 }
 
-/** Load picture bytes (PNG, JPEG, GIF, WebP…) into a canvas, or null if they are not a picture. */
+/** The widest or tallest picture the app takes (bigger ones would need too much memory to draw). */
+export const MAX_PICTURE_SIDE = 8192;
+
+/**
+ * The size a PNG, GIF, JPEG, WebP or BMP file says it has, read from its first bytes
+ * (without decoding it), or null for anything else.
+ */
+export function pictureSize(b: Uint8Array): { w: number; h: number } | null {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const has = (n: number) => b.length >= n;
+  if (has(24) && v.getUint32(0) === 0x89504e47) return { w: v.getUint32(16), h: v.getUint32(20) };
+  if (has(13) && b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46) {
+    // GIF: the screen, and each frame (a frame can say it reaches past the screen).
+    let w = v.getUint16(6, true);
+    let h = v.getUint16(8, true);
+    const table = (packed: number) => (packed & 0x80 ? 3 << ((packed & 7) + 1) : 0);
+    let p = 13 + table(b[10]);
+    const skipBlocks = () => {
+      while (p < b.length && b[p] !== 0) p += b[p] + 1;
+      p++;
+    };
+    while (p < b.length) {
+      if (b[p] === 0x2c && p + 10 <= b.length) {
+        w = Math.max(w, v.getUint16(p + 1, true) + v.getUint16(p + 5, true));
+        h = Math.max(h, v.getUint16(p + 3, true) + v.getUint16(p + 7, true));
+        p += 10 + table(b[p + 9]) + 1; // the descriptor, its colours, the LZW code size
+        skipBlocks();
+      } else if (b[p] === 0x21) {
+        p += 2;
+        skipBlocks();
+      } else break; // the end (or a damaged file)
+    }
+    return { w, h };
+  }
+  if (has(16) && v.getUint32(4) === 0x66747970) {
+    // AVIF (and HEIF): the sizes in the 'ispe' boxes of its 'meta' box (the picture, its alpha, a thumbnail).
+    let w = 0;
+    let h = 0;
+    for (let p = 0; p + 8 <= b.length; ) {
+      let size = v.getUint32(p);
+      if (size === 1 && p + 16 <= b.length) size = Number(v.getBigUint64(p + 8));
+      else if (size === 0) size = b.length - p;
+      if (v.getUint32(p + 4) === 0x6d657461) {
+        const end = Math.min(b.length, p + size);
+        for (let i = p + 8; i + 16 <= end; i++)
+          if (b[i] === 0x69 && b[i + 1] === 0x73 && b[i + 2] === 0x70 && b[i + 3] === 0x65) {
+            w = Math.max(w, v.getUint32(i + 8));
+            h = Math.max(h, v.getUint32(i + 12));
+          }
+      }
+      if (size < 8) break;
+      p += size;
+    }
+    return w || h ? { w, h } : null;
+  }
+  if (has(26) && b[0] === 0x42 && b[1] === 0x4d) return { w: Math.abs(v.getInt32(18, true)), h: Math.abs(v.getInt32(22, true)) };
+  if (has(30) && v.getUint32(0) === 0x52494646 && v.getUint32(8) === 0x57454250) {
+    const kind = String.fromCharCode(b[12], b[13], b[14], b[15]);
+    if (kind === 'VP8X') return { w: 1 + (b[24] | (b[25] << 8) | (b[26] << 16)), h: 1 + (b[27] | (b[28] << 8) | (b[29] << 16)) };
+    if (kind === 'VP8L') {
+      const bits = v.getUint32(21, true);
+      return { w: (bits & 0x3fff) + 1, h: ((bits >> 14) & 0x3fff) + 1 };
+    }
+    if (kind === 'VP8 ') return { w: v.getUint16(26, true) & 0x3fff, h: v.getUint16(28, true) & 0x3fff };
+    return null;
+  }
+  if (has(4) && b[0] === 0xff && b[1] === 0xd8) {
+    // JPEG: walk the markers to the frame header (SOF0…SOF15, but not DHT, JPG or DAC).
+    let p = 2;
+    while (p + 9 < b.length) {
+      if (b[p] !== 0xff) return null;
+      const m = b[p + 1];
+      if (m === 0xff) {
+        p++;
+        continue;
+      }
+      if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { w: v.getUint16(p + 7), h: v.getUint16(p + 5) };
+      if (m === 0xd8 || (m >= 0xd0 && m <= 0xd7) || m === 0x01) {
+        p += 2;
+        continue;
+      }
+      p += 2 + v.getUint16(p + 2);
+    }
+  }
+  return null;
+}
+
+/**
+ * The size of a picture (bytes or a chosen file) when it is bigger than the app takes (wider or
+ * taller than MAX_PICTURE_SIDE), read from its header before anything is decoded; otherwise null.
+ */
+export async function pictureTooBig(src: Uint8Array | Blob): Promise<{ w: number; h: number } | null> {
+  // The whole file: a JPEG's size can come after a long header (a photo's camera data).
+  const bytes = src instanceof Blob ? new Uint8Array(await src.arrayBuffer()) : src;
+  const size = pictureSize(bytes);
+  return size && (size.w > MAX_PICTURE_SIDE || size.h > MAX_PICTURE_SIDE) ? size : null;
+}
+
+/** What to tell the owner about a picture that is too big. */
+export function tooBigMessage(name: string, size: { w: number; h: number }): string {
+  return `"${name}" is ${size.w} × ${size.h} pixels. Pictures can be up to ${MAX_PICTURE_SIDE} pixels across: make it smaller and try again.`;
+}
+
+/** Load picture bytes (PNG, JPEG, GIF, WebP…) into a canvas, or null if they are not a picture (or are bigger than MAX_PICTURE_SIDE). */
 export async function decodeImage(bytes: Uint8Array | Blob, type = 'image/png'): Promise<HTMLCanvasElement | null> {
+  // Checked before decoding: a huge picture would take the memory first and be refused after.
+  if (await pictureTooBig(bytes)) return null;
   const blob = bytes instanceof Blob ? bytes : new Blob([bytes as BlobPart], { type });
   try {
     const bmp = await createImageBitmap(blob);
+    if (bmp.width > MAX_PICTURE_SIDE || bmp.height > MAX_PICTURE_SIDE) {
+      bmp.close();
+      return null;
+    }
     const c = makeCanvas(bmp.width, bmp.height);
     ctx2d(c).drawImage(bmp, 0, 0);
     bmp.close();
@@ -38,6 +147,7 @@ export async function decodeImage(bytes: Uint8Array | Blob, type = 'image/png'):
         i.onerror = reject;
         i.src = url;
       });
+      if (img.naturalWidth > MAX_PICTURE_SIDE || img.naturalHeight > MAX_PICTURE_SIDE) return null;
       const c = makeCanvas(img.naturalWidth, img.naturalHeight);
       ctx2d(c).drawImage(img, 0, 0);
       return c;
@@ -70,7 +180,10 @@ export function averageColor(c: HTMLCanvasElement): string {
     n++;
   }
   if (!n) return '#000000';
-  const hex = (v: number) => Math.round(v / n).toString(16).padStart(2, '0');
+  const hex = (v: number) =>
+    Math.round(v / n)
+      .toString(16)
+      .padStart(2, '0');
   return `#${hex(r)}${hex(g)}${hex(b)}`;
 }
 

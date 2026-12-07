@@ -26,10 +26,14 @@ describe('sprite sheets', () => {
   it('repairs sheets read from files', () => {
     expect(normalizeSheet(null)).toBeNull();
     expect(normalizeSheet({ frameW: 0, frameH: 16 })).toBeNull();
-    const s = normalizeSheet({ frameW: 16.4, frameH: 16, animations: [{ name: ' walk ', frames: [0, 1, 99, 'x'], fps: 500, loop: false }, { frames: [] }] }, 64, 16)!;
+    const s = normalizeSheet(
+      { frameW: 16.4, frameH: 16, animations: [{ name: ' walk ', frames: [0, 1, 99, 'x'], fps: 500, loop: false }, { frames: [] }] },
+      64,
+      16,
+    )!;
     expect(s.frameW).toBe(16);
-    // 4 frames in a 64 × 16 picture: 99 is brought to the last one, junk dropped.
-    expect(s.animations).toEqual([{ name: 'walk', frames: [0, 1, 3], fps: 30, loop: false }]);
+    // 4 frames in a 64 × 16 picture: 99 is not in it and is dropped (SPRITE_SHEETS.md), junk too.
+    expect(s.animations).toEqual([{ name: 'walk', frames: [0, 1], fps: 30, loop: false }]);
     // A sheet with no usable animation still shows its first frame.
     expect(normalizeSheet({ frameW: 8, frameH: 8, animations: [] }, 16, 16)!.animations).toEqual([{ name: 'idle', frames: [0], fps: 8, loop: true }]);
   });
@@ -53,8 +57,27 @@ describe('own sounds and looks in a project file', () => {
     const raw = JSON.parse(JSON.stringify(p));
     raw.assets = [
       { id: 'snd_a', name: 'Bang', kind: 'sound', mime: 'audio/wav', size: 10, duration: 0.5 },
-      { id: 'spr_a', name: 'Guy', kind: 'sprite', mime: 'image/png', size: 10, width: 64, height: 32, sheet: { frameW: 32, frameH: 32, animations: [{ name: 'walk', frames: [0, 1] }] } },
-      { id: 'tex_a', name: 'Bricks', kind: 'texture', mime: 'image/png', size: 10, width: 64, height: 64, scale: 2, adjust: { from: 'wall_brick', brightness: 10 } },
+      {
+        id: 'spr_a',
+        name: 'Guy',
+        kind: 'sprite',
+        mime: 'image/png',
+        size: 10,
+        width: 64,
+        height: 32,
+        sheet: { frameW: 32, frameH: 32, animations: [{ name: 'walk', frames: [0, 1] }] },
+      },
+      {
+        id: 'tex_a',
+        name: 'Bricks',
+        kind: 'texture',
+        mime: 'image/png',
+        size: 10,
+        width: 64,
+        height: 64,
+        scale: 2,
+        adjust: { from: 'wall_brick', brightness: 10 },
+      },
     ];
     raw.settings.sounds = { pistol: 'snd_a', shotgun: 'gone', switch: 'spr_a', not_a_sound: 'snd_a' };
     raw.settings.looks = { enemy_zombie: 'spr_a', pickup_health: 'snd_a', key_red: 'nothing' };

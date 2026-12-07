@@ -8,6 +8,7 @@ import manifest from './builtin/textures/textures.json';
 import spriteManifest from './builtin/sprites/sprites.json';
 import weaponManifest from './builtin/weapons/weapons.json';
 import { OPEN, SKY } from '../project/types';
+import { creatureThumbCell, getCreature, getProp } from './library';
 
 export type TextureCategory = 'wall' | 'door' | 'floor' | 'ceiling' | 'trim' | 'sky';
 
@@ -157,17 +158,50 @@ export const BUILTIN_SPRITES: readonly SpriteInfo[] = Object.entries(
 /** Built-in decorations (barrels, crates, lamps…): one map unit across, standing on the floor. */
 export const BUILTIN_DECORATIONS: readonly SpriteInfo[] = BUILTIN_SPRITES.filter((s) => s.kind === 'decoration');
 
-/** What a newly placed decoration starts with: its picture, and solid if a built-in one usually is. */
+/** What a newly placed decoration starts with: its picture, and solid if a built-in one (or a library prop) usually is. */
 export function decorationProps(art: string): Record<string, string | boolean> {
-  return BUILTIN_DECORATIONS.some((s) => s.id === art && s.solid) ? { art, solid: true } : { art };
+  return BUILTIN_DECORATIONS.some((s) => s.id === art && s.solid) || getProp(art)?.solid ? { art, solid: true } : { art };
 }
 
 /** How wide and tall a 64 × 64 sprite stands in the world, in map units. */
 export const SPRITE_UNITS: number = spriteManifest.unitsPerCanvas;
 
 const spriteById = new Map(BUILTIN_SPRITES.map((s) => [s.id, s]));
+const librarySprites = new Map<string, SpriteInfo | null>();
+/**
+ * A built-in sprite by id. Library creatures (enemy_<creature id>) and props (<prop id>) are
+ * found too: their url is the whole sheet and `box` is the part to show (a creature's front
+ * standing picture, a prop's front view). Their pictures are not loaded until something asks.
+ */
 export function getSprite(id: string): SpriteInfo | undefined {
-  return spriteById.get(id);
+  const s = spriteById.get(id);
+  if (s) return s;
+  let lib = librarySprites.get(id);
+  if (lib === undefined) {
+    lib = null;
+    const c = id.startsWith('enemy_') ? getCreature(id.slice(6)) : undefined;
+    const p = c ? undefined : getProp(id);
+    if (c) {
+      const cell = creatureThumbCell(c);
+      lib = { id, name: c.name, kind: 'enemy', url: c.url, box: [cell.x, cell.y, cell.size, cell.size], packs: c.packs, tags: c.tags };
+    } else if (p) {
+      const size = 64 * p.tiles;
+      lib = {
+        id,
+        name: p.name,
+        kind: 'decoration',
+        url: p.url,
+        box: [0, 0, size, size],
+        solid: p.solid,
+        ...(p.size !== 1 ? { units: p.size } : {}),
+        ...(p.light ? { glow: { color: p.light.color, radius: p.light.radius, strength: 1.5 } } : {}),
+        packs: p.packs,
+        tags: p.tags,
+      };
+    }
+    librarySprites.set(id, lib);
+  }
+  return lib ?? undefined;
 }
 
 /** One picture of a first-person weapon, placed on a 640 × 400 screen. */
@@ -227,5 +261,5 @@ export const WEAPON_FRAMES: Record<string, Record<string, WeaponFrame>> = Object
 
 /** How tall a decoration stands when its size is not set: a built-in picture's own size, otherwise 1 map cell. */
 export function decorationSize(art: string): number {
-  return BUILTIN_SPRITES.find((s) => s.id === art)?.units ?? 1;
+  return spriteById.get(art)?.units ?? getProp(art)?.size ?? 1;
 }

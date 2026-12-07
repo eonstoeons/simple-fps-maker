@@ -779,12 +779,22 @@ Built in 0.8.0, behind **Advanced mode** (`settings.multiplayer.enabled`).
 - **Enemies** take a target (`EnemyHost.target`): the nearest player they can see.
 - **Online** (`src/net/`): star topology over WebRTC data channels (one reliable ordered,
   one unreliable). The host's Game runs enemies, doors, lifts, items, barrels, rockets,
-  bots and the match, and sends snapshots ~15 times a second (fighters, moving enemies,
-  doors and lifts while moving, rockets, effects, sounds, match status twice a second).
-  Each guest runs its own player (movement, weapons, its own hit tests) and sends its
-  state ~20 times a second, and events (hit, rocket, use, take, died, exit). The host
-  answers with events (hurt, give, item taken or back, enemy, show, barrel, key, message,
-  finish, over). Signalling is by hand: the invite and reply codes are minified SDP
+  bots and the match, and sends snapshots ~15 times a second (fighters, moving enemies by
+  id, doors and lifts while moving and once a second, rockets, effects, sounds, match
+  status twice a second). Each guest runs its own player (movement, weapons, its own hit
+  tests) and sends its state ~20 times a second, and events (hit, rocket, use, take,
+  story: used/read/took a thing, heal at a station, died, exit). The host answers with
+  events (hurt, give, item taken or back, enemy, show, hide, light, switch, station charge,
+  barrel, key, message, sound, music, story sequence, document, finish, over). Nothing that
+  arrives is trusted: `guestEvent`/`guestState`/`hostEvent` in protocol.ts check shapes and
+  numbers and pass only what that side may send. The host keeps its own idea of where each
+  guest is (`netTrust`: it moves no faster than a run, or by a real teleporter, or back to
+  a start), and refuses what a guest takes, uses, reaches or hits far from there (an event
+  waits a few seconds for the guest to get there). A guest's hit is capped by the weapon
+  it holds and the power-ups it took, by that weapon's fire rate and range, and needs a
+  clear line from there; its rockets need a launcher it has, at that weapon's rate, a
+  dozen in the air at most. A guest's death counts once a life, when its state shows it dead.
+  Signalling is by hand: the invite and reply codes are minified SDP
   (ICE user name and password, DTLS fingerprint, UDP candidates), base64url. With
   "Over the internet" on, browsers use Google's public STUN server; no TURN relay, so some
   strict networks cannot connect (stated in the game and the manual).

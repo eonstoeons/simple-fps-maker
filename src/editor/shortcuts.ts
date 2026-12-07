@@ -5,10 +5,67 @@ import { keyState } from './keys';
 import { store } from './store';
 import { TOOL_BY_KEY } from './tools';
 
+/** Inputs that are not typed in: tick boxes, sliders, colours, buttons. */
+const NOT_TEXT = new Set(['checkbox', 'radio', 'range', 'color', 'button', 'submit', 'reset', 'file', 'image']);
+/** Keys such an input uses itself (a slider's arrows, a tick box's Space). */
+const OWN_KEYS = new Set([' ', 'Enter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown']);
+
+/** A box that text is typed in. */
+export function isTextEntry(t: EventTarget | null): boolean {
+  if (!(t instanceof HTMLElement)) return false;
+  if (t.isContentEditable || t.tagName === 'TEXTAREA') return true;
+  return t.tagName === 'INPUT' && !NOT_TEXT.has((t as HTMLInputElement).type);
+}
+
+/** Boxes keep what was typed when they lose focus: finish the typing in one (before saving or closing). */
+export function commitTyping(): void {
+  const el = document.activeElement;
+  if (isTextEntry(el)) (el as HTMLElement).blur();
+}
+
+/**
+ * Ctrl+S while typing: the box keeps what was typed (as on losing focus), and the cursor goes back
+ * where it was, so the next keys go on typing rather than working the map.
+ */
+function commitTypingInPlace(): void {
+  const el = document.activeElement;
+  if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) || !isTextEntry(el)) return commitTyping();
+  let range: [number, number, 'forward' | 'backward' | 'none'] | null = null;
+  try {
+    if (el.selectionStart !== null && el.selectionEnd !== null) range = [el.selectionStart, el.selectionEnd, el.selectionDirection ?? 'none'];
+  } catch {
+    /* a number box has no cursor position */
+  }
+  const top = el.scrollTop;
+  el.blur();
+  if (!el.isConnected) return;
+  el.focus({ preventScroll: true });
+  try {
+    if (range) el.setSelectionRange(...range);
+  } catch {
+    /* as above */
+  }
+  el.scrollTop = top;
+}
+
+/** A drop-down showing its list (where the browser supports telling). */
+function listOpen(t: HTMLElement): boolean {
+  try {
+    return t.matches(':open');
+  } catch {
+    return false;
+  }
+}
+
 function typing(e: KeyboardEvent): boolean {
   const t = e.target as HTMLElement | null;
   if (!t) return false;
-  return t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName);
+  if (isTextEntry(t)) return true;
+  if (e.ctrlKey || e.metaKey) return false;
+  // A drop-down showing its list keeps every key; closed, only the keys that change it (arrows) or open it.
+  if (t.tagName === 'SELECT' && listOpen(t)) return true;
+  // A tick box, slider or drop-down just used keeps only the keys it uses itself: Ctrl+Z and the tool keys work.
+  return (t.tagName === 'INPUT' || t.tagName === 'SELECT') && OWN_KEYS.has(e.key);
 }
 
 const SIZES = [1, 2, 3, 5];
@@ -22,6 +79,8 @@ export function installShortcuts(): () => void {
     // These work everywhere except text boxes, even on the home screen.
     if (ctrl && key === 's') {
       e.preventDefault();
+      // Finish typing in a box first (boxes keep their text when they lose focus), so the save has it.
+      commitTypingInPlace();
       if (s.project) void store.save();
       return;
     }
@@ -86,6 +145,11 @@ export function installShortcuts(): () => void {
       if (e.target === document.body || (e.target as HTMLElement).classList?.contains('map-canvas')) e.preventDefault();
       return;
     }
+    // "+" is Shift and = on many keyboards ("_" is Shift and −): zoom, as the key list says.
+    if (e.key === '+' || e.key === '_') {
+      store.zoomAt(e.key === '+' ? 1.25 : 1 / 1.25);
+      return;
+    }
     if (e.shiftKey) {
       if (e.key === 'PageUp' || e.key === 'PageDown') {
         e.preventDefault();
@@ -98,6 +162,8 @@ export function installShortcuts(): () => void {
 
     const tool = TOOL_BY_KEY.get(key);
     if (tool) {
+      // A drop-down just used (its list closed) does not also change to the choice starting with that letter.
+      if ((e.target as HTMLElement | null)?.tagName === 'SELECT') e.preventDefault();
       store.setTool(tool);
       return;
     }

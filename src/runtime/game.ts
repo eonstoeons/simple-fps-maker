@@ -8,6 +8,7 @@
  * the same inputs always play out the same way.
  */
 import { BUILTIN_SPRITES, decorationSize, SPRITE_UNITS, VIEW_BASE, WEAPON_FRAMES } from '../assets/builtin';
+import { getCreature, getProp, type Prop } from '../assets/library';
 import { DEFAULT_TEXTURES, defaultSettings } from '../project/defaults';
 import { findPlayerStart } from '../project/maps';
 import { doorAxis } from '../project/ops';
@@ -24,9 +25,10 @@ import {
   isMelee,
   enemyStats,
   keptByCount,
+  thinnedEnemies,
 } from '../project/rules';
 import { SPAN_ROOF, SPAN_SKY, bandAt, buildSpace, columnIndex, spanAt, standHeight, type Space } from '../project/space';
-import { WEAPON_IDS, angleDir, isEnemy, isItem, isMarker, isPower, thingInfo, type WeaponId } from '../project/things';
+import { WEAPON_IDS, angleDir, isEnemy, isItem, isMarker, isPower, isThingType, npcCreature, thingInfo, type WeaponId } from '../project/things';
 import { POWERS, floorHazard, powerInfo, powerOfThing } from '../project/powers';
 import { isScope, type AimStyle } from '../project/aiming';
 import { callLift, collectLifts, liftAt, stepLifts, type LiftState } from './lifts';
@@ -45,23 +47,34 @@ import {
   type Thing,
   type ThingType,
   type WaterColor,
+  type WeatherKind,
 } from '../project/types';
 import {
   ENEMY_DEFS,
   ENEMY_SHEETS,
   EnemyBrain,
   HEARING,
+  countsAsFoe,
+  enemyDef,
+  enemySheet,
+  playCreatureVoice,
+  type EnemySheet,
+  type VoiceKind,
   enemyFrame,
   viewOf,
+  enemyEye,
   enemyMiddle,
   makeEnemy,
   rayHitsBody,
   rayHitsEnemy,
+  shotRadius,
   type Enemy,
   type EnemyHost,
   type EnemyMode,
 } from './enemies';
 import { MeshBuilder, UNIT, buildMapMesh } from './mesh';
+import { Effects, FX_LOOKS, SURFACE_IMPACTS, countKinds, impactKind, surfaceHit, type FxHost, type FxLight } from './effects';
+import { Weather, type WeatherHost } from './weather';
 import { FAR, Nav } from './nav';
 import { EYE_HEIGHT, JUMP_SPEED, Mover, PLAYER_RADIUS, type Blocker, type Body, type Moving, type PlayerState } from './player';
 import {
@@ -84,10 +97,11 @@ import { Talk, type DialogueView } from './talk';
 import { makeBot, thinkBot, type BotHost, type BotItem, type BotState } from './bots';
 import { Match, type MatchHost, type MatchSetup, type MatchStatus } from './match';
 import { appearsInMode, type MatchMode, type PlayMode } from '../project/multiplayer';
-import { r2, r3, type NetEnemy, type NetEvent, type NetLink, type NetSnapshot, type NetState } from '../net/protocol';
-import { Renderer, TEX_SIZE, skyLook, type OverlayItem, type Preset } from './renderer';
+import { GUEST_EVENTS, HOST_EVENTS, r2, r3, type NetEnemy, type NetEvent, type NetLink, type NetSnapshot, type NetState } from '../net/protocol';
+import { Renderer, TEX_SIZE, skyLook, type FrameInput, type OverlayItem, type Preset } from './renderer';
+import { LightReach } from './lightReach';
 import { hexToRgb } from './gl';
-import { Sounds, type SoundId } from './sound';
+import { Sounds, isSoundPreset, type SoundId } from './sound';
 import { renderLayer, renderSting, toBuffer } from './tunes';
 import type { MusicRecipe, StingerId } from '../music';
 import { frameAt, frameId, pickAnimation, pickViewAnimation, type SpriteSheet } from '../project/media';
@@ -107,12 +121,14 @@ import { StoryRunner, type Cam, type CutsceneView, type StoryHost } from './stor
 import { drawSign, loadSignFonts, signTiles } from './signs';
 
 const IDLE = ['idle'] as const;
-import { fitSquare, loadEnemyImages, loadGameImages, loadWeaponImages, type GameImage } from './textures';
+import { fitSquare, loadEnemyImages, loadGameImages, loadPropImages, loadWeaponImages, mapSprites, type GameImage } from './textures';
+import { usedPictures } from '../assets/used';
 import { SWITCH_TIME, WEAPONS, type WeaponDef } from './weapons';
 
 const TICK = 1 / 60;
 const RAIN_DROPS = 1400;
 const TURN_SPEED = 2.4; // radians per second for keyboard turning
+const PITCH_SPEED = 1.5; // radians per second for looking up and down with the keyboard
 const DOOR_SPEED = 1.6; // fraction of the door per second
 const DOOR_WAIT = 4; // seconds a door stays open
 const BUTTON_WAIT = 6; // seconds a door opened by a button stays open
@@ -173,6 +189,24 @@ const SHOT_LOOKS: Record<ShotKind, { tex: string; frames: number; size: number; 
 };
 /** Shots that pass just above or below an enemy still hit it (height steps); helps with mouse and touch aiming. */
 const AIM_HELP = 2.5;
+/** The same for flying shots (rockets, plasma, arrows, bolts), a little less: a level shot still hits a low Skitter or Hellhound. */
+const SHOT_HELP = 1.5;
+/** Online: most effects a guest keeps from the host's snapshots, how far a guest may be from what it takes or uses (cells), and horde corpses kept. */
+const MAX_NET_EFFECTS = 300;
+const NET_REACH = 2.5;
+const MAX_CORPSES = 24;
+/**
+ * Online, the host's own idea of each guest: how much faster than a run its place may move (lag comes in bursts),
+ * plus cells; how long an event waits for the guest to get there, and how many wait per guest; most rockets a guest
+ * has in the air; how long a weapon or ammo drop nobody takes stays in horde and deathmatch, and most of them.
+ */
+const NET_SPEED_SLACK = 1.6;
+const NET_STEP_SLACK = 1.5;
+const NET_HOLD = 3;
+const NET_HELD_MAX = 40;
+const NET_ROCKETS_MAX = 12;
+const DROP_LIFE = 60;
+const MAX_DROPS = 40;
 
 export interface Controls {
   /** −1 … 1: backwards / forwards. */
@@ -181,10 +215,12 @@ export interface Controls {
   strafe: number;
   /** −1 … 1: turn left / right (keyboard). */
   turn: number;
+  /** −1 … 1: look down / up (keyboard: the arrow keys in the alternative layout). */
+  pitch?: number;
   run: boolean;
   /** Fire held down. */
   fire: boolean;
-  /** Aim held down (right mouse button, the phone's aim button, a controller's left trigger). */
+  /** Aim held down (right mouse button or Q, the phone's aim button, a controller's left trigger). */
   aim?: boolean;
   /** −1 … 1: swim down / up in deep water (C or Ctrl / Space held). */
   rise?: number;
@@ -267,6 +303,19 @@ interface Sprite {
   body?: Body;
   /** The placed object it comes from (decorations). */
   id?: string;
+  /** A library prop: how it is shown (see drawProp). */
+  prop?: PropLook;
+}
+
+/** A library prop in the world. */
+interface PropLook {
+  def: Prop;
+  /** Its facing (radians): which of its five views the player sees, and which way a floor prop lies. */
+  yaw: number;
+  /** A wall prop: the wall it hangs on (the cell and the direction of the wall from it). */
+  wall: { x: number; y: number; dx: number; dy: number } | null;
+  /** A ceiling prop: the ceiling's height (height steps). */
+  ceil: number;
 }
 
 /** A sign or a computer screen on a wall. */
@@ -318,7 +367,7 @@ interface Usable {
   gone: boolean;
   body?: Body;
   /** A person to talk to: who, what they say, and how they look. */
-  npc?: { name: string; dialogue: string | null; color: number; own: string | null; yaw: number };
+  npc?: { name: string; dialogue: string | null; color: number; own: string | null; yaw: number; creature: string | null };
 }
 
 interface Pickup {
@@ -354,6 +403,30 @@ interface Barrel {
   owner?: number;
 }
 
+/** Host: a guest as the host believes it (see Game.netTrust). */
+interface NetTrust {
+  x: number;
+  y: number;
+  z: number;
+  /** When the place was last worked out (game time), and how far it may still go now (cells). */
+  at: number;
+  room: number;
+  /** Was dead at the last state (coming back may jump to a start). */
+  dead: boolean;
+  /** Weapons it started with or was given here; damage and berserk power-ups it took, and until when they last. */
+  owned: Set<WeaponId>;
+  powers: Map<'damage' | 'berserk', number>;
+  /** Damage it may still do now (fills at its weapon's rate), and when that was worked out. */
+  dmg: number;
+  dmgAt: number;
+  /** Rockets it may still fire now, and when that was worked out. */
+  shots: number;
+  shotsAt: number;
+  /** The weapon it held before, and until when that one still counts (a switch and a shot can cross on the way). */
+  was: WeaponId;
+  wasUntil: number;
+}
+
 interface Teleporter {
   id: string;
   x: number;
@@ -362,6 +435,8 @@ interface Teleporter {
   light: number;
   /** Where it sends the player: a teleport destination's id. */
   to: string | null;
+  /** Standing on a lift: it rides along. */
+  lift?: LiftState;
 }
 
 interface TeleportDest {
@@ -372,9 +447,14 @@ interface TeleportDest {
   angle: number;
 }
 
-/** A bullet puff, an explosion, a splash of blood or a fireball bursting, in world units (y up). */
+/**
+ * A bullet puff, an explosion, a splash of blood or a fireball bursting, in world units (y up).
+ * Each kind is drawn with its own `fx_<kind><frame>` pictures (see effects.ts FX_LOOKS); 'none' (a
+ * creature that does not bleed) is never drawn.
+ */
 interface Effect {
-  kind: 'puff' | 'boom' | 'blood' | 'ichor' | 'fire' | 'tele' | 'splinter' | 'zap' | 'splash' | 'ripple' | 'bubble';
+  // prettier-ignore
+  kind: 'puff' | 'boom' | 'blood' | 'ichor' | 'oil' | 'fire' | 'tele' | 'splinter' | 'zap' | 'splash' | 'ripple' | 'bubble' | 'none' | 'sparks' | 'dust' | 'dirt' | 'glass' | 'powder' | 'acid' | 'frost' | 'magic' | 'shield' | 'smoke' | 'debris' | 'ember' | 'blast' | 'trail' | 'casing' | 'shell' | 'arc' | 'flame' | 'steam' | 'drip' | 'bleed' | 'heal' | 'sparkle' | 'leaf' | 'mist' | 'gas' | 'gloom' | 'lava' | 'spark' | 'ghost' | 'shade' | 'wisp' | 'curse' | 'holy';
   x: number;
   y: number;
   z: number;
@@ -383,6 +463,18 @@ interface Effect {
   c?: WaterColor;
   /** Bubbles: the water's surface (world units), where they stop. */
   top?: number;
+  /** Moving effects (debris, sparks, casings, drops, leaves): velocity in world units per second (vy up). */
+  vx?: number;
+  vy?: number;
+  vz?: number;
+  /** Size times the kind's usual size (1 when absent). */
+  s?: number;
+  /** How long it lasts, seconds (the kind's usual time when absent). */
+  life?: number;
+  /** A falling drop or a casing: its age when it landed (undefined while it flies). */
+  land?: number;
+  /** A number 0 … 1 of its own (spin, flutter, which way it drifts). */
+  r?: number;
 }
 
 interface Rocket {
@@ -405,6 +497,8 @@ interface Rocket {
   weapon?: WeaponId;
   /** Damage on a direct hit, worked out when it was fired (arrows, bolts, plasma). */
   damage?: number;
+  /** How many times harder its blast hits others: the shooter's damage boost when it was fired (1 when absent). */
+  boost?: number;
   /** How fast it falls, height steps per second per second. */
   gravity?: number;
   /** How many more bodies it can pass through, and the ones it already went through. */
@@ -457,6 +551,8 @@ interface ExitPad {
   y: number;
   z: number;
   light: number;
+  /** Standing on a lift: it rides along. */
+  lift?: LiftState;
 }
 
 /** Where a shot or a rocket stopped. */
@@ -515,12 +611,19 @@ export interface QuickSave {
   doors: { open: number; target: 0 | 1; wait: number; held: boolean }[];
   switches: { id: string; on: boolean }[];
   lifts: { pos: number; target: number; wait: number; held: boolean }[];
-  barrels: { id: string; gone: boolean; health: number }[];
+  /** fuse: seconds until a lit barrel goes off, -1 when not lit (older saves: none). */
+  barrels: { id: string; gone: boolean; health: number; fuse?: number }[];
+  /** The flashlight, the breath left under water (seconds) and what each health station holds (older saves: none). */
+  torch?: { on: boolean; battery: number };
+  air?: number;
+  stations?: { id: string; charge: number }[];
   usables: string[];
   read: string[];
   collected: string[];
   flags?: string[];
   story: ReturnType<StoryRunner['save']>;
+  /** The music an event changed to (null: none); missing: the map's own. */
+  music?: string | null;
 }
 
 /** What the automap (Tab) draws for the floor the player is on. */
@@ -589,6 +692,12 @@ export interface GameOptions {
 }
 
 /** The clothes colour of a person to talk to (an index into the multiplayer colours). */
+/** A placed enemy_<id> counts as an enemy: a classic one, or a hostile or defensive library creature. */
+function countsThing(type: ThingType): boolean {
+  const d = enemyDef(type.slice(6));
+  return !!d && countsAsFoe(d);
+}
+
 function npcColor(t: Thing): number {
   const c = typeof t.props.color === 'number' ? Math.round(t.props.color) : 7;
   return Math.max(0, Math.min(7, c));
@@ -624,9 +733,20 @@ export interface GameState {
   switching: boolean;
   shots: number;
   lastHit: Hit | null;
+  /** Bullet marks on walls, floors and ceilings (a puff, sparks, dust, chips…). */
   puffs: number;
   explosions: number;
   blood: number;
+  /** Effects and weather now: effects by kind, placed effects running, what was made so far, specks drawn, the fear effect, the weather. */
+  fx: {
+    kinds: Record<string, number>;
+    emitters: Record<string, number>;
+    made: Record<string, number>;
+    points: number;
+    tracers: number;
+    fear: number;
+    weather: { kind: string; strength: number; particles: number; wind: number; strikes: number; flash: number; outside: number };
+  };
   rockets: number;
   fireballs: number;
   /** `z`: the height it is at (in deep water it floats at the top). */
@@ -644,7 +764,15 @@ export interface GameState {
     sees: boolean;
     frame: string;
     flip: boolean;
+    /** Its picture for this frame is loaded (not the checkerboard). */
+    loaded: boolean;
+    /** It counts as an enemy (classic, hostile or defensive). */
+    counts: boolean;
   }[];
+  /** Library props on the map: the picture shown now (a view of it), and whether it is loaded. */
+  props: { id: string; art: string; mount: string; texture: string; flip: boolean; loaded: boolean; onWall: boolean; light: number }[];
+  /** The last 24 library creature voices, oldest first, as "creature id:kind" (alert, attack, pain, death, idle). */
+  voices: string[];
   switches: { type: 'switch' | 'button'; x: number; y: number; on: boolean }[];
   keys: KeyColor[];
   difficulty: Difficulty;
@@ -748,7 +876,9 @@ function weaponDefs(settings: GameSettings): Record<WeaponId, WeaponDef> {
 /** "a zombie", "an assault rifle". */
 const aName = (name: string): string => (/^[aeiou]/i.test(name) ? 'an ' : 'a ') + name.toLowerCase();
 /** Enemy modes by number (for messages between computers). */
-const ENEMY_MODES: readonly EnemyMode[] = ['idle', 'chase', 'attack', 'pain', 'dead'];
+const ENEMY_MODES: readonly EnemyMode[] = ['idle', 'chase', 'attack', 'pain', 'dead', 'wander', 'flee'];
+/** Big creatures walk the map as if this wide, so they fit through one-cell doorways. */
+const WALK_RADIUS = 0.45;
 
 /** A steady pseudo-random number in 0..1 for a seed (visual flicker; the same every run). */
 const hash01 = (n: number): number => {
@@ -776,6 +906,9 @@ export class Game {
   private switches: SwitchState[] = [];
   private exits: ExitPad[] = [];
   private effects: Effect[] = [];
+  /** Placed effects, casings, tracers and the fear effect (effects.ts); the map's weather (weather.ts). */
+  private fx: Effects;
+  private weather: Weather;
   private rockets: Rocket[] = [];
   private fireballs: Fireball[] = [];
   private dynamic = new MeshBuilder(64);
@@ -783,6 +916,14 @@ export class Game {
   private bodies: Body[] = [];
   private playerBody: Body = { x: 0, y: 0, z: 0, r: PLAYER_RADIUS, h: PLAYER_HEIGHT, solid: true };
   readonly controls: Controls = { forward: 0, strafe: 0, turn: 0, run: false, fire: false };
+  /** What is aiming down the sights right now (keyboard and mouse, controller, touch): letting go of one leaves the others aiming. */
+  private aimBy = new Set<string>();
+  /** One input starts or stops aiming; the game aims while any input does. */
+  setAim(source: string, on: boolean): void {
+    if (on) this.aimBy.add(source);
+    else this.aimBy.delete(source);
+    this.controls.aim = this.aimBy.size > 0;
+  }
   private look = { x: 0, y: 0 };
   private useQueued = false;
   private jumpQueued = false;
@@ -804,6 +945,8 @@ export class Game {
   private reserve = { bullets: 0, shells: 0, rockets: 0 } as Record<AmmoType, number>;
   private keys = new Set<KeyColor>();
   private cooldown = 0;
+  /** Game time when each weapon put away during its wait between shots is ready again (switching back is no quicker). */
+  private restUntil = new Map<WeaponId, number>();
   private reloadLeft = 0;
   private dryFired = false;
   private switchTo: WeaponId | null = null;
@@ -838,6 +981,8 @@ export class Game {
   private viewFrame: string | null = null;
   /** Gunfire this step: wakes enemies that can hear it. */
   private noise = false;
+  /** Explosions this step: they wake enemies near where they went off. */
+  private noisesAt: { x: number; y: number; z: number }[] = [];
   private navTimer = 0;
   private enemyMoved = false;
   private rand: () => number = seeded(1);
@@ -887,8 +1032,20 @@ export class Game {
   private stingsPlayed: StingerId[] = [];
   private duckUntil = 0;
   private musicState: 'none' | 'loading' | 'playing' = 'none';
+  /** The music an event changed to (null: none); undefined: the map's own. Kept in quick saves; a restart goes back to the map's own. */
+  private musicNow: string | null | undefined = undefined;
   musicOn = true;
   private sounds: Sounds | null = null;
+  /** Big library creatures loaded as one picture a frame, to fit the graphics card (see create). */
+  private readonly wholeSheets = new Map<string, EnemySheet>();
+  /** The way to the player for flying creatures (made when the map has one). */
+  private flyNav: Nav | null = null;
+  /** The way to the player round deep water, for creatures that do not swim (made when the map has water). */
+  private dryNav: Nav | null = null;
+  /** How far noises carry (made at the first noise). */
+  private hearNav: Nav | null = null;
+  /** Library creature voices heard lately ("id:kind"), for the state. */
+  private readonly creatureVoices: string[] = [];
   /** Called with short messages for the player (locked doors, pickups). */
   onMessage: (text: string) => void = () => {};
   /** Called when something the HUD shows changes (floor, prompts, health, ammo). */
@@ -921,7 +1078,12 @@ export class Game {
   private posts: Post[] = [];
   private usables: Usable[] = [];
   /** Objects that are not in the world now (hidden until an event shows them, or hidden by one). */
-  private hiddenThings = new Map<string, { thing: Thing; floor: number }>();
+  /** Objects hidden by events (or placed hidden). `enemy`: an enemy (or its body) hidden during play, as it was. */
+  private hiddenThings = new Map<string, { thing: Thing; floor: number; enemy?: Enemy }>();
+  /** Enemies the difficulty's enemy count leaves out of this map (see thinnedEnemies). */
+  private thinned = new Set<string>();
+  /** Solid things that stay put (props, barrels, computers), by column: enemies' maps go round them. */
+  private propColumns = new Map<number, Body[]>();
   readonly storyRunner: StoryRunner;
   private story: Story;
   private keep: CarryRules | null;
@@ -993,6 +1155,9 @@ export class Game {
   /** Taken items that come back (deathmatch): pickup id → game time. */
   private itemBack = new Map<string, number>();
   private hordeCount = 0;
+  /** Horde: library creatures the creator chose, and how many classic enemies are chosen too. */
+  private hordeCreatures: EnemyId[] = [];
+  private hordeClassics = 0;
   /** Who hurt this player last (slot, −1: an enemy or the map) and how, for the "killed by" message. */
   private hurtBy = -1;
   private hurtHow = '';
@@ -1009,11 +1174,27 @@ export class Game {
   private fxSent = new WeakSet<Effect>();
   private doorsMoved = -9;
   private liftsMoved = -9;
+  /** Host: when every door and lift goes in the snapshot again. */
+  private worldAt = 0;
   private statusAt = 0;
   private exitSent = false;
   private botHostCache: BotHost | null = null;
   /** Guests: where each enemy was last reported. */
   private enemyGoals = new Map<Enemy, { x: number; y: number; z: number; yaw: number }>();
+  /** Other players' fighters seen at least once (the first sighting puts them there; after that they glide). */
+  private netSeen = new WeakSet<Fighter>();
+  /** Host: a guest's "I died", waiting for its state to show it dead too; and the guests whose death this life was counted. */
+  private deathNews = new Map<Fighter, { by: number; how: string; at: number }>();
+  private deathCounted = new WeakSet<Fighter>();
+  /** Host: guests' events from further away than they were last seen, waiting for their next state (see guestNear). */
+  private heldEvents: { f: Fighter; ev: NetEvent; at: number }[] = [];
+  /**
+   * Host: each guest as the host believes it, not as it says: a place that moves no faster than a run (or jumps by a
+   * real teleporter, or back to a start after dying), the weapons it was given, and what it may still shoot.
+   */
+  private netTrust = new Map<Fighter, NetTrust>();
+  /** Host: when each weapon or ammo drop appeared (horde and deathmatch drops nobody takes go after a while). */
+  private dropBorn = new WeakMap<Pickup, number>();
   /** Things to say about the match (kills, waves), shown like other messages. */
   onAnnounce: (text: string) => void = (t) => this.onMessage(t);
 
@@ -1066,6 +1247,9 @@ export class Game {
     this.startFlags = [...(options.carry?.flags ?? [])];
     for (const f of this.startFlags) this.flags.add(f);
     this.rain = options.rain ?? level.environment.rain;
+    this.fx = new Effects(this.fxHost());
+    this.weather = new Weather(this.weatherHost());
+    this.weather.set(level.environment.weather, level.environment.weatherStrength);
     this.audioFiles = options.audio ?? new Map();
     this.tunes = options.tunes ?? new Map();
     this.sheets = options.sheets ?? {};
@@ -1093,7 +1277,15 @@ export class Game {
     this.me = makeFighter(mine?.slot ?? 0, mine?.name ?? 'Player', mine?.color ?? 0, mine?.team ?? -1, 'local', this.player);
     this.fighters = [this.me];
     if (setup) {
-      this.match = new Match(setup, this.matchHost());
+      // The match picks among the classic enemies; library creatures come in in their place (see spawnHordeEnemy).
+      const horde = setup.settings.horde.enemies;
+      this.hordeCreatures = horde.filter((k) => !Object.hasOwn(ENEMY_DEFS, k) && !!enemyDef(k));
+      const classic = horde.filter((k) => Object.hasOwn(ENEMY_DEFS, k));
+      this.hordeClassics = classic.length;
+      const matchSetup = this.hordeCreatures.length
+        ? { ...setup, settings: { ...setup.settings, horde: { ...setup.settings.horde, enemies: classic.length ? classic : (['zombie'] as EnemyId[]) } } }
+        : setup;
+      this.match = new Match(matchSetup, this.matchHost());
       for (const r of setup.roster) {
         if (r.slot === this.me.slot) continue;
         const bot = r.bot && setup.role === 'host';
@@ -1110,13 +1302,11 @@ export class Game {
   static async create(canvas: HTMLCanvasElement, level: Level, options: GameOptions): Promise<Game> {
     if (!findPlayerStart(level)) throw new Error('This map has no player start. Place one with the Player Start tool (P).');
     const renderer = new Renderer(canvas);
-    const enemyIds = new Set<EnemyId>();
-    for (const f of level.floors) for (const t of f.things) if (isEnemy(t.type)) enemyIds.add(thingInfo(t.type).enemy!);
     const setup = options.match;
-    if (setup?.mode === 'horde') {
-      for (const k of setup.settings.horde.enemies) enemyIds.add(k);
-      if (setup.settings.horde.bossEvery > 0) enemyIds.add('boss');
-    }
+    // Only the creatures and props this map uses (placed, hidden, people's looks, horde waves) are loaded, never the whole library.
+    const usedLib = usedPictures(level, setup?.mode === 'horde' ? setup.settings.horde : null);
+    const enemyIds = new Set<EnemyId>(usedLib.creatures);
+    const propIds = new Set<string>(usedLib.props);
     // Built-in textures: the ones painted on this map, and the defaults the game falls back to.
     const used = new Set<string>(Object.values(DEFAULT_TEXTURES));
     for (const f of level.floors)
@@ -1129,11 +1319,13 @@ export class Game {
     const colors = setup ? setup.roster.map((r) => (r.team === 0 ? 1 : r.team === 1 ? 0 : r.color)) : [];
     // People to talk to wear one of the same colours.
     for (const f of level.floors) for (const t of f.things) if (t.type === 'npc' && !(typeof t.props.art === 'string' && t.props.art)) colors.push(npcColor(t));
-    const [images, enemies, weapons, fighters] = await Promise.all([
-      loadGameImages(used),
+    const [images, enemies, weapons, fighters, props] = await Promise.all([
+      // Built-in sprites: every kind the game shows by itself (pickups, effects…), and the decorations and documents this map places.
+      loadGameImages(used, mapSprites(level, Object.values(options.settings?.looks ?? {}))),
       loadEnemyImages(enemyIds),
       loadWeaponImages(options.settings?.hands),
       colors.length ? loadFighterImages(colors) : Promise.resolve([]),
+      loadPropImages(propIds),
     ]);
     const own = options.images ?? [];
     // Signs: each different look is drawn once and cut into 64 × 64 tiles.
@@ -1158,12 +1350,30 @@ export class Game {
     // The creator's own pictures and signs come before the enemy frames, so a very full map never loses them.
     const wet = new Set<WaterColor>();
     for (const f of level.floors) for (const c of f.cells) if (c.kind === 'floor' && c.water) wet.add(c.water.color);
-    renderer.setTextures([...images, ...waterImages(wet), ...own.map(fitSquare), ...signImages, ...fighters, ...enemies]);
+    const others = [...images, ...waterImages(wet), ...own.map(fitSquare), ...signImages, ...props, ...fighters];
+    // Big library creatures take 4 or 9 picture layers a frame. If the map's pictures would not all fit
+    // on this graphics card, the biggest are cut as one smaller picture a frame instead (less sharp, never missing).
+    // (The renderer spills into further texture arrays when one is full, and shrinks big props before creatures: this is what is left for them.)
+    const room = renderer.roomFor(others);
+    let creatureImages = enemies;
+    const whole = new Set<string>();
+    if (creatureImages.length > room) {
+      const big = [...enemyIds]
+        .filter((id) => getCreature(id) && (enemySheet(id)?.tiles ?? 1) > 1)
+        .sort((a, b) => enemySheet(b)!.tiles! - enemySheet(a)!.tiles!);
+      for (const id of big) {
+        if (creatureImages.length <= room) break;
+        whole.add(id);
+        creatureImages = [...creatureImages.filter((i) => !i.id.startsWith(`enemy/${id}/`)), ...(await loadEnemyImages([id], whole))];
+      }
+    }
+    renderer.setTextures([...others, ...creatureImages]);
     // Own pictures for weapons in hand are drawn over the view at their own size.
     const hands = new Set(Object.entries(options.settings?.looks ?? {}).flatMap(([k, v]) => (k.startsWith('hand_') && v ? [v] : [])));
     const handImages = own.filter((i) => hands.has(i.id.split('#')[0])).map((i) => ({ id: `own/${i.id}`, source: i.source }));
     renderer.setOverlayImages([...weapons, ...handImages]);
     const game = new Game(canvas, level, renderer, options, signPrefix);
+    for (const id of whole) game.wholeSheets.set(id, { ...enemySheet(id)!, tiles: 1 });
     for (const i of own) {
       const s = i.source as { width: number; height: number };
       game.ownImages.set(i.id, [s.width, s.height]);
@@ -1279,6 +1489,7 @@ export class Game {
     this.dests.clear();
     this.hiddenThings.clear();
     const d = this.difficulty;
+    this.thinned = thinnedEnemies(this.level, this.story, d, this.rules.enemyCount);
     const markers: { t: Thing; f: number }[] = [];
     const enemySpots: { x: number; y: number; z: number }[] = [];
     const enemiesHere = this.enemiesInMode();
@@ -1306,14 +1517,21 @@ export class Game {
   }
 
   private updateBodies(): void {
-    this.bodies = [
-      this.playerBody,
-      ...this.fighters.filter((f) => f !== this.me).map((f) => f.body),
-      ...this.enemies.map((e) => e.body),
+    const still = [
       ...this.decorations.flatMap((s) => (s.body ? [s.body] : [])),
       ...this.usables.flatMap((u) => (u.body && !u.gone ? [u.body] : [])),
       ...this.barrels.flatMap((b) => (b.gone ? [] : [b.body])),
     ];
+    this.bodies = [this.playerBody, ...this.fighters.filter((f) => f !== this.me).map((f) => f.body), ...this.enemies.map((e) => e.body), ...still];
+    // The ones that stay put, by column (for the enemies' maps: see navBlocked).
+    this.propColumns.clear();
+    for (const b of still) {
+      const column = columnIndex(this.space, Math.floor(b.x), Math.floor(b.y));
+      if (column < 0) continue;
+      const list = this.propColumns.get(column);
+      if (list) list.push(b);
+      else this.propColumns.set(column, [b]);
+    }
   }
 
   /** Put one placed object into the world. `shown`: an event made it appear, so difficulty counts do not apply. */
@@ -1322,18 +1540,22 @@ export class Game {
     const light = this.lightAt(t.x, t.y, z);
     const info = thingInfo(t.type);
     if (info.enemy) {
-      if (!shown && !keptByCount(t, this.rules.enemyCount)) return;
+      // The difficulty's enemy count (never a boss, an enemy the story names, or every enemy a story waits for).
+      if (!shown && this.thinned.has(t.id)) return;
+      if (!enemyDef(info.enemy)) return;
       const stats = enemyStats(this.settings, info.enemy, t, this.difficulty);
-      this.enemies.push(makeEnemy(t.id, info.enemy, stats, t.x, t.y, z, t.angle, t.props.ambush === true));
-      // A boss shows a health bar while it fights: the Warlord always, any other enemy when marked as a boss.
-      if (info.enemy === 'boss' || t.props.boss === true) {
+      const made = makeEnemy(t.id, info.enemy, stats, t.x, t.y, z, t.angle, t.props.ambush === true);
+      this.outOfDoorway(made);
+      this.enemies.push(made);
+      // A boss shows a health bar while it fights: the Warlord and library bosses always, any other enemy when marked as a boss.
+      if (info.enemy === 'boss' || enemyDef(info.enemy)?.boss || t.props.boss === true) {
         const name = typeof t.props.name === 'string' && t.props.name.trim() ? t.props.name.trim() : info.name.replace(/ \(boss\)$/, '');
         this.bosses.set(t.id, name);
       }
     } else if (t.type === 'switch' || t.type === 'button') {
       this.switches.push(this.makeSwitch(t, f, z, light));
     } else if (t.type === 'exit') {
-      this.exits.push({ x: t.x, y: t.y, z, light });
+      this.exits.push({ x: t.x, y: t.y, z, light, lift: liftAt(this.lifts, f, Math.floor(t.x), Math.floor(t.y)) ?? undefined });
     } else if (t.type === 'barrel') {
       const health = this.settings.barrels.health;
       const lift = liftAt(this.lifts, f, Math.floor(t.x), Math.floor(t.y)) ?? undefined;
@@ -1350,15 +1572,30 @@ export class Game {
         lift,
       });
     } else if (t.type === 'teleporter') {
-      this.teleporters.push({ id: t.id, x: t.x, y: t.y, z, light, to: typeof t.props.to === 'string' && t.props.to ? t.props.to : null });
+      this.teleporters.push({
+        id: t.id,
+        x: t.x,
+        y: t.y,
+        z,
+        light,
+        to: typeof t.props.to === 'string' && t.props.to ? t.props.to : null,
+        lift: liftAt(this.lifts, f, Math.floor(t.x), Math.floor(t.y)) ?? undefined,
+      });
     } else if (t.type === 'teleport_dest') {
       this.dests.set(t.id, { id: t.id, x: t.x, y: t.y, floor: f, angle: t.angle });
     } else if (t.type === 'decoration') {
       const art = typeof t.props.art === 'string' ? t.props.art : '';
       if (!art) return;
-      const size = typeof t.props.size === 'number' ? Math.max(0.1, Math.min(4, t.props.size)) : decorationSize(art);
-      const deco: Sprite = { id: t.id, x: t.x, y: t.y, z, texture: art, size, light };
-      if (t.props.solid === true) deco.body = { x: t.x, y: t.y, z, r: Math.min(0.45, size * 0.3), h: size / UNIT, solid: true };
+      // A placed effect (a fire, steam, a portal…) runs instead of a picture; a brazier or fire barrel also stands there.
+      const stand = this.fx.place(t, z, light);
+      if (stand === null) return;
+      const prop = getProp(art);
+      const size = typeof t.props.size === 'number' ? Math.max(0.1, Math.min(prop ? 8 : 4, t.props.size)) : decorationSize(art);
+      const deco: Sprite = { id: t.id, x: t.x, y: t.y, z, texture: stand ?? art, size, light };
+      if (prop) deco.prop = this.propLook(prop, t, f, z);
+      // Only props standing on the floor can be in the way.
+      if (t.props.solid === true && (!prop || prop.mount === 'stand'))
+        deco.body = { x: t.x, y: t.y, z, r: Math.min(prop ? Math.max(0.45, size * 0.4) : 0.45, size * 0.3), h: size / UNIT, solid: true };
       this.decorations.push(deco);
     } else if (t.type === 'charger' || t.type === 'medic_station') {
       const { dx, dy } = angleDir(t.angle);
@@ -1403,7 +1640,8 @@ export class Game {
     } else if (t.type === 'sign_post') {
       this.posts.push({ id: t.id, x: t.x, y: t.y, z, light, prefix: this.signPrefix.get(t.id) ?? '', size: SIGN_SIZES[signStyle(t.props).size] * 1.3 });
     } else if (t.type === 'npc') {
-      const own = typeof t.props.art === 'string' && t.props.art ? t.props.art : null;
+      const look = npcCreature(t.props.art);
+      const own = typeof t.props.art === 'string' && t.props.art && !look ? t.props.art : null;
       this.usables.push({
         id: t.id,
         type: 'npc',
@@ -1412,7 +1650,7 @@ export class Game {
         z,
         light,
         sprite: own ?? 'npc_person',
-        size: own ? decorationSize(own) : FIGHTER_SHEET.size,
+        size: own ? decorationSize(own) : look ? look.sheet.size : FIGHTER_SHEET.size,
         doc: null,
         artifact: null,
         gone: false,
@@ -1423,6 +1661,7 @@ export class Game {
           color: npcColor(t),
           own,
           yaw: (t.angle * Math.PI) / 180,
+          creature: look ? look.id : null,
         },
       });
     } else if (t.type === 'document' || t.type === 'artifact' || t.type === 'computer') {
@@ -1475,9 +1714,11 @@ export class Game {
     if (!h) return;
     this.hiddenThings.delete(id);
     if (this.net?.role === 'host') this.net.event({ k: 'show', id });
-    this.spawn(h.thing, h.floor, true);
+    // An enemy hidden during play comes back as it was (a body stays a body); one placed hidden appears now.
+    if (h.enemy) this.enemies.push(h.enemy);
+    else this.spawn(h.thing, h.floor, true);
     const e = this.enemies.find((q) => q.id === id);
-    if (e) {
+    if (e && e.mode !== 'dead') {
       this.effects.push({ kind: 'fire', x: e.x, y: e.y, z: e.z * UNIT + 0.35, age: 0 });
       this.playAt('fireball_hit', e.x, e.y);
       this.brain.wake(e);
@@ -1490,16 +1731,19 @@ export class Game {
     if (this.hiddenThings.has(id)) return;
     const found = this.findThing(id);
     if (!found) return;
+    if (this.net?.role === 'host') this.net.event({ k: 'hide', id });
+    const enemy = this.enemies.find((e) => e.id === id);
     this.enemies = this.enemies.filter((e) => e.id !== id);
     this.pickups = this.pickups.filter((p) => p.id !== id);
     this.decorations = this.decorations.filter((d) => d.id !== id);
+    this.fx.remove(id);
     this.switches = this.switches.filter((w) => w.id !== id);
     this.wallItems = this.wallItems.filter((w) => w.id !== id);
     this.posts = this.posts.filter((w) => w.id !== id);
     this.usables = this.usables.filter((u) => u.id !== id);
     this.barrels = this.barrels.filter((b) => b.id !== id);
     this.teleporters = this.teleporters.filter((b) => b.id !== id);
-    this.hiddenThings.set(id, found);
+    this.hiddenThings.set(id, enemy ? { ...found, enemy } : found);
     this.updateBodies();
   }
 
@@ -1639,6 +1883,18 @@ export class Game {
     this.ambient = null;
     this.storyStarted = false;
     this.storyRunner?.reset();
+    // The music calms down (not hurt, no sting, no boss seen yet), and the map's own music comes back if an event changed it.
+    this.hurtAt = -99;
+    this.duckUntil = 0;
+    this.musicLevel = 0;
+    this.musicCalm = 0;
+    this.hadBoss = false;
+    if (this.musicNow !== undefined) {
+      const own = this.level.environment.music ?? null;
+      if (this.musicNow !== own) void this.setMusicAsset(own);
+      this.musicNow = undefined;
+    }
+    this.updateAudio();
     this.collectThings();
     this.effects = [];
     this.rockets = [];
@@ -1654,18 +1910,25 @@ export class Game {
     this.weapon = kit.weapon;
     this.keys = new Set();
     this.cooldown = 0;
+    this.restUntil.clear();
     this.reloadLeft = 0;
     this.dryFired = false;
     this.switchTo = null;
     this.lowered = 0;
     this.anim = null;
     this.spin = 0;
+    // Not aiming and no bow drawn (a quick load comes through here too): a drawn bow must not shoot by itself.
+    this.aimT = 0;
+    this.aimWant = false;
+    this.drawing = false;
+    this.drawn = 0;
     this.flash = 0;
     this.kills = 0;
     this.itemsTaken = 0;
     this.playTime = 0;
     this.finished = false;
     this.noise = false;
+    this.noisesAt = [];
     this.navTimer = 0;
     this.nav.source = -2;
     this.controls.fire = false;
@@ -1703,7 +1966,8 @@ export class Game {
       const dt = Math.min(0.1, (now - this.last) / 1000);
       this.last = now;
       this.onFrame?.(dt);
-      if (!this.paused && !this.timeHeld) {
+      // While the graphics card is being reset nothing can be seen, so the game waits.
+      if (!this.paused && !this.timeHeld && !this.renderer.lost) {
         this.acc += dt;
         while (this.acc >= TICK) {
           this.tick(TICK);
@@ -1794,12 +2058,13 @@ export class Game {
     this.owned.add(w);
     this.mags[w] = this.defs[w].magazine;
     const a = WEAPON_AMMO[w];
-    if (a) this.reserve[a] = Math.min(AMMO_MAX[a], this.reserve[a] + Math.max(this.defs[w].magazine * 2, WEAPON_PICKUP_AMMO[w]));
+    // Up to the most they can carry now (more with a backpack).
+    if (a) this.reserve[a] = Math.min(this.maxAmmo(a), this.reserve[a] + Math.max(this.defs[w].magazine * 2, WEAPON_PICKUP_AMMO[w]));
   }
 
-  /** Set spare ammunition directly (tests). */
+  /** Set spare ammunition directly (tests), up to the most they can carry now (more with a backpack). */
   setReserve(a: AmmoType, n: number): void {
-    this.reserve[a] = Math.max(0, Math.min(AMMO_MAX[a], Math.round(n)));
+    this.reserve[a] = Math.max(0, Math.min(this.maxAmmo(a), Math.round(n)));
   }
 
   /** Set health and armor directly (tests and the debug panel). */
@@ -1819,7 +2084,8 @@ export class Game {
     const p = this.player;
     p.x = x;
     p.y = y;
-    p.z = standHeight(this.space, floor, x, y);
+    // On a lift: on its floor wherever it is now (not inside it).
+    p.z = this.standAt(floor, x, y);
     p.eyeZ = p.z + EYE_HEIGHT;
     p.vz = 0;
     this.syncPlayerBody();
@@ -1848,7 +2114,7 @@ export class Game {
   /** Run the simulation for `seconds` straight away with fixed controls (tests). */
   simulate(input: Partial<Controls> & Actions, seconds: number): void {
     const { use, jump, reload, weapon, cycle, lookX, lookY, ...held } = input;
-    Object.assign(this.controls, { forward: 0, strafe: 0, turn: 0, run: false, fire: false, aim: false, rise: 0 }, held);
+    Object.assign(this.controls, { forward: 0, strafe: 0, turn: 0, pitch: 0, run: false, fire: false, aim: false, rise: 0 }, held);
     if (use) this.use();
     if (jump) this.jump();
     if (reload) this.reload();
@@ -1857,7 +2123,7 @@ export class Game {
     if (lookX || lookY) this.addLook(lookX ?? 0, lookY ?? 0);
     const n = Math.round(seconds / TICK);
     for (let i = 0; i < n; i++) this.tick(TICK);
-    Object.assign(this.controls, { forward: 0, strafe: 0, turn: 0, run: false, fire: false, aim: false });
+    Object.assign(this.controls, { forward: 0, strafe: 0, turn: 0, pitch: 0, run: false, fire: false, aim: false });
     this.updateHud();
     this.draw();
   }
@@ -1872,10 +2138,14 @@ export class Game {
       this.jumpQueued = false;
       return;
     }
-    if (this.finishWaiting && !this.talk.active) {
-      this.finishWaiting = false;
-      this.finish();
-      return;
+    if (this.finishWaiting) {
+      // Dying while the goodbye is said: "You died", not "Map complete" (in co-op the others carry on).
+      if (this.dead && this.mode === 'single') this.finishWaiting = false;
+      else if (!this.talk.active && !this.storyRunner.busy) {
+        this.finishWaiting = false;
+        this.finish();
+        return;
+      }
     }
     this.time += dt;
     this.followAction(dt);
@@ -1903,7 +2173,7 @@ export class Game {
     if (!this.dead && !scene) {
       const k = this.lookScale();
       p.yaw += (this.look.x * 0.0026 + c.turn * TURN_SPEED * dt) * k;
-      p.pitch = Math.max(-1.15, Math.min(1.15, p.pitch - this.look.y * 0.0026 * k));
+      p.pitch = Math.max(-1.15, Math.min(1.15, p.pitch + (-this.look.y * 0.0026 + (c.pitch ?? 0) * PITCH_SPEED * dt) * k));
     }
     this.look.x = 0;
     this.look.y = 0;
@@ -1975,7 +2245,8 @@ export class Game {
       this.tickRockets(dt);
       this.tickFireballs(dt);
     }
-    this.effects = this.effects.filter((e) => (e.age += dt) < this.effectTime(e.kind));
+    // Effects age and move (debris falls, casings bounce, drops splash); the list is capped.
+    this.effects = this.fx.step(this.effects, dt, (k) => this.effectTime(k));
     this.flash = Math.max(0, this.flash - dt * 9);
     if (!this.dead && !scene) this.collect();
     this.tickTorch(dt, scene);
@@ -1983,16 +2254,17 @@ export class Game {
     if (!scene && !this.runsWorld) this.glideEnemies(dt);
     else if (!scene) {
       this.updateNav(dt);
-      if (this.noise) {
-        this.noise = false;
-        for (const e of this.enemies) if (!e.awake && e.span >= 0 && this.nav.dist[e.span] <= HEARING) this.brain.wake(e, true);
-      }
+      if (this.noise || this.noisesAt.length) this.hearNoises();
       for (const e of this.enemies) {
         this.enemyMoved = false;
+        const x0 = e.x;
+        const y0 = e.y;
         this.brain.update(e, dt);
         // Anything that did not walk this step still falls (off a ledge, after a leap, when killed in the air).
         if (!this.enemyMoved) this.settleEnemy(e, dt);
         this.enemyFloor(e, dt);
+        // A hunting enemy held up on a lift that goes when stepped on rides it (rather than waiting on it for good).
+        if (this.lifts.length && e.awake && e.mode === 'chase' && e.onGround && Math.abs(e.x - x0) + Math.abs(e.y - y0) < 1e-3) this.stepOnLift(e.x, e.y, e.z);
       }
     }
     // Switches, doors and the exit.
@@ -2033,9 +2305,11 @@ export class Game {
     if (!this.dead && !scene) this.checkFloor(dt);
     this.markSeen(dt);
     if (!this.dead && !scene) this.checkExit();
-    if (!this.dead && !scene && !this.finished) this.storyRunner.tick(dt);
+    // In a multiplayer game the map's events go on while this player waits to come back (the others play on).
+    if ((!this.dead || this.match) && !scene && !this.finished) this.storyRunner.tick(dt);
     if (this.match) this.tickMatch(dt);
     this.stepRain(dt);
+    this.stepEffects(dt);
     this.updateHud();
     this.emitCutscene();
   }
@@ -2089,6 +2363,11 @@ export class Game {
       const d = Math.hypot(dx, dy);
       if (!e || d < 0.08) {
         this.walkers.delete(id);
+        // There: back to standing, unless it was already after the player (walking shows as chasing).
+        if (e && !e.awake && e.mode === 'chase') {
+          e.mode = 'idle';
+          e.walk = 0;
+        }
         continue;
       }
       const step = Math.min(d, e.stats.speed * dt);
@@ -2103,9 +2382,21 @@ export class Game {
     // eslint-disable-next-line @typescript-eslint/no-this-alias
     const game = this;
     return {
-      playerAt: () => ({ x: game.player.x, y: game.player.y, floor: bandAt(game.level, game.player.z + 1) }),
+      // (Dead in a multiplayer game, the host's body sets nothing off: the others still can.)
+      playerAt: () => (game.dead ? { x: NaN, y: NaN, floor: -2 } : { x: game.player.x, y: game.player.y, floor: bandAt(game.level, game.player.z + 1) }),
+      // Co-op: the other players (and bots) set off areas too.
+      othersAt: () =>
+        game.fighters
+          .filter((f) => f !== game.me && !f.left && !f.dead)
+          // (A guest where the host believes it is, not where it says it is.)
+          .map((f) => game.netTrust.get(f) ?? f.p)
+          .map((p) => ({ x: p.x, y: p.y, floor: bandAt(game.level, p.z + 1) })),
       floorIndex: (id) => game.level.floors.findIndex((f) => f.id === id),
-      enemiesLeft: () => game.enemies.filter((e) => e.mode !== 'dead').length + [...game.hiddenThings.values()].filter((h) => isEnemy(h.thing.type)).length,
+      // Only creatures that count as enemies: a deer or a friendly bird left alive still counts as "all killed".
+      enemiesLeft: () =>
+        game.enemies.filter((e) => e.mode !== 'dead' && countsAsFoe(e.def)).length +
+        // Hidden ones count until killed (a body an event cleared away does not).
+        [...game.hiddenThings.values()].filter((h) => isEnemy(h.thing.type) && countsThing(h.thing.type) && h.enemy?.mode !== 'dead').length,
       act: (a) => game.act(a),
       camera: (): Cam => ({ x: game.player.x, y: game.player.y, z: game.player.eyeZ * UNIT, yaw: game.player.yaw, pitch: game.player.pitch }),
       eyeAt: (f, x, y) => (standHeight(game.space, f, x, y) + EYE_HEIGHT) * UNIT,
@@ -2113,8 +2404,26 @@ export class Game {
         if (game.enemies.some((e) => e.id === thing)) game.walkers.set(thing, { x, y });
       },
       talking: () => game.talk.active,
-      stopTalk: () => game.talk.stopAll(),
+      // (Where dialogues never play, a match other than co-op, a cutscene's dialogue is never said, skipped or not.)
+      stopTalk: (id, started) => ((game.match && game.match.mode !== 'coop') || game.isGuest ? 'done' : game.talk.hurry(id, started)),
+      walksDone: (skipped) => game.endWalks(skipped),
     };
+  }
+
+  /**
+   * A cutscene ended (watched or skipped, the same): a walk not finished yet is walked the rest of the way at once
+   * (walls still stop it), so the enemy is where the walk leads. Then no walk goes on into the game or a later cutscene.
+   */
+  private endWalks(_skipped: boolean): void {
+    const at = () => [...this.walkers.keys()].flatMap((id) => this.enemies.filter((e) => e.id === id).flatMap((e) => [e.x, e.y]));
+    for (let i = 0; this.walkers.size && i < 60 * 60; i++) {
+      const before = at();
+      this.tickWalkers(TICK);
+      const after = at();
+      // Stuck against a wall or another body: it stays there.
+      if (after.length === before.length && after.every((v, k) => Math.abs(v - before[k]) < 1e-6)) break;
+    }
+    this.walkers.clear();
   }
 
   /** Turn a flag on or off; turning one on runs the events waiting for it. */
@@ -2135,27 +2444,31 @@ export class Game {
 
   /** Do one event or cutscene action. */
   private act(a: EventAction): void {
+    // Online co-op: the host runs the map's events; the other players see, hear and get what they do.
+    const host = this.net?.role === 'host' ? this.net : null;
     switch (a.do) {
       case 'message':
         if (a.text) this.onMessage(a.text);
+        if (a.text) host?.event({ k: 'note', text: a.text });
         return;
       case 'sequence':
         if (a.id) this.onStory(a.id);
+        if (a.id) host?.event({ k: 'seq', id: a.id });
         return;
       case 'document':
         if (a.id) this.onRead(a.id, null, false);
+        if (a.id) host?.event({ k: 'doc', id: a.id });
         return;
       case 'cutscene':
         this.storyRunner.playById(a.id);
         return;
-      case 'sound': {
-        const g = gameSoundOf(a.sound);
-        if (g) this.play(g);
-        else this.playAsset(a.sound);
+      case 'sound':
+        this.eventSound(a.sound);
+        host?.event({ k: 'sound', sound: a.sound });
         return;
-      }
       case 'music':
         void this.setMusicAsset(a.asset);
+        host?.event({ k: 'music', asset: a.asset ?? null });
         return;
       case 'door': {
         const f = this.level.floors.findIndex((fl) => fl.id === a.floor);
@@ -2173,13 +2486,15 @@ export class Game {
         return;
       }
       case 'show':
-        this.showThing(a.thing);
+        // Only the host (or a game alone) shows and hides things; guests are told.
+        if (!this.isGuest) this.showThing(a.thing);
         return;
       case 'hide':
-        this.hideThing(a.thing);
+        if (!this.isGuest) this.hideThing(a.thing);
         return;
       case 'light':
         this.ambient = a.level;
+        host?.event({ k: 'light', level: a.level });
         return;
       case 'give':
         this.give(a.item);
@@ -2201,6 +2516,23 @@ export class Game {
     const type = (item === 'health' ? 'pickup_health' : item === 'armor' ? 'pickup_armor' : item) as ThingType;
     const p = this.player;
     this.pickups.push({ id: `give-${++this.giveCount}`, type, x: p.x, y: p.y, z: p.z, sprite: thingInfo(type).sprite, light: 1, taken: false, dropped: true });
+    // Online co-op: every other player gets one too, at their feet.
+    const net = this.net;
+    if (net?.role !== 'host') return;
+    for (const f of this.fighters) {
+      if (f.kind !== 'remote' || f.left || f.dead) continue;
+      const at = f.goal ?? f.p;
+      const id = `give-${++this.giveCount}`;
+      this.pickups.push({ id, type, x: at.x, y: at.y, z: at.z, sprite: thingInfo(type).sprite, light: 1, taken: false, dropped: true });
+      net.event({ k: 'addpk', id, type, x: r3(at.x), y: r3(at.y), z: r2(at.z) });
+    }
+  }
+
+  /** A map event's sound: one of the game's, or the creator's own. */
+  private eventSound(sound: string): void {
+    const g = gameSoundOf(sound);
+    if (g) this.play(g);
+    else this.playAsset(sound);
   }
 
   private effectTime(kind: Effect['kind']): number {
@@ -2232,33 +2564,52 @@ export class Game {
     this.carryRiders(before);
   }
 
-  /** Lifts that moved (from `before`) carry whoever stands on them. */
+  /** Lifts that moved (from `before`) carry whoever stands on them, and push aside whoever only touches their edge. */
   private carryRiders(before: readonly number[]): void {
     let any = false;
     this.lifts.forEach((l, i) => {
       const old = before[i];
       if (old === l.pos) return;
       any = true;
-      const rides = (x: number, y: number, z: number) => Math.abs(z - old) < 0.4 && this.onLift(l, x, y);
       const p = this.player;
-      if (rides(p.x, p.y, p.z) && (p.onGround || l.pos > p.z)) {
-        p.eyeZ += l.pos - p.z;
-        p.z = l.pos;
-        p.vz = Math.min(p.vz, 0);
-        p.onGround = true;
+      const pm = this.liftMeets(l, old, l.pos, p.x, p.y, p.z, PLAYER_RADIUS);
+      if (pm && pm !== 'blocked' && (!pm.ride || p.onGround || l.pos > p.z)) {
+        p.x = pm.x;
+        p.y = pm.y;
+        if (pm.ride) {
+          p.eyeZ += l.pos - p.z;
+          p.z = l.pos;
+          p.vz = Math.min(p.vz, 0);
+          p.onGround = true;
+        }
       }
-      for (const e of this.enemies)
-        if (rides(e.x, e.y, e.z)) {
-          e.z = l.pos;
-          e.body.z = l.pos;
+      for (const e of this.enemies) {
+        if (e.mode === 'dead') {
+          // A body lying on it rides along.
+          if (Math.abs(e.z - old) < 0.4 && this.onLift(l, e.x, e.y)) e.z = e.body.z = l.pos;
+          continue;
         }
-      for (const f of this.fighters)
-        if (f.kind === 'bot' && rides(f.p.x, f.p.y, f.p.z)) {
+        const m = this.liftMeets(l, old, l.pos, e.x, e.y, e.z, e.body.r);
+        if (!m || m === 'blocked') continue;
+        e.x = e.body.x = m.x;
+        e.y = e.body.y = m.y;
+        if (m.ride) e.z = e.body.z = l.pos;
+      }
+      for (const f of this.fighters) {
+        if (f.kind !== 'bot') continue;
+        const m = this.liftMeets(l, old, l.pos, f.p.x, f.p.y, f.p.z, PLAYER_RADIUS);
+        if (!m || m === 'blocked') continue;
+        f.p.x = f.body.x = m.x;
+        f.p.y = f.body.y = m.y;
+        if (m.ride) {
           f.p.eyeZ += l.pos - f.p.z;
-          f.p.z = l.pos;
-          f.body.z = l.pos;
+          f.p.z = f.body.z = l.pos;
         }
+      }
       for (const pk of this.pickups) if (pk.lift === l) pk.z = l.pos;
+      // Exit and teleporter pads on a lift go up and down with it (and work wherever it is).
+      for (const x of this.exits) if (x.lift === l) x.z = l.pos;
+      for (const t of this.teleporters) if (t.lift === l) t.z = l.pos;
       for (const b of this.barrels)
         if (b.lift === l) {
           b.z = l.pos;
@@ -2278,34 +2629,134 @@ export class Game {
     return l.cells.some((c) => c.x === cx && c.y === cy);
   }
 
-  /** Would raising the lift to `next` squeeze someone against the ceiling? */
+  /** The lift whose floor is under (x, y) at height z, if any: something lying there rides it. */
+  private liftUnder(x: number, y: number, z: number): LiftState | undefined {
+    return this.lifts.find((l) => this.onLift(l, x, y) && Math.abs(l.pos - z) < 0.4);
+  }
+
+  /** Would raising the lift to `next` squeeze someone against a ceiling or into a wall? */
   private liftSqueezes(l: LiftState, next: number): boolean {
-    const top = (x: number, y: number) => {
-      const cx = Math.floor(x);
-      const cy = Math.floor(y);
-      const c = l.cells.find((q) => q.x === cx && q.y === cy);
-      return c ? this.space.top[c.span] : Infinity;
-    };
     const p = this.player;
-    if (!this.dead && p.z <= next + 0.4 && p.z >= l.pos - 0.4 && next + PLAYER_HEIGHT > top(p.x, p.y)) return true;
-    for (const e of this.enemies)
-      if (e.mode !== 'dead' && e.z <= next + 0.4 && e.z >= l.pos - 0.4 && next + Math.min(e.def.height, PLAYER_HEIGHT) > top(e.x, e.y)) return true;
+    if (!this.dead && this.liftMeets(l, l.pos, next, p.x, p.y, p.z, PLAYER_RADIUS) === 'blocked') return true;
+    for (const e of this.enemies) if (e.mode !== 'dead' && this.liftMeets(l, l.pos, next, e.x, e.y, e.z, e.body.r) === 'blocked') return true;
+    for (const f of this.fighters)
+      if (f.kind === 'bot' && !f.dead && this.liftMeets(l, l.pos, next, f.p.x, f.p.y, f.p.z, PLAYER_RADIUS) === 'blocked') return true;
     return false;
   }
 
-  /** The lift the player stands on, or the one just in front of them. */
+  /**
+   * Lift l moving from `from` to `to`, and a body (feet at z, radius r) at (x, y). Null: the lift does not move it.
+   * 'blocked': there is no room for it (the lift turns back). Otherwise where it goes, and whether it rides along.
+   * Someone only touching the lift's edge (centre off it) never rides: they are pushed clear of it (at most their own
+   * radius), or the lift turns back and they stay on their own floor. Someone standing on it rides, pulled wholly onto
+   * it (its cells are one platform) when part of them would hit a ceiling or a wall beside it. Nobody is carried into a
+   * wall or a ceiling, or left in the air.
+   */
+  private liftMeets(
+    l: LiftState,
+    from: number,
+    to: number,
+    x: number,
+    y: number,
+    z: number,
+    r: number,
+  ): { x: number; y: number; ride: boolean } | 'blocked' | null {
+    if (z < Math.min(from, to) - 0.4 || z > Math.max(from, to) + 0.4 || !this.overLift(l, x, y, r)) return null;
+    const up = to > from;
+    const isLift = (cx: number, cy: number) => l.cells.some((c) => c.x === cx && c.y === cy);
+    if (!this.onLift(l, x, y)) {
+      // Going down, the floor they stand on holds them.
+      if (!up) return null;
+      for (const q of this.clearOf(x, y, r, isLift)) if (this.fitsWithLift(l, to, q.x, q.y, z, r)) return { ...q, ride: false };
+      return 'blocked';
+    }
+    if (this.fitsWithLift(l, to, x, y, to, r)) return { x, y, ride: true };
+    for (const q of this.clearOf(x, y, r, (cx, cy) => !isLift(cx, cy))) if (this.fitsWithLift(l, to, q.x, q.y, to, r)) return { ...q, ride: true };
+    return up ? 'blocked' : null;
+  }
+
+  /**
+   * Places near (x, y), nearest first and each at most r away along either axis, where a body of radius r overlaps
+   * no cell for which `bad` is true.
+   */
+  private clearOf(x: number, y: number, r: number, bad: (cx: number, cy: number) => boolean): { x: number; y: number }[] {
+    const e = 0.002;
+    const reach = r + e;
+    const xs = [x];
+    const ys = [y];
+    for (let cy = Math.floor(y - r - reach); cy <= Math.floor(y + r + reach); cy++)
+      for (let cx = Math.floor(x - r - reach); cx <= Math.floor(x + r + reach); cx++)
+        if (bad(cx, cy)) {
+          xs.push(cx - r - e, cx + 1 + r + e);
+          ys.push(cy - r - e, cy + 1 + r + e);
+        }
+    const hits = (px: number, py: number) => {
+      for (let cy = Math.floor(py - r); cy <= Math.floor(py + r - 1e-4); cy++)
+        for (let cx = Math.floor(px - r); cx <= Math.floor(px + r - 1e-4); cx++) if (bad(cx, cy)) return true;
+      return false;
+    };
+    const out: { x: number; y: number; d: number }[] = [];
+    for (const nx of xs)
+      if (Math.abs(nx - x) <= reach)
+        for (const ny of ys) if (Math.abs(ny - y) <= reach && !hits(nx, ny)) out.push({ x: nx, y: ny, d: Math.hypot(nx - x, ny - y) });
+    return out.sort((a, b) => a.d - b.d).map(({ x, y }) => ({ x, y }));
+  }
+
+  /** Does a body of radius r at (x, y) reach over any cell of lift l? */
+  private overLift(l: LiftState, x: number, y: number, r: number): boolean {
+    const x0 = Math.floor(x - r);
+    const x1 = Math.floor(x + r - 1e-4);
+    const y0 = Math.floor(y - r);
+    const y1 = Math.floor(y + r - 1e-4);
+    return l.cells.some((c) => c.x >= x0 && c.x <= x1 && c.y >= y0 && c.y <= y1);
+  }
+
+  /** Can a body of radius r stand at (x, y) with its feet at z (not on anything higher), with lift l's floor at h? */
+  private fitsWithLift(l: LiftState, h: number, x: number, y: number, z: number, r: number): boolean {
+    const now = this.liftNow;
+    const was = l.cells.map((c) => now[c.span]);
+    for (const c of l.cells) now[c.span] = h;
+    const pr = this.mover.probe(x, y, z, r);
+    l.cells.forEach((c, i) => (now[c.span] = was[i]));
+    return !!pr && pr.floor <= z + 1e-3;
+  }
+
+  /** The lift with a cell at (x, y), on any floor, whose travel reaches height z (and whose shaft is open there). */
+  private liftReaching(x: number, y: number, z: number): LiftState | null {
+    let best: LiftState | null = null;
+    let bestOff = Infinity;
+    for (const l of this.lifts) {
+      const c = l.cells.find((q) => q.x === x && q.y === y);
+      if (!c || z + 1 > this.space.top[c.span]) continue;
+      const off = z < l.low ? l.low - z : z > l.high ? z - l.high : 0;
+      if (off <= 1 && off < bestOff) {
+        best = l;
+        bestOff = off;
+      }
+    }
+    return best;
+  }
+
+  /** The lift the player stands on, or the one just in front of them (called from either end of its travel, whichever floor it belongs to). */
   private liftNear(p: PlayerState = this.player): LiftState | null {
     if (!this.lifts.length) return null;
-    const f = bandAt(this.level, p.z + 1);
-    const under = liftAt(this.lifts, f, Math.floor(p.x), Math.floor(p.y));
+    const under = this.liftReaching(Math.floor(p.x), Math.floor(p.y), p.z);
     if (under) return under;
     for (const d of [0.6, 1.0, 1.4]) {
       const x = p.x + Math.cos(p.yaw) * d;
       const y = p.y + Math.sin(p.yaw) * d;
-      const l = liftAt(this.lifts, f, Math.floor(x), Math.floor(y));
+      const l = this.liftReaching(Math.floor(x), Math.floor(y), p.z);
       if (l) return l;
     }
     return null;
+  }
+
+  /** The height something put at (x, y) on floor f stands at: on a lift, where the lift's floor is now. */
+  private standAt(f: number, x: number, y: number): number {
+    const z = standHeight(this.space, f, x, y);
+    const s = spanAt(this.space, Math.floor(x), Math.floor(y), z);
+    const lift = s >= 0 ? this.liftNow[s] : NaN;
+    return Number.isNaN(lift) ? z : Math.max(z, lift);
   }
 
   private useLift(p: PlayerState = this.player): boolean {
@@ -2434,8 +2885,40 @@ export class Game {
     return s >= 0 && !Number.isNaN(this.space.swimTop[s]);
   }
 
-  /** An enemy standing still: it falls, or a swimmer treads water. */
+  /** An enemy standing still: it falls, a flier hovers, or a swimmer treads water. */
+  /**
+   * An enemy placed in a doorway (an old map, or a door put on it afterwards)
+   * would be shut in by the closed door until the player opened it: it starts
+   * on the open floor beside the door instead (the nearest spot on its level).
+   */
+  private outOfDoorway(e: Enemy): void {
+    if (e.def.moves === 'fly' || e.def.moves === 'static') return;
+    const cx = Math.floor(e.x);
+    const cy = Math.floor(e.y);
+    const inDoor = (column: number) => this.doorsByColumn.get(column)?.some((d) => d.bottom <= e.z + MAX_STEP_UP && d.top > e.z);
+    if (!inDoor(columnIndex(this.space, cx, cy))) return;
+    const r = Math.min(e.body.r, WALK_RADIUS);
+    let best: { x: number; y: number; z: number; d: number } | null = null;
+    for (let dy = -3; dy <= 3; dy++)
+      for (let dx = -3; dx <= 3; dx++) {
+        const d = Math.hypot(dx, dy);
+        if (!d || (best && d >= best.d)) continue;
+        const column = columnIndex(this.space, cx + dx, cy + dy);
+        if (column < 0 || inDoor(column)) continue;
+        const pr = this.mover.probe(cx + dx + 0.5, cy + dy + 0.5, e.z, r);
+        if (pr && Math.abs(pr.floor - e.z) <= MAX_STEP_UP) best = { x: cx + dx + 0.5, y: cy + dy + 0.5, z: pr.floor, d };
+      }
+    if (!best) return;
+    e.x = e.homeX = e.body.x = best.x;
+    e.y = e.homeY = e.body.y = best.y;
+    e.z = e.homeZ = e.ground = e.body.z = best.z;
+  }
+
   private settleEnemy(e: Enemy, dt: number): void {
+    if (e.def.moves === 'fly' && e.mode !== 'dead') {
+      this.flyEnemy(e, 0, 0, dt);
+      return;
+    }
     if (this.hasWater && e.mode !== 'dead' && e.def.swims) {
       const w = waterIn(this.space, e.x, e.y, e.z);
       if (w?.deep && e.z <= w.swimTop + 0.05) {
@@ -2444,7 +2927,13 @@ export class Game {
         return;
       }
     }
-    if (!e.onGround || e.vz !== 0) this.mover.move(e, 0, 0, dt, e.body);
+    if (!e.onGround || e.vz !== 0) {
+      // As narrow as it walks (a big one in a doorway still falls).
+      const r = e.body.r;
+      e.body.r = Math.min(r, WALK_RADIUS);
+      this.mover.move(e, 0, 0, dt, e.body);
+      e.body.r = r;
+    }
   }
 
   /**
@@ -2471,6 +2960,53 @@ export class Game {
     return this.mover.move(m, dx * k, dy * k, dt, body, w ? this.climbOut(w, m.z) : 0);
   }
 
+  /**
+   * A library creature moving: fliers fly, swimmers keep to deep water, and big ones walk
+   * as if narrower so a one-cell doorway never holds them up for good.
+   */
+  private moveCreature(e: Enemy, dx: number, dy: number, dt: number, goalZ: number): boolean {
+    const r = e.body.r;
+    if (r > WALK_RADIUS) e.body.r = WALK_RADIUS;
+    try {
+      if (e.def.moves === 'fly') return this.flyEnemy(e, dx, dy, dt);
+      if (e.def.moves === 'swim') {
+        // Never out of deep water.
+        const d = Math.hypot(dx, dy);
+        if (!this.hasWater || (d > 0 && !this.deepAt(e.x + (dx / d) * (e.body.r + 0.15), e.y + (dy / d) * (e.body.r + 0.15), e.z))) {
+          this.settleEnemy(e, dt);
+          return false;
+        }
+      }
+      return this.moveWet(e, dx, dy, dt, e.body, !!e.def.swims, goalZ);
+    } finally {
+      e.body.r = r;
+    }
+  }
+
+  /**
+   * A flier: moves without falling, and rises or sinks towards its height over the floor
+   * below (lower when the room is low, down to the floor when it swoops to bite).
+   */
+  private flyEnemy(e: Enemy, dx: number, dy: number, dt: number): boolean {
+    const r = Math.min(WALK_RADIUS, e.body.r);
+    e.vz = 0;
+    // No time passes for gravity: only the sideways move (over gaps and water, at its height).
+    const moved = dx || dy ? this.mover.move(e, dx, dy, 0, e.body) : false;
+    const pr = this.mover.probe(e.x, e.y, e.z, r);
+    if (!pr) return moved;
+    e.ground = pr.floor;
+    const height = e.swoop ? 0 : (e.def.flyHeight ?? 4);
+    // It flies at a height over the player it is after (or over where it started, when calm), never lower
+    // than over the floor below, so it keeps its height across a pit rather than sinking into it.
+    const ref = e.awake ? this.enemyTarget(e).p.z : e.homeZ;
+    const target = Math.max(pr.floor, Math.min(Math.max(pr.floor, ref) + height, pr.ceil - PLAYER_HEIGHT));
+    const rate = (e.swoop ? 22 : 9) * dt;
+    e.z += Math.max(-rate, Math.min(rate, target - e.z));
+    if (e.z < pr.floor) e.z = pr.floor;
+    e.onGround = e.z <= pr.floor + 1e-3;
+    return moved;
+  }
+
   /** Wading: how much higher than usual they can step, to haul themselves out of the water. */
   private climbOut(w: WaterHere, z: number): number {
     const up = this.space.climbTop[w.span];
@@ -2490,9 +3026,11 @@ export class Game {
         this.sting('secret');
       }
     }
-    // A floor that hurts: only when standing on it (not jumping over it). Water that burns: while in it.
+    // A floor that hurts: while standing on it, and while hopping on it (in the air above it after touching it),
+    // but not when jumping clean over it from a safe floor. Water that burns: while in it.
     const cell = under?.cell;
-    const floorHz = under && p.onGround && !liftAt(this.lifts, under.f, Math.floor(p.x), Math.floor(p.y)) ? floorHazard(cell) : null;
+    const overHz = under && !liftAt(this.lifts, under.f, Math.floor(p.x), Math.floor(p.y)) ? floorHazard(cell) : null;
+    const floorHz = overHz && (p.onGround || this.hazardNow === overHz) ? overHz : null;
     const waterHz = this.wetNow?.water.hazard ?? null;
     const hz = floorHz ?? waterHz;
     if (hz) {
@@ -2520,8 +3058,8 @@ export class Game {
       if (dest) this.teleportTo(dest);
       else this.onMessage('This teleporter does not go anywhere yet.');
     }
-    // A lift that goes when someone steps on it.
-    if (under && p.onGround) {
+    // A lift that goes when someone steps on it (online, the host runs the lifts: it sees guests step on them).
+    if (under && p.onGround && this.runsWorld) {
       const l = liftAt(this.lifts, under.f, Math.floor(p.x), Math.floor(p.y));
       if (l && l.touch && l.pos === l.rest && l.target === l.rest && callLift(l)) this.playAt('lift', p.x, p.y);
     }
@@ -2591,7 +3129,7 @@ export class Game {
 
   /** Hurt a barrel. `chain`: caught in another blast, so it goes off a moment later. */
   private hurtBarrel(b: Barrel, amount: number, chain = false, owner = -1): void {
-    if (b.gone || b.fuse >= 0 || amount <= 0) return;
+    if (b.gone || b.fuse >= 0 || !(amount > 0)) return;
     b.health -= amount;
     if (owner >= 0) b.owner = owner;
     if (b.health <= 0) b.fuse = chain ? 0.12 + this.rand() * 0.15 : 0.05;
@@ -2732,13 +3270,64 @@ export class Game {
       if (src === this.nav.source && this.navTimer > 0) return;
     }
     this.navTimer = 0.5;
-    this.nav.build(src, (column, k) => {
-      const list = this.doorsByColumn.get(column);
-      if (!list) return false;
-      for (const d of list) if ((d.key || d.remote) && d.open < 0.99 && Math.abs(this.space.bottom[k] - d.bottom) < 0.5) return true;
-      return false;
-    });
+    const blocked = this.navBlocked;
+    // With "around": a player on a ledge enemies cannot climb draws them to its foot.
+    this.nav.build(src, blocked, 400, true);
+    // Library creatures that fly have their own map, over pits and water.
+    if (this.enemies.some((e) => e.def.moves === 'fly' && e.mode !== 'dead')) {
+      this.flyNav ??= new Nav(this.space, true);
+      this.flyNav.build(src, blocked);
+    }
+    // Creatures that do not swim have one round deep water (the shared one goes through it).
+    if (this.hasWater && this.enemies.some((e) => !e.def.swims && e.def.moves !== 'fly' && e.mode !== 'dead')) {
+      this.dryNav ??= new Nav(this.space, 'dry');
+      this.dryNav.build(src, blocked, 400, true);
+    }
     for (const e of this.enemies) e.span = spanAt(this.space, Math.floor(e.x), Math.floor(e.y), e.z + 0.01);
+  }
+
+  /** Locked doors and doors worked only by a switch are in the way (for the distance maps) until they are open. */
+  private doorBlocked = (column: number, k: number): boolean => {
+    const list = this.doorsByColumn.get(column);
+    if (!list) return false;
+    for (const d of list) if ((d.key || d.remote) && d.open < 0.99 && Math.abs(this.space.bottom[k] - d.bottom) < 0.5) return true;
+    return false;
+  };
+
+  /** Walking enemies' maps also go round cells a solid prop (or a barrel, a computer) stands in: they cannot walk through its middle. */
+  private navBlocked = (column: number, k: number): boolean => {
+    if (this.doorBlocked(column, k)) return true;
+    const props = this.propColumns.get(column);
+    if (!props) return false;
+    const b = this.space.bottom[k];
+    for (const p of props) if (p.solid && p.z < b + PLAYER_HEIGHT && p.z + p.h > b + 0.01) return true;
+    return false;
+  };
+
+  /**
+   * Gunfire and explosions wake enemies that hear them: within HEARING steps of where the
+   * noise was (the players' spots for gunfire), counted like a flier's way there, so
+   * ledges and drops do not muffle it. Ambushers wait until they see someone.
+   */
+  private hearNoises(): void {
+    const src: number[] = [];
+    const add = (x: number, y: number, z: number) => {
+      const s = spanAt(this.space, Math.floor(x), Math.floor(y), z + 0.01);
+      if (s >= 0) src.push(s);
+    };
+    if (this.noise) for (const f of this.fighters.length > 1 ? this.fighters : [this.me]) if (!f.dead && !f.left) add(f.p.x, f.p.y, f.p.z);
+    for (const n of this.noisesAt) add(n.x, n.y, n.z);
+    this.noise = false;
+    this.noisesAt = [];
+    if (!src.length) return;
+    this.hearNav ??= new Nav(this.space, true);
+    this.hearNav.build(src, this.doorBlocked, HEARING);
+    const dist = this.hearNav.dist;
+    for (const e of this.enemies) {
+      if (e.awake || e.mode === 'dead') continue;
+      const s = spanAt(this.space, Math.floor(e.x), Math.floor(e.y), e.z + 0.01);
+      if (s >= 0 && dist[s] <= HEARING) this.brain.wake(e, true);
+    }
   }
 
   private enemyHost(): EnemyHost {
@@ -2749,11 +3338,48 @@ export class Game {
       get nav() {
         return game.nav;
       },
+      get flyNav() {
+        return game.flyNav;
+      },
+      get dryNav() {
+        return game.dryNav;
+      },
+      ceilingOf: (e) => game.ceilingOver(e.x, e.y, e.z),
       rand: () => game.rand(),
       lineClear: (ax, ay, az, bx, by, bz) => game.lineClear(ax, ay, az, bx, by, bz),
-      moveEnemy: (e, dx, dy, dt) => {
+      moveEnemy: (e, dx, dy, dt, squeeze) => {
         game.enemyMoved = true;
-        return game.moveWet(e, dx, dy, dt, e.body, !!e.def.swims, (game.enemyTarget(e) as Fighter).p.z);
+        const goalZ = (game.enemyTarget(e) as Fighter).p.z;
+        // Squeezing past the others in a jammed crowd: their bodies give way for this step (players' never do).
+        const others = squeeze ? game.enemies.filter((q) => q !== e && q.body.solid) : [];
+        for (const q of others) q.body.solid = false;
+        // A big enemy (the Warlord) walks as if narrower, so a one-cell doorway never holds it up; shots and bodies still meet its full size.
+        const r = e.body.r;
+        if (!e.def.moves && r > WALK_RADIUS) e.body.r = WALK_RADIUS;
+        try {
+          // Library creatures: fliers, swimmers, and walkers (big ones walk as if narrower there too).
+          if (e.def.moves) return game.moveCreature(e, dx, dy, dt, goalZ);
+          return game.moveWet(e, dx, dy, dt, e.body, !!e.def.swims, goalZ);
+        } finally {
+          e.body.r = r;
+          for (const q of others) q.body.solid = true;
+        }
+      },
+      crowded: (e, dx, dy) => {
+        // Another enemy, or a prop, a barrel: just ahead and touching (players are not stepped round).
+        const r = Math.min(e.body.r, WALK_RADIUS) + 0.15;
+        const near = (b: Body) =>
+          b !== e.body &&
+          b.solid &&
+          b.z < e.z + PLAYER_HEIGHT &&
+          b.z + b.h > e.z &&
+          Math.hypot(b.x - e.x, b.y - e.y) < r + b.r &&
+          (b.x - e.x) * dx + (b.y - e.y) * dy > 0;
+        if (game.enemies.some((q) => near(q.body))) return true;
+        const cx = Math.floor(e.x);
+        const cy = Math.floor(e.y);
+        for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (game.propColumns.get(columnIndex(game.space, cx + i, cy + j))?.some(near)) return true;
+        return false;
       },
       spanOf: (e) => spanAt(game.space, Math.floor(e.x), Math.floor(e.y), e.z + 0.01),
       openDoorFor: (column) => {
@@ -2769,7 +3395,51 @@ export class Game {
       throwFireball: (e, t, spread, missile) => game.throwFireball(e, (t as Fighter).p, spread, missile),
       missChance: (t) => (t === game.me && game.powers.has('invis') ? game.settings.powerups.invis.amount / 100 : 0),
       sound: (id, x, y) => game.playAt(id as SoundId, x, y),
+      voice: (e, kind) => game.creatureVoice(e, kind),
     };
+  }
+
+  /** A library creature's voice from where it is: quieter further off, and from its side. */
+  private creatureVoice(e: Enemy, kind: VoiceKind): void {
+    const v = e.def.voice;
+    if (v) {
+      this.creatureVoices.push(`${e.def.id}:${kind}`);
+      if (this.creatureVoices.length > 24) this.creatureVoices.shift();
+    }
+    const a = this.audio;
+    if (!v || !a || !this.sounds || a.ctx.state === 'closed') return;
+    const p = this.player;
+    const dx = e.x - p.x;
+    const dy = e.y - p.y;
+    const dist = Math.hypot(dx, dy);
+    const vol = Math.pow(Math.max(0, 1 - dist / 24), 1.6);
+    if (vol < 0.02) return;
+    if (a.ctx.state === 'suspended') void a.ctx.resume();
+    const pan = a.ctx.createStereoPanner();
+    pan.pan.value = dist > 0.01 ? ((dx * -Math.sin(p.yaw) + dy * Math.cos(p.yaw)) / dist) * 0.8 : 0;
+    pan.connect(this.sounds.out);
+    playCreatureVoice(a.ctx, pan, v.preset, kind, v.pitch, vol);
+    // Let go of the panner once the voice is over.
+    setTimeout(() => pan.disconnect(), 3000);
+  }
+
+  /** The ceiling over someone with feet at z at (x, y) (height steps; Infinity under the sky). */
+  private ceilingOver(x: number, y: number, z: number): number {
+    const s = spanAt(this.space, Math.floor(x), Math.floor(y), z + 0.01);
+    return s >= 0 ? this.space.top[s] : Infinity;
+  }
+
+  /** The floor under a point at height z at (x, y): where something dropped there lands (on a lift, where the lift is now). */
+  private floorBelow(x: number, y: number, z: number): number {
+    const s = spanAt(this.space, Math.floor(x), Math.floor(y), z + 0.01);
+    if (s < 0) return z;
+    const lift = this.mover.liftNow?.[s] ?? NaN;
+    return Math.min(z, lift > this.space.bottom[s] ? lift : this.space.bottom[s]);
+  }
+
+  /** Where an enemy looks (k 0.85) or shoots (0.75, 0.7) from: kept under the ceiling over it (see enemyEye). */
+  private enemyEyeZ(e: Enemy, k: number): number {
+    return enemyEye(e, k, this.ceilingOver(e.x, e.y, e.z));
   }
 
   /** Nothing solid on the straight line between two points (z in height steps). */
@@ -2781,6 +3451,22 @@ export class Game {
       if (this.pointAt(ax + (bx - ax) * t, ay + (by - ay) * t, az + (bz - az) * t) === 'solid') return false;
     }
     return true;
+  }
+
+  /** Open air straight up or down from (x, y) at height `from` to height `to` (steps): a shot's aim help does not reach through floors. */
+  private readonly openBetween = (x: number, y: number, from: number, to: number): boolean => {
+    const n = Math.max(1, Math.ceil(Math.abs(to - from) / 0.25));
+    for (let i = 1; i < n; i++) if (this.pointAt(x, y, from + ((to - from) * i) / n) === 'solid') return false;
+    return true;
+  };
+
+  /**
+   * A flying shot at (x, y, z) beside a body from height `bottom` to `top`: it reaches the body when it is level with it,
+   * or just above or below it (aim help) in open air with no floor or ceiling between.
+   */
+  private helpReaches(x: number, y: number, z: number, bottom: number, top: number): boolean {
+    if (z >= bottom && z <= top) return true;
+    return this.pointAt(x, y, z) !== 'solid' && this.openBetween(x, y, z, z < bottom ? bottom : top);
   }
 
   private someoneUnder(d: DoorState): boolean {
@@ -2858,7 +3544,7 @@ export class Game {
 
   /** Use a document, artifact, computer, recharge station or health station. */
   private useThing(u: Usable | WallItem): void {
-    this.storyRunner.notify('use', { thing: u.id });
+    this.storyNotify('use', u.id);
     if ('npc' in u && u.npc) {
       const n = u.npc;
       // They turn to face the player while they talk.
@@ -2883,8 +3569,14 @@ export class Game {
     }
     this.play(computer ? 'button' : 'pickup');
     this.readThings.add(u.id);
-    this.storyRunner.notify('read', { thing: u.id });
+    this.storyNotify('read', u.id);
     this.onRead(doc, u.id, computer);
+  }
+
+  /** The map's events for something this player used, read or took (online, a guest tells the host, which runs them). */
+  private storyNotify(how: 'use' | 'read' | 'artifact', id: string): void {
+    if (this.isGuest) this.net!.event({ k: 'story', id, how });
+    else this.storyRunner.notify(how, { thing: id });
   }
 
   /** A recharge station fills the flashlight battery while the player stays close; a health station heals from what it holds. */
@@ -2915,12 +3607,32 @@ export class Game {
       this.onMessage(`Health is full. The station holds ${Math.round(left)} more.`);
       return;
     }
+    // Online, the host keeps what each station holds (one station for everyone): ask it.
+    if (this.isGuest) {
+      this.net!.event({ k: 'heal', id: w.id, need: MAX_HEALTH - this.health });
+      return;
+    }
     const gain = Math.min(left, MAX_HEALTH - this.health);
-    this.health += gain;
-    w.charge = left - gain;
+    this.stationUsed(w, gain);
+    this.healFrom(w, gain);
+  }
+
+  /** A health station gave `gain` health: it holds less. The host tells everyone (`to`: the guest who got it). */
+  private stationUsed(w: WallItem, gain: number, to = -1): void {
+    w.charge = Math.max(0, (w.charge ?? 0) - gain);
     if (w.charge <= 0) w.tex = 'wall_medic_off';
+    const net = this.net;
+    if (net?.role !== 'host') return;
+    for (const o of this.fighters)
+      if (o.kind === 'remote' && !o.left) net.event({ k: 'charge', id: w.id, left: w.charge, ...(o.slot === to ? { a: gain } : {}) }, o.slot);
+  }
+
+  /** This player got health from a health station. */
+  private healFrom(w: WallItem, gain: number): void {
+    const left = w.charge ?? 0;
+    this.health += Math.max(0, gain);
     this.play('medic');
-    this.onMessage(`+${gain} health${w.charge > 0 ? ` (${Math.round(w.charge)} left in the station)` : '. The station is empty now'}.`);
+    this.onMessage(`+${gain} health${left > 0 ? ` (${Math.round(left)} left in the station)` : '. The station is empty now'}.`);
   }
 
   /** The player takes an artifact they are looking at (after inspecting it). */
@@ -2931,14 +3643,15 @@ export class Game {
     this.collected.add(id);
     this.itemsTaken++;
     if (u.artifact.key) {
-      this.keys.add(u.artifact.key);
+      // A key works for everyone in a multiplayer game (a guest's goes to the host with the "artifact" news below).
+      this.shareKey(u.artifact.key);
       this.onMessage(`${u.artifact.name}: it opens the ${u.artifact.key} doors.`);
     } else this.onMessage(`You took the ${u.artifact.name.toLowerCase()}.`);
     if (u.artifact.sound) this.playAsset(u.artifact.sound);
     else this.play('key');
     this.onFlash('pickup');
     this.updateBodies();
-    this.storyRunner.notify('artifact', { thing: id });
+    this.storyNotify('artifact', id);
     if (u.artifact.sequence) this.onStory(u.artifact.sequence);
     this.hudKey = '';
     this.updateHud();
@@ -3015,6 +3728,8 @@ export class Game {
         else if (!l.held) l.wait = 0;
       }
     }
+    // Online: the lever shows on (the button pressed) for everyone.
+    if (this.net?.role === 'host') this.net.event({ k: 'sw', id: s.id, on: s.on, pressed: s.pressed });
     if (s.lifts.length) this.playAt('lift', s.lifts[0].cells[0].x + 0.5, s.lifts[0].cells[0].y + 0.5);
     if (s.exit && (this.mode === 'single' || this.mode === 'coop')) {
       this.finish();
@@ -3039,30 +3754,52 @@ export class Game {
   /** The map is done: stop the game and report the score. */
   finish(): void {
     if (this.finished || this.finishWaiting) return;
-    // Events for reaching the exit run first; a dialogue they start is said before the map ends.
+    // A dead player gets "You died", not "Map complete".
+    if (this.dead && this.mode === 'single') return;
+    // Events for reaching the exit run first; a dialogue or cutscene they start (or one playing now) plays out before the map ends.
     if (!this.finishNotified) {
       this.finishNotified = true;
       this.storyRunner.notify('finish', {});
-      if (this.talk.active) {
-        this.finishWaiting = true;
-        return;
-      }
+    }
+    // (A skipped cutscene's rest waiting for an answer counts as playing: `busy`.)
+    if (this.talk.active || this.storyRunner.busy) {
+      this.finishWaiting = true;
+      return;
     }
     this.finished = true;
     this.controls.fire = false;
     if (this.net?.role === 'host' && this.mode === 'coop') this.net.event({ k: 'finish' });
     this.play('exit');
     this.sting('victory');
+    // The game stops here, so the music comes back up by itself once the sting is over.
+    const dip = this.duckUntil - this.time;
+    if (dip > 0)
+      setTimeout(() => {
+        if (!this.finished || !this.duckUntil) return;
+        this.duckUntil = 0;
+        this.updateAudio();
+      }, dip * 1000);
     this.updateHud();
     this.onFinish(this.stats());
+  }
+
+  /**
+   * Items on the map the player can take (the score's total): pickups (not enemy drops) and artifacts that can be
+   * taken. Batteries do not count when the flashlight never runs down (they cannot be picked up then).
+   */
+  private itemsToFind(): number {
+    const fl = this.settings.flashlight;
+    const batteries = fl.enabled && fl.battery;
+    const pickups = this.pickups.filter((pk) => !pk.dropped && (pk.type !== 'pickup_battery' || batteries)).length;
+    return pickups + this.usables.filter((u) => u.type === 'artifact' && u.artifact?.collect).length;
   }
 
   stats(): LevelStats {
     return {
       kills: this.kills,
-      enemies: this.enemies.length,
+      enemies: this.enemies.filter((e) => countsAsFoe(e.def)).length,
       items: this.itemsTaken,
-      itemsTotal: this.pickups.filter((pk) => !pk.dropped).length,
+      itemsTotal: this.itemsToFind(),
       secrets: this.secretsFound.size,
       secretsTotal: this.secretCount,
       time: Math.round(this.playTime * 10) / 10,
@@ -3104,6 +3841,8 @@ export class Game {
     }
     const def = this.defs[this.weapon];
     const ammoType = WEAPON_AMMO[this.weapon];
+    // The weapon in hand may not aim (a knife just switched to, or after a quick load): then there is no aim to show.
+    const wa = this.weaponAim();
     const hud: Hud = {
       floorName: floor.name,
       prompt,
@@ -3128,7 +3867,7 @@ export class Game {
             charging: this.charging !== null,
           }
         : null,
-      aim: this.aimT > 0 ? { t: Math.round(this.aimT * 10) / 10, style: this.weaponAim()!.style, scope: isScope(this.weaponAim()!.style) } : null,
+      aim: this.aimT > 0 && wa ? { t: Math.round(this.aimT * 10) / 10, style: wa.style, scope: isScope(wa.style) } : null,
       canAim: this.canAim(),
       draw: this.drawing ? Math.round(this.drawn * 10) / 10 : null,
       breath: this.underNow || this.air < AIR_TIME ? Math.round((this.air / AIR_TIME) * 20) / 20 : null,
@@ -3150,7 +3889,9 @@ export class Game {
 
   private tickWeapon(dt: number): void {
     const c = this.assistFire && !this.controls.fire ? { ...this.controls, fire: true } : this.controls;
-    this.cooldown = Math.max(0, this.cooldown - dt);
+    // While fire is held the wait may run below 0, so the part of a tick past the moment the weapon was ready
+    // counts towards the next shot (automatic weapons keep their full shots per second). Let go, it stops at 0.
+    this.cooldown = c.fire ? this.cooldown - dt : Math.max(0, this.cooldown - dt);
     if (this.anim) {
       this.anim.t += dt;
       while (this.anim && this.anim.t >= this.anim.frames[this.anim.i][1]) {
@@ -3163,11 +3904,17 @@ export class Game {
     if (this.switchTo) {
       this.lowered = Math.min(1, this.lowered + dt / SWITCH_TIME);
       if (this.lowered >= 1) {
+        // Each weapon keeps what is left of its wait between shots, counting down while it is put away:
+        // switching away and straight back never makes it fire sooner. One that has rested is ready once raised.
+        if (this.cooldown > 0) this.restUntil.set(this.weapon, this.time + this.cooldown);
         this.weapon = this.switchTo;
         this.switchTo = null;
         this.spin = 0;
-        // The new weapon is ready once raised (the old one's rest does not carry over).
-        this.cooldown = 0;
+        this.cooldown = Math.max(0, (this.restUntil.get(this.weapon) ?? 0) - this.time);
+        this.restUntil.delete(this.weapon);
+        // It comes up lowered: not aimed (and a knife or axe cannot aim at all).
+        this.aimT = 0;
+        if (!this.weaponAim()) this.aimWant = false;
         this.play('switch');
       }
       return;
@@ -3198,7 +3945,7 @@ export class Game {
       if (this.reloadLeft > 0) return;
     }
     if (!c.fire) this.dryFired = false;
-    if (def.magazine && this.mags[w] === 0 && this.cooldown === 0) {
+    if (def.magazine && this.mags[w] === 0 && this.cooldown <= 1e-9) {
       // An empty magazine reloads by itself once the last shot is done.
       if (ammoType && this.reserve[ammoType] > 0) {
         this.startReload();
@@ -3221,7 +3968,7 @@ export class Game {
       // With aim help on a phone, it lets go by itself once fully drawn.
       const assisted = this.assistFire && !this.controls.fire;
       const hold = c.fire && !(assisted && this.drawn >= 1);
-      if (hold && this.cooldown === 0 && this.mags[w] > 0) {
+      if (hold && this.cooldown <= 1e-9 && this.mags[w] > 0) {
         if (!this.drawing) {
           this.drawing = true;
           this.drawn = 0;
@@ -3240,7 +3987,12 @@ export class Game {
       this.spin = c.fire ? Math.min(1, this.spin + dt / def.spinUp) : Math.max(0, this.spin - dt / (def.spinUp * 2));
       if (this.spin < 1) return;
     }
-    if (c.fire && this.cooldown === 0) this.fire(def);
+    if (c.fire && this.cooldown <= 1e-9) {
+      // Carry over only the part of this tick past the moment it was ready (not a longer wait, such as a reload).
+      const over = this.cooldown > -dt ? Math.min(0, this.cooldown) : 0;
+      this.fire(def);
+      this.cooldown += over;
+    }
   }
 
   /** The best weapon that can still shoot (never the rocket launcher: its blast is too risky to switch to unasked). */
@@ -3283,18 +4035,36 @@ export class Game {
       const sway = this.sway();
       const d = this.aim(p.yaw + sway.yaw + (this.rand() * 2 - 1) * wander, p.pitch + sway.pitch + (this.rand() * 2 - 1) * wander * 0.6);
       const shot = this.makeShot(def, this.me.slot, eye, d, drawn, this.damageBoost(def.id));
-      // Online, the host flies everyone's shots.
-      if (this.isGuest)
-        this.net!.event({ k: 'rocket', x: shot.x, y: shot.y, z: shot.z, vx: shot.vx, vy: shot.vy, vz: shot.vz, w: def.id, p: Math.round(drawn * 100) / 100 });
-      else this.rockets.push(shot);
+      // Online, the host flies everyone's shots (with this player's damage boost).
+      if (this.isGuest) {
+        const b = shot.boost ? { b: shot.boost } : {};
+        this.net!.event({
+          k: 'rocket',
+          x: shot.x,
+          y: shot.y,
+          z: shot.z,
+          vx: shot.vx,
+          vy: shot.vy,
+          vz: shot.vz,
+          w: def.id,
+          p: Math.round(drawn * 100) / 100,
+          ...b,
+        });
+      } else this.rockets.push(shot);
       return;
     }
     const sway = this.sway();
     const tight = this.aimSpread();
+    const before = this.lastHit;
     for (let i = 0; i < def.pellets; i++) {
       const yaw = p.yaw + sway.yaw + (this.rand() * 2 - 1) * def.spread * tight;
       const pitch = p.pitch + sway.pitch + (this.rand() * 2 - 1) * def.spread * 0.6 * tight;
       this.resolveShot(this.me, def, eye, this.aim(yaw, pitch));
+    }
+    // A spent case flies out of the gun; some shots show a tracer to where they went.
+    if (!isMelee(def.id)) {
+      this.fx.fired(def.id, WEAPON_AMMO[def.id], !!this.settings.hands?.left);
+      this.fx.tracer(def.id, this.lastHit !== before ? this.lastHit : null);
     }
   }
 
@@ -3308,7 +4078,7 @@ export class Game {
       let target: Enemy | null = null;
       let at = reach;
       for (const e of this.enemies) {
-        const t = rayHitsEnemy(e, eye, d, at, isMelee(def.id) ? 4 : AIM_HELP);
+        const t = rayHitsEnemy(e, eye, d, at, isMelee(def.id) ? 4 : AIM_HELP, this.openBetween);
         if (t !== null && t < at) {
           at = t;
           target = e;
@@ -3318,7 +4088,7 @@ export class Game {
       let barrel: Barrel | null = null;
       for (const b of this.barrels) {
         if (b.gone) continue;
-        const t = rayHitsBody(b.x, b.y, b.z, BARREL_R, BARREL_H, eye, d, at, isMelee(def.id) ? 4 : AIM_HELP);
+        const t = rayHitsBody(b.x, b.y, b.z, BARREL_R, BARREL_H, eye, d, at, isMelee(def.id) ? 4 : AIM_HELP, this.openBetween);
         if (t !== null && t < at) {
           at = t;
           barrel = b;
@@ -3329,7 +4099,7 @@ export class Game {
       if (this.fighters.length > 1)
         for (const f of this.fighters) {
           if (f === shooter || f.dead || f.left) continue;
-          const t = rayHitsBody(f.p.x, f.p.y, f.p.z, PLAYER_RADIUS + 0.04, PLAYER_HEIGHT, eye, d, at, isMelee(def.id) ? 3 : 1.5);
+          const t = rayHitsBody(f.p.x, f.p.y, f.p.z, PLAYER_RADIUS + 0.04, PLAYER_HEIGHT, eye, d, at, isMelee(def.id) ? 3 : 1.5, this.openBetween);
           if (t !== null && t < at) {
             at = t;
             foe = f;
@@ -3355,7 +4125,7 @@ export class Game {
       if (target) {
         const hit = { x: eye.x + d.x * at, y: eye.y + d.y * at, z: Math.max(target.z + 0.5, Math.min(target.z + target.def.height - 0.5, eye.z + d.z * at)) };
         if (mine) this.lastHit = { ...hit, dist: at, sky: false, enemy: target.id };
-        this.effects.push({ kind: target.def.blood, x: hit.x - d.x * 0.1, y: hit.y - d.y * 0.1, z: hit.z * UNIT, age: 0 });
+        if (target.def.blood !== 'none') this.effects.push({ kind: target.def.blood, x: hit.x - d.x * 0.1, y: hit.y - d.y * 0.1, z: hit.z * UNIT, age: 0 });
         if (this.isGuest) this.net!.event({ k: 'hit', what: 'enemy', id: target.id, a: amount, how: '' });
         else this.hurtEnemy(target, amount, shooter);
         return;
@@ -3368,34 +4138,41 @@ export class Game {
 
   private hurtEnemy(e: Enemy, amount: number, by: Fighter | null = this.me): void {
     if (this.brain.hurt(e, amount)) {
-      if (by === this.me) this.kills++;
+      // Only enemies count on the score screen: shooting a deer is no kill.
+      const foe = countsAsFoe(e.def);
+      // Alone, every enemy that dies counts (also one a floor that hurts or a blast killed); in a match, only the player's own kills.
+      if (foe && (by === this.me || (!this.match && !this.net))) this.kills++;
       // A bloater bursts: it hurts everything close, enemies too, and sets off barrels.
       if (e.def.burst) {
         const dmg = Math.round(e.stats.damage * e.def.burst.damage);
-        this.effects.push({ kind: e.def.blood, x: e.x, y: e.y, z: (e.z + e.def.height * 0.5) * UNIT, age: 0 });
+        if (e.def.blood !== 'none') this.effects.push({ kind: e.def.blood, x: e.x, y: e.y, z: (e.z + e.def.height * 0.5) * UNIT, age: 0 });
         this.blast(e.x, e.y, e.z + e.def.height * 0.4, dmg, e.def.burst.radius, {
           enemies: true,
           self: dmg,
           how: `was caught when ${aName(e.def.name)} burst`,
         });
       }
-      this.match?.killedEnemy(by);
+      if (foe) this.match?.killedEnemy(by);
       this.storyRunner.notify('kill', { thing: e.id });
-      if (e.def.drop) {
-        const info = thingInfo(e.def.drop.type);
-        if (this.net?.role === 'host')
-          this.net.event({ k: 'addpk', id: `drop-${e.id}`, type: e.def.drop.type, x: e.x, y: e.y, z: e.z, amount: e.def.drop.amount });
+      const dropType = e.def.drop?.type;
+      if (e.def.drop && isThingType(dropType)) {
+        const info = thingInfo(dropType);
+        // Killed in mid-air: what it drops lands on the floor below. Ammo is as generous as the difficulty's ammo pickups.
+        const z = e.onGround ? e.z : this.floorBelow(e.x, e.y, e.z);
+        const amount = dropType.startsWith('ammo_') ? Math.max(1, Math.round((e.def.drop.amount * this.rules.ammoPickups) / 100)) : e.def.drop.amount;
+        if (this.net?.role === 'host') this.net.event({ k: 'addpk', id: `drop-${e.id}`, type: dropType, x: e.x, y: e.y, z, amount });
         this.pickups.push({
           id: `drop-${e.id}`,
-          type: e.def.drop.type,
+          type: dropType,
           x: e.x,
           y: e.y,
-          z: e.z,
+          z,
           sprite: info.sprite,
-          light: this.lightAt(e.x, e.y, e.z),
+          light: this.lightAt(e.x, e.y, z),
           taken: false,
-          amount: e.def.drop.amount,
+          amount,
           dropped: true,
+          lift: this.liftUnder(e.x, e.y, z),
         });
       }
     }
@@ -3410,7 +4187,39 @@ export class Game {
   private addPuff(hit: Hit, d: { x: number; y: number; z: number }): void {
     // Step back towards the shooter so the puff sits in front of the surface.
     const back = 0.06;
-    this.effects.push({ kind: 'puff', x: hit.x - d.x * back, y: hit.y - d.y * back, z: (hit.z - d.z * back) * UNIT, age: 0 });
+    const x = hit.x - d.x * back;
+    const y = hit.y - d.y * back;
+    const z = hit.z - d.z * back;
+    // Into water: a splash where the shot went in.
+    const wet = this.hasWater ? waterIn(this.space, x, y, z) : null;
+    if (wet && d.z < -0.05) {
+      const k = (wet.top - z) / -d.z;
+      if (k < 40) {
+        this.effects.push({ kind: 'ripple', x: x - d.x * k, y: y - d.y * k, z: wet.top * UNIT, age: 0, c: wet.water.color });
+        this.fx.note('ripple');
+        return;
+      }
+    }
+    // What it struck: sparks off metal, dust off stone, chips off wood, earth, glass, snow, ice…
+    const kind = impactKind(surfaceHit(this.space, hit.x, hit.y, hit.z, d)) as Effect['kind'];
+    this.effects.push({ kind, x, y, z: z * UNIT, age: 0 });
+    this.fx.note(kind);
+    if (kind === 'sparks' && Math.random() < 0.3) {
+      // A ricochet: a whine and a couple of sparks flying back out.
+      this.presetAt(['bullet-ricochet'], x, y, 0.7);
+      for (let i = 0; i < 2; i++)
+        this.effects.push({
+          kind: 'spark',
+          x,
+          y,
+          z: z * UNIT,
+          age: 0,
+          vx: -d.x * 2 + (Math.random() - 0.5) * 1.5,
+          vz: -d.y * 2 + (Math.random() - 0.5) * 1.5,
+          vy: 1 + Math.random(),
+          r: Math.random(),
+        });
+    }
   }
 
   /**
@@ -3473,11 +4282,14 @@ export class Game {
     // A bow drawn only part way shoots slower and weaker (unless its weakest shot is set to 100%).
     const power = ar && ar.draw > 0 ? ar.minPower / 100 + (1 - ar.minPower / 100) * drawn : 1;
     const speed = (def.projectile?.speed ?? 13) * (ar && ar.draw > 0 ? 0.55 + 0.45 * power : 1);
-    // It starts just in front of the shooter, so it never starts inside a wall.
+    // It starts just in front of the shooter's gun; pressed against a wall, just in front of the wall (never inside it).
+    const gun = { x: eye.x, y: eye.y, z: eye.z - 0.6 };
+    const wall = this.trace(gun, d, 0.3);
+    const ahead = wall ? Math.max(0, wall.dist - 0.05) : 0.3;
     const shot: Rocket = {
-      x: eye.x + d.x * 0.3,
-      y: eye.y + d.y * 0.3,
-      z: eye.z - 0.6 + d.z * 0.3,
+      x: gun.x + d.x * ahead,
+      y: gun.y + d.y * ahead,
+      z: gun.z + d.z * ahead,
       vx: d.x * speed,
       vy: d.y * speed,
       vz: d.z * speed,
@@ -3485,12 +4297,14 @@ export class Game {
       flown: 0,
       owner,
     };
+    if (boost !== 1) shot.boost = boost;
     if (kind === 'rocket') return shot;
     shot.kind = kind;
     shot.weapon = def.id;
     if (kind === 'grenade') shot.gravity = GRENADE_GRAVITY;
     else {
-      shot.damage = Math.max(1, Math.round(def.damage * power * boost * (0.9 + this.rand() * 0.2)));
+      // Set to 0 damage, it does none.
+      shot.damage = def.damage > 0 ? Math.max(1, Math.round(def.damage * power * boost * (0.9 + this.rand() * 0.2))) : 0;
       if (ar) {
         shot.gravity = (ARROW_GRAVITY * ar.drop) / 100;
         shot.pierce = ar.pierce;
@@ -3504,10 +4318,18 @@ export class Game {
   private shotStrikes(r: Rocket, x: number, y: number, z: number): { enemy?: Enemy; barrel?: Barrel; fighter?: Fighter } | null {
     const pad = r.kind === 'arrow' || r.kind === 'quarrel' || r.kind === 'plasma' ? 0.06 : 0.1;
     const enemy = this.enemies.find(
-      (e) => e.mode !== 'dead' && Math.hypot(x - e.x, y - e.y) < e.def.radius + pad && z >= e.z && z <= e.z + e.def.height && !r.through?.includes(e.id),
+      (e) =>
+        e.mode !== 'dead' &&
+        Math.hypot(x - e.x, y - e.y) < shotRadius(e) + pad &&
+        z >= e.z - SHOT_HELP &&
+        z <= e.z + e.def.height + SHOT_HELP &&
+        this.helpReaches(x, y, z, e.z, e.z + e.def.height) &&
+        !r.through?.includes(e.id),
     );
     if (enemy) return { enemy };
-    const barrel = this.barrels.find((b) => !b.gone && Math.hypot(x - b.x, y - b.y) < BARREL_R + pad && z >= b.z && z <= b.z + BARREL_REACH);
+    const barrel = this.barrels.find(
+      (b) => !b.gone && Math.hypot(x - b.x, y - b.y) < BARREL_R + pad && z >= b.z && z <= b.z + BARREL_REACH && this.helpReaches(x, y, z, b.z, b.z + BARREL_H),
+    );
     if (barrel) return { barrel };
     if (this.fighters.length > 1) {
       const fighter = this.fighters.find(
@@ -3551,7 +4373,7 @@ export class Game {
           if (r.flown >= def.range && kind !== 'grenade') {
             gone = true;
             // A rocket goes off at the end of its range; the others just fall away.
-            if (kind === 'rocket') this.explode(r.x, r.y, r.z, def, r.owner);
+            if (kind === 'rocket') this.explode(r.x, r.y, r.z, def, r.owner, r.boost);
           }
           continue;
         }
@@ -3559,14 +4381,18 @@ export class Game {
           // A grenade goes off when it hits someone, and bounces off walls and floors.
           if (struck) {
             gone = true;
-            this.explode(r.x, r.y, r.z, def, r.owner);
-          } else if (what === 'sky') gone = true;
-          else this.bounce(r, nx, ny, nz);
+            this.explode(r.x, r.y, r.z, def, r.owner, r.boost);
+          } else if (what === 'sky') {
+            // Up into the open sky: it flies on, and comes down again or goes off when its fuse runs out.
+            r.x = nx;
+            r.y = ny;
+            r.z = nz;
+          } else this.bounce(r, nx, ny, nz);
           continue;
         }
         if (kind === 'rocket') {
           gone = true;
-          if (what === 'solid' || struck) this.explode(r.x, r.y, r.z, def, r.owner);
+          if (what === 'solid' || struck) this.explode(r.x, r.y, r.z, def, r.owner, r.boost);
           continue;
         }
         if (struck) {
@@ -3589,18 +4415,25 @@ export class Game {
       }
       if (!gone && kind === 'grenade' && r.age >= GRENADE_FUSE) {
         gone = true;
-        this.explode(r.x, r.y, r.z, def, r.owner);
+        this.explode(r.x, r.y, r.z, def, r.owner, r.boost);
       }
-      if (!gone && r.age < 8) keep.push(r);
+      // A shot flies to the end of its range, however long that takes (a slow rocket with a long range too).
+      // This only clears away shots that never get there; a rocket still goes off.
+      if (!gone && r.age >= Math.max(8, (2 * def.range) / Math.max(1, def.projectile?.speed ?? 13) + 1)) {
+        gone = true;
+        if (kind === 'rocket') this.explode(r.x, r.y, r.z, def, r.owner, r.boost);
+      }
+      if (!gone) keep.push(r);
     }
     this.rockets = keep;
   }
 
   /** A grenade bounces off what it hit: the blocked direction turns round, and it loses speed. */
   private bounce(r: Rocket, nx: number, ny: number, nz: number): void {
-    const xBlocked = this.pointAt(nx, r.y, r.z) !== 'open';
-    const yBlocked = this.pointAt(r.x, ny, r.z) !== 'open';
-    const zBlocked = this.pointAt(r.x, r.y, nz) !== 'open';
+    // Open sky is not something to bounce off (it flies on into it).
+    const xBlocked = this.pointAt(nx, r.y, r.z) === 'solid';
+    const yBlocked = this.pointAt(r.x, ny, r.z) === 'solid';
+    const zBlocked = this.pointAt(r.x, r.y, nz) === 'solid';
     if (xBlocked) r.vx = -r.vx * GRENADE_BOUNCE;
     if (yBlocked) r.vy = -r.vy * GRENADE_BOUNCE;
     if (zBlocked || (!xBlocked && !yBlocked)) {
@@ -3621,7 +4454,8 @@ export class Game {
     if (ar) {
       const top = s.enemy ? s.enemy.z + s.enemy.def.height : s.fighter ? s.fighter.p.z + PLAYER_HEIGHT : null;
       const height = s.enemy ? s.enemy.def.height : PLAYER_HEIGHT;
-      if (top !== null && z >= top - height * HEAD_SHARE && ar.headshot > 1) {
+      // A shot just over the head (aim help) hits the body, not the head.
+      if (top !== null && z >= top - height * HEAD_SHARE && z <= top && ar.headshot > 1) {
         head = true;
         amount *= ar.headshot;
       }
@@ -3634,7 +4468,8 @@ export class Game {
     const owner = this.fighter(r.owner);
     const plasma = r.kind === 'plasma';
     if (s.enemy) {
-      this.effects.push({ kind: plasma ? 'zap' : s.enemy.def.blood, x, y, z: z * UNIT, age: 0 });
+      const blood = s.enemy.def.blood;
+      if (plasma || blood !== 'none') this.effects.push({ kind: plasma ? 'zap' : blood, x, y, z: z * UNIT, age: 0 });
       this.hurtEnemy(s.enemy, amount, owner);
     } else if (s.barrel) {
       this.effects.push({ kind: plasma ? 'zap' : 'splinter', x, y, z: z * UNIT, age: 0 });
@@ -3673,10 +4508,11 @@ export class Game {
     this.pickups.push({ id, type, x, y, z, sprite, light: this.lightAt(x, y, z), taken: false, amount: 1, dropped: true });
   }
 
-  private explode(x: number, y: number, z: number, def: WeaponDef, owner: number): void {
+  /** A rocket or grenade goes off. `boost`: the shooter's damage boost when it was fired (a guest's too, online). */
+  private explode(x: number, y: number, z: number, def: WeaponDef, owner: number, boost = 1): void {
     // Your own rockets hurt you at half strength (and are not made stronger by a damage boost).
-    const boost = owner === this.me.slot ? this.damageBoost(def.id) : 1;
-    this.blast(x, y, z, Math.round(def.damage * boost), def.projectile!.radius, { enemies: true, self: def.damage * 0.5, owner, how: def.name.toLowerCase() });
+    const radius = def.projectile?.radius ?? 0;
+    this.blast(x, y, z, Math.round(def.damage * boost), radius, { enemies: true, self: def.damage * 0.5, owner, how: def.name.toLowerCase() });
   }
 
   /**
@@ -3687,9 +4523,12 @@ export class Game {
   private blast(x: number, y: number, z: number, damage: number, r: number, opts: { enemies: boolean; self: number; owner?: number; how?: string }): void {
     const owner = opts.owner !== undefined && opts.owner >= 0 ? this.fighter(opts.owner) : null;
     this.effects.push({ kind: 'boom', x, y, z: z * UNIT, age: 0 });
+    // Debris, embers and smoke (a big blast also a second, larger fireball).
+    this.fx.explosion(x, y, z, r);
     this.lastHit = { x, y, z, dist: 0, sky: false };
     this.play('explosion');
-    this.noise = true;
+    // Enemies near the blast hear it (not those near the player, if it went off far away).
+    if (this.runsWorld && this.noisesAt.length < 16) this.noisesAt.push({ x, y, z });
     const p = this.player;
     if (opts.enemies)
       for (const e of this.enemies) {
@@ -3734,7 +4573,7 @@ export class Game {
   /** A soldier fires one bullet: it hits, or kicks up a puff near the player. */
   private enemyBullet(e: Enemy, p: PlayerState, hit: boolean): void {
     if (hit) return;
-    const from = { x: e.x, y: e.y, z: e.z + e.def.height * 0.75 };
+    const from = { x: e.x, y: e.y, z: this.enemyEyeZ(e, 0.75) };
     const tz = p.z + PLAYER_HEIGHT * (0.2 + this.rand() * 0.8);
     const yaw = Math.atan2(p.y - e.y, p.x - e.x) + (this.rand() * 2 - 1) * 0.12;
     const flat = Math.hypot(p.x - e.x, p.y - e.y);
@@ -3747,7 +4586,7 @@ export class Game {
   private throwFireball(e: Enemy, p: PlayerState, spread = 0, missile: 'fire' | 'rocket' | 'bolt' = 'fire'): void {
     const rocket = missile === 'rocket';
     const bolt = missile === 'bolt';
-    const from = { x: e.x, y: e.y, z: e.z + e.def.height * 0.7 };
+    const from = { x: e.x, y: e.y, z: this.enemyEyeZ(e, 0.7) };
     const to = { x: p.x, y: p.y, z: p.z + PLAYER_HEIGHT * 0.55 };
     const flat = Math.max(0.01, Math.hypot(to.x - from.x, to.y - from.y));
     const yaw = Math.atan2(to.y - from.y, to.x - from.x) + spread;
@@ -3825,7 +4664,8 @@ export class Game {
 
   /** Hurt the player. Armor soaks up a third of the damage while it lasts. */
   damage(amount: number): void {
-    if (this.dead || amount <= 0 || this.finished) return;
+    // Not a number (or not more than nothing): no damage.
+    if (this.dead || !(amount > 0) || this.finished) return;
     if (this.powers.has('invuln')) return;
     const scaled = Math.max(1, Math.round((amount * this.rules.playerDamage) / 100));
     if (this.rules.playerDamage <= 0) return;
@@ -3890,12 +4730,15 @@ export class Game {
         if (dry) return true;
         this.owned.add(w);
         if (isNew) this.mags[w] = this.defs[w].magazine;
-        if (a) this.reserve[a] = Math.min(this.maxAmmo(a), this.reserve[a] + extra);
+        // What it really adds (near the most they can carry, less than it holds).
+        const had = a ? this.reserve[a] : 0;
+        if (a) this.reserve[a] = Math.max(had, Math.min(this.maxAmmo(a), had + extra));
+        const added = a ? this.reserve[a] - had : 0;
         if (isNew) this.selectWeapon(w);
         this.onMessage(
           isNew
             ? `You got the ${this.defs[w].name.toLowerCase()}! Key ${this.defs[w].slot} selects it.`
-            : `${this.defs[w].name}: +${extra} ${AMMO_NAMES[a!].toLowerCase()}.`,
+            : `${this.defs[w].name}: +${added} ${AMMO_NAMES[a!].toLowerCase()}.`,
         );
         this.play('pickup');
       } else if (info.ammo) {
@@ -3906,6 +4749,17 @@ export class Game {
         this.reserve[a] += gain;
         this.onMessage(`+${gain} ${AMMO_NAMES[a].toLowerCase()}.`);
         this.play('ammo');
+      } else if (pk.type === 'ammo_all') {
+        // Every kind of ammunition to the most the player can carry, and every weapon they carry reloaded.
+        const owned = [...this.owned].filter((w) => this.defs[w].magazine > 0 && WEAPON_AMMO[w]);
+        const short = AMMO_TYPES.some((t) => this.reserve[t] < this.maxAmmo(t)) || owned.some((w) => this.mags[w] < this.defs[w].magazine);
+        if (!short) return false; // all full: leave it for later
+        if (dry) return true;
+        for (const t of AMMO_TYPES) this.reserve[t] = Math.max(this.reserve[t], this.maxAmmo(t));
+        for (const w of owned) this.mags[w] = this.defs[w].magazine;
+        this.onMessage('Max ammo: every weapon is full.');
+        this.play('ammo');
+        this.sting('item');
       } else if (info.key) {
         if (dry) return true;
         this.keys.add(info.key);
@@ -4005,7 +4859,9 @@ export class Game {
         continue;
       }
       pos[o + 1] -= pos[o + 3] * dt;
-      pos[o] += 0.6 * dt;
+      // A storm's wind blows the rain sideways (no weather: no wind, as it always was).
+      pos[o] += (0.6 + this.weather.windX * 0.6) * dt;
+      pos[o + 2] += this.weather.windY * 0.6 * dt;
       const ground = this.rainFloor(pos[o], pos[o + 2]);
       const far = Math.hypot(pos[o] - this.player.x, pos[o + 2] - this.player.y) > 10;
       if (ground === null || pos[o + 1] < ground || pos[o + 1] < eye - 5 || far) this.spawnDrop(i, eye, false);
@@ -4024,13 +4880,163 @@ export class Game {
       v[k + 1] = pos[o + 1];
       v[k + 2] = pos[o + 2];
       v[k + 3] = 0.55;
-      v[k + 4] = pos[o] - 0.03;
+      v[k + 4] = pos[o] - 0.03 - this.weather.windX * 0.035;
       v[k + 5] = pos[o + 1] + 0.32;
-      v[k + 6] = pos[o + 2];
+      v[k + 6] = pos[o + 2] - this.weather.windY * 0.035;
       v[k + 7] = 0.05;
       n++;
     }
     return n;
+  }
+
+  // ------------------------------------------------------------ effects and weather (effects.ts, weather.ts)
+
+  /** Placed effects, the weather, and trails behind rockets, plasma and fireballs. */
+  private stepEffects(dt: number): void {
+    this.weather.step(dt);
+    this.fx.tick(dt);
+    for (const r of this.rockets)
+      if (!r.kind || r.kind === 'rocket' || r.kind === 'grenade') this.fx.trail('rocket', r.x, r.y, r.z, dt);
+      else if (r.kind === 'plasma') this.fx.trail('plasma', r.x, r.y, r.z, dt);
+    for (const f of this.fireballs) this.fx.trail(f.rocket ? 'rocket' : f.bolt ? 'bolt' : 'fire', f.x, f.y, f.z, dt);
+  }
+
+  private fxHost(): FxHost {
+    const game = this;
+    // Effects face the camera: in a cutscene, the cutscene camera.
+    const eye = () => {
+      const cam = game.storyRunner.cutscene?.cam;
+      return cam ? { x: cam.x, y: cam.y, z: cam.z, yaw: cam.yaw } : { x: game.player.x, y: game.player.y, z: game.player.eyeZ * UNIT, yaw: game.player.yaw };
+    };
+    return {
+      space: this.space,
+      time: () => game.time,
+      eye,
+      push: (e) => game.effects.push(e as Effect),
+      count: () => game.effects.length,
+      billboard: (x, y, y0, size, texture, light, flip) => game.billboard(x, y, y0, size, texture, light, flip),
+      flat: (x, y, h, r, angle, texture, light) => {
+        const ca = Math.cos(angle) * r;
+        const sa = Math.sin(angle) * r;
+        game.dynamic.quad(
+          [
+            [x - ca + sa, h, y - sa - ca, 0, 0],
+            [x + ca + sa, h, y + sa - ca, 1, 0],
+            [x + ca - sa, h, y + sa + ca, 1, 1],
+            [x - ca - sa, h, y - sa + ca, 0, 1],
+          ],
+          game.renderer.layerOf(texture),
+          light,
+          game.outdoorAt(x, y, h / UNIT + 1),
+        );
+      },
+      panel: (x, y, angle, b, w, h, texture, light) => {
+        const ax = -Math.sin(angle) * (w / 2);
+        const ay = Math.cos(angle) * (w / 2);
+        game.dynamic.quad(
+          [
+            [x - ax, b + h, y - ay, 0, 0],
+            [x + ax, b + h, y + ay, 1, 0],
+            [x + ax, b, y + ay, 1, 1],
+            [x - ax, b, y - ay, 0, 1],
+          ],
+          game.renderer.layerOf(texture),
+          light,
+          game.outdoorAt(x, y, b / UNIT + 1),
+        );
+      },
+      hasLayer: (id) => game.renderer.hasLayer(id),
+      sound: (ids, x, y, gain) => game.presetAt(ids, x, y, gain),
+      decorationsNear: (x, y, r) => game.decorations.filter((d) => Math.hypot(d.x - x, d.y - y) <= r),
+      heal: (n) => {
+        if (game.dead || game.health >= MAX_HEALTH) return false;
+        game.health = Math.min(MAX_HEALTH, game.health + n);
+        return true;
+      },
+      fear: (s, k) => game.fx.fear(s, k),
+    };
+  }
+
+  private weatherHost(): WeatherHost {
+    const game = this;
+    return {
+      space: this.space,
+      eye: () => ({ x: game.player.x, y: game.player.y, z: game.player.eyeZ * UNIT, yaw: game.player.yaw }),
+      push: (e) => game.effects.push(e as Effect),
+      count: () => game.effects.length,
+      sound: (ids, gain, delay) => game.presetAt(ids, 0, null, gain, delay),
+    };
+  }
+
+  /** A sound preset (the first of `ids` the game has) from a place in the world, or from nowhere when `y` is null. */
+  private presetAt(ids: string[], x: number, y: number | null, gain = 1, delay = 0): void {
+    const a = this.audio;
+    if (!a || !this.sounds || a.ctx.state === 'closed') return;
+    const id = ids.find(isSoundPreset);
+    if (!id) return;
+    let place: { vol: number; pan: number } | undefined;
+    if (y !== null) {
+      const p = this.player;
+      const dx = x - p.x;
+      const dy = y - p.y;
+      const dist = Math.hypot(dx, dy);
+      const vol = Math.pow(Math.max(0, 1 - dist / 20), 1.6);
+      if (vol < 0.02) return;
+      place = { vol, pan: dist > 0.01 ? ((dx * -Math.sin(p.yaw) + dy * Math.cos(p.yaw)) / dist) * 0.8 : 0 };
+    }
+    if (a.ctx.state === 'suspended') void a.ctx.resume();
+    this.sounds.preset(id, { gain, place, delay });
+  }
+
+  /** Change the weather while playing (strength 0 … 100; see WEATHER_KINDS). A storm also brings rain. */
+  setWeather(kind: WeatherKind, strength?: number): void {
+    this.weather.set(kind, strength);
+    // A storm brings its rain, and takes it away again when the weather changes.
+    if (kind === 'storm' && !this.rain) {
+      this.setRain(true);
+      this.stormRain = true;
+    } else if (kind !== 'storm' && this.stormRain) {
+      this.stormRain = false;
+      if (this.rain) this.setRain(false);
+    }
+  }
+  /** The rain was turned on by setWeather('storm'). */
+  private stormRain = false;
+
+  /** The fear screen effect for a few seconds (strength 0 … 1). */
+  fear(seconds = 3, strength = 1): void {
+    this.fx.fear(seconds, strength);
+  }
+
+  /**
+   * Make an effect at a map position (height in height steps above the floor there; absent: about
+   * chest high). Any kind the game draws ('sparks', 'smoke', 'blast', 'blood'…), or 'explosion'
+   * (a fireball with debris and smoke). False for an unknown kind.
+   */
+  spawnEffect(kind: string, x: number, y: number, height?: number): boolean {
+    const s = spanAt(this.space, Math.floor(x), Math.floor(y), this.player.z + 1);
+    const floor = s >= 0 ? this.space.bottom[s] : this.player.z;
+    const z = floor + (height ?? 3);
+    if (kind === 'explosion') {
+      this.effects.push({ kind: 'boom', x, y, z: z * UNIT, age: 0 });
+      this.fx.explosion(x, y, z, 2);
+      this.playAt('explosion', x, y);
+      return true;
+    }
+    const classic = ['puff', 'boom', 'blood', 'ichor', 'oil', 'fire', 'tele', 'splinter', 'zap', 'splash', 'ripple', 'bubble'];
+    if (!FX_LOOKS[kind] && !classic.includes(kind)) return false;
+    const look = FX_LOOKS[kind];
+    const e: Effect = { kind: kind as Effect['kind'], x, y, z: z * UNIT, age: 0, r: Math.random() };
+    // Things that fly or fall get thrown up and out.
+    if (look?.gravity || look?.drag) {
+      const a = Math.random() * Math.PI * 2;
+      e.vx = Math.cos(a) * 0.8;
+      e.vz = Math.sin(a) * 0.8;
+      e.vy = kind === 'smoke' || kind === 'steam' || kind === 'ember' ? 0.5 : 1.5;
+    }
+    this.effects.push(e);
+    this.fx.note(kind);
+    return true;
   }
 
   // ------------------------------------------------------------ sound
@@ -4151,6 +5157,7 @@ export class Game {
   /** Change the music (an event): another of the creator's sounds, or none. */
   private async setMusicAsset(assetId: string | null): Promise<void> {
     const a = this.audio;
+    this.musicNow = assetId;
     if (this.music) {
       const old = this.music;
       this.music = null;
@@ -4181,6 +5188,17 @@ export class Game {
   }
 
   private startMusic(ctx: AudioContext, buf: AudioBuffer): void {
+    // Never two musics at once: what still plays stops.
+    const old = this.music;
+    if (old)
+      for (const part of [old, ...(old.tune?.layers ?? [])])
+        try {
+          part.src.stop();
+          part.src.disconnect();
+          part.gain.disconnect();
+        } catch {
+          /* already stopped */
+        }
     const src = ctx.createBufferSource();
     src.buffer = buf;
     src.loop = true;
@@ -4286,7 +5304,7 @@ export class Game {
     let want: 0 | 1 | 2 = boss || this.time - this.hurtAt < 4 ? 2 : 0;
     for (const e of this.enemies) {
       if (want === 2) break;
-      if (e.mode === 'dead' || !e.awake) continue;
+      if (e.mode === 'dead' || !e.awake || !countsAsFoe(e.def)) continue;
       want = Math.hypot(e.x - p.x, e.y - p.y) < 12 ? 2 : 1;
     }
     let next = this.musicLevel;
@@ -4306,16 +5324,17 @@ export class Game {
   /** Decode the creator's sounds for this game: replacements for game sounds, and the map's music (looped). */
   private async loadAudio(ctx: AudioContext): Promise<void> {
     const decode = (assetId: string | null | undefined) => this.decodeAsset(ctx, assetId);
+    // The music is asked for first: an event that changes it while the sounds load (at the map's start) wins.
+    const musicId = this.musicNow !== undefined ? this.musicNow : this.level.environment.music;
+    const want = ++this.musicWant;
     for (const [id, assetId] of Object.entries(this.settings.sounds) as [SoundId, string][]) {
       const buf = await decode(assetId);
       if (buf && this.sounds && this.audio?.ctx === ctx) this.sounds.custom.set(id, buf);
     }
-    const musicId = this.level.environment.music;
-    if (!musicId) return;
+    if (!musicId || want !== this.musicWant) return;
     const tune = this.tunes.get(musicId);
-    if (tune) return this.startTune(ctx, tune, ++this.musicWant);
+    if (tune) return this.startTune(ctx, tune, want);
     this.musicState = 'loading';
-    const want = ++this.musicWant;
     const buf = await decode(musicId);
     if (want !== this.musicWant) return;
     if (!buf || this.audio?.ctx !== ctx) {
@@ -4337,6 +5356,15 @@ export class Game {
     const p = this.player;
     const dyn = this.dynamic;
     dyn.reset();
+    // Where the picture is seen from: the player's eyes, or a cutscene's camera. Sprites face it, and
+    // enemies, people and props show the side of them it sees.
+    const scene = this.storyRunner.cutscene;
+    const bob = this.viewBob();
+    const sw = this.sway();
+    const cam = scene ? scene.cam : { x: p.x + bob.x, y: p.y + bob.y, z: (p.eyeZ + bob.z) * UNIT, yaw: p.yaw + sw.yaw, pitch: p.pitch + sw.pitch };
+    this.view.x = cam.x;
+    this.view.y = cam.y;
+    this.view.yaw = cam.yaw;
     for (const d of this.doors) {
       if (d.open >= 1) continue;
       const b = (d.bottom + d.open * (d.top - d.bottom)) * UNIT;
@@ -4383,7 +5411,9 @@ export class Game {
           Math.max(u.light, u.type === 'computer' ? 0.6 : 0.4),
         );
     for (const s of this.sprites) this.billboard(s.x, s.y, s.z * UNIT, s.size, s.texture, s.light);
-    for (const s of this.decorations) this.billboard(s.x, s.y, s.z * UNIT, s.size, this.ownFrame(s.texture, IDLE, this.time) ?? s.texture, s.light);
+    for (const s of this.decorations)
+      if (s.prop) this.drawProp(s, s.prop);
+      else this.billboard(s.x, s.y, s.z * UNIT, s.size, this.ownFrame(s.texture, IDLE, this.time) ?? s.texture, s.light);
     for (const pk of this.pickups) {
       if (pk.taken) continue;
       const own = this.lookOf(pk.type);
@@ -4391,8 +5421,11 @@ export class Game {
     }
     for (const e of this.enemies) this.drawEnemy(e);
     if (this.fighters.length > 1) this.drawFighters();
+    // Placed effects (fires, portals, bleeding walls…), then every effect in flight.
+    this.fx.drawEmitters();
     for (const e of this.effects) {
-      if (e.kind === 'puff') {
+      if (FX_LOOKS[e.kind]) this.fx.draw(e, this.lightAt(e.x, e.y, e.z / UNIT));
+      else if (e.kind === 'puff') {
         const f = Math.min(3, Math.floor((e.age / PUFF_TIME) * 4));
         this.billboard(e.x, e.y, e.z - 0.14, 0.28, `fx_puff${f}`, 1.1);
       } else if (e.kind === 'boom') {
@@ -4404,7 +5437,8 @@ export class Game {
       } else if (e.kind === 'tele') {
         // A burst of bright sparks rising from the pad.
         const f = Math.min(3, Math.floor((e.age / TELE_TIME) * 4));
-        this.billboard(e.x, e.y, e.z + e.age * 0.6, 0.9, `fx_puff${f}`, 2.6);
+        if (this.renderer.hasLayer(`fx_tele${f}`)) this.billboard(e.x, e.y, e.z + e.age * 0.3 - 0.05, 1, `fx_tele${f}`, 2.6);
+        else this.billboard(e.x, e.y, e.z + e.age * 0.6, 0.9, `fx_puff${f}`, 2.6);
       } else if (e.kind === 'splinter') {
         const f = Math.min(2, Math.floor((e.age / PUFF_TIME) * 3));
         const tex = this.renderer.hasLayer(`fx_splinter${f}`) ? `fx_splinter${f}` : `fx_puff${f}`;
@@ -4441,20 +5475,33 @@ export class Game {
       else this.billboard(f.x, f.y, f.z * UNIT - 0.2, 0.4, `fx_fireball${Math.floor(this.time * 12) % 2}`, 2.4);
     const rainCount = this.rain ? this.buildRainVerts() : 0;
     const overlay = this.weaponOverlay();
-    const scene = this.storyRunner.cutscene;
-    const bob = this.viewBob();
-    const sw = this.sway();
-    const cam = scene ? scene.cam : { x: p.x + bob.x, y: p.y + bob.y, z: (p.eyeZ + bob.z) * UNIT, yaw: p.yaw + sw.yaw, pitch: p.pitch + sw.pitch };
     const torch = this.torchLight(!!scene);
     const wetEye = this.hasWater ? underWater(this.space, cam.x, cam.y, cam.z / UNIT) : null;
     const look = wetEye ? WATER_LOOKS[wetEye.water.color] : null;
+    // The weather: its specks and streaks lit by the sky, its fog, the lightning.
+    const base = this.environment();
+    const sky = skyLook(base.sky, this.rain || this.weather.overcast()).light;
+    const skyLight = Math.max((base.ambientLight / 100) * 0.75, sky[0] * 0.3 + sky[1] * 0.55 + sky[2] * 0.15);
+    const env = this.weather.env(base, skyLight);
+    this.weather.build(skyLight);
+    const wx = this.weather;
     this.renderer.render({
       underwater: look ? { color: look.under, thick: look.thick } : null,
       camera: { eye: [cam.x, cam.z, cam.y], yaw: cam.yaw, pitch: cam.pitch },
-      env: this.environment(),
+      env,
       time: this.time,
       rain: this.rain ? this.rainVerts : null,
       rainCount,
+      points: wetEye ? [this.fx.points] : [wx.points, this.fx.points],
+      streaks: [
+        { data: wx.streaks.data, count: wx.streaks.count, color: wx.streakColor(skyLight) },
+        { data: wx.bolt.data, count: wx.bolt.count, color: [0.86, 0.9, 1], glow: true },
+        { data: this.fx.tracers.data, count: this.fx.tracers.count, color: [1, 0.86, 0.48] },
+      ],
+      overcast: wx.overcast(),
+      skyFlash: wx.flash,
+      skyTint: wx.skyTint(skyLight),
+      screen: { ...this.fx.screen(), heat: wx.heat() },
       dynamic: dyn,
       flash: this.flash,
       torch,
@@ -4472,13 +5519,19 @@ export class Game {
    * The lights near the camera: lamps (decorations whose picture glows) and
    * glowing shots (rockets, plasma, fireballs). The 16 nearest are used.
    */
-  private glowLights(cx: number, cy: number, cz: number): { pos: [number, number, number]; radius: number; color: [number, number, number] }[] {
+  private glowLights(cx: number, cy: number, cz: number): NonNullable<FrameInput['lights']> {
     const out: { pos: [number, number, number]; radius: number; color: [number, number, number]; d: number }[] = [];
     const add = (x: number, y: number, z: number, radius: number, color: [number, number, number], k: number) => {
       const d = Math.hypot(x - cx, y - cy, z - cz) - radius;
       if (d < 18) out.push({ pos: [x, z, y], radius, color: [color[0] * k, color[1] * k, color[2] * k], d });
     };
     for (const s of this.decorations) {
+      const pl = s.prop?.def.light;
+      if (pl) {
+        const lp = this.propLightAt(s, s.prop!);
+        add(lp.x, lp.y, lp.z, pl.radius, hexToRgb(pl.color), 0.9 * this.flicker(s));
+        continue;
+      }
       const g = GLOWS.get(s.texture);
       if (!g) continue;
       add(s.x, s.y, s.z * UNIT + s.size * 0.8, g.radius * Math.max(0.5, s.size), g.rgb, g.strength * 0.6);
@@ -4488,9 +5541,19 @@ export class Game {
       else if (!r.kind || r.kind === 'rocket') add(r.x, r.y, r.z * UNIT, 2.6, [1, 0.6, 0.25], 0.7);
     }
     for (const f of this.fireballs) add(f.x, f.y, f.z * UNIT, 2.4, f.bolt ? [0.5, 1, 0.6] : [1, 0.5, 0.2], 0.7);
+    // Placed effects that glow (fires, portals, spell lights) and big explosions.
+    const fxLights: FxLight[] = [];
+    this.fx.lights(cx, cy, fxLights);
+    for (const l of fxLights) add(l.x, l.y, l.h, l.radius, l.color, l.strength);
+    for (const e of this.effects) if (e.kind === 'blast' && e.age < 0.5) add(e.x, e.y, e.z + 0.5, 5, [1, 0.6, 0.3], 1.4 * (1 - e.age / 0.5));
     out.sort((a, b) => a.d - b.d);
-    return out.slice(0, 16).map(({ pos, radius, color }) => ({ pos, radius, color }));
+    // Each light only reaches the open space round it: not through walls, or the floor of the storey above.
+    const reach = (this.lightReach ??= new LightReach(this.space));
+    return out.slice(0, 16).map(({ pos, radius, color }) => ({ pos, radius, color, reach: reach.at(pos[0], pos[2], pos[1], radius) }));
   }
+  private lightReach: LightReach | null = null;
+  /** Where the frame being drawn is seen from (the player's eyes or a cutscene camera): map x, y and facing. */
+  private readonly view = { x: 0, y: 0, yaw: 0 };
 
   // ------------------------------------------------------------ aiming down the sights
 
@@ -4693,8 +5756,8 @@ export class Game {
   private drawEnemy(e: Enemy): void {
     const own = this.lookOf(`enemy_${e.def.id}`);
     if (own) {
-      // Which side of the enemy the player sees; side views are mirrored for the other side.
-      const { view, otherSide } = viewOf(e.yaw, e.x, e.y, this.player.x, this.player.y);
+      // Which side of the enemy the camera sees; side views are mirrored for the other side.
+      const { view, otherSide } = viewOf(e.yaw, e.x, e.y, this.view.x, this.view.y);
       let f: { tex: string | null; flip: boolean };
       const sheet = this.sheets[own];
       if (e.mode === 'dead' && sheet && !pickViewAnimation(sheet, ['death', 'pain'], view, otherSide)) {
@@ -4711,25 +5774,30 @@ export class Game {
       this.drawnLooks.set(e.id, f.tex ?? own);
       if (f.flip) this.drawnFlips.add(e.id);
       else this.drawnFlips.delete(e.id);
-      this.billboard(e.x, e.y, (e.mode === 'dead' ? this.floatZ(e.x, e.y, e.z) : e.z) * UNIT, ENEMY_SHEETS[e.def.id].size, f.tex ?? own, light, f.flip);
+      this.billboard(e.x, e.y, (e.mode === 'dead' ? this.floatZ(e.x, e.y, e.z) : e.z) * UNIT, this.sheetOf(e).size, f.tex ?? own, light, f.flip);
       return;
     }
-    const p = this.player;
-    const { frame, flip } = enemyFrame(e, p.x, p.y, this.time);
-    const sheet = ENEMY_SHEETS[e.def.id];
+    const { frame, flip } = enemyFrame(e, this.view.x, this.view.y, this.time);
+    const sheet = this.sheetOf(e);
     const i = sheet.frames.indexOf(frame);
     const ground = i >= 0 ? sheet.ground[i] : 1.5;
     const flashLit = e.mode === 'attack' && frame === 'attack1' && (e.def.id === 'soldier' || e.def.id === 'boss') ? 0.5 : 0;
     const light = Math.min(1.6, this.lightAt(e.x, e.y, e.z) + flashLit);
     const y0 = (e.mode === 'dead' ? this.floatZ(e.x, e.y, e.z) : e.z) * UNIT - (sheet.size * ground) / TEX_SIZE;
-    if ((sheet.tiles ?? 1) > 1) this.tiledBillboard(e.x, e.y, y0, sheet.size, `enemy/${e.def.id}/${frame}`, light, flip, 0);
+    const n = sheet.tiles ?? 1;
+    if (n > 1) this.tiledBillboard(e.x, e.y, y0, sheet.size, `enemy/${e.def.id}/${frame}`, light, flip, 0, n);
     else this.billboard(e.x, e.y, y0, sheet.size, `enemy/${e.def.id}/${frame}`, light, flip);
+  }
+
+  private sheetOf(e: Enemy): EnemySheet {
+    return this.wholeSheets.get(e.def.id) ?? enemySheet(e.def.id) ?? ENEMY_SHEETS.zombie;
   }
 
   /** A flat picture standing at (x, y) with its bottom at height y0 (world units), always facing the camera. */
   private billboard(x: number, y: number, y0: number, size: number, texture: string, light: number, flip = false): void {
     const outdoor = this.outdoorAt(x, y, y0 / UNIT + 1);
-    const yaw = this.player.yaw;
+    // Square to the camera's view (in a cutscene, the cutscene camera's, not the player's).
+    const yaw = this.view.yaw;
     const rx = -Math.sin(yaw) * (size / 2);
     const rz = Math.cos(yaw) * (size / 2);
     const u0 = flip ? 1 : 0;
@@ -4889,23 +5957,24 @@ export class Game {
     }
   }
 
-  /** A picture made of 2 × 2 tiles standing on the floor and facing the camera (signs on posts). */
-  private tiledBillboard(x: number, y: number, y0: number, size: number, prefix: string, light: number, flip = false, minLight = 0.35): void {
+  /** A picture made of n × n tiles (2 unless said) standing on the floor and facing the camera (signs on posts, big creatures). */
+  private tiledBillboard(x: number, y: number, y0: number, size: number, prefix: string, light: number, flip = false, minLight = 0.35, n = 2): void {
     const outdoor = this.outdoorAt(x, y, y0 / UNIT + 1);
-    const yaw = this.player.yaw;
+    const yaw = this.view.yaw;
     const rx = -Math.sin(yaw);
     const rz = Math.cos(yaw);
     const half = size / 2;
+    const part = size / n;
     const u0 = flip ? 1 : 0;
     const u1 = flip ? 0 : 1;
-    for (let row = 0; row < 2; row++)
-      for (let col = 0; col < 2; col++) {
-        const l = -half + col * half;
-        const r = l + half;
-        const top = y0 + size - row * half;
-        const bottom = top - half;
+    for (let row = 0; row < n; row++)
+      for (let col = 0; col < n; col++) {
+        const l = -half + col * part;
+        const r = l + part;
+        const top = y0 + size - row * part;
+        const bottom = top - part;
         // Mirrored: the left half of the screen shows the right-hand tile, flipped.
-        const tile = flip ? 1 - col : col;
+        const tile = flip ? n - 1 - col : col;
         this.dynamic.quad(
           [
             [x + rx * l, top, y + rz * l, u0, 0],
@@ -4965,6 +6034,158 @@ export class Game {
       this.renderer.layerOf(this.lookOf('teleporter') ?? 'floor_teleport'),
       Math.max(t.light, glow),
     );
+  }
+
+  // ------------------------------------------------------------ library props
+
+  /** How a library prop sits: its facing, the wall a wall prop hangs on, the ceiling a hanging one hangs from. */
+  private propLook(def: Prop, t: Thing, f: number, z: number): PropLook {
+    const look: PropLook = { def, yaw: (t.angle * Math.PI) / 180, wall: null, ceil: z + 8 };
+    const cx = Math.floor(t.x);
+    const cy = Math.floor(t.y);
+    if (def.mount === 'wall') {
+      // The wall it faces, or else the wall it is placed closest to.
+      const facing = angleDir(t.angle);
+      const sides = [facing, { dx: 1, dy: 0 }, { dx: -1, dy: 0 }, { dx: 0, dy: 1 }, { dx: 0, dy: -1 }];
+      const gap = (s: { dx: number; dy: number }) =>
+        s === facing ? -1 : Math.abs((s.dx ? (s.dx > 0 ? cx + 1 : cx) - t.x : 0) + (s.dy ? (s.dy > 0 ? cy + 1 : cy) - t.y : 0));
+      const wall = sides
+        .sort((a, b) => gap(a) - gap(b))
+        .find((s) => this.pointAt(cx + 0.5 + s.dx, cy + 0.5 + s.dy, z + Math.min(4, Math.max(1, def.size * 4))) === 'solid');
+      if (wall) look.wall = { x: cx, y: cy, dx: wall.dx, dy: wall.dy };
+    } else if (def.mount === 'ceiling') {
+      const k = spanAt(this.space, cx, cy, z + 0.01);
+      const top = k >= 0 ? this.space.top[k] : Infinity;
+      // Under the open sky it hangs one wall high.
+      look.ceil = Number.isFinite(top) ? top : z + 8;
+    }
+    void f;
+    return look;
+  }
+
+  /** The picture of a prop seen from where the player is: one of five views (side views mirrored for the other side). */
+  private propView(s: Sprite, look: PropLook): { tex: string; flip: boolean } {
+    if (look.def.views === 1) return { tex: `prop/${look.def.id}/v0`, flip: false };
+    const { view, otherSide } = viewOf(look.yaw, s.x, s.y, this.view.x, this.view.y);
+    return { tex: `prop/${look.def.id}/v${view}`, flip: otherSide && view > 0 && view < 4 };
+  }
+
+  /** A gently flickering light (0.55 to 1), different for each prop. */
+  private flicker(s: Sprite): number {
+    if (!s.prop?.def.light?.flicker) return 1;
+    const t = this.time * 9 + (s.x * 13.7 + s.y * 7.3);
+    const n = Math.sin(t) * 0.5 + Math.sin(t * 2.3 + 1.7) * 0.3 + Math.sin(t * 5.9 + 0.4) * 0.2;
+    return 0.78 + n * 0.22;
+  }
+
+  /** Where a prop's light shines from (world units: x, y and height). */
+  private propLightAt(s: Sprite, look: PropLook): { x: number; y: number; z: number } {
+    if (look.wall)
+      return { x: look.wall.x + 0.5 + look.wall.dx * 0.35, y: look.wall.y + 0.5 + look.wall.dy * 0.35, z: s.z * UNIT + this.wallPropBase(s) + s.size * 0.6 };
+    if (look.def.mount === 'ceiling') return { x: s.x, y: s.y, z: look.ceil * UNIT - s.size * 0.7 };
+    if (look.def.mount === 'floor') return { x: s.x, y: s.y, z: s.z * UNIT + 0.15 };
+    return { x: s.x, y: s.y, z: s.z * UNIT + s.size * 0.8 };
+  }
+
+  /** How high above the floor a wall prop's bottom edge is: centred at a person's chest, never below the floor. */
+  private wallPropBase(s: Sprite): number {
+    return Math.max(0.02, 0.55 - s.size / 2);
+  }
+
+  /** A library prop: standing (facing the player, from one of its views), flat on a wall or the floor, or hanging from the ceiling. */
+  private drawProp(s: Sprite, look: PropLook): void {
+    const def = look.def;
+    const lit = def.light ? Math.max(1.15, s.light) * (0.75 + 0.25 * this.flicker(s)) : s.light;
+    const { tex, flip } = this.propView(s, look);
+    // A big prop on a very full map on a small graphics card is one smaller picture, not tiles (renderer packLayers).
+    const n = def.tiles > 1 && this.renderer.hasLayer(tex) ? 1 : def.tiles;
+    if (def.mount === 'wall' && look.wall) {
+      const w = look.wall;
+      const cx = w.x + 0.5 + w.dx * (0.5 - 0.016);
+      const cy = w.y + 0.5 + w.dy * (0.5 - 0.016);
+      const b = s.z * UNIT + this.wallPropBase(s);
+      this.flatQuad(cx, cy, b, -w.dy, w.dx, s.size, tex, n, Math.max(lit, 0.3), this.outdoorAt(w.x + 0.5, w.y + 0.5, s.z + 1), false);
+      return;
+    }
+    if (def.mount === 'floor') {
+      this.floorQuad(s.x, s.y, s.z * UNIT + 0.01 + (s.id ? (s.id.charCodeAt(s.id.length - 1) % 7) * 0.0004 : 0), look.yaw, s.size, tex, n, lit);
+      return;
+    }
+    const y0 = def.mount === 'ceiling' ? look.ceil * UNIT - s.size : s.z * UNIT;
+    if (n > 1) this.tiledBillboard(s.x, s.y, y0, s.size, tex, lit, flip, 0, n);
+    else this.billboard(s.x, s.y, y0, s.size, tex, lit, flip);
+  }
+
+  /** An upright picture flat against a wall, `size` wide and tall, its bottom at height b; (ux, uy) is the viewer's right. */
+  private flatQuad(
+    cx: number,
+    cy: number,
+    b: number,
+    ux: number,
+    uy: number,
+    size: number,
+    tex: string,
+    n: number,
+    light: number,
+    outdoor: number,
+    flip: boolean,
+  ): void {
+    const half = size / 2;
+    const part = size / n;
+    for (let row = 0; row < n; row++)
+      for (let col = 0; col < n; col++) {
+        const l = -half + col * part;
+        const r = l + part;
+        const top = b + size - row * part;
+        const bottom = top - part;
+        const tile = flip ? n - 1 - col : col;
+        this.dynamic.quad(
+          [
+            [cx + ux * l, top, cy + uy * l, flip ? 1 : 0, 0],
+            [cx + ux * r, top, cy + uy * r, flip ? 0 : 1, 0],
+            [cx + ux * r, bottom, cy + uy * r, flip ? 0 : 1, 1],
+            [cx + ux * l, bottom, cy + uy * l, flip ? 1 : 0, 1],
+          ],
+          this.renderer.layerOf(n > 1 ? `${tex}#${tile},${row}` : tex),
+          light,
+          outdoor,
+        );
+      }
+  }
+
+  /** A picture lying flat on the floor at height h, turned to `yaw` (the top of the picture points the way it faces). */
+  private floorQuad(x: number, y: number, h: number, yaw: number, size: number, tex: string, n: number, light: number): void {
+    const fx = Math.cos(yaw);
+    const fy = Math.sin(yaw);
+    // Picture up is the facing; picture right is the facing turned a quarter clockwise (seen from above).
+    const rx = -fy;
+    const ry = fx;
+    const half = size / 2;
+    const part = size / n;
+    const outdoor = this.outdoorAt(x, y, h / UNIT + 1);
+    for (let row = 0; row < n; row++)
+      for (let col = 0; col < n; col++) {
+        const l = -half + col * part;
+        const r = l + part;
+        const far = half - row * part;
+        const near = far - part;
+        const at = (side: number, depth: number): [number, number, number] => [x + rx * side + fx * depth, h, y + ry * side + fy * depth];
+        const [ax, ay, az] = at(l, far);
+        const [bx, by, bz] = at(r, far);
+        const [cx2, cy2, cz2] = at(r, near);
+        const [dx2, dy2, dz2] = at(l, near);
+        this.dynamic.quad(
+          [
+            [ax, ay, az, 0, 0],
+            [bx, by, bz, 1, 0],
+            [cx2, cy2, cz2, 1, 1],
+            [dx2, dy2, dz2, 0, 1],
+          ],
+          this.renderer.layerOf(n > 1 ? `${tex}#${col},${row}` : tex),
+          light,
+          outdoor,
+        );
+      }
   }
 
   /** The level exit: a glowing pad on the floor. */
@@ -5114,7 +6335,7 @@ export class Game {
     let cellLight = cell ? cell.light / 100 : 1;
     if (this.outdoorAt(p.x, p.y, p.z + 1)) {
       // Outdoors the sky's light counts too: bright in the sun, dark at night.
-      const l = skyLook(this.level.environment.sky, this.rain).light;
+      const l = skyLook(this.level.environment.sky, this.rain || this.weather.overcast()).light;
       cellLight *= l[0] * 0.3 + l[1] * 0.55 + l[2] * 0.15;
     }
     const ambient = (this.environment().ambientLight / 100) * 0.75;
@@ -5211,7 +6432,7 @@ export class Game {
     for (const f of this.fighters) {
       if (f.dead || f.left) continue;
       const d = Math.hypot(f.p.x - e.x, f.p.y - e.y);
-      const seen = d < e.stats.sight && this.lineClear(e.x, e.y, e.z + e.def.height * 0.85, f.p.x, f.p.y, f.p.eyeZ);
+      const seen = d < e.stats.sight && this.lineClear(e.x, e.y, this.enemyEyeZ(e, 0.85), f.p.x, f.p.y, f.p.eyeZ);
       if ((seen && !bestSeen) || (seen === bestSeen && d < bestD)) {
         best = f;
         bestD = d;
@@ -5227,7 +6448,7 @@ export class Game {
    * or the map). `how`: the weapon, or what happened ("was killed by a zombie").
    */
   hurtFighter(f: Fighter, amount: number, by: Fighter | null, how: string, kick = 0): void {
-    if (amount <= 0 || f.dead || f.left) return;
+    if (!(amount > 0) || f.dead || f.left) return;
     if (by && this.match && by !== f && !this.match.canHurt(by, f)) return;
     if (f === this.me) {
       this.hurtBy = by ? by.slot : -1;
@@ -5248,10 +6469,12 @@ export class Game {
       if (f.health <= 0) this.fighterDown(f, by, how);
       return;
     }
-    // Someone at another computer: their game takes the damage.
+    // Someone at another computer: their game takes the damage (the host remembers who hurt them, for their "I died").
     if (!this.net) return;
-    if (this.net.role === 'host') this.net.event({ k: 'hurt', a: amount, by: by ? by.slot : -1, how, ...(kick ? { kick } : {}) }, f.slot);
-    else if (by === this.me) this.net.event({ k: 'hit', what: 'fighter', id: String(f.slot), a: amount, how });
+    if (this.net.role === 'host') {
+      f.lastHurtBy = by ? by.slot : -1;
+      this.net.event({ k: 'hurt', a: amount, by: by ? by.slot : -1, how, ...(kick ? { kick } : {}) }, f.slot);
+    } else if (by === this.me) this.net.event({ k: 'hit', what: 'fighter', id: String(f.slot), a: amount, how });
   }
 
   /** A bot is down: score it. */
@@ -5396,6 +6619,8 @@ export class Game {
   private kitBot(f: Fighter): void {
     f.health = 100;
     f.armor = 0;
+    // respawnIn is also the clock for floors that hurt; after a horde death it was Infinity (no hurting ever again).
+    f.respawnIn = 0;
     const b = this.bots.get(f.slot);
     if (b) {
       b.owned = new Set(WEAPON_IDS.filter((w) => this.settings.weapons[w].start));
@@ -5447,6 +6672,13 @@ export class Game {
     this.anim = null;
     this.reloadLeft = 0;
     this.cooldown = 0.3;
+    this.restUntil.clear();
+    // A bow drawn (or a minigun spun) when they died does not shoot by itself; not aiming.
+    this.drawing = false;
+    this.drawn = 0;
+    this.spin = 0;
+    this.aimT = 0;
+    this.aimWant = false;
     this.controls.fire = false;
     this.useQueued = false;
     this.hurtBy = -1;
@@ -5579,6 +6811,10 @@ export class Game {
   private spawnHordeEnemy(kind: EnemyId): boolean {
     const spots = this.hordeSpots;
     if (!spots.length) return false;
+    // Library creatures the creator chose come in instead of the classic ones, as often as their share of the list.
+    const extra = this.hordeCreatures.length;
+    if (kind !== 'boss' && extra && (!this.hordeClassics || this.rand() < extra / (extra + this.hordeClassics)))
+      kind = this.hordeCreatures[Math.min(extra - 1, Math.floor(this.rand() * extra))];
     const alive = this.fighters.filter((f) => !f.dead && !f.left);
     let best: { x: number; y: number; z: number } | null = null;
     let bestScore = -Infinity;
@@ -5606,7 +6842,7 @@ export class Game {
     const stats = enemyStats(this.settings, kind, null, this.difficulty);
     const e = makeEnemy(id, kind, stats, x, y, best.z, (a * 180) / Math.PI, false);
     this.enemies.push(e);
-    if (kind === 'boss') this.bosses.set(id, ENEMY_DEFS.boss.name);
+    if (kind === 'boss' || e.def.boss) this.bosses.set(id, e.def.name);
     this.brain.wake(e);
     this.updateBodies();
     this.effects.push({ kind: 'tele', x, y, z: best.z * UNIT, age: 0 });
@@ -5619,6 +6855,211 @@ export class Game {
     if (this.finished) return;
     if (this.net?.role === 'host' && this.match) this.net.event({ k: 'over', status: this.match.status() });
     this.finish();
+  }
+
+  /** Host: a lift that goes when stepped on, for a bot or another player standing at (x, y, z). */
+  private stepOnLift(x: number, y: number, z: number): void {
+    if (!this.lifts.length) return;
+    const under = this.cellUnder(x, y, z);
+    if (!under) return;
+    const l = liftAt(this.lifts, under.f, Math.floor(x), Math.floor(y));
+    if (l && l.touch && l.pos === l.rest && l.target === l.rest && Math.abs(z - l.pos) < 0.4 && callLift(l)) this.playAt('lift', x, y);
+  }
+
+  /** Host: is (x, y) within `reach` cells of where the host believes this guest is (not where it says it is)? */
+  private nearFighter(f: Fighter, x: number, y: number, reach: number): boolean {
+    const at = this.netTrust.get(f) ?? f.goal ?? f.p;
+    return Math.hypot(at.x - x, at.y - y) <= reach;
+  }
+
+  /**
+   * Host: is a guest's event near the guest? If not, the guest may still be on its way (its state is late, or the
+   * host's idea of where it is catches up at a run): the event waits for its next states (see holdEvent).
+   */
+  private guestNear(f: Fighter, ev: NetEvent, heldAt: number, x: number, y: number, reach: number): boolean {
+    if (this.nearFighter(f, x, y, reach)) return true;
+    this.holdEvent(f, ev, heldAt);
+    return false;
+  }
+
+  /** Host: a guest's event tried again on its next states, for NET_HOLD seconds at most (`heldAt`: when it first came); NET_HELD_MAX of each guest's. */
+  private holdEvent(f: Fighter, ev: NetEvent, heldAt: number): void {
+    const since = heldAt < 0 ? this.time : heldAt;
+    if (this.time - since >= NET_HOLD) return;
+    let mine = 0;
+    for (const h of this.heldEvents) if (h.f === f) mine++;
+    if (mine < NET_HELD_MAX) this.heldEvents.push({ f, ev, at: since });
+  }
+
+  /** Host: what it believes of a guest, from where the host put it and what everyone starts with. */
+  private trustOf(f: Fighter): NetTrust {
+    let t = this.netTrust.get(f);
+    if (!t) {
+      const owned = new Set(this.freshKit().owned);
+      t = {
+        x: f.p.x,
+        y: f.p.y,
+        z: f.p.z,
+        at: this.time,
+        room: 0,
+        dead: f.dead,
+        owned,
+        powers: new Map(),
+        dmg: Infinity,
+        dmgAt: this.time,
+        shots: Infinity,
+        shotsAt: this.time,
+        was: f.weapon,
+        wasUntil: 0,
+      };
+      this.netTrust.set(f, t);
+    }
+    return t;
+  }
+
+  /** Near a place players start or come back at. */
+  private nearStart(x: number, y: number): boolean {
+    const found = findPlayerStart(this.level);
+    return [...this.starts, ...(found ? [found.thing] : [])].some((s) => Math.hypot(s.x - x, s.y - y) <= 3);
+  }
+
+  /**
+   * Host: a guest's state moves the host's idea of it no faster than a run (with room for a burst of late states),
+   * except by a teleporter it stood on, or to a start when it comes back after dying (or is first seen).
+   */
+  private moveTrust(f: Fighter, x: number, y: number, z: number, dead: boolean, weapon: WeaponId): void {
+    const fresh = !this.netTrust.has(f);
+    const t = this.trustOf(f);
+    if (weapon !== f.weapon) {
+      t.was = f.weapon;
+      t.wasUntil = this.time + 1;
+    }
+    const speed = this.settings.player.runSpeed * Math.max(1, this.settings.powerups.speed.amount) * NET_SPEED_SLACK;
+    t.room = Math.min(speed * 0.5 + NET_STEP_SLACK, t.room + (this.time - t.at) * speed + (fresh ? NET_STEP_SLACK : 0));
+    t.at = this.time;
+    const far = Math.hypot(x - t.x, y - t.y);
+    const jump =
+      ((fresh || (t.dead && !dead)) && this.nearStart(x, y)) ||
+      this.teleporters.some((p) => {
+        const to = p.to ? this.dests.get(p.to) : undefined;
+        return !!to && Math.hypot(p.x - t.x, p.y - t.y) <= NET_STEP_SLACK && Math.hypot(to.x - x, to.y - y) <= NET_STEP_SLACK;
+      });
+    t.dead = dead;
+    t.z = z;
+    if (jump || far <= t.room) {
+      if (!jump) t.room -= far;
+      t.x = x;
+      t.y = y;
+      return;
+    }
+    // Further than it could have gone: as far as it could, towards there.
+    t.x += ((x - t.x) / far) * t.room;
+    t.y += ((y - t.y) / far) * t.room;
+    t.room = 0;
+  }
+
+  /**
+   * Host: how much of a guest's hit to believe (0: none; −1: not yet, the host's idea of the guest is still catching
+   * up). The weapon it holds (or held a moment ago) caps each hit, with the most the power-ups give; its fire rate caps
+   * the damage a second (a few shots may come at once); the target must be in range and in sight of where the host
+   * believes the guest is.
+   */
+  private guestHit(f: Fighter, a: number, x: number, y: number, z: number, h: number, r: number): number {
+    if (f.dead || !(a > 0)) return 0;
+    const t = this.trustOf(f);
+    const has = (id: 'damage' | 'berserk') => (t.powers.get(id) ?? 0) > this.time;
+    const boost = has('damage') ? Math.max(1, this.settings.powerups.damage.amount) : 1;
+    const berserk = has('berserk') ? Math.max(1, this.settings.powerups.berserk.amount) : 1;
+    const each = (d: WeaponDef) => d.damage * 1.15 * boost * (isMelee(d.id) ? berserk : 1) + 1;
+    const arms = [f.weapon, ...(this.time < t.wasUntil ? [t.was] : [])].map((w) => this.defs[w]).filter((d) => d && !d.projectile);
+    if (!arms.length) return 0;
+    const def = arms.reduce((b, d) => (each(d) > each(b) ? d : b));
+    const claim = f.goal ?? f.p;
+    const late = Math.hypot(claim.x - t.x, claim.y - t.y) > 0.5;
+    const eye = { x: t.x, y: t.y, z: t.z + EYE_HEIGHT };
+    if (Math.hypot(x - t.x, y - t.y) > Math.max(...arms.map((d) => d.range)) + r + NET_STEP_SLACK || !this.inSight(eye, x, y, z, h)) return late ? -1 : 0;
+    const shot = each(def) * def.pellets;
+    t.dmg = Math.min(shot * 3, t.dmg + ((this.time - t.dmgAt) * shot * 1.25) / Math.max(0.05, def.rate));
+    t.dmgAt = this.time;
+    const amount = Math.round(Math.min(a, each(def), t.dmg));
+    if (amount < 1) return 0;
+    t.dmg -= amount;
+    return amount;
+  }
+
+  /** Host: can an eye at `eye` see any of something standing at (x, y, z), `h` tall (its middle or near its top)? */
+  private inSight(eye: { x: number; y: number; z: number }, x: number, y: number, z: number, h: number): boolean {
+    for (const tz of [z + h * 0.5, z + Math.max(0.2, h - 0.3)]) {
+      const len = Math.hypot(x - eye.x, y - eye.y, (tz - eye.z) * UNIT);
+      if (len < 0.5) return true;
+      const wall = this.trace(eye, { x: (x - eye.x) / len, y: (y - eye.y) / len, z: (tz - eye.z) / len }, len);
+      if (!wall || wall.dist >= len - 0.6) return true;
+    }
+    return false;
+  }
+
+  /** Host: may this guest fire one more of this weapon's flying shots? One it has, no faster than it fires, and not too many in the air. */
+  private guestShot(f: Fighter, def: WeaponDef): boolean {
+    if (f.dead) return false;
+    const t = this.trustOf(f);
+    // What a guest brought from an earlier map of a campaign is not known here: then any weapon it holds.
+    if (!t.owned.has(def.id) && !(this.carry && f.weapon === def.id)) return false;
+    let mine = 0;
+    for (const r of this.rockets) if (r.owner === f.slot) mine++;
+    if (mine >= NET_ROCKETS_MAX) return false;
+    t.shots = Math.min(3, t.shots + ((this.time - t.shotsAt) * 1.25) / Math.max(0.05, def.rate));
+    t.shotsAt = this.time;
+    if (t.shots < 1) return false;
+    t.shots -= 1;
+    return true;
+  }
+
+  /** Host: a guest died. Its "I died" counts once a life, when its own state shows it dead too, and only the one who last hurt it scores. */
+  private countDeath(f: Fighter): void {
+    const news = this.deathNews.get(f);
+    if (!news || this.deathCounted.has(f)) return;
+    this.deathNews.delete(f);
+    if (this.time - news.at > 3) return;
+    this.deathCounted.add(f);
+    f.deadTime = 0;
+    const by = news.by >= 0 && (news.by === f.slot || news.by === f.lastHurtBy) ? this.fighter(news.by) : null;
+    this.match?.died(f, by, news.how);
+  }
+
+  /** Multiplayer: the newest horde corpses stay, older ones go (each costs time every step); items taken from drops go too. */
+  private tidyMatch(): void {
+    if (this.pickups.some((pk) => pk.dropped && pk.taken)) this.pickups = this.pickups.filter((pk) => !(pk.dropped && pk.taken));
+    // Horde and deathmatch: weapons and ammo dropped that nobody takes go after a while (the oldest first when there are many).
+    if (this.runsWorld && this.mode !== 'coop') {
+      const left = this.pickups.filter((pk) => pk.dropped && !pk.taken);
+      for (const pk of left) if (!this.dropBorn.has(pk)) this.dropBorn.set(pk, this.time);
+      const age = (pk: Pickup) => this.time - (this.dropBorn.get(pk) ?? this.time);
+      left.sort((a, b) => age(b) - age(a));
+      left.forEach((pk, i) => {
+        if (age(pk) < DROP_LIFE && left.length - i <= MAX_DROPS) return;
+        pk.taken = true;
+        if (this.net?.role === 'host') this.net.event({ k: 'pk', id: pk.id, taken: true });
+      });
+    }
+    if (this.mode !== 'horde') return;
+    let dead = 0;
+    for (const e of this.enemies) if (e.mode === 'dead') dead++;
+    if (dead <= MAX_CORPSES) return;
+    // Only bodies that have lain a few seconds (their fall is over, and guests have been told).
+    const old = this.enemies
+      .filter((e) => e.mode === 'dead' && e.modeTime > 4)
+      .sort((a, b) => b.modeTime - a.modeTime)
+      .slice(0, dead - MAX_CORPSES);
+    if (!old.length) return;
+    const gone = new Set(old);
+    this.enemies = this.enemies.filter((e) => !gone.has(e));
+    for (const e of gone) {
+      this.enemyGoals.delete(e);
+      this.bosses.delete(e.id);
+      this.drawnLooks.delete(e.id);
+      this.drawnFlips.delete(e.id);
+    }
+    this.updateBodies();
   }
 
   /** Bots and other players' fighters: thinking, gliding to where they were last seen, pictures. */
@@ -5640,12 +7081,15 @@ export class Game {
           thinkBot((this.botHostCache ??= this.botHost()), f, b, dt);
           this.collectFor(f);
           this.fighterFloor(f, dt);
+          if (f.p.onGround) this.stepOnLift(f.p.x, f.p.y, f.p.z);
         } else if (f.dead) this.mover.move(f.p, 0, 0, dt, f.body);
         continue;
       }
       // Someone at another computer: glide to their last reported place.
       const g = f.goal;
       if (!g) continue;
+      // The host runs the lifts: one that goes when stepped on goes for them too.
+      if (this.runsWorld && !f.dead) this.stepOnLift(g.x, g.y, g.z);
       const p = f.p;
       const dx = g.x - p.x;
       const dy = g.y - p.y;
@@ -5668,7 +7112,9 @@ export class Game {
   private enemyFloor(e: Enemy, dt: number): void {
     if (e.mode === 'dead') return;
     const under = e.onGround ? this.cellUnder(e.x, e.y, e.z) : null;
-    const hz = floorHazard(under?.cell) ?? (this.hasWater ? (waterIn(this.space, e.x, e.y, e.z)?.water.hazard ?? null) : null);
+    // A lift's platform does not hurt (as for the player).
+    const onLift = under && liftAt(this.lifts, under.f, Math.floor(e.x), Math.floor(e.y));
+    const hz = (onLift ? null : floorHazard(under?.cell)) ?? (this.hasWater ? (waterIn(this.space, e.x, e.y, e.z)?.water.hazard ?? null) : null);
     if (!hz) {
       e.burnIn = undefined;
       return;
@@ -5684,7 +7130,7 @@ export class Game {
   private fighterFloor(f: Fighter, dt: number): void {
     const p = f.p;
     const under = this.cellUnder(p.x, p.y, p.z);
-    const hz = floorHazard(under?.cell);
+    const hz = under && !liftAt(this.lifts, under.f, Math.floor(p.x), Math.floor(p.y)) ? floorHazard(under.cell) : null;
     if (hz && p.onGround) {
       // Hurts once a second while standing in it (respawnIn is not needed while alive).
       f.respawnIn -= dt;
@@ -5697,7 +7143,7 @@ export class Game {
       if (t.to && Math.hypot(t.x - p.x, t.y - p.y) < TELEPORT_REACH && Math.abs(t.z - p.z) <= 1.5) {
         const dest = this.dests.get(t.to);
         if (!dest) continue;
-        const z = standHeight(this.space, dest.floor, dest.x, dest.y);
+        const z = this.standAt(dest.floor, dest.x, dest.y);
         const a = (dest.angle * Math.PI) / 180;
         this.placeAt(f, { x: dest.x + Math.cos(a) * 1.1, y: dest.y + Math.sin(a) * 1.1, z, angle: dest.angle });
         this.effects.push({ kind: 'tele', x: p.x, y: p.y, z: z * UNIT, age: 0 });
@@ -5734,6 +7180,7 @@ export class Game {
       } else continue;
       this.pickupGone(pk);
       this.playAt('pickup', pk.x, pk.y);
+      this.storyRunner.notify('pickup', { thing: pk.id });
     }
   }
 
@@ -5805,11 +7252,11 @@ export class Game {
     }
     this.netTimer = 1 / 15;
     const e: NetEnemy[] = [];
-    this.enemies.forEach((en, i) => {
+    this.enemies.forEach((en) => {
       if (!((en.awake && en.mode !== 'dead') || en.modeTime < 1.5)) return;
       const att = en.attack ? en.def.attacks.indexOf(en.attack) : -1;
       e.push([
-        i,
+        en.id,
         r3(en.x),
         r3(en.y),
         r2(en.z),
@@ -5836,8 +7283,11 @@ export class Game {
       fx,
       snd: this.netSounds.splice(0, 40),
     };
-    if (this.time - this.doorsMoved < 0.6) snap.d = this.doors.map((d) => r3(d.open));
-    if (this.time - this.liftsMoved < 0.6) snap.l = this.lifts.map((l) => r2(l.pos));
+    // Doors and lifts while they move, and all of them once a second (for a guest who came in late or lost a snapshot).
+    const all = this.time >= this.worldAt;
+    if (all) this.worldAt = this.time + 1;
+    if (all || this.time - this.doorsMoved < 0.6) snap.d = this.doors.map((d) => r3(d.open));
+    if (all || this.time - this.liftsMoved < 0.6) snap.l = this.lifts.map((l) => r2(l.pos));
     if (this.time >= this.statusAt && this.match) {
       this.statusAt = this.time + 0.5;
       snap.ms = this.match.status();
@@ -5849,13 +7299,28 @@ export class Game {
   /** Host: a guest's state arrived. */
   onNetState(from: number, st: NetState): void {
     const f = this.fighter(from);
-    if (!f || f.kind !== 'remote' || st.s !== from) return;
-    this.applyFighterState(f, st);
+    if (!f || f.kind !== 'remote' || f.left || st.s !== from) return;
+    // Inside the map, whatever a buggy or changed copy of the game says.
+    const s = this.space;
+    const x = Math.min(s.width, Math.max(0, st.x));
+    const y = Math.min(s.height, Math.max(0, st.y));
+    const z = Math.min(s.maxHeight + 8, Math.max(s.minHeight - 8, st.z));
+    // Where the host believes it is: what it takes, uses, hits or reaches is checked against that.
+    this.moveTrust(f, x, y, z, st.d === 1, WEAPON_IDS[st.w] ?? 'pistol');
+    this.applyFighterState(f, { ...st, x, y, z });
+    // Events that came from further away than the guest was: try them again now.
+    if (this.heldEvents.some((h) => h.f === f)) {
+      const again = this.heldEvents.filter((h) => h.f === f);
+      this.heldEvents = this.heldEvents.filter((h) => h.f !== f);
+      for (const h of again) this.onNetEvent(from, h.ev, h.at);
+    }
   }
 
   private applyFighterState(f: Fighter, st: NetState): void {
-    const first = !f.goal && !f.shots;
-    f.goal = { x: st.x, y: st.y, z: st.z, yaw: st.yaw, pitch: st.pitch };
+    // Seen for the first time: put there. After that, glide (placeAt clears the goal, so the goal cannot tell).
+    const first = !this.netSeen.has(f);
+    this.netSeen.add(f);
+    const goal = { x: st.x, y: st.y, z: st.z, yaw: st.yaw, pitch: st.pitch };
     f.weapon = WEAPON_IDS[st.w] ?? 'pistol';
     f.health = st.hp;
     f.armor = st.ar;
@@ -5865,7 +7330,13 @@ export class Game {
     f.body.solid = !f.dead;
     // Back at a start (or just seen for the first time): no gliding across the map.
     if (first || (wasDead && !f.dead)) this.placeAt(f, { x: st.x, y: st.y, z: st.z, angle: (st.yaw * 180) / Math.PI });
+    f.goal = goal;
     if (wasDead !== f.dead) f.deadTime = 0;
+    if (this.runsWorld && f.kind === 'remote') {
+      // Host: a guest's death counts once its own state shows it dead; coming back starts a new life.
+      if (f.dead) this.countDeath(f);
+      else this.deathCounted.delete(f);
+    }
     if (st.n !== f.shots) {
       if (!first) {
         f.shotAge = 0;
@@ -5883,8 +7354,9 @@ export class Game {
       const f = this.fighter(st.s);
       if (f) this.applyFighterState(f, st);
     }
-    for (const [i, x, y, z, yaw, mode, modeTime, step, walk, health] of snap.e) {
-      const e = this.enemies[i];
+    const byId = new Map(this.enemies.map((e) => [e.id, e]));
+    for (const [id, x, y, z, yaw, mode, modeTime, step, walk, health] of snap.e) {
+      const e = byId.get(id);
       if (!e) continue;
       this.enemyGoals.set(e, { x, y, z, yaw });
       const m = ENEMY_MODES[mode] ?? 'idle';
@@ -5946,37 +7418,57 @@ export class Game {
       damage: 0,
       ...(style === 1 ? { rocket: true } : style === 2 ? { bolt: true } : {}),
     }));
-    for (const [kind, x, y, z] of snap.fx) this.effects.push({ kind: kind as Effect['kind'], x, y, z, age: 0 });
+    // At most a few hundred effects: while this tab is in the background the game does not step, but snapshots still come.
+    for (const [kind, x, y, z] of snap.fx) if (this.effects.length < MAX_NET_EFFECTS) this.effects.push({ kind: kind as Effect['kind'], x, y, z, age: 0 });
     for (const [id, x, y] of snap.snd) this.playAt(id as SoundId, x, y, false);
     if (snap.ms && this.match) this.match.remote = snap.ms;
   }
 
-  /** An event from another computer (`from`: their slot; for guests, the host's). */
-  onNetEvent(from: number, ev: NetEvent): void {
+  /** An event from another computer (`from`: their slot; for guests, the host's). `heldAt`: it waited for the guest's state (guestNear). */
+  onNetEvent(from: number, ev: NetEvent, heldAt = -1): void {
+    // Only what the other side may say: guests tell the host what they did; the host tells guests what happened.
+    if (!ev || (this.guest ? from !== 0 || !HOST_EVENTS.has(ev.k) : !GUEST_EVENTS.has(ev.k))) return;
     const f = this.fighter(from);
+    if (!this.guest) {
+      // At the host: from a guest's own fighter, still in the game, doing things where it is (not across the map).
+      if (!f || f.kind !== 'remote' || f.left) return;
+      if ((ev.k === 'use' || ev.k === 'rocket') && !this.guestNear(f, ev, heldAt, ev.x, ev.y, NET_REACH + 1)) return;
+    }
     switch (ev.k) {
       // ---- at the host, from a guest
       case 'hit': {
         if (!f) return;
-        if (ev.what === 'enemy') {
-          const e = this.enemies.find((x) => x.id === ev.id);
-          if (e) this.hurtEnemy(e, ev.a, f);
-        } else if (ev.what === 'barrel') {
-          const b = this.barrels.find((x) => x.id === ev.id);
-          if (b) this.hurtBarrel(b, ev.a, false, f.slot);
-        } else {
-          const t = this.fighter(Number(ev.id));
-          if (t) this.hurtFighter(t, ev.a, f, ev.how);
-        }
+        // No more than its weapon does, no faster than it fires, and only what it could see from where it is.
+        const e = ev.what === 'enemy' ? this.enemies.find((x) => x.id === ev.id) : undefined;
+        const b = ev.what === 'barrel' ? this.barrels.find((x) => x.id === ev.id && !x.gone) : undefined;
+        const t = ev.what === 'enemy' || ev.what === 'barrel' ? undefined : this.fighter(Number(ev.id));
+        const at = e
+          ? { x: e.x, y: e.y, z: e.z, h: e.def.height, r: e.def.radius }
+          : b
+            ? { x: b.x, y: b.y, z: b.z, h: BARREL_H, r: BARREL_R }
+            : t && t !== f
+              ? { x: t.p.x, y: t.p.y, z: t.p.z, h: PLAYER_HEIGHT, r: PLAYER_RADIUS }
+              : null;
+        if (!at) return;
+        const a = this.guestHit(f, ev.a, at.x, at.y, at.z, at.h, at.r);
+        if (a < 0) return this.holdEvent(f, ev, heldAt);
+        if (!a) return;
+        if (e) this.hurtEnemy(e, a, f);
+        else if (b) this.hurtBarrel(b, a, false, f.slot);
+        else if (t) this.hurtFighter(t, a, f, ev.how);
         return;
       }
       case 'rocket':
         if (!f) return;
-        f.shotAge = 0;
         {
-          // A guest's shot: the host flies it, with the host's own numbers for that weapon.
-          const def = this.defs[ev.w && WEAPON_IDS.includes(ev.w) ? ev.w : 'rocket'];
-          const shot = this.makeShot(def, f.slot, { x: ev.x, y: ev.y, z: ev.z + 0.6 }, { x: 0, y: 0, z: 0 }, ev.p ?? 1, 1);
+          // A guest's shot: the host flies it, with the host's own numbers for that weapon (only one whose shots fly).
+          // A weapon it has (none named, or an unknown one: no shot), no faster than it fires, not too many in the air.
+          const def = ev.w && WEAPON_IDS.includes(ev.w) ? this.defs[ev.w] : null;
+          if (!def?.projectile || !this.guestShot(f, def)) return;
+          f.shotAge = 0;
+          // The guest's damage boost, no more than a damage power-up can give.
+          const boost = Number.isFinite(ev.b) ? Math.min(Math.max(1, ev.b!), Math.max(1, this.settings.powerups.damage.amount)) : 1;
+          const shot = this.makeShot(def, f.slot, { x: ev.x, y: ev.y, z: ev.z + 0.6 }, { x: 0, y: 0, z: 0 }, ev.p ?? 1, boost);
           this.rockets.push({ ...shot, x: ev.x, y: ev.y, z: ev.z, vx: ev.vx, vy: ev.vy, vz: ev.vz });
         }
         this.noise = true;
@@ -5987,24 +7479,56 @@ export class Game {
         return;
       case 'take': {
         const pk = this.pickups.find((x) => x.id === ev.id);
-        if (!f || !pk || pk.taken) return;
+        // Only an item the guest stands next to.
+        if (!f || !pk || pk.taken || !this.guestNear(f, ev, heldAt, pk.x, pk.y, NET_REACH)) return;
         const key = thingInfo(pk.type).key;
         this.net?.event({ k: 'give', id: pk.id }, from);
         if (key) this.shareKey(key);
+        // A weapon it now has (its flying shots count from here); a power-up that makes its hits count for more.
+        const arm = thingInfo(pk.type).weapon;
+        if (arm) this.trustOf(f).owned.add(arm);
+        const pw = powerOfThing(pk.type)?.id;
+        if (pw === 'damage' || pw === 'berserk') {
+          const secs = this.settings.powerups[pw].seconds;
+          this.trustOf(f).powers.set(pw, this.time + (secs > 0 ? secs + 2 : Infinity));
+        }
         this.pickupGone(pk);
+        this.storyRunner.notify('pickup', { thing: pk.id });
         return;
       }
       case 'died':
-        if (!f || f.kind !== 'remote') return;
-        if (!f.dead) {
-          f.dead = true;
-          f.deadTime = 0;
-          f.body.solid = false;
-        }
-        this.match?.died(f, ev.by >= 0 ? this.fighter(ev.by) : null, ev.how);
+        // Counted once per life, when the guest's own state shows it dead too (an "I died" sent while alive is never counted).
+        if (!f || this.deathCounted.has(f)) return;
+        this.deathNews.set(f, { by: ev.by, how: ev.how, at: this.time });
+        if (f.dead) this.countDeath(f);
         return;
+      case 'story': {
+        // A guest used, read or took something: the map's events for it run here, and an artifact that is a key works for everyone.
+        const u = this.usables.find((x) => x.id === ev.id);
+        const w = u ? null : this.wallItems.find((x) => x.id === ev.id);
+        const at = u ?? (w ? { x: w.x + 0.5 + w.dx * 0.5, y: w.y + 0.5 + w.dy * 0.5 } : null);
+        if (!f || !at || !this.guestNear(f, ev, heldAt, at.x, at.y, NET_REACH + 1)) return;
+        if (ev.how === 'artifact') {
+          if (!u?.artifact?.collect) return;
+          if (u.artifact.key) this.shareKey(u.artifact.key);
+        }
+        this.storyRunner.notify(ev.how, { thing: ev.id });
+        return;
+      }
+      case 'heal': {
+        // A guest uses a health station: the host keeps what each one holds.
+        const w = this.wallItems.find((x) => x.id === ev.id && x.kind === 'medic');
+        if (!f || !w || !this.guestNear(f, ev, heldAt, w.x + 0.5 + w.dx * 0.5, w.y + 0.5 + w.dy * 0.5, NET_REACH + 1)) return;
+        this.stationUsed(w, Math.max(0, Math.min(w.charge ?? 0, ev.need, MAX_HEALTH)), from);
+        return;
+      }
       case 'exit':
-        if (this.mode === 'coop') this.finish();
+        if (this.mode === 'coop' && f) {
+          // Only a guest at an exit ends the map (the nearest one to where the host believes it is).
+          const at = this.netTrust.get(f) ?? f.goal ?? f.p;
+          const pad = [...this.exits].sort((a, b) => Math.hypot(a.x - at.x, a.y - at.y) - Math.hypot(b.x - at.x, b.y - at.y))[0];
+          if (pad && this.guestNear(f, ev, heldAt, pad.x, pad.y, NET_REACH)) this.finish();
+        }
         return;
       case 'noise':
         this.noise = true;
@@ -6049,18 +7573,19 @@ export class Game {
           taken: false,
           amount: ev.amount,
           dropped: true,
+          lift: this.liftUnder(ev.x, ev.y, ev.z),
         });
         return;
       }
       case 'enemy': {
         if (this.enemies.some((x) => x.id === ev.id)) return;
         const kind = ev.kind as EnemyId;
-        if (!ENEMY_DEFS[kind]) return;
+        if (!enemyDef(kind)) return;
         const e = makeEnemy(ev.id, kind, enemyStats(this.settings, kind, null, this.difficulty), ev.x, ev.y, ev.z, (ev.yaw * 180) / Math.PI, false);
         e.awake = true;
         e.mode = 'chase';
         this.enemies.push(e);
-        if (kind === 'boss') this.bosses.set(ev.id, ENEMY_DEFS.boss.name);
+        if (kind === 'boss' || e.def.boss) this.bosses.set(ev.id, e.def.name);
         this.updateBodies();
         return;
       }
@@ -6075,6 +7600,50 @@ export class Game {
       case 'show':
         this.showThing(ev.id);
         return;
+      case 'hide':
+        this.hideThing(ev.id);
+        return;
+      case 'light':
+        this.ambient = ev.level;
+        return;
+      case 'note':
+        if (ev.text) this.onMessage(ev.text);
+        return;
+      case 'sound':
+        if (typeof ev.sound === 'string') this.eventSound(ev.sound);
+        return;
+      case 'doc':
+        if (typeof ev.id === 'string' && ev.id) this.onRead(ev.id, null, false);
+        return;
+      case 'music':
+        if (ev.asset === null || typeof ev.asset === 'string') void this.setMusicAsset(ev.asset);
+        return;
+      case 'seq':
+        if (typeof ev.id === 'string' && ev.id) this.onStory(ev.id);
+        return;
+      case 'sw': {
+        // A switch someone worked: the lever shows on or off here too.
+        const s = this.switches.find((x) => x.id === ev.id);
+        if (!s) return;
+        s.on = ev.on === true;
+        s.pressed = Number(ev.pressed) || 0;
+        this.playAt(s.type === 'button' ? 'button' : 'lever', s.x + 0.5, s.y + 0.5, false);
+        return;
+      }
+      case 'charge': {
+        // What a health station holds (the host keeps it); `a`: the health this player got from it.
+        const w = this.wallItems.find((x) => x.id === ev.id && x.kind === 'medic');
+        if (!w) return;
+        w.charge = Math.max(0, ev.left);
+        w.tex = w.charge > 0 ? 'wall_medic_on' : 'wall_medic_off';
+        if (ev.a === undefined) return;
+        if (ev.a > 0 && !this.dead) this.healFrom(w, Math.min(ev.a, MAX_HEALTH - this.health));
+        else if (ev.a <= 0) {
+          this.play('empty');
+          this.onMessage('The health station is empty.');
+        }
+        return;
+      }
       case 'key':
         if (!this.keys.has(ev.color)) {
           this.keys.add(ev.color);
@@ -6119,6 +7688,7 @@ export class Game {
       this.useQueued = false;
       this.jumpQueued = false;
     }
+    this.tidyMatch();
     this.tickNet(dt);
   }
 
@@ -6130,6 +7700,9 @@ export class Game {
     f.dead = true;
     f.body.solid = false;
     for (const e of this.enemies) if (e.foe === f) e.foe = null;
+    this.heldEvents = this.heldEvents.filter((h) => h.f !== f);
+    this.deathNews.delete(f);
+    this.netTrust.delete(f);
   }
 
   /** Everyone in a multiplayer game, for tests and the automation API. */
@@ -6149,8 +7722,16 @@ export class Game {
         left: f.left,
         weapon: f === this.me ? this.weapon : f.weapon,
         owned: f.kind === 'bot' ? [...(this.bots.get(f.slot)?.owned ?? [])] : [],
+        // How far its legs have gone (others' fighters: the walking pictures).
+        walk: f.walk,
       })),
       enemies: this.enemies.filter((e) => e.mode !== 'dead').length,
+      // What lies about: bodies, weapons and ammo dropped and not taken, effects (sparks, blood, smoke).
+      bodies: this.enemies.filter((e) => e.mode === 'dead').length,
+      drops: this.pickups.filter((pk) => pk.dropped && !pk.taken).length,
+      effects: this.effects.length,
+      // Rockets, plasma, arrows and bolts in the air.
+      shots: this.rockets.length,
       online: this.net ? this.net.role : null,
     };
   }
@@ -6169,21 +7750,31 @@ export class Game {
       this.billboard(u.x, u.y, u.z * UNIT, u.size, this.ownFrame(n.own, IDLE, this.time) ?? n.own, light);
       return;
     }
-    const p = this.player;
-    const toViewer = Math.atan2(p.y - u.y, p.x - u.x);
+    // The side of them the camera sees (the player's eyes, or a cutscene camera).
+    const toViewer = Math.atan2(this.view.y - u.y, this.view.x - u.x);
     const rel = Math.atan2(Math.sin(n.yaw - toViewer), Math.cos(n.yaw - toViewer));
     const k = Math.min(4, Math.round(Math.abs(rel) / (Math.PI / 4)));
     const frame = `idle_r${k}`;
+    const look = n.creature ? (this.wholeSheets.get(n.creature) ?? enemySheet(n.creature)) : undefined;
+    if (look && n.creature) {
+      // A person from the creature library: its standing pictures, from the side the player sees.
+      const i = look.frames.indexOf(frame);
+      const tiles = look.tiles ?? 1;
+      const y0 = u.z * UNIT - (look.size * (i >= 0 ? look.ground[i] : 1.5)) / TEX_SIZE;
+      const flip = rel > 0 && k > 0 && k < 4;
+      if (tiles > 1) this.tiledBillboard(u.x, u.y, y0, look.size, `enemy/${n.creature}/${frame}`, light, flip, 0, tiles);
+      else this.billboard(u.x, u.y, y0, look.size, `enemy/${n.creature}/${frame}`, light, flip);
+      return;
+    }
     const sheet = FIGHTER_SHEET;
     const y0 = u.z * UNIT - (sheet.size * fighterGround(frame)) / TEX_SIZE;
     this.billboard(u.x, u.y, y0, sheet.size, `fighter/${n.color}/${frame}`, light, rel > 0 && k > 0 && k < 4);
   }
 
   private drawFighters(): void {
-    const p = this.player;
     for (const f of this.fighters) {
       if (f === this.me || f.left) continue;
-      const { frame, flip } = fighterFrame(f, p.x, p.y);
+      const { frame, flip } = fighterFrame(f, this.view.x, this.view.y);
       const sheet = FIGHTER_SHEET;
       const y0 = f.p.z * UNIT - (sheet.size * fighterGround(frame)) / TEX_SIZE;
       const light = Math.min(1.6, this.lightAt(f.p.x, f.p.y, f.p.z) + (f.shotAge < 0.1 ? 0.5 : 0));
@@ -6195,7 +7786,8 @@ export class Game {
 
   /** Can the game be saved now? Not while dead, after the exit, or during a cutscene. */
   canSave(): boolean {
-    return !this.dead && !this.finished && this.storyRunner.cutscene === null && !this.talk.active;
+    // (`busy`: also while a skipped cutscene's rest waits for a question's answer.)
+    return !this.dead && !this.finished && !this.storyRunner.busy && !this.talk.active;
   }
 
   /** Everything that changes while playing this map, to come back to later (F5 / F9). Null when it cannot be saved now. */
@@ -6229,12 +7821,16 @@ export class Game {
       doors: this.doors.map((d) => ({ open: d.open, target: d.target, wait: d.wait, held: d.held })),
       switches: this.switches.map((s) => ({ id: s.id, on: s.on })),
       lifts: this.lifts.map((l) => ({ pos: l.pos, target: l.target, wait: l.wait, held: l.held })),
-      barrels: this.barrels.map((b) => ({ id: b.id, gone: b.gone, health: b.health })),
+      barrels: this.barrels.map((b) => ({ id: b.id, gone: b.gone, health: b.health, fuse: b.fuse })),
+      torch: { on: this.torch.on, battery: this.torch.battery },
+      air: this.air,
+      stations: this.wallItems.filter((w) => w.kind === 'medic').map((w) => ({ id: w.id, charge: w.charge ?? 0 })),
       usables: this.usables.filter((u) => u.gone).map((u) => u.id),
       read: [...this.readThings],
       collected: [...this.collected],
       flags: [...this.flags],
       story: this.storyRunner.save(),
+      ...(this.musicNow !== undefined ? { music: this.musicNow } : {}),
     };
   }
 
@@ -6292,6 +7888,8 @@ export class Game {
       if (!b) continue;
       b.gone = s.gone;
       b.health = s.health;
+      // A lit fuse burns on (older saves did not keep it: a barrel with nothing left goes off at once).
+      b.fuse = s.gone ? -1 : (s.fuse ?? (s.health <= 0 ? 0.05 : -1));
     }
     // Things riding lifts follow them.
     for (const b of this.barrels)
@@ -6299,6 +7897,28 @@ export class Game {
         b.z = b.lift.pos;
         b.body.z = b.z;
       }
+    for (const x of this.exits) if (x.lift) x.z = x.lift.pos;
+    for (const t of this.teleporters) if (t.lift) t.z = t.lift.pos;
+    // The flashlight, the breath held under water, and what each health station has left (older saves: as at the start).
+    if (save.torch) {
+      this.torch.on = save.torch.on && this.settings.flashlight.enabled;
+      this.torch.battery = Math.max(0, Math.min(1, save.torch.battery));
+    }
+    if (typeof save.air === 'number') this.air = Math.max(0, Math.min(AIR_TIME, save.air));
+    // Already in the water where the save was made: no splash as if just jumping in.
+    if (this.hasWater) {
+      const wet = waterIn(this.space, p.x, p.y, p.z);
+      this.wetNow = wet;
+      this.swimNow = !!wet?.deep && p.z <= wet.swimTop + 0.05 && p.vz <= LEAP_VZ;
+      this.underNow = this.dead ? null : underWater(this.space, p.x, p.y, p.eyeZ);
+      this.setMuffled(!!this.underNow);
+    }
+    for (const s of save.stations ?? []) {
+      const w = this.wallItems.find((q) => q.id === s.id && q.kind === 'medic');
+      if (!w) continue;
+      w.charge = s.charge;
+      w.tex = s.charge > 0 ? 'wall_medic_on' : 'wall_medic_off';
+    }
     const gone = new Set(save.usables);
     for (const u of this.usables) u.gone = gone.has(u.id);
     for (const id of save.read) this.readThings.add(id);
@@ -6307,6 +7927,8 @@ export class Game {
     for (const f of save.flags ?? this.startFlags) this.flags.add(f);
     this.storyRunner.load(save.story);
     this.storyStarted = true;
+    // The music an event had changed to when the game was saved.
+    if (save.music !== undefined && save.music !== (this.level.environment.music ?? null)) void this.setMusicAsset(save.music);
     this.updateBlockers();
     this.syncLifts();
     this.updateBodies();
@@ -6371,9 +7993,10 @@ export class Game {
       switching: this.switchTo !== null || this.lowered > 0,
       shots: this.shots,
       lastHit: this.lastHit,
-      puffs: this.effects.filter((e) => e.kind === 'puff').length,
+      puffs: this.effects.filter((e) => SURFACE_IMPACTS.has(e.kind)).length,
       explosions: this.effects.filter((e) => e.kind === 'boom').length,
-      blood: this.effects.filter((e) => e.kind === 'blood' || e.kind === 'ichor').length,
+      blood: this.effects.filter((e) => e.kind === 'blood' || e.kind === 'ichor' || e.kind === 'oil').length,
+      fx: { kinds: countKinds(this.effects), ...this.fx.info(), weather: this.weather.info() },
       rockets: this.rockets.length,
       fireballs: this.fireballs.length,
       pickups: this.pickups.map((pk) => ({ type: pk.type, x: pk.x, y: pk.y, z: Math.round(this.floatZ(pk.x, pk.y, pk.z) * 10) / 10, taken: pk.taken })),
@@ -6389,7 +8012,28 @@ export class Game {
         sees: e.seesPlayer,
         frame: this.drawnLooks.get(e.id) ?? enemyFrame(e, p.x, p.y, this.time).frame,
         flip: this.drawnLooks.has(e.id) ? this.drawnFlips.has(e.id) : enemyFrame(e, p.x, p.y, this.time).flip,
+        loaded:
+          this.drawnLooks.has(e.id) ||
+          this.renderer.hasLayer(`enemy/${e.def.id}/${enemyFrame(e, p.x, p.y, this.time).frame}${(this.sheetOf(e).tiles ?? 1) > 1 ? '#0,0' : ''}`),
+        counts: countsAsFoe(e.def),
       })),
+      props: this.decorations.flatMap((d) => {
+        if (!d.prop) return [];
+        const v = this.propView(d, d.prop);
+        return [
+          {
+            id: d.id ?? '',
+            art: d.texture,
+            mount: d.prop.def.mount,
+            texture: v.tex,
+            flip: v.flip,
+            loaded: this.renderer.hasLayer(v.tex) || (d.prop.def.tiles > 1 && this.renderer.hasLayer(`${v.tex}#0,0`)),
+            onWall: !!d.prop.wall,
+            light: d.prop.def.light ? Math.round(this.flicker(d) * 100) / 100 : 0,
+          },
+        ];
+      }),
+      voices: [...this.creatureVoices],
       switches: this.switches.map((s) => ({ type: s.type, x: s.x, y: s.y, on: s.type === 'button' ? s.pressed > 0 : s.on })),
       keys: [...this.keys],
       difficulty: this.difficulty,
@@ -6450,8 +8094,9 @@ export class Game {
     };
   }
 
-  /** Is the player's span reachable for enemies (tests)? */
+  /** Is the player's span reachable for enemies (tests)? Works straight after the start: the map is made first if it is not yet. */
   navDistance(x: number, y: number, z: number): number {
+    this.updateNav(0);
     const s = spanAt(this.space, Math.floor(x), Math.floor(y), z + 0.01);
     const d = s >= 0 ? this.nav.dist[s] : FAR;
     return d === FAR ? -1 : d;

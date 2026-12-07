@@ -51,6 +51,34 @@ async function pipe(data: Uint8Array, stream: CompressionStream | DecompressionS
   return new Uint8Array(await new Response(out).arrayBuffer());
 }
 
+/** The biggest file a package may hold, and the most all its files may add up to once unpacked. */
+export const MAX_ZIP_ENTRY = 256 * 1024 * 1024;
+export const MAX_ZIP_TOTAL = 1024 * 1024 * 1024;
+
+/** Unpack deflated data, stopping as soon as it grows past `limit` bytes (a tiny damaged or crafted file cannot fill the memory). */
+async function inflate(data: Uint8Array, limit: number): Promise<Uint8Array | null> {
+  const reader = new Blob([data as Uint8Array<ArrayBuffer>]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+  const parts: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (total > limit) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    parts.push(value);
+  }
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const p of parts) {
+    out.set(p, at);
+    at += p.length;
+  }
+  return out;
+}
+
 function dosDateTime(d: Date): { time: number; date: number } {
   return {
     time: (d.getHours() << 11) | (d.getMinutes() << 5) | Math.floor(d.getSeconds() / 2),
@@ -157,6 +185,7 @@ export async function readZip(data: Uint8Array): Promise<Map<string, Uint8Array>
   let p = view.getUint32(eocd + 16, true);
   const dec = new TextDecoder();
   const out = new Map<string, Uint8Array>();
+  let unpacked = 0;
 
   for (let n = 0; n < count; n++) {
     if (p + 46 > data.length || view.getUint32(p, true) !== 0x02014b50) throw new ZipError('The ZIP package is damaged.');
@@ -176,14 +205,20 @@ export async function readZip(data: Uint8Array): Promise<Map<string, Uint8Array>
     const start = localOffset + 30 + view.getUint16(localOffset + 26, true) + view.getUint16(localOffset + 28, true);
     const raw = data.subarray(start, start + csize);
     if (raw.length !== csize) throw new ZipError('The ZIP package is cut short.');
+    if (usize > MAX_ZIP_ENTRY || unpacked + usize > MAX_ZIP_TOTAL) throw new ZipError(`"${name}" in the ZIP package is too big to open here.`);
+    unpacked += usize;
     let file: Uint8Array;
     if (method === 0) file = raw.slice();
     else if (method === 8) {
+      let inflated: Uint8Array | null;
       try {
-        file = await pipe(raw, new DecompressionStream('deflate-raw'));
+        // It may not grow past the size it says it has.
+        inflated = await inflate(raw, usize);
       } catch {
-        throw new ZipError(`"${name}" in the ZIP package is damaged.`);
+        inflated = null;
       }
+      if (!inflated) throw new ZipError(`"${name}" in the ZIP package is damaged.`);
+      file = inflated;
     } else throw new ZipError(`"${name}" uses a ZIP compression this app cannot read.`);
     if (file.length !== usize || crc32(file) !== crc) throw new ZipError(`"${name}" in the ZIP package is damaged.`);
     out.set(name, file);

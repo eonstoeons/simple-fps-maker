@@ -1,0 +1,2624 @@
+{
+ "pack": "monsters-insects",
+ "creatures": {
+  "bug_giant_spider": {
+   "name": "Giant spider",
+   "group": "insects",
+   "family": "Spiders",
+   "tags": [
+    "spider",
+    "giant",
+    "arachnid",
+    "cave"
+   ],
+   "packs": [
+    "horror",
+    "fantasy",
+    "survival"
+   ],
+   "sheet": {
+    "file": "bug_giant_spider.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.6,
+    "height": 0.48,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.45,
+    "height": 3.8,
+    "stride": 0.32,
+    "painChance": 0.35,
+    "keepAway": 0,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.34
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.14,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 110,
+    "damage": 18,
+    "speed": 3.0,
+    "aggression": 75,
+    "sight": 16
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "spider",
+    "pitch": 0.8
+   },
+   "boss": false,
+   "notes": "Hairy brown giant spider with a chevron-marked abdomen and red eyes. Rears and bites."
+  },
+  "bug_armored_spider": {
+   "name": "Armoured spider",
+   "group": "insects",
+   "family": "Spiders",
+   "tags": [
+    "spider",
+    "armored",
+    "plated",
+    "arachnid"
+   ],
+   "packs": [
+    "horror",
+    "fantasy",
+    "scifi"
+   ],
+   "sheet": {
+    "file": "bug_armored_spider.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.6,
+    "height": 0.5,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.45,
+    "height": 4.0,
+    "stride": 0.32,
+    "painChance": 0.15,
+    "keepAway": 0,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.4
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.34
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.14,
+      "cooldown": 1.0
+     }
+    ]
+   },
+   "stats": {
+    "health": 220,
+    "damage": 20,
+    "speed": 2.2,
+    "aggression": 60,
+    "sight": 16
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "spider",
+    "pitch": 0.65
+   },
+   "boss": false,
+   "notes": "A dark red-brown spider armoured in pale bone plates, with spikes on its back and abdomen. Slow and very tough."
+  },
+  "bug_venom_spider": {
+   "name": "Venomous spider",
+   "group": "insects",
+   "family": "Spiders",
+   "tags": [
+    "spider",
+    "venom",
+    "poison",
+    "black",
+    "arachnid"
+   ],
+   "packs": [
+    "horror",
+    "survival",
+    "fantasy"
+   ],
+   "sheet": {
+    "file": "bug_venom_spider.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.4,
+    "height": 0.42,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.4,
+    "height": 3.4,
+    "stride": 0.3,
+    "painChance": 0.4,
+    "keepAway": 0,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.3
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.04,
+      "cooldown": 0.9
+     },
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.3
+       },
+       {
+        "frame": "attack3",
+        "time": 0.2,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 1.6,
+      "maxRange": 100,
+      "cooldown": 2.2,
+      "missile": "bolt"
+     }
+    ]
+   },
+   "stats": {
+    "health": 70,
+    "damage": 14,
+    "speed": 3.2,
+    "aggression": 70,
+    "sight": 18
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "spider",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "Glossy black spider with red marks and green eyes. Bites, and spits venom from a distance."
+  },
+  "bug_jumping_spider": {
+   "name": "Jumping spider",
+   "group": "insects",
+   "family": "Spiders",
+   "tags": [
+    "spider",
+    "jumping",
+    "fast",
+    "arachnid"
+   ],
+   "packs": [
+    "horror",
+    "survival",
+    "fantasy"
+   ],
+   "sheet": {
+    "file": "bug_jumping_spider.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.0,
+    "height": 0.3,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 2.6,
+    "stride": 0.24,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "leap",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.26
+       },
+       {
+        "frame": "attack1",
+        "time": 0.4,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.25
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 4.0,
+      "cooldown": 1.0
+     }
+    ]
+   },
+   "stats": {
+    "health": 35,
+    "damage": 9,
+    "speed": 4.6,
+    "aggression": 90,
+    "sight": 16
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "spider",
+    "pitch": 1.4
+   },
+   "boss": false,
+   "notes": "A stocky black jumping spider banded in white, with two big dark front eyes that glint teal. Leaps at you."
+  },
+  "bug_spiderling": {
+   "name": "Skittering spider",
+   "group": "insects",
+   "family": "Spiders",
+   "tags": [
+    "spider",
+    "small",
+    "fast",
+    "arachnid"
+   ],
+   "packs": [
+    "horror",
+    "survival",
+    "fantasy"
+   ],
+   "sheet": {
+    "file": "bug_spiderling.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.75,
+    "height": 0.22,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.2,
+    "height": 1.8,
+    "stride": 0.18,
+    "painChance": 0.6,
+    "keepAway": 0,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "leap",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.2
+       },
+       {
+        "frame": "attack1",
+        "time": 0.34,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 2.6,
+      "cooldown": 0.8
+     }
+    ]
+   },
+   "stats": {
+    "health": 12,
+    "damage": 5,
+    "speed": 4.8,
+    "aggression": 95,
+    "sight": 12
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "spider",
+    "pitch": 1.8
+   },
+   "boss": false,
+   "notes": "A small pale spider that skitters in fast and leaps. Weak alone; comes in numbers."
+  },
+  "bug_giant_scorpion": {
+   "name": "Giant scorpion",
+   "group": "insects",
+   "family": "Scorpions",
+   "tags": [
+    "scorpion",
+    "giant",
+    "desert",
+    "arachnid",
+    "stinger"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "ancient",
+    "horror"
+   ],
+   "sheet": {
+    "file": "bug_giant_scorpion.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.7,
+    "height": 0.5,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.45,
+    "height": 4.0,
+    "stride": 0.3,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.34
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.25
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.19,
+      "cooldown": 1.0
+     },
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack2",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "idle_r0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.99,
+      "cooldown": 0.6
+     }
+    ]
+   },
+   "stats": {
+    "health": 150,
+    "damage": 20,
+    "speed": 2.4,
+    "aggression": 70,
+    "sight": 16
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "insect",
+    "pitch": 0.7
+   },
+   "boss": false,
+   "notes": "Amber shell, two big pincers, a curled tail with a glowing stinger. Snaps up close and strikes with the tail."
+  },
+  "bug_giant_ant": {
+   "name": "Giant ant",
+   "group": "insects",
+   "family": "Ants and beetles",
+   "tags": [
+    "ant",
+    "giant",
+    "hive",
+    "worker"
+   ],
+   "packs": [
+    "survival",
+    "horror",
+    "scifi"
+   ],
+   "sheet": {
+    "file": "bug_giant_ant.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.3,
+    "height": 0.42,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.38,
+    "height": 3.4,
+    "stride": 0.3,
+    "painChance": 0.4,
+    "keepAway": 0,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.26
+       },
+       {
+        "frame": "attack1",
+        "time": 0.12,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.24
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.02,
+      "cooldown": 0.7
+     }
+    ]
+   },
+   "stats": {
+    "health": 60,
+    "damage": 12,
+    "speed": 3.6,
+    "aggression": 80,
+    "sight": 16
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "insect",
+    "pitch": 1.1
+   },
+   "boss": false,
+   "notes": "A dog-sized red-brown worker ant with gold eyes. Fast; bites with its mandibles."
+  },
+  "bug_soldier_ant": {
+   "name": "Soldier ant",
+   "group": "insects",
+   "family": "Ants and beetles",
+   "tags": [
+    "ant",
+    "soldier",
+    "hive",
+    "guardian",
+    "armored"
+   ],
+   "packs": [
+    "survival",
+    "horror",
+    "scifi"
+   ],
+   "sheet": {
+    "file": "bug_soldier_ant.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.45,
+    "height": 0.5,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.42,
+    "height": 4.0,
+    "stride": 0.32,
+    "painChance": 0.2,
+    "keepAway": 0,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.3
+       },
+       {
+        "frame": "attack1",
+        "time": 0.13,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.26
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.11,
+      "cooldown": 0.8
+     }
+    ]
+   },
+   "stats": {
+    "health": 140,
+    "damage": 18,
+    "speed": 3.0,
+    "aggression": 75,
+    "sight": 16
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "insect",
+    "pitch": 0.85
+   },
+   "boss": false,
+   "notes": "A black soldier ant with a huge head, crushing jaws and red eyes. Guards the nest."
+  },
+  "bug_giant_beetle": {
+   "name": "Giant beetle",
+   "group": "insects",
+   "family": "Ants and beetles",
+   "tags": [
+    "beetle",
+    "giant",
+    "horn",
+    "armored"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "horror"
+   ],
+   "sheet": {
+    "file": "bug_giant_beetle.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.4,
+    "height": 0.48,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.42,
+    "height": 3.8,
+    "stride": 0.28,
+    "painChance": 0.15,
+    "keepAway": 0,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.36
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.11,
+      "cooldown": 1.0
+     },
+     {
+      "kind": "leap",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.4
+       },
+       {
+        "frame": "attack1",
+        "time": 0.4,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 1.5,
+      "maxRange": 4.0,
+      "cooldown": 2.4
+     }
+    ]
+   },
+   "stats": {
+    "health": 180,
+    "damage": 20,
+    "speed": 2.4,
+    "aggression": 60,
+    "sight": 14
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "insect",
+    "pitch": 0.7
+   },
+   "boss": false,
+   "notes": "Metallic green shell and a long horn. Slow, very tough; rams you from a few cells away."
+  },
+  "bug_bomb_beetle": {
+   "name": "Exploding beetle",
+   "group": "insects",
+   "family": "Ants and beetles",
+   "tags": [
+    "beetle",
+    "explode",
+    "burst",
+    "fire"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "horror"
+   ],
+   "sheet": {
+    "file": "bug_bomb_beetle.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.25,
+    "height": 0.36,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.34,
+    "height": 3.0,
+    "stride": 0.26,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.3
+       },
+       {
+        "frame": "attack1",
+        "time": 0.12,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.26
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.93,
+      "cooldown": 0.8
+     }
+    ],
+    "burst": {
+     "damage": 3.0,
+     "radius": 2.2
+    }
+   },
+   "stats": {
+    "health": 30,
+    "damage": 10,
+    "speed": 3.2,
+    "aggression": 85,
+    "sight": 14
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "insect",
+    "pitch": 1.2
+   },
+   "boss": false,
+   "notes": "Its abdomen glows like a coal; it bursts in flame when killed. Shoot it from a distance."
+  },
+  "bug_mutant_roach": {
+   "name": "Mutated cockroach",
+   "group": "insects",
+   "family": "Ants and beetles",
+   "tags": [
+    "cockroach",
+    "roach",
+    "mutant",
+    "sewer"
+   ],
+   "packs": [
+    "horror",
+    "urban",
+    "survival"
+   ],
+   "sheet": {
+    "file": "bug_mutant_roach.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.25,
+    "height": 0.36,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.36,
+    "height": 2.4,
+    "stride": 0.3,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.24
+       },
+       {
+        "frame": "attack1",
+        "time": 0.12,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.22
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.95,
+      "cooldown": 0.6
+     }
+    ]
+   },
+   "stats": {
+    "health": 30,
+    "damage": 8,
+    "speed": 4.4,
+    "aggression": 85,
+    "sight": 14
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "insect",
+    "pitch": 1.4
+   },
+   "boss": false,
+   "notes": "A cockroach the size of a dog, with long feelers and pale growths. Very fast."
+  },
+  "bug_giant_wasp": {
+   "name": "Giant wasp",
+   "group": "insects",
+   "family": "Flying insects",
+   "tags": [
+    "wasp",
+    "flying",
+    "insect",
+    "stinger"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "horror"
+   ],
+   "sheet": {
+    "file": "bug_giant_wasp.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.0,
+    "height": 0.36,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.26,
+    "height": 2.8,
+    "stride": 0.3,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.26
+       },
+       {
+        "frame": "attack1",
+        "time": 0.12,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.24
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.95,
+      "cooldown": 0.7
+     }
+    ]
+   },
+   "stats": {
+    "health": 25,
+    "damage": 9,
+    "speed": 4.6,
+    "aggression": 85,
+    "sight": 18
+   },
+   "temper": "hostile",
+   "moves": "fly",
+   "fly": {
+    "height": 5
+   },
+   "voice": {
+    "preset": "wasp",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A yellow-and-black wasp the size of a cat. Fast and fragile; dives in to sting."
+  },
+  "bug_giant_hornet": {
+   "name": "Giant hornet",
+   "group": "insects",
+   "family": "Flying insects",
+   "tags": [
+    "hornet",
+    "flying",
+    "insect",
+    "stinger",
+    "mutated"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "horror"
+   ],
+   "sheet": {
+    "file": "bug_giant_hornet.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.3,
+    "height": 0.48,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.32,
+    "height": 3.6,
+    "stride": 0.34,
+    "painChance": 0.35,
+    "keepAway": 0,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.3
+       },
+       {
+        "frame": "attack1",
+        "time": 0.12,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.26
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.06,
+      "cooldown": 0.8
+     }
+    ]
+   },
+   "stats": {
+    "health": 55,
+    "damage": 16,
+    "speed": 4.0,
+    "aggression": 85,
+    "sight": 18
+   },
+   "temper": "hostile",
+   "moves": "fly",
+   "fly": {
+    "height": 5
+   },
+   "voice": {
+    "preset": "wasp",
+    "pitch": 0.85
+   },
+   "boss": false,
+   "notes": "A bigger, rust-and-brown hornet with a heavy sting. Tougher than the wasp; dives in to sting."
+  },
+  "bug_spider_swarm": {
+   "name": "Spider swarm",
+   "group": "insects",
+   "family": "Swarms",
+   "tags": [
+    "spiders",
+    "swarm",
+    "small",
+    "many"
+   ],
+   "packs": [
+    "horror",
+    "survival",
+    "fantasy"
+   ],
+   "sheet": {
+    "file": "bug_spider_swarm.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.15,
+    "height": 0.12,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.42,
+    "height": 1.2,
+    "stride": 0.2,
+    "painChance": 0.2,
+    "keepAway": 0,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.25
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.25
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.86,
+      "cooldown": 0.5
+     }
+    ]
+   },
+   "stats": {
+    "health": 40,
+    "damage": 6,
+    "speed": 2.6,
+    "aggression": 90,
+    "sight": 12
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "swarm",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A carpet of small dark spiders with red eyes, scuttling as one. Surges over you and bites."
+  },
+  "bug_fly_swarm": {
+   "name": "Insect swarm",
+   "group": "insects",
+   "family": "Swarms",
+   "tags": [
+    "flies",
+    "insects",
+    "swarm",
+    "flying",
+    "cloud"
+   ],
+   "packs": [
+    "horror",
+    "survival"
+   ],
+   "sheet": {
+    "file": "bug_fly_swarm.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.15,
+    "height": 0.75,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.42,
+    "height": 4.0,
+    "stride": 0.2,
+    "painChance": 0.2,
+    "keepAway": 0,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.25
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.25
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.86,
+      "cooldown": 0.5
+     }
+    ]
+   },
+   "stats": {
+    "health": 30,
+    "damage": 4,
+    "speed": 3.0,
+    "aggression": 90,
+    "sight": 14
+   },
+   "temper": "hostile",
+   "moves": "fly",
+   "fly": {
+    "height": 2
+   },
+   "voice": {
+    "preset": "swarm",
+    "pitch": 1.2
+   },
+   "boss": false,
+   "notes": "A buzzing cloud of fat black flies. Flies at you and stings; hard to hit, easy to kill."
+  },
+  "bug_scorpion_swarm": {
+   "name": "Scorpion swarm",
+   "group": "insects",
+   "family": "Swarms",
+   "tags": [
+    "scorpions",
+    "swarm",
+    "small",
+    "many",
+    "desert"
+   ],
+   "packs": [
+    "survival",
+    "ancient",
+    "horror"
+   ],
+   "sheet": {
+    "file": "bug_scorpion_swarm.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.15,
+    "height": 0.12,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.42,
+    "height": 1.2,
+    "stride": 0.2,
+    "painChance": 0.2,
+    "keepAway": 0,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.25
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.25
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.86,
+      "cooldown": 0.5
+     }
+    ]
+   },
+   "stats": {
+    "health": 45,
+    "damage": 7,
+    "speed": 2.4,
+    "aggression": 90,
+    "sight": 12
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "swarm",
+    "pitch": 0.9
+   },
+   "boss": false,
+   "notes": "A scuttling carpet of small dark brown scorpions, tails raised. Swarms over you and stings."
+  },
+  "bug_larva_swarm": {
+   "name": "Flesh-eating larvae",
+   "group": "insects",
+   "family": "Swarms",
+   "tags": [
+    "larvae",
+    "maggots",
+    "grubs",
+    "swarm",
+    "gore"
+   ],
+   "packs": [
+    "horror",
+    "survival"
+   ],
+   "sheet": {
+    "file": "bug_larva_swarm.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.15,
+    "height": 0.12,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.42,
+    "height": 1.2,
+    "stride": 0.2,
+    "painChance": 0.2,
+    "keepAway": 0,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.25
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.25
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.86,
+      "cooldown": 0.5
+     }
+    ]
+   },
+   "stats": {
+    "health": 30,
+    "damage": 5,
+    "speed": 1.6,
+    "aggression": 95,
+    "sight": 10
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "swarm",
+    "pitch": 0.7
+   },
+   "boss": false,
+   "notes": "A writhing heap of fat pale maggots with red mouths, as big as fingers. Slow, but they eat whatever they reach."
+  },
+  "bug_tick_swarm": {
+   "name": "Parasite swarm",
+   "group": "insects",
+   "family": "Swarms",
+   "tags": [
+    "ticks",
+    "parasites",
+    "swarm",
+    "blood"
+   ],
+   "packs": [
+    "horror",
+    "survival",
+    "scifi"
+   ],
+   "sheet": {
+    "file": "bug_tick_swarm.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.15,
+    "height": 0.12,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.42,
+    "height": 1.2,
+    "stride": 0.2,
+    "painChance": 0.2,
+    "keepAway": 0,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.25
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.25
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.86,
+      "cooldown": 0.5
+     }
+    ]
+   },
+   "stats": {
+    "health": 35,
+    "damage": 5,
+    "speed": 2.4,
+    "aggression": 95,
+    "sight": 12
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "swarm",
+    "pitch": 0.9
+   },
+   "boss": false,
+   "notes": "A crawling mass of swollen red-brown ticks that latch on and feed."
+  }
+ }
+}

@@ -79,7 +79,9 @@ Backup), and make a Backup again when you are done.
 
 > Connect to my Chrome with Playwright:
 > `const browser = await chromium.connectOverCDP('http://localhost:9222')`,
-> find the page whose URL ends in "Simple FPS Maker.html", and call `window.sfm`
+> find my page with
+> `browser.contexts().flatMap((c) => c.pages()).find((p) => decodeURI(p.url()).endsWith('Simple FPS Maker.html'))`
+> (the URL spells the spaces as %20, so decode it first), and call `window.sfm`
 > in it with `page.evaluate`. Don't open a new browser and don't reload my page.
 > Read docs/AI_GUIDE.md and `sfm.help()` first. Wrap each request in
 > `sfm.batch('AI: <what it is>', …)`, read `sfm.lastError()` when a call returns
@@ -98,6 +100,16 @@ Backup), and make a Backup again when you are done.
   fix their own mistakes.
 - **You stay in charge.** Save or make a Backup before a big request. If you
   don't like a change, press Ctrl+Z.
+- **You can keep working while the helper works.** A request can take a while
+  (the helper may be waiting for an answer). Meanwhile you can draw, paint and
+  save as usual. Each of your own changes gets its own undo step, and stays even
+  if the request fails: only the helper's changes are taken back.
+- **Ctrl+Z ends a request that is still waiting.** If a request seems stuck,
+  press Ctrl+Z. What it changed so far becomes one undo step (press Ctrl+Z again
+  to take it back), and anything it does after that gets undo steps of its own.
+- **One request at a time.** If the helper starts a second request that also
+  has to wait while the first one is still running, the second is refused with
+  a message saying so; it can try again when the first has finished.
 
 ## For the helper
 

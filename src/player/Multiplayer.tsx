@@ -320,24 +320,36 @@ export function MultiplayerShell({
   const host = useRef<HostLobby | null>(null);
   const guest = useRef<GuestLobby | null>(null);
   const [guestBundle, setGuestBundle] = useState<GameBundle | null>(null);
-  const [invite, setInvite] = useState<Invite | null>(null);
+  const [invite, showInvite] = useState<Invite | null>(null);
   const [reply, setReply] = useState('');
   const [inviteCode, setInviteCode] = useState('');
-  const [joining, setJoining] = useState<Joining | null>(null);
+  const [joining, showJoining] = useState<Joining | null>(null);
   const [notes, setNotes] = useState<string[]>([]);
   const note = (text: string) => setNotes((n) => [...n.slice(-4), text]);
+  // The invite and the join waiting now, also kept in refs: closing the menu must close the latest ones, not the first render's.
+  const inviteRef = useRef<Invite | null>(null);
+  const joiningRef = useRef<Joining | null>(null);
+  const setInvite = (i: Invite | null) => {
+    inviteRef.current = i;
+    showInvite(i);
+  };
+  const setJoining = (j: Joining | null) => {
+    joiningRef.current = j;
+    showJoining(j);
+  };
+  const mounted = useRef(true);
 
   // Close connections when leaving the menu.
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
       host.current?.close();
       guest.current?.leave();
-      invite?.cancel();
-      joining?.cancel();
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
-  );
+      inviteRef.current?.cancel();
+      joiningRef.current?.cancel();
+    };
+  }, []);
 
   const myHash = useRef<Promise<string> | null>(null);
   const ownHash = () => (myHash.current ??= getPackage ? getPackage().then(packageHash) : Promise.resolve(''));
@@ -350,9 +362,9 @@ export function MultiplayerShell({
     host.current = null;
     guest.current?.leave();
     guest.current = null;
-    invite?.cancel();
+    inviteRef.current?.cancel();
     setInvite(null);
-    joining?.cancel();
+    joiningRef.current?.cancel();
     setJoining(null);
     setGuestBundle(null);
     setNotes([]);
@@ -468,7 +480,10 @@ export function MultiplayerShell({
     setError('');
     try {
       setReply('');
-      setInvite(await makeInvite(internet));
+      const made = await makeInvite(internet);
+      // The menu was closed meanwhile: nobody will use it.
+      if (!mounted.current) return made.cancel();
+      setInvite(made);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -482,11 +497,20 @@ export function MultiplayerShell({
     setError('');
     try {
       const pipe = await invite.accept(reply);
+      if (inviteRef.current !== invite) return pipe.close();
       host.current?.addGuest(pipe);
       setInvite(null);
       setReply('');
     } catch (e) {
-      setError((e as Error).message);
+      // Cancelled meanwhile: nothing to say.
+      if (inviteRef.current !== invite) return;
+      // A connection that failed used the invite up: show the buttons to make a new one.
+      if (invite.spent) {
+        invite.cancel();
+        setInvite(null);
+        setReply('');
+        setError(`${(e as Error).message} Make a new invite to try again.`);
+      } else setError((e as Error).message);
     } finally {
       setBusy(false);
     }
@@ -496,11 +520,23 @@ export function MultiplayerShell({
     saveName(name);
     setBusy(true);
     setError('');
+    let j: Joining;
     try {
-      const j = await answerInvite(inviteCode, internet);
-      setJoining(j);
+      j = await answerInvite(inviteCode, internet);
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+      return;
+    }
+    if (!mounted.current) return j.cancel();
+    setJoining(j);
+    // The reply code is on screen: nothing is busy while the host pastes it (Cancel and the other buttons work).
+    setBusy(false);
+    try {
       const hash = await ownHash();
       const pipe = await j.ready;
+      // Cancelled, or the menu was left, meanwhile.
+      if (joiningRef.current !== j) return pipe.close();
       const lobby = new GuestLobby(pipe, name, hash, async (pkg) => {
         const { project: p, files } = await readPackage(pkg);
         setGuestBundle(await bundleFromFiles(p, files));
@@ -520,10 +556,10 @@ export function MultiplayerShell({
       setJoining(null);
       setScreen({ kind: 'guest' });
     } catch (e) {
+      // Cancelled (Cancel, Back or leaving the menu): nothing to say.
+      if (joiningRef.current !== j) return;
       setError((e as Error).message);
       setJoining(null);
-    } finally {
-      setBusy(false);
     }
   };
 

@@ -1,0 +1,1762 @@
+{
+ "pack": "monsters-bosses",
+ "creatures": {
+  "boss_demon_lord": {
+   "name": "Demon lord",
+   "group": "bosses",
+   "family": "Demon bosses",
+   "tags": [
+    "boss",
+    "demon",
+    "lord",
+    "giant",
+    "wings",
+    "flaming sword",
+    "hell"
+   ],
+   "packs": [
+    "horror",
+    "boomer",
+    "fantasy"
+   ],
+   "sheet": {
+    "file": "boss_demon_lord.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 3.2,
+    "height": 2.3,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "attack4",
+     "attack5",
+     "attack6",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.85,
+    "height": 18.0,
+    "stride": 0.9,
+    "painChance": 0.05,
+    "keepAway": 4,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.6
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.45
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 2.49,
+      "cooldown": 1.4
+     },
+     {
+      "kind": "volley",
+      "steps": [
+       {
+        "frame": "attack3",
+        "time": 0.6
+       },
+       {
+        "frame": "attack4",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack3",
+        "time": 0.25
+       },
+       {
+        "frame": "attack4",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack3",
+        "time": 0.25
+       },
+       {
+        "frame": "attack4",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack3",
+        "time": 0.4
+       }
+      ],
+      "minRange": 3,
+      "maxRange": 100,
+      "cooldown": 4.0
+     },
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack5",
+        "time": 0.6
+       },
+       {
+        "frame": "attack6",
+        "time": 0.2,
+        "act": true
+       },
+       {
+        "frame": "attack6",
+        "time": 0.5
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 3.09,
+      "cooldown": 5.0
+     }
+    ]
+   },
+   "stats": {
+    "health": 2500,
+    "damage": 30,
+    "speed": 1.6,
+    "aggression": 80,
+    "sight": 32
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "demon-lord",
+    "pitch": 1.0
+   },
+   "boss": true,
+   "notes": "A towering crimson demon with great horns, bat wings, black war-plate split by glowing seams and a burning greatsword. Cleaves up close, hurls volleys of hellfire, and stomps the ground to send out a shock of fire. Falls to its knees and bursts into flame."
+  },
+  "boss_spider_queen": {
+   "name": "Spider queen",
+   "group": "bosses",
+   "family": "Insect bosses",
+   "tags": [
+    "boss",
+    "spider",
+    "queen",
+    "giant",
+    "venom",
+    "eggs"
+   ],
+   "packs": [
+    "horror",
+    "fantasy",
+    "survival"
+   ],
+   "sheet": {
+    "file": "boss_spider_queen.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 3.3,
+    "height": 1.0,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.95,
+    "height": 8.0,
+    "stride": 0.7,
+    "painChance": 0.05,
+    "keepAway": 2,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.4
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.35
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.99,
+      "cooldown": 1.0
+     },
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.4
+       },
+       {
+        "frame": "attack3",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       },
+       {
+        "frame": "attack3",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       },
+       {
+        "frame": "attack3",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 2,
+      "maxRange": 100,
+      "cooldown": 3.5,
+      "missile": "bolt"
+     },
+     {
+      "kind": "leap",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.45
+       },
+       {
+        "frame": "attack1",
+        "time": 0.4,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 3.0,
+      "maxRange": 7.0,
+      "cooldown": 4.0
+     }
+    ]
+   },
+   "stats": {
+    "health": 2000,
+    "damage": 26,
+    "speed": 2.6,
+    "aggression": 80,
+    "sight": 26
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "spider",
+    "pitch": 0.7
+   },
+   "boss": true,
+   "notes": "A spider the size of a truck, near-black with bone-white plates, gold markings, a crown of spikes and egg sacs clinging to her abdomen. Bites, spits strings of venom, and leaps across the room. Bursts open when she dies."
+  },
+  "boss_giant_mech": {
+   "name": "Giant mech",
+   "group": "bosses",
+   "family": "Machine bosses",
+   "tags": [
+    "boss",
+    "mech",
+    "robot",
+    "giant",
+    "rockets",
+    "gatling",
+    "walker"
+   ],
+   "packs": [
+    "scifi",
+    "military"
+   ],
+   "sheet": {
+    "file": "boss_giant_mech.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 3.2,
+    "height": 2.4,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "attack4",
+     "attack5",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ],
+    "icon": "idle_r1"
+   },
+   "def": {
+    "radius": 0.95,
+    "height": 19.0,
+    "stride": 0.9,
+    "painChance": 0.05,
+    "keepAway": 5,
+    "blood": "oil",
+    "attacks": [
+     {
+      "kind": "burst",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.45
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 100,
+      "cooldown": 2.4
+     },
+     {
+      "kind": "volley",
+      "steps": [
+       {
+        "frame": "attack2",
+        "time": 0.55
+       },
+       {
+        "frame": "attack3",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       },
+       {
+        "frame": "attack3",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       },
+       {
+        "frame": "attack3",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       },
+       {
+        "frame": "attack3",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 3,
+      "maxRange": 100,
+      "cooldown": 4.0
+     },
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack4",
+        "time": 0.5
+       },
+       {
+        "frame": "attack5",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack5",
+        "time": 0.4
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 2.09,
+      "cooldown": 3.0
+     }
+    ]
+   },
+   "stats": {
+    "health": 3000,
+    "damage": 12,
+    "speed": 1.4,
+    "aggression": 70,
+    "sight": 34
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "mech",
+    "pitch": 0.8
+   },
+   "boss": true,
+   "notes": "A two-storey walking war machine in olive plate with hazard stripes, a red sensor strip, three-barrel guns for forearms and rocket pods on both shoulders. Sprays bullets, launches rocket volleys and stamps anyone close. Explodes and crashes to its knees."
+  },
+  "boss_mutant_titan": {
+   "name": "Mutant titan",
+   "group": "bosses",
+   "family": "Mutant bosses",
+   "tags": [
+    "boss",
+    "mutant",
+    "giant",
+    "two heads",
+    "bone blade",
+    "toxic"
+   ],
+   "packs": [
+    "horror",
+    "scifi",
+    "survival"
+   ],
+   "sheet": {
+    "file": "boss_mutant_titan.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 3.1,
+    "height": 2.2,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "attack4",
+     "attack5",
+     "attack6",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.85,
+    "height": 17.6,
+    "stride": 0.8,
+    "painChance": 0.05,
+    "keepAway": 3,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.55
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.4
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 2.29,
+      "cooldown": 1.4
+     },
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack3",
+        "time": 0.6
+       },
+       {
+        "frame": "attack4",
+        "time": 0.18,
+        "act": true
+       },
+       {
+        "frame": "attack4",
+        "time": 0.35
+       }
+      ],
+      "minRange": 3,
+      "maxRange": 100,
+      "cooldown": 3.2,
+      "missile": "bolt"
+     },
+     {
+      "kind": "leap",
+      "steps": [
+       {
+        "frame": "attack5",
+        "time": 0.5
+       },
+       {
+        "frame": "attack6",
+        "time": 0.45,
+        "act": true
+       },
+       {
+        "frame": "attack6",
+        "time": 0.5
+       }
+      ],
+      "minRange": 4,
+      "maxRange": 10,
+      "cooldown": 6.0
+     }
+    ]
+   },
+   "stats": {
+    "health": 2400,
+    "damage": 32,
+    "speed": 1.7,
+    "aggression": 80,
+    "sight": 28
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "mutant",
+    "pitch": 0.6
+   },
+   "boss": true,
+   "notes": "A lab-grown giant: a second head grows from its shoulder, its right arm ends in a great bone blade and glowing green tanks feed tubes into its back. Slashes, hurls toxic globs and leaps to crash down on you. Bursts apart when it falls."
+  },
+  "boss_dragon": {
+   "name": "Dragon",
+   "group": "bosses",
+   "family": "Dragons",
+   "tags": [
+    "boss",
+    "dragon",
+    "wings",
+    "fire breath",
+    "giant",
+    "scales"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient"
+   ],
+   "sheet": {
+    "file": "boss_dragon.png",
+    "cols": 8,
+    "tiles": 3,
+    "size": 5.2,
+    "height": 2.0,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "attack4",
+     "attack5",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ],
+    "icon": "idle_r1"
+   },
+   "def": {
+    "radius": 1.2,
+    "height": 16.0,
+    "stride": 0.9,
+    "painChance": 0.05,
+    "keepAway": 4,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.6
+       },
+       {
+        "frame": "attack1",
+        "time": 0.12,
+        "act": true
+       },
+       {
+        "frame": "attack1",
+        "time": 0.12,
+        "act": true
+       },
+       {
+        "frame": "attack1",
+        "time": 0.12,
+        "act": true
+       },
+       {
+        "frame": "attack1",
+        "time": 0.12,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.4
+       }
+      ],
+      "minRange": 2.5,
+      "maxRange": 100,
+      "cooldown": 3.5,
+      "missile": "fire"
+     },
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack2",
+        "time": 0.4
+       },
+       {
+        "frame": "attack3",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 2.34,
+      "cooldown": 1.2
+     },
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack4",
+        "time": 0.4
+       },
+       {
+        "frame": "attack5",
+        "time": 0.2,
+        "act": true
+       },
+       {
+        "frame": "attack4",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 3.24,
+      "cooldown": 3.0
+     }
+    ]
+   },
+   "stats": {
+    "health": 3500,
+    "damage": 30,
+    "speed": 1.8,
+    "aggression": 75,
+    "sight": 34
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "dragon",
+    "pitch": 1.0
+   },
+   "boss": true,
+   "notes": "A green-scaled dragon with folded bat wings, a long spiked neck and tail, swept-back horns and a pale belly. Breathes long streams of fire, bites, and sweeps its bladed tail at anyone beside it. Collapses in a burst of flame."
+  },
+  "boss_hell_beast": {
+   "name": "Hell beast",
+   "group": "bosses",
+   "family": "Demon bosses",
+   "tags": [
+    "boss",
+    "demon",
+    "beast",
+    "giant",
+    "horns",
+    "lava",
+    "fire breath",
+    "hell"
+   ],
+   "packs": [
+    "horror",
+    "boomer",
+    "fantasy"
+   ],
+   "sheet": {
+    "file": "boss_hell_beast.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 2.2,
+    "height": 1.2,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "attack4",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ],
+    "icon": "idle_r1"
+   },
+   "def": {
+    "radius": 1.0,
+    "height": 12.0,
+    "stride": 0.9,
+    "painChance": 0.05,
+    "keepAway": 3,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.4
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 2.24,
+      "cooldown": 1.2
+     },
+     {
+      "kind": "leap",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.6
+       },
+       {
+        "frame": "attack1",
+        "time": 0.5,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.4
+       }
+      ],
+      "minRange": 3,
+      "maxRange": 9,
+      "cooldown": 4.0
+     },
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack3",
+        "time": 0.6
+       },
+       {
+        "frame": "attack4",
+        "time": 0.12,
+        "act": true
+       },
+       {
+        "frame": "attack4",
+        "time": 0.12,
+        "act": true
+       },
+       {
+        "frame": "attack4",
+        "time": 0.12,
+        "act": true
+       },
+       {
+        "frame": "attack3",
+        "time": 0.3
+       }
+      ],
+      "minRange": 2,
+      "maxRange": 100,
+      "cooldown": 3.5,
+      "missile": "fire"
+     }
+    ]
+   },
+   "stats": {
+    "health": 2200,
+    "damage": 34,
+    "speed": 3.2,
+    "aggression": 90,
+    "sight": 30
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "demon-lord",
+    "pitch": 0.7
+   },
+   "boss": true,
+   "notes": "A bull-sized hell hound gone huge: black-red hide split by glowing lava cracks, a row of back spikes, two great forward horns and a molten maw. Bites, charges from a distance and breathes a stream of fire; erupts in flame when it dies."
+  },
+  "boss_ai_core": {
+   "name": "Corrupted AI core",
+   "group": "bosses",
+   "family": "Machine bosses",
+   "tags": [
+    "boss",
+    "ai",
+    "computer",
+    "machine",
+    "turret",
+    "eye",
+    "core"
+   ],
+   "packs": [
+    "scifi",
+    "military"
+   ],
+   "sheet": {
+    "file": "boss_ai_core.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 2.0,
+    "height": 1.45,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "attack4",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 1.0,
+    "height": 26.0,
+    "stride": 0.9,
+    "painChance": 0.05,
+    "keepAway": 6,
+    "blood": "oil",
+    "attacks": [
+     {
+      "kind": "burst",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.45
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 100,
+      "cooldown": 2.2
+     },
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack2",
+        "time": 0.5
+       },
+       {
+        "frame": "attack2",
+        "time": 0.12,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.12,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.3
+       }
+      ],
+      "minRange": 2,
+      "maxRange": 100,
+      "cooldown": 3.0,
+      "missile": "bolt"
+     },
+     {
+      "kind": "volley",
+      "steps": [
+       {
+        "frame": "attack3",
+        "time": 0.55
+       },
+       {
+        "frame": "attack4",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack3",
+        "time": 0.3
+       },
+       {
+        "frame": "attack4",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack3",
+        "time": 0.3
+       },
+       {
+        "frame": "attack4",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack3",
+        "time": 0.3
+       },
+       {
+        "frame": "attack4",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack3",
+        "time": 0.3
+       }
+      ],
+      "minRange": 3,
+      "maxRange": 100,
+      "cooldown": 4.5
+     }
+    ]
+   },
+   "stats": {
+    "health": 3200,
+    "damage": 12,
+    "speed": 0.0,
+    "aggression": 80,
+    "sight": 40
+   },
+   "temper": "hostile",
+   "moves": "static",
+   "voice": {
+    "preset": "turret",
+    "pitch": 0.6
+   },
+   "boss": true,
+   "notes": "A computer that has turned on its makers: a grey tower of server lights and cables with a great red eye in its head, cracked red screens, a gun turret on each side and a missile pod on top. It never moves; it sprays bullets, fires bolts from its eye and launches missiles. Explodes and slumps when destroyed."
+  },
+  "boss_bone_colossus": {
+   "name": "Bone colossus",
+   "group": "bosses",
+   "family": "Undead bosses",
+   "tags": [
+    "boss",
+    "undead",
+    "skeleton",
+    "giant",
+    "colossus",
+    "necromancy"
+   ],
+   "packs": [
+    "fantasy",
+    "horror",
+    "ancient"
+   ],
+   "sheet": {
+    "file": "boss_bone_colossus.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 2.8,
+    "height": 1.9,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "attack4",
+     "attack5",
+     "attack6",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 1.0,
+    "height": 26.0,
+    "stride": 1.0,
+    "painChance": 0.04,
+    "keepAway": 5,
+    "blood": "none",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.7
+       },
+       {
+        "frame": "attack1",
+        "time": 0.18,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.5
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 2.74,
+      "cooldown": 1.6
+     },
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack3",
+        "time": 0.6
+       },
+       {
+        "frame": "attack4",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack3",
+        "time": 0.3
+       },
+       {
+        "frame": "attack4",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack3",
+        "time": 0.3
+       },
+       {
+        "frame": "attack4",
+        "time": 0.14,
+        "act": true
+       }
+      ],
+      "minRange": 2,
+      "maxRange": 100,
+      "cooldown": 4.0,
+      "missile": "bolt"
+     },
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack5",
+        "time": 0.6
+       },
+       {
+        "frame": "attack6",
+        "time": 0.2,
+        "act": true
+       },
+       {
+        "frame": "attack6",
+        "time": 0.5
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 3.84,
+      "cooldown": 5.0
+     }
+    ]
+   },
+   "stats": {
+    "health": 2800,
+    "damage": 34,
+    "speed": 1.3,
+    "aggression": 75,
+    "sight": 32
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "lich",
+    "pitch": 0.6
+   },
+   "boss": true,
+   "notes": "A skeleton three times the height of a man, horned and crowned, with skulls fused into its shoulders and back and green soul-fire burning inside its ribs. Smashes with a giant femur, throws volleys of green bolts and stomps the ground. Collapses into a heap of bones."
+  }
+ }
+}

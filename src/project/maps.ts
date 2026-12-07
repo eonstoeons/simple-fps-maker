@@ -7,20 +7,9 @@
  * returns the same object when nothing changed.
  */
 import { createFloor } from './defaults';
-import { makeId } from './ids';
+import { makeId, renameIds } from './ids';
 import { contentBounds, inBounds, normAngle, playerStart, resizeFloor } from './ops';
-import {
-  FLOOR_SPACING,
-  MAX_ELEVATION,
-  MAX_FLOORS,
-  MAX_TOTAL_CELLS,
-  MIN_ELEVATION,
-  type CellPos,
-  type Floor,
-  type Level,
-  type Rect,
-  type Thing,
-} from './types';
+import { FLOOR_SPACING, MAX_ELEVATION, MAX_FLOORS, MAX_TOTAL_CELLS, MIN_ELEVATION, type CellPos, type Floor, type Level, type Rect, type Thing } from './types';
 
 export function floorIndex(level: Level, floorId: string): number {
   return level.floors.findIndex((f) => f.id === floorId);
@@ -54,8 +43,7 @@ export function maxFloorsFor(width: number, height: number): number {
 export function cannotAddFloor(level: Level): string | null {
   if (level.floors.length >= MAX_FLOORS) return `A map can have at most ${MAX_FLOORS} floors.`;
   const max = maxFloorsFor(level.width, level.height);
-  if (level.floors.length >= max)
-    return `A ${level.width} × ${level.height} map can have at most ${max} floors. Make the map smaller to add more.`;
+  if (level.floors.length >= max) return `A ${level.width} × ${level.height} map can have at most ${max} floors. Make the map smaller to add more.`;
   return null;
 }
 
@@ -169,16 +157,23 @@ export function resizeMap(level: Level, width: number, height: number, offsetX =
 
 /** Copy of a map with new ids, for "Duplicate map". */
 export function duplicateMap(level: Level, name: string): Level {
+  // The floors and objects get new ids; the copy's teleporters, links and story point at them.
+  const remap = new Map<string, string>();
+  for (const f of level.floors) {
+    remap.set(f.id, makeId('flr'));
+    for (const t of f.things) remap.set(t.id, makeId('thg'));
+  }
+  const things = renameIds(
+    level.floors.map((f) => f.things),
+    remap,
+  );
   return {
     ...level,
     id: makeId('lvl'),
     name,
-    floors: level.floors.map((f) => ({
-      ...f,
-      id: makeId('flr'),
-      things: f.things.map((t) => ({ ...t, id: makeId('thg') })),
-    })),
+    floors: level.floors.map((f, i) => ({ ...f, id: remap.get(f.id)!, things: things[i] })),
     environment: { ...level.environment },
+    story: renameIds(level.story, remap),
   };
 }
 
@@ -212,8 +207,7 @@ export function findPlayerStart(level: Level): { floor: Floor; thing: Thing } | 
 /** All player starts in the map (there should be exactly one). */
 export function allPlayerStarts(level: Level): { floor: Floor; thing: Thing }[] {
   const out: { floor: Floor; thing: Thing }[] = [];
-  for (const floor of level.floors)
-    for (const thing of floor.things) if (thing.type === 'player_start') out.push({ floor, thing });
+  for (const floor of level.floors) for (const thing of floor.things) if (thing.type === 'player_start') out.push({ floor, thing });
   return out;
 }
 

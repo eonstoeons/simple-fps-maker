@@ -12,6 +12,8 @@
  *   LB [L1] previous weapon             D-pad up flashlight, left/right weapons, down reload
  *   Start [Options] pause               Back/View [Share] map or scores
  *   In deep water: hold A to swim up, click the right stick (R3) and hold to swim down.
+ *   On screens that wait for a key (story screens, documents, dialogues, cutscenes): A is Enter, B is Esc, the D-pad
+ *   the arrow keys; after death and on the score screen, A is Enter (Session sends those keys).
  *
  * The player's settings (dead zone, look speed, invert, vibration) are kept on
  * this device, like the volume.
@@ -63,6 +65,8 @@ export interface PadTarget {
   reload(): void;
   cycleWeapon(dir: 1 | -1): void;
   toggleFlashlight(): void;
+  /** Aim down the sights from this input; the game keeps aiming while any input (keys, mouse, touch) still does. */
+  setAim(source: string, on: boolean): void;
 }
 
 /** Buttons by their number in the standard layout. */
@@ -70,6 +74,15 @@ const B = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, back: 8, start: 
 /** Pixels of mouse movement a second at full right-stick tilt (the game turns 0.0026 radians a pixel: about 160° a second). */
 const LOOK_SPEED = 1100;
 const TRIGGER = 0.35;
+/** The keys the controller stands in for on screens that wait for a key (story screens, documents, dialogues, cutscenes). */
+const MENU_KEYS: readonly (readonly [number, string])[] = [
+  [B.a, 'Enter'],
+  [B.b, 'Escape'],
+  [B.up, 'ArrowUp'],
+  [B.down, 'ArrowDown'],
+  [B.left, 'ArrowLeft'],
+  [B.right, 'ArrowRight'],
+];
 
 /** Remove the dead zone round the middle of a stick and rescale the rest to 0..1. */
 export function stick(x: number, y: number, deadZone: number): { x: number; y: number; m: number } {
@@ -98,10 +111,13 @@ export class Gamepads {
     return null;
   }
 
-  /** Read the controller once a frame. Returns the menu buttons pressed this frame. */
-  poll(g: PadTarget | null, dt: number): { pause: boolean; map: boolean; connected: string | null } {
+  /**
+   * Read the controller once a frame. Returns the menu buttons pressed this frame, and the keys they stand for on
+   * screens that wait for a key: A is Enter, B is Esc, the D-pad the arrow keys.
+   */
+  poll(g: PadTarget | null, dt: number): { pause: boolean; map: boolean; connected: string | null; keys: string[] } {
     const p = this.pad();
-    const out = { pause: false, map: false, connected: p ? p.id : null };
+    const out = { pause: false, map: false, connected: p ? p.id : null, keys: [] as string[] };
     if (!p) {
       if (this.connected) this.release(g);
       this.connected = null;
@@ -117,6 +133,7 @@ export class Gamepads {
     const s = this.settings;
     out.pause = pressed(B.start);
     out.map = pressed(B.back);
+    for (const [i, key] of MENU_KEYS) if (pressed(i)) out.keys.push(key);
     if (g && !g.paused) {
       const c = g.controls;
       const move = stick(p.axes[0] ?? 0, p.axes[1] ?? 0, s.deadZone);
@@ -137,7 +154,7 @@ export class Gamepads {
       }
       const aim = down(B.lt);
       if (aim || this.held.aim) {
-        c.aim = aim;
+        g.setAim('pad', aim); // Q or the right mouse button held at the same time keeps aiming
         this.held.aim = aim;
       }
       // Deep water: A swims up, R3 swims down.
@@ -172,7 +189,7 @@ export class Gamepads {
         c.strafe = 0;
       }
       if (this.held.fire) c.fire = false;
-      if (this.held.aim) c.aim = false;
+      if (this.held.aim) g.setAim('pad', false);
       if (this.held.run) c.run = false;
       if (this.held.rise) c.rise = 0;
     }

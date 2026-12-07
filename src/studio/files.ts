@@ -3,7 +3,7 @@
  * frames, studio files that keep the layers, and opening the studio on one of
  * the project's sprites.
  */
-import { decodeImage, encodePng } from '../editor/art';
+import { decodeImage, encodePng, MAX_PICTURE_SIDE, pictureTooBig } from '../editor/art';
 import { store } from '../editor/store';
 import { normalizeSheet, normalizeStudioLayers, type SpriteSheet } from '../project/media';
 import { createZip } from '../project/zip';
@@ -71,6 +71,8 @@ export async function readStudioFile(text: string): Promise<StudioDoc> {
 
 /** A sprite sheet picture, with its description (or guessed square frames), as a studio picture. */
 export async function readSheet(png: Blob | Uint8Array, description?: unknown, name = 'Imported sheet'): Promise<StudioDoc> {
+  const big = await pictureTooBig(png);
+  if (big) throw new Error(`The sheet picture is ${big.w} × ${big.h} pixels. Pictures can be up to ${MAX_PICTURE_SIDE} pixels across: make it smaller and try again.`);
   const img = await decodeImage(png);
   if (!img) throw new Error('The sheet picture could not be read. Use a PNG.');
   let sheet = description === undefined ? null : normalizeSheet(description, img.width, img.height);

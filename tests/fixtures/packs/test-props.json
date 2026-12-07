@@ -1,0 +1,127 @@
+{
+ "pack": "test-props",
+ "props": {
+  "fx_crate": {
+   "name": "Test numbered crate",
+   "group": "Test boxes",
+   "tags": [
+    "test",
+    "stand"
+   ],
+   "packs": [
+    "horror"
+   ],
+   "file": "fx_crate.png",
+   "views": 5,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "fx_statue": {
+   "name": "Test big statue",
+   "group": "Test boxes",
+   "tags": [
+    "test",
+    "stand"
+   ],
+   "packs": [
+    "horror"
+   ],
+   "file": "fx_statue.png",
+   "views": 1,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 2,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "fx_poster": {
+   "name": "Test arrow poster",
+   "group": "Test wall things",
+   "tags": [
+    "test",
+    "wall"
+   ],
+   "packs": [
+    "horror"
+   ],
+   "file": "fx_poster.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.75,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "fx_rug": {
+   "name": "Test arrow rug",
+   "group": "Test floor things",
+   "tags": [
+    "test",
+    "floor"
+   ],
+   "packs": [
+    "horror"
+   ],
+   "file": "fx_rug.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "fx_lamp": {
+   "name": "Test hanging lamp",
+   "group": "Test lights",
+   "tags": [
+    "test",
+    "ceiling"
+   ],
+   "packs": [
+    "horror"
+   ],
+   "file": "fx_lamp.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "ceiling",
+   "size": 0.75,
+   "solid": false,
+   "light": {
+    "color": "#ffcc66",
+    "radius": 5,
+    "flicker": true
+   },
+   "notes": ""
+  },
+  "fx_torch": {
+   "name": "Test standing torch",
+   "group": "Test lights",
+   "tags": [
+    "test",
+    "stand"
+   ],
+   "packs": [
+    "horror"
+   ],
+   "file": "fx_torch.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1,
+   "solid": true,
+   "light": {
+    "color": "#66ccff",
+    "radius": 4,
+    "flicker": false
+   },
+   "notes": ""
+  }
+ }
+}

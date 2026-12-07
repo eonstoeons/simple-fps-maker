@@ -32,7 +32,7 @@ import { Talk, type DialogueView } from '../../runtime/talk';
 import { store, useEditor } from '../store';
 import { Field, Segmented, Toggle } from './controls';
 import { Modal } from './Dialogs';
-import { ActionFields, ListButtons, move, usePreview, useThingName } from './StoryDialogs';
+import { ActionFields, ListButtons, move, useCloseWhenGone, usePreview, useThingName } from './StoryDialogs';
 import { CommitNumber, CommitText, PickButton, PicturePick, PlainSelect, SoundPick } from './storyControls';
 export { DialoguePick } from './storyControls';
 
@@ -58,6 +58,7 @@ export function SpeakerDialog({ id }: { id: string }) {
     speechSynthesis.addEventListener('voiceschanged', on);
     return () => speechSynthesis.removeEventListener('voiceschanged', on);
   }, []);
+  useCloseWhenGone(!sp);
   if (!sp) return null;
   const set = (label: string, patch: Partial<Speaker>) =>
     store.editStory(label, (s) => ({ ...s, speakers: s.speakers.map((x) => (x.id === id ? { ...x, ...patch } : x)) }));
@@ -530,6 +531,7 @@ export function DialogueDialog({ id }: { id: string }) {
   const speakers = useEditor((s) => s.project?.story.speakers);
   const preview = usePreview();
   const [dragging, setDragging] = useState<number | null>(null);
+  useCloseWhenGone(!d);
   if (!d) return null;
   const edit = (label: string, fn: (x: Dialogue) => Dialogue) =>
     store.editStory(label, (s) => ({ ...s, dialogues: s.dialogues.map((x) => (x.id === id ? fn(x) : x)) }));

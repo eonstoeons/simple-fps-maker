@@ -12,6 +12,7 @@
 import { SKIES, type SkyId } from '../project/skies';
 import type { Environment } from '../project/types';
 import { compile, hexToRgb, invert, lookDir, multiply, perspective, uniforms, type Mat4 } from './gl';
+import { REACH_SIZE, type ReachTile } from './lightReach';
 import { MeshBuilder, VERTEX_FLOATS } from './mesh';
 
 export type Preset = 'dos' | 'enhanced' | 'hires';
@@ -23,6 +24,52 @@ export const PRESETS: { id: Preset; name: string; lines: number | null }[] = [
 ];
 
 export const TEX_SIZE = 64;
+/** Creators' pictures bigger than TEX_SIZE keep their pixels, up to this size, in a set of bigger layers. */
+export const BIG_TEX_SIZE = 256;
+/** Graphics memory the bigger layers may take (bigger pictures beyond it are shrunk, smoothly, to TEX_SIZE). */
+const BIG_BUDGET = 64 * 1024 * 1024;
+/**
+ * Texture arrays of TEX_SIZE pictures. A graphics card may hold as few as 256 layers in one array;
+ * a map with more pictures than that (many creatures, a boss) spills into the next array. Every
+ * WebGL 2 card gives the world shader at least 16 texture units: up to 14 arrays, the bigger
+ * pictures and the lamps' reach.
+ */
+const BANKS = 14;
+/** Texture units: the world's arrays are on 0 … BANKS - 1, the bigger pictures next, then the lamps' reach. */
+const BIG_UNIT = BANKS;
+const REACH_UNIT = BANKS + 1;
+/** Slots of REACH_SIZE × REACH_SIZE cells in the lamps' reach texture. */
+const REACH_SLOTS = [16, 8] as const;
+
+/**
+ * Pretend the graphics card is smaller (tests: sfm.play.limitGpu): at most this many layers in one
+ * texture array, from the next game started. null: as the card says.
+ */
+export const gpuLimits: { layers: number | null } = { layers: null };
+
+/** One texture array: the pictures with the world's layer numbers start … start + count - 1. */
+interface Bank {
+  tex: WebGLTexture;
+  size: number;
+  start: number;
+  count: number;
+}
+
+// The world's pictures in one texture array (as almost always): one plain lookup.
+const PICK_ONE = `vec4 pick(vec2 uv, float layer) { return texture(uTex, vec3(uv, layer)); }`;
+// `n` arrays (a very full map on a small graphics card) and the creator's big pictures after them: the layer
+// number says which. Gradients are taken once, outside the choice, so every array is sampled alike.
+const pickMany = (n: number) => `
+${Array.from({ length: n - 1 }, (_, i) => `uniform sampler2DArray uTex${i + 1};`).join('\n')}
+uniform sampler2DArray uTexBig;
+uniform float uBank[${n}];
+vec4 pick(vec2 uv, float layer) {
+  vec2 gx = dFdx(uv);
+  vec2 gy = dFdy(uv);
+  if (layer < uBank[0]) return textureGrad(uTex, vec3(uv, layer), gx, gy);
+${Array.from({ length: n - 1 }, (_, i) => `  if (layer < uBank[${i + 1}]) return textureGrad(uTex${i + 1}, vec3(uv, layer - uBank[${i}]), gx, gy);`).join('\n')}
+  return textureGrad(uTexBig, vec3(uv, layer - uBank[${n - 1}]), gx, gy);
+}`;
 
 const WORLD_VS = `#version 300 es
 layout(location=0) in vec3 aPos;
@@ -119,16 +166,32 @@ uniform vec3 uTorchCone;
 uniform int uLightCount;
 uniform vec4 uLightPos[MAX_LIGHTS];
 uniform vec3 uLightColor[MAX_LIGHTS];
+// Where each lamp's light can get to through open space (see lightReach.ts): x, y the first map
+// cell of its window, z, w that window's corner in uReach (z < 0: no window, it reaches everywhere).
+// uReach holds, for each cell of a window, the lowest and highest height the light reaches there.
+#define REACH_SIZE ${REACH_SIZE}.0
+uniform vec4 uLightReach[MAX_LIGHTS];
+uniform highp sampler2D uReach;
 uniform float uWater;
 uniform float uTime;
 out vec4 outColor;
 ${SHADE}
-vec3 glows(vec3 world) {
+/*PICK*/
+float reaches(int i, vec3 p) {
+  vec4 r = uLightReach[i];
+  if (r.z < 0.0) return 1.0;
+  vec2 c = floor(p.xz) - r.xy;
+  if (c.x < 0.0 || c.y < 0.0 || c.x >= REACH_SIZE || c.y >= REACH_SIZE) return 0.0;
+  vec2 band = texelFetch(uReach, ivec2(c + r.zw), 0).rg;
+  return p.y >= band.x && p.y <= band.y ? 1.0 : 0.0;
+}
+// probe: the point looked at, nudged towards the viewer, so it is in the open cell the surface faces.
+vec3 glows(vec3 world, vec3 probe) {
   vec3 sum = vec3(0.0);
   for (int i = 0; i < MAX_LIGHTS; i++) {
     if (i >= uLightCount) break;
     float k = clamp(1.0 - length(world - uLightPos[i].xyz) / uLightPos[i].w, 0.0, 1.0);
-    sum += uLightColor[i] * k * k;
+    if (k > 0.0) sum += uLightColor[i] * k * k * reaches(i, probe);
   }
   return sum;
 }
@@ -143,9 +206,13 @@ vec3 torch(vec3 world) {
   return uTorchColor * (cone + spill) * reach * reach;
 }
 void main() {
-  vec4 t = texture(uTex, vec3(vUV, vLayer));
+  // The surface's facing side (towards the viewer), from how the position changes across the screen.
+  vec3 across = cross(dFdx(vWorld), dFdy(vWorld));
+  float al = length(across);
+  vec3 probe = al > 1e-12 ? vWorld + across * (sign(dot(across, uEye - vWorld)) * 0.02 / al) : vWorld;
+  vec4 t = pick(vUV, vLayer);
   // Water: two layers of ripples drifting across each other, and see-through.
-  if (uWater > 0.5) t = mix(t, texture(uTex, vec3(vUV * 0.8 + vec2(-uTime * 0.03, uTime * 0.05), vLayer)), 0.5);
+  if (uWater > 0.5) t = mix(t, pick(vUV * 0.8 + vec2(-uTime * 0.03, uTime * 0.05), vLayer), 0.5);
   else if (t.a < 0.5) discard;
   float d = distance(vWorld, uEye);
   float lit = vLight * clamp(1.18 - d * 0.045, 0.35, 1.0);
@@ -154,7 +221,7 @@ void main() {
   // Muzzle flash: a quick warm light around the player.
   light += uFlash * clamp(1.0 - d * 0.16, 0.0, 1.0);
   if (uTorchColor.r + uTorchColor.g + uTorchColor.b > 0.0) light += torch(vWorld);
-  if (uLightCount > 0) light += glows(vWorld);
+  if (uLightCount > 0) light += glows(vWorld, probe);
   vec3 c = t.rgb * light * uTint * mix(vec3(1.0), vec3(1.12, 1.0, 0.8), clamp(uFlash, 0.0, 1.0));
   outColor = vec4(finish(c, vWorld), uWater > 0.5 ? t.a : 1.0);
 }`;
@@ -179,6 +246,33 @@ out vec4 outColor;
 ${SHADE}
 void main() {
   outColor = vec4(finish(uColor, vWorld), vAlpha);
+}`;
+
+// Specks (weather, fireflies, dust motes): square points sized by distance, corners cut off when large.
+const POINT_VS = `#version 300 es
+layout(location=0) in vec4 aPos;
+layout(location=1) in vec4 aColor;
+uniform mat4 uViewProj;
+uniform float uPixels;
+out vec3 vColor;
+out vec3 vWorld;
+void main() {
+  vColor = aColor.rgb;
+  vWorld = aPos.xyz;
+  gl_Position = uViewProj * vec4(aPos.xyz, 1.0);
+  gl_PointSize = clamp(aPos.w * uPixels / max(gl_Position.w, 0.05), 1.0, 6.0);
+}`;
+
+const POINT_FS = `#version 300 es
+precision highp float;
+in vec3 vColor;
+in vec3 vWorld;
+out vec4 outColor;
+${SHADE}
+void main() {
+  vec2 q = abs(gl_PointCoord - 0.5);
+  if (q.x + q.y > 0.8) discard;
+  outColor = vec4(finish(vColor, vWorld), 1.0);
 }`;
 
 const SKY_VS = `#version 300 es
@@ -291,12 +385,31 @@ uniform vec2 uScale;
 // Underwater: the picture wobbles.
 uniform float uWobble;
 uniform float uTime;
+// Screen effects: fear (a dark red edge), heat haze (a shimmer about the horizon), grain.
+uniform float uVignette;
+uniform float uHeat;
+uniform float uGrain;
 in vec2 vUV;
 out vec4 outColor;
 void main() {
   vec2 uv = vUV;
   if (uWobble > 0.0) uv = clamp(uv + vec2(sin(uv.y * 23.0 + uTime * 3.1), cos(uv.x * 19.0 + uTime * 2.6)) * 0.0045 * uWobble, 0.002, 0.998);
-  outColor = texture(uImage, uv * uScale);
+  if (uHeat > 0.0) {
+    float band = 1.0 - smoothstep(0.04, 0.3, abs(vUV.y - 0.42));
+    uv.x += sin(vUV.y * 140.0 + uTime * 6.0) * 0.0018 * uHeat * band;
+    uv.y += sin(vUV.x * 70.0 + uTime * 4.3) * 0.001 * uHeat * band;
+    uv = clamp(uv, 0.002, 0.998);
+  }
+  vec4 c = texture(uImage, uv * uScale);
+  if (uVignette > 0.0) {
+    float e = smoothstep(0.25, 0.75, length((vUV - 0.5) * vec2(1.0, 0.85)));
+    c.rgb = mix(c.rgb, c.rgb * vec3(0.32, 0.06, 0.06), e * uVignette);
+  }
+  if (uGrain > 0.0) {
+    float n = fract(sin(dot(floor(gl_FragCoord.xy / 3.0) + floor(uTime * 12.0) * 7.0, vec2(12.9898, 78.233))) * 43758.5453);
+    c.rgb = mix(c.rgb, vec3(n * 0.5), uGrain * 0.16);
+  }
+  outColor = c;
 }`;
 
 const WORLD_UNIFORMS = [
@@ -319,6 +432,40 @@ const WORLD_UNIFORMS = [
   'uTorchDir',
   'uTorchCone',
   'uWater',
+  'uLightReach',
+  'uReach',
+  'uBank',
+  'uTexBig',
+  // The arrays after the first, one per bank (BANKS - 1 of them).
+  'uTex1',
+  'uTex2',
+  'uTex3',
+  'uTex4',
+  'uTex5',
+  'uTex6',
+  'uTex7',
+  'uTex8',
+  'uTex9',
+  'uTex10',
+  'uTex11',
+  'uTex12',
+  'uTex13',
+] as const;
+const BANK_SAMPLERS = [
+  'uTex',
+  'uTex1',
+  'uTex2',
+  'uTex3',
+  'uTex4',
+  'uTex5',
+  'uTex6',
+  'uTex7',
+  'uTex8',
+  'uTex9',
+  'uTex10',
+  'uTex11',
+  'uTex12',
+  'uTex13',
 ] as const;
 const SKY_UNIFORMS = [
   'uInvViewProj',
@@ -335,6 +482,8 @@ const SKY_UNIFORMS = [
   'uDither',
 ] as const;
 const LINE_UNIFORMS = ['uViewProj', 'uColor', 'uEye', 'uFogColor', 'uFogDensity', 'uAmbient', 'uTint', 'uDither', 'uFlash'] as const;
+const POINT_UNIFORMS = ['uViewProj', 'uPixels', 'uEye', 'uFogColor', 'uFogDensity', 'uAmbient', 'uTint', 'uDither', 'uFlash'] as const;
+const BLIT_UNIFORMS = ['uImage', 'uScale', 'uWobble', 'uTime', 'uVignette', 'uHeat', 'uGrain'] as const;
 const OVERLAY_UNIFORMS = ['uRect', 'uImage', 'uLight', 'uTint', 'uDither'] as const;
 
 type Vec3 = [number, number, number];
@@ -410,14 +559,29 @@ export interface FrameInput {
   flash?: number;
   /** The player's flashlight while it is on: colour × brightness, beam half-angle and edge (radians), reach (map units). */
   torch?: { color: Vec3; angle: number; soft: number; range: number };
-  /** Lamps and glowing things near the camera (at most 16 are used): world position [x, height, y], reach, colour × strength. */
-  lights?: { pos: Vec3; radius: number; color: Vec3 }[];
+  /**
+   * Lamps and glowing things near the camera (at most 16 are used): world position [x, height, y], reach, colour × strength,
+   * and where through open space their light gets to (lightReach.ts; absent: everywhere in reach, through walls too).
+   */
+  lights?: { pos: Vec3; radius: number; color: Vec3; reach?: ReachTile | null }[];
   /** Aiming: how many times closer the view is (1 or absent: normal). */
   zoom?: number;
   /** The weapon in the player's hands. Its picture's bottom centre sits on the screen's bottom centre. */
   overlay?: { items: OverlayItem[]; light: number; base: { w: number; h: number } };
   /** The camera is underwater: the water's colour (0 … 1) and how thick it is to see through. */
   underwater?: { color: Vec3; thick: number } | null;
+  /** Specks (weather, fireflies, dust motes): x, height, y, size (world units) and r, g, b, unused per point. */
+  points?: { pos: Float32Array; color: Float32Array; count: number }[];
+  /** Streaks, each list in one colour (hail, blowing sand, tracers, a lightning bolt): line segments as the rain's. */
+  streaks?: { data: Float32Array; count: number; color: Vec3; glow?: boolean }[];
+  /** The weather greys the sky as rain does (snow, storms, ash). */
+  overcast?: boolean;
+  /** Lightning lighting the sky and everything under it, 0 … 1. */
+  skyFlash?: number;
+  /** Thick weather (a sandstorm, a blizzard) colours the sky: towards this colour by this much (0 … 1). */
+  skyTint?: { color: Vec3; amount: number };
+  /** Screen effects, 0 … 1 each: fear's dark edge, the picture wavering, heat haze, grain. */
+  screen?: { vignette: number; wobble: number; heat: number; grain: number };
 }
 
 interface DrawBuffers {
@@ -427,26 +591,136 @@ interface DrawBuffers {
   count: number;
 }
 
+type WorldUniforms = Record<(typeof WORLD_UNIFORMS)[number], WebGLUniformLocation | null>;
+
+/** A picture for the world's texture arrays (see textures.ts GameImage). */
+export interface LayerImage {
+  id: string;
+  source: TexImageSource;
+  rect?: [number, number, number, number];
+}
+
+/** What goes in one TEX_SIZE layer: one picture, or a big prop view's n × n tiles drawn together (shrunk). */
+export interface PackedLayer {
+  id: string;
+  img?: LayerImage;
+  tiles?: { img: LayerImage; x: number; y: number }[];
+  n?: number;
+}
+
+/**
+ * Which pictures get layers first when a graphics card cannot hold them all: 0 what the player
+ * fights (creatures, other players), 1 the world (built-in textures and sprites, water, the
+ * creator's pictures), 2 signs, 3 props and decorations.
+ */
+export function layerRank(id: string): number {
+  if (id.startsWith('enemy/') || id.startsWith('fighter/')) return 0;
+  if (id.startsWith('prop/') || id.startsWith('deco_') || id.startsWith('emit_')) return 3;
+  if (id.startsWith('sign/')) return 2;
+  return 1;
+}
+
+/** One tile of a big library prop's view: "prop/<id>/v<view>#<x>,<y>". */
+const PROP_TILE = /^(prop\/.+)#(\d+),(\d+)$/;
+
+/**
+ * The world's TEX_SIZE pictures in order for `room` layers, what matters most first (layerRank).
+ * If they do not all fit, big props are shrunk first, biggest first: a view's tiles drawn as one
+ * picture, under the view's own id (the game then draws it whole). Only if that is not enough are
+ * the least important left out (a checkerboard), creatures last of all.
+ */
+export function packLayers(images: readonly LayerImage[], room: number): { layers: PackedLayer[]; merged: number; dropped: number } {
+  const order = images.map((img, i) => ({ img, i, r: layerRank(img.id) })).sort((a, b) => a.r - b.r || a.i - b.i);
+  let layers: PackedLayer[] = order.map((o) => ({ id: o.img.id, img: o.img }));
+  let merged = 0;
+  if (layers.length > room) {
+    const groups = new Map<string, { img: LayerImage; x: number; y: number }[]>();
+    for (const l of layers) {
+      const m = PROP_TILE.exec(l.id);
+      if (!m) continue;
+      const g = groups.get(m[1]) ?? [];
+      g.push({ img: l.img!, x: Number(m[2]), y: Number(m[3]) });
+      groups.set(m[1], g);
+    }
+    const shrunk = new Map<string, PackedLayer>();
+    let count = layers.length;
+    for (const [id, tiles] of [...groups].sort((a, b) => b[1].length - a[1].length)) {
+      if (count <= room) break;
+      if (tiles.length < 2) continue;
+      shrunk.set(id, { id, tiles, n: Math.max(...tiles.map((t) => Math.max(t.x, t.y))) + 1 });
+      count -= tiles.length - 1;
+      merged++;
+    }
+    if (shrunk.size)
+      layers = layers.flatMap((l) => {
+        const m = PROP_TILE.exec(l.id);
+        const s = m ? shrunk.get(m[1]) : undefined;
+        // The shrunk picture takes its first tile's place; the other tiles go.
+        return !s ? [l] : s.tiles![0].img === l.img ? [s] : [];
+      });
+  }
+  return { layers: layers.slice(0, Math.max(0, room)), merged, dropped: Math.max(0, layers.length - room) };
+}
+
+/** A picture's longer side, in pixels. */
+const sideOf = (img: LayerImage): number =>
+  img.rect ? Math.max(img.rect[2], img.rect[3]) : Math.max((img.source as { width: number }).width || 0, (img.source as { height: number }).height || 0);
+
+/** The creator's pictures bigger than TEX_SIZE that keep their pixels: as many as the memory set aside holds, at one size for all. */
+function bigPlan(all: readonly LayerImage[], limit: number): { big: Set<LayerImage>; bigSize: number; wanted: number } {
+  const wanted = all.filter((img) => sideOf(img) > TEX_SIZE);
+  const bigSize = wanted.length ? Math.min(BIG_TEX_SIZE, 2 ** Math.ceil(Math.log2(Math.max(...wanted.map(sideOf))))) : 0;
+  const fit = bigSize ? Math.min(limit, Math.floor(BIG_BUDGET / ((bigSize * bigSize * 4 * 4) / 3))) : 0;
+  return { big: new Set(wanted.slice(0, fit)), bigSize, wanted: wanted.length };
+}
+
 export class Renderer {
   readonly gl: WebGL2RenderingContext;
-  private world: WebGLProgram;
-  private worldU: Record<(typeof WORLD_UNIFORMS)[number], WebGLUniformLocation | null>;
-  private lines: WebGLProgram;
-  private linesU: Record<(typeof LINE_UNIFORMS)[number], WebGLUniformLocation | null>;
-  private sky: WebGLProgram;
-  private skyU: Record<(typeof SKY_UNIFORMS)[number], WebGLUniformLocation | null>;
-  private blit: WebGLProgram;
-  private blitU: Record<'uImage' | 'uScale' | 'uWobble' | 'uTime', WebGLUniformLocation | null>;
-  private overlayProg: WebGLProgram;
-  private overlayU: Record<(typeof OVERLAY_UNIFORMS)[number], WebGLUniformLocation | null>;
+  // Everything below that belongs to the graphics card is made by build(), and made again
+  // after the card is reset (webglcontextrestored) from the sources kept further down.
+  private world!: WebGLProgram;
+  private worldU!: WorldUniforms;
+  /** The world shader for one texture array (nearly always), and the one for several, made when first needed. */
+  private worldOne!: { prog: WebGLProgram; u: WorldUniforms };
+  /** The world shader for several arrays, by how many (compiled when first needed). */
+  private worldMany = new Map<number, { prog: WebGLProgram; u: WorldUniforms }>();
+  private lines!: WebGLProgram;
+  private linesU!: Record<(typeof LINE_UNIFORMS)[number], WebGLUniformLocation | null>;
+  private sky!: WebGLProgram;
+  private skyU!: Record<(typeof SKY_UNIFORMS)[number], WebGLUniformLocation | null>;
+  private blit!: WebGLProgram;
+  private blitU!: Record<(typeof BLIT_UNIFORMS)[number], WebGLUniformLocation | null>;
+  private pointProg!: WebGLProgram;
+  private pointU!: Record<(typeof POINT_UNIFORMS)[number], WebGLUniformLocation | null>;
+  private pointBuf!: { vao: WebGLVertexArrayObject; pos: WebGLBuffer; color: WebGLBuffer };
+  private overlayProg!: WebGLProgram;
+  private overlayU!: Record<(typeof OVERLAY_UNIFORMS)[number], WebGLUniformLocation | null>;
   private overlayTex = new Map<string, WebGLTexture>();
-  private emptyVao: WebGLVertexArrayObject;
-  private texArray: WebGLTexture | null = null;
+  private emptyVao!: WebGLVertexArrayObject;
+  /** The world's texture arrays: TEX_SIZE ones first, then (if any) the creators' bigger pictures. */
+  private banks: Bank[] = [];
+  private bigBank: Bank | null = null;
+  /** Where each array's layer numbers end (unused arrays: where the bigger pictures start). */
+  private bankEnds = new Float32Array(BANKS);
   private layers = new Map<string, number>();
   private staticMesh: DrawBuffers | null = null;
   private waterMesh: DrawBuffers | null = null;
-  private dyn: DrawBuffers;
-  private rainBuf: { vao: WebGLVertexArrayObject; vbo: WebGLBuffer };
+  private dyn!: DrawBuffers;
+  private rainBuf!: { vao: WebGLVertexArrayObject; vbo: WebGLBuffer };
+  /** Where the lamps' light can get to (see lightReach.ts): windows of cells in slots, and which slot each is in (most recently used last). */
+  private reachTex: WebGLTexture | null = null;
+  private reachSlots = new Map<ReachTile, number>();
+  private readonly reachUniform = new Float32Array(16 * 4);
+  // What the game gave to draw, kept to make it all again after a reset.
+  private texSources: LayerImage[] = [];
+  private overlaySources: { id: string; source: TexImageSource }[] = [];
+  private staticSource: MeshBuilder | null = null;
+  private waterSource: MeshBuilder | null = null;
+  /** The graphics card was reset and the browser has not given the picture back yet: nothing is drawn. */
+  lost = false;
+  private disposed = false;
+  /** How the world's pictures were placed (sfm.play.gpu): layers in each array, bigger pictures and their size, props shrunk to fit, any left out. */
+  readonly textureStats = { limit: 0, arrays: [] as number[], big: 0, bigSize: 0, shrunk: 0, merged: 0, dropped: 0 };
   private fbo: WebGLFramebuffer | null = null;
   private fboColor: WebGLTexture | null = null;
   private fboDepth: WebGLRenderbuffer | null = null;
@@ -461,14 +735,89 @@ export class Renderer {
     const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
     if (!gl) throw new Error('This browser cannot show the game: WebGL 2 is not available.');
     this.gl = gl;
-    this.world = compile(gl, WORLD_VS, WORLD_FS);
-    this.worldU = uniforms(gl, this.world, WORLD_UNIFORMS);
+    this.build();
+    canvas.addEventListener('webglcontextlost', this.onLost);
+    canvas.addEventListener('webglcontextrestored', this.onRestored);
+  }
+
+  /** The graphics card was reset (a driver update, a crash, too many tabs): stop drawing, and ask for the picture back. */
+  private onLost = (e: Event): void => {
+    if (this.disposed) return;
+    // Without this the browser never gives the context back.
+    e.preventDefault();
+    this.lost = true;
+  };
+
+  /** The browser gave the context back: make every shader, texture and buffer again from what was kept. */
+  private onRestored = (): void => {
+    if (this.disposed) return;
+    try {
+      this.build();
+      // The context is back: the uploads below do nothing while `lost` (see `gone`).
+      this.lost = false;
+      this.uploadTextures();
+      this.uploadOverlays();
+      if (this.staticSource) this.setStaticMesh(this.staticSource);
+      if (this.waterSource) this.setWaterMesh(this.waterSource);
+    } catch (err) {
+      // Better a waiting game than a half-drawn one.
+      this.lost = true;
+      console.error('Simple FPS Maker: the game picture could not be made again after the graphics card was reset.', err);
+    }
+  };
+
+  /** Nothing can be drawn now (the graphics card was reset, or the game was closed). */
+  private get gone(): boolean {
+    return this.lost || this.disposed || this.gl.isContextLost();
+  }
+
+  /** The world shader for one texture array (0), or for `arrays` of them and the bigger pictures (see pickMany). */
+  private compileWorld(arrays: number): { prog: WebGLProgram; u: WorldUniforms } {
+    const gl = this.gl;
+    const prog = compile(gl, WORLD_VS, WORLD_FS.replace('/*PICK*/', arrays ? pickMany(arrays) : PICK_ONE));
+    const u = uniforms(gl, prog, WORLD_UNIFORMS);
+    gl.useProgram(prog);
+    BANK_SAMPLERS.forEach((name, i) => gl.uniform1i(u[name], i));
+    gl.uniform1i(u.uTexBig, BIG_UNIT);
+    gl.uniform1i(u.uReach, REACH_UNIT);
+    return { prog, u };
+  }
+
+  /**
+   * Make the shaders and buffers: at the start, and again after the graphics card was reset (the
+   * old ones are gone with the old context). Textures and meshes are uploaded by their own calls.
+   */
+  private build(): void {
+    const gl = this.gl;
+    this.worldOne = this.compileWorld(0);
+    this.worldMany.clear();
+    this.world = this.worldOne.prog;
+    this.worldU = this.worldOne.u;
+    this.banks = [];
+    this.bigBank = null;
+    this.overlayTex.clear();
+    this.staticMesh = null;
+    this.waterMesh = null;
+    this.fbo = null;
+    this.fboColor = null;
+    this.fboDepth = null;
+    this.fboAlloc = { w: 0, h: 0 };
+    this.reachTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.reachTex);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG32F, REACH_SLOTS[0] * REACH_SIZE, REACH_SLOTS[1] * REACH_SIZE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    this.reachSlots.clear();
     this.lines = compile(gl, LINE_VS, LINE_FS);
     this.linesU = uniforms(gl, this.lines, LINE_UNIFORMS);
     this.sky = compile(gl, SKY_VS, SKY_FS);
     this.skyU = uniforms(gl, this.sky, SKY_UNIFORMS);
     this.blit = compile(gl, BLIT_VS, BLIT_FS);
-    this.blitU = uniforms(gl, this.blit, ['uImage', 'uScale', 'uWobble', 'uTime'] as const);
+    this.blitU = uniforms(gl, this.blit, BLIT_UNIFORMS);
+    this.pointProg = compile(gl, POINT_VS, POINT_FS);
+    this.pointU = uniforms(gl, this.pointProg, POINT_UNIFORMS);
     this.overlayProg = compile(gl, OVERLAY_VS, OVERLAY_FS);
     this.overlayU = uniforms(gl, this.overlayProg, OVERLAY_UNIFORMS);
     this.emptyVao = gl.createVertexArray()!;
@@ -481,6 +830,18 @@ export class Renderer {
     gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 16, 0);
     gl.bindVertexArray(null);
     this.rainBuf = { vao, vbo };
+    const pvao = gl.createVertexArray()!;
+    const ppos = gl.createBuffer()!;
+    const pcol = gl.createBuffer()!;
+    gl.bindVertexArray(pvao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, ppos);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 16, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, pcol);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 16, 0);
+    gl.bindVertexArray(null);
+    this.pointBuf = { vao: pvao, pos: ppos, color: pcol };
   }
 
   private makeBuffers(usage: number): DrawBuffers {
@@ -520,48 +881,148 @@ export class Renderer {
     buf.count = mesh.indexCount;
   }
 
-  /** Upload all textures as one texture array. Layer 0 is the "missing" checkerboard. */
-  setTextures(all: { id: string; source: TexImageSource; rect?: [number, number, number, number] }[]): void {
+  /**
+   * Upload the world's pictures (textures and sprites), most important first. Layer 0 is the
+   * "missing" checkerboard. They go in texture arrays of TEX_SIZE pictures, as many as the
+   * graphics card holds in one and then into the next (up to BANKS of them); the creator's
+   * pictures bigger than that go, at their own detail, into an array of bigger layers.
+   */
+  setTextures(all: LayerImage[]): void {
+    this.texSources = all;
+    this.uploadTextures();
+  }
+
+  /** Layers in one texture array: every graphics card holds at least 256, most 2048 (or fewer, as a test pretends). */
+  private layerLimit(): number {
+    const real = Math.max(256, (this.gl.getParameter(this.gl.MAX_ARRAY_TEXTURE_LAYERS) as number | null) ?? 256);
+    return Math.max(2, Math.min(real, gpuLimits.layers ?? real));
+  }
+
+  /** How many TEX_SIZE pictures the world's arrays hold in all on this graphics card (the checkerboard aside). */
+  layerRoom(): number {
+    return BANKS * this.layerLimit() - 1;
+  }
+
+  /**
+   * The layers left for creature frames after the map's `others` pictures, counting big props as
+   * shrunk to one layer a view (as packLayers does when it must): creatures keep their detail first.
+   */
+  roomFor(others: readonly LayerImage[]): number {
+    const { big } = bigPlan(others, this.layerLimit());
+    const views = new Set<string>();
+    let need = 0;
+    for (const img of others) {
+      if (big.has(img)) continue;
+      const m = PROP_TILE.exec(img.id);
+      if (!m) need++;
+      else if (!views.has(m[1])) {
+        views.add(m[1]);
+        need++;
+      }
+    }
+    return this.layerRoom() - need;
+  }
+
+  private uploadTextures(): void {
     const gl = this.gl;
-    if (this.texArray) gl.deleteTexture(this.texArray);
-    const tex = gl.createTexture()!;
-    gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
-    // Every graphics card holds at least 256 pictures in one array; most hold thousands.
-    const max = Math.max(256, gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS) as number);
-    const images = all.slice(0, max - 1);
-    const count = images.length + 1;
-    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 7, gl.RGBA8, TEX_SIZE, TEX_SIZE, count);
-    const scratch = document.createElement('canvas');
-    scratch.width = TEX_SIZE;
-    scratch.height = TEX_SIZE;
-    const g = scratch.getContext('2d', { willReadFrequently: true })!;
-    // Small pixel-art pictures are enlarged with hard edges, not blurred.
-    g.imageSmoothingEnabled = false;
-    const put = (layer: number, draw: () => void) => {
-      g.clearRect(0, 0, TEX_SIZE, TEX_SIZE);
-      draw();
-      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, layer, TEX_SIZE, TEX_SIZE, 1, gl.RGBA, gl.UNSIGNED_BYTE, scratch);
-    };
-    put(0, () => {
-      for (let y = 0; y < 8; y++)
-        for (let x = 0; x < 8; x++) {
-          g.fillStyle = (x + y) % 2 ? '#c0208a' : '#111111';
-          g.fillRect(x * 8, y * 8, 8, 8);
-        }
-    });
+    for (const b of this.banks) gl.deleteTexture(b.tex);
+    if (this.bigBank) gl.deleteTexture(this.bigBank.tex);
+    this.banks = [];
+    this.bigBank = null;
     this.layers.clear();
-    images.forEach((img, i) => {
-      put(i + 1, () =>
-        img.rect
-          ? g.drawImage(img.source as CanvasImageSource, img.rect[0], img.rect[1], img.rect[2], img.rect[3], 0, 0, TEX_SIZE, TEX_SIZE)
-          : g.drawImage(img.source as CanvasImageSource, 0, 0, TEX_SIZE, TEX_SIZE),
-      );
-      this.layers.set(img.id, i + 1);
+    if (this.gone) return;
+    const all = this.texSources;
+    const limit = this.layerLimit();
+    // The bigger pictures: as many as the memory set aside for them holds, at one size for all.
+    const { big, bigSize, wanted: bigWanted } = bigPlan(all, limit);
+    const small = all.filter((img) => !big.has(img));
+    const room = BANKS * limit - 1;
+    const { layers: kept, merged, dropped } = packLayers(small, room);
+    if (dropped > 0)
+      console.warn(`Simple FPS Maker: this graphics card holds ${room} pictures for the world; ${dropped} of this map's pictures show as a checkerboard.`);
+    const total = kept.length + 1;
+    const scratch = document.createElement('canvas');
+    const g = scratch.getContext('2d', { willReadFrequently: true })!;
+    const fill = (tex: WebGLTexture, size: number, count: number, draw: (layer: number) => void) => {
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
+      gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.log2(size) + 1, gl.RGBA8, size, size, count);
+      scratch.width = size;
+      scratch.height = size;
+      for (let layer = 0; layer < count; layer++) {
+        g.clearRect(0, 0, size, size);
+        draw(layer);
+        gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, layer, size, size, 1, gl.RGBA, gl.UNSIGNED_BYTE, scratch);
+      }
+      gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    };
+    const draw = (img: LayerImage, size: number) => {
+      // Small pixel-art pictures are enlarged with hard edges; bigger ones shrunk smoothly, so no row or column is lost.
+      g.imageSmoothingEnabled = sideOf(img) > size;
+      g.imageSmoothingQuality = 'high';
+      if (img.rect) g.drawImage(img.source as CanvasImageSource, img.rect[0], img.rect[1], img.rect[2], img.rect[3], 0, 0, size, size);
+      else g.drawImage(img.source as CanvasImageSource, 0, 0, size, size);
+    };
+    // A shrunk prop view: its tiles put together at full size, then made smaller in one go.
+    let whole: HTMLCanvasElement | null = null;
+    const drawTiles = (p: PackedLayer, size: number) => {
+      const n = p.n!;
+      whole ??= document.createElement('canvas');
+      whole.width = n * TEX_SIZE;
+      whole.height = n * TEX_SIZE;
+      const wg = whole.getContext('2d')!;
+      wg.imageSmoothingEnabled = false;
+      for (const t of p.tiles!) {
+        const r = t.img.rect;
+        if (r) wg.drawImage(t.img.source as CanvasImageSource, r[0], r[1], r[2], r[3], t.x * TEX_SIZE, t.y * TEX_SIZE, TEX_SIZE, TEX_SIZE);
+        else wg.drawImage(t.img.source as CanvasImageSource, t.x * TEX_SIZE, t.y * TEX_SIZE, TEX_SIZE, TEX_SIZE);
+      }
+      g.imageSmoothingEnabled = true;
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(whole, 0, 0, size, size);
+    };
+    for (let start = 0; start < total; start += limit) {
+      const count = Math.min(limit, total - start);
+      const bank: Bank = { tex: gl.createTexture()!, size: TEX_SIZE, start, count };
+      fill(bank.tex, TEX_SIZE, count, (layer) => {
+        const n = start + layer;
+        if (n > 0) {
+          const p = kept[n - 1];
+          return p.img ? draw(p.img, TEX_SIZE) : drawTiles(p, TEX_SIZE);
+        }
+        g.imageSmoothingEnabled = false;
+        for (let y = 0; y < 8; y++)
+          for (let x = 0; x < 8; x++) {
+            g.fillStyle = (x + y) % 2 ? '#c0208a' : '#111111';
+            g.fillRect(x * 8, y * 8, 8, 8);
+          }
+      });
+      this.banks.push(bank);
+    }
+    kept.forEach((p, i) => this.layers.set(p.id, i + 1));
+    for (let i = 0; i < BANKS; i++) this.bankEnds[i] = this.banks[i] ? this.banks[i].start + this.banks[i].count : total;
+    if (big.size) {
+      const list = [...big];
+      this.bigBank = { tex: gl.createTexture()!, size: bigSize, start: total, count: list.length };
+      fill(this.bigBank.tex, bigSize, list.length, (layer) => draw(list[layer], bigSize));
+      list.forEach((img, i) => this.layers.set(img.id, total + i));
+    }
+    // One array: the plain shader. More: the one that picks the array by the layer number.
+    const arrays = this.banks.length > 1 || this.bigBank ? this.banks.length : 0;
+    if (arrays && !this.worldMany.has(arrays)) this.worldMany.set(arrays, this.compileWorld(arrays));
+    const w = arrays ? this.worldMany.get(arrays)! : this.worldOne;
+    this.world = w.prog;
+    this.worldU = w.u;
+    Object.assign(this.textureStats, {
+      limit,
+      arrays: this.banks.map((b) => b.count),
+      big: big.size,
+      bigSize,
+      shrunk: bigWanted - big.size,
+      merged,
+      dropped,
     });
-    gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
-    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.REPEAT);
-    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.REPEAT);
-    this.texArray = tex;
     this.applySampling();
   }
 
@@ -581,10 +1042,16 @@ export class Renderer {
 
   /** Upload the screen pictures (weapon frames), each as its own texture. */
   setOverlayImages(images: { id: string; source: TexImageSource }[]): void {
+    this.overlaySources = images;
+    this.uploadOverlays();
+  }
+
+  private uploadOverlays(): void {
     const gl = this.gl;
     for (const t of this.overlayTex.values()) gl.deleteTexture(t);
     this.overlayTex.clear();
-    for (const img of images) {
+    if (this.gone) return;
+    for (const img of this.overlaySources) {
       const tex = gl.createTexture()!;
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img.source);
@@ -598,13 +1065,17 @@ export class Renderer {
   }
 
   setStaticMesh(mesh: MeshBuilder): void {
+    this.staticSource = mesh;
+    this.quads = mesh.indexCount / 6;
+    if (this.gone) return;
     if (!this.staticMesh) this.staticMesh = this.makeBuffers(this.gl.STATIC_DRAW);
     this.upload(this.staticMesh, mesh, this.gl.STATIC_DRAW);
-    this.quads = mesh.indexCount / 6;
   }
 
   /** The water's surfaces (see water.ts), drawn see-through after the solid world. */
   setWaterMesh(mesh: MeshBuilder): void {
+    this.waterSource = mesh;
+    if (this.gone) return;
     if (!this.waterMesh) this.waterMesh = this.makeBuffers(this.gl.STATIC_DRAW);
     this.upload(this.waterMesh, mesh, this.gl.STATIC_DRAW);
   }
@@ -616,29 +1087,56 @@ export class Renderer {
 
   private applySampling(): void {
     const gl = this.gl;
-    if (!this.texArray) return;
-    gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.texArray);
-    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, this.preset === 'dos' ? gl.NEAREST : gl.NEAREST_MIPMAP_LINEAR);
+    if (this.gone) return;
+    for (const b of this.bigBank ? [...this.banks, this.bigBank] : this.banks) {
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, b.tex);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, this.preset === 'dos' ? gl.NEAREST : gl.NEAREST_MIPMAP_LINEAR);
+    }
   }
 
-  /** Size of the off-screen picture for the current preset and canvas size. */
+  /** The biggest picture the graphics card can draw into (texture, depth buffer and viewport alike). */
+  private maxPicture = 0;
+
+  /** Size of the off-screen picture for the current preset and screen size. */
   pictureSize(): { w: number; h: number } {
-    const cw = Math.max(1, this.canvas.width);
-    const ch = Math.max(1, this.canvas.height);
+    const gl = this.gl;
+    // The drawing buffer: the canvas, unless it is bigger than the graphics card allows.
+    const cw = Math.max(1, gl.drawingBufferWidth || this.canvas.width);
+    const ch = Math.max(1, gl.drawingBufferHeight || this.canvas.height);
     const lines = PRESETS.find((p) => p.id === this.preset)!.lines;
-    if (!lines || lines >= ch) return { w: cw, h: ch };
-    // Portrait screens keep the same pixel size by using the short side.
     const short = Math.min(cw, ch);
-    const k = lines / short;
-    return { w: Math.max(1, Math.round(cw * k)), h: Math.max(1, Math.round(ch * k)) };
+    // A window narrower than the style's lines (a phone held upright) is drawn at its own size, never bigger.
+    let { w, h } =
+      !lines || lines >= short ? { w: cw, h: ch } : { w: Math.max(1, Math.round((cw * lines) / short)), h: Math.max(1, Math.round((ch * lines) / short)) };
+    if (!this.maxPicture) {
+      const vp = gl.getParameter(gl.MAX_VIEWPORT_DIMS) as Int32Array | null;
+      this.maxPicture = Math.max(
+        1,
+        Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE) as number, gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) as number, vp ? Math.min(vp[0], vp[1]) : Infinity) ||
+          4096,
+      );
+    }
+    const m = this.maxPicture;
+    if (w > m || h > m) {
+      // Wider (or taller) than the graphics card allows: smaller, keeping the shape.
+      const k = m / Math.max(w, h);
+      w = Math.max(1, Math.min(m, Math.floor(w * k)));
+      h = Math.max(1, Math.min(m, Math.floor(h * k)));
+    }
+    return { w, h };
   }
 
   private ensureFbo(w: number, h: number): void {
     const gl = this.gl;
     if (this.fbo && this.fboAlloc.w >= w && this.fboAlloc.h >= h) return;
-    const aw = Math.max(w, this.fboAlloc.w);
-    const ah = Math.max(h, this.fboAlloc.h);
+    let aw = Math.max(w, this.fboAlloc.w);
+    let ah = Math.max(h, this.fboAlloc.h);
+    // A very wide picture after a very tall one: allocate just this one, not the corner of both.
+    if (aw * ah > 2 * w * h + (1 << 20)) {
+      aw = w;
+      ah = h;
+    }
     if (this.fbo) {
       gl.deleteFramebuffer(this.fbo);
       gl.deleteTexture(this.fboColor);
@@ -680,7 +1178,10 @@ export class Renderer {
     gl.uniform3fv(u.uTint, tint);
     gl.uniform1f(u.uDither, this.preset === 'dos' ? 1 : 0);
     gl.uniform1f(u.uFlash, f.flash ?? 0);
-    gl.uniform3fv(u.uSkyLight ?? null, skyLook(env.sky, !!f.rain).light);
+    const skyLight = skyLook(env.sky, !!f.rain || !!f.overcast).light;
+    // Lightning lights everything under the open sky for a moment.
+    if (f.skyFlash) for (let i = 0; i < 3; i++) skyLight[i] *= 1 + f.skyFlash * 0.9;
+    gl.uniform3fv(u.uSkyLight ?? null, skyLight);
     if (u.uTime) gl.uniform1f(u.uTime, f.time);
     if (u.uLightCount) {
       const ls = (f.lights ?? []).slice(0, 16);
@@ -693,6 +1194,19 @@ export class Renderer {
       gl.uniform1i(u.uLightCount, ls.length);
       gl.uniform4fv(u.uLightPos, pos);
       gl.uniform3fv(u.uLightColor, col);
+      if (u.uLightReach) {
+        // Where each lamp's light can get to: its window of cells, put in a slot of the reach texture.
+        const r = this.reachUniform;
+        for (let i = 0; i < 16; i++) {
+          const tile = ls[i]?.reach;
+          const slot = tile ? this.reachSlot(tile) : -1;
+          r[i * 4] = tile ? tile.x0 : 0;
+          r[i * 4 + 1] = tile ? tile.y0 : 0;
+          r[i * 4 + 2] = slot < 0 ? -1 : (slot % REACH_SLOTS[0]) * REACH_SIZE;
+          r[i * 4 + 3] = slot < 0 ? -1 : Math.floor(slot / REACH_SLOTS[0]) * REACH_SIZE;
+        }
+        gl.uniform4fv(u.uLightReach, r);
+      }
     }
     if (u.uTorchColor) {
       const t = f.torch;
@@ -709,8 +1223,34 @@ export class Renderer {
     }
   }
 
+  /** The slot of the reach texture holding a lamp's window (uploaded the first time; the slot used longest ago is reused). */
+  private reachSlot(tile: ReachTile): number {
+    const had = this.reachSlots.get(tile);
+    if (had !== undefined) {
+      this.reachSlots.delete(tile);
+      this.reachSlots.set(tile, had);
+      return had;
+    }
+    let slot = this.reachSlots.size;
+    if (slot >= REACH_SLOTS[0] * REACH_SLOTS[1]) {
+      const [oldest, s] = this.reachSlots.entries().next().value!;
+      this.reachSlots.delete(oldest);
+      slot = s;
+    }
+    this.reachSlots.set(tile, slot);
+    const gl = this.gl;
+    gl.activeTexture(gl.TEXTURE0 + REACH_UNIT);
+    gl.bindTexture(gl.TEXTURE_2D, this.reachTex);
+    const x = (slot % REACH_SLOTS[0]) * REACH_SIZE;
+    const y = Math.floor(slot / REACH_SLOTS[0]) * REACH_SIZE;
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, REACH_SIZE, REACH_SIZE, gl.RG, gl.FLOAT, tile.data);
+    return slot;
+  }
+
   render(f: FrameInput): void {
     const gl = this.gl;
+    // The graphics card was reset: nothing to draw on until the browser gives it back.
+    if (this.gone) return;
     const { w, h } = this.pictureSize();
     this.ensureFbo(w, h);
     this.frame.w = w;
@@ -744,10 +1284,23 @@ export class Renderer {
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
     gl.useProgram(this.world);
+    // The world's pictures: the first array on unit 0; with several, each on its own unit.
+    const first = this.banks[0]?.tex ?? null;
+    if (this.world !== this.worldOne.prog) {
+      for (let i = 1; i < this.banks.length; i++) {
+        gl.activeTexture(gl.TEXTURE0 + i);
+        gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.banks[i].tex);
+      }
+      gl.activeTexture(gl.TEXTURE0 + BIG_UNIT);
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.bigBank?.tex ?? first);
+      gl.uniform1fv(this.worldU.uBank, this.bankEnds, 0, Math.max(1, this.banks.length));
+    }
+    gl.activeTexture(gl.TEXTURE0 + REACH_UNIT);
+    gl.bindTexture(gl.TEXTURE_2D, this.reachTex);
     this.shared(this.worldU, f, viewProj);
     gl.uniform1f(this.worldU.uWater, 0);
     gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.texArray);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, first);
     gl.uniform1i(this.worldU.uTex, 0);
     if (this.staticMesh?.count) {
       gl.bindVertexArray(this.staticMesh.vao);
@@ -787,23 +1340,67 @@ export class Renderer {
       gl.depthMask(true);
       gl.disable(gl.BLEND);
     }
+    this.drawSpecks(f, viewProj, h / (2 * Math.tan(fovY / 2)));
 
     // The weapon in the player's hands.
     if (f.overlay?.items.length) this.drawOverlay(f, w, h);
 
-    // Scale up to the screen with hard pixel edges.
+    // Scale up to the screen with hard pixel edges (the drawing buffer: smaller than the canvas if the card cannot hold that).
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
     gl.disable(gl.DEPTH_TEST);
     gl.useProgram(this.blit);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.fboColor);
     gl.uniform1i(this.blitU.uImage, 0);
     gl.uniform2f(this.blitU.uScale, w / this.fboAlloc.w, h / this.fboAlloc.h);
-    gl.uniform1f(this.blitU.uWobble, f.underwater ? 1 : 0);
+    const scr = f.screen;
+    gl.uniform1f(this.blitU.uWobble, Math.max(f.underwater ? 1 : 0, scr?.wobble ?? 0));
     gl.uniform1f(this.blitU.uTime, f.time);
+    gl.uniform1f(this.blitU.uVignette, scr?.vignette ?? 0);
+    gl.uniform1f(this.blitU.uHeat, f.underwater ? 0 : (scr?.heat ?? 0));
+    gl.uniform1f(this.blitU.uGrain, scr?.grain ?? 0);
     gl.bindVertexArray(this.emptyVao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindVertexArray(null);
+  }
+
+  /** Streaks (hail, sand, tracers, lightning) and specks (snow, ash, fireflies, motes), after the world and its water. */
+  private drawSpecks(f: FrameInput, viewProj: Mat4, pixels: number): void {
+    const gl = this.gl;
+    const streaks = f.underwater ? [] : (f.streaks ?? []).filter((s) => s.count > 0);
+    if (streaks.length) {
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(false);
+      gl.useProgram(this.lines);
+      this.shared(this.linesU, f, viewProj);
+      gl.bindVertexArray(this.rainBuf.vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.rainBuf.vbo);
+      for (const s of streaks) {
+        gl.uniform3fv(this.linesU.uColor, s.color);
+        // Glowing streaks (lightning) shine through the fog.
+        if (s.glow) gl.uniform1f(this.linesU.uFogDensity, 0);
+        gl.bufferData(gl.ARRAY_BUFFER, s.data.subarray(0, s.count * 8), gl.DYNAMIC_DRAW);
+        gl.drawArrays(gl.LINES, 0, s.count * 2);
+        if (s.glow) this.shared(this.linesU, f, viewProj);
+      }
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+    }
+    const points = (f.points ?? []).filter((p) => p.count > 0);
+    if (!points.length) return;
+    gl.useProgram(this.pointProg);
+    this.shared(this.pointU, f, viewProj);
+    gl.uniform1f(this.pointU.uPixels, pixels);
+    gl.bindVertexArray(this.pointBuf.vao);
+    for (const p of points) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.pointBuf.pos);
+      gl.bufferData(gl.ARRAY_BUFFER, p.pos.subarray(0, p.count * 4), gl.DYNAMIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.pointBuf.color);
+      gl.bufferData(gl.ARRAY_BUFFER, p.color.subarray(0, p.count * 4), gl.DYNAMIC_DRAW);
+      gl.drawArrays(gl.POINTS, 0, p.count);
+    }
     gl.bindVertexArray(null);
   }
 
@@ -812,7 +1409,24 @@ export class Renderer {
     gl.useProgram(this.sky);
     gl.uniformMatrix4fv(this.skyU.uInvViewProj, false, invert(viewProj));
     gl.uniform1f(this.skyU.uTime, f.time);
-    const look = skyLook(f.env.sky, !!f.rain);
+    const look = skyLook(f.env.sky, !!f.rain || !!f.overcast);
+    if (f.skyTint && f.skyTint.amount > 0) {
+      const k = Math.min(1, f.skyTint.amount);
+      look.zenith = mixV(look.zenith, f.skyTint.color, k * 0.85);
+      look.horizon = mixV(look.horizon, f.skyTint.color, k);
+      look.cloudColor = mixV(look.cloudColor, f.skyTint.color, k);
+      look.stars *= 1 - k;
+      look.sunGlow *= 1 - k * 0.8;
+      // The sun or moon shows only faintly through the haze.
+      look.sun = look.sun.map((v) => v * (1 - k * 0.85)) as Vec3;
+    }
+    if (f.skyFlash) {
+      // Lightning: the clouds light up a pale blue-white.
+      const k = Math.min(1, f.skyFlash) * 0.55;
+      look.zenith = mixV(look.zenith, [0.7, 0.74, 0.86], k);
+      look.horizon = mixV(look.horizon, [0.82, 0.85, 0.95], k);
+      look.cloudColor = mixV(look.cloudColor, [0.9, 0.92, 1], k);
+    }
     gl.uniform3fv(this.skyU.uZenith, look.zenith);
     gl.uniform3fv(this.skyU.uHorizon, look.horizon);
     gl.uniform3fv(this.skyU.uSun, look.sun);
@@ -866,7 +1480,7 @@ export class Renderer {
   sample(): { brightness: number; coverage: number; center: [number, number, number] } {
     const gl = this.gl;
     const { w, h } = this.frame;
-    if (!this.fbo || !w || !h) return { brightness: 0, coverage: 0, center: [0, 0, 0] };
+    if (this.gone || !this.fbo || !w || !h) return { brightness: 0, coverage: 0, center: [0, 0, 0] };
     const px = new Uint8Array(w * h * 4);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
     gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
@@ -883,6 +1497,10 @@ export class Renderer {
   }
 
   dispose(): void {
+    // Closing the game: the context is let go on purpose, and not asked back.
+    this.disposed = true;
+    this.canvas.removeEventListener('webglcontextlost', this.onLost);
+    this.canvas.removeEventListener('webglcontextrestored', this.onRestored);
     const ext = this.gl.getExtension('WEBGL_lose_context');
     ext?.loseContext();
   }

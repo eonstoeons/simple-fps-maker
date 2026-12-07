@@ -1,0 +1,583 @@
+{
+ "pack": "props-plants",
+ "props": {
+  "grass_patch": {
+   "name": "Grass patch (ground cover)",
+   "group": "Plants",
+   "tags": [
+    "grass",
+    "ground",
+    "cover",
+    "lawn",
+    "patch",
+    "green",
+    "floor"
+   ],
+   "packs": [
+    "survival",
+    "urban",
+    "fantasy",
+    "prehistoric"
+   ],
+   "file": "grass_patch.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "water_lilies": {
+   "name": "Water lilies",
+   "group": "Plants",
+   "tags": [
+    "water",
+    "lilies",
+    "lily",
+    "pads",
+    "pond",
+    "flowers",
+    "floating"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "prehistoric",
+    "ancient"
+   ],
+   "file": "water_lilies.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "kelp": {
+   "name": "Kelp",
+   "group": "Plants",
+   "tags": [
+    "kelp",
+    "seaweed",
+    "underwater",
+    "tall",
+    "swaying",
+    "ocean"
+   ],
+   "packs": [
+    "survival",
+    "fantasy"
+   ],
+   "file": "kelp.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "mushrooms": {
+   "name": "Mushrooms",
+   "group": "Plants",
+   "tags": [
+    "mushrooms",
+    "toadstools",
+    "fungi",
+    "forest",
+    "red",
+    "spotted",
+    "brown"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "horror"
+   ],
+   "file": "mushrooms.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "flowers": {
+   "name": "Wild flowers",
+   "group": "Plants",
+   "tags": [
+    "flowers",
+    "wildflowers",
+    "meadow",
+    "colourful",
+    "bloom",
+    "garden"
+   ],
+   "packs": [
+    "survival",
+    "urban",
+    "fantasy"
+   ],
+   "file": "flowers.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "reeds": {
+   "name": "Reeds and cattails",
+   "group": "Plants",
+   "tags": [
+    "reeds",
+    "cattails",
+    "bulrush",
+    "marsh",
+    "pond",
+    "riverbank",
+    "swamp"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "prehistoric",
+    "horror"
+   ],
+   "file": "reeds.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "hanging_moss": {
+   "name": "Hanging moss",
+   "group": "Plants",
+   "tags": [
+    "moss",
+    "hanging",
+    "spanish",
+    "swamp",
+    "beard",
+    "ceiling",
+    "branch",
+    "drape"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "horror"
+   ],
+   "file": "hanging_moss.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "ceiling",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "hanging_vines": {
+   "name": "Hanging vines",
+   "group": "Plants",
+   "tags": [
+    "vines",
+    "hanging",
+    "jungle",
+    "ceiling",
+    "creepers",
+    "leaves",
+    "lianas"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "horror",
+    "prehistoric"
+   ],
+   "file": "hanging_vines.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "ceiling",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "bush": {
+   "name": "Bush",
+   "group": "Plants",
+   "tags": [
+    "bush",
+    "shrub",
+    "green",
+    "leafy",
+    "garden",
+    "hedge"
+   ],
+   "packs": [
+    "survival",
+    "urban",
+    "fantasy",
+    "horror",
+    "military"
+   ],
+   "file": "bush.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "shrub_flowering": {
+   "name": "Flowering shrub",
+   "group": "Plants",
+   "tags": [
+    "shrub",
+    "flowering",
+    "bush",
+    "garden",
+    "pink",
+    "blossom"
+   ],
+   "packs": [
+    "survival",
+    "urban",
+    "fantasy"
+   ],
+   "file": "shrub_flowering.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": "Shown at about 0% of real size so it fits its picture."
+  },
+  "ferns": {
+   "name": "Ferns",
+   "group": "Plants",
+   "tags": [
+    "ferns",
+    "fronds",
+    "forest",
+    "floor",
+    "green",
+    "undergrowth"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "prehistoric",
+    "horror"
+   ],
+   "file": "ferns.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": "Shown at about 0% of real size so it fits its picture."
+  },
+  "tree_fern": {
+   "name": "Tree fern",
+   "group": "Plants",
+   "tags": [
+    "tree",
+    "fern",
+    "prehistoric",
+    "jurassic",
+    "fronds",
+    "trunk",
+    "tropical"
+   ],
+   "packs": [
+    "prehistoric",
+    "fantasy",
+    "survival"
+   ],
+   "file": "tree_fern.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": "Shown at about 0% of real size so it fits its picture."
+  },
+  "cycad": {
+   "name": "Cycad",
+   "group": "Plants",
+   "tags": [
+    "cycad",
+    "prehistoric",
+    "palm-like",
+    "stiff",
+    "fronds",
+    "jurassic"
+   ],
+   "packs": [
+    "prehistoric",
+    "fantasy",
+    "survival"
+   ],
+   "file": "cycad.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "horsetails": {
+   "name": "Giant horsetails",
+   "group": "Plants",
+   "tags": [
+    "horsetails",
+    "giant",
+    "prehistoric",
+    "equisetum",
+    "jointed",
+    "stems",
+    "swamp"
+   ],
+   "packs": [
+    "prehistoric",
+    "fantasy",
+    "survival"
+   ],
+   "file": "horsetails.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "ancient_flower": {
+   "name": "Ancient flowering plant",
+   "group": "Plants",
+   "tags": [
+    "ancient",
+    "flowering",
+    "plant",
+    "prehistoric",
+    "magnolia",
+    "early",
+    "flower",
+    "cretaceous"
+   ],
+   "packs": [
+    "prehistoric",
+    "fantasy",
+    "survival"
+   ],
+   "file": "ancient_flower.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "cactus": {
+   "name": "Cactus",
+   "group": "Plants",
+   "tags": [
+    "cactus",
+    "saguaro",
+    "desert",
+    "spiny",
+    "arms",
+    "succulent"
+   ],
+   "packs": [
+    "survival",
+    "urban",
+    "fantasy"
+   ],
+   "file": "cactus.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "succulents": {
+   "name": "Succulents",
+   "group": "Plants",
+   "tags": [
+    "succulents",
+    "agave",
+    "aloe",
+    "desert",
+    "plants",
+    "rosette",
+    "pot"
+   ],
+   "packs": [
+    "survival",
+    "urban",
+    "fantasy"
+   ],
+   "file": "succulents.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "tropical_plant": {
+   "name": "Tropical plant",
+   "group": "Plants",
+   "tags": [
+    "tropical",
+    "plant",
+    "big",
+    "leaves",
+    "jungle",
+    "banana",
+    "elephant",
+    "ear"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "prehistoric",
+    "urban"
+   ],
+   "file": "tropical_plant.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "aquatic_plants": {
+   "name": "Aquatic plants",
+   "group": "Plants",
+   "tags": [
+    "aquatic",
+    "plants",
+    "underwater",
+    "weeds",
+    "pond",
+    "aquarium",
+    "water"
+   ],
+   "packs": [
+    "survival",
+    "fantasy"
+   ],
+   "file": "aquatic_plants.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "lotus": {
+   "name": "Lotus",
+   "group": "Plants",
+   "tags": [
+    "lotus",
+    "flower",
+    "water",
+    "pond",
+    "pink",
+    "pads",
+    "sacred"
+   ],
+   "packs": [
+    "ancient",
+    "fantasy",
+    "survival"
+   ],
+   "file": "lotus.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "grass_clump": {
+   "name": "Grass clump",
+   "group": "Plants",
+   "tags": [
+    "grass",
+    "clump",
+    "short",
+    "tuft",
+    "lawn",
+    "green",
+    "ground"
+   ],
+   "packs": [
+    "survival",
+    "urban",
+    "fantasy",
+    "horror",
+    "military"
+   ],
+   "file": "grass_clump.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "tall_grass": {
+   "name": "Tall grass",
+   "group": "Plants",
+   "tags": [
+    "tall",
+    "grass",
+    "meadow",
+    "field",
+    "wild",
+    "long",
+    "blades"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "horror",
+    "military",
+    "prehistoric"
+   ],
+   "file": "tall_grass.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  }
+ }
+}

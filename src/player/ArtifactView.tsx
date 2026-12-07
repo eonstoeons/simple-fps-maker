@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { BUILTIN_SPRITES } from '../assets/builtin';
 import type { ArtifactInfo } from '../project/story';
 import { isPixelArt, pictureUrl, type GameBundle } from './bundle';
+import { pressesFocused } from './focusKeys';
 import { RichText } from './richText';
 
 export function ArtifactView({ bundle, info, onTake, onClose }: { bundle: GameBundle; info: ArtifactInfo; onTake: () => void; onClose: () => void }) {
@@ -14,13 +15,16 @@ export function ArtifactView({ bundle, info, onTake, onClose }: { bundle: GameBu
   ref.current = { onTake, onClose, collect: info.collect };
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      // A focused button (Take, Leave) takes its own Enter and Space.
+      if (pressesFocused(e)) return;
+      // Taken: nothing else sees the key, the game's own handler neither (not even for Android's Back, sent at window).
       if (e.code === 'Escape') {
         e.preventDefault();
-        e.stopPropagation();
+        e.stopImmediatePropagation();
         ref.current.onClose();
       } else if (e.code === 'KeyE' || e.code === 'Enter') {
         e.preventDefault();
-        e.stopPropagation();
+        e.stopImmediatePropagation();
         if (ref.current.collect) ref.current.onTake();
         else ref.current.onClose();
       }

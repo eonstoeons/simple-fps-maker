@@ -20,13 +20,18 @@ import {
 } from '../../project/types';
 import { CURRENT_DIRECTIONS, WATER_LOOKS } from '../../project/water';
 import { HAZARDS, LIGHT_FX_NAMES, floorHazard } from '../../project/powers';
-import { thingInfo } from '../../project/things';
+import { NPC_CREATURES, creatureHint, creatureOf, npcCreature, thingInfo } from '../../project/things';
+import { CREATURE_GROUPS } from '../../assets/creatures';
+import { PROP_LIST, getProp, type Creature, type Prop } from '../../assets/library';
+import { LIMITS, enemySettingsOf } from '../../project/rules';
+import { WEATHER_KINDS, WEATHER_NAMES, type EnemySettings, type Thing, type WeatherKind } from '../../project/types';
 import { MATCH_MODES, MODE_NAMES, mapModes } from '../../project/multiplayer';
-import { ThingBody } from './ThingProps';
+import { AppearsInModes, AppearsOn, Compass, DeleteButton, HiddenToggle, Position, ThingBody } from './ThingProps';
+import { LibThumb } from './Sidebar';
 import { elevationRange, findPlayerStart } from '../../project/maps';
 import { commands } from '../commands';
 import { store, useEditor } from '../store';
-import { Field, Segmented, Slider, Stepper, Toggle } from './controls';
+import { Field, Segmented, Slider, Stepper, Toggle, escPutsBack } from './controls';
 import { TexturePicker } from './TexturePicker';
 
 /** The shared value of a property across cells, or null when they differ. */
@@ -72,7 +77,20 @@ export function PropertiesPanel() {
   let body;
   if (thing) {
     title = thingInfo(thing.type).name;
-    body = <ThingBody thing={thing} />;
+    const creature = creatureOf(thing.type);
+    const prop = thing.type === 'decoration' && typeof thing.props.art === 'string' ? getProp(thing.props.art) : undefined;
+    if (creature) body = <CreatureProps thing={thing} creature={creature} />;
+    else if (prop) {
+      title = prop.name;
+      body = <PropProps thing={thing} prop={prop} />;
+    } else if (thing.type === 'npc')
+      body = (
+        <>
+          <ThingBody thing={thing} />
+          <NpcLook thing={thing} />
+        </>
+      );
+    else body = <ThingBody thing={thing} />;
   } else if (cells.length) {
     title = cells.length === 1 ? 'Cell' : `${cells.length} Cells`;
     body = <CellProps cells={cells} level={level} />;
@@ -188,6 +206,7 @@ function CellProps({ cells, level }: { cells: Cell[]; level: Floor }) {
               min={-64}
               max={128}
               onChange={(v) => commands.setSelectionHeights({ floorHeight: v })}
+              onStep={(d) => commands.shiftSelectionFloors(d)}
               testId="prop-floor-height"
             />
           </Field>
@@ -197,6 +216,7 @@ function CellProps({ cells, level }: { cells: Cell[]; level: Floor }) {
               min={-58}
               max={128}
               onChange={(v) => commands.setSelectionHeights({ ceilingHeight: v })}
+              onStep={(d) => commands.shiftSelectionCeilings(d)}
               testId="prop-ceiling-height"
             />
           </Field>
@@ -476,16 +496,28 @@ function WaterProps({ floors }: { floors: Cell[] }) {
 function TextInput({ value, onCommit, testId }: { value: string; onCommit: (v: string) => void; testId?: string }) {
   const [text, setText] = useState(value);
   useEffect(() => setText(value), [value]);
+  // Esc puts the old name back: the blur it causes must not keep what was typed.
+  const cancelled = useRef(false);
   return (
     <input
       className="text-input"
       value={text}
       data-testid={testId}
       onChange={(e) => setText(e.target.value)}
-      onBlur={() => (text.trim() ? text !== value && onCommit(text) : setText(value))}
+      onBlur={() => {
+        if (cancelled.current) {
+          cancelled.current = false;
+          setText(value);
+          return;
+        }
+        if (text.trim()) {
+          if (text !== value) onCommit(text);
+        } else setText(value);
+      }}
       onKeyDown={(e) => {
         if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
         if (e.key === 'Escape') {
+          cancelled.current = true;
           setText(value);
           (e.target as HTMLInputElement).blur();
         }
@@ -599,6 +631,37 @@ function LevelProps({ level, floor }: { level: Level; floor: Floor }) {
         <Field plain label="Rain" hint="Rain falls wherever the ceiling is open to the sky. Players can still turn it off in the game's pause menu.">
           <Toggle checked={env.rain} onChange={(rain) => store.setEnvironment({ rain })} label={env.rain ? 'On' : 'Off'} testId="prop-rain" />
         </Field>
+        <Field
+          label="Weather"
+          hint={`${WEATHER_NAMES[env.weather ?? 'none'].hint} Weather shows wherever the ceiling is open to the sky, like the rain; a storm brings the rain with it.`}
+        >
+          <select
+            className="select"
+            value={env.weather ?? 'none'}
+            data-testid="prop-weather"
+            onChange={(e) => {
+              const weather = e.target.value as WeatherKind;
+              store.setEnvironment(weather === 'none' ? { weather: undefined } : { weather, ...(weather === 'storm' ? { rain: true } : {}) });
+            }}
+          >
+            {WEATHER_KINDS.map((k) => (
+              <option key={k} value={k}>
+                {WEATHER_NAMES[k].name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        {env.weather && (
+          <Field label="Strength" hint="How much weather: a few flakes or a whiteout, a distant storm or one right overhead.">
+            <Slider
+              value={env.weatherStrength ?? 50}
+              min={0}
+              max={100}
+              onChange={(weatherStrength) => store.setEnvironment({ weatherStrength })}
+              testId="prop-weather-strength"
+            />
+          </Field>
+        )}
         <Field
           label="Music"
           hint="Played over and over while this map is played. Pick one of the built-in tunes or make your own with Music…, or import a sound in My files."
@@ -717,5 +780,300 @@ function MusicListen({ id }: { id: string }) {
     >
       {playing ? <Pause size={14} /> : <Play size={14} />}
     </button>
+  );
+}
+
+// ---------------------------------------------------------------- library creatures, props and people
+
+const TEMPER_TEXT: Record<Creature['temper'], string> = {
+  hostile: 'It attacks the player on sight.',
+  defensive: 'It leaves the player alone until it is hurt or crowded, then fights.',
+  skittish: 'It runs from the player and from gunfire.',
+  passive: 'It wanders and grazes, and runs when hurt. It does not count as an enemy.',
+  friendly: 'It never attacks. It does not count as an enemy.',
+};
+
+/** One of a placed creature's numbers: empty means it uses the Game settings number. */
+function CreatureNumber({
+  thing,
+  field,
+  label,
+  hint,
+  base,
+  step,
+}: {
+  thing: Thing;
+  field: keyof EnemySettings;
+  label: string;
+  hint: string;
+  base: number;
+  step: number;
+}) {
+  const own = typeof thing.props[field] === 'number' ? (thing.props[field] as number) : null;
+  const [text, setText] = useState(own === null ? '' : String(own));
+  useEffect(() => setText(own === null ? '' : String(own)), [own]);
+  const [lo, hi] = LIMITS.enemy[field];
+  const commit = () => {
+    if (text.trim() === '') {
+      if (own !== null) commands.setThingProps(thing.id, { [field]: undefined }, `Reset ${label.toLowerCase()}`);
+      return;
+    }
+    const v = Number(text);
+    if (!Number.isFinite(v)) return setText(own === null ? '' : String(own));
+    const c = Math.max(lo, Math.min(hi, Math.round(v / step) * step));
+    setText(String(c));
+    if (c !== own) commands.setThingProps(thing.id, { [field]: c }, `Change ${label.toLowerCase()}`);
+  };
+  return (
+    <Field label={label} hint={hint}>
+      <div className={`override${own === null ? '' : ' set'}`}>
+        <input
+          inputMode="decimal"
+          value={text}
+          placeholder={String(base)}
+          data-testid={`prop-enemy-${field}`}
+          onChange={(e) => setText(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+            escPutsBack(e, () => setText(own === null ? '' : String(own)));
+          }}
+        />
+      </div>
+    </Field>
+  );
+}
+
+/** A placed creature from the library: where it is and faces, whether it is a boss, its own numbers. */
+function CreatureProps({ thing, creature: c }: { thing: Thing; creature: Creature }) {
+  const settings = useEditor((s) => s.project?.settings);
+  const name = typeof thing.props.name === 'string' ? thing.props.name : '';
+  const [bossName, setBossName] = useState(name);
+  useEffect(() => setBossName(name), [name]);
+  if (!settings) return null;
+  const base = enemySettingsOf(settings, c.id);
+  const boss = c.boss || thing.props.boss === true;
+  const moves = c.moves === 'fly' ? ' It flies.' : c.moves === 'swim' ? ' It swims, and stays in deep water.' : c.moves === 'static' ? ' It never moves.' : '';
+  return (
+    <div className="prop-sections" data-testid="prop-creature">
+      <section className="prop-section">
+        <div className="pickup-head">
+          <span className="thing-card-pic">
+            <LibThumb id={`enemy_${c.id}`} size={64} />
+          </span>
+          <p className="prop-summary" data-testid="prop-creature-summary">
+            {c.name} ({c.family}). {TEMPER_TEXT[c.temper]}
+            {moves}
+          </p>
+        </div>
+        <Position thing={thing} />
+        <Compass thing={thing} hint="Which way it looks at first. It notices the player in front of it." />
+        {c.counts && (
+          <>
+            <Field plain label="Boss" hint="A boss shows a health bar with its name at the top of the screen while it fights.">
+              <Toggle
+                checked={boss}
+                onChange={(v) => !c.boss && commands.setThingProps(thing.id, { boss: v ? true : undefined }, v ? 'Make it a boss' : 'Not a boss')}
+                label={c.boss ? 'Always' : boss ? 'Yes' : 'No'}
+                testId="prop-enemy-boss"
+              />
+            </Field>
+            {boss && (
+              <Field label="Boss name" hint="Shown above its health bar. Empty: its usual name.">
+                <input
+                  className="text-input"
+                  value={bossName}
+                  placeholder={c.name}
+                  maxLength={40}
+                  data-testid="prop-enemy-name"
+                  onChange={(e) => setBossName(e.target.value)}
+                  onBlur={() => {
+                    const v = bossName.trim().slice(0, 40);
+                    if (v !== name) commands.setThingProps(thing.id, { name: v || undefined }, v ? 'Name boss' : 'Clear boss name');
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+                    escPutsBack(e, () => setBossName(name));
+                  }}
+                />
+              </Field>
+            )}
+            <Field plain label="Ambush" hint="Waits silently until it sees the player: gunfire does not wake it.">
+              <Toggle
+                checked={thing.props.ambush === true}
+                onChange={(on) => commands.setThingProps(thing.id, { ambush: on ? true : undefined }, on ? 'Set ambush' : 'Clear ambush')}
+                label={thing.props.ambush === true ? 'On' : 'Off'}
+                testId="prop-enemy-ambush"
+              />
+            </Field>
+          </>
+        )}
+      </section>
+      <section className="prop-section">
+        <h3>This {c.name.toLowerCase()}</h3>
+        <p className="panel-note">Empty boxes use the numbers in Game settings → Enemies. Difficulty then makes them stronger or weaker.</p>
+        <CreatureNumber thing={thing} field="health" label="Health" hint="How much damage it takes to kill." base={base.health} step={1} />
+        {c.temper !== 'friendly' && <CreatureNumber thing={thing} field="damage" label="Damage" hint="Damage per hit." base={base.damage} step={1} />}
+        {c.moves !== 'static' && (
+          <CreatureNumber
+            thing={thing}
+            field="speed"
+            label="Speed"
+            hint="Map cells per second. The player walks at 3.4 and runs at 5.6."
+            base={base.speed}
+            step={0.1}
+          />
+        )}
+        {c.counts && (
+          <CreatureNumber
+            thing={thing}
+            field="aggression"
+            label="Aggression"
+            hint="0 to 100: how quickly it reacts and how often it attacks."
+            base={base.aggression}
+            step={1}
+          />
+        )}
+        <CreatureNumber thing={thing} field="sight" label="Sight" hint="How far it can see the player, in map cells." base={base.sight} step={1} />
+        <button className="mini-btn" onClick={() => store.openDialog({ kind: 'game-settings', tab: 'enemies' })}>
+          <Settings2 size={13} /> Game settings for all creatures
+        </button>
+      </section>
+      <section className="prop-section">
+        <AppearsOn thing={thing} />
+        <AppearsInModes thing={thing} />
+        <HiddenToggle thing={thing} />
+      </section>
+      <DeleteButton thing={thing} />
+    </div>
+  );
+}
+
+const MOUNT_TEXT: Record<Prop['mount'], string> = {
+  stand: 'stands on the floor',
+  wall: 'hangs flat on the wall beside it',
+  floor: 'lies flat on the floor',
+  ceiling: 'hangs from the ceiling',
+};
+
+/** A placed prop from the library: its picture, size, facing and whether it is in the way. */
+function PropProps({ thing, prop: p }: { thing: Thing; prop: Prop }) {
+  const size = typeof thing.props.size === 'number' ? thing.props.size : p.size;
+  const faces = p.views === 5 || p.mount === 'floor' || p.mount === 'wall';
+  const groups = [...new Set(PROP_LIST.map((x) => x.group))];
+  return (
+    <div className="prop-sections" data-testid="prop-libprop">
+      <section className="prop-section">
+        <div className="pickup-head">
+          <span className="thing-card-pic">
+            <LibThumb id={p.id} size={64} />
+          </span>
+          <p className="prop-summary" data-testid="prop-deco-summary">
+            {p.name}: it {MOUNT_TEXT[p.mount]}
+            {p.views === 5 ? ', and looks different from each side' : ''}
+            {p.light ? `, and gives off ${p.light.flicker ? 'flickering ' : ''}light` : ''}.
+          </p>
+        </div>
+        <Position thing={thing} />
+        {faces && (
+          <Compass
+            thing={thing}
+            hint={p.mount === 'wall' ? 'The wall it hangs on (when there is a wall that way; otherwise the nearest one).' : 'Which way its front faces.'}
+          />
+        )}
+        <Field label="Picture" stacked hint="Swap it for another prop. It stays where it is.">
+          <select
+            className="select"
+            value={p.id}
+            data-testid="prop-deco-art"
+            onChange={(e) => {
+              const next = getProp(e.target.value);
+              if (next)
+                commands.setThingProps(
+                  thing.id,
+                  { art: next.id, size: undefined, solid: next.solid && next.mount === 'stand' ? true : undefined },
+                  'Change picture',
+                );
+            }}
+          >
+            {groups.map((g) => (
+              <optgroup key={g} label={g}>
+                {PROP_LIST.filter((x) => x.group === g).map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </Field>
+        <Field label="Size" hint="How wide and tall it is, in map cells (a wall is 1 tall).">
+          <Stepper
+            value={size}
+            min={0.25}
+            max={8}
+            step={0.25}
+            onChange={(v) => commands.setThingProps(thing.id, { size: v === p.size ? undefined : v }, 'Resize prop')}
+            testId="prop-deco-size"
+          />
+        </Field>
+        {p.mount === 'stand' && (
+          <Field plain label="Solid" hint="Players and enemies bump into it instead of walking through.">
+            <Toggle
+              checked={thing.props.solid === true}
+              onChange={(on) => commands.setThingProps(thing.id, { solid: on ? true : undefined }, on ? 'Make solid' : 'Make walk-through')}
+              label={thing.props.solid === true ? 'Yes' : 'No'}
+              testId="prop-deco-solid"
+            />
+          </Field>
+        )}
+      </section>
+      <section className="prop-section">
+        <AppearsOn thing={thing} />
+        <AppearsInModes thing={thing} />
+        <HiddenToggle thing={thing} />
+      </section>
+      <DeleteButton thing={thing} />
+    </div>
+  );
+}
+
+/** A person to talk to can look like someone from the creature library's People group. */
+function NpcLook({ thing }: { thing: Thing }) {
+  if (!NPC_CREATURES.length) return null;
+  const look = npcCreature(thing.props.art);
+  const own = typeof thing.props.art === 'string' && thing.props.art && !look;
+  return (
+    <div className="prop-sections">
+      <section className="prop-section">
+        <Field label="Or a person from the library" stacked hint="Their standing pictures from every side. Empty: the look chosen above.">
+          <select
+            className="select"
+            value={look ? look.id : ''}
+            data-testid="prop-npc-creature"
+            onChange={(e) => commands.setThingProps(thing.id, { art: e.target.value ? `creature:${e.target.value}` : undefined }, 'Change how they look')}
+          >
+            <option value="">{own ? 'Your own picture (above)' : 'The built-in person'}</option>
+            {CREATURE_GROUPS.filter((g) => g.id === 'people').map((g) => (
+              <optgroup key={g.id} label={g.name}>
+                {NPC_CREATURES.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </Field>
+        {look && (
+          <div className="pickup-head">
+            <span className="thing-card-pic">
+              <LibThumb id={`enemy_${look.id}`} size={64} />
+            </span>
+            <p className="prop-summary">{creatureHint(look)}</p>
+          </div>
+        )}
+      </section>
+    </div>
   );
 }

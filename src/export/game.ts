@@ -33,12 +33,23 @@ export function captureAppHtml(): void {
   selfHtml = `<!doctype html>\n${root.outerHTML}`;
 }
 
+let served: Promise<string> | null = null;
+
 /**
  * The app as one self-contained HTML text. In the single-file app that is the
  * captured page; when it is served as separate files (a local server), the
- * script and stylesheet are fetched and put inside.
+ * script and stylesheet are fetched and put inside, once: the size estimate and
+ * every export share that copy.
  */
-export async function appHtml(): Promise<string> {
+export function appHtml(): Promise<string> {
+  served ??= servedAppHtml().catch((e: unknown) => {
+    served = null; // try again next time
+    throw e;
+  });
+  return served;
+}
+
+async function servedAppHtml(): Promise<string> {
   if (selfHtml === null) captureAppHtml();
   let html = selfHtml ?? '';
   const external = /<script type="module"[^>]*\ssrc="([^"]+)"[^>]*><\/script>/.exec(html);
@@ -46,7 +57,8 @@ export async function appHtml(): Promise<string> {
   if (!/^https?:$/.test(location.protocol))
     throw new Error('This copy of Simple FPS Maker cannot export games. Use the single-file version (Simple FPS Maker.html).');
   const text = async (url: string) => {
-    const r = await fetch(new URL(url, location.href));
+    // Not through the browser's cache: Chrome can fail to store a script this big (net::ERR_CACHE_WRITE_FAILURE).
+    const r = await fetch(new URL(url, location.href), { cache: 'no-store' });
     if (!r.ok) throw new Error(`Could not read ${url} (${r.status}).`);
     return r.text();
   };
@@ -96,8 +108,9 @@ export async function buildGameHtml(pkg: Uint8Array, opts: GameHtmlOptions): Pro
   if (opts.description)
     html = html.replace('</title>', () => `</title>\n    <meta name="description" content="${escapeHtml(opts.description!.slice(0, 300))}" />`);
   if (opts.iconPng?.length) html = html.replace(/<link rel="icon"[^>]*>/, () => `<link rel="icon" href="data:image/png;base64,${toBase64(opts.iconPng!)}" />`);
+  // The page was written out again by the browser (outerHTML), which drops the " /" of a tag like <meta ... />.
   html = html.replace(
-    '<meta name="color-scheme" content="dark" />',
+    /<meta name="color-scheme" content="dark"\s*\/?>/,
     (m) => `${m}\n    <meta name="mobile-web-app-capable" content="yes" />\n    <meta name="apple-mobile-web-app-capable" content="yes" />`,
   );
   const tag = `<script type="application/x-sfm-game" id="${GAME_TAG_ID}" data-play="${escapeHtml(opts.play)}">${toBase64(pkg)}</script>`;

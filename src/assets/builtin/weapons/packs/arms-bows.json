@@ -1,0 +1,214 @@
+{
+ "pack": "arms-bows",
+ "weapons": {
+  "militarybow": {
+   "name": "Military bow",
+   "base": "recurve",
+   "group": "Bows",
+   "packs": [
+    "military",
+    "survival"
+   ],
+   "tags": [
+    "bow",
+    "take-down",
+    "sight",
+    "stabiliser",
+    "olive"
+   ],
+   "stats": {
+    "damage": 55,
+    "shotsPerSecond": 1.25,
+    "magazine": 1,
+    "reload": 0.35,
+    "range": 80
+   },
+   "frames": {
+    "idle": {
+     "file": "militarybow_idle.png",
+     "x": 0,
+     "y": 15,
+     "w": 334,
+     "h": 385,
+     "muzzle": [
+      288,
+      243
+     ]
+    },
+    "draw1": {
+     "file": "militarybow_draw1.png",
+     "x": 119,
+     "y": 30,
+     "w": 216,
+     "h": 370,
+     "muzzle": [
+      272,
+      245
+     ]
+    },
+    "draw2": {
+     "file": "militarybow_draw2.png",
+     "x": 247,
+     "y": 68,
+     "w": 183,
+     "h": 332,
+     "muzzle": [
+      281,
+      251
+     ]
+    },
+    "fire1": {
+     "file": "militarybow_fire1.png",
+     "x": 247,
+     "y": 37,
+     "w": 224,
+     "h": 363,
+     "muzzle": [
+      281,
+      254
+     ]
+    },
+    "aim": {
+     "file": "militarybow_aim.png",
+     "x": 247,
+     "y": 8,
+     "w": 230,
+     "h": 392,
+     "muzzle": [
+      320,
+      200
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "militarybow_aimfire.png",
+     "x": 248,
+     "y": 0,
+     "w": 278,
+     "h": 400,
+     "muzzle": [
+      320,
+      203
+     ],
+     "aim": [
+      320,
+      203
+     ]
+    }
+   },
+   "pickup": "militarybow",
+   "sound": {
+    "preset": "recurve",
+    "pitch": 0.95
+   },
+   "notes": ""
+  },
+  "energybow": {
+   "name": "Sci-fi energy bow",
+   "base": "compound",
+   "group": "Bows",
+   "packs": [
+    "scifi"
+   ],
+   "tags": [
+    "bow",
+    "energy",
+    "glowing",
+    "white",
+    "cyan"
+   ],
+   "stats": {
+    "damage": 58,
+    "shotsPerSecond": 1.3,
+    "magazine": 1,
+    "reload": 0.3,
+    "range": 90
+   },
+   "frames": {
+    "idle": {
+     "file": "energybow_idle.png",
+     "x": 84,
+     "y": 3,
+     "w": 220,
+     "h": 397,
+     "muzzle": [
+      229,
+      261
+     ]
+    },
+    "draw1": {
+     "file": "energybow_draw1.png",
+     "x": 124,
+     "y": 9,
+     "w": 212,
+     "h": 391,
+     "muzzle": [
+      271,
+      242
+     ]
+    },
+    "draw2": {
+     "file": "energybow_draw2.png",
+     "x": 246,
+     "y": 47,
+     "w": 183,
+     "h": 353,
+     "muzzle": [
+      281,
+      251
+     ]
+    },
+    "fire1": {
+     "file": "energybow_fire1.png",
+     "x": 239,
+     "y": 28,
+     "w": 232,
+     "h": 372,
+     "muzzle": [
+      281,
+      254
+     ]
+    },
+    "aim": {
+     "file": "energybow_aim.png",
+     "x": 248,
+     "y": 0,
+     "w": 228,
+     "h": 400,
+     "muzzle": [
+      320,
+      200
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "energybow_aimfire.png",
+     "x": 249,
+     "y": 0,
+     "w": 276,
+     "h": 400,
+     "muzzle": [
+      320,
+      203
+     ],
+     "aim": [
+      320,
+      203
+     ]
+    }
+   },
+   "pickup": "energybow",
+   "sound": {
+    "preset": "energy-bow",
+    "pitch": 1.0
+   },
+   "notes": ""
+  }
+ }
+}

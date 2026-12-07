@@ -1,0 +1,688 @@
+{
+ "pack": "props-home",
+ "props": {
+  "tv_flat": {
+   "name": "Flat-screen television",
+   "group": "Home and office",
+   "tags": [
+    "television",
+    "tv",
+    "screen",
+    "living room",
+    "media",
+    "cabinet"
+   ],
+   "packs": [
+    "urban"
+   ],
+   "file": "tv_flat.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "computer_pc": {
+   "name": "Desktop computer",
+   "group": "Home and office",
+   "tags": [
+    "computer",
+    "pc",
+    "monitor",
+    "keyboard",
+    "tower",
+    "office"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "scifi"
+   ],
+   "file": "computer_pc.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "keyboard": {
+   "name": "Keyboard",
+   "group": "Home and office",
+   "tags": [
+    "keyboard",
+    "computer",
+    "office",
+    "typing"
+   ],
+   "packs": [
+    "urban",
+    "scifi"
+   ],
+   "file": "keyboard.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "printer": {
+   "name": "Printer",
+   "group": "Home and office",
+   "tags": [
+    "printer",
+    "office",
+    "paper",
+    "laser"
+   ],
+   "packs": [
+    "urban"
+   ],
+   "file": "printer.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "copier": {
+   "name": "Office copier",
+   "group": "Home and office",
+   "tags": [
+    "copier",
+    "photocopier",
+    "office",
+    "machine"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "file": "copier.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "phone_desk": {
+   "name": "Desk telephone",
+   "group": "Home and office",
+   "tags": [
+    "phone",
+    "telephone",
+    "desk",
+    "office",
+    "landline"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "file": "phone_desk.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "clock_wall": {
+   "name": "Wall clock",
+   "group": "Home and office",
+   "tags": [
+    "clock",
+    "wall",
+    "time",
+    "office",
+    "school",
+    "kitchen"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "file": "clock_wall.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "fridge": {
+   "name": "Refrigerator",
+   "group": "Home and office",
+   "tags": [
+    "fridge",
+    "refrigerator",
+    "kitchen",
+    "appliance"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "survival"
+   ],
+   "file": "fridge.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "microwave": {
+   "name": "Microwave oven",
+   "group": "Home and office",
+   "tags": [
+    "microwave",
+    "oven",
+    "kitchen",
+    "appliance"
+   ],
+   "packs": [
+    "urban"
+   ],
+   "file": "microwave.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "stove": {
+   "name": "Kitchen stove",
+   "group": "Home and office",
+   "tags": [
+    "stove",
+    "oven",
+    "cooker",
+    "range",
+    "kitchen",
+    "appliance"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "survival"
+   ],
+   "file": "stove.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "sink_kitchen": {
+   "name": "Kitchen sink",
+   "group": "Home and office",
+   "tags": [
+    "sink",
+    "kitchen",
+    "tap",
+    "faucet",
+    "cabinet",
+    "basin"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "file": "sink_kitchen.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "toilet": {
+   "name": "Toilet",
+   "group": "Home and office",
+   "tags": [
+    "toilet",
+    "wc",
+    "bathroom",
+    "restroom",
+    "lavatory"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "file": "toilet.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "bathtub": {
+   "name": "Bathtub",
+   "group": "Home and office",
+   "tags": [
+    "bathtub",
+    "bath",
+    "tub",
+    "bathroom",
+    "clawfoot"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "file": "bathtub.png",
+   "views": 5,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "shower": {
+   "name": "Shower cubicle",
+   "group": "Home and office",
+   "tags": [
+    "shower",
+    "cubicle",
+    "bathroom",
+    "glass"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "file": "shower.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "mirror_wall": {
+   "name": "Wall mirror",
+   "group": "Home and office",
+   "tags": [
+    "mirror",
+    "wall",
+    "bathroom",
+    "glass",
+    "frame"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "file": "mirror_wall.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "curtains": {
+   "name": "Curtained window",
+   "group": "Home and office",
+   "tags": [
+    "curtains",
+    "drapes",
+    "window",
+    "wall",
+    "fabric"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "file": "curtains.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "blinds": {
+   "name": "Window blinds",
+   "group": "Home and office",
+   "tags": [
+    "blinds",
+    "window",
+    "venetian",
+    "office",
+    "wall",
+    "slats"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "file": "blinds.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "carpet": {
+   "name": "Carpet",
+   "group": "Home and office",
+   "tags": [
+    "carpet",
+    "rug",
+    "floor",
+    "runner",
+    "patterned"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "fantasy"
+   ],
+   "file": "carpet.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "rug": {
+   "name": "Round rug",
+   "group": "Home and office",
+   "tags": [
+    "rug",
+    "round",
+    "mat",
+    "floor",
+    "living room"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "file": "rug.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "painting": {
+   "name": "Framed painting",
+   "group": "Home and office",
+   "tags": [
+    "painting",
+    "picture",
+    "art",
+    "frame",
+    "landscape",
+    "wall"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "fantasy"
+   ],
+   "file": "painting.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "picture_frames": {
+   "name": "Picture frames",
+   "group": "Home and office",
+   "tags": [
+    "pictures",
+    "photos",
+    "frames",
+    "family",
+    "wall"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "file": "picture_frames.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "wastebasket": {
+   "name": "Wastepaper basket",
+   "group": "Home and office",
+   "tags": [
+    "bin",
+    "basket",
+    "waste",
+    "paper",
+    "office",
+    "trash"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "file": "wastebasket.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "paper_stack": {
+   "name": "Stack of paperwork",
+   "group": "Home and office",
+   "tags": [
+    "paperwork",
+    "papers",
+    "stack",
+    "office",
+    "files",
+    "documents"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "file": "paper_stack.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "folder_box": {
+   "name": "Box of files",
+   "group": "Home and office",
+   "tags": [
+    "folders",
+    "files",
+    "box",
+    "archive",
+    "office",
+    "cardboard",
+    "records"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "military"
+   ],
+   "file": "folder_box.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "whiteboard": {
+   "name": "Whiteboard",
+   "group": "Home and office",
+   "tags": [
+    "whiteboard",
+    "board",
+    "office",
+    "meeting",
+    "school",
+    "marker"
+   ],
+   "packs": [
+    "urban",
+    "scifi",
+    "horror",
+    "military"
+   ],
+   "file": "whiteboard.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "cash_register": {
+   "name": "Cash register",
+   "group": "Home and office",
+   "tags": [
+    "cash",
+    "register",
+    "till",
+    "shop",
+    "money",
+    "checkout"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "file": "cash_register.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "shopping_basket": {
+   "name": "Shopping basket",
+   "group": "Home and office",
+   "tags": [
+    "basket",
+    "shopping",
+    "shop",
+    "supermarket",
+    "groceries"
+   ],
+   "packs": [
+    "urban",
+    "survival"
+   ],
+   "file": "shopping_basket.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "kitchen_commercial": {
+   "name": "Commercial kitchen station",
+   "group": "Home and office",
+   "tags": [
+    "kitchen",
+    "commercial",
+    "restaurant",
+    "steel",
+    "stove",
+    "pots",
+    "pans"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "file": "kitchen_commercial.png",
+   "views": 5,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "books_stack": {
+   "name": "Pile of books",
+   "group": "Home and office",
+   "tags": [
+    "books",
+    "pile",
+    "stack",
+    "reading",
+    "library",
+    "old"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "fantasy"
+   ],
+   "file": "books_stack.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  }
+ }
+}

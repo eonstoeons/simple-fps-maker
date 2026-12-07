@@ -132,13 +132,14 @@ function tell(o: ByHand, message: string, level: 'info' | 'success' = 'info'): v
   if (o.hand) store.log(level, message, true);
 }
 
-/** Why an object cannot go in this cell, or null when it can. */
-export function placeRefusal(cell: Cell | null): string | null {
+/** Why an object (of this type, if given) cannot go in this cell, or null when it can. */
+export function placeRefusal(cell: Cell | null, type?: ThingType): string | null {
   if (!cell) return "That's outside the map. Click inside a room.";
   if (cell.kind === 'empty') return 'Nothing is built there yet. Objects go on open floor: click inside a room.';
   if (cell.kind === 'wall') return 'Objects cannot go inside a wall. Click open floor inside a room.';
   if (cell.window) return 'Objects cannot go in a window. Click open floor inside a room.';
   if (cell.floor === OPEN) return 'That floor is an opening with nothing under it. Click solid floor.';
+  if (cell.door && type && isEnemy(type)) return 'An enemy cannot stand in a doorway: the door closes there. Put it beside the door.';
   return null;
 }
 
@@ -273,10 +274,10 @@ export const commands = {
       );
       for (const [a, dx, dy] of [...dirs.slice(first), ...dirs.slice(0, first)]) {
         const n = { x: pos.x + dx, y: pos.y + dy };
-        if (!placeRefusal(cellAt(floor, n.x, n.y))) return commands.placeThing(n, type, { ...opts, toward: (a + 180) % 360 });
+        if (!placeRefusal(cellAt(floor, n.x, n.y), type)) return commands.placeThing(n, type, { ...opts, toward: (a + 180) % 360 });
       }
     }
-    const refusal = placeRefusal(cell);
+    const refusal = placeRefusal(cell, type);
     if (refusal) {
       tell(opts, refusal);
       return false;
@@ -322,7 +323,7 @@ export const commands = {
       return ok;
     }
     // A document or a computer: a new document goes with it (one undo step), and its window opens to write in.
-    const doc = newDocument(writing.name, writing.kind);
+    const doc = newDocument(writing.name, writing.kind, '');
     const levelId = level.id;
     const ok = store.edit(label, (p) =>
       replaceLevel({ ...p, story: { ...p.story, documents: [...p.story.documents, doc] } }, levelId, (l) =>
@@ -459,12 +460,26 @@ export const commands = {
     clipboard.setPasting(false);
     if (!clip || !store.floor) return false;
     let picked: { cells: number[]; things: string[] } = { cells: [], things: [] };
+    let left = 0;
     const ok = store.editFloor('Paste', (l) => {
       const r = pasteArea(l, clip, pos);
-      picked = { cells: r.cells, things: r.things };
-      return r.floor;
+      // Objects go only where the Place Object tool could put them: not into a wall, a window or empty space (an enemy not into a doorway).
+      const bad = new Set(
+        r.floor.things.filter((t) => r.things.includes(t.id) && placeRefusal(cellAt(r.floor, Math.floor(t.x), Math.floor(t.y)), t.type)).map((t) => t.id),
+      );
+      left = bad.size;
+      const things = r.things.filter((id) => !bad.has(id));
+      picked = { cells: r.cells, things };
+      if (!r.cells.length && !things.length) return l;
+      return bad.size ? { ...r.floor, things: r.floor.things.filter((t) => !bad.has(t.id)) } : r.floor;
     });
     if (ok) store.setSelection(picked);
+    if (left)
+      store.log(
+        'info',
+        `${left === 1 ? 'An object was' : `${left} objects were`} left out: objects go on open floor, not in walls or empty space, and enemies not in doorways.`,
+        true,
+      );
     return ok;
   },
   eraseSelection(): boolean {

@@ -8,7 +8,19 @@ import { tuneRecipes } from '../project/music';
 import { renderLayer } from '../runtime/tunes';
 import { soundUrl, type GameBundle } from './bundle';
 
-const made = new Map<string, Promise<string>>();
+/**
+ * WAVs made from tunes (about 4 MB each), by recipe, and how many screens play each now. The last one let go
+ * is kept (back on the title screen, its music is ready at once); older ones are freed.
+ */
+const made = new Map<string, { job: Promise<string>; users: number }>();
+
+function letGo(keep: string): void {
+  for (const [key, m] of made)
+    if (m.users <= 0 && key !== keep) {
+      made.delete(key);
+      void m.job.then((u) => URL.revokeObjectURL(u)).catch(() => {});
+    }
+}
 
 /** The music's URL now (a file), or once it is made (a tune); null while it is made, or when there is none. */
 export function useMusicUrl(bundle: GameBundle, id: string | null | undefined): string | null {
@@ -19,15 +31,21 @@ export function useMusicUrl(bundle: GameBundle, id: string | null | undefined): 
     setUrl(null);
     if (!tune) return;
     let live = true;
-    let job = made.get(key);
-    if (!job) {
-      job = renderLayer(tune, 'full').then((t) => URL.createObjectURL(new Blob([encodeWav(t) as BlobPart], { type: 'audio/wav' })));
-      made.set(key, job);
-      job.catch(() => made.delete(key));
+    let m = made.get(key);
+    if (!m) {
+      const job = renderLayer(tune, 'full').then((t) => URL.createObjectURL(new Blob([encodeWav(t) as BlobPart], { type: 'audio/wav' })));
+      const entry = { job, users: 0 };
+      made.set(key, entry);
+      job.catch(() => made.get(key) === entry && made.delete(key));
+      m = entry;
     }
-    void job.then((u) => live && setUrl(u)).catch(() => {});
+    const mine = m;
+    mine.users++;
+    void mine.job.then((u) => live && setUrl(u)).catch(() => {});
     return () => {
       live = false;
+      mine.users--;
+      if (mine.users <= 0) letGo(key);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);

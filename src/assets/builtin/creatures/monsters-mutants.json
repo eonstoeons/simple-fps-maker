@@ -1,0 +1,1732 @@
+{
+ "pack": "monsters-mutants",
+ "creatures": {
+  "mutant_bear": {
+   "name": "Mutated bear",
+   "group": "mutants",
+   "family": "Mutated animals",
+   "tags": [
+    "bear",
+    "mutant",
+    "beast",
+    "animal",
+    "radiation"
+   ],
+   "packs": [
+    "survival",
+    "horror"
+   ],
+   "sheet": {
+    "file": "mutant_bear.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.6,
+    "height": 0.78,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ],
+    "icon": "idle_r1"
+   },
+   "def": {
+    "radius": 0.5,
+    "height": 6.0,
+    "stride": 0.28,
+    "painChance": 0.15,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.4
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       },
+       {
+        "frame": "idle_r0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.29,
+      "cooldown": 1.2
+     },
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack2",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "idle_r0",
+        "time": 0.22
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.19,
+      "cooldown": 0.7
+     }
+    ]
+   },
+   "stats": {
+    "health": 320,
+    "damage": 30,
+    "speed": 2.6,
+    "aggression": 75,
+    "sight": 18
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "bear",
+    "pitch": 0.7
+   },
+   "boss": false,
+   "notes": "A huge bear swollen with tumours and bone spurs, with a third eye. Rears up and crashes down; swipes."
+  },
+  "mutant_human": {
+   "name": "Mutated human",
+   "group": "mutants",
+   "family": "Mutated humans",
+   "tags": [
+    "mutant",
+    "human",
+    "mutated",
+    "extra arm",
+    "boils"
+   ],
+   "packs": [
+    "horror",
+    "scifi",
+    "survival"
+   ],
+   "sheet": {
+    "file": "mutant_human.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.05,
+    "height": 0.8,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 6.4,
+    "stride": 0.36,
+    "painChance": 0.35,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.32
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.34
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.96,
+      "cooldown": 0.6
+     }
+    ]
+   },
+   "stats": {
+    "health": 75,
+    "damage": 15,
+    "speed": 2.2,
+    "aggression": 75,
+    "sight": 16
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "mutant",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A person bent and swollen by mutation, boils across the chest, one eye swollen shut and a third arm growing from the ribs. Claws with all three."
+  },
+  "mutant_radioactive": {
+   "name": "Radioactive mutant",
+   "group": "mutants",
+   "family": "Mutated humans",
+   "tags": [
+    "mutant",
+    "radioactive",
+    "toxic",
+    "glowing",
+    "nuclear"
+   ],
+   "packs": [
+    "scifi",
+    "survival",
+    "military"
+   ],
+   "sheet": {
+    "file": "mutant_radioactive.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.05,
+    "height": 0.8,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 6.4,
+    "stride": 0.36,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.32
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.34
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.96,
+      "cooldown": 0.6
+     },
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack3",
+        "time": 0.5
+       },
+       {
+        "frame": "attack3",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.25
+       }
+      ],
+      "minRange": 1.5,
+      "maxRange": 100,
+      "cooldown": 2.8,
+      "missile": "bolt"
+     }
+    ],
+    "burst": {
+     "damage": 1.5,
+     "radius": 2.0
+    }
+   },
+   "stats": {
+    "health": 85,
+    "damage": 15,
+    "speed": 2.0,
+    "aggression": 75,
+    "sight": 18
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "mutant",
+    "pitch": 0.95
+   },
+   "boss": false,
+   "notes": "A grey-green mutant in a torn lead apron, glowing green sores all over. Claws, flares out a burst of radiation, and bursts when killed."
+  },
+  "mutant_experiment": {
+   "name": "Failed experiment",
+   "group": "mutants",
+   "family": "Lab horrors",
+   "tags": [
+    "experiment",
+    "lab",
+    "patient",
+    "mutant",
+    "escaped",
+    "hospital gown"
+   ],
+   "packs": [
+    "horror",
+    "scifi"
+   ],
+   "sheet": {
+    "file": "mutant_experiment.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.05,
+    "height": 0.8,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.27,
+    "height": 6.4,
+    "stride": 0.34,
+    "painChance": 0.4,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.32
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.34
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.93,
+      "cooldown": 0.6
+     }
+    ]
+   },
+   "stats": {
+    "health": 65,
+    "damage": 14,
+    "speed": 2.4,
+    "aggression": 80,
+    "sight": 16
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "mutant",
+    "pitch": 1.1
+   },
+   "boss": false,
+   "notes": "An escaped test subject in a blue-grey gown: a swollen, lopsided head stapled across the scalp, a third eye, broken restraint cuffs and an IV line still taped on. Lurches and claws."
+  },
+  "mutant_brute": {
+   "name": "Mutant brute",
+   "group": "mutants",
+   "family": "Brutes",
+   "tags": [
+    "mutant",
+    "brute",
+    "big",
+    "shackles"
+   ],
+   "packs": [
+    "horror",
+    "scifi",
+    "survival"
+   ],
+   "sheet": {
+    "file": "mutant_brute.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.9,
+    "height": 1.12,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "attack4",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.48,
+    "height": 9.0,
+    "stride": 0.45,
+    "painChance": 0.1,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.5
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.4
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.27,
+      "cooldown": 1.2
+     },
+     {
+      "kind": "leap",
+      "steps": [
+       {
+        "frame": "attack3",
+        "time": 0.35
+       },
+       {
+        "frame": "attack4",
+        "time": 0.45,
+        "act": true
+       },
+       {
+        "frame": "attack1",
+        "time": 0.3
+       }
+      ],
+      "minRange": 2.0,
+      "maxRange": 6.0,
+      "cooldown": 3.2
+     }
+    ]
+   },
+   "stats": {
+    "health": 500,
+    "damage": 32,
+    "speed": 1.8,
+    "aggression": 75,
+    "sight": 16
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "mutant",
+    "pitch": 0.75
+   },
+   "boss": false,
+   "notes": "A towering pink-grey hulk with a tiny head sunk between massive shoulders, broken shackles and chains on both wrists. Leaps in and smashes the floor with both fists."
+  },
+  "mutant_rat": {
+   "name": "Giant rat",
+   "group": "mutants",
+   "family": "Mutated animals",
+   "tags": [
+    "rat",
+    "giant",
+    "rodent",
+    "mutant",
+    "sewer"
+   ],
+   "packs": [
+    "horror",
+    "urban",
+    "survival"
+   ],
+   "sheet": {
+    "file": "mutant_rat.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.8,
+    "height": 0.24,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ],
+    "icon": "idle_r2"
+   },
+   "def": {
+    "radius": 0.22,
+    "height": 2.0,
+    "stride": 0.14,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack1",
+        "time": 0.12,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.76,
+      "cooldown": 0.5
+     },
+     {
+      "kind": "leap",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.22
+       },
+       {
+        "frame": "attack1",
+        "time": 0.32,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.2
+       }
+      ],
+      "minRange": 1.0,
+      "maxRange": 2.6,
+      "cooldown": 1.0
+     }
+    ]
+   },
+   "stats": {
+    "health": 18,
+    "damage": 6,
+    "speed": 4.6,
+    "aggression": 85,
+    "sight": 12
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "rodent",
+    "pitch": 0.7
+   },
+   "boss": false,
+   "notes": "A dog-sized sewer rat with tumours on its back, red eyes, yellow incisors and a long naked tail. Darts in and bites."
+  },
+  "mutant_hound": {
+   "name": "Mutant hound",
+   "group": "mutants",
+   "family": "Mutated animals",
+   "tags": [
+    "dog",
+    "hound",
+    "mutant",
+    "hairless",
+    "bone spurs"
+   ],
+   "packs": [
+    "horror",
+    "scifi",
+    "survival"
+   ],
+   "sheet": {
+    "file": "mutant_hound.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.25,
+    "height": 0.46,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ],
+    "icon": "idle_r2"
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 3.6,
+    "stride": 0.2,
+    "painChance": 0.35,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.24
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.94,
+      "cooldown": 0.5
+     },
+     {
+      "kind": "leap",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.4,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 1.4,
+      "maxRange": 4.2,
+      "cooldown": 1.4
+     }
+    ]
+   },
+   "stats": {
+    "health": 55,
+    "damage": 14,
+    "speed": 5.0,
+    "aggression": 90,
+    "sight": 18
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "dog",
+    "pitch": 0.9
+   },
+   "boss": false,
+   "notes": "A hairless pink-grey dog with bone spurs along its spine, tumours on its haunches and a long, raw-gummed jaw. Very fast; bites and leaps."
+  },
+  "mutant_sludge": {
+   "name": "Sludge creature",
+   "group": "mutants",
+   "family": "Biomass",
+   "tags": [
+    "sludge",
+    "slime",
+    "biomass",
+    "blob",
+    "toxic",
+    "ooze"
+   ],
+   "packs": [
+    "horror",
+    "scifi"
+   ],
+   "sheet": {
+    "file": "mutant_sludge.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.35,
+    "height": 0.7,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.44,
+    "height": 5.6,
+    "stride": 0.25,
+    "painChance": 0.2,
+    "keepAway": 0,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.45
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack1",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.18,
+      "cooldown": 1.0
+     },
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack2",
+        "time": 0.5
+       },
+       {
+        "frame": "attack3",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack3",
+        "time": 0.25
+       }
+      ],
+      "minRange": 1.5,
+      "maxRange": 100,
+      "cooldown": 2.4,
+      "missile": "bolt"
+     }
+    ]
+   },
+   "stats": {
+    "health": 220,
+    "damage": 16,
+    "speed": 1.1,
+    "aggression": 65,
+    "sight": 16
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "sludge",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A heap of glistening green slime with glowing specks and a half-digested skull inside, two pseudopods for arms. Oozes slowly, slaps, and spits slime."
+  },
+  "mutant_abomination": {
+   "name": "Abomination",
+   "group": "mutants",
+   "family": "Abominations",
+   "tags": [
+    "abomination",
+    "flesh",
+    "many arms",
+    "faces",
+    "mutant",
+    "horror"
+   ],
+   "packs": [
+    "horror",
+    "scifi"
+   ],
+   "sheet": {
+    "file": "mutant_abomination.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.7,
+    "height": 0.95,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.5,
+    "height": 7.6,
+    "stride": 0.3,
+    "painChance": 0.1,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.45
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.35
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.24,
+      "cooldown": 1.0
+     }
+    ]
+   },
+   "stats": {
+    "health": 420,
+    "damage": 26,
+    "speed": 1.8,
+    "aggression": 75,
+    "sight": 16
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "eldritch",
+    "pitch": 0.85
+   },
+   "boss": false,
+   "notes": "A mound of fused flesh with faces pressed out of it and a human head on a long neck, scuttling on six human arms. Rears up and slams down with its front hands."
+  },
+  "mutant_cyborg": {
+   "name": "Cyborg",
+   "group": "mutants",
+   "family": "Cybernetic experiments",
+   "tags": [
+    "cyborg",
+    "cybernetic",
+    "super soldier",
+    "minigun",
+    "implants"
+   ],
+   "packs": [
+    "scifi",
+    "military"
+   ],
+   "sheet": {
+    "file": "mutant_cyborg.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.1,
+    "height": 0.82,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 6.6,
+    "stride": 0.38,
+    "painChance": 0.25,
+    "keepAway": 3,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "burst",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.45
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 100,
+      "cooldown": 2.2
+     }
+    ]
+   },
+   "stats": {
+    "health": 140,
+    "damage": 7,
+    "speed": 1.9,
+    "aggression": 60,
+    "sight": 22
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "biomech",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A soldier rebuilt by machines: a steel skull plate and jaw, red implant eyes, tubes into a chest plate, and a rotary gun in place of the right arm. Fires long bursts."
+  },
+  "mutant_scientist": {
+   "name": "Mutated scientist",
+   "group": "mutants",
+   "family": "Mutated humans",
+   "tags": [
+    "mutant",
+    "scientist",
+    "lab coat",
+    "extra arm",
+    "lab"
+   ],
+   "packs": [
+    "horror",
+    "scifi"
+   ],
+   "sheet": {
+    "file": "mutant_scientist.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.05,
+    "height": 0.8,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 6.4,
+    "stride": 0.36,
+    "painChance": 0.35,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.32
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.34
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.96,
+      "cooldown": 0.6
+     }
+    ]
+   },
+   "stats": {
+    "health": 70,
+    "damage": 15,
+    "speed": 2.0,
+    "aggression": 75,
+    "sight": 16
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "mutant",
+    "pitch": 1.1
+   },
+   "boss": false,
+   "notes": "A scientist whose own experiment got him: lab coat split open over a swollen, boil-covered chest, one sleeve gone, a third arm out of the ribs, glasses still on."
+  }
+ }
+}

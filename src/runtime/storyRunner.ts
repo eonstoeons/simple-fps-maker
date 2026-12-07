@@ -15,6 +15,8 @@ import type { Cutscene, CutsceneStep, EventAction, GameEvent, TriggerKind } from
 export interface StoryHost {
   /** The player's position and the index of the floor they are on. */
   playerAt(): { x: number; y: number; floor: number };
+  /** The other players in a co-op game (and bots), the same way: anyone walking into an area sets off its events. */
+  othersAt?(): { x: number; y: number; floor: number }[];
   /** Floor index of a floor id (-1 if unknown). */
   floorIndex(id: string): number;
   enemiesLeft(): number;
@@ -28,8 +30,15 @@ export interface StoryHost {
   walk(thing: string, x: number, y: number): void;
   /** Is a dialogue being said (a cutscene's dialogue step waits for it)? */
   talking(): boolean;
-  /** Stop the dialogues (a cutscene was skipped). */
-  stopTalk(): void;
+  /**
+   * A skipped cutscene's dialogue: it is not shown, but its lines still set their flags and do their actions.
+   * `started`: the cutscene was waiting for it (it is being said, or waits behind another dialogue).
+   * Returns 'question' if it stopped at a question, on screen, or 'behind' if another dialogue is said first (nothing
+   * done yet): the cutscene's rest waits. Anything else ('done', or nothing): it has gone through.
+   */
+  stopTalk(id: string, started: boolean): unknown;
+  /** The cutscene ended (watched or skipped, the same): walks not finished yet end where they lead; none goes on after it. */
+  walksDone?(skipped: boolean): void;
 }
 
 export interface Cam {
@@ -64,6 +73,10 @@ interface Running {
   caption: string | null;
 }
 
+/** Flag events inside flag events, at most this deep; and at most this many flag events in one game step. */
+const FLAG_DEPTH = 16;
+const FLAG_RUNS = 200;
+
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 /** Turn the short way round. */
@@ -80,10 +93,20 @@ export class StoryRunner {
   /** Area events whose area the player is in. */
   private inside = new Set<string>();
   private time = 0;
+  /** "Every enemy is defeated" goes off when the last enemy falls, or at the start on a map with none (the map checker warns). */
   private wasAllKilled = false;
   private running: Running | null = null;
+  /**
+   * A skipped cutscene's steps after a question still on screen (or a dialogue said before its own): they go on,
+   * skipped, once it is over, so they happen with the player's answer.
+   */
+  private held: { scene: Cutscene; i: number } | null = null;
   /** Actions waiting until a cutscene ends (an event fired during one). */
   private queue: EventAction[] = [];
+  /** Flag events that turn each other on: how deep they are now, how many ran this step, and the flags left for the next step. */
+  private flagDepth = 0;
+  private flagRuns = 0;
+  private flagsLater: string[] = [];
   /** How many events have run (for tests). */
   count = 0;
 
@@ -99,7 +122,11 @@ export class StoryRunner {
     this.time = 0;
     this.wasAllKilled = false;
     this.running = null;
+    this.held = null;
     this.queue = [];
+    this.flagDepth = 0;
+    this.flagRuns = 0;
+    this.flagsLater = [];
     this.count = 0;
   }
 
@@ -126,6 +153,28 @@ export class StoryRunner {
     kind: Exclude<TriggerKind, 'start' | 'enter' | 'all_killed' | 'time'>,
     ref: { thing?: string; door?: { floor: string; x: number; y: number }; flag?: string },
   ): void {
+    if (kind === 'flag') {
+      // Flag events that turn each other on go round a few times at once at most; the rest waits for the next step (never a crash).
+      if (this.flagDepth >= FLAG_DEPTH || this.flagRuns >= FLAG_RUNS) {
+        if (ref.flag && !this.flagsLater.includes(ref.flag)) this.flagsLater.push(ref.flag);
+        return;
+      }
+      this.flagDepth++;
+      this.flagRuns++;
+      try {
+        this.notifyNow(kind, ref);
+      } finally {
+        this.flagDepth--;
+      }
+      return;
+    }
+    this.notifyNow(kind, ref);
+  }
+
+  private notifyNow(
+    kind: Exclude<TriggerKind, 'start' | 'enter' | 'all_killed' | 'time'>,
+    ref: { thing?: string; door?: { floor: string; x: number; y: number }; flag?: string },
+  ): void {
     for (const e of this.events) {
       const t = e.trigger;
       if (t.kind !== kind) continue;
@@ -141,7 +190,15 @@ export class StoryRunner {
   /** One game step (not during cutscenes: then `tickCutscene` runs instead). */
   tick(dt: number): void {
     this.time += dt;
+    this.flagRuns = 0;
+    // A skipped cutscene's rest goes on once its question is answered (or the dialogue said first is over).
+    if (this.held && !this.host.talking()) {
+      const h = this.held;
+      this.held = null;
+      this.skipFrom(h.scene, h.i, -1);
+    }
     const p = this.host.playerAt();
+    const others = this.host.othersAt?.() ?? [];
     for (const e of this.events) {
       const t = e.trigger;
       if (t.kind === 'time') {
@@ -151,7 +208,10 @@ export class StoryRunner {
         }
       } else if (t.kind === 'enter' && t.area) {
         const a = t.area;
-        const inside = this.host.floorIndex(a.floor) === p.floor && p.x >= a.x && p.y >= a.y && p.x < a.x + a.w && p.y < a.y + a.h;
+        const f = this.host.floorIndex(a.floor);
+        const isIn = (q: { x: number; y: number; floor: number }) => f === q.floor && q.x >= a.x && q.y >= a.y && q.x < a.x + a.w && q.y < a.y + a.h;
+        // Someone is in the area (it goes off when the first one walks in).
+        const inside = isIn(p) || others.some(isIn);
         if (inside && !this.inside.has(e.id)) {
           this.inside.add(e.id);
           this.fire(e);
@@ -161,14 +221,33 @@ export class StoryRunner {
     const allKilled = this.host.enemiesLeft() === 0;
     if (allKilled && !this.wasAllKilled) for (const e of this.events) if (e.trigger.kind === 'all_killed') this.fire(e);
     this.wasAllKilled = allKilled;
+    this.flagsAfter();
+  }
+
+  /**
+   * Flag events put off before (flags that turn each other on) go on now, with the turns this step has left.
+   * Those it has no turns for go first next step, ahead of what this step put off: a loop never starves the others.
+   */
+  private flagsAfter(): void {
+    const later = this.flagsLater;
+    this.flagsLater = [];
+    for (let i = 0; i < later.length; i++) {
+      if (this.flagRuns >= FLAG_RUNS) {
+        this.flagsLater = [...new Set([...later.slice(i), ...this.flagsLater])];
+        return;
+      }
+      this.notify('flag', { flag: later[i] });
+    }
   }
 
   private fire(e: GameEvent): void {
     if (e.once && this.fired.has(e.id)) return;
     this.fired.add(e.id);
     this.count++;
-    for (const a of e.actions) {
-      if (this.running && a.do !== 'cutscene') this.queue.push(a);
+    // "End the map" comes last: what follows it still happens first (a cutscene after it plays, then the map ends).
+    const actions = [...e.actions.filter((a) => a.do !== 'end'), ...e.actions.filter((a) => a.do === 'end')];
+    for (const a of actions) {
+      if (this.busy && a.do !== 'cutscene') this.queue.push(a);
       else this.run(a);
     }
   }
@@ -183,6 +262,11 @@ export class StoryRunner {
   }
 
   // ------------------------------------------------------------ cutscenes
+
+  /** A cutscene is playing, or a skipped one's rest waits for a question to be answered: what comes after waits too. */
+  get busy(): boolean {
+    return this.running !== null || this.held !== null;
+  }
 
   get cutscene(): CutsceneView | null {
     const r = this.running;
@@ -199,7 +283,7 @@ export class StoryRunner {
   }
 
   private play(scene: Cutscene): void {
-    if (this.running) {
+    if (this.busy) {
       // One at a time: a cutscene started during another waits for it.
       this.queue.push({ do: 'cutscene', id: scene.id });
       return;
@@ -269,6 +353,7 @@ export class StoryRunner {
 
   /** Advance the cutscene by dt seconds. */
   tickCutscene(dt: number): void {
+    this.flagRuns = 0;
     const r = this.running;
     if (!r) return;
     r.t += dt;
@@ -304,22 +389,39 @@ export class StoryRunner {
   skip(): void {
     const r = this.running;
     if (!r || !r.scene.skippable) return;
-    if (r.scene.steps[r.i]?.do === 'dialogue') this.host.stopTalk();
-    for (let i = r.i; i < r.scene.steps.length; i++) {
-      const s = r.scene.steps[i];
-      if (s.do === 'camera' || s.do === 'wait' || s.do === 'fade' || s.do === 'text' || s.do === 'dialogue') continue;
-      if (s.do === 'walk') this.host.walk(s.thing, s.x, s.y);
-      else if (s.do === 'cutscene') continue;
-      else this.host.act(s as EventAction);
-    }
-    this.end();
+    this.running = null;
+    this.skipFrom(r.scene, r.i, r.i);
   }
 
-  private end(): void {
+  /**
+   * A skipped cutscene's steps from `from` on (`waitedOn`: the step it was waiting on, if any). Its dialogues are not
+   * shown, but their lines still set flags and do their actions. Only the player answers a question: the steps after
+   * one wait (`held`) until it is answered, and then happen with the answer, as when watched.
+   */
+  private skipFrom(scene: Cutscene, from: number, waitedOn: number): void {
+    for (let i = from; i < scene.steps.length; i++) {
+      const s = scene.steps[i];
+      if (s.do === 'camera' || s.do === 'wait' || s.do === 'fade' || s.do === 'text' || s.do === 'cutscene') continue;
+      if (s.do === 'dialogue') {
+        const left = this.host.stopTalk(s.id, i === waitedOn);
+        if (left === 'question' || left === 'behind') {
+          this.held = { scene, i: left === 'question' ? i + 1 : i };
+          this.host.walksDone?.(true);
+          return;
+        }
+      } else if (s.do === 'walk') {
+        // A walk in legs (round a wall) goes leg by leg: each earlier walk first ends where it leads.
+        this.host.walksDone?.(true);
+        this.host.walk(s.thing, s.x, s.y);
+      } else this.host.act(s as EventAction);
+    }
+    this.end(true);
+  }
+
+  private end(skipped = false): void {
     this.running = null;
-    // Actions that waited for the cutscene run now (another cutscene may start).
-    const waiting = this.queue;
-    this.queue = [];
-    for (const a of waiting) this.run(a);
+    this.host.walksDone?.(skipped);
+    // Actions that waited for the cutscene run now, until one starts another cutscene: the rest wait for that one.
+    while (this.queue.length && !this.running) this.run(this.queue.shift()!);
   }
 }

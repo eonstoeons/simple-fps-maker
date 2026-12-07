@@ -1,0 +1,1061 @@
+{
+ "pack": "firearms-heavy",
+ "weapons": {
+  "lmg": {
+   "name": "Light machine gun",
+   "base": "rifle",
+   "group": "Machine guns",
+   "packs": [
+    "military",
+    "boomer"
+   ],
+   "tags": [
+    "machine gun",
+    "belt-fed",
+    "bipod",
+    "squad automatic",
+    "ammo box"
+   ],
+   "stats": {
+    "damage": 12,
+    "shotsPerSecond": 11,
+    "magazine": 100,
+    "reload": 3.6,
+    "range": 40
+   },
+   "frames": {
+    "idle": {
+     "file": "lmg_idle.png",
+     "x": 214,
+     "y": 201,
+     "w": 276,
+     "h": 199,
+     "muzzle": [
+      298,
+      221
+     ]
+    },
+    "fire1": {
+     "file": "lmg_fire1.png",
+     "x": 210,
+     "y": 181,
+     "w": 282,
+     "h": 219,
+     "muzzle": [
+      297,
+      212
+     ]
+    },
+    "fire2": {
+     "file": "lmg_fire2.png",
+     "x": 212,
+     "y": 194,
+     "w": 278,
+     "h": 206,
+     "muzzle": [
+      297,
+      217
+     ]
+    },
+    "reload1": {
+     "file": "lmg_reload1.png",
+     "x": 73,
+     "y": 91,
+     "w": 567,
+     "h": 309,
+     "muzzle": [
+      253,
+      140
+     ]
+    },
+    "reload2": {
+     "file": "lmg_reload2.png",
+     "x": 54,
+     "y": 91,
+     "w": 586,
+     "h": 309,
+     "muzzle": [
+      253,
+      140
+     ]
+    },
+    "reload3": {
+     "file": "lmg_reload3.png",
+     "x": 136,
+     "y": 0,
+     "w": 466,
+     "h": 400,
+     "muzzle": [
+      238,
+      158
+     ]
+    },
+    "aim": {
+     "file": "lmg_aim.png",
+     "x": 166,
+     "y": 182,
+     "w": 248,
+     "h": 218,
+     "muzzle": [
+      320,
+      226
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "lmg_aimfire.png",
+     "x": 160,
+     "y": 178,
+     "w": 257,
+     "h": 222,
+     "muzzle": [
+      320,
+      217
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    }
+   },
+   "anim": [
+    [
+     "fire1",
+     0.045
+    ],
+    [
+     "fire2",
+     0.045
+    ]
+   ],
+   "pickup": "lmg",
+   "sound": {
+    "preset": "rifle",
+    "pitch": 0.9
+   },
+   "notes": "Belt-fed from the box under it: the reload opens the feed cover."
+  },
+  "gpmg": {
+   "name": "General-purpose machine gun",
+   "base": "rifle",
+   "group": "Machine guns",
+   "packs": [
+    "military",
+    "boomer"
+   ],
+   "tags": [
+    "machine gun",
+    "belt-fed",
+    "general purpose",
+    "bipod",
+    "wood stock"
+   ],
+   "stats": {
+    "damage": 15,
+    "shotsPerSecond": 10,
+    "magazine": 150,
+    "reload": 4.0,
+    "range": 46
+   },
+   "frames": {
+    "idle": {
+     "file": "gpmg_idle.png",
+     "x": 210,
+     "y": 200,
+     "w": 322,
+     "h": 200,
+     "muzzle": [
+      300,
+      223
+     ]
+    },
+    "fire1": {
+     "file": "gpmg_fire1.png",
+     "x": 206,
+     "y": 180,
+     "w": 329,
+     "h": 220,
+     "muzzle": [
+      300,
+      214
+     ]
+    },
+    "fire2": {
+     "file": "gpmg_fire2.png",
+     "x": 208,
+     "y": 195,
+     "w": 325,
+     "h": 205,
+     "muzzle": [
+      300,
+      219
+     ]
+    },
+    "reload1": {
+     "file": "gpmg_reload1.png",
+     "x": 100,
+     "y": 117,
+     "w": 540,
+     "h": 283,
+     "muzzle": [
+      259,
+      145
+     ]
+    },
+    "reload2": {
+     "file": "gpmg_reload2.png",
+     "x": 85,
+     "y": 117,
+     "w": 555,
+     "h": 283,
+     "muzzle": [
+      259,
+      145
+     ]
+    },
+    "reload3": {
+     "file": "gpmg_reload3.png",
+     "x": 177,
+     "y": 16,
+     "w": 441,
+     "h": 384,
+     "muzzle": [
+      245,
+      162
+     ]
+    },
+    "aim": {
+     "file": "gpmg_aim.png",
+     "x": 158,
+     "y": 182,
+     "w": 261,
+     "h": 218,
+     "muzzle": [
+      320,
+      226
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "gpmg_aimfire.png",
+     "x": 153,
+     "y": 178,
+     "w": 264,
+     "h": 222,
+     "muzzle": [
+      320,
+      217
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    }
+   },
+   "anim": [
+    [
+     "fire1",
+     0.045
+    ],
+    [
+     "fire2",
+     0.045
+    ]
+   ],
+   "pickup": "gpmg",
+   "sound": {
+    "preset": "rifle",
+    "pitch": 0.78
+   },
+   "notes": ""
+  },
+  "rotary_cannon": {
+   "name": "Rotary cannon",
+   "base": "minigun",
+   "group": "Rotary guns",
+   "packs": [
+    "military",
+    "boomer",
+    "scifi"
+   ],
+   "tags": [
+    "rotary",
+    "cannon",
+    "three barrels",
+    "belt-fed",
+    "heavy"
+   ],
+   "stats": {
+    "damage": 16,
+    "shotsPerSecond": 14,
+    "magazine": 150,
+    "reload": 3.2,
+    "range": 40,
+    "spinUp": 0.7
+   },
+   "frames": {
+    "idle": {
+     "file": "rotary_cannon_idle.png",
+     "x": 195,
+     "y": 224,
+     "w": 377,
+     "h": 176,
+     "muzzle": [
+      311,
+      244
+     ]
+    },
+    "fire1": {
+     "file": "rotary_cannon_fire1.png",
+     "x": 193,
+     "y": 199,
+     "w": 382,
+     "h": 201,
+     "muzzle": [
+      310,
+      237
+     ]
+    },
+    "fire2": {
+     "file": "rotary_cannon_fire2.png",
+     "x": 194,
+     "y": 213,
+     "w": 379,
+     "h": 187,
+     "muzzle": [
+      311,
+      240
+     ]
+    },
+    "reload1": {
+     "file": "rotary_cannon_reload1.png",
+     "x": 90,
+     "y": 155,
+     "w": 473,
+     "h": 245,
+     "muzzle": [
+      296,
+      175
+     ]
+    },
+    "reload2": {
+     "file": "rotary_cannon_reload2.png",
+     "x": 121,
+     "y": 195,
+     "w": 427,
+     "h": 205,
+     "muzzle": [
+      310,
+      215
+     ]
+    }
+   },
+   "anim": [
+    [
+     "fire1",
+     0.035
+    ],
+    [
+     "fire2",
+     0.035
+    ]
+   ],
+   "pickup": "rotary_cannon",
+   "sound": {
+    "preset": "minigun",
+    "pitch": 0.7
+   },
+   "notes": "Slower to spin up (stats.spinUp 0.7) and heavier than the minigun."
+  },
+  "gatling": {
+   "name": "Gatling gun",
+   "base": "minigun",
+   "group": "Rotary guns",
+   "packs": [
+    "western",
+    "boomer",
+    "horror"
+   ],
+   "tags": [
+    "gatling",
+    "hand-cranked",
+    "rotary",
+    "brass",
+    "historical",
+    "gravity magazine"
+   ],
+   "stats": {
+    "damage": 14,
+    "shotsPerSecond": 9,
+    "magazine": 40,
+    "reload": 3.0,
+    "range": 40,
+    "spinUp": 0.5
+   },
+   "frames": {
+    "idle": {
+     "file": "gatling_idle.png",
+     "x": 164,
+     "y": 71,
+     "w": 476,
+     "h": 329,
+     "muzzle": [
+      308,
+      236
+     ]
+    },
+    "fire1": {
+     "file": "gatling_fire1.png",
+     "x": 161,
+     "y": 62,
+     "w": 479,
+     "h": 338,
+     "muzzle": [
+      307,
+      230
+     ]
+    },
+    "fire2": {
+     "file": "gatling_fire2.png",
+     "x": 163,
+     "y": 66,
+     "w": 477,
+     "h": 334,
+     "muzzle": [
+      308,
+      233
+     ]
+    },
+    "reload1": {
+     "file": "gatling_reload1.png",
+     "x": 0,
+     "y": 0,
+     "w": 640,
+     "h": 400,
+     "muzzle": [
+      258,
+      214
+     ]
+    },
+    "reload2": {
+     "file": "gatling_reload2.png",
+     "x": 0,
+     "y": 0,
+     "w": 640,
+     "h": 400,
+     "muzzle": [
+      258,
+      214
+     ]
+    },
+    "reload3": {
+     "file": "gatling_reload3.png",
+     "x": 122,
+     "y": 82,
+     "w": 518,
+     "h": 318,
+     "muzzle": [
+      279,
+      231
+     ]
+    },
+    "aim": {
+     "file": "gatling_aim.png",
+     "x": 36,
+     "y": 44,
+     "w": 604,
+     "h": 356,
+     "muzzle": [
+      336,
+      234
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "gatling_aimfire.png",
+     "x": 35,
+     "y": 38,
+     "w": 605,
+     "h": 362,
+     "muzzle": [
+      336,
+      230
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    }
+   },
+   "anim": [
+    [
+     "fire1",
+     0.055
+    ],
+    [
+     "fire2",
+     0.055
+    ]
+   ],
+   "pickup": "gatling",
+   "sound": {
+    "preset": "minigun",
+    "pitch": 0.6
+   },
+   "notes": "Turned by the crank in the right hand: slower than the minigun."
+  },
+  "recoilless": {
+   "name": "Recoilless launcher",
+   "base": "rocket",
+   "group": "Launchers",
+   "packs": [
+    "military",
+    "boomer"
+   ],
+   "tags": [
+    "recoilless",
+    "shoulder-fired",
+    "heavy explosive",
+    "portable artillery",
+    "venturi"
+   ],
+   "stats": {
+    "damage": 110,
+    "shotsPerSecond": 0.7,
+    "magazine": 1,
+    "reload": 2.2,
+    "range": 70
+   },
+   "frames": {
+    "idle": {
+     "file": "recoilless_idle.png",
+     "x": 312,
+     "y": 206,
+     "w": 322,
+     "h": 194,
+     "muzzle": [
+      330,
+      224
+     ]
+    },
+    "fire1": {
+     "file": "recoilless_fire1.png",
+     "x": 282,
+     "y": 150,
+     "w": 358,
+     "h": 250,
+     "muzzle": [
+      329,
+      200
+     ]
+    },
+    "fire2": {
+     "file": "recoilless_fire2.png",
+     "x": 311,
+     "y": 194,
+     "w": 329,
+     "h": 206,
+     "muzzle": [
+      329,
+      212
+     ]
+    },
+    "reload1": {
+     "file": "recoilless_reload1.png",
+     "x": 0,
+     "y": 125,
+     "w": 596,
+     "h": 275,
+     "muzzle": [
+      120,
+      188
+     ]
+    },
+    "reload2": {
+     "file": "recoilless_reload2.png",
+     "x": 0,
+     "y": 126,
+     "w": 596,
+     "h": 274,
+     "muzzle": [
+      120,
+      188
+     ]
+    },
+    "reload3": {
+     "file": "recoilless_reload3.png",
+     "x": 254,
+     "y": 172,
+     "w": 274,
+     "h": 228,
+     "muzzle": [
+      273,
+      190
+     ]
+    },
+    "aim": {
+     "file": "recoilless_aim.png",
+     "x": 287,
+     "y": 171,
+     "w": 353,
+     "h": 229,
+     "muzzle": [
+      354,
+      237
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "recoilless_aimfire.png",
+     "x": 278,
+     "y": 112,
+     "w": 362,
+     "h": 288,
+     "muzzle": [
+      356,
+      217
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    }
+   },
+   "anim": [
+    [
+     "fire1",
+     0.1
+    ],
+    [
+     "fire2",
+     0.2
+    ]
+   ],
+   "pickup": "recoilless",
+   "sound": {
+    "preset": "rocket",
+    "pitch": 0.8
+   },
+   "notes": ""
+  },
+  "disposable_launcher": {
+   "name": "Disposable rocket launcher",
+   "base": "rocket",
+   "group": "Launchers",
+   "packs": [
+    "military",
+    "urban"
+   ],
+   "tags": [
+    "disposable",
+    "single shot",
+    "telescoping",
+    "shoulder-fired"
+   ],
+   "stats": {
+    "damage": 100,
+    "shotsPerSecond": 1.0,
+    "magazine": 1,
+    "reload": 2.6,
+    "range": 60
+   },
+   "frames": {
+    "idle": {
+     "file": "disposable_launcher_idle.png",
+     "x": 318,
+     "y": 212,
+     "w": 286,
+     "h": 188,
+     "muzzle": [
+      331,
+      225
+     ]
+    },
+    "fire1": {
+     "file": "disposable_launcher_fire1.png",
+     "x": 293,
+     "y": 162,
+     "w": 347,
+     "h": 238,
+     "muzzle": [
+      331,
+      202
+     ]
+    },
+    "fire2": {
+     "file": "disposable_launcher_fire2.png",
+     "x": 317,
+     "y": 201,
+     "w": 305,
+     "h": 199,
+     "muzzle": [
+      331,
+      214
+     ]
+    },
+    "reload1": {
+     "file": "disposable_launcher_reload1.png",
+     "x": 152,
+     "y": 212,
+     "w": 437,
+     "h": 188,
+     "muzzle": [
+      261,
+      226
+     ]
+    },
+    "reload2": {
+     "file": "disposable_launcher_reload2.png",
+     "x": 120,
+     "y": 202,
+     "w": 469,
+     "h": 198,
+     "muzzle": [
+      261,
+      226
+     ]
+    },
+    "reload3": {
+     "file": "disposable_launcher_reload3.png",
+     "x": 283,
+     "y": 206,
+     "w": 262,
+     "h": 194,
+     "muzzle": [
+      296,
+      218
+     ]
+    },
+    "aim": {
+     "file": "disposable_launcher_aim.png",
+     "x": 173,
+     "y": 188,
+     "w": 294,
+     "h": 212,
+     "muzzle": [
+      320,
+      228
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "disposable_launcher_aimfire.png",
+     "x": 164,
+     "y": 171,
+     "w": 312,
+     "h": 229,
+     "muzzle": [
+      320,
+      213
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    }
+   },
+   "anim": [
+    [
+     "fire1",
+     0.1
+    ],
+    [
+     "fire2",
+     0.2
+    ]
+   ],
+   "pickup": "disposable_launcher",
+   "sound": {
+    "preset": "rocket",
+    "pitch": 1.1
+   },
+   "notes": "The reload is a fresh launcher pulled open and its sight flipped up."
+  },
+  "multi_rocket": {
+   "name": "Multi-rocket launcher",
+   "base": "rocket",
+   "group": "Launchers",
+   "packs": [
+    "military",
+    "boomer",
+    "scifi"
+   ],
+   "tags": [
+    "multiple rockets",
+    "four tubes",
+    "rocket pod"
+   ],
+   "stats": {
+    "damage": 70,
+    "shotsPerSecond": 2.5,
+    "magazine": 4,
+    "reload": 3.0,
+    "range": 60
+   },
+   "frames": {
+    "idle": {
+     "file": "multi_rocket_idle.png",
+     "x": 308,
+     "y": 212,
+     "w": 332,
+     "h": 188,
+     "muzzle": [
+      327,
+      229
+     ]
+    },
+    "fire1": {
+     "file": "multi_rocket_fire1.png",
+     "x": 289,
+     "y": 172,
+     "w": 351,
+     "h": 228,
+     "muzzle": [
+      326,
+      212
+     ]
+    },
+    "fire2": {
+     "file": "multi_rocket_fire2.png",
+     "x": 308,
+     "y": 168,
+     "w": 332,
+     "h": 232,
+     "muzzle": [
+      355,
+      208
+     ]
+    },
+    "reload1": {
+     "file": "multi_rocket_reload1.png",
+     "x": 19,
+     "y": 169,
+     "w": 611,
+     "h": 231,
+     "muzzle": [
+      225,
+      205
+     ]
+    },
+    "reload2": {
+     "file": "multi_rocket_reload2.png",
+     "x": 29,
+     "y": 179,
+     "w": 601,
+     "h": 221,
+     "muzzle": [
+      225,
+      205
+     ]
+    },
+    "reload3": {
+     "file": "multi_rocket_reload3.png",
+     "x": 263,
+     "y": 191,
+     "w": 342,
+     "h": 209,
+     "muzzle": [
+      277,
+      207
+     ]
+    },
+    "aim": {
+     "file": "multi_rocket_aim.png",
+     "x": 287,
+     "y": 0,
+     "w": 353,
+     "h": 400,
+     "muzzle": [
+      356,
+      221
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "multi_rocket_aimfire.png",
+     "x": 278,
+     "y": 0,
+     "w": 362,
+     "h": 400,
+     "muzzle": [
+      358,
+      199
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    }
+   },
+   "anim": [
+    [
+     "fire1",
+     0.1
+    ],
+    [
+     "fire2",
+     0.12
+    ]
+   ],
+   "pickup": "multi_rocket",
+   "sound": {
+    "preset": "rocket",
+    "pitch": 1.05
+   },
+   "notes": "Four tubes: fire1 and fire2 flash from different tubes."
+  },
+  "guided_launcher": {
+   "name": "Guided missile launcher",
+   "base": "rocket",
+   "group": "Launchers",
+   "packs": [
+    "military",
+    "scifi"
+   ],
+   "tags": [
+    "guided missile",
+    "command unit",
+    "anti-tank"
+   ],
+   "stats": {
+    "damage": 120,
+    "shotsPerSecond": 0.7,
+    "magazine": 1,
+    "reload": 2.4,
+    "range": 80
+   },
+   "frames": {
+    "idle": {
+     "file": "guided_launcher_idle.png",
+     "x": 243,
+     "y": 202,
+     "w": 397,
+     "h": 198,
+     "muzzle": [
+      331,
+      229
+     ]
+    },
+    "fire1": {
+     "file": "guided_launcher_fire1.png",
+     "x": 233,
+     "y": 158,
+     "w": 407,
+     "h": 242,
+     "muzzle": [
+      330,
+      206
+     ]
+    },
+    "fire2": {
+     "file": "guided_launcher_fire2.png",
+     "x": 238,
+     "y": 190,
+     "w": 402,
+     "h": 210,
+     "muzzle": [
+      330,
+      217
+     ]
+    },
+    "reload1": {
+     "file": "guided_launcher_reload1.png",
+     "x": 0,
+     "y": 119,
+     "w": 610,
+     "h": 281,
+     "muzzle": [
+      126,
+      197
+     ]
+    },
+    "reload2": {
+     "file": "guided_launcher_reload2.png",
+     "x": 0,
+     "y": 140,
+     "w": 610,
+     "h": 260,
+     "muzzle": [
+      126,
+      197
+     ]
+    },
+    "reload3": {
+     "file": "guided_launcher_reload3.png",
+     "x": 203,
+     "y": 169,
+     "w": 351,
+     "h": 231,
+     "muzzle": [
+      275,
+      197
+     ]
+    },
+    "aim": {
+     "file": "guided_launcher_aim.png",
+     "x": 287,
+     "y": 0,
+     "w": 353,
+     "h": 400,
+     "muzzle": [
+      410,
+      237
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "guided_launcher_aimfire.png",
+     "x": 278,
+     "y": 0,
+     "w": 362,
+     "h": 400,
+     "muzzle": [
+      414,
+      218
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    }
+   },
+   "anim": [
+    [
+     "fire1",
+     0.1
+    ],
+    [
+     "fire2",
+     0.2
+    ]
+   ],
+   "pickup": "guided_launcher",
+   "sound": {
+    "preset": "rocket",
+    "pitch": 0.75
+   },
+   "notes": "Fires an ordinary rocket: a guided missile would need guidance in the weapons engine."
+  }
+ }
+}

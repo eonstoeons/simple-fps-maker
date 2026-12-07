@@ -6,7 +6,8 @@
  * A lift goes when it is used (standing on it or in front of it), when
  * someone steps on it (if it is set to), or when a linked switch or button
  * calls it. It waits at the far end, then goes back. A lift that would
- * squeeze someone against the ceiling turns back instead.
+ * squeeze someone against the ceiling turns back instead (one a switch
+ * holds up tries again after its wait).
  */
 import { columnIndex, spanAt, type Space } from '../project/space';
 import type { Cell, Level } from '../project/types';
@@ -42,6 +43,9 @@ export interface LiftState {
   wallTexture: string;
   light: number;
 }
+
+/** Seconds at least between tries of a lift kept from going up by someone in the way (or a switch holds up, after it turned back). */
+const HELD_RETRY = 1;
 
 const N4 = [
   [1, 0],
@@ -145,7 +149,22 @@ export function stepLifts(lifts: readonly LiftState[], dt: number, blocked: (l: 
       if (l.pos !== l.rest && !l.held) {
         l.wait -= dt;
         if (l.wait <= 0) {
+          // Going back up with someone in the way: it waits and tries again quietly, without starting (and sounding) each time.
+          if (l.rest > l.pos && blocked(l, l.rest)) {
+            l.wait = Math.max(l.waitTime, HELD_RETRY);
+            continue;
+          }
           l.target = l.rest;
+          changed.push(l);
+        }
+      } else if (l.held && l.pos !== l.to) {
+        // A switch holds it at the far end, but it turned back for someone in the way. It tries again after a pause,
+        // and only once nobody would be squeezed at the far end (so it stays down while they are still there).
+        l.wait -= dt;
+        if (l.wait <= 0) {
+          l.wait = Math.max(l.waitTime, HELD_RETRY);
+          if (l.to > l.pos && blocked(l, l.to)) continue;
+          l.target = l.to;
           changed.push(l);
         }
       }

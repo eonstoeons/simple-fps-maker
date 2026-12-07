@@ -162,16 +162,23 @@ export function cellList(value: unknown, what: string): { x: number; y: number }
   return value.map((c, i) => cellPos(c, `${what}[${i}]`));
 }
 
-/** A rectangle { x, y, w, h } or a list of cells, as cells. */
-export function areaCells(value: unknown, what: string): { x: number; y: number }[] {
+/**
+ * A rectangle { x, y, w, h } or a list of cells, as cells. With `bounds` (the map's size) a
+ * rectangle is cut to the map first, so a huge one costs nothing; one wholly off the map gives
+ * just its corner, for the caller to report as off the map.
+ */
+export function areaCells(value: unknown, what: string, bounds?: { width: number; height: number }): { x: number; y: number }[] {
   if (Array.isArray(value)) return cellList(value, what);
   if (!isObject(value)) bad(`${what} must be a rectangle { x, y, w, h } or a list of cells [{ x, y }, …], not ${shown(value)}.`);
   const x = int(value.x, `${what}.x`);
   const y = int(value.y, `${what}.y`);
   const w = int(value.w, `${what}.w`);
   const h = int(value.h, `${what}.h`);
+  if (w < 1 || h < 1) bad(`${what}.w and ${what}.h must be 1 or more, not ${w} × ${h}.`);
+  const [x0, y0, x1, y1] = bounds ? [Math.max(0, x), Math.max(0, y), Math.min(bounds.width, x + w), Math.min(bounds.height, y + h)] : [x, y, x + w, y + h];
+  if (x0 >= x1 || y0 >= y1) return [{ x, y }];
   const out: { x: number; y: number }[] = [];
-  for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) out.push({ x: xx, y: yy });
+  for (let yy = y0; yy < y1; yy++) for (let xx = x0; xx < x1; xx++) out.push({ x: xx, y: yy });
   return out;
 }
 
@@ -192,6 +199,7 @@ export function onlyKeys(value: Record<string, unknown>, allowed: readonly strin
   for (const k of Object.keys(value)) {
     if (allowed.includes(k)) continue;
     const near = allowed.filter((a) => a.toLowerCase() === k.toLowerCase());
-    bad(`${what} has no "${k}".${near.length ? ` Did you mean "${near[0]}"?` : ''} It takes: ${allowed.join(', ')}.`);
+    if (!near.length) near.push(...similar(k, allowed, 1));
+    bad(`${what} has no "${k}".${near.length ? ` Did you mean "${near[0]}"?` : ''} It takes: ${allowed.length ? allowed.join(', ') : 'nothing more'}.`);
   }
 }

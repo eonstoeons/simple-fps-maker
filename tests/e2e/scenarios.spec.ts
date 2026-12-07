@@ -7,12 +7,15 @@
 import { expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { cell, cellPoint, clickCell, collectErrors, dragCells, newProject, openTab } from './helpers';
 
 const SHOTS = process.env.SFM_SHOTS ?? 'test-results/play-shots';
-const OUT = resolve('test-results/scenarios');
+// Files the scenarios write and read back live in their own folder outside test-results:
+// any other Playwright run empties test-results when it starts, which deleted them mid-test.
+const OUT = resolve(tmpdir(), `sfm-scenarios-${process.pid}`);
 
 async function home(page: Page): Promise<void> {
   await page.goto('/');

@@ -313,9 +313,12 @@ arrows up again, scopes, editor settings, saving and exporting, tests).
 - **Flashlight:** F, a phone button, or D-pad up. On in every game unless the creator turns
   it off. Presets and every look setting; the battery never runs out unless the creator
   wants it to; batteries and recharge stations.
-- **Aiming down the sights:** off by default (hip-fire, like classic shooters). Hold or press
-  to aim: zoom, steadier shots, slower walking. Each weapon has its own sight or scope; a
-  scope hides the weapon and Shift holds the breath. Right mouse, LT, or a phone button.
+- **Aiming down the sights:** on for new games (hold the right mouse button or Q); every
+  ranged weapon aims, the minigun too (Hip-fire only turns it off; old saves keep their
+  choice). Zoom, steadier shots, slower walking. Each weapon has its own sight or scope; a
+  scope hides the weapon and Shift holds the breath. Right mouse, Q, LT, or a phone button.
+  The alternative keyboard layout looks with the arrow keys (keyboard-only play).
+- **Max ammo box:** one pickup fills every kind of ammunition and reloads every weapon.
 - **Controllers:** work as soon as one is connected, alongside keyboard, mouse and touch;
   the hints switch to controller buttons; settings in the pause menu; rumble when hurt.
 - **New things to place:** health vial, medkit, helmet, battery, ammo for every weapon,

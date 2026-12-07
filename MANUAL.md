@@ -86,14 +86,14 @@ Everything you do can be undone with **Ctrl+Z** and redone with **Ctrl+Y**. Pres
 | --- | --- | --- |
 | Select | V | Click or drag to select. Double-click a room to select all of it. Drag objects to move them. |
 | Grab | M | Drag the map to move around it. It never changes the map. |
-| Room | R | Drag a rectangle to build a room with walls. Rooms that overlap join together. Choose a **Style** in the options bar (Office, Laboratory, Hospital ward, Morgue, Storage room, Security office, Warehouse, Bunker, Armory, Server room, Engine room, Cave, Stone hall, Log cabin, Cell block, Yard, Corridor) and the room comes with that style's textures, light and furniture. The furniture stands in the corners and along the walls, with the middle of each wall left clear for doors. **Plain room** makes an empty one. |
+| Room | R | Drag a rectangle to build a room with walls. Rooms that overlap join together. Choose a **Style** in the options bar and the room comes with that style's textures, light and furniture. There are almost 200 styles in groups: Modern, Industrial, Military, Medical and horror, Sci-fi, Fantasy and medieval, Ancient, Nature, Prehistoric, and Corridors and arenas (office, morgue, barracks, reactor room, throne room, royal tomb, forest, lake, fern forest, boss arena…). The furniture stands in the corners and along the walls, with the middle of each wall and the cell inside it left clear for doors. Some styles also give the middle of a room at least 4 × 4 inside its own floor: a raised dais, a sunken pit, a pool to wade or swim in, or a pit of lava or acid that hurts. A dry, level strip along the walls stays free to walk round it. **Plain room** makes an empty one. |
 | Corridor | H | Drag from one room to another; it cuts through the walls to connect them. |
 | Stairs | S | Drag in the direction the stairs should climb. Each cell is one stair. Drag them into a room at another height and they fit themselves to meet it: the preview says how ("4 stairs up: height 0 → 4, meets the room"), or turns red if the drag is too short even at the steepest. |
 | Door | D | Click a wall or a corridor gap to put a door there. Click an existing door to give it the key colour and texture chosen in the options bar. |
 | Window | W | Click a wall between two open spaces to cut a window. |
 | Wall, Floor, Ceiling | B, F, C | Paint cells with the chosen texture. |
 | Fill | G | Fill a connected area. |
-| Eraser | E | Clear cells back to empty space. |
+| Eraser | E | Clear cells back to empty space. To erase with the right mouse button whatever tool is chosen, turn on **Right-click erase** (the eraser button at the bottom right of the map, or Settings): then hold the right button and drag to erase many cells at once, with the brush size. It is off at first, so a right-click opens the map's menu; with it on, **Shift + right-click** opens the menu. |
 | Player Start | P | Click where the player begins; drag away to choose which way they face. |
 | Place Object | O | Click open floor to place the object chosen in a library tab. The new object is selected, so its settings show at once. |
 | Pick Textures | I | Click a cell to copy its textures into your brushes. |
@@ -168,7 +168,7 @@ The app makes its own music, so a game needs no music files. Open the **Music** 
 
 In the game the music follows the action by itself: calm while you explore, tense when enemies are awake, and the fight layer when one is close, a boss appears or you are hurt. It settles again after a few quiet seconds. Short stings in the tune's key mark a secret, a key, a boss, the exit and dying. Tunes work everywhere music does: maps, the title screen, music between maps, story sequences and the "change the music" event.
 
-> Tunes made in the app have no singing. Horror, industrial, sci-fi and retro sound best; the rock and metal of the Action style is the weakest. A tune is a loop of 20 to 60 seconds. When a map starts, its tune takes about a second to make: the map starts at once and the music joins in.
+> Tunes made in the app have no singing. Horror, industrial, sci-fi and retro sound best; the rock and metal of the Action style is the weakest. A tune is a loop of about 6 seconds to just over 3 minutes, as its **Speed** and **Length** set it (the built-in tunes are 20 to 60 seconds). When a map starts, its tune takes about a second to make: the map starts at once and the music joins in.
 
 ### The Animation studio
 
@@ -213,7 +213,7 @@ Dropping a floor or ceiling texture on the map paints just the room under the po
   - *Guns and close combat:* Knife, Fire axe, Pistol, Magnum revolver, Shotgun, Double-barrel shotgun, Assault rifle, Submachine gun, Minigun, Rocket launcher, Grenade launcher (grenades bounce and go off after two seconds, or at once when they hit an enemy), Sniper rifle and Plasma rifle.
   - *Bows:* Shortbow, Longbow, Recurve, Compound, Hunting, Fantasy and Improvised bow.
   - *Crossbows:* Crossbow, Heavy, Repeating, Compact, Medieval, Hunting, Fantasy and Improvised crossbow. See [Bows and crossbows](#bows-and-crossbows).
-- **Objects:** health (vial 10, health pack 25, medkit 50), armour (helmet +25, armour 100), ammunition for every weapon (bullets, shells, rockets, heavy rounds, grenades, energy cells, arrows, bolts), a flashlight **battery**, keys, switches and buttons, the **exit**, **exploding barrels**, **teleporters** and **teleport destinations**, and two wall stations: a **recharge station** (fills the flashlight battery while the player stands at it) and a **health station** (heals the player; it holds 100 health in all). Switches, buttons and stations go beside a wall (click the wall itself and they go on the floor in front of it, facing it); select a switch and pick the doors and lifts it works.
+- **Objects:** health (vial 10, health pack 25, medkit 50), armour (helmet +25, armour 100), ammunition for every weapon (bullets, shells, rockets, heavy rounds, grenades, energy cells, arrows, bolts), the **Max ammo box** (fills the ammunition for every weapon to the most the player can carry and reloads every weapon they hold; when everything is already full it stays on the floor for later), a flashlight **battery**, keys, switches and buttons, the **exit**, **exploding barrels**, **teleporters** and **teleport destinations**, and two wall stations: a **recharge station** (fills the flashlight battery while the player stands at it) and a **health station** (heals the player; it holds 100 health in all). Switches, buttons and stations go beside a wall (click the wall itself and they go on the floor in front of it, facing it); select a switch and pick the doors and lifts it works.
 - **Decorations:** 56 props in theme packs. Lamps, emergency lights, work lights, light pillars, candelabras, braziers, reactor cores and searchlights **light up what is round them** in their own colour.
 - **Power-ups:** their own tab. See the next chapter.
 
@@ -316,8 +316,8 @@ Open them from the right panel (with nothing selected) → **Difficulty, weapons
 ![Game settings](docs/manual/images/game-settings.jpg)
 
 - **Difficulty:** four levels (Easy, Medium, Hard, Insane), how much damage enemies do and take, ammunition, and whether players choose.
-- **Weapons:** damage, fire rate, magazines, and which weapons players start with. Bows and crossbows have their own **Arrows… / Bolts…** settings (see [Bows and crossbows](#bows-and-crossbows)).
-- **Aiming:** off at first (**Hip-fire only**: players shoot from the hip, as in classic shooters). Choose **Hold to aim** or **Press to aim** to let players raise their weapon to their eye (right mouse button, LT on a controller, the aim button on a phone). Aiming zooms in a little, steadies shots and slows walking; you set how much of each. Each weapon can aim or not, with its own sight (iron sights, red dot, holographic, precision, energy, targeting display, simple zoom) or a **scope** (the weapon disappears and the view is seen through a round scope; holding **Shift** steadies it for 3 seconds). The **Sniper rifle** and the **Hunting crossbow** have scopes.
+- **Weapons:** damage, fire rate, magazines, and which weapons players start with. The fire rate (**Shots / s**) is how fast a weapon fires between reloads; a reload takes its **Reload** time on top. Weapons that hold one round (the rocket launcher, bows and crossbows) reload after every shot, so they fire less often than their Shots / s. Bows and crossbows have their own **Arrows… / Bolts…** settings (see [Bows and crossbows](#bows-and-crossbows)).
+- **Aiming:** on at first (**Hold to aim**): players hold the **right mouse button** or **Q** (LT on a controller, the aim button on a phone) to raise their weapon to their eye. **Press to aim** raises it with one press and lowers it with the next; **Hip-fire only** turns aiming off, as in classic shooters. Every ranged weapon aims, the minigun too; melee weapons do not. (Games made before this version keep the choice they were saved with: pick **Hold to aim** here to turn it on.) Aiming zooms in a little, steadies shots and slows walking; you set how much of each. Each weapon can aim or not, with its own sight (iron sights, red dot, holographic, precision, energy, targeting display, simple zoom) or a **scope** (the weapon disappears and the view is seen through a round scope; holding **Shift** steadies it for 3 seconds). The **Sniper rifle** and the **Hunting crossbow** have scopes.
 - **Flashlight:** whether players have one (they do unless you turn it off), presets (standard, narrow, wide, weak, bright, futuristic, coloured, horror, damaged, rechargeable), brightness, reach, beam width and softness, colour and flicker. The battery never runs out unless you turn on **The battery runs down**; then you choose how long it lasts, how much a battery pickup puts back and how fast a recharge station fills it.
 - **Enemies:** health, damage, speed and sight for each kind.
 - **Power-ups:** how long each power-up lasts and how strong it is; how much slime, acid and lava hurt; how strong barrels are.
@@ -340,20 +340,21 @@ Open them from the right panel (with nothing selected) → **Difficulty, weapons
 
 Press **Play** (or F5) to play the map you are on. **Esc** pauses; the pause menu has the options and **Back to the editor**.
 
-In-game controls (standard layout):
+In-game controls (standard layout; the **alternative layout**, chosen in the pause menu under Controls, makes **Space** shoot, **V** jump and the **arrow keys** look up, down, left and right, so the whole game can be played on the keyboard):
 
 - **Mouse:** look (click the game first). **Left click:** shoot.
 - **W A S D:** move. **Shift:** run. **Space:** jump (in deep water, hold it to swim up; hold **C** to swim down).
 - **E:** open doors, press switches, call lifts, read notes, use computers, pick up artifacts.
 - **R:** reload. **1 to 9 and 0:** weapons (press a number again for the next weapon on that number: 2 is the pistol and magnum, 9 the bows, 0 the crossbows). **T:** next weapon. **J:** journal. **Esc:** pause.
 - **F:** the flashlight, on and off (when the game has one).
-- **Right mouse button:** aim down the sights (when the game allows it).
+- **Right mouse button** or **Q:** aim down the sights (on at first; the creator can turn it off).
+- **Arrow keys:** walk forward and back, turn left and right.
 - **Tab** (or **M**): the map. It shows the places you have seen, doors, lifts, teleporters and the exit.
 - **F5:** quick save. **F9:** load it again (also from the pause menu, and after dying). The save is for the map you are on.
 
 Players can turn **head bob** off in Options (on the title screen and in the pause menu).
 
-**Controllers.** Plug in a game controller (Xbox, PlayStation or similar) and press a button: it works straight away, alongside the keyboard and mouse, and the hints on screen change to controller buttons. Left stick: move (push it all the way, or click it, to run). Right stick: look. **RT** shoot, **LT** aim, **A** jump, **X** use, **B** reload, **Y**/**RB** next weapon, **LB** previous weapon, **D-pad up** flashlight, **Start** pause, **Back** the map. While a controller is connected, the pause menu has its settings: look speed, dead zone, invert up and down, and vibration. Unplugging it lets go of everything it was holding. The menus themselves still need a mouse, a keyboard or a touch screen.
+**Controllers.** Plug in a game controller (Xbox, PlayStation or similar) and press a button: it works straight away, alongside the keyboard and mouse, and the hints on screen change to controller buttons. Left stick: move (push it all the way, or click it, to run). Right stick: look. **RT** shoot, **LT** aim, **A** jump, **X** use, **B** reload, **Y**/**RB** next weapon, **LB** previous weapon, **D-pad up** flashlight, **Start** pause, **Back** the map. While a controller is connected, the pause menu has its settings: look speed, dead zone, invert up and down, and vibration. Unplugging it lets go of everything it was holding. During a map, story screens, documents, conversations and cutscenes take **A** to go on and **B** to close or skip (the D-pad turns pages and picks answers); after dying, **A** starts again, and on the score screen **A** does what its main button does. The menus themselves (the title screen, the pause menu, the screens between maps) still need a mouse, a keyboard or a touch screen.
 
 ![The in-game map](docs/manual/images/game-automap.jpg)
 
@@ -642,6 +643,7 @@ Good to know:
 | Keys | Does |
 | --- | --- |
 | W A S D, mouse | Move, look |
+| Arrow keys | Standard layout: walk forward and back, turn left and right. Alternative layout: look up, down, left and right (so the whole game can be played on the keyboard) |
 | Click | Shoot |
 | Space | Jump (or shoot, in the alternative layout; V jumps). In deep water, hold to swim up |
 | C | Swim down (in deep water) |
@@ -650,7 +652,7 @@ Good to know:
 | F5 / F9 | Quick save / load |
 | R / T / 1-9, 0 | Reload / next weapon / choose a weapon |
 | F | Flashlight on or off |
-| Right mouse button | Aim down the sights (when the game allows it) |
+| Right mouse button, Q | Aim down the sights (on at first; Game settings → Aiming) |
 | Shift (aiming with a scope) | Hold your breath to steady it |
 | J | Journal |
 | Esc, P | Pause |

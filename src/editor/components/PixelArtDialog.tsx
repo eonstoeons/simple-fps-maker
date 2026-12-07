@@ -24,11 +24,11 @@ import {
   Undo2,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ART_SIZES, ctx2d, decodeImage, downloadCanvas, makeCanvas, pixelate, type ArtSize } from '../art';
+import { ART_SIZES, ctx2d, decodeImage, downloadCanvas, makeCanvas, pictureTooBig, pixelate, tooBigMessage, type ArtSize } from '../art';
 import { store } from '../store';
 import { docFromPicture } from '../../studio/browser';
 import { openStudio } from '../../studio/files';
-import { Modal } from './Dialogs';
+import { Modal, isTopModal } from './Dialogs';
 import { Segmented } from './controls';
 
 type Tool = 'pencil' | 'eraser' | 'fill' | 'picker' | 'line' | 'rect';
@@ -122,6 +122,10 @@ function rectPoints(x0: number, y0: number, x1: number, y1: number): [number, nu
   return out;
 }
 
+/** The open pixel art maker's answer to "is there a drawing not saved to the project?" (asked before the tab closes). */
+let unsavedArt: () => boolean = () => false;
+export const pixelArtUnsaved = (): boolean => unsavedArt();
+
 export function PixelArtDialog(props: {
   assetId?: string;
   art: 'texture' | 'sprite';
@@ -168,6 +172,21 @@ export function PixelArtDialog(props: {
   const ghost = useRef<[number, number][] | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const edited = useRef(false);
+  const firstName = useRef(name);
+  /** Closing with changes not saved: the footer asks "Keep drawing / Discard / Save". */
+  const [closing, setClosing] = useState(false);
+  const unsaved = () => edited.current || name !== firstName.current;
+  useEffect(() => {
+    unsavedArt = unsaved;
+    return () => {
+      unsavedArt = () => false;
+    };
+  });
+  /** Esc, a click outside the window and Cancel ask first when the drawing would be lost. */
+  const requestClose = () => {
+    if (unsaved()) setClosing(true);
+    else store.closeDialog();
+  };
 
   // The starting picture.
   useEffect(() => {
@@ -400,6 +419,11 @@ export function PixelArtDialog(props: {
   };
 
   const importFile = async (file: File) => {
+    const big = await pictureTooBig(file);
+    if (big) {
+      store.log('error', tooBigMessage(file.name, big), true);
+      return;
+    }
     const img = await decodeImage(file);
     if (!img) {
       store.log('error', `"${file.name}" is not a picture this browser can read. Try a PNG or JPEG.`, true);
@@ -486,6 +510,8 @@ export function PixelArtDialog(props: {
     const key = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)) return;
+      // A question shown over the drawing gets the keys.
+      if (!isTopModal('pixel-art')) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         if (e.shiftKey) doRedo();
@@ -531,48 +557,68 @@ export function PixelArtDialog(props: {
 
   const tools = useMemo(() => TOOLS.filter((t) => !(texture && t.id === 'eraser')), [texture]);
 
+  const closingBar = (
+    <div className="st-closing" data-testid="pa-closing">
+      <span>Your drawing has changes that are not saved to the project.</span>
+      <span className="grow" />
+      <button className="btn" onClick={() => setClosing(false)} data-testid="pa-keep">
+        Keep drawing
+      </button>
+      <button className="btn btn-danger" onClick={() => store.closeDialog()} data-testid="pa-discard">
+        Discard
+      </button>
+      <button className="btn btn-primary" disabled={busy} onClick={() => void save()} data-testid="pa-save-close">
+        Save
+      </button>
+    </div>
+  );
+
   return (
     <Modal
       title={`${existing ? 'Edit' : 'New'} ${texture ? 'texture' : 'sprite'}`}
-      onClose={() => store.closeDialog()}
+      onClose={requestClose}
       wide
       testId="pixel-art"
       footer={
-        <>
-          <button
-            className="btn"
-            onClick={() => downloadCanvas(pixels.current, name)}
-            data-testid="pa-export"
-            data-tip="Download this picture as a PNG file, at its real size."
-          >
-            <Download size={14} /> PNG
-          </button>
-          <button
-            className="btn"
-            onClick={() => downloadCanvas(pixels.current, name, 8)}
-            data-testid="pa-export-big"
-            data-tip="Download it 8 times bigger, with sharp pixels."
-          >
-            <Download size={14} /> PNG ×8
-          </button>
-          {!texture && (
+        closing ? (
+          closingBar
+        ) : (
+          <>
             <button
               className="btn"
-              data-testid="pa-animate"
-              data-tip="Carry on in the Animation studio: more frames, layers and animations"
-              onClick={() => void docFromPicture(pixels.current, name).then((d) => openStudio(d, existing?.kind === 'sprite' ? existing.id : null, true))}
+              onClick={() => downloadCanvas(pixels.current, name)}
+              data-testid="pa-export"
+              data-tip="Download this picture as a PNG file, at its real size."
             >
-              <Clapperboard size={14} /> Animate…
+              <Download size={14} /> PNG
             </button>
-          )}
-          <span className="grow" />
-          <button className="btn" onClick={() => store.closeDialog()}>
-            Cancel
-          </button>
-          <button className="btn btn-primary" disabled={busy} onClick={() => void save()} data-testid="pa-save">
-            {existing ? 'Save changes' : `Add to my ${texture ? 'textures' : 'sprites'}`}
-          </button>
-        </>
+            <button
+              className="btn"
+              onClick={() => downloadCanvas(pixels.current, name, 8)}
+              data-testid="pa-export-big"
+              data-tip="Download it 8 times bigger, with sharp pixels."
+            >
+              <Download size={14} /> PNG ×8
+            </button>
+            {!texture && (
+              <button
+                className="btn"
+                data-testid="pa-animate"
+                data-tip="Carry on in the Animation studio: more frames, layers and animations"
+                onClick={() => void docFromPicture(pixels.current, name).then((d) => openStudio(d, existing?.kind === 'sprite' ? existing.id : null, true))}
+              >
+                <Clapperboard size={14} /> Animate…
+              </button>
+            )}
+            <span className="grow" />
+            <button className="btn" onClick={requestClose} data-testid="pa-cancel">
+              Cancel
+            </button>
+            <button className="btn btn-primary" disabled={busy} onClick={() => void save()} data-testid="pa-save">
+              {existing ? 'Save changes' : `Add to my ${texture ? 'textures' : 'sprites'}`}
+            </button>
+          </>
+        )
       }
     >
       <div className="pa">

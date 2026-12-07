@@ -1,0 +1,2494 @@
+{
+ "pack": "monsters-robots",
+ "creatures": {
+  "robot_gun_turret": {
+   "name": "Sentry turret",
+   "group": "robots",
+   "family": "Turrets",
+   "tags": [
+    "turret",
+    "sentry",
+    "machine",
+    "static",
+    "gun"
+   ],
+   "packs": [
+    "scifi",
+    "military",
+    "boomer"
+   ],
+   "sheet": {
+    "file": "robot_gun_turret.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.1,
+    "height": 0.6,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.32,
+    "height": 4.8,
+    "stride": 0.3,
+    "painChance": 0.1,
+    "keepAway": 0,
+    "blood": "oil",
+    "attacks": [
+     {
+      "kind": "burst",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.45
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 100,
+      "cooldown": 1.6
+     }
+    ]
+   },
+   "stats": {
+    "health": 120,
+    "damage": 6,
+    "speed": 0,
+    "aggression": 60,
+    "sight": 22
+   },
+   "temper": "hostile",
+   "moves": "static",
+   "voice": {
+    "preset": "turret",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A tripod sentry gun with twin barrels. Stands still and fires bursts."
+  },
+  "robot_missile_turret": {
+   "name": "Missile turret",
+   "group": "robots",
+   "family": "Turrets",
+   "tags": [
+    "turret",
+    "sentry",
+    "machine",
+    "static",
+    "missile"
+   ],
+   "packs": [
+    "scifi",
+    "military",
+    "boomer"
+   ],
+   "sheet": {
+    "file": "robot_missile_turret.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.1,
+    "height": 0.6,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.32,
+    "height": 4.8,
+    "stride": 0.3,
+    "painChance": 0.1,
+    "keepAway": 0,
+    "blood": "oil",
+    "attacks": [
+     {
+      "kind": "volley",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.55
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.3
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.3
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.3
+       }
+      ],
+      "minRange": 2,
+      "maxRange": 100,
+      "cooldown": 3.0
+     }
+    ]
+   },
+   "stats": {
+    "health": 150,
+    "damage": 18,
+    "speed": 0,
+    "aggression": 55,
+    "sight": 26
+   },
+   "temper": "hostile",
+   "moves": "static",
+   "voice": {
+    "preset": "turret",
+    "pitch": 0.9
+   },
+   "boss": false,
+   "notes": "A tripod launcher with four rocket tubes. Fires volleys of rockets."
+  },
+  "robot_laser_turret": {
+   "name": "Laser turret",
+   "group": "robots",
+   "family": "Turrets",
+   "tags": [
+    "turret",
+    "sentry",
+    "machine",
+    "static",
+    "laser"
+   ],
+   "packs": [
+    "scifi",
+    "military",
+    "boomer"
+   ],
+   "sheet": {
+    "file": "robot_laser_turret.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.1,
+    "height": 0.6,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.32,
+    "height": 4.8,
+    "stride": 0.3,
+    "painChance": 0.1,
+    "keepAway": 0,
+    "blood": "oil",
+    "attacks": [
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.5
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.25
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 100,
+      "cooldown": 1.8,
+      "missile": "bolt"
+     }
+    ]
+   },
+   "stats": {
+    "health": 110,
+    "damage": 14,
+    "speed": 0,
+    "aggression": 65,
+    "sight": 26
+   },
+   "temper": "hostile",
+   "moves": "static",
+   "voice": {
+    "preset": "turret",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A white tripod emitter that charges and fires energy bolts."
+  },
+  "robot_shield_turret": {
+   "name": "Shielded turret",
+   "group": "robots",
+   "family": "Turrets",
+   "tags": [
+    "turret",
+    "sentry",
+    "machine",
+    "static",
+    "shield"
+   ],
+   "packs": [
+    "scifi",
+    "military",
+    "boomer"
+   ],
+   "sheet": {
+    "file": "robot_shield_turret.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.1,
+    "height": 0.6,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.32,
+    "height": 4.8,
+    "stride": 0.3,
+    "painChance": 0.1,
+    "keepAway": 0,
+    "blood": "oil",
+    "attacks": [
+     {
+      "kind": "burst",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.45
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 100,
+      "cooldown": 2.0
+     }
+    ]
+   },
+   "stats": {
+    "health": 320,
+    "damage": 6,
+    "speed": 0,
+    "aggression": 55,
+    "sight": 22
+   },
+   "temper": "hostile",
+   "moves": "static",
+   "voice": {
+    "preset": "turret",
+    "pitch": 0.85
+   },
+   "boss": false,
+   "notes": "A twin gun behind angled armour plates. Very tough; fires bursts."
+  },
+  "robot_security": {
+   "name": "Security robot",
+   "group": "robots",
+   "family": "Security robots",
+   "tags": [
+    "robot",
+    "security",
+    "guard",
+    "machine",
+    "stun baton"
+   ],
+   "packs": [
+    "scifi",
+    "urban"
+   ],
+   "sheet": {
+    "file": "robot_security.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.1,
+    "height": 0.82,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 6.6,
+    "stride": 0.38,
+    "painChance": 0.25,
+    "keepAway": 3,
+    "blood": "oil",
+    "attacks": [
+     {
+      "kind": "burst",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.45
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 100,
+      "cooldown": 1.8
+     },
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack2",
+        "time": 0.3
+       },
+       {
+        "frame": "attack3",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.04,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 110,
+    "damage": 9,
+    "speed": 1.9,
+    "aggression": 60,
+    "sight": 20
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "robot",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "White-and-yellow guard robot with a blue visor, a stun baton and an arm gun. Fires bursts; zaps up close."
+  },
+  "robot_attack_drone": {
+   "name": "Attack drone",
+   "group": "robots",
+   "family": "Drones",
+   "tags": [
+    "drone",
+    "flying",
+    "quadcopter",
+    "machine",
+    "robot"
+   ],
+   "packs": [
+    "scifi",
+    "military",
+    "urban"
+   ],
+   "sheet": {
+    "file": "robot_attack_drone.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.2,
+    "height": 0.26,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.28,
+    "height": 2.4,
+    "stride": 0.3,
+    "painChance": 0.3,
+    "keepAway": 4,
+    "blood": "oil",
+    "attacks": [
+     {
+      "kind": "burst",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.45
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 100,
+      "cooldown": 1.6
+     }
+    ]
+   },
+   "stats": {
+    "health": 35,
+    "damage": 6,
+    "speed": 3.4,
+    "aggression": 65,
+    "sight": 24
+   },
+   "temper": "hostile",
+   "moves": "fly",
+   "fly": {
+    "height": 7
+   },
+   "voice": {
+    "preset": "drone",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A four-rotor gun drone with a red eye. Hovers out of reach and fires short bursts."
+  },
+  "robot_spider": {
+   "name": "Spider robot",
+   "group": "robots",
+   "family": "Walkers",
+   "tags": [
+    "robot",
+    "spider",
+    "six legs",
+    "walker",
+    "machine"
+   ],
+   "packs": [
+    "scifi",
+    "military"
+   ],
+   "sheet": {
+    "file": "robot_spider.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.45,
+    "height": 0.52,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.42,
+    "height": 4.2,
+    "stride": 0.3,
+    "painChance": 0.15,
+    "keepAway": 3,
+    "blood": "oil",
+    "attacks": [
+     {
+      "kind": "burst",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.45
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 100,
+      "cooldown": 1.8
+     }
+    ]
+   },
+   "stats": {
+    "health": 140,
+    "damage": 7,
+    "speed": 2.6,
+    "aggression": 60,
+    "sight": 22
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "mech",
+    "pitch": 1.2
+   },
+   "boss": false,
+   "notes": "A six-legged hexagonal walker with three red eyes and twin guns underneath. Scuttles and fires bursts."
+  },
+  "robot_tank": {
+   "name": "Autonomous tank",
+   "group": "robots",
+   "family": "Vehicles",
+   "tags": [
+    "tank",
+    "tracked",
+    "vehicle",
+    "machine",
+    "cannon"
+   ],
+   "packs": [
+    "military",
+    "scifi"
+   ],
+   "sheet": {
+    "file": "robot_tank.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.5,
+    "height": 0.5,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ],
+    "icon": "idle_r1"
+   },
+   "def": {
+    "radius": 0.48,
+    "height": 4.0,
+    "stride": 0.35,
+    "painChance": 0.05,
+    "keepAway": 5,
+    "blood": "oil",
+    "attacks": [
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.6
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.4
+       }
+      ],
+      "minRange": 2,
+      "maxRange": 100,
+      "cooldown": 3.0,
+      "missile": "rocket"
+     },
+     {
+      "kind": "burst",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.45
+       },
+       {
+        "frame": "attack2",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack2",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack2",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack2",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack2",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 100,
+      "cooldown": 2.2
+     }
+    ]
+   },
+   "stats": {
+    "health": 420,
+    "damage": 22,
+    "speed": 1.6,
+    "aggression": 55,
+    "sight": 28
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "mech",
+    "pitch": 0.9
+   },
+   "boss": false,
+   "notes": "A small driverless tank with a cannon and a machine gun. Shells burst on impact."
+  },
+  "robot_strider": {
+   "name": "Walking turret",
+   "group": "robots",
+   "family": "Walkers",
+   "tags": [
+    "robot",
+    "walker",
+    "turret",
+    "two legs",
+    "machine"
+   ],
+   "packs": [
+    "scifi",
+    "military"
+   ],
+   "sheet": {
+    "file": "robot_strider.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.4,
+    "height": 0.9,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ],
+    "icon": "idle_r1"
+   },
+   "def": {
+    "radius": 0.4,
+    "height": 7.0,
+    "stride": 0.45,
+    "painChance": 0.1,
+    "keepAway": 4,
+    "blood": "oil",
+    "attacks": [
+     {
+      "kind": "burst",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.45
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 100,
+      "cooldown": 1.8
+     }
+    ]
+   },
+   "stats": {
+    "health": 200,
+    "damage": 9,
+    "speed": 1.8,
+    "aggression": 55,
+    "sight": 24
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "mech",
+    "pitch": 1.1
+   },
+   "boss": false,
+   "notes": "A gun pod on two backward-bending legs, with twin cannons and a green sensor strip. Fires long bursts."
+  },
+  "robot_android": {
+   "name": "Android",
+   "group": "robots",
+   "family": "Androids",
+   "tags": [
+    "android",
+    "robot",
+    "infiltrator",
+    "humanoid",
+    "suit",
+    "pistol"
+   ],
+   "packs": [
+    "scifi",
+    "urban"
+   ],
+   "sheet": {
+    "file": "robot_android.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.05,
+    "height": 0.8,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.28,
+    "height": 6.4,
+    "stride": 0.36,
+    "painChance": 0.2,
+    "keepAway": 4,
+    "blood": "oil",
+    "attacks": [
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.4
+       },
+       {
+        "frame": "attack1",
+        "time": 0.12,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.25
+       }
+      ],
+      "minRange": 1.5,
+      "maxRange": 100,
+      "cooldown": 1.6,
+      "missile": "bolt"
+     }
+    ]
+   },
+   "stats": {
+    "health": 90,
+    "damage": 14,
+    "speed": 2.4,
+    "aggression": 70,
+    "sight": 22
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "android",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A machine made to pass for a man in a dark suit and tie, until you see the torn cheek over a metal skull and the red eye. Walks steadily and fires red energy shots from a pistol."
+  },
+  "robot_trooper": {
+   "name": "Android trooper",
+   "group": "robots",
+   "family": "Androids",
+   "tags": [
+    "android",
+    "robot",
+    "soldier",
+    "rifle",
+    "combat",
+    "military"
+   ],
+   "packs": [
+    "scifi",
+    "military"
+   ],
+   "sheet": {
+    "file": "robot_trooper.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.1,
+    "height": 0.84,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 6.6,
+    "stride": 0.38,
+    "painChance": 0.2,
+    "keepAway": 3,
+    "blood": "oil",
+    "attacks": [
+     {
+      "kind": "burst",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.45
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 100,
+      "cooldown": 1.6
+     }
+    ]
+   },
+   "stats": {
+    "health": 120,
+    "damage": 8,
+    "speed": 2.0,
+    "aggression": 65,
+    "sight": 24
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "robot",
+    "pitch": 0.9
+   },
+   "boss": false,
+   "notes": "A gunmetal combat robot with a red visor slit, red unit marks and a power pack on its back, carrying a rifle like a soldier. Fires bursts."
+  },
+  "robot_heavy": {
+   "name": "Heavy combat robot",
+   "group": "robots",
+   "family": "Combat robots",
+   "tags": [
+    "robot",
+    "heavy",
+    "combat",
+    "minigun",
+    "missiles",
+    "industrial"
+   ],
+   "packs": [
+    "scifi",
+    "military"
+   ],
+   "sheet": {
+    "file": "robot_heavy.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.55,
+    "height": 1.2,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.48,
+    "height": 9.0,
+    "stride": 0.45,
+    "painChance": 0.08,
+    "keepAway": 5,
+    "blood": "oil",
+    "attacks": [
+     {
+      "kind": "burst",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.45
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 100,
+      "cooldown": 2.4
+     },
+     {
+      "kind": "volley",
+      "steps": [
+       {
+        "frame": "attack2",
+        "time": 0.55
+       },
+       {
+        "frame": "attack3",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       },
+       {
+        "frame": "attack3",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 2,
+      "maxRange": 100,
+      "cooldown": 3.2
+     }
+    ]
+   },
+   "stats": {
+    "health": 500,
+    "damage": 10,
+    "speed": 1.2,
+    "aggression": 60,
+    "sight": 24
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "mech",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A hulking khaki combat robot with three orange lenses, hazard stripes, a rotary cannon for a right arm and a missile box on its shoulder. Slow and very tough; sprays bullets and launches missiles; blows up when destroyed."
+  },
+  "robot_dog": {
+   "name": "Robot dog",
+   "group": "robots",
+   "family": "Robot animals",
+   "tags": [
+    "robot",
+    "dog",
+    "quadruped",
+    "machine",
+    "gun"
+   ],
+   "packs": [
+    "scifi",
+    "military",
+    "urban"
+   ],
+   "sheet": {
+    "file": "robot_dog.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.25,
+    "height": 0.5,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "attack4",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ],
+    "icon": "idle_r2"
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 3.8,
+    "stride": 0.22,
+    "painChance": 0.25,
+    "keepAway": 3,
+    "blood": "oil",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.24
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.94,
+      "cooldown": 0.6
+     },
+     {
+      "kind": "burst",
+      "steps": [
+       {
+        "frame": "attack3",
+        "time": 0.45
+       },
+       {
+        "frame": "attack4",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack3",
+        "time": 0.11
+       },
+       {
+        "frame": "attack4",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack3",
+        "time": 0.3
+       }
+      ],
+      "minRange": 2,
+      "maxRange": 100,
+      "cooldown": 1.8
+     }
+    ]
+   },
+   "stats": {
+    "health": 70,
+    "damage": 12,
+    "speed": 4.4,
+    "aggression": 80,
+    "sight": 22
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "robot",
+    "pitch": 1.3
+   },
+   "boss": false,
+   "notes": "A grey four-legged robot with a blue visor and a small gun on its back. Trots fast, bites with a steel jaw and fires short bursts."
+  },
+  "robot_eye_drone": {
+   "name": "Surveillance drone",
+   "group": "robots",
+   "family": "Drones",
+   "tags": [
+    "drone",
+    "flying",
+    "surveillance",
+    "scanner",
+    "camera",
+    "eye"
+   ],
+   "packs": [
+    "scifi",
+    "urban",
+    "military"
+   ],
+   "sheet": {
+    "file": "robot_eye_drone.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.8,
+    "height": 0.22,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.2,
+    "height": 2.2,
+    "stride": 0.25,
+    "painChance": 0.4,
+    "keepAway": 5,
+    "blood": "oil",
+    "attacks": [
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.6
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack1",
+        "time": 0.25
+       }
+      ],
+      "minRange": 2,
+      "maxRange": 100,
+      "cooldown": 2.4,
+      "missile": "bolt"
+     }
+    ]
+   },
+   "stats": {
+    "health": 25,
+    "damage": 5,
+    "speed": 2.8,
+    "aggression": 50,
+    "sight": 28
+   },
+   "temper": "hostile",
+   "moves": "fly",
+   "fly": {
+    "height": 6
+   },
+   "voice": {
+    "preset": "drone",
+    "pitch": 1.4
+   },
+   "boss": false,
+   "notes": "A white ball-shaped camera drone with a red lens and blue fins. Hangs back watching, and zaps you with small red bolts."
+  },
+  "robot_repair_drone": {
+   "name": "Repair drone",
+   "group": "robots",
+   "family": "Drones",
+   "tags": [
+    "drone",
+    "flying",
+    "repair",
+    "welder",
+    "utility"
+   ],
+   "packs": [
+    "scifi",
+    "urban"
+   ],
+   "sheet": {
+    "file": "robot_repair_drone.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.8,
+    "height": 0.24,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.2,
+    "height": 2.2,
+    "stride": 0.25,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "oil",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.4
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.25
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.79,
+      "cooldown": 0.8
+     }
+    ]
+   },
+   "stats": {
+    "health": 30,
+    "damage": 6,
+    "speed": 2.4,
+    "aggression": 55,
+    "sight": 18
+   },
+   "temper": "hostile",
+   "moves": "fly",
+   "fly": {
+    "height": 3
+   },
+   "voice": {
+    "preset": "drone",
+    "pitch": 1.6
+   },
+   "boss": false,
+   "notes": "A yellow utility drone with a green lens, a gripper and a welding torch on folding arms. Not built to fight, but it will weld you."
+  }
+ }
+}

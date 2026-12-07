@@ -29,6 +29,10 @@ interface DataRecord {
   id: string;
   project: Project;
   savedAt: number;
+  /** For recovery copies: the browser tab that wrote it (see ProjectStore.tab). */
+  tab?: string;
+  /** For recovery copies: when the saved project it started from was saved (its updatedAt). */
+  base?: number | null;
 }
 
 interface FileRecord {
@@ -41,7 +45,19 @@ interface FileRecord {
 export interface Autosave {
   project: Project;
   savedAt: number;
+  /** Where it is stored (to clear just this copy), and the tab that wrote it. */
+  key: string;
+  tab?: string;
+  /** When the saved project it started from was saved: a save of it must not replace a later save. */
+  base: number | null;
 }
+
+/**
+ * Recovery copies: one per project and browser tab, so two tabs with the same project open never
+ * write over each other's unsaved changes. (Copies from before were stored under the project's id.)
+ */
+const autosaveKey = (id: string, tab: string) => `${id}~${tab}`;
+const autosaveKeys = (id: string) => IDBKeyRange.bound(`${id}~`, `${id}~￿`);
 
 export class ProjectLoadError extends ProjectError {
   constructor(
@@ -83,6 +99,9 @@ export function summarize(project: Project, thumbnail?: string): ProjectSummary 
 }
 
 export class ProjectStore {
+  /** This browser tab: recovery copies are marked with it, so a save in one tab keeps another tab's copy. */
+  readonly tab = makeId('tab');
+
   private constructor(private readonly db: IDBDatabase) {}
 
   static open(name = 'simple-fps-maker', factory: IDBFactory = indexedDB): Promise<ProjectStore> {
@@ -90,8 +109,7 @@ export class ProjectStore {
       const r = factory.open(name, DB_VERSION);
       r.onupgradeneeded = () => {
         const db = r.result;
-        for (const s of ['meta', 'data', 'backup', 'autosave'])
-          if (!db.objectStoreNames.contains(s)) db.createObjectStore(s, { keyPath: 'id' });
+        for (const s of ['meta', 'data', 'backup', 'autosave']) if (!db.objectStoreNames.contains(s)) db.createObjectStore(s, { keyPath: 'id' });
         if (!db.objectStoreNames.contains('files')) {
           const files = db.createObjectStore('files', { keyPath: 'key' });
           files.createIndex('projectId', 'projectId');
@@ -134,10 +152,7 @@ export class ProjectStore {
       result.project.id = id;
       return result;
     } catch (e) {
-      throw new ProjectLoadError(
-        `This project is damaged and cannot be opened (${(e as Error).message}).`,
-        hasBackup,
-      );
+      throw new ProjectLoadError(`This project is damaged and cannot be opened (${(e as Error).message}).`, hasBackup);
     }
   }
 
@@ -155,7 +170,7 @@ export class ProjectStore {
    * Save a project. The previously saved copy becomes the backup, and any
    * recovery copy is cleared because its changes are now saved.
    */
-  async save(project: Project, thumbnail?: string): Promise<void> {
+  async save(project: Project, thumbnail?: string, tab = this.tab): Promise<void> {
     const tx = this.db.transaction(['meta', 'data', 'backup', 'autosave'], 'readwrite');
     const data = tx.objectStore('data');
     const prevMeta = tx.objectStore('meta').get(project.id);
@@ -164,7 +179,15 @@ export class ProjectStore {
       const old = prev.result as DataRecord | undefined;
       if (old) tx.objectStore('backup').put(old);
       data.put({ id: project.id, project, savedAt: Date.now() } satisfies DataRecord);
-      tx.objectStore('autosave').delete(project.id);
+    };
+    // This tab's recovery copy is saved now. One written by another tab with the project open holds
+    // that tab's unsaved changes: it stays.
+    const autosave = tx.objectStore('autosave');
+    autosave.delete(autosaveKey(project.id, tab));
+    const auto = autosave.get(project.id);
+    auto.onsuccess = () => {
+      const rec = auto.result as DataRecord | undefined;
+      if (rec && (!rec.tab || rec.tab === tab)) autosave.delete(project.id);
     };
     prevMeta.onsuccess = () => {
       const old = prevMeta.result as ProjectSummary | undefined;
@@ -173,45 +196,83 @@ export class ProjectStore {
     await done(tx);
   }
 
-  /** Write the recovery copy for unsaved changes. Does not touch the saved project. */
-  async saveAutosave(project: Project): Promise<number> {
+  /**
+   * Write this tab's recovery copy of unsaved changes. Does not touch the saved project, or another
+   * tab's copy. `base`: when the saved project the changes started from was saved.
+   */
+  async saveAutosave(project: Project, opts: { tab?: string; base?: number | null } = {}): Promise<number> {
     const savedAt = Date.now();
+    const tab = opts.tab ?? this.tab;
     const tx = this.db.transaction('autosave', 'readwrite');
-    tx.objectStore('autosave').put({ id: project.id, project, savedAt } satisfies DataRecord);
+    tx.objectStore('autosave').put({ id: autosaveKey(project.id, tab), project, savedAt, tab, base: opts.base ?? null } satisfies DataRecord);
     await done(tx);
     return savedAt;
   }
 
-  async getAutosave(id: string): Promise<Autosave | null> {
+  /** Every recovery copy of a project (one per tab that left unsaved changes), newest first. */
+  async getAutosaves(id: string): Promise<Autosave[]> {
     const tx = this.db.transaction('autosave');
-    const rec = (await req(tx.objectStore('autosave').get(id))) as DataRecord | undefined;
-    if (!rec) return null;
-    try {
-      const { project } = normalizeProject(rec.project);
-      project.id = id;
-      return { project, savedAt: rec.savedAt };
-    } catch {
-      return null;
+    const store = tx.objectStore('autosave');
+    const [old, recs] = await Promise.all([req(store.get(id)), req(store.getAll(autosaveKeys(id)))]);
+    const out: Autosave[] = [];
+    for (const rec of [old, ...recs] as (DataRecord | undefined)[]) {
+      if (!rec) continue;
+      try {
+        const { project } = normalizeProject(rec.project);
+        project.id = id;
+        out.push({ project, savedAt: rec.savedAt, key: rec.id, tab: rec.tab, base: rec.base ?? null });
+      } catch {
+        /* unreadable: not offered */
+      }
     }
+    return out.sort((a, b) => b.savedAt - a.savedAt);
   }
 
-  async clearAutosave(id: string): Promise<void> {
+  /** The newest recovery copy of a project, or null. */
+  async getAutosave(id: string): Promise<Autosave | null> {
+    return (await this.getAutosaves(id))[0] ?? null;
+  }
+
+  /** Clear one recovery copy (`key`, from getAutosaves), or else this tab's (`tab`) copy of the project. */
+  async clearAutosave(id: string, which: { key?: string; tab?: string } = {}): Promise<void> {
+    const tab = which.tab ?? this.tab;
     const tx = this.db.transaction('autosave', 'readwrite');
-    tx.objectStore('autosave').delete(id);
+    const store = tx.objectStore('autosave');
+    if (which.key) store.delete(which.key);
+    else {
+      store.delete(autosaveKey(id, tab));
+      const old = store.get(id);
+      old.onsuccess = () => {
+        const rec = old.result as DataRecord | undefined;
+        if (rec && (!rec.tab || rec.tab === tab)) store.delete(id);
+      };
+    }
     await done(tx);
   }
 
+  /**
+   * Rename a saved project. Only its name (and a game title that was the same) changes: the
+   * stored project is not repaired or rewritten, and the copy from before becomes the backup.
+   * Throws ProjectLoadError for a project that cannot be read (damaged, or from a newer version).
+   */
   async rename(id: string, name: string): Promise<void> {
-    const { project } = await this.load(id);
-    const oldName = project.name;
-    project.name = name;
-    if (project.settings.title === oldName) project.settings.title = name;
-    project.updatedAt = Date.now();
-    const tx = this.db.transaction(['meta', 'data'], 'readwrite');
+    const { project: checked } = await this.load(id);
+    const now = Date.now();
+    const tx = this.db.transaction(['meta', 'data', 'backup'], 'readwrite');
+    const data = tx.objectStore('data');
     const metaStore = tx.objectStore('meta');
-    const m = metaStore.get(id);
-    m.onsuccess = () => metaStore.put(summarize(project, (m.result as ProjectSummary | undefined)?.thumbnail));
-    tx.objectStore('data').put({ id, project, savedAt: Date.now() } satisfies DataRecord);
+    const r = data.get(id);
+    r.onsuccess = () => {
+      const old = r.result as DataRecord | undefined;
+      if (!old) return;
+      tx.objectStore('backup').put(old);
+      const raw = old.project as unknown as Record<string, unknown>;
+      const settings = raw.settings as Record<string, unknown> | undefined;
+      const title = settings && typeof settings === 'object' && settings.title === raw.name ? { settings: { ...settings, title: name } } : {};
+      data.put({ id, project: { ...raw, name, updatedAt: now, ...title } as unknown as Project, savedAt: now } satisfies DataRecord);
+      const m = metaStore.get(id);
+      m.onsuccess = () => metaStore.put(summarize({ ...checked, name, updatedAt: now }, (m.result as ProjectSummary | undefined)?.thumbnail));
+    };
     await done(tx);
   }
 
@@ -231,6 +292,7 @@ export class ProjectStore {
   async delete(id: string): Promise<void> {
     const tx = this.db.transaction(['meta', 'data', 'backup', 'autosave', 'files'], 'readwrite');
     for (const s of ['meta', 'data', 'backup', 'autosave']) tx.objectStore(s).delete(id);
+    tx.objectStore('autosave').delete(autosaveKeys(id));
     const files = tx.objectStore('files');
     const keys = files.index('projectId').getAllKeys(id);
     keys.onsuccess = () => {
@@ -243,8 +305,7 @@ export class ProjectStore {
     if (!files.size) return;
     const tx = this.db.transaction('files', 'readwrite');
     const store = tx.objectStore('files');
-    for (const [assetId, data] of files)
-      store.put({ key: `${projectId}/${assetId}`, projectId, assetId, data } satisfies FileRecord);
+    for (const [assetId, data] of files) store.put({ key: `${projectId}/${assetId}`, projectId, assetId, data } satisfies FileRecord);
     await done(tx);
   }
 

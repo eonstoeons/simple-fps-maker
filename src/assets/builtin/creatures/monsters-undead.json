@@ -1,0 +1,4016 @@
+{
+ "pack": "monsters-undead",
+ "creatures": {
+  "undead_runner": {
+   "name": "Runner",
+   "group": "undead",
+   "family": "Zombies",
+   "tags": [
+    "zombie",
+    "fast",
+    "sprinter",
+    "infected"
+   ],
+   "packs": [
+    "horror",
+    "urban",
+    "survival"
+   ],
+   "sheet": {
+    "file": "undead_runner.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.0,
+    "height": 0.74,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.27,
+    "height": 6.0,
+    "stride": 0.5,
+    "painChance": 0.45,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack2",
+        "time": 0.12,
+        "act": true
+       },
+       {
+        "frame": "idle_r0",
+        "time": 0.22
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.91,
+      "cooldown": 0.45
+     },
+     {
+      "kind": "leap",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.3
+       },
+       {
+        "frame": "attack1",
+        "time": 0.42,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 1.4,
+      "maxRange": 3.8,
+      "cooldown": 1.6
+     }
+    ]
+   },
+   "stats": {
+    "health": 40,
+    "damage": 10,
+    "speed": 4.4,
+    "aggression": 90,
+    "sight": 16
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "screamer",
+    "pitch": 1.1
+   },
+   "boss": false,
+   "notes": "A fresh corpse that sprints, pounces from a few cells away and claws up close. Fragile."
+  },
+  "undead_skeleton_warrior": {
+   "name": "Skeleton warrior",
+   "group": "undead",
+   "family": "Skeletons",
+   "tags": [
+    "skeleton",
+    "sword",
+    "shield",
+    "bones"
+   ],
+   "packs": [
+    "fantasy",
+    "horror"
+   ],
+   "sheet": {
+    "file": "undead_skeleton_warrior.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.0,
+    "height": 0.78,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.27,
+    "height": 6.2,
+    "stride": 0.38,
+    "painChance": 0.35,
+    "keepAway": 0,
+    "blood": "none",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.34
+       },
+       {
+        "frame": "attack1",
+        "time": 0.13,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.28
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.01,
+      "cooldown": 0.8
+     }
+    ]
+   },
+   "stats": {
+    "health": 70,
+    "damage": 14,
+    "speed": 1.8,
+    "aggression": 65,
+    "sight": 16
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "skeleton",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "Rusted helm, sword and round shield; cold blue eyes. Falls into a heap of bones."
+  },
+  "undead_dog": {
+   "name": "Zombie dog",
+   "group": "undead",
+   "family": "Undead beasts",
+   "tags": [
+    "zombie",
+    "dog",
+    "hound",
+    "undead",
+    "animal",
+    "infected"
+   ],
+   "packs": [
+    "horror",
+    "survival",
+    "urban"
+   ],
+   "sheet": {
+    "file": "undead_dog.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.25,
+    "height": 0.46,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ],
+    "icon": "idle_r2"
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 3.6,
+    "stride": 0.2,
+    "painChance": 0.4,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.24
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.94,
+      "cooldown": 0.5
+     },
+     {
+      "kind": "leap",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.28
+       },
+       {
+        "frame": "attack1",
+        "time": 0.4,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 1.4,
+      "maxRange": 4.0,
+      "cooldown": 1.4
+     }
+    ]
+   },
+   "stats": {
+    "health": 45,
+    "damage": 12,
+    "speed": 4.8,
+    "aggression": 90,
+    "sight": 16
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "hellhound",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A rotting dog with bare ribs and dull glowing eyes. Fast; bites and pounces."
+  },
+  "undead_shambler": {
+   "name": "Shambler",
+   "group": "undead",
+   "family": "Zombies",
+   "tags": [
+    "zombie",
+    "slow",
+    "civilian",
+    "office"
+   ],
+   "packs": [
+    "horror",
+    "urban",
+    "survival"
+   ],
+   "sheet": {
+    "file": "undead_shambler.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.0,
+    "height": 0.79,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 6.3,
+    "stride": 0.3,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.32
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.34
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.96,
+      "cooldown": 0.6
+     }
+    ]
+   },
+   "stats": {
+    "health": 60,
+    "damage": 14,
+    "speed": 1.1,
+    "aggression": 65,
+    "sight": 12
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "zombie",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A slow office-worker zombie in a blood-stained shirt and tie. Reaches and claws."
+  },
+  "undead_scientist": {
+   "name": "Zombie scientist",
+   "group": "undead",
+   "family": "Zombies",
+   "tags": [
+    "zombie",
+    "scientist",
+    "lab",
+    "lab coat"
+   ],
+   "packs": [
+    "horror",
+    "scifi"
+   ],
+   "sheet": {
+    "file": "undead_scientist.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.0,
+    "height": 0.79,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 6.3,
+    "stride": 0.3,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.32
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.34
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.96,
+      "cooldown": 0.6
+     }
+    ]
+   },
+   "stats": {
+    "health": 55,
+    "damage": 13,
+    "speed": 1.3,
+    "aggression": 65,
+    "sight": 12
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "zombie",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A zombie in a bloodied lab coat, glasses and an ID badge."
+  },
+  "undead_worker": {
+   "name": "Zombie worker",
+   "group": "undead",
+   "family": "Zombies",
+   "tags": [
+    "zombie",
+    "worker",
+    "hard hat",
+    "industrial"
+   ],
+   "packs": [
+    "horror",
+    "urban",
+    "survival"
+   ],
+   "sheet": {
+    "file": "undead_worker.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.0,
+    "height": 0.79,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 6.3,
+    "stride": 0.3,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.32
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.34
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.96,
+      "cooldown": 0.6
+     }
+    ]
+   },
+   "stats": {
+    "health": 70,
+    "damage": 15,
+    "speed": 1.3,
+    "aggression": 65,
+    "sight": 12
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "zombie",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A zombie in overalls, a hard hat and a high-visibility vest, dragging one leg."
+  },
+  "undead_soldier": {
+   "name": "Zombie soldier",
+   "group": "undead",
+   "family": "Zombies",
+   "tags": [
+    "zombie",
+    "soldier",
+    "rifle",
+    "military"
+   ],
+   "packs": [
+    "horror",
+    "military"
+   ],
+   "sheet": {
+    "file": "undead_soldier.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.0,
+    "height": 0.79,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 6.3,
+    "stride": 0.36,
+    "painChance": 0.3,
+    "keepAway": 3,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "burst",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.45
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 100,
+      "cooldown": 2.4
+     }
+    ]
+   },
+   "stats": {
+    "health": 65,
+    "damage": 6,
+    "speed": 1.4,
+    "aggression": 55,
+    "sight": 16
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "zombie",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A dead soldier in helmet and vest who still fires his rifle, badly."
+  },
+  "undead_riot": {
+   "name": "Armoured zombie",
+   "group": "undead",
+   "family": "Zombies",
+   "tags": [
+    "zombie",
+    "armored",
+    "riot police",
+    "helmet"
+   ],
+   "packs": [
+    "horror",
+    "urban"
+   ],
+   "sheet": {
+    "file": "undead_riot.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.0,
+    "height": 0.82,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 6.3,
+    "stride": 0.3,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.32
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.34
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.98,
+      "cooldown": 0.8
+     }
+    ]
+   },
+   "stats": {
+    "health": 160,
+    "damage": 16,
+    "speed": 1.2,
+    "aggression": 60,
+    "sight": 12
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "zombie",
+    "pitch": 0.9
+   },
+   "boss": false,
+   "notes": "A zombie in black riot armour and a cracked visor helmet. Slow, and takes a lot of shooting."
+  },
+  "undead_hazmat": {
+   "name": "Toxic zombie",
+   "group": "undead",
+   "family": "Zombies",
+   "tags": [
+    "zombie",
+    "toxic",
+    "hazmat",
+    "gas",
+    "plague"
+   ],
+   "packs": [
+    "horror",
+    "scifi",
+    "survival"
+   ],
+   "sheet": {
+    "file": "undead_hazmat.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.0,
+    "height": 0.79,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 6.3,
+    "stride": 0.3,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.32
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.34
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.96,
+      "cooldown": 0.6
+     }
+    ],
+    "burst": {
+     "damage": 1.5,
+     "radius": 1.8
+    }
+   },
+   "stats": {
+    "health": 70,
+    "damage": 14,
+    "speed": 1.2,
+    "aggression": 65,
+    "sight": 12
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "zombie",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A zombie in a torn yellow hazmat suit, glowing green sores. Bursts in a cloud of toxic gas when killed."
+  },
+  "undead_burned": {
+   "name": "Burned zombie",
+   "group": "undead",
+   "family": "Zombies",
+   "tags": [
+    "zombie",
+    "burned",
+    "charred",
+    "fire",
+    "embers"
+   ],
+   "packs": [
+    "horror",
+    "boomer"
+   ],
+   "sheet": {
+    "file": "undead_burned.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.0,
+    "height": 0.79,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 6.3,
+    "stride": 0.3,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.32
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.34
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.96,
+      "cooldown": 0.5
+     }
+    ]
+   },
+   "stats": {
+    "health": 55,
+    "damage": 16,
+    "speed": 1.6,
+    "aggression": 75,
+    "sight": 12
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "zombie",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A charred black corpse still smouldering, ember cracks glowing in its skin."
+  },
+  "undead_frozen": {
+   "name": "Frozen zombie",
+   "group": "undead",
+   "family": "Zombies",
+   "tags": [
+    "zombie",
+    "frozen",
+    "ice",
+    "cold",
+    "arctic"
+   ],
+   "packs": [
+    "horror",
+    "survival"
+   ],
+   "sheet": {
+    "file": "undead_frozen.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.0,
+    "height": 0.79,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 6.3,
+    "stride": 0.3,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.32
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.34
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.96,
+      "cooldown": 0.8
+     }
+    ]
+   },
+   "stats": {
+    "health": 90,
+    "damage": 15,
+    "speed": 1.0,
+    "aggression": 60,
+    "sight": 12
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "zombie",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A blue-grey corpse crusted with frost and ice shards. Slow and hard to put down."
+  },
+  "undead_spitter": {
+   "name": "Spitter",
+   "group": "undead",
+   "family": "Zombies",
+   "tags": [
+    "zombie",
+    "spitter",
+    "acid",
+    "ranged"
+   ],
+   "packs": [
+    "horror",
+    "survival"
+   ],
+   "sheet": {
+    "file": "undead_spitter.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.0,
+    "height": 0.79,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "attack4",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 6.3,
+    "stride": 0.3,
+    "painChance": 0.3,
+    "keepAway": 3,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.32
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.34
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.96,
+      "cooldown": 0.6
+     },
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack3",
+        "time": 0.5
+       },
+       {
+        "frame": "attack4",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack3",
+        "time": 0.2
+       }
+      ],
+      "minRange": 1.5,
+      "maxRange": 100,
+      "cooldown": 2.2,
+      "missile": "bolt"
+     }
+    ]
+   },
+   "stats": {
+    "health": 50,
+    "damage": 12,
+    "speed": 1.4,
+    "aggression": 65,
+    "sight": 16
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "bloater",
+    "pitch": 1.15
+   },
+   "boss": false,
+   "notes": "A zombie with a swollen throat sac that spits glowing acid from a distance."
+  },
+  "undead_screamer": {
+   "name": "Screamer",
+   "group": "undead",
+   "family": "Zombies",
+   "tags": [
+    "zombie",
+    "screamer",
+    "scream",
+    "emaciated"
+   ],
+   "packs": [
+    "horror",
+    "survival"
+   ],
+   "sheet": {
+    "file": "undead_screamer.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.0,
+    "height": 0.79,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "attack4",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 6.3,
+    "stride": 0.3,
+    "painChance": 0.3,
+    "keepAway": 4,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.32
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.34
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.96,
+      "cooldown": 0.6
+     },
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack3",
+        "time": 0.55
+       },
+       {
+        "frame": "attack4",
+        "time": 0.2,
+        "act": true
+       },
+       {
+        "frame": "attack4",
+        "time": 0.3
+       }
+      ],
+      "minRange": 1.5,
+      "maxRange": 100,
+      "cooldown": 2.8,
+      "missile": "bolt"
+     }
+    ]
+   },
+   "stats": {
+    "health": 40,
+    "damage": 10,
+    "speed": 1.6,
+    "aggression": 70,
+    "sight": 18
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "screamer",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A starved, grey zombie whose jaw drops open to let out a shrieking blast of sound."
+  },
+  "undead_patient": {
+   "name": "Zombie patient",
+   "group": "undead",
+   "family": "Zombies",
+   "tags": [
+    "zombie",
+    "patient",
+    "hospital",
+    "gown",
+    "asylum"
+   ],
+   "packs": [
+    "horror",
+    "survival",
+    "urban"
+   ],
+   "sheet": {
+    "file": "undead_patient.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.0,
+    "height": 0.79,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 6.3,
+    "stride": 0.3,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.32
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.34
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.96,
+      "cooldown": 0.55
+     }
+    ]
+   },
+   "stats": {
+    "health": 55,
+    "damage": 13,
+    "speed": 1.7,
+    "aggression": 75,
+    "sight": 12
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "zombie",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A barefoot zombie in a stained, spotted hospital gown, still wearing its ID band and drip line. Twitchy and quick."
+  },
+  "undead_shroud": {
+   "name": "Cursed corpse",
+   "group": "undead",
+   "family": "Zombies",
+   "tags": [
+    "corpse",
+    "possessed",
+    "cursed",
+    "shroud",
+    "undead"
+   ],
+   "packs": [
+    "horror",
+    "fantasy",
+    "ancient"
+   ],
+   "sheet": {
+    "file": "undead_shroud.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.0,
+    "height": 0.79,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 6.3,
+    "stride": 0.3,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.32
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.34
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.96,
+      "cooldown": 0.7
+     }
+    ]
+   },
+   "stats": {
+    "health": 80,
+    "damage": 15,
+    "speed": 1.5,
+    "aggression": 70,
+    "sight": 14
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "zombie",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A corpse in its burial wrappings, moved by something else: jerky and red-eyed, with a dark slit for a face."
+  },
+  "undead_skeleton": {
+   "name": "Skeleton",
+   "group": "undead",
+   "family": "Skeletons",
+   "tags": [
+    "skeleton",
+    "bones",
+    "claws"
+   ],
+   "packs": [
+    "fantasy",
+    "horror",
+    "ancient"
+   ],
+   "sheet": {
+    "file": "undead_skeleton.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.0,
+    "height": 0.77,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.26,
+    "height": 6.1,
+    "stride": 0.36,
+    "painChance": 0.4,
+    "keepAway": 0,
+    "blood": "none",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.32
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.34
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.92,
+      "cooldown": 0.6
+     }
+    ]
+   },
+   "stats": {
+    "health": 45,
+    "damage": 10,
+    "speed": 2.0,
+    "aggression": 70,
+    "sight": 16
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "skeleton",
+    "pitch": 1.05
+   },
+   "boss": false,
+   "notes": "A bare walking skeleton with a scrap of cloth, ember-red eyes and grasping bony fingers."
+  },
+  "undead_skeleton_archer": {
+   "name": "Skeleton archer",
+   "group": "undead",
+   "family": "Skeletons",
+   "tags": [
+    "skeleton",
+    "archer",
+    "bow",
+    "ranged",
+    "hood"
+   ],
+   "packs": [
+    "fantasy",
+    "horror",
+    "ancient"
+   ],
+   "sheet": {
+    "file": "undead_skeleton_archer.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.0,
+    "height": 0.79,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.26,
+    "height": 6.2,
+    "stride": 0.36,
+    "painChance": 0.4,
+    "keepAway": 5,
+    "blood": "none",
+    "attacks": [
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.6
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack1",
+        "time": 0.3
+       }
+      ],
+      "minRange": 2,
+      "maxRange": 100,
+      "cooldown": 2.2,
+      "missile": "bolt"
+     }
+    ]
+   },
+   "stats": {
+    "health": 45,
+    "damage": 12,
+    "speed": 1.8,
+    "aggression": 55,
+    "sight": 24
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "skeleton",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A hooded skeleton with a bow and quiver and green eye-lights; keeps its distance and looses shots (an energy bolt until there is an arrow missile)."
+  },
+  "undead_skeleton_mage": {
+   "name": "Skeleton mage",
+   "group": "undead",
+   "family": "Skeletons",
+   "tags": [
+    "skeleton",
+    "mage",
+    "staff",
+    "magic",
+    "caster",
+    "robe"
+   ],
+   "packs": [
+    "fantasy",
+    "horror",
+    "ancient"
+   ],
+   "sheet": {
+    "file": "undead_skeleton_mage.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.1,
+    "height": 0.79,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.27,
+    "height": 6.3,
+    "stride": 0.32,
+    "painChance": 0.45,
+    "keepAway": 5,
+    "blood": "none",
+    "attacks": [
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.55
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack1",
+        "time": 0.3
+       }
+      ],
+      "minRange": 1.5,
+      "maxRange": 100,
+      "cooldown": 2.4,
+      "missile": "bolt"
+     }
+    ]
+   },
+   "stats": {
+    "health": 50,
+    "damage": 16,
+    "speed": 1.6,
+    "aggression": 55,
+    "sight": 22
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "lich",
+    "pitch": 1.15
+   },
+   "boss": false,
+   "notes": "A skeleton in a purple robe and hood with a skull-topped staff; raises it and hurls violet bolts."
+  },
+  "undead_lich": {
+   "name": "Lich",
+   "group": "undead",
+   "family": "Liches and casters",
+   "tags": [
+    "lich",
+    "undead",
+    "sorcerer",
+    "crown",
+    "staff",
+    "magic"
+   ],
+   "packs": [
+    "fantasy",
+    "horror",
+    "ancient"
+   ],
+   "sheet": {
+    "file": "undead_lich.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.2,
+    "height": 0.86,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 6.9,
+    "stride": 0.3,
+    "painChance": 0.2,
+    "keepAway": 6,
+    "blood": "none",
+    "attacks": [
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.5
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack1",
+        "time": 0.3
+       }
+      ],
+      "minRange": 1.5,
+      "maxRange": 100,
+      "cooldown": 2.0,
+      "missile": "bolt"
+     },
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack2",
+        "time": 0.6
+       },
+       {
+        "frame": "attack3",
+        "time": 0.12,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.16
+       },
+       {
+        "frame": "attack3",
+        "time": 0.12,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.16
+       },
+       {
+        "frame": "attack3",
+        "time": 0.12,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 2,
+      "maxRange": 100,
+      "cooldown": 4.0,
+      "missile": "bolt"
+     }
+    ]
+   },
+   "stats": {
+    "health": 400,
+    "damage": 18,
+    "speed": 1.5,
+    "aggression": 60,
+    "sight": 26
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "lich",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A crowned skeleton sorcerer in black robes with a green amulet and a three-pronged staff. Throws bolts, or spreads its arms and looses three in a row."
+  },
+  "undead_knight": {
+   "name": "Undead knight",
+   "group": "undead",
+   "family": "Knights",
+   "tags": [
+    "knight",
+    "undead",
+    "armor",
+    "greatsword",
+    "cursed"
+   ],
+   "packs": [
+    "fantasy",
+    "horror",
+    "ancient"
+   ],
+   "sheet": {
+    "file": "undead_knight.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.15,
+    "height": 0.88,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.32,
+    "height": 7.0,
+    "stride": 0.4,
+    "painChance": 0.15,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.45
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.32
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.31,
+      "cooldown": 1.0
+     }
+    ]
+   },
+   "stats": {
+    "health": 240,
+    "damage": 26,
+    "speed": 1.7,
+    "aggression": 65,
+    "sight": 18
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "skeleton",
+    "pitch": 0.8
+   },
+   "boss": false,
+   "notes": "Black plate armour, a crested great helm with pale blue light in the slit, a tattered red tabard and cape and a long sword."
+  },
+  "undead_ghost": {
+   "name": "Ghost",
+   "group": "undead",
+   "family": "Spirits",
+   "tags": [
+    "ghost",
+    "spirit",
+    "specter",
+    "floating",
+    "pale"
+   ],
+   "packs": [
+    "horror",
+    "fantasy"
+   ],
+   "sheet": {
+    "file": "undead_ghost.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.05,
+    "height": 0.8,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.26,
+    "height": 6.2,
+    "stride": 0.3,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "none",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.4
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.95,
+      "cooldown": 1.0
+     },
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack2",
+        "time": 0.6
+       },
+       {
+        "frame": "attack3",
+        "time": 0.18,
+        "act": true
+       },
+       {
+        "frame": "attack3",
+        "time": 0.3
+       }
+      ],
+      "minRange": 2.0,
+      "maxRange": 100,
+      "cooldown": 3.0,
+      "missile": "bolt"
+     }
+    ]
+   },
+   "stats": {
+    "health": 60,
+    "damage": 12,
+    "speed": 2.2,
+    "aggression": 60,
+    "sight": 20
+   },
+   "temper": "hostile",
+   "moves": "fly",
+   "fly": {
+    "height": 2
+   },
+   "voice": {
+    "preset": "ghost",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A pale floating woman-shape with hollow eyes and long trailing hair, fading into rags at the bottom. Reaches with cold hands, or wails a ring of sound. Fades away when destroyed."
+  },
+  "undead_wraith": {
+   "name": "Wraith",
+   "group": "undead",
+   "family": "Spirits",
+   "tags": [
+    "wraith",
+    "spirit",
+    "hooded",
+    "floating",
+    "reaper"
+   ],
+   "packs": [
+    "horror",
+    "fantasy"
+   ],
+   "sheet": {
+    "file": "undead_wraith.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.15,
+    "height": 0.86,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.28,
+    "height": 6.6,
+    "stride": 0.35,
+    "painChance": 0.3,
+    "keepAway": 2,
+    "blood": "none",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.4
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.07,
+      "cooldown": 0.9
+     },
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack2",
+        "time": 0.5
+       },
+       {
+        "frame": "attack3",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack3",
+        "time": 0.25
+       }
+      ],
+      "minRange": 2.0,
+      "maxRange": 100,
+      "cooldown": 2.6,
+      "missile": "bolt"
+     }
+    ]
+   },
+   "stats": {
+    "health": 110,
+    "damage": 18,
+    "speed": 3.0,
+    "aggression": 75,
+    "sight": 22
+   },
+   "temper": "hostile",
+   "moves": "fly",
+   "fly": {
+    "height": 3
+   },
+   "voice": {
+    "preset": "ghost",
+    "pitch": 0.8
+   },
+   "boss": false,
+   "notes": "A hooded black shroud with green eye-lights and long bone talons, floating over the floor. Slashes, or throws a green soul bolt."
+  },
+  "undead_crawler": {
+   "name": "Crawler",
+   "group": "undead",
+   "family": "Zombies",
+   "tags": [
+    "zombie",
+    "crawler",
+    "legless",
+    "crawling"
+   ],
+   "packs": [
+    "horror",
+    "survival"
+   ],
+   "sheet": {
+    "file": "undead_crawler.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.5,
+    "height": 0.3,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ],
+    "icon": "idle_r1"
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 2.6,
+    "stride": 0.3,
+    "painChance": 0.4,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.32
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.34
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.96,
+      "cooldown": 0.7
+     }
+    ]
+   },
+   "stats": {
+    "health": 35,
+    "damage": 12,
+    "speed": 1.0,
+    "aggression": 70,
+    "sight": 12
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "zombie",
+    "pitch": 1.1
+   },
+   "boss": false,
+   "notes": "A legless zombie dragging itself along the floor by its arms. Low to the ground and easy to miss."
+  },
+  "undead_brute": {
+   "name": "Zombie brute",
+   "group": "undead",
+   "family": "Zombies",
+   "tags": [
+    "zombie",
+    "brute",
+    "big",
+    "mutated"
+   ],
+   "packs": [
+    "horror",
+    "survival"
+   ],
+   "sheet": {
+    "file": "undead_brute.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.45,
+    "height": 1.05,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.44,
+    "height": 8.4,
+    "stride": 0.42,
+    "painChance": 0.1,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.55
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.45
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.28,
+      "cooldown": 1.4
+     }
+    ]
+   },
+   "stats": {
+    "health": 380,
+    "damage": 32,
+    "speed": 1.4,
+    "aggression": 70,
+    "sight": 14
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "zombie",
+    "pitch": 0.75
+   },
+   "boss": false,
+   "notes": "A huge hunched zombie whose right arm has swollen into a club of flesh and bone spurs. Slams with both arms."
+  },
+  "undead_skeleton_brute": {
+   "name": "Skeleton brute",
+   "group": "undead",
+   "family": "Skeletons",
+   "tags": [
+    "skeleton",
+    "brute",
+    "big",
+    "club",
+    "horned"
+   ],
+   "packs": [
+    "fantasy",
+    "horror",
+    "ancient"
+   ],
+   "sheet": {
+    "file": "undead_skeleton_brute.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.2,
+    "height": 0.92,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.34,
+    "height": 7.4,
+    "stride": 0.4,
+    "painChance": 0.15,
+    "keepAway": 0,
+    "blood": "none",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.45
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.35
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.23,
+      "cooldown": 1.1
+     }
+    ]
+   },
+   "stats": {
+    "health": 200,
+    "damage": 26,
+    "speed": 1.6,
+    "aggression": 65,
+    "sight": 16
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "skeleton",
+    "pitch": 0.8
+   },
+   "boss": false,
+   "notes": "A big, thick-boned horned skeleton in rusted shoulder plates with a studded bone club. Slow, heavy blows."
+  },
+  "undead_paladin": {
+   "name": "Undead paladin",
+   "group": "undead",
+   "family": "Knights",
+   "tags": [
+    "knight",
+    "paladin",
+    "undead",
+    "armor",
+    "shield",
+    "holy",
+    "fallen"
+   ],
+   "packs": [
+    "fantasy",
+    "horror",
+    "ancient"
+   ],
+   "sheet": {
+    "file": "undead_paladin.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.15,
+    "height": 0.88,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.34,
+    "height": 7.0,
+    "stride": 0.4,
+    "painChance": 0.12,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.45
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.32
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.33,
+      "cooldown": 1.0
+     }
+    ]
+   },
+   "stats": {
+    "health": 280,
+    "damage": 26,
+    "speed": 1.6,
+    "aggression": 65,
+    "sight": 18
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "skeleton",
+    "pitch": 0.75
+   },
+   "boss": false,
+   "notes": "A fallen holy knight: tarnished silver plate with gold trim, a stained white tabard with a sun badge, a kite shield, and green light in the helm."
+  },
+  "undead_ghost_knight": {
+   "name": "Ghost knight",
+   "group": "undead",
+   "family": "Knights",
+   "tags": [
+    "knight",
+    "ghost",
+    "spirit",
+    "undead",
+    "armor",
+    "pale"
+   ],
+   "packs": [
+    "fantasy",
+    "horror",
+    "ancient"
+   ],
+   "sheet": {
+    "file": "undead_ghost_knight.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.15,
+    "height": 0.88,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.32,
+    "height": 7.0,
+    "stride": 0.4,
+    "painChance": 0.2,
+    "keepAway": 0,
+    "blood": "none",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.45
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.32
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.31,
+      "cooldown": 1.0
+     }
+    ]
+   },
+   "stats": {
+    "health": 160,
+    "damage": 24,
+    "speed": 2.0,
+    "aggression": 70,
+    "sight": 18
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "ghost",
+    "pitch": 0.7
+   },
+   "boss": false,
+   "notes": "The ghost of a knight: the same great helm and long sword, but all pale, faintly glowing blue-white with mist trailing off it."
+  }
+ }
+}

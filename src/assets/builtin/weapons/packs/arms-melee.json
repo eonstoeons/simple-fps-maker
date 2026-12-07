@@ -1,0 +1,3515 @@
+{
+ "pack": "arms-melee",
+ "weapons": {
+  "hunting_knife": {
+   "name": "Hunting knife",
+   "base": "knife",
+   "group": "Knives and daggers",
+   "packs": [
+    "survival",
+    "urban"
+   ],
+   "tags": [
+    "knife",
+    "clip point",
+    "wood",
+    "brass"
+   ],
+   "stats": {
+    "damage": 27,
+    "shotsPerSecond": 2.5,
+    "magazine": 0,
+    "reload": 0,
+    "range": 1.25
+   },
+   "frames": {
+    "idle": {
+     "file": "hunting_knife_idle.png",
+     "x": 401,
+     "y": 180,
+     "w": 239,
+     "h": 220,
+     "muzzle": [
+      403,
+      180
+     ]
+    },
+    "fire1": {
+     "file": "hunting_knife_fire1.png",
+     "x": 504,
+     "y": 70,
+     "w": 136,
+     "h": 330,
+     "muzzle": [
+      534,
+      71
+     ]
+    },
+    "fire2": {
+     "file": "hunting_knife_fire2.png",
+     "x": 329,
+     "y": 201,
+     "w": 265,
+     "h": 199,
+     "muzzle": [
+      331,
+      201
+     ]
+    },
+    "fire3": {
+     "file": "hunting_knife_fire3.png",
+     "x": 289,
+     "y": 210,
+     "w": 246,
+     "h": 190,
+     "muzzle": [
+      298,
+      210
+     ]
+    },
+    "fire4": {
+     "file": "hunting_knife_fire4.png",
+     "x": 363,
+     "y": 215,
+     "w": 239,
+     "h": 185,
+     "muzzle": [
+      364,
+      215
+     ]
+    }
+   },
+   "pickup": "hunting_knife",
+   "sound": {
+    "preset": "knife",
+    "pitch": 0.95
+   },
+   "notes": "",
+   "anim": [
+    [
+     "fire1",
+     0.07
+    ],
+    [
+     "fire2",
+     0.06
+    ],
+    [
+     "fire3",
+     0.08
+    ],
+    [
+     "fire4",
+     0.1
+    ]
+   ]
+  },
+  "tactical_knife": {
+   "name": "Tactical knife",
+   "base": "knife",
+   "group": "Knives and daggers",
+   "packs": [
+    "military",
+    "urban"
+   ],
+   "tags": [
+    "knife",
+    "tanto",
+    "black",
+    "serrated"
+   ],
+   "stats": {
+    "damage": 26,
+    "shotsPerSecond": 2.7,
+    "magazine": 0,
+    "reload": 0,
+    "range": 1.2
+   },
+   "frames": {
+    "idle": {
+     "file": "tactical_knife_idle.png",
+     "x": 406,
+     "y": 180,
+     "w": 234,
+     "h": 220,
+     "muzzle": [
+      407,
+      180
+     ]
+    },
+    "fire1": {
+     "file": "tactical_knife_fire1.png",
+     "x": 497,
+     "y": 72,
+     "w": 143,
+     "h": 328,
+     "muzzle": [
+      540,
+      73
+     ]
+    },
+    "fire2": {
+     "file": "tactical_knife_fire2.png",
+     "x": 332,
+     "y": 202,
+     "w": 261,
+     "h": 198,
+     "muzzle": [
+      334,
+      202
+     ]
+    },
+    "fire3": {
+     "file": "tactical_knife_fire3.png",
+     "x": 286,
+     "y": 211,
+     "w": 248,
+     "h": 189,
+     "muzzle": [
+      301,
+      211
+     ]
+    },
+    "fire4": {
+     "file": "tactical_knife_fire4.png",
+     "x": 368,
+     "y": 215,
+     "w": 233,
+     "h": 185,
+     "muzzle": [
+      368,
+      215
+     ]
+    }
+   },
+   "pickup": "tactical_knife",
+   "sound": {
+    "preset": "knife",
+    "pitch": 1.05
+   },
+   "notes": "",
+   "anim": [
+    [
+     "fire1",
+     0.07
+    ],
+    [
+     "fire2",
+     0.06
+    ],
+    [
+     "fire3",
+     0.08
+    ],
+    [
+     "fire4",
+     0.1
+    ]
+   ]
+  },
+  "dagger": {
+   "name": "Dagger",
+   "base": "knife",
+   "group": "Knives and daggers",
+   "packs": [
+    "fantasy",
+    "ancient",
+    "horror"
+   ],
+   "tags": [
+    "knife",
+    "blade",
+    "double-edged",
+    "medieval"
+   ],
+   "stats": {
+    "damage": 28,
+    "shotsPerSecond": 2.6,
+    "magazine": 0,
+    "reload": 0,
+    "range": 1.2
+   },
+   "frames": {
+    "idle": {
+     "file": "dagger_idle.png",
+     "x": 384,
+     "y": 154,
+     "w": 256,
+     "h": 246,
+     "muzzle": [
+      384,
+      154
+     ]
+    },
+    "fire1": {
+     "file": "dagger_fire1.png",
+     "x": 468,
+     "y": 29,
+     "w": 172,
+     "h": 371,
+     "muzzle": [
+      518,
+      30
+     ]
+    },
+    "fire2": {
+     "file": "dagger_fire2.png",
+     "x": 318,
+     "y": 190,
+     "w": 274,
+     "h": 210,
+     "muzzle": [
+      319,
+      190
+     ]
+    },
+    "fire3": {
+     "file": "dagger_fire3.png",
+     "x": 268,
+     "y": 203,
+     "w": 265,
+     "h": 197,
+     "muzzle": [
+      290,
+      203
+     ]
+    },
+    "fire4": {
+     "file": "dagger_fire4.png",
+     "x": 347,
+     "y": 192,
+     "w": 254,
+     "h": 208,
+     "muzzle": [
+      347,
+      192
+     ]
+    }
+   },
+   "pickup": "dagger",
+   "sound": {
+    "preset": "sword",
+    "pitch": 1.25
+   },
+   "notes": "",
+   "anim": [
+    [
+     "fire1",
+     0.07
+    ],
+    [
+     "fire2",
+     0.06
+    ],
+    [
+     "fire3",
+     0.08
+    ],
+    [
+     "fire4",
+     0.1
+    ]
+   ]
+  },
+  "machete": {
+   "name": "Machete",
+   "base": "axe",
+   "group": "Knives and daggers",
+   "packs": [
+    "survival",
+    "horror",
+    "urban"
+   ],
+   "tags": [
+    "blade",
+    "jungle",
+    "chopper",
+    "black"
+   ],
+   "stats": {
+    "damage": 38,
+    "shotsPerSecond": 1.7,
+    "magazine": 0,
+    "reload": 0,
+    "range": 1.35
+   },
+   "frames": {
+    "idle": {
+     "file": "machete_idle.png",
+     "x": 367,
+     "y": 65,
+     "w": 273,
+     "h": 335,
+     "muzzle": [
+      373,
+      68
+     ]
+    },
+    "fire1": {
+     "file": "machete_fire1.png",
+     "x": 509,
+     "y": 0,
+     "w": 131,
+     "h": 400,
+     "muzzle": [
+      543,
+      -18
+     ]
+    },
+    "fire2": {
+     "file": "machete_fire2.png",
+     "x": 202,
+     "y": 180,
+     "w": 438,
+     "h": 220,
+     "muzzle": [
+      203,
+      197
+     ]
+    },
+    "fire3": {
+     "file": "machete_fire3.png",
+     "x": 112,
+     "y": 265,
+     "w": 387,
+     "h": 135,
+     "muzzle": [
+      114,
+      340
+     ]
+    },
+    "fire4": {
+     "file": "machete_fire4.png",
+     "x": 266,
+     "y": 201,
+     "w": 374,
+     "h": 199,
+     "muzzle": [
+      266,
+      211
+     ]
+    }
+   },
+   "pickup": "machete",
+   "sound": {
+    "preset": "sword",
+    "pitch": 0.8
+   },
+   "notes": "",
+   "anim": [
+    [
+     "fire1",
+     0.09
+    ],
+    [
+     "fire2",
+     0.06
+    ],
+    [
+     "fire3",
+     0.1
+    ],
+    [
+     "fire4",
+     0.12
+    ]
+   ]
+  },
+  "short_sword": {
+   "name": "Short sword",
+   "base": "axe",
+   "group": "Swords",
+   "packs": [
+    "ancient",
+    "fantasy"
+   ],
+   "tags": [
+    "sword",
+    "leaf blade",
+    "bronze",
+    "one-handed"
+   ],
+   "stats": {
+    "damage": 38,
+    "shotsPerSecond": 1.7,
+    "magazine": 0,
+    "reload": 0,
+    "range": 1.4
+   },
+   "frames": {
+    "idle": {
+     "file": "short_sword_idle.png",
+     "x": 380,
+     "y": 63,
+     "w": 260,
+     "h": 337,
+     "muzzle": [
+      384,
+      63
+     ]
+    },
+    "fire1": {
+     "file": "short_sword_fire1.png",
+     "x": 485,
+     "y": 0,
+     "w": 155,
+     "h": 400,
+     "muzzle": [
+      556,
+      -17
+     ]
+    },
+    "fire2": {
+     "file": "short_sword_fire2.png",
+     "x": 203,
+     "y": 182,
+     "w": 437,
+     "h": 218,
+     "muzzle": [
+      204,
+      184
+     ]
+    },
+    "fire3": {
+     "file": "short_sword_fire3.png",
+     "x": 110,
+     "y": 264,
+     "w": 390,
+     "h": 136,
+     "muzzle": [
+      110,
+      328
+     ]
+    },
+    "fire4": {
+     "file": "short_sword_fire4.png",
+     "x": 272,
+     "y": 202,
+     "w": 368,
+     "h": 198,
+     "muzzle": [
+      273,
+      202
+     ]
+    }
+   },
+   "pickup": "short_sword",
+   "sound": {
+    "preset": "sword",
+    "pitch": 1.1
+   },
+   "notes": "",
+   "anim": [
+    [
+     "fire1",
+     0.09
+    ],
+    [
+     "fire2",
+     0.06
+    ],
+    [
+     "fire3",
+     0.1
+    ],
+    [
+     "fire4",
+     0.12
+    ]
+   ]
+  },
+  "arming_sword": {
+   "name": "Sword",
+   "base": "axe",
+   "group": "Swords",
+   "packs": [
+    "fantasy",
+    "ancient"
+   ],
+   "tags": [
+    "sword",
+    "knight",
+    "cross guard",
+    "one-handed"
+   ],
+   "stats": {
+    "damage": 44,
+    "shotsPerSecond": 1.5,
+    "magazine": 0,
+    "reload": 0,
+    "range": 1.55
+   },
+   "frames": {
+    "idle": {
+     "file": "arming_sword_idle.png",
+     "x": 358,
+     "y": 11,
+     "w": 282,
+     "h": 389,
+     "muzzle": [
+      358,
+      11
+     ]
+    },
+    "fire1": {
+     "file": "arming_sword_fire1.png",
+     "x": 448,
+     "y": 0,
+     "w": 192,
+     "h": 400,
+     "muzzle": [
+      553,
+      -75
+     ]
+    },
+    "fire2": {
+     "file": "arming_sword_fire2.png",
+     "x": 152,
+     "y": 159,
+     "w": 488,
+     "h": 241,
+     "muzzle": [
+      153,
+      159
+     ]
+    },
+    "fire3": {
+     "file": "arming_sword_fire3.png",
+     "x": 59,
+     "y": 253,
+     "w": 440,
+     "h": 147,
+     "muzzle": [
+      59,
+      321
+     ]
+    },
+    "fire4": {
+     "file": "arming_sword_fire4.png",
+     "x": 237,
+     "y": 171,
+     "w": 403,
+     "h": 229,
+     "muzzle": [
+      237,
+      171
+     ]
+    }
+   },
+   "pickup": "arming_sword",
+   "sound": {
+    "preset": "sword",
+    "pitch": 1.0
+   },
+   "notes": "",
+   "anim": [
+    [
+     "fire1",
+     0.09
+    ],
+    [
+     "fire2",
+     0.06
+    ],
+    [
+     "fire3",
+     0.1
+    ],
+    [
+     "fire4",
+     0.12
+    ]
+   ]
+  },
+  "broadsword": {
+   "name": "Broadsword",
+   "base": "axe",
+   "group": "Swords",
+   "packs": [
+    "fantasy",
+    "ancient"
+   ],
+   "tags": [
+    "sword",
+    "basket hilt",
+    "wide",
+    "one-handed"
+   ],
+   "stats": {
+    "damage": 48,
+    "shotsPerSecond": 1.35,
+    "magazine": 0,
+    "reload": 0,
+    "range": 1.55
+   },
+   "frames": {
+    "idle": {
+     "file": "broadsword_idle.png",
+     "x": 356,
+     "y": 15,
+     "w": 212,
+     "h": 385,
+     "muzzle": [
+      361,
+      16
+     ]
+    },
+    "fire1": {
+     "file": "broadsword_fire1.png",
+     "x": 452,
+     "y": 0,
+     "w": 166,
+     "h": 400,
+     "muzzle": [
+      553,
+      -70
+     ]
+    },
+    "fire2": {
+     "file": "broadsword_fire2.png",
+     "x": 157,
+     "y": 158,
+     "w": 483,
+     "h": 242,
+     "muzzle": [
+      157,
+      162
+     ]
+    },
+    "fire3": {
+     "file": "broadsword_fire3.png",
+     "x": 63,
+     "y": 226,
+     "w": 488,
+     "h": 174,
+     "muzzle": [
+      64,
+      322
+     ]
+    },
+    "fire4": {
+     "file": "broadsword_fire4.png",
+     "x": 240,
+     "y": 173,
+     "w": 355,
+     "h": 227,
+     "muzzle": [
+      241,
+      174
+     ]
+    }
+   },
+   "pickup": "broadsword",
+   "sound": {
+    "preset": "sword",
+    "pitch": 0.9
+   },
+   "notes": "",
+   "anim": [
+    [
+     "fire1",
+     0.09
+    ],
+    [
+     "fire2",
+     0.06
+    ],
+    [
+     "fire3",
+     0.1
+    ],
+    [
+     "fire4",
+     0.12
+    ]
+   ]
+  },
+  "sabre": {
+   "name": "Sabre",
+   "base": "axe",
+   "group": "Swords",
+   "packs": [
+    "fantasy",
+    "ancient"
+   ],
+   "tags": [
+    "sword",
+    "curved",
+    "knuckle bow",
+    "cavalry",
+    "one-handed"
+   ],
+   "stats": {
+    "damage": 42,
+    "shotsPerSecond": 1.65,
+    "magazine": 0,
+    "reload": 0,
+    "range": 1.5
+   },
+   "frames": {
+    "idle": {
+     "file": "sabre_idle.png",
+     "x": 374,
+     "y": 2,
+     "w": 266,
+     "h": 398,
+     "muzzle": [
+      397,
+      2
+     ]
+    },
+    "fire1": {
+     "file": "sabre_fire1.png",
+     "x": 424,
+     "y": 0,
+     "w": 216,
+     "h": 400,
+     "muzzle": [
+      599,
+      -66
+     ]
+    },
+    "fire2": {
+     "file": "sabre_fire2.png",
+     "x": 160,
+     "y": 119,
+     "w": 480,
+     "h": 281,
+     "muzzle": [
+      161,
+      119
+     ]
+    },
+    "fire3": {
+     "file": "sabre_fire3.png",
+     "x": 50,
+     "y": 265,
+     "w": 448,
+     "h": 135,
+     "muzzle": [
+      50,
+      278
+     ]
+    },
+    "fire4": {
+     "file": "sabre_fire4.png",
+     "x": 260,
+     "y": 145,
+     "w": 380,
+     "h": 255,
+     "muzzle": [
+      262,
+      145
+     ]
+    }
+   },
+   "pickup": "sabre",
+   "sound": {
+    "preset": "sword",
+    "pitch": 1.05
+   },
+   "notes": "",
+   "anim": [
+    [
+     "fire1",
+     0.09
+    ],
+    [
+     "fire2",
+     0.06
+    ],
+    [
+     "fire3",
+     0.1
+    ],
+    [
+     "fire4",
+     0.12
+    ]
+   ]
+  },
+  "longsword": {
+   "name": "Longsword",
+   "base": "axe",
+   "group": "Swords",
+   "packs": [
+    "fantasy",
+    "ancient"
+   ],
+   "tags": [
+    "sword",
+    "blade",
+    "two-handed",
+    "medieval"
+   ],
+   "stats": {
+    "damage": 62,
+    "shotsPerSecond": 1.1,
+    "magazine": 0,
+    "reload": 0,
+    "range": 1.8
+   },
+   "frames": {
+    "idle": {
+     "file": "longsword_idle.png",
+     "x": 254,
+     "y": 0,
+     "w": 386,
+     "h": 400,
+     "muzzle": [
+      254,
+      -12
+     ]
+    },
+    "fire1": {
+     "file": "longsword_fire1.png",
+     "x": 469,
+     "y": 0,
+     "w": 171,
+     "h": 400,
+     "muzzle": [
+      737,
+      -279
+     ]
+    },
+    "fire2": {
+     "file": "longsword_fire2.png",
+     "x": 181,
+     "y": 92,
+     "w": 459,
+     "h": 308,
+     "muzzle": [
+      181,
+      92
+     ]
+    },
+    "fire3": {
+     "file": "longsword_fire3.png",
+     "x": 42,
+     "y": 191,
+     "w": 575,
+     "h": 209,
+     "muzzle": [
+      42,
+      268
+     ]
+    },
+    "fire4": {
+     "file": "longsword_fire4.png",
+     "x": 134,
+     "y": 224,
+     "w": 365,
+     "h": 176,
+     "muzzle": [
+      -32,
+      492
+     ]
+    },
+    "fire5": {
+     "file": "longsword_fire5.png",
+     "x": 201,
+     "y": 41,
+     "w": 439,
+     "h": 359,
+     "muzzle": [
+      202,
+      41
+     ]
+    }
+   },
+   "pickup": "longsword",
+   "sound": {
+    "preset": "heavy-blunt",
+    "pitch": 1.25
+   },
+   "notes": "",
+   "anim": [
+    [
+     "fire1",
+     0.22
+    ],
+    [
+     "fire2",
+     0.07
+    ],
+    [
+     "fire3",
+     0.08
+    ],
+    [
+     "fire4",
+     0.14
+    ],
+    [
+     "fire5",
+     0.2
+    ]
+   ]
+  },
+  "greatsword": {
+   "name": "Greatsword",
+   "base": "axe",
+   "group": "Swords",
+   "packs": [
+    "fantasy",
+    "ancient"
+   ],
+   "tags": [
+    "sword",
+    "huge",
+    "two-handed",
+    "ricasso"
+   ],
+   "stats": {
+    "damage": 82,
+    "shotsPerSecond": 0.8,
+    "magazine": 0,
+    "reload": 0,
+    "range": 2.0
+   },
+   "frames": {
+    "idle": {
+     "file": "greatsword_idle.png",
+     "x": 193,
+     "y": 0,
+     "w": 447,
+     "h": 400,
+     "muzzle": [
+      230,
+      -48
+     ]
+    },
+    "fire1": {
+     "file": "greatsword_fire1.png",
+     "x": 389,
+     "y": 0,
+     "w": 251,
+     "h": 400,
+     "muzzle": [
+      765,
+      -371
+     ]
+    },
+    "fire2": {
+     "file": "greatsword_fire2.png",
+     "x": 144,
+     "y": 44,
+     "w": 496,
+     "h": 356,
+     "muzzle": [
+      145,
+      73
+     ]
+    },
+    "fire3": {
+     "file": "greatsword_fire3.png",
+     "x": 0,
+     "y": 118,
+     "w": 640,
+     "h": 282,
+     "muzzle": [
+      -7,
+      264
+     ]
+    },
+    "fire4": {
+     "file": "greatsword_fire4.png",
+     "x": 119,
+     "y": 202,
+     "w": 510,
+     "h": 198,
+     "muzzle": [
+      -92,
+      517
+     ]
+    },
+    "fire5": {
+     "file": "greatsword_fire5.png",
+     "x": 171,
+     "y": 5,
+     "w": 469,
+     "h": 395,
+     "muzzle": [
+      171,
+      5
+     ]
+    }
+   },
+   "pickup": "greatsword",
+   "sound": {
+    "preset": "heavy-blunt",
+    "pitch": 1.0
+   },
+   "notes": "",
+   "anim": [
+    [
+     "fire1",
+     0.22
+    ],
+    [
+     "fire2",
+     0.07
+    ],
+    [
+     "fire3",
+     0.08
+    ],
+    [
+     "fire4",
+     0.14
+    ],
+    [
+     "fire5",
+     0.2
+    ]
+   ]
+  },
+  "curved_longblade": {
+   "name": "Curved longblade",
+   "base": "axe",
+   "group": "Swords",
+   "packs": [
+    "fantasy",
+    "ancient"
+   ],
+   "tags": [
+    "sword",
+    "curved",
+    "single edge",
+    "two-handed"
+   ],
+   "stats": {
+    "damage": 66,
+    "shotsPerSecond": 1.05,
+    "magazine": 0,
+    "reload": 0,
+    "range": 1.8
+   },
+   "frames": {
+    "idle": {
+     "file": "curved_longblade_idle.png",
+     "x": 273,
+     "y": 0,
+     "w": 367,
+     "h": 400,
+     "muzzle": [
+      271,
+      -30
+     ]
+    },
+    "fire1": {
+     "file": "curved_longblade_fire1.png",
+     "x": 481,
+     "y": 0,
+     "w": 159,
+     "h": 400,
+     "muzzle": [
+      799,
+      -305
+     ]
+    },
+    "fire2": {
+     "file": "curved_longblade_fire2.png",
+     "x": 178,
+     "y": 61,
+     "w": 462,
+     "h": 339,
+     "muzzle": [
+      178,
+      61
+     ]
+    },
+    "fire3": {
+     "file": "curved_longblade_fire3.png",
+     "x": 20,
+     "y": 211,
+     "w": 600,
+     "h": 189,
+     "muzzle": [
+      20,
+      237
+     ]
+    },
+    "fire4": {
+     "file": "curved_longblade_fire4.png",
+     "x": 145,
+     "y": 228,
+     "w": 363,
+     "h": 172,
+     "muzzle": [
+      -75,
+      471
+     ]
+    },
+    "fire5": {
+     "file": "curved_longblade_fire5.png",
+     "x": 209,
+     "y": 12,
+     "w": 431,
+     "h": 388,
+     "muzzle": [
+      213,
+      12
+     ]
+    }
+   },
+   "pickup": "curved_longblade",
+   "sound": {
+    "preset": "sword",
+    "pitch": 0.85
+   },
+   "notes": "",
+   "anim": [
+    [
+     "fire1",
+     0.22
+    ],
+    [
+     "fire2",
+     0.07
+    ],
+    [
+     "fire3",
+     0.08
+    ],
+    [
+     "fire4",
+     0.14
+    ],
+    [
+     "fire5",
+     0.2
+    ]
+   ]
+  },
+  "hatchet": {
+   "name": "Hatchet",
+   "base": "axe",
+   "group": "Axes",
+   "packs": [
+    "survival",
+    "urban",
+    "horror"
+   ],
+   "tags": [
+    "axe",
+    "small",
+    "wood",
+    "tool"
+   ],
+   "stats": {
+    "damage": 34,
+    "shotsPerSecond": 1.8,
+    "magazine": 0,
+    "reload": 0,
+    "range": 1.3
+   },
+   "frames": {
+    "idle": {
+     "file": "hatchet_idle.png",
+     "x": 346,
+     "y": 128,
+     "w": 294,
+     "h": 272,
+     "muzzle": [
+      350,
+      164
+     ]
+    },
+    "fire1": {
+     "file": "hatchet_fire1.png",
+     "x": 476,
+     "y": 30,
+     "w": 164,
+     "h": 370,
+     "muzzle": [
+      477,
+      52
+     ]
+    },
+    "fire2": {
+     "file": "hatchet_fire2.png",
+     "x": 245,
+     "y": 194,
+     "w": 395,
+     "h": 206,
+     "muzzle": [
+      264,
+      294
+     ]
+    },
+    "fire3": {
+     "file": "hatchet_fire3.png",
+     "x": 169,
+     "y": 265,
+     "w": 329,
+     "h": 135,
+     "muzzle": [
+      202,
+      415
+     ]
+    },
+    "fire4": {
+     "file": "hatchet_fire4.png",
+     "x": 273,
+     "y": 229,
+     "w": 367,
+     "h": 171,
+     "muzzle": [
+      282,
+      311
+     ]
+    }
+   },
+   "pickup": "hatchet",
+   "sound": {
+    "preset": "blunt",
+    "pitch": 1.2
+   },
+   "notes": "",
+   "anim": [
+    [
+     "fire1",
+     0.09
+    ],
+    [
+     "fire2",
+     0.06
+    ],
+    [
+     "fire3",
+     0.1
+    ],
+    [
+     "fire4",
+     0.12
+    ]
+   ]
+  },
+  "battle_axe": {
+   "name": "Battle axe",
+   "base": "axe",
+   "group": "Axes",
+   "packs": [
+    "fantasy",
+    "ancient"
+   ],
+   "tags": [
+    "axe",
+    "bearded",
+    "two-handed",
+    "war"
+   ],
+   "stats": {
+    "damage": 78,
+    "shotsPerSecond": 0.85,
+    "magazine": 0,
+    "reload": 0,
+    "range": 1.8
+   },
+   "frames": {
+    "idle": {
+     "file": "battle_axe_idle.png",
+     "x": 190,
+     "y": 7,
+     "w": 450,
+     "h": 393,
+     "muzzle": [
+      191,
+      41
+     ]
+    },
+    "fire1": {
+     "file": "battle_axe_fire1.png",
+     "x": 471,
+     "y": 0,
+     "w": 169,
+     "h": 400,
+     "muzzle": [
+      568,
+      -222
+     ]
+    },
+    "fire2": {
+     "file": "battle_axe_fire2.png",
+     "x": 170,
+     "y": 65,
+     "w": 470,
+     "h": 335,
+     "muzzle": [
+      183,
+      187
+     ]
+    },
+    "fire3": {
+     "file": "battle_axe_fire3.png",
+     "x": 68,
+     "y": 211,
+     "w": 572,
+     "h": 189,
+     "muzzle": [
+      100,
+      365
+     ]
+    },
+    "fire4": {
+     "file": "battle_axe_fire4.png",
+     "x": 0,
+     "y": 214,
+     "w": 543,
+     "h": 186,
+     "muzzle": [
+      84,
+      558
+     ]
+    },
+    "fire5": {
+     "file": "battle_axe_fire5.png",
+     "x": 152,
+     "y": 54,
+     "w": 488,
+     "h": 346,
+     "muzzle": [
+      158,
+      132
+     ]
+    }
+   },
+   "pickup": "battle_axe",
+   "sound": {
+    "preset": "heavy-blunt",
+    "pitch": 0.95
+   },
+   "notes": "",
+   "anim": [
+    [
+     "fire1",
+     0.22
+    ],
+    [
+     "fire2",
+     0.07
+    ],
+    [
+     "fire3",
+     0.08
+    ],
+    [
+     "fire4",
+     0.14
+    ],
+    [
+     "fire5",
+     0.2
+    ]
+   ]
+  },
+  "double_axe": {
+   "name": "Double-headed axe",
+   "base": "axe",
+   "group": "Axes",
+   "packs": [
+    "fantasy",
+    "ancient"
+   ],
+   "tags": [
+    "axe",
+    "double",
+    "two-handed",
+    "war"
+   ],
+   "stats": {
+    "damage": 84,
+    "shotsPerSecond": 0.8,
+    "magazine": 0,
+    "reload": 0,
+    "range": 1.8
+   },
+   "frames": {
+    "idle": {
+     "file": "double_axe_idle.png",
+     "x": 193,
+     "y": 0,
+     "w": 447,
+     "h": 400,
+     "muzzle": [
+      194,
+      35
+     ]
+    },
+    "fire1": {
+     "file": "double_axe_fire1.png",
+     "x": 471,
+     "y": 0,
+     "w": 169,
+     "h": 400,
+     "muzzle": [
+      580,
+      -230
+     ]
+    },
+    "fire2": {
+     "file": "double_axe_fire2.png",
+     "x": 169,
+     "y": 44,
+     "w": 471,
+     "h": 356,
+     "muzzle": [
+      181,
+      179
+     ]
+    },
+    "fire3": {
+     "file": "double_axe_fire3.png",
+     "x": 59,
+     "y": 189,
+     "w": 581,
+     "h": 211,
+     "muzzle": [
+      94,
+      359
+     ]
+    },
+    "fire4": {
+     "file": "double_axe_fire4.png",
+     "x": 0,
+     "y": 214,
+     "w": 543,
+     "h": 186,
+     "muzzle": [
+      74,
+      555
+     ]
+    },
+    "fire5": {
+     "file": "double_axe_fire5.png",
+     "x": 154,
+     "y": 27,
+     "w": 486,
+     "h": 373,
+     "muzzle": [
+      159,
+      123
+     ]
+    }
+   },
+   "pickup": "double_axe",
+   "sound": {
+    "preset": "heavy-blunt",
+    "pitch": 0.9
+   },
+   "notes": "",
+   "anim": [
+    [
+     "fire1",
+     0.22
+    ],
+    [
+     "fire2",
+     0.07
+    ],
+    [
+     "fire3",
+     0.08
+    ],
+    [
+     "fire4",
+     0.14
+    ],
+    [
+     "fire5",
+     0.2
+    ]
+   ]
+  },
+  "claw_hammer": {
+   "name": "Hammer",
+   "base": "axe",
+   "group": "Hammers and clubs",
+   "packs": [
+    "urban",
+    "horror",
+    "survival"
+   ],
+   "tags": [
+    "hammer",
+    "claw",
+    "tool",
+    "one-handed"
+   ],
+   "stats": {
+    "damage": 32,
+    "shotsPerSecond": 1.7,
+    "magazine": 0,
+    "reload": 0,
+    "range": 1.25
+   },
+   "frames": {
+    "idle": {
+     "file": "claw_hammer_idle.png",
+     "x": 362,
+     "y": 118,
+     "w": 278,
+     "h": 282,
+     "muzzle": [
+      365,
+      142
+     ]
+    },
+    "fire1": {
+     "file": "claw_hammer_fire1.png",
+     "x": 494,
+     "y": 26,
+     "w": 146,
+     "h": 374,
+     "muzzle": [
+      501,
+      41
+     ]
+    },
+    "fire2": {
+     "file": "claw_hammer_fire2.png",
+     "x": 244,
+     "y": 151,
+     "w": 396,
+     "h": 249,
+     "muzzle": [
+      255,
+      265
+     ]
+    },
+    "fire3": {
+     "file": "claw_hammer_fire3.png",
+     "x": 160,
+     "y": 260,
+     "w": 339,
+     "h": 140,
+     "muzzle": [
+      183,
+      390
+     ]
+    },
+    "fire4": {
+     "file": "claw_hammer_fire4.png",
+     "x": 279,
+     "y": 202,
+     "w": 361,
+     "h": 198,
+     "muzzle": [
+      286,
+      282
+     ]
+    }
+   },
+   "pickup": "claw_hammer",
+   "sound": {
+    "preset": "blunt",
+    "pitch": 1.25
+   },
+   "notes": "",
+   "anim": [
+    [
+     "fire1",
+     0.09
+    ],
+    [
+     "fire2",
+     0.06
+    ],
+    [
+     "fire3",
+     0.1
+    ],
+    [
+     "fire4",
+     0.12
+    ]
+   ]
+  },
+  "sledgehammer": {
+   "name": "Sledgehammer",
+   "base": "axe",
+   "group": "Hammers and clubs",
+   "packs": [
+    "urban",
+    "horror",
+    "survival"
+   ],
+   "tags": [
+    "hammer",
+    "heavy",
+    "tool",
+    "two-handed"
+   ],
+   "stats": {
+    "damage": 88,
+    "shotsPerSecond": 0.72,
+    "magazine": 0,
+    "reload": 0,
+    "range": 1.7
+   },
+   "frames": {
+    "idle": {
+     "file": "sledgehammer_idle.png",
+     "x": 216,
+     "y": 0,
+     "w": 424,
+     "h": 400,
+     "muzzle": [
+      220,
+      11
+     ]
+    },
+    "fire1": {
+     "file": "sledgehammer_fire1.png",
+     "x": 466,
+     "y": 0,
+     "w": 174,
+     "h": 400,
+     "muzzle": [
+      648,
+      -256
+     ]
+    },
+    "fire2": {
+     "file": "sledgehammer_fire2.png",
+     "x": 161,
+     "y": 54,
+     "w": 479,
+     "h": 346,
+     "muzzle": [
+      179,
+      139
+     ]
+    },
+    "fire3": {
+     "file": "sledgehammer_fire3.png",
+     "x": 36,
+     "y": 211,
+     "w": 604,
+     "h": 189,
+     "muzzle": [
+      68,
+      319
+     ]
+    },
+    "fire4": {
+     "file": "sledgehammer_fire4.png",
+     "x": 144,
+     "y": 208,
+     "w": 442,
+     "h": 192,
+     "muzzle": [
+      24,
+      529
+     ]
+    },
+    "fire5": {
+     "file": "sledgehammer_fire5.png",
+     "x": 163,
+     "y": 18,
+     "w": 468,
+     "h": 382,
+     "muzzle": [
+      176,
+      83
+     ]
+    }
+   },
+   "pickup": "sledgehammer",
+   "sound": {
+    "preset": "heavy-blunt",
+    "pitch": 0.8
+   },
+   "notes": "",
+   "anim": [
+    [
+     "fire1",
+     0.22
+    ],
+    [
+     "fire2",
+     0.07
+    ],
+    [
+     "fire3",
+     0.08
+    ],
+    [
+     "fire4",
+     0.14
+    ],
+    [
+     "fire5",
+     0.2
+    ]
+   ]
+  },
+  "warhammer": {
+   "name": "Warhammer",
+   "base": "axe",
+   "group": "Hammers and clubs",
+   "packs": [
+    "fantasy",
+    "ancient"
+   ],
+   "tags": [
+    "hammer",
+    "spike",
+    "war",
+    "two-handed"
+   ],
+   "stats": {
+    "damage": 76,
+    "shotsPerSecond": 0.85,
+    "magazine": 0,
+    "reload": 0,
+    "range": 1.75
+   },
+   "frames": {
+    "idle": {
+     "file": "warhammer_idle.png",
+     "x": 226,
+     "y": 2,
+     "w": 414,
+     "h": 398,
+     "muzzle": [
+      229,
+      34
+     ]
+    },
+    "fire1": {
+     "file": "warhammer_fire1.png",
+     "x": 471,
+     "y": 0,
+     "w": 169,
+     "h": 400,
+     "muzzle": [
+      626,
+      -210
+     ]
+    },
+    "fire2": {
+     "file": "warhammer_fire2.png",
+     "x": 188,
+     "y": 33,
+     "w": 452,
+     "h": 367,
+     "muzzle": [
+      198,
+      156
+     ]
+    },
+    "fire3": {
+     "file": "warhammer_fire3.png",
+     "x": 61,
+     "y": 181,
+     "w": 579,
+     "h": 219,
+     "muzzle": [
+      97,
+      327
+     ]
+    },
+    "fire4": {
+     "file": "warhammer_fire4.png",
+     "x": 148,
+     "y": 214,
+     "w": 394,
+     "h": 186,
+     "muzzle": [
+      59,
+      520
+     ]
+    },
+    "fire5": {
+     "file": "warhammer_fire5.png",
+     "x": 184,
+     "y": 22,
+     "w": 456,
+     "h": 378,
+     "muzzle": [
+      190,
+      109
+     ]
+    }
+   },
+   "pickup": "warhammer",
+   "sound": {
+    "preset": "heavy-blunt",
+    "pitch": 0.9
+   },
+   "notes": "",
+   "anim": [
+    [
+     "fire1",
+     0.22
+    ],
+    [
+     "fire2",
+     0.07
+    ],
+    [
+     "fire3",
+     0.08
+    ],
+    [
+     "fire4",
+     0.14
+    ],
+    [
+     "fire5",
+     0.2
+    ]
+   ]
+  },
+  "club": {
+   "name": "Club",
+   "base": "axe",
+   "group": "Hammers and clubs",
+   "packs": [
+    "prehistoric",
+    "fantasy",
+    "survival"
+   ],
+   "tags": [
+    "club",
+    "wood",
+    "knotted",
+    "primitive"
+   ],
+   "stats": {
+    "damage": 30,
+    "shotsPerSecond": 1.7,
+    "magazine": 0,
+    "reload": 0,
+    "range": 1.35
+   },
+   "frames": {
+    "idle": {
+     "file": "club_idle.png",
+     "x": 368,
+     "y": 57,
+     "w": 272,
+     "h": 343,
+     "muzzle": [
+      390,
+      77
+     ]
+    },
+    "fire1": {
+     "file": "club_fire1.png",
+     "x": 504,
+     "y": 0,
+     "w": 136,
+     "h": 400,
+     "muzzle": [
+      557,
+      -2
+     ]
+    },
+    "fire2": {
+     "file": "club_fire2.png",
+     "x": 200,
+     "y": 166,
+     "w": 440,
+     "h": 234,
+     "muzzle": [
+      217,
+      191
+     ]
+    },
+    "fire3": {
+     "file": "club_fire3.png",
+     "x": 102,
+     "y": 263,
+     "w": 399,
+     "h": 137,
+     "muzzle": [
+      123,
+      330
+     ]
+    },
+    "fire4": {
+     "file": "club_fire4.png",
+     "x": 265,
+     "y": 193,
+     "w": 375,
+     "h": 207,
+     "muzzle": [
+      282,
+      210
+     ]
+    }
+   },
+   "pickup": "club",
+   "sound": {
+    "preset": "blunt",
+    "pitch": 0.85
+   },
+   "notes": "",
+   "anim": [
+    [
+     "fire1",
+     0.09
+    ],
+    [
+     "fire2",
+     0.06
+    ],
+    [
+     "fire3",
+     0.1
+    ],
+    [
+     "fire4",
+     0.12
+    ]
+   ]
+  },
+  "mace": {
+   "name": "Mace",
+   "base": "axe",
+   "group": "Hammers and clubs",
+   "packs": [
+    "fantasy",
+    "ancient"
+   ],
+   "tags": [
+    "mace",
+    "flanged",
+    "steel",
+    "one-handed"
+   ],
+   "stats": {
+    "damage": 46,
+    "shotsPerSecond": 1.3,
+    "magazine": 0,
+    "reload": 0,
+    "range": 1.45
+   },
+   "frames": {
+    "idle": {
+     "file": "mace_idle.png",
+     "x": 363,
+     "y": 52,
+     "w": 277,
+     "h": 348,
+     "muzzle": [
+      365,
+      95
+     ]
+    },
+    "fire1": {
+     "file": "mace_fire1.png",
+     "x": 508,
+     "y": 0,
+     "w": 132,
+     "h": 400,
+     "muzzle": [
+      521,
+      2
+     ]
+    },
+    "fire2": {
+     "file": "mace_fire2.png",
+     "x": 196,
+     "y": 166,
+     "w": 444,
+     "h": 234,
+     "muzzle": [
+      220,
+      227
+     ]
+    },
+    "fire3": {
+     "file": "mace_fire3.png",
+     "x": 96,
+     "y": 264,
+     "w": 404,
+     "h": 136,
+     "muzzle": [
+      140,
+      364
+     ]
+    },
+    "fire4": {
+     "file": "mace_fire4.png",
+     "x": 261,
+     "y": 189,
+     "w": 379,
+     "h": 211,
+     "muzzle": [
+      270,
+      240
+     ]
+    }
+   },
+   "pickup": "mace",
+   "sound": {
+    "preset": "blunt",
+    "pitch": 0.95
+   },
+   "notes": "",
+   "anim": [
+    [
+     "fire1",
+     0.09
+    ],
+    [
+     "fire2",
+     0.06
+    ],
+    [
+     "fire3",
+     0.1
+    ],
+    [
+     "fire4",
+     0.12
+    ]
+   ]
+  },
+  "morningstar": {
+   "name": "Morningstar",
+   "base": "axe",
+   "group": "Hammers and clubs",
+   "packs": [
+    "fantasy",
+    "ancient",
+    "horror"
+   ],
+   "tags": [
+    "mace",
+    "spiked",
+    "ball",
+    "one-handed"
+   ],
+   "stats": {
+    "damage": 52,
+    "shotsPerSecond": 1.15,
+    "magazine": 0,
+    "reload": 0,
+    "range": 1.5
+   },
+   "frames": {
+    "idle": {
+     "file": "morningstar_idle.png",
+     "x": 340,
+     "y": 23,
+     "w": 300,
+     "h": 377,
+     "muzzle": [
+      343,
+      93
+     ]
+    },
+    "fire1": {
+     "file": "morningstar_fire1.png",
+     "x": 488,
+     "y": 0,
+     "w": 152,
+     "h": 400,
+     "muzzle": [
+      500,
+      -9
+     ]
+    },
+    "fire2": {
+     "file": "morningstar_fire2.png",
+     "x": 176,
+     "y": 142,
+     "w": 464,
+     "h": 258,
+     "muzzle": [
+      210,
+      242
+     ]
+    },
+    "fire3": {
+     "file": "morningstar_fire3.png",
+     "x": 66,
+     "y": 264,
+     "w": 434,
+     "h": 136,
+     "muzzle": [
+      139,
+      383
+     ]
+    },
+    "fire4": {
+     "file": "morningstar_fire4.png",
+     "x": 239,
+     "y": 169,
+     "w": 401,
+     "h": 231,
+     "muzzle": [
+      253,
+      249
+     ]
+    }
+   },
+   "pickup": "morningstar",
+   "sound": {
+    "preset": "blunt",
+    "pitch": 0.9
+   },
+   "notes": "",
+   "anim": [
+    [
+     "fire1",
+     0.09
+    ],
+    [
+     "fire2",
+     0.06
+    ],
+    [
+     "fire3",
+     0.1
+    ],
+    [
+     "fire4",
+     0.12
+    ]
+   ]
+  },
+  "spear": {
+   "name": "Spear",
+   "base": "knife",
+   "group": "Spears and polearms",
+   "packs": [
+    "ancient",
+    "prehistoric",
+    "fantasy"
+   ],
+   "tags": [
+    "spear",
+    "pole",
+    "thrust",
+    "two-handed"
+   ],
+   "stats": {
+    "damage": 48,
+    "shotsPerSecond": 1.2,
+    "magazine": 0,
+    "reload": 0,
+    "range": 2.2
+   },
+   "frames": {
+    "idle": {
+     "file": "spear_idle.png",
+     "x": 184,
+     "y": 137,
+     "w": 372,
+     "h": 263,
+     "muzzle": [
+      184,
+      144
+     ]
+    },
+    "fire1": {
+     "file": "spear_fire1.png",
+     "x": 211,
+     "y": 6,
+     "w": 429,
+     "h": 394,
+     "muzzle": [
+      211,
+      16
+     ]
+    },
+    "fire2": {
+     "file": "spear_fire2.png",
+     "x": 226,
+     "y": 141,
+     "w": 329,
+     "h": 259,
+     "muzzle": [
+      227,
+      148
+     ]
+    },
+    "fire3": {
+     "file": "spear_fire3.png",
+     "x": 186,
+     "y": 169,
+     "w": 312,
+     "h": 231,
+     "muzzle": [
+      252,
+      176
+     ]
+    },
+    "fire4": {
+     "file": "spear_fire4.png",
+     "x": 198,
+     "y": 141,
+     "w": 357,
+     "h": 259,
+     "muzzle": [
+      198,
+      147
+     ]
+    }
+   },
+   "pickup": "spear",
+   "sound": {
+    "preset": "spear",
+    "pitch": 1.0
+   },
+   "notes": "",
+   "anim": [
+    [
+     "fire1",
+     0.14
+    ],
+    [
+     "fire2",
+     0.06
+    ],
+    [
+     "fire3",
+     0.1
+    ],
+    [
+     "fire4",
+     0.16
+    ]
+   ]
+  },
+  "trident": {
+   "name": "Trident",
+   "base": "knife",
+   "group": "Spears and polearms",
+   "packs": [
+    "ancient",
+    "fantasy"
+   ],
+   "tags": [
+    "trident",
+    "pole",
+    "three prongs",
+    "two-handed"
+   ],
+   "stats": {
+    "damage": 52,
+    "shotsPerSecond": 1.1,
+    "magazine": 0,
+    "reload": 0,
+    "range": 2.1
+   },
+   "frames": {
+    "idle": {
+     "file": "trident_idle.png",
+     "x": 189,
+     "y": 128,
+     "w": 367,
+     "h": 272,
+     "muzzle": [
+      189,
+      149
+     ]
+    },
+    "fire1": {
+     "file": "trident_fire1.png",
+     "x": 217,
+     "y": 0,
+     "w": 423,
+     "h": 400,
+     "muzzle": [
+      218,
+      22
+     ]
+    },
+    "fire2": {
+     "file": "trident_fire2.png",
+     "x": 226,
+     "y": 133,
+     "w": 329,
+     "h": 267,
+     "muzzle": [
+      230,
+      151
+     ]
+    },
+    "fire3": {
+     "file": "trident_fire3.png",
+     "x": 186,
+     "y": 162,
+     "w": 312,
+     "h": 238,
+     "muzzle": [
+      254,
+      178
+     ]
+    },
+    "fire4": {
+     "file": "trident_fire4.png",
+     "x": 202,
+     "y": 132,
+     "w": 353,
+     "h": 268,
+     "muzzle": [
+      203,
+      152
+     ]
+    }
+   },
+   "pickup": "trident",
+   "sound": {
+    "preset": "spear",
+    "pitch": 0.9
+   },
+   "notes": "",
+   "anim": [
+    [
+     "fire1",
+     0.14
+    ],
+    [
+     "fire2",
+     0.06
+    ],
+    [
+     "fire3",
+     0.1
+    ],
+    [
+     "fire4",
+     0.16
+    ]
+   ]
+  },
+  "halberd": {
+   "name": "Halberd",
+   "base": "axe",
+   "group": "Spears and polearms",
+   "packs": [
+    "fantasy",
+    "ancient"
+   ],
+   "tags": [
+    "polearm",
+    "halberd",
+    "axe",
+    "spike",
+    "two-handed"
+   ],
+   "stats": {
+    "damage": 74,
+    "shotsPerSecond": 0.8,
+    "magazine": 0,
+    "reload": 0,
+    "range": 2.2
+   },
+   "frames": {
+    "idle": {
+     "file": "halberd_idle.png",
+     "x": 187,
+     "y": 98,
+     "w": 400,
+     "h": 302,
+     "muzzle": [
+      235,
+      99
+     ]
+    },
+    "fire1": {
+     "file": "halberd_fire1.png",
+     "x": 499,
+     "y": 0,
+     "w": 141,
+     "h": 400,
+     "muzzle": [
+      767,
+      -377
+     ]
+    },
+    "fire2": {
+     "file": "halberd_fire2.png",
+     "x": 132,
+     "y": 41,
+     "w": 508,
+     "h": 359,
+     "muzzle": [
+      142,
+      72
+     ]
+    },
+    "fire3": {
+     "file": "halberd_fire3.png",
+     "x": 0,
+     "y": 202,
+     "w": 640,
+     "h": 198,
+     "muzzle": [
+      -10,
+      263
+     ]
+    },
+    "fire4": {
+     "file": "halberd_fire4.png",
+     "x": 147,
+     "y": 176,
+     "w": 493,
+     "h": 224,
+     "muzzle": [
+      -96,
+      519
+     ]
+    },
+    "fire5": {
+     "file": "halberd_fire5.png",
+     "x": 128,
+     "y": 3,
+     "w": 503,
+     "h": 397,
+     "muzzle": [
+      169,
+      3
+     ]
+    }
+   },
+   "pickup": "halberd",
+   "sound": {
+    "preset": "heavy-blunt",
+    "pitch": 1.05
+   },
+   "notes": "",
+   "anim": [
+    [
+     "fire1",
+     0.22
+    ],
+    [
+     "fire2",
+     0.07
+    ],
+    [
+     "fire3",
+     0.08
+    ],
+    [
+     "fire4",
+     0.14
+    ],
+    [
+     "fire5",
+     0.2
+    ]
+   ]
+  },
+  "quarterstaff": {
+   "name": "Fighting staff",
+   "base": "axe",
+   "group": "Spears and polearms",
+   "packs": [
+    "fantasy",
+    "ancient",
+    "prehistoric"
+   ],
+   "tags": [
+    "staff",
+    "wood",
+    "pole",
+    "two-handed"
+   ],
+   "stats": {
+    "damage": 30,
+    "shotsPerSecond": 1.8,
+    "magazine": 0,
+    "reload": 0,
+    "range": 1.9
+   },
+   "frames": {
+    "idle": {
+     "file": "quarterstaff_idle.png",
+     "x": 252,
+     "y": 117,
+     "w": 332,
+     "h": 283,
+     "muzzle": [
+      259,
+      125
+     ]
+    },
+    "fire1": {
+     "file": "quarterstaff_fire1.png",
+     "x": 498,
+     "y": 0,
+     "w": 142,
+     "h": 400,
+     "muzzle": [
+      735,
+      -274
+     ]
+    },
+    "fire2": {
+     "file": "quarterstaff_fire2.png",
+     "x": 175,
+     "y": 85,
+     "w": 465,
+     "h": 315,
+     "muzzle": [
+      183,
+      93
+     ]
+    },
+    "fire3": {
+     "file": "quarterstaff_fire3.png",
+     "x": 34,
+     "y": 211,
+     "w": 606,
+     "h": 189,
+     "muzzle": [
+      44,
+      269
+     ]
+    },
+    "fire4": {
+     "file": "quarterstaff_fire4.png",
+     "x": 145,
+     "y": 174,
+     "w": 495,
+     "h": 226,
+     "muzzle": [
+      -30,
+      490
+     ]
+    },
+    "fire5": {
+     "file": "quarterstaff_fire5.png",
+     "x": 194,
+     "y": 34,
+     "w": 436,
+     "h": 366,
+     "muzzle": [
+      203,
+      43
+     ]
+    }
+   },
+   "pickup": "quarterstaff",
+   "sound": {
+    "preset": "spear",
+    "pitch": 0.8
+   },
+   "notes": "",
+   "anim": [
+    [
+     "fire1",
+     0.22
+    ],
+    [
+     "fire2",
+     0.07
+    ],
+    [
+     "fire3",
+     0.08
+    ],
+    [
+     "fire4",
+     0.14
+    ],
+    [
+     "fire5",
+     0.2
+    ]
+   ]
+  },
+  "scythe": {
+   "name": "War scythe",
+   "base": "axe",
+   "group": "Spears and polearms",
+   "packs": [
+    "horror",
+    "fantasy"
+   ],
+   "tags": [
+    "scythe",
+    "curved blade",
+    "reaper",
+    "two-handed"
+   ],
+   "stats": {
+    "damage": 70,
+    "shotsPerSecond": 0.9,
+    "magazine": 0,
+    "reload": 0,
+    "range": 2.0
+   },
+   "frames": {
+    "idle": {
+     "file": "scythe_idle.png",
+     "x": 0,
+     "y": 102,
+     "w": 584,
+     "h": 298,
+     "muzzle": [
+      -100,
+      118
+     ]
+    },
+    "fire1": {
+     "file": "scythe_fire1.png",
+     "x": 502,
+     "y": 0,
+     "w": 138,
+     "h": 400,
+     "muzzle": [
+      290,
+      -353
+     ]
+    },
+    "fire2": {
+     "file": "scythe_fire2.png",
+     "x": 65,
+     "y": 81,
+     "w": 575,
+     "h": 319,
+     "muzzle": [
+      66,
+      341
+     ]
+    },
+    "fire3": {
+     "file": "scythe_fire3.png",
+     "x": 25,
+     "y": 211,
+     "w": 615,
+     "h": 189,
+     "muzzle": [
+      78,
+      586
+     ]
+    },
+    "fire4": {
+     "file": "scythe_fire4.png",
+     "x": 149,
+     "y": 175,
+     "w": 491,
+     "h": 225,
+     "muzzle": [
+      182,
+      804
+     ]
+    },
+    "fire5": {
+     "file": "scythe_fire5.png",
+     "x": 0,
+     "y": 26,
+     "w": 630,
+     "h": 374,
+     "muzzle": [
+      -72,
+      232
+     ]
+    }
+   },
+   "pickup": "scythe",
+   "sound": {
+    "preset": "heavy-blunt",
+    "pitch": 1.15
+   },
+   "notes": "",
+   "anim": [
+    [
+     "fire1",
+     0.22
+    ],
+    [
+     "fire2",
+     0.07
+    ],
+    [
+     "fire3",
+     0.08
+    ],
+    [
+     "fire4",
+     0.14
+    ],
+    [
+     "fire5",
+     0.2
+    ]
+   ]
+  },
+  "metal_pipe": {
+   "name": "Metal pipe",
+   "base": "axe",
+   "group": "Improvised",
+   "packs": [
+    "urban",
+    "horror",
+    "survival"
+   ],
+   "tags": [
+    "pipe",
+    "steel",
+    "improvised",
+    "tape"
+   ],
+   "stats": {
+    "damage": 28,
+    "shotsPerSecond": 1.7,
+    "magazine": 0,
+    "reload": 0,
+    "range": 1.4
+   },
+   "frames": {
+    "idle": {
+     "file": "metal_pipe_idle.png",
+     "x": 362,
+     "y": 62,
+     "w": 278,
+     "h": 338,
+     "muzzle": [
+      388,
+      73
+     ]
+    },
+    "fire1": {
+     "file": "metal_pipe_fire1.png",
+     "x": 502,
+     "y": 0,
+     "w": 138,
+     "h": 400,
+     "muzzle": [
+      556,
+      -6
+     ]
+    },
+    "fire2": {
+     "file": "metal_pipe_fire2.png",
+     "x": 202,
+     "y": 165,
+     "w": 438,
+     "h": 235,
+     "muzzle": [
+      213,
+      189
+     ]
+    },
+    "fire3": {
+     "file": "metal_pipe_fire3.png",
+     "x": 107,
+     "y": 263,
+     "w": 394,
+     "h": 137,
+     "muzzle": [
+      120,
+      329
+     ]
+    },
+    "fire4": {
+     "file": "metal_pipe_fire4.png",
+     "x": 260,
+     "y": 190,
+     "w": 380,
+     "h": 210,
+     "muzzle": [
+      280,
+      208
+     ]
+    }
+   },
+   "pickup": "metal_pipe",
+   "sound": {
+    "preset": "blunt",
+    "pitch": 1.1
+   },
+   "notes": "",
+   "anim": [
+    [
+     "fire1",
+     0.09
+    ],
+    [
+     "fire2",
+     0.06
+    ],
+    [
+     "fire3",
+     0.1
+    ],
+    [
+     "fire4",
+     0.12
+    ]
+   ]
+  },
+  "baseball_bat": {
+   "name": "Baseball bat",
+   "base": "axe",
+   "group": "Improvised",
+   "packs": [
+    "urban",
+    "horror",
+    "survival"
+   ],
+   "tags": [
+    "bat",
+    "wood",
+    "sport",
+    "two-handed"
+   ],
+   "stats": {
+    "damage": 36,
+    "shotsPerSecond": 1.4,
+    "magazine": 0,
+    "reload": 0,
+    "range": 1.6
+   },
+   "frames": {
+    "idle": {
+     "file": "baseball_bat_idle.png",
+     "x": 249,
+     "y": 0,
+     "w": 390,
+     "h": 400,
+     "muzzle": [
+      266,
+      6
+     ]
+    },
+    "fire1": {
+     "file": "baseball_bat_fire1.png",
+     "x": 491,
+     "y": 0,
+     "w": 149,
+     "h": 400,
+     "muzzle": [
+      723,
+      -234
+     ]
+    },
+    "fire2": {
+     "file": "baseball_bat_fire2.png",
+     "x": 185,
+     "y": 86,
+     "w": 455,
+     "h": 314,
+     "muzzle": [
+      200,
+      102
+     ]
+    },
+    "fire3": {
+     "file": "baseball_bat_fire3.png",
+     "x": 47,
+     "y": 211,
+     "w": 502,
+     "h": 189,
+     "muzzle": [
+      67,
+      271
+     ]
+    },
+    "fire4": {
+     "file": "baseball_bat_fire4.png",
+     "x": 131,
+     "y": 248,
+     "w": 290,
+     "h": 152,
+     "muzzle": [
+      -4,
+      479
+     ]
+    },
+    "fire5": {
+     "file": "baseball_bat_fire5.png",
+     "x": 200,
+     "y": 42,
+     "w": 440,
+     "h": 358,
+     "muzzle": [
+      217,
+      60
+     ]
+    }
+   },
+   "pickup": "baseball_bat",
+   "sound": {
+    "preset": "blunt",
+    "pitch": 0.95
+   },
+   "notes": "",
+   "anim": [
+    [
+     "fire1",
+     0.22
+    ],
+    [
+     "fire2",
+     0.07
+    ],
+    [
+     "fire3",
+     0.08
+    ],
+    [
+     "fire4",
+     0.14
+    ],
+    [
+     "fire5",
+     0.2
+    ]
+   ]
+  },
+  "nail_bat": {
+   "name": "Nail bat",
+   "base": "axe",
+   "group": "Improvised",
+   "packs": [
+    "horror",
+    "survival",
+    "urban"
+   ],
+   "tags": [
+    "bat",
+    "nails",
+    "improvised",
+    "two-handed"
+   ],
+   "stats": {
+    "damage": 44,
+    "shotsPerSecond": 1.3,
+    "magazine": 0,
+    "reload": 0,
+    "range": 1.6
+   },
+   "frames": {
+    "idle": {
+     "file": "nail_bat_idle.png",
+     "x": 242,
+     "y": 0,
+     "w": 397,
+     "h": 400,
+     "muzzle": [
+      266,
+      6
+     ]
+    },
+    "fire1": {
+     "file": "nail_bat_fire1.png",
+     "x": 491,
+     "y": 0,
+     "w": 149,
+     "h": 400,
+     "muzzle": [
+      723,
+      -234
+     ]
+    },
+    "fire2": {
+     "file": "nail_bat_fire2.png",
+     "x": 185,
+     "y": 76,
+     "w": 455,
+     "h": 324,
+     "muzzle": [
+      200,
+      102
+     ]
+    },
+    "fire3": {
+     "file": "nail_bat_fire3.png",
+     "x": 47,
+     "y": 211,
+     "w": 502,
+     "h": 189,
+     "muzzle": [
+      67,
+      271
+     ]
+    },
+    "fire4": {
+     "file": "nail_bat_fire4.png",
+     "x": 86,
+     "y": 248,
+     "w": 335,
+     "h": 152,
+     "muzzle": [
+      -4,
+      479
+     ]
+    },
+    "fire5": {
+     "file": "nail_bat_fire5.png",
+     "x": 194,
+     "y": 42,
+     "w": 446,
+     "h": 358,
+     "muzzle": [
+      217,
+      60
+     ]
+    }
+   },
+   "pickup": "nail_bat",
+   "sound": {
+    "preset": "blunt",
+    "pitch": 0.9
+   },
+   "notes": "",
+   "anim": [
+    [
+     "fire1",
+     0.22
+    ],
+    [
+     "fire2",
+     0.07
+    ],
+    [
+     "fire3",
+     0.08
+    ],
+    [
+     "fire4",
+     0.14
+    ],
+    [
+     "fire5",
+     0.2
+    ]
+   ]
+  },
+  "wrench": {
+   "name": "Pipe wrench",
+   "base": "axe",
+   "group": "Improvised",
+   "packs": [
+    "urban",
+    "horror",
+    "survival"
+   ],
+   "tags": [
+    "wrench",
+    "tool",
+    "steel",
+    "improvised"
+   ],
+   "stats": {
+    "damage": 32,
+    "shotsPerSecond": 1.6,
+    "magazine": 0,
+    "reload": 0,
+    "range": 1.3
+   },
+   "frames": {
+    "idle": {
+     "file": "wrench_idle.png",
+     "x": 369,
+     "y": 110,
+     "w": 271,
+     "h": 290,
+     "muzzle": [
+      371,
+      131
+     ]
+    },
+    "fire1": {
+     "file": "wrench_fire1.png",
+     "x": 507,
+     "y": 19,
+     "w": 133,
+     "h": 381,
+     "muzzle": [
+      512,
+      35
+     ]
+    },
+    "fire2": {
+     "file": "wrench_fire2.png",
+     "x": 237,
+     "y": 194,
+     "w": 403,
+     "h": 206,
+     "muzzle": [
+      249,
+      252
+     ]
+    },
+    "fire3": {
+     "file": "wrench_fire3.png",
+     "x": 153,
+     "y": 266,
+     "w": 344,
+     "h": 134,
+     "muzzle": [
+      173,
+      378
+     ]
+    },
+    "fire4": {
+     "file": "wrench_fire4.png",
+     "x": 279,
+     "y": 222,
+     "w": 361,
+     "h": 178,
+     "muzzle": [
+      287,
+      269
+     ]
+    }
+   },
+   "pickup": "wrench",
+   "sound": {
+    "preset": "blunt",
+    "pitch": 1.15
+   },
+   "notes": "",
+   "anim": [
+    [
+     "fire1",
+     0.09
+    ],
+    [
+     "fire2",
+     0.06
+    ],
+    [
+     "fire3",
+     0.1
+    ],
+    [
+     "fire4",
+     0.12
+    ]
+   ]
+  },
+  "crowbar": {
+   "name": "Crowbar",
+   "base": "axe",
+   "group": "Improvised",
+   "packs": [
+    "urban",
+    "horror",
+    "survival",
+    "scifi"
+   ],
+   "tags": [
+    "crowbar",
+    "tool",
+    "steel",
+    "improvised"
+   ],
+   "stats": {
+    "damage": 32,
+    "shotsPerSecond": 1.7,
+    "magazine": 0,
+    "reload": 0,
+    "range": 1.4
+   },
+   "frames": {
+    "idle": {
+     "file": "crowbar_idle.png",
+     "x": 328,
+     "y": 83,
+     "w": 312,
+     "h": 317,
+     "muzzle": [
+      349,
+      130
+     ]
+    },
+    "fire1": {
+     "file": "crowbar_fire1.png",
+     "x": 474,
+     "y": 0,
+     "w": 166,
+     "h": 400,
+     "muzzle": [
+      491,
+      24
+     ]
+    },
+    "fire2": {
+     "file": "crowbar_fire2.png",
+     "x": 207,
+     "y": 198,
+     "w": 433,
+     "h": 202,
+     "muzzle": [
+      239,
+      267
+     ]
+    },
+    "fire3": {
+     "file": "crowbar_fire3.png",
+     "x": 128,
+     "y": 266,
+     "w": 493,
+     "h": 134,
+     "muzzle": [
+      172,
+      398
+     ]
+    },
+    "fire4": {
+     "file": "crowbar_fire4.png",
+     "x": 245,
+     "y": 219,
+     "w": 395,
+     "h": 181,
+     "muzzle": [
+      269,
+      279
+     ]
+    }
+   },
+   "pickup": "crowbar",
+   "sound": {
+    "preset": "blunt",
+    "pitch": 1.1
+   },
+   "notes": "",
+   "anim": [
+    [
+     "fire1",
+     0.09
+    ],
+    [
+     "fire2",
+     0.06
+    ],
+    [
+     "fire3",
+     0.1
+    ],
+    [
+     "fire4",
+     0.12
+    ]
+   ]
+  },
+  "shovel": {
+   "name": "Shovel",
+   "base": "axe",
+   "group": "Improvised",
+   "packs": [
+    "survival",
+    "military",
+    "horror"
+   ],
+   "tags": [
+    "shovel",
+    "spade",
+    "tool",
+    "two-handed"
+   ],
+   "stats": {
+    "damage": 42,
+    "shotsPerSecond": 1.2,
+    "magazine": 0,
+    "reload": 0,
+    "range": 1.6
+   },
+   "frames": {
+    "idle": {
+     "file": "shovel_idle.png",
+     "x": 252,
+     "y": 98,
+     "w": 333,
+     "h": 302,
+     "muzzle": [
+      252,
+      117
+     ]
+    },
+    "fire1": {
+     "file": "shovel_fire1.png",
+     "x": 501,
+     "y": 0,
+     "w": 139,
+     "h": 400,
+     "muzzle": [
+      744,
+      -303
+     ]
+    },
+    "fire2": {
+     "file": "shovel_fire2.png",
+     "x": 159,
+     "y": 77,
+     "w": 481,
+     "h": 323,
+     "muzzle": [
+      171,
+      87
+     ]
+    },
+    "fire3": {
+     "file": "shovel_fire3.png",
+     "x": 8,
+     "y": 211,
+     "w": 632,
+     "h": 189,
+     "muzzle": [
+      29,
+      267
+     ]
+    },
+    "fire4": {
+     "file": "shovel_fire4.png",
+     "x": 148,
+     "y": 177,
+     "w": 492,
+     "h": 223,
+     "muzzle": [
+      -48,
+      498
+     ]
+    },
+    "fire5": {
+     "file": "shovel_fire5.png",
+     "x": 186,
+     "y": 15,
+     "w": 445,
+     "h": 385,
+     "muzzle": [
+      193,
+      31
+     ]
+    }
+   },
+   "pickup": "shovel",
+   "sound": {
+    "preset": "heavy-blunt",
+    "pitch": 1.1
+   },
+   "notes": "",
+   "anim": [
+    [
+     "fire1",
+     0.22
+    ],
+    [
+     "fire2",
+     0.07
+    ],
+    [
+     "fire3",
+     0.08
+    ],
+    [
+     "fire4",
+     0.14
+    ],
+    [
+     "fire5",
+     0.2
+    ]
+   ]
+  },
+  "chair_leg": {
+   "name": "Chair leg",
+   "base": "axe",
+   "group": "Improvised",
+   "packs": [
+    "urban",
+    "horror",
+    "survival"
+   ],
+   "tags": [
+    "wood",
+    "broken",
+    "improvised",
+    "nails"
+   ],
+   "stats": {
+    "damage": 22,
+    "shotsPerSecond": 2.0,
+    "magazine": 0,
+    "reload": 0,
+    "range": 1.3
+   },
+   "frames": {
+    "idle": {
+     "file": "chair_leg_idle.png",
+     "x": 396,
+     "y": 104,
+     "w": 244,
+     "h": 296,
+     "muzzle": [
+      410,
+      117
+     ]
+    },
+    "fire1": {
+     "file": "chair_leg_fire1.png",
+     "x": 508,
+     "y": 19,
+     "w": 132,
+     "h": 381,
+     "muzzle": [
+      559,
+      40
+     ]
+    },
+    "fire2": {
+     "file": "chair_leg_fire2.png",
+     "x": 239,
+     "y": 197,
+     "w": 401,
+     "h": 203,
+     "muzzle": [
+      255,
+      210
+     ]
+    },
+    "fire3": {
+     "file": "chair_leg_fire3.png",
+     "x": 146,
+     "y": 264,
+     "w": 354,
+     "h": 136,
+     "muzzle": [
+      160,
+      335
+     ]
+    },
+    "fire4": {
+     "file": "chair_leg_fire4.png",
+     "x": 295,
+     "y": 220,
+     "w": 345,
+     "h": 180,
+     "muzzle": [
+      311,
+      236
+     ]
+    }
+   },
+   "pickup": "chair_leg",
+   "sound": {
+    "preset": "blunt",
+    "pitch": 1.2
+   },
+   "notes": "",
+   "anim": [
+    [
+     "fire1",
+     0.09
+    ],
+    [
+     "fire2",
+     0.06
+    ],
+    [
+     "fire3",
+     0.1
+    ],
+    [
+     "fire4",
+     0.12
+    ]
+   ]
+  }
+ }
+}

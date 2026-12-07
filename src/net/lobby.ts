@@ -16,7 +16,7 @@ import { BOT_NAMES, MAX_PLAYERS, PLAYER_COLORS, type BotSkill, type MatchMode } 
 import type { Difficulty } from '../project/types';
 import type { RosterEntry } from '../runtime/match';
 import type { Pipe } from './peer';
-import { NET_PROTOCOL, type NetEvent, type NetLink, type NetSnapshot, type NetState } from './protocol';
+import { NET_PROTOCOL, guestEvent, guestState, hostEvent, hostSnapshot, type NetEvent, type NetLink, type NetSnapshot, type NetState } from './protocol';
 
 /** What the host chose to play. */
 export interface GameTarget {
@@ -90,12 +90,22 @@ function fromB64(text: string): Uint8Array {
   return out;
 }
 
-const parse = (data: string): Msg | null => {
+const parse = (data: unknown): Msg | null => {
   try {
-    const m = JSON.parse(data) as Msg;
-    return m && typeof m.t === 'string' ? m : null;
+    const m = typeof data === 'string' ? (JSON.parse(data) as Msg | null) : null;
+    return m && typeof m === 'object' && typeof m.t === 'string' ? m : null;
   } catch {
     return null;
+  }
+};
+
+/** Run a message handler: one bad message is dropped, and never breaks the game or the connection. */
+const guarded = (run: () => void | Promise<void>): void => {
+  try {
+    const p = run();
+    if (p) p.catch((e) => console.warn('Online game: a message could not be handled.', e));
+  } catch (e) {
+    console.warn('Online game: a message could not be handled.', e);
   }
 };
 
@@ -121,6 +131,10 @@ export class HostLobby {
   onNote: (text: string) => void = () => {};
   private game: NetGame | null = null;
   private chunks: string[] | null = null;
+  /** Who the map now playing was started with. */
+  private started: RosterEntry[] = [];
+  /** Closed: connections still closing say nothing more (no stale "Sam left." in the next lobby). */
+  private closed = false;
 
   constructor(
     name: string,
@@ -171,9 +185,10 @@ export class HostLobby {
       return;
     }
     let guest: LobbyGuest | null = null;
-    pipe.onmessage = (data, reliable) => {
+    pipe.onmessage = (data, reliable) => guarded(() => hear(data, reliable));
+    const hear = (data: string, reliable: boolean) => {
       const m = parse(data);
-      if (!m) return;
+      if (!m || this.closed) return;
       if (!guest) {
         if (m.t !== 'hello') return;
         if (m.proto !== NET_PROTOCOL) {
@@ -181,6 +196,9 @@ export class HostLobby {
             t: 'refuse',
             why: 'Your copy of the game is too old or too new to play online with this host. Both players need a game made with the same Simple FPS Maker version.',
           });
+          // The host hears of it too (otherwise nothing seems to happen).
+          const who = cleanName(typeof m.name === 'string' ? m.name : '') || 'A player';
+          this.onNote(`${who} could not join: their copy of the game is another version. Both players need the same Simple FPS Maker version.`);
           setTimeout(() => pipe.close(), 500);
           return;
         }
@@ -191,7 +209,7 @@ export class HostLobby {
           return;
         }
         const same = m.hash === this.hash;
-        guest = { slot, name: this.uniqueName(m.name), pipe, state: same ? 'ready' : 'download', progress: same ? 1 : 0 };
+        guest = { slot, name: this.uniqueName(typeof m.name === 'string' ? m.name : ''), pipe, state: same ? 'ready' : 'download', progress: same ? 1 : 0 };
         this.guests.set(slot, guest);
         this.roster.push({ slot, name: guest.name, color: this.freeColor(), team: this.smallerTeam(), bot: false });
         this.roster.sort((a, b) => a.slot - b.slot);
@@ -205,7 +223,7 @@ export class HostLobby {
       this.fromGuest(guest, m, reliable);
     };
     pipe.onclose = () => {
-      if (!guest) return;
+      if (!guest || this.closed) return;
       this.guests.delete(guest.slot);
       this.onNote(`${guest.name} left.`);
       if (this.playing && this.game) this.game.fighterLeft(guest.slot);
@@ -241,12 +259,17 @@ export class HostLobby {
         g.progress = 1;
         this.broadcastLobby();
         return;
-      case 'ev':
-        if (reliable && this.game) this.game.onNetEvent(g.slot, m.ev);
+      case 'ev': {
+        // Only what a guest may say, with its numbers checked (a buggy or changed copy of the game may send anything).
+        const ev = reliable && this.game ? guestEvent(m.ev) : null;
+        if (ev) this.game!.onNetEvent(g.slot, ev);
         return;
-      case 'st':
-        this.game?.onNetState(g.slot, m.st);
+      }
+      case 'st': {
+        const st = this.game ? guestState(m.st) : null;
+        if (st) this.game!.onNetState(g.slot, st);
         return;
+      }
       case 'bye':
         g.pipe.close();
         return;
@@ -313,6 +336,7 @@ export class HostLobby {
     const seed = Math.floor(Math.random() * 2 ** 31);
     this.playing = true;
     this.game = null;
+    this.started = roster;
     const info = (slot: number): StartInfo => ({ ...t, roster, slot, seed, round: this.round });
     for (const g of this.guests.values()) if (g.state === 'ready') this.send(g.slot, { t: 'start', info: info(g.slot) });
     return info(0);
@@ -330,6 +354,8 @@ export class HostLobby {
       state: () => {},
       snapshot: (sn) => this.broadcast({ t: 'sn', sn }, false),
     };
+    // Players who left while the map was loading: their fighters go too (in horde they would count as alive forever).
+    for (const r of this.started) if (!r.bot && r.slot !== 0 && !this.guests.has(r.slot)) game.fighterLeft(r.slot);
   }
 
   /** Back to the lobby (the match or campaign is over). */
@@ -344,6 +370,9 @@ export class HostLobby {
   }
 
   close(): void {
+    this.closed = true;
+    this.onNote = () => {};
+    this.onChange = () => {};
     if (this.game) this.game.net = null;
     this.game = null;
     for (const g of this.guests.values()) {
@@ -386,7 +415,7 @@ export class GuestLobby {
   ) {
     pipe.onmessage = (data, reliable) => {
       const m = parse(data);
-      if (m) void this.fromHost(m, reliable);
+      if (m) guarded(() => this.fromHost(m, reliable));
     };
     pipe.onclose = () => {
       if (this.state === 'closed') return;
@@ -414,6 +443,7 @@ export class GuestLobby {
         this.pipe.close();
         return;
       case 'pkg': {
+        if (this.state !== 'download' || !Number.isInteger(m.i) || m.i < 0 || m.i >= this.expect || typeof m.d !== 'string') return;
         this.parts[m.i] = m.d;
         const got = this.parts.filter(Boolean).length;
         this.progress = got / Math.max(1, this.expect);
@@ -442,6 +472,7 @@ export class GuestLobby {
         return;
       }
       case 'lobby':
+        if (!Array.isArray(m.roster) || !Array.isArray(m.waiting)) return;
         this.roster = m.roster;
         this.waiting = m.waiting;
         this.target = m.target;
@@ -462,14 +493,18 @@ export class GuestLobby {
         this.onBack();
         this.onChange();
         return;
-      case 'ev':
-        if (!reliable) return;
-        if (this.game) this.game.onNetEvent(0, m.ev);
-        else if (this.state === 'playing') this.queue.push(m.ev);
+      case 'ev': {
+        const ev = reliable ? hostEvent(m.ev) : null;
+        if (!ev) return;
+        if (this.game) this.game.onNetEvent(0, ev);
+        else if (this.state === 'playing') this.queue.push(ev);
         return;
-      case 'sn':
-        this.game?.onNetSnapshot(m.sn);
+      }
+      case 'sn': {
+        const sn = this.game ? hostSnapshot(m.sn) : null;
+        if (sn) this.game!.onNetSnapshot(sn);
         return;
+      }
       case 'bye':
         this.closedWhy = m.why;
         this.pipe.close();
@@ -488,7 +523,7 @@ export class GuestLobby {
     };
     const q = this.queue;
     this.queue = [];
-    for (const ev of q) game.onNetEvent(0, ev);
+    for (const ev of q) guarded(() => game.onNetEvent(0, ev));
   }
 
   detach(game: NetGame): void {

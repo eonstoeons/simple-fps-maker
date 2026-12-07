@@ -25,7 +25,8 @@ interface Command {
   run: () => void;
 }
 
-type GameTab = 'difficulty' | 'weapons' | 'enemies' | 'powerups' | 'player' | 'hands' | 'sounds' | 'looks' | 'touch' | 'multiplayer' | 'flashlight' | 'aiming';
+type GameTab =
+  'difficulty' | 'weapons' | 'enemies' | 'powerups' | 'player' | 'hands' | 'sounds' | 'looks' | 'touch' | 'multiplayer' | 'flashlight' | 'aiming' | 'hud';
 
 const GAME_TABS: [GameTab, string, string[]][] = [
   ['difficulty', 'Difficulty', ['easy', 'hard', 'medium', 'insane', 'levels']],
@@ -40,6 +41,7 @@ const GAME_TABS: [GameTab, string, string[]][] = [
   ['multiplayer', 'Multiplayer', ['online', 'deathmatch', 'co-op', 'bots', 'horde']],
   ['flashlight', 'Flashlight', ['torch', 'light', 'battery']],
   ['aiming', 'Aiming', ['aim down sights', 'scope', 'zoom', 'ads']],
+  ['hud', 'HUD', ['crosshair', 'health bar', 'objectives', 'minimap', 'compass', 'boss bar', 'credits']],
 ];
 
 const LIBRARY_TABS: [SidebarTab, string, string[]][] = [
@@ -58,7 +60,8 @@ const LIBRARY_TABS: [SidebarTab, string, string[]][] = [
   ['library', 'My files', ['asset library', 'sounds', 'sprites', 'import', 'record']],
 ];
 
-function allCommands(): Command[] {
+/** Every command (exported for the check that no two share a name: the list is keyed by name). */
+export function allCommands(): Command[] {
   const close = () => store.closeDialog();
   const then = (fn: () => void) => () => {
     close();

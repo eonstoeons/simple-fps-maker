@@ -129,3 +129,14 @@ export function soundUrl(b: GameBundle, id: string | null | undefined): string |
   }
   return url || null;
 }
+
+/** Free the sound URLs made for a bundle (a playtest is over: the editor makes a new bundle for the next one). */
+export function releaseSounds(b: GameBundle): void {
+  const m = urls.get(b);
+  if (!m) return;
+  for (const [key, url] of m)
+    if (key.startsWith('s:') && url) {
+      URL.revokeObjectURL(url);
+      m.delete(key);
+    }
+}

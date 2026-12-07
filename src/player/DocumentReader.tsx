@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight, Pause, Play, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { StoryDocument } from '../project/story';
 import { isPixelArt, pictureUrl, soundUrl, type GameBundle } from './bundle';
+import { pressesFocused } from './focusKeys';
 import { usePrefs } from './prefs';
 import { RichText } from './richText';
 
@@ -45,10 +46,13 @@ export function DocumentReader({ bundle, doc, screen, onClose }: { bundle: GameB
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      // Taken: nothing else sees the key, the game's own handler neither (not even for Android's Back, sent at window).
       const stop = () => {
         e.preventDefault();
-        e.stopPropagation();
+        e.stopImmediatePropagation();
       };
+      // A focused button (a page, the recording) takes its own Enter and Space.
+      if (pressesFocused(e)) return;
       if (e.code === 'Escape' || e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Tab') {
         stop();
         closeRef.current();

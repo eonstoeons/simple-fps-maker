@@ -1,0 +1,1176 @@
+{
+ "pack": "test-creatures",
+ "creatures": {
+  "fx_brute": {
+   "name": "Test brute",
+   "group": "mutants",
+   "family": "Test mutants",
+   "tags": [
+    "test",
+    "hostile",
+    "walk"
+   ],
+   "packs": [
+    "horror"
+   ],
+   "sheet": {
+    "file": "fx_brute.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     1,
+     1,
+     1,
+     1,
+     1
+    ]
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 6,
+    "stride": 0.5,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.25
+       },
+       {
+        "frame": "attack1",
+        "time": 0.15,
+        "act": true
+       },
+       {
+        "frame": "idle_r0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.1,
+      "cooldown": 0.7
+     }
+    ]
+   },
+   "stats": {
+    "health": 30,
+    "damage": 6,
+    "speed": 2.6,
+    "aggression": 80,
+    "sight": 16
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "brute",
+    "pitch": 0.9
+   },
+   "boss": false,
+   "notes": "A test creature: hostile, walk."
+  },
+  "fx_boar": {
+   "name": "Test boar",
+   "group": "animals",
+   "family": "Test animals",
+   "tags": [
+    "test",
+    "defensive",
+    "walk"
+   ],
+   "packs": [
+    "horror",
+    "survival"
+   ],
+   "sheet": {
+    "file": "fx_boar.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     1,
+     1,
+     1,
+     1,
+     1
+    ]
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 6,
+    "stride": 0.5,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.25
+       },
+       {
+        "frame": "attack1",
+        "time": 0.15,
+        "act": true
+       },
+       {
+        "frame": "idle_r0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.2,
+      "cooldown": 0.7
+     }
+    ]
+   },
+   "stats": {
+    "health": 40,
+    "damage": 8,
+    "speed": 3,
+    "aggression": 70,
+    "sight": 12
+   },
+   "temper": "defensive",
+   "moves": "walk",
+   "voice": {
+    "preset": "boar"
+   },
+   "boss": false,
+   "notes": "A test creature: defensive, walk."
+  },
+  "fx_hare": {
+   "name": "Test hare",
+   "group": "animals",
+   "family": "Test animals",
+   "tags": [
+    "test",
+    "skittish",
+    "walk"
+   ],
+   "packs": [
+    "horror",
+    "survival"
+   ],
+   "sheet": {
+    "file": "fx_hare.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     1,
+     1,
+     1,
+     1,
+     1
+    ]
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 6,
+    "stride": 0.5,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": []
+   },
+   "stats": {
+    "health": 10,
+    "damage": 0,
+    "speed": 4.5,
+    "aggression": 0,
+    "sight": 14
+   },
+   "temper": "skittish",
+   "moves": "walk",
+   "voice": {
+    "preset": "small"
+   },
+   "boss": false,
+   "notes": "A test creature: skittish, walk."
+  },
+  "fx_deer": {
+   "name": "Test deer",
+   "group": "animals",
+   "family": "Test animals",
+   "tags": [
+    "test",
+    "passive",
+    "walk"
+   ],
+   "packs": [
+    "horror",
+    "survival"
+   ],
+   "sheet": {
+    "file": "fx_deer.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4",
+     "graze0_r0",
+     "graze0_r1",
+     "graze0_r2",
+     "graze0_r3",
+     "graze0_r4",
+     "graze1_r0",
+     "graze1_r1",
+     "graze1_r2",
+     "graze1_r3",
+     "graze1_r4"
+    ],
+    "ground": [
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     1,
+     1,
+     1,
+     1,
+     1,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2
+    ]
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 6,
+    "stride": 0.5,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": []
+   },
+   "stats": {
+    "health": 25,
+    "damage": 0,
+    "speed": 3.5,
+    "aggression": 0,
+    "sight": 12
+   },
+   "temper": "passive",
+   "moves": "walk",
+   "voice": {
+    "preset": "deer"
+   },
+   "boss": false,
+   "notes": "A test creature: passive, walk."
+  },
+  "fx_villager": {
+   "name": "Test villager",
+   "group": "people",
+   "family": "Test people",
+   "tags": [
+    "test",
+    "friendly",
+    "walk"
+   ],
+   "packs": [
+    "horror"
+   ],
+   "sheet": {
+    "file": "fx_villager.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     1,
+     1,
+     1,
+     1,
+     1
+    ]
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 6,
+    "stride": 0.5,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": []
+   },
+   "stats": {
+    "health": 20,
+    "damage": 0,
+    "speed": 2,
+    "aggression": 0,
+    "sight": 10
+   },
+   "temper": "friendly",
+   "moves": "walk",
+   "voice": {
+    "preset": "person"
+   },
+   "boss": false,
+   "notes": "A test creature: friendly, walk."
+  },
+  "fx_bat": {
+   "name": "Test bat",
+   "group": "demons",
+   "family": "Test fliers",
+   "tags": [
+    "test",
+    "hostile",
+    "fly"
+   ],
+   "packs": [
+    "horror"
+   ],
+   "sheet": {
+    "file": "fx_bat.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     14,
+     14,
+     14,
+     14,
+     14,
+     14,
+     14,
+     14,
+     14,
+     14,
+     14,
+     14,
+     14,
+     14,
+     14,
+     14,
+     14,
+     14,
+     14,
+     14,
+     14,
+     14,
+     14,
+     14,
+     14,
+     14,
+     14,
+     14,
+     14,
+     10,
+     6,
+     2,
+     0
+    ]
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 6,
+    "stride": 0.5,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.25
+       },
+       {
+        "frame": "attack1",
+        "time": 0.15,
+        "act": true
+       },
+       {
+        "frame": "idle_r0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1,
+      "cooldown": 0.7
+     }
+    ]
+   },
+   "stats": {
+    "health": 12,
+    "damage": 4,
+    "speed": 3.5,
+    "aggression": 90,
+    "sight": 16
+   },
+   "temper": "hostile",
+   "moves": "fly",
+   "fly": {
+    "height": 4
+   },
+   "voice": {
+    "preset": "bat",
+    "pitch": 1.6
+   },
+   "boss": false,
+   "notes": "A test creature: hostile, fly."
+  },
+  "fx_eel": {
+   "name": "Test eel",
+   "group": "animals",
+   "family": "Test swimmers",
+   "tags": [
+    "test",
+    "hostile",
+    "swim"
+   ],
+   "packs": [
+    "horror",
+    "survival"
+   ],
+   "sheet": {
+    "file": "fx_eel.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     7,
+     7,
+     7,
+     7,
+     7,
+     4,
+     4,
+     4,
+     4,
+     4,
+     7,
+     7,
+     7,
+     7,
+     7,
+     5,
+     5,
+     5,
+     5,
+     5,
+     7,
+     7,
+     7,
+     7,
+     7,
+     7,
+     7,
+     7,
+     1,
+     1,
+     1,
+     1,
+     1
+    ]
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 6,
+    "stride": 0.5,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.25
+       },
+       {
+        "frame": "attack1",
+        "time": 0.15,
+        "act": true
+       },
+       {
+        "frame": "idle_r0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.2,
+      "cooldown": 0.7
+     }
+    ]
+   },
+   "stats": {
+    "health": 20,
+    "damage": 5,
+    "speed": 2.5,
+    "aggression": 80,
+    "sight": 12
+   },
+   "temper": "hostile",
+   "moves": "swim",
+   "voice": {
+    "preset": "eel"
+   },
+   "boss": false,
+   "notes": "A test creature: hostile, swim."
+  },
+  "fx_turret": {
+   "name": "Test turret",
+   "group": "robots",
+   "family": "Test machines",
+   "tags": [
+    "test",
+    "hostile",
+    "static"
+   ],
+   "packs": [
+    "horror",
+    "scifi"
+   ],
+   "sheet": {
+    "file": "fx_turret.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 6,
+    "stride": 0.5,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "oil",
+    "attacks": [
+     {
+      "kind": "burst",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.3
+       },
+       {
+        "frame": "attack1",
+        "time": 0.12,
+        "act": true
+       },
+       {
+        "frame": "idle_r0",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 16,
+      "cooldown": 1.4
+     }
+    ]
+   },
+   "stats": {
+    "health": 25,
+    "damage": 3,
+    "speed": 0,
+    "aggression": 70,
+    "sight": 20
+   },
+   "temper": "hostile",
+   "moves": "static",
+   "voice": {
+    "preset": "machine"
+   },
+   "boss": false,
+   "notes": "A test creature: hostile, static."
+  },
+  "fx_giant": {
+   "name": "Test stone giant",
+   "group": "bosses",
+   "family": "Test giants",
+   "tags": [
+    "test",
+    "hostile",
+    "walk"
+   ],
+   "packs": [
+    "horror"
+   ],
+   "sheet": {
+    "file": "fx_giant.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 2,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     3,
+     3,
+     3,
+     3,
+     3
+    ]
+   },
+   "def": {
+    "radius": 0.8,
+    "height": 13,
+    "stride": 0.5,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "none",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.25
+       },
+       {
+        "frame": "attack1",
+        "time": 0.15,
+        "act": true
+       },
+       {
+        "frame": "idle_r0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.8,
+      "cooldown": 0.7
+     }
+    ]
+   },
+   "stats": {
+    "health": 300,
+    "damage": 15,
+    "speed": 1.8,
+    "aggression": 60,
+    "sight": 20
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "giant",
+    "pitch": 0.6
+   },
+   "boss": true,
+   "notes": "A test creature: hostile, walk."
+  }
+ }
+}

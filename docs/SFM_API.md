@@ -39,13 +39,19 @@ if (!sfm.placeDoor(40, 40)) console.log(sfm.lastError());
 ```
 
 The codes are fixed words: `off_map`, `too_small`, `empty_space`,
-`not_in_wall`, `not_open_floor`, `no_wall_beside`, `no_wall_that_side`,
-`not_from_a_room`, `same_point`, `no_floor_above`, `no_such_floor`,
+`not_in_wall`, `not_open_floor`, `door_cell` (an enemy in a doorway), `no_wall_beside`, `no_wall_that_side`,
+`not_from_a_room`, `same_point`, `exit_in_the_way`, `no_floor_above`, `no_such_floor`,
 `no_such_thing`, `not_a_switch`, `not_a_door`, `nothing_selected`,
 `nothing_copied`, `nothing_there`, `nothing_given`, `wrong_cell`, `cannot_add_floor`,
 `import_failed`, `no_window_here`, `no_such_problem`, `no_fix`, `cannot_fix`,
+`no_project`, `saving`, `no_such_objective`, the game's `not_ready`, `cannot_play`,
+`already_playing`, `timeout`, `not_here`, `no_such_cutscene`, `no_such_dialogue`,
+`no_dialogue`, `no_choices`, `no_such_choice`, `not_multiplayer`, `not_dead`, `too_soon`,
+`busy` (the owner is drawing on the map with the mouse: every call that changes
+the project, map, floor, selection or view does nothing until the button is let
+go; calls that only read still work),
 `failed` (any other refusal; the message says why), and `bad_input` (or
-`error`) after a throw.
+`error`) after a throw. `sfm.help('lastError')` explains each one.
 A call asked for something that is already so (the same room twice, the same
 object) answers `true` (or the id): the map is as asked.
 
@@ -64,7 +70,7 @@ what `fn` returns. `sfm.changes()` tells what the last few batches changed:
 
 ```js
 sfm.batch('AI: build the hospital', () => {
-  sfm.createRoom(2, 2, 14, 10, { wall: 'wall_tiles' });
+  sfm.createRoom(2, 2, 14, 10, { wall: 'wall_hospital' });
   sfm.createRoom(20, 2, 10, 10);
   sfm.connect({ x: 14, y: 6 }, { x: 21, y: 6 });
 });
@@ -74,6 +80,24 @@ sfm.changes().at(-1);        // { label, ok, maps, floors: [{ cells: { added, re
 
 `placeTeleporter` and `placeDoor` with `remote: true` are one undo step each
 too. `undo()` and `redo()` throw inside a batch.
+
+**Async batches and the owner.** A batch whose function is `async` (it waits for
+something, such as an AI answer) keeps running after `batch` returns its promise.
+Meanwhile:
+
+- **One batch at a time.** Another batch that waits too (an `async` function, or
+  one that returns a promise) is refused with "another batch … is still running".
+  Await the first one, or start the second with the `sfm` the first one's function
+  is given (`await s.batch(…)`): then it is part of the first. A batch that does
+  not wait, started meanwhile by other code (a second request), is an undo step
+  of its own, kept if the waiting batch fails, with its own record in
+  `sfm.changes()`.
+- **The owner's work is kept.** The owner can keep editing. Each of their changes
+  gets an undo step of its own, and stays if the batch fails: only the batch's own
+  changes are taken back. If it succeeds, its one undo step comes after theirs.
+- **Ctrl+Z ends a batch that is still waiting.** What it changed so far becomes one
+  undo step, and what it does after that gets undo steps of its own, so a batch
+  that never finishes cannot leave the editor without undo.
 
 **Help.** `sfm.help()` lists every call in one line each; `sfm.help('createRoom')`
 shows one call in full: its arguments with types, defaults and allowed values,
@@ -408,7 +432,7 @@ Run fn; every change it makes becomes ONE undo step called label. If fn throws, 
 
 Returns: What fn returns (a Promise of it when fn is async). If fn throws, the error is passed on after the undo.
 
-A batch inside a batch joins the outer one. undo() and redo() cannot be used inside a batch. sfm.changes() then tells what the batch changed.
+One batch at a time: while an async batch waits, another batch that waits too (an async fn, or one returning a promise) is refused; wait for the first, or start it with the sfm fn is given (await s.batch(…)) to make it part of the first. One that does not wait, started meanwhile by other code (not with that sfm), is an undo step of its own, kept if the waiting batch fails. A batch inside a batch is part of the outer one's undo step; if it fails, only its own changes are undone. While an async batch waits, the owner can keep working: their changes get undo steps of their own and stay if the batch fails. The owner's Ctrl+Z ends a batch that is still waiting: what it changed so far becomes one undo step, and what it does after that gets undo steps of its own. undo() and redo() cannot be used inside a batch. sfm.changes() then tells what the batch changed.
 
 ```js
 sfm.batch('AI: two rooms', () => {
@@ -515,7 +539,9 @@ sfm.listProjects().map((p) => p.name)
 
 Save the open project in this browser.
 
-Returns: Promise<boolean>: true when saved.
+Returns: Promise<boolean>: true when saved; false when it was not (no project, a save already running, it was saved in another tab or window meanwhile, or storage failed): sfm.lastError() says why.
+
+When another tab or window saved the project meanwhile, nothing is replaced: the owner is asked which version to keep.
 
 ```js
 await sfm.save()
@@ -658,13 +684,44 @@ The current map's atmosphere: sky, fog, darkness, light colour, music, rain. Onl
 | `patch.fogDensity` | `number` | optional | 0 (no fog) to 100 (very thick). |
 | `patch.ambientLight` | `number` | optional | The darkest anything gets, 0 to 100. |
 | `patch.lightTint` | `string` | optional | A colour '#rrggbb' mixed into all light ('#ffffff': none). |
-| `patch.music` | `string \| null` | optional | One of your own sounds (an asset id), or null for none. |
+| `patch.music` | `string \| null` | optional | One of your own sounds (an asset id from sfm.sounds()), or null for none. For a built-in tune use setMapMusic('hospital-ward'). |
 | `patch.rain` | `boolean` | optional | Rain falls wherever the ceiling is open to the sky. |
+| `patch.weather` | `string` | optional | Weather besides the rain: an id from sfm.weatherKinds() ('none' takes it away). A storm turns the rain on too. |
+| `patch.weatherStrength` | `number` | optional | How strong the weather is, 0 to 100 (50 when not set). |
 
-Returns: boolean: true when something changed.
+Returns: boolean: true when done (or already so).
+
+Anything out of range (a sky that is not one of the four, fogDensity over 100, a music id that is not a sound of the project) throws, and nothing changes.
 
 ```js
 sfm.setEnvironment({ sky: 'night', fogDensity: 30, rain: true })
+```
+
+#### `setWeather(kind, strength?)`
+
+The current map's weather: snow, a storm (lightning, thunder, wind and rain), a blizzard, hail, a sandstorm, falling ash… It shows wherever the ceiling is open to the sky.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `kind` | `string` | required | An id from sfm.weatherKinds(), e.g. 'snow', 'storm', 'sandstorm'; 'none' for no weather. |
+| `strength` | `number` | `50` | How strong, 0 to 100. |
+
+Returns: boolean: true when done (or already so).
+
+A storm also turns the rain on. Rain stays its own switch (setEnvironment({ rain })).
+
+```js
+sfm.setWeather('snow', 70)
+```
+
+#### `weatherKinds()`
+
+Every kind of weather a map can have (for setWeather): id, name and what it does.
+
+Returns: { id, name, hint }[]
+
+```js
+sfm.weatherKinds().map((w) => w.id)
 ```
 
 #### `problems()`
@@ -732,7 +789,7 @@ A furnished room in a style (office, lab, ward, bunker, cave…): its walls, flo
 | `y` | `integer` | required | Top edge (its wall), in cells. |
 | `w` | `integer` | required | Width with the walls, 3 or more. |
 | `h` | `integer` | required | Height with the walls, 3 or more. |
-| `preset` | `string` | required | The style: 'office', 'lab', 'ward', 'morgue', 'storage', 'security', 'warehouse', 'bunker', 'armory', 'server', 'engine', 'cave', 'hall', 'cabin', 'cellblock', 'yard', 'corridor'. sfm.roomPresets() describes them. |
+| `preset` | `string` | required | The style: 'office', 'security', 'server', 'cellblock', 'apartment', 'shop', 'restaurant', 'cafeteria', 'classroom', 'police', 'fire_station', 'library', 'bathroom', 'locker_room', 'garage', 'parking', 'subway', 'street', 'courtyard', 'rooftop', 'atrium', 'garden', 'storage', 'warehouse', 'engine', 'factory', 'racked_store', 'loading_bay', 'generator', 'control', 'mine', 'maintenance', 'bunker', 'armory', 'barracks', 'command', 'checkpoint', 'hangar', 'depot', 'trench', 'field_tent', 'motor_pool', 'extraction', 'ward', 'morgue', 'operating', 'clinic', 'asylum', 'classroom_abandoned', 'hotel_room', 'sewer', 'catacomb', 'chapel', 'ritual', 'flesh_pit', 'fungal', 'quarantine', 'lab', 'reactor', 'ship_corridor', 'ship_bridge', 'observation_deck', 'cryo_bay', 'hive', 'corrupted_lab', 'terraform', 'teleporter', 'holo_suite', 'alien_world', 'hall', 'castle_hall', 'throne_room', 'dungeon_cell', 'tower', 'temple', 'crypt', 'village_house', 'magic', 'old_library', 'tavern', 'stable', 'longhouse', 'castle_keep', 'ruin', 'jungle_ruin', 'crystal_cave', 'bronze_house', 'market', 'palace', 'minoan', 'tomb', 'harbour_store', 'egypt_street', 'riverbank', 'desert_village', 'pyramid', 'necropolis', 'temple_court', 'meso_street', 'ziggurat', 'palace_court', 'bronze_fort', 'citadel', 'harbour', 'indus_street', 'farm_village', 'canal', 'ancient_battlefield', 'caravan', 'quarry', 'copper_mine', 'bronze_workshop', 'shipyard', 'cave', 'cabin', 'yard', 'cavern', 'volcanic_cave', 'forest', 'autumn_forest', 'ancient_forest', 'redwood', 'coastal_forest', 'rainforest', 'jungle', 'bamboo', 'savanna', 'grassland', 'alpine', 'desert', 'rocky_desert', 'canyon', 'badlands', 'salt_flat', 'oasis', 'mountain', 'snowy_peak', 'snowfield', 'tundra', 'glacier', 'swamp', 'marsh', 'mangrove', 'delta', 'river', 'lake', 'waterfall', 'beach', 'sea_cliff', 'atoll', 'ocean', 'reef', 'abyss', 'volcanic', 'lava_field', 'wasteland', 'fern_forest', 'jurassic', 'cretaceous', 'fern_prairie', 'nesting', 'floodplain', 'volcanic_island', 'prehistoric_coast', 'ancient_river', 'swamp_forest', 'tar_pit', 'fossil_bed', 'dino_cave', 'predator', 'migration', 'watering_hole', 'steppe', 'mammoth_plain', 'glacial_valley', 'permafrost', 'megafauna_forest', 'ice_cave', 'corridor', 'escape', 'crawlspace', 'stairwell', 'shaft', 'chamber', 'arena', 'boss_arena', 'sunken_hall', 'trap_room', 'puzzle_room', 'treasure', 'vault', 'observation', 'walkway', 'cliff_path', 'village_street', 'ship_deck', 'scaffold_yard'. sfm.roomPresets() describes them. |
 | `opts` | `{ … }` | `{}` | Changes to the style. |
 | `opts.wall` | `string` | optional | Wall texture id instead of the style's. |
 | `opts.floor` | `string` | optional | Floor texture id instead of the style's. |
@@ -742,7 +799,7 @@ A furnished room in a style (office, lab, ward, bunker, cave…): its walls, flo
 
 Returns: boolean: true when done (or already so), false when it cannot build there (too small, or not inside the map); sfm.lastError() says why.
 
-The furniture stands in the corners and along the walls, with the middle of each wall and the cells in front of doorways left clear, so the room can be walked through. It is all ordinary objects: move or delete any of it.
+The furniture stands in the corners and along the walls, with the middle of each wall, the cell inside it and the cells in front of doorways left clear, so the room can be walked through. It is all ordinary objects: move or delete any of it. Some styles have a centre (see sfm.roomPresets()): in a room at least 4 × 4 inside, the middle, inside a one-cell ring along the walls, gets its own floor, raised (a dais), sunk (a pit, maybe of lava or acid, which hurt) or under water up to the ring. The ring stays dry and level.
 
 ```js
 sfm.addRoomPreset(2, 2, 12, 9, 'lab')
@@ -752,10 +809,10 @@ sfm.addRoomPreset(2, 2, 12, 9, 'lab')
 
 The room styles addRoomPreset and buildLevel take.
 
-Returns: { id, name, description, wall, floor, ceiling }[]
+Returns: { id, name, group, description, wall, floor, ceiling, centre? }[]. group: the list it is shown in ('Modern', 'Nature'…). centre, for styles with one: { floor?, height?, water?: { depth, color }, side? }: the middle's floor texture, how many height steps it is raised (more than 0) or sunk (less than 0), the water filling it up to the ring, and the texture of the step.
 
 ```js
-sfm.roomPresets().map((p) => p.id)
+sfm.roomPresets().filter((p) => p.centre?.water).map((p) => p.id)
 ```
 
 #### `buildLevel(plan, opts?)`
@@ -766,13 +823,13 @@ A whole map from a short plan: named rooms, links between them (corridors, doors
 | --- | --- | --- | --- |
 | `plan` | `{ … }` | required | What to build. |
 | `plan.name` | `string` | `'Map 1'` | The map name. |
-| `plan.width` | `integer` | `48` | Map width in cells. |
-| `plan.height` | `integer` | `48` | Map height in cells. |
-| `plan.environment` | `{ … }` | optional | Sky, fog, darkness, rain, as setEnvironment takes. |
+| `plan.width` | `integer` | `48` | Map width in cells, 8 to 256. |
+| `plan.height` | `integer` | `48` | Map height in cells, 8 to 256. |
+| `plan.environment` | `{ … }` | optional | Sky, fog, darkness, rain, as setEnvironment takes (and checked the same way). |
 | `plan.rooms` | `{ … }[]` | required | Rooms: { id, x, y, w, h, preset?, wall?, floor?, ceiling?, light?, floorHeight?, ceilingHeight? }. x, y, w, h include the walls. Rooms may share a wall but not overlap. A preset (see sfm.roomPresets()) gives a room its look and furniture. |
 | `plan.links` | `{ … }[]` | optional | Links: { from, to, door?, key?, width?, wall?, floor?, ceiling? }. A corridor from room `from` to room `to`; door: true (or a door texture id) puts a door where it meets `to`; key: 'red' \| 'blue' \| 'yellow' locks it and puts the key in `from`. |
-| `plan.things` | `{ … }[]` | optional | Objects: { type, room, count?, props? }. type is a thing type (enemy_zombie, weapon_shotgun, pickup_health…) or a decoration (deco_crate); they are spread over the room's free cells. Enemies face the start. |
-| `plan.start` | `string` | required | The room the player starts in (its middle, facing the first link). |
+| `plan.things` | `{ … }[]` | optional | Objects: { type, room, count?, props? }. type is a thing type (enemy_zombie, weapon_shotgun, pickup_health…) or a decoration (deco_crate); they are spread over the room's free cells. Enemies face the start. props are the settings that type has (see setThingProps). |
+| `plan.start` | `string` | required | The room the player starts in (as near its middle as there is free, dry floor that does not hurt, facing the first link). Keys, objects and the exit also go only on such floor. |
 | `plan.exit` | `string` | optional | The room with the level exit (put at its spot farthest from the start). |
 | `opts` | `{ … }` | `{}` | Where it goes. |
 | `opts.replace` | `boolean` | `false` | true: replace the open map; false: add it as a new map and open it. |
@@ -907,7 +964,7 @@ Paint-bucket fill from a cell: the connected floor, wall run or ceiling with the
 Returns: boolean: true when done (or already so), false when it cannot fill from there (off the map, or the wrong kind of cell); sfm.lastError() says why.
 
 ```js
-sfm.fill(5, 5, 'floor', 'floor_tiles')
+sfm.fill(5, 5, 'floor', 'floor_tile')
 ```
 
 #### `getCell(x, y)`
@@ -1010,7 +1067,7 @@ Give the selected cells a wall, floor or ceiling texture (without changing what 
 Returns: boolean: true when done (or already so), false when it cannot change them (nothing selected, or no open floor for a floor or ceiling texture); sfm.lastError() says why.
 
 ```js
-sfm.selectRoom(6, 6); sfm.setTexture('floor', 'floor_tiles')
+sfm.selectRoom(6, 6); sfm.setTexture('floor', 'floor_tile')
 ```
 
 ### Special cells
@@ -1154,6 +1211,18 @@ sfm.pasteArea(2, 14)
 
 ### Objects
 
+#### `effects()`
+
+The placeable effects: fires, a brazier, a fire barrel, smoke, steam vents, dripping water or blood, sparking wires, electrical arcs, dust motes, fireflies, flies, falling leaves, mist, toxic gas, embers, lava, spores, spell glows, portals, rune and summoning circles, a barrier, bleeding and breathing walls, a creature nest, dark mist, shadows, ghosts, wisps, a shaking (possessed) object and a fear zone. Place one with placeThing(x, y, 'decoration', { props: { art: id } }).
+
+Returns: { id, name, stands?, mount? }[]: stands: a brazier or barrel stands there too (solid); mount: 'wall' (drawn on the wall beside it) or 'flat' (on the floor).
+
+props.size scales an effect (1: as made). A possessed object shakes the decorations next to it; near a fear zone the screen edges darken and the view sways.
+
+```js
+sfm.placeThing(5, 5, 'decoration', { props: { art: 'emit_brazier', size: 1.2 } })
+```
+
 #### `placePlayerStart(x, y, angle?)`
 
 Put the player start (there is one per map) on an open floor cell.
@@ -1178,10 +1247,10 @@ Put an object on an open floor cell (one per cell: it replaces what is there).
 | --- | --- | --- | --- |
 | `x` | `integer` | required | Cell column, from 0 at the left. |
 | `y` | `integer` | required | Cell row, from 0 at the top. |
-| `type` | `string` | required | The object type, e.g. 'weapon_shotgun', 'enemy_zombie', 'key_red', 'exit', 'switch' (sfm.thingTypes()). |
+| `type` | `string` | required | The object type, e.g. 'weapon_shotgun', 'enemy_zombie', 'key_red', 'exit', 'switch' (sfm.thingTypes()), or 'enemy_' + a creature id from sfm.creatures(). |
 | `opts` | `{ … }` | `{}` | Facing and settings. |
 | `opts.angle` | `number` | optional | Facing: 0 east, 90 south, 180 west, 270 north. Switches, buttons, signs and stations face the wall they hang on. |
-| `opts.props` | `{ … }` | optional | Its settings, e.g. { ambush: true }, { exit: true }, { art: spriteId } (a 'decoration' needs art). |
+| `opts.props` | `{ … }` | optional | Its settings, e.g. { ambush: true }, { exit: true }: only ones that type has (see setThingProps). A 'decoration' needs art: a prop id from sfm.props() or your own sprite, e.g. { art: 'prop_id' }. |
 
 Returns: string | null: its id, or null when it cannot go there (a wall, empty space, no wall to hang on); sfm.lastError() says why.
 
@@ -1207,8 +1276,51 @@ Everything placeThing can put down: type, name and library tab.
 
 Returns: { type, name, tab }[]
 
+Creatures from the library are in sfm.creatures(), and props in sfm.props().
+
 ```js
 sfm.thingTypes().map((t) => t.type)
+```
+
+#### `creatures(filter?)`
+
+The creature library (monsters, animals, people from the creature packs). Place one with placeThing(x, y, 'enemy_' + id).
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `filter` | `string \| { … }` | optional | Words to search for (name, family, group, tags, packs), or the options below. |
+| `filter.search` | `string` | optional | Words that must all appear in its name, family, group, tags or packs. |
+| `filter.group` | `string` | optional | A group id: 'undead', 'demons', 'insects', 'aliens', 'mutants', 'humans', 'robots', 'fantasy', 'bosses', 'animals', 'dinosaurs', 'people'. |
+| `filter.pack` | `string` | optional | A genre pack, e.g. 'horror', 'boomer', 'military', 'scifi', 'fantasy', 'survival', 'ancient', 'prehistoric', 'urban'. |
+| `filter.temper` | `'hostile' \| 'defensive' \| 'skittish' \| 'passive' \| 'friendly'` | optional | How it treats the player. |
+| `filter.moves` | `'walk' \| 'fly' \| 'swim' \| 'static'` | optional | How it gets about. |
+
+Returns: { id, type, name, group, family, temper, moves, packs, tags, enemy, boss, size, radius, height, flyHeight, numbers }[]: type is what placeThing takes; enemy is false for creatures that do not count as enemies (animals, people); size is its picture in tiles (2 or 3 for big ones); radius in cells and height in steps (8 a wall); numbers are its starting health, damage, speed, aggression, sight
+
+hostile attacks on sight; defensive fights back when hurt or crowded; skittish runs away; passive wanders and grazes; friendly never attacks. Change one's numbers with setGameSettings({ enemies: { [id]: { health: 80 } } }).
+
+```js
+sfm.creatures({ group: 'animals', temper: 'passive' }).map((c) => c.id)
+```
+
+#### `props(filter?)`
+
+The prop library (furniture, machines, plants, lamps… from the prop packs). Place one with placeThing(x, y, 'decoration', { props: { art: id } }).
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `filter` | `string \| { … }` | optional | Words to search for (name, group, tags, packs), or the options below. |
+| `filter.search` | `string` | optional | Words that must all appear in its name, group, tags or packs. |
+| `filter.group` | `string` | optional | Its group's name, e.g. 'Furniture'. |
+| `filter.pack` | `string` | optional | A genre pack, e.g. 'horror', 'scifi', 'military'. |
+| `filter.mount` | `'stand' \| 'wall' \| 'floor' \| 'ceiling'` | optional | Where it goes: standing up, flat on the wall beside it, flat on the floor, or hanging from the ceiling. |
+
+Returns: { id, name, group, mount, views, solid, size, light, packs, tags }[]: views is 5 when it looks different from each side; light is { color, radius, flicker } or null
+
+A wall prop hangs on the wall the angle points at (or the nearest one); solid props block the way unless props.solid is false.
+
+```js
+sfm.props({ mount: 'wall' }).map((p) => p.id)
 ```
 
 #### `setThingProps(id, patch)`
@@ -1222,7 +1334,7 @@ Change an object's settings. undefined removes one.
 
 Returns: boolean: true when done (or already so), false when it cannot find that object on this floor; sfm.lastError() says why.
 
-Any object: easy, medium, hard, insane (false leaves it out on that difficulty). Enemies: ambush, health, damage, speed, aggression, sight, boss, name, hidden. Switch: exit.
+Any object: easy, medium, hard, insane (false leaves it out on that difficulty), modes, hidden. Enemies: ambush, health, damage, speed, aggression, sight, boss, name. Switch and button: exit. Teleporter: to. Teleport destination: name. Decoration: art, size, solid. Sign and sign post: template, text, fg, bg, border, font, icon, size, image. Document: doc, art. Terminal and computer: doc. Artifact: name, text, detail, art, image, collect, key, sequence, sound. Person (npc): name, dialogue, art, color. A setting that type does not have throws (with the ones it has); undefined removes any.
 
 ```js
 sfm.setThingProps(boss, { name: 'The Warden', boss: true })
@@ -1288,7 +1400,7 @@ A teleporter pad at x, y and where it sends the player (destX, destY), in one un
 | `opts.destFloor` | `string \| integer` | `this floor` | The destination floor (id or number from 0). |
 | `opts.angle` | `number` | `0` | Which way the player faces on arrival. |
 
-Returns: { teleporter, destination } | null: both ids, or null when either cannot go there (nothing is placed then; sfm.lastError() says why).
+Returns: { teleporter, destination } | null: both ids, or null when either cannot go there (nothing is placed then; sfm.lastError() says why: `exit_in_the_way` when either would go on an exit's cell and replace it).
 
 ```js
 sfm.placeTeleporter(3, 9, 13, 18, { angle: 180 })
@@ -1316,7 +1428,7 @@ Change game settings; the parts left out stay as they are. One undo step.
 
 Returns: void
 
-Unknown parts throw with the allowed names: enemies are soldier, zombie, demon, skitter, boss, alien, gunner, hound, bloater; weapons are the keys of gameSettings().weapons.
+Unknown parts throw with the allowed names: enemies are soldier, zombie, demon, skitter, boss, alien, gunner, hound, bloater; weapons are the keys of gameSettings().weapons. A number out of its range (an enemy health of 0, a player speed of 500…) throws naming the range, and nothing changes; what is kept is what the game plays (whole numbers where it uses them).
 
 ```js
 sfm.setGameSettings({ enemies: { zombie: { health: 40 } }, aim: { mode: 'hold' } })
@@ -1354,6 +1466,55 @@ Returns: void
 
 ```js
 sfm.setAllowJump(true)
+```
+
+#### `hud()`
+
+The game's HUD: style, crosshair (style, colour, size), the helpers it shows, the boss bar's look and the end credits.
+
+Returns: { style, crosshair, crosshairColor, crosshairSize, hitMarkers, damageMarkers, warnings, compass, minimap, objectives, enemyHealth, collectibles, shake, bossBar, credits }
+
+```js
+sfm.hud().style
+```
+
+#### `hudStyles()`
+
+The HUD styles, crosshairs and boss bar looks there are (ids, names, what they look like), and the crosshair size limits.
+
+Returns: { styles, crosshairs, bossBars, crosshairSize }
+
+```js
+sfm.hudStyles().styles.map((s) => s.id)
+```
+
+#### `setHud(patch)`
+
+Change the HUD (Game settings → HUD). Only what is given changes. One undo step.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `patch` | `{ … }` | required | What to change. |
+| `patch.style` | `'standard' \| 'boomer' \| 'pixel' \| 'military' \| 'minimal' \| 'scifi' \| 'horror' \| 'fantasy'` | optional | The look: the same numbers in different frames, colours and letters. |
+| `patch.crosshair` | `'dot' \| 'cross' \| 'circle' \| 'none'` | optional | The crosshair. |
+| `patch.crosshairColor` | `string` | optional | Its colour, '#rrggbb'. |
+| `patch.crosshairSize` | `number` | optional | Its size, 50 to 200 percent. |
+| `patch.hitMarkers` | `boolean` | optional | A small cross on the crosshair when a shot hits (red when it kills). |
+| `patch.damageMarkers` | `boolean` | optional | Red marks show which way an attack came from. |
+| `patch.warnings` | `boolean` | optional | Low health and low ammunition warnings. |
+| `patch.compass` | `boolean` | optional | A compass strip across the top (with objective markers). |
+| `patch.minimap` | `boolean` | optional | A small round map in the top right corner (what the player has seen), turning with them. |
+| `patch.objectives` | `boolean` | optional | The map's objectives on screen, with a marker on the next. |
+| `patch.enemyHealth` | `boolean` | optional | A health bar over an enemy the player hits. |
+| `patch.collectibles` | `boolean` | optional | The collectibles counter (artifacts that can be taken). |
+| `patch.shake` | `boolean` | optional | The screen shakes a little when the player is hurt. |
+| `patch.bossBar` | `'auto' \| 'classic' \| 'segmented' \| 'thin' \| 'ornate'` | optional | The boss bar's look ('auto': it follows the style). |
+| `patch.credits` | `string` | optional | End credits rolled when the player finishes the game, one line per line (empty: none). |
+
+Returns: void
+
+```js
+sfm.setHud({ style: 'scifi', crosshair: 'cross', crosshairColor: '#7ff6ff', compass: true })
 ```
 
 #### `handLooks()`
@@ -1428,9 +1589,11 @@ Add a sprite sheet (a PNG data URL and its frames and animations) to the project
 | --- | --- | --- | --- |
 | `name` | `string` | required | Its name. |
 | `png` | `string` | required | The picture: 'data:image/png;base64,…'. |
-| `sheet` | `{ … }` | required | { frameW, frameH, animations: [{ name, frames, fps, loop }] } (docs/SPRITE_SHEETS.md). |
+| `sheet` | `{ … }` | required | { frameW, frameH, animations: [{ name, frames, fps, loop }] } (docs/SPRITE_SHEETS.md). frameW and frameH: 4 to 512 pixels. |
 
 Returns: Promise<string>: its id.
+
+A picture over 4096 pixels across, or a frame bigger than the picture, throws saying so.
 
 ```js
 const id = await sfm.addSheet('Stomper', png, { frameW: 32, frameH: 48, animations: [{ name: 'idle', frames: [0], fps: 4, loop: true }] })
@@ -1529,7 +1692,7 @@ The current map's music, played over and over while the map is played.
 | --- | --- | --- | --- |
 | `id` | `string \| null` | required | One of the project's sounds or tunes (sfm.sounds()), a built-in tune id like 'hospital-ward' (sfm.musicLibrary(); it is added to the project's music first), or null for none. |
 
-Returns: boolean: true when set.
+Returns: boolean: true when set (or already so).
 
 ```js
 sfm.setMapMusic('hospital-ward')
@@ -1560,15 +1723,17 @@ Someone who speaks in dialogues: a name, a look and a voice.
 | `name` | `string` | required | Their name. |
 | `opts` | `{ … }` | `{}` | Look and voice. |
 | `opts.style` | `'box' \| 'radio'` | `'box'` | 'box': a dialogue box with a portrait; 'radio': an intercom voice, no face. |
-| `opts.portrait` | `string \| null` | `null` | One of your pictures, shown beside their lines. |
+| `opts.portrait` | `string \| null` | `null` | One of your pictures (sfm.art()), shown beside their lines. |
 | `opts.color` | `string` | `'#ffcf5a'` | The colour of their name, '#rrggbb'. |
 | `opts.speak` | `boolean` | `true` | Read their lines aloud with the device's voice. |
-| `opts.voice` | `string` | `''` | A device voice name ('': the usual one). |
+| `opts.voice` | `string` | `''` | A device voice name, up to 200 letters ('': the usual one). |
 | `opts.pitch` | `number` | `1` | 0 to 2. |
 | `opts.rate` | `number` | `1` | Speed, 0.5 to 2. |
 | `opts.radio` | `boolean` | `false` | A gritty radio sound. |
 
 Returns: string: their id.
+
+A pitch, rate or colour out of range, or a portrait that is not one of your pictures, throws.
 
 ```js
 const control = sfm.addSpeaker('Control', { style: 'radio', radio: true })
@@ -1745,7 +1910,7 @@ An event on the current map: when its trigger happens, its actions run.
 
 Returns: string: its id.
 
-An area or door needs the floor id (sfm.floors()[i].id); the short forms fill it in from the floor being edited.
+An area or door needs the floor id (sfm.floors()[i].id); the short forms fill it in from the floor being edited. Every part a trigger needs must be given (an area with x, y, w and h on the map; seconds from 0 to 3600), and each action takes only its own fields: anything else throws. So does anything the game would change when the project is opened again (a message over 600 letters, a light level over 100, a name over 80 letters, an id of nothing).
 
 ```js
 sfm.story.addEvent('Lights out', { kind: 'enter', area: { floor, x: 15, y: 5, w: 2, h: 8 } }, [{ do: 'light', level: 5 }, { do: 'message', text: 'The lights die.' }])
@@ -1781,6 +1946,62 @@ Returns: void
 
 ```js
 sfm.story.setMapStory({ intro })
+```
+
+#### `story.objectives()`
+
+The current map's objectives in order, and whether they come one after another (chain).
+
+Returns: { chain: boolean, list: { id, text, goal, thing, flag, event, optional, marker }[] }
+
+```js
+sfm.story.objectives().list.map((o) => o.text)
+```
+
+#### `story.addObjective(text, goal?, patch?)`
+
+An objective on the current map ("Find the red key"), shown on the HUD until it is done; it ticks itself off.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `text` | `string` | required | What to do, in a few words. |
+| `goal` | `'take' \| 'kill' \| 'kill_all' \| 'reach' \| 'read' \| 'collect_all' \| 'secrets' \| 'flag' \| 'event' \| 'exit'` | `'exit'` | What finishes it. |
+| `patch` | `{ … }` | `{}` | More. |
+
+Returns: string: its id.
+
+take, kill, reach (within 2 cells) and read need thing (an id from sfm.things()); flag needs flag; event needs event (an event id on this map). patch also takes optional (a side objective) and marker (false: no marker). Objectives come one after another unless sfm.story.setObjectiveChain(false).
+
+```js
+sfm.story.addObjective('Find the red key', 'take', { thing: keyId })
+```
+
+#### `story.setObjectiveChain(on)`
+
+true: the map's objectives show one after another (the next when the last is done); false: all at once.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `on` | `boolean` | required | One after another. |
+
+Returns: void
+
+```js
+sfm.story.setObjectiveChain(false)
+```
+
+#### `story.removeObjective(id)`
+
+Remove an objective from the current map.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `id` | `string` | required | Its id (from sfm.story.addObjective or sfm.story.objectives()). |
+
+Returns: boolean: false when there is no such objective (sfm.lastError() says so).
+
+```js
+sfm.story.removeObjective(id)
 ```
 
 #### `story.addEpisode(name, levels, patch?)`
@@ -1868,7 +2089,7 @@ Play the current map. Resolves once the game is running.
 | --- | --- | --- | --- |
 | `timeoutMs` | `number` | `10000` | How long to wait. |
 
-Returns: Promise<boolean>: false if it cannot start.
+Returns: Promise<boolean>: false if it cannot start (the map is not ready, or it took too long); sfm.lastError() says why.
 
 ```js
 await sfm.play.start(); sfm.play.holdTime(true)
@@ -1883,7 +2104,7 @@ Play the whole game from its title screen. Resolves when the title screen shows.
 | `target` | `string` | `'maps'` | 'maps', 'map:<id>', 'episode:<id>' or 'campaign:<id>'. |
 | `timeoutMs` | `number` | `10000` | How long to wait. |
 
-Returns: Promise<boolean>
+Returns: Promise<boolean>: false if it cannot start (a game is already running, a map is not ready, or it took too long); sfm.lastError() says why.
 
 ```js
 await sfm.play.startGame('campaign:' + camp)
@@ -1954,8 +2175,8 @@ Hold controls for some seconds of game time (runs at once), then draw a frame.
 
 | Argument | Type | Default | Means |
 | --- | --- | --- | --- |
-| `controls` | `{ … }` | required | Held: forward, strafe, turn (−1 to 1), run, fire, aim (booleans), rise (swim up 1 / down −1). Pressed once: use, jump, reload, weapon (an id), cycle (1 or −1), lookX, lookY. |
-| `seconds` | `number` | required | How long. |
+| `controls` | `{ … }` | required | Held: forward, strafe, turn (−1 to 1), pitch (look down −1 / up 1), run, fire, aim (booleans), rise (swim up 1 / down −1). Pressed once: use, jump, reload, weapon (an id), cycle (1 or −1), lookX, lookY. |
+| `seconds` | `number` | required | How long, 0 to 600. |
 
 Returns: GameState
 
@@ -1970,7 +2191,7 @@ Turn to face a compass angle.
 | Argument | Type | Default | Means |
 | --- | --- | --- | --- |
 | `angle` | `number` | required | 0 east, 90 south, 180 west, 270 north. |
-| `pitch` | `number` | `0` | Look up (+) or down (−). |
+| `pitch` | `number` | `0` | Look up (+) or down (−), in radians: −1.15 to 1.15 (as far as the mouse goes; more is kept to that). |
 
 Returns: GameState
 
@@ -2000,7 +2221,7 @@ Press E once (doors, switches, buttons, people) and let time pass.
 
 | Argument | Type | Default | Means |
 | --- | --- | --- | --- |
-| `seconds` | `number` | `0.05` | How long to let pass. |
+| `seconds` | `number` | `0.05` | How long to let pass, 0 to 600. |
 
 Returns: GameState
 
@@ -2014,7 +2235,7 @@ Hold fire for some seconds (with any other controls), then draw a frame.
 
 | Argument | Type | Default | Means |
 | --- | --- | --- | --- |
-| `seconds` | `number` | `0.05` | How long. |
+| `seconds` | `number` | `0.05` | How long, 0 to 600. |
 | `controls` | `{ … }` | `{}` | Other controls held at the same time. |
 
 Returns: GameState
@@ -2029,7 +2250,7 @@ Draw a bow for some seconds, then let go (it shoots). Other weapons just fire fo
 
 | Argument | Type | Default | Means |
 | --- | --- | --- | --- |
-| `seconds` | `number` | required | How long to draw. |
+| `seconds` | `number` | required | How long to draw, 0 to 600. |
 | `controls` | `{ … }` | `{}` | Other controls held at the same time. |
 
 Returns: GameState
@@ -2201,7 +2422,7 @@ Play one of the map's cutscenes now.
 | --- | --- | --- | --- |
 | `id` | `string` | required | The cutscene id. |
 
-Returns: boolean
+Returns: boolean: true when it plays (or waits for the one playing), false when the running map has no such cutscene; sfm.lastError() says why.
 
 ```js
 sfm.play.playCutscene(cut)
@@ -2235,7 +2456,7 @@ Start a dialogue now.
 | --- | --- | --- | --- |
 | `dialogueId` | `string` | required | The dialogue. |
 
-Returns: boolean
+Returns: boolean: true when it starts (or waits for the one on screen), false when the game has no such dialogue or cannot show one here; sfm.lastError() says why.
 
 ```js
 sfm.play.talk(d)
@@ -2259,7 +2480,7 @@ Pick a choice of the line on screen.
 | --- | --- | --- | --- |
 | `i` | `integer` | required | The choice, from 0. |
 
-Returns: boolean
+Returns: boolean: true when picked, false when no line with that choice is on screen; sfm.lastError() says why.
 
 ```js
 sfm.play.choose(0)
@@ -2277,7 +2498,7 @@ sfm.play.said().length
 
 #### `play.voices()`
 
-What was read aloud or played as voices so far.
+What was read aloud or played as voices so far (the last 200).
 
 Returns: { kind, text, voice, pitch, rate, radio }[]
 
@@ -2299,7 +2520,7 @@ sfm.play.match()
 
 Come back after dying in a multiplayer game (when the wait is over).
 
-Returns: boolean
+Returns: boolean: true when back, false when not in a multiplayer game, not dead or the wait is not over; sfm.lastError() says why.
 
 ```js
 sfm.play.respawn()
@@ -2317,6 +2538,53 @@ Returns: void
 
 ```js
 sfm.play.setRain(true)
+```
+
+#### `play.setWeather(kind, strength?)`
+
+Change the weather in the running game (not the map setting: see setWeather).
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `kind` | `string` | required | An id from sfm.weatherKinds(). |
+| `strength` | `number` | `50` | 0 to 100. |
+
+Returns: GameState: fx.weather says what is falling, the wind, lightning strikes so far.
+
+```js
+sfm.play.setWeather('storm', 80)
+```
+
+#### `play.effect(kind, x, y, height?)`
+
+Make an effect at a map position in the running game: 'sparks', 'dust', 'splinter', 'dirt', 'glass', 'smoke', 'blast', 'explosion', 'blood', 'ichor', 'heal', 'sparkle', 'ghost', 'curse', 'holy'…
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `kind` | `string` | required | An effect kind (as in the game state's fx.kinds), or 'explosion' (a fireball with debris and smoke). |
+| `x` | `number` | required | Map x (cells, may be fractional). |
+| `y` | `number` | required | Map y. |
+| `height` | `number` | `3` | Height above the floor there, in height steps (8 = one wall). |
+
+Returns: boolean: true (an unknown kind is an error).
+
+```js
+sfm.play.effect('explosion', 6.5, 4.5)
+```
+
+#### `play.fear(seconds?, strength?)`
+
+The fear screen effect: a dark red edge that swells with a slow heartbeat and a wavering picture. Never a bright or fast flash.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `seconds` | `number` | `3` | How long. |
+| `strength` | `number` | `1` | 0 to 1 (above 0.5 adds a little grain). |
+
+Returns: GameState: fx.fear is the seconds left.
+
+```js
+sfm.play.fear(4, 0.8)
 ```
 
 #### `play.setPreset(preset)`
@@ -2357,6 +2625,30 @@ Returns: { … }
 
 ```js
 sfm.play.sample()
+```
+
+#### `play.limitGpu(limits)`
+
+For tests: pretend the graphics card holds at most this many pictures in one texture array (every card holds 256, most 2048), from the next play start. The game then spreads the pictures over more arrays (up to 14), creatures first, and shrinks big props before leaving anything out.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `limits` | `{ layers: number \| null }` | required | layers: the most in one array; null: as the card says. |
+
+Returns: void
+
+```js
+sfm.play.limitGpu({ layers: 256 })
+```
+
+#### `play.gpu()`
+
+How the running game's pictures sit on the graphics card: the layer limit, the layers in each texture array, the bigger pictures (and their size) and any shrunk to fit, big prop views drawn as one smaller picture to fit (merged), any left out, and whether the card is being reset.
+
+Returns: { limit, arrays, big, bigSize, shrunk, merged, dropped, lost }
+
+```js
+sfm.play.gpu()
 ```
 
 ### Title screens (sfm.shell)

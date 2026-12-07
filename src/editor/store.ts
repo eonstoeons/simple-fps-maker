@@ -51,12 +51,13 @@ import {
   resizeMap,
   setFloorElevation,
 } from '../project/maps';
-import { levelsFingerprint, normalizeProject, serializeProject } from '../project/normalize';
+import { normalizeProject, projectFingerprint, projectTooBig, serializeProject } from '../project/normalize';
+import { putIn, takeOut } from './merge';
 import { levelProblems } from './problems';
 import { ProjectError } from '../project/normalize';
 import { buildPackage, packageFileName, type ImportedPackage } from '../project/package';
 import { readAnyProject } from '../export/game';
-import { ProjectLoadError, ProjectStore, type ProjectSummary } from '../project/storage';
+import { ProjectLoadError, ProjectStore, type Autosave, type ProjectSummary } from '../project/storage';
 import { buildTemplateLevel, createProjectFromTemplate, type TemplateId } from '../project/templates';
 import type { AssetMeta, Floor, GameSettings, Level, Project, Thing } from '../project/types';
 import type { MapModes } from '../project/multiplayer';
@@ -64,9 +65,9 @@ import { makePlan, type Campaign, type Episode, type PlayTarget } from '../proje
 import type { AndroidSigningKey } from '../project/exporting';
 import type { LevelStory, Story } from '../project/story';
 import { dropMissingStoryRefs } from '../project/story';
-import { makeBundle, type GameBundle } from '../player/bundle';
+import { makeBundle, releaseSounds, type GameBundle } from '../player/bundle';
 import { setProjectTextures } from '../assets/builtin';
-import { averageColor, cloneCanvas, decodeImage, encodePng } from './art';
+import { averageColor, cloneCanvas, decodeImage, encodePng, MAX_PICTURE_SIDE, pictureTooBig } from './art';
 import { textureCache } from './map/textureCache';
 import { resetProblems } from './problems';
 import type { GameImage } from '../runtime/textures';
@@ -149,6 +150,11 @@ export interface EditorState {
   log: LogEntry[];
   toasts: Toast[];
   dialog: DialogState | null;
+  /**
+   * A drawing window (pixel art maker, Animation studio) waiting under a question that opened over
+   * it (Ctrl+S, a save conflict, an error). It comes back, drawing and all, when the question closes.
+   */
+  dialogBehind: DialogState | null;
   settings: EditorSettings;
   /** Bumped to ask the properties panel to draw attention (double-click). */
   focusPropsTick: number;
@@ -178,8 +184,13 @@ export interface EditorState {
   compact: boolean;
 }
 
-/** Phones, small tablets and small windows get the compact layout. */
-export const COMPACT_QUERY = '(max-width: 820px), (max-height: 500px)';
+/**
+ * Phones, small tablets and small windows get the compact layout. Below 1100 px wide the
+ * library, tools and Properties side by side would leave the map less than about 360 px.
+ */
+export const COMPACT_QUERY = '(max-width: 1099px), (max-height: 500px)';
+/** Windows holding a drawing that is not in the project until it is saved there. */
+const isDrawingWindow = (d: DialogState): boolean => d.kind === 'pixel-art' || d.kind === 'studio';
 const HISTORY_LIMIT = 200;
 const LS_LAYOUT = 'sfm.layout';
 const LS_SETTINGS = 'sfm.settings';
@@ -191,6 +202,7 @@ const DEFAULT_SETTINGS: EditorSettings = {
   confirmDeletes: true,
   reopenLast: true,
   basics: false,
+  rightErase: false,
 };
 
 function readLocal<T>(key: string, fallback: T): T {
@@ -212,6 +224,59 @@ function writeLocal(key: string, value: unknown): void {
 
 let logSeq = 1;
 
+/** Said when a project's picture is too big to show (a file from elsewhere: the app never makes one). */
+const tooBigNote = (name: string, size: { w: number; h: number }) =>
+  `The picture "${name}" is ${size.w} × ${size.h} pixels, more than the ${MAX_PICTURE_SIDE} pixels across a picture can have, so it is not shown: what uses it shows a plain colour. Make it smaller and add it again.`;
+
+/** One batch (beginBatch) not ended yet: an sfm.batch, or a batch inside one. */
+export interface BatchHandle {
+  readonly label: string;
+  readonly root: BatchRoot;
+  /** The batch it was begun in (null for the outermost). */
+  readonly parent: BatchHandle | null;
+  /** The project when it began. */
+  base: Project | null;
+  /** Its function returned a promise: it runs on, and other changes may come before it ends. */
+  async: boolean;
+  /** How many changes and owner's steps its outermost batch had noted when it began. */
+  partsAt: number;
+  handAt: number;
+}
+
+/** The outermost batch and what happened while it ran. */
+export interface BatchRoot {
+  label: string;
+  /** The map and floor its first change was made on (where undo shows it). */
+  levelId: string;
+  floorId: string | null;
+  started: boolean;
+  outer: BatchHandle;
+  /** Batches begun and not ended yet, outermost first. */
+  open: BatchHandle[];
+  /** While it is async: each change the batch made, and the batch that made it. */
+  parts: { before: Project; after: Project; by: BatchHandle; sealed?: boolean }[];
+  /** Undo steps of the owner's own changes made while it ran. */
+  hand: HistoryEntry[];
+  /** Something in it still runs after its function returned (an AI request waiting). */
+  async: boolean;
+  /** The outer batch ended fine while batches inside it still ran. */
+  outerOk: boolean;
+  finished: boolean;
+  /** Ended early by the owner's undo (closeBatchEarly). */
+  closed: boolean;
+  ok: boolean | null;
+  /** For sfm.batch: its record in sfm.changes() was made, and the first error. */
+  recorded: boolean;
+  error: string | null;
+}
+
+/** What tabs of the app tell each other (BroadcastChannel). */
+interface TabNote {
+  tab: string;
+  kind: 'hello' | 'here' | 'open' | 'saved';
+  id: string | null;
+}
+
 export type Thumbnailer = (project: Project) => string | undefined;
 
 export class EditorStore {
@@ -219,11 +284,21 @@ export class EditorStore {
   private listeners = new Set<() => void>();
   private db: ProjectStore | null = null;
   private strokeBase: { project: Project; label: string; levelId: string; floorId: string | null } | null = null;
+  /** The batch in progress (beginBatch), or null. */
+  private batch: BatchRoot | null = null;
+  /** Batch functions running right now (not waiting for something): the changes made are theirs. */
+  private readonly batchRunning: BatchHandle[] = [];
   /**
-   * A batch in progress (beginBatch): its label, the project as it was when the batch and
-   * each batch inside it began, and the map and floor its first change was made on.
+   * sfm calls running now (an async one counts until it settles; sfm.batch only while its
+   * function runs). A change made while none runs is the owner's own (see edit).
    */
-  private batch: { label: string; stack: (Project | null)[]; levelId: string; floorId: string | null; started: boolean } | null = null;
+  private scriptCalls = 0;
+  /** When the open project was last saved, as browser storage had it when this tab opened or saved it. */
+  private storedAt: number | null = null;
+  /** Other tabs of the app in this browser (BroadcastChannel) and the project each has open. */
+  private readonly tabId = makeId('tab');
+  private channel: BroadcastChannel | null = null;
+  private readonly otherTabs = new Map<string, string | null>();
   private autosaveTimer: ReturnType<typeof setTimeout> | null = null;
   private autosaveDue = 0;
   private highlightTimer: ReturnType<typeof setTimeout> | null = null;
@@ -285,6 +360,7 @@ export class EditorStore {
       log: [],
       toasts: [],
       dialog: null,
+      dialogBehind: null,
       settings: readLocal(LS_SETTINGS, DEFAULT_SETTINGS),
       focusPropsTick: 0,
       highlight: null,
@@ -311,6 +387,8 @@ export class EditorStore {
   private set(patch: Partial<EditorState>): void {
     const prev = this.state;
     this.state = { ...prev, ...patch };
+    // However a question over a drawing window goes away, the drawing comes back.
+    if (patch.dialog === null && prev.dialogBehind && !('dialogBehind' in patch)) this.state = { ...this.state, dialog: prev.dialogBehind, dialogBehind: null };
     if (patch.project !== undefined && patch.project !== prev.project) {
       if (patch.project?.assets !== prev.project?.assets || patch.project?.id !== prev.project?.id) this.syncArt();
       this.onProjectChanged(prev);
@@ -365,11 +443,20 @@ export class EditorStore {
   }
 
   openDialog(dialog: DialogState): void {
-    this.set({ dialog });
+    const open = this.state.dialog;
+    // A question (Ctrl+S, a save conflict, an error) never replaces a drawing window: the drawing
+    // waits under it, unsaved work and all. Another drawing window (Animate…) does take its place.
+    if (open && isDrawingWindow(open) && !isDrawingWindow(dialog)) {
+      this.set({ dialog, dialogBehind: open });
+      return;
+    }
+    this.set(isDrawingWindow(dialog) ? { dialog, dialogBehind: null } : { dialog });
   }
 
   closeDialog(): void {
-    this.set({ dialog: null });
+    // A drawing window waiting under the question comes back.
+    const behind = this.state.dialogBehind;
+    this.set(behind && this.state.dialog !== behind ? { dialog: behind, dialogBehind: null } : { dialog: null, dialogBehind: null });
   }
 
   /** Run `then` once unsaved changes are saved or knowingly discarded. */
@@ -391,7 +478,7 @@ export class EditorStore {
       altLabel: "Don't Save",
       onAlt: async () => {
         this.closeDialog();
-        if (this.state.project) await this.db?.clearAutosave(this.state.project.id).catch(() => {});
+        if (this.state.project) await this.db?.clearAutosave(this.state.project.id, { tab: this.tabId }).catch(() => {});
         this.set({ savedProject: this.state.project });
         then();
       },
@@ -401,6 +488,7 @@ export class EditorStore {
   // ------------------------------------------------------------ startup and projects
 
   async init(dbName?: string): Promise<void> {
+    this.listenToOtherTabs();
     try {
       this.db = await ProjectStore.open(dbName);
       await this.refreshProjects();
@@ -409,7 +497,8 @@ export class EditorStore {
     }
     this.set({ ready: true });
     const last = localStorage.getItem(LS_LAST);
-    if (this.db && last && this.state.settings.reopenLast && this.state.projects.some((p) => p.id === last)) {
+    // (Not over a project a script opened while storage was opening.)
+    if (this.db && last && !this.state.project && this.state.settings.reopenLast && this.state.projects.some((p) => p.id === last)) {
       await this.openProject(last);
     }
   }
@@ -424,18 +513,46 @@ export class EditorStore {
     return this.db;
   }
 
+  /**
+   * Browser storage, waiting while it is still opening (a fresh browser profile can take a while),
+   * up to `limitMs`. Throws with the reason when it is not there.
+   */
+  private async storage(limitMs = 30_000): Promise<ProjectStore> {
+    const until = Date.now() + limitMs;
+    while (!this.db && !this.state.ready && Date.now() < until) await new Promise((r) => setTimeout(r, 50));
+    if (this.db) return this.db;
+    throw new Error(
+      this.state.ready
+        ? 'Browser storage is not available, so projects cannot be saved or opened. (A private window, or a full disk, can cause this.)'
+        : `Browser storage did not open within ${limitMs / 1000} seconds. Reload the page and try again.`,
+    );
+  }
+
   /** Make a project from a template, save it right away and open it. */
   async createProject(name: string, template: TemplateId): Promise<void> {
     const project = createProjectFromTemplate(name.trim() || 'Untitled Project', template);
-    await this.requireDb().save(project, this.thumbnailer?.(project));
+    await (await this.storage()).save(project, this.thumbnailer?.(project));
     this.log('success', `Created project "${project.name}".`, true);
     await this.refreshProjects();
     this.loadIntoEditor(project);
   }
 
-  private loadIntoEditor(project: Project): void {
+  private loadIntoEditor(project: Project, storedAt: number | null = project.updatedAt): void {
     const levelId = project.levels.some((l) => l.id === project.settings.startLevelId) ? project.settings.startLevelId : project.levels[0].id;
-    this.cancelAutosave();
+    // Unsaved changes of the project open until now (a script opened another one without asking)
+    // keep their recovery copy, so the app offers them back when that project is opened again.
+    if (this.dirty) void this.flushAutosave(true);
+    else this.cancelAutosave();
+    this.storedAt = storedAt;
+    // Pictures, sounds and frames of the projects open before are let go; this one's are kept.
+    const keep = new Set(project.assets.map((a) => a.file ?? a.id));
+    for (const k of [...this.art.keys()]) if (!keep.has(k)) this.art.delete(k);
+    for (const k of [...this.soundFiles.keys()]) if (!keep.has(k)) this.soundFiles.delete(k);
+    for (const k of [...this.frames.keys()]) if (!keep.has(k.slice(0, k.indexOf('|')))) this.frames.delete(k);
+    // A drawing being made stays open, unsaved drawing and all, when the tab goes on with another version of
+    // the project (the one saved in another tab, or "Save mine as a copy").
+    const open = this.state.dialogBehind ?? this.state.dialog;
+    const drawing = open && isDrawingWindow(open) ? open : null;
     this.set({
       screen: 'editor',
       project,
@@ -447,20 +564,32 @@ export class EditorStore {
       selection: { cells: [], things: [] },
       views: {},
       autosavedAt: null,
-      dialog: null,
+      dialog: drawing,
+      dialogBehind: null,
     });
     localStorage.setItem(LS_LAST, project.id);
+    this.tell({ kind: 'open', id: project.id });
     void this.loadArt(project);
     // The map view is fitted by MapCanvas once it knows its real size.
   }
 
   // ------------------------------------------------------------ the project's own pictures
 
+  /**
+   * Files that could not be read ("project id/file key"): not stored, or a picture that does not
+   * decode. They are not tried again (syncArt would ask for them again and again) until the
+   * asset's file key changes, as it does when its picture or sound is replaced.
+   */
+  private artFailed = new Set<string>();
+
   /** Read and decode the project's pixel art (and fetch its sounds) from browser storage. */
   private async loadArt(project: Project): Promise<void> {
     const isPicture = (a: AssetMeta) => a.kind === 'texture' || a.kind === 'sprite';
+    const failed = (a: AssetMeta) => this.artFailed.has(`${project.id}/${a.file ?? a.id}`);
     // (Tunes made in the app have no file: their recipe is all there is.)
-    const wanted = project.assets.filter((a) => (isPicture(a) ? !this.art.has(a.file ?? a.id) : hasStoredFile(a) && !this.soundFiles.has(a.file ?? a.id)));
+    const wanted = project.assets.filter(
+      (a) => !failed(a) && (isPicture(a) ? !this.art.has(a.file ?? a.id) : hasStoredFile(a) && !this.soundFiles.has(a.file ?? a.id)),
+    );
     if (!wanted.length || !this.db) return;
     let files: Map<string, Uint8Array>;
     try {
@@ -471,13 +600,21 @@ export class EditorStore {
     for (const a of wanted) {
       const key = a.file ?? a.id;
       const bytes = files.get(key);
-      if (!bytes) continue;
+      if (!bytes) {
+        this.artFailed.add(`${project.id}/${key}`);
+        continue;
+      }
       if (!isPicture(a)) {
         this.soundFiles.set(key, bytes);
         continue;
       }
       const img = await decodeImage(bytes, a.mime);
       if (img) this.art.set(key, img);
+      else {
+        this.artFailed.add(`${project.id}/${key}`);
+        const big = await pictureTooBig(bytes);
+        if (big && this.state.project?.id === project.id) this.log('warning', tooBigNote(a.name, big), true);
+      }
     }
     if (this.state.project?.id === project.id) this.syncArt();
   }
@@ -617,6 +754,7 @@ export class EditorStore {
   async copyAssetsFrom(projectId: string, ids: string[]): Promise<number> {
     const p = this.state.project;
     if (!p || !ids.length) return 0;
+    const asCaller = this.caller();
     const db = this.requireDb();
     const { project: other } = await db.load(projectId);
     const files = await db.getFiles(projectId);
@@ -642,6 +780,7 @@ export class EditorStore {
     }
     if (!copies.length) return 0;
     await db.putFiles(p.id, bytes);
+    if (!this.stillOpen(p, 'Nothing was copied')) return 0;
     for (const c of copies) {
       if (isMadeMusic(c)) continue;
       const data = bytes.get(c.file!)!;
@@ -651,7 +790,8 @@ export class EditorStore {
         if (img) this.art.set(c.file!, img);
       }
     }
-    this.edit(`Copy ${copies.length} from "${other.name}"`, (proj) => ({ ...proj, assets: [...proj.assets, ...copies] }));
+    if (!(await this.whenNotDrawing(p, 'Nothing was copied'))) return 0;
+    if (!asCaller(() => this.edit(`Copy ${copies.length} from "${other.name}"`, (proj) => ({ ...proj, assets: [...proj.assets, ...copies] })))) return 0;
     this.log(
       'success',
       `Copied ${copies.length} picture${copies.length === 1 ? '' : 's'} and sound${copies.length === 1 ? '' : 's'} from "${other.name}".`,
@@ -687,22 +827,43 @@ export class EditorStore {
     const levelIds = new Set([...pick.levels, ...episodes.flatMap((e) => e.levels)]);
     const levels = src.levels.filter((l) => levelIds.has(l.id));
     const uses = (text: string, id: string) => text.includes(`"${id}"`);
-    const used = JSON.stringify([levels, episodes]);
+    // The dialogues the maps use (people to talk to, events), the dialogues those lead to, and their speakers.
+    const dialogues: typeof src.story.dialogues = [];
+    let talk = JSON.stringify([levels, episodes]);
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const d of src.story.dialogues)
+        if (!dialogues.includes(d) && uses(talk, d.id)) {
+          dialogues.push(d);
+          talk += JSON.stringify(d);
+          grew = true;
+        }
+    }
+    const speakers = src.story.speakers.filter((sp) => uses(JSON.stringify(dialogues), sp.id));
+    const used = JSON.stringify([levels, episodes, dialogues, speakers]);
     const sequences = src.story.sequences.filter((q) => pick.sequences.includes(q.id) || uses(used, q.id));
     const documents = src.story.documents.filter((d) => pick.documents.includes(d.id) || uses(used, d.id));
-    const all = JSON.stringify([levels, episodes, sequences, documents]);
+    const all = JSON.stringify([levels, episodes, sequences, documents, dialogues, speakers]);
     const assets = src.assets.filter((a) => uses(all, a.id));
     if (!levels.length && !episodes.length && !sequences.length && !documents.length) return 0;
-    // New ids for anything that would clash.
+    const tooBig = projectTooBig(p, { levels: [...p.levels, ...levels] });
+    if (tooBig) return this.refuseTooBig(tooBig) || 0;
+    const asCaller = this.caller();
+    // New ids for anything that would clash: maps, their floors and objects, and the story's parts.
+    const inside = (ls: Level[]) => ls.flatMap((l) => l.floors.flatMap((f) => [f, ...f.things]));
     const taken = new Set<string>([
       ...p.levels.map((l) => l.id),
+      ...inside(p.levels).map((x) => x.id),
       ...p.episodes.map((e) => e.id),
       ...p.story.sequences.map((q) => q.id),
       ...p.story.documents.map((d) => d.id),
+      ...p.story.dialogues.map((d) => d.id),
+      ...p.story.speakers.map((sp) => sp.id),
       ...p.assets.map((a) => a.id),
     ]);
     const remap = new Map<string, string>();
-    for (const x of [...levels, ...episodes, ...sequences, ...documents, ...assets]) if (taken.has(x.id)) remap.set(x.id, makeId(x.id.split('_')[0] || 'id'));
+    for (const x of [...levels, ...inside(levels), ...episodes, ...sequences, ...documents, ...dialogues, ...speakers, ...assets])
+      if (taken.has(x.id)) remap.set(x.id, makeId(x.id.split('_')[0] || 'id'));
     const fix = <T>(v: T): T => {
       if (!remap.size) return structuredClone(v);
       const text = JSON.stringify(v).replace(/"([A-Za-z0-9_-]+)"/g, (m, id: string) => (remap.has(id) ? `"${remap.get(id)}"` : m));
@@ -720,6 +881,8 @@ export class EditorStore {
     const newEpisodes = episodes.map((e) => ({ ...fix(e), name: unique(e.name, epNames) }));
     const newSeqs = sequences.map(fix);
     const newDocs = documents.map(fix);
+    const newTalks = dialogues.map(fix);
+    const newSpeakers = speakers.map(fix);
     // Files for the pictures and sounds.
     const db = this.requireDb();
     const bytes = new Map<string, Uint8Array>();
@@ -733,6 +896,7 @@ export class EditorStore {
       return [{ ...a, id, file }];
     });
     if (bytes.size) await db.putFiles(p.id, bytes);
+    if (!this.stillOpen(p, 'Nothing was brought in')) return 0;
     for (const a of newAssets) {
       if (!a.file) continue; // a tune made in the app
       const data = bytes.get(a.file)!;
@@ -742,19 +906,34 @@ export class EditorStore {
         if (img) this.art.set(a.file, img);
       }
     }
+    if (!(await this.whenNotDrawing(p, 'Nothing was brought in'))) return 0;
     const count = newLevels.length + newEpisodes.length + newSeqs.length + newDocs.length;
-    this.edit(`Bring in ${count} part${count === 1 ? '' : 's'} from "${src.name}"`, (proj) => {
-      const merged = {
-        ...proj,
-        levels: [...proj.levels, ...newLevels],
-        episodes: [...proj.episodes, ...newEpisodes],
-        story: { ...proj.story, sequences: [...proj.story.sequences, ...newSeqs], documents: [...proj.story.documents, ...newDocs] },
-        assets: [...proj.assets, ...newAssets],
-      };
-      // Run it through the same checks as any loaded project, so nothing broken gets in.
-      return normalizeProject(JSON.parse(serializeProject(merged))).project;
-    });
+    let repairs: string[] = [];
+    const added = asCaller(() =>
+      this.edit(`Bring in ${count} part${count === 1 ? '' : 's'} from "${src.name}"`, (proj) => {
+        const merged = {
+          ...proj,
+          levels: [...proj.levels, ...newLevels],
+          episodes: [...proj.episodes, ...newEpisodes],
+          story: {
+            ...proj.story,
+            sequences: [...proj.story.sequences, ...newSeqs],
+            documents: [...proj.story.documents, ...newDocs],
+            speakers: [...proj.story.speakers, ...newSpeakers],
+            dialogues: [...proj.story.dialogues, ...newTalks],
+          },
+          assets: [...proj.assets, ...newAssets],
+        };
+        // Run it through the same checks as any loaded project, so nothing broken gets in.
+        const checked = normalizeProject(JSON.parse(serializeProject(merged)));
+        repairs = checked.repairs;
+        return checked.project;
+      }),
+    );
+    if (!added) return 0;
     this.log('success', `Brought in ${count} part${count === 1 ? '' : 's'} from "${src.name}".`, true);
+    if (repairs.length)
+      this.openDialog({ kind: 'notice', title: 'Brought in with repairs', message: `Some parts from "${src.name}" needed fixing:`, items: repairs });
     return count;
   }
 
@@ -774,6 +953,7 @@ export class EditorStore {
   async importSound(file: Blob, fileName: string, name?: string): Promise<string | null> {
     const p = this.state.project;
     if (!p) return null;
+    const asCaller = this.caller();
     const refuse = (message: string) => {
       this.openDialog({ kind: 'notice', title: 'This sound cannot be used', message });
       this.log('error', message);
@@ -789,10 +969,14 @@ export class EditorStore {
     if (duration === null) return refuse(`"${fileName}" could not be read as sound. It may be damaged, or in a format this browser cannot play.`);
     if (duration > MAX_AUDIO_SECONDS)
       return refuse(`"${fileName}" is ${Math.round(duration / 60)} minutes long. Sounds can be up to ${MAX_AUDIO_SECONDS / 60} minutes.`);
+    if (!this.stillOpen(p, `"${fileName}" was not added`)) return null;
     const db = this.requireDb();
     const id = makeId('snd');
     const key = `${id}.${Date.now().toString(36)}`;
     await db.putFiles(p.id, new Map([[key, bytes]]));
+    // The file went with the project open when the sound was chosen: it must not land in another one.
+    // (And a sound finished while the owner holds the mouse is added when they let go.)
+    if (!(await this.whenNotDrawing(p, `"${fileName}" was not added`))) return null;
     this.soundFiles.set(key, bytes);
     const meta: AssetMeta = {
       id,
@@ -803,7 +987,10 @@ export class EditorStore {
       duration: Math.round(duration * 100) / 100,
       file: key,
     };
-    this.edit(`Add sound "${meta.name}"`, (proj) => ({ ...proj, assets: [...proj.assets, meta] }));
+    if (!asCaller(() => this.edit(`Add sound "${meta.name}"`, (proj) => ({ ...proj, assets: [...proj.assets, meta] })))) {
+      this.log('error', `"${meta.name}" could not be added.`, true);
+      return null;
+    }
     this.log('success', `Added sound "${meta.name}".`, true);
     return id;
   }
@@ -1026,11 +1213,13 @@ export class EditorStore {
   }): Promise<string | null> {
     const p = this.state.project;
     if (!p) return null;
+    const asCaller = this.caller();
     const db = this.requireDb();
     const id = o.id ?? makeId(o.kind === 'texture' ? 'tex' : 'spr');
     const bytes = await encodePng(o.canvas);
     const file = `${id}.${Date.now().toString(36)}`;
     await db.putFiles(p.id, new Map([[file, bytes]]));
+    if (!(await this.whenNotDrawing(p, `"${o.name}" was not added`))) return null;
     this.art.set(file, cloneCanvas(o.canvas));
     const meta: AssetMeta = {
       id,
@@ -1043,7 +1232,7 @@ export class EditorStore {
       file,
       pixelArt: true,
     };
-    const old = p.assets.find((a) => a.id === id);
+    const old = this.state.project!.assets.find((a) => a.id === id);
     if (o.kind === 'texture') meta.category = o.category ?? 'wall';
     if (o.kind === 'texture' && old?.scale) meta.scale = old.scale;
     if (o.extra) {
@@ -1053,10 +1242,16 @@ export class EditorStore {
       }
     }
     const exists = !!old;
-    this.edit(exists ? `Edit "${meta.name}"` : `Add "${meta.name}"`, (proj) => ({
-      ...proj,
-      assets: exists ? proj.assets.map((a) => (a.id === id ? meta : a)) : [...proj.assets, meta],
-    }));
+    const added = asCaller(() =>
+      this.edit(exists ? `Edit "${meta.name}"` : `Add "${meta.name}"`, (proj) => ({
+        ...proj,
+        assets: exists ? proj.assets.map((a) => (a.id === id ? meta : a)) : [...proj.assets, meta],
+      })),
+    );
+    if (!added) {
+      this.log('error', `"${meta.name}" could not be added.`, true);
+      return null;
+    }
     this.log('success', `${exists ? 'Saved' : 'Added'} ${o.kind} "${meta.name}".`, true);
     return id;
   }
@@ -1110,7 +1305,7 @@ export class EditorStore {
 
   /** Open a saved project, offering to recover unsaved changes if any were left behind. */
   async openProject(id: string): Promise<void> {
-    const db = this.requireDb();
+    const db = await this.storage();
     let loaded;
     try {
       loaded = await db.load(id);
@@ -1126,6 +1321,32 @@ export class EditorStore {
     }
     this.loadIntoEditor(loaded.project);
     this.log('info', `Opened "${loaded.project.name}".`);
+    // Unsaved changes left behind (the page was closed or crashed) are offered back, whatever
+    // part of the project they are in: maps, name, settings, story, art or episodes. Each tab that
+    // left some has a copy of its own, and each is offered; a tab still open with the project keeps its copy.
+    const autos = await db.getAutosaves(id).catch((): Autosave[] => []);
+    const saved = projectFingerprint(loaded.project);
+    const same = autos.filter((a) => projectFingerprint(a.project) === saved);
+    for (const a of same) await db.clearAutosave(id, { key: a.key }).catch(() => {});
+    let left = autos.filter((a) => !same.includes(a));
+    if (left.some((a) => a.tab && a.tab !== this.tabId)) {
+      const alive = await this.tabsWith(id);
+      left = left.filter((a) => !a.tab || !alive.has(a.tab));
+    }
+    const recover = left.reduceRight<DialogState | null>(
+      (next, a) => ({
+        kind: 'recover',
+        projectName: loaded.project.name,
+        savedAt: a.savedAt,
+        recovered: a.project,
+        key: a.key,
+        tab: a.tab,
+        base: a.base,
+        ...(next ? { next } : {}),
+      }),
+      null,
+    );
+    if (this.state.project?.id !== id) return; // another project was opened meanwhile
     if (loaded.repairs.length) {
       this.log('warning', `"${loaded.project.name}" needed repairs when it was opened.`);
       this.openDialog({
@@ -1133,21 +1354,19 @@ export class EditorStore {
         title: 'Project repaired',
         message: 'Some parts of this project were damaged. They were fixed like this:',
         items: loaded.repairs,
+        // Then the recovery copy, if there is one.
+        ...(recover ? { next: recover } : {}),
       });
       return;
     }
-    const auto = await db.getAutosave(id);
-    if (auto && levelsFingerprint(auto.project.levels) !== levelsFingerprint(loaded.project.levels)) {
-      this.openDialog({ kind: 'recover', projectName: loaded.project.name, savedAt: auto.savedAt, recovered: auto.project });
-    } else if (auto) {
-      await db.clearAutosave(id);
-    }
+    if (recover) this.openDialog(recover);
   }
 
   /** Accept the recovery copy: it becomes the open project, with unsaved changes. */
   acceptRecovery(recovered: Project): void {
     const current = this.state.project;
     if (!current) return;
+    const d = this.state.dialog?.kind === 'recover' ? this.state.dialog : null;
     const level = recovered.levels.find((l) => l.id === this.state.levelId) ?? recovered.levels[0];
     const floorId = getFloor(level, this.state.floorId ?? '') ? this.state.floorId : defaultFloorId(level);
     this.set({
@@ -1159,19 +1378,67 @@ export class EditorStore {
       floorId,
       selection: { cells: [], things: [] },
     });
+    // A save of them must still find out whether the project was saved elsewhere since they began
+    // (the copy may be older than the saved project): then the owner is asked, nothing is replaced.
+    this.storedAt = d?.base ?? recovered.updatedAt;
     this.log('success', 'Recovered your unsaved changes. Save to keep them.', true);
+    // This tab's own recovery copy holds them now; then the copy they came from can go.
+    const from = d && d.tab !== this.tabId ? d.key : undefined;
+    if (from)
+      void this.flushAutosave(true)
+        .then((ok) => (ok ? this.db?.clearAutosave(current.id, { key: from }) : undefined))
+        .catch(() => {});
+    if (d?.next) this.openDialog(d.next);
   }
 
   async discardRecovery(): Promise<void> {
-    if (this.state.project) await this.db?.clearAutosave(this.state.project.id);
+    const d = this.state.dialog?.kind === 'recover' ? this.state.dialog : null;
+    const p = this.state.project;
+    if (p) await this.db?.clearAutosave(p.id, d?.key ? { key: d.key } : { tab: this.tabId }).catch(() => {});
     this.closeDialog();
     this.log('info', 'Discarded the recovery copy.');
+    if (d?.next) this.openDialog(d.next);
+  }
+
+  /** Keep the recovery copy offered as a project of its own; the open project is not touched. */
+  async keepRecoveryAsCopy(): Promise<string | null> {
+    const d = this.state.dialog?.kind === 'recover' ? this.state.dialog : null;
+    const p = this.state.project;
+    if (!d || !p) return null;
+    this.closeDialog();
+    const now = Date.now();
+    const r = d.recovered;
+    const name = `${r.name} (recovered)`;
+    const copy: Project = {
+      ...r,
+      id: makeId('prj'),
+      name,
+      createdAt: now,
+      updatedAt: now,
+      settings: { ...r.settings, title: r.settings.title === r.name ? name : r.settings.title },
+    };
+    try {
+      const db = this.requireDb();
+      await db.putFiles(copy.id, await db.getFiles(p.id));
+      await db.save(copy, this.thumbnailer?.(copy), this.tabId);
+      if (d.key) await db.clearAutosave(p.id, { key: d.key });
+      await this.refreshProjects();
+      this.log('success', `Kept those unsaved changes as a new project, "${name}".`, true);
+    } catch (e) {
+      this.log('error', `Could not keep them as a new project: ${(e as Error).message}. They are offered again next time.`, true);
+      return null;
+    } finally {
+      if (d.next) this.openDialog(d.next);
+    }
+    return copy.id;
   }
 
   async openBackup(id: string): Promise<void> {
     try {
-      const { project, savedAt } = await this.requireDb().loadBackup(id);
-      this.loadIntoEditor(project);
+      const db = this.requireDb();
+      const { project, savedAt } = await db.loadBackup(id);
+      const stored = await db.summary(id);
+      this.loadIntoEditor(project, stored?.updatedAt ?? null);
       this.set({ savedProject: null }); // marks it unsaved so the user decides to keep it
       this.log('warning', `Opened the backup from ${new Date(savedAt).toLocaleString()}. Save to make it the current copy.`, true);
     } catch (e) {
@@ -1183,21 +1450,73 @@ export class EditorStore {
     this.guardUnsaved(() => {
       this.cancelAutosave();
       localStorage.removeItem(LS_LAST);
+      this.storedAt = null;
+      this.tell({ kind: 'open', id: null });
+      // A tune or sound being listened to stops with the project.
+      this.previewSound(null);
       this.set({ screen: 'home', project: null, savedProject: null, levelId: null, floorId: null, past: [], future: [] });
       void this.refreshProjects();
     }, 'close it');
   }
 
-  async save(): Promise<boolean> {
+  /**
+   * Save the open project. Changes made while it is being written are kept (unsaved). If it
+   * was saved in another tab or window since this tab opened or saved it, nothing is replaced:
+   * the owner is asked which version to keep (`force` keeps this one).
+   */
+  save(opts: { force?: boolean } = {}): Promise<boolean> {
+    if (!this.state.project) return Promise.resolve(false);
+    if (this.saveQueued) return this.saveQueued;
+    if (this.saveRunning) {
+      // Saving again while a save is being written (Ctrl+S twice): one more save after it, of what is open then.
+      this.saveQueued = this.saveRunning.then((ok) => {
+        this.saveQueued = null;
+        return ok && this.dirty ? this.save(opts) : ok;
+      });
+      return this.saveQueued;
+    }
+    const run = this.saveNow(opts).finally(() => {
+      if (this.saveRunning === run) this.saveRunning = null;
+    });
+    this.saveRunning = run;
+    return run;
+  }
+
+  private saveRunning: Promise<boolean> | null = null;
+  private saveQueued: Promise<boolean> | null = null;
+
+  private async saveNow(opts: { force?: boolean }): Promise<boolean> {
     const { project } = this.state;
-    if (!project || this.state.saving) return false;
+    if (!project) return false;
     this.set({ saving: true });
-    const saved: Project = { ...project, updatedAt: Date.now() };
     try {
-      await this.requireDb().save(saved, this.thumbnailer?.(saved));
-      this.cancelAutosave();
-      // Swap in the saved object everywhere so undo history stays consistent.
-      this.set({ project: saved, savedProject: saved, saving: false, autosavedAt: null });
+      const db = await this.storage();
+      const stored = await db.summary(project.id);
+      if (!opts.force && stored && this.storedAt !== null && stored.updatedAt !== this.storedAt && this.state.project?.id === project.id) {
+        this.set({ saving: false });
+        this.askAboutOtherSave(project);
+        return false;
+      }
+      // Always later than what storage has, so another tab can tell this save from its own.
+      const saved: Project = { ...project, updatedAt: Math.max(Date.now(), (stored?.updatedAt ?? 0) + 1) };
+      await db.save(saved, this.thumbnailer?.(saved), this.tabId);
+      this.tell({ kind: 'saved', id: saved.id });
+      const swap = () => this.remapHistory((e) => (e.project === project ? { ...e, project: saved } : e));
+      if (this.state.project?.id !== project.id) {
+        this.set({ saving: false }); // another project was opened meanwhile
+      } else if (this.state.project === project) {
+        this.cancelAutosave();
+        this.storedAt = saved.updatedAt;
+        for (const h of this.batch?.open ?? []) if (h.base === project) h.base = saved;
+        // Swap in the saved object everywhere so undo history stays consistent.
+        this.set({ project: saved, savedProject: saved, ...swap(), saving: false, autosavedAt: null });
+      } else {
+        // Changes made while it was being written stay open, unsaved, with a new recovery copy (saving cleared the old one).
+        this.storedAt = saved.updatedAt;
+        for (const h of this.batch?.open ?? []) if (h.base === project) h.base = saved;
+        this.set({ savedProject: saved, ...swap(), saving: false });
+        if (this.dirty && this.state.settings.autosave) this.scheduleAutosave();
+      }
       this.log('success', `Saved "${saved.name}".`, true);
       void this.refreshProjects();
       this.askToKeepStorage();
@@ -1207,6 +1526,135 @@ export class EditorStore {
       this.log('error', `Could not save: ${(e as Error).message}. Your changes are still open; try again or export a backup.`, true);
       return false;
     }
+  }
+
+  /** The project was saved somewhere else (another tab or window) since this tab opened it: ask which version to keep. */
+  private askAboutOtherSave(project: Project): void {
+    this.log('warning', `"${project.name}" was not saved: it was saved in another tab or window after you opened it here.`, true);
+    this.openDialog({
+      kind: 'confirm',
+      title: 'Saved somewhere else meanwhile',
+      message: `"${project.name}" was saved in another tab or window after you opened it here. Saving here now would replace the version saved there. "Save mine as a copy" keeps both.`,
+      confirmLabel: 'Save mine as a copy',
+      onConfirm: () => {
+        this.closeDialog();
+        void this.saveAsCopy();
+      },
+      altLabel: 'Open the other copy (drop mine)',
+      altDanger: true,
+      onAlt: () => {
+        this.closeDialog();
+        void this.reloadTheirs(project.id);
+      },
+      moreLabel: 'Keep mine (replace the other)',
+      onMore: () => {
+        this.closeDialog();
+        void this.save({ force: true });
+      },
+    });
+  }
+
+  /** Save the open project as a new project (with its pictures and sounds) and go on with the copy. Returns its id. */
+  async saveAsCopy(): Promise<string | null> {
+    const p = this.state.project;
+    if (!p) return null;
+    const now = Date.now();
+    const name = `${p.name} (copy)`;
+    const copy: Project = {
+      ...p,
+      id: makeId('prj'),
+      name,
+      createdAt: now,
+      updatedAt: now,
+      settings: { ...p.settings, title: p.settings.title === p.name ? name : p.settings.title },
+    };
+    try {
+      const db = this.requireDb();
+      await db.putFiles(copy.id, await db.getFiles(p.id));
+      await db.save(copy, this.thumbnailer?.(copy));
+    } catch (e) {
+      this.log('error', `Could not save a copy: ${(e as Error).message}`, true);
+      return null;
+    }
+    if (this.state.project === p) this.set({ savedProject: p }); // the changes are safe in the copy
+    this.loadIntoEditor(copy);
+    await this.refreshProjects();
+    this.log('success', `Saved your version as "${name}". The other version is still "${p.name}".`, true);
+    return copy.id;
+  }
+
+  /** Drop the open project's unsaved changes and open what storage has now. */
+  private async reloadTheirs(id: string): Promise<void> {
+    if (this.state.project?.id === id) this.set({ savedProject: this.state.project });
+    await this.db?.clearAutosave(id, { tab: this.tabId }).catch(() => {});
+    await this.openProject(id);
+  }
+
+  /**
+   * Before an async method's last change: wait while the owner holds the mouse (a stroke takes no
+   * other change until it ends), then check `p` is still the open project.
+   */
+  private async whenNotDrawing(p: Project, what: string): Promise<boolean> {
+    while (this.strokeBase) await new Promise((r) => setTimeout(r, 30));
+    return this.stillOpen(p, what);
+  }
+
+  /** After an await: is `p` still the open project? If not, say what did not happen. */
+  private stillOpen(p: Project, what: string): boolean {
+    if (this.state.project?.id === p.id) return true;
+    this.log('warning', `${what}: another project was opened meanwhile.`, true);
+    return false;
+  }
+
+  // ------------------------------------------------------------ other tabs
+
+  private listenToOtherTabs(): void {
+    if (this.channel || typeof window === 'undefined' || typeof BroadcastChannel !== 'function') return;
+    this.channel = new BroadcastChannel('simple-fps-maker');
+    this.channel.onmessage = (e: MessageEvent) => this.heardFromTab(e.data as TabNote);
+    window.addEventListener('pagehide', () => this.tell({ kind: 'open', id: null }));
+    this.tell({ kind: 'hello', id: null });
+  }
+
+  private tell(note: Omit<TabNote, 'tab'>): void {
+    try {
+      this.channel?.postMessage({ ...note, tab: this.tabId });
+    } catch {
+      /* the channel is closed */
+    }
+  }
+
+  private heardFromTab(n: TabNote): void {
+    if (!n || typeof n.tab !== 'string' || n.tab === this.tabId) return;
+    const mine = this.state.project?.id ?? null;
+    if (n.kind === 'hello') {
+      this.tell({ kind: 'here', id: mine });
+      return;
+    }
+    if (n.kind === 'saved') {
+      if (mine && n.id === mine)
+        this.announce('warning', 'This project was just saved in another tab. If you save here too, you are asked which version to keep.');
+      return;
+    }
+    const had = this.otherTabs.get(n.tab);
+    this.otherTabs.set(n.tab, n.id);
+    if (n.kind === 'open' && mine && n.id === mine) this.tell({ kind: 'here', id: mine });
+    if (mine && n.id === mine && had !== mine)
+      this.announce('warning', "This project is open in another tab too. Work on it in one tab only: a save in one tab can replace the other tab's work.");
+  }
+
+  /** Is this project open in another tab? */
+  private async openElsewhere(id: string): Promise<boolean> {
+    return (await this.tabsWith(id)).size > 0;
+  }
+
+  /** The other tabs that have this project open now. (Asks them, as a tab that closed may not have said so.) */
+  private async tabsWith(id: string): Promise<Set<string>> {
+    if (!this.channel) return new Set();
+    this.otherTabs.clear();
+    this.tell({ kind: 'hello', id: null });
+    await new Promise((r) => setTimeout(r, 250));
+    return new Set([...this.otherTabs].filter(([, open]) => open === id).map(([tab]) => tab));
   }
 
   /**
@@ -1237,14 +1685,25 @@ export class EditorStore {
       await this.save();
       return;
     }
-    await this.requireDb().rename(id, clean);
+    try {
+      await this.requireDb().rename(id, clean);
+    } catch (e) {
+      this.openDialog({ kind: 'notice', title: 'This project cannot be renamed', message: (e as Error).message });
+      return;
+    }
     await this.refreshProjects();
     this.log('success', `Renamed project to "${clean}".`);
   }
 
   async duplicateStoredProject(id: string): Promise<void> {
     const src = this.state.projects.find((p) => p.id === id);
-    const copy = await this.requireDb().duplicate(id, `${src?.name ?? 'Project'} (copy)`);
+    let copy;
+    try {
+      copy = await this.requireDb().duplicate(id, `${src?.name ?? 'Project'} (copy)`);
+    } catch (e) {
+      this.openDialog({ kind: 'notice', title: 'This project cannot be copied', message: (e as Error).message });
+      return;
+    }
     await this.refreshProjects();
     this.log('success', `Duplicated as "${copy.name}".`, true);
   }
@@ -1253,6 +1712,11 @@ export class EditorStore {
     const src = this.state.projects.find((p) => p.id === id);
     const run = async () => {
       this.closeDialog();
+      // Its pictures and sounds would go too, from under the tab that has it open.
+      if (await this.openElsewhere(id)) {
+        this.openDialog({ kind: 'notice', title: 'This project is open in another tab', message: 'Close it in the other tab first, then delete it here.' });
+        return;
+      }
       await this.requireDb().delete(id);
       if (localStorage.getItem(LS_LAST) === id) localStorage.removeItem(LS_LAST);
       await this.refreshProjects();
@@ -1276,7 +1740,7 @@ export class EditorStore {
   async packageBytes(): Promise<{ name: string; bytes: Uint8Array }> {
     const project = this.state.project;
     if (!project) throw new Error('No project is open.');
-    const files = await this.requireDb().getFiles(project.id);
+    const files = await (await this.storage()).getFiles(project.id);
     return { name: packageFileName(project.name), bytes: await buildPackage(project, files) };
   }
 
@@ -1299,8 +1763,8 @@ export class EditorStore {
    * Import a package file. Never overwrites an existing project without asking. With `open`
    * (an import from the home screen), the imported project opens straight away.
    */
-  async importPackage(file: Blob, fileName = 'file', opts: { open?: boolean } = {}): Promise<void> {
-    const db = this.requireDb();
+  async importPackage(file: Blob, fileName = 'file', opts: { open?: boolean; asCopy?: boolean } = {}): Promise<{ id: string; repairs: string[] } | null> {
+    const db = await this.storage();
     let pkg;
     try {
       pkg = await readAnyProject(new Uint8Array(await file.arrayBuffer()));
@@ -1308,7 +1772,13 @@ export class EditorStore {
       const msg = e instanceof ProjectError ? e.message : `Could not read "${fileName}".`;
       this.log('error', `Import failed: ${msg}`, true);
       this.openDialog({ kind: 'notice', title: 'Import failed', message: msg });
-      return;
+      return null;
+    }
+    // A picture too big for the app stays in the file but is not shown: said with the repairs.
+    for (const a of pkg.project.assets) {
+      const data = a.kind === 'texture' || a.kind === 'sprite' || a.kind === 'sky' ? pkg.files.get(a.file ?? a.id) : undefined;
+      const big = data ? await pictureTooBig(data) : null;
+      if (big) pkg.repairs.push(tooBigNote(a.name, big));
     }
     const finish = async (project: Project) => {
       this.closeDialog();
@@ -1324,28 +1794,31 @@ export class EditorStore {
           message: `"${project.name}" was imported. Some parts needed fixing:`,
           items: pkg.repairs,
         });
+      return { id: project.id, repairs: pkg.repairs };
+    };
+    const asCopy = (): Project => {
+      const now = Date.now();
+      return { ...pkg.project, id: makeId('prj'), name: `${pkg.project.name} (imported)`, createdAt: now, updatedAt: now };
     };
     const existing = await db.summary(pkg.project.id);
-    if (!existing) {
-      await finish(pkg.project);
-      return;
-    }
+    if (!existing) return finish(pkg.project);
+    // Scripts never wait for a question: the import is added as a copy.
+    if (opts.asCopy) return finish(asCopy());
     this.openDialog({
       kind: 'import-conflict',
       existingName: existing.name,
-      onCopy: () => {
-        const now = Date.now();
-        void finish({ ...pkg.project, id: makeId('prj'), name: `${pkg.project.name} (imported)`, createdAt: now, updatedAt: now });
-      },
+      onCopy: () => void finish(asCopy()),
       onReplace: () => {
         if (this.state.project?.id === pkg.project.id) {
           this.log('warning', 'Close the project before replacing it with an import.', true);
           this.closeDialog();
           return;
         }
-        void finish(pkg.project);
+        // Later than the copy it replaces: a tab with that project open is asked before saving over the import.
+        void finish({ ...pkg.project, updatedAt: Math.max(Date.now(), existing.updatedAt + 1) });
       },
     });
+    return null;
   }
 
   // ------------------------------------------------------------ autosave
@@ -1361,7 +1834,7 @@ export class EditorStore {
       const { project } = this.state;
       const sameProject = !!project && prev.project?.id === project.id;
       const wasDirty = !!prev.project && prev.project !== prev.savedProject;
-      if (project && sameProject && wasDirty) void this.db.clearAutosave(project.id).catch(() => {});
+      if (project && sameProject && wasDirty) void this.db.clearAutosave(project.id, { tab: this.tabId }).catch(() => {});
     }
   }
 
@@ -1378,20 +1851,52 @@ export class EditorStore {
     this.autosaveTimer = null;
   }
 
-  /** Write the recovery copy now (also called when the page is being closed). */
-  async flushAutosave(): Promise<void> {
+  /**
+   * Write the recovery copy now (also called when the page is being closed). `force`: even with
+   * autosave turned off (a script is about to open another project over unsaved changes).
+   */
+  async flushAutosave(force = false): Promise<boolean> {
     this.cancelAutosave();
     const { project } = this.state;
-    if (!this.db || !project || !this.dirty || !this.state.settings.autosave) return;
+    if (!this.db || !project || !this.dirty || (!this.state.settings.autosave && !force)) return false;
     try {
-      const at = await this.db.saveAutosave(project);
-      this.set({ autosavedAt: at });
+      // This tab's own copy, marked with the saved version its changes began from.
+      const at = await this.db.saveAutosave(project, { tab: this.tabId, base: this.storedAt });
+      if (this.state.project === project) this.set({ autosavedAt: at });
+      return true;
     } catch (e) {
       this.log('warning', `Could not write the recovery copy: ${(e as Error).message}`);
+      return false;
     }
   }
 
   // ------------------------------------------------------------ editing and history
+
+  /**
+   * New objects in place of undo steps (a save or a signing key changes the projects in them). The
+   * batch waiting keeps knowing which steps are the owner's own (see finishBatch), so its failure
+   * still takes only its own changes out of them.
+   */
+  private remapHistory(fn: (e: HistoryEntry) => HistoryEntry): Pick<EditorState, 'past' | 'future'> {
+    const moved = new Map<HistoryEntry, HistoryEntry>();
+    const map = (list: HistoryEntry[]) =>
+      list.map((e) => {
+        const n = fn(e);
+        if (n !== e) moved.set(e, n);
+        return n;
+      });
+    const out = { past: map(this.state.past), future: map(this.state.future) };
+    const b = this.batch;
+    if (b && moved.size) b.hand = b.hand.map((e) => moved.get(e) ?? e);
+    return out;
+  }
+
+  /** A change would make the project too big: a script gets an error, the owner a note. */
+  private refuseTooBig(why: string): false {
+    if (this.scriptCalls > 0) throw new Error(why);
+    this.log('warning', why, true);
+    return false;
+  }
 
   /** Apply one undoable change to the project. */
   edit(label: string, fn: (p: Project) => Project, levelId = this.state.levelId ?? ''): boolean {
@@ -1399,12 +1904,29 @@ export class EditorStore {
     if (!project || this.strokeBase) return false;
     const next = fn(project);
     if (next === project) return false;
+    // No change may take the project past what it can hold (every way to add maps or cells comes here).
+    const tooBig = projectTooBig(project, next);
+    if (tooBig) return this.refuseTooBig(tooBig);
+    if (this.apart && this.apart.base.id === project.id) {
+      // A batch run apart (see runApart): one undo step when it ends.
+      this.set({ project: next });
+      return true;
+    }
     const b = this.batch;
     if (b) {
-      // Inside a batch every change joins one undo step, made when the batch ends. A project
-      // opened during the batch starts it again: undo can only go back within one project.
-      if (b.stack[0]?.id !== project.id) b.stack = b.stack.map(() => project);
-      if (!b.started || b.stack[0] === project) Object.assign(b, { started: true, levelId, floorId: this.state.floorId });
+      // A project opened during the batch starts it again: undo can only go back within one project.
+      if (b.outer.base?.id !== project.id) this.restartBatch(b, project);
+      if (b.async && this.scriptCalls === 0) {
+        // The owner's own change while an AI batch is still running: an undo step of its own,
+        // kept apart from the batch's (it stays if the batch fails; see finishBatch).
+        const entry = { project, levelId, floorId: this.state.floorId, label };
+        b.hand.push(entry);
+        this.set({ project: next, past: [...this.state.past, entry].slice(-HISTORY_LIMIT), future: [] });
+        return true;
+      }
+      // Inside a batch every change joins one undo step, made when the batch ends.
+      if (!b.started || b.outer.base === project) Object.assign(b, { started: true, levelId, floorId: this.state.floorId });
+      if (b.async) this.notePart(b, project, next);
       this.set({ project: next });
       return true;
     }
@@ -1416,43 +1938,313 @@ export class EditorStore {
   /**
    * Start a batch: every change until endBatch() becomes ONE undo step called `label`
    * (an AI request, a scripted build). A batch started inside a batch joins the outer one.
+   * Returns the batch, to end exactly this one (an async batch may end after others began).
    */
-  beginBatch(label: string): void {
+  beginBatch(label: string): BatchHandle {
     const project = this.state.project;
-    if (this.batch) {
-      this.batch.stack.push(project);
-      return;
+    const b = this.batch;
+    if (b) {
+      const h: BatchHandle = { label, root: b, parent: this.currentHandle(b), base: project, async: false, partsAt: b.parts.length, handAt: b.hand.length };
+      const last = b.parts.at(-1);
+      if (last) last.sealed = true;
+      b.open.push(h);
+      return h;
     }
-    this.batch = { label, stack: [project], levelId: this.state.levelId ?? '', floorId: this.state.floorId, started: false };
+    const root = {
+      label,
+      levelId: this.state.levelId ?? '',
+      floorId: this.state.floorId,
+      started: false,
+      open: [],
+      parts: [],
+      hand: [],
+      async: false,
+      outerOk: false,
+      finished: false,
+      closed: false,
+      ok: null,
+      recorded: false,
+      error: null,
+    } as unknown as BatchRoot;
+    const h: BatchHandle = { label, root, parent: null, base: project, async: false, partsAt: 0, handAt: 0 };
+    root.outer = h;
+    root.open.push(h);
+    this.batch = root;
+    return h;
   }
 
   /**
-   * End the innermost batch. `keep` false puts the project back as it was when that batch
-   * began (no undo step). When the outermost batch ends having changed the project, its
-   * one undo step is added and the project from before it is returned; otherwise null.
+   * End a batch (the innermost one when none is given). `keep` false takes back what that
+   * batch changed (no undo step). When the outermost batch, and every batch inside it, has
+   * ended having changed the project, its one undo step is added and the project from before
+   * its changes is returned; otherwise null.
    */
-  endBatch(keep: boolean): Project | null {
-    const b = this.batch;
-    if (!b) return null;
-    const base = b.stack.pop() ?? null;
-    const now = this.state.project;
-    if (!keep && base && now && base.id === now.id && base !== now) {
-      this.set({
-        project: base,
-        ...this.levelAfterHistory(base, { project: base, levelId: b.levelId, floorId: b.floorId, label: b.label }, this.state.levelId),
-      });
+  endBatch(keep: boolean, handle?: BatchHandle): Project | null {
+    const h = handle ?? this.batch?.open.at(-1);
+    if (!h) return null;
+    const b = h.root;
+    const i = b.open.indexOf(h);
+    if (i < 0) return null;
+    b.open.splice(i, 1);
+    const last = b.parts.at(-1);
+    if (last) last.sealed = true;
+    if (b.finished) return null; // ended early by the owner, or its outer batch failed
+    if (h === b.outer) {
+      if (!keep || !b.open.length) return this.finishBatch(b, keep);
+      // Batches begun inside it still run: it finishes with the last of them.
+      b.outerOk = true;
+      b.async = true;
+      return null;
     }
-    if (b.stack.length) return null;
-    this.batch = null;
-    const after = this.state.project;
-    if (!base || !after || base.id !== after.id || base === after) return null;
-    const past = [...this.state.past, { project: base, levelId: b.levelId, floorId: b.floorId, label: b.label }].slice(-HISTORY_LIMIT);
-    this.set({ past, future: [] });
-    return base;
+    if (!keep) this.takeBackInner(b, h);
+    return b.open.length ? null : this.finishBatch(b, b.outerOk);
   }
 
   get inBatch(): boolean {
     return !!this.batch;
+  }
+
+  /** The label of an async batch still running (an AI request waiting for something), or null. */
+  get asyncBatch(): string | null {
+    return this.batch?.async ? this.batch.label : null;
+  }
+
+  /** A batch's function is running right now (not waiting): sfm.batch calls made now are inside it. */
+  get inBatchCode(): boolean {
+    return this.batchRunning.length > 0;
+  }
+
+  /** A batch running apart (see runApart). */
+  private apart: { base: Project; levelId: string; floorId: string | null } | null = null;
+
+  /**
+   * Run a batch that does not wait while another batch waits (other code's request): its changes
+   * become one undo step of their own, kept apart like the owner's work, so the waiting batch
+   * failing does not take them back. If fn throws, or `refuse` says no to what it returned, its
+   * changes are taken back. `before`: the project from before them, if it changed.
+   */
+  runApart<T>(label: string, fn: () => T, refuse?: (out: T) => boolean): { out: T; before: Project | null; refused: boolean } {
+    const base = this.state.project;
+    const back = () => {
+      if (base && this.state.project !== base && this.state.project?.id === base.id) this.set({ project: base });
+    };
+    if (this.apart || !base) {
+      // A batch inside it: part of it.
+      try {
+        const out = fn();
+        if (refuse?.(out)) {
+          back();
+          return { out, before: null, refused: true };
+        }
+        return { out, before: null, refused: false };
+      } catch (e) {
+        back();
+        throw e;
+      }
+    }
+    this.apart = { base, levelId: this.state.levelId ?? '', floorId: this.state.floorId };
+    let out: T;
+    try {
+      out = fn();
+    } catch (e) {
+      this.apart = null;
+      back();
+      throw e;
+    }
+    const a = this.apart;
+    this.apart = null;
+    if (refuse?.(out)) {
+      back();
+      return { out, before: null, refused: true };
+    }
+    const now = this.state.project;
+    if (!now || now === base || now.id !== base.id) return { out, before: null, refused: false };
+    const entry = { project: base, levelId: a.levelId, floorId: a.floorId, label };
+    this.batch?.hand.push(entry);
+    this.set({ past: [...this.state.past, entry].slice(-HISTORY_LIMIT), future: [] });
+    return { out, before: base, refused: false };
+  }
+
+  /** Run a batch's function: changes made while it runs are that batch's. */
+  runBatch<T>(h: BatchHandle, fn: () => T): T {
+    this.batchRunning.push(h);
+    try {
+      return fn();
+    } finally {
+      this.batchRunning.pop();
+    }
+  }
+
+  /**
+   * For an async method: what it changes after an await is the change of whoever called it. Called
+   * at its start; a script's call (window.sfm) stays the script's, though the owner may work
+   * meanwhile and only the script's own code that runs right now counts as the script.
+   */
+  private caller(): <T>(fn: () => T) => T {
+    const script = this.scriptCalls > 0;
+    return (fn) => (script ? this.asScript(fn, false) : fn());
+  }
+
+  /**
+   * Run a call made by a script (window.sfm). Changes made meanwhile are the script's, not the
+   * owner's. `untilSettled`: an async call counts until its promise settles.
+   */
+  asScript<T>(fn: () => T, untilSettled = true): T {
+    this.scriptCalls++;
+    let out: T;
+    try {
+      out = fn();
+    } catch (e) {
+      this.scriptCalls--;
+      throw e;
+    }
+    if (untilSettled && out instanceof Promise) return out.finally(() => this.scriptCalls--) as T;
+    this.scriptCalls--;
+    return out;
+  }
+
+  /**
+   * A batch's function returned a promise: it runs on while it waits, and the owner may edit
+   * meanwhile. From now on its changes are noted one by one, so they can be told apart.
+   */
+  markBatchAsync(h: BatchHandle): void {
+    const b = h.root;
+    if (b !== this.batch || !b.open.includes(h)) return;
+    h.async = true;
+    if (b.async) return;
+    b.async = true;
+    // What it changed so far (nothing else could change the project while it ran).
+    const now = this.state.project;
+    const base = b.outer.base;
+    if (now && base && base.id === now.id) {
+      if (h.base && h.base !== base && h.base.id === now.id) b.parts.push({ before: base, after: h.base, by: b.outer, sealed: true });
+      if (h.base && h.base !== now && h.base.id === now.id) b.parts.push({ before: h.base, after: now, by: h, sealed: true });
+    }
+    for (const x of b.open) {
+      x.partsAt = 0;
+      x.handAt = 0;
+    }
+  }
+
+  /** The batch a change made now belongs to: the one running now, or else the innermost one waiting. */
+  private currentHandle(b: BatchRoot): BatchHandle {
+    const innermost = b.open.at(-1);
+    // A batch that is not async never waits: if it is open, its code is running now.
+    return innermost && !innermost.async ? innermost : (this.batchRunning.at(-1) ?? innermost ?? b.outer);
+  }
+
+  /** Note a change made by an async batch. */
+  private notePart(b: BatchRoot, before: Project, after: Project): void {
+    const by = this.currentHandle(b);
+    const last = b.parts.at(-1);
+    if (last && !last.sealed && last.after === before && last.by === by) last.after = after;
+    else b.parts.push({ before, after, by });
+  }
+
+  /** Another project was opened during the batch: it starts again from that one. */
+  private restartBatch(b: BatchRoot, project: Project): void {
+    for (const h of b.open) Object.assign(h, { base: project, partsAt: 0, handAt: 0 });
+    b.outer.base = project;
+    b.parts = [];
+    b.hand = [];
+    b.started = false;
+  }
+
+  /** A batch inside a batch failed: take back what it changed (and only that). */
+  private takeBackInner(b: BatchRoot, h: BatchHandle): void {
+    const within = (by: BatchHandle) => {
+      for (let x: BatchHandle | null = by; x; x = x.parent) if (x === h) return true;
+      return false;
+    };
+    const since = b.parts.slice(h.partsAt);
+    const own = since.filter((part) => within(part.by));
+    const ownSet = new Set(own);
+    b.parts = b.parts.filter((part) => !ownSet.has(part));
+    const now = this.state.project;
+    if (!now || !h.base || h.base.id !== now.id || h.base === now) return;
+    // Nothing else changed meanwhile: simply back to how it was. Otherwise only its own changes come out.
+    const alone = b.hand.length === h.handAt && own.length === since.length;
+    const next = alone ? h.base : own.reduceRight((p, part) => takeOut(part.before, part.after, p), now);
+    if (next === now) return;
+    this.set({
+      project: next,
+      ...this.levelAfterHistory(
+        next,
+        { project: next, levelId: this.state.levelId ?? b.levelId, floorId: this.state.floorId, label: b.label },
+        this.state.levelId,
+      ),
+    });
+  }
+
+  /** The outermost batch (and all inside it) ended: its one undo step, or taking it all back. */
+  private finishBatch(b: BatchRoot, keep: boolean): Project | null {
+    this.batch = null;
+    b.finished = true;
+    b.ok = keep;
+    const now = this.state.project;
+    const base = b.outer.base;
+    if (!now || !base || base.id !== now.id) return null;
+    const step = (project: Project): HistoryEntry => ({ project, levelId: b.levelId, floorId: b.floorId, label: b.label });
+    if (!b.hand.length) {
+      // Nothing but the batch changed the project.
+      if (!keep) {
+        if (base !== now) this.set({ project: base, ...this.levelAfterHistory(base, step(base), this.state.levelId) });
+        return null;
+      }
+      if (base === now) return null;
+      this.set({ past: [...this.state.past, step(base)].slice(-HISTORY_LIMIT), future: [] });
+      return base;
+    }
+    // The owner worked meanwhile: their undo steps keep their changes and lose the batch's.
+    const without = (p: Project) => b.parts.reduceRight((q, part) => takeOut(part.before, part.after, q), p);
+    const hand = new Set(b.hand);
+    const past = this.state.past.map((e) => (hand.has(e) ? { ...e, project: without(e.project) } : e));
+    const theirs = without(now);
+    if (!keep) {
+      const view = { project: theirs, levelId: this.state.levelId ?? b.levelId, floorId: this.state.floorId, label: b.label };
+      this.set({ project: theirs, past, ...this.levelAfterHistory(theirs, view, this.state.levelId) });
+      this.announce('warning', `"${b.label}" did not finish, so its changes were taken back. Your own changes made meanwhile are kept.`);
+      return null;
+    }
+    if (theirs === now) {
+      this.set({ past });
+      return null;
+    }
+    // Its one undo step comes last: Ctrl+Z takes back what it did and keeps the owner's work.
+    this.set({ past: [...past, step(theirs)].slice(-HISTORY_LIMIT), future: [] });
+    return theirs;
+  }
+
+  /**
+   * The owner pressed undo or redo while an AI batch is still waiting (maybe for ever): the
+   * batch ends here. Its changes so far become one undo step, under the owner's own steps
+   * made meanwhile, and what it does next is no longer part of it.
+   */
+  private closeBatchEarly(): void {
+    const b = this.batch;
+    if (!b) return;
+    this.batch = null;
+    b.finished = true;
+    b.closed = true;
+    const now = this.state.project;
+    const base = b.outer.base;
+    if (now && base && base.id === now.id && b.parts.length) {
+      const withIt = (p: Project) => b.parts.reduce((q, part) => putIn(part.before, part.after, q), p);
+      const hand = new Set(b.hand);
+      const at = this.state.past.findIndex((e) => hand.has(e));
+      const past = this.state.past.map((e) => (hand.has(e) ? { ...e, project: withIt(e.project) } : e));
+      past.splice(at < 0 ? past.length : at, 0, { project: base, levelId: b.levelId, floorId: b.floorId, label: b.label });
+      this.set({ past: past.slice(-HISTORY_LIMIT), future: [] });
+    }
+    this.announce('warning', `"${b.label}" was still working. What it changed so far is one undo step now; anything more it does gets undo steps of its own.`);
+  }
+
+  /** Undo or redo by the owner during a batch: allowed while an AI batch waits (it ends it), never while a script runs. */
+  private historyBlocked(): boolean {
+    if (!this.batch) return false;
+    if (!this.batch.async || this.scriptCalls > 0) return true;
+    this.closeBatchEarly();
+    return false;
   }
 
   /** Apply one undoable change to the current map. */
@@ -1492,10 +2284,12 @@ export class EditorStore {
   endStroke(): void {
     const base = this.strokeBase;
     this.strokeBase = null;
-    // During a batch the stroke is part of the batch's one undo step.
-    if (!base || base.project === this.state.project || this.batch) return;
-    const past = [...this.state.past, { project: base.project, levelId: base.levelId, floorId: base.floorId, label: base.label }].slice(-HISTORY_LIMIT);
-    this.set({ past, future: [] });
+    // During a batch the stroke is part of the batch's one undo step, except while an AI batch
+    // waits: then it is the owner's own step (see edit).
+    if (!base || base.project === this.state.project || (this.batch && !this.batch.async)) return;
+    const entry = { project: base.project, levelId: base.levelId, floorId: base.floorId, label: base.label };
+    this.batch?.hand.push(entry);
+    this.set({ past: [...this.state.past, entry].slice(-HISTORY_LIMIT), future: [] });
   }
 
   /** Throw away a stroke in progress (a second finger turned a paint stroke into a pinch). */
@@ -1510,8 +2304,9 @@ export class EditorStore {
   }
 
   undo(): void {
+    if (this.strokeBase || this.historyBlocked()) return;
     const { past, project, levelId } = this.state;
-    if (this.strokeBase || this.batch || !past.length || !project) return;
+    if (this.batch || !past.length || !project) return;
     const entry = past[past.length - 1];
     this.set({
       project: entry.project,
@@ -1522,8 +2317,9 @@ export class EditorStore {
   }
 
   redo(): void {
+    if (this.strokeBase || this.historyBlocked()) return;
     const { future, project, levelId } = this.state;
-    if (this.strokeBase || this.batch || !future.length || !project) return;
+    if (this.batch || !future.length || !project) return;
     const entry = future[0];
     this.set({
       project: entry.project,
@@ -1546,8 +2342,14 @@ export class EditorStore {
     const patch: Partial<EditorState> = { levelId: target, floorId };
     const floor = getFloor(lvl, floorId)!;
     const sel = this.state.selection;
+    // After undoing or redoing a map resize the same cell numbers are other cells: drop the selection.
+    const was = curFloor ? this.state.project?.levels.find((l) => l.id === current)?.floors.find((f) => f.id === curFloor) : undefined;
+    const sameSize = !!was && was.width === floor.width && was.height === floor.height;
+    // "Pick doors" goes on only while its switch is still on the floor shown.
+    const linking = this.state.linking;
+    patch.linking = linking && floor.things.some((t) => t.id === linking) ? linking : null;
     patch.selection =
-      target === current && floorId === curFloor
+      target === current && floorId === curFloor && sameSize
         ? {
             cells: sel.cells.filter((i) => i < floor.cells.length),
             things: sel.things.filter((t) => floor.things.some((x) => x.id === t)),
@@ -1753,7 +2555,8 @@ export class EditorStore {
   reopenLevel(id: string): void {
     const level = this.state.project?.levels.find((l) => l.id === id);
     if (!level) return;
-    this.set({ levelId: id, floorId: defaultFloorId(level), selection: { cells: [], things: [] } });
+    this.set({ levelId: id, floorId: defaultFloorId(level), selection: { cells: [], things: [] }, linking: null });
+    this.endPickForMap();
     this.fitView();
   }
 
@@ -1761,7 +2564,8 @@ export class EditorStore {
     if (id === this.state.levelId || !this.state.project?.levels.some((l) => l.id === id)) return;
     const hadView = !!this.state.views[id];
     const level = this.state.project.levels.find((l) => l.id === id)!;
-    this.set({ levelId: id, floorId: defaultFloorId(level), selection: { cells: [], things: [] } });
+    this.set({ levelId: id, floorId: defaultFloorId(level), selection: { cells: [], things: [] }, linking: null });
+    this.endPickForMap();
     if (!hadView) this.fitView();
   }
 
@@ -1770,7 +2574,7 @@ export class EditorStore {
   switchFloor(id: string): void {
     const level = this.level;
     if (!level || id === this.state.floorId || !getFloor(level, id)) return;
-    this.set({ floorId: id, selection: { cells: [], things: [] } });
+    this.set({ floorId: id, selection: { cells: [], things: [] }, linking: null });
   }
 
   /** Step to the floor above (+1) or below (-1). */
@@ -1793,8 +2597,8 @@ export class EditorStore {
     const res = addFloor(level, where);
     if (!res.floor) return;
     const floor = res.floor;
-    this.editLevel(where === 'top' ? 'Add floor above' : 'Add floor below', () => res.level);
-    this.set({ floorId: floor.id, selection: { cells: [], things: [] } });
+    if (!this.editLevel(where === 'top' ? 'Add floor above' : 'Add floor below', () => res.level)) return;
+    this.set({ floorId: floor.id, selection: { cells: [], things: [] }, linking: null });
     this.log('info', `Added "${floor.name}".`);
   }
 
@@ -1809,8 +2613,8 @@ export class EditorStore {
     const res = duplicateFloor(level, id);
     if (!res.floor) return;
     const floor = res.floor;
-    this.editLevel('Duplicate floor', () => res.level);
-    this.set({ floorId: floor.id, selection: { cells: [], things: [] } });
+    if (!this.editLevel('Duplicate floor', () => res.level)) return;
+    this.set({ floorId: floor.id, selection: { cells: [], things: [] }, linking: null });
     this.log('info', `Copied the floor to the top of the building as "${floor.name}".`);
   }
 
@@ -1859,7 +2663,7 @@ export class EditorStore {
     const p = this.state.project;
     if (!p) return;
     const level = buildTemplateLevel(template, name?.trim() || nextMapName(p));
-    this.edit('Add map', (proj) => ({ ...proj, levels: [...proj.levels, level] }), level.id);
+    if (!this.edit('Add map', (proj) => ({ ...proj, levels: [...proj.levels, level] }), level.id)) return;
     this.switchLevel(level.id);
     this.log('info', `Added map "${level.name}".`);
   }
@@ -1869,7 +2673,7 @@ export class EditorStore {
     const src = p?.levels.find((l) => l.id === id);
     if (!p || !src) return;
     const copy = duplicateMap(src, `${src.name} (copy)`);
-    this.edit(
+    const done = this.edit(
       'Duplicate map',
       (proj) => {
         const i = proj.levels.findIndex((l) => l.id === id);
@@ -1879,6 +2683,7 @@ export class EditorStore {
       },
       copy.id,
     );
+    if (!done) return;
     this.switchLevel(copy.id);
     this.log('info', `Duplicated map as "${copy.name}".`);
   }
@@ -2021,14 +2826,45 @@ export class EditorStore {
     this.set({ picking: { kind, prompt }, dialog: null, linking: null });
   }
 
-  /** The creator picked something (or cancelled with null): the window comes back. */
+  /** The creator picked something (or cancelled with null): the window comes back, if what it edits is still there. */
   finishPick(v: PickResult | null): void {
     const done = this.pickDone;
-    const dialog = this.pickStash;
+    const stash = this.pickStash;
+    const dialog = stash && this.storyItemThere(stash) ? stash : null;
     this.pickDone = null;
     this.pickStash = null;
     this.set({ picking: null, dialog });
-    if (v && done) done(v);
+    if (v && done && (dialog || !stash)) done(v);
+  }
+
+  /** Going to another map ends a pick: the window waiting for it edits the map left behind. */
+  private endPickForMap(): void {
+    if (!this.state.picking) return;
+    this.finishPick(null);
+    this.log('info', 'Picking on the map stopped: you went to another map.', true);
+  }
+
+  /** Is the story item a window edits still there (events and cutscenes: on the current map)? */
+  private storyItemThere(d: DialogState): boolean {
+    const story = this.state.project?.story;
+    const local = this.level?.story;
+    const has = (list: { id: string }[] | undefined, id: string) => !!list?.some((x) => x.id === id);
+    switch (d.kind) {
+      case 'story-doc':
+        return has(story?.documents, d.id);
+      case 'story-seq':
+        return has(story?.sequences, d.id);
+      case 'story-dialogue':
+        return has(story?.dialogues, d.id);
+      case 'story-speaker':
+        return has(story?.speakers, d.id);
+      case 'story-event':
+        return has(local?.events, d.id);
+      case 'story-cutscene':
+        return has(local?.cutscenes, d.id);
+      default:
+        return true;
+    }
   }
 
   // ------------------------------------------------------------ story, episodes and campaigns
@@ -2096,8 +2932,11 @@ export class EditorStore {
   }
 
   stopPlay(): void {
-    if (!this.state.play) return;
+    const play = this.state.play;
+    if (!play) return;
     this.set({ play: null });
+    // Its sounds' URLs are freed (the next playtest makes its own).
+    releaseSounds(play.bundle);
   }
 
   /** Choose the map's sky. The fog colour follows it, so far-away open areas fade into the sky. */
@@ -2161,7 +3000,7 @@ export class EditorStore {
    * the next APK no longer installs over the last one.
    */
   async keepSigningKey(key: AndroidSigningKey): Promise<void> {
-    const { project, savedProject, past, future } = this.state;
+    const { project, savedProject } = this.state;
     if (!project) return;
     // The same snapshot becomes the same new object, so "unsaved changes" still compares right.
     const done = new Map<Project, Project>();
@@ -2172,17 +3011,47 @@ export class EditorStore {
     };
     const next = add(project);
     const saved = savedProject ? add(savedProject) : null;
-    this.set({
-      project: next,
-      savedProject: saved,
-      past: past.map((e) => ({ ...e, project: add(e.project) })),
-      future: future.map((e) => ({ ...e, project: add(e.project) })),
-    });
-    if (saved && this.db) {
-      await this.db.save(saved, this.thumbnailer?.(saved));
-      // Saving clears the recovery copy; unsaved changes need a new one.
-      await this.flushAutosave();
+    // A batch waiting, or a stroke, goes back to these if it fails: they keep the key too.
+    const b = this.batch;
+    if (b) {
+      for (const h of b.open) if (h.base) h.base = add(h.base);
+      b.parts = b.parts.map((x) => ({ ...x, before: add(x.before), after: add(x.after) }));
     }
+    if (this.strokeBase) this.strokeBase = { ...this.strokeBase, project: add(this.strokeBase.project) };
+    this.set({ project: next, savedProject: saved, ...this.remapHistory((e) => ({ ...e, project: add(e.project) })) });
+    if (!saved || !this.db) return;
+    // Into the saved copy at once, as a save does: never over a save made in another tab or window since.
+    const db = this.db;
+    const keepUnsaved = (why: string) => {
+      if (this.state.savedProject === saved) this.set({ savedProject }); // the key is an unsaved change now
+      void this.flushAutosave(true);
+      this.log('warning', `The new signing key is not saved yet: ${why} Save the project (Ctrl+S) to keep it.`, true);
+    };
+    try {
+      const stored = await db.summary(saved.id);
+      if (stored && this.storedAt !== null && stored.updatedAt !== this.storedAt) {
+        keepUnsaved('this project was saved in another tab or window meanwhile, and saving here asks which version to keep.');
+        return;
+      }
+      const out: Project = { ...saved, updatedAt: Math.max(Date.now(), (stored?.updatedAt ?? 0) + 1) };
+      await db.save(out, this.thumbnailer?.(out), this.tabId);
+      this.tell({ kind: 'saved', id: out.id });
+      if (this.state.project?.id === out.id) {
+        this.storedAt = out.updatedAt;
+        const swap = (p: Project) => (p === saved ? out : p);
+        for (const h of this.batch?.open ?? []) if (h.base) h.base = swap(h.base);
+        this.set({
+          project: swap(this.state.project),
+          savedProject: this.state.savedProject && swap(this.state.savedProject),
+          ...this.remapHistory((e) => (e.project === saved ? { ...e, project: out } : e)),
+        });
+      }
+    } catch (e) {
+      keepUnsaved(`it could not be written (${(e as Error).message}).`);
+      return;
+    }
+    // Saving clears this tab's recovery copy; unsaved changes need a new one.
+    await this.flushAutosave();
   }
 
   setAllowJump(allowJump: boolean): void {

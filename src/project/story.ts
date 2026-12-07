@@ -22,8 +22,73 @@ import type { KeyColor } from './types';
 
 // ---------------------------------------------------------------- documents
 
-export type DocKind = 'note' | 'journal' | 'diary' | 'letter' | 'medical' | 'research' | 'classified' | 'audio' | 'newspaper' | 'computer';
-export type DocStyle = 'paper' | 'aged' | 'typed' | 'medical' | 'classified' | 'newspaper' | 'screen';
+export type DocKind =
+  | 'note'
+  | 'journal'
+  | 'diary'
+  | 'letter'
+  | 'medical'
+  | 'research'
+  | 'classified'
+  | 'audio'
+  | 'newspaper'
+  | 'computer'
+  | 'military'
+  | 'security'
+  | 'incident'
+  | 'personnel'
+  | 'briefing'
+  | 'email'
+  | 'radio'
+  | 'video'
+  | 'footage'
+  | 'transcript'
+  | 'photo'
+  | 'map'
+  | 'schematic'
+  | 'blueprint'
+  | 'lab'
+  | 'logbook'
+  | 'field'
+  | 'evidence'
+  | 'scroll'
+  | 'tablet'
+  | 'charter'
+  | 'hologram'
+  | 'codex'
+  | 'fragment';
+export type DocStyle =
+  | 'paper'
+  | 'aged'
+  | 'typed'
+  | 'medical'
+  | 'classified'
+  | 'newspaper'
+  | 'screen'
+  | 'military'
+  | 'security'
+  | 'incident'
+  | 'personnel'
+  | 'briefing'
+  | 'email'
+  | 'radio'
+  | 'video'
+  | 'cctv'
+  | 'transcript'
+  | 'photo'
+  | 'map'
+  | 'schematic'
+  | 'blueprint'
+  | 'lab'
+  | 'ledger'
+  | 'field'
+  | 'evidence'
+  | 'scroll'
+  | 'stone'
+  | 'charter'
+  | 'hologram'
+  | 'codex'
+  | 'torn';
 
 export interface DocPage {
   /** Simple formatting: "# " starts a heading, **bold**, *italic*, a blank line starts a new paragraph. */
@@ -58,7 +123,36 @@ export const DOC_KINDS: readonly { id: DocKind; name: string; style: DocStyle; a
   { id: 'audio', name: 'Audio log transcript', style: 'typed', art: 'doc_recorder' },
   { id: 'newspaper', name: 'Newspaper clipping', style: 'newspaper', art: 'doc_newspaper' },
   { id: 'computer', name: 'Computer message', style: 'screen', art: 'doc_tablet' },
+  { id: 'military', name: 'Military report', style: 'military', art: 'doc_folder' },
+  { id: 'security', name: 'Security report', style: 'security', art: 'doc_clipboard' },
+  { id: 'incident', name: 'Incident report', style: 'incident', art: 'doc_clipboard' },
+  { id: 'personnel', name: 'Personnel record', style: 'personnel', art: 'doc_folder' },
+  { id: 'briefing', name: 'Mission briefing', style: 'briefing', art: 'doc_folder' },
+  { id: 'email', name: 'Email', style: 'email', art: 'doc_tablet' },
+  { id: 'radio', name: 'Radio transmission', style: 'radio', art: 'doc_recorder' },
+  { id: 'video', name: 'Video recording', style: 'video', art: 'doc_tablet' },
+  { id: 'footage', name: 'Security camera footage', style: 'cctv', art: 'doc_tablet' },
+  { id: 'transcript', name: 'Transcript or testimony', style: 'transcript', art: 'doc_paper' },
+  { id: 'photo', name: 'Photograph', style: 'photo', art: 'doc_paper' },
+  { id: 'map', name: 'Map', style: 'map', art: 'doc_paper' },
+  { id: 'schematic', name: 'Schematic', style: 'schematic', art: 'doc_folder' },
+  { id: 'blueprint', name: 'Blueprint', style: 'blueprint', art: 'doc_paper' },
+  { id: 'lab', name: 'Lab report or scientific log', style: 'lab', art: 'doc_clipboard' },
+  { id: 'logbook', name: 'Log book (crew or ship)', style: 'ledger', art: 'doc_notebook' },
+  { id: 'field', name: 'Field notebook', style: 'field', art: 'doc_notebook' },
+  { id: 'evidence', name: 'Evidence file', style: 'evidence', art: 'doc_folder' },
+  { id: 'scroll', name: 'Ancient scroll', style: 'scroll', art: 'doc_paper' },
+  { id: 'tablet', name: 'Ancient tablet', style: 'stone', art: 'artifact_tablet' },
+  { id: 'charter', name: 'Historical document', style: 'charter', art: 'doc_envelope' },
+  { id: 'hologram', name: 'Holographic memory', style: 'hologram', art: 'artifact_device' },
+  { id: 'codex', name: 'Codex entry (lore)', style: 'codex', art: 'doc_notebook' },
+  { id: 'fragment', name: 'Lore fragment', style: 'torn', art: 'doc_paper' },
 ];
+
+/** Kinds that are spoken: without a recording, the player can listen to the text read by the device voice. */
+export const SPOKEN_DOC_KINDS: readonly DocKind[] = ['audio', 'radio', 'video', 'footage', 'hologram'];
+/** Kinds the journal lists under Codex (lore) rather than Documents. */
+export const CODEX_DOC_KINDS: readonly DocKind[] = ['codex', 'fragment'];
 
 export const DOC_STYLES: readonly { id: DocStyle; name: string }[] = [
   { id: 'paper', name: 'White paper' },
@@ -68,6 +162,30 @@ export const DOC_STYLES: readonly { id: DocStyle; name: string }[] = [
   { id: 'classified', name: 'Classified' },
   { id: 'newspaper', name: 'Newspaper' },
   { id: 'screen', name: 'Computer screen' },
+  { id: 'military', name: 'Military form' },
+  { id: 'security', name: 'Security report form' },
+  { id: 'incident', name: 'Incident report form' },
+  { id: 'personnel', name: 'Personnel file' },
+  { id: 'briefing', name: 'Mission briefing' },
+  { id: 'email', name: 'Email window' },
+  { id: 'radio', name: 'Radio log' },
+  { id: 'video', name: 'Video player' },
+  { id: 'cctv', name: 'Security camera' },
+  { id: 'transcript', name: 'Transcript (numbered lines)' },
+  { id: 'photo', name: 'Photograph' },
+  { id: 'map', name: 'Folded map' },
+  { id: 'schematic', name: 'Engineering grid' },
+  { id: 'blueprint', name: 'Blueprint' },
+  { id: 'lab', name: 'Graph paper' },
+  { id: 'ledger', name: 'Log book' },
+  { id: 'field', name: 'Field notebook' },
+  { id: 'evidence', name: 'Evidence folder' },
+  { id: 'scroll', name: 'Scroll' },
+  { id: 'stone', name: 'Carved stone' },
+  { id: 'charter', name: 'Old charter' },
+  { id: 'hologram', name: 'Hologram' },
+  { id: 'codex', name: 'Codex page' },
+  { id: 'torn', name: 'Torn page' },
 ];
 
 export function docKindInfo(kind: DocKind) {
@@ -228,7 +346,44 @@ export interface Cutscene {
   skippable: boolean;
 }
 
-/** A map's story: what plays when it starts and ends, its events and cutscenes. */
+/** What finishes an objective. */
+export type GoalKind = 'take' | 'kill' | 'kill_all' | 'reach' | 'read' | 'collect_all' | 'secrets' | 'flag' | 'event' | 'exit';
+
+export const GOALS: readonly { id: GoalKind; name: string; needs?: 'thing' | 'flag' | 'event' }[] = [
+  { id: 'take', name: 'Pick up or take an object', needs: 'thing' },
+  { id: 'kill', name: 'Defeat an enemy', needs: 'thing' },
+  { id: 'kill_all', name: 'Defeat every enemy' },
+  { id: 'reach', name: 'Get to an object (within 2 cells)', needs: 'thing' },
+  { id: 'read', name: 'Read a document or computer', needs: 'thing' },
+  { id: 'collect_all', name: 'Collect every artifact' },
+  { id: 'secrets', name: 'Find every secret area' },
+  { id: 'flag', name: 'A flag is turned on (by a dialogue or an event)', needs: 'flag' },
+  { id: 'event', name: 'An event on this map happens', needs: 'event' },
+  { id: 'exit', name: 'Reach the exit (put it last)' },
+];
+
+/**
+ * One thing to do on a map, shown on the HUD ("Find the red key"). Objectives
+ * finish by themselves when their goal happens; the HUD then shows the next one.
+ */
+export interface Objective {
+  id: string;
+  /** What the player reads, in plain words. */
+  text: string;
+  goal: GoalKind;
+  /** The placed object it is about (take, kill, reach, read). Other goals can name one too, for the marker. */
+  thing: string | null;
+  /** flag: the flag to wait for. */
+  flag: string | null;
+  /** event: the id of an event on this map. */
+  event: string | null;
+  /** A side objective: shown from the start, and the chain does not wait for it. */
+  optional: boolean;
+  /** Point a marker at its object (on screen and on the compass). */
+  marker: boolean;
+}
+
+/** A map's story: what plays when it starts and ends, its events and cutscenes, its objectives. */
 export interface LevelStory {
   /** Story sequence shown before the map starts. */
   intro: string | null;
@@ -236,6 +391,38 @@ export interface LevelStory {
   outro: string | null;
   events: GameEvent[];
   cutscenes: Cutscene[];
+  /** Things to do, in order (missing in older projects: none). */
+  objectives?: Objective[];
+  /** true (the default): a chain, one objective at a time in order. false: all of them at once. */
+  chain?: boolean;
+}
+
+export function newObjective(text: string, goal: GoalKind = 'exit', patch: Partial<Omit<Objective, 'id'>> = {}): Objective {
+  return { id: makeId('obj'), text, goal, thing: null, flag: null, event: null, optional: false, marker: true, ...patch };
+}
+
+/**
+ * Which objectives show now: in a chain, those done, the first one not done
+ * (and side objectives); otherwise all of them. `done` holds finished ids.
+ */
+export function visibleObjectives(list: readonly Objective[], chain: boolean, done: ReadonlySet<string>): Objective[] {
+  if (!chain) return [...list];
+  const out: Objective[] = [];
+  let open = false;
+  for (const o of list) {
+    if (o.optional || done.has(o.id)) out.push(o);
+    else if (!open) {
+      out.push(o);
+      open = true;
+    }
+  }
+  return out;
+}
+
+/** The objective to point at next: the first visible required one not done (else a side one). */
+export function currentObjective(list: readonly Objective[], chain: boolean, done: ReadonlySet<string>): Objective | null {
+  const open = visibleObjectives(list, chain, done).filter((o) => !done.has(o.id));
+  return open.find((o) => !o.optional) ?? open[0] ?? null;
 }
 
 /** The project's story library: sequences, documents, speakers and dialogues can be used on any map. */
@@ -248,7 +435,29 @@ export interface Story {
 
 // ---------------------------------------------------------------- signs and artifacts (object props)
 
-export type SignTemplate = 'exit' | 'warning' | 'danger' | 'restricted' | 'storage' | 'security' | 'floor' | 'arrow' | 'custom';
+export type SignTemplate =
+  | 'exit'
+  | 'warning'
+  | 'danger'
+  | 'restricted'
+  | 'storage'
+  | 'security'
+  | 'floor'
+  | 'arrow'
+  | 'notice'
+  | 'poster'
+  | 'recruit'
+  | 'wanted'
+  | 'biohazard'
+  | 'radiation'
+  | 'voltage'
+  | 'quarantine'
+  | 'scrawl'
+  | 'plaque'
+  | 'street'
+  | 'stone'
+  | 'sector'
+  | 'custom';
 export type SignFont = 'block' | 'serif' | 'mono' | 'hand';
 export type SignIcon = 'none' | 'arrow_left' | 'arrow_right' | 'arrow_up' | 'arrow_down' | 'warning' | 'skull' | 'exit' | 'star';
 
@@ -270,6 +479,19 @@ export const SIGN_TEMPLATES: readonly { id: SignTemplate; name: string; style: S
   { id: 'security', name: 'SECURITY', style: { text: 'SECURITY', fg: '#eaf2ff', bg: '#1d3f7a', border: true, font: 'block', icon: 'star' } },
   { id: 'floor', name: 'Floor number', style: { text: 'FLOOR 2', fg: '#121212', bg: '#e8e2d2', border: true, font: 'block', icon: 'none' } },
   { id: 'arrow', name: 'Direction', style: { text: 'THIS WAY', fg: '#f4f4f4', bg: '#2a2d33', border: true, font: 'block', icon: 'arrow_right' } },
+  { id: 'notice', name: 'Notice', style: { text: 'NOTICE\nPASS HOLDERS ONLY', fg: '#7a1410', bg: '#f3f0e6', border: true, font: 'block', icon: 'warning' } },
+  { id: 'poster', name: 'Poster', style: { text: 'HAVE YOU SEEN\nTHIS PERSON?', fg: '#1b1a17', bg: '#e6dcc3', border: false, font: 'serif', icon: 'none' } },
+  { id: 'recruit', name: 'Recruitment poster', style: { text: 'ENLIST\nTODAY', fg: '#f6ecd2', bg: '#9b1d1b', border: true, font: 'block', icon: 'star' } },
+  { id: 'wanted', name: 'Wanted poster', style: { text: 'WANTED\nDEAD OR ALIVE', fg: '#3a2312', bg: '#d9c18f', border: true, font: 'serif', icon: 'skull' } },
+  { id: 'biohazard', name: 'BIOHAZARD', style: { text: 'BIOHAZARD', fg: '#121212', bg: '#ef7d1a', border: true, font: 'block', icon: 'warning' } },
+  { id: 'radiation', name: 'RADIATION', style: { text: 'RADIATION\nAREA', fg: '#4a1238', bg: '#f4d70f', border: true, font: 'block', icon: 'warning' } },
+  { id: 'voltage', name: 'HIGH VOLTAGE', style: { text: 'HIGH\nVOLTAGE', fg: '#f4d70f', bg: '#151515', border: true, font: 'block', icon: 'warning' } },
+  { id: 'quarantine', name: 'QUARANTINE', style: { text: 'QUARANTINE\nKEEP OUT', fg: '#fff3ef', bg: '#5b1414', border: true, font: 'mono', icon: 'skull' } },
+  { id: 'scrawl', name: 'Scrawled message', style: { text: 'GO BACK', fg: '#a3150f', bg: '#2a2622', border: false, font: 'hand', icon: 'none' } },
+  { id: 'plaque', name: 'Brass plaque', style: { text: 'ROOM 101', fg: '#2b1d08', bg: '#c49a3c', border: true, font: 'serif', icon: 'none' } },
+  { id: 'street', name: 'Street sign', style: { text: 'MAIN ST', fg: '#f4f7fb', bg: '#1d4f9c', border: true, font: 'block', icon: 'none' } },
+  { id: 'stone', name: 'Carved stone', style: { text: 'HERE THE OLD\nKINGS SLEEP', fg: '#2e2b26', bg: '#8a857a', border: false, font: 'serif', icon: 'none' } },
+  { id: 'sector', name: 'Sector marker', style: { text: 'SECTOR 7', fg: '#7ff3ff', bg: '#0d1a22', border: true, font: 'mono', icon: 'arrow_right' } },
   { id: 'custom', name: 'Custom label', style: { text: 'YOUR TEXT', fg: '#efe7d6', bg: '#4a3527', border: false, font: 'serif', icon: 'none' } },
 ];
 
@@ -372,7 +594,7 @@ export function emptyStory(): Story {
 }
 
 export function emptyLevelStory(): LevelStory {
-  return { intro: null, outro: null, events: [], cutscenes: [] };
+  return { intro: null, outro: null, events: [], cutscenes: [], objectives: [], chain: true };
 }
 
 export function newSlide(patch: Partial<Slide> = {}): Slide {
@@ -394,7 +616,8 @@ export function newSequence(name: string): StorySequence {
   };
 }
 
-export function newDocument(name: string, kind: DocKind = 'note'): StoryDocument {
+/** A new document. The editor starts it with an empty page (`text` ''), the box showing a hint to write over. */
+export function newDocument(name: string, kind: DocKind = 'note', text = 'Write the text here.'): StoryDocument {
   return {
     id: makeId('doc'),
     name,
@@ -402,7 +625,7 @@ export function newDocument(name: string, kind: DocKind = 'note'): StoryDocument
     title: name,
     author: '',
     date: '',
-    pages: [{ text: 'Write the text here.', image: null }],
+    pages: [{ text, image: null }],
     style: docKindInfo(kind).style,
     background: null,
     audio: null,
@@ -698,11 +921,40 @@ export function normalizeLevelStory(raw: unknown, asset: AssetCheck): LevelStory
       skippable: c.skippable !== false,
     });
   }
+  const objectives: Objective[] = [];
+  for (const o of Array.isArray(r.objectives) ? r.objectives.slice(0, 100) : []) {
+    const n = normObjective(o, used);
+    if (n) objectives.push(n);
+  }
+  // Event goals must name an event of this map.
+  const eventIds = new Set(events.map((e) => e.id));
+  for (const o of objectives) if (o.goal === 'event' && o.event && !eventIds.has(o.event)) o.event = null;
   return {
     intro: typeof r.intro === 'string' && r.intro ? r.intro : null,
     outro: typeof r.outro === 'string' && r.outro ? r.outro : null,
     events,
     cutscenes,
+    objectives,
+    chain: r.chain !== false,
+  };
+}
+
+const GOAL_KINDS = GOALS.map((g) => g.id);
+
+function normObjective(raw: unknown, used: Set<string>): Objective | null {
+  if (!isObj(raw)) return null;
+  const goal = GOAL_KINDS.includes(raw.goal as GoalKind) ? (raw.goal as GoalKind) : 'exit';
+  const ref = (v: unknown) => (typeof v === 'string' && v ? v.slice(0, 80) : null);
+  const flag = ref(raw.flag);
+  return {
+    id: idOr(raw.id, 'obj', used),
+    text: text(raw.text, 200, 'Objective') || 'Objective',
+    goal,
+    thing: ref(raw.thing),
+    flag: flag ? flagName(flag) || null : null,
+    event: ref(raw.event),
+    optional: raw.optional === true,
+    marker: raw.marker !== false,
   };
 }
 

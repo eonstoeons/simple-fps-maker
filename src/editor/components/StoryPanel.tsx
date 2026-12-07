@@ -352,6 +352,8 @@ export function StoryPanel({ objects }: { objects?: ReactNode }) {
               'Note',
               story.documents.map((x) => x.name),
             ),
+            'note',
+            '',
           );
           if (store.editStory('New document', (s) => ({ ...s, documents: [...s.documents, d] }))) store.openDialog({ kind: 'story-doc', id: d.id });
         }}

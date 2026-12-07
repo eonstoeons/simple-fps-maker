@@ -1,9 +1,10 @@
 /**
- * Aiming down the sights (ADS). Optional: hip-fire is the default and the
- * classic way to play. When the creator turns aiming on, the player holds the
- * right mouse button (or the phone's aim button, or a controller's left
- * trigger) to raise the weapon: the view zooms in, shots stray less, turning
- * is finer and walking slower. Sniper rifles look through a scope.
+ * Aiming down the sights (ADS). On for new games, and every ranged weapon can
+ * aim: the player holds the right mouse button (or Q, the phone's aim button,
+ * or a controller's left trigger) to raise the weapon: the view zooms in, shots
+ * stray less, turning is finer and walking slower. Sniper rifles look through a
+ * scope. The creator can turn it off for classic hip-fire only (Game settings →
+ * Aiming), or set it to press-to-toggle.
  *
  * Every weapon has its own aiming: on or off, a style (how it looks) and how
  * much closer it brings things. These are part of the weapon, not attachments.
@@ -63,7 +64,7 @@ export interface AimSettings {
   centre: number;
 }
 
-export const DEFAULT_AIM: AimSettings = { mode: 'off', sensitivity: 100, speed: 0.15, slow: 60, spread: 40, sway: 30, breath: true, centre: 70 };
+export const DEFAULT_AIM: AimSettings = { mode: 'hold', sensitivity: 100, speed: 0.15, slow: 60, spread: 40, sway: 30, breath: true, centre: 70 };
 
 export const AIM_LIMITS = {
   sensitivity: [10, 300],
@@ -75,7 +76,7 @@ export const AIM_LIMITS = {
   zoom: [1.1, 10],
 } as const;
 
-/** Each weapon's aiming as it comes: melee weapons and the minigun do not aim. */
+/** Each weapon's aiming as it comes: every ranged weapon aims; melee weapons do not. */
 export function defaultWeaponAim(w: WeaponId): WeaponAim {
   const t: Partial<Record<WeaponId, [AimStyle, number]>> = {
     pistol: ['iron', 1.3],
@@ -83,6 +84,7 @@ export function defaultWeaponAim(w: WeaponId): WeaponAim {
     shotgun: ['iron', 1.25],
     double: ['iron', 1.2],
     rifle: ['reflex', 1.5],
+    minigun: ['zoom', 1.2],
     smg: ['holo', 1.4],
     rocket: ['precision', 1.4],
     grenade: ['precision', 1.3],
@@ -114,8 +116,11 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object
 export function normalizeAim(raw: unknown): AimSettings {
   const r = isObj(raw) ? raw : {};
   const d = DEFAULT_AIM;
+  // A game saved before aiming existed has no aim settings at all: it keeps playing as it did, without aiming.
+  // New games get the default (on) because they are made with DEFAULT_AIM written in.
+  const before = !isObj(raw);
   return {
-    mode: r.mode === 'hold' || r.mode === 'toggle' || r.mode === 'off' ? r.mode : d.mode,
+    mode: r.mode === 'hold' || r.mode === 'toggle' || r.mode === 'off' ? r.mode : before ? 'off' : d.mode,
     sensitivity: clamp(r.sensitivity, AIM_LIMITS.sensitivity, d.sensitivity),
     speed: clamp(r.speed, AIM_LIMITS.speed, d.speed),
     slow: clamp(r.slow, AIM_LIMITS.slow, d.slow),

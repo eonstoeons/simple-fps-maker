@@ -1,0 +1,1121 @@
+// Saving, undo and project data: the owner's work is never lost or silently changed.
+import 'fake-indexeddb/auto';
+import { IDBFactory } from 'fake-indexeddb';
+import { describe, expect, test, beforeEach, vi } from 'vitest';
+
+// The map's texture cache needs a real browser canvas; the store only tells it about pictures.
+vi.mock('./map/textureCache', () => ({ textureCache: () => ({ setCustom() {}, retainCustom() {} }) }));
+// Making a PNG and measuring a sound need a browser too; here only their bytes matter.
+vi.mock('./art', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./art')>()),
+  encodePng: async () => new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]),
+  cloneCanvas: (c: HTMLCanvasElement) => c,
+  averageColor: () => '#808080',
+}));
+vi.mock('./media', async (importOriginal) => ({ ...(await importOriginal<typeof import('./media')>()), audioDuration: async () => 1 }));
+import { EditorStore, type EditorState } from './store';
+import { pictureTooBig } from './art';
+import { buildPackage } from '../project/package';
+import { createLevel } from '../project/defaults';
+import { newCampaign, newEpisode } from '../project/campaign';
+import { takeOut, putIn } from './merge';
+import { ProjectLoadError, ProjectStore } from '../project/storage';
+import { createRoom } from '../project/ops';
+import { createProjectFromTemplate, TEMPLATES } from '../project/templates';
+import { FILE_MAX_LEVELS, MAX_LEVELS, MAX_PROJECT_CELLS, ProjectError, normalizeProject, projectTooBig, serializeProject } from '../project/normalize';
+import { validateStory } from '../project/validate';
+import { createZip, readZip } from '../project/zip';
+import { MAX_TOTAL_CELLS, type AssetMeta, type Level, type Project, type Thing } from '../project/types';
+import { newDialogue, newLine, newSpeaker } from '../project/dialogue';
+import type { AndroidSigningKey } from '../project/exporting';
+
+// localStorage for node
+const mem = new Map<string, string>();
+(globalThis as unknown as { localStorage: Storage }).localStorage = {
+  getItem: (k: string) => mem.get(k) ?? null,
+  setItem: (k: string, v: string) => void mem.set(k, String(v)),
+  removeItem: (k: string) => void mem.delete(k),
+  clear: () => mem.clear(),
+  key: () => null,
+  length: 0,
+};
+
+const look = { wall: 'wall_concrete', floor: 'floor_concrete', ceiling: 'ceil_panels' };
+let factory: IDBFactory;
+beforeEach(() => {
+  factory = new IDBFactory();
+});
+
+async function storeWithDb(db?: ProjectStore) {
+  const s = new EditorStore();
+  const d = db ?? (await ProjectStore.open('saving-safety', factory));
+  (s as unknown as { db: ProjectStore }).db = d;
+  return { s, db: d };
+}
+
+function put(s: EditorStore, p: Project) {
+  const inner = s as unknown as { state: EditorState };
+  inner.state = { ...inner.state, screen: 'editor', project: p, savedProject: p, levelId: p.levels[0].id, floorId: p.levels[0].floors[0].id };
+}
+
+const room = (s: EditorStore, x: number) => s.editFloor('Draw room', (f) => createRoom(f, { x, y: 2, w: 6, h: 6 }, look));
+const cellsUsed = (p: Project) => p.levels[0].floors[0].cells.filter((c) => c.kind !== 'empty').length;
+const kindAt = (p: Project, x: number, y: number) => {
+  const f = p.levels[0].floors[0];
+  return f.cells[y * f.width + x].kind;
+};
+
+/** A map with a teleporter pair and an event that points at its floor and an object. */
+function wiredProject(): Project {
+  const p = createProjectFromTemplate('Wired', 'starter-room');
+  const l = p.levels[0];
+  const f = l.floors[0];
+  const things: Thing[] = [
+    ...f.things,
+    { id: 'thg_tele', type: 'teleporter', x: 10.5, y: 10.5, angle: 0, props: { to: 'thg_dest' } },
+    { id: 'thg_dest', type: 'teleport_dest', x: 12.5, y: 10.5, angle: 0, props: {} },
+  ];
+  l.floors[0] = { ...f, things };
+  l.story = {
+    ...l.story,
+    events: [
+      {
+        id: 'evt_1',
+        name: 'Walk in',
+        trigger: { kind: 'enter', area: { floor: f.id, x: 10, y: 10, w: 2, h: 2 } },
+        actions: [{ do: 'hide', thing: 'thg_dest' }],
+        once: true,
+      },
+    ],
+  };
+  return p;
+}
+
+describe('saving', () => {
+  test('an edit made while save() is still writing is kept, and the project stays unsaved', async () => {
+    const { s, db } = await storeWithDb();
+    const p = createProjectFromTemplate('Race', 'empty');
+    put(s, p);
+    const saving = s.save();
+    room(s, 2); // the owner (or a script) keeps working while the save is written
+    const withRoom = cellsUsed(s.getState().project!);
+    expect(withRoom).toBeGreaterThan(0);
+    expect(await saving).toBe(true);
+    expect(cellsUsed(s.getState().project!)).toBe(withRoom);
+    expect(s.dirty).toBe(true);
+    // What was saved is the project as it was when Save was pressed; undo goes back to exactly that.
+    expect(cellsUsed((await db.load(p.id)).project)).toBe(0);
+    s.undo();
+    expect(s.dirty).toBe(false);
+  });
+
+  test('a recovery copy is offered for unsaved changes outside the maps (story, settings, name)', async () => {
+    const { s, db } = await storeWithDb();
+    const p = createProjectFromTemplate('Recover me', 'empty');
+    await db.save(p);
+    await s.openProject(p.id);
+    s.editStory('New document', (st) => ({
+      ...st,
+      documents: [
+        ...st.documents,
+        {
+          id: 'doc_x',
+          name: 'Diary',
+          kind: 'note',
+          title: 'Day 1',
+          author: '',
+          date: '',
+          pages: [{ text: 'A long text the owner typed', image: null }],
+          style: 'paper',
+          background: null,
+          audio: null,
+        } as never,
+      ],
+    }));
+    s.setGameTitle('My new title');
+    await s.flushAutosave();
+    expect(await db.getAutosave(p.id)).not.toBeNull();
+    // The browser crashes; next time the project is opened.
+    const { s: s2 } = await storeWithDb(db);
+    await s2.openProject(p.id);
+    expect({ dialog: s2.getState().dialog?.kind ?? null, recoveryCopyKept: !!(await db.getAutosave(p.id)) }).toEqual({
+      dialog: 'recover',
+      recoveryCopyKept: true,
+    });
+  });
+
+  test('two tabs: a save in one tab never silently replaces a save made in the other', async () => {
+    const db = await ProjectStore.open('saving-safety', factory);
+    const p = createProjectFromTemplate('Two tabs', 'empty');
+    await db.save(p);
+    const { s: a } = await storeWithDb(db);
+    const { s: b } = await storeWithDb(db);
+    await a.openProject(p.id);
+    await b.openProject(p.id);
+    room(a, 2);
+    expect(await a.save()).toBe(true);
+    room(b, 20);
+    // Tab b is asked which version to keep; nothing is replaced meanwhile.
+    expect(await b.save()).toBe(false);
+    const d = b.getState().dialog;
+    expect(d?.kind).toBe('confirm');
+    let stored = (await db.load(p.id)).project;
+    expect([kindAt(stored, 2, 4), kindAt(stored, 20, 4)]).toEqual(['wall', 'empty']);
+    expect(b.dirty).toBe(true);
+    // "Save mine as a copy": both versions are kept.
+    if (d?.kind !== 'confirm') throw new Error('no question');
+    d.onConfirm();
+    await vi.waitFor(() => expect(b.getState().project!.id).not.toBe(p.id));
+    const copy = (await db.load(b.getState().project!.id)).project;
+    expect([kindAt(copy, 2, 4), kindAt(copy, 20, 4)]).toEqual(['empty', 'wall']);
+    stored = (await db.load(p.id)).project;
+    expect([kindAt(stored, 2, 4), kindAt(stored, 20, 4)]).toEqual(['wall', 'empty']);
+    expect(b.dirty).toBe(false);
+    // Tab a carries on as before: its own saves still work.
+    room(a, 30);
+    expect(await a.save()).toBe(true);
+  });
+
+  test('two tabs: "Keep mine" replaces the other version only when asked', async () => {
+    const db = await ProjectStore.open('saving-safety', factory);
+    const p = createProjectFromTemplate('Two tabs', 'empty');
+    await db.save(p);
+    const { s: a } = await storeWithDb(db);
+    const { s: b } = await storeWithDb(db);
+    await a.openProject(p.id);
+    await b.openProject(p.id);
+    room(a, 2);
+    await a.save();
+    room(b, 20);
+    expect(await b.save()).toBe(false);
+    expect(await b.save({ force: true })).toBe(true);
+    const stored = (await db.load(p.id)).project;
+    expect([kindAt(stored, 2, 4), kindAt(stored, 20, 4)]).toEqual(['empty', 'wall']);
+  });
+
+  test("a save in one tab keeps the other tab's recovery copy", async () => {
+    const one = await ProjectStore.open('saving-safety', factory);
+    const two = await ProjectStore.open('saving-safety', factory); // another tab: its own connection
+    const p = createProjectFromTemplate('Copies', 'empty');
+    await one.save(p);
+    const changed = { ...p, name: 'Changed in tab two' };
+    await two.saveAutosave(changed);
+    await one.save({ ...p, updatedAt: p.updatedAt + 5 });
+    expect((await one.getAutosave(p.id))?.project.name).toBe('Changed in tab two');
+    await two.save(changed);
+    expect(await one.getAutosave(p.id)).toBeNull();
+  });
+
+  test('scripts opening another project leave a recovery copy of unsaved work', async () => {
+    const { s, db } = await storeWithDb();
+    const first = createProjectFromTemplate('First', 'empty');
+    await db.save(first);
+    await s.openProject(first.id);
+    s.updateSettings({ autosave: false }); // even with autosave turned off
+    room(s, 2);
+    await s.createProject('Second', 'empty');
+    await vi.waitFor(async () => expect(await db.getAutosave(first.id)).not.toBeNull());
+    await s.openProject(first.id);
+    expect(s.getState().dialog?.kind).toBe('recover');
+  });
+});
+
+describe('duplicating and bringing in maps', () => {
+  test('Duplicate map keeps its teleporters and events working in the copy', async () => {
+    const { s } = await storeWithDb();
+    const p = wiredProject();
+    put(s, p);
+    s.duplicateLevel(p.levels[0].id);
+    const copy = s.getState().project!.levels[1];
+    const things = copy.floors.flatMap((f) => f.things);
+    const tele = things.find((t) => t.type === 'teleporter')!;
+    const dest = things.find((t) => t.type === 'teleport_dest')!;
+    const problems = validateStory(copy, s.getState().project!.story).map((x) => x.message);
+    expect({ teleporterGoesTo: tele.props.to, problems }).toEqual({ teleporterGoesTo: dest.id, problems: [] });
+    expect(dest.id).not.toBe('thg_dest');
+    // The original is untouched.
+    expect(s.getState().project!.levels[0]).toBe(p.levels[0]);
+  });
+
+  test('Bring in a map from a copy of this project keeps its teleporters and events working', async () => {
+    const { s } = await storeWithDb();
+    const p = wiredProject();
+    put(s, p);
+    // The source: the same project, e.g. a backup or a duplicate (Duplicate keeps every map, floor and object id).
+    const source = { project: structuredClone(p), files: new Map<string, Uint8Array>(), repairs: [] };
+    const n = await s.importParts(source, { levels: [p.levels[0].id], episodes: [], sequences: [], documents: [] });
+    expect(n).toBe(1);
+    const brought = s.getState().project!.levels[1];
+    const things = brought.floors.flatMap((f) => f.things);
+    const tele = things.find((t) => t.type === 'teleporter')!;
+    const dest = things.find((t) => t.type === 'teleport_dest')!;
+    const problems = validateStory(brought, s.getState().project!.story).map((x) => x.message);
+    expect({ teleporterGoesTo: tele.props.to, problems }).toEqual({ teleporterGoesTo: dest.id, problems: [] });
+  });
+
+  test('a map with a person to talk to brings its dialogue and speaker', async () => {
+    const { s } = await storeWithDb();
+    const here = createProjectFromTemplate('Here', 'starter-room');
+    put(s, here);
+    const src = createProjectFromTemplate('There', 'starter-room');
+    const guard = newSpeaker('Guard');
+    const d = newDialogue('Hello', { lines: [newLine({ speaker: guard.id, text: 'Halt!' })] });
+    src.story = { ...src.story, speakers: [guard], dialogues: [d] };
+    const l = src.levels[0];
+    l.floors[0] = { ...l.floors[0], things: [...l.floors[0].things, { id: 'thg_npc', type: 'npc', x: 6.5, y: 6.5, angle: 0, props: { dialogue: d.id } }] };
+    l.story = { ...l.story, events: [{ id: 'evt_talk', name: 'Talk', trigger: { kind: 'start' }, actions: [{ do: 'dialogue', id: d.id }], once: true }] };
+    const n = await s.importParts({ project: src, files: new Map(), repairs: [] }, { levels: [l.id], episodes: [], sequences: [], documents: [] });
+    expect(n).toBe(1);
+    const p = s.getState().project!;
+    const brought = p.levels[1];
+    const npc = brought.floors.flatMap((f) => f.things).find((t) => t.type === 'npc')!;
+    expect({
+      npcDialogue: npc.props.dialogue ?? null,
+      eventActions: brought.story.events[0].actions.length,
+      dialoguesHere: p.story.dialogues.length,
+      speaker: p.story.dialogues[0]?.lines[0].speaker === p.story.speakers[0]?.id,
+    }).toEqual({ npcDialogue: p.story.dialogues[0].id, eventActions: 1, dialoguesHere: 1, speaker: true });
+  });
+});
+
+describe('opening', () => {
+  test('a project that needed repairs still offers its recovery copy, after the repairs notice', async () => {
+    const { s, db } = await storeWithDb();
+    const p = createProjectFromTemplate('Damaged', 'starter-room');
+    const raw = JSON.parse(JSON.stringify(p));
+    raw.levels[0].floors[0].things.push({ type: 'barrel', x: 'bad', y: 1 }); // needs a repair every time it is opened
+    await db.save(raw);
+    const changed = structuredClone(p);
+    changed.levels[0].floors[0] = createRoom(changed.levels[0].floors[0], { x: 30, y: 30, w: 6, h: 6 }, look);
+    await db.saveAutosave(changed);
+    await s.openProject(p.id);
+    const d = s.getState().dialog;
+    expect(d?.kind).toBe('notice');
+    expect(d?.kind === 'notice' && d.next?.kind).toBe('recover');
+  });
+
+  test('Rename and Duplicate of a project that cannot be read say why instead of failing', async () => {
+    const { s, db } = await storeWithDb();
+    const newer = { ...createProjectFromTemplate('Newer', 'empty'), version: 99 };
+    await db.save(newer as Project);
+    await expect(db.rename(newer.id, 'X')).rejects.toBeInstanceOf(ProjectLoadError);
+    await s.renameStoredProject(newer.id, 'Renamed');
+    expect(s.getState().dialog).toMatchObject({ kind: 'notice', title: 'This project cannot be renamed' });
+    s.closeDialog();
+    await s.duplicateStoredProject(newer.id);
+    expect(s.getState().dialog).toMatchObject({ kind: 'notice', title: 'This project cannot be copied' });
+  });
+
+  test('renaming a closed project only changes its name and keeps a backup', async () => {
+    const { db } = await storeWithDb();
+    const p = createProjectFromTemplate('Old name', 'starter-room');
+    const raw = JSON.parse(JSON.stringify(p));
+    raw.levels[0].floors[0].things.push({ type: 'barrel', x: 'bad', y: 1 }); // would be repaired by a load
+    await db.save(raw);
+    await db.rename(p.id, 'New name');
+    const again = await db.load(p.id);
+    expect(again.project.name).toBe('New name');
+    expect(again.repairs.length).toBe(1); // not repaired and saved over
+    expect((await db.loadBackup(p.id)).project.name).toBe('Old name');
+    expect((await db.summary(p.id))?.name).toBe('New name');
+  });
+
+  test('pictures and sounds of the project open before are let go', async () => {
+    const { s, db } = await storeWithDb();
+    const a = createProjectFromTemplate('A', 'empty');
+    const b = createProjectFromTemplate('B', 'empty');
+    await db.save(a);
+    await db.save(b);
+    await s.openProject(a.id);
+    s.art.set('tex_old.1', {} as HTMLCanvasElement);
+    s.soundFiles.set('snd_old.1', new Uint8Array(4));
+    await s.openProject(b.id);
+    expect([s.art.size, s.soundFiles.size]).toEqual([0, 0]);
+  });
+
+  test('importing a file that needed repairs answers what it did', async () => {
+    const { s } = await storeWithDb();
+    const p = createProjectFromTemplate('Needs a repair', 'empty');
+    const raw = JSON.parse(serializeProject(p));
+    raw.levels[0].floors[0].things.push({ id: 'bad', type: 'barrel', x: 'oops', y: 1, angle: 0, props: {} });
+    const r = await s.importPackage(new Blob([JSON.stringify(raw)]), 'x.sfm');
+    expect(r).toMatchObject({ id: p.id, repairs: [expect.any(String)] });
+    // The same file again: a script gets a copy without being asked.
+    const again = await s.importPackage(new Blob([JSON.stringify(raw)]), 'x.sfm', { asCopy: true });
+    expect(again?.id).not.toBe(p.id);
+  });
+});
+
+describe('an AI batch that waits while the owner works', () => {
+  /** A script's change (as window.sfm makes it). */
+  const scripted = (s: EditorStore, x: number) => s.asScript(() => room(s, x));
+
+  test('it fails: its changes are taken back, the owner’s stay (with their own undo step)', async () => {
+    const { s } = await storeWithDb();
+    put(s, createProjectFromTemplate('Owner and AI', 'empty'));
+    const h = s.beginBatch('AI: slow job');
+    s.runBatch(h, () => scripted(s, 2));
+    s.markBatchAsync(h); // its function is waiting for something
+    room(s, 20); // the owner draws meanwhile
+    expect(s.getState().past.at(-1)?.label).toBe('Draw room');
+    scripted(s, 30); // the AI carries on
+    s.endBatch(false, h); // and fails
+    const p = s.getState().project!;
+    expect([kindAt(p, 2, 4), kindAt(p, 20, 4), kindAt(p, 30, 4)]).toEqual(['empty', 'wall', 'empty']);
+    expect(s.getState().past.map((e) => e.label)).toEqual(['Draw room']);
+    s.undo();
+    expect(cellsUsed(s.getState().project!)).toBe(0);
+  });
+
+  test('it succeeds: one undo step takes back the AI’s work and keeps the owner’s', async () => {
+    const { s } = await storeWithDb();
+    put(s, createProjectFromTemplate('Owner and AI', 'empty'));
+    const h = s.beginBatch('AI: rooms');
+    s.runBatch(h, () => scripted(s, 2));
+    s.markBatchAsync(h);
+    room(s, 20);
+    scripted(s, 30);
+    expect(s.endBatch(true, h)).not.toBeNull();
+    expect(s.getState().past.map((e) => e.label)).toEqual(['Draw room', 'AI: rooms']);
+    s.undo();
+    let p = s.getState().project!;
+    expect([kindAt(p, 2, 4), kindAt(p, 20, 4), kindAt(p, 30, 4)]).toEqual(['empty', 'wall', 'empty']);
+    s.undo();
+    expect(cellsUsed(s.getState().project!)).toBe(0);
+    s.redo();
+    s.redo();
+    p = s.getState().project!;
+    expect([kindAt(p, 2, 4), kindAt(p, 20, 4), kindAt(p, 30, 4)]).toEqual(['wall', 'wall', 'wall']);
+  });
+
+  test('it never finishes: the owner’s undo ends it, and undo works again', async () => {
+    const { s } = await storeWithDb();
+    put(s, createProjectFromTemplate('Stuck', 'empty'));
+    const h = s.beginBatch('AI: waiting for ever');
+    s.runBatch(h, () => scripted(s, 2));
+    s.markBatchAsync(h);
+    room(s, 20);
+    s.undo(); // takes back the owner's room first
+    let p = s.getState().project!;
+    expect([kindAt(p, 2, 4), kindAt(p, 20, 4)]).toEqual(['wall', 'empty']);
+    expect(s.inBatch).toBe(false);
+    s.undo(); // then the AI's
+    p = s.getState().project!;
+    expect(kindAt(p, 2, 4)).toBe('empty');
+    // When it fails at last, nothing more is taken away.
+    s.redo();
+    s.endBatch(false, h);
+    expect(kindAt(s.getState().project!, 2, 4)).toBe('wall');
+  });
+
+  test('a synchronous batch inside an async one that fails takes back only its own changes', async () => {
+    const { s } = await storeWithDb();
+    put(s, createProjectFromTemplate('Inner', 'empty'));
+    const outer = s.beginBatch('AI: outer');
+    s.runBatch(outer, () => scripted(s, 2));
+    s.markBatchAsync(outer);
+    room(s, 40); // the owner
+    const inner = s.beginBatch('inner');
+    s.runBatch(inner, () => scripted(s, 20));
+    s.endBatch(false, inner);
+    const p = s.getState().project!;
+    expect([kindAt(p, 2, 4), kindAt(p, 20, 4), kindAt(p, 40, 4)]).toEqual(['wall', 'empty', 'wall']);
+    s.endBatch(true, outer);
+    expect(s.getState().past.map((e) => e.label)).toEqual(['Draw room', 'AI: outer']);
+  });
+
+  test('batches without the owner working meanwhile behave as before', async () => {
+    const { s } = await storeWithDb();
+    put(s, createProjectFromTemplate('Plain', 'empty'));
+    const h = s.beginBatch('AI: two rooms');
+    scripted(s, 2);
+    scripted(s, 20);
+    s.endBatch(true, h);
+    expect(s.getState().past.map((e) => e.label)).toEqual(['AI: two rooms']);
+    const f = s.beginBatch('AI: fails');
+    s.markBatchAsync(f);
+    scripted(s, 30);
+    const before = s.getState().past;
+    s.endBatch(false, f);
+    expect(kindAt(s.getState().project!, 30, 4)).toBe('empty');
+    expect(s.getState().past).toBe(before);
+  });
+});
+
+describe('takeOut', () => {
+  test('takes one change out, keeping what changed since', () => {
+    const before = { name: 'a', list: [{ id: 'x', v: 1 }], cells: [1, 2, 3] };
+    const after = {
+      name: 'b',
+      list: [
+        { id: 'x', v: 2 },
+        { id: 'y', v: 1 },
+      ],
+      cells: [1, 9, 3],
+    };
+    const now = { ...after, name: 'c', cells: [7, 9, 3], list: [...after.list, { id: 'z', v: 5 }] };
+    expect(takeOut(before, after, now)).toEqual({
+      name: 'c',
+      list: [
+        { id: 'x', v: 1 },
+        { id: 'z', v: 5 },
+      ],
+      cells: [7, 2, 3],
+    });
+    expect(putIn(before, after, before)).toEqual(after);
+    expect(takeOut(before, after, after)).toBe(before);
+  });
+});
+
+describe('normalize', () => {
+  test('every template survives save and reload unchanged, with no repairs', () => {
+    for (const t of TEMPLATES) {
+      const p = createProjectFromTemplate(`T ${t.id}`, t.id);
+      const { project, repairs } = normalizeProject(JSON.parse(serializeProject(p)));
+      expect(repairs, t.id).toEqual([]);
+      expect(project, t.id).toEqual(p);
+    }
+  });
+
+  test('floors from a broken file stay within the height limits', () => {
+    const p = createProjectFromTemplate('High', 'empty');
+    const raw = JSON.parse(serializeProject(p));
+    const f0 = raw.levels[0].floors[0];
+    raw.levels[0].floors = [
+      { ...f0, id: 'a', elevation: 5000 },
+      { ...f0, id: 'b', elevation: 6000 },
+    ];
+    const { project, repairs } = normalizeProject(raw);
+    expect(project.levels[0].floors.map((f) => f.elevation)).toEqual([2047, 2048]);
+    expect(repairs.length).toBeGreaterThan(0);
+    expect(normalizeProject(JSON.parse(serializeProject(project))).repairs).toEqual([]);
+  });
+
+  test('a file cannot ask for more maps than a browser can hold', () => {
+    const p = createProjectFromTemplate('Many', 'empty');
+    const raw = JSON.parse(serializeProject(p));
+    raw.levels = Array.from({ length: FILE_MAX_LEVELS + 20 }, (_, i) => ({ ...raw.levels[0], id: `lvl_${i}`, width: 8, height: 8, floors: [] }));
+    const { project, repairs } = normalizeProject(raw);
+    expect(project.levels.length).toBe(FILE_MAX_LEVELS);
+    expect(repairs.some((r) => r.includes('left out'))).toBe(true);
+  });
+
+  test('a ZIP entry that unpacks to more than it says is refused before it fills the memory', async () => {
+    const zip = await createZip([{ name: 'project.json', data: new Uint8Array(4 * 1024 * 1024) }]);
+    // Make the central directory claim the file is tiny.
+    const v = new DataView(zip.buffer);
+    const cd = v.getUint32(zip.length - 22 + 16, true);
+    v.setUint32(cd + 24, 100, true);
+    await expect(readZip(zip)).rejects.toThrow(/damaged/);
+  });
+});
+
+/** A tiny seeded random generator, so failures repeat. */
+function rng(seed: number) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 2 ** 32;
+  };
+}
+
+const ODD: unknown[] = [null, undefined, 0, -1, 1e9, NaN, '', 'x', '__proto__', true, [], {}, [null], { length: 5 }, -0, 'constructor'];
+
+/** Replace one value somewhere in the tree with an odd one. Returns the path. */
+function mutate(root: unknown, rand: () => number): string {
+  let node = root as Record<string, unknown>;
+  const path: string[] = [];
+  for (let depth = 0; depth < 12; depth++) {
+    const keys = Object.keys(node);
+    if (!keys.length) break;
+    const k = keys[Math.floor(rand() * keys.length)];
+    path.push(k);
+    const v = node[k];
+    if (v && typeof v === 'object' && rand() < 0.8) {
+      node = v as Record<string, unknown>;
+      continue;
+    }
+    node[k] = ODD[Math.floor(rand() * ODD.length)];
+    return path.join('.');
+  }
+  return path.join('.');
+}
+
+describe('normalize with broken data', () => {
+  test('never crashes with anything but a ProjectError, and a repaired project opens the second time with no more repairs', () => {
+    const crashes: string[] = [];
+    const unstable: string[] = [];
+    const bases = ['horror', 'starter-room', 'fantasy'].map((t) => JSON.parse(serializeProject(createProjectFromTemplate('Fuzz', t as never))));
+    for (let i = 0; i < 1500; i++) {
+      const rand = rng(i + 1);
+      const raw = structuredClone(bases[i % bases.length]);
+      const paths = [mutate(raw, rand), mutate(raw, rand), mutate(raw, rand)];
+      let first;
+      try {
+        first = normalizeProject(raw);
+      } catch (e) {
+        if (!(e instanceof ProjectError)) crashes.push(`${i} ${paths.join(' | ')}: ${(e as Error).message}`);
+        continue;
+      }
+      const again = normalizeProject(JSON.parse(serializeProject(first.project)));
+      if (again.repairs.length || JSON.stringify(again.project) !== JSON.stringify(first.project))
+        unstable.push(`${i} ${paths.join(' | ')}: ${again.repairs.join('; ')}`);
+    }
+    expect(crashes.slice(0, 8)).toEqual([]);
+    expect(unstable.slice(0, 8)).toEqual([]);
+  }, 120_000);
+
+  test('every template is stable through two saves', () => {
+    for (const t of TEMPLATES) {
+      const p = createProjectFromTemplate(`T ${t.id}`, t.id);
+      const a = normalizeProject(JSON.parse(serializeProject(p))).project;
+      const b = normalizeProject(JSON.parse(serializeProject(a)));
+      expect(b.repairs, t.id).toEqual([]);
+      expect(b.project, t.id).toEqual(a);
+    }
+  });
+});
+
+/** A small map (8 × 8), so a test can have hundreds. */
+const smallMap = (i: number): Level => createLevel(`Map ${i + 1}`, 8, 8);
+
+/** A project with `n` maps: the template's first, then small ones. */
+function projectWithMaps(n: number): Project {
+  const p = createProjectFromTemplate('Many maps', 'empty');
+  return { ...p, levels: [p.levels[0], ...Array.from({ length: n - 1 }, (_, i) => smallMap(i + 1))] };
+}
+
+const rooms = (p: Project) => `${kindAt(p, 2, 4)} ${kindAt(p, 20, 4)}`;
+
+describe('how big a project can grow', () => {
+  test('maps and cells past the limit are refused; a change that adds none is fine', () => {
+    const at = { levels: Array.from({ length: MAX_LEVELS }, (_, i) => smallMap(i)) };
+    expect(projectTooBig(at, { levels: [...at.levels, smallMap(MAX_LEVELS)] })).toMatch(/up to 500 maps/);
+    expect(projectTooBig(at, { levels: at.levels.slice(1) })).toBeNull();
+    expect(projectTooBig(at, { levels: at.levels.map((l, i) => (i ? l : { ...l, name: 'Renamed' })) })).toBeNull();
+    // Cells: sixteen of the biggest maps (256 × 256, 16 floors) fill a project.
+    expect(MAX_PROJECT_CELLS).toBe(16 * MAX_TOTAL_CELLS);
+    const biggest = () => ({ width: 256, height: 256, floors: Array(16).fill({}) }) as Level;
+    const full = { levels: Array.from({ length: 16 }, biggest) };
+    expect(projectTooBig({ levels: full.levels.slice(1) }, full)).toBeNull();
+    expect(projectTooBig(full, { levels: [...full.levels, smallMap(0)] })).toMatch(/too big/);
+  });
+
+  test('the editor and scripts cannot add maps past the limit, and a full project saves and opens whole', async () => {
+    const { s, db } = await storeWithDb();
+    const p = projectWithMaps(MAX_LEVELS);
+    put(s, p);
+    const first = p.levels[0].id;
+    s.addLevel('empty');
+    s.duplicateLevel(first);
+    expect([s.getState().project!.levels.length, s.getState().levelId]).toEqual([MAX_LEVELS, first]);
+    // A script gets an error it can show.
+    expect(() => s.asScript(() => s.addLevel('empty'), false)).toThrow(/up to 500 maps/);
+    // Bringing in maps is refused too.
+    const other = createProjectFromTemplate('Other', 'starter-room');
+    const pick = { levels: [other.levels[0].id], episodes: [], sequences: [], documents: [] };
+    expect(await s.importParts({ project: other, files: new Map(), repairs: [] }, pick)).toBe(0);
+    expect(s.getState().project).toBe(p);
+    // Full, it saves and opens again with every map and no repairs.
+    await db.save(p);
+    const again = await db.load(p.id);
+    expect([again.project.levels.length, again.repairs]).toEqual([MAX_LEVELS, []]);
+  });
+
+  test('a project an older version saved with more maps than that still opens whole', () => {
+    const p = projectWithMaps(MAX_LEVELS + 5);
+    const { project, repairs } = normalizeProject(JSON.parse(serializeProject(p)));
+    expect([project.levels.length, repairs]).toEqual([MAX_LEVELS + 5, []]);
+  });
+});
+
+describe('recovery copies from more than one tab', () => {
+  async function twoTabs() {
+    const db = await ProjectStore.open('saving-safety', factory);
+    const p = createProjectFromTemplate('Two tabs', 'empty');
+    await db.save(p);
+    const { s: a } = await storeWithDb(db);
+    const { s: b } = await storeWithDb(db);
+    await a.openProject(p.id);
+    await b.openProject(p.id);
+    return { db, p, a, b };
+  }
+
+  test("each tab's unsaved changes are offered back: one to recover, the next to keep as a project", async () => {
+    const { db, p, a, b } = await twoTabs();
+    room(a, 2);
+    await a.flushAutosave(true);
+    room(b, 20);
+    await b.flushAutosave(true); // does not write over the first tab's copy
+    expect((await db.getAutosaves(p.id)).length).toBe(2);
+    // Both tabs crashed. The project is opened again.
+    const { s: c } = await storeWithDb(db);
+    await c.openProject(p.id);
+    const first = c.getState().dialog;
+    if (first?.kind !== 'recover') throw new Error('nothing was offered');
+    expect(rooms(first.recovered)).toBe('empty wall'); // the newest first
+    c.acceptRecovery(first.recovered);
+    const second = c.getState().dialog;
+    if (second?.kind !== 'recover') throw new Error('the other copy was not offered');
+    expect(rooms(second.recovered)).toBe('wall empty');
+    const kept = await c.keepRecoveryAsCopy();
+    expect(rooms((await db.load(kept!)).project)).toBe('wall empty');
+    // The open project has the recovered changes, untouched by the copy kept.
+    expect([c.getState().project!.id, rooms(c.getState().project!), c.dirty]).toEqual([p.id, 'empty wall', true]);
+    // Left over: only this tab's own copy of the changes it recovered.
+    await vi.waitFor(async () => expect((await db.getAutosaves(p.id)).map((x) => rooms(x.project))).toEqual(['empty wall']));
+  });
+
+  test('discarding one copy offers the next; each is kept until it is answered', async () => {
+    const { db, p, a, b } = await twoTabs();
+    room(a, 2);
+    await a.flushAutosave(true);
+    room(b, 20);
+    await b.flushAutosave(true);
+    const { s: c } = await storeWithDb(db);
+    await c.openProject(p.id);
+    await c.discardRecovery();
+    expect((await db.getAutosaves(p.id)).map((x) => rooms(x.project))).toEqual(['wall empty']);
+    const next = c.getState().dialog;
+    expect(next?.kind === 'recover' && rooms(next.recovered)).toBe('wall empty');
+    await c.discardRecovery();
+    expect([c.getState().dialog, (await db.getAutosaves(p.id)).length]).toEqual([null, 0]);
+  });
+
+  test('recovered changes that began before a later save ask before replacing it', async () => {
+    const { db, p, a, b } = await twoTabs();
+    room(b, 20);
+    await b.flushAutosave(true); // unsaved changes to the first saved version
+    room(a, 2);
+    expect(await a.save()).toBe(true); // a later save, in the other tab
+    // The first tab crashed; the project is opened again and its changes recovered.
+    const { s: c } = await storeWithDb(db);
+    await c.openProject(p.id);
+    const d = c.getState().dialog;
+    if (d?.kind !== 'recover') throw new Error('nothing was offered');
+    c.acceptRecovery(d.recovered);
+    expect(await c.save()).toBe(false);
+    expect(c.getState().dialog?.kind).toBe('confirm');
+    expect(rooms((await db.load(p.id)).project)).toBe('wall empty');
+  });
+
+  test('the saved-elsewhere question: every answer', async () => {
+    const results: Record<string, unknown> = {};
+    for (const answer of ['copy', 'other', 'mine', 'cancel'] as const) {
+      factory = new IDBFactory();
+      const { db, p, a, b } = await twoTabs();
+      room(a, 2);
+      await a.save();
+      room(b, 20);
+      expect(await b.save()).toBe(false);
+      const d = b.getState().dialog;
+      if (d?.kind !== 'confirm') throw new Error('no question');
+      expect([d.confirmLabel, d.altLabel, d.moreLabel, d.altDanger]).toEqual([
+        'Save mine as a copy',
+        'Open the other copy (drop mine)',
+        'Keep mine (replace the other)',
+        true,
+      ]);
+      if (answer === 'copy') d.onConfirm();
+      if (answer === 'other') d.onAlt!();
+      if (answer === 'mine') d.onMore!();
+      if (answer === 'cancel') b.closeDialog();
+      const here = () => b.getState().project!;
+      if (answer === 'copy') await vi.waitFor(() => expect(here().id).not.toBe(p.id));
+      if (answer === 'other') await vi.waitFor(() => expect(kindAt(here(), 2, 4)).toBe('wall'));
+      if (answer === 'mine') await vi.waitFor(() => expect(b.dirty).toBe(false));
+      results[answer] = {
+        stored: rooms((await db.load(p.id)).project),
+        here: rooms(here()),
+        same: here().id === p.id,
+        dirty: b.dirty,
+        projects: (await db.list()).length,
+      };
+    }
+    expect(results).toEqual({
+      copy: { stored: 'wall empty', here: 'empty wall', same: false, dirty: false, projects: 2 },
+      other: { stored: 'wall empty', here: 'wall empty', same: true, dirty: false, projects: 1 },
+      mine: { stored: 'empty wall', here: 'empty wall', same: true, dirty: false, projects: 1 },
+      cancel: { stored: 'wall empty', here: 'empty wall', same: true, dirty: true, projects: 1 },
+    });
+  });
+
+  test('a recovery copy is offered for changes to any part of the project', async () => {
+    const base = createProjectFromTemplate('Parts', 'starter-room');
+    const sound: AssetMeta = { id: 'snd_mine', name: 'Mine', kind: 'sound', mime: 'audio/wav', size: 4, duration: 1, file: 'snd_mine.1' };
+    const changes: Record<string, (p: Project) => Project> = {
+      name: (p) => ({ ...p, name: 'Renamed' }),
+      settings: (p) => ({ ...p, settings: { ...p.settings, title: 'Another title' } }),
+      levels: (p) => ({ ...p, levels: p.levels.map((l, i) => (i ? l : { ...l, name: 'Renamed map' })) }),
+      assets: (p) => ({ ...p, assets: [...p.assets, sound] }),
+      story: (p) => ({ ...p, story: { ...p.story, speakers: [...p.story.speakers, newSpeaker('Guard')] } }),
+      episodes: (p) => ({ ...p, episodes: [...p.episodes, newEpisode('Part one', [p.levels[0].id])] }),
+      campaigns: (p) => {
+        const e = newEpisode('Part one', [p.levels[0].id]);
+        return { ...p, episodes: [...p.episodes, e], campaigns: [...p.campaigns, newCampaign('Main', [e.id])] };
+      },
+    };
+    // Every part of a project is here (a new part needs a line above).
+    const parts = Object.keys(base).filter((k) => !['format', 'version', 'id', 'createdAt', 'updatedAt'].includes(k));
+    expect(parts.sort()).toEqual(Object.keys(changes).sort());
+    const offered: Record<string, boolean> = {};
+    for (const [part, change] of Object.entries(changes)) {
+      const { s, db } = await storeWithDb();
+      const p = { ...structuredClone(base), id: `prj_parts_${part}` };
+      await db.save(p);
+      await s.openProject(p.id);
+      s.edit(`Change ${part}`, change);
+      await s.flushAutosave(true);
+      const { s: again } = await storeWithDb(db);
+      await again.openProject(p.id);
+      offered[part] = again.getState().dialog?.kind === 'recover';
+    }
+    expect(offered).toEqual(Object.fromEntries(Object.keys(changes).map((k) => [k, true])));
+  });
+});
+
+describe('an AI batch waiting for a call that takes time', () => {
+  const scripted = (s: EditorStore, x: number) => s.asScript(() => room(s, x));
+
+  test('the owner draws meanwhile: the room is the owner’s, kept when the batch fails', async () => {
+    const { s } = await storeWithDb();
+    put(s, createProjectFromTemplate('Slow call', 'empty'));
+    const h = s.beginBatch('AI: slow');
+    s.runBatch(h, () => scripted(s, 2));
+    s.markBatchAsync(h);
+    // It waits for a call that takes time (as sfm.save() with slow storage): only code running now is the script.
+    const slow = s.asScript(() => new Promise((r) => setTimeout(r, 30)), false);
+    room(s, 20);
+    await slow;
+    s.endBatch(false, h);
+    expect([rooms(s.getState().project!), s.getState().past.map((e) => e.label)]).toEqual(['empty wall', ['Draw room']]);
+  });
+
+  test('what a script’s slow call changes after it waited is still the script’s', async () => {
+    const { s, db } = await storeWithDb();
+    const p = createProjectFromTemplate('Art', 'empty');
+    await db.save(p);
+    await s.openProject(p.id);
+    const h = s.beginBatch('AI: art');
+    s.markBatchAsync(h);
+    const adding = s.asScript(() => s.saveArt({ name: 'Bricks', kind: 'texture', canvas: { width: 4, height: 4 } as HTMLCanvasElement }), false);
+    room(s, 20); // the owner, while the picture is being stored
+    expect(await adding).not.toBeNull();
+    s.endBatch(false, h);
+    expect([s.getState().project!.assets.length, rooms(s.getState().project!)]).toEqual([0, 'empty wall']);
+  });
+});
+
+describe('another project opened while something is being added', () => {
+  test('nothing lands in the other project: pictures, sounds, copied assets, brought-in maps', async () => {
+    const { s, db } = await storeWithDb();
+    const a = createProjectFromTemplate('First', 'starter-room');
+    const b = createProjectFromTemplate('Second', 'empty');
+    const c = createProjectFromTemplate('Third', 'empty');
+    const sound: AssetMeta = { id: 'snd_mine', name: 'Mine', kind: 'sound', mime: 'audio/wav', size: 4, duration: 1, file: 'snd_mine.1' };
+    c.assets = [sound];
+    for (const x of [a, b, c]) await db.save(x);
+    await db.putFiles(c.id, new Map([['snd_mine.1', new Uint8Array([1, 2, 3, 4])]]));
+    // A map that uses a picture of its own, to bring in.
+    const src = createProjectFromTemplate('Source', 'starter-room');
+    const tex: AssetMeta = {
+      id: 'tex_mine',
+      name: 'Bricks',
+      kind: 'texture',
+      mime: 'image/png',
+      size: 3,
+      width: 4,
+      height: 4,
+      file: 'tex_mine.1',
+      category: 'wall',
+    };
+    src.assets = [tex];
+    const f = src.levels[0].floors[0];
+    const wall = f.cells.findIndex((x) => x.kind === 'wall');
+    src.levels[0].floors[0] = { ...f, cells: f.cells.map((x, i) => (i === wall ? { ...x, wall: tex.id } : x)) };
+    const source = { project: src, files: new Map([['tex_mine.1', new Uint8Array([1, 2, 3])]]), repairs: [] };
+    const calls: Record<string, () => Promise<unknown>> = {
+      picture: () => s.saveArt({ name: 'Bricks', kind: 'texture', canvas: { width: 4, height: 4 } as HTMLCanvasElement }),
+      sound: () => s.importSound(new Blob([new Uint8Array([1, 2, 3, 4]) as BlobPart]), 'beep.wav'),
+      copied: () => s.copyAssetsFrom(c.id, [sound.id]),
+      broughtIn: () => s.importParts(source, { levels: [src.levels[0].id], episodes: [], sequences: [], documents: [] }),
+    };
+    const out: Record<string, unknown> = {};
+    for (const [what, call] of Object.entries(calls)) {
+      put(s, a);
+      const running = call();
+      put(s, b); // the owner opens another project before it is done
+      out[what] = { answer: await running, other: s.getState().project === b };
+    }
+    expect(out).toEqual({
+      picture: { answer: null, other: true },
+      sound: { answer: null, other: true },
+      copied: { answer: 0, other: true },
+      broughtIn: { answer: 0, other: true },
+    });
+  });
+});
+
+describe('saving twice', () => {
+  test('Save pressed again while a save is being written saves once more after it', async () => {
+    const { s, db } = await storeWithDb();
+    const p = createProjectFromTemplate('Twice', 'empty');
+    await db.save(p);
+    await s.openProject(p.id);
+    const write = db.save.bind(db);
+    let open!: () => void;
+    const gate = new Promise<void>((r) => (open = r));
+    let writes = 0;
+    db.save = async (...args: Parameters<ProjectStore['save']>) => {
+      writes++;
+      await gate;
+      return write(...args);
+    };
+    room(s, 2);
+    const first = s.save();
+    room(s, 20);
+    const second = s.save();
+    const third = s.save(); // pressed once more: the same save after the first
+    open();
+    expect(await Promise.all([first, second, third])).toEqual([true, true, true]);
+    expect([writes, rooms((await db.load(p.id)).project), s.dirty]).toEqual([2, 'wall wall', false]);
+  });
+});
+
+describe('pictures too big for the app', () => {
+  /** The first bytes of a PNG of this size (all the size check reads). */
+  const png = (w: number, h: number) => {
+    const b = new Uint8Array(33);
+    const v = new DataView(b.buffer);
+    v.setUint32(0, 0x89504e47);
+    v.setUint32(4, 0x0d0a1a0a);
+    v.setUint32(8, 13);
+    b.set([73, 72, 68, 82], 12);
+    v.setUint32(16, w);
+    v.setUint32(20, h);
+    return b;
+  };
+
+  test('are found from the header, for bytes and for a chosen file', async () => {
+    expect(await pictureTooBig(png(8193, 1))).toEqual({ w: 8193, h: 1 });
+    expect(await pictureTooBig(new Blob([png(1, 8193) as BlobPart]))).toEqual({ w: 1, h: 8193 });
+    expect(await pictureTooBig(new Blob([png(8192, 8192) as BlobPart]))).toBeNull();
+  });
+
+  test('a backup with one says so when it is imported', async () => {
+    const { s } = await storeWithDb();
+    const p = createProjectFromTemplate('Huge picture', 'empty');
+    p.assets = [{ id: 'tex_huge', name: 'Huge', kind: 'texture', mime: 'image/png', size: 33, width: 64, height: 64, file: 'tex_huge.1', category: 'wall' }];
+    const bytes = await buildPackage(p, new Map([['tex_huge.1', png(8193, 1)]]));
+    const r = await s.importPackage(new Blob([bytes as BlobPart]), 'huge.sfm');
+    expect(r?.repairs.filter((x) => x.includes('"Huge" is 8193 × 1 pixels'))).toHaveLength(1);
+  });
+});
+
+describe('a save while an AI batch waits', () => {
+  const scripted = (s: EditorStore, x: number) => s.asScript(() => room(s, x));
+
+  /** An AI batch draws a room, then saves; the owner draws a room while the save is being written. */
+  async function saveDuringBatch() {
+    const { s, db } = await storeWithDb();
+    const p = createProjectFromTemplate('Save in a batch', 'empty');
+    await db.save(p);
+    await s.openProject(p.id);
+    const h = s.beginBatch('AI: room and save');
+    s.runBatch(h, () => scripted(s, 2));
+    s.markBatchAsync(h);
+    const saving = s.asScript(() => s.save(), false);
+    room(s, 20); // the owner, while it is being written
+    expect(await saving).toBe(true);
+    return { s, h };
+  }
+
+  test('the batch fails: undo and redo afterwards touch only the owner’s room', async () => {
+    const { s, h } = await saveDuringBatch();
+    s.endBatch(false, h);
+    const seen = [rooms(s.getState().project!)];
+    s.undo();
+    seen.push(rooms(s.getState().project!));
+    s.redo();
+    seen.push(rooms(s.getState().project!));
+    expect(seen).toEqual(['empty wall', 'empty empty', 'empty wall']);
+  });
+
+  test('it keeps waiting: the first Ctrl+Z takes back the owner’s room, the second the AI’s', async () => {
+    const { s } = await saveDuringBatch();
+    const seen: string[] = [];
+    for (const step of ['undo', 'undo', 'redo', 'redo'] as const) {
+      s[step]();
+      seen.push(rooms(s.getState().project!));
+    }
+    expect(seen).toEqual(['wall empty', 'empty empty', 'wall empty', 'wall wall']);
+  });
+
+  test('a signing key kept while it waits: the batch failing still keeps the owner’s room and the key', async () => {
+    const { s, db } = await storeWithDb();
+    const p = createProjectFromTemplate('Key in a batch', 'empty');
+    await db.save(p);
+    await s.openProject(p.id);
+    const h = s.beginBatch('AI: room');
+    s.runBatch(h, () => scripted(s, 2));
+    s.markBatchAsync(h);
+    room(s, 20);
+    await s.keepSigningKey(signingKey);
+    s.endBatch(false, h);
+    expect([rooms(s.getState().project!), s.getState().project!.settings.export.signingKey?.created]).toEqual(['empty wall', signingKey.created]);
+    s.undo();
+    expect([rooms(s.getState().project!), s.getState().project!.settings.export.signingKey?.created]).toEqual(['empty empty', signingKey.created]);
+  });
+});
+
+const signingKey: AndroidSigningKey = { privateKey: 'cHJpdmF0ZQ==', publicKey: 'cHVibGlj', certificate: 'Y2VydA==', created: '2026-12-06' };
+
+describe('the Android signing key', () => {
+  test('is never written over a save made in another tab: it waits, unsaved, for a save that asks', async () => {
+    const db = await ProjectStore.open('saving-safety', factory);
+    const p = createProjectFromTemplate('Signed', 'empty');
+    await db.save(p);
+    const { s: a } = await storeWithDb(db);
+    const { s: b } = await storeWithDb(db);
+    await a.openProject(p.id);
+    await b.openProject(p.id);
+    room(b, 20);
+    expect(await b.save()).toBe(true); // the other tab saves
+    await a.keepSigningKey(signingKey); // this tab's first APK export
+    const stored = (await db.load(p.id)).project;
+    expect([rooms(stored), stored.settings.export.signingKey ?? null]).toEqual(['empty wall', null]);
+    expect([a.dirty, a.getState().project!.settings.export.signingKey?.created]).toEqual([true, signingKey.created]);
+    expect(await a.save()).toBe(false); // asks which version to keep
+    expect(a.getState().dialog?.kind).toBe('confirm');
+  });
+
+  test('with no other save, it is saved at once, and a later save is not taken for another tab’s', async () => {
+    const { s, db } = await storeWithDb();
+    const p = createProjectFromTemplate('Signed', 'empty');
+    await db.save(p);
+    await s.openProject(p.id);
+    await s.keepSigningKey(signingKey);
+    expect([(await db.load(p.id)).project.settings.export.signingKey?.created, s.dirty]).toEqual([signingKey.created, false]);
+    room(s, 2);
+    expect(await s.save()).toBe(true);
+  });
+});
+
+describe('things that finish while the owner holds the mouse', () => {
+  test('pictures, sounds, copied assets and brought-in maps are added when the stroke ends, not dropped', async () => {
+    const { s, db } = await storeWithDb();
+    const a = createProjectFromTemplate('First', 'starter-room');
+    const c = createProjectFromTemplate('Third', 'empty');
+    const sound: AssetMeta = { id: 'snd_mine', name: 'Mine', kind: 'sound', mime: 'audio/wav', size: 4, duration: 1, file: 'snd_mine.1' };
+    c.assets = [sound];
+    for (const x of [a, c]) await db.save(x);
+    await db.putFiles(c.id, new Map([['snd_mine.1', new Uint8Array([1, 2, 3, 4])]]));
+    await s.openProject(a.id);
+    const src = createProjectFromTemplate('Source', 'starter-room');
+    const calls: Record<string, () => Promise<unknown>> = {
+      picture: () => s.saveArt({ name: 'Bricks', kind: 'texture', canvas: { width: 4, height: 4 } as HTMLCanvasElement }),
+      sound: () => s.importSound(new Blob([new Uint8Array([1, 2, 3, 4]) as BlobPart]), 'beep.wav'),
+      copied: () => s.copyAssetsFrom(c.id, [sound.id]),
+      broughtIn: () => s.importParts({ project: src, files: new Map(), repairs: [] }, { levels: [src.levels[0].id], episodes: [], sequences: [], documents: [] }),
+    };
+    const out: Record<string, unknown> = {};
+    for (const [what, call] of Object.entries(calls)) {
+      const before = s.getState().project!;
+      s.beginStroke('Paint floor'); // the owner holds the mouse
+      const running = call();
+      await new Promise((r) => setTimeout(r, 80));
+      const whileDrawing = s.getState().project === before;
+      s.endStroke();
+      const answer = await running;
+      const now = s.getState().project!;
+      out[what] = { whileDrawing, done: answer !== null && answer !== 0, added: now.assets.length + now.levels.length > before.assets.length + before.levels.length };
+    }
+    const fine = { whileDrawing: true, done: true, added: true };
+    expect(out).toEqual({ picture: fine, sound: fine, copied: fine, broughtIn: fine });
+  });
+});
+
+describe('a second request while an AI batch waits', () => {
+  test('one that does not wait is its own undo step, kept when the waiting batch fails', async () => {
+    const { s } = await storeWithDb();
+    put(s, createProjectFromTemplate('Two requests', 'empty'));
+    const h = s.beginBatch('AI: request one');
+    s.runBatch(h, () => s.asScript(() => room(s, 2)));
+    s.markBatchAsync(h);
+    const two = s.runApart('AI: request two', () => s.asScript(() => room(s, 20)));
+    expect(two.before).not.toBeNull();
+    s.endBatch(false, h); // request one fails
+    expect([rooms(s.getState().project!), s.getState().past.map((e) => e.label)]).toEqual(['empty wall', ['AI: request two']]);
+    s.undo();
+    expect(rooms(s.getState().project!)).toBe('empty empty');
+  });
+
+  test('one that fails, or returns a promise, is taken back', async () => {
+    const { s } = await storeWithDb();
+    put(s, createProjectFromTemplate('Two requests', 'empty'));
+    const h = s.beginBatch('AI: request one');
+    s.markBatchAsync(h);
+    expect(() =>
+      s.runApart('AI: fails', () => {
+        room(s, 20);
+        throw new Error('no');
+      }),
+    ).toThrow('no');
+    const r = s.runApart(
+      'AI: waits',
+      () => {
+        room(s, 20);
+        return Promise.resolve(1);
+      },
+      (out) => out instanceof Promise,
+    );
+    expect([r.refused, rooms(s.getState().project!), s.getState().past.length]).toEqual([true, 'empty empty', 0]);
+  });
+});
+
+describe('browser storage still opening', () => {
+  test('a project made meanwhile waits for it', async () => {
+    const s = new EditorStore();
+    const db = await ProjectStore.open('saving-safety', factory);
+    setTimeout(() => ((s as unknown as { db: ProjectStore }).db = db), 150);
+    await s.createProject('Early', 'empty');
+    expect(s.getState().project?.name).toBe('Early');
+    expect((await db.list()).map((x) => x.name)).toEqual(['Early']);
+  });
+
+  test('when it cannot open, the reason is given', async () => {
+    const s = new EditorStore();
+    const inner = s as unknown as { state: EditorState };
+    inner.state = { ...inner.state, ready: true };
+    await expect(s.createProject('Never', 'empty')).rejects.toThrow(/Browser storage is not available/);
+  });
+});
+
+describe('picture sizes from the header', () => {
+  test('a GIF frame reaching past its screen counts', async () => {
+    // GIF89a, a 10 × 10 screen, then one 8193 × 1 frame.
+    const gif = new Uint8Array([
+      ...[0x47, 0x49, 0x46, 0x38, 0x39, 0x61],
+      ...[10, 0, 10, 0, 0, 0, 0],
+      ...[0x2c, 0, 0, 0, 0, 0x01, 0x20, 1, 0, 0],
+      ...[2, 2, 0x4c, 0x01, 0],
+      0x3b,
+    ]);
+    expect(await pictureTooBig(gif)).toEqual({ w: 8193, h: 10 });
+  });
+
+  test('an AVIF says its size in its meta box (and only there)', async () => {
+    const box = (type: string, body: number[]) => {
+      const size = 8 + body.length;
+      return [(size >>> 24) & 255, (size >>> 16) & 255, (size >>> 8) & 255, size & 255, ...[...type].map((ch) => ch.charCodeAt(0)), ...body];
+    };
+    const u32 = (n: number) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
+    const ftyp = box('ftyp', [...'avif'].map((ch) => ch.charCodeAt(0)).concat(u32(0), [...'avif'].map((ch) => ch.charCodeAt(0))));
+    const meta = box('meta', [...u32(0), ...box('ispe', [...u32(0), ...u32(9000), ...u32(100)])]);
+    // Picture data that happens to hold the same letters: not read.
+    const mdat = box('mdat', [...'ispe'].map((ch) => ch.charCodeAt(0)).concat(u32(0), u32(99999), u32(99999)));
+    expect(await pictureTooBig(new Uint8Array([...ftyp, ...meta, ...mdat]))).toEqual({ w: 9000, h: 100 });
+    const small = box('meta', [...u32(0), ...box('ispe', [...u32(0), ...u32(640), ...u32(480)])]);
+    expect(await pictureTooBig(new Uint8Array([...ftyp, ...small, ...mdat]))).toBeNull();
+  });
+});

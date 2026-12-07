@@ -12,17 +12,7 @@ export type MenuItem =
       disabled?: boolean;
     };
 
-export function ContextMenu({
-  x,
-  y,
-  items,
-  onClose,
-}: {
-  x: number;
-  y: number;
-  items: MenuItem[];
-  onClose: () => void;
-}) {
+export function ContextMenu({ x, y, items, onClose }: { x: number; y: number; items: MenuItem[]; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: x, top: y });
 
@@ -41,7 +31,10 @@ export function ContextMenu({
       if (!ref.current?.contains(e.target as Node)) onClose();
     };
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key !== 'Escape') return;
+      // Esc closes just the menu: the map selection stays.
+      e.stopPropagation();
+      onClose();
     };
     window.addEventListener('pointerdown', down, true);
     window.addEventListener('keydown', key, true);

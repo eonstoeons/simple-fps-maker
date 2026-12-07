@@ -1,0 +1,854 @@
+{
+ "pack": "props-horror",
+ "props": {
+  "tv_crt": {
+   "name": "Old television",
+   "group": "Horror and abandoned",
+   "tags": [
+    "television",
+    "tv",
+    "old",
+    "crt",
+    "static",
+    "antenna"
+   ],
+   "packs": [
+    "horror",
+    "urban",
+    "survival"
+   ],
+   "file": "tv_crt.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "tv_broken": {
+   "name": "Broken television",
+   "group": "Horror and abandoned",
+   "tags": [
+    "television",
+    "tv",
+    "broken",
+    "smashed",
+    "crt",
+    "wreck"
+   ],
+   "packs": [
+    "horror",
+    "survival",
+    "urban"
+   ],
+   "file": "tv_broken.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "chair_broken": {
+   "name": "Broken chair",
+   "group": "Horror and abandoned",
+   "tags": [
+    "chair",
+    "broken",
+    "toppled",
+    "wood",
+    "wreck",
+    "abandoned"
+   ],
+   "packs": [
+    "horror",
+    "survival",
+    "fantasy"
+   ],
+   "file": "chair_broken.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "table_overturned": {
+   "name": "Overturned table",
+   "group": "Horror and abandoned",
+   "tags": [
+    "table",
+    "overturned",
+    "toppled",
+    "barricade",
+    "wood",
+    "abandoned",
+    "cover"
+   ],
+   "packs": [
+    "horror",
+    "survival",
+    "urban",
+    "military"
+   ],
+   "file": "table_overturned.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "desk_abandoned": {
+   "name": "Abandoned desk",
+   "group": "Horror and abandoned",
+   "tags": [
+    "desk",
+    "abandoned",
+    "messy",
+    "papers",
+    "office",
+    "drawer",
+    "ruined"
+   ],
+   "packs": [
+    "horror",
+    "survival",
+    "urban"
+   ],
+   "file": "desk_abandoned.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "armchair_rotting": {
+   "name": "Rotting armchair",
+   "group": "Horror and abandoned",
+   "tags": [
+    "armchair",
+    "rotting",
+    "mouldy",
+    "torn",
+    "abandoned",
+    "chair"
+   ],
+   "packs": [
+    "horror",
+    "survival"
+   ],
+   "file": "armchair_rotting.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "armchair_bloody": {
+   "name": "Bloodstained armchair",
+   "group": "Horror and abandoned",
+   "tags": [
+    "armchair",
+    "blood",
+    "bloodstained",
+    "chair",
+    "gore"
+   ],
+   "packs": [
+    "horror",
+    "survival"
+   ],
+   "file": "armchair_bloody.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "mattress_dirty": {
+   "name": "Dirty mattress",
+   "group": "Horror and abandoned",
+   "tags": [
+    "mattress",
+    "dirty",
+    "stained",
+    "filthy",
+    "abandoned",
+    "bed"
+   ],
+   "packs": [
+    "horror",
+    "survival",
+    "urban"
+   ],
+   "file": "mattress_dirty.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "toys_abandoned": {
+   "name": "Abandoned toys",
+   "group": "Horror and abandoned",
+   "tags": [
+    "toys",
+    "teddy",
+    "bear",
+    "blocks",
+    "ball",
+    "abandoned",
+    "child",
+    "nursery"
+   ],
+   "packs": [
+    "horror",
+    "survival",
+    "urban"
+   ],
+   "file": "toys_abandoned.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "mannequin": {
+   "name": "Mannequin",
+   "group": "Horror and abandoned",
+   "tags": [
+    "mannequin",
+    "dummy",
+    "shop",
+    "display",
+    "figure",
+    "creepy"
+   ],
+   "packs": [
+    "horror",
+    "urban"
+   ],
+   "file": "mannequin.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "coffin": {
+   "name": "Coffin",
+   "group": "Horror and abandoned",
+   "tags": [
+    "coffin",
+    "casket",
+    "funeral",
+    "wood",
+    "vampire",
+    "crypt"
+   ],
+   "packs": [
+    "horror",
+    "fantasy"
+   ],
+   "file": "coffin.png",
+   "views": 5,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "coffin_open": {
+   "name": "Open coffin",
+   "group": "Horror and abandoned",
+   "tags": [
+    "coffin",
+    "open",
+    "casket",
+    "skeleton",
+    "funeral",
+    "crypt"
+   ],
+   "packs": [
+    "horror",
+    "fantasy"
+   ],
+   "file": "coffin_open.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": "Shown at about 0% of real size so it fits its picture."
+  },
+  "tombstone": {
+   "name": "Tombstone",
+   "group": "Horror and abandoned",
+   "tags": [
+    "tombstone",
+    "gravestone",
+    "grave",
+    "headstone",
+    "cemetery"
+   ],
+   "packs": [
+    "horror",
+    "fantasy",
+    "survival"
+   ],
+   "file": "tombstone.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "grave_cross": {
+   "name": "Grave cross",
+   "group": "Horror and abandoned",
+   "tags": [
+    "grave",
+    "cross",
+    "tombstone",
+    "cemetery",
+    "stone",
+    "memorial"
+   ],
+   "packs": [
+    "horror",
+    "fantasy",
+    "survival"
+   ],
+   "file": "grave_cross.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "sarcophagus": {
+   "name": "Stone sarcophagus",
+   "group": "Horror and abandoned",
+   "tags": [
+    "sarcophagus",
+    "tomb",
+    "stone",
+    "crypt",
+    "coffin",
+    "ancient"
+   ],
+   "packs": [
+    "horror",
+    "fantasy",
+    "ancient"
+   ],
+   "file": "sarcophagus.png",
+   "views": 5,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "candles_floor": {
+   "name": "Candles",
+   "group": "Horror and abandoned",
+   "tags": [
+    "candles",
+    "floor",
+    "ritual",
+    "vigil",
+    "wax",
+    "flames",
+    "light"
+   ],
+   "packs": [
+    "horror",
+    "fantasy",
+    "ancient"
+   ],
+   "file": "candles_floor.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": {
+    "color": "#ffb060",
+    "radius": 2,
+    "flicker": true
+   },
+   "notes": ""
+  },
+  "ritual_altar": {
+   "name": "Ritual altar",
+   "group": "Horror and abandoned",
+   "tags": [
+    "altar",
+    "ritual",
+    "cult",
+    "sacrifice",
+    "stone",
+    "candles",
+    "skull",
+    "blood"
+   ],
+   "packs": [
+    "horror",
+    "fantasy"
+   ],
+   "file": "ritual_altar.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#ff9a50",
+    "radius": 2,
+    "flicker": true
+   },
+   "notes": ""
+  },
+  "corpse_covered": {
+   "name": "Covered body",
+   "group": "Horror and abandoned",
+   "tags": [
+    "body",
+    "corpse",
+    "sheet",
+    "covered",
+    "dead",
+    "morgue",
+    "victim"
+   ],
+   "packs": [
+    "horror",
+    "survival",
+    "military"
+   ],
+   "file": "corpse_covered.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "fungal_growth": {
+   "name": "Fungal growth",
+   "group": "Horror and abandoned",
+   "tags": [
+    "fungus",
+    "mushrooms",
+    "growth",
+    "glowing",
+    "cave",
+    "spores",
+    "infection"
+   ],
+   "packs": [
+    "horror",
+    "scifi",
+    "fantasy",
+    "survival"
+   ],
+   "file": "fungal_growth.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": {
+    "color": "#9cff8a",
+    "radius": 2,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "organic_growth": {
+   "name": "Organic growth",
+   "group": "Horror and abandoned",
+   "tags": [
+    "flesh",
+    "growth",
+    "organic",
+    "tumour",
+    "biomass",
+    "infection",
+    "veins",
+    "pustules"
+   ],
+   "packs": [
+    "horror",
+    "scifi"
+   ],
+   "file": "organic_growth.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "creature_nest": {
+   "name": "Creature nest",
+   "group": "Horror and abandoned",
+   "tags": [
+    "nest",
+    "creature",
+    "eggs",
+    "bones",
+    "twigs",
+    "lair",
+    "monster"
+   ],
+   "packs": [
+    "horror",
+    "prehistoric",
+    "fantasy",
+    "survival",
+    "scifi"
+   ],
+   "file": "creature_nest.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "belongings": {
+   "name": "Abandoned belongings",
+   "group": "Horror and abandoned",
+   "tags": [
+    "belongings",
+    "backpack",
+    "shoes",
+    "bag",
+    "personal",
+    "items",
+    "abandoned"
+   ],
+   "packs": [
+    "horror",
+    "survival",
+    "urban"
+   ],
+   "file": "belongings.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "clock_broken": {
+   "name": "Broken grandfather clock",
+   "group": "Horror and abandoned",
+   "tags": [
+    "clock",
+    "grandfather",
+    "broken",
+    "stopped",
+    "pendulum",
+    "antique"
+   ],
+   "packs": [
+    "horror",
+    "fantasy"
+   ],
+   "file": "clock_broken.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "curtain_torn": {
+   "name": "Torn curtains",
+   "group": "Horror and abandoned",
+   "tags": [
+    "curtains",
+    "torn",
+    "ragged",
+    "window",
+    "abandoned",
+    "wall"
+   ],
+   "packs": [
+    "horror",
+    "survival"
+   ],
+   "file": "curtain_torn.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "boarded_window": {
+   "name": "Boarded-up window",
+   "group": "Horror and abandoned",
+   "tags": [
+    "window",
+    "boarded",
+    "planks",
+    "nailed",
+    "barricade",
+    "abandoned"
+   ],
+   "packs": [
+    "horror",
+    "survival",
+    "urban"
+   ],
+   "file": "boarded_window.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "scattered_papers": {
+   "name": "Scattered papers",
+   "group": "Horror and abandoned",
+   "tags": [
+    "papers",
+    "scattered",
+    "floor",
+    "documents",
+    "mess",
+    "office",
+    "abandoned"
+   ],
+   "packs": [
+    "horror",
+    "survival",
+    "urban"
+   ],
+   "file": "scattered_papers.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "door_broken": {
+   "name": "Broken door",
+   "group": "Horror and abandoned",
+   "tags": [
+    "door",
+    "broken",
+    "hanging",
+    "smashed",
+    "hinge",
+    "abandoned",
+    "damaged"
+   ],
+   "packs": [
+    "horror",
+    "survival",
+    "urban"
+   ],
+   "file": "door_broken.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "ceiling_debris": {
+   "name": "Collapsed ceiling debris",
+   "group": "Horror and abandoned",
+   "tags": [
+    "debris",
+    "rubble",
+    "collapsed",
+    "ceiling",
+    "plaster",
+    "tiles",
+    "rebar",
+    "ruin"
+   ],
+   "packs": [
+    "horror",
+    "survival",
+    "urban",
+    "military"
+   ],
+   "file": "ceiling_debris.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "suitcase": {
+   "name": "Old suitcase",
+   "group": "Horror and abandoned",
+   "tags": [
+    "suitcase",
+    "luggage",
+    "case",
+    "travel",
+    "leather"
+   ],
+   "packs": [
+    "horror",
+    "urban",
+    "survival"
+   ],
+   "file": "suitcase.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "luggage_pile": {
+   "name": "Pile of luggage",
+   "group": "Horror and abandoned",
+   "tags": [
+    "luggage",
+    "suitcases",
+    "bags",
+    "pile",
+    "abandoned",
+    "travel",
+    "station"
+   ],
+   "packs": [
+    "horror",
+    "urban",
+    "survival"
+   ],
+   "file": "luggage_pile.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "quarantine_barrier": {
+   "name": "Quarantine barrier",
+   "group": "Horror and abandoned",
+   "tags": [
+    "quarantine",
+    "barrier",
+    "plastic",
+    "sheeting",
+    "hazard",
+    "containment",
+    "outbreak"
+   ],
+   "packs": [
+    "horror",
+    "scifi",
+    "military",
+    "urban"
+   ],
+   "file": "quarantine_barrier.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "cracked_mirror": {
+   "name": "Cracked mirror",
+   "group": "Horror and abandoned",
+   "tags": [
+    "mirror",
+    "cracked",
+    "broken",
+    "shattered",
+    "bathroom",
+    "wall"
+   ],
+   "packs": [
+    "horror",
+    "survival"
+   ],
+   "file": "cracked_mirror.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "meat_hooks": {
+   "name": "Meat hooks and chains",
+   "group": "Horror and abandoned",
+   "tags": [
+    "hooks",
+    "chains",
+    "meat",
+    "butcher",
+    "hanging",
+    "slaughter",
+    "ceiling"
+   ],
+   "packs": [
+    "horror",
+    "survival"
+   ],
+   "file": "meat_hooks.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "ceiling",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  }
+ }
+}

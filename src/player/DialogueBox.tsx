@@ -5,15 +5,18 @@
  * goes on; 1–6 or a click picks a choice; Esc skips (when allowed).
  *
  * A dialogue that does not pause the game plays over the action: it goes on
- * by itself once a line has been said and read.
+ * by itself once a line has been said and read. While the game is stopped
+ * (the pause menu or a story screen is open, alone) it holds: no typing, no
+ * voice, and it does not go on. Online the game never stops, so neither does it.
  */
 import { ChevronRight, FastForward, Radio, Volume2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { DialogueView } from '../runtime/talk';
 import { isPixelArt, pictureUrl, soundUrl, type GameBundle } from './bundle';
+import { pressesFocused } from './focusKeys';
 import { TEXT_SPEEDS, usePrefs } from './prefs';
 import { canSpeak } from './SequencePlayer';
-import { playRecording, speakLine } from './voice';
+import { playRecording, speakLine, type VoiceStop } from './voice';
 
 /** Seconds to read a line before an over-the-action dialogue goes on. */
 function readTime(text: string): number {
@@ -24,14 +27,20 @@ export function DialogueBox({
   view,
   bundle,
   active = true,
+  hold,
+  caption = null,
   onNext,
   onChoose,
   onSkip,
 }: {
   view: DialogueView;
   bundle: GameBundle;
-  /** Keys work (not while the pause menu or a story screen is open). */
+  /** Keys work and the line goes on (not while the pause menu or a story screen is open: then it holds). */
   active?: boolean;
+  /** The game is stopped: the line holds (no typing, no voice, no going on). Left out: while not active. */
+  hold?: boolean;
+  /** A cutscene's caption on screen now: shown just above the box, so neither covers the other. */
+  caption?: string | null;
   onNext: () => void;
   onChoose: (i: number) => void;
   onSkip: () => void;
@@ -47,24 +56,55 @@ export function DialogueBox({
   const speaker = view.speaker;
   const radio = speaker?.style === 'radio';
 
-  // A new line: type it out from the start, and say it.
-  useEffect(() => {
-    setPick(0);
-    const cps = TEXT_SPEEDS[prefs.textSpeed];
-    if (!Number.isFinite(cps)) setTyped(text.length);
-    else {
-      setTyped(0);
-      const start = performance.now();
-      const t = setInterval(() => {
-        const n = Math.floor(((performance.now() - start) / 1000) * cps);
-        setTyped(Math.min(text.length, n));
-        if (n >= text.length) clearInterval(t);
-      }, 30);
-      return () => clearInterval(t);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view.n]);
+  /** How far the line has typed (letters, with fractions), and which line that is. */
+  const pos = useRef(0);
+  const posLine = useRef(-1);
+  const showAll = () => {
+    pos.current = text.length;
+    setTyped(text.length);
+  };
 
+  const holding = hold ?? !active;
+
+  // A new line: type it out from the start, and say it. The typing waits while the game is stopped.
+  useEffect(() => {
+    if (posLine.current !== view.n) {
+      posLine.current = view.n;
+      pos.current = 0;
+      setPick(0);
+    }
+    const cps = TEXT_SPEEDS[prefs.textSpeed];
+    if (!Number.isFinite(cps)) return showAll();
+    setTyped(Math.min(text.length, Math.floor(pos.current)));
+    if (holding || pos.current >= text.length) return;
+    let last = performance.now();
+    const t = setInterval(() => {
+      const now = performance.now();
+      pos.current = Math.min(text.length, pos.current + ((now - last) / 1000) * cps);
+      last = now;
+      setTyped(Math.floor(pos.current));
+      if (pos.current >= text.length) clearInterval(t);
+    }, 30);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view.n, holding]);
+
+  // The voice: it pauses while the game is stopped.
+  const voice = useRef<VoiceStop | null>(null);
+  const voiceHeld = useRef(holding);
+  useEffect(() => {
+    if (voiceHeld.current === holding) return;
+    voiceHeld.current = holding;
+    voice.current?.hold?.(holding);
+  }, [holding]);
+  const keep = (stop: VoiceStop) => {
+    voice.current = stop;
+    if (voiceHeld.current) stop.hold?.(true);
+    return () => {
+      if (voice.current === stop) voice.current = null;
+      stop();
+    };
+  };
   useEffect(() => {
     setSpeaking(false);
     setHeard(false);
@@ -78,26 +118,26 @@ export function DialogueBox({
     if (url) {
       setSpeaking(true);
       setHeard(true);
-      return playRecording(url, text, { volume, radio: !!speaker?.radio }, done);
+      return keep(playRecording(url, text, { volume, radio: !!speaker?.radio }, done));
     }
     if (speaker && !speaker.speak) return;
     setSpeaking(canSpeak());
     setHeard(canSpeak());
-    return speakLine(text, { voice: speaker?.voice ?? '', pitch: speaker?.pitch ?? 1, rate: speaker?.rate ?? 1, volume, radio: !!speaker?.radio }, done);
+    return keep(speakLine(text, { voice: speaker?.voice ?? '', pitch: speaker?.pitch ?? 1, rate: speaker?.rate ?? 1, volume, radio: !!speaker?.radio }, done));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view.n]);
 
-  // Over the action: go on by itself once the line is typed, said and read.
+  // Over the action: go on by itself once the line is typed, said and read (never while the game is paused).
   const said = full && !speaking;
   useEffect(() => {
-    if (view.holds || view.remote || !said) return;
+    if (view.holds || view.remote || !said || holding) return;
     const t = setTimeout(onNext, readTime(text) * 1000 * 0.6);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view.holds, said, view.n]);
+  }, [view.holds, said, view.n, holding]);
 
   const goOn = () => {
-    if (!full) setTyped(text.length);
+    if (!full) showAll();
     else if (!view.choices.length) onNext();
   };
   const goOnRef = useRef(goOn);
@@ -109,6 +149,8 @@ export function DialogueBox({
   useEffect(() => {
     if (!view.holds || !active) return;
     const key = (e: KeyboardEvent) => {
+      // A focused button (an answer, Skip) takes its own Enter and Space.
+      if (pressesFocused(e)) return;
       const { pick, full, view, onChoose, onSkip } = chooseRef.current;
       const n = view.choices.length;
       const digit = /^Digit([1-6])$/.exec(e.code) ?? /^Numpad([1-6])$/.exec(e.code);
@@ -118,11 +160,13 @@ export function DialogueBox({
       else if (n && full && (e.code === 'ArrowDown' || e.code === 'KeyS')) setPick((p) => (p + 1) % n);
       else if (n && full && (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyE')) onChoose(pick);
       else if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyE') goOnRef.current();
-      else if (e.code === 'Escape' && view.skippable) onSkip();
+      // A question is never skipped: only the player answers it.
+      else if (e.code === 'Escape' && view.skippable && !n) onSkip();
       else used = false;
       if (used) {
+        // Taken: nothing else sees the key, the game's own handler neither (not even for Android's Back, sent at window).
         e.preventDefault();
-        e.stopPropagation();
+        e.stopImmediatePropagation();
       }
     };
     window.addEventListener('keydown', key, true);
@@ -143,6 +187,11 @@ export function DialogueBox({
         if (view.holds) goOn();
       }}
     >
+      {caption && (
+        <div className="dlg-caption" data-testid="cutscene-caption">
+          {caption}
+        </div>
+      )}
       {portrait && <img className={`dlg-portrait${isPixelArt(bundle, speaker?.portrait) ? ' pixel' : ''}`} src={portrait} alt="" draggable={false} />}
       {radio && (
         <div className="dlg-radio" aria-hidden>
@@ -195,7 +244,7 @@ export function DialogueBox({
       </div>
       {view.holds && (
         <div className="dlg-controls" onClick={(e) => e.stopPropagation()}>
-          {view.skippable && (
+          {view.skippable && !view.choices.length && (
             <button className="story-btn" data-testid="dialogue-skip" onClick={onSkip}>
               <FastForward size={13} /> Skip
             </button>

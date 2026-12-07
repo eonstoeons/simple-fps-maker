@@ -3,7 +3,7 @@
  * as a PNG, any picture turned into pixel art for a frame, and the layers kept
  * with a project's sprite so it opens again with them.
  */
-import { makeCanvas, makePalette, nearest, type RGB } from '../editor/art';
+import { makeCanvas, makePalette, MAX_PICTURE_SIDE, nearest, pictureTooBig, type RGB } from '../editor/art';
 import { SHEET_LIMITS, type SpriteSheet, type StudioLayers } from '../project/media';
 import { cel, flatten, newDoc, type StudioDoc, type StudioKind } from './doc';
 import { SHEET_COLS, docToSheet, sheetToDoc } from './sheet';
@@ -93,10 +93,32 @@ export function encodeLayers(d: StudioDoc): StudioLayers {
   };
 }
 
-function loadPng(url: string): Promise<HTMLCanvasElement> {
+/** A layer picture's bytes, from its data URL (how layers are kept), for its size check; null for any other URL. */
+function dataUrlBytes(url: string): Uint8Array | null {
+  const m = /^data:[^,]*;base64,/.exec(url);
+  if (!m) return null;
+  try {
+    const bin = atob(url.slice(m[0].length));
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+const layerTooBig = (w: number, h: number) =>
+  new Error(`A layer picture is ${w} × ${h} pixels. Pictures can be up to ${MAX_PICTURE_SIDE} pixels across, so this cannot be opened.`);
+
+async function loadPng(url: string): Promise<HTMLCanvasElement> {
+  // Its size first, from its header: a picture too big would take the memory before it could be refused.
+  const bytes = dataUrlBytes(url);
+  const big = bytes ? await pictureTooBig(bytes) : null;
+  if (big) throw layerTooBig(big.w, big.h);
   return new Promise((done, fail) => {
     const img = new Image();
     img.onload = () => {
+      if (img.naturalWidth > MAX_PICTURE_SIDE || img.naturalHeight > MAX_PICTURE_SIDE) return fail(layerTooBig(img.naturalWidth, img.naturalHeight));
       const c = makeCanvas(img.naturalWidth, img.naturalHeight);
       c.getContext('2d')!.drawImage(img, 0, 0);
       done(c);

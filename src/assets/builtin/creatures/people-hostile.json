@@ -1,0 +1,1268 @@
+{
+ "pack": "people-hostile",
+ "about": "Hostile humans: soldiers, mercenaries, criminals, raiders, cultists",
+ "creatures": {
+  "ppl_sniper": {
+   "name": "Sniper",
+   "group": "humans",
+   "family": "Hostile soldiers",
+   "tags": [
+    "sniper",
+    "camouflage"
+   ],
+   "packs": [
+    "military"
+   ],
+   "sheet": {
+    "file": "ppl_sniper.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.0,
+    "height": 0.791,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.28,
+    "height": 6.3,
+    "stride": 0.42,
+    "painChance": 0.7,
+    "keepAway": 9,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "burst",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.9
+       },
+       {
+        "frame": "attack1",
+        "time": 0.1,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.6
+       }
+      ],
+      "minRange": 3,
+      "maxRange": 100,
+      "cooldown": 3.2
+     }
+    ],
+    "drop": {
+     "type": "ammo_bullets",
+     "amount": 8
+    }
+   },
+   "stats": {
+    "health": 30,
+    "damage": 22,
+    "speed": 1.7,
+    "aggression": 40,
+    "sight": 34
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "soldier",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "Ghillie camouflage; one deadly shot from far away."
+  },
+  "ppl_grenadier": {
+   "name": "Grenadier",
+   "group": "humans",
+   "family": "Hostile soldiers",
+   "tags": [
+    "soldier",
+    "grenade",
+    "explosive"
+   ],
+   "packs": [
+    "military"
+   ],
+   "sheet": {
+    "file": "ppl_grenadier.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.0,
+    "height": 0.848,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.34,
+    "height": 6.8,
+    "stride": 0.45,
+    "painChance": 0.5,
+    "keepAway": 6,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "fireball",
+      "missile": "rocket",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.55
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.4
+       }
+      ],
+      "minRange": 2.5,
+      "maxRange": 100,
+      "cooldown": 2.6
+     }
+    ],
+    "drop": {
+     "type": "ammo_grenades",
+     "amount": 2
+    }
+   },
+   "stats": {
+    "health": 40,
+    "damage": 16,
+    "speed": 1.9,
+    "aggression": 55,
+    "sight": 22
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "gunner",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "Lobs grenades from a launcher."
+  },
+  "ppl_turret_operator": {
+   "name": "Turret operator",
+   "group": "humans",
+   "family": "Hostile soldiers",
+   "tags": [
+    "soldier",
+    "turret",
+    "machine gun"
+   ],
+   "packs": [
+    "military"
+   ],
+   "sheet": {
+    "file": "ppl_turret_operator.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.0,
+    "height": 0.8,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.28,
+    "height": 6.4,
+    "stride": 0.42,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "burst",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.5
+       },
+       {
+        "frame": "attack1",
+        "time": 0.06,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.06
+       },
+       {
+        "frame": "attack1",
+        "time": 0.06,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.06
+       },
+       {
+        "frame": "attack1",
+        "time": 0.06,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.06
+       },
+       {
+        "frame": "attack1",
+        "time": 0.06,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.06
+       },
+       {
+        "frame": "attack1",
+        "time": 0.06,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.06
+       },
+       {
+        "frame": "attack1",
+        "time": 0.06,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.06
+       },
+       {
+        "frame": "attack1",
+        "time": 0.06,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.06
+       },
+       {
+        "frame": "attack1",
+        "time": 0.06,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.4
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 100,
+      "cooldown": 2.0
+     }
+    ],
+    "drop": {
+     "type": "ammo_heavy",
+     "amount": 15
+    }
+   },
+   "stats": {
+    "health": 60,
+    "damage": 6,
+    "speed": 0,
+    "aggression": 60,
+    "sight": 24
+   },
+   "temper": "hostile",
+   "moves": "static",
+   "voice": {
+    "preset": "gunner",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "Mans a tripod machine gun and never leaves it."
+  },
+  "ppl_heavy_armored": {
+   "name": "Heavy armored soldier",
+   "group": "humans",
+   "family": "Hostile soldiers",
+   "tags": [
+    "heavy",
+    "armour",
+    "minigun",
+    "tough"
+   ],
+   "packs": [
+    "military"
+   ],
+   "sheet": {
+    "file": "ppl_heavy_armored.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.0,
+    "height": 0.943,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.38,
+    "height": 7.5,
+    "stride": 0.49,
+    "painChance": 0.1,
+    "keepAway": 6,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "burst",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.8
+       },
+       {
+        "frame": "attack1",
+        "time": 0.05,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.05
+       },
+       {
+        "frame": "attack1",
+        "time": 0.05,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.05
+       },
+       {
+        "frame": "attack1",
+        "time": 0.05,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.05
+       },
+       {
+        "frame": "attack1",
+        "time": 0.05,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.05
+       },
+       {
+        "frame": "attack1",
+        "time": 0.05,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.05
+       },
+       {
+        "frame": "attack1",
+        "time": 0.05,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.05
+       },
+       {
+        "frame": "attack1",
+        "time": 0.05,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.05
+       },
+       {
+        "frame": "attack1",
+        "time": 0.05,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.05
+       },
+       {
+        "frame": "attack1",
+        "time": 0.05,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.05
+       },
+       {
+        "frame": "attack1",
+        "time": 0.05,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.4
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 100,
+      "cooldown": 2.6
+     }
+    ],
+    "drop": {
+     "type": "ammo_heavy",
+     "amount": 20
+    }
+   },
+   "stats": {
+    "health": 220,
+    "damage": 5,
+    "speed": 1.1,
+    "aggression": 55,
+    "sight": 20
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "gunner",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A huge armoured soldier with a rotary gun."
+  },
+  "ppl_mad_scientist": {
+   "name": "Hostile scientist",
+   "group": "humans",
+   "family": "Hostile specialists",
+   "tags": [
+    "scientist",
+    "mad",
+    "chemical"
+   ],
+   "packs": [
+    "horror",
+    "scifi"
+   ],
+   "sheet": {
+    "file": "ppl_mad_scientist.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.0,
+    "height": 0.783,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.26,
+    "height": 6.3,
+    "stride": 0.41,
+    "painChance": 0.6,
+    "keepAway": 4,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "fireball",
+      "missile": "fire",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.45
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 2.0,
+      "maxRange": 100,
+      "cooldown": 2.0
+     }
+    ]
+   },
+   "stats": {
+    "health": 30,
+    "damage": 12,
+    "speed": 2.0,
+    "aggression": 55,
+    "sight": 16
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "human",
+    "pitch": 1.05
+   },
+   "boss": false,
+   "notes": "Throws burning chemical flasks."
+  },
+  "ppl_gang_member": {
+   "name": "Gang member",
+   "group": "humans",
+   "family": "Criminals",
+   "tags": [
+    "gang",
+    "criminal",
+    "bat"
+   ],
+   "packs": [
+    "urban"
+   ],
+   "sheet": {
+    "file": "ppl_gang_member.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.0,
+    "height": 0.777,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.28,
+    "height": 6.2,
+    "stride": 0.41,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.3
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.27,
+      "cooldown": 1.0
+     }
+    ]
+   },
+   "stats": {
+    "health": 45,
+    "damage": 13,
+    "speed": 2.5,
+    "aggression": 70,
+    "sight": 14
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "human",
+    "pitch": 1.1
+   },
+   "boss": false,
+   "notes": "A red bandana and a baseball bat."
+  },
+  "ppl_raider": {
+   "name": "Raider",
+   "group": "humans",
+   "family": "Raiders and bandits",
+   "tags": [
+    "raider",
+    "wasteland",
+    "brute"
+   ],
+   "packs": [
+    "survival",
+    "urban"
+   ],
+   "sheet": {
+    "file": "ppl_raider.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.0,
+    "height": 0.858,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.34,
+    "height": 6.8,
+    "stride": 0.45,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.45
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.4
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.58,
+      "cooldown": 1.5
+     }
+    ]
+   },
+   "stats": {
+    "health": 70,
+    "damage": 20,
+    "speed": 2.1,
+    "aggression": 65,
+    "sight": 14
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "gunner",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A wasteland brute with a sledgehammer."
+  },
+  "ppl_berserker": {
+   "name": "Berserker (hostile Viking)",
+   "group": "humans",
+   "family": "Ancient enemies",
+   "tags": [
+    "viking",
+    "berserker",
+    "axe",
+    "enemy"
+   ],
+   "packs": [
+    "ancient",
+    "fantasy"
+   ],
+   "sheet": {
+    "file": "ppl_berserker.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.0,
+    "height": 0.89,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.34,
+    "height": 6.7,
+    "stride": 0.45,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.45
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.4
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.58,
+      "cooldown": 1.5
+     }
+    ]
+   },
+   "stats": {
+    "health": 70,
+    "damage": 20,
+    "speed": 2.1,
+    "aggression": 65,
+    "sight": 14
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "gunner",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A bare-chested, painted berserker with a great axe."
+  }
+ }
+}

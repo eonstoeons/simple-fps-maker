@@ -207,8 +207,8 @@ async function main(page) {
 function printChange(c) {
   if (!c) return;
   const parts = [];
-  if (c.maps.added.length) parts.push(`maps added: ${c.maps.added.join(', ')}`);
-  if (c.maps.removed.length) parts.push(`maps removed: ${c.maps.removed.join(', ')}`);
+  if (c.maps.added.length) parts.push(`maps added: ${c.maps.added.map((m) => m.name).join(', ')}`);
+  if (c.maps.removed.length) parts.push(`maps removed: ${c.maps.removed.map((m) => m.name).join(', ')}`);
   for (const f of c.floors) {
     const cells = f.cells;
     const t = f.things;

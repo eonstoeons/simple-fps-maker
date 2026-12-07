@@ -156,7 +156,7 @@ Object types (`thingTypes()` lists them all with names):
 - Pickups: `pickup_vial` (+10), `pickup_health` (+25), `pickup_medkit` (+50),
   `pickup_helmet` (+25 armor), `pickup_armor`, `pickup_battery` (flashlight),
   `ammo_bullets`, `ammo_shells`, `ammo_rockets`, `ammo_heavy`, `ammo_grenades`,
-  `ammo_cells`, `ammo_arrows`, `ammo_bolts`, `key_red`, `key_blue`, `key_yellow`
+  `ammo_cells`, `ammo_arrows`, `ammo_bolts`, `ammo_all` (the Max ammo box: every ammo type to the maximum), `key_red`, `key_blue`, `key_yellow`
 - Wall stations (version 7, beside a wall like a switch): `charger` (fills the
   flashlight battery), `medic_station` (heals; holds 100 health)
 - Power-ups: `power_invuln`, `power_berserk`, `power_damage`, `power_speed`,
@@ -166,7 +166,8 @@ Object types (`thingTypes()` lists them all with names):
 - Map objects: `switch`, `button` (both on a wall), `exit`, `barrel` (explodes),
   `teleporter`, `teleport_dest`
 - Story: `sign`, `sign_post`, `document`, `terminal`, `computer`, `artifact`,
-  `decoration` (needs `props.art`)
+  `npc` (a person the player can talk to: `props.dialogue`), `decoration`
+  (needs `props.art`)
 - Multiplayer markers (Advanced mode, never seen in the game): `start_dm`,
   `start_red`, `start_blue`, `start_coop` (all face `angle`), `horde_spawn`
 
@@ -176,8 +177,12 @@ Useful `props`:
 | --- | --- |
 | Any object | `easy`, `medium`, `hard`, `insane`: `false` leaves it out on that difficulty |
 | Enemies | `ambush: true` (waits until it sees or hears the player), `health`, `damage`, `speed`, `aggression`, `sight` (its own numbers), `boss: true` (any enemy gets a boss bar), `name` (the boss bar's name), `hidden: true` (appears only when an event shows it) |
-| Switch | `exit: true` ends the map |
+| Switch, button | `exit: true` ends the map |
 | Teleporter | `to`: the id of its `teleport_dest` |
+| Person (`npc`) | `name`, `dialogue` (a dialogue id: talking to them starts it), `art`, `color` |
+
+A prop the object does not have (a misspelt one, say) throws and lists the ones
+it has; `sfm.help('setThingProps')` lists them for every type.
 | Any object (Advanced mode) | `modes`: the modes it appears in, a comma list of `single`, `coop`, `deathmatch`, `team`, `horde` (absent: all) |
 
 ### Game settings

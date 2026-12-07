@@ -1,8 +1,13 @@
-/** Loads the pictures the game needs: built-in textures, sprites, enemies and weapon pictures. */
+/**
+ * Loads the pictures the game needs: built-in textures, sprites, enemies and weapon pictures.
+ * Library creatures and props are only loaded when the map uses them.
+ */
 import { BUILTIN_SPRITES, BUILTIN_TEXTURES, WEAPON_FRAMES, enemySheetUrl } from '../assets/builtin';
-import type { EnemyId } from '../project/types';
+import { getProp } from '../assets/library';
+import { thingInfo } from '../project/things';
+import type { EnemyId, Level } from '../project/types';
 import { DEFAULT_HANDS, handColors, paintHands, type HandSettings } from '../project/hands';
-import { ENEMY_SHEETS } from './enemies';
+import { creatureSheetUrl, enemySheet } from './enemies';
 import { TEX_SIZE } from './renderer';
 
 export interface GameImage {
@@ -62,39 +67,129 @@ export function fitSquare(img: GameImage): GameImage {
 }
 
 /**
- * Textures and 64 × 64 sprites, for the world's texture array. `textures`: only
- * these built-in textures (the ones a map uses), so a graphics card that holds
- * only 256 pictures still has room for every enemy frame; all of them when absent.
+ * The built-in sprites a map names: each placed thing's own picture and any picture its settings
+ * name (a decoration's art…), and `extra` (the game's Looks). Of the built-in decorations, these
+ * are the ones loadGameImages needs for this map.
  */
-export async function loadGameImages(textures?: ReadonlySet<string>): Promise<GameImage[]> {
-  const wanted = textures ? BUILTIN_TEXTURES.filter((t) => textures.has(t.id)) : BUILTIN_TEXTURES;
-  const loaded = await Promise.all([...wanted, ...BUILTIN_SPRITES].map(async (t) => ({ id: t.id, img: await loadImage(t.url) })));
-  const out: GameImage[] = [];
-  for (const { id, img } of loaded) if (img) out.push({ id, source: img });
-  out.push({ id: 'spr_lamp', source: lampSprite() });
+export function mapSprites(level: Level, extra: Iterable<unknown> = []): Set<string> {
+  const out = new Set<string>();
+  const add = (v: unknown) => {
+    if (typeof v === 'string' && v) out.add(v);
+  };
+  for (const f of level.floors)
+    for (const t of f.things) {
+      add(thingInfo(t.type)?.sprite);
+      for (const v of Object.values(t.props ?? {})) add(v);
+    }
+  for (const v of extra) add(v);
   return out;
 }
 
-/** Every frame of the given enemies, keyed "enemy/soldier/walk0_r1". Only enemies on the map are loaded. */
-export async function loadEnemyImages(ids: Iterable<EnemyId>): Promise<GameImage[]> {
+/**
+ * Built-in sprites shown only where the map places them: the plain decorations (deco_…) and the
+ * placed effects' editor pictures (emit_…). Every other sprite is always loaded, as the game
+ * shows them by itself (dropped pickups, effects and a brazier's stand, documents…).
+ */
+const placedOnly = (s: { id: string; kind: string }) => s.kind === 'decoration' && (s.id.startsWith('deco_') || s.id.startsWith('emit_'));
+
+/**
+ * Textures and 64 × 64 sprites, for the world's texture arrays. `textures`: only
+ * these built-in textures (the ones a map uses); `sprites`: of the sprites shown only where
+ * placed (see placedOnly), only these (see mapSprites). All of them when absent. Fewer
+ * pictures leave a small graphics card room for every enemy frame.
+ */
+export async function loadGameImages(textures?: ReadonlySet<string>, sprites?: ReadonlySet<string>): Promise<GameImage[]> {
+  const wanted = textures ? BUILTIN_TEXTURES.filter((t) => textures.has(t.id)) : BUILTIN_TEXTURES;
+  const spriteList = sprites ? BUILTIN_SPRITES.filter((s) => !placedOnly(s) || sprites.has(s.id)) : BUILTIN_SPRITES;
+  const loaded = await Promise.all([...wanted, ...spriteList].map(async (t) => ({ id: t.id, img: await loadImage(t.url) })));
+  const out: GameImage[] = [];
+  for (const { id, img } of loaded) if (img) out.push({ id, source: img });
+  out.push({ id: 'spr_lamp', source: lampSprite() });
+  // Machines bleed black oil: the blood splashes, darkened.
+  for (let i = 0; i < 3; i++) {
+    const blood = loaded.find((l) => l.id === `fx_blood${i}`)?.img;
+    if (blood) out.push({ id: `fx_oil${i}`, source: oilSplash(blood) });
+  }
+  return out;
+}
+
+/** A blood splash turned to dark oil with a faint blue sheen. */
+function oilSplash(img: HTMLImageElement): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = img.naturalWidth || img.width || TEX_SIZE;
+  c.height = img.naturalHeight || img.height || TEX_SIZE;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
+  g.drawImage(img, 0, 0);
+  const data = g.getImageData(0, 0, c.width, c.height);
+  const d = data.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const v = (d[i] + d[i + 1] + d[i + 2]) / 3;
+    d[i] = v * 0.18;
+    d[i + 1] = v * 0.2;
+    d[i + 2] = v * 0.26;
+  }
+  g.putImageData(data, 0, 0);
+  return c;
+}
+
+/**
+ * Every frame of the given enemies and library creatures, keyed "enemy/soldier/walk0_r1".
+ * Only the ones on the map are loaded.
+ */
+export async function loadEnemyImages(ids: Iterable<EnemyId>, whole: ReadonlySet<string> = new Set()): Promise<GameImage[]> {
   const out: GameImage[] = [];
   await Promise.all(
     [...new Set(ids)].map(async (id) => {
-      const sheet = ENEMY_SHEETS[id];
-      const img = await loadImage(enemySheetUrl(sheet.file));
-      if (!img) return;
+      const sheet = enemySheet(id);
+      if (!sheet) return;
+      const img = await loadImage(creatureSheetUrl(id) || enemySheetUrl(sheet.file));
+      if (!img) {
+        console.warn(`Simple FPS Maker: the picture for the creature "${id}" did not load.`);
+        return;
+      }
       const n = sheet.tiles ?? 1;
       const cell = TEX_SIZE * n;
       sheet.frames.forEach((name, i) => {
         const x0 = (i % sheet.cols) * cell;
         const y0 = Math.floor(i / sheet.cols) * cell;
         if (n === 1) out.push({ id: `enemy/${id}/${name}`, source: img, rect: [x0, y0, TEX_SIZE, TEX_SIZE] });
+        // `whole`: a big creature as one smaller picture per frame (when the map's pictures would not fit otherwise).
+        else if (whole.has(id)) out.push({ id: `enemy/${id}/${name}`, source: img, rect: [x0, y0, cell, cell] });
         // A big enemy: each frame is cut into n x n textures, "enemy/boss/idle_r0#col,row".
         else
           for (let r = 0; r < n; r++)
             for (let c = 0; c < n; c++)
               out.push({ id: `enemy/${id}/${name}#${c},${r}`, source: img, rect: [x0 + c * TEX_SIZE, y0 + r * TEX_SIZE, TEX_SIZE, TEX_SIZE] });
       });
+    }),
+  );
+  return out;
+}
+
+/**
+ * Library props' pictures, keyed "prop/<id>/v0" (one per view: front, front-side, side,
+ * back-side, back), each cut into "#col,row" tiles when it is bigger than 64 × 64.
+ */
+export async function loadPropImages(ids: Iterable<string>): Promise<GameImage[]> {
+  const out: GameImage[] = [];
+  await Promise.all(
+    [...new Set(ids)].map(async (id) => {
+      const p = getProp(id);
+      if (!p) return;
+      const img = await loadImage(p.url);
+      if (!img) {
+        console.warn(`Simple FPS Maker: the picture for the prop "${id}" did not load.`);
+        return;
+      }
+      const n = p.tiles;
+      const cell = TEX_SIZE * n;
+      for (let v = 0; v < p.views; v++) {
+        if (n === 1) out.push({ id: `prop/${id}/v${v}`, source: img, rect: [v * cell, 0, TEX_SIZE, TEX_SIZE] });
+        else
+          for (let r = 0; r < n; r++)
+            for (let c = 0; c < n; c++)
+              out.push({ id: `prop/${id}/v${v}#${c},${r}`, source: img, rect: [v * cell + c * TEX_SIZE, r * TEX_SIZE, TEX_SIZE, TEX_SIZE] });
+      }
     }),
   );
   return out;

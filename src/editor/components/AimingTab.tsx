@@ -1,7 +1,8 @@
 /**
- * Game settings → Aiming: aiming down the sights. Off by default (hip-fire,
- * the classic way). When it is on, every weapon has its own aiming: whether it
- * can aim, how it looks (sights or a scope) and how close it brings things.
+ * Game settings → Aiming: aiming down the sights. On for new games (hold the
+ * right mouse button or Q); "Hip-fire only" turns it off, the classic way. Every
+ * weapon has its own aiming: whether it can aim, how it looks (sights or a
+ * scope) and how close it brings things. Every ranged weapon aims as it comes.
  */
 import { RotateCcw } from 'lucide-react';
 import { AIM_LIMITS, AIM_STYLES, DEFAULT_AIM, defaultWeaponAim, type AimMode, type AimSettings, type AimStyle, type WeaponAim } from '../../project/aiming';
@@ -32,7 +33,7 @@ export function AimingTab({ settings }: { settings: GameSettings }) {
       const weapons = { ...s.weapons };
       for (const w of WEAPON_IDS) {
         const d = defaultWeaponAim(w);
-        // Melee weapons and the minigun stay as they come: they have nothing to aim with.
+        // Melee weapons stay as they come: they have nothing to aim with.
         if (on && !d.on) continue;
         weapons[w] = { ...weapons[w], aim: { ...(weapons[w].aim ?? d), on } };
       }
@@ -62,8 +63,8 @@ export function AimingTab({ settings }: { settings: GameSettings }) {
         onChange={(v) => update(v === 'off' ? 'Hip-fire only' : 'Turn aiming on', (a) => ({ ...a, mode: v as AimMode }))}
       />
       <p className="muted">
-        Hip-fire is the classic way to play. With aiming on, players hold the right mouse button (the aim button on a phone, LT on a controller) to raise the
-        weapon: the view zooms in, shots stray less and walking slows. Sniper rifles look through a scope.
+        With aiming on, players hold the right mouse button or Q (the aim button on a phone, LT on a controller) to raise the weapon: the view zooms in, shots
+        stray less and walking slows. Sniper rifles look through a scope. Hip-fire only is the classic way to play.
       </p>
       {aim.mode !== 'off' && (
         <>

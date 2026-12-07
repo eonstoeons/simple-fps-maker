@@ -28,7 +28,8 @@ describe('game rules', () => {
     expect(r.enemies.zombie.speed).toBe(12);
     expect(r.enemies.zombie.health).toBe(13);
     expect(r.player.startAmmo).toEqual({ bullets: 50, shells: 12, rockets: 0, heavy: 0, grenades: 0, cells: 0, arrows: 0, bolts: 0 });
-    expect(normalizeRules({})).toEqual(defaultRules());
+    // Everything missing comes back as the default, except aiming: a game saved before aiming existed keeps playing without it (BAR.md 4).
+    expect(normalizeRules({})).toEqual({ ...defaultRules(), aim: { ...defaultRules().aim, mode: 'off' } });
   });
 
   it('does not share the default objects between projects', () => {

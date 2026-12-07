@@ -1,0 +1,1136 @@
+{
+ "pack": "props-fantasy",
+ "props": {
+  "barrel_wood": {
+   "name": "Wooden barrel",
+   "group": "Fantasy and medieval",
+   "tags": [
+    "barrel",
+    "wooden",
+    "cask",
+    "keg",
+    "ale",
+    "wine",
+    "storage"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient",
+    "survival",
+    "horror",
+    "urban"
+   ],
+   "file": "barrel_wood.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "barrels_stack": {
+   "name": "Stacked barrels",
+   "group": "Fantasy and medieval",
+   "tags": [
+    "barrels",
+    "stacked",
+    "casks",
+    "cellar",
+    "tavern",
+    "storage",
+    "wood"
+   ],
+   "packs": [
+    "fantasy",
+    "survival",
+    "ancient",
+    "horror"
+   ],
+   "file": "barrels_stack.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "chest_wood": {
+   "name": "Wooden chest",
+   "group": "Fantasy and medieval",
+   "tags": [
+    "chest",
+    "wooden",
+    "trunk",
+    "iron",
+    "bands",
+    "lock",
+    "storage"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient",
+    "survival",
+    "horror"
+   ],
+   "file": "chest_wood.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "treasure_chest": {
+   "name": "Open treasure chest",
+   "group": "Fantasy and medieval",
+   "tags": [
+    "treasure",
+    "chest",
+    "open",
+    "gold",
+    "coins",
+    "gems",
+    "loot",
+    "pirate"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient"
+   ],
+   "file": "treasure_chest.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#ffd060",
+    "radius": 1,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "armor_stand": {
+   "name": "Armour stand",
+   "group": "Fantasy and medieval",
+   "tags": [
+    "armour",
+    "armor",
+    "stand",
+    "knight",
+    "plate",
+    "suit",
+    "display",
+    "helmet"
+   ],
+   "packs": [
+    "fantasy",
+    "horror"
+   ],
+   "file": "armor_stand.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "weapon_rack_medieval": {
+   "name": "Medieval weapon rack",
+   "group": "Fantasy and medieval",
+   "tags": [
+    "weapon",
+    "rack",
+    "swords",
+    "spears",
+    "axe",
+    "medieval",
+    "armoury"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient"
+   ],
+   "file": "weapon_rack_medieval.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": "Shown at about 0% of real size so it fits its picture."
+  },
+  "shield_swords": {
+   "name": "Shield and crossed swords",
+   "group": "Fantasy and medieval",
+   "tags": [
+    "shield",
+    "swords",
+    "crossed",
+    "wall",
+    "display",
+    "heraldic",
+    "castle",
+    "hall"
+   ],
+   "packs": [
+    "fantasy"
+   ],
+   "file": "shield_swords.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "shield_round": {
+   "name": "Round wooden shield",
+   "group": "Fantasy and medieval",
+   "tags": [
+    "shield",
+    "round",
+    "wooden",
+    "boss",
+    "viking",
+    "painted",
+    "wall"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient"
+   ],
+   "file": "shield_round.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "banner_wall": {
+   "name": "Wall banner",
+   "group": "Fantasy and medieval",
+   "tags": [
+    "banner",
+    "hanging",
+    "cloth",
+    "heraldic",
+    "castle",
+    "hall",
+    "flag",
+    "emblem"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient",
+    "horror"
+   ],
+   "file": "banner_wall.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "banner_pole": {
+   "name": "Standard banner",
+   "group": "Fantasy and medieval",
+   "tags": [
+    "banner",
+    "standard",
+    "flag",
+    "pole",
+    "war",
+    "camp",
+    "heraldic"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient",
+    "military"
+   ],
+   "file": "banner_pole.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "throne": {
+   "name": "Throne",
+   "group": "Fantasy and medieval",
+   "tags": [
+    "throne",
+    "king",
+    "royal",
+    "seat",
+    "gold",
+    "velvet",
+    "castle",
+    "hall"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient",
+    "horror"
+   ],
+   "file": "throne.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": "Shown at about 0% of real size so it fits its picture."
+  },
+  "bookshelf_old": {
+   "name": "Old bookshelf",
+   "group": "Fantasy and medieval",
+   "tags": [
+    "bookshelf",
+    "books",
+    "library",
+    "old",
+    "wooden",
+    "scrolls",
+    "candles",
+    "study",
+    "wizard"
+   ],
+   "packs": [
+    "fantasy",
+    "horror",
+    "ancient"
+   ],
+   "file": "bookshelf_old.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": "Shown at about 0% of real size so it fits its picture."
+  },
+  "scroll_rack": {
+   "name": "Scroll rack",
+   "group": "Fantasy and medieval",
+   "tags": [
+    "scroll",
+    "rack",
+    "scrolls",
+    "library",
+    "pigeonholes",
+    "parchment",
+    "archive"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient"
+   ],
+   "file": "scroll_rack.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "spellbook_lectern": {
+   "name": "Spell book on lectern",
+   "group": "Fantasy and medieval",
+   "tags": [
+    "spellbook",
+    "lectern",
+    "magic",
+    "book",
+    "open",
+    "glowing",
+    "runes",
+    "wizard",
+    "tome"
+   ],
+   "packs": [
+    "fantasy",
+    "horror"
+   ],
+   "file": "spellbook_lectern.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#a070ff",
+    "radius": 2,
+    "flicker": true
+   },
+   "notes": ""
+  },
+  "potions": {
+   "name": "Potion bottles",
+   "group": "Fantasy and medieval",
+   "tags": [
+    "potions",
+    "bottles",
+    "flasks",
+    "magic",
+    "glowing",
+    "alchemy",
+    "elixir"
+   ],
+   "packs": [
+    "fantasy",
+    "horror"
+   ],
+   "file": "potions.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": {
+    "color": "#ff60c0",
+    "radius": 1,
+    "flicker": false
+   },
+   "notes": "Shown at about 0% of real size so it fits its picture."
+  },
+  "cauldron": {
+   "name": "Cauldron",
+   "group": "Fantasy and medieval",
+   "tags": [
+    "cauldron",
+    "witch",
+    "pot",
+    "bubbling",
+    "potion",
+    "fire",
+    "iron",
+    "brew"
+   ],
+   "packs": [
+    "fantasy",
+    "horror",
+    "ancient"
+   ],
+   "file": "cauldron.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#7aff50",
+    "radius": 2,
+    "flicker": true
+   },
+   "notes": ""
+  },
+  "alchemy_table": {
+   "name": "Alchemy table",
+   "group": "Fantasy and medieval",
+   "tags": [
+    "alchemy",
+    "table",
+    "potions",
+    "flasks",
+    "retort",
+    "mortar",
+    "books",
+    "candles",
+    "wizard",
+    "lab"
+   ],
+   "packs": [
+    "fantasy",
+    "horror"
+   ],
+   "file": "alchemy_table.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#9aff70",
+    "radius": 2,
+    "flicker": true
+   },
+   "notes": ""
+  },
+  "crystal_cluster": {
+   "name": "Magic crystals",
+   "group": "Fantasy and medieval",
+   "tags": [
+    "crystals",
+    "magic",
+    "glowing",
+    "cluster",
+    "gem",
+    "mana",
+    "cave",
+    "arcane"
+   ],
+   "packs": [
+    "fantasy",
+    "scifi",
+    "prehistoric"
+   ],
+   "file": "crystal_cluster.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#60c8ff",
+    "radius": 3,
+    "flicker": false
+   },
+   "notes": "Shown at about 0% of real size so it fits its picture."
+  },
+  "pedestal": {
+   "name": "Stone pedestal",
+   "group": "Fantasy and medieval",
+   "tags": [
+    "pedestal",
+    "plinth",
+    "stone",
+    "column",
+    "display",
+    "base",
+    "museum"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient",
+    "horror",
+    "urban"
+   ],
+   "file": "pedestal.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "statue_knight": {
+   "name": "Stone statue",
+   "group": "Fantasy and medieval",
+   "tags": [
+    "statue",
+    "stone",
+    "knight",
+    "figure",
+    "monument",
+    "plinth",
+    "sculpture"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient",
+    "horror",
+    "urban"
+   ],
+   "file": "statue_knight.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "gargoyle": {
+   "name": "Gargoyle statue",
+   "group": "Fantasy and medieval",
+   "tags": [
+    "gargoyle",
+    "statue",
+    "stone",
+    "demon",
+    "winged",
+    "crouching",
+    "gothic"
+   ],
+   "packs": [
+    "fantasy",
+    "horror"
+   ],
+   "file": "gargoyle.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "stone_altar": {
+   "name": "Stone altar",
+   "group": "Fantasy and medieval",
+   "tags": [
+    "altar",
+    "stone",
+    "temple",
+    "offering",
+    "carved",
+    "sacrificial"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient",
+    "horror"
+   ],
+   "file": "stone_altar.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "reliquary": {
+   "name": "Reliquary",
+   "group": "Fantasy and medieval",
+   "tags": [
+    "reliquary",
+    "relic",
+    "gold",
+    "box",
+    "holy",
+    "shrine",
+    "casket",
+    "jewels",
+    "sacred"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient"
+   ],
+   "file": "reliquary.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "golden_idol": {
+   "name": "Golden idol",
+   "group": "Fantasy and medieval",
+   "tags": [
+    "idol",
+    "golden",
+    "statue",
+    "artifact",
+    "ancient",
+    "treasure",
+    "temple"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient"
+   ],
+   "file": "golden_idol.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": true,
+   "light": {
+    "color": "#ffd060",
+    "radius": 1,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "treasure_pile": {
+   "name": "Treasure pile",
+   "group": "Fantasy and medieval",
+   "tags": [
+    "treasure",
+    "pile",
+    "gold",
+    "coins",
+    "hoard",
+    "goblets",
+    "gems",
+    "dragon",
+    "loot"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient"
+   ],
+   "file": "treasure_pile.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#ffd060",
+    "radius": 2,
+    "flicker": false
+   },
+   "notes": "Shown at about 0% of real size so it fits its picture."
+  },
+  "urn_ancient": {
+   "name": "Ancient urn",
+   "group": "Fantasy and medieval",
+   "tags": [
+    "urn",
+    "ancient",
+    "pottery",
+    "vase",
+    "clay",
+    "decorated",
+    "jar"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient",
+    "horror"
+   ],
+   "file": "urn_ancient.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "ritual_objects": {
+   "name": "Ritual objects",
+   "group": "Fantasy and medieval",
+   "tags": [
+    "ritual",
+    "dagger",
+    "bowl",
+    "skull",
+    "candles",
+    "bones",
+    "occult",
+    "ceremony"
+   ],
+   "packs": [
+    "fantasy",
+    "horror",
+    "ancient"
+   ],
+   "file": "ritual_objects.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": {
+    "color": "#ffb060",
+    "radius": 1,
+    "flicker": true
+   },
+   "notes": ""
+  },
+  "trophy_head": {
+   "name": "Mounted antlers",
+   "group": "Fantasy and medieval",
+   "tags": [
+    "trophy",
+    "antlers",
+    "stag",
+    "head",
+    "mounted",
+    "wall",
+    "hunting",
+    "lodge"
+   ],
+   "packs": [
+    "fantasy",
+    "survival",
+    "horror"
+   ],
+   "file": "trophy_head.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "anvil": {
+   "name": "Anvil",
+   "group": "Fantasy and medieval",
+   "tags": [
+    "anvil",
+    "blacksmith",
+    "iron",
+    "forge",
+    "smithy",
+    "hammer"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient",
+    "survival",
+    "urban"
+   ],
+   "file": "anvil.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "forge": {
+   "name": "Blacksmith forge",
+   "group": "Fantasy and medieval",
+   "tags": [
+    "forge",
+    "blacksmith",
+    "fire",
+    "coals",
+    "bellows",
+    "smithy",
+    "hearth"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient",
+    "survival"
+   ],
+   "file": "forge.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#ff8030",
+    "radius": 3,
+    "flicker": true
+   },
+   "notes": "Shown at about 0% of real size so it fits its picture."
+  },
+  "mine_cart": {
+   "name": "Mine cart",
+   "group": "Fantasy and medieval",
+   "tags": [
+    "mine",
+    "cart",
+    "minecart",
+    "ore",
+    "rail",
+    "mining",
+    "wagon",
+    "coal"
+   ],
+   "packs": [
+    "fantasy",
+    "survival",
+    "urban"
+   ],
+   "file": "mine_cart.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "hand_cart": {
+   "name": "Wooden hand cart",
+   "group": "Fantasy and medieval",
+   "tags": [
+    "cart",
+    "wooden",
+    "hand",
+    "cart",
+    "wheelbarrow",
+    "two-wheel",
+    "farm",
+    "market"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient",
+    "survival"
+   ],
+   "file": "hand_cart.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "runestone": {
+   "name": "Rune stone",
+   "group": "Fantasy and medieval",
+   "tags": [
+    "runestone",
+    "standing",
+    "stone",
+    "runes",
+    "carved",
+    "glowing",
+    "ancient",
+    "megalith"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient",
+    "prehistoric"
+   ],
+   "file": "runestone.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#60b0ff",
+    "radius": 1,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "tapestry": {
+   "name": "Tapestry",
+   "group": "Fantasy and medieval",
+   "tags": [
+    "tapestry",
+    "woven",
+    "wall",
+    "hanging",
+    "castle",
+    "scene",
+    "cloth"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient",
+    "horror"
+   ],
+   "file": "tapestry.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "inn_sign": {
+   "name": "Hanging inn sign",
+   "group": "Fantasy and medieval",
+   "tags": [
+    "inn",
+    "sign",
+    "tavern",
+    "hanging",
+    "bracket",
+    "shop",
+    "signboard",
+    "wooden"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient",
+    "urban"
+   ],
+   "file": "inn_sign.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "grain_barrel": {
+   "name": "Barrel of grain",
+   "group": "Fantasy and medieval",
+   "tags": [
+    "barrel",
+    "grain",
+    "wheat",
+    "sack",
+    "farm",
+    "storage",
+    "food",
+    "open"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient",
+    "survival"
+   ],
+   "file": "grain_barrel.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "basket_apples": {
+   "name": "Basket of apples",
+   "group": "Fantasy and medieval",
+   "tags": [
+    "basket",
+    "wicker",
+    "apples",
+    "fruit",
+    "food",
+    "market"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient",
+    "survival",
+    "urban"
+   ],
+   "file": "basket_apples.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "market_stall": {
+   "name": "Market stall",
+   "group": "Fantasy and medieval",
+   "tags": [
+    "market",
+    "stall",
+    "vendor",
+    "canopy",
+    "produce",
+    "crates",
+    "medieval",
+    "bazaar"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient",
+    "urban",
+    "survival"
+   ],
+   "file": "market_stall.png",
+   "views": 1,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 2.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "hay_bales": {
+   "name": "Hay bales",
+   "group": "Fantasy and medieval",
+   "tags": [
+    "hay",
+    "bales",
+    "straw",
+    "farm",
+    "barn",
+    "stack"
+   ],
+   "packs": [
+    "fantasy",
+    "survival",
+    "ancient",
+    "urban",
+    "horror"
+   ],
+   "file": "hay_bales.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "well": {
+   "name": "Stone well",
+   "group": "Fantasy and medieval",
+   "tags": [
+    "well",
+    "stone",
+    "water",
+    "bucket",
+    "rope",
+    "roof",
+    "village"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient",
+    "survival",
+    "horror"
+   ],
+   "file": "well.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": "Shown at about 0% of real size so it fits its picture."
+  },
+  "water_trough": {
+   "name": "Water trough",
+   "group": "Fantasy and medieval",
+   "tags": [
+    "water",
+    "trough",
+    "horse",
+    "animal",
+    "farm",
+    "wooden",
+    "stone"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient",
+    "survival",
+    "urban"
+   ],
+   "file": "water_trough.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  }
+ }
+}

@@ -5,14 +5,14 @@
  * every number is a box with limits that keep the game playable.
  */
 import { RotateCcw } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   AMMO_NAMES,
   AMMO_TYPES,
   BOWS,
   CROSSBOWS,
+  CLASSIC_ENEMY_DEFAULTS,
   DEFAULT_DIFFICULTY_LEVELS,
-  DEFAULT_ENEMIES,
   DEFAULT_PLAYER,
   DEFAULT_WEAPONS,
   DIFFICULTIES,
@@ -20,12 +20,17 @@ import {
   LIMITS,
   WEAPON_AMMO,
   WEAPON_IDS,
+  enemySettingsOf,
   isArchery,
   isMelee,
+  withEnemySettings,
 } from '../../project/rules';
+import { CREATURE_GROUPS } from '../../assets/creatures';
+import { CREATURE_LIST, type Creature } from '../../assets/library';
+import { LibThumb } from './Sidebar';
 import { enemyThing, weaponThing } from '../../project/things';
 import { enemyAt, enemyStrength, STRENGTHS, weaponAt, weaponStrength, type Strength } from '../../project/strength';
-import type { ArcherySettings, Difficulty, DifficultyRules, EnemySettings, GameSettings, WeaponId, WeaponSettings } from '../../project/types';
+import type { ArcherySettings, Difficulty, DifficultyRules, EnemyId, EnemySettings, GameSettings, WeaponId, WeaponSettings } from '../../project/types';
 import { store, useEditor } from '../store';
 import { Modal } from './Dialogs';
 import { Segmented, Toggle } from './controls';
@@ -37,11 +42,14 @@ import { MultiplayerTab } from './MultiplayerTab';
 import { FlashlightTab } from './FlashlightTab';
 import { HandsTab } from './HandsTab';
 import { AimingTab } from './AimingTab';
+import { HudTab } from './HudTab';
 
-type Tab = 'difficulty' | 'weapons' | 'enemies' | 'powerups' | 'player' | 'hands' | 'sounds' | 'looks' | 'touch' | 'multiplayer' | 'flashlight' | 'aiming';
+type Tab =
+  'difficulty' | 'weapons' | 'enemies' | 'powerups' | 'player' | 'hands' | 'sounds' | 'looks' | 'touch' | 'multiplayer' | 'flashlight' | 'aiming' | 'hud';
 
 /** Tabs that "just the basics" (Settings) leaves out. */
-const ADVANCED_TABS: readonly Tab[] = ['aiming', 'sounds', 'looks', 'touch', 'multiplayer'];
+// Aiming is not here: it is on for new games, so beginners can see it and turn it off.
+const ADVANCED_TABS: readonly Tab[] = ['sounds', 'looks', 'touch', 'multiplayer'];
 
 /** A number box that keeps its text while typing and saves on Enter or leaving it. */
 export function NumBox({
@@ -171,6 +179,155 @@ function StrengthPick({ value, onPick, testId }: { value: Strength | 'custom'; o
   );
 }
 
+/** One creature's numbers in Game settings → Enemies: a strength choice and five number boxes. */
+function EnemyRow({
+  id: e,
+  settings,
+  update,
+  pic,
+  name,
+}: {
+  id: EnemyId;
+  settings: GameSettings;
+  update: (label: string, fn: (s: GameSettings) => GameSettings) => void;
+  pic: ReactNode;
+  name?: string;
+}) {
+  const es = enemySettingsOf(settings, e);
+  const info = { name: name ?? enemyThing(e).name };
+  // Library creatures back at their pack's numbers are not stored (withEnemySettings).
+  const set = (patch: Partial<EnemySettings>, what: string) =>
+    update(`Change ${info.name.toLowerCase()} ${what}`, (s) => ({ ...s, enemies: withEnemySettings(s.enemies, e, { ...enemySettingsOf(s, e), ...patch }) }));
+  return (
+    <tr data-testid={`gs-enemy-${e}`}>
+      <th>
+        <span className="gs-thing">
+          {pic}
+          {info.name}
+        </span>
+      </th>
+      <td>
+        <StrengthPick value={enemyStrength(e, es)} testId={`gs-enemy-${e}-strength`} onPick={(k) => set(enemyAt(e, k), `strength (${k})`)} />
+      </td>
+      <td>
+        <NumBox
+          value={es.health}
+          min={LIMITS.enemy.health[0]}
+          max={LIMITS.enemy.health[1]}
+          testId={`gs-enemy-${e}-health`}
+          onChange={(v) => set({ health: v }, 'health')}
+        />
+      </td>
+      <td>
+        <NumBox
+          value={es.damage}
+          min={LIMITS.enemy.damage[0]}
+          max={LIMITS.enemy.damage[1]}
+          testId={`gs-enemy-${e}-damage`}
+          onChange={(v) => set({ damage: v }, 'damage')}
+        />
+      </td>
+      <td>
+        <NumBox
+          value={es.speed}
+          min={LIMITS.enemy.speed[0]}
+          max={LIMITS.enemy.speed[1]}
+          step={0.1}
+          testId={`gs-enemy-${e}-speed`}
+          onChange={(v) => set({ speed: v }, 'speed')}
+        />
+      </td>
+      <td>
+        <NumBox
+          value={es.aggression}
+          min={LIMITS.enemy.aggression[0]}
+          max={LIMITS.enemy.aggression[1]}
+          testId={`gs-enemy-${e}-aggression`}
+          onChange={(v) => set({ aggression: v }, 'aggression')}
+        />
+      </td>
+      <td>
+        <NumBox
+          value={es.sight}
+          min={LIMITS.enemy.sight[0]}
+          max={LIMITS.enemy.sight[1]}
+          testId={`gs-enemy-${e}-sight`}
+          onChange={(v) => set({ sight: v }, 'sight')}
+        />
+      </td>
+    </tr>
+  );
+}
+
+/** Words to find a library creature by in Game settings. */
+const creatureWords = (c: Creature) =>
+  [c.name, c.family, CREATURE_GROUPS.find((g) => g.id === c.group)?.name ?? '', c.group, c.temper, c.moves, ...c.tags, ...c.packs].join(' ').toLowerCase();
+
+/**
+ * Library creatures' numbers: the ones on the project's maps and the ones already changed,
+ * or any others found by searching, under their groups' headings.
+ */
+function CreatureNumbers({
+  settings,
+  update,
+  basics,
+}: {
+  settings: GameSettings;
+  update: (label: string, fn: (s: GameSettings) => GameSettings) => void;
+  basics: boolean;
+}) {
+  const [q, setQ] = useState('');
+  const levels = useEditor((s) => s.project?.levels);
+  const used = new Set<string>();
+  for (const l of levels ?? []) for (const f of l.floors) for (const t of f.things) if (t.type.startsWith('enemy_')) used.add(t.type.slice(6));
+  for (const k of Object.keys(settings.enemies)) used.add(k);
+  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const found = words.length ? CREATURE_LIST.filter((c) => words.every((w) => creatureWords(c).includes(w))) : CREATURE_LIST.filter((c) => used.has(c.id));
+  const shown = found.slice(0, 80);
+  return (
+    <div className="gs-creatures" data-testid="gs-creatures">
+      <h4 className="gs-sub">Creatures from the library</h4>
+      <input
+        type="search"
+        className="input"
+        placeholder={`Search ${CREATURE_LIST.length} creatures by name, group or kind`}
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        data-testid="gs-creatures-search"
+        aria-label="Search creatures"
+      />
+      {!shown.length && (
+        <p className="muted" data-testid="gs-creatures-none">
+          {words.length ? 'No creature matches.' : 'None on your maps yet. Search to change any creature’s numbers before you place it.'}
+        </p>
+      )}
+      {shown.length > 0 && (
+        <table className={`gs-table${basics ? ' basics' : ''}`}>
+          <tbody>
+            {CREATURE_GROUPS.flatMap((g) => {
+              const list = shown.filter((c) => c.group === g.id);
+              if (!list.length) return [];
+              return [
+                <tr key={`g-${g.id}`} className="gs-group">
+                  <th colSpan={7}>{g.name}</th>
+                </tr>,
+                ...list.map((c) => (
+                  <EnemyRow key={c.id} id={c.id} name={c.name} settings={settings} update={update} pic={<LibThumb id={`enemy_${c.id}`} size={28} />} />
+                )),
+              ];
+            })}
+          </tbody>
+        </table>
+      )}
+      {found.length > shown.length && (
+        <p className="muted">
+          Showing {shown.length} of {found.length}: search for more.
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
   /** Bows and crossbows whose arrow or bolt settings are open. */
   const [more, setMore] = useState<Set<WeaponId>>(() => new Set());
@@ -215,6 +372,7 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
             { value: 'aiming', label: 'Aiming' },
             { value: 'sounds', label: 'Sounds' },
             { value: 'looks', label: 'Looks' },
+            { value: 'hud', label: 'HUD' },
             { value: 'touch', label: 'Phone controls' },
             { value: 'multiplayer', label: 'Multiplayer' },
           ] as { value: Tab; label: string }[]
@@ -323,7 +481,10 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
                 <th className="gs-num" data-tip="Damage per bullet, shotgun pellet, rocket, arrow or bolt (a fully drawn bow).">
                   Damage
                 </th>
-                <th className="gs-num" data-tip="How many times a second it fires while the trigger is held.">
+                <th
+                  className="gs-num"
+                  data-tip="How many times a second it fires while the trigger is held, between reloads. Weapons that hold one round (rocket launcher, bows, crossbows) also reload after every shot, so they fire less often than this."
+                >
                   Shots / s
                 </th>
                 <th className="gs-num" data-tip="Rounds before it needs a reload.">
@@ -527,81 +688,20 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
               </tr>
             </thead>
             <tbody>
-              {ENEMY_IDS.map((e) => {
-                const es = settings.enemies[e];
-                const info = enemyThing(e);
-                const set = (patch: Partial<EnemySettings>, what: string) =>
-                  update(`Change ${info.name.toLowerCase()} ${what}`, (s) => ({ ...s, enemies: { ...s.enemies, [e]: { ...s.enemies[e], ...patch } } }));
-                return (
-                  <tr key={e} data-testid={`gs-enemy-${e}`}>
-                    <th>
-                      <span className="gs-thing">
-                        <SpriteThumb id={info.sprite} size={28} />
-                        {info.name}
-                      </span>
-                    </th>
-                    <td>
-                      <StrengthPick value={enemyStrength(e, es)} testId={`gs-enemy-${e}-strength`} onPick={(k) => set(enemyAt(e, k), `strength (${k})`)} />
-                    </td>
-                    <td>
-                      <NumBox
-                        value={es.health}
-                        min={LIMITS.enemy.health[0]}
-                        max={LIMITS.enemy.health[1]}
-                        testId={`gs-enemy-${e}-health`}
-                        onChange={(v) => set({ health: v }, 'health')}
-                      />
-                    </td>
-                    <td>
-                      <NumBox
-                        value={es.damage}
-                        min={LIMITS.enemy.damage[0]}
-                        max={LIMITS.enemy.damage[1]}
-                        testId={`gs-enemy-${e}-damage`}
-                        onChange={(v) => set({ damage: v }, 'damage')}
-                      />
-                    </td>
-                    <td>
-                      <NumBox
-                        value={es.speed}
-                        min={LIMITS.enemy.speed[0]}
-                        max={LIMITS.enemy.speed[1]}
-                        step={0.1}
-                        testId={`gs-enemy-${e}-speed`}
-                        onChange={(v) => set({ speed: v }, 'speed')}
-                      />
-                    </td>
-                    <td>
-                      <NumBox
-                        value={es.aggression}
-                        min={LIMITS.enemy.aggression[0]}
-                        max={LIMITS.enemy.aggression[1]}
-                        testId={`gs-enemy-${e}-aggression`}
-                        onChange={(v) => set({ aggression: v }, 'aggression')}
-                      />
-                    </td>
-                    <td>
-                      <NumBox
-                        value={es.sight}
-                        min={LIMITS.enemy.sight[0]}
-                        max={LIMITS.enemy.sight[1]}
-                        testId={`gs-enemy-${e}-sight`}
-                        onChange={(v) => set({ sight: v }, 'sight')}
-                      />
-                    </td>
-                  </tr>
-                );
-              })}
+              {ENEMY_IDS.map((e) => (
+                <EnemyRow key={e} id={e} settings={settings} update={update} pic={<SpriteThumb id={enemyThing(e).sprite} size={28} />} />
+              ))}
             </tbody>
           </table>
           <p className="muted">
             These are the numbers on Medium; the Difficulty tab makes them stronger or weaker. A placed enemy can have its own numbers too (select it on the
             map).
           </p>
+          {CREATURE_LIST.length > 0 && <CreatureNumbers settings={settings} update={update} basics={basics} />}
           <button
             className="mini-btn"
             data-testid="gs-enemies-reset"
-            onClick={() => update('Reset enemies', (s) => ({ ...s, enemies: structuredClone(DEFAULT_ENEMIES) }))}
+            onClick={() => update('Reset enemies', (s) => ({ ...s, enemies: structuredClone(CLASSIC_ENEMY_DEFAULTS) }))}
           >
             <RotateCcw size={13} /> Reset every enemy
           </button>
@@ -688,6 +788,7 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
       {tab === 'multiplayer' && <MultiplayerTab settings={settings} />}
       {tab === 'flashlight' && <FlashlightTab settings={settings} />}
       {tab === 'aiming' && <AimingTab settings={settings} />}
+      {tab === 'hud' && <HudTab settings={settings} />}
     </Modal>
   );
 }

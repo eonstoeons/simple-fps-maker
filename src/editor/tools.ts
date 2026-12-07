@@ -35,7 +35,12 @@ export const TOOLS: readonly ToolInfo[] = [
   { id: 'floor', name: 'Floor', key: 'F', hint: 'Click or drag to paint floor. On empty space it makes new open floor.' },
   { id: 'ceiling', name: 'Ceiling', key: 'C', hint: 'Click or drag to paint ceilings. The map shows ceilings while this tool is on.' },
   { id: 'fill', name: 'Fill', key: 'G', hint: 'Click to fill a connected area. Click empty space inside walls to make it floor.' },
-  { id: 'erase', name: 'Eraser', key: 'E', hint: 'Click or drag to clear cells back to empty space.' },
+  {
+    id: 'erase',
+    name: 'Eraser',
+    key: 'E',
+    hint: 'Click or drag to clear cells back to empty space. Right-click erase (the eraser button under the map) lets the right mouse button erase with any tool.',
+  },
   { id: 'start', name: 'Player Start', key: 'P', hint: 'Click where the player begins. Drag away from it to choose which way they face.' },
   {
     id: 'thing',

@@ -52,9 +52,9 @@ import { downloadBytes, editInStudio, fileBase, framesZip, openStudio, readChose
 import { PALETTES } from '../../studio/palettes';
 import { sheetCheck } from '../../studio/sheet';
 import { studio } from '../../studio/session';
-import { decodeImage, downloadCanvas } from '../art';
+import { decodeImage, downloadCanvas, pictureTooBig, tooBigMessage } from '../art';
 import { store, useEditor } from '../store';
-import { Modal } from './Dialogs';
+import { Modal, isTopModal } from './Dialogs';
 import { Segmented } from './controls';
 
 type Tool = 'pencil' | 'eraser' | 'fill' | 'line' | 'rect' | 'ellipse' | 'select' | 'picker';
@@ -264,8 +264,10 @@ export function StudioDialog() {
   const s = useSession();
   const d = s.doc;
   const [closing, setClosing] = useState(false);
+  // Esc, a click outside and Close never close with unsaved work: they (keep) ask. Only "Close without saving"
+  // throws it away. The session is read live, so "Save and close" closes once the save is done.
   const close = () => {
-    if (s.doc && s.dirty && !closing) return setClosing(true);
+    if (studio.doc && studio.dirty) return setClosing(true);
     studio.close();
     store.closeDialog();
   };
@@ -675,6 +677,8 @@ function Workbench() {
     const key = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)) return;
+      // A question shown over the studio gets the keys.
+      if (!isTopModal('studio')) return;
       const ctrl = e.ctrlKey || e.metaKey;
       const k = e.key.toLowerCase();
       if (ctrl && k === 'z') {
@@ -884,6 +888,8 @@ function Workbench() {
   const importImage = () =>
     pickFiles('image/png,image/jpeg,image/webp,image/gif', false, async ([f]) => {
       if (!f) return;
+      const big = await pictureTooBig(f);
+      if (big) return fail(new Error(tooBigMessage(f.name, big)));
       const img = await decodeImage(f);
       if (!img) return fail(new Error(`"${f.name}" could not be read. Try a PNG or JPEG.`));
       studio.change((doc) => imageIntoFrame(doc, studio.layer, studio.frame, img, 32));

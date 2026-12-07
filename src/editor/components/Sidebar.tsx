@@ -1,4 +1,4 @@
-/** Left sidebar: maps, textures, enemies, weapons, objects, decorations and the project's own pixel art. */
+/** Left sidebar: maps, textures, creatures, weapons, objects, decorations and the project's own pixel art. */
 import {
   BrickWall,
   Box,
@@ -20,8 +20,12 @@ import {
   Users,
   Zap,
 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
-import { BUILTIN_DECORATIONS, BUILTIN_TEXTURES, OPEN_TEXTURE, SKY_TEXTURE, getTexture } from '../../assets/builtin';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { BUILTIN_DECORATIONS, BUILTIN_TEXTURES, OPEN_TEXTURE, SKY_TEXTURE, getSprite, getTexture } from '../../assets/builtin';
+import { CREATURE_GROUPS, GENRE_PACKS } from '../../assets/creatures';
+import { CREATURE_LIST, PROP_LIST, getCreature, getProp, type Creature, type Prop } from '../../assets/library';
+import { libraryThumb, readyThumb } from '../../assets/thumbs';
+import { textureCache } from '../map/textureCache';
 import { ArtThumb } from './ArtThumb';
 import { favouritesFirst, noteRecent, useCollections, useFavourites, useRecent } from '../favourites';
 import { BOWS, CROSSBOWS, isArchery } from '../../project/rules';
@@ -36,7 +40,7 @@ import { ContextMenu, type MenuItem } from './ContextMenu';
 import { CeilingIcon, FloorIcon } from './icons';
 import { TextureThumb, useProjectTextures, type TextureItem } from './TexturePicker';
 import { SpriteThumb } from './SpriteThumb';
-import { MARKER_COLORS, PLACEABLE, isMarker } from '../../project/things';
+import { MARKER_COLORS, PLACEABLE, creatureHint, isMarker, npcCreature } from '../../project/things';
 import type { ThingType } from '../../project/types';
 import { SIGN_TEMPLATES } from '../../project/story';
 import { SignPreview } from './storyControls';
@@ -60,7 +64,7 @@ const TABS: TabInfo[] = [
   { id: 'walls', label: 'Textures', short: 'Textures', tip: 'Walls, doors and stair steps', icon: <BrickWall size={17} /> },
   { id: 'floors', label: 'Floors', short: 'Floors', icon: <FloorIcon size={17} /> },
   { id: 'ceilings', label: 'Ceilings', short: 'Ceilings', icon: <CeilingIcon size={17} /> },
-  { id: 'enemies', label: 'Enemies', short: 'Enemies', icon: <Skull size={17} /> },
+  { id: 'enemies', label: 'Creatures', short: 'Creatures', tip: 'Enemies, monsters, animals and people', icon: <Skull size={17} /> },
   { id: 'weapons', label: 'Weapons', short: 'Weapons', icon: <Swords size={17} /> },
   { id: 'objects', label: 'Objects', short: 'Objects', icon: <Box size={17} /> },
   { id: 'powerups', label: 'Power-ups', short: 'Power-ups', icon: <Zap size={17} /> },
@@ -81,6 +85,7 @@ export function Sidebar() {
   const basics = useEditor((s) => s.settings.basics);
   // The Multiplayer tab is there in Advanced mode only; "just the basics" hides it and Episodes.
   const tabs = TABS.filter((t) => (t.id !== 'multiplayer' || (advanced && !basics)) && (t.id !== 'campaigns' || !basics || tab === 'campaigns'));
+  useLibraryPictures();
   return (
     <aside className={`sidebar${open ? '' : ' collapsed'}`} data-testid="sidebar">
       <div className="side-rail" role="tablist" aria-label="Library">
@@ -112,20 +117,7 @@ export function Sidebar() {
           <div className="panel-body">
             {tab === 'maps' && <MapsPanel />}
             {(tab === 'walls' || tab === 'floors' || tab === 'ceilings') && <TexturesPanel key={tab} tab={tab} />}
-            {tab === 'enemies' && (
-              <ThingGrid
-                tab="enemies"
-                intro="Click an enemy, then click open floor to place it, or drag it onto a room. Enemies face the player start at first; turn them in the Properties panel."
-              >
-                <p className="panel-note">
-                  Their health, damage, speed and more are in{' '}
-                  <button className="link-btn" onClick={() => store.openDialog({ kind: 'game-settings', tab: 'enemies' })}>
-                    Game settings
-                  </button>
-                  . Select a placed enemy to give just that one its own numbers.
-                </p>
-              </ThingGrid>
-            )}
+            {tab === 'enemies' && <CreaturesPanel />}
             {tab === 'weapons' && (
               <ThingGrid tab="weapons" intro="Click a weapon, then click open floor to place it, or drag it onto a room.">
                 <p className="panel-note">
@@ -588,6 +580,317 @@ const THING_GROUPS: Partial<Record<string, { id: string; name: string; has: (t: 
   ],
 };
 
+// ---------------------------------------------------------------- creatures and props from the library
+
+/** Cards a group shows before "Show all" (so hundreds of creatures stay quick to show). */
+const GROUP_PREVIEW = 12;
+/** A search shows every match in a group up to this many. */
+const SEARCH_SHOWS = 60;
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
+/**
+ * A library creature's or prop's picture, cut from its sheet when the card first comes
+ * into view (so opening the tab never decodes hundreds of sheets).
+ */
+export function LibThumb({ id, size }: { id: string; size: number }) {
+  const ref = useRef<HTMLImageElement>(null);
+  const [src, setSrc] = useState(() => readyThumb(id));
+  useEffect(() => {
+    const ready = readyThumb(id);
+    if (ready) {
+      setSrc(ready);
+      return;
+    }
+    setSrc('');
+    const el = ref.current;
+    if (!el) return;
+    let live = true;
+    const load = () => void libraryThumb(id).then((url) => live && setSrc(url));
+    if (typeof IntersectionObserver === 'undefined') {
+      load();
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        io.disconnect();
+        load();
+      },
+      { rootMargin: '160px' },
+    );
+    io.observe(el);
+    return () => {
+      live = false;
+      io.disconnect();
+    };
+  }, [id]);
+  return <img ref={ref} className="sprite-thumb" src={src || BLANK} width={size} height={size} alt="" draggable={false} data-loaded={src ? 'yes' : 'no'} />;
+}
+
+/** What the search looks at for each library creature: name, family, group, words, genre packs, temper and how it moves. */
+const CREATURE_SEARCH = new Map(
+  CREATURE_LIST.map((c) => [
+    c.id,
+    {
+      id: `enemy_${c.id}`,
+      name: c.name,
+      packs: c.packs,
+      tags: [
+        ...c.tags,
+        ...c.family.toLowerCase().split(/\s+/),
+        ...(CREATURE_GROUPS.find((g) => g.id === c.group)
+          ?.name.toLowerCase()
+          .split(/\s+/) ?? []),
+        c.group,
+        c.temper,
+        c.moves === 'walk' ? 'walks' : c.moves === 'fly' ? 'flies' : c.moves === 'swim' ? 'swims' : 'static',
+        'creature',
+        ...(c.counts ? ['enemy', 'monster'] : ['harmless']),
+        ...(c.boss ? ['boss'] : []),
+      ],
+    },
+  ]),
+);
+
+/**
+ * Library pictures on the editor's map: creatures and props are drawn from their sheets,
+ * loaded only when a map uses one (or it is about to be placed).
+ */
+function useLibraryPictures(): void {
+  const key = useEditor((s) => {
+    const ids = new Set<string>();
+    const note = (type: string, art: unknown) => {
+      if (type.startsWith('enemy_') && getCreature(type.slice(6))) ids.add(type);
+      else if (type === 'decoration' && typeof art === 'string' && getProp(art)) ids.add(art);
+      else if (type === 'npc' && npcCreature(art)) ids.add(`enemy_${npcCreature(art)!.id}`);
+    };
+    for (const l of s.project?.levels ?? []) for (const f of l.floors) for (const t of f.things) note(t.type, t.props.art);
+    note(s.brush.thing, s.brush.art);
+    return [...ids].sort().join(' ');
+  });
+  useEffect(() => {
+    if (!key) return;
+    const cache = textureCache() as unknown as { load(id: string, url: string): void };
+    for (const id of key.split(' ')) {
+      const url = getSprite(id)?.url;
+      if (url) cache.load(id, url);
+    }
+  }, [key]);
+}
+
+function CreatureCard({ c, on }: { c: Creature; on: boolean }) {
+  const type = `enemy_${c.id}` as ThingType;
+  return (
+    <button
+      className={`thing-card${on ? ' on' : ''}`}
+      data-testid={`thing-${type}`}
+      data-tip={`${c.name} (${c.family}): click, then click the map. Or drag it onto the map.`}
+      data-tip-side="right"
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.setData(TEXTURE_DRAG_TYPE, JSON.stringify({ use: 'thing', id: type }));
+        e.dataTransfer.effectAllowed = 'copy';
+        setTextureDrag({ use: 'thing', id: type });
+      }}
+      onDragEnd={() => setTextureDrag(null)}
+      onClick={() => {
+        store.setBrush({ thing: type as Exclude<ThingType, 'player_start'> });
+        store.setTool('thing');
+        store.closeOverlays();
+      }}
+    >
+      <span className="thing-card-pic">
+        <LibThumb id={type} size={64} />
+      </span>
+      <span className="thing-card-text">
+        <span className="thing-card-name">{c.name}</span>
+        <span className="thing-card-hint">{creatureHint(c)}</span>
+      </span>
+    </button>
+  );
+}
+
+/** Genre buttons over a long list: All, then each genre pack that has something in it. */
+function GenreRow({ packs, value, onChange, testId }: { packs: readonly string[]; value: string; onChange: (v: string) => void; testId: string }) {
+  const list = GENRE_PACKS.filter((g) => packs.includes(g.id));
+  if (list.length < 2) return null;
+  return (
+    <div className="lib-packs" role="radiogroup" aria-label="Genre" data-testid={`${testId}-packs`}>
+      <button className={`lib-pack${!value ? ' on' : ''}`} aria-pressed={!value} onClick={() => onChange('')} data-testid={`${testId}-pack-all`}>
+        All
+      </button>
+      {list.map((g) => (
+        <button
+          key={g.id}
+          className={`lib-pack${value === g.id ? ' on' : ''}`}
+          aria-pressed={value === g.id}
+          data-testid={`${testId}-pack-${g.id}`}
+          onClick={() => onChange(value === g.id ? '' : g.id)}
+        >
+          {g.name}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** The Creatures tab: the nine classic enemies, then every library creature under its group's heading. */
+function CreaturesPanel() {
+  const current = useEditor((s) => s.brush.thing);
+  const tool = useEditor((s) => s.tool);
+  const [filter, setFilter] = useLibraryFilter();
+  const [pack, setPack] = useState('');
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const favs = useFavourites();
+  const collections = useCollections();
+  const classic = useMemo(() => PLACEABLE.filter((t) => t.tab === 'enemies'), []);
+  const pool = useMemo(() => [...classic.map((t) => THING_SEARCH.get(t.type)!), ...CREATURE_SEARCH.values()], [classic]);
+  const allPacks = useMemo(() => [...new Set(CREATURE_LIST.flatMap((c) => c.packs))], []);
+  const { test, close } = libraryMatcher(filter, favs, collections, pool);
+  const classicList = pack ? [] : classic.filter((t) => test(THING_SEARCH.get(t.type)!));
+  const creatures = CREATURE_LIST.filter((c) => (!pack || c.packs.includes(pack)) && test(CREATURE_SEARCH.get(c.id)!));
+  const searching = !!(filter.q || filter.show);
+  const placing = (type: string) => tool === 'thing' && current === type;
+  const card = (t: (typeof PLACEABLE)[number]) => (
+    <button
+      key={t.type}
+      className={`thing-card${placing(t.type) ? ' on' : ''}`}
+      data-testid={`thing-${t.type}`}
+      data-tip={`${t.name}: click, then click the map. Or drag it onto the map.`}
+      data-tip-pic={`sprite:${t.sprite}`}
+      data-tip-side="right"
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.setData(TEXTURE_DRAG_TYPE, JSON.stringify({ use: 'thing', id: t.type }));
+        e.dataTransfer.effectAllowed = 'copy';
+        setTextureDrag({ use: 'thing', id: t.type });
+      }}
+      onDragEnd={() => setTextureDrag(null)}
+      onClick={() => {
+        store.setBrush({ thing: t.type as Exclude<ThingType, 'player_start'> });
+        store.setTool('thing');
+        store.closeOverlays();
+      }}
+    >
+      <span className="thing-card-pic">
+        <SpriteThumb id={t.sprite} size={64} />
+      </span>
+      <span className="thing-card-text">
+        <span className="thing-card-name">{t.name}</span>
+        <span className="thing-card-hint">{t.hint}</span>
+      </span>
+    </button>
+  );
+  return (
+    <>
+      <p className="panel-note">
+        Click a creature, then click open floor to place it, or drag it onto a room. They face the player start at first; turn them in the Properties panel.
+        {CREATURE_LIST.length > 0 && ' Animals and people that do not fight are not counted as enemies.'}
+      </p>
+      <FilterBar value={filter} onChange={setFilter} testId="things-enemies" label="creatures" showChoice={false} />
+      <GenreRow packs={allPacks} value={pack} onChange={setPack} testId="creature" />
+      {close && <CloseNote testId="things-enemies" />}
+      {!classicList.length && !creatures.length && (
+        <p className="panel-note side-empty" data-testid="things-enemies-none">
+          Nothing here matches.
+        </p>
+      )}
+      {classicList.length > 0 && CREATURE_LIST.length > 0 && <h3 className="sub-head thing-group">Classic enemies</h3>}
+      <div className="thing-grid" data-testid="thing-grid-enemies">
+        {classicList.map(card)}
+      </div>
+      {creatures.length > 0 && (
+        <div data-testid="creature-grid">
+          {CREATURE_GROUPS.map((g) => {
+            const list = creatures.filter((c) => c.group === g.id);
+            if (!list.length) return null;
+            const all = opened.has(g.id) || (searching && list.length <= SEARCH_SHOWS);
+            const shown = all ? list : list.slice(0, GROUP_PREVIEW);
+            return (
+              <section key={g.id} data-testid={`creature-group-${g.id}`}>
+                <h3 className="sub-head thing-group">
+                  {g.name} <span className="muted">({list.length})</span>
+                </h3>
+                <div className="thing-grid">
+                  {shown.map((c) => (
+                    <CreatureCard key={c.id} c={c} on={placing(`enemy_${c.id}`)} />
+                  ))}
+                </div>
+                {shown.length < list.length && (
+                  <button className="btn btn-small btn-block" data-testid={`creature-more-${g.id}`} onClick={() => setOpened(new Set([...opened, g.id]))}>
+                    Show all {list.length}
+                  </button>
+                )}
+              </section>
+            );
+          })}
+        </div>
+      )}
+      <p className="panel-note">
+        Their health, damage, speed and more are in{' '}
+        <button className="link-btn" data-testid="creatures-settings" onClick={() => store.openDialog({ kind: 'game-settings', tab: 'enemies' })}>
+          Game settings
+        </button>
+        . Select a placed creature to give just that one its own numbers.
+      </p>
+    </>
+  );
+}
+
+/** What the search looks at for each library prop: name, words, group, genre packs and where it goes. */
+const PROP_SEARCH = new Map(
+  PROP_LIST.map((p) => [
+    p.id,
+    { id: p.id, name: p.name, packs: p.packs, tags: [...p.tags, ...p.group.toLowerCase().split(/[\s,]+/), p.mount, ...(p.light ? ['light', 'lamp'] : [])] },
+  ]),
+);
+
+/** The library's props in the Decorations tab, under their groups' headings. */
+function PropsSection({ props, pick, on, searching }: { props: readonly Prop[]; pick: (id: string) => void; on: (id: string) => boolean; searching: boolean }) {
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const groups = [...new Set(props.map((p) => p.group))];
+  if (!props.length) return null;
+  return (
+    <div data-testid="prop-grid">
+      {groups.map((g) => {
+        const list = props.filter((p) => p.group === g);
+        const all = opened.has(g) || (searching && list.length <= SEARCH_SHOWS);
+        const shown = all ? list : list.slice(0, GROUP_PREVIEW);
+        const slug = g.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+        return (
+          <section key={g} data-testid={`prop-group-${slug}`}>
+            <h3 className="sub-head">
+              {g} <span className="muted">({list.length})</span>
+            </h3>
+            <div className="tex-grid">
+              {shown.map((p) => (
+                <button
+                  key={p.id}
+                  className={`tex-card${on(p.id) ? ' on' : ''}`}
+                  data-testid={`deco-${p.id}`}
+                  data-tip={`${p.name}${p.mount === 'wall' ? ' (goes on a wall)' : p.mount === 'ceiling' ? ' (hangs from the ceiling)' : p.mount === 'floor' ? ' (lies on the floor)' : p.solid ? '' : ' (players walk through it)'}: click, then click the map`}
+                  data-tip-side="right"
+                  onClick={() => pick(p.id)}
+                >
+                  <span className="tex-thumb deco-thumb">
+                    <LibThumb id={p.id} size={64} />
+                  </span>
+                  <span className="tex-card-name">{p.name}</span>
+                </button>
+              ))}
+            </div>
+            {shown.length < list.length && (
+              <button className="btn btn-small btn-block" data-testid={`prop-more-${slug}`} onClick={() => setOpened(new Set([...opened, g]))}>
+                Show all {list.length}
+              </button>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
 /** "Recently used": the last textures or decorations picked, for this list. */
 function RecentRow({ ids, kind, onPick }: { ids: readonly string[]; kind: 'texture' | 'sprite'; onPick: (id: string) => void }) {
   if (!ids.length) return null;
@@ -597,7 +900,7 @@ function RecentRow({ ids, kind, onPick }: { ids: readonly string[]; kind: 'textu
       <div className="lib-recent-row">
         {ids.slice(0, 8).map((id) => (
           <button key={id} className="lib-recent-item" data-testid={`recent-${id}`} data-tip="Recently used: click to use it again" onClick={() => onPick(id)}>
-            {kind === 'texture' ? <TextureThumb id={id} size={36} /> : <SpriteThumb id={id} size={36} />}
+            {kind === 'texture' ? <TextureThumb id={id} size={36} /> : getProp(id) ? <LibThumb id={id} size={36} /> : <SpriteThumb id={id} size={36} />}
           </button>
         ))}
       </div>
@@ -645,9 +948,10 @@ function DecorationsPanel() {
   const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
   const q = filter.q;
   const own = (assets ?? []).filter((a) => a.kind === 'sprite');
-  const { test, close } = libraryMatcher<SearchItem & { id: string }>(filter, favs, collections, [...BUILTIN_DECORATIONS, ...own]);
+  const { test, close } = libraryMatcher<SearchItem & { id: string }>(filter, favs, collections, [...BUILTIN_DECORATIONS, ...PROP_SEARCH.values(), ...own]);
   const sprites = own.filter(test);
   const builtins = favouritesFirst(BUILTIN_DECORATIONS.filter(test), favs);
+  const props = PROP_LIST.filter((p) => test(PROP_SEARCH.get(p.id)!));
   const recent = useRecent();
   const pick = (art: string) => {
     store.setBrush({ thing: 'decoration', art });
@@ -662,9 +966,13 @@ function DecorationsPanel() {
         Click a decoration, then click open floor to place it. Select a placed one to change its size or whether players can walk through it. Right-click one to
         make it a favourite or put it in a collection.
       </p>
-      <FilterBar value={filter} onChange={setFilter} testId="deco" label="decorations" packs={packsOf(BUILTIN_DECORATIONS)} />
+      <FilterBar value={filter} onChange={setFilter} testId="deco" label="decorations" packs={packsOf([...BUILTIN_DECORATIONS, ...PROP_LIST])} />
       {!q && !filter.show && !filter.pack && (
-        <RecentRow ids={recent.filter((id) => BUILTIN_DECORATIONS.some((d) => d.id === id) || sprites.some((a) => a.id === id))} kind="sprite" onPick={pick} />
+        <RecentRow
+          ids={recent.filter((id) => BUILTIN_DECORATIONS.some((d) => d.id === id) || !!getProp(id) || sprites.some((a) => a.id === id))}
+          kind="sprite"
+          onPick={pick}
+        />
       )}
       {close && <CloseNote testId="deco" />}
       {(q || filter.show || filter.pack) && !builtins.length && (
@@ -701,6 +1009,7 @@ function DecorationsPanel() {
           ))}
         </div>
       )}
+      <PropsSection props={props} pick={pick} on={on} searching={!!(q || filter.show || filter.pack)} />
       {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} />}
       <h3 className="sub-head">Your sprites</h3>
       {sprites.length === 0 && (

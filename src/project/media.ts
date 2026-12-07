@@ -298,6 +298,7 @@ export const LOOKS: readonly LookInfo[] = [
       ['ammo_cells', 'Energy cells'],
       ['ammo_arrows', 'Arrows'],
       ['ammo_bolts', 'Bolts'],
+      ['ammo_all', 'Max ammo box'],
       ['key_red', 'Red key'],
       ['key_blue', 'Blue key'],
       ['key_yellow', 'Yellow key'],
@@ -417,13 +418,16 @@ export function frameAt(a: SheetAnimation, t: number): number {
   return a.frames[a.loop ? i % a.frames.length : Math.min(i, a.frames.length - 1)];
 }
 
-/** For each side an enemy is seen from (0 its front … 4 its back), the views of its sprite sheet to use, best first. */
+/**
+ * For each side an enemy is seen from (0 its front … 4 its back), every view of its sprite sheet,
+ * nearest first, so a missing view uses the nearest one drawn (side views are mirrored as needed).
+ */
 const VIEW_FALLBACK: readonly (readonly string[])[] = [
-  ['front'],
-  ['front-side', 'side', 'front'],
-  ['side', 'front-side', 'back-side', 'front'],
-  ['back-side', 'side', 'back', 'front'],
-  ['back', 'back-side', 'front'],
+  ['front', 'front-side', 'side', 'back-side', 'back'],
+  ['front-side', 'side', 'front', 'back-side', 'back'],
+  ['side', 'front-side', 'back-side', 'front', 'back'],
+  ['back-side', 'side', 'back', 'front-side', 'front'],
+  ['back', 'back-side', 'side', 'front-side', 'front'],
 ];
 
 /**
@@ -464,9 +468,11 @@ export function normalizeSheet(raw: unknown, width?: number, height?: number): S
     if (typeof a !== 'object' || a === null) continue;
     const x = a as Record<string, unknown>;
     const name = typeof x.name === 'string' && x.name.trim() ? x.name.trim().slice(0, 24) : 'idle';
+    // Frames are rounded to whole numbers; those not in the picture are dropped (not moved onto the last frame).
+    const last = Math.min(count, SHEET_LIMITS.maxFrames) - 1;
     const frames = (Array.isArray(x.frames) ? x.frames : [])
-      .map((f) => int(f, 0, Math.min(count, SHEET_LIMITS.maxFrames) - 1))
-      .filter((f): f is number => f !== null)
+      .map((f) => (typeof f === 'number' && Number.isFinite(f) ? Math.round(f) : -1))
+      .filter((f) => f >= 0 && f <= last)
       .slice(0, SHEET_LIMITS.maxFrames);
     if (!frames.length) continue;
     animations.push({ name, frames, fps: int(x.fps, SHEET_LIMITS.fps[0], SHEET_LIMITS.fps[1]) ?? 8, loop: x.loop !== false });

@@ -28,7 +28,7 @@ import { AUDIO_TYPES, normalizeSheet } from '../../project/media';
 import { isMadeMusic } from '../../project/music';
 import { editInStudio, openStudio } from '../../studio/files';
 import type { AssetMeta } from '../../project/types';
-import { decodeImage, downloadCanvas } from '../art';
+import { decodeImage, downloadCanvas, pictureTooBig, tooBigMessage } from '../art';
 import { audioMime, formatDuration } from '../media';
 import { store, useEditor } from '../store';
 import { ArtThumb } from './ArtThumb';
@@ -56,6 +56,8 @@ export async function readPicture(f: File): Promise<HTMLCanvasElement | null> {
   };
   if (f.type && !IMAGE_TYPES.includes(f.type)) return refuse(`"${f.name}" is not a PNG, JPEG, WebP or GIF picture.`);
   if (f.size > MAX_IMAGE_BYTES) return refuse(`"${f.name}" is ${(f.size / 1048576).toFixed(1)} MB. Pictures can be up to ${MAX_IMAGE_BYTES / 1048576} MB.`);
+  const big = await pictureTooBig(f);
+  if (big) return refuse(tooBigMessage(f.name, big));
   const img = await decodeImage(f);
   if (!img) return refuse(`"${f.name}" could not be read. It may be damaged, or not a picture this browser can open. Try a PNG or JPEG.`);
   if (img.width < 4 || img.height < 4) return refuse(`"${f.name}" is only ${img.width} × ${img.height} pixels. Pictures need to be at least 4 × 4.`);

@@ -1,0 +1,3120 @@
+{
+ "pack": "monsters-fantasy",
+ "creatures": {
+  "fantasy_orc": {
+   "name": "Orc",
+   "group": "fantasy",
+   "family": "Orcs and goblins",
+   "tags": [
+    "orc",
+    "brute",
+    "axe",
+    "tusks"
+   ],
+   "packs": [
+    "fantasy"
+   ],
+   "sheet": {
+    "file": "fantasy_orc.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.15,
+    "height": 0.86,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.34,
+    "height": 7.0,
+    "stride": 0.4,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.4
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.32
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.13,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 130,
+    "damage": 22,
+    "speed": 1.9,
+    "aggression": 70,
+    "sight": 16
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "orc",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "Broad, tusked, leather harness and a heavy iron axe. Chops up close."
+  },
+  "fantasy_goblin": {
+   "name": "Goblin",
+   "group": "fantasy",
+   "family": "Orcs and goblins",
+   "tags": [
+    "goblin",
+    "small",
+    "knife",
+    "firebomb"
+   ],
+   "packs": [
+    "fantasy"
+   ],
+   "sheet": {
+    "file": "fantasy_goblin.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.9,
+    "height": 0.6,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "attack4",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.24,
+    "height": 4.8,
+    "stride": 0.34,
+    "painChance": 0.6,
+    "keepAway": 2,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.22
+       },
+       {
+        "frame": "attack1",
+        "time": 0.12,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.88,
+      "cooldown": 0.6
+     },
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack3",
+        "time": 0.4
+       },
+       {
+        "frame": "attack4",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack4",
+        "time": 0.2
+       }
+      ],
+      "minRange": 2.0,
+      "maxRange": 100,
+      "cooldown": 2.6,
+      "missile": "fire"
+     }
+    ]
+   },
+   "stats": {
+    "health": 35,
+    "damage": 9,
+    "speed": 3.4,
+    "aggression": 80,
+    "sight": 16
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "goblin",
+    "pitch": 1.4
+   },
+   "boss": false,
+   "notes": "A small, quick, yellow-green goblin with long ears, a short blade and fire pots it throws."
+  },
+  "fantasy_troll": {
+   "name": "Troll",
+   "group": "fantasy",
+   "family": "Giants and trolls",
+   "tags": [
+    "troll",
+    "big",
+    "club",
+    "moss",
+    "regenerating"
+   ],
+   "packs": [
+    "fantasy"
+   ],
+   "sheet": {
+    "file": "fantasy_troll.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.45,
+    "height": 1.05,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.4,
+    "height": 8.4,
+    "stride": 0.45,
+    "painChance": 0.2,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.45
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.35
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.34,
+      "cooldown": 1.1
+     }
+    ]
+   },
+   "stats": {
+    "health": 260,
+    "damage": 28,
+    "speed": 1.7,
+    "aggression": 65,
+    "sight": 16
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "ogre",
+    "pitch": 1.05
+   },
+   "boss": false,
+   "notes": "A tall, hunched, long-armed troll of grey-green hide grown over with moss, swinging a log club."
+  },
+  "fantasy_ogre": {
+   "name": "Ogre",
+   "group": "fantasy",
+   "family": "Giants and trolls",
+   "tags": [
+    "ogre",
+    "big",
+    "fat",
+    "club"
+   ],
+   "packs": [
+    "fantasy"
+   ],
+   "sheet": {
+    "file": "fantasy_ogre.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.5,
+    "height": 1.0,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.46,
+    "height": 8.0,
+    "stride": 0.4,
+    "painChance": 0.15,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.5
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.4
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.35,
+      "cooldown": 1.2
+     }
+    ]
+   },
+   "stats": {
+    "health": 320,
+    "damage": 34,
+    "speed": 1.4,
+    "aggression": 60,
+    "sight": 14
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "ogre",
+    "pitch": 0.95
+   },
+   "boss": false,
+   "notes": "A huge pot-bellied ogre with a studded club. Slow, hits very hard."
+  },
+  "fantasy_minotaur": {
+   "name": "Minotaur",
+   "group": "fantasy",
+   "family": "Beastmen",
+   "tags": [
+    "minotaur",
+    "bull",
+    "axe",
+    "labyrinth",
+    "charge"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient"
+   ],
+   "sheet": {
+    "file": "fantasy_minotaur.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.5,
+    "height": 1.05,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "attack4",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.42,
+    "height": 8.4,
+    "stride": 0.5,
+    "painChance": 0.2,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.42
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.32
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.31,
+      "cooldown": 1.0
+     },
+     {
+      "kind": "leap",
+      "steps": [
+       {
+        "frame": "attack3",
+        "time": 0.4
+       },
+       {
+        "frame": "attack4",
+        "time": 0.45,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 2.0,
+      "maxRange": 5.0,
+      "cooldown": 2.6
+     }
+    ]
+   },
+   "stats": {
+    "health": 280,
+    "damage": 30,
+    "speed": 2.2,
+    "aggression": 75,
+    "sight": 18
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "ogre",
+    "pitch": 0.9
+   },
+   "boss": false,
+   "notes": "A bull-headed giant on hoofed legs with a double-bladed axe. Charges horns-first from a distance."
+  },
+  "fantasy_werewolf": {
+   "name": "Werewolf",
+   "group": "fantasy",
+   "family": "Beastmen",
+   "tags": [
+    "werewolf",
+    "wolf",
+    "beast",
+    "claws",
+    "night"
+   ],
+   "packs": [
+    "fantasy",
+    "horror"
+   ],
+   "sheet": {
+    "file": "fantasy_werewolf.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.35,
+    "height": 0.95,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "attack4",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.34,
+    "height": 7.6,
+    "stride": 0.5,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.22
+       },
+       {
+        "frame": "attack1",
+        "time": 0.1,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.12,
+        "act": true
+       },
+       {
+        "frame": "idle_r0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.08,
+      "cooldown": 0.7
+     },
+     {
+      "kind": "leap",
+      "steps": [
+       {
+        "frame": "attack3",
+        "time": 0.3
+       },
+       {
+        "frame": "attack4",
+        "time": 0.42,
+        "act": true
+       },
+       {
+        "frame": "attack1",
+        "time": 0.25
+       }
+      ],
+      "minRange": 1.5,
+      "maxRange": 4.5,
+      "cooldown": 1.6
+     }
+    ]
+   },
+   "stats": {
+    "health": 150,
+    "damage": 20,
+    "speed": 4.2,
+    "aggression": 85,
+    "sight": 20
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "werewolf",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A hunched wolf-man on bent legs with long claws and torn trousers. Very fast; slashes and pounces."
+  },
+  "fantasy_vampire": {
+   "name": "Vampire",
+   "group": "fantasy",
+   "family": "Vampires",
+   "tags": [
+    "vampire",
+    "undead",
+    "cape",
+    "noble",
+    "blood",
+    "night"
+   ],
+   "packs": [
+    "fantasy",
+    "horror"
+   ],
+   "sheet": {
+    "file": "fantasy_vampire.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.1,
+    "height": 0.84,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "attack4",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.28,
+    "height": 6.7,
+    "stride": 0.4,
+    "painChance": 0.3,
+    "keepAway": 2,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.3
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.25
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.02,
+      "cooldown": 0.8
+     },
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack3",
+        "time": 0.45
+       },
+       {
+        "frame": "attack4",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack4",
+        "time": 0.25
+       }
+      ],
+      "minRange": 2.0,
+      "maxRange": 100,
+      "cooldown": 2.4,
+      "missile": "bolt"
+     }
+    ]
+   },
+   "stats": {
+    "health": 160,
+    "damage": 18,
+    "speed": 3.0,
+    "aggression": 75,
+    "sight": 22
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "vampire",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A pale noble in a long black coat with a red-lined cape and high collar, slicked hair, red eyes and fangs. Lunges with clawed hands or casts a bolt of blood; bursts into bats when slain."
+  },
+  "fantasy_harpy": {
+   "name": "Harpy",
+   "group": "fantasy",
+   "family": "Winged beasts",
+   "tags": [
+    "harpy",
+    "flying",
+    "bird woman",
+    "talons",
+    "feathers"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient"
+   ],
+   "sheet": {
+    "file": "fantasy_harpy.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.6,
+    "height": 0.72,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 5.8,
+    "stride": 0.4,
+    "painChance": 0.4,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.32
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.25
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.99,
+      "cooldown": 0.8
+     }
+    ]
+   },
+   "stats": {
+    "health": 55,
+    "damage": 13,
+    "speed": 3.8,
+    "aggression": 85,
+    "sight": 22
+   },
+   "temper": "hostile",
+   "moves": "fly",
+   "fly": {
+    "height": 6
+   },
+   "voice": {
+    "preset": "harpy",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A wild-haired woman with great brown feathered wings, a feather skirt and tail, and the scaled legs and talons of a bird of prey. Swoops down feet-first to rake you."
+  },
+  "fantasy_golem": {
+   "name": "Stone golem",
+   "group": "fantasy",
+   "family": "Golems",
+   "tags": [
+    "golem",
+    "stone",
+    "construct",
+    "runes",
+    "guardian"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient"
+   ],
+   "sheet": {
+    "file": "fantasy_golem.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.6,
+    "height": 1.15,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.48,
+    "height": 9.2,
+    "stride": 0.4,
+    "painChance": 0.05,
+    "keepAway": 0,
+    "blood": "none",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.6
+       },
+       {
+        "frame": "attack1",
+        "time": 0.18,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.45
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.27,
+      "cooldown": 1.5
+     }
+    ]
+   },
+   "stats": {
+    "health": 600,
+    "damage": 34,
+    "speed": 1.2,
+    "aggression": 55,
+    "sight": 16
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "golem",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A walking heap of cut stone blocks bound by glowing blue runes, moss on its back. Very slow and very tough; slams both fists down."
+  },
+  "fantasy_lizardman": {
+   "name": "Lizard warrior",
+   "group": "fantasy",
+   "family": "Beastmen",
+   "tags": [
+    "lizardman",
+    "reptile",
+    "spear",
+    "shield",
+    "swamp"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient"
+   ],
+   "sheet": {
+    "file": "fantasy_lizardman.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.3,
+    "height": 0.9,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 7.2,
+    "stride": 0.42,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.35
+       },
+       {
+        "frame": "attack1",
+        "time": 0.12,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.44,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 110,
+    "damage": 18,
+    "speed": 2.6,
+    "aggression": 70,
+    "sight": 18
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "orc",
+    "pitch": 1.1
+   },
+   "boss": false,
+   "notes": "A green-scaled reptile warrior with a crested back, a long tail, a bone-tipped spear and a hide shield. Thrusts from reach."
+  },
+  "fantasy_cultist": {
+   "name": "Cultist",
+   "group": "fantasy",
+   "family": "Cultists",
+   "tags": [
+    "cultist",
+    "robe",
+    "hood",
+    "dagger",
+    "fire",
+    "sorcerer"
+   ],
+   "packs": [
+    "fantasy",
+    "horror",
+    "ancient"
+   ],
+   "sheet": {
+    "file": "fantasy_cultist.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.05,
+    "height": 0.8,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.27,
+    "height": 6.4,
+    "stride": 0.34,
+    "painChance": 0.5,
+    "keepAway": 4,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.5
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack1",
+        "time": 0.3
+       }
+      ],
+      "minRange": 1.8,
+      "maxRange": 100,
+      "cooldown": 2.2,
+      "missile": "fire"
+     },
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack2",
+        "time": 0.3
+       },
+       {
+        "frame": "attack3",
+        "time": 0.12,
+        "act": true
+       },
+       {
+        "frame": "idle_r0",
+        "time": 0.25
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.91,
+      "cooldown": 0.8
+     }
+    ]
+   },
+   "stats": {
+    "health": 50,
+    "damage": 12,
+    "speed": 2.2,
+    "aggression": 65,
+    "sight": 20
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "cultist",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A hooded cultist in blood-red robes with a gold amulet and a curved dagger; only two embers show inside the hood. Throws fire, stabs up close."
+  },
+  "fantasy_fire_elemental": {
+   "name": "Fire elemental",
+   "group": "fantasy",
+   "family": "Elementals",
+   "tags": [
+    "elemental",
+    "fire",
+    "flame",
+    "burning",
+    "spirit"
+   ],
+   "packs": [
+    "fantasy",
+    "boomer"
+   ],
+   "sheet": {
+    "file": "fantasy_fire_elemental.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.2,
+    "height": 0.95,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 7.6,
+    "stride": 0.35,
+    "painChance": 0.25,
+    "keepAway": 3,
+    "blood": "none",
+    "attacks": [
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.45
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack1",
+        "time": 0.25
+       }
+      ],
+      "minRange": 1.5,
+      "maxRange": 100,
+      "cooldown": 1.8,
+      "missile": "fire"
+     },
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack2",
+        "time": 0.3
+       },
+       {
+        "frame": "attack3",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "idle_r0",
+        "time": 0.25
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.99,
+      "cooldown": 0.8
+     }
+    ]
+   },
+   "stats": {
+    "health": 160,
+    "damage": 18,
+    "speed": 2.4,
+    "aggression": 70,
+    "sight": 22
+   },
+   "temper": "hostile",
+   "moves": "fly",
+   "fly": {
+    "height": 1
+   },
+   "voice": {
+    "preset": "fire-elemental",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A drifting pillar of living flame with a white-hot heart, black cinders and a crown of fire; its eyes are two dark holes. Throws fireballs and lashes with burning arms; gutters out when destroyed."
+  },
+  "fantasy_iron_golem": {
+   "name": "Iron golem",
+   "group": "fantasy",
+   "family": "Golems",
+   "tags": [
+    "golem",
+    "iron",
+    "construct",
+    "furnace",
+    "guardian",
+    "steampunk"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient"
+   ],
+   "sheet": {
+    "file": "fantasy_iron_golem.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.6,
+    "height": 1.15,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.48,
+    "height": 9.2,
+    "stride": 0.4,
+    "painChance": 0.04,
+    "keepAway": 0,
+    "blood": "oil",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.6
+       },
+       {
+        "frame": "attack1",
+        "time": 0.18,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.45
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.27,
+      "cooldown": 1.5
+     }
+    ]
+   },
+   "stats": {
+    "health": 800,
+    "damage": 38,
+    "speed": 1.1,
+    "aggression": 55,
+    "sight": 16
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "golem",
+    "pitch": 0.8
+   },
+   "boss": false,
+   "notes": "A riveted iron giant with a glowing furnace grille in its chest and a smoking chimney on its back. Even slower and tougher than the stone golem."
+  },
+  "fantasy_ice_elemental": {
+   "name": "Ice elemental",
+   "group": "fantasy",
+   "family": "Elementals",
+   "tags": [
+    "elemental",
+    "ice",
+    "spirit",
+    "magic",
+    "frost",
+    "cold"
+   ],
+   "packs": [
+    "fantasy",
+    "survival"
+   ],
+   "sheet": {
+    "file": "fantasy_ice_elemental.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.2,
+    "height": 0.95,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 7.6,
+    "stride": 0.35,
+    "painChance": 0.25,
+    "keepAway": 3,
+    "blood": "none",
+    "attacks": [
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.45
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack1",
+        "time": 0.25
+       }
+      ],
+      "minRange": 1.5,
+      "maxRange": 100,
+      "cooldown": 1.9,
+      "missile": "bolt"
+     },
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack2",
+        "time": 0.3
+       },
+       {
+        "frame": "attack3",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "idle_r0",
+        "time": 0.25
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.99,
+      "cooldown": 0.8
+     }
+    ]
+   },
+   "stats": {
+    "health": 170,
+    "damage": 16,
+    "speed": 2.0,
+    "aggression": 70,
+    "sight": 22
+   },
+   "temper": "hostile",
+   "moves": "fly",
+   "fly": {
+    "height": 1
+   },
+   "voice": {
+    "preset": "ice-elemental",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A drifting figure of jagged pale-blue ice crystals round a cold white heart, with icicle fingers. Throws ice bolts and slashes; shatters into mist when destroyed."
+  },
+  "fantasy_shadow_elemental": {
+   "name": "Shadow elemental",
+   "group": "fantasy",
+   "family": "Elementals",
+   "tags": [
+    "elemental",
+    "shadow",
+    "spirit",
+    "magic",
+    "dark",
+    "smoke"
+   ],
+   "packs": [
+    "fantasy",
+    "horror"
+   ],
+   "sheet": {
+    "file": "fantasy_shadow_elemental.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.2,
+    "height": 0.95,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 7.6,
+    "stride": 0.35,
+    "painChance": 0.25,
+    "keepAway": 3,
+    "blood": "none",
+    "attacks": [
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.45
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack1",
+        "time": 0.25
+       }
+      ],
+      "minRange": 1.5,
+      "maxRange": 100,
+      "cooldown": 1.9,
+      "missile": "bolt"
+     },
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack2",
+        "time": 0.3
+       },
+       {
+        "frame": "attack3",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "idle_r0",
+        "time": 0.25
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.99,
+      "cooldown": 0.8
+     }
+    ]
+   },
+   "stats": {
+    "health": 120,
+    "damage": 16,
+    "speed": 2.8,
+    "aggression": 70,
+    "sight": 22
+   },
+   "temper": "hostile",
+   "moves": "fly",
+   "fly": {
+    "height": 1
+   },
+   "voice": {
+    "preset": "shadow",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A hunched, drifting shape of black-violet smoke with a dim purple heart, long talons and slanted violet eyes. Throws shadow bolts and claws."
+  },
+  "fantasy_necromancer": {
+   "name": "Necromancer",
+   "group": "fantasy",
+   "family": "Sorcerers",
+   "tags": [
+    "necromancer",
+    "death",
+    "skull",
+    "staff",
+    "green"
+   ],
+   "packs": [
+    "fantasy",
+    "horror",
+    "ancient"
+   ],
+   "sheet": {
+    "file": "fantasy_necromancer.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.05,
+    "height": 0.82,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.28,
+    "height": 6.6,
+    "stride": 0.32,
+    "painChance": 0.45,
+    "keepAway": 4,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.5
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack1",
+        "time": 0.3
+       }
+      ],
+      "minRange": 1.8,
+      "maxRange": 100,
+      "cooldown": 2.0,
+      "missile": "bolt"
+     },
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack2",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "idle_r0",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.97,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 70,
+    "damage": 16,
+    "speed": 1.6,
+    "aggression": 60,
+    "sight": 22
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "lich",
+    "pitch": 1.2
+   },
+   "boss": false,
+   "notes": "A gaunt sorcerer in black-green robes behind a bone skull mask, with a staff topped by a skull. Throws green death bolts."
+  },
+  "fantasy_warlock": {
+   "name": "Warlock",
+   "group": "fantasy",
+   "family": "Sorcerers",
+   "tags": [
+    "warlock",
+    "sorcerer",
+    "dark magic",
+    "horns",
+    "purple"
+   ],
+   "packs": [
+    "fantasy",
+    "horror",
+    "ancient"
+   ],
+   "sheet": {
+    "file": "fantasy_warlock.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.05,
+    "height": 0.82,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.28,
+    "height": 6.6,
+    "stride": 0.32,
+    "painChance": 0.45,
+    "keepAway": 4,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.5
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack1",
+        "time": 0.3
+       }
+      ],
+      "minRange": 1.8,
+      "maxRange": 100,
+      "cooldown": 2.0,
+      "missile": "bolt"
+     },
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack2",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "idle_r0",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.97,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 75,
+    "damage": 18,
+    "speed": 1.8,
+    "aggression": 65,
+    "sight": 22
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "cultist",
+    "pitch": 0.85
+   },
+   "boss": false,
+   "notes": "A sorcerer in deep purple robes with gold trim and a spiked collar, a horned hood hiding all but two violet eyes, and a staff with a violet crystal. Throws dark bolts."
+  },
+  "fantasy_wizard": {
+   "name": "Cursed wizard",
+   "group": "fantasy",
+   "family": "Sorcerers",
+   "tags": [
+    "wizard",
+    "cursed",
+    "pointed hat",
+    "beard",
+    "staff"
+   ],
+   "packs": [
+    "fantasy",
+    "horror",
+    "ancient"
+   ],
+   "sheet": {
+    "file": "fantasy_wizard.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.05,
+    "height": 0.82,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.28,
+    "height": 6.6,
+    "stride": 0.32,
+    "painChance": 0.45,
+    "keepAway": 4,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.5
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack1",
+        "time": 0.3
+       }
+      ],
+      "minRange": 1.8,
+      "maxRange": 100,
+      "cooldown": 2.0,
+      "missile": "bolt"
+     },
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack2",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "idle_r0",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.97,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 65,
+    "damage": 18,
+    "speed": 1.5,
+    "aggression": 60,
+    "sight": 24
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "lich",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "An old wizard gone wrong: grey-green skin, a long grey beard, a battered pointed hat, tattered blue robes and a crooked staff with a pale blue light. Throws cold bolts."
+  },
+  "fantasy_cult_priest": {
+   "name": "Cultist priest",
+   "group": "fantasy",
+   "family": "Cultists",
+   "tags": [
+    "cultist",
+    "priest",
+    "robe",
+    "mitre",
+    "fire",
+    "leader"
+   ],
+   "packs": [
+    "fantasy",
+    "horror",
+    "ancient"
+   ],
+   "sheet": {
+    "file": "fantasy_cult_priest.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.05,
+    "height": 0.82,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.28,
+    "height": 6.6,
+    "stride": 0.32,
+    "painChance": 0.45,
+    "keepAway": 4,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.5
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack1",
+        "time": 0.3
+       }
+      ],
+      "minRange": 1.8,
+      "maxRange": 100,
+      "cooldown": 2.0,
+      "missile": "fire"
+     },
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack2",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "idle_r0",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.97,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 90,
+    "damage": 16,
+    "speed": 1.7,
+    "aggression": 60,
+    "sight": 22
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "cultist",
+    "pitch": 0.8
+   },
+   "boss": false,
+   "notes": "A cult priest in black robes with heavy gold trim and a tall pointed hat with a red eye on it, swinging a smoking censer on his staff. Throws fire."
+  },
+  "fantasy_cult_archer": {
+   "name": "Cultist archer",
+   "group": "fantasy",
+   "family": "Cultists",
+   "tags": [
+    "cultist",
+    "archer",
+    "bow",
+    "ranged",
+    "hood"
+   ],
+   "packs": [
+    "fantasy",
+    "horror",
+    "ancient"
+   ],
+   "sheet": {
+    "file": "fantasy_cult_archer.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.05,
+    "height": 0.8,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.27,
+    "height": 6.4,
+    "stride": 0.36,
+    "painChance": 0.5,
+    "keepAway": 5,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.6
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack1",
+        "time": 0.3
+       }
+      ],
+      "minRange": 2,
+      "maxRange": 100,
+      "cooldown": 2.2,
+      "missile": "bolt"
+     }
+    ]
+   },
+   "stats": {
+    "health": 45,
+    "damage": 12,
+    "speed": 2.2,
+    "aggression": 55,
+    "sight": 24
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "cultist",
+    "pitch": 1.1
+   },
+   "boss": false,
+   "notes": "A hooded cultist in a short blood-red tunic with a bow and quiver; keeps its distance and shoots (an energy bolt until there is an arrow missile)."
+  }
+ }
+}

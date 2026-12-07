@@ -19,18 +19,19 @@ import {
   Hand,
   KeyRound,
   Map as MapIcon,
+  Package,
   Pause,
   Play,
   Plus,
   RotateCcw,
   Save,
   Shield,
-  Skull,
   Undo2,
   Wind,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { CarryRules } from '../project/campaign';
+import { ammoLow, hudOf, LOW_HEALTH } from '../project/hud';
 import { DIFFICULTIES } from '../project/rules';
 import type { ArtifactInfo } from '../project/story';
 import { WEAPON_IDS } from '../project/things';
@@ -39,6 +40,10 @@ import type { Difficulty, Level } from '../project/types';
 import { Game, type Hud, type LevelStats, type PlayerCarry, type QuickSave } from '../runtime/game';
 import type { MatchSetup, MatchStatus } from '../runtime/match';
 import { KillFeed, MatchOver, MatchStrip, RespawnNote, Scoreboard } from './MatchHud';
+import { BossBar, Crosshair, HudLayer, HudNumber, Meter, Warnings } from './HudParts';
+import { HudProbe } from './hudProbe';
+import { Minimap } from './Minimap';
+import { CreditsRoll, InventoryPanel, JournalPanel } from './Panels';
 import type { CutsceneView } from '../runtime/storyRunner';
 import type { DialogueView } from '../runtime/talk';
 import { WEAPONS } from '../runtime/weapons';
@@ -48,11 +53,25 @@ import { Automap } from './Automap';
 import type { GameBundle } from './bundle';
 import { DialogueBox } from './DialogueBox';
 import { DocumentReader } from './DocumentReader';
+import { DocVoice } from './DocVoice';
 import { BobOption, KeyboardOptions, PadOptions, PresetOptions, SoundOptions, TextOptions, TouchOptions } from './Options';
 import { Gamepads } from './gamepad';
-import { coarsePointer, prefs, setPrefs, usePrefs, type ControlScheme } from './prefs';
+import {
+  actionOfKey,
+  bindingsOf,
+  coarsePointer,
+  HUD_SIZES,
+  keyName,
+  prefs,
+  setPrefs,
+  usePrefs,
+  type ControlScheme,
+  type GameAction,
+  type KeyBindings,
+} from './prefs';
 import { SequencePlayer } from './SequencePlayer';
 import { TouchControls, TouchLayoutEditor, vibrate } from './TouchControls';
+import { blurControl, isPadKey, pressesFocused, sendPadKey } from './focusKeys';
 
 /** The weapon slots, keys 1 to 9 and 0. */
 const SLOTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
@@ -61,17 +80,6 @@ export function formatTime(seconds: number): string {
   const s = Math.round(seconds);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
-
-const KEYS: Record<string, 'forward' | 'back' | 'left' | 'right' | 'turnLeft' | 'turnRight'> = {
-  KeyW: 'forward',
-  ArrowUp: 'forward',
-  KeyS: 'back',
-  ArrowDown: 'back',
-  KeyA: 'left',
-  KeyD: 'right',
-  ArrowLeft: 'turnLeft',
-  ArrowRight: 'turnRight',
-};
 
 const EMPTY_HUD: Hud = {
   floorName: '',
@@ -98,6 +106,13 @@ const EMPTY_HUD: Hud = {
 };
 
 const KEY_COLORS_CSS = { red: '#e0473c', blue: '#3f7fe8', yellow: '#e8c43c' } as const;
+
+const NOT_TYPED = ['checkbox', 'radio', 'range', 'button', 'submit', 'reset', 'color', 'file', 'image'];
+/** Is this a field the player types text into (its keys are not the game's)? */
+function typingIn(t: EventTarget | null): boolean {
+  if (t instanceof HTMLTextAreaElement || (t instanceof HTMLElement && t.isContentEditable)) return true;
+  return t instanceof HTMLInputElement && !NOT_TYPED.includes(t.type);
+}
 
 /** Does the game start with on-screen controls? */
 export function touchWanted(bundle: GameBundle, test: boolean): boolean {
@@ -183,8 +198,13 @@ export function Session(props: SessionProps) {
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [error, setError] = useState('');
   const [paused, setPaused] = useState(false);
+  /** The graphics card was reset and the picture is being made again. */
+  const [gpuReset, setGpuReset] = useState(false);
   const [hud, setHud] = useState<Hud>(EMPTY_HUD);
-  const [message, setMessage] = useState<string | null>(null);
+  /** The message on screen; pickups show lower down, by the health. */
+  const [message, setMessage] = useState<{ text: string; pickup: boolean } | null>(null);
+  /** What the HUD works out from the game: hits, attacks, objectives, collectibles (see hudProbe.ts). */
+  const [probe, setProbe] = useState<HudProbe | null>(null);
   const [flash, setFlash] = useState<{ kind: 'pickup' | 'hurt'; n: number } | null>(null);
   const [rain, setRainState] = useState(level.environment.rain);
   const [touch, setTouchState] = useState(() => touchWanted(bundle, test));
@@ -201,7 +221,10 @@ export function Session(props: SessionProps) {
   /** The dialogue line on screen. */
   const [talk, setTalk] = useState<DialogueView | null>(null);
   const talkHolds = !!talk?.holds;
-  const [journalOpen, setJournalOpen] = useState(false);
+  /** A panel open over the pause menu: the journal (documents, codex, objectives) or the inventory. */
+  const [panel, setPanel] = useState<'journal' | 'inventory' | null>(null);
+  const objectivesRef = useRef(0);
+  objectivesRef.current = (level.story.objectives ?? []).length;
   const [mapOpen, setMapOpen] = useState(false);
   /** A game controller, once one is connected (its name). */
   const pads = useRef<Gamepads | null>(null);
@@ -236,9 +259,27 @@ export function Session(props: SessionProps) {
       g.controls.fire = false;
       g.controls.forward = g.controls.strafe = g.controls.turn = 0;
     }
-    if (!on) setJournalOpen(false);
+    if (!on) setPanel(null);
+    // Back to play: a menu button left focused lets go, so Space jumps and Enter is the game's again.
+    if (!on) blurControl();
     if (on) setMapOpen(false);
     if (on && document.pointerLockElement) document.exitPointerLock();
+  };
+  /** The view shakes a little when the player is hurt (more for a big hit), unless the game or the player turned it off. */
+  const shakeView = (amount: number) => {
+    const c = canvasRef.current;
+    if (!c || amount <= 0 || !hudOf(settings).shake || prefs().calm || typeof c.animate !== 'function') return;
+    const a = Math.min(9, 2 + amount / 6);
+    c.animate(
+      [
+        { transform: 'translate(0, 0) scale(1.01)' },
+        { transform: `translate(${-a}px, ${a * 0.6}px) scale(1.02)` },
+        { transform: `translate(${a * 0.8}px, ${-a * 0.5}px) scale(1.02)` },
+        { transform: `translate(${-a * 0.4}px, ${a * 0.3}px) scale(1.02)` },
+        { transform: 'translate(0, 0) scale(1.02)' },
+      ],
+      { duration: 260, easing: 'ease-out' },
+    );
   };
   const restart = () => {
     gameRef.current?.restart();
@@ -310,8 +351,10 @@ export function Session(props: SessionProps) {
   };
   const goNextRef = useRef(goNext);
   goNextRef.current = goNext;
-  const doneRef = useRef({ goNext, restart });
-  doneRef.current = { goNext: props.next && !nextProblem ? goNext : restart, restart };
+  /** The score screen's main button, which Enter presses too: the next map; after the last one Continue (a playtest: play from the start). */
+  const doneMain = !props.next && test ? props.onFromStart : goNext;
+  const doneRef = useRef({ goNext: doneMain, restart, shown: false });
+  doneRef.current = { goNext: doneMain, restart, shown: done !== null };
 
   // Create the game.
   useEffect(() => {
@@ -326,6 +369,18 @@ export function Session(props: SessionProps) {
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(canvas);
+    // The graphics card was reset: the game waits and the renderer makes the picture again. Say so if that takes a moment.
+    let resetTimer: ReturnType<typeof setTimeout> | undefined;
+    const onGpuLost = () => {
+      clearTimeout(resetTimer);
+      resetTimer = setTimeout(() => setGpuReset(true), 400);
+    };
+    const onGpuBack = () => {
+      clearTimeout(resetTimer);
+      setGpuReset(false);
+    };
+    canvas.addEventListener('webglcontextlost', onGpuLost);
+    canvas.addEventListener('webglcontextrestored', onGpuBack);
     let timer: ReturnType<typeof setTimeout> | undefined;
     setStatus('loading');
     setMessage(null);
@@ -359,6 +414,8 @@ export function Session(props: SessionProps) {
         setActiveGame(g);
         g.timeHeld = heldRef.current;
         g.onHud = setHud;
+        const hp = new HudProbe(level);
+        setProbe(hp);
         setMatchOver(false);
         setFeed([]);
         if (matchRef.current) {
@@ -383,18 +440,29 @@ export function Session(props: SessionProps) {
             setOverlayNow({ kind: 'outro', id: outro });
           } else afterOutroRef.current();
         };
+        // A message said in the same moment as a pickup flash is a pickup notice (the flash can come just before or just after it).
+        let pickupAt = -1;
         g.onMessage = (text) => {
-          setMessage(text);
-          clearTimeout(timer);
-          timer = setTimeout(() => setMessage(null), 2600);
+          const at = performance.now();
+          queueMicrotask(() => {
+            setMessage(text ? { text, pickup: pickupAt >= at - 8 } : null);
+            clearTimeout(timer);
+            timer = setTimeout(() => setMessage(null), 2600);
+          });
         };
         say.current = g.onMessage;
+        let lastHealth = g.state().health;
         g.onFlash = (kind) => {
+          if (kind === 'pickup') pickupAt = performance.now();
           setFlash((f) => ({ kind, n: (f?.n ?? 0) + 1 }));
           if (kind === 'hurt') {
             vibrate(layoutRef.current, 40);
             pads.current?.rumble(0.6);
+            const st = g.state();
+            hp.hurt(st);
+            shakeView(Math.max(0, lastHealth - st.health));
           }
+          lastHealth = g.state().health;
         };
         g.onRead = (docId, _thing, screen) => {
           if (!story.documents.some((d) => d.id === docId)) return;
@@ -429,6 +497,9 @@ export function Session(props: SessionProps) {
         // A controller works as soon as one is connected (read once a frame, even while paused, for Start).
         let padName: string | null = null;
         g.onFrame = (dt) => {
+          const c = canvasRef.current;
+          if (c && c.clientHeight) hp.aspect = c.clientWidth / c.clientHeight;
+          hp.frame(() => g.state(), dt);
           const r = pads.current!.poll(pausedRef.current || heldRef.current ? null : g, dt);
           if (r.connected !== padName) {
             const was = padName;
@@ -436,10 +507,23 @@ export function Session(props: SessionProps) {
             setPad(r.connected);
             g.onMessage(r.connected ? 'Controller connected.' : was ? 'Controller disconnected.' : '');
           }
-          if (r.pause && !g.dead && !g.finished && !heldRef.current) pause(!pausedRef.current);
+          // Start pauses and resumes (and closes a pause menu opened over a story screen or conversation).
+          if (r.pause && !g.dead && !g.finished && (!heldRef.current || pausedRef.current)) pause(!pausedRef.current);
           if (r.map && !pausedRef.current) {
             if (matchRef.current) setScores((o) => !o);
             else setMapOpen((o) => !o);
+          }
+          // A controller alone gets past what waits for a key, each press doing one thing (never the pause menu as well):
+          // story screens, documents and conversations take A (Enter), B (Esc) and the D-pad (arrows); A or B skips a
+          // cutscene; A restarts after death and presses the score screen's main button. In play, the buttons play.
+          for (const code of r.keys) {
+            if (g.storyRunner.cutscene) {
+              if (code === 'Enter' || code === 'Escape') g.skipCutscene();
+            } else if (heldRef.current) sendPadKey(code);
+            else if (code === 'Enter' && !pausedRef.current && !matchRef.current) {
+              if (g.dead) doneRef.current.restart();
+              else if (g.finished && doneRef.current.shown) doneRef.current.goNext();
+            }
           }
         };
         g.refreshHud();
@@ -455,6 +539,11 @@ export function Session(props: SessionProps) {
       cancelled = true;
       clearTimeout(timer);
       ro.disconnect();
+      // Before the game lets its context go on purpose.
+      canvas.removeEventListener('webglcontextlost', onGpuLost);
+      canvas.removeEventListener('webglcontextrestored', onGpuBack);
+      clearTimeout(resetTimer);
+      setGpuReset(false);
       if (game) matchRef.current?.detach?.(game);
       game?.stop();
       if (getActiveGame() === game) setActiveGame(null);
@@ -485,24 +574,53 @@ export function Session(props: SessionProps) {
     gameRef.current?.setMusic(prefsNow.music);
   }, [prefsNow.volMusic, prefsNow.volSfx, prefsNow.music, prefsNow.bob, status]);
 
-  // Keyboard and mouse.
+  // Keyboard and mouse. Which key does what comes from the player's layout and their own keys (Options → Keys).
+  const prefsRef = useRef(prefsNow);
+  prefsRef.current = prefsNow;
   useEffect(() => {
     const held = new Set<string>();
-    const fire = { key: false, mouse: false };
+    const mouse = { fire: false, aim: false };
+    /** Aiming down the sights: the right mouse button or the aim key (Q) while held, or pressed once with "press to aim". */
+    let aimKey = false;
+    let aimToggled = false;
+    let runToggled = false;
+    const keys = () => bindingsOf(prefsRef.current);
+    // The player's "press to aim" only matters when the game aims while held (a game set to press-to-aim already toggles).
+    const toggleAim = () => prefsRef.current.toggleAim && settings.aim.mode === 'hold';
+    const aim = () => {
+      gameRef.current?.setAim('keys', toggleAim() ? aimToggled : aimKey || mouse.aim);
+    };
     const apply = () => {
       const g = gameRef.current;
       if (!g) return;
-      const has = (k: string) => [...held].some((code) => KEYS[code] === k);
+      const b = keys();
+      const has = (a: GameAction) => b[a].some((code) => held.has(code));
+      const speed = prefsRef.current.turnSpeed / 100;
       g.controls.forward = (has('forward') ? 1 : 0) - (has('back') ? 1 : 0);
       g.controls.strafe = (has('right') ? 1 : 0) - (has('left') ? 1 : 0);
-      g.controls.turn = (has('turnRight') ? 1 : 0) - (has('turnLeft') ? 1 : 0);
-      g.controls.run = held.has('ShiftLeft') || held.has('ShiftRight');
-      g.controls.fire = !g.paused && (fire.key || fire.mouse);
-      // Deep water: Space (or V) swims up, C swims down. (Not Ctrl: Ctrl+W would close the browser tab.)
-      g.controls.rise = (held.has('Space') || held.has('KeyV') ? 1 : 0) - (held.has('KeyC') ? 1 : 0);
+      g.controls.turn = ((has('turnRight') ? 1 : 0) - (has('turnLeft') ? 1 : 0)) * speed;
+      g.controls.pitch = ((has('lookUp') ? 1 : 0) - (has('lookDown') ? 1 : 0)) * speed;
+      g.controls.run = prefsRef.current.toggleRun ? runToggled : has('run');
+      g.controls.fire = !g.paused && (has('fire') || mouse.fire);
+      // Deep water: the jump keys swim up, C swims down. (Never Ctrl: Ctrl+W would close the browser tab.)
+      g.controls.rise = (has('jump') ? 1 : 0) - (has('down') ? 1 : 0);
     };
     const down = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
+      // F5 and F9 are the game's quick save and load: never the browser's reload, which would end the run.
+      if (e.code === 'F5' || e.code === 'F9') e.preventDefault();
+      // Already taken (a document or story screen took Android's Back, sent at the page), or a controller's button sent
+      // for such a screen: one press does one thing, so not a pause as well.
+      if (e.defaultPrevented || isPadKey(e)) return;
+      // Keys typed into a text field are not the game's (a switch or slider in the pause menu still lets Esc close it).
+      if (typingIn(e.target)) return;
+      // The on-screen controls editor, opened from the pause menu: Esc (Android's Back) closes it. The game stays paused behind it.
+      if (overlayRef.current?.kind === 'layout') {
+        if (e.code === 'Escape') {
+          e.preventDefault();
+          setOverlayNow(queue.current.shift() ?? null);
+        }
+        return;
+      }
       const g = gameRef.current;
       if (g?.storyRunner.cutscene) {
         if (e.code === 'Escape' || e.code === 'Enter' || e.code === 'Space') {
@@ -511,6 +629,9 @@ export function Session(props: SessionProps) {
         }
         return;
       }
+      // Enter or Space on a focused button in one of the player's menus (pause, score or death screen) presses that button.
+      // A button anywhere else (the editor's Play) doesn't: in play, the game's keys win.
+      if (pressesFocused(e)) return;
       if (g?.finished && matchRef.current) return;
       if (g?.finished) {
         if (e.code === 'Enter') {
@@ -536,97 +657,113 @@ export function Session(props: SessionProps) {
         return;
       }
       if (!g || g.paused || pausedRef.current) return;
-      if (e.code === 'Space') e.preventDefault();
-      if (e.repeat && !KEYS[e.code]) return;
+      if (e.code === 'Space' || e.code === 'Tab') e.preventDefault();
+      // In a match, hold Tab for the scores (M is the map).
+      if (e.code === 'Tab' && matchRef.current) {
+        setScores(true);
+        return;
+      }
       // Number keys pick a slot (0 is slot 10); pressing one again goes to the next weapon in it.
       const slot = /^Digit([0-9])$/.exec(e.code);
       if (slot) {
-        g.selectSlot(Number(slot[1]) || 10);
+        if (!e.repeat) g.selectSlot(Number(slot[1]) || 10);
         return;
       }
-      switch (e.code) {
-        case 'KeyE':
+      const act = actionOfKey(keys(), e.code);
+      if (!act) return;
+      e.preventDefault();
+      if (e.repeat) return;
+      switch (act) {
+        case 'use':
           g.use();
           return;
-        case 'Tab':
-          e.preventDefault();
-          // In a match, hold Tab for the scores (M is the map).
-          if (matchRef.current) setScores(true);
-          else setMapOpen((o) => !o);
-          return;
-        case 'KeyM':
-          e.preventDefault();
-          setMapOpen((o) => !o);
-          return;
-        case 'Space':
-          if (scheme === 'alternative') {
-            fire.key = true;
-          } else {
-            if (!e.repeat) g.jump();
-            held.add('Space');
-          }
-          apply();
-          setHint(false);
-          return;
-        case 'KeyV':
-          if (!e.repeat) g.jump();
-          held.add('KeyV');
-          apply();
-          return;
-        case 'KeyF':
-          g.toggleFlashlight();
-          return;
-        case 'KeyR':
+        case 'reload':
           g.reload();
           return;
-        case 'KeyT':
+        case 'flashlight':
+          g.toggleFlashlight();
+          return;
+        case 'nextWeapon':
           g.cycleWeapon(1);
           return;
-        case 'KeyJ':
-          if (props.journal.length) {
+        case 'map':
+          setMapOpen((o) => !o);
+          return;
+        case 'journal':
+          if (props.journal.length || objectivesRef.current) {
             pause(true);
-            setJournalOpen(true);
+            setPanel('journal');
           }
           return;
+        case 'inventory':
+          pause(true);
+          setPanel('inventory');
+          return;
+        case 'jump':
+          g.jump();
+          break;
+        case 'aim':
+          aimKey = true;
+          if (toggleAim()) aimToggled = !aimToggled;
+          aim();
+          break;
+        case 'run':
+          runToggled = !runToggled;
+          break;
       }
-      if (KEYS[e.code] || e.code.startsWith('Shift') || e.code === 'KeyC') {
-        e.preventDefault();
-        held.add(e.code);
-        setHint(false);
-        apply();
-      }
+      held.add(e.code);
+      setHint(false);
+      apply();
     };
     const up = (e: KeyboardEvent) => {
+      if (isPadKey(e)) return;
       if (e.code === 'Tab') setScores(false);
-      if (e.code === 'Space') fire.key = false;
+      if (actionOfKey(keys(), e.code) === 'aim') {
+        aimKey = false;
+        aim();
+      }
       held.delete(e.code);
       apply();
     };
     const blur = () => {
       held.clear();
-      fire.key = false;
-      fire.mouse = false;
+      mouse.fire = false;
+      mouse.aim = false;
+      aimKey = false;
+      aimToggled = false;
+      aim();
       apply();
     };
     const locked = () => document.pointerLockElement === canvasRef.current;
     const move = (e: MouseEvent) => {
-      if (locked()) gameRef.current?.addLook(e.movementX, e.movementY);
+      if (!locked()) return;
+      // The player's mouse speed and "invert up and down".
+      const p = prefsRef.current;
+      const k = p.mouse / 100;
+      gameRef.current?.addLook(e.movementX * k, e.movementY * k * (p.invertY ? -1 : 1));
     };
     const mouseDown = (e: MouseEvent) => {
       if (e.button === 0 && locked()) {
-        fire.mouse = true;
+        mouse.fire = true;
         apply();
       }
-      // The right mouse button aims (when the game has aiming).
-      if (e.button === 2 && locked() && gameRef.current) gameRef.current.controls.aim = true;
+      // The right mouse button aims down the sights (when the game has aiming).
+      if (e.button === 2 && locked()) {
+        mouse.aim = true;
+        if (toggleAim()) aimToggled = !aimToggled;
+        aim();
+      }
     };
     const noMenu = (e: MouseEvent) => {
       if (locked()) e.preventDefault();
     };
     const mouseUp = (e: MouseEvent) => {
-      if (e.button === 2 && gameRef.current) gameRef.current.controls.aim = false;
+      if (e.button === 2) {
+        mouse.aim = false;
+        aim();
+      }
       if (e.button === 0) {
-        fire.mouse = false;
+        mouse.fire = false;
         apply();
       }
     };
@@ -641,7 +778,7 @@ export function Session(props: SessionProps) {
     };
     const lockChange = () => {
       if (!locked()) {
-        fire.mouse = false;
+        mouse.fire = false;
         apply();
       }
       // Leaving mouse-look with Esc pauses the game, like most PC games (not when a story screen took the mouse).
@@ -682,8 +819,17 @@ export function Session(props: SessionProps) {
     if (touch) return;
     const c = canvasRef.current;
     if (c && !pausedRef.current && !gameRef.current?.finished && document.pointerLockElement !== c)
-      void Promise.resolve(c.requestPointerLock()).catch(() => {});
+      // The browser may want a click first (Esc is not one): then show "Click to look around".
+      void Promise.resolve(c.requestPointerLock()).catch(() => setHint(true));
   };
+  // Browsers whose requestPointerLock gives no promise say it failed with an event.
+  useEffect(() => {
+    const failed = () => setHint(true);
+    document.addEventListener('pointerlockerror', failed);
+    return () => document.removeEventListener('pointerlockerror', failed);
+  }, []);
+  // Play starts: the button that started it (the editor's Play) lets go of the keys.
+  useEffect(blurControl, []);
 
   const relockRef = useRef(relock);
   relockRef.current = relock;
@@ -698,19 +844,75 @@ export function Session(props: SessionProps) {
   };
   const canChangeTouch = test || (settings.touch.playerCanChange && settings.touch.mode !== 'off');
 
-  const healthClass = hud.health > 50 ? 'good' : hud.health > 25 ? 'warn' : 'bad';
+  const healthClass = hud.health > 50 ? 'good' : hud.health > LOW_HEALTH ? 'warn' : 'bad';
+  // The HUD: the creator's style and helpers, with the player's own crosshair, size, colours and calmer screen.
+  const hudSet = hudOf(settings);
+  const pixel = hudSet.style === 'pixel';
+  const calm = prefsNow.calm;
+  const crosshair = prefsNow.crosshair === 'game' ? hudSet.crosshair : prefsNow.crosshair;
+  const crosshairColor = prefsNow.crosshairColor ?? hudSet.crosshairColor;
+  const lowHealth = hudSet.warnings && !hud.dead && hud.health <= LOW_HEALTH;
+  const lowAmmo = hudSet.warnings && !hud.dead && !hud.reloading ? ammoLow(hud.ammo, hud.magazine, hud.reserve) : null;
+  const hudZoom = HUD_SIZES.find((h) => h.id === prefsNow.hudSize)?.zoom ?? 1;
+  const viewClass = [
+    'play-view',
+    touch ? 'touch' : '',
+    cutscene ? 'in-cutscene' : '',
+    `hud-${hudSet.style}`,
+    prefsNow.hudColors !== 'normal' ? `hud-cb-${prefsNow.hudColors}` : '',
+    prefsNow.contrast ? 'hud-contrast' : '',
+    calm ? 'hud-calm' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const gamma = prefsNow.brightness === 100 ? null : (100 / prefsNow.brightness).toFixed(3);
   const docOf = (id: string) => story.documents.find((d) => d.id === id);
   const seqOf = (id: string) => story.sequences.find((q) => q.id === id);
   const hasMusic = !!level.environment.music;
   const levels = settings.difficulty.levels;
 
   return (
-    <div className={`play-view${touch ? ' touch' : ''}${cutscene ? ' in-cutscene' : ''}`} data-testid="play-view">
+    <div className={viewClass} data-testid="play-view" data-hud={hudSet.style} style={{ '--hud-zoom': hudZoom } as CSSProperties}>
+      {/* Brightness (the player's option): a gamma curve, so shadows lift without washing out the light. */}
+      {gamma && (
+        <svg className="play-filters" width="0" height="0" aria-hidden>
+          <filter id="sfm-brightness" colorInterpolationFilters="sRGB">
+            <feComponentTransfer>
+              <feFuncR type="gamma" amplitude="1" exponent={gamma} offset="0" />
+              <feFuncG type="gamma" amplitude="1" exponent={gamma} offset="0" />
+              <feFuncB type="gamma" amplitude="1" exponent={gamma} offset="0" />
+            </feComponentTransfer>
+          </filter>
+        </svg>
+      )}
       {/* A fresh canvas for every game: a stopped game gives its graphics memory back, which ends its canvas's drawing context. */}
-      <canvas key={props.runKey} ref={canvasRef} className="play-canvas" data-testid="play-canvas" onClick={lockMouse} />
+      <canvas
+        key={props.runKey}
+        ref={canvasRef}
+        className="play-canvas"
+        data-testid="play-canvas"
+        data-brightness={prefsNow.brightness}
+        style={gamma ? { filter: 'url(#sfm-brightness)' } : undefined}
+        onClick={lockMouse}
+      />
       {status === 'ready' && hud.tint && !cutscene && <div className="play-tint" style={{ background: hud.tint }} data-testid="play-tint" aria-hidden />}
+      {status === 'ready' && !cutscene && hudSet.style === 'horror' && <div className="play-vignette" aria-hidden />}
+      {status === 'ready' && !cutscene && lowHealth && <div className="play-lowhealth" data-testid="play-lowhealth" aria-hidden />}
       {flash && <div key={flash.n} className={`play-flash ${flash.kind}`} aria-hidden />}
-      {status === 'loading' && !overlay && <div className="play-center">Building the level…</div>}
+      {status === 'loading' && !overlay && (
+        <div className="play-center play-loading" data-testid="play-loading">
+          <span className="play-loading-map">{level.name}</span>
+          <span className="play-loading-bar" aria-hidden>
+            <span />
+          </span>
+          <span className="play-loading-note">Building the level…</span>
+        </div>
+      )}
+      {gpuReset && status === 'ready' && (
+        <div className="play-center play-loading" data-testid="play-gpu-reset" role="status">
+          <span className="play-loading-note">The graphics card was reset; restoring…</span>
+        </div>
+      )}
       {status === 'error' && (
         <div className="play-center play-error">
           <p>{error}</p>
@@ -736,22 +938,20 @@ export function Session(props: SessionProps) {
           {match && <KillFeed lines={feed} />}
           {match && matchSt && scores && !matchOver && <Scoreboard st={matchSt} slot={match.setup.localSlot} />}
           {hud.aim && !hud.dead && <AimMarks aim={hud.aim} />}
-          {!hud.dead && !(hud.aim && hud.aim.t >= 0.5 && hud.aim.style !== 'zoom') && <div className="play-crosshair" aria-hidden />}
+          {!hud.dead && !(hud.aim && hud.aim.t >= 0.5 && hud.aim.style !== 'zoom') && (
+            <Crosshair style={crosshair} color={crosshairColor} size={hudSet.crosshairSize} />
+          )}
+          {probe && !hud.dead && (
+            <HudLayer probe={probe} hud={hudSet} bossShown={!!hud.boss} calm={calm} showObjectives={!paused && !held && !done && !mapOpen} />
+          )}
+          {hudSet.style === 'boomer' && <div className="play-bar" aria-hidden />}
+          {hudSet.minimap && !touch && !match && !hud.dead && <Minimap game={gameRef} level={level} probe={probe} />}
           {hud.draw !== null && !hud.dead && (
             <div className="play-draw" data-testid="play-draw" aria-label={`Bow drawn ${Math.round(hud.draw * 100)}%`}>
               <span style={{ width: `${hud.draw * 100}%` }} className={hud.draw >= 1 ? 'full' : ''} />
             </div>
           )}
-          {hud.boss && !hud.dead && (
-            <div className="play-boss" data-testid="play-boss">
-              <span className="play-boss-name">
-                <Skull size={14} /> {hud.boss.name}
-              </span>
-              <span className="play-boss-bar">
-                <span style={{ width: `${hud.boss.health * 100}%` }} />
-              </span>
-            </div>
-          )}
+          {hud.boss && !hud.dead && <BossBar boss={hud.boss} hud={hudSet} />}
           {hud.powers.length > 0 && (
             <div className="play-powers" data-testid="play-powers">
               {hud.powers.map((p) => (
@@ -763,13 +963,19 @@ export function Session(props: SessionProps) {
             </div>
           )}
           <div className="play-status" data-testid="play-status">
-            <div className={`play-stat health ${healthClass}`} data-tip="Health">
+            <div className={`play-stat health ${healthClass}`} data-tip="Health" style={{ '--fill': Math.min(1, hud.health / 100) } as CSSProperties}>
               <Plus size={20} strokeWidth={3.5} />
-              <span data-testid="play-health">{hud.health}</span>
+              <span className="play-num" data-testid="play-health">
+                <HudNumber value={hud.health} pixel={pixel} />
+              </span>
+              <Meter value={hud.health / 100} testId="play-health-bar" />
             </div>
-            <div className={`play-stat armor${hud.armor ? '' : ' none'}`} data-tip="Armor">
+            <div className={`play-stat armor${hud.armor ? '' : ' none'}`} data-tip="Armor" style={{ '--fill': Math.min(1, hud.armor / 100) } as CSSProperties}>
               <Shield size={18} strokeWidth={2.5} />
-              <span data-testid="play-armor">{hud.armor}</span>
+              <span className="play-num" data-testid="play-armor">
+                <HudNumber value={hud.armor} pixel={pixel} />
+              </span>
+              <Meter value={hud.armor / 100} testId="play-armor-bar" />
             </div>
             {hud.torch && (hud.torch.on || hud.torch.battery !== null) && (
               <div
@@ -833,10 +1039,10 @@ export function Session(props: SessionProps) {
                 <span className="dim">—</span>
               ) : (
                 <>
-                  <span className={hud.ammo === 0 ? 'empty' : ''}>{hud.ammo}</span>
+                  <HudNumber value={hud.ammo} pixel={pixel} className={hud.ammo === 0 ? 'empty' : ''} />
                   <span className={`dim${hud.reserve === 0 ? ' empty' : ''}`} data-testid="play-reserve">
                     {' '}
-                    / {hud.reserve}
+                    {pixel ? <HudNumber value={`/${hud.reserve}`} pixel /> : <>/ {hud.reserve}</>}
                   </span>
                 </>
               )}
@@ -847,15 +1053,25 @@ export function Session(props: SessionProps) {
               {touch ? <Hand size={14} /> : <kbd>E</kbd>} {hud.prompt}
             </div>
           )}
+          {!paused && !done && <Warnings health={lowHealth} ammo={lowAmmo} />}
           {message && !hud.dead && !done && (
-            <div className="play-message" data-testid="play-message">
-              {message}
+            <div className={`play-message${message.pickup ? ' pickup' : ''}`} data-testid="play-message" data-kind={message.pickup ? 'pickup' : 'note'}>
+              {message.text}
             </div>
           )}
           {hint && !paused && !touch && !done && !held && (
-            <ControlsHint scheme={scheme} allowJump={allowJump} match={!!match} torch={!!hud.torch} pad={!!pad} aim={hud.canAim} />
+            <ControlsHint keys={bindingsOf(prefsNow)} allowJump={allowJump} match={!!match} torch={!!hud.torch} pad={!!pad} aim={hud.canAim} />
           )}
-          <button className="play-pause-btn" aria-label="Pause" data-testid="play-pause" onClick={() => pause(true)}>
+          <button
+            className="play-pause-btn"
+            aria-label="Pause"
+            data-testid="play-pause"
+            onClick={(e) => {
+              // Not kept focused: Enter then resumes, rather than pressing this button again.
+              e.currentTarget.blur();
+              pause(true);
+            }}
+          >
             <Pause size={18} />
           </button>
           {mapOpen && !paused && !done && !held && <Automap game={gameRef} level={level} onClose={() => setMapOpen(false)} />}
@@ -899,11 +1115,20 @@ export function Session(props: SessionProps) {
                       </dd>
                     </div>
                   )}
+                  {probe && probe.view.collectTotal > 0 && (
+                    <div>
+                      <dt>Collectibles</dt>
+                      <dd data-testid="play-done-collectibles">
+                        {probe.view.collected} / {probe.view.collectTotal}
+                      </dd>
+                    </div>
+                  )}
                   <div>
                     <dt>Time</dt>
                     <dd data-testid="play-done-time">{formatTime(done.time)}</dd>
                   </div>
                 </dl>
+                {!props.next && hudSet.credits.trim() && <CreditsRoll text={hudSet.credits} title={bundle.project.settings.title || bundle.project.name} />}
                 {props.next && (
                   <button className="btn btn-primary" data-testid="play-next" disabled={!!nextProblem} onClick={goNext}>
                     <ArrowRight size={15} /> Next map: {props.next.name}
@@ -915,7 +1140,7 @@ export function Session(props: SessionProps) {
                   </p>
                 )}
                 {!props.next && (
-                  <button className="btn btn-primary" data-testid="play-from-start" onClick={test ? props.onFromStart : goNext}>
+                  <button className="btn btn-primary" data-testid="play-from-start" onClick={doneMain}>
                     {test ? <RotateCcw size={15} /> : <ArrowRight size={15} />} {test ? 'Play from the start' : 'Continue'}
                   </button>
                 )}
@@ -976,7 +1201,7 @@ export function Session(props: SessionProps) {
               )}
             </div>
           )}
-          {paused && !journalOpen && (
+          {paused && !panel && (
             <div className="play-menu-wrap">
               <div className="play-menu" role="dialog" aria-label="Paused" data-testid="play-menu">
                 <h2>{online ? 'Menu' : 'Paused'}</h2>
@@ -1017,10 +1242,18 @@ export function Session(props: SessionProps) {
                     <MapIcon size={15} /> Map{touch ? '' : match ? ' (M)' : ' (Tab)'}
                   </button>
                 </div>
-                {props.journal.length > 0 && !match && (
-                  <button className="btn" data-testid="play-journal" onClick={() => setJournalOpen(true)}>
-                    <BookOpen size={15} /> Journal ({props.journal.length})
-                  </button>
+                {!match && (
+                  <div className="play-menu-row">
+                    {(props.journal.length > 0 || objectivesRef.current > 0) && (
+                      <button className="btn" data-testid="play-journal" onClick={() => setPanel('journal')}>
+                        <BookOpen size={15} /> Journal{props.journal.length > 0 && ` (${props.journal.length})`}
+                        {touch ? '' : ' (J)'}
+                      </button>
+                    )}
+                    <button className="btn" data-testid="play-inventory-open" onClick={() => setPanel('inventory')}>
+                      <Package size={15} /> Inventory{touch ? '' : ' (I)'}
+                    </button>
+                  </div>
                 )}
                 <div className="play-options">
                   {(test || props.canChooseDifficulty) && !match && (
@@ -1071,36 +1304,17 @@ export function Session(props: SessionProps) {
               </div>
             </div>
           )}
-          {paused && journalOpen && (
-            <div className="play-menu-wrap">
-              <div className="play-menu journal" role="dialog" aria-label="Journal" data-testid="journal">
-                <h2>
-                  <BookOpen size={20} /> Journal
-                </h2>
-                <p className="play-option-note">Everything you have read in this game.</p>
-                <ul className="journal-list">
-                  {props.journal.map((id) => {
-                    const d = docOf(id);
-                    if (!d) return null;
-                    return (
-                      <li key={id}>
-                        <button
-                          className="journal-item"
-                          data-testid={`journal-item-${id}`}
-                          onClick={() => setOverlayNow({ kind: 'doc', id, screen: false, fromJournal: true })}
-                        >
-                          <span className="journal-title">{d.title || d.name}</span>
-                          {d.author && <span className="journal-meta">{d.author}</span>}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-                <button className="btn" data-testid="journal-close" onClick={() => setJournalOpen(false)}>
-                  <Undo2 size={15} /> Back
-                </button>
-              </div>
-            </div>
+          {paused && panel === 'journal' && (
+            <JournalPanel
+              journal={props.journal}
+              docOf={docOf}
+              probe={probe}
+              onOpen={(id) => setOverlayNow({ kind: 'doc', id, screen: false, fromJournal: true })}
+              onClose={() => setPanel(null)}
+            />
+          )}
+          {paused && panel === 'inventory' && gameRef.current && (
+            <InventoryPanel state={gameRef.current.state()} hud={hud} level={level} probe={probe} onClose={() => setPanel(null)} />
           )}
         </>
       )}
@@ -1111,10 +1325,11 @@ export function Session(props: SessionProps) {
           <div className="cutscene-fade" style={{ opacity: cutscene.fade }} />
           {message && (
             <div className="play-message" data-testid="play-message">
-              {message}
+              {message.text}
             </div>
           )}
-          {cutscene.caption && (
+          {/* While a dialogue is up, the dialogue box shows the caption just above itself. */}
+          {cutscene.caption && !talk && (
             <div className="cutscene-caption" data-testid="cutscene-caption">
               {cutscene.caption}
             </div>
@@ -1138,6 +1353,9 @@ export function Session(props: SessionProps) {
           view={talk}
           bundle={bundle}
           active={!paused && !held}
+          // The line holds only while the game itself is stopped (online it never is: the others play on).
+          hold={!online && (paused || held)}
+          caption={cutscene?.caption ?? null}
           onNext={() => gameRef.current?.talk.next()}
           onChoose={(i) => gameRef.current?.talk.choose(i)}
           onSkip={() => gameRef.current?.talk.skip()}
@@ -1166,6 +1384,9 @@ export function Session(props: SessionProps) {
             if (!fromJournal) relock();
           }}
         />
+      )}
+      {overlay?.kind === 'doc' && docOf(overlay.id) && (
+        <DocVoice key={`voice-${overlay.id}`} bundle={bundle} doc={docOf(overlay.id)!} auto={!overlay.fromJournal} />
       )}
       {overlay?.kind === 'artifact' && (
         <ArtifactView
@@ -1210,21 +1431,20 @@ function AimMarks({ aim }: { aim: NonNullable<Hud['aim']> }) {
 }
 
 function ControlsHint({
-  scheme,
+  keys,
   allowJump,
   match,
   torch,
   pad,
   aim,
 }: {
-  scheme: ControlScheme;
+  keys: KeyBindings;
   allowJump: boolean;
   match: boolean;
   torch: boolean;
   pad: boolean;
   aim: boolean;
 }) {
-  const alt = scheme === 'alternative';
   if (pad)
     return (
       <div className="play-hint" data-testid="play-hint">
@@ -1243,40 +1463,94 @@ function ControlsHint({
         <kbd>Start</kbd> pause
       </div>
     );
+  // Each key stays on one line with what it does.
+  const items: React.ReactNode[] = [
+    'Click to look around',
+    <>
+      {(['forward', 'left', 'back', 'right'] as const).map((a) => (
+        <K key={a} k={keys[a]} />
+      ))}{' '}
+      move
+    </>,
+    keys.fire.length ? (
+      <>
+        <K k={keys.fire} /> shoot
+      </>
+    ) : (
+      'click shoot'
+    ),
+    allowJump && keys.jump.length > 0 && (
+      <>
+        <K k={keys.jump} /> jump
+      </>
+    ),
+    keys.lookUp.length > 0 && (
+      <>
+        <K k={keys.turnLeft} />
+        <K k={keys.lookUp} />
+        <K k={keys.lookDown} />
+        <K k={keys.turnRight} /> look
+      </>
+    ),
+    <>
+      <K k={keys.reload} /> reload
+    </>,
+    <>
+      <kbd>1</kbd>–<kbd>0</kbd> weapons
+    </>,
+    <>
+      <K k={keys.use} /> use
+    </>,
+    aim && (
+      <>
+        right-click or <K k={keys.aim} /> aim
+      </>
+    ),
+    torch && (
+      <>
+        <K k={keys.flashlight} /> flashlight
+      </>
+    ),
+    ...(match
+      ? [
+          <>
+            <kbd>Tab</kbd> scores
+          </>,
+          <>
+            <K k={keys.map.filter((c) => c !== 'Tab')} /> map
+          </>,
+          <>
+            <kbd>Esc</kbd> menu
+          </>,
+        ]
+      : [
+          <>
+            <K k={keys.map} /> map
+          </>,
+          <>
+            <kbd>F5</kbd>/<kbd>F9</kbd> save/load
+          </>,
+          <>
+            <kbd>Esc</kbd> pause
+          </>,
+        ]),
+  ].filter(Boolean);
   return (
     <div className="play-hint" data-testid="play-hint">
-      Click to look around · <kbd>W</kbd>
-      <kbd>A</kbd>
-      <kbd>S</kbd>
-      <kbd>D</kbd> move ·{' '}
-      {alt ? (
-        <>
-          <kbd>Space</kbd> shoot
-        </>
-      ) : (
-        <>click shoot</>
-      )}
-      {allowJump && (
-        <>
-          {' '}
-          · <kbd>{alt ? 'V' : 'Space'}</kbd> jump
-        </>
-      )}{' '}
-      · <kbd>R</kbd> reload · <kbd>1</kbd>–<kbd>0</kbd> weapons · <kbd>E</kbd> use · {aim && <>right-click aim · </>}
-      {torch && (
-        <>
-          <kbd>F</kbd> flashlight ·{' '}
-        </>
-      )}
-      {match ? (
-        <>
-          <kbd>Tab</kbd> scores · <kbd>M</kbd> map · <kbd>Esc</kbd> menu
-        </>
-      ) : (
-        <>
-          <kbd>Tab</kbd> map · <kbd>F5</kbd>/<kbd>F9</kbd> save/load · <kbd>Esc</kbd> pause
-        </>
-      )}
+      {items.map((x, i) => (
+        <Fragment key={i}>
+          {i > 0 && ' '}
+          <span className="play-hint-item">
+            {x}
+            {i < items.length - 1 && ' ·'}
+          </span>
+        </Fragment>
+      ))}
     </div>
   );
+}
+
+/** The first key of an action, as a key cap (nothing when it has no key). */
+function K({ k }: { k: string[] }) {
+  return k.length ? <kbd>{keyName(k[0])}</kbd> : null;
 }

@@ -1,0 +1,338 @@
+{
+ "pack": "props-medical",
+ "props": {
+  "medical_cart": {
+   "name": "Medical cart",
+   "group": "Medical and lab",
+   "tags": [
+    "cart",
+    "trolley",
+    "medical",
+    "hospital",
+    "drawers",
+    "supplies"
+   ],
+   "packs": [
+    "horror",
+    "urban"
+   ],
+   "file": "medical_cart.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "exam_table": {
+   "name": "Examination table",
+   "group": "Medical and lab",
+   "tags": [
+    "exam",
+    "table",
+    "examination",
+    "clinic",
+    "doctor",
+    "medical",
+    "couch"
+   ],
+   "packs": [
+    "horror",
+    "urban"
+   ],
+   "file": "exam_table.png",
+   "views": 5,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "vitals_monitor": {
+   "name": "Patient monitor",
+   "group": "Medical and lab",
+   "tags": [
+    "monitor",
+    "vitals",
+    "heart",
+    "ecg",
+    "hospital",
+    "screen",
+    "stand"
+   ],
+   "packs": [
+    "horror",
+    "urban",
+    "scifi"
+   ],
+   "file": "vitals_monitor.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "oxygen_tanks": {
+   "name": "Oxygen tanks on a trolley",
+   "group": "Medical and lab",
+   "tags": [
+    "oxygen",
+    "tanks",
+    "cylinders",
+    "gas",
+    "medical",
+    "trolley",
+    "hospital"
+   ],
+   "packs": [
+    "horror",
+    "urban",
+    "military"
+   ],
+   "file": "oxygen_tanks.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "surgical_tray": {
+   "name": "Instrument tray stand",
+   "group": "Medical and lab",
+   "tags": [
+    "surgical",
+    "tray",
+    "instruments",
+    "scalpel",
+    "operating",
+    "mayo",
+    "stand"
+   ],
+   "packs": [
+    "horror",
+    "urban"
+   ],
+   "file": "surgical_tray.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "surgical_lamp": {
+   "name": "Surgical lamp",
+   "group": "Medical and lab",
+   "tags": [
+    "lamp",
+    "surgical",
+    "operating",
+    "light",
+    "theatre",
+    "hospital"
+   ],
+   "packs": [
+    "horror",
+    "urban",
+    "scifi"
+   ],
+   "file": "surgical_lamp.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": false,
+   "light": {
+    "color": "#f2f6ff",
+    "radius": 3,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "privacy_screen": {
+   "name": "Privacy screen",
+   "group": "Medical and lab",
+   "tags": [
+    "screen",
+    "privacy",
+    "curtain",
+    "hospital",
+    "ward",
+    "folding",
+    "divider"
+   ],
+   "packs": [
+    "horror",
+    "urban"
+   ],
+   "file": "privacy_screen.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "medical_waste_bin": {
+   "name": "Medical waste bin",
+   "group": "Medical and lab",
+   "tags": [
+    "bin",
+    "waste",
+    "clinical",
+    "sharps",
+    "hospital",
+    "yellow"
+   ],
+   "packs": [
+    "horror",
+    "urban"
+   ],
+   "file": "medical_waste_bin.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "specimen_jars": {
+   "name": "Specimen jar shelf",
+   "group": "Medical and lab",
+   "tags": [
+    "specimen",
+    "jars",
+    "shelf",
+    "lab",
+    "preserved",
+    "organs",
+    "formaldehyde"
+   ],
+   "packs": [
+    "horror",
+    "scifi"
+   ],
+   "file": "specimen_jars.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "test_tube_rack": {
+   "name": "Test tube rack",
+   "group": "Medical and lab",
+   "tags": [
+    "test",
+    "tubes",
+    "rack",
+    "lab",
+    "chemistry",
+    "samples"
+   ],
+   "packs": [
+    "horror",
+    "scifi",
+    "urban"
+   ],
+   "file": "test_tube_rack.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "microscope": {
+   "name": "Microscope",
+   "group": "Medical and lab",
+   "tags": [
+    "microscope",
+    "lab",
+    "science",
+    "research",
+    "biology"
+   ],
+   "packs": [
+    "horror",
+    "scifi",
+    "urban"
+   ],
+   "file": "microscope.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "lab_bench": {
+   "name": "Laboratory bench",
+   "group": "Medical and lab",
+   "tags": [
+    "lab",
+    "bench",
+    "laboratory",
+    "chemistry",
+    "glassware",
+    "science",
+    "research"
+   ],
+   "packs": [
+    "horror",
+    "scifi",
+    "urban"
+   ],
+   "file": "lab_bench.png",
+   "views": 5,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "containment_chamber": {
+   "name": "Containment chamber",
+   "group": "Medical and lab",
+   "tags": [
+    "containment",
+    "chamber",
+    "cell",
+    "glass",
+    "lab",
+    "specimen",
+    "quarantine"
+   ],
+   "packs": [
+    "scifi",
+    "horror"
+   ],
+   "file": "containment_chamber.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#7ad0ff",
+    "radius": 2,
+    "flicker": false
+   },
+   "notes": ""
+  }
+ }
+}

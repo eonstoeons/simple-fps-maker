@@ -1,0 +1,1377 @@
+{
+ "pack": "arms-scifi",
+ "weapons": {
+  "scifi_pistol": {
+   "name": "Sci-fi pistol",
+   "base": "pistol",
+   "group": "Sci-fi pistols",
+   "packs": [
+    "scifi"
+   ],
+   "tags": [
+    "pistol",
+    "sci-fi",
+    "white",
+    "sidearm"
+   ],
+   "stats": {
+    "damage": 16,
+    "shotsPerSecond": 3.5,
+    "magazine": 15,
+    "reload": 1.0,
+    "range": 42
+   },
+   "frames": {
+    "idle": {
+     "file": "scifi_pistol_idle.png",
+     "x": 296,
+     "y": 194,
+     "w": 216,
+     "h": 206,
+     "muzzle": [
+      310,
+      218
+     ]
+    },
+    "fire1": {
+     "file": "scifi_pistol_fire1.png",
+     "x": 267,
+     "y": 176,
+     "w": 281,
+     "h": 224,
+     "muzzle": [
+      315,
+      233
+     ]
+    },
+    "fire2": {
+     "file": "scifi_pistol_fire2.png",
+     "x": 300,
+     "y": 196,
+     "w": 228,
+     "h": 204,
+     "muzzle": [
+      313,
+      225
+     ]
+    },
+    "aim": {
+     "file": "scifi_pistol_aim.png",
+     "x": 205,
+     "y": 193,
+     "w": 184,
+     "h": 207,
+     "muzzle": [
+      320,
+      219
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "scifi_pistol_aimfire.png",
+     "x": 205,
+     "y": 180,
+     "w": 186,
+     "h": 220,
+     "muzzle": [
+      320,
+      207
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "reload1": {
+     "file": "scifi_pistol_reload1.png",
+     "x": 213,
+     "y": 73,
+     "w": 222,
+     "h": 327,
+     "muzzle": [
+      256,
+      112
+     ]
+    },
+    "reload2": {
+     "file": "scifi_pistol_reload2.png",
+     "x": 92,
+     "y": 37,
+     "w": 378,
+     "h": 363,
+     "muzzle": [
+      253,
+      94
+     ]
+    },
+    "reload3": {
+     "file": "scifi_pistol_reload3.png",
+     "x": 31,
+     "y": 156,
+     "w": 469,
+     "h": 244,
+     "muzzle": [
+      158,
+      194
+     ]
+    }
+   },
+   "pickup": "scifi_pistol",
+   "sound": {
+    "preset": "pistol",
+    "pitch": 1.35
+   },
+   "notes": ""
+  },
+  "energy_pistol": {
+   "name": "Energy pistol",
+   "base": "plasma",
+   "group": "Sci-fi pistols",
+   "packs": [
+    "scifi"
+   ],
+   "tags": [
+    "pistol",
+    "energy",
+    "bolt",
+    "coil",
+    "green"
+   ],
+   "stats": {
+    "damage": 20,
+    "shotsPerSecond": 3.0,
+    "magazine": 18,
+    "reload": 1.2,
+    "range": 50
+   },
+   "frames": {
+    "idle": {
+     "file": "energy_pistol_idle.png",
+     "x": 294,
+     "y": 177,
+     "w": 218,
+     "h": 223,
+     "muzzle": [
+      309,
+      216
+     ]
+    },
+    "fire1": {
+     "file": "energy_pistol_fire1.png",
+     "x": 261,
+     "y": 136,
+     "w": 287,
+     "h": 264,
+     "muzzle": [
+      314,
+      232
+     ]
+    },
+    "fire2": {
+     "file": "energy_pistol_fire2.png",
+     "x": 297,
+     "y": 159,
+     "w": 231,
+     "h": 241,
+     "muzzle": [
+      311,
+      224
+     ]
+    },
+    "aim": {
+     "file": "energy_pistol_aim.png",
+     "x": 217,
+     "y": 193,
+     "w": 172,
+     "h": 207,
+     "muzzle": [
+      320,
+      230
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "energy_pistol_aimfire.png",
+     "x": 219,
+     "y": 188,
+     "w": 172,
+     "h": 212,
+     "muzzle": [
+      320,
+      219
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "reload1": {
+     "file": "energy_pistol_reload1.png",
+     "x": 213,
+     "y": 44,
+     "w": 222,
+     "h": 356,
+     "muzzle": [
+      256,
+      111
+     ]
+    },
+    "reload2": {
+     "file": "energy_pistol_reload2.png",
+     "x": 92,
+     "y": 7,
+     "w": 378,
+     "h": 393,
+     "muzzle": [
+      252,
+      93
+     ]
+    },
+    "reload3": {
+     "file": "energy_pistol_reload3.png",
+     "x": 0,
+     "y": 140,
+     "w": 500,
+     "h": 260,
+     "muzzle": [
+      155,
+      193
+     ]
+    }
+   },
+   "pickup": "energy_pistol",
+   "sound": {
+    "preset": "pulse",
+    "pitch": 1.1
+   },
+   "notes": ""
+  },
+  "laser_pistol": {
+   "name": "Laser pistol",
+   "base": "pistol",
+   "group": "Sci-fi pistols",
+   "packs": [
+    "scifi"
+   ],
+   "tags": [
+    "pistol",
+    "laser",
+    "beam",
+    "red",
+    "fins"
+   ],
+   "stats": {
+    "damage": 13,
+    "shotsPerSecond": 4.5,
+    "magazine": 20,
+    "reload": 1.1,
+    "range": 60
+   },
+   "frames": {
+    "idle": {
+     "file": "laser_pistol_idle.png",
+     "x": 291,
+     "y": 194,
+     "w": 221,
+     "h": 206,
+     "muzzle": [
+      302,
+      212
+     ]
+    },
+    "fire1": {
+     "file": "laser_pistol_fire1.png",
+     "x": 269,
+     "y": 175,
+     "w": 279,
+     "h": 225,
+     "muzzle": [
+      307,
+      232
+     ]
+    },
+    "fire2": {
+     "file": "laser_pistol_fire2.png",
+     "x": 293,
+     "y": 196,
+     "w": 235,
+     "h": 204,
+     "muzzle": [
+      304,
+      222
+     ]
+    },
+    "aim": {
+     "file": "laser_pistol_aim.png",
+     "x": 205,
+     "y": 193,
+     "w": 183,
+     "h": 207,
+     "muzzle": [
+      320,
+      217
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "laser_pistol_aimfire.png",
+     "x": 206,
+     "y": 183,
+     "w": 184,
+     "h": 217,
+     "muzzle": [
+      320,
+      204
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "reload1": {
+     "file": "laser_pistol_reload1.png",
+     "x": 213,
+     "y": 73,
+     "w": 222,
+     "h": 327,
+     "muzzle": [
+      247,
+      110
+     ]
+    },
+    "reload2": {
+     "file": "laser_pistol_reload2.png",
+     "x": 92,
+     "y": 36,
+     "w": 378,
+     "h": 364,
+     "muzzle": [
+      244,
+      93
+     ]
+    },
+    "reload3": {
+     "file": "laser_pistol_reload3.png",
+     "x": 0,
+     "y": 153,
+     "w": 500,
+     "h": 247,
+     "muzzle": [
+      141,
+      190
+     ]
+    }
+   },
+   "pickup": "laser_pistol",
+   "sound": {
+    "preset": "laser",
+    "pitch": 1.2
+   },
+   "notes": ""
+  },
+  "scifi_shotgun": {
+   "name": "Sci-fi shotgun",
+   "base": "shotgun",
+   "group": "Sci-fi guns",
+   "packs": [
+    "scifi"
+   ],
+   "tags": [
+    "shotgun",
+    "sci-fi",
+    "pump",
+    "orange"
+   ],
+   "stats": {
+    "damage": 10,
+    "shotsPerSecond": 1.1,
+    "magazine": 8,
+    "reload": 1.8,
+    "range": 24
+   },
+   "frames": {
+    "idle": {
+     "file": "scifi_shotgun_idle.png",
+     "x": 225,
+     "y": 203,
+     "w": 363,
+     "h": 197,
+     "muzzle": [
+      297,
+      219
+     ]
+    },
+    "fire1": {
+     "file": "scifi_shotgun_fire1.png",
+     "x": 239,
+     "y": 211,
+     "w": 401,
+     "h": 189,
+     "muzzle": [
+      304,
+      251
+     ]
+    },
+    "fire2": {
+     "file": "scifi_shotgun_fire2.png",
+     "x": 287,
+     "y": 220,
+     "w": 350,
+     "h": 180,
+     "muzzle": [
+      301,
+      237
+     ]
+    },
+    "fire3": {
+     "file": "scifi_shotgun_fire3.png",
+     "x": 260,
+     "y": 213,
+     "w": 345,
+     "h": 187,
+     "muzzle": [
+      299,
+      229
+     ]
+    },
+    "aim": {
+     "file": "scifi_shotgun_aim.png",
+     "x": 163,
+     "y": 188,
+     "w": 381,
+     "h": 212,
+     "muzzle": [
+      320,
+      218
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "scifi_shotgun_aimfire.png",
+     "x": 154,
+     "y": 166,
+     "w": 408,
+     "h": 234,
+     "muzzle": [
+      320,
+      199
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "reload1": {
+     "file": "scifi_shotgun_reload1.png",
+     "x": 141,
+     "y": 150,
+     "w": 419,
+     "h": 250,
+     "muzzle": [
+      272,
+      165
+     ]
+    },
+    "reload2": {
+     "file": "scifi_shotgun_reload2.png",
+     "x": 250,
+     "y": 150,
+     "w": 310,
+     "h": 250,
+     "muzzle": [
+      272,
+      165
+     ]
+    },
+    "reload3": {
+     "file": "scifi_shotgun_reload3.png",
+     "x": 222,
+     "y": 177,
+     "w": 394,
+     "h": 223,
+     "muzzle": [
+      273,
+      194
+     ]
+    }
+   },
+   "pickup": "scifi_shotgun",
+   "sound": {
+    "preset": "shotgun",
+    "pitch": 1.2
+   },
+   "notes": ""
+  },
+  "scifi_smg": {
+   "name": "Sci-fi SMG",
+   "base": "smg",
+   "group": "Sci-fi guns",
+   "packs": [
+    "scifi"
+   ],
+   "tags": [
+    "smg",
+    "sci-fi",
+    "rapid",
+    "blue"
+   ],
+   "stats": {
+    "damage": 8,
+    "shotsPerSecond": 14,
+    "magazine": 45,
+    "reload": 1.4,
+    "range": 30
+   },
+   "frames": {
+    "idle": {
+     "file": "scifi_smg_idle.png",
+     "x": 280,
+     "y": 210,
+     "w": 339,
+     "h": 190,
+     "muzzle": [
+      312,
+      232
+     ]
+    },
+    "fire1": {
+     "file": "scifi_smg_fire1.png",
+     "x": 278,
+     "y": 190,
+     "w": 343,
+     "h": 210,
+     "muzzle": [
+      312,
+      222
+     ]
+    },
+    "fire2": {
+     "file": "scifi_smg_fire2.png",
+     "x": 280,
+     "y": 205,
+     "w": 339,
+     "h": 195,
+     "muzzle": [
+      312,
+      227
+     ]
+    },
+    "aim": {
+     "file": "scifi_smg_aim.png",
+     "x": 114,
+     "y": 180,
+     "w": 412,
+     "h": 220,
+     "muzzle": [
+      320,
+      237
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "scifi_smg_aimfire.png",
+     "x": 134,
+     "y": 176,
+     "w": 372,
+     "h": 224,
+     "muzzle": [
+      320,
+      229
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "reload1": {
+     "file": "scifi_smg_reload1.png",
+     "x": 128,
+     "y": 93,
+     "w": 497,
+     "h": 307,
+     "muzzle": [
+      267,
+      139
+     ]
+    },
+    "reload2": {
+     "file": "scifi_smg_reload2.png",
+     "x": 121,
+     "y": 93,
+     "w": 504,
+     "h": 307,
+     "muzzle": [
+      267,
+      139
+     ]
+    },
+    "reload3": {
+     "file": "scifi_smg_reload3.png",
+     "x": 94,
+     "y": 166,
+     "w": 546,
+     "h": 234,
+     "muzzle": [
+      256,
+      202
+     ]
+    }
+   },
+   "pickup": "scifi_smg",
+   "sound": {
+    "preset": "smg",
+    "pitch": 1.25
+   },
+   "notes": ""
+  },
+  "scifi_rifle": {
+   "name": "Sci-fi assault rifle",
+   "base": "rifle",
+   "group": "Sci-fi guns",
+   "packs": [
+    "scifi"
+   ],
+   "tags": [
+    "rifle",
+    "sci-fi",
+    "automatic",
+    "white"
+   ],
+   "stats": {
+    "damage": 12,
+    "shotsPerSecond": 9,
+    "magazine": 32,
+    "reload": 1.6,
+    "range": 45
+   },
+   "frames": {
+    "idle": {
+     "file": "scifi_rifle_idle.png",
+     "x": 210,
+     "y": 199,
+     "w": 322,
+     "h": 201,
+     "muzzle": [
+      300,
+      224
+     ]
+    },
+    "fire1": {
+     "file": "scifi_rifle_fire1.png",
+     "x": 218,
+     "y": 211,
+     "w": 382,
+     "h": 189,
+     "muzzle": [
+      303,
+      241
+     ]
+    },
+    "fire2": {
+     "file": "scifi_rifle_fire2.png",
+     "x": 214,
+     "y": 205,
+     "w": 346,
+     "h": 195,
+     "muzzle": [
+      301,
+      232
+     ]
+    },
+    "aim": {
+     "file": "scifi_rifle_aim.png",
+     "x": 169,
+     "y": 178,
+     "w": 235,
+     "h": 222,
+     "muzzle": [
+      320,
+      236
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "scifi_rifle_aimfire.png",
+     "x": 165,
+     "y": 172,
+     "w": 239,
+     "h": 228,
+     "muzzle": [
+      320,
+      226
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "reload1": {
+     "file": "scifi_rifle_reload1.png",
+     "x": 130,
+     "y": 78,
+     "w": 510,
+     "h": 322,
+     "muzzle": [
+      255,
+      141
+     ]
+    },
+    "reload2": {
+     "file": "scifi_rifle_reload2.png",
+     "x": 117,
+     "y": 78,
+     "w": 523,
+     "h": 322,
+     "muzzle": [
+      255,
+      141
+     ]
+    },
+    "reload3": {
+     "file": "scifi_rifle_reload3.png",
+     "x": 7,
+     "y": 105,
+     "w": 633,
+     "h": 295,
+     "muzzle": [
+      229,
+      194
+     ]
+    }
+   },
+   "pickup": "scifi_rifle",
+   "sound": {
+    "preset": "pulse",
+    "pitch": 0.9
+   },
+   "notes": ""
+  },
+  "laser_rifle": {
+   "name": "Laser rifle",
+   "base": "rifle",
+   "group": "Sci-fi guns",
+   "packs": [
+    "scifi"
+   ],
+   "tags": [
+    "rifle",
+    "laser",
+    "beam",
+    "red",
+    "fins"
+   ],
+   "stats": {
+    "damage": 10,
+    "shotsPerSecond": 8,
+    "magazine": 40,
+    "reload": 1.8,
+    "range": 70
+   },
+   "frames": {
+    "idle": {
+     "file": "laser_rifle_idle.png",
+     "x": 209,
+     "y": 196,
+     "w": 323,
+     "h": 204,
+     "muzzle": [
+      301,
+      225
+     ]
+    },
+    "fire1": {
+     "file": "laser_rifle_fire1.png",
+     "x": 218,
+     "y": 208,
+     "w": 382,
+     "h": 192,
+     "muzzle": [
+      304,
+      242
+     ]
+    },
+    "fire2": {
+     "file": "laser_rifle_fire2.png",
+     "x": 214,
+     "y": 202,
+     "w": 346,
+     "h": 198,
+     "muzzle": [
+      302,
+      234
+     ]
+    },
+    "aim": {
+     "file": "laser_rifle_aim.png",
+     "x": 170,
+     "y": 178,
+     "w": 229,
+     "h": 222,
+     "muzzle": [
+      320,
+      238
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "laser_rifle_aimfire.png",
+     "x": 165,
+     "y": 172,
+     "w": 236,
+     "h": 228,
+     "muzzle": [
+      320,
+      229
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "reload1": {
+     "file": "laser_rifle_reload1.png",
+     "x": 130,
+     "y": 74,
+     "w": 510,
+     "h": 326,
+     "muzzle": [
+      256,
+      141
+     ]
+    },
+    "reload2": {
+     "file": "laser_rifle_reload2.png",
+     "x": 117,
+     "y": 74,
+     "w": 523,
+     "h": 326,
+     "muzzle": [
+      256,
+      141
+     ]
+    },
+    "reload3": {
+     "file": "laser_rifle_reload3.png",
+     "x": 7,
+     "y": 113,
+     "w": 633,
+     "h": 287,
+     "muzzle": [
+      231,
+      195
+     ]
+    }
+   },
+   "pickup": "laser_rifle",
+   "sound": {
+    "preset": "laser",
+    "pitch": 0.9
+   },
+   "notes": ""
+  },
+  "scifi_sniper": {
+   "name": "Sci-fi precision rifle",
+   "base": "sniper",
+   "group": "Sci-fi guns",
+   "packs": [
+    "scifi"
+   ],
+   "tags": [
+    "sniper",
+    "rail",
+    "sci-fi",
+    "scope",
+    "violet"
+   ],
+   "stats": {
+    "damage": 120,
+    "shotsPerSecond": 0.75,
+    "magazine": 5,
+    "reload": 2.4,
+    "range": 140
+   },
+   "frames": {
+    "idle": {
+     "file": "scifi_sniper_idle.png",
+     "x": 244,
+     "y": 204,
+     "w": 339,
+     "h": 196,
+     "muzzle": [
+      296,
+      216
+     ]
+    },
+    "fire1": {
+     "file": "scifi_sniper_fire1.png",
+     "x": 238,
+     "y": 170,
+     "w": 345,
+     "h": 230,
+     "muzzle": [
+      295,
+      198
+     ]
+    },
+    "fire2": {
+     "file": "scifi_sniper_fire2.png",
+     "x": 218,
+     "y": 154,
+     "w": 386,
+     "h": 246,
+     "muzzle": [
+      291,
+      164
+     ]
+    },
+    "fire3": {
+     "file": "scifi_sniper_fire3.png",
+     "x": 117,
+     "y": 198,
+     "w": 523,
+     "h": 202,
+     "muzzle": [
+      124,
+      215
+     ]
+    },
+    "aim": {
+     "file": "scifi_sniper_aim.png",
+     "x": 181,
+     "y": 155,
+     "w": 278,
+     "h": 245,
+     "muzzle": [
+      320,
+      225
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "scifi_sniper_aimfire.png",
+     "x": 177,
+     "y": 144,
+     "w": 292,
+     "h": 256,
+     "muzzle": [
+      320,
+      205
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "reload1": {
+     "file": "scifi_sniper_reload1.png",
+     "x": 153,
+     "y": 192,
+     "w": 487,
+     "h": 208,
+     "muzzle": [
+      177,
+      206
+     ]
+    },
+    "reload2": {
+     "file": "scifi_sniper_reload2.png",
+     "x": 153,
+     "y": 192,
+     "w": 487,
+     "h": 208,
+     "muzzle": [
+      177,
+      206
+     ]
+    }
+   },
+   "pickup": "scifi_sniper",
+   "sound": {
+    "preset": "railgun",
+    "pitch": 1.1
+   },
+   "notes": ""
+  },
+  "scifi_launcher": {
+   "name": "Sci-fi rocket launcher",
+   "base": "rocket",
+   "group": "Sci-fi guns",
+   "packs": [
+    "scifi"
+   ],
+   "tags": [
+    "launcher",
+    "rocket",
+    "sci-fi",
+    "explosive",
+    "orange"
+   ],
+   "stats": {
+    "damage": 95,
+    "shotsPerSecond": 1.0,
+    "magazine": 1,
+    "reload": 1.3,
+    "range": 65
+   },
+   "frames": {
+    "idle": {
+     "file": "scifi_launcher_idle.png",
+     "x": 301,
+     "y": 199,
+     "w": 339,
+     "h": 201,
+     "muzzle": [
+      331,
+      225
+     ]
+    },
+    "fire1": {
+     "file": "scifi_launcher_fire1.png",
+     "x": 296,
+     "y": 200,
+     "w": 344,
+     "h": 200,
+     "muzzle": [
+      336,
+      247
+     ]
+    },
+    "fire2": {
+     "file": "scifi_launcher_fire2.png",
+     "x": 302,
+     "y": 200,
+     "w": 338,
+     "h": 200,
+     "muzzle": [
+      333,
+      235
+     ]
+    },
+    "aim": {
+     "file": "scifi_launcher_aim.png",
+     "x": 271,
+     "y": 170,
+     "w": 369,
+     "h": 230,
+     "muzzle": [
+      360,
+      264
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "scifi_launcher_aimfire.png",
+     "x": 255,
+     "y": 110,
+     "w": 385,
+     "h": 290,
+     "muzzle": [
+      362,
+      246
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "reload1": {
+     "file": "scifi_launcher_reload1.png",
+     "x": 0,
+     "y": 122,
+     "w": 607,
+     "h": 278,
+     "muzzle": [
+      126,
+      192
+     ]
+    },
+    "reload2": {
+     "file": "scifi_launcher_reload2.png",
+     "x": 0,
+     "y": 130,
+     "w": 607,
+     "h": 270,
+     "muzzle": [
+      126,
+      192
+     ]
+    },
+    "reload3": {
+     "file": "scifi_launcher_reload3.png",
+     "x": 249,
+     "y": 166,
+     "w": 299,
+     "h": 234,
+     "muzzle": [
+      275,
+      193
+     ]
+    }
+   },
+   "pickup": "scifi_launcher",
+   "sound": {
+    "preset": "missile",
+    "pitch": 1.0
+   },
+   "notes": ""
+  },
+  "energy_cannon": {
+   "name": "Energy cannon",
+   "base": "plasma",
+   "group": "Sci-fi guns",
+   "packs": [
+    "scifi"
+   ],
+   "tags": [
+    "cannon",
+    "energy",
+    "heavy",
+    "rings",
+    "cyan"
+   ],
+   "stats": {
+    "damage": 22,
+    "shotsPerSecond": 10,
+    "magazine": 80,
+    "reload": 2.6,
+    "range": 50
+   },
+   "frames": {
+    "idle": {
+     "file": "energy_cannon_idle.png",
+     "x": 195,
+     "y": 225,
+     "w": 372,
+     "h": 175,
+     "muzzle": [
+      317,
+      253
+     ]
+    },
+    "fire1": {
+     "file": "energy_cannon_fire1.png",
+     "x": 193,
+     "y": 220,
+     "w": 388,
+     "h": 180,
+     "muzzle": [
+      319,
+      259
+     ]
+    },
+    "fire2": {
+     "file": "energy_cannon_fire2.png",
+     "x": 194,
+     "y": 218,
+     "w": 380,
+     "h": 182,
+     "muzzle": [
+      318,
+      256
+     ]
+    },
+    "aim": {
+     "file": "energy_cannon_aim.png",
+     "x": 13,
+     "y": 192,
+     "w": 405,
+     "h": 208,
+     "muzzle": [
+      320,
+      252
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "energy_cannon_aimfire.png",
+     "x": 9,
+     "y": 192,
+     "w": 412,
+     "h": 208,
+     "muzzle": [
+      320,
+      248
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "reload1": {
+     "file": "energy_cannon_reload1.png",
+     "x": 0,
+     "y": 156,
+     "w": 560,
+     "h": 244,
+     "muzzle": [
+      301,
+      185
+     ]
+    },
+    "reload2": {
+     "file": "energy_cannon_reload2.png",
+     "x": 41,
+     "y": 197,
+     "w": 500,
+     "h": 203,
+     "muzzle": [
+      314,
+      224
+     ]
+    }
+   },
+   "pickup": "energy_cannon",
+   "sound": {
+    "preset": "particle",
+    "pitch": 0.9
+   },
+   "notes": ""
+  },
+  "alien_rifle": {
+   "name": "Alien rifle",
+   "base": "plasma",
+   "group": "Sci-fi guns",
+   "packs": [
+    "scifi",
+    "horror"
+   ],
+   "tags": [
+    "alien",
+    "rifle",
+    "organic",
+    "chitin",
+    "acid"
+   ],
+   "stats": {
+    "damage": 15,
+    "shotsPerSecond": 8,
+    "magazine": 40,
+    "reload": 2.0,
+    "range": 55
+   },
+   "frames": {
+    "idle": {
+     "file": "alien_rifle_idle.png",
+     "x": 232,
+     "y": 222,
+     "w": 284,
+     "h": 178,
+     "muzzle": [
+      312,
+      241
+     ]
+    },
+    "fire1": {
+     "file": "alien_rifle_fire1.png",
+     "x": 227,
+     "y": 195,
+     "w": 290,
+     "h": 205,
+     "muzzle": [
+      312,
+      231
+     ]
+    },
+    "fire2": {
+     "file": "alien_rifle_fire2.png",
+     "x": 219,
+     "y": 194,
+     "w": 302,
+     "h": 206,
+     "muzzle": [
+      310,
+      220
+     ]
+    },
+    "aim": {
+     "file": "alien_rifle_aim.png",
+     "x": 176,
+     "y": 200,
+     "w": 236,
+     "h": 200,
+     "muzzle": [
+      320,
+      241
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "alien_rifle_aimfire.png",
+     "x": 172,
+     "y": 192,
+     "w": 236,
+     "h": 208,
+     "muzzle": [
+      320,
+      233
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "reload1": {
+     "file": "alien_rifle_reload1.png",
+     "x": 0,
+     "y": 152,
+     "w": 524,
+     "h": 248,
+     "muzzle": [
+      184,
+      250
+     ]
+    },
+    "reload2": {
+     "file": "alien_rifle_reload2.png",
+     "x": 0,
+     "y": 184,
+     "w": 524,
+     "h": 216,
+     "muzzle": [
+      184,
+      250
+     ]
+    }
+   },
+   "pickup": "alien_rifle",
+   "sound": {
+    "preset": "bio",
+    "pitch": 1.0
+   },
+   "notes": ""
+  }
+ }
+}

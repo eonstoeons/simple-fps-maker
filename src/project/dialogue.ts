@@ -162,7 +162,7 @@ export function conditionMet(c: Condition | null, w: DialogueWorld): boolean {
   }
 }
 
-/** The longest a dialogue may run before it is stopped (a loop with no way out). */
+/** The most lines passed over in a row (their conditions not met) before a dialogue is stopped: a loop with no way out. */
 const MAX_STEPS = 500;
 
 /**
@@ -176,13 +176,29 @@ export class DialogueRun {
   choices: DialogueChoice[] = [];
   /** Lines said so far (ids), in order. */
   readonly said: string[] = [];
-  private steps = 0;
 
+  /** `start` false: nothing is said until `begin()` (the game keeps the run first, so what its first line starts waits for it). */
   constructor(
     readonly dialogue: Dialogue,
     private world: DialogueWorld,
+    start = true,
   ) {
+    if (start) this.enter(0);
+  }
+
+  /** Say the first line (for a run made with `start` false). */
+  begin(): void {
     this.enter(0);
+  }
+
+  /**
+   * Go through the rest without showing it: each line still sets its flags and does its actions. It stops at a line
+   * with choices, which is still shown (only the player answers it). Returns whether the dialogue is over.
+   */
+  rest(): boolean {
+    for (let n = 0; this.line && !this.choices.length && n < MAX_STEPS; n++) this.next();
+    if (!this.choices.length) this.stop();
+    return this.done;
   }
 
   get done(): boolean {
@@ -196,7 +212,8 @@ export class DialogueRun {
   /** Show line i, or the first after it whose condition is met. */
   private enter(i: number): void {
     const lines = this.dialogue.lines;
-    while (i >= 0 && i < lines.length && this.steps++ < MAX_STEPS) {
+    let steps = 0;
+    while (i >= 0 && i < lines.length && steps++ < MAX_STEPS) {
       const l = lines[i];
       if (!conditionMet(l.when, this.world)) {
         // A line that is not said goes where it would have gone.

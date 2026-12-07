@@ -5577,7 +5577,9 @@ TEXTURES += [
 # least one pack; a texture may be in several. textures.json carries both.
 # ---------------------------------------------------------------------------
 
-PACKS = ("industrial", "military", "scifi", "horror", "urban", "nature", "classic")
+# The editor's theme packs (src/editor/search.ts PACKS), in its order.
+PACKS = ("classic", "industrial", "military", "scifi", "horror", "urban", "nature", "medieval", "fantasy", "ancient",
+         "prehistoric", "hunting", "postapoc")
 
 META = {
     # starter set and extended library
@@ -5735,6 +5737,24 @@ def _font(size):
         return ImageFont.load_default()
 
 
+def review_sheet(items, path, title):
+    """3 x 3 tiled review sheet (at 1x) for one set: seams and repetition show at once."""
+    cols, cell, pad, label_h, title_h = 6, 3 * S, 10, 18, 30
+    rows = math.ceil(len(items) / cols)
+    W = pad + cols * (cell + pad)
+    H = title_h + rows * (cell + label_h + pad) + pad
+    sheet = Image.new("RGB", (W, H), (20, 20, 24))
+    draw = ImageDraw.Draw(sheet)
+    font, tfont = _font(12), _font(16)
+    draw.text((pad, 8), title, fill=(210, 206, 190), font=tfont)
+    for i, (tid, img) in enumerate(items):
+        x = pad + (i % cols) * (cell + pad)
+        y = title_h + (i // cols) * (cell + label_h + pad)
+        sheet.paste(Image.fromarray(np.tile(img, (3, 3, 1))), (x, y))
+        draw.text((x, y + cell + 3), tid, fill=(185, 182, 170), font=font)
+    sheet.save(path)
+
+
 def contact_sheet(items, path):
     cols, cell, pad, label_h, title_h = 5, 256, 16, 22, 34
     rows = math.ceil(len(items) / cols)
@@ -5784,9 +5804,7239 @@ def main():
         print(f"{tid:15s} {avg}  colours {len(np.unique(img.reshape(-1, 3), axis=0)):3d}"
               f"  seam-x {sx:4.2f}  seam-y {sy:4.2f}")
     (TEX_DIR / "textures.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8", newline="\n")
-    contact_sheet(images, OUT_DIR / "contact_sheet.png")
+    # contact sheets, 60 textures a page (the first page keeps its old name)
+    for p in range(0, len(images), 60):
+        name = "contact_sheet.png" if p == 0 else f"contact_sheet_{p // 60 + 1}.png"
+        contact_sheet(images[p:p + 60], OUT_DIR / name)
+    # 3 x 3 tiled review sheets, one per set of the expansion library
+    rev = OUT_DIR / "textures"
+    rev.mkdir(parents=True, exist_ok=True)
+    by_id = dict(images)
+    for group, ids in SETS.items():
+        review_sheet([(i, by_id[i]) for i in ids], rev / f"review_{group}.png", f"{group}: each texture tiled 3 x 3 at 1x")
     print(f"wrote {len(meta)} textures to {TEX_DIR}")
-    print(f"wrote {OUT_DIR / 'contact_sheet.png'}")
+    print(f"wrote contact sheets to {OUT_DIR} and {len(SETS)} review sheets to {rev}")
+
+
+# ===========================================================================
+# Asset library expansion (textures 121+): coherent sets for every theme the
+# catalog asks for (structural, industrial, military, medical and horror,
+# sci-fi, fantasy and ancient, natural ground, doors, windows). As before this
+# only adds palettes, helpers and textures; earlier PNGs stay byte-identical.
+# Each texture registers itself with @tex(id, name, category, packs, tags, set);
+# the set names the review sheet it appears on (tools/art/out/textures/).
+# ===========================================================================
+
+LIB = []
+
+
+def tex(tid, name, cat, packs, tags, group):
+    def deco(fn):
+        LIB.append((tid, name, cat, fn, packs, tags, group))
+        return fn
+    return deco
+
+
+PAL.update({
+    # structural
+    "efflor":       ramp("5c5c56 7a7a72 9a9a90 b8b8ac cacabe", 5),
+    "paint_teal":   ramp("16302e 22423f 30564f 406a62 527e74 649084", 7),
+    "paint_pale":   ramp("56574f 74756b 929388 abac9f bdbeb0 c9cabb", 8),
+    "pinstripe":    ramp("3a0e0c 5a1612 7a2018 942c20", 4),
+    "plaster":      ramp("5a5446 7a7262 989080 b0a896 c2baa6 cec6b2", 8),
+    "plaster_grim": ramp("2e2a22 443e32 5c5444 726a56 867c66 968c74", 8),
+    "drywall":      ramp("5e5e5a 7e7e78 9e9d96 b6b5ac c6c5bb d0cfc4", 8),
+    "cove":         ramp("121314 1c1e20 282b2e 363a3e 464a4f", 5),
+    "cmu":          ramp("2e2e2c 464642 5e5e58 76756e 8c8b82 9e9d93", 8),
+    "board_conc":   ramp("24241f 3a3933 52504a 6a6860 817e74 958f84", 8),
+    "galv_dull":    ramp("2a2e30 41474a 5a6164 737a7c 8a9091 9ea3a3", 8),
+    "brushed":      ramp("34383c 4e5357 6a6f73 878c90 a1a6a9 b6babc c6c9ca", 9),
+    "alu":          ramp("464c52 646b72 848b91 a1a8ad b9bec2 cacfd2", 8),
+    "copper_sheet": ramp("361a0e 552a16 76401f 965a2c ae723c c28a50 cea064", 9),
+    "copper_dark":  ramp("1e100a 2e1a10 422616 563220 663e28", 5),
+    "verdigris":    ramp("1c362e 2a4e42 3c6a58 528470 6c9c86 88b29a", 7),
+    "bronze":       ramp("2a1c0c 463014 66461e 86602a a07a3a b8944e c8a862", 9),
+    "glaze_white":  ramp("666a68 888c88 a6aaa4 bec1ba ced1c9 d8dad2", 8),
+    "glaze_cream":  ramp("665e48 887f64 a89e80 c0b698 d0c6a8 dad0b2", 8),
+    "glaze_navy":   ramp("141c30 1e2a48 2a3a62 3a4c7a 4e6290", 6),
+    "glaze_blue":   ramp("26384a 344c62 46627a 5a7890 6e8ca2", 6),
+    "adhesive":     ramp("3a3832 524f46 6a665a 7e796b", 4),
+    "granite":      ramp("2c2526 463c3c 625454 7e6c68 96827c aa968e", 8),
+    "granite_dk":   ramp("0e0d0e 18171a 222124 2e2c30", 4),
+    "granite_lt":   ramp("8e8884 a8a29c c0bab2 d0cac0", 4),
+    "sandstone":    ramp("4a2a16 6a3e20 8a542c a86c3a be8450 cc9a66 d6ae7c", 9),
+    "sandstone_dk": ramp("2a170c 3e2412 52321a 643e22", 4),
+    "slate":        ramp("15171c 21252c 2f343c 3d434c 4c535d 5c636e", 8),
+    "slate_rust":   ramp("2a1c14 3e2a1c 543a26 684a32", 4),
+    "slate_green":  ramp("1a2220 263230 344440 44564e", 4),
+    "fossil":       ramp("6a604c 8a7e66 a69a80 bcb096", 4),
+    "siding":       ramp("4e4e48 6e6e66 8e8e84 a8a89c bcbcae c8c8ba", 8),
+    "barn":         ramp("221c16 342b22 4a3f33 605446 766a5a 8a7e6c 9a8e7c", 9),
+    "sky_refl":     ramp("1c2a3a 2a4058 3a5878 50749a 7094b8 98b6d0 c0d4e4", 9),
+    "mullion":      ramp("16181a 24272a 363a3e 4c5156 646a70 7c8288", 7),
+    "wired_glass":  ramp("1e2a28 2c3c38 3e524c 546a62 6c847a 88a094", 7),
+    "wire":         ramp("1a1c1c 2a2c2c 3c3e3e 505252", 4),
+    "conc_dark":    ramp("1a1a18 282825 383733 4a4843 5c5952 6c695f", 8),
+    "popcorn":      ramp("5a5850 7a776c 989488 b0ac9e c2bdae ccc8b8", 8),
+    "lath":         ramp("1e140c 2e2014 42301e 56402a 6a5236", 6),
+    "deck_rust":    ramp("1e0f08 34180c 4e2412 68321a 7e4224 905230", 8),
+    "moss_bright":  ramp("1c2810 2a3c16 3a521c 4c6824 607e2e", 6),
+})
+
+
+# ---------------------------------------------------------------------------
+# Expansion helpers: block and tile layouts, stone dressing, damage overlays
+# ---------------------------------------------------------------------------
+
+def course_layout(r, heights, lengths, offsets=None):
+    """Ashlar courses: `heights` (summing to 64) split into blocks whose lengths
+    come from `lengths` and sum to 64 per course, each course shifted at random.
+    Returns block id, local x and y, block width and height (per pixel), count."""
+    bid, ux, uy, bw, bh = (np.zeros((S, S), int) for _ in range(5))
+    n, y, mn = 0, 0, min(lengths)
+    for ci, h in enumerate(heights):
+        parts, tot = [], 0
+        while tot < S:
+            L = int(r.choice(lengths))
+            if S - tot - L < mn:
+                L = S - tot
+            parts.append(L)
+            tot += L
+        x = int(r.integers(0, S)) if offsets is None else offsets[ci]
+        rows = np.arange(y, y + h) % S
+        for L in parts:
+            ix = np.ix_(rows, np.arange(x, x + L) % S)
+            bid[ix], bw[ix], bh[ix] = n, L, h
+            ux[ix] = np.arange(L)[None, :]
+            uy[ix] = np.arange(h)[:, None]
+            n += 1
+            x += L
+        y += h
+    return bid, ux, uy, bw, bh, n
+
+
+def grid_layout(tw, th, stagger=0, ox=0, oy=0):
+    """Regular tiles tw x th (dividing 64), every other row shifted by `stagger`."""
+    yy = (YY + oy) % S
+    row = yy // th
+    xx = (XX + ox + (row % 2) * stagger) % S
+    return row * (S // tw + 1) + xx // tw, xx % tw, yy % th
+
+
+def block_faces(ux, uy, bw, bh, mortar=1):
+    """Face mask (joint at each block's right and bottom) and distance to the face edge."""
+    face = (ux < bw - mortar) & (uy < bh - mortar)
+    ed = np.minimum(np.minimum(ux, uy), np.minimum(bw - mortar - 1 - ux, bh - mortar - 1 - uy))
+    return face, ed.astype(float)
+
+
+def dress_stone(c, r, seed, bid, n, face, ed, base=0.55, bevel=2.0, tone=0.06, rough=0.25, chip=0.5, k=1.0,
+                joint=0.4):
+    """Shade cut stone: block tones, rough faces, rounded arrises and chipped
+    edges; joints sit back in shadow. Returns the intact face mask."""
+    nz = fbm(8, 3, seed) + (white(seed + 1) - 0.5) * 0.5
+    chipped = face & (ed < 3) & (ed + (nz - 0.5) * 6 * chip < 0.4)
+    fc = face & ~chipped
+    t = r.normal(0, tone, n)
+    h = np.where(fc, np.sqrt(np.clip((ed + 0.5) / bevel, 0, 1)) + (fbm(6, 4, seed + 2) - 0.5) * rough, -0.5)
+    h = np.where(chipped, -0.2 + (white(seed + 3) - 0.5) * 0.3, h)
+    c.shade = np.where(face, base + t[bid], joint + (fbm(16, 2, seed + 4) - 0.5) * 0.2) + h * 0.1 + relief(h, k)
+    c.shade += emboss(fc, hi=0.0, lo=0.0, cast=0.14, cast_len=2) * ~fc
+    return fc
+
+
+def glaze_tiles(c, tid, ux, uy, tw, th, seed, grout=1, tone=0.035, base=0.68, sheen=0.06):
+    """Glazed ceramic tiles: pillowed edges, a soft sheen and a little tone per tile."""
+    face = (ux < tw - grout) & (uy < th - grout)
+    t = rng(seed).normal(0, tone, int(tid.max()) + 1)
+    c.shade = np.where(face, base + t[tid], 0.42 + (fbm(16, 2, seed + 1) - 0.5) * 0.2)
+    c.shade[face & ((ux == 0) | (uy == 0))] += 0.1
+    c.shade[face & ((ux == tw - grout - 1) | (uy == th - grout - 1))] -= 0.12
+    gl = np.exp(-((ux - uy * tw / th * 0.8 - tw * 0.25) / (tw * 0.18)) ** 2)
+    c.shade += np.where(face, gl * sheen, 0)
+    c.shade += np.where(face, (fbm(8, 2, seed + 2) - 0.5) * 0.05, 0)
+    return face
+
+
+def plain_noise(c, seed, base=0.55, big=0.2, fine=0.07):
+    c.shade = base + (fbm(4, 4, seed) - 0.5) * big + (fbm(16, 2, seed + 1) - 0.5) * fine
+
+
+def grime(c, seed, level=0.55, amount=0.4, cells=3):
+    c.shade -= np.clip(fbm(cells, 4, seed) - level, 0, 1) * amount
+
+
+def bullet_hole(c, r, x, y, under=None, size=1.0, soot=0.1):
+    """Bullet strike: dark hole, a ragged crater of brighter broken material,
+    a faint soot ring and a few short radial cracks. Returns the crater mask."""
+    d = np.hypot(wrapd(XX + 0.5, x), wrapd(YY + 0.5, y))
+    s = int(r.integers(1, 10 ** 6))
+    crater = d < size * 2.4 + (white(s) - 0.5) * 1.4
+    core = d < size * 1.0
+    ring = (d < size * 4.5) & ~crater
+    c.shade[ring] -= (soot * (1 - d / (size * 4.5)))[ring]
+    if under:
+        c.paint(crater & ~core, under)
+    c.shade[crater] = (0.6 + (white(s + 1) - 0.5) * 0.25 - (d / (size * 2.4)) * 0.12)[crater]
+    c.shade += emboss(~crater, hi=0.0, lo=0.0, cast=0.22) * crater
+    c.shade[core] = 0.04
+    for _ in range(int(r.integers(2, 5))):
+        a = r.uniform(0, 2 * math.pi)
+        m = crack(r, x + math.cos(a) * 2.2 * size, y + math.sin(a) * 2.2 * size, r.integers(2, 6), a, 0.3, 0.0)
+        draw_crack(c, m & ~crater, 0.18, 0.04)
+    return crater
+
+
+def blood_splat(c, r, cx, cy, rad, seed, drips=3, fresh=True, droplets=None, toward=None):
+    """A blood splash: a ragged pool, flung droplets (toward an angle, if given)
+    and runs dripping down. Returns its mask."""
+    m = ragged(r, cx, cy, rad, rad * 0.8, n=18, jag=0.45)
+    for _ in range(int(rad * 3) if droplets is None else droplets):
+        a = r.uniform(0, 2 * math.pi) if toward is None else toward + r.normal(0, 0.45)
+        dd = rad * r.uniform(1.0, 2.4)
+        m |= disc(cx + math.cos(a) * dd, cy + math.sin(a) * dd, r.uniform(0.4, 1.2))
+    run = np.zeros((S, S))
+    for _ in range(drips):
+        streak(run, r, cx + r.uniform(-rad * 0.8, rad * 0.8), cy + rad * 0.4, r.integers(6, 22), width=1,
+               strength=1.0, wander=0.03)
+    m |= run > 0.3
+    c.paint(m, "blood" if fresh else "blood_dry")
+    c.shade[m] = (0.48 + (fbm(6, 2, seed) - 0.5) * 0.3)[m]
+    c.shade[tide_ring(m)] -= 0.12
+    c.shade[m & (white(seed + 1) < 0.03)] += 0.3
+    return m
+
+
+def scorch(c, cx, cy, rx, ry, seed, amount=0.5, core_mat="soot"):
+    """Soot burn: darkening that fades out from (cx, cy) with a burnt-black core."""
+    d = np.hypot(wrapd(XX + 0.5, cx) / rx, wrapd(YY + 0.5, cy) / ry) + (fbm(6, 3, seed) - 0.5) * 0.8
+    c.shade -= np.clip(1 - d, 0, 1) ** 0.7 * amount
+    core = d < 0.4
+    if core_mat:
+        c.paint(core, core_mat)
+    return core
+
+
+def peel(c, seed, level, under_mat, under_shade, mask=None, k=2):
+    """Paint flaking off (to `under_mat` with `under_shade`), lit flake edges."""
+    p = (fbm(3, 5, seed) + (white(seed + 1) - 0.5) * 0.1) > level
+    p = keep_big(erode(dilate(p)), k)
+    if mask is not None:
+        p &= mask
+    c.paint(p, under_mat)
+    c.shade[p] = under_shade[p] if isinstance(under_shade, np.ndarray) else under_shade
+    c.shade += emboss(~p, hi=0.14, lo=0.05, cast=0.28) * dilate(p)
+    return p
+
+
+def long_crack(r, x, y, length, angle, wiggle=0.25, branch=0.03):
+    """A long structural crack: a 1 px line whose trunk thickens to 2 px."""
+    m = crack(r, x, y, length, angle, wiggle, branch)
+    thick = m & (fbm(4, 2, int(r.integers(1, 10 ** 6))) > 0.45)
+    return m, m | shift(thick, 0, 1)
+
+
+# ---------------------------------------------------------------------------
+# Structural materials and their damaged versions
+# ---------------------------------------------------------------------------
+
+@tex("wall_concrete_cracked", "Cracked Concrete", "wall", "urban industrial horror postapoc", "concrete crack grey damage",
+     "structural")
+def wall_concrete_cracked():
+    """Cast concrete split by two long cracks, damp along them, salts weeping out."""
+    r = rng(200100)
+    c = Canvas("concrete")
+    plain_noise(c, 200101, 0.54, 0.28, 0.09)
+    c.shade[40, :] -= 0.12                                       # pour line
+    c.shade[41, :] += 0.04
+    specks(c, 200102, 0.012, 0.2)
+    thin, wide = long_crack(r, 6, 2, 70, 1.25, 0.22)
+    t2, w2 = long_crack(r, 50, 30, 44, 2.6, 0.22)
+    thin |= t2
+    wide |= w2
+    damp = dilate(dilate(wide)) & ~wide
+    c.shade[damp] -= 0.05
+    c.shade[wide] = 0.16
+    c.shade[wide & ~thin] = 0.3
+    c.shade[shift(wide, 1, 0) & ~wide] += 0.1
+    # spalled chips where the cracks fork
+    for x, y in ((14, 21), (42, 44)):
+        sp = ragged(r, x, y, 3.2, 2.4, 12, 0.35)
+        c.shade[sp] = (0.36 + (white(200103) - 0.5) * 0.3)[sp]
+        c.shade += emboss(~sp, hi=0.0, lo=0.0, cast=0.26, cast_len=2) * sp
+    # efflorescence: white salts weeping from the cracks
+    st = np.zeros((S, S))
+    ys, xs = np.nonzero(wide)
+    for k in r.choice(len(xs), 10, replace=False):
+        streak(st, r, xs[k], ys[k] + 1, r.integers(4, 12), width=int(r.integers(1, 3)), strength=r.uniform(0.6, 1), wander=0.1)
+    salt = (st + (BAYER - 0.5) * 0.3 > 0.5) & ~wide
+    c.paint(salt, "efflor")
+    c.shade[salt] = (0.55 + st * 0.3)[salt]
+    st2 = rain_streaks(r, 6, 200104, lmin=10, lmax=26)
+    c.shade -= st2 * 0.2
+    grime(c, 200105, 0.55, 0.45)
+    return c.render(dither=0.6, grain=0.45, seed=200106)
+
+
+@tex("wall_concrete_painted", "Painted Concrete", "wall", "urban horror", "concrete paint cream teal peeling stripe",
+     "structural")
+def wall_concrete_painted():
+    """Institutional paint on cast concrete: cream above, teal below a red pinstripe."""
+    r = rng(200200)
+    c = Canvas("paint_pale")
+    lower = YY >= 40
+    c.paint(lower, "paint_teal")
+    c.shade = 0.66 + (fbm(4, 4, 200201) - 0.5) * 0.1 + (fbm(16, 2, 200202, aspect=(0.5, 2)) - 0.5) * 0.06
+    c.shade[lower] -= 0.08
+    stripe = (YY == 38) | (YY == 39)
+    c.paint(stripe, "pinstripe")
+    c.shade[stripe] = 0.6
+    c.shade[YY == 37] -= 0.06
+    c.shade[YY == 40] -= 0.08
+    conc = 0.5 + (fbm(8, 3, 200203) - 0.5) * 0.3 + (white(200204) - 0.5) * 0.12
+    bias = np.clip((YY - 44) / 20.0, 0, 1) * 0.16
+    p = (fbm(6, 4, 200205) + (white(200206) - 0.5) * 0.12 + bias) > 0.74
+    p = keep_big(erode(dilate(p)), 1)
+    c.paint(p, "concrete")
+    c.shade[p] = conc[p]
+    c.shade += emboss(~p, hi=0.16, lo=0.05, cast=0.26) * dilate(p)
+    st = rain_streaks(r, 7, 200207, lmin=12, lmax=30, wmax=2)
+    c.shade -= st * 0.14
+    scuffs(c, r, 14, 52, 63, 0.16)
+    grime(c, 200208, 0.6, 0.35)
+    return c.render(dither=0.5, grain=0.25, seed=200209)
+
+
+@tex("wall_concrete_board", "Board-Formed Concrete", "wall", "urban industrial military", "concrete board wood imprint grey worn",
+     "structural")
+def wall_concrete_board():
+    """Concrete cast against rough planks: each board's grain is printed in it."""
+    r = rng(200300)
+    c = Canvas("board_conc")
+    edges = [0]
+    while edges[-1] < S:
+        edges.append(edges[-1] + int(r.integers(6, 10)))
+    edges[-1] = S
+    row = np.searchsorted(np.array(edges[1:]), YY, side="right")
+    ly = YY - np.array(edges)[row]
+    tone = r.normal(0, 0.05, len(edges))
+    ph = r.uniform(0, 6.28, len(edges))
+    g = 0.5 + 0.5 * np.sin(2 * np.pi * 9 * XX / S + 7 * fbm(3, 4, 200301, aspect=(1, 0.3)) + ph[row] + 2 * np.pi * 9 * YY / S)
+    c.shade = 0.55 + tone[row] + (g - 0.5) * 0.12 + (fbm(4, 4, 200302) - 0.5) * 0.14
+    c.shade[ly == 0] += 0.12                                     # fin squeezed between boards
+    c.shade[(ly == 1)] -= 0.08
+    specks(c, 200303, 0.02, 0.2)
+    st = rain_streaks(r, 9, 200304, lmin=10, lmax=34)
+    c.shade -= st * 0.22
+    grime(c, 200305, 0.55, 0.45)
+    c.paint((st + (BAYER - 0.5) * 0.3 > 0.62), "concrete_wet")
+    return c.render(dither=0.55, grain=0.4, seed=200306)
+
+
+@tex("wall_concrete_stained", "Stained Concrete", "wall", "horror industrial urban", "concrete stain rust water dirty",
+     "structural")
+def wall_concrete_stained():
+    """Concrete soaked by years of leaks: rust runs, tide marks and green damp low down."""
+    r = rng(200400)
+    c = Canvas("concrete")
+    plain_noise(c, 200401, 0.5, 0.26, 0.08)
+    specks(c, 200402, 0.012, 0.2)
+    st = np.zeros((S, S))
+    for x0 in (5, 9, 22, 37, 40, 55):
+        streak(st, r, x0 + int(r.integers(-1, 2)), int(r.integers(0, 6)), r.integers(30, 60), width=int(r.integers(2, 5)),
+               strength=r.uniform(0.7, 1.0), wander=0.08)
+    st *= 0.55 + 0.45 * fbm(8, 2, 200403, aspect=(2, 0.25))
+    rust = (st + (BAYER - 0.5) * 0.25 > 0.45)
+    c.paint(rust, "rust_stain")
+    c.shade -= st * 0.3
+    for k, (bx, by) in enumerate(((18, 14), (48, 36))):
+        blob = disc(bx, by, 9) & blob_mask(200404 + k, 0.5, 4, 4)
+        c.shade[blob] -= 0.06
+        c.shade[tide_ring(blob)] -= 0.14
+    edge = 50 + (fbm(4, 3, 200406, aspect=(1, 0.25)) - 0.5) * 16
+    damp = (YY > edge) & ((white(200407) - 0.5) * 2 + (YY - edge) > 0)
+    c.paint(damp & (fbm(8, 3, 200408) + (YY - edge) / 30 > 0.75), "moss")
+    c.shade[damp] -= 0.1
+    c.shade[tide_ring(damp)] -= 0.08
+    grime(c, 200409, 0.5, 0.5)
+    return c.render(dither=0.6, grain=0.45, seed=200410)
+
+
+@tex("wall_cinderblock", "Cinder Block", "wall", "urban industrial military postapoc", "concrete block cinder grey",
+     "structural")
+def wall_cinderblock():
+    """Raw grey concrete blocks, open-textured, in tooled mortar joints."""
+    r = rng(200500)
+    c = Canvas("cmu")
+    bid, face, ux, uy = brick_layout(bw=32, bh=16, mortar=2, stagger=16, yoff=3)
+    nb = int(bid.max()) + 1
+    t = r.normal(0, 0.05, nb)
+    c.shade = np.where(face, 0.58 + t[bid], 0.5) + (fbm(8, 3, 200501) - 0.5) * 0.1
+    pores = (white(200502) < 0.12) & face
+    c.shade[pores] -= 0.16
+    c.shade[shift(pores, 1, 1) & ~pores & face] += 0.05
+    c.shade += emboss(face, hi=0.1, lo=0.12, cast=0.0)
+    joint = ~face
+    c.paint(joint, "mortar")
+    c.shade[joint] = (0.48 + (white(200503) - 0.5) * 0.12)[joint]
+    c.shade[joint & ((uy == 14) | (ux == 30))] -= 0.12           # tooled concave joint
+    for b in r.choice(nb, 5, replace=False):
+        ys, xs = np.nonzero((bid == b) & face & ((ux < 3) | (ux > 27)) & ((uy < 3) | (uy > 11)))
+        if len(xs):
+            k = int(r.integers(0, len(xs)))
+            ch = disc(xs[k], ys[k], r.uniform(1.6, 2.6)) & face
+            c.shade[ch] -= 0.14
+    st = rain_streaks(r, 6, 200504, lmin=10, lmax=28)
+    c.shade -= st * 0.18
+    grime(c, 200505, 0.55, 0.4)
+    return c.render(dither=0.55, grain=0.4, seed=200506)
+
+
+@tex("wall_plaster", "Plaster Wall", "wall", "urban classic medieval", "plaster cream smooth wall",
+     "structural")
+def wall_plaster():
+    """Hand-troweled lime plaster: soft swirls, a hairline crack, a chipped spot."""
+    r = rng(200600)
+    c = Canvas("plaster")
+    sw = np.sin(2 * np.pi * (XX * 2 + YY) / S * 3 + 6 * fbm(2, 4, 200601)) * 0.5 + 0.5
+    c.shade = 0.66 + (fbm(4, 4, 200602) - 0.5) * 0.1 + (sw - 0.5) * 0.04 + (fbm(16, 2, 200603) - 0.5) * 0.04
+    c.shade += relief(fbm(8, 3, 200604), 0.6)
+    m = crack(r, 40, 6, 34, 1.9, 0.45, 0.08)
+    draw_crack(c, m, 0.2, 0.05)
+    ch = ragged(r, 12, 50, 2.6, 2.0, 10, 0.4)
+    c.paint(ch, "plaster_core")
+    c.shade[ch] = 0.45
+    c.shade += emboss(~ch, hi=0.0, lo=0.0, cast=0.2) * ch
+    grime(c, 200605, 0.62, 0.25)
+    c.shade -= np.clip((YY - 50) / 14.0, 0, 1) * 0.06
+    return c.render(dither=0.45, grain=0.2, seed=200606)
+
+
+@tex("wall_plaster_dirty", "Grimy Plaster", "wall", "horror urban postapoc", "plaster dirty grime smoke stain brick",
+     "structural")
+def wall_plaster_dirty():
+    """Smoke-browned plaster: hand smears, scrapes and chips down to red brick."""
+    r = rng(200700)
+    c = Canvas("plaster_grim")
+    c.shade = 0.62 + (fbm(4, 4, 200701) - 0.5) * 0.18 + (fbm(16, 2, 200702) - 0.5) * 0.05
+    c.shade -= np.clip((20 - YY) / 20.0, 0, 1) * (0.12 + fbm(6, 3, 200703) * 0.12)       # smoke near the top
+    for hx, hy in ((14, 34), (19, 31), (47, 40)):
+        hp = handprint(hx, hy)
+        c.shade[hp] -= 0.2
+    sm = np.zeros((S, S))
+    streak(sm, r, 15, 38, 16, width=4, strength=0.7, wander=0.15)
+    c.shade -= sm * 0.12
+    bid, face, ux, uy = brick_layout(yoff=2)
+    under = np.where(face, 0.5 + rng(200704).normal(0, 0.07, 64)[bid % 64], 0.6)
+    for k, (cx, cy, rx, ry) in enumerate(((50, 12, 8, 6), (10, 54, 9, 5), (34, 50, 3, 2))):
+        hole = ragged(r, cx, cy, rx, ry, 14, 0.4)
+        c.paint(hole & face, "brick")
+        c.paint(hole & ~face, "mortar_light")
+        c.shade[hole] = (under + emboss(face, 0.12, 0.14, 0.2))[hole]
+        c.shade += emboss(~hole, hi=0.16, lo=0.0, cast=0.3, cast_len=2) * dilate(hole)
+    scratches(c, r, 12, -0.1, 4, 12)
+    st = rain_streaks(r, 6, 200705, lmin=8, lmax=24)
+    c.shade -= st * 0.16
+    grime(c, 200706, 0.5, 0.5)
+    return c.render(dither=0.5, grain=0.35, seed=200707)
+
+
+@tex("wall_drywall", "Drywall", "wall", "urban", "drywall office white plaster board",
+     "structural")
+def wall_drywall():
+    """Painted plasterboard: a taped seam, screw pops, a scuff and a grey cove base."""
+    r = rng(200800)
+    c = Canvas("drywall")
+    c.shade = 0.7 + (fbm(4, 4, 200801) - 0.5) * 0.06 + (fbm(16, 2, 200802) - 0.5) * 0.04
+    seam = np.exp(-((wrapd(XX + 0.5, 0)) / 3.0) ** 2)
+    c.shade += seam * 0.03 + relief(seam, 0.6)
+    for y in range(6, 56, 12):
+        for x in (8, 24, 40, 56):
+            if r.random() < 0.6:
+                c.shade[y, x] += 0.05
+                c.shade[y + 1, x] -= 0.05
+    dent = ragged(r, 44, 36, 3.5, 2.5, 12, 0.3)
+    c.shade[dent] -= 0.1
+    c.shade[dent & ~erode(dent) & (YY < 36)] -= 0.1
+    scuffs(c, r, 12, 50, 58, 0.1, 3, 9)
+    base = YY >= 59
+    c.paint(base, "cove")
+    c.shade[base] = 0.5
+    c.shade[YY == 59] = 0.85
+    c.shade[YY == 60] = 0.65
+    c.shade[YY == 58] -= 0.12
+    grime(c, 200803, 0.65, 0.2)
+    return c.render(dither=0.4, grain=0.18, seed=200804)
+
+
+@tex("wall_sheet_metal", "Sheet Metal", "wall", "industrial urban postapoc", "metal sheet galvanized screw zinc",
+     "structural")
+def wall_sheet_metal():
+    """Flat galvanised sheets lapped and screwed, each bowed a little, white rust at the laps."""
+    r = rng(200900)
+    c = Canvas("galv_dull")
+    sx, sy = XX % 32, (YY + 8) % 32
+    sid = (YY + 8) // 32 * 2 + XX // 32
+    bow = r.uniform(-0.08, 0.08, 4)
+    c.shade = 0.56 + bow[sid % 4] * np.sin(np.pi * sx / 32) + (fbm(4, 4, 200901, aspect=(0.5, 2)) - 0.5) * 0.08
+    c.shade += (fbm(16, 2, 200902) - 0.5) * 0.06
+    lap_v, lap_h = sx == 0, sy == 0
+    c.shade[lap_v] = 0.82
+    c.shade[shift(lap_v, 0, 1)] -= 0.18
+    c.shade[lap_h] = 0.84
+    c.shade[shift(lap_h, 1, 0)] -= 0.2
+    st = np.zeros((S, S))
+    for y in range(4, S, 8):
+        stamp(c.shade, 2, y, SCREW_HEAD, SCREW_SHADOW)
+        stamp(c.shade, 34, y, SCREW_HEAD, SCREW_SHADOW)
+        if r.random() < 0.35:
+            streak(st, r, 2 + 32 * int(r.integers(0, 2)), y + 2, r.integers(4, 12), strength=0.8, wander=0.05)
+    for x in range(6, S, 8):
+        if x % 32 in (0, 2):
+            continue
+        stamp(c.shade, x, 26, SCREW_HEAD, SCREW_SHADOW)
+        stamp(c.shade, x, 58, SCREW_HEAD, SCREW_SHADOW)
+    for _ in range(3):
+        dx, dy = r.uniform(0, S), r.uniform(0, S)
+        bump = np.exp(-(wrapd(XX + 0.5, dx) ** 2 + wrapd(YY + 0.5, dy) ** 2) / 10)
+        c.shade += relief(-bump, 1.6)
+    white_rust = (lap_h | dilate(lap_h)) & (fbm(8, 2, 200903) > 0.55)
+    c.paint(white_rust, "galv_white")
+    c.paint((st + (BAYER - 0.5) * 0.3 > 0.55), "rust_stain")
+    c.shade -= st * 0.12
+    scratches(c, r, 8, 0.08)
+    grime(c, 200904, 0.6, 0.35)
+    return c.render(dither=0.5, grain=0.25, seed=200905)
+
+
+@tex("wall_brushed_steel", "Brushed Steel", "wall", "scifi industrial urban", "steel brushed metal panel clean silver",
+     "structural")
+def wall_brushed_steel():
+    """Brushed stainless panels with hairline joints and countersunk screws."""
+    r = rng(201000)
+    c = Canvas("brushed")
+    py = YY // 32
+    c.shade = 0.58 + (fbm(2, 6, 201001, aspect=(0.25, 8)) - 0.5) * 0.18 + (white(201002) - 0.5) * 0.04
+    c.shade += np.where(py == 0, 0.03, -0.02)
+    c.shade += np.clip(1 - np.abs(wrapd(2 * XX - YY, 22)) / 16, 0, 1) * 0.08      # soft reflection band
+    j = (YY % 32 == 31) | (XX == 63)
+    c.shade[j] = 0.12
+    c.shade[shift(j, 1, 0) & ~j] += 0.06
+    for x, y in ((3, 3), (59, 3), (3, 27), (59, 27), (3, 35), (59, 35), (3, 59), (59, 59)):
+        ring = disc(x + 0.5, y + 0.5, 1.6) & ~disc(x + 0.5, y + 0.5, 0.7)
+        c.shade[ring] -= 0.1
+        c.shade[y, x] += 0.15
+    smudge = blob_mask(201003, 0.12, 4, 3) & (YY > 38)
+    c.shade[smudge] -= 0.05
+    scratches(c, r, 6, 0.07, 4, 10)
+    return c.render(dither=0.4, grain=0.15, seed=201004)
+
+
+@tex("wall_aluminium", "Aluminium Cladding", "wall", "scifi urban industrial", "aluminium metal cladding silver ribbed",
+     "structural")
+def wall_aluminium():
+    """Interlocking extruded aluminium planks with a groove and rib, a little white oxide."""
+    r = rng(201100)
+    c = Canvas("alu")
+    lx = XX % 16
+    prof = np.array([0.2, 0.5, 0.72, 0.68, 0.66, 0.64, 0.62, 0.6, 0.58, 0.56, 0.86, 0.72, 0.5, 0.56, 0.54, 0.4])
+    c.shade = prof[lx] + (fbm(6, 4, 201101, aspect=(8, 0.25)) - 0.5) * 0.08 + (white(201102) - 0.5) * 0.03
+    c.shade += (fbm(4, 3, 201103) - 0.5) * 0.06
+    ox = (fbm(8, 3, 201104) + (white(201105) - 0.5) * 0.3 > 0.78)
+    c.paint(ox, "galv_white")
+    c.shade[ox] += 0.05
+    st = rain_streaks(r, 5, 201106, lmin=10, lmax=30, wmax=2)
+    c.shade -= st * 0.1
+    grime(c, 201107, 0.62, 0.25)
+    return c.render(dither=0.4, grain=0.18, seed=201108)
+
+
+@tex("wall_copper", "Copper Sheeting", "wall", "classic fantasy urban", "copper metal patina green verdigris",
+     "structural")
+def wall_copper():
+    """Standing-seam copper gone brown, with verdigris running down from every seam."""
+    r = rng(201200)
+    c = Canvas("copper_sheet")
+    lx = XX % 16
+    pan = (YY // 32 + 0) % 2
+    c.shade = 0.52 + (fbm(4, 4, 201201) - 0.5) * 0.2 + (fbm(12, 2, 201202, aspect=(0.5, 2)) - 0.5) * 0.08
+    seam = (lx == 0) | (lx == 1)
+    c.shade[lx == 0] = 0.85
+    c.shade[lx == 1] = 0.6
+    c.shade[lx == 2] -= 0.2
+    flat = ((YY + pan * 0) % 32 == 0) & ~seam
+    flat = ((YY + (XX // 16 % 2) * 16) % 32 == 0) & ~seam
+    c.shade[flat] = 0.78
+    c.shade[shift(flat, 1, 0) & ~seam] -= 0.16
+    dark = (fbm(4, 4, 201203) + (white(201204) - 0.5) * 0.12 > 0.66) & ~seam
+    c.paint(dark, "copper_dark")
+    st = np.zeros((S, S))
+    for x0 in range(0, S, 16):
+        for _ in range(3):
+            streak(st, r, x0 + int(r.integers(-1, 4)), int(r.integers(0, S)), r.integers(10, 30), width=int(r.integers(1, 3)),
+                   strength=r.uniform(0.6, 1.0), wander=0.08)
+    st *= 0.5 + 0.5 * fbm(8, 2, 201205, aspect=(2, 0.25))
+    green = (st + (fbm(6, 3, 201206) - 0.5) * 0.4 + (BAYER - 0.5) * 0.3 > 0.45) | (seam & (fbm(6, 2, 201207) > 0.55))
+    c.paint(green, "verdigris")
+    c.shade[green] = (0.5 + (fbm(8, 2, 201208) - 0.5) * 0.3)[green]
+    c.shade[seam & green & (lx == 0)] = 0.75
+    grime(c, 201209, 0.6, 0.3)
+    return c.render(dither=0.5, grain=0.25, seed=201210)
+
+
+@tex("wall_bronze_aged", "Aged Bronze", "wall", "fantasy ancient medieval", "bronze metal patina green ornate boss",
+     "structural")
+def wall_bronze_aged():
+    """Cast bronze coffers, each with a domed boss; verdigris in the hollows, worn bright on top."""
+    r = rng(201300)
+    c = Canvas("bronze")
+    lx, ly = XX % 32, YY % 32
+    rim = (lx < 4) | (ly < 4)
+    ed = np.minimum(np.minimum(lx - 4, ly - 4), np.minimum(31 - lx, 31 - ly)).astype(float)
+    h = np.where(rim, 1.0, np.clip(ed / 4.0, 0, 1) * 0.4)
+    bd = np.hypot(lx - 17.5, ly - 17.5)
+    boss = bd < 6.5
+    h = np.where(boss, 0.4 + np.sqrt(np.clip(1 - (bd / 6.5) ** 2, 0, 1)) * 0.9, h)
+    ring = (bd > 9) & (bd < 10.5)
+    h = np.where(ring & ~rim, h + 0.3, h)
+    c.shade = 0.5 + h * 0.15 + relief(h, 3.0) + (fbm(8, 3, 201301) - 0.5) * 0.12
+    c.shade[rim & ((lx == 1) | (ly == 1))] += 0.08
+    for x, y in ((1, 1),):
+        pass
+    for sx, sy in ((1, 1), (1, 17), (17, 1)):
+        for ox in (0, 32):
+            for oy in (0, 32):
+                stamp(c.shade, sx + ox, sy + oy, DOME_HEAD, DOME_SHADOW)
+    hollow = (h < 0.3) & (fbm(6, 3, 201302) + (white(201303) - 0.5) * 0.3 > 0.42)
+    c.paint(hollow, "verdigris")
+    c.shade[hollow] = (0.45 + (fbm(8, 2, 201304) - 0.5) * 0.3)[hollow]
+    worn = (h > 0.95) & (white(201305) < 0.5)
+    c.shade[worn] += 0.12
+    st = rain_streaks(r, 6, 201306, lmin=6, lmax=18, wmax=2)
+    c.paint((st + (BAYER - 0.5) * 0.3 > 0.6) & ~hollow, "verdigris")
+    grime(c, 201307, 0.6, 0.3)
+    return c.render(dither=0.5, grain=0.25, seed=201308)
+
+
+@tex("wall_ceramic", "Ceramic Tiles", "wall", "urban horror", "tile ceramic white bathroom kitchen small",
+     "structural")
+def wall_ceramic():
+    """Small white glazed tiles in grey grout, a few cracked or stained."""
+    r = rng(201400)
+    c = Canvas("glaze_white")
+    tid, ux, uy = grid_layout(8, 8)
+    face = glaze_tiles(c, tid, ux, uy, 8, 8, 201401, base=0.7)
+    c.paint(~face, "grout")
+    for k in r.choice(int(tid.max()) + 1, 3, replace=False):
+        sel = (tid == k) & face
+        ys, xs = np.nonzero(sel)
+        if len(xs):
+            m = crack(r, xs.mean(), ys.mean(), 8, r.uniform(0, 6.28), 0.5, 0.2) & sel
+            draw_crack(c, m, 0.28, 0.04)
+    stain = blob_mask(201402, 0.18, 3, 4) & (YY > 30)
+    c.shade[stain & face] -= 0.08
+    c.paint(stain & ~face, "grout_dirty")
+    grime(c, 201403, 0.6, 0.25)
+    return c.render(dither=0.35, grain=0.15, seed=201404)
+
+
+@tex("wall_subway_tile", "Subway Tile", "wall", "urban horror", "tile subway cream glazed band navy station",
+     "structural")
+def wall_subway_tile():
+    """Bevelled cream subway tile with a navy band, grimy grout, a chipped corner or two."""
+    r = rng(201500)
+    c = Canvas("glaze_cream")
+    tid, ux, uy = grid_layout(16, 8, stagger=8)
+    face = glaze_tiles(c, tid, ux, uy, 16, 8, 201501, base=0.68, sheen=0.08)
+    band = (YY >= 40) & (YY < 48)
+    c.paint(band & face, "glaze_navy")
+    thin = (YY >= 36) & (YY < 40)
+    c.paint(thin & face, "glaze_navy")
+    c.paint(~face, "grout_dirty")
+    for k in r.choice(int(tid.max()) + 1, 6, replace=False):
+        sel = (tid == k) & face
+        ys, xs = np.nonzero(sel & ((ux < 2) | (ux > 12)) & ((uy < 2) | (uy > 4)))
+        if len(xs):
+            i = int(r.integers(0, len(xs)))
+            ch = disc(xs[i], ys[i], 1.8) & sel
+            c.paint(ch, "adhesive")
+            c.shade[ch] = 0.45
+    st = rain_streaks(r, 6, 201502, lmin=8, lmax=26)
+    c.shade -= st * 0.14
+    grime(c, 201503, 0.55, 0.35)
+    return c.render(dither=0.35, grain=0.15, seed=201504)
+
+
+@tex("wall_tile_cracked", "Cracked Tiles", "wall", "horror urban postapoc", "tile white crack broken missing",
+     "structural")
+def wall_tile_cracked():
+    """White 16 px tiles, cracked and fallen away in places, comb-marked adhesive behind."""
+    r = rng(201600)
+    c = Canvas("glaze_white")
+    tid, ux, uy = grid_layout(16, 16)
+    face = glaze_tiles(c, tid, ux, uy, 16, 16, 201601, base=0.66, sheen=0.07)
+    c.paint(~face, "grout_dirty")
+    gone = np.isin(tid, [6, 11])
+    c.paint(gone, "adhesive")
+    comb = ((XX + YY) % 4 < 2)
+    c.shade[gone] = np.where(comb, 0.55, 0.35)[gone] + (fbm(8, 2, 201602) - 0.5)[gone] * 0.2
+    c.shade += emboss(~gone, hi=0.0, lo=0.0, cast=0.3, cast_len=2) * gone
+    for k in (1, 4, 9, 14, 15):
+        sel = (tid == k) & face
+        ys, xs = np.nonzero(sel)
+        if len(xs):
+            for _ in range(2):
+                m = crack(r, xs.mean() + r.uniform(-4, 4), ys.mean() + r.uniform(-4, 4), 14, r.uniform(0, 6.28), 0.45, 0.25)
+                draw_crack(c, m & sel, 0.3, 0.06)
+    half = (tid == 3) & face & (ux + uy > 18)
+    c.paint(half, "adhesive")
+    c.shade[half] = 0.42
+    st = rain_streaks(r, 7, 201603, lmin=10, lmax=28)
+    c.shade -= st * 0.16
+    c.paint((st + (BAYER - 0.5) * 0.3 > 0.6) & face, "hosp_stain")
+    grime(c, 201604, 0.55, 0.35)
+    return c.render(dither=0.4, grain=0.2, seed=201605)
+
+
+@tex("wall_granite", "Polished Granite", "wall", "urban classic", "granite stone polished speckle pink",
+     "structural")
+def wall_granite():
+    """Polished pink-grey granite slabs: black mica and white quartz flecks."""
+    r = rng(201700)
+    c = Canvas("granite")
+    c.shade = 0.58 + (fbm(4, 4, 201701) - 0.5) * 0.1 + (fbm(16, 2, 201702) - 0.5) * 0.18
+    w = white(201703)
+    cl = fbm(16, 2, 201704)
+    dk = (w + cl * 0.6 < 0.42)
+    lt = (w - cl * 0.4 > 0.78)
+    c.paint(dk, "granite_dk")
+    c.paint(lt & ~dk, "granite_lt")
+    c.shade[dk] = (0.5 + (white(201705) - 0.5) * 0.6)[dk]
+    c.shade[lt & ~dk] = (0.5 + (white(201706) - 0.5) * 0.5)[lt & ~dk]
+    seam = (XX == 0) | (YY == 32)
+    c.paint(seam, "joint")
+    c.shade[seam] = 0.4
+    c.shade[shift(seam, 1, 1) & ~seam] += 0.05
+    c.shade += np.clip(1 - np.abs(wrapd(XX + YY, 28)) / 6, 0, 1) * 0.08
+    return c.render(dither=0.3, grain=0.12, seed=201707)
+
+
+@tex("wall_limestone", "Limestone Blocks", "wall", "classic medieval ancient", "limestone stone block pale fossil",
+     "structural")
+def wall_limestone():
+    """Pale limestone ashlar with soft arrises and little fossil shells in the stone."""
+    r = rng(201800)
+    c = Canvas("limestone")
+    bid, ux, uy, bw, bh, n = course_layout(r, [16, 16, 16, 16], [24, 28, 32, 36, 40])
+    face, ed = block_faces(ux, uy, bw, bh, 1)
+    fc = dress_stone(c, r, 201801, bid, n, face, ed, base=0.6, bevel=2.5, tone=0.05, rough=0.2, chip=0.45)
+    c.paint(~face, "limestone_dk")
+    specks(c, 201802, 0.03, 0.12, fc)
+    for _ in range(7):
+        fx, fy = r.uniform(0, S), r.uniform(0, S)
+        d = np.hypot(wrapd(XX + 0.5, fx), wrapd(YY + 0.5, fy))
+        a = np.arctan2(wrapd(YY + 0.5, fy), wrapd(XX + 0.5, fx))
+        shell = (d < 2.6) & (np.abs(np.sin(a * 2 + d * 2.2)) < 0.45) & fc
+        c.paint(shell, "fossil")
+        c.shade[shell] = 0.5
+    st = rain_streaks(r, 7, 201803, lmin=8, lmax=26)
+    c.shade -= st * 0.16
+    grime(c, 201804, 0.58, 0.35)
+    return c.render(dither=0.5, grain=0.3, seed=201805)
+
+
+@tex("wall_sandstone", "Sandstone Blocks", "wall", "ancient fantasy nature", "sandstone stone block orange desert",
+     "structural")
+def wall_sandstone():
+    """Warm sandstone blocks with cross-bedded layers and wind-carved pits."""
+    r = rng(201900)
+    c = Canvas("sandstone")
+    bid, ux, uy, bw, bh, n = course_layout(r, [12, 20, 12, 20], [20, 24, 30, 36])
+    face, ed = block_faces(ux, uy, bw, bh, 1)
+    fc = dress_stone(c, r, 201901, bid, n, face, ed, base=0.55, bevel=3.0, tone=0.06, rough=0.25, chip=0.6)
+    ph = rng(201902).uniform(0, 6.28, n)
+    slope = rng(201903).uniform(-0.6, 0.6, n)
+    bed = np.sin(2 * np.pi * (YY + slope[bid] * XX) / 4.0 + ph[bid] + fbm(4, 3, 201904) * 3)
+    c.shade += np.where(fc, bed * 0.04, 0)
+    pits = (fbm(16, 2, 201905) + (white(201906) - 0.5) * 0.3 > 0.88) & fc
+    c.paint(pits, "sandstone_dk")
+    c.shade[pits] = 0.5
+    c.shade[shift(pits, 1, 1) & ~pits & fc] += 0.08
+    c.paint(~face, "sandstone_dk")
+    grime(c, 201907, 0.6, 0.3)
+    return c.render(dither=0.5, grain=0.3, seed=201908)
+
+
+@tex("wall_slate", "Stacked Slate", "wall", "nature medieval fantasy", "slate stone stacked dark grey dry",
+     "structural")
+def wall_slate():
+    """Dry-stacked slate: thin dark slabs in deep shadow gaps, a few rust-brown ones."""
+    r = rng(202000)
+    c = Canvas("void")
+    hs = []
+    while sum(hs) < S:
+        hs.append(int(r.integers(3, 7)))
+    hs[-1] -= sum(hs) - S
+    if hs[-1] < 2:
+        hs[-2] += hs.pop()
+    bid, ux, uy, bw, bh, n = course_layout(r, hs, [8, 10, 12, 16, 20, 24])
+    face = (uy < bh - 1) & (ux < bw - 1) & ~((ux == 0) & (uy == 0))
+    kind = r.random(n)
+    c.paint(face, "slate")
+    c.paint(face & (kind < 0.15)[bid], "slate_rust")
+    c.paint(face & (kind > 0.88)[bid], "slate_green")
+    t = r.normal(0, 0.07, n)
+    c.shade = np.where(face, 0.52 + t[bid] + (fbm(16, 2, 202001, aspect=(0.3, 3)) - 0.5) * 0.2, 0.3)
+    c.shade[face & (uy == 0)] += 0.2
+    c.shade[face & (uy == bh - 2)] -= 0.12
+    c.shade += emboss(face, hi=0.0, lo=0.1, cast=0.3) * ~face
+    grime(c, 202002, 0.6, 0.3)
+    return c.render(dither=0.5, grain=0.3, seed=202003)
+
+
+@tex("wall_marble_dark", "Green Marble", "wall", "classic fantasy urban", "marble green dark polished vein",
+     "structural")
+def wall_marble_dark():
+    """Dark green marble slabs crossed by a net of pale veins."""
+    c = Canvas("marble_dk")
+    c.shade = 0.5 + (fbm(3, 5, 202101) - 0.5) * 0.3
+    v1, h1 = marble(202102, 1, 2, 5.0, 0.42)
+    v2, h2 = marble(202104, 2, -1, 6.0, 0.62)
+    c.shade += (h1 + h2) * 0.12
+    vein = v1 | v2
+    c.paint(vein, "marble_dkv")
+    c.shade[vein] = (0.5 + (fbm(6, 2, 202106) - 0.5) * 0.6)[vein]
+    seam = (XX == 0) | (YY == 0)
+    c.paint(seam, "marble_seam")
+    c.shade[seam] = 0.2
+    c.shade += np.clip(1 - np.abs(wrapd(XX + YY, 30)) / 7, 0, 1) * 0.1
+    return c.render(dither=0.4, grain=0.12, seed=202107)
+
+
+@tex("wall_clapboard", "Painted Siding", "wall", "urban horror nature", "wood siding paint white clapboard peeling house",
+     "structural")
+def wall_clapboard():
+    """White-painted lapped weatherboards, paint flaking to grey wood, rusty nails."""
+    r = rng(202200)
+    c = Canvas("siding")
+    ly = YY % 8
+    row = YY // 8
+    c.shade = 0.64 + (ly / 8.0) * 0.12 + (fbm(8, 3, 202201, aspect=(4, 0.25)) - 0.5) * 0.06
+    c.shade[ly == 7] = 0.86
+    c.shade[ly == 0] = 0.18
+    c.shade[ly == 1] -= 0.12
+    g = wood_grain(202202, YY, 30, 6.0)
+    under = 0.5 + (g - 0.5) * 0.3 + (white(202203) - 0.5) * 0.1
+    bias = np.where(row % 3 == 1, 0.08, 0.0)
+    p = (fbm(4, 5, 202204, aspect=(2, 0.5)) + (white(202205) - 0.5) * 0.12 + bias) > 0.76
+    p = keep_big(erode(dilate(p)), 1) & (ly > 0) & (ly < 7)
+    c.paint(p, "wood_grey")
+    c.shade[p] = under[p]
+    c.shade += emboss(~p, hi=0.12, lo=0.0, cast=0.18) * dilate(p) * (ly > 0)
+    st = np.zeros((S, S))
+    for y in range(4, S, 8):
+        for x in (int(r.integers(0, 10)), int(r.integers(30, 42))):
+            c.mat[y, x] = mat(c, "rust")
+            c.shade[y, x] = 0.4
+            if r.random() < 0.6:
+                streak(st, r, x, y + 1, r.integers(3, 7), strength=0.8, wander=0.0)
+    c.paint((st > 0.3), "rust_stain")
+    grime(c, 202206, 0.6, 0.3)
+    return c.render(dither=0.45, grain=0.2, seed=202207)
+
+
+@tex("wall_barnwood", "Weathered Boards", "wall", "nature horror hunting", "wood weathered grey barn boards batten old",
+     "structural")
+def wall_barnwood():
+    """Sun-silvered board-and-batten, split along the grain, nails bleeding rust."""
+    r = rng(202300)
+    c = Canvas("barn")
+    bx = (XX + 2) % 16
+    batten = bx < 4
+    board = (XX + 2) // 16
+    tone = r.normal(0, 0.06, 5)
+    g = wood_grain(202301, XX, 20, 10.0)
+    c.shade = 0.58 + tone[board % 5] + (g - 0.5) * 0.18 + (fbm(8, 3, 202302, aspect=(4, 0.25)) - 0.5) * 0.14
+    c.shade[batten] = (0.62 + (wood_grain(202303, XX, 30, 6.0) - 0.5) * 0.14 + (fbm(8, 3, 202304, aspect=(4, 0.25)) - 0.5) * 0.12)[batten]
+    c.shade[bx == 0] += 0.14
+    c.shade[bx == 3] -= 0.2
+    c.shade[bx == 4] -= 0.22
+    c.shade[bx == 5] -= 0.08
+    for _ in range(6):
+        x0 = int(r.integers(0, S))
+        if (x0 + 2) % 16 < 5:
+            continue
+        y0, L = int(r.integers(0, S)), int(r.integers(8, 22))
+        sp = rect(x0, y0, 1, L)
+        c.shade[sp] = 0.12
+        c.shade[shift(sp, 0, 1)] += 0.06
+    st = np.zeros((S, S))
+    for x in range(-2, S, 16):
+        for y in (10, 42):
+            stamp(c.shade, x + 1, y, {(0, 0): 0.3, (1, 0): 0.22}, {(0, 1): -0.1})
+            c.paint(rect(x + 1, y, 2, 1), "rust")
+            streak(st, r, x + 1, y + 1, r.integers(3, 9), width=2, strength=0.8, wander=0.0)
+    c.paint(st > 0.3, "rust_stain")
+    lich = (fbm(8, 3, 202305) + (white(202306) - 0.5) * 0.2 > 0.8)
+    c.paint(lich, "lichen")
+    grime(c, 202307, 0.6, 0.35)
+    return c.render(dither=0.5, grain=0.3, seed=202308)
+
+
+@tex("wall_glass", "Glass Curtain Wall", "wall", "urban scifi", "glass window office reflection blue modern",
+     "structural")
+def wall_glass():
+    """Tinted glass panes in dark mullions, reflecting sky, clouds and the tower opposite."""
+    r = rng(202400)
+    c = Canvas("sky_refl")
+    lx, ly = XX % 32, YY % 32
+    frame = (lx < 3) | (ly < 3)
+    pane = ~frame
+    sky = 0.75 - (YY % 32) / 32 * 0.35 + (fbm(3, 3, 202401, aspect=(2, 0.5)) - 0.5) * 0.25
+    tower = ((XX + 9) % 32 < 13) & ((YY % 32) > 12)
+    sky = np.where(tower, 0.32 + ((XX + 9) % 32 % 3 == 0) * 0.06 + ((YY % 32) % 4 == 0) * 0.05, sky)
+    pid = (YY // 32) * 2 + XX // 32
+    sky += np.array([0.0, -0.06, -0.03, 0.04])[pid]
+    c.shade = sky
+    glint = pane & (((XX - YY * 1.0) % 32 < 2) | ((XX - YY * 1.0) % 32 == 4))
+    c.shade[glint] += 0.14
+    c.paint(frame, "mullion")
+    c.shade[frame] = 0.45
+    c.shade[frame & ((lx == 0) | (ly == 0))] = 0.7
+    c.shade[frame & ((lx == 2) | (ly == 2))] = 0.25
+    c.shade += emboss(frame, hi=0.0, lo=0.0, cast=0.12) * pane
+    dirt = (fbm(6, 3, 202402) > 0.66) & pane & (ly > 20)
+    c.shade[dirt] -= 0.05
+    return c.render(dither=0.45, grain=0.12, seed=202403)
+
+
+@tex("wall_glass_wired", "Wired Glass", "wall", "urban industrial horror", "glass wired reinforced mesh window safety",
+     "structural")
+def wall_glass_wired():
+    """Green-tinted safety glass with a square wire mesh, in a painted steel frame."""
+    r = rng(202500)
+    c = Canvas("wired_glass")
+    lx, ly = XX % 32, YY % 64
+    frame = (lx < 3) | (ly < 3) | (ly >= 61)
+    pane = ~frame
+    c.shade = 0.5 + (fbm(3, 4, 202501) - 0.5) * 0.2 - ly / 64 * 0.12
+    c.shade += np.clip(1 - np.abs(wrapd(XX - YY, 20)) / 5, 0, 1) * 0.16
+    wire = pane & (((XX - 3) % 6 == 0) | ((YY - 3) % 6 == 0))
+    c.paint(wire, "wire")
+    c.shade[wire] = 0.55
+    c.shade[wire & ((XX - 3) % 6 == 0) & ((YY - 3) % 6 == 0)] = 0.75
+    c.paint(frame, "frame_paint")
+    c.shade[frame] = 0.55
+    c.shade[frame & ((lx == 0) | (ly == 0))] = 0.8
+    c.shade[frame & ((lx == 2) | (ly == 2) | (ly == 61))] = 0.25
+    m = crack(r, 44, 20, 22, 2.2, 0.5, 0.2) & pane
+    c.shade[m] += 0.25
+    grime(c, 202502, 0.6, 0.3)
+    return c.render(dither=0.45, grain=0.15, seed=202503)
+
+
+@tex("wall_bullet", "Bullet-Marked Concrete", "wall", "military urban postapoc", "concrete bullet holes damage battle",
+     "structural")
+def wall_bullet():
+    """A concrete wall raked by gunfire: a burst of strikes, chips and soot."""
+    r = rng(202600)
+    c = Canvas("concrete")
+    plain_noise(c, 202601, 0.52, 0.28, 0.09)
+    specks(c, 202602, 0.012, 0.2)
+    st = rain_streaks(r, 6, 202603, lmin=10, lmax=26)
+    c.shade -= st * 0.18
+    pts = [(14, 22), (19, 18), (23, 26), (29, 21), (34, 30), (41, 24), (46, 33), (52, 27), (8, 44), (38, 48),
+           (57, 12), (26, 54)]
+    for x, y in pts:
+        bullet_hole(c, r, x + r.uniform(-1, 1), y + r.uniform(-1, 1), under="conc_patch", size=r.uniform(0.85, 1.2))
+    for _ in range(18):
+        x, y = r.uniform(0, S), r.uniform(0, S)
+        pk = disc(x, y, 0.8)
+        c.shade[pk] -= 0.2
+    grime(c, 202604, 0.55, 0.4)
+    return c.render(dither=0.55, grain=0.4, seed=202605)
+
+
+# ---- structural floors and ceilings
+
+@tex("floor_concrete_cracked", "Cracked Concrete Floor", "floor", "urban industrial postapoc", "concrete crack weeds grey slab",
+     "structural")
+def floor_concrete_cracked():
+    """Saw-cut slabs heaved and cracked, weeds coming up through the joints."""
+    r = rng(202700)
+    c = Canvas("floor_conc")
+    plain_noise(c, 202701, 0.52, 0.26, 0.09)
+    specks(c, 202702, 0.015, 0.2)
+    joint = (XX == 0) | (YY == 0)
+    c.shade[joint] = 0.18
+    c.shade[shift(joint, 1, 1) & ~joint] += 0.06
+    cr = np.zeros((S, S), bool)
+    for x, y, a in ((10, 12, 0.5), (40, 50, 2.6), (50, 8, 1.8)):
+        t, w = long_crack(r, x, y, 40, a, 0.4)
+        cr |= w
+    c.shade[cr] = 0.12
+    c.shade[shift(cr, 1, 0) & ~cr] += 0.08
+    heave = (XX > 32) & (YY > 32)
+    c.shade[heave] += 0.05
+    weed_base = (cr | joint) & (fbm(6, 3, 202703) > 0.62)
+    weeds = dilate(weed_base) & (white(202704) < 0.6)
+    c.paint(weeds, "grass")
+    c.shade[weeds] = (0.45 + white(202705) * 0.4)[weeds]
+    st = blob_mask(202706, 0.12, 3, 4)
+    c.shade[st] -= 0.08
+    c.shade[tide_ring(st)] -= 0.08
+    grime(c, 202707, 0.55, 0.45)
+    return c.render(dither=0.55, grain=0.4, seed=202708)
+
+
+@tex("floor_tile_blood", "Bloodstained Floor Tiles", "floor", "horror", "tile blood white hospital stain gore",
+     "structural")
+def floor_tile_blood():
+    """White floor tiles with a dragged blood trail and bloody footprints."""
+    r = rng(202800)
+    c = Canvas("tile_white")
+    tid, ux, uy = grid_layout(16, 16)
+    face = glaze_tiles(c, tid, ux, uy, 16, 16, 202801, base=0.62, sheen=0.04)
+    c.paint(~face, "grout_dirty")
+    pool = blood_splat(c, r, 22, 20, 7, 202802, drips=0, droplets=10)
+    drag = np.zeros((S, S))
+    for k in range(3):
+        ys, xs = line_pts(22 + k * 2 - 2, 24, 50 + k * 2, 62)
+        drag[ys, xs] = 1
+    drag = (dilate(drag > 0) & (fbm(8, 2, 202803) + (white(202804) - 0.5) * 0.4 > 0.4))
+    c.paint(drag, "blood_dry")
+    c.shade[drag] = (0.5 + (fbm(8, 2, 202805) - 0.5) * 0.3)[drag]
+    for fx, fy in ((44, 6), (52, 14), (44, 22)):
+        fp = Pen().ellipse(fx - 2, fy - 3.5, fx + 2, fy + 1.5).ellipse(fx - 1.6, fy + 2.4, fx + 1.6, fy + 4.6).mask()
+        fp &= white(202806 + fx) < 0.8
+        c.paint(fp, "blood_dry")
+        c.shade[fp] = 0.45
+    c.shade[pool & ~face] -= 0.08
+    grime(c, 202809, 0.58, 0.3)
+    return c.render(dither=0.4, grain=0.2, seed=202810)
+
+
+@tex("floor_hex_tile", "Hexagon Tiles", "floor", "urban horror", "tile hexagon white bathroom small",
+     "structural")
+def floor_hex_tile():
+    """Small white hexagon tiles with dark grout, the odd black one, grime in the joints."""
+    r = rng(202900)
+    c = Canvas("tile_white")
+    cid, dd = hex_cells(8)
+    face = dd > 0.7
+    t = r.normal(0, 0.04, int(cid.max()) + 1)
+    c.shade = np.where(face, 0.66 + t[cid], 0.4) + (fbm(8, 2, 202901) - 0.5) * 0.06
+    c.shade += emboss(face, hi=0.1, lo=0.12) * face
+    black = np.isin(cid, r.choice(int(cid.max()) + 1, 7, replace=False))
+    c.paint(black & face, "tile_black")
+    c.paint(~face, "grout_dirty")
+    stain = blob_mask(202902, 0.25, 3, 4)
+    c.shade[stain] -= 0.06
+    grime(c, 202903, 0.55, 0.35)
+    return c.render(dither=0.4, grain=0.2, seed=202904)
+
+
+@tex("floor_slate", "Slate Flagstones", "floor", "medieval fantasy urban nature", "slate stone flagstone dark floor",
+     "structural")
+def floor_slate():
+    """Rectangular riven slate flags in green, grey and rust, set in dark grout."""
+    r = rng(203000)
+    c = Canvas("slate")
+    bid, ux, uy, bw, bh, n = course_layout(r, [16, 21, 11, 16], [14, 18, 22, 26, 30])
+    face, ed = block_faces(ux, uy, bw, bh, 1)
+    kind = r.random(n)
+    c.paint(face & (kind < 0.25)[bid], "slate_rust")
+    c.paint(face & (kind > 0.75)[bid], "slate_green")
+    t = r.normal(0, 0.06, n)
+    riven = fbm(6, 4, 203001, aspect=(1, 0.4))
+    h = np.where(face, riven * 0.8 + np.sqrt(np.clip(ed / 1.5, 0, 1)) * 0.4, -0.3)
+    c.shade = np.where(face, 0.5 + t[bid], 0.3) + relief(h, 1.4) + (riven - 0.5) * 0.12
+    c.paint(~face, "mortar_dark")
+    grime(c, 203002, 0.58, 0.3)
+    return c.render(dither=0.5, grain=0.3, seed=203003)
+
+
+@tex("floor_sandstone", "Sandstone Paving", "floor", "ancient fantasy", "sandstone paving stone floor warm worn",
+     "structural")
+def floor_sandstone():
+    """Worn sandstone pavers in running bond with sand-filled joints, hollowed by feet."""
+    r = rng(203100)
+    c = Canvas("sandstone")
+    bid, ux, uy, bw, bh, n = course_layout(r, [16, 16, 16, 16], [32], offsets=[0, 16, 0, 16])
+    face, ed = block_faces(ux, uy, bw, bh, 2)
+    fc = dress_stone(c, r, 203101, bid, n, face, ed, base=0.56, bevel=4.0, tone=0.06, rough=0.2, chip=0.5, k=0.8)
+    hollow = np.exp(-(((ux - bw / 2) / (bw * 0.4)) ** 2 + ((uy - bh / 2) / (bh * 0.4)) ** 2))
+    c.shade += np.where(fc, relief(-hollow, 1.0) + hollow * 0.05, 0)
+    c.paint(~face, "sand")
+    c.shade[~face] = (0.45 + (white(203102) - 0.5) * 0.3)[~face]
+    grime(c, 203103, 0.6, 0.3)
+    return c.render(dither=0.5, grain=0.3, seed=203104)
+
+
+@tex("ceil_concrete_cracked", "Cracked Concrete Ceiling", "ceiling", "urban industrial horror postapoc",
+     "concrete crack ceiling rebar leak", "structural")
+def ceil_concrete_cracked():
+    """A dark slab soffit: cracks, a strip of exposed rebar, lime drips at the leaks."""
+    r = rng(203200)
+    c = Canvas("conc_dark")
+    plain_noise(c, 203201, 0.5, 0.26, 0.08)
+    specks(c, 203202, 0.015, 0.2)
+    spall = ragged(r, 34, 40, 9, 2.8, 16, 0.35)
+    c.shade[spall] = (0.32 + (white(203203) - 0.5) * 0.25)[spall]
+    c.shade += emboss(~spall, hi=0.0, lo=0.0, cast=0.28, cast_len=2) * spall
+    bar = spall & ((YY == 40) | (YY == 41)) & erode(spall)
+    c.paint(bar, "rebar")
+    c.shade[bar] = np.where(YY == 40, 0.62, 0.35)[bar]
+    t, w = long_crack(r, 4, 10, 70, 0.15, 0.3)
+    c.shade[w] = 0.08
+    lime = (dilate(w) | tide_ring(spall)) & (fbm(6, 3, 203204) > 0.55)
+    c.paint(lime, "efflor")
+    c.shade[lime] = 0.6
+    for x, y in ((20, 11), (44, 13), (36, 44)):
+        c.mat[y, x] = mat(c, "efflor")
+        c.shade[y, x] = 0.9
+    wet = blob_mask(203205, 0.2, 3, 4)
+    c.shade[wet] -= 0.06
+    c.shade[tide_ring(wet)] -= 0.1
+    grime(c, 203206, 0.55, 0.35)
+    return c.render(dither=0.55, grain=0.4, seed=203207)
+
+
+@tex("ceil_popcorn", "Popcorn Ceiling", "ceiling", "urban horror", "ceiling plaster stipple textured stain apartment",
+     "structural")
+def ceil_popcorn():
+    """Stippled 'popcorn' plaster gone yellow, with a brown water ring."""
+    r = rng(203300)
+    c = Canvas("popcorn")
+    bumps = fbm(16, 2, 203301) + (white(203302) - 0.5) * 0.6
+    c.shade = 0.62 + (fbm(4, 4, 203303) - 0.5) * 0.1 + relief(bumps, 0.9) + (bumps - 0.5) * 0.08
+    ring = disc(40, 26, 13) & blob_mask(203304, 0.6, 3, 3)
+    c.paint(ring, "ceil_stain")
+    c.shade[ring] -= 0.04
+    c.shade[tide_ring(ring)] -= 0.16
+    c.shade[dilate(tide_ring(ring)) & ~ring] -= 0.05
+    grime(c, 203305, 0.6, 0.25)
+    return c.render(dither=0.4, grain=0.3, seed=203306)
+
+
+@tex("ceil_plaster_damaged", "Fallen Plaster Ceiling", "ceiling", "horror urban postapoc", "ceiling plaster lath damage hole old",
+     "structural")
+def ceil_plaster_damaged():
+    """Old plaster ceiling fallen in a patch, showing the wooden lath and a joist above."""
+    r = rng(203400)
+    c = Canvas("plaster")
+    c.shade = 0.62 + (fbm(4, 4, 203401) - 0.5) * 0.14 + relief(fbm(8, 3, 203402), 0.6)
+    hole = ragged(r, 30, 30, 20, 14, 20, 0.35)
+    inner = hole
+    ly = YY % 5
+    lath = inner & (ly < 3)
+    gap = inner & ~lath
+    c.paint(gap, "void")
+    c.shade[gap] = (0.25 + (np.abs(wrapd(XX, 34)) < 4) * 0.15)[gap]
+    joist = gap & (np.abs(wrapd(XX + 0.5, 34)) < 4)
+    c.paint(joist, "beam")
+    c.shade[joist] = (0.5 + (wood_grain(203403, YY, 20, 6.0) - 0.5) * 0.2)[joist]
+    c.paint(lath, "lath")
+    c.shade[lath] = (np.array([0.7, 0.55, 0.35])[np.clip(ly, 0, 2)] + (fbm(8, 2, 203404, aspect=(4, 0.25)) - 0.5) * 0.2)[lath]
+    broken = ~hole & dilate(dilate(hole)) & (white(203405) < 0.6)
+    c.paint(broken, "plaster_core")
+    c.shade[broken] = 0.5
+    c.shade += emboss(~hole, hi=0.18, lo=0.0, cast=0.3, cast_len=2) * hole
+    stain = dilate(dilate(dilate(hole))) & ~hole & (fbm(6, 3, 203406) > 0.4)
+    c.paint(stain & ~broken, "ceil_stain")
+    for x, y in ((12, 50), (52, 8)):
+        cr = crack(r, x, y, 16, r.uniform(0, 6.28), 0.4, 0.15) & ~hole
+        draw_crack(c, cr, 0.25, 0.05)
+    grime(c, 203407, 0.6, 0.3)
+    return c.render(dither=0.5, grain=0.3, seed=203408)
+
+
+@tex("ceil_rust", "Rusted Metal Ceiling", "ceiling", "industrial horror postapoc", "rust metal ceiling deck corroded holes",
+     "structural")
+def ceil_rust():
+    """Corroded trapezoidal steel decking, rusted through in places to the dark above."""
+    r = rng(203500)
+    c = Canvas("deck_rust")
+    lx = XX % 16
+    prof = np.array([0.3, 0.3, 0.3, 0.35, 0.7, 0.62, 0.58, 0.56, 0.54, 0.52, 0.5, 0.2, 0.25, 0.3, 0.3, 0.3])
+    c.shade = prof[lx] + (fbm(4, 4, 203501) - 0.5) * 0.2 + (fbm(12, 2, 203502) - 0.5) * 0.12
+    flaky = fbm(8, 3, 203503) + (white(203504) - 0.5) * 0.3
+    c.paint(flaky > 0.6, "rust_orange")
+    c.shade += relief(flaky, 1.2)
+    holes = (fbm(5, 4, 203505) + (white(203506) - 0.5) * 0.1 > 0.8)
+    holes = keep_big(erode(dilate(holes)), 1)
+    c.paint(holes, "void")
+    c.shade[holes] = 0.1
+    c.shade += emboss(~holes, hi=0.0, lo=0.0, cast=0.0) + (dilate(holes) & ~holes) * -0.15
+    for y in (8, 40):
+        for x in range(4, S, 16):
+            stamp(c.shade, x, y, RIVET_HEAD, RIVET_SHADOW)
+    grime(c, 203507, 0.55, 0.4)
+    return c.render(dither=0.55, grain=0.35, seed=203508)
+
+
+# ---------------------------------------------------------------------------
+# Doors for every style (category door: the Door tool's leaf, frame included)
+# ---------------------------------------------------------------------------
+
+PAL.update({
+    "door_red":     ramp("2a0e0c 461612 621e18 7c2a20 923628 a2442f", 7),
+    "veneer":       ramp("4a3018 6a4624 8a5e32 a47642 b88c54 c69e66", 8),
+    "walnut":       ramp("1a0e08 2a170c 3c2214 4e2e1c 603a24 70462c", 7),
+    "door_blue":    ramp("2a3440 3e4a58 546272 6c7a8a 8492a0 98a6b2", 8),
+    "garage_white": ramp("5a5850 7a776e 989589 b0ad9f c2bfb0 cecbbc", 8),
+    "iron_black":   ramp("0e0e0f 18181a 232326 2e2e32 3a3a3f 48484e 58585e", 8),
+    "oak_dark":     ramp("1e130a 2e1d10 402916 523520 64422a 745033 845e3c", 9),
+    "navy_grey":    ramp("1e2428 2e363c 404a52 546068 68767e 7c8a92", 8),
+    "safety_orange": ramp("3e1606 662408 8e360c b04a14 c8622a d47c44", 7),
+    "exit_green":   ramp("0a2a14 104420 186630 228a42 40b060 7cd896", 7),
+    "portal":       ramp("1a0a2e 2e1250 4a1e7a 6a2ea6 8e4ccc b47ce6 dcb4f6", 9),
+    "barn_red":     ramp("2a0c08 46140e 641c14 80281c 963426 a44430", 7),
+    "trim_white":   ramp("5c5a54 7c7a72 9c9990 b6b3a8 c6c3b8", 6),
+    "rubber_seal":       ramp("0c0c0c 161616 202020 2a2a2a 363636", 5),
+    "rune_red":     ramp("3a0806 6a100a 9e1c10 d43a1c f6784a ffb88a", 7),
+    "lobby":        ramp("10161a 1a2228 26323a 34444e 465a66", 6),
+    "door_yellow":  ramp("4a3a0e 6e5814 927620 ae902c c2a440 ceb458", 7),
+})
+
+
+def door_jamb(c, name, w=3, top=True, seed=1):
+    """Door frame on the left, right and (optionally) top edge, casting a shadow onto the leaf."""
+    m = (XX < w) | (XX >= S - w)
+    if top:
+        m |= YY < w
+    c.paint(m, name)
+    c.shade[m] = (0.52 + (fbm(8, 2, seed) - 0.5) * 0.1)[m]
+    c.shade[m & ((XX == 0) | (XX == S - w))] += 0.22
+    if top:
+        c.shade[m & (YY == 0)] += 0.22
+        c.shade[m & (YY == w - 1) & (XX >= w) & (XX < S - w)] -= 0.2
+    c.shade[m & ((XX == w - 1) | (XX == S - 1))] -= 0.2
+    c.shade += emboss(m, 0, 0, cast=0.25, cast_len=2) * ~m
+    return m
+
+
+def fielded(c, x0, y0, x1, y1, bev=3, depth=1.0):
+    """Raised-and-fielded panel between (x0, y0) and (x1, y1), lit from the top-left."""
+    pan = rect(x0, y0, x1 - x0, y1 - y0)
+    field = rect(x0 + bev, y0 + bev, x1 - x0 - 2 * bev, y1 - y0 - 2 * bev)
+    b = pan & ~field
+    lx, ly = XX - x0, YY - y0
+    w, h = x1 - x0 - 1, y1 - y0 - 1
+    tl = np.minimum(lx, ly) < np.minimum(w - lx, h - ly)
+    c.shade[b & tl] += 0.12 * depth
+    c.shade[b & ~tl] -= 0.14 * depth
+    c.shade += emboss(field, hi=0.16 * depth, lo=0.18 * depth) * field
+    c.shade[pan & ((lx == 0) | (ly == 0))] -= 0.12 * depth
+    return pan
+
+
+def strap(c, x0, y0, w, h, name="iron_black", rivet_step=8, seed=7):
+    """A flat iron strap with dome rivets along it."""
+    m = rect(x0, y0, w, h)
+    c.paint(m, name)
+    c.shade[m] = (0.5 + (fbm(8, 2, seed) - 0.5) * 0.2 + (white(seed + 1) - 0.5) * 0.08)[m]
+    c.shade += emboss(m, hi=0.2, lo=0.2, cast=0.3, cast_len=2)
+    if rivet_step:
+        for x in range(x0 + 2, x0 + w - 2, rivet_step):
+            stamp(c.shade, x, y0 + h // 2 - 1, DOME_HEAD, DOME_SHADOW)
+    return m
+
+
+def glass(c, m, seed, name="glass", base=0.3, period=24):
+    """A dark glass pane with soft diagonal reflections, set back in its frame."""
+    c.paint(m, name)
+    c.shade[m] = (base + (fbm(3, 3, seed) - 0.5) * 0.12)[m]
+    gl = m & (((XX - YY) % period < 2) | ((XX - YY) % period == 4))
+    c.shade[gl] += 0.25
+    inset(c, m, 0.22, 0.0)
+    return m
+
+
+def lever(c, x, y, name="chrome", length=6, left=True):
+    """A lever handle on a round rose, pointing left (or right)."""
+    rose = disc(x + 0.5, y + 1, 2.2)
+    bar = rect(x - length + 1 if left else x, y, length, 2)
+    m = rose | bar
+    c.paint(m, name)
+    c.shade[m] = 0.55
+    c.shade[bar & (YY == y)] = 0.85
+    c.shade[rose & ~bar] = (0.6 - (wrapd(XX, x) + wrapd(YY, y)) * 0.08)[rose & ~bar]
+    c.shade[shift(m, 1, 1) & ~m] -= 0.22
+    return m
+
+
+def plank_leaf(c, r, seed, region, n, x0=0, x1=S, name="oak_dark", tone=0.06, vertical=True):
+    """Vertical (or horizontal) planks across `region`, grain and dark joints."""
+    coord = XX if vertical else YY
+    w = (x1 - x0) / n
+    pid = np.clip(((coord - x0) // w).astype(int), 0, n - 1)
+    lx = (coord - x0) - pid * w
+    t = r.normal(0, tone, n)
+    ph = r.uniform(0, 6.28, n)
+    g = wood_grain(seed, coord, 22, 9.0, ph[pid])
+    asp = (4, 0.25) if vertical else (0.25, 4)
+    sh = 0.52 + t[pid] + (g - 0.5) * 0.16 + (fbm(8, 3, seed + 1, aspect=asp) - 0.5) * 0.14
+    c.paint(region, name)
+    c.shade[region] = sh[region]
+    gap = region & (lx < 1)
+    c.shade[gap] = 0.12
+    c.shade[region & (lx >= 1) & (lx < 2)] += 0.08
+    c.shade[region & (lx >= w - 1)] -= 0.08
+    return pid, gap
+
+
+def sign_plate(c, x, y, w, h, name, shade=0.7):
+    m = rect(x, y, w, h)
+    c.paint(m, name)
+    c.shade[m] = shade
+    c.shade += emboss(m, hi=0.15, lo=0.2, cast=0.2)
+    return m
+
+
+@tex("door_wood_double", "Double Wood Door", "door", "classic urban medieval", "wood door double brown brass panel",
+     "doors")
+def door_wood_double():
+    """Two oak leaves meeting in the middle, two fielded panels each, brass pull bars."""
+    r = rng(210100)
+    c = Canvas("wood_door")
+    gv = wood_grain(210101, XX, 22, 8.0)
+    gh = wood_grain(210102, YY, 22, 8.0)
+    c.shade = 0.5 + (fbm(8, 3, 210103, aspect=(4, 0.25)) - 0.5) * 0.12 + (gv - 0.5) * 0.14
+    rail = (YY < 6) | ((YY >= 30) & (YY < 35)) | (YY >= 57)
+    c.shade[rail] = (0.5 + (fbm(8, 3, 210104, aspect=(0.25, 4)) - 0.5) * 0.12 + (gh - 0.5) * 0.14)[rail]
+    for x0, x1 in ((5, 26), (37, 58)):
+        for y0, y1 in ((6, 30), (35, 57)):
+            fielded(c, x0, y0, x1, y1, 3)
+    gap = (XX == 31) | (XX == 32) | (XX == 63)
+    c.paint(gap, "wood_gap")
+    c.shade[gap] = 0.2
+    for x in (28, 34):
+        bar = rect(x, 24, 2, 18)
+        c.paint(bar, "brass")
+        c.shade[bar] = np.where(XX == x, 0.85, 0.55)[bar]
+        c.shade[shift(bar, 1, 1) & ~bar] -= 0.2
+    scuffs(c, r, 10, 57, 63, 0.16)
+    grime(c, 210105, 0.6, 0.3)
+    return c.render(dither=0.5, grain=0.25, seed=210106)
+
+
+@tex("door_apartment", "Apartment Door", "door", "urban horror", "door apartment red paint number peephole",
+     "doors")
+def door_apartment():
+    """Maroon painted flush door: number plate, spy hole, deadbolt and lever, a brass kick plate."""
+    r = rng(210200)
+    c = Canvas("door_red")
+    c.shade = 0.56 + (fbm(4, 4, 210201) - 0.5) * 0.1 + (fbm(16, 2, 210202, aspect=(0.5, 2)) - 0.5) * 0.04
+    for y0, y1 in ((8, 28), (34, 52)):
+        mo = rect(10, y0, 44, y1 - y0) & ~rect(12, y0 + 2, 40, y1 - y0 - 4)
+        c.shade[mo & ((XX < 12) | (YY < y0 + 2))] += 0.1
+        c.shade[mo & ~((XX < 12) | (YY < y0 + 2))] -= 0.1
+    door_jamb(c, "trim_white", 3, True, 210203)
+    plate = sign_plate(c, 26, 4, 12, 5, "brass", 0.6)
+    digits = (rect(28, 5, 2, 3) | rect(31, 5, 1, 3) | rect(34, 5, 2, 3)) & plate
+    c.shade[digits] = 0.2
+    eye = disc(32, 13, 1.4)
+    c.paint(eye, "brass")
+    c.shade[eye] = 0.75
+    c.shade[13, 32] = 0.1
+    bolt = disc(53.5, 28, 2.2)
+    c.paint(bolt, "brass")
+    c.shade[bolt] = 0.6
+    c.shade[28, 52:56] = 0.25
+    lever(c, 53, 34, "brass")
+    kick = rect(3, 54, 58, 7)
+    c.paint(kick, "brass")
+    c.shade[kick] = (0.55 + (fbm(2, 6, 210204, aspect=(0.25, 8)) - 0.5) * 0.2)[kick]
+    c.shade += emboss(kick, 0.18, 0.2, 0.2)
+    scratches(c, r, 8, 0.12, 3, 8, mask=kick)
+    scuffs(c, r, 8, 48, 54, 0.14)
+    grime(c, 210205, 0.6, 0.3)
+    return c.render(dither=0.45, grain=0.2, seed=210206)
+
+
+@tex("door_office", "Office Door", "door", "urban", "door office wood veneer glass strip lever",
+     "doors")
+def door_office():
+    """Light oak veneer flush door with a tall glass strip, in a grey steel frame."""
+    r = rng(210300)
+    c = Canvas("veneer")
+    g = wood_grain(210301, XX, 14, 12.0)
+    c.shade = 0.6 + (g - 0.5) * 0.1 + (fbm(8, 3, 210302, aspect=(4, 0.25)) - 0.5) * 0.1
+    door_jamb(c, "mullion", 3, True, 210303)
+    win = rect(40, 9, 7, 30)
+    trim = dilate(win) & ~win
+    c.paint(trim, "mullion")
+    c.shade[trim] = 0.5
+    c.shade += emboss(trim, 0.15, 0.15) * trim
+    glass(c, win, 210304, "glass", 0.35, 18)
+    lever(c, 54, 33, "chrome")
+    c.shade[33, 54] += 0.1
+    scuffs(c, r, 8, 54, 63, 0.12)
+    grime(c, 210305, 0.65, 0.25)
+    return c.render(dither=0.4, grain=0.18, seed=210306)
+
+
+@tex("door_hotel", "Hotel Door", "door", "urban horror", "door hotel walnut keycard number brass",
+     "doors")
+def door_hotel():
+    """Dark walnut with grooved bands, a brass room plaque, a card lock and a hanging sign."""
+    r = rng(210400)
+    c = Canvas("walnut")
+    g = wood_grain(210401, XX, 18, 10.0)
+    c.shade = 0.56 + (g - 0.5) * 0.16 + (fbm(8, 3, 210402, aspect=(4, 0.25)) - 0.5) * 0.12
+    for y in (20, 44):
+        c.shade[y, :] = 0.15
+        c.shade[y + 1, :] += 0.12
+    door_jamb(c, "oak_dark", 3, True, 210403)
+    plate = sign_plate(c, 25, 7, 14, 7, "brass", 0.62)
+    c.shade[plate & (YY == 10) & ((XX % 3) != 0) & (XX > 27) & (XX < 37)] = 0.25
+    reader = rect(51, 24, 5, 8)
+    c.paint(reader, "console")
+    c.shade[reader] = 0.35
+    c.shade += emboss(reader, 0.15, 0.2, 0.2)
+    c.mat[25, 52] = mat(c, "btn_green")
+    c.shade[25, 52] = 0.9
+    c.shade[29, 52:55] = 0.1
+    lever(c, 53, 35, "brass")
+    tag = rect(44, 37, 6, 11)
+    c.paint(tag, "btn_red")
+    c.shade[tag] = 0.45
+    c.shade += emboss(tag, 0.15, 0.15, 0.25)
+    c.shade[tag & (YY == 40) & (XX > 44) & (XX < 49)] = 0.75
+    c.shade[tag & (YY == 42) & (XX > 44) & (XX < 48)] = 0.7
+    scuffs(c, r, 6, 54, 63, 0.12)
+    grime(c, 210404, 0.6, 0.25)
+    return c.render(dither=0.45, grain=0.2, seed=210405)
+
+
+@tex("door_classroom", "Classroom Door", "door", "urban horror", "door school classroom wood wired glass window",
+     "doors")
+def door_classroom():
+    """School door: oak with a wired-glass window, a push plate and a taped-up notice."""
+    r = rng(210500)
+    c = Canvas("veneer")
+    g = wood_grain(210501, XX, 20, 9.0)
+    c.shade = 0.52 + (g - 0.5) * 0.14 + (fbm(8, 3, 210502, aspect=(4, 0.25)) - 0.5) * 0.12
+    door_jamb(c, "frame_paint", 3, True, 210503)
+    win = rect(16, 8, 26, 22)
+    trim = dilate(dilate(win)) & ~win
+    c.paint(trim, "frame_paint")
+    c.shade[trim] = 0.55
+    c.shade += emboss(trim, 0.15, 0.2) * trim
+    c.paint(win, "wired_glass")
+    c.shade[win] = (0.45 + (fbm(3, 3, 210504) - 0.5) * 0.15 - (YY - 8) / 22 * 0.1)[win]
+    wire = win & (((XX - 16) % 5 == 2) | ((YY - 8) % 5 == 2))
+    c.paint(wire, "wire")
+    c.shade[wire] = 0.6
+    inset(c, win, 0.25, 0.0)
+    note = rect(22, 36, 12, 9)
+    c.paint(note, "paper")
+    c.shade[note] = 0.7
+    c.shade[note & (YY % 2 == 1) & (XX > 23) & (XX < 32) & (YY > 37)] = 0.4
+    tape = rect(25, 35, 6, 1)
+    c.paint(tape, "paint_cream")
+    c.shade[tape] = 0.85
+    c.shade[shift(note, 1, 1) & ~note] -= 0.15
+    push = rect(51, 26, 6, 12)
+    c.paint(push, "chrome")
+    c.shade[push] = 0.6
+    c.shade += emboss(push, 0.2, 0.2, 0.2)
+    scuffs(c, r, 12, 52, 63, 0.18)
+    grime(c, 210505, 0.55, 0.35)
+    return c.render(dither=0.45, grain=0.2, seed=210506)
+
+
+@tex("door_bathroom", "Restroom Door", "door", "urban horror", "door bathroom restroom toilet sign blue vent",
+     "doors")
+def door_bathroom():
+    """Pale blue painted door with a restroom sign, a louvred vent and a push plate."""
+    r = rng(210600)
+    c = Canvas("door_blue")
+    c.shade = 0.6 + (fbm(4, 4, 210601) - 0.5) * 0.12
+    door_jamb(c, "frame_paint", 3, True, 210602)
+    sign = rect(24, 8, 16, 16)
+    c.paint(sign, "enamel")
+    c.shade[sign] = 0.75
+    c.shade += emboss(sign, 0.15, 0.2, 0.2)
+    head = disc(32, 12, 1.8)
+    body = Pen().poly([(29.5, 15), (34.5, 15), (35.5, 21.5), (28.5, 21.5)]).mask()
+    fig = (head | body) & sign
+    c.paint(fig, "ink_dark")
+    c.shade[fig] = 0.3
+    lv = (YY >= 42) & (YY < 56) & (XX >= 14) & (XX < 50)
+    c.paint(lv, "frame_paint")
+    c.shade[lv] = np.where((YY - 42) % 3 == 0, 0.75, np.where((YY - 42) % 3 == 1, 0.45, 0.15))[lv]
+    c.shade += emboss(lv, 0.1, 0.2, 0.15) * ~lv
+    push = rect(50, 26, 6, 12)
+    c.paint(push, "chrome")
+    c.shade[push] = 0.6
+    c.shade += emboss(push, 0.2, 0.2, 0.2)
+    p = peel(c, 210603, 0.87, "primer", 0.5)
+    scuffs(c, r, 8, 56, 63, 0.14)
+    grime(c, 210604, 0.55, 0.35)
+    return c.render(dither=0.45, grain=0.2, seed=210605)
+
+
+@tex("door_reinforced", "Reinforced Door", "door", "military industrial postapoc", "door reinforced steel heavy brace bolts",
+     "doors")
+def door_reinforced():
+    """Heavy steel leaf braced with a bolted X of flat bar inside a riveted border."""
+    r = rng(210700)
+    c = Canvas("door_steel")
+    c.shade = 0.5 + (fbm(4, 4, 210701) - 0.5) * 0.16 + (fbm(16, 2, 210702) - 0.5) * 0.06
+    border = ((XX < 6) | (XX >= 58) | (YY < 6) | (YY >= 58))
+    c.shade[border] += 0.06
+    c.shade += emboss(border, 0.18, 0.2, 0.2)
+    x1 = Pen().line([(6, 6), (57, 57)], width=6).mask()
+    x2 = Pen().line([(57, 6), (6, 57)], width=6).mask()
+    brace = (x1 | x2) & ~border
+    c.paint(brace, "door_dark")
+    c.shade[brace] = (0.6 + (fbm(8, 2, 210703) - 0.5) * 0.1)[brace]
+    c.shade += emboss(brace, 0.2, 0.22, 0.3, 2) * ~border
+    for x, y in ((14, 14), (48, 14), (14, 48), (48, 48), (30, 30)):
+        stamp(c.shade, x, y, BOLT_HEAD, BOLT_SHADOW)
+    for k in range(4, 60, 7):
+        for x, y in ((2, k), (60, k), (k, 2), (k, 60)):
+            stamp(c.shade, x, y, RIVET_HEAD, RIVET_SHADOW)
+    st = rain_streaks(r, 6, 210704, lmin=6, lmax=20, wmax=2)
+    c.paint((st + (BAYER - 0.5) * 0.3 > 0.6), "rust_stain")
+    c.shade -= st * 0.12
+    scratches(c, r, 12, 0.12)
+    grime(c, 210705, 0.55, 0.35)
+    return c.render(dither=0.5, grain=0.25, seed=210706)
+
+
+@tex("door_vault", "Vault Door", "door", "urban military industrial", "door vault round steel bank safe wheel bolts",
+     "doors")
+def door_vault():
+    """A round vault door: polished steel, a ring of locking bolts and a three-spoke wheel."""
+    r = rng(210800)
+    c = Canvas("sec_steel")
+    c.shade = 0.42 + (fbm(4, 4, 210801) - 0.5) * 0.12
+    d = np.hypot(XX + 0.5 - 32, YY + 0.5 - 32)
+    a = np.arctan2(YY + 0.5 - 32, XX + 0.5 - 32)
+    door = d < 29
+    c.paint(door, "brushed")
+    rings = np.sin(d * 1.6) * 0.03
+    c.shade[door] = (0.55 + rings + (fbm(2, 5, 210802, aspect=(0.3, 4)) - 0.5) * 0.08 - (XX + YY - 64) / 160)[door]
+    c.shade[(d >= 29) & (d < 31)] = 0.18
+    c.shade[(d >= 27) & (d < 29)] += 0.12
+    c.shade[(d >= 21) & (d < 22)] -= 0.18
+    c.shade[(d >= 22) & (d < 23)] += 0.1
+    for k in range(12):
+        t = k * math.pi / 6
+        bx, by = 32 + math.cos(t) * 25, 32 + math.sin(t) * 25
+        b = disc(bx, by, 1.8)
+        c.shade[b] = (0.7 - (wrapd(XX, bx) + wrapd(YY, by)) * 0.1)[b]
+    hub = d < 4.5
+    for k in range(3):
+        t = k * 2 * math.pi / 3 - math.pi / 2
+        sp = Pen().line([(32, 32), (32 + math.cos(t) * 15, 32 + math.sin(t) * 15)], width=3).mask()
+        c.paint(sp, "chrome")
+        c.shade[sp] = 0.6
+        c.shade += emboss(sp, 0.2, 0.2, 0.25) * (door & ~sp)
+        knob = disc(32 + math.cos(t) * 15, 32 + math.sin(t) * 15, 2.4)
+        c.paint(knob, "chrome")
+        c.shade[knob] = 0.75
+    c.paint(hub, "chrome")
+    c.shade[hub] = (0.65 - (XX + YY - 64) / 20)[hub]
+    hinge = rect(0, 18, 4, 28)
+    c.paint(hinge, "door_dark")
+    c.shade[hinge] = 0.45
+    c.shade += emboss(hinge, 0.2, 0.2, 0.2)
+    scratches(c, r, 8, 0.08, mask=door)
+    return c.render(dither=0.45, grain=0.2, seed=210803)
+
+
+@tex("door_bars", "Barred Cell Gate", "door", "horror military medieval", "door bars cell prison gate iron jail",
+     "doors")
+def door_bars():
+    """A gate of round iron bars and flat rails, the dark cell showing through."""
+    r = rng(210900)
+    c = Canvas("void")
+    c.shade = 0.35 + (fbm(3, 4, 210901) - 0.5) * 0.2 - np.abs(YY - 32) / 64 * 0.2
+    back = (YY % 16 == 15) | (((XX + (YY // 16) * 8) % 16) == 15)
+    c.shade[back] -= 0.1
+    lx = XX % 8
+    bar = (lx >= 3) & (lx < 6)
+    c.paint(bar, "iron")
+    c.shade[bar] = cyl((lx - 4.5) / 1.6)[bar] * 0.9
+    c.shade[(lx == 6) & ~bar] -= 0.12
+    for y in (4, 34, 58):
+        rail = rect(0, y, S, 3)
+        c.paint(rail, "iron")
+        c.shade[rail] = np.array([0.75, 0.55, 0.3])[np.clip(YY - y, 0, 2)][rail]
+        c.shade[(YY == y + 3) & ~rail] -= 0.15
+    lock = rect(48, 28, 10, 14)
+    c.paint(lock, "iron")
+    c.shade[lock] = 0.45
+    c.shade += emboss(lock, 0.2, 0.22, 0.25)
+    c.shade[34:37, 52] = 0.05
+    rust = (fbm(8, 3, 210902) + (white(210903) - 0.5) * 0.3 > 0.62) & (c.mat == mat(c, "iron"))
+    c.paint(rust, "rust")
+    return c.render(dither=0.5, grain=0.25, seed=210904)
+
+
+@tex("door_glass", "Glass Sliding Door", "door", "urban scifi", "door glass automatic sliding shop lobby aluminium",
+     "doors")
+def door_glass():
+    """Automatic sliding doors: aluminium frames, safety dots, a dim lobby behind the glass."""
+    r = rng(211000)
+    c = Canvas("alu")
+    c.shade = np.full((S, S), 0.6)
+    head = YY < 6
+    c.shade[head] = (0.55 + (YY == 0) * 0.2 - (YY == 5) * 0.2)[head]
+    sensor = rect(28, 1, 8, 3)
+    c.paint(sensor, "console")
+    c.shade[sensor] = 0.4
+    c.mat[2, 33] = mat(c, "led_red")
+    c.shade[2, 33] = 0.9
+    panes = rect(4, 9, 23, 50) | rect(37, 9, 23, 50)
+    view = 0.4 + (fbm(3, 3, 211001) - 0.5) * 0.12 - (YY - 9) / 50 * 0.15
+    lit = ((XX % 16 > 3) & (XX % 16 < 9) & (YY > 12) & (YY < 16))
+    view = np.where(lit, 0.85, view)
+    c.paint(panes, "lobby")
+    c.shade[panes] = view[panes]
+    gl = panes & (((XX - YY) % 30 < 2) | ((XX - YY) % 30 == 5))
+    c.shade[gl] += 0.22
+    dots = panes & (YY == 34) & (XX % 4 == 1)
+    c.paint(dots, "spray_white")
+    c.shade[dots] = 0.6
+    c.shade[(XX == 31) | (XX == 32)] = np.where(XX == 31, 0.3, 0.15)[(XX == 31) | (XX == 32)]
+    inset(c, panes, 0.25, 0.0)
+    c.shade[YY >= 59] = 0.5
+    c.shade[YY == 59] = 0.75
+    scratches(c, r, 4, 0.06, mask=panes)
+    return c.render(dither=0.4, grain=0.15, seed=211002)
+
+
+@tex("door_garage", "Garage Door", "door", "urban", "door garage sectional white paint panel",
+     "doors")
+def door_garage():
+    """Sectional up-and-over garage door: four panels with raised fields, dented and grimy."""
+    r = rng(211100)
+    c = Canvas("garage_white")
+    c.shade = 0.62 + (fbm(4, 4, 211101) - 0.5) * 0.1 + (fbm(8, 2, 211102, aspect=(4, 0.25)) - 0.5) * 0.05
+    sec = YY % 16
+    c.shade[sec == 15] = 0.2
+    c.shade[sec == 0] += 0.12
+    for y0 in range(0, S, 16):
+        for x0 in (3, 33):
+            fielded(c, x0, y0 + 3, x0 + 28, y0 + 13, 2, 0.8)
+    handle = rect(28, 54, 8, 2)
+    c.paint(handle, "chrome")
+    c.shade[handle] = 0.6
+    c.shade[shift(handle, 1, 1) & ~handle] -= 0.2
+    for _ in range(3):
+        dx, dy = r.uniform(4, 60), r.uniform(36, 62)
+        bump = np.exp(-(wrapd(XX + 0.5, dx) ** 2 + wrapd(YY + 0.5, dy) ** 2) / 8)
+        c.shade += relief(-bump, 1.8)
+    st = rain_streaks(r, 5, 211103, lmin=6, lmax=20, wmax=2)
+    c.shade -= st * 0.14
+    grime(c, 211104, 0.55, 0.3)
+    c.shade -= np.clip((YY - 48) / 16.0, 0, 1) * 0.1
+    return c.render(dither=0.45, grain=0.2, seed=211105)
+
+
+@tex("door_elevator", "Elevator Door", "door", "urban scifi horror", "door elevator lift steel brushed floor indicator",
+     "doors")
+def door_elevator():
+    """Brushed steel lift doors meeting in the middle, a floor indicator above."""
+    r = rng(211200)
+    c = Canvas("brushed")
+    c.shade = 0.56 + (fbm(2, 6, 211201, aspect=(4, 0.25)) - 0.5) * 0.16 + (white(211202) - 0.5) * 0.04
+    door_jamb(c, "sec_steel", 4, False, 211203)
+    head = YY < 9
+    c.paint(head, "sec_steel")
+    c.shade[head] = 0.45
+    c.shade[YY == 0] = 0.7
+    c.shade[YY == 8] = 0.2
+    disp = rect(24, 2, 16, 5)
+    c.paint(disp, "void")
+    c.shade[disp] = 0.15
+    seg = disp & (YY == 4) & (XX % 3 != 0) & (XX > 25) & (XX < 32)
+    c.paint(seg, "led_amber")
+    c.shade[seg] = 0.9
+    arr = (YY >= 3) & (YY <= 5) & (np.abs(XX - 36) <= (YY - 3)) & disp
+    c.paint(arr, "led_amber")
+    c.shade[arr] = 0.9
+    split = (XX == 31) | (XX == 32)
+    c.shade[split & ~head] = np.where(XX == 31, 0.15, 0.35)[split & ~head]
+    c.shade[(XX == 30) & ~head] += 0.08
+    smudge = blob_mask(211204, 0.1, 4, 3) & (YY > 24) & (YY < 44)
+    c.shade[smudge] -= 0.05
+    scratches(c, r, 6, 0.08, 3, 9)
+    return c.render(dither=0.4, grain=0.15, seed=211205)
+
+
+@tex("door_pressure", "Pressure Door", "door", "industrial scifi military", "door pressure seal hatch wheel orange heavy",
+     "doors")
+def door_pressure():
+    """A sealed pressure hatch: orange steel in a rubber seal, a hand wheel and locking dogs."""
+    r = rng(211300)
+    c = Canvas("door_dark")
+    c.shade = 0.45 + (fbm(4, 4, 211301) - 0.5) * 0.14
+    hz = (XX < 4) | (XX >= 60) | (YY < 4) | (YY >= 60)
+    hazard_paint(c, hz, 211302, 8, 0.8)
+    door = chamfer_rect(7, 6, 50, 52, 8)
+    seal = dilate(door) & ~door
+    c.paint(seal, "rubber_seal")
+    c.shade[seal] = 0.3
+    c.paint(door, "safety_orange")
+    c.shade[door] = (0.55 + (fbm(6, 3, 211303) - 0.5) * 0.14)[door]
+    c.shade += emboss(door, 0.2, 0.22, 0.3, 2)
+    ring = (np.hypot(XX + 0.5 - 32, YY + 0.5 - 30) < 10) & (np.hypot(XX + 0.5 - 32, YY + 0.5 - 30) >= 8)
+    sp = Pen().line([(23, 30), (41, 30)], width=2).line([(32, 21), (32, 39)], width=2).mask() & disc(32, 30, 9)
+    wheel = ring | sp | disc(32, 30, 2.5)
+    c.paint(wheel, "iron")
+    c.shade[wheel] = 0.65
+    c.shade[ring & (YY < 30)] = 0.8
+    c.shade[shift(wheel, 1, 1) & ~wheel] -= 0.22
+    for x, y in ((10, 14), (10, 46), (52, 14), (52, 46)):
+        dog = rect(x, y, 3, 6)
+        c.paint(dog, "iron")
+        c.shade[dog] = 0.6
+        c.shade += emboss(dog, 0.2, 0.2, 0.25)
+    chips = chip_paint(c, door, 211304, 0.78, None, "door_steel", True)
+    st = rain_streaks(r, 5, 211305, lmin=6, lmax=18, wmax=2)
+    c.shade -= st * 0.12
+    grime(c, 211306, 0.55, 0.35)
+    return c.render(dither=0.5, grain=0.25, seed=211307)
+
+
+@tex("door_ship_hatch", "Ship Hatch", "door", "military industrial", "door hatch ship navy oval watertight dogs",
+     "doors")
+def door_ship_hatch():
+    """An oval watertight door in a grey bulkhead, with six locking dogs and weld seams."""
+    r = rng(211400)
+    c = Canvas("navy_grey")
+    c.shade = 0.48 + (fbm(4, 4, 211401) - 0.5) * 0.14
+    weld = (YY == 2) | (XX == 2)
+    c.shade[weld] += 0.06
+    e = ((XX + 0.5 - 32) / 22) ** 2 + ((YY + 0.5 - 33) / 29) ** 2
+    rim = (e < 1) & (e >= 0.78)
+    door = e < 0.78
+    c.shade[rim] = (0.62 - (YY - 33) / 64)[rim]
+    c.shade[(e >= 1) & (e < 1.08)] -= 0.18
+    c.shade[door] = (0.5 + (fbm(6, 3, 211402) - 0.5) * 0.12)[door]
+    c.shade += emboss(door, 0.18, 0.2, 0.0) * door
+    for t in (-2.4, -1.6, -0.7, 0.7, 1.6, 2.4):
+        x, y = 32 + math.cos(t) * 21, 33 + math.sin(t) * 28
+        dog = disc(x, y, 1.8) | Pen().line([(x, y), (x + math.cos(t) * -4, y + math.sin(t) * -4)], width=2).mask()
+        c.paint(dog, "iron")
+        c.shade[dog] = 0.6
+        c.shade[shift(dog, 1, 1) & ~dog] -= 0.2
+    hh = rect(9, 16, 3, 6) | rect(9, 44, 3, 6)
+    c.paint(hh, "iron")
+    c.shade[hh] = 0.55
+    c.shade += emboss(hh, 0.2, 0.2, 0.2)
+    lv = Pen().line([(44, 33), (52, 33)], width=2).mask()
+    c.paint(lv, "iron")
+    c.shade[lv] = 0.7
+    c.shade[shift(lv, 1, 1) & ~lv] -= 0.2
+    st = rain_streaks(r, 7, 211403, lmin=6, lmax=22, wmax=2)
+    c.paint((st + (BAYER - 0.5) * 0.3 > 0.55), "rust_stain")
+    c.shade -= st * 0.12
+    chip_paint(c, np.ones((S, S), bool), 211404, 0.84, None, "steel", True)
+    return c.render(dither=0.5, grain=0.25, seed=211405)
+
+
+@tex("door_dungeon", "Dungeon Door", "door", "medieval fantasy horror", "door dungeon oak plank iron band grille ring",
+     "doors")
+def door_dungeon():
+    """Thick oak planks bound with riveted iron, a barred grille and an iron ring pull."""
+    r = rng(211500)
+    c = Canvas("oak_dark")
+    plank_leaf(c, r, 211501, np.ones((S, S), bool), 5, 0, S, "oak_dark")
+    grille = rect(22, 12, 20, 14)
+    c.paint(grille, "void")
+    c.shade[grille] = (0.25 + (fbm(3, 3, 211502) - 0.5) * 0.2)[grille]
+    c.shade += emboss(~grille, 0, 0, cast=0.3, cast_len=2) * grille
+    gb = grille & ((XX - 22) % 5 >= 2) & ((XX - 22) % 5 < 4)
+    c.paint(gb, "iron_black")
+    c.shade[gb] = np.where((XX - 22) % 5 == 2, 0.7, 0.4)[gb]
+    gf = dilate(dilate(grille)) & ~grille
+    c.paint(gf, "iron_black")
+    c.shade[gf] = 0.5
+    c.shade += emboss(gf, 0.2, 0.2, 0.2)
+    for y in (4, 34, 54):
+        strap(c, 0, y, S, 5, "iron_black", 9, 211503 + y)
+    ring = (np.abs(np.hypot(XX + 0.5 - 50, YY + 0.5 - 46) - 3.5) < 1.0)
+    c.paint(ring, "iron_black")
+    c.shade[ring] = (0.6 - (YY - 46) / 10)[ring]
+    stamp(c.shade, 49, 41, DOME_HEAD, DOME_SHADOW)
+    c.shade[shift(ring, 1, 1) & ~ring] -= 0.18
+    rust = (c.mat == mat(c, "iron_black")) & (fbm(8, 3, 211504) + (white(211505) - 0.5) * 0.3 > 0.65)
+    c.paint(rust, "rust")
+    grime(c, 211506, 0.55, 0.35)
+    return c.render(dither=0.5, grain=0.3, seed=211507)
+
+
+@tex("door_iron_gate", "Wrought Iron Gate", "door", "medieval fantasy horror classic", "door gate iron wrought bars spear scroll",
+     "doors")
+def door_iron_gate():
+    """A black wrought-iron gate with spear-head finials and scrolls, a dark way behind."""
+    r = rng(211600)
+    c = Canvas("void")
+    c.shade = 0.38 + (fbm(3, 4, 211601) - 0.5) * 0.2 - (YY / 64) * 0.12
+    stone = (YY % 12 == 11) | (((XX + (YY // 12) * 9) % 18) == 17)
+    c.shade[stone] -= 0.1
+    iron = np.zeros((S, S), bool)
+    for x in range(4, S, 8):
+        iron |= rect(x, 8, 2, 56)
+        iron |= Pen().poly([(x - 1.5, 9), (x + 1, 2), (x + 3.5, 9)]).mask()
+    for y in (12, 44, 60):
+        iron |= rect(0, y, S, 2)
+    pen = Pen()
+    for x in range(8, S, 16):
+        pen.ellipse(x - 3.5, 15, x + 3.5, 22)
+    sc = pen.mask() & ~Pen().ellipse(0, 0, 0, 0).mask()
+    inner = Pen()
+    for x in range(8, S, 16):
+        inner.ellipse(x - 2, 16.5, x + 2, 20.5)
+    sc &= ~inner.mask()
+    iron |= sc
+    c.paint(iron, "iron_black")
+    c.shade[iron] = (0.55 + (fbm(8, 2, 211602) - 0.5) * 0.2)[iron]
+    c.shade[iron & ~shift(iron, 0, 1)] += 0.2
+    c.shade[shift(iron, 1, 1) & ~iron] -= 0.15
+    rust = iron & (fbm(8, 3, 211603) + (white(211604) - 0.5) * 0.3 > 0.68)
+    c.paint(rust, "rust")
+    return c.render(dither=0.5, grain=0.25, seed=211605)
+
+
+@tex("door_portcullis", "Portcullis", "door", "medieval fantasy", "door portcullis castle gate lattice spikes iron wood",
+     "doors")
+def door_portcullis():
+    """An iron-shod timber lattice with pointed teeth, dropped across a dark gateway."""
+    r = rng(211700)
+    c = Canvas("void")
+    c.shade = 0.3 + (fbm(3, 4, 211701) - 0.5) * 0.2
+    vx, hy = XX % 13, YY % 13
+    vb = (vx < 4) & (YY < 56)
+    hb = (hy < 3) & (YY < 54)
+    teeth = Pen()
+    for x in range(0, S + 13, 13):
+        teeth.poly([(x - 0.5, 54), (x + 4.5, 54), (x + 2, 62)])
+    tm = teeth.mask()
+    c.paint(vb | hb, "oak_dark")
+    c.shade[vb] = (0.5 + (wood_grain(211702, XX, 20, 8.0) - 0.5) * 0.14 + np.array([0.18, 0.06, -0.04, -0.16])[np.clip(vx, 0, 3)])[vb]
+    c.shade[hb & ~vb] = (0.45 + np.array([0.15, 0.0, -0.15])[np.clip(hy, 0, 2)])[hb & ~vb]
+    c.shade[shift(hb, 1, 0) & ~hb & ~vb] -= 0.18
+    cap = (vb & hb) | tm
+    c.paint(cap, "iron_black")
+    c.shade[cap] = 0.55
+    c.shade[tm] = (0.65 - (XX % 13) / 10)[tm]
+    for y in range(1, 54, 13):
+        for x in range(1, S, 13):
+            stamp(c.shade, x, y, RIVET_HEAD, RIVET_SHADOW)
+    grime(c, 211703, 0.55, 0.35)
+    return c.render(dither=0.5, grain=0.3, seed=211704)
+
+
+@tex("door_broken", "Broken Door", "door", "horror postapoc urban", "door broken wood smashed hole splinter old",
+     "doors")
+def door_broken():
+    """An old panel door kicked in: a splintered hole, cracked panels, a dropped hinge."""
+    r = rng(211800)
+    c = Canvas("wood_door")
+    gv = wood_grain(211801, XX, 22, 8.0)
+    c.shade = 0.5 + (gv - 0.5) * 0.14 + (fbm(8, 3, 211802, aspect=(4, 0.25)) - 0.5) * 0.12
+    for x0, x1 in ((9, 30), (34, 55)):
+        for y0, y1 in ((8, 28), (35, 55)):
+            fielded(c, x0, y0, x1, y1, 3)
+    c.shade -= 0.06
+    hole = ragged(r, 24, 22, 11, 9, 22, 0.55)
+    for _ in range(5):
+        a = r.uniform(0, 6.28)
+        hole |= Pen().poly([(24 + math.cos(a) * 8, 22 + math.sin(a) * 6),
+                            (24 + math.cos(a + 0.15) * 15, 22 + math.sin(a + 0.15) * 13),
+                            (24 + math.cos(a + 0.3) * 8, 22 + math.sin(a + 0.3) * 6)]).mask()
+    c.paint(hole, "void")
+    c.shade[hole] = (0.15 + (fbm(3, 3, 211805) - 0.5) * 0.1)[hole]
+    raw = dilate(hole) & ~hole
+    c.paint(raw, "wood")
+    c.shade[raw] = 0.8
+    c.shade += emboss(~hole, 0.0, 0.0, cast=0.3, cast_len=2) * hole
+    for a in (0.2, 2.8, 4.4):
+        m = crack(r, 24 + math.cos(a) * 12, 22 + math.sin(a) * 10, 14, a, 0.3, 0.1) & ~hole
+        draw_crack(c, m, 0.3, 0.08)
+    hinge = rect(1, 46, 3, 7)
+    c.paint(hinge, "iron")
+    c.shade[hinge] = 0.5
+    c.shade += emboss(hinge, 0.2, 0.2, 0.2)
+    c.paint((XX == 63) | (YY == 63), "wood_gap")
+    scuffs(c, r, 14, 50, 63, 0.18)
+    grime(c, 211806, 0.5, 0.4)
+    return c.render(dither=0.5, grain=0.3, seed=211807)
+
+
+@tex("door_barricaded", "Barricaded Door", "door", "horror postapoc", "door barricade boards planks nailed blocked",
+     "doors")
+def door_barricaded():
+    """A door boarded shut: three rough planks nailed across it, one on a slant."""
+    r = rng(211900)
+    c = Canvas("wood_door")
+    gv = wood_grain(211901, XX, 22, 8.0)
+    c.shade = 0.38 + (gv - 0.5) * 0.12 + (fbm(8, 3, 211902, aspect=(4, 0.25)) - 0.5) * 0.12
+    for x0, x1 in ((9, 30), (34, 55)):
+        for y0, y1 in ((8, 28), (35, 55)):
+            fielded(c, x0, y0, x1, y1, 3, 0.7)
+    grime(c, 211903, 0.5, 0.4)
+    boards = [Pen().poly([(-2, 10), (66, 13), (66, 21), (-2, 18)]).mask(),
+              Pen().poly([(-2, 42), (66, 38), (66, 46), (-2, 50)]).mask(),
+              Pen().poly([(4, 60), (52, -2), (60, 3), (12, 66)]).mask()]
+    st = np.zeros((S, S))
+    for k, b in enumerate(boards):
+        g = wood_grain(211904 + k, XX + YY * (0.1 if k < 2 else -1.1), 18, 7.0)
+        c.paint(b, "wood_grey")
+        c.shade[b] = (0.58 + (g - 0.5) * 0.2 + (fbm(8, 3, 211910 + k) - 0.5) * 0.12)[b]
+        c.shade += emboss(b, 0.14, 0.18, 0.4, 2) * ~b
+        ys, xs = np.nonzero(b & ((XX == 6) | (XX == 58)))
+        for x, y in list(zip(xs, ys))[1::3][:2]:
+            c.mat[y, x] = mat(c, "iron")
+            c.shade[y, x] = 0.85
+            c.shade[(y + 1) % S, (x + 1) % S] -= 0.2
+            streak(st, r, x, y + 1, r.integers(2, 6), strength=0.8, wander=0.0)
+    c.paint(st > 0.3, "rust_stain")
+    return c.render(dither=0.5, grain=0.3, seed=211920)
+
+
+@tex("door_keypad", "Keypad Door", "door", "scifi military industrial", "door keypad code lock steel security panel",
+     "doors")
+def door_keypad():
+    """A dark steel door locked by a code: a 12-key pad, a little screen and a red lamp."""
+    r = rng(212000)
+    c = Canvas("sec_steel")
+    c.shade = 0.48 + (fbm(4, 4, 212001) - 0.5) * 0.12
+    door_jamb(c, "door_dark", 3, True, 212002)
+    for y in (16, 46):
+        c.shade[y, 3:61] = 0.2
+        c.shade[y + 1, 3:61] += 0.1
+    pad = rect(44, 22, 13, 20)
+    c.paint(pad, "console")
+    c.shade[pad] = 0.4
+    c.shade += emboss(pad, 0.2, 0.22, 0.25)
+    scr = rect(46, 24, 9, 4)
+    c.paint(scr, "screen_green")
+    c.shade[scr] = 0.35
+    c.shade[25, 47:52] = 0.8
+    for i in range(3):
+        for j in range(4):
+            button(c, 46 + i * 3, 29 + j * 3, 2, 2, "breaker", 0.55)
+    c.mat[23, 55] = mat(c, "led_red")
+    c.shade[23, 55] = 1.0
+    lamp = disc(32, 8, 2)
+    c.paint(lamp, "led_red")
+    c.shade[lamp] = 0.8
+    c.shade[7, 31] = 1.0
+    scratches(c, r, 8, 0.08)
+    grime(c, 212003, 0.6, 0.3)
+    return c.render(dither=0.45, grain=0.2, seed=212004)
+
+
+@tex("door_boss", "Great Iron Gate", "door", "fantasy horror classic", "door gate iron spikes runes red glow boss arena",
+     "doors")
+def door_boss():
+    """A huge black iron gate studded with spikes, a ring of glowing red runes at its heart."""
+    r = rng(212100)
+    c = Canvas("iron_black")
+    c.shade = 0.45 + (fbm(4, 4, 212101) - 0.5) * 0.16
+    seam = (XX == 31) | (XX == 32)
+    c.paint(seam, "rune_red")
+    c.shade[seam] = np.where(XX == 31, 0.55, 0.35)[seam]
+    for y in range(6, S, 14):
+        for x in range(6, S, 14):
+            if abs(x - 32) < 14 and abs(y - 32) < 14:
+                continue
+            d = np.maximum(np.abs(XX - x), np.abs(YY - y))
+            sp = d <= 3
+            c.shade[sp] = (0.55 + ((XX - x) < (YY - y)) * 0.2 - ((XX - x) > -(YY - y)) * 0.25)[sp]
+    d = np.hypot(XX + 0.5 - 32, YY + 0.5 - 32)
+    ring = (d >= 10) & (d < 14)
+    c.shade[ring] = 0.3
+    a = np.arctan2(YY + 0.5 - 32, XX + 0.5 - 32)
+    rune = ring & (d >= 11) & (d < 13) & (np.sin(a * 9) > 0.2) & (((a * 9 / math.pi) % 2) < 1.4)
+    c.paint(rune, "rune_red")
+    c.shade[rune] = 0.85
+    glow = (d >= 8) & (d < 16) & ~ring
+    c.shade[glow] += 0.06
+    core = d < 7
+    c.shade[core] = (0.6 - d / 20)[core]
+    c.shade += emboss(core, 0.2, 0.2, 0.25)
+    eye = disc(32, 32, 2.2)
+    c.paint(eye, "rune_red")
+    c.shade[eye] = 0.95
+    for k in range(4, 60, 6):
+        for x, y in ((1, k), (60, k)):
+            stamp(c.shade, x, y, RIVET_HEAD, RIVET_SHADOW)
+    grime(c, 212102, 0.55, 0.3)
+    return c.render(dither=0.45, grain=0.2, seed=212103)
+
+
+@tex("door_exit", "Emergency Exit Door", "door", "urban industrial horror", "door exit emergency fire push bar green sign",
+     "doors")
+def door_exit():
+    """A grey steel fire exit with a panic bar and a lit green exit sign."""
+    r = rng(212200)
+    c = Canvas("door_steel")
+    c.shade = 0.55 + (fbm(4, 4, 212201) - 0.5) * 0.1
+    door_jamb(c, "frame_paint", 3, True, 212202)
+    sign = rect(16, 7, 32, 11)
+    c.paint(sign, "exit_green")
+    c.shade[sign] = 0.55
+    c.shade += emboss(sign, 0.15, 0.2, 0.2)
+    head = disc(22, 9.5, 1.2)
+    fig = head | Pen().line([(22, 11), (20.5, 14)], width=1).line([(20.5, 14), (19, 16.5)], width=1) \
+        .line([(20.5, 14), (23, 16.5)], width=1).line([(21.5, 12), (24, 13)], width=1).line([(21.5, 12), (19, 13)], width=1).mask()
+    arrow = Pen().poly([(30, 11), (39, 11), (39, 9), (44, 12.5), (39, 16), (39, 14), (30, 14)]).mask()
+    w = (fig | arrow) & sign
+    c.paint(w, "spray_white")
+    c.shade[w] = 0.85
+    bar = rect(6, 32, 52, 4)
+    c.paint(bar, "chrome")
+    c.shade[bar] = np.array([0.85, 0.65, 0.5, 0.3])[np.clip(YY - 32, 0, 3)][bar]
+    c.shade[(YY == 36) & (XX >= 6) & (XX < 58)] -= 0.2
+    for x in (6, 54):
+        bk = rect(x, 30, 4, 8)
+        c.paint(bk, "door_dark")
+        c.shade[bk] = 0.5
+        c.shade += emboss(bk, 0.2, 0.2, 0.2)
+    scuffs(c, r, 10, 50, 63, 0.16)
+    grime(c, 212203, 0.55, 0.3)
+    return c.render(dither=0.45, grain=0.2, seed=212204)
+
+
+@tex("door_shutter", "Security Shutter", "door", "urban postapoc", "door shutter grille gate scissor shop security lattice",
+     "doors")
+def door_shutter():
+    """A collapsible scissor gate across a dark shopfront, padlocked at the bottom bar."""
+    r = rng(212300)
+    c = Canvas("lobby")
+    c.shade = 0.28 + (fbm(3, 3, 212301) - 0.5) * 0.15
+    shelf = ((YY % 14) == 10) & (YY < 50)
+    c.shade[shelf] += 0.12
+    lx = XX % 16
+    post = (lx == 0) | (lx == 1)
+    lat = ~post & (((XX + YY) % 16 == 0) | ((XX - YY) % 16 == 0))
+    knot = ~post & ((XX % 16 == 8) & (YY % 16 == 8) | (XX % 16 == 0) & (YY % 16 == 0))
+    g = post | lat
+    c.paint(g, "galv")
+    c.shade[post] = np.where(lx == 0, 0.8, 0.5)[post]
+    c.shade[lat] = 0.62
+    c.shade[g & (YY % 16 == 8) & (XX % 16 == 8)] = 0.9
+    c.shade[shift(g, 1, 1) & ~g] -= 0.14
+    bot = YY >= 58
+    c.paint(bot, "galv")
+    c.shade[bot] = np.array([0.8, 0.65, 0.55, 0.5, 0.4, 0.3])[np.clip(YY - 58, 0, 5)][bot]
+    lock = rect(29, 54, 6, 7)
+    c.paint(lock, "brass")
+    c.shade[lock] = 0.6
+    c.shade += emboss(lock, 0.2, 0.2, 0.25)
+    shk = (np.abs(np.hypot(XX + 0.5 - 32, YY + 0.5 - 54) - 2.2) < 0.7) & (YY < 54)
+    c.paint(shk, "chrome")
+    c.shade[shk] = 0.7
+    rust = g & (fbm(8, 3, 212302) + (white(212303) - 0.5) * 0.3 > 0.7)
+    c.paint(rust, "rust")
+    return c.render(dither=0.45, grain=0.2, seed=212304)
+
+
+@tex("door_quarantine", "Quarantine Door", "door", "horror scifi", "door quarantine sealed lab warning white red",
+     "doors")
+def door_quarantine():
+    """A sealed lab door: white panels, red-and-white warning border, a frosted window and a warning disc."""
+    r = rng(212400)
+    c = Canvas("enamel")
+    c.shade = 0.68 + (fbm(4, 4, 212401) - 0.5) * 0.08
+    border = (XX < 5) | (XX >= 59) | (YY < 5) | (YY >= 59)
+    stripe = ((XX + YY) % 10) < 5
+    c.paint(border & stripe, "btn_red")
+    c.shade[border] = (0.55 + (fbm(8, 2, 212402) - 0.5) * 0.1)[border]
+    c.shade += emboss(~border, 0.15, 0.15, 0.2) * ~border
+    win = chamfer_rect(20, 9, 24, 14, 3)
+    c.paint(win, "ice")
+    c.shade[win] = (0.7 + (fbm(6, 3, 212403) - 0.5) * 0.2)[win]
+    inset(c, win, 0.25, 0.0)
+    d = np.hypot(XX + 0.5 - 32, YY + 0.5 - 40)
+    disc_m = d < 9
+    c.paint(disc_m, "hz_yellow")
+    c.shade[disc_m] = 0.7
+    c.shade[(d >= 7.5) & (d < 9)] = 0.4
+    sym = ((np.abs(XX + 0.5 - 32) < 1.2) & (np.abs(YY + 0.5 - 40) < 5)) | ((np.abs(YY + 0.5 - 40) < 1.2) & (np.abs(XX + 0.5 - 32) < 5))
+    sym = (sym | ((d >= 5.5) & (d < 6.6))) & disc_m
+    c.paint(sym, "hz_black")
+    c.shade[sym] = 0.3
+    c.paint((d >= 7.5) & (d < 9), "hz_black")
+    gasket = (YY == 53) & ~border
+    c.paint(gasket, "rubber_seal")
+    c.shade[gasket] = 0.3
+    st = rain_streaks(r, 4, 212404, lmin=6, lmax=16, wmax=2)
+    c.shade -= st * 0.1
+    grime(c, 212405, 0.6, 0.3)
+    return c.render(dither=0.4, grain=0.18, seed=212406)
+
+
+@tex("door_stone_sealed", "Sealed Stone Door", "door", "ancient fantasy medieval", "door stone sealed ancient slab carved circle",
+     "doors")
+def door_stone_sealed():
+    """A great stone slab carved with a ringed seal, set in heavy blocks, cracked by age."""
+    r = rng(212500)
+    c = Canvas("field_grey")
+    plain_noise(c, 212501, 0.55, 0.2, 0.08)
+    c.shade += relief(fbm(8, 4, 212502), 1.2)
+    frame = (XX < 6) | (XX >= 58) | (YY < 6)
+    c.shade[frame] += 0.05
+    c.shade[(XX == 6) | (XX == 57) | ((YY == 6) & ~((XX < 6) | (XX >= 58)))] = 0.2
+    c.shade[(YY % 16 == 0) & frame] = 0.25
+    d = np.hypot(XX + 0.5 - 32, YY + 0.5 - 34)
+    a = np.arctan2(YY + 0.5 - 34, XX + 0.5 - 32)
+    groove = ((d > 18) & (d < 19.5)) | ((d > 12) & (d < 13.2)) | ((d < 12) & (np.abs(np.sin(a * 4)) < 0.12) & (d > 4))
+    groove |= (d > 3) & (d < 4.2)
+    c.shade[groove] -= 0.3
+    c.shade[shift(groove, -1, -1) & ~groove] -= 0.08
+    c.shade[shift(groove, 1, 1) & ~groove] += 0.14
+    for k in range(8):
+        t = k * math.pi / 4 + math.pi / 8
+        g = disc(32 + math.cos(t) * 15.8, 34 + math.sin(t) * 15.8, 1.3)
+        c.shade[g] -= 0.2
+    for x, y, aa in ((40, 6, 1.9), (12, 58, -1.2)):
+        draw_crack(c, crack(r, x, y, 22, aa, 0.4, 0.1) & ~frame, 0.28, 0.06)
+    lich = (fbm(8, 3, 212503) + (white(212504) - 0.5) * 0.2 > 0.8)
+    c.paint(lich, "lichen")
+    grime(c, 212505, 0.55, 0.4)
+    return c.render(dither=0.5, grain=0.3, seed=212506)
+
+
+@tex("door_portal", "Magic Portal", "door", "fantasy scifi", "door portal magic energy swirl purple glow arch",
+     "doors")
+def door_portal():
+    """A swirling violet portal held in a stone frame."""
+    r = rng(212600)
+    c = Canvas("field_grey")
+    plain_noise(c, 212601, 0.5, 0.2, 0.08)
+    frame = (XX < 6) | (XX >= 58) | (YY < 6)
+    jt = frame & (((YY % 12 == 11) & (XX < 6)) | ((YY % 12 == 5) & (XX >= 58)) | ((YY < 6) & ((XX % 16) == 15)))
+    c.shade[jt] = 0.25
+    c.shade += emboss(frame, 0.15, 0.2, 0.3, 2)
+    field = ~frame
+    d = np.hypot(XX + 0.5 - 32, YY + 0.5 - 36)
+    a = np.arctan2(YY + 0.5 - 36, XX + 0.5 - 32)
+    sw = np.sin(a * 3 + d * 0.45 + fbm(3, 3, 212602) * 4)
+    c.paint(field, "portal")
+    c.shade[field] = (0.45 + sw * 0.2 + np.clip(1 - d / 24, 0, 1) * 0.35)[field]
+    spark = field & (white(212603) < 0.02)
+    c.shade[spark] = 1.0
+    c.shade[field & dilate(frame)] -= 0.15
+    return c.render(dither=0.5, grain=0.2, seed=212604)
+
+
+@tex("door_drawbridge", "Drawbridge", "door", "medieval fantasy", "door drawbridge castle planks chains iron raised",
+     "doors")
+def door_drawbridge():
+    """A raised drawbridge: heavy planks, iron cross-straps and the two lifting chains."""
+    r = rng(212700)
+    c = Canvas("oak_dark")
+    plank_leaf(c, r, 212701, np.ones((S, S), bool), 6, 0, S, "oak_dark", 0.07)
+    for y in (12, 48):
+        strap(c, 0, y, S, 4, "iron_black", 8, 212702 + y)
+    for x in (6, 57):
+        ch = (np.abs(XX - x) <= 1) & (YY < 14)
+        link = ch & (((YY % 4) < 3) & ((XX == x) | ((YY % 4) == 0)))
+        c.paint(ch, "iron_black")
+        c.shade[ch] = np.where((YY % 4) == 1, 0.25, 0.65)[ch]
+        c.shade[shift(ch, 1, 1) & ~ch] -= 0.2
+        ring = np.abs(np.hypot(XX + 0.5 - x - 0.5, YY + 0.5 - 15) - 2) < 0.8
+        c.paint(ring, "iron_black")
+        c.shade[ring] = 0.6
+    grime(c, 212703, 0.5, 0.35)
+    return c.render(dither=0.5, grain=0.3, seed=212704)
+
+
+@tex("door_temple", "Temple Doors", "door", "ancient fantasy", "door temple bronze studs ring knocker double",
+     "doors")
+def door_temple():
+    """Tall bronze double doors studded in rows, with two ring knockers."""
+    r = rng(212800)
+    c = Canvas("bronze")
+    c.shade = 0.52 + (fbm(4, 4, 212801) - 0.5) * 0.16
+    for x0 in (2, 34):
+        fielded(c, x0 + 2, 4, x0 + 26, 60, 2, 0.9)
+    seam = (XX == 31) | (XX == 32)
+    c.shade[seam] = np.where(XX == 31, 0.45, 0.15)[seam]
+    for y in range(8, 60, 8):
+        for x in (9, 17, 25, 39, 47, 55):
+            stamp(c.shade, x - 1, y - 1, DOME_HEAD, DOME_SHADOW)
+    for x in (24, 40):
+        ring = np.abs(np.hypot(XX + 0.5 - x, YY + 0.5 - 36) - 3.5) < 0.9
+        c.shade[ring] = (0.85 - (YY - 36) / 8)[ring]
+        c.shade[shift(ring, 1, 1) & ~ring] -= 0.18
+        stamp(c.shade, x - 1, 30, DOME_HEAD, DOME_SHADOW)
+    pat = (fbm(6, 3, 212802) + (white(212803) - 0.5) * 0.3 > 0.7)
+    c.paint(pat, "verdigris")
+    grime(c, 212804, 0.6, 0.3)
+    return c.render(dither=0.5, grain=0.25, seed=212805)
+
+
+@tex("door_tomb", "Tomb Door", "door", "ancient fantasy horror", "door tomb stone carved glyphs sand ancient",
+     "doors")
+def door_tomb():
+    """A sandstone tomb slab: a carved border, rows of picture-glyphs, sand drifted at its foot."""
+    r = rng(212900)
+    c = Canvas("sandstone")
+    plain_noise(c, 212901, 0.58, 0.18, 0.08)
+    c.shade += relief(fbm(8, 3, 212902), 0.8)
+    bd = ((XX >= 4) & (XX < 60) & (YY >= 4) & (YY < 60)) & ~((XX >= 7) & (XX < 57) & (YY >= 7) & (YY < 57))
+    c.shade[bd] -= 0.12
+    c.shade[shift(bd, 1, 1) & ~bd] += 0.08
+    glyphs = np.zeros((S, S), bool)
+    for row, y in enumerate(range(11, 52, 10)):
+        for x in range(11, 53, 9):
+            k = int(r.integers(0, 6))
+            if k == 0:
+                g = disc(x + 3, y + 3, 2.6) & ~disc(x + 3, y + 3, 1.4)
+            elif k == 1:
+                g = Pen().poly([(x, y + 6), (x + 3, y), (x + 6, y + 6)]).mask() & ~Pen().poly([(x + 1.6, y + 5), (x + 3, y + 2.4), (x + 4.4, y + 5)]).mask()
+            elif k == 2:
+                g = Pen().line([(x, y + 2), (x + 2, y), (x + 4, y + 2), (x + 6, y)], width=1).line([(x, y + 5), (x + 2, y + 3), (x + 4, y + 5), (x + 6, y + 3)], width=1).mask()
+            elif k == 3:
+                g = rect(x + 2, y, 2, 7) | rect(x, y + 1, 6, 1)
+            elif k == 4:
+                g = Pen().ellipse(x, y + 1, x + 6, y + 5).mask() & ~disc(x + 3, y + 3, 1.0)
+            else:
+                g = rect(x, y + 4, 6, 2) | rect(x + 1, y, 1, 4) | rect(x + 4, y, 1, 4)
+            glyphs |= g
+    c.shade[glyphs] -= 0.2
+    c.shade[shift(glyphs, 1, 1) & ~glyphs] += 0.08
+    sand = YY > 56 + (fbm(4, 3, 212903, aspect=(1, 0.2)) - 0.5) * 6
+    c.paint(sand, "sand")
+    c.shade[sand] = (0.55 + (white(212904) - 0.5) * 0.2)[sand]
+    grime(c, 212905, 0.6, 0.3)
+    return c.render(dither=0.5, grain=0.3, seed=212906)
+
+
+@tex("door_cellar", "Cellar Door", "door", "nature horror medieval hunting", "door cellar plank rustic z brace hinge old",
+     "doors")
+def door_cellar():
+    """Rough board door with a Z-brace and black strap hinges, damp at the foot."""
+    r = rng(213000)
+    c = Canvas("wood_grey")
+    plank_leaf(c, r, 213001, np.ones((S, S), bool), 4, 0, S, "wood_grey", 0.07)
+    braces = rect(0, 8, S, 6) | rect(0, 50, S, 6) | Pen().poly([(4, 50), (56, 14), (62, 14), (10, 50)]).mask()
+    g = wood_grain(213002, YY, 18, 7.0)
+    c.paint(braces, "barn")
+    c.shade[braces] = (0.6 + (g - 0.5) * 0.18)[braces]
+    c.shade += emboss(braces, 0.14, 0.18, 0.3, 2) * ~braces
+    for y in (9, 51):
+        h = Pen().poly([(0, y + 1), (30, y + 1.5), (30, y + 2.5), (0, y + 3)]).mask()
+        c.paint(h, "iron_black")
+        c.shade[h] = 0.55
+        c.shade[shift(h, 1, 0) & ~h] -= 0.15
+    lat = rect(50, 30, 8, 2)
+    c.paint(lat, "iron_black")
+    c.shade[lat] = 0.6
+    damp = YY > 54 + (fbm(4, 3, 213003) - 0.5) * 8
+    c.shade[damp] -= 0.12
+    c.paint(damp & (fbm(8, 3, 213004) > 0.6), "moss")
+    grime(c, 213005, 0.55, 0.35)
+    return c.render(dither=0.5, grain=0.3, seed=213006)
+
+
+@tex("door_stable", "Stable Door", "door", "nature hunting urban", "door stable barn red white cross split",
+     "doors")
+def door_stable():
+    """A red split stable door with white trim and a white cross brace on each half."""
+    r = rng(213100)
+    c = Canvas("barn_red")
+    plank_leaf(c, r, 213101, np.ones((S, S), bool), 6, 0, S, "barn_red", 0.05)
+    trim = (XX < 4) | (XX >= 60) | (YY < 4) | (YY >= 60) | ((YY >= 29) & (YY < 34))
+    for y0, y1 in ((4, 29), (34, 60)):
+        trim |= Pen().line([(4, y0), (59, y1 - 1)], width=4).line([(59, y0), (4, y1 - 1)], width=4).mask() & (YY >= y0) & (YY < y1)
+    c.paint(trim, "trim_white")
+    c.shade[trim] = (0.62 + (fbm(8, 2, 213102) - 0.5) * 0.1)[trim]
+    c.shade += emboss(trim, 0.15, 0.18, 0.3) * ~trim
+    c.shade[YY == 31] = 0.15
+    lat = rect(52, 26, 6, 2)
+    c.paint(lat, "iron_black")
+    c.shade[lat] = 0.6
+    peel(c, 213103, 0.8, "wood_grey", 0.5)
+    grime(c, 213104, 0.55, 0.35)
+    return c.render(dither=0.5, grain=0.3, seed=213105)
+
+
+@tex("door_castle_gate", "Castle Gate", "door", "medieval fantasy", "door gate castle oak studs iron bands heavy",
+     "doors")
+def door_castle_gate():
+    """Massive oak gate leaves crossed by iron bands and studded with nail heads."""
+    r = rng(213200)
+    c = Canvas("oak_dark")
+    plank_leaf(c, r, 213201, np.ones((S, S), bool), 8, 0, S, "oak_dark", 0.06)
+    seam = (XX == 31) | (XX == 32)
+    c.shade[seam] = 0.1
+    for y in (6, 28, 52):
+        strap(c, 0, y, S, 5, "iron_black", 0, 213202 + y)
+    for y in range(13, 50, 8):
+        if 26 <= y <= 34:
+            continue
+        for x in range(4, S, 8):
+            stamp(c.shade, x, y, RIVET_HEAD, RIVET_SHADOW)
+            c.paint(rect(x, y, 2, 2), "iron_black")
+    for x in (26, 38):
+        ring = np.abs(np.hypot(XX + 0.5 - x, YY + 0.5 - 40) - 3) < 0.8
+        c.paint(ring, "iron_black")
+        c.shade[ring] = (0.7 - (YY - 40) / 8)[ring]
+    grime(c, 213203, 0.5, 0.35)
+    return c.render(dither=0.5, grain=0.3, seed=213204)
+
+
+@tex("door_industrial", "Industrial Door", "door", "industrial", "door industrial yellow steel hazard window heavy",
+     "doors")
+def door_industrial():
+    """Safety-yellow steel door: a wired window, heavy hinges and a hazard kick plate."""
+    r = rng(213300)
+    c = Canvas("door_yellow")
+    c.shade = 0.56 + (fbm(4, 4, 213301) - 0.5) * 0.12
+    door_jamb(c, "door_dark", 3, True, 213302)
+    win = rect(22, 9, 20, 14)
+    c.paint(win, "wired_glass")
+    c.shade[win] = (0.42 + (fbm(3, 3, 213303) - 0.5) * 0.15)[win]
+    wire = win & (((XX - 22) % 5 == 2) | ((YY - 9) % 5 == 2))
+    c.paint(wire, "wire")
+    c.shade[wire] = 0.6
+    inset(c, win, 0.25, 0.0)
+    tr = dilate(win) & ~win
+    c.paint(tr, "door_dark")
+    c.shade[tr] = 0.5
+    kick = rect(3, 50, 58, 10)
+    hazard_paint(c, kick, 213304, 10, 0.75)
+    c.shade += emboss(kick, 0.15, 0.2, 0.0)
+    for y in (12, 40):
+        h = rect(3, y, 4, 9)
+        c.paint(h, "door_dark")
+        c.shade[h] = 0.55
+        c.shade += emboss(h, 0.2, 0.2, 0.25)
+    lever(c, 54, 32, "chrome")
+    chip_paint(c, ~kick & ~dilate(dilate(win)), 213305, 0.86, np.where(YY > 44, 0.06, 0.0), "steel", True)
+    grime(c, 213306, 0.55, 0.35)
+    return c.render(dither=0.45, grain=0.22, seed=213307)
+
+
+# ---------------------------------------------------------------------------
+# Windows (category wall). The Window tool cuts a see-through opening and the
+# wall texture frames it; these are wall pieces painted as windows of every kind.
+# ---------------------------------------------------------------------------
+
+PAL.update({
+    "day_sky":      ramp("3a5a7a 4e7298 668cb4 86a8cc a8c4de cadcec", 8),
+    "cloud":        ramp("8a96a2 a6b0ba c2cad0 d8dde0", 4),
+    "curtain_red":  ramp("2a0608 460c10 641418 82201e 9a3026 aa4030", 7),
+    "curtain_cream": ramp("5a5040 7a6e58 988c72 b2a68a c4b89c", 6),
+    "lace":         ramp("7a786e 9a978c b6b3a6 cac7b8", 4),
+    "room_warm":    ramp("2a1a0c 46301a 6a4a26 96703a c4a060 e8cc90", 8),
+    "lead":         ramp("0e0f10 1a1b1d 26282b 34363a", 4),
+    "sg_red":       ramp("3a0808 701410 a82818 d84830 f08060", 5),
+    "sg_blue":      ramp("0a1440 142668 1e3c96 3a5cc4 7090e4", 5),
+    "sg_gold":      ramp("4a3008 7a5410 b08418 dcb030 f4dc70", 5),
+    "sg_green":     ramp("0a2a10 14481c 1e6a2a 3a9440 70c070", 5),
+    "sg_purple":    ramp("240a34 401458 5e2280 8240a8 aa70cc", 5),
+    "brick_yellow": ramp("3e3220 5a4a30 766240 8e7a52 a29064 b0a074", 8),
+    "pvc":          ramp("62625c 828279 a2a198 bcbbb0 cccbc0 d6d5ca", 8),
+    "membrane":     ramp("2a1a08 4a3010 6e4c18 9a7024 c49a3a e2c060 f4e09a", 9),
+    "space2":        ramp("04050a 080a14 0e1020 161a30 222844", 5),
+    "nebula":       ramp("200a2a 3a1248 5a1e66 7e3488 a45aa8", 5),
+    "planet2":       ramp("1a2a40 2a4462 3a6084 5a84a4 8ab0c8", 5),
+    "neon_pink":    ramp("3a0a2a 6a1048 a01c6a d4388e f474b4 ffb4d8", 6),
+    "shutter_green": ramp("142218 1e3424 2a4632 385a40 486e4e 588058", 7),
+    "leaves_dead":  ramp("2a1a0c 46301a 624422 7e5a2e 967040", 5),
+})
+
+
+def win_opening(c, ox, oy, ow, oh, fw, name, mull_x=(), mull_y=(), mw=2, seed=5):
+    """A framed opening: outer frame `fw` px, mullions at mull_x / mull_y.
+    Returns (frame mask, pane mask, opening mask). Panes are left to the caller."""
+    outer = rect(ox, oy, ow, oh)
+    inner = rect(ox + fw, oy + fw, ow - 2 * fw, oh - 2 * fw)
+    frame = outer & ~inner
+    for x in mull_x:
+        frame |= rect(x, oy, mw, oh) & outer
+    for y in mull_y:
+        frame |= rect(ox, y, ow, mw) & outer
+    panes = outer & ~frame
+    c.paint(frame, name)
+    c.shade[frame] = (0.6 + (fbm(8, 2, seed) - 0.5) * 0.1)[frame]
+    c.shade += emboss(frame, hi=0.18, lo=0.2) * frame
+    return frame, panes, outer
+
+
+def finish_opening(c, frame, panes, outer, reveal=0.3):
+    """Shadows: the frame into the panes and the wall reveal onto the frame."""
+    c.shade += emboss(frame, 0, 0, cast=0.22) * panes
+    c.shade += emboss(~outer, 0, 0, cast=reveal, cast_len=2) * outer
+
+
+def day_view(c, m, seed, horizon=0.75):
+    """Daylight sky with soft clouds inside mask `m`, brighter low down."""
+    ys = np.nonzero(m.any(1))[0]
+    y0, y1 = (ys.min(), ys.max()) if len(ys) else (0, S - 1)
+    t = (YY - y0) / max(1, y1 - y0)
+    c.paint(m, "day_sky")
+    c.shade[m] = (0.4 + t * 0.35 + (fbm(3, 3, seed) - 0.5) * 0.08)[m]
+    cl = m & (fbm(4, 4, seed + 1, aspect=(1, 0.5)) + (BAYER - 0.5) * 0.15 > 0.6)
+    c.paint(cl, "cloud")
+    c.shade[cl] = (0.5 + fbm(8, 2, seed + 2) * 0.4)[cl]
+
+
+def glints(c, m, period=24, amount=0.22, k=1.0):
+    gl = m & (((XX - YY * k) % period < 2) | ((XX - YY * k) % period == 4))
+    c.shade[gl] += amount
+
+
+def sill(c, x, y, w, h=3, name="conc_patch", seed=9):
+    m = rect(x, y, w, h)
+    c.paint(m, name)
+    c.shade[m] = (0.58 + (fbm(8, 3, seed) - 0.5) * 0.12)[m]
+    c.shade[y, x:x + w] = 0.85
+    c.shade += emboss(m, 0.1, 0.2, cast=0.35, cast_len=2)
+    return m
+
+
+def plaster_wall(c, seed, base=0.62, name="plaster"):
+    c.paint(np.ones((S, S), bool), name)
+    c.shade = base + (fbm(4, 4, seed) - 0.5) * 0.14 + (fbm(16, 2, seed + 1) - 0.5) * 0.05
+    c.shade += relief(fbm(8, 3, seed + 2), 0.5)
+
+
+def castle_stone(c, r, seed, name="field_grey"):
+    """Big squared grey castle stone in 16 px courses (shared by gothic windows and castle walls)."""
+    bid, ux, uy, bw, bh, n = course_layout(r, [16, 16, 16, 16], [20, 24, 28, 32])
+    face, ed = block_faces(ux, uy, bw, bh, 1)
+    c.paint(face, name)
+    c.paint(~face, "mortar_dark")
+    fc = dress_stone(c, r, seed, bid, n, face, ed, base=0.55, bevel=2.5, tone=0.07, rough=0.35, chip=0.7)
+    specks(c, seed + 7, 0.04, 0.14, fc)
+    return fc
+
+
+def leaded(c, m, cells, seed, palettes, glow=0.15):
+    """Stained glass: voronoi pieces of coloured glass inside `m`, lead between them."""
+    cid, d1, d2 = cells
+    pick = rng(seed).integers(0, len(palettes), int(cid.max()) + 1)
+    tone = rng(seed + 1).normal(0, 0.08, int(cid.max()) + 1)
+    for k, name in enumerate(palettes):
+        c.paint(m & (pick[cid] == k), name)
+    c.shade[m] = (0.55 + tone[cid] + (fbm(6, 3, seed + 2) - 0.5) * 0.2 + glow)[m]
+    lead = m & ((d2 - d1) < 1.1)
+    c.paint(lead, "lead")
+    c.shade[lead] = 0.5
+    return lead
+
+
+@tex("wall_win_sash", "Sash Window", "wall", "urban classic horror", "window glass sash brick daylight white frame",
+     "windows")
+def wall_win_sash():
+    """An old timber sash window in red brick, four panes onto a daytime sky."""
+    r = rng(220100)
+    c = Canvas("mortar_light")
+    red_brick(c, r, 220101)
+    grime(c, 220102, 0.6, 0.35)
+    frame, panes, outer = win_opening(c, 12, 6, 40, 44, 3, "trim_white", (31,), (27,), 2, 220103)
+    day_view(c, panes, 220104)
+    glints(c, panes)
+    finish_opening(c, frame, panes, outer)
+    c.shade[(YY == 26) & panes] -= 0.1
+    lintel = rect(10, 2, 44, 4)
+    c.paint(lintel, "limestone")
+    c.shade[lintel] = (0.6 + (fbm(8, 2, 220105) - 0.5) * 0.1)[lintel]
+    c.shade += emboss(lintel, 0.15, 0.2, 0.3)
+    sill(c, 9, 50, 46, 4, "limestone", 220106)
+    peel(c, 220107, 0.82, "wood_grey", 0.45, frame)
+    return c.render(dither=0.5, grain=0.25, seed=220108)
+
+
+@tex("wall_win_modern", "Double-Glazed Window", "wall", "urban", "window glass double pane modern pvc white render",
+     "windows")
+def wall_win_modern():
+    """A modern white uPVC window, two tilt-and-turn panes, set in grey render."""
+    r = rng(220200)
+    c = Canvas("conc_beige")
+    plaster_wall(c, 220201, 0.6, "conc_beige")
+    frame, panes, outer = win_opening(c, 10, 8, 44, 40, 4, "pvc", (30,), (), 4, 220202)
+    day_view(c, panes, 220203)
+    sash = (dilate(panes) & ~panes) & outer
+    c.shade[sash] -= 0.08
+    glints(c, panes, 20)
+    sp = panes & ((XX == 14) | (XX == 49) | (YY == 12) | (YY == 43))
+    c.paint(sp, "mullion")
+    c.shade[sp] = 0.45
+    finish_opening(c, frame, panes, outer)
+    hd = rect(26, 26, 2, 5)
+    c.paint(hd, "pvc")
+    c.shade[hd] = 0.9
+    sill(c, 8, 48, 48, 3, "mullion", 220204)
+    grime(c, 220205, 0.6, 0.25)
+    return c.render(dither=0.4, grain=0.18, seed=220206)
+
+
+@tex("wall_win_office", "Office Windows", "wall", "urban", "window glass office ribbon aluminium panel city",
+     "windows")
+def wall_win_office():
+    """A ribbon of aluminium-framed office glazing over a grey spandrel panel."""
+    r = rng(220300)
+    c = Canvas("conc_cool")
+    plain_noise(c, 220301, 0.56, 0.14, 0.05)
+    c.shade[YY == 52] = 0.25
+    c.shade[YY == 53] += 0.1
+    frame, panes, outer = win_opening(c, 0, 8, 64, 38, 2, "mullion", (0, 21, 42), (), 3, 220302)
+    view = 0.65 - (YY - 10) / 36 * 0.2
+    bld = ((XX % 21) > 4) & ((XX % 21) < 14) & (YY > 20 + (XX // 21) * 4)
+    c.paint(panes, "day_sky")
+    c.shade[panes] = np.where(bld, 0.32 + ((YY % 4 == 0) | (XX % 3 == 0)) * 0.08, view)[panes]
+    c.paint(panes & bld, "sky_refl")
+    glints(c, panes, 28, 0.18)
+    finish_opening(c, frame, panes, outer, 0.2)
+    st = rain_streaks(r, 6, 220303, ys=(46,), lmin=4, lmax=10)
+    c.shade -= st * 0.12
+    return c.render(dither=0.4, grain=0.15, seed=220304)
+
+
+@tex("wall_win_apartment", "Apartment Window", "wall", "urban horror", "window apartment yellow brick net curtain lit evening",
+     "windows")
+def wall_win_apartment():
+    """Yellow-brick wall with a lit apartment window behind net curtains."""
+    r = rng(220400)
+    c = Canvas("mortar")
+    bid, face, ux, uy = brick_layout(yoff=1)
+    t = r.normal(0, 0.06, int(bid.max()) + 1)
+    c.paint(face, "brick_yellow")
+    c.shade = np.where(face, 0.55 + t[bid], 0.5) + (fbm(8, 3, 220401) - 0.5) * 0.14
+    c.shade += emboss(face, 0.14, 0.18, 0.28)
+    grime(c, 220402, 0.55, 0.4)
+    frame, panes, outer = win_opening(c, 14, 8, 36, 40, 3, "frame_paint", (31,), (), 2, 220403)
+    c.paint(panes, "room_warm")
+    c.shade[panes] = (0.55 + (fbm(3, 3, 220404) - 0.5) * 0.15 - (YY - 8) / 40 * 0.15)[panes]
+    lamp = disc(24, 18, 3) & panes
+    c.shade[lamp] = 0.95
+    net = panes & (YY > 22)
+    c.paint(net, "lace")
+    weave = ((XX + YY) % 3 == 0) | ((XX - YY) % 3 == 0)
+    c.shade[net] = (0.45 + weave * 0.18 + np.sin(XX * 1.3) * 0.05)[net]
+    c.shade[net & (YY == 23)] = 0.75
+    finish_opening(c, frame, panes, outer)
+    sill(c, 12, 48, 40, 3, "conc_patch", 220405)
+    return c.render(dither=0.45, grain=0.2, seed=220406)
+
+
+@tex("wall_win_hotel", "Hotel Window", "wall", "urban horror", "window hotel curtain drapes red night city",
+     "windows")
+def wall_win_hotel():
+    """A tall hotel window at night, heavy red drapes pulled half across."""
+    r = rng(220500)
+    c = Canvas("wallpaper")
+    c.shade = 0.55 + (fbm(4, 4, 220501) - 0.5) * 0.1
+    stripe = (XX % 8 < 1)
+    c.shade[stripe] -= 0.08
+    frame, panes, outer = win_opening(c, 10, 4, 44, 52, 3, "walnut", (31,), (), 2, 220502)
+    c.paint(panes, "night")
+    c.shade[panes] = (0.25 + (YY - 4) / 52 * 0.4)[panes]
+    x = 11
+    while x < 53:
+        w = int(r.integers(3, 7))
+        top = 54 - int(r.integers(8, 30))
+        b = rect(x, top, w, 56 - top) & panes
+        c.paint(b, "night_bld")
+        c.shade[b] = 0.45
+        lit = b & ((XX - x) % 2 == 1) & ((YY - top) % 3 == 1) & (white(220503 + x) < 0.3)
+        c.paint(lit, "win_lit")
+        c.shade[lit] = 0.8
+        x += w
+    finish_opening(c, frame, panes, outer)
+    folds = np.sin(XX * 1.4) * 0.5 + 0.5
+    drape = ((XX < 22) | (XX >= 44)) & (YY < 60)
+    drape &= ~(((XX >= 18) & (XX < 22)) & (YY > 30 + (XX - 18) * 3)) & ~(((XX >= 44) & (XX < 48)) & (YY > 30 + (47 - XX) * 3))
+    c.paint(drape, "curtain_red")
+    c.shade[drape] = (0.35 + folds * 0.35 + (fbm(8, 2, 220504) - 0.5) * 0.06)[drape]
+    c.shade += emboss(drape, 0.0, 0.0, 0.3, 2) * ~drape
+    rod = rect(0, 2, S, 2)
+    c.paint(rod, "brass")
+    c.shade[rod] = np.where(YY == 2, 0.85, 0.5)[rod]
+    return c.render(dither=0.45, grain=0.2, seed=220505)
+
+
+@tex("wall_win_hospital", "Hospital Window", "wall", "horror urban", "window hospital wired frosted green glass",
+     "windows")
+def wall_win_hospital():
+    """Pale green hospital wall, a steel window with frosted lower panes and wired glass."""
+    r = rng(220600)
+    c = Canvas("hosp_plaster")
+    plaster_wall(c, 220601, 0.62, "hosp_plaster")
+    frame, panes, outer = win_opening(c, 12, 8, 40, 38, 3, "hosp_trim", (31,), (26,), 2, 220602)
+    top = panes & (YY < 26)
+    low = panes & (YY >= 26)
+    day_view(c, top, 220603)
+    c.paint(low, "wired_glass")
+    c.shade[low] = (0.62 + (fbm(6, 3, 220604) - 0.5) * 0.15)[low]
+    wire = low & (((XX - 12) % 5 == 2) | ((YY - 8) % 5 == 2))
+    c.paint(wire, "wire")
+    c.shade[wire] = 0.6
+    glints(c, top, 20)
+    finish_opening(c, frame, panes, outer)
+    sill(c, 10, 46, 44, 3, "hosp_trim", 220605)
+    st = rain_streaks(r, 6, 220606, ys=(49,), lmin=6, lmax=14)
+    c.paint((st + (BAYER - 0.5) * 0.3 > 0.55), "hosp_stain")
+    c.shade -= st * 0.12
+    grime(c, 220607, 0.55, 0.35)
+    return c.render(dither=0.45, grain=0.2, seed=220608)
+
+
+@tex("wall_win_lab", "Laboratory Window", "wall", "scifi horror", "window lab glass observation white panel tank",
+     "windows")
+def wall_win_lab():
+    """White lab panels around a wide sealed window onto a dim room with a glowing tank."""
+    r = rng(220700)
+    c = Canvas("lab")
+    c.shade = 0.66 + (fbm(4, 4, 220701) - 0.5) * 0.06
+    c.shade[(XX % 32) == 0] = 0.35
+    c.shade[(YY == 58)] = 0.35
+    frame, panes, outer = win_opening(c, 4, 10, 56, 32, 3, "lab_rail", (), (), 2, 220702)
+    c.paint(panes, "lobby")
+    c.shade[panes] = (0.3 + (fbm(3, 3, 220703) - 0.5) * 0.12)[panes]
+    tank = rect(36, 17, 9, 22) & panes
+    c.paint(tank, "glow_green")
+    c.shade[tank] = (0.55 + np.sin((XX - 36) / 9 * math.pi) * 0.25)[tank]
+    c.shade[panes & (np.abs(XX - 40) < 9) & ~tank] += 0.06
+    bench = rect(7, 32, 24, 3) & panes
+    c.shade[bench] = 0.45
+    glints(c, panes, 26, 0.2)
+    finish_opening(c, frame, panes, outer, 0.2)
+    c.shade[frame & (YY == 41)] = 0.85
+    return c.render(dither=0.4, grain=0.15, seed=220704)
+
+
+@tex("wall_glass_oneway", "One-Way Mirror", "wall", "urban horror military", "window glass mirror one way observation interrogation",
+     "windows")
+def wall_glass_oneway():
+    """A mirrored observation pane in an interrogation room wall: you see yourself, not them."""
+    r = rng(220800)
+    c = Canvas("conc_cool")
+    plain_noise(c, 220801, 0.5, 0.16, 0.06)
+    frame, panes, outer = win_opening(c, 2, 8, 60, 36, 3, "door_dark", (), (), 2, 220802)
+    c.paint(panes, "brushed")
+    c.shade[panes] = (0.5 - (YY - 8) / 36 * 0.16 + (fbm(3, 3, 220803) - 0.5) * 0.06)[panes]
+    lamp = panes & (YY < 16) & (np.abs(XX - 32) < 7) & (YY > 11)
+    c.shade[lamp] += 0.3
+    c.shade[panes & (np.abs(XX - 32) < 1) & (YY <= 11)] -= 0.15
+    table = panes & (YY > 32) & (np.abs(XX - 30) < 18)
+    c.shade[table] -= 0.16
+    chair = panes & (np.abs(XX - 14) < 3) & (YY > 26) & (YY < 41)
+    c.shade[chair] -= 0.12
+    glints(c, panes, 34, 0.14, 0.6)
+    finish_opening(c, frame, panes, outer, 0.25)
+    return c.render(dither=0.4, grain=0.15, seed=220804)
+
+
+@tex("wall_win_armored", "Bulletproof Window", "wall", "military urban industrial", "window bulletproof armored glass thick bolts",
+     "windows")
+def wall_win_armored():
+    """A small thick armoured pane, its green edge showing, held by a heavily bolted frame."""
+    r = rng(220900)
+    c = Canvas("concrete")
+    plain_concrete(c, r, 220901)
+    plate = rect(12, 10, 40, 34)
+    c.paint(plate, "sec_steel")
+    c.shade[plate] = (0.5 + (fbm(8, 2, 220902) - 0.5) * 0.1)[plate]
+    c.shade += emboss(plate, 0.2, 0.22, 0.3, 2)
+    pane = rect(19, 16, 26, 22)
+    edge = pane & ~rect(22, 19, 20, 16)
+    c.paint(pane, "wired_glass")
+    c.shade[edge] = (0.6 - (XX - 19) / 40)[edge]
+    inner = rect(22, 19, 20, 16)
+    c.paint(inner, "glass")
+    c.shade[inner] = (0.3 + (fbm(3, 3, 220903) - 0.5) * 0.1)[inner]
+    glints(c, inner, 16, 0.25)
+    inset(c, pane, 0.3, 0.0)
+    for x in (14, 30, 47):
+        for y in (12, 40):
+            stamp(c.shade, x, y, BOLT_HEAD, BOLT_SHADOW)
+    for y in (24,):
+        for x in (14, 47):
+            stamp(c.shade, x, y, BOLT_HEAD, BOLT_SHADOW)
+    st = rain_streaks(r, 4, 220904, ys=(44,), lmin=4, lmax=12, wmax=2)
+    c.paint((st + (BAYER - 0.5) * 0.3 > 0.55), "rust_stain")
+    return c.render(dither=0.45, grain=0.2, seed=220905)
+
+
+@tex("wall_win_broken", "Broken Window", "wall", "horror postapoc urban", "window broken glass smashed shards dark",
+     "windows")
+def wall_win_broken():
+    """A smashed window: jagged shards left in the frame, darkness beyond."""
+    r = rng(221000)
+    c = Canvas("mortar_dark")
+    grey_brick(c, r, 221001)
+    grime(c, 221002, 0.5, 0.45)
+    frame, panes, outer = win_opening(c, 12, 8, 40, 40, 3, "frame_paint", (31,), (27,), 2, 221003)
+    c.paint(panes, "glass")
+    c.shade[panes] = (0.32 + (fbm(3, 3, 221004) - 0.5) * 0.1)[panes]
+    glints(c, panes, 18, 0.25)
+    holes = np.zeros((S, S), bool)
+    for cx, cy, rad in ((22, 18, 7), (41, 37, 8), (44, 14, 4), (20, 40, 5)):
+        pts = []
+        for k in range(14):
+            a = k / 14 * 2 * math.pi
+            rr = rad * (1.0 if k % 2 == 0 else r.uniform(0.25, 0.6))
+            pts.append((cx + math.cos(a) * rr * 1.2, cy + math.sin(a) * rr))
+        holes |= Pen().poly(pts).mask()
+    holes &= panes
+    c.paint(holes, "void")
+    c.shade[holes] = (0.12 + (fbm(3, 3, 221005) - 0.5) * 0.1)[holes]
+    edge = dilate(holes) & ~holes & panes
+    c.shade[edge] += 0.25
+    for cx, cy in ((22, 18), (41, 37)):
+        for k in range(4):
+            a = r.uniform(0, 6.28)
+            m = crack(r, cx + math.cos(a) * 7, cy + math.sin(a) * 6, 8, a, 0.2, 0.0) & panes & ~holes
+            c.shade[m] += 0.3
+    finish_opening(c, frame, panes, outer)
+    chip_paint(c, frame, 221006, 0.75, None, "wood_grey", False)
+    sill(c, 10, 48, 44, 3, "conc_patch", 221007)
+    shards = (white(221008) < 0.05) & (YY == 47) & (XX > 12) & (XX < 52)
+    c.shade[shards] = 0.9
+    return c.render(dither=0.45, grain=0.25, seed=221009)
+
+
+@tex("wall_win_boarded", "Boarded Window", "wall", "horror postapoc urban", "window boarded planks nailed abandoned",
+     "windows")
+def wall_win_boarded():
+    """A window nailed over with weathered boards, dark gaps between them."""
+    r = rng(221100)
+    c = Canvas("mortar_light")
+    red_brick(c, r, 221101)
+    grime(c, 221102, 0.5, 0.45)
+    outer = rect(10, 8, 44, 42)
+    c.paint(outer, "void")
+    c.shade[outer] = 0.1
+    st = np.zeros((S, S))
+    boards = [(8, 9, 7, 0.03), (8, 18, 8, -0.04), (8, 30, 6, 0.0), (8, 39, 9, 0.05)]
+    for k, (x0, y0, h, tilt) in enumerate(boards):
+        b = Pen().poly([(x0, y0), (x0 + 48, y0 + tilt * 48), (x0 + 48, y0 + h + tilt * 48), (x0, y0 + h)]).mask()
+        g = wood_grain(221103 + k, YY - XX * tilt, 30, 6.0)
+        c.paint(b, "wood_grey")
+        c.shade[b] = (0.55 + (g - 0.5) * 0.2 + (fbm(8, 3, 221110 + k) - 0.5) * 0.12 + r.normal(0, 0.05))[b]
+        c.shade += emboss(b, 0.14, 0.2, 0.35, 2) * ~b
+        for x in (10, 52):
+            y = int(y0 + h / 2 + tilt * (x - x0))
+            c.mat[y, x] = mat(c, "iron")
+            c.shade[y, x] = 0.85
+            streak(st, r, x, y + 1, r.integers(2, 6), strength=0.8, wander=0.0)
+    c.paint(st > 0.3, "rust_stain")
+    sill(c, 8, 50, 48, 3, "conc_patch", 221120)
+    return c.render(dither=0.5, grain=0.3, seed=221121)
+
+
+@tex("wall_win_stained", "Stained Glass", "wall", "medieval fantasy horror classic", "window stained glass church colour lead lancet",
+     "windows")
+def wall_win_stained():
+    """A pointed lancet of coloured stained glass in lead, set in grey church stone."""
+    r = rng(221200)
+    c = Canvas("field_grey")
+    castle_stone(c, r, 221201)
+    arch = Pen().poly([(18, 60), (18, 24)] + [(32 + 14 * math.cos(a), 24 - 20 * math.sin(a))
+                                              for a in np.linspace(math.pi, 0, 15)] + [(46, 24), (46, 60)]).mask()
+    surround = dilate(dilate(dilate(arch))) & ~arch
+    c.paint(surround, "limestone")
+    c.shade[surround] = (0.6 + (fbm(8, 2, 221202) - 0.5) * 0.12)[surround]
+    c.shade += emboss(surround, 0.15, 0.2) * surround
+    cells = voronoi(6, 9, 221203, jitter=0.9, warp=3.0)
+    lead = leaded(c, arch, cells, 221204, ("sg_red", "sg_blue", "sg_gold", "sg_green", "sg_purple"), 0.1)
+    bars = arch & ((YY % 12) == 6)
+    c.paint(bars, "lead")
+    c.shade[bars] = 0.35
+    c.shade += emboss(~arch, 0, 0, cast=0.3, cast_len=2) * arch
+    return c.render(dither=0.4, grain=0.2, seed=221205)
+
+
+@tex("wall_win_gothic", "Gothic Windows", "wall", "medieval fantasy horror", "window gothic lancet pair diamond leaded stone",
+     "windows")
+def wall_win_gothic():
+    """Twin pointed lancets of diamond-leaded clear glass under one stone hood."""
+    r = rng(221300)
+    c = Canvas("field_grey")
+    castle_stone(c, r, 221301)
+    pen = Pen()
+    for cx in (22, 42):
+        pen.poly([(cx - 7, 60), (cx - 7, 26)] + [(cx + 7 * math.cos(a), 26 - 12 * math.sin(a))
+                                                  for a in np.linspace(math.pi, 0, 11)] + [(cx + 7, 26), (cx + 7, 60)])
+    arch = pen.mask()
+    hood = dilate(dilate(arch)) & ~arch
+    c.paint(hood, "limestone")
+    c.shade[hood] = (0.62 + (fbm(8, 2, 221302) - 0.5) * 0.1)[hood]
+    c.shade += emboss(hood, 0.15, 0.2) * hood
+    c.paint(arch, "glass")
+    c.shade[arch] = (0.38 + (fbm(3, 3, 221303) - 0.5) * 0.12 + (YY < 30) * 0.06)[arch]
+    lat = arch & (((XX + YY) % 6 == 0) | ((XX - YY) % 6 == 0))
+    c.paint(lat, "lead")
+    c.shade[lat] = 0.45
+    glints(c, arch, 20, 0.15)
+    c.shade += emboss(~arch, 0, 0, cast=0.3, cast_len=2) * arch
+    quat = disc(32, 10, 3.2) & ~disc(32, 10, 1.6)
+    c.shade[quat] -= 0.2
+    return c.render(dither=0.45, grain=0.2, seed=221304)
+
+
+@tex("wall_win_rose", "Rose Window", "wall", "medieval fantasy classic", "window rose cathedral stained glass round church",
+     "windows")
+def wall_win_rose():
+    """A round cathedral rose window: petals of coloured glass in stone tracery."""
+    r = rng(221400)
+    c = Canvas("limestone")
+    castle_stone(c, r, 221401, "limestone")
+    d = np.hypot(XX + 0.5 - 32, YY + 0.5 - 32)
+    a = np.arctan2(YY + 0.5 - 32, XX + 0.5 - 32)
+    win = d < 27
+    rim = (d >= 27) & (d < 30)
+    c.paint(rim, "limestone")
+    c.shade[rim] = (0.7 - (YY - 32) / 80)[rim]
+    seg = ((a + math.pi) / (2 * math.pi) * 12).astype(int) % 12
+    ring = (d > 12).astype(int) + (d > 20).astype(int)
+    cid = seg * 3 + ring
+    pal = ("sg_blue", "sg_red", "sg_gold", "sg_blue", "sg_purple", "sg_green")
+    pick = (seg + ring * 2) % len(pal)
+    for k, name in enumerate(pal):
+        c.paint(win & (pick == k), name)
+    petal = np.cos((a * 12) / 2) ** 2
+    c.shade[win] = (0.5 + petal * 0.25 + (fbm(6, 3, 221402) - 0.5) * 0.15)[win]
+    lead = win & ((np.abs(((a + math.pi) / (2 * math.pi) * 12) % 1 - 0.5) > 0.44) | (np.abs(d - 12) < 0.8) | (np.abs(d - 20) < 0.8))
+    tr = win & ((np.abs(((a + math.pi) / (2 * math.pi) * 12 + 0.5) % 1 - 0.5) > 0.46) & (d > 6)) | (d < 4)
+    c.paint(lead, "lead")
+    c.shade[lead] = 0.35
+    c.paint(tr, "limestone")
+    c.shade[tr] = 0.6
+    c.shade += emboss(~win | tr, 0, 0, cast=0.25) * (win & ~tr)
+    return c.render(dither=0.4, grain=0.2, seed=221403)
+
+
+@tex("wall_win_prison", "Prison Window", "wall", "horror military", "window prison barred small cell concrete high",
+     "windows")
+def wall_win_prison():
+    """A small barred slot high in a stained concrete cell wall."""
+    r = rng(221500)
+    c = Canvas("concrete")
+    plain_concrete(c, r, 221501)
+    grime(c, 221502, 0.5, 0.45)
+    op = rect(20, 6, 24, 14)
+    day_view(c, op, 221503)
+    c.shade[op] -= 0.1
+    c.shade += emboss(~op, 0, 0, cast=0.4, cast_len=3) * op
+    bar = op & ((XX - 20) % 6 >= 3) & ((XX - 20) % 6 < 5)
+    c.paint(bar, "iron")
+    c.shade[bar] = cyl(((XX - 20) % 6 - 3.5) / 1.2)[bar] * 0.85
+    st = np.zeros((S, S))
+    for x in range(23, 44, 6):
+        streak(st, r, x + 1, 20, r.integers(5, 12), width=1, strength=0.7, wander=0.1)
+    c.paint((st + (BAYER - 0.5) * 0.3 > 0.55), "rust_stain")
+    c.shade -= st * 0.1
+    lip = rect(18, 20, 28, 2)
+    c.shade[lip] += 0.15
+    marks = np.zeros((S, S), bool)
+    for k in range(4):
+        marks |= rect(10 + k * 2, 40, 1, 6)
+    marks |= Pen().line([(9, 45), (17, 41)], width=1).mask()
+    c.shade[marks] -= 0.2
+    return c.render(dither=0.5, grain=0.35, seed=221504)
+
+
+@tex("wall_win_basement", "Basement Window", "wall", "urban horror", "window basement cellar low dirty leaves concrete",
+     "windows")
+def wall_win_basement():
+    """A wide low basement window up under the ceiling, grimy, with dead leaves against the glass."""
+    r = rng(221600)
+    c = Canvas("concrete")
+    plain_concrete(c, r, 221601)
+    grime(c, 221602, 0.5, 0.45)
+    frame, panes, outer = win_opening(c, 6, 2, 52, 16, 2, "frame_paint", (31,), (), 2, 221603)
+    day_view(c, panes, 221604)
+    soil = panes & (YY > 11 + (fbm(4, 2, 221605) - 0.5) * 4)
+    c.paint(soil, "earth")
+    c.shade[soil] = (0.4 + (white(221606) - 0.5) * 0.2)[soil]
+    lv = soil & (fbm(16, 2, 221607) > 0.6)
+    c.paint(lv, "leaves_dead")
+    c.shade[lv] = (0.5 + white(221608) * 0.3)[lv]
+    dirt = panes & (fbm(6, 3, 221609) > 0.5)
+    c.shade[dirt] -= 0.12
+    finish_opening(c, frame, panes, outer)
+    st = rain_streaks(r, 8, 221610, ys=(18,), lmin=10, lmax=30)
+    c.shade -= st * 0.2
+    return c.render(dither=0.5, grain=0.3, seed=221611)
+
+
+@tex("wall_win_subway", "Subway Car Windows", "wall", "urban horror", "window subway train car metal tunnel",
+     "windows")
+def wall_win_subway():
+    """The side of a stainless subway car: fluted panels and a window onto the black tunnel."""
+    r = rng(221700)
+    c = Canvas("brushed")
+    c.shade = 0.55 + np.where(YY > 44, np.where(XX % 4 < 2, 0.06, -0.06), 0) + (fbm(2, 5, 221701, aspect=(4, 0.25)) - 0.5) * 0.1
+    band = (YY >= 41) & (YY < 44)
+    c.paint(band, "btn_blue")
+    c.shade[band] = 0.5
+    frame, panes, outer = win_opening(c, 4, 8, 56, 28, 3, "rubber_seal", (31,), (), 2, 221702)
+    c.paint(panes, "void")
+    c.shade[panes] = (0.18 + (fbm(3, 3, 221703) - 0.5) * 0.1)[panes]
+    lights = panes & (np.abs(YY - 18) < 1) & ((XX % 16) < 7)
+    c.paint(lights, "lamp")
+    c.shade[lights] = 0.7
+    glints(c, panes, 22, 0.18)
+    finish_opening(c, frame, panes, outer, 0.15)
+    for x in range(2, S, 8):
+        stamp(c.shade, x, 4, RIVET_HEAD, RIVET_SHADOW)
+        stamp(c.shade, x, 38, RIVET_HEAD, RIVET_SHADOW)
+    grime(c, 221704, 0.55, 0.3)
+    return c.render(dither=0.4, grain=0.15, seed=221705)
+
+
+@tex("wall_win_space", "Viewport Window", "wall", "scifi", "window space stars nebula planet ship observation",
+     "windows")
+def wall_win_space():
+    """A wide viewport in a dark hull, struts across it, stars, a nebula and a planet's limb."""
+    r = rng(221800)
+    c = Canvas("scifi_dark")
+    c.shade = 0.5 + (fbm(4, 4, 221801) - 0.5) * 0.1
+    c.shade[(YY % 32) == 0] = 0.2
+    frame, panes, outer = win_opening(c, 2, 6, 60, 44, 3, "scifi_light", (21, 42), (), 2, 221802)
+    c.paint(panes, "space2")
+    c.shade[panes] = 0.3
+    neb = panes & (fbm(3, 5, 221803) > 0.55)
+    c.paint(neb, "nebula")
+    c.shade[neb] = (0.3 + (fbm(3, 5, 221803) - 0.55) * 1.6)[neb]
+    pd = np.hypot(XX + 0.5 - 50, YY + 0.5 - 70)
+    pl = panes & (pd < 30)
+    c.paint(pl, "planet2")
+    c.shade[pl] = (0.25 + np.clip(1 - (XX - 30) / 40, 0, 1) * 0.6 + (fbm(4, 3, 221804, aspect=(1, 0.3)) - 0.5) * 0.2)[pl]
+    stars = panes & ~pl & (white(221805) < 0.025)
+    c.paint(stars, "light_panel")
+    c.shade[stars] = 0.7 + white(221806)[stars] * 0.3
+    finish_opening(c, frame, panes, outer, 0.2)
+    strip = rect(2, 52, 60, 2)
+    c.paint(strip, "glow_cyan")
+    c.shade[strip] = 0.7
+    return c.render(dither=0.4, grain=0.12, seed=221807)
+
+
+@tex("wall_win_alien", "Alien Membrane", "wall", "scifi horror", "window alien membrane organic glow veins flesh",
+     "windows")
+def wall_win_alien():
+    """A translucent amber membrane stretched in a ribbed fleshy socket, veins showing in the light."""
+    r = rng(221900)
+    c = Canvas("alien_flesh")
+    c.shade = 0.45 + (fbm(4, 4, 221901) - 0.5) * 0.25 + relief(fbm(6, 4, 221902), 2.0)
+    e = ((XX + 0.5 - 32) / 24) ** 2 + ((YY + 0.5 - 30) / 26) ** 2
+    mem = e < 1
+    lip = (e >= 1) & (e < 1.35)
+    c.paint(lip, "alien_bone")
+    c.shade[lip] = (0.6 - (YY - 30) / 70 + np.sin(np.arctan2(YY - 30, XX - 32) * 10) * 0.08)[lip]
+    c.paint(mem, "membrane")
+    c.shade[mem] = (0.75 - e * 0.35 + (fbm(5, 3, 221903) - 0.5) * 0.15)[mem]
+    vein, halo = marble(221904, 2, 1, 6.0, 0.35)
+    v = mem & vein
+    c.paint(v, "alien_vein")
+    c.shade[v] = 0.5
+    c.shade[mem] -= (halo * 0.08)[mem]
+    sil = mem & (np.hypot((XX - 38) / 5, (YY - 26) / 9) < 1)
+    c.shade[sil] -= 0.25
+    return c.render(dither=0.45, grain=0.2, seed=221905)
+
+
+@tex("wall_win_blinds", "Window Blinds", "wall", "urban horror", "window blinds venetian slats office plaster",
+     "windows")
+def wall_win_blinds():
+    """A window with venetian blinds drawn down, light leaking between the slats."""
+    r = rng(222000)
+    c = Canvas("drywall")
+    plaster_wall(c, 222001, 0.66, "drywall")
+    frame, panes, outer = win_opening(c, 10, 6, 44, 44, 3, "pvc", (), (), 2, 222002)
+    day_view(c, panes, 222003)
+    sl = panes & (YY < 44) & ((YY - 9) % 3 < 2)
+    c.paint(sl, "enamel")
+    c.shade[sl] = np.where((YY - 9) % 3 == 0, 0.72, 0.55)[sl]
+    bent = sl & (np.abs(XX - 38) < 4) & (YY > 22) & (YY < 30)
+    c.shade[bent] -= 0.18
+    rail = panes & (YY >= 44) & (YY < 46)
+    c.paint(rail, "enamel")
+    c.shade[rail] = 0.6
+    cord = panes & (XX == 50) & (YY > 9) & (YY < 50)
+    c.paint(cord, "paper")
+    c.shade[cord] = 0.5
+    finish_opening(c, frame, panes, outer)
+    sill(c, 8, 50, 48, 3, "pvc", 222004)
+    return c.render(dither=0.4, grain=0.15, seed=222005)
+
+
+@tex("wall_win_curtains", "Curtained Window", "wall", "urban classic horror nature", "window curtains closed fabric cottage",
+     "windows")
+def wall_win_curtains():
+    """A cottage window in whitewashed wall, cream curtains drawn closed behind the panes."""
+    r = rng(222100)
+    c = Canvas("paint_cream")
+    plaster_wall(c, 222101, 0.66, "paint_cream")
+    frame, panes, outer = win_opening(c, 14, 8, 36, 38, 3, "wood_door", (31,), (26,), 2, 222102)
+    folds = np.sin(XX * 1.1 + (fbm(2, 3, 222103) - 0.5) * 2) * 0.5 + 0.5
+    c.paint(panes, "curtain_cream")
+    c.shade[panes] = (0.35 + folds * 0.4 - (YY - 8) / 38 * 0.05)[panes]
+    meet = panes & (np.abs(XX - 31.5) < 1.2)
+    c.shade[meet] -= 0.2
+    glints(c, panes, 22, 0.12)
+    finish_opening(c, frame, panes, outer)
+    sill(c, 12, 46, 40, 3, "wood_door", 222104)
+    grime(c, 222105, 0.6, 0.3)
+    return c.render(dither=0.45, grain=0.2, seed=222106)
+
+
+@tex("wall_win_shutters", "Shuttered Window", "wall", "urban classic nature fantasy", "window shutters louvre wood green closed",
+     "windows")
+def wall_win_shutters():
+    """Closed green louvred shutters on an old stone-and-render wall."""
+    r = rng(222200)
+    c = Canvas("conc_warm")
+    plaster_wall(c, 222201, 0.6, "conc_warm")
+    grime(c, 222202, 0.55, 0.35)
+    for x0 in (12, 33):
+        sh = rect(x0, 6, 19, 44)
+        c.paint(sh, "shutter_green")
+        c.shade[sh] = 0.55
+        st = rect(x0, 6, 19, 44) & ~rect(x0 + 3, 9, 13, 38)
+        c.shade[st] = (0.6 + (fbm(8, 2, 222203 + x0) - 0.5) * 0.1)[st]
+        lv = sh & ~st
+        c.shade[lv] = np.array([0.8, 0.6, 0.45, 0.25])[(YY - 9) % 4][lv]
+        c.shade += emboss(sh, 0.15, 0.2, 0.35, 2) * ~sh
+        c.shade += emboss(st, 0.1, 0.15) * st
+    gap = ((XX == 31) | (XX == 32)) & (YY >= 6) & (YY < 50)
+    c.paint(gap, "void")
+    c.shade[gap] = 0.15
+    for x in (11, 52):
+        for y in (12, 42):
+            hg = rect(x, y, 2, 3)
+            c.paint(hg, "iron_black")
+            c.shade[hg] = 0.6
+    p = peel(c, 222204, 0.82, "wood_grey", 0.5, (c.mat == mat(c, "shutter_green")))
+    sill(c, 10, 50, 44, 3, "limestone", 222205)
+    return c.render(dither=0.45, grain=0.22, seed=222206)
+
+
+@tex("wall_win_bars", "Barred Window", "wall", "urban horror medieval", "window bars iron grille security plaster",
+     "windows")
+def wall_win_bars():
+    """A plain window behind a grid of iron security bars, rust running down the render."""
+    r = rng(222300)
+    c = Canvas("plaster_grim")
+    plaster_wall(c, 222301, 0.62, "plaster_grim")
+    frame, panes, outer = win_opening(c, 14, 8, 36, 38, 3, "frame_paint", (31,), (), 2, 222302)
+    c.paint(panes, "glass")
+    c.shade[panes] = (0.3 + (fbm(3, 3, 222303) - 0.5) * 0.12)[panes]
+    glints(c, panes, 20)
+    finish_opening(c, frame, panes, outer)
+    bars = (rect(12, 6, 40, 42) & (((XX - 12) % 8 == 3) | ((XX - 12) % 8 == 4))) | (rect(12, 6, 40, 42) & ((YY == 18) | (YY == 34)))
+    c.paint(bars, "iron_black")
+    c.shade[bars] = np.where(((XX - 12) % 8 == 3), 0.7, 0.45)[bars]
+    c.shade[bars & ((YY == 18) | (YY == 34))] = 0.6
+    c.shade[shift(bars, 1, 1) & ~bars] -= 0.18
+    st = np.zeros((S, S))
+    for x in range(15, 52, 8):
+        streak(st, r, x, 48, r.integers(6, 14), width=2, strength=0.9, wander=0.1)
+    c.paint((st + (BAYER - 0.5) * 0.3 > 0.5), "rust_stain")
+    c.shade -= st * 0.12
+    sill(c, 12, 46, 40, 3, "conc_patch", 222304)
+    return c.render(dither=0.45, grain=0.25, seed=222305)
+
+
+@tex("wall_win_grille", "Ornate Window Grille", "wall", "urban classic fantasy", "window grille wrought iron scroll decorative",
+     "windows")
+def wall_win_grille():
+    """A window behind a curly wrought-iron grille, on warm render."""
+    r = rng(222400)
+    c = Canvas("conc_warm")
+    plaster_wall(c, 222401, 0.62, "conc_warm")
+    frame, panes, outer = win_opening(c, 14, 8, 36, 38, 3, "walnut", (31,), (), 2, 222402)
+    day_view(c, panes, 222403)
+    glints(c, panes, 20)
+    finish_opening(c, frame, panes, outer)
+    pen = Pen()
+    for x in (12, 51):
+        pen.line([(x, 6), (x, 48)], width=2)
+    for y in (6, 47):
+        pen.line([(12, y), (52, y)], width=2)
+    for cx in (22, 42):
+        for cy in (17, 37):
+            pen.ellipse(cx - 6, cy - 6, cx + 6, cy + 6)
+    outer_ring = pen.mask()
+    inner = Pen()
+    for cx in (22, 42):
+        for cy in (17, 37):
+            inner.ellipse(cx - 4.6, cy - 4.6, cx + 4.6, cy + 4.6)
+    g = outer_ring & ~inner.mask()
+    sc = Pen()
+    for cx in (22, 42):
+        for cy in (17, 37):
+            sc.line([(cx - 2, cy), (cx, cy - 2), (cx + 2, cy), (cx, cy + 2), (cx - 1, cy + 1)], width=1)
+    g |= sc.mask()
+    g |= rect(31, 6, 2, 42)
+    c.paint(g, "iron_black")
+    c.shade[g] = 0.55
+    c.shade[g & ~shift(g, 1, 0)] += 0.2
+    c.shade[shift(g, 1, 1) & ~g] -= 0.18
+    sill(c, 12, 48, 40, 3, "limestone", 222404)
+    return c.render(dither=0.45, grain=0.22, seed=222405)
+
+
+@tex("wall_win_storefront", "Shop Window", "wall", "urban postapoc", "window shop storefront display neon glass",
+     "windows")
+def wall_win_storefront():
+    """A big shop window: aluminium frame, lit shelves of goods and a pink neon squiggle."""
+    r = rng(222500)
+    c = Canvas("mullion")
+    c.shade = np.full((S, S), 0.45)
+    fascia = YY < 8
+    c.paint(fascia, "btn_blue")
+    c.shade[fascia] = (0.45 + (fbm(8, 2, 222501) - 0.5) * 0.1)[fascia]
+    c.shade[YY == 7] = 0.2
+    frame, panes, outer = win_opening(c, 0, 8, 64, 48, 2, "alu", (0, 40), (), 2, 222502)
+    c.paint(panes, "room_warm")
+    c.shade[panes] = (0.45 + (fbm(3, 3, 222503) - 0.5) * 0.1)[panes]
+    for y in (22, 36, 50):
+        sh = panes & (YY == y)
+        c.shade[sh] = 0.8
+        c.shade[panes & (YY == y + 1)] = 0.3
+        for x in range(3, 62, 4):
+            h = int(r.integers(3, 8))
+            goods = rect(x, y - h, 3, h) & panes
+            pal = ("btn_red", "btn_yellow", "btn_green", "btn_blue")[int(r.integers(0, 4))]
+            c.paint(goods, pal)
+            c.shade[goods] = 0.55 + r.uniform(-0.1, 0.1)
+            c.shade[goods & (XX == x)] += 0.15
+    neon = Pen().line([(8, 14), (12, 11), (16, 15), (20, 11), (24, 15), (28, 11)], width=1).mask() & panes
+    c.paint(dilate(neon) & panes, "neon_pink")
+    c.shade[dilate(neon) & panes] = 0.55
+    c.shade[neon] = 0.95
+    glints(c, panes, 30, 0.12)
+    finish_opening(c, frame, panes, outer, 0.15)
+    base = YY >= 56
+    c.paint(base, "tile_black")
+    c.shade[base] = 0.5
+    c.shade[YY == 56] = 0.8
+    return c.render(dither=0.4, grain=0.18, seed=222504)
+
+
+@tex("wall_arrow_slit", "Arrow Slit", "wall", "medieval fantasy", "window arrow slit castle stone narrow loop",
+     "windows")
+def wall_arrow_slit():
+    """A tall narrow arrow loop in castle stone, its splayed reveal stepping into darkness."""
+    r = rng(222600)
+    c = Canvas("field_grey")
+    castle_stone(c, r, 222601)
+    grime(c, 222602, 0.55, 0.35)
+    splay = Pen().poly([(26, 6), (38, 6), (34, 12), (34, 54), (38, 60), (26, 60), (30, 54), (30, 12)]).mask()
+    slit = rect(30, 8, 4, 50)
+    rev = splay & ~slit
+    c.paint(splay, "field_grey")
+    c.shade[rev] = (0.45 + np.where(XX < 32, 0.15, -0.12) + (fbm(8, 2, 222603) - 0.5) * 0.1)[rev]
+    c.paint(slit, "void")
+    c.shade[slit] = (0.14 + (YY - 8) / 50 * 0.08)[slit]
+    c.shade += emboss(~splay, 0, 0, cast=0.25) * splay
+    return c.render(dither=0.5, grain=0.3, seed=222604)
+
+
+@tex("wall_loophole", "Bunker Loophole", "wall", "military", "window loophole bunker firing slit concrete embrasure",
+     "windows")
+def wall_loophole():
+    """A stepped horizontal firing slit cast into a thick concrete bunker wall."""
+    r = rng(222700)
+    c = Canvas("bunker")
+    plain_concrete(c, r, 222701)
+    c.shade[YY % 16 == 0] -= 0.08
+    steps = [rect(10, 20, 44, 18), rect(14, 23, 36, 12), rect(18, 26, 28, 6)]
+    for k, m in enumerate(steps):
+        c.shade[m] = 0.55 - k * 0.12 + (fbm(8, 2, 222702 + k) - 0.5)[m] * 0.08
+        c.shade[m & (YY == m.any(1).nonzero()[0].min())] += 0.08
+        c.shade += emboss(~m, 0, 0, cast=0.2) * m
+    hole = rect(20, 28, 24, 2)
+    c.paint(hole, "void")
+    c.shade[hole] = 0.08
+    st = rain_streaks(r, 6, 222703, ys=(38,), lmin=6, lmax=18)
+    c.shade -= st * 0.2
+    for x in (12, 52):
+        stamp(c.shade, x - 2, 42, BOLT_HEAD, BOLT_SHADOW)
+    grime(c, 222704, 0.5, 0.45)
+    return c.render(dither=0.5, grain=0.35, seed=222705)
+
+
+@tex("wall_win_lattice", "Lattice Window", "wall", "ancient fantasy classic", "window lattice wood screen ancient mud plaster",
+     "windows")
+def wall_win_lattice():
+    """A carved timber lattice screen in a sun-baked mud-plaster wall."""
+    r = rng(222800)
+    c = Canvas("conc_warm")
+    plaster_wall(c, 222801, 0.6, "conc_warm")
+    c.shade += relief(fbm(6, 4, 222802), 1.2)
+    outer = rect(14, 8, 36, 40)
+    lintel = rect(10, 4, 44, 4)
+    c.paint(lintel, "beam")
+    c.shade[lintel] = (0.55 + (wood_grain(222803, YY, 18, 6.0) - 0.5) * 0.2)[lintel]
+    c.shade += emboss(lintel, 0.15, 0.2, 0.3)
+    c.paint(outer, "void")
+    c.shade[outer] = (0.2 + (fbm(3, 3, 222804) - 0.5) * 0.1)[outer]
+    lx, ly = (XX - 14) % 9, (YY - 8) % 9
+    lat = outer & ((lx < 2) | (ly < 2) | (np.abs(lx - ly) < 1) | (np.abs(lx + ly - 8) < 1))
+    c.paint(lat, "wood_door")
+    c.shade[lat] = (0.55 + (fbm(8, 2, 222805) - 0.5) * 0.12)[lat]
+    c.shade[lat & ~shift(lat, 1, 0)] += 0.12
+    c.shade[shift(lat, 1, 1) & ~lat & outer] -= 0.06
+    c.shade += emboss(~outer, 0, 0, cast=0.3, cast_len=2) * outer
+    sill(c, 12, 48, 40, 3, "beam", 222806)
+    return c.render(dither=0.45, grain=0.25, seed=222807)
+
+
+@tex("wall_porthole", "Porthole", "wall", "military industrial scifi", "window porthole round brass ship hull sea",
+     "windows")
+def wall_porthole():
+    """A round brass-rimmed porthole bolted through a grey steel hull, the sea outside."""
+    r = rng(222900)
+    c = Canvas("navy_grey")
+    c.shade = 0.5 + (fbm(4, 4, 222901) - 0.5) * 0.12
+    c.shade[(YY % 32) == 0] = 0.3
+    for x in range(4, S, 8):
+        stamp(c.shade, x, 2, RIVET_HEAD, RIVET_SHADOW)
+    d = np.hypot(XX + 0.5 - 32, YY + 0.5 - 32)
+    glass_m = d < 13
+    rim = (d >= 13) & (d < 18)
+    c.paint(rim, "brass")
+    c.shade[rim] = (0.6 - (YY - 32) / 40 + np.where(d < 15, -0.1, 0.05))[rim]
+    c.shade[(d >= 18) & (d < 19.5)] -= 0.15
+    for k in range(8):
+        t = k * math.pi / 4
+        stamp(c.shade, int(32 + math.cos(t) * 15.5) - 1, int(32 + math.sin(t) * 15.5) - 1, DOME_HEAD, DOME_SHADOW)
+    sea = glass_m & (YY > 32 + np.sin(XX * 0.5) * 0.8)
+    c.paint(glass_m, "day_sky")
+    c.shade[glass_m] = (0.65 - (YY - 19) / 26 * 0.2)[glass_m]
+    c.paint(sea, "sky_refl")
+    c.shade[sea] = (0.35 + ((YY + XX // 3) % 5 == 0) * 0.12)[sea]
+    glints(c, glass_m, 14, 0.2)
+    c.shade += emboss(~glass_m, 0, 0, cast=0.25) * glass_m
+    st = rain_streaks(r, 5, 222902, ys=(50,), lmin=6, lmax=14, wmax=2)
+    c.paint((st + (BAYER - 0.5) * 0.3 > 0.55), "rust_stain")
+    return c.render(dither=0.45, grain=0.2, seed=222903)
+
+
+@tex("ceil_skylight", "Glass Skylight", "ceiling", "urban industrial", "ceiling skylight glass sky roof light frame",
+     "windows")
+def ceil_skylight():
+    """Glazed roof lights in a steel grid, sky and clouds overhead, a few leaves on the glass."""
+    r = rng(223000)
+    c = Canvas("mullion")
+    lx, ly = XX % 32, YY % 32
+    frame = (lx < 3) | (ly < 3)
+    panes = ~frame
+    day_view(c, panes, 223001)
+    c.shade[panes] += ((ly - 16) / 32 * -0.1)[panes]
+    glints(c, panes, 32, 0.15)
+    c.paint(frame, "mullion")
+    c.shade[frame] = np.where((lx == 0) | (ly == 0), 0.7, np.where((lx == 2) | (ly == 2), 0.3, 0.5))[frame]
+    lv = panes & (fbm(16, 2, 223002) + (white(223003) - 0.5) * 0.4 > 0.93) & (ly > 22)
+    c.paint(lv, "leaves_dead")
+    c.shade[lv] = 0.4
+    dirt = panes & (fbm(6, 3, 223004) > 0.62)
+    c.shade[dirt] -= 0.08
+    return c.render(dither=0.4, grain=0.15, seed=223005)
+
+
+# ---------------------------------------------------------------------------
+# Natural ground surfaces (floors) for biomes, prehistoric and ancient places
+# ---------------------------------------------------------------------------
+
+PAL.update({
+    "mud":          ramp("1e140c 2e2014 40301e 54402a 685236 786242", 8),
+    "mud_wet":      ramp("120c08 1e1610 2c2218 3a2e22", 4),
+    "puddle":       ramp("141c22 22303a 344652 4a6070 6a8090 8aa0ae", 7),
+    "gravel":       ramp("2a2826 444240 605d58 7c7872 98938a b0aaa0", 8),
+    "gravel_warm":  ramp("3a3026 564a3c 726450 8e7e66 a8987c", 6),
+    "needles":      ramp("2a1a0c 46301a 62441f 7e5a2a 96703a", 5),
+    "leaf_green":   ramp("16240e 22381a 304c22 40622a 547834 688a40", 7),
+    "leaf_red":     ramp("3a0e08 5e1a0e 822a14 a03c1c b8542a", 6),
+    "leaf_orange":  ramp("4a2208 76380e 9c5216 bc6e22 d48a34", 6),
+    "leaf_yellow":  ramp("4a3a0c 6e5814 948024 b49c34 cab450", 6),
+    "leaf_brown":   ramp("22160c 3a2614 523820 6a4a2a 7e5c36", 6),
+    "ash":          ramp("2a2a2a 3e3e3c 545350 6c6a66 85827c 9a9690", 8),
+    "char":         ramp("0e0c0a 181512 221e1a 2e2924", 4),
+    "ember":        ramp("3a0a04 7a1a06 c03c0a f07a1c ffc060", 5),
+    "basalt":       ramp("0e0e10 18181b 232327 2e2e33 3a3a40 48484e 56565c", 8),
+    "seabed":       ramp("2a3a3a 3e5452 566e6a 708a82 8aa49a a0b8ac", 8),
+    "seaweed":      ramp("10220e 1a3416 26481e 345e28 447034", 5),
+    "coral_pink":   ramp("4a1a22 762a36 a04050 c45c6a dc8088", 6),
+    "coral_orange": ramp("4a1e0a 7a3612 a8521c cc7030 e09048", 6),
+    "coral_purple": ramp("2a1238 461e5a 643080 8448a0 a46cbc", 6),
+    "beach":        ramp("6a5c44 8a7a5c a8987a c2b292 d4c6a6 e0d4b6", 8),
+    "shell":        ramp("8a7a6a aa9a88 c8baa6 e0d4c2", 4),
+    "alien_soil":   ramp("1a1024 2a1a36 3c2648 503460 664478 7c5690", 8),
+    "crystal_cyan": ramp("0a3440 125a6a 1e8496 3ab4c4 7ce0e8 c4f8f8", 6),
+    "spore":        ramp("2e4a0a 5a8a12 8ec624 c4f050", 4),
+    "jungle_soil":  ramp("140e08 22180e 322416 443220 56422c", 6),
+    "root":         ramp("1e140c 302014 46301e 5c4028 70502e 806040", 7),
+    "scree":        ramp("262626 3c3c3c 545452 6c6c68 868480 9e9c96", 8),
+    "cave_floor":   ramp("161412 221f1c 302c28 3e3934 4e4842 5e5850", 7),
+    "clay":         ramp("3a2214 583420 784a2e 98623c b07a4e c08e60", 8),
+    "clay_dark":    ramp("1e1008 30190c 442412 563018", 4),
+    "wasteland":    ramp("2a2620 403a30 585042 70675a 887e6e 9c9282", 8),
+    "toxic_mud":    ramp("1e2014 30341e 444a2a 586036 6c743e", 6),
+    "toxic_pool":   ramp("1e3a08 3a6010 5e8a18 88b02a b4d44a dcf07a", 6),
+    "tundra":       ramp("2a2a1c 3e3e2a 54523a 6a664a 7e7a5c", 6),
+    "hoarfrost":        ramp("6a7888 8a98a6 aab6c2 c6d0d8 dce2e8", 6),
+    "permafrost":   ramp("2a2a2e 3c3e44 52565e 6a707a 868e98", 6),
+    "dead_grass":   ramp("3a3018 544628 6e5e34 887642 a08e52 b4a264", 8),
+    "tar":          ramp("060606 0c0c0c 141414 1e1e1e 2a2a2c 3a3a3e", 6),
+    "fern":         ramp("102a10 1a3e18 265620 34702a 468a34 58a040", 7),
+    "fossil_bone":  ramp("4a4234 6a604c 8a8066 aaa084 c4bca0", 5),
+    "salt":         ramp("7a7a76 9a9a94 b8b8b0 d0d0c8 e2e2dc", 6),
+    "flower_white": ramp("8a8a80 b0b0a4 d4d4c8", 3),
+    "flower_purple": ramp("3a1a4a 5e2c72 8448a0 a870c0", 4),
+    "flower_red":   ramp("5a0e0c 8a1a14 b42a1e d84a32", 4),
+    "straw":        ramp("4a3a18 6e5a24 927a32 b09844 c8b05a", 6),
+    "eggshell":     ramp("8a8270 aaa290 c8c0ac e0d8c6", 4),
+    "farm_soil":    ramp("1e140c 2e2014 42301e 584028 6c5032", 6),
+    "savanna":      ramp("4a3414 6a4c1c 8a6a28 a88636 c0a048 d0b45c", 8),
+    "red_soil":     ramp("3a160c 5a2412 7a341a 964628", 5),
+})
+
+
+def blades(c, r, n, name, lmin=2, lmax=6, lean=0.5, base=0.42, top=0.45, mask=None, seed=0):
+    """Upright grass or reed strokes, lit toward their tips, drawn back to front."""
+    cl = fbm(4, 4, seed or 1)
+    bl = [(r.uniform(0, S), r.uniform(0, S), int(r.integers(lmin, lmax + 1)), r.uniform(-lean, lean)) for _ in range(n)]
+    bl.sort(key=lambda b: b[1])
+    m = mat(c, name)
+    for bx, by, L, ln in bl:
+        if mask is not None and not mask[int(by) % S, int(bx) % S]:
+            continue
+        lift = cl[int(by) % S, int(bx) % S]
+        for k in range(L):
+            x, y = int(round(bx + ln * k)) % S, int(round(by - k)) % S
+            c.shade[y, x] = base + top * (k + 1) / L * (0.6 + 0.6 * lift)
+            c.mat[y, x] = m
+
+
+def leaves(c, r, n, pals, lmin=2.0, lmax=3.6, aspect=0.5, rib=True, mask=None, tone=0.1):
+    """Scatter small lit leaves (ellipses with a midrib and a contact shadow)."""
+    allm = np.zeros((S, S), bool)
+    for _ in range(n):
+        x, y = r.uniform(0, S), r.uniform(0, S)
+        if mask is not None and not mask[int(y) % S, int(x) % S]:
+            continue
+        a, L = r.uniform(0, math.pi), r.uniform(lmin, lmax)
+        W = L * aspect
+        dx, dy = wrapd(XX + 0.5, x), wrapd(YY + 0.5, y)
+        u = dx * math.cos(a) + dy * math.sin(a)
+        v = -dx * math.sin(a) + dy * math.cos(a)
+        m = (u / L) ** 2 + (v / W) ** 2 < 1
+        if not m.any():
+            continue
+        c.paint(m, pals[int(r.integers(0, len(pals)))])
+        c.shade[m] = (0.55 + r.normal(0, tone) - (dx + dy) / (L * 5))[m]
+        if rib:
+            c.shade[m & (np.abs(v) < 0.5)] -= 0.12
+        c.shade[shift(m, 1, 1) & ~m & ~allm] -= 0.15
+        allm |= m
+    return allm
+
+
+def twigs(c, r, n, name="wood_gap", lmin=4, lmax=9, shade=0.85):
+    for _ in range(n):
+        x0, y0 = r.integers(0, S, 2)
+        a, L = r.uniform(0, math.pi), r.integers(lmin, lmax)
+        ys, xs = line_pts(x0, y0, x0 + math.cos(a) * L, y0 + math.sin(a) * L)
+        c.mat[ys, xs] = mat(c, name)
+        c.shade[ys, xs] = shade
+        c.shade[(ys + 1) % S, (xs + 1) % S] -= 0.12
+
+
+def rocks(c, nx, ny, seed, name, keep=0.5, base=0.5, k=1.4, jitter=0.9, warp=3.0, sx=1.0, sy=1.0):
+    """Angular rocks: voronoi cells kept at random, bevelled and lit; returns mask."""
+    cid, d1, d2 = voronoi(nx, ny, seed, jitter=jitter, warp=warp, sx=sx, sy=sy)
+    n = int(cid.max()) + 1
+    kept = rng(seed + 1).random(n) < keep
+    e = d2 - d1
+    m = kept[cid] & (e > 1.0)
+    h = np.where(m, np.sqrt(np.clip((e - 1.0) / 4.0, 0, 1)) + (fbm(8, 3, seed + 2) - 0.5) * 0.3, -0.2)
+    tone = rng(seed + 3).normal(0, 0.07, n)
+    c.paint(m, name)
+    c.shade[m] = (base + tone[cid] + h * 0.1)[m]
+    c.shade += relief(h, k) * m
+    c.shade += emboss(m, 0, 0, cast=0.2) * ~m
+    return m
+
+
+def mud_cracks(c, nx, seed, name=None, width=1.2, curl=0.12):
+    """Dried-mud polygons: dark cracks between slightly curled plates."""
+    cid, d1, d2 = voronoi(nx, nx, seed, jitter=0.9, warp=2.0)
+    e = d2 - d1
+    cr = e < width
+    plate = np.clip(e / 6.0, 0, 1)
+    c.shade += np.where(cr, -0.28, relief(-plate, 0.8) + (1 - plate) * curl)
+    if name:
+        c.paint(cr, name)
+    return cr, cid
+
+
+def puddles(c, seed, coverage, name="puddle", cells=3):
+    m = blob_mask(seed, coverage, cells, 4)
+    m = keep_big(m, 1)
+    c.paint(m, name)
+    c.shade[m] = (0.4 + (YY % 64) / 64 * 0.0 + (fbm(4, 2, seed + 1) - 0.5) * 0.15)[m]
+    c.shade[m & ~shift(m, 1, 0)] += 0.25
+    c.shade[m & ((XX + YY * 2) % 16 < 2)] += 0.15
+    c.shade += emboss(~m, 0.0, 0.0, cast=0.15) * m
+    return m
+
+
+@tex("floor_mud", "Mud", "floor", "nature military postapoc", "mud wet brown dirt puddle", "ground")
+def floor_mud():
+    """Soft wet mud: smeared ridges, boot prints and brown puddles."""
+    r = rng(230100)
+    c = Canvas("mud")
+    h = fbm(4, 5, 230101)
+    c.shade = 0.48 + (h - 0.5) * 0.3 + relief(fbm(6, 4, 230102, aspect=(1, 0.6)), 2.5) + (white(230103) - 0.5) * 0.08
+    wet = fbm(6, 3, 230104) > 0.6
+    c.paint(wet, "mud_wet")
+    c.shade[wet] += 0.1
+    for fx, fy, a in ((14, 14, 0.2), (22, 30, 0.1), (44, 44, -0.2)):
+        fp = Pen().ellipse(fx - 2.5, fy - 4, fx + 2.5, fy + 2).ellipse(fx - 2, fy + 3, fx + 2, fy + 6).mask()
+        c.shade[fp] -= 0.16
+        c.shade[fp & ~shift(fp, 1, 0)] -= 0.1
+        c.shade[shift(fp, -1, 0) & ~fp] += 0.1
+    puddles(c, 230105, 0.07, "puddle", 6)
+    return c.render(dither=0.55, grain=0.3, seed=230106)
+
+
+@tex("floor_gravel", "Gravel", "floor", "nature urban industrial", "gravel stone small grey path", "ground")
+def floor_gravel():
+    """Loose grey gravel: hundreds of small lit stones over darker grit."""
+    r = rng(230200)
+    c = Canvas("gravel")
+    c.shade = 0.35 + (fbm(4, 4, 230201) - 0.5) * 0.15 + (white(230202) - 0.5) * 0.2
+    pebbles(c, r, 260, 0.9, 1.9, "gravel")
+    pebbles(c, r, 40, 0.8, 1.4, "gravel_warm")
+    grime(c, 230203, 0.6, 0.3)
+    return c.render(dither=0.5, grain=0.3, seed=230204)
+
+
+@tex("floor_pebbles", "Pebbles", "floor", "nature", "pebbles stones round river beach", "ground")
+def floor_pebbles():
+    """Rounded river pebbles of mixed colours, packed close, sand between."""
+    r = rng(230300)
+    c = Canvas("sand")
+    c.shade = 0.4 + (white(230301) - 0.5) * 0.2
+    pebbles(c, r, 110, 2.4, 4.2, "pebble")
+    pebbles(c, r, 40, 2.0, 3.6, "gravel_warm")
+    pebbles(c, r, 30, 1.8, 3.2, "slate")
+    c.shade += (fbm(16, 2, 230302) - 0.5) * 0.06
+    return c.render(dither=0.5, grain=0.25, seed=230303)
+
+
+@tex("floor_rock", "Bare Rock", "floor", "nature prehistoric", "rock stone bedrock grey ground crack lichen", "ground")
+def floor_rock():
+    """Fractured bedrock: broad weathered slabs, deep joints, lichen spots."""
+    r = rng(230400)
+    c = Canvas("scree")
+    cid, d1, d2 = voronoi(3, 3, 230401, jitter=0.9, warp=8.0)
+    e = d2 - d1
+    joint = e < 1.3
+    h = np.clip(e / 10, 0, 1) + (fbm(6, 4, 230402) - 0.5) * 0.4
+    tone = r.normal(0, 0.06, int(cid.max()) + 1)
+    c.shade = 0.52 + tone[cid] + relief(h, 2.0) + (fbm(16, 2, 230403) - 0.5) * 0.1
+    c.shade[joint] = 0.15
+    c.paint(joint, "rock_dark")
+    lich = (fbm(10, 3, 230404) + (white(230405) - 0.5) * 0.3 > 0.78) & ~joint
+    c.paint(lich, "lichen")
+    pebbles(c, r, 10, 0.8, 1.6, "gravel")
+    return c.render(dither=0.5, grain=0.35, seed=230406)
+
+
+@tex("floor_moss", "Moss", "floor", "nature fantasy prehistoric", "moss green ground soft stones forest", "ground")
+def floor_moss():
+    """Deep cushions of moss over buried stones, a few dark hollows."""
+    r = rng(230500)
+    c = Canvas("moss_bright")
+    cush = fbm(5, 4, 230501)
+    c.shade = 0.4 + (cush - 0.5) * 0.4 + relief(cush, 3.0) + (white(230502) - 0.5) * 0.2
+    tuft = white(230503) < 0.2
+    c.shade[tuft] += 0.12
+    hol = cush < 0.25
+    c.paint(hol, "moss")
+    c.shade[hol] -= 0.1
+    st = rocks(c, 8, 8, 230504, "stone", keep=0.12, base=0.42)
+    over = st & (fbm(8, 3, 230505) > 0.45)
+    c.paint(over, "moss_bright")
+    return c.render(dither=0.45, grain=0.3, seed=230506)
+
+
+@tex("floor_forest", "Forest Floor", "floor", "nature hunting fantasy horror", "forest leaves needles twigs soil ground", "ground")
+def floor_forest():
+    """Dark forest soil under needles, fallen leaves and twigs."""
+    r = rng(230600)
+    c = Canvas("jungle_soil")
+    c.shade = 0.4 + (fbm(4, 4, 230601) - 0.5) * 0.25 + (white(230602) - 0.5) * 0.15
+    for _ in range(220):
+        x0, y0 = r.uniform(0, S, 2)
+        a = r.uniform(0, math.pi)
+        ys, xs = line_pts(x0, y0, x0 + math.cos(a) * 3, y0 + math.sin(a) * 3)
+        c.mat[ys, xs] = mat(c, "needles")
+        c.shade[ys, xs] = r.uniform(0.4, 0.8)
+    leaves(c, r, 40, ("leaf_brown", "leaf_brown", "leaf_orange", "leaf_yellow"), 2.0, 3.2)
+    twigs(c, r, 6, "root", 5, 11, 0.7)
+    grime(c, 230603, 0.55, 0.3)
+    return c.render(dither=0.45, grain=0.25, seed=230604)
+
+
+@tex("floor_swamp", "Swamp Ground", "floor", "nature horror prehistoric", "swamp marsh bog mud water reeds algae", "ground")
+def floor_swamp():
+    """Boggy ground: black mud, pools skinned with green algae, reed stubble."""
+    r = rng(230700)
+    c = Canvas("mud_wet")
+    c.shade = 0.5 + (fbm(4, 4, 230701) - 0.5) * 0.3 + relief(fbm(6, 3, 230702), 2.0)
+    pool = keep_big(blob_mask(230703, 0.3, 6, 3), 1)
+    c.paint(pool, "slime")
+    c.shade[pool] = (0.3 + (fbm(5, 3, 230704) - 0.5) * 0.15)[pool]
+    scum = pool & (fbm(10, 3, 230705) + (white(230706) - 0.5) * 0.2 > 0.58)
+    c.paint(scum, "slime_scum")
+    c.shade[scum] = (0.5 + white(230707) * 0.3)[scum]
+    c.shade[pool & ~shift(pool, 1, 0)] += 0.15
+    blades(c, r, 90, "grass_dry", 2, 5, 0.3, 0.3, 0.45, mask=~pool, seed=230708)
+    return c.render(dither=0.45, grain=0.25, seed=230709)
+
+
+@tex("floor_ash", "Ash", "floor", "nature postapoc horror", "ash grey burnt fire volcanic dust ember", "ground")
+def floor_ash():
+    """Soft grey ash drifted over charred lumps, a few embers still glowing."""
+    r = rng(230800)
+    c = Canvas("ash")
+    h = fbm(3, 5, 230801)
+    c.shade = 0.55 + (h - 0.5) * 0.25 + relief(h, 2.5) + (white(230802) - 0.5) * 0.12
+    lumps = rocks(c, 10, 10, 230803, "char", keep=0.14, base=0.5, k=1.0)
+    emb = lumps & (white(230804) < 0.06)
+    c.paint(emb, "ember")
+    c.shade[emb] = 0.6 + white(230805)[emb] * 0.4
+    grime(c, 230806, 0.6, 0.3)
+    return c.render(dither=0.45, grain=0.3, seed=230807)
+
+
+@tex("floor_basalt", "Volcanic Rock", "floor", "nature prehistoric fantasy", "basalt volcanic rock black lava cooled", "ground")
+def floor_basalt():
+    """Cooled black lava: ropy folds, gas holes and sharp cracks."""
+    r = rng(230900)
+    c = Canvas("basalt")
+    rope = np.sin(2 * np.pi * (XX + 2 * YY) / 16 + 6 * fbm(3, 4, 230901))
+    h = rope * 0.3 + fbm(4, 4, 230902)
+    c.shade = 0.58 + relief(h, 2.6) + (h - 0.5) * 0.15 + (fbm(16, 2, 230903) - 0.5) * 0.14
+    ves = (white(230904) < 0.05)
+    c.shade[ves] = 0.1
+    c.shade[shift(ves, 1, 1) & ~ves] += 0.1
+    for x, y, a in ((10, 10, 0.6), (40, 36, 2.4)):
+        draw_crack(c, crack(r, x, y, 30, a, 0.4, 0.08), 0.35, 0.08)
+    return c.render(dither=0.45, grain=0.3, seed=230905)
+
+
+@tex("floor_seabed", "Seabed", "floor", "nature", "seabed sand underwater sea ocean ripples shells weed", "ground")
+def floor_seabed():
+    """Rippled sea sand in blue-green light, shells and strands of weed."""
+    r = rng(231000)
+    c = Canvas("seabed")
+    ph = 2 * np.pi * (XX + 4 * YY) / 32 + 2.5 * fbm(2, 4, 231001)
+    h = np.sin(ph)
+    c.shade = 0.52 + relief(h, 0.35) + (fbm(3, 4, 231002) - 0.5) * 0.2 + (white(231003) - 0.5) * 0.08
+    caust = (fbm(8, 3, 231004) > 0.66) & (white(231005) < 0.5)
+    c.shade[caust] += 0.1
+    pebbles(c, r, 8, 1.0, 1.8, "shell")
+    for _ in range(5):
+        x, y = r.uniform(0, S, 2)
+        pts = [(x + math.sin(k * 0.8) * 1.5, y - k) for k in range(10)]
+        wm = Pen().line(pts, width=2).mask()
+        c.paint(wm, "seaweed")
+        c.shade[wm] = (0.4 + (YY % 3) * 0.1)[wm]
+    return c.render(dither=0.45, grain=0.25, seed=231006)
+
+
+@tex("floor_coral", "Coral Bed", "floor", "nature", "coral reef underwater pink orange purple sea", "ground")
+def floor_coral():
+    """A reef floor packed with brain, branch and plate corals in warm colours."""
+    r = rng(231100)
+    c = Canvas("seabed")
+    c.shade = 0.4 + (fbm(4, 4, 231101) - 0.5) * 0.2 + (white(231102) - 0.5) * 0.1
+    cid, d1, d2 = voronoi(6, 6, 231103, jitter=0.9, warp=4.0)
+    n = int(cid.max()) + 1
+    kind = r.integers(0, 4, n)
+    pal = ("coral_pink", "coral_orange", "coral_purple", "seaweed")
+    e = d2 - d1
+    body = (e > 1.0) & (r.random(n) < 0.8)[cid]
+    for k, name in enumerate(pal):
+        c.paint(body & (kind[cid] == k), name)
+    brain = np.sin((d1 * 2.2) + fbm(6, 3, 231104) * 6)
+    h = np.sqrt(np.clip((e - 1.5) / 6, 0, 1))
+    maze = np.abs(np.sin(fbm(8, 3, 231107) * 34)) < 0.35
+    polyp = (XX % 4 == 0) & (YY % 4 == (XX // 4) % 4)
+    rings = np.abs(np.sin(d1 * 1.3)) < 0.35
+    k = kind[cid]
+    c.shade[body] = (0.5 + h * 0.12 - maze * 0.28 * (k == 0) - polyp * 0.3 * (k == 1) - rings * 0.22 * (k == 2)
+                     + (white(231106) - 0.5) * 0.3 * (k == 3))[body]
+    c.shade += relief(h, 1.6) * body
+    c.shade += emboss(body, 0, 0, cast=0.2) * ~body
+    return c.render(dither=0.45, grain=0.25, seed=231106)
+
+
+@tex("floor_beach", "Beach Sand", "floor", "nature", "beach sand pale shells wet seaweed coast", "ground")
+def floor_beach():
+    """Pale beach sand, damp darker patches, broken shells and a strand of weed."""
+    r = rng(231200)
+    c = Canvas("beach")
+    c.shade = 0.62 + (fbm(3, 4, 231201) - 0.5) * 0.14 + (white(231202) - 0.5) * 0.12
+    wet = fbm(6, 3, 231203) > 0.64
+    c.shade[wet] -= 0.1
+    c.shade[tide_ring(wet)] -= 0.06
+    for fx, fy in ((12, 40), (20, 30), (28, 20)):
+        fp = Pen().ellipse(fx - 2, fy - 3, fx + 2, fy + 2).mask()
+        c.shade[fp] -= 0.1
+        c.shade[shift(fp, -1, 0) & ~fp] += 0.06
+    pebbles(c, r, 12, 0.8, 1.6, "shell")
+    wm = Pen().line([(40, 50), (46, 48), (52, 51), (58, 49)], width=2).mask()
+    c.paint(wm, "seaweed")
+    c.shade[wm] = 0.45
+    return c.render(dither=0.45, grain=0.25, seed=231204)
+
+
+@tex("floor_alien_soil", "Alien Soil", "floor", "scifi", "alien soil purple crystal glow spores planet", "ground")
+def floor_alien_soil():
+    """Violet alien soil, cyan crystal shards breaking through, glowing spore cups."""
+    r = rng(231300)
+    c = Canvas("alien_soil")
+    h = fbm(4, 5, 231301)
+    c.shade = 0.48 + (h - 0.5) * 0.3 + relief(h, 2.5) + (white(231302) - 0.5) * 0.12
+    for _ in range(7):
+        x, y = r.uniform(0, S, 2)
+        a = r.uniform(0, 6.28)
+        L = r.uniform(3, 6)
+        cr = Pen().poly([(x, y), (x + math.cos(a) * L - math.sin(a) * 1.5, y + math.sin(a) * L + math.cos(a) * 1.5),
+                         (x + math.cos(a) * L * 1.3, y + math.sin(a) * L * 1.3),
+                         (x + math.cos(a) * L + math.sin(a) * 1.5, y + math.sin(a) * L - math.cos(a) * 1.5)]).mask()
+        c.paint(cr, "crystal_cyan")
+        c.shade[cr] = (0.5 + ((XX + YY) % 3 == 0) * 0.3)[cr]
+        c.shade[shift(cr, 1, 1) & ~cr] -= 0.15
+    sp = white(231303) < 0.012
+    sp = dilate(sp) & (white(231304) < 0.7)
+    c.paint(sp, "spore")
+    c.shade[sp] = 0.85
+    return c.render(dither=0.45, grain=0.25, seed=231305)
+
+
+@tex("floor_jungle", "Jungle Ground", "floor", "nature prehistoric", "jungle ground leaves broad roots soil wet", "ground")
+def floor_jungle():
+    """Black wet jungle soil under broad fallen leaves and creeping roots."""
+    r = rng(231400)
+    c = Canvas("jungle_soil")
+    c.shade = 0.38 + (fbm(4, 4, 231401) - 0.5) * 0.2 + (white(231402) - 0.5) * 0.12
+    rt = np.zeros((S, S), bool)
+    for x, y, a in ((0, 20, 0.2), (30, 60, -0.9), (50, 10, 2.2)):
+        pts = []
+        for k in range(14):
+            a += r.normal(0, 0.25)
+            x, y = x + math.cos(a) * 4, y + math.sin(a) * 4
+            pts.append((x, y))
+        rt |= Pen().line(pts, width=3).mask()
+    c.paint(rt, "root")
+    c.shade[rt] = (0.5 + (fbm(8, 2, 231403) - 0.5) * 0.2)[rt]
+    c.shade += emboss(rt, 0.15, 0.15, 0.2)
+    leaves(c, r, 26, ("leaf_green", "leaf_green", "leaf_brown"), 3.5, 6.0, 0.45)
+    return c.render(dither=0.45, grain=0.25, seed=231404)
+
+
+@tex("floor_scree", "Mountain Scree", "floor", "nature", "scree rock mountain stones angular grey", "ground")
+def floor_scree():
+    """Angular broken rock fragments of a mountain slope."""
+    r = rng(231500)
+    c = Canvas("scree")
+    c.shade = 0.3 + (white(231501) - 0.5) * 0.15
+    rocks(c, 8, 8, 231502, "scree", keep=0.85, base=0.52, k=1.6, jitter=0.95, warp=2.0)
+    rocks(c, 4, 4, 231503, "stone", keep=0.3, base=0.5, k=1.6)
+    return c.render(dither=0.45, grain=0.3, seed=231504)
+
+
+@tex("floor_cave", "Cave Floor", "floor", "nature fantasy prehistoric horror", "cave floor gravel damp rock dark", "ground")
+def floor_cave():
+    """Damp dark cave floor: grit, fallen stones, a glistening puddle."""
+    r = rng(231600)
+    c = Canvas("cave_floor")
+    h = fbm(3, 5, 231601)
+    c.shade = 0.45 + (h - 0.5) * 0.3 + relief(h, 2.5) + (white(231602) - 0.5) * 0.18
+    rocks(c, 8, 8, 231603, "rock", keep=0.2, base=0.5, k=1.5)
+    pebbles(c, r, 40, 0.8, 1.5, "cave_floor")
+    puddles(c, 231604, 0.05, "puddle", 6)
+    return c.render(dither=0.5, grain=0.35, seed=231605)
+
+
+@tex("floor_desert_cracked", "Cracked Earth", "floor", "nature ancient postapoc", "earth cracked dry mud desert drought", "ground")
+def floor_desert_cracked():
+    """Sun-baked mud split into curling polygons."""
+    r = rng(231700)
+    c = Canvas("clay")
+    c.shade = 0.55 + (fbm(3, 4, 231701) - 0.5) * 0.15 + (white(231702) - 0.5) * 0.08
+    cr, cid = mud_cracks(c, 6, 231703, "clay_dark")
+    return c.render(dither=0.45, grain=0.25, seed=231704)
+
+
+@tex("floor_desert", "Desert Ground", "floor", "nature ancient military", "desert ground gravel hardpan stones dry sand", "ground")
+def floor_desert():
+    """Wind-scoured desert pavement: packed pale sand strewn with small sun-darkened pebbles."""
+    r = rng(231800)
+    c = Canvas("sand", 0.5)
+    c.shade = 0.56 + (fbm(2, 4, 231801) - 0.5) * 0.16 + (fbm(16, 2, 231803) - 0.5) * 0.06 + (white(231802) - 0.5) * 0.08
+    pebbles(c, r, 150, 0.5, 1.1, "gravel_warm")
+    pebbles(c, r, 45, 0.5, 1.0, "rock")
+    pebbles(c, r, 8, 1.4, 2.2, "gravel_warm")
+    return c.render(dither=0.45, grain=0.25, seed=231804)
+
+
+@tex("floor_wasteland", "Rocky Wasteland", "floor", "postapoc nature military", "wasteland rocks dust dead barren", "ground")
+def floor_wasteland():
+    """Dusty grey-brown waste: rocks, dead stalks, a rusted scrap of metal."""
+    r = rng(231900)
+    c = Canvas("wasteland")
+    h = fbm(4, 5, 231901)
+    c.shade = 0.5 + (h - 0.5) * 0.25 + relief(h, 2.0) + (white(231902) - 0.5) * 0.12
+    rocks(c, 6, 6, 231903, "scree", keep=0.25, base=0.5)
+    blades(c, r, 40, "dead_grass", 2, 4, 0.6, 0.35, 0.4, seed=231904)
+    sc = Pen().poly([(40, 40), (47, 38), (49, 43), (42, 45)]).mask()
+    c.paint(sc, "rust")
+    c.shade[sc] = 0.5
+    c.shade += emboss(sc, 0.15, 0.15, 0.25)
+    return c.render(dither=0.5, grain=0.3, seed=231905)
+
+
+@tex("floor_toxic", "Toxic Ground", "floor", "postapoc scifi horror", "toxic ground waste green puddle cracked poison", "ground")
+def floor_toxic():
+    """Dead cracked soil with luminous green chemical pools."""
+    r = rng(232000)
+    c = Canvas("toxic_mud")
+    c.shade = 0.5 + (fbm(3, 4, 232001) - 0.5) * 0.2
+    mud_cracks(c, 5, 232002, "clay_dark", 1.0, 0.06)
+    pool = keep_big(blob_mask(232003, 0.14, 6, 3), 1)
+    c.paint(pool, "toxic_pool")
+    c.shade[pool] = (0.45 + (fbm(6, 3, 232004) - 0.5) * 0.3)[pool]
+    ring = dilate(pool) & ~pool
+    c.paint(ring, "acid_foam")
+    c.shade[ring] = 0.4
+    c.shade[pool & (white(232005) < 0.02)] = 1.0
+    return c.render(dither=0.45, grain=0.25, seed=232006)
+
+
+@tex("floor_tundra", "Tundra", "floor", "nature prehistoric", "tundra moss lichen snow cold low plants", "ground")
+def floor_tundra():
+    """Low tundra mat: lichen, moss and dwarf shrubs with patches of old snow."""
+    r = rng(232100)
+    c = Canvas("tundra")
+    h = fbm(4, 4, 232101)
+    c.shade = 0.48 + (h - 0.5) * 0.3 + relief(h, 2.0) + (white(232102) - 0.5) * 0.2
+    lich = fbm(8, 3, 232103) > 0.6
+    c.paint(lich, "lichen")
+    red = (fbm(10, 3, 232104) > 0.72) & ~lich
+    c.paint(red, "leaf_red")
+    snow = keep_big(blob_mask(232105, 0.14, 6, 3), 1)
+    c.paint(snow, "snow")
+    c.shade[snow] = (0.7 + relief(fbm(6, 3, 232106), 2.0))[snow]
+    c.shade[tide_ring(snow)] -= 0.1
+    return c.render(dither=0.45, grain=0.3, seed=232107)
+
+
+@tex("floor_permafrost", "Permafrost", "floor", "nature prehistoric", "permafrost frozen soil ice polygons cold", "ground")
+def floor_permafrost():
+    """Frozen ground heaved into polygons, ice filling the cracks."""
+    r = rng(232200)
+    c = Canvas("permafrost")
+    c.shade = 0.5 + (fbm(3, 4, 232201) - 0.5) * 0.2 + (white(232202) - 0.5) * 0.12
+    cr, cid = mud_cracks(c, 4, 232203, None, 1.4, 0.15)
+    c.paint(cr, "ice")
+    c.shade[cr] = (0.35 + (white(232204) - 0.5) * 0.2)[cr]
+    fr = (fbm(12, 2, 232205) + (white(232206) - 0.5) * 0.3 > 0.8) & ~cr
+    c.paint(fr, "hoarfrost")
+    c.shade[fr] = 0.7
+    pebbles(c, r, 14, 0.8, 1.6, "gravel")
+    return c.render(dither=0.45, grain=0.3, seed=232207)
+
+
+@tex("floor_frost", "Frozen Ground", "floor", "nature horror", "frozen frost ground hoarfrost grass cold winter", "ground")
+def floor_frost():
+    """Frozen grass and soil furred with white hoarfrost."""
+    r = rng(232300)
+    c = Canvas("tundra")
+    c.shade = 0.35 + (fbm(4, 4, 232301) - 0.5) * 0.2
+    blades(c, r, 420, "dead_grass", 2, 4, 0.6, 0.3, 0.35, seed=232302)
+    fr = (white(232303) < 0.3) & (fbm(6, 3, 232304) > 0.4)
+    c.paint(fr, "hoarfrost")
+    c.shade[fr] = (0.55 + white(232305) * 0.4)[fr]
+    return c.render(dither=0.4, grain=0.25, seed=232306)
+
+
+@tex("floor_grass_dead", "Dead Grass", "floor", "nature postapoc horror military", "grass dead dry yellow brown straw", "ground")
+def floor_grass_dead():
+    """Flattened dry grass, straw-yellow and grey, bare earth showing through."""
+    r = rng(232400)
+    c = Canvas("earth")
+    c.shade = 0.35 + (fbm(4, 4, 232401) - 0.5) * 0.2 + (white(232402) - 0.5) * 0.12
+    blades(c, r, 480, "dead_grass", 2, 6, 1.2, 0.35, 0.45, seed=232403)
+    grime(c, 232404, 0.6, 0.25)
+    return c.render(dither=0.4, grain=0.2, seed=232405)
+
+
+@tex("floor_leaves_wet", "Wet Leaves", "floor", "nature horror", "leaves wet fallen dark brown autumn rain", "ground")
+def floor_leaves_wet():
+    """A dark sodden mat of fallen leaves, glistening, with a little standing water."""
+    r = rng(232500)
+    c = Canvas("mud_wet")
+    c.shade = 0.4 + (fbm(4, 4, 232501) - 0.5) * 0.2
+    leaves(c, r, 130, ("leaf_brown", "leaf_brown", "leaf_green", "leaf_orange"), 2.5, 4.0, 0.5, tone=0.08)
+    c.shade -= 0.1
+    gl = white(232502) < 0.03
+    c.shade[gl] += 0.3
+    return c.render(dither=0.45, grain=0.2, seed=232504)
+
+
+@tex("floor_leaves_autumn", "Autumn Leaves", "floor", "nature hunting horror", "leaves autumn red orange yellow fallen grass", "ground")
+def floor_leaves_autumn():
+    """Bright red, orange and yellow leaves drifted over the grass."""
+    r = rng(232600)
+    c = Canvas("grass")
+    c.shade = 0.3 + (fbm(4, 4, 232601) - 0.5) * 0.15
+    blades(c, r, 200, "grass", 2, 4, 0.5, 0.35, 0.35, seed=232602)
+    leaves(c, r, 110, ("leaf_red", "leaf_orange", "leaf_yellow", "leaf_orange", "leaf_brown"), 2.2, 3.6)
+    return c.render(dither=0.4, grain=0.2, seed=232603)
+
+
+@tex("floor_roots", "Forest Roots", "floor", "nature fantasy horror", "roots forest tree gnarled soil moss", "ground")
+def floor_roots():
+    """Thick gnarled tree roots snaking over mossy soil."""
+    r = rng(232700)
+    c = Canvas("jungle_soil")
+    c.shade = 0.4 + (fbm(4, 4, 232701) - 0.5) * 0.2 + (white(232702) - 0.5) * 0.15
+    moss = fbm(5, 4, 232703) > 0.55
+    c.paint(moss, "moss")
+    rt = np.zeros((S, S), bool)
+    for k, (x, y, a, w) in enumerate(((-4, 8, 0.3, 6), (-4, 44, -0.2, 5), (20, -4, 1.4, 4), (46, -4, 1.8, 4))):
+        pts = []
+        for i in range(20):
+            a += r.normal(0, 0.18)
+            x, y = x + math.cos(a) * 4, y + math.sin(a) * 4
+            pts.append((x, y))
+        m = Pen().line(pts, width=w).mask()
+        rt |= m
+    c.paint(rt, "root")
+    g = wood_grain(232704, XX + YY, 30, 6.0)
+    c.shade[rt] = (0.5 + (g - 0.5) * 0.15)[rt]
+    core = erode(rt)
+    c.shade[rt & ~core & ~shift(rt, 1, 0)] += 0.15
+    c.shade[rt & ~core & ~shift(rt, -1, 0)] -= 0.15
+    c.shade += emboss(rt, 0, 0, cast=0.3, cast_len=2) * ~rt
+    mr = rt & (fbm(8, 3, 232705) > 0.68)
+    c.paint(mr, "moss")
+    return c.render(dither=0.45, grain=0.25, seed=232706)
+
+
+@tex("floor_salt", "Salt Flat", "floor", "nature", "salt flat white crust polygons dry lake", "ground")
+def floor_salt():
+    """Blinding white salt crust pushed up into ridged polygons."""
+    r = rng(232800)
+    c = Canvas("salt")
+    c.shade = 0.62 + (fbm(3, 4, 232801) - 0.5) * 0.12 + (white(232802) - 0.5) * 0.06
+    cid, d1, d2 = voronoi(4, 4, 232803, jitter=0.8, warp=2.0)
+    e = d2 - d1
+    ridge = e < 1.6
+    c.shade[ridge] += 0.15
+    c.shade[shift(ridge, 1, 1) & ~ridge] -= 0.12
+    return c.render(dither=0.4, grain=0.25, seed=232804)
+
+
+@tex("floor_badlands", "Badlands Clay", "floor", "nature prehistoric", "badlands clay red eroded rills dry", "ground")
+def floor_badlands():
+    """Red-banded clay cut by little runnels where the rain drains off."""
+    r = rng(232900)
+    c = Canvas("clay")
+    band = np.sin(2 * np.pi * (YY + 6 * fbm(2, 3, 232901)) / 16)
+    c.shade = 0.52 + band * 0.08 + (fbm(4, 4, 232902) - 0.5) * 0.15
+    pale = band > 0.6
+    c.paint(pale, "sandstone")
+    rills = np.zeros((S, S))
+    for _ in range(9):
+        streak(rills, r, r.integers(0, S), r.integers(0, S), r.integers(10, 30), width=1, strength=1.0, wander=0.35)
+    rl = rills > 0.2
+    c.shade[rl] -= 0.22
+    c.shade[shift(rl, 0, 1) & ~rl] += 0.1
+    return c.render(dither=0.45, grain=0.25, seed=232903)
+
+
+@tex("floor_meadow", "Flower Meadow", "floor", "nature fantasy", "meadow grass flowers alpine spring", "ground")
+def floor_meadow():
+    """Lush meadow grass dotted with white, purple and red flowers."""
+    r = rng(233000)
+    c = Canvas("grass")
+    c.shade = 0.25 + (fbm(4, 4, 233001) - 0.5) * 0.2
+    blades(c, r, 520, "grass", 2, 5, 0.5, 0.45, 0.45, seed=233002)
+    for name, n in (("flower_white", 18), ("flower_purple", 14), ("btn_yellow", 10), ("flower_red", 6)):
+        for _ in range(n):
+            x, y = int(r.integers(0, S)), int(r.integers(0, S))
+            for dx, dy, v in ((0, 0, 0.95), (1, 0, 0.7), (0, 1, 0.6), (-1, 0, 0.7), (0, -1, 0.8)):
+                c.mat[(y + dy) % S, (x + dx) % S] = mat(c, name)
+                c.shade[(y + dy) % S, (x + dx) % S] = v
+    return c.render(dither=0.4, grain=0.2, seed=233003)
+
+
+@tex("floor_savanna", "Savanna Grass", "floor", "nature prehistoric hunting", "savanna grass dry golden tall red soil", "ground")
+def floor_savanna():
+    """Tall golden grass tufts over red earth."""
+    r = rng(233100)
+    c = Canvas("red_soil")
+    c.shade = 0.45 + (fbm(4, 4, 233101) - 0.5) * 0.2 + (white(233102) - 0.5) * 0.15
+    tuft = fbm(10, 2, 233103) > 0.35
+    blades(c, r, 420, "savanna", 3, 7, 0.7, 0.35, 0.5, mask=tuft, seed=233104)
+    return c.render(dither=0.4, grain=0.2, seed=233105)
+
+
+@tex("floor_tar", "Tar Pit", "floor", "prehistoric nature horror", "tar pit black sticky bubbles oil asphalt", "ground")
+def floor_tar():
+    """Black glossy tar with slow bubbles and a sheen of rainbow-dark oil."""
+    r = rng(233200)
+    c = Canvas("tar")
+    h = fbm(3, 4, 233201)
+    c.shade = 0.5 + relief(h, 4.0) + (h - 0.5) * 0.2
+    sheen = (fbm(6, 3, 233202) > 0.6) & (white(233203) < 0.7)
+    c.shade[sheen] += 0.25
+    c.shade[np.abs(np.sin(2 * np.pi * (XX + 2 * YY) / 32 + fbm(3, 3, 233207) * 8)) < 0.08] += 0.15
+    for _ in range(9):
+        bx, by, br = r.uniform(0, S), r.uniform(0, S), r.uniform(1.2, 3.0)
+        d = np.hypot(wrapd(XX + 0.5, bx), wrapd(YY + 0.5, by))
+        b = d < br
+        c.shade[b] = (0.6 + (1 - d / br) * 0.25)[b]
+        c.shade[(d < br + 0.8) & ~b] = 0.1
+        c.shade[(np.abs(wrapd(XX + 0.5, bx - br * 0.4)) < 0.6) & (np.abs(wrapd(YY + 0.5, by - br * 0.4)) < 0.6)] = 1.0
+    edge = keep_big(blob_mask(233204, 0.06, 8, 3), 1)
+    c.paint(edge, "mud")
+    c.shade[edge] = (0.4 + (white(233205) - 0.5) * 0.2)[edge]
+    pebbles(c, r, 6, 1.0, 1.8, "fossil_bone")
+    return c.render(dither=0.4, grain=0.2, seed=233206)
+
+
+@tex("floor_ferns", "Fern Floor", "floor", "prehistoric nature fantasy", "ferns fronds green prehistoric jungle forest", "ground")
+def floor_ferns():
+    """A carpet of fern fronds seen from above, dark soil between them."""
+    r = rng(233300)
+    c = Canvas("jungle_soil")
+    c.shade = 0.35 + (fbm(4, 4, 233301) - 0.5) * 0.2
+    m = mat(c, "fern")
+    fronds = [(r.uniform(0, S), r.uniform(0, S), r.uniform(0, 6.28), r.uniform(7, 12)) for _ in range(28)]
+    for x, y, a, L in fronds:
+        for k in range(int(L)):
+            t = k / L
+            px, py = x + math.cos(a) * k, y + math.sin(a) * k
+            c.mat[int(py) % S, int(px) % S] = m
+            c.shade[int(py) % S, int(px) % S] = 0.35 + t * 0.2
+            w = (1 - t) * 3.5 + 0.5
+            if k % 2:
+                continue
+            for sgn in (-1, 1):
+                for j in range(1, int(w) + 1):
+                    qx = px + math.cos(a + sgn * 1.1) * j
+                    qy = py + math.sin(a + sgn * 1.1) * j
+                    c.mat[int(qy) % S, int(qx) % S] = m
+                    c.shade[int(qy) % S, int(qx) % S] = 0.45 + t * 0.3 + (j == int(w)) * 0.1 - (k % 2) * 0.08
+        a += 0
+    return c.render(dither=0.4, grain=0.2, seed=233302)
+
+
+@tex("floor_fossil", "Fossil Bed", "floor", "prehistoric nature", "fossil bed rock ammonite bones shell ancient", "ground")
+def floor_fossil():
+    """Grey shale packed with spiral shells and the odd bone, weathering out."""
+    r = rng(233400)
+    c = Canvas("stone")
+    c.shade = 0.5 + (fbm(4, 4, 233401) - 0.5) * 0.2 + relief(fbm(8, 3, 233402, aspect=(1, 0.3)), 1.5)
+    c.shade[(YY % 16) == 0] -= 0.1
+    for k in range(5):
+        fx, fy, rad = r.uniform(0, S), r.uniform(0, S), r.uniform(5.0, 8.0)
+        d = np.hypot(wrapd(XX + 0.5, fx), wrapd(YY + 0.5, fy))
+        a = np.arctan2(wrapd(YY + 0.5, fy), wrapd(XX + 0.5, fx))
+        sp = (d < rad)
+        groove = sp & (np.abs(np.sin(np.log(d + 1.0) * 2.6 * math.pi / 2 - a / 2)) < 0.22)
+        rib = sp & (np.sin(a * 16 + d * 0.6) > 0.5) & ~groove & (d > 2)
+        c.paint(sp, "fossil_bone")
+        c.shade[sp] = (0.5 + (1 - d / rad) * 0.15)[sp]
+        c.shade[groove] -= 0.3
+        c.shade[rib] += 0.1
+        c.shade += emboss(sp, 0.12, 0.12, 0.2)
+    bone = Pen().line([(10, 50), (24, 46)], width=3).ellipse(7, 47, 12, 53).ellipse(22, 43, 27, 49).mask()
+    c.paint(bone, "fossil_bone")
+    c.shade[bone] = 0.6
+    c.shade += emboss(bone, 0.15, 0.15, 0.2)
+    return c.render(dither=0.45, grain=0.3, seed=233403)
+
+
+@tex("floor_nest", "Nest Ground", "floor", "prehistoric nature", "nest straw twigs eggshell dinosaur trampled", "ground")
+def floor_nest():
+    """Trampled earth strewn with nesting straw, twigs and broken eggshell."""
+    r = rng(233500)
+    c = Canvas("earth")
+    c.shade = 0.45 + (fbm(4, 4, 233501) - 0.5) * 0.2 + (white(233502) - 0.5) * 0.12
+    for _ in range(170):
+        x0, y0 = r.uniform(0, S, 2)
+        a = r.uniform(0, math.pi)
+        L = r.uniform(3, 7)
+        ys, xs = line_pts(x0, y0, x0 + math.cos(a) * L, y0 + math.sin(a) * L)
+        c.mat[ys, xs] = mat(c, "straw")
+        c.shade[ys, xs] = r.uniform(0.4, 0.85)
+    twigs(c, r, 10, "root", 5, 10, 0.6)
+    for _ in range(6):
+        x, y = r.uniform(0, S, 2)
+        sh = ragged(r, x, y, 2.2, 1.6, 8, 0.5)
+        c.paint(sh, "eggshell")
+        c.shade[sh] = 0.65
+        c.shade[shift(sh, 1, 1) & ~sh] -= 0.15
+    return c.render(dither=0.45, grain=0.25, seed=233503)
+
+
+@tex("floor_farmland", "Ploughed Field", "floor", "ancient medieval nature", "farm field soil furrows plough crops sprouts", "ground")
+def floor_farmland():
+    """Ploughed furrows of dark soil with a row of green sprouts on each ridge."""
+    r = rng(233600)
+    c = Canvas("farm_soil")
+    f = np.sin(2 * np.pi * YY / 8 + fbm(2, 3, 233601) * 1.5)
+    c.shade = 0.5 + f * 0.15 + relief(f, 1.2) + (white(233602) - 0.5) * 0.15
+    clods = fbm(12, 2, 233603) > 0.7
+    c.shade += emboss(clods, 0.1, 0.1, 0.1)
+    sp = (np.abs(((YY + 2) % 8) - 4) < 0.5) & (XX % 4 == 1) & (white(233604) < 0.8)
+    c.paint(sp | shift(sp, -1, 0), "leaf_green")
+    c.shade[sp] = 0.55
+    c.shade[shift(sp, -1, 0)] = 0.8
+    return c.render(dither=0.45, grain=0.25, seed=233605)
+
+
+@tex("floor_riverbed", "Riverbed Stones", "floor", "nature prehistoric ancient", "riverbed stones algae wet river pebbles", "ground")
+def floor_riverbed():
+    """Smooth river stones slick with green-brown algae, sand in the hollows."""
+    r = rng(233700)
+    c = Canvas("seabed")
+    c.shade = 0.38 + (white(233701) - 0.5) * 0.2
+    st = pebbles(c, r, 55, 2.4, 4.6, "pebble")
+    pebbles(c, r, 18, 2.0, 3.6, "slate")
+    alg = (fbm(5, 3, 233702) + (white(233703) - 0.5) * 0.2 > 0.5) & (c.mat != 0)
+    c.paint(alg, "moss")
+    c.shade[alg] -= 0.06
+    gl = (c.mat != 0) & (white(233704) < 0.03)
+    c.shade[gl] += 0.3
+    return c.render(dither=0.45, grain=0.25, seed=233705)
+
+
+@tex("floor_burnt", "Burned Earth", "floor", "postapoc military horror nature", "burnt earth charred black scorched fire ash", "ground")
+def floor_burnt():
+    """Scorched ground: black char, grey ash, burnt stubble and cinders."""
+    r = rng(233800)
+    c = Canvas("earth")
+    c.shade = 0.4 + (fbm(4, 4, 233801) - 0.5) * 0.2 + (white(233802) - 0.5) * 0.12
+    ch = fbm(6, 3, 233803) > 0.45
+    c.paint(ch, "char")
+    c.shade[ch] = (0.45 + (white(233804) - 0.5) * 0.3)[ch]
+    ash = (fbm(8, 3, 233805) > 0.6) & ~ch
+    c.paint(ash, "ash")
+    c.shade[ash] = 0.55
+    blades(c, r, 120, "char", 1, 3, 0.6, 0.3, 0.4, seed=233806)
+    emb = white(233807) < 0.006
+    c.paint(emb, "ember")
+    c.shade[emb] = 0.9
+    return c.render(dither=0.45, grain=0.3, seed=233808)
+
+
+@tex("floor_battle_mud", "Battlefield Mud", "floor", "military postapoc", "mud battlefield churned tracks shell crater war", "ground")
+def floor_battle_mud():
+    """Churned shell-torn mud: track marks, a crater lip, water and spent brass."""
+    r = rng(233900)
+    c = Canvas("mud")
+    c.shade = 0.45 + (fbm(4, 5, 233901) - 0.5) * 0.3 + relief(fbm(6, 4, 233902), 3.0)
+    lane = np.abs(wrapd(XX + 0.5 + (fbm(2, 3, 233905) - 0.5) * 6, 20)) < 4
+    tr = lane & (np.abs(wrapd(XX + 0.5 + (fbm(2, 3, 233905) - 0.5) * 6, 20)) > 0.5)
+    cleat = tr & (YY % 4 < 2)
+    c.shade[cleat] -= 0.15
+    c.shade[tr & (YY % 4 == 2)] += 0.08
+    puddles(c, 233906, 0.08, "puddle", 6)
+    for _ in range(7):
+        x, y = int(r.integers(0, S)), int(r.integers(0, S))
+        c.mat[y, x] = mat(c, "brass")
+        c.mat[y, (x + 1) % S] = mat(c, "brass")
+        c.shade[y, x] = 0.85
+        c.shade[y, (x + 1) % S] = 0.55
+    wet = fbm(3, 4, 233903) > 0.6
+    c.paint(wet & (c.mat == 0), "mud_wet")
+    return c.render(dither=0.5, grain=0.3, seed=233904)
+
+
+# ---------------------------------------------------------------------------
+# Natural walls and natural / rough ceilings (cliffs, ice, foliage, mines, caves)
+# ---------------------------------------------------------------------------
+
+PAL.update({
+    "cliff":        ramp("1e1c1a 2e2b28 403c37 545049 6a655c 807a70 958e82", 8),
+    "canyon":       ramp("3a1608 5a2410 7c3618 9c4a22 b8622e cc7a40 d89458", 8),
+    "canyon_pale":  ramp("7a4a2a 9c6a44 b88a60 d0a87e", 5),
+    "varnish":      ramp("1a0e08 2a1a10 3a2618", 3),
+    "ice_wall":     ramp("0e2a44 1a4466 2a6288 4a86aa 74aaca a4cce2 d2ecf6", 8),
+    "snow_wall":    ramp("5a6676 7a8696 9aa6b4 bcc6d0 d6dde4 e8ecf0", 7),
+    "bark":         ramp("140e0a 22180f 342418 46321f 5a4229 6e5232", 7),
+    "bark_red":     ramp("2a0e08 44180c 602414 7c3420 984632 ac5a42", 7),
+    "foliage":      ramp("060e06 0e1c0c 182c12 223e18 2e5220 3e682a 528036", 8),
+    "foliage_lt":   ramp("2e5220 466e2c 5e8a38 78a648 94c05a", 5),
+    "jungle_leaf":  ramp("061408 0c2410 163818 204e20 2c662a 3c7e34 52983e", 8),
+    "vine":         ramp("1a2a0e 2a4016 3a5820 4c6e2a", 4),
+    "bamboo":       ramp("3a4a18 566a22 72882e 8ea43c a8bc50 c0d068", 7),
+    "hedge":        ramp("0a1a0a 122a10 1c3c18 284e20 36622a 487836", 7),
+    "reed":         ramp("3a3418 584e24 766a32 948642 ae9e56 c4b46c", 7),
+    "cattail":      ramp("2a1408 442410 5e3418", 3),
+    "reef":         ramp("0a1e2e 123048 1c4460 2a5a78 3c728e", 6),
+    "sponge":       ramp("5a4a0a 8a7414 b49a24 d8be40", 4),
+    "magma":        ramp("4a0a02 8a1a04 c83a08 f07818 ffb840 fff0a0", 6),
+    "timber":       ramp("1e140a 30200f 443016 584020 6c502a 7e6034", 7),
+    "timber_dk":    ramp("140c06 20160c 2e2012 3c2a18", 4),
+    "earth_wall":   ramp("1e140c 2e2014 40301e 54402a 6a5236 7e6444", 7),
+    "plank_wet":    ramp("1a140e 2a2118 3c3022 4e402e 60503a", 6),
+    "sandbag":      ramp("3a3220 544a30 6e6242 887a54 a09266", 6),
+    "sewer_brick":  ramp("1e1812 2e241a 403224 524030 645038", 6),
+    "sewer_slime":  ramp("1a2408 2c3a0e 405216 566a20 6e8430", 6),
+    "falls":        ramp("2a4a5e 46708a 6e98b0 98bed2 c4dcea e6f2f8", 8),
+    "foam":         ramp("a4bcc8 c4d8e2 e2eef4", 3),
+    "crystal_violet": ramp("2a0a48 46166e 682a96 9048c0 b878e2 e0b8fa", 6),
+    "cave_rock":    ramp("121010 1c1a18 282522 36322e 46413b 57514a", 7),
+    "canvas":       ramp("3a3422 544c34 6e6446 887e5a a09670 b6ac86", 7),
+    "canvas_lit":   ramp("8a7e5a a49870 bcb088 d2c6a0", 4),
+    "rope":         ramp("3a2e1a 5a4828 7a6438 9a8048", 4),
+    "ceil_plank":   ramp("2a1c10 3e2a18 543a22 6a4c2e 7e5e3a", 6),
+    "truss":        ramp("1a1c1e 2a2c30 3c4046 50545a 666a70", 6),
+    "roof_dark":    ramp("0a0a0c 121214 1a1a1e", 3),
+    "sky_gap":      ramp("6a8aa8 8eaac4 b6cee0 dcebf4", 4),
+})
+
+
+def fronds(c, r, n, name, lmin, lmax, spread=1.0, leaflet=3.0, gap=2, droop=0.04, angles=None, tone=0.0):
+    """Feathery fronds (fern, palm, cycad): a stem with paired leaflets, lit toward the tip."""
+    m = mat(c, name)
+    for _ in range(n):
+        x, y = r.uniform(0, S), r.uniform(0, S)
+        a = r.uniform(*angles) if angles else r.uniform(0, 2 * math.pi)
+        L = r.uniform(lmin, lmax)
+        curve = r.uniform(-droop, droop)
+        lift = r.normal(0, 0.05) + tone
+        for k in range(int(L)):
+            t = k / L
+            a2 = a + curve * k
+            px, py = x + math.cos(a2) * k, y + math.sin(a2) * k
+            c.mat[int(py) % S, int(px) % S] = m
+            c.shade[int(py) % S, int(px) % S] = 0.3 + t * 0.15 + lift
+            if k % gap:
+                continue
+            w = (1 - t) * leaflet * spread + 0.6
+            for sgn in (-1, 1):
+                for j in range(1, int(w) + 1):
+                    qx = px + math.cos(a2 + sgn * 1.0) * j
+                    qy = py + math.sin(a2 + sgn * 1.0) * j
+                    c.mat[int(qy) % S, int(qx) % S] = m
+                    c.shade[int(qy) % S, int(qx) % S] = 0.42 + t * 0.25 + (j == int(w)) * 0.08 + lift - (sgn > 0) * 0.08
+    return c
+
+
+def leaf_wall(c, r, n, names, lmin, lmax, aspect=0.45, rib=True, base_dark=0.18):
+    """A wall of overlapping lit leaves (drawn back to front), dark gaps between."""
+    leaves(c, r, n, names, lmin, lmax, aspect, rib, tone=0.08)
+
+
+def strata(seed, period, wobble=4.0, cells=2):
+    """0..1 horizontal layering, wobbling, for cliffs and canyon walls."""
+    k = max(1, round(S / period))
+    return 0.5 + 0.5 * np.sin(2 * np.pi * (YY + wobble * fbm(cells, 3, seed)) * k / S)
+
+
+@tex("wall_cliff", "Cliff Rock", "wall", "nature prehistoric military", "cliff rock face grey strata ledges mountain", "naturewalls")
+def wall_cliff():
+    """A weathered grey rock face: blocky strata, deep vertical joints, small ledges."""
+    r = rng(240100)
+    c = Canvas("cliff")
+    cid, d1, d2 = voronoi(2, 3, 240101, jitter=0.9, warp=9.0, sx=1.0, sy=1.0)
+    e = d2 - d1
+    joint = (e < 1.0) & (fbm(8, 2, 240108) > 0.3)
+    h = np.clip(e / 12, 0, 1) * 0.6 + (fbm(5, 5, 240102) - 0.5) * 0.9 + strata(240103, 16) * 0.2
+    tone = r.normal(0, 0.06, int(cid.max()) + 1)
+    c.shade = 0.5 + tone[cid] + h * 0.12 + relief(h, 3.0)
+    c.shade[joint] = 0.15
+    c.paint(joint, "rock_dark")
+    ledge = (np.abs(((YY + 4 * fbm(2, 3, 240104)) % 16) - 1) < 0.8) & ~joint
+    c.shade[ledge] += 0.15
+    c.shade[shift(ledge, 1, 0) & ~ledge] -= 0.15
+    lich = (fbm(10, 3, 240105) + (white(240106) - 0.5) * 0.3 > 0.78) & ~joint
+    c.paint(lich, "lichen")
+    st = np.zeros((S, S))
+    for x in r.integers(0, S, 5):
+        streak(st, r, x, r.integers(0, S), r.integers(10, 30), width=2, strength=0.6, wander=0.1)
+    c.shade -= st * 0.08
+    return c.render(dither=0.5, grain=0.3, seed=240107)
+
+
+@tex("wall_canyon", "Canyon Wall", "wall", "nature ancient prehistoric", "canyon sandstone red orange strata desert cliff", "naturewalls")
+def wall_canyon():
+    """Red and orange sandstone in wavy layers, wind-cut ledges and dark desert varnish."""
+    r = rng(240200)
+    c = Canvas("canyon")
+    s1 = strata(240201, 21, 5)
+    s2 = strata(240202, 8, 2, 4)
+    h = s1 * 0.6 + s2 * 0.25 + (fbm(6, 4, 240203) - 0.5) * 0.3
+    c.shade = 0.45 + h * 0.25 + relief(h, 2.0) + (white(240204) - 0.5) * 0.06
+    pale = (s1 > 0.8) & (fbm(8, 2, 240205) > 0.35)
+    c.paint(pale, "canyon_pale")
+    st = np.zeros((S, S))
+    for x in r.integers(0, S, 6):
+        streak(st, r, x, r.integers(0, S), r.integers(16, 40), width=int(r.integers(2, 5)), strength=0.8, wander=0.05)
+    c.shade -= st * 0.12
+    return c.render(dither=0.5, grain=0.25, seed=240206)
+
+
+@tex("wall_ice", "Ice Wall", "wall", "nature prehistoric scifi", "ice wall blue glacier frozen cave cold", "naturewalls")
+def wall_ice():
+    """Glacier ice: blue depths, pale annual bands, trapped bubbles and white fractures."""
+    r = rng(240300)
+    c = Canvas("ice_wall")
+    band = strata(240301, 13, 6)
+    deep = fbm(3, 4, 240302)
+    c.shade = 0.35 + deep * 0.3 + band * 0.12 + relief(fbm(5, 3, 240303), 1.5)
+    gl = np.abs(wrapd(XX + YY, 20)) < 2
+    c.shade[gl] += 0.12
+    bub = (white(240304) < 0.02) & (deep > 0.45)
+    c.shade[bub] = 0.95
+    for x, y, a in ((10, 6, 1.2), (44, 30, 2.0), (30, 50, 0.8)):
+        m = crack(r, x, y, 22, a, 0.4, 0.05)
+        c.shade[m] = 0.9
+        c.shade[shift(m, 1, 1) & ~m] -= 0.1
+    return c.render(dither=0.45, grain=0.2, seed=240305)
+
+
+@tex("wall_snow", "Snow Bank", "wall", "nature military prehistoric", "snow bank wall drift white cold winter", "naturewalls")
+def wall_snow():
+    """A cut snow bank: wind-packed layers, crusted ledges and blue shadow."""
+    r = rng(240400)
+    c = Canvas("snow_wall")
+    s = strata(240401, 11, 5, 3)
+    h = s * 0.4 + fbm(4, 4, 240402) * 0.6
+    c.shade = 0.55 + (h - 0.5) * 0.3 + relief(h, 2.5) + (white(240403) - 0.5) * 0.05
+    crust = (np.abs(((YY + 5 * fbm(3, 3, 240404)) % 16) - 2) < 0.7)
+    c.shade[crust] += 0.12
+    c.shade[shift(crust, 1, 0) & ~crust] -= 0.12
+    sp = white(240405) < 0.02
+    c.shade[sp] = 1.0
+    return c.render(dither=0.4, grain=0.2, seed=240406)
+
+
+@tex("wall_treeline", "Forest Edge", "wall", "nature hunting horror fantasy", "forest trees trunks woods edge foliage dark", "naturewalls")
+def wall_treeline():
+    """The edge of a wood: tall dark trunks among layered foliage."""
+    r = rng(240500)
+    c = Canvas("foliage")
+    c.shade = 0.15 + (fbm(4, 3, 240501) - 0.5) * 0.15
+    leaf_wall(c, r, 160, ("foliage",), 2.5, 4.0)
+    for x0, w in ((6, 5), (27, 7), (49, 4)):
+        lx = (XX - x0) % S
+        tr = lx < w
+        c.paint(tr, "bark")
+        t = (lx + 0.5) / w * 2 - 1
+        g = wood_grain(240502 + x0, YY, 10, 4.0)
+        c.shade[tr] = (cyl(t) * 0.75 + (g - 0.5) * 0.12)[tr]
+    leaf_wall(c, r, 60, ("foliage", "foliage_lt"), 2.2, 3.6)
+    return c.render(dither=0.45, grain=0.25, seed=240503)
+
+
+@tex("wall_jungle", "Jungle Foliage", "wall", "nature prehistoric hunting", "jungle foliage leaves dense vines green tropical", "naturewalls")
+def wall_jungle():
+    """A wall of broad tropical leaves, hanging vines and deep green shadow."""
+    r = rng(240600)
+    c = Canvas("jungle_leaf")
+    c.shade = 0.12 + (fbm(4, 3, 240601) - 0.5) * 0.1
+    leaf_wall(c, r, 70, ("jungle_leaf",), 4.0, 7.0, 0.42)
+    vm = np.zeros((S, S), bool)
+    for x in r.integers(0, S, 5):
+        pts = [(x + math.sin(k * 0.5 + x) * 1.5, k * 4.0 - 4) for k in range(19)]
+        vm |= Pen().line(pts, width=1).mask()
+    c.paint(vm, "vine")
+    c.shade[vm] = 0.55
+    leaf_wall(c, r, 30, ("jungle_leaf",), 3.0, 5.0, 0.42)
+    return c.render(dither=0.45, grain=0.2, seed=240602)
+
+
+@tex("wall_ferns", "Fern Thicket", "wall", "prehistoric nature fantasy", "ferns thicket fronds prehistoric green jungle", "naturewalls")
+def wall_ferns():
+    """Dense arching tree-fern fronds, layer over layer."""
+    r = rng(240700)
+    c = Canvas("fern")
+    c.shade = 0.02 + (fbm(4, 3, 240701) - 0.5) * 0.06
+    fronds(c, r, 14, "fern", 14, 22, 1.0, 3.5, 2, 0.04, (0.3, 2.8), -0.15)
+    fronds(c, r, 12, "fern", 12, 18, 1.0, 3.5, 2, 0.04, (0.3, 2.8), 0.05)
+    return c.render(dither=0.4, grain=0.2, seed=240702)
+
+
+@tex("wall_bamboo", "Bamboo Grove", "wall", "nature fantasy", "bamboo grove stalks green asia culms", "naturewalls")
+def wall_bamboo():
+    """Upright bamboo culms with pale nodes, crowded together, narrow leaves between."""
+    r = rng(240800)
+    c = Canvas("foliage")
+    c.shade = 0.12 + (fbm(4, 3, 240801) - 0.5) * 0.1
+    xs = [2, 11, 19, 30, 38, 47, 56]
+    for i, x0 in enumerate(xs):
+        w = int(r.integers(4, 7))
+        lx = (XX - x0) % S
+        cm = lx < w
+        c.paint(cm, "bamboo")
+        t = (lx + 0.5) / w * 2 - 1
+        node = (YY + int(r.integers(0, 16))) % 16
+        c.shade[cm] = (cyl(t) * 0.8 + 0.1 - (i % 2) * 0.08)[cm]
+        nd = cm & (node == 0)
+        c.shade[nd] = 0.75
+        c.shade[cm & (node == 1)] -= 0.18
+    for _ in range(40):
+        x, y = r.uniform(0, S, 2)
+        a = r.uniform(0.3, 1.2) * (1 if r.random() < 0.5 else -1)
+        lm = Pen().line([(x, y), (x + math.cos(a) * 6, y + math.sin(a) * 6)], width=1).mask()
+        c.paint(lm, "foliage_lt")
+        c.shade[lm] = r.uniform(0.3, 0.7)
+    return c.render(dither=0.4, grain=0.2, seed=240802)
+
+
+@tex("wall_hedge", "Hedge", "wall", "nature urban horror fantasy", "hedge clipped green garden maze bush", "naturewalls")
+def wall_hedge():
+    """A clipped garden hedge: a dense mass of tiny leaves with soft hollows."""
+    r = rng(240900)
+    c = Canvas("hedge")
+    form = fbm(3, 3, 240901)
+    c.shade = 0.35 + (form - 0.5) * 0.25 + relief(form, 3.0)
+    leaves(c, r, 700, ("hedge",), 1.0, 1.8, 0.6, rib=False, tone=0.07)
+    c.shade += (form - 0.5) * 0.25
+    hol = fbm(6, 3, 240902) < 0.28
+    c.shade[hol] -= 0.15
+    return c.render(dither=0.4, grain=0.2, seed=240903)
+
+
+@tex("wall_reeds", "Reed Bed", "wall", "nature prehistoric ancient", "reeds marsh tall cattails swamp river", "naturewalls")
+def wall_reeds():
+    """Tall marsh reeds and cattails, close and swaying, water-dark at the roots."""
+    r = rng(241000)
+    c = Canvas("reed")
+    c.shade = 0.15 + (fbm(4, 3, 241001) - 0.5) * 0.1
+    m = mat(c, "reed")
+    for _ in range(90):
+        x = r.uniform(0, S)
+        lean = int(r.integers(-6, 7)) / S
+        v = r.uniform(0.35, 0.75)
+        for y in range(S):
+            xx = int(math.floor(x + lean * y)) % S
+            c.mat[y, xx] = m
+            c.shade[y, xx] = v - (y % 64) * 0.0
+    for _ in range(9):
+        x, y = r.uniform(0, S), r.uniform(0, S)
+        ct = Pen().ellipse(x - 1.2, y, x + 1.2, y + 6).mask()
+        c.paint(ct, "cattail")
+        c.shade[ct] = (0.5 + (XX - x) * -0.08)[ct]
+    blades(c, r, 60, "vine", 6, 14, 0.5, 0.3, 0.3, seed=241002)
+    return c.render(dither=0.4, grain=0.2, seed=241003)
+
+
+@tex("wall_redwood", "Giant Bark", "wall", "nature prehistoric fantasy hunting", "redwood bark giant tree trunk red fibrous", "naturewalls")
+def wall_redwood():
+    """The trunk of a giant tree: deep red fibrous bark in long furrowed ridges."""
+    r = rng(241100)
+    c = Canvas("bark_red")
+    ridge = np.sin(2 * np.pi * (XX + 4 * fbm(2, 4, 241101, aspect=(1, 0.25))) * 7 / S)
+    fib = fbm(16, 2, 241102, aspect=(1, 0.15))
+    h = ridge * 0.6 + fib * 0.6
+    c.shade = 0.5 + h * 0.18 + relief(h, 2.0)
+    deep = ridge < -0.6
+    c.shade[deep] -= 0.18
+    c.paint(deep & (fbm(4, 3, 241103) > 0.55), "bark")
+    moss = (fbm(5, 3, 241104) > 0.68) & ~deep
+    c.paint(moss, "moss")
+    return c.render(dither=0.45, grain=0.25, seed=241105)
+
+
+@tex("wall_reef", "Reef Wall", "wall", "nature", "reef coral wall underwater sea sponge fish", "naturewalls")
+def wall_reef():
+    """An underwater reef face: coral heads, yellow sponges and fan weed in blue water light."""
+    r = rng(241200)
+    c = Canvas("reef")
+    c.shade = 0.4 + (YY / S) * -0.1 + (fbm(4, 3, 241201) - 0.5) * 0.2
+    rocks(c, 5, 5, 241202, "rock", keep=0.6, base=0.35, k=1.2)
+    for name, n, rmin, rmax in (("coral_pink", 9, 2.5, 4.5), ("coral_orange", 7, 2.0, 4.0), ("sponge", 10, 1.4, 2.6), ("coral_purple", 6, 2.0, 3.5)):
+        pebbles(c, r, n, rmin, rmax, name)
+    for _ in range(4):
+        x, y = r.uniform(0, S, 2)
+        fronds(c, r, 1, "seaweed", 8, 12, 0.8, 2.0, 1, 0.06, (-2.2, -0.9))
+    caust = (np.abs(np.sin(fbm(4, 3, 241203) * 20)) < 0.12)
+    c.shade[caust] += 0.1
+    return c.render(dither=0.45, grain=0.2, seed=241204)
+
+
+@tex("wall_volcanic", "Volcanic Rock Wall", "wall", "nature prehistoric fantasy", "volcanic basalt lava magma glowing cracks black rock", "naturewalls")
+def wall_volcanic():
+    """Black basalt split by cracks still glowing with magma."""
+    r = rng(241300)
+    c = Canvas("basalt")
+    cid, d1, d2 = voronoi(3, 3, 241301, jitter=0.9, warp=6.0)
+    e = d2 - d1
+    h = np.clip(e / 9, 0, 1) + (fbm(6, 4, 241302) - 0.5) * 0.5
+    c.shade = 0.45 + h * 0.15 + relief(h, 2.5)
+    hot = fbm(3, 3, 241306) > 0.45
+    lava = (e < 1.1) & hot
+    glow = (e < 2.4) & ~lava & hot
+    c.paint(lava, "magma")
+    c.shade[lava] = (0.7 + (white(241303) - 0.5) * 0.3)[lava]
+    c.shade[glow] += 0.1
+    c.paint(glow & (white(241304) < 0.4), "lava_crust")
+    return c.render(dither=0.4, grain=0.25, seed=241305)
+
+
+@tex("wall_mine", "Mine Shaft", "wall", "industrial nature postapoc horror ancient", "mine shaft timber posts rock tunnel support", "naturewalls")
+def wall_mine():
+    """Raw rock held back by heavy timber posts and a cap beam."""
+    r = rng(241400)
+    c = Canvas("cave_rock")
+    h = fbm(4, 5, 241401)
+    c.shade = 0.45 + (h - 0.5) * 0.35 + relief(h, 3.0)
+    rocks(c, 6, 6, 241402, "cave_rock", keep=0.4, base=0.5, k=1.5)
+    for x0 in (4, 36):
+        post = rect(x0, 10, 7, 54)
+        c.paint(post, "timber")
+        g = wood_grain(241403 + x0, XX, 14, 5.0)
+        c.shade[post] = (0.5 + (g - 0.5) * 0.15 + (((XX - x0) == 0) * 0.15) - (((XX - x0) == 6) * 0.15))[post]
+        c.shade += emboss(post, 0, 0, 0.25, 2) * ~post
+    cap = rect(0, 3, 64, 7)
+    c.paint(cap, "timber")
+    g = wood_grain(241404, YY, 14, 5.0)
+    c.shade[cap] = (0.55 + (g - 0.5) * 0.15 + (YY == 3) * 0.15 - (YY == 9) * 0.18)[cap]
+    c.shade += emboss(cap, 0, 0, 0.3, 2) * ~cap
+    for x0 in (4, 36):
+        stamp(c.shade, x0 + 3, 6, BOLT_HEAD, BOLT_SHADOW)
+    return c.render(dither=0.45, grain=0.3, seed=241405)
+
+
+@tex("wall_earth", "Earth Bank", "wall", "nature military prehistoric postapoc", "earth dirt bank soil roots stones dug wall embankment", "naturewalls")
+def wall_earth():
+    """A dug earth bank: brown soil strata with stones and hanging roots."""
+    r = rng(241500)
+    c = Canvas("earth_wall")
+    s = strata(241501, 21, 4)
+    h = fbm(4, 4, 241502) * 0.7 + s * 0.3
+    c.shade = 0.45 + (h - 0.5) * 0.3 + relief(h, 2.0) + (white(241503) - 0.5) * 0.12
+    pebbles(c, r, 18, 1.2, 2.6, "pebble")
+    for _ in range(7):
+        x, y = r.uniform(0, S, 2)
+        pts = [(x + math.sin(k) * 1.2, y + k * 2.5) for k in range(6)]
+        rm = Pen().line(pts, width=1).mask()
+        c.paint(rm, "root")
+        c.shade[rm] = 0.6
+    return c.render(dither=0.5, grain=0.3, seed=241504)
+
+
+@tex("wall_trench", "Trench Revetment", "wall", "military postapoc", "trench wall planks stakes mud war revetment", "naturewalls")
+def wall_trench():
+    """A trench wall held back by muddy planks and stakes, earth bulging between."""
+    r = rng(241600)
+    c = Canvas("earth_wall")
+    plain_noise(c, 241601, 0.4, 0.3, 0.1)
+    pl = (YY % 8 < 7) & (YY < 48)
+    c.paint(pl, "plank_wet")
+    row = YY // 8
+    tone = r.normal(0, 0.06, 8)
+    g = wood_grain(241602, YY, 30, 7.0)
+    c.shade[pl] = (0.5 + tone[row % 8] + (g - 0.5) * 0.12 + (YY % 8 == 0) * 0.1 - (YY % 8 == 6) * 0.12)[pl]
+    gaps = pl & (fbm(8, 2, 241603) > 0.72)
+    c.paint(gaps, "earth_wall")
+    c.shade[gaps] = 0.25
+    for x0 in (14, 46):
+        st = rect(x0, 0, 4, 64)
+        c.paint(st, "timber_dk")
+        c.shade[st] = (0.5 + ((XX - x0) == 0) * 0.2 - ((XX - x0) == 3) * 0.2)[st]
+        c.shade += emboss(st, 0, 0, 0.25, 2) * ~st
+    bags = (YY >= 48)
+    bid, face, ux, uy = brick_layout(16, 8, 1, 8, 0)
+    bg = bags & face
+    c.paint(bg, "sandbag")
+    t = (uy + 0.5) / 7 * 2 - 1
+    c.shade[bg] = (cyl(t) * 0.8 + 0.1 + (white(241604) - 0.5) * 0.1)[bg]
+    c.shade[bags & ~face] = 0.15
+    sp = np.zeros((S, S))
+    for x in r.integers(0, S, 10):
+        streak(sp, r, x, r.integers(0, 48), r.integers(4, 12), width=1, strength=0.6, wander=0.1)
+    c.shade -= sp * 0.12
+    return c.render(dither=0.5, grain=0.3, seed=241605)
+
+
+@tex("wall_sewer", "Sewer Brick", "wall", "urban horror industrial", "sewer brick slime wet tunnel water line dark", "naturewalls")
+def wall_sewer():
+    """Old sewer brickwork: black with damp, a green slime tide line and drips."""
+    r = rng(241700)
+    c = Canvas("mortar_dark")
+    bid, face, ux, uy = brick_layout(16, 8, 1, 8, 0)
+    c.paint(face, "sewer_brick")
+    tone = r.normal(0, 0.07, int(bid.max()) + 1)
+    c.shade = np.where(face, 0.5 + tone[bid], 0.25) + relief(np.where(face, 1.0, 0.0), 0.12)
+    c.shade += (fbm(8, 3, 241701) - 0.5) * 0.15
+    tide = 40 + 3 * np.sin(2 * np.pi * XX / S * 2) + 2 * fbm(4, 2, 241702)
+    below = YY > tide
+    slime = below | (np.abs(YY - tide) < 2)
+    c.paint(slime & (white(241703) < 0.85), "sewer_slime")
+    c.shade[below] -= 0.12
+    c.shade[np.abs(YY - tide) < 1] += 0.2
+    st = np.zeros((S, S))
+    for x in r.integers(0, S, 12):
+        streak(st, r, x, r.integers(0, 30), r.integers(8, 24), width=1, strength=0.8, wander=0.08)
+    dr = st > 0.3
+    c.paint(dr & ~below, "sewer_slime")
+    c.shade[dr] += 0.08
+    c.shade[(white(241704) < 0.02) & (st > 0.1)] += 0.3
+    return c.render(dither=0.5, grain=0.25, seed=241705)
+
+
+@tex("wall_waterfall", "Waterfall", "wall", "nature fantasy prehistoric", "waterfall falling water spray cascade river cliff", "naturewalls")
+def wall_waterfall():
+    """A sheet of falling water: streaks of white and blue over darker rock."""
+    r = rng(241800)
+    c = Canvas("falls")
+    col = fbm(12, 3, 241801, aspect=(1, 0.06))
+    c.shade = 0.35 + col * 0.45
+    for _ in range(40):
+        x = int(r.integers(0, S))
+        y0 = int(r.integers(0, S))
+        L = int(r.integers(10, 40))
+        ys = (np.arange(y0, y0 + L)) % S
+        c.shade[ys, x] += np.linspace(0.1, 0.35, L)
+    fm = (white(241802) < 0.12) & (col > 0.55)
+    c.paint(fm, "foam")
+    c.shade[fm] = 0.7
+    return c.render(dither=0.4, grain=0.25, seed=241804)
+
+
+@tex("wall_crystal", "Crystal Cave", "wall", "fantasy scifi nature", "crystal cave glowing violet gems rock magic", "naturewalls")
+def wall_crystal():
+    """Dark cave rock broken open by clusters of glowing violet crystal."""
+    r = rng(241900)
+    c = Canvas("cave_rock")
+    h = fbm(4, 5, 241901)
+    c.shade = 0.42 + (h - 0.5) * 0.3 + relief(h, 3.0)
+    for _ in range(5):
+        cx, cy = r.uniform(0, S, 2)
+        for _ in range(int(r.integers(3, 6))):
+            a = r.uniform(-2.6, -0.5)
+            L = r.uniform(7, 15)
+            w = r.uniform(1.8, 3.0)
+            tip = (cx + math.cos(a) * L, cy + math.sin(a) * L)
+            pa = (cx + math.cos(a + 1.57) * w, cy + math.sin(a + 1.57) * w)
+            pb = (cx - math.cos(a + 1.57) * w, cy - math.sin(a + 1.57) * w)
+            mid = ((pa[0] + tip[0]) / 2, (pa[1] + tip[1]) / 2)
+            m = Pen().poly([pa, tip, pb]).mask()
+            lit = Pen().poly([pa, tip, (cx, cy)]).mask() & m
+            c.paint(m, "crystal_violet")
+            c.shade[m] = 0.5
+            c.shade[lit] = 0.75
+            c.shade[m & ~erode(m)] += 0.1
+        glow = (np.hypot(wrapd(XX + 0.5, cx), wrapd(YY + 0.5, cy)) < 9) & (c.mat == 0)
+        c.shade[glow] += 0.08
+    return c.render(dither=0.4, grain=0.25, seed=241902)
+
+
+@tex("ceil_cave", "Cave Ceiling", "ceiling", "nature fantasy prehistoric horror", "cave ceiling rock stalactites dark wet", "naturewalls")
+def ceil_cave():
+    """Rock overhead, studded with the dripping tips of stalactites."""
+    r = rng(242000)
+    c = Canvas("cave_rock")
+    h = fbm(3, 5, 242001)
+    c.shade = 0.48 + (h - 0.5) * 0.35 + relief(h, 3.0)
+    for _ in range(14):
+        x, y, rad = r.uniform(0, S), r.uniform(0, S), r.uniform(1.5, 3.5)
+        d = np.hypot(wrapd(XX + 0.5, x), wrapd(YY + 0.5, y))
+        tipm = d < rad
+        c.shade[tipm] = (0.45 + (1 - d / rad) * 0.4 - (wrapd(XX + 0.5, x) + wrapd(YY + 0.5, y)) * 0.05)[tipm]
+        c.shade[(d < rad + 1) & ~tipm] -= 0.1
+        c.shade[(np.abs(wrapd(XX + 0.5, x)) < 0.6) & (np.abs(wrapd(YY + 0.5, y)) < 0.6)] = 0.95
+    return c.render(dither=0.5, grain=0.3, seed=242002)
+
+
+@tex("ceil_mine", "Mine Ceiling", "ceiling", "industrial nature horror ancient", "mine ceiling timber lagging boards beams rock", "naturewalls")
+def ceil_mine():
+    """Rough lagging boards laid across timber caps, rock showing in the gaps."""
+    r = rng(242100)
+    c = Canvas("cave_rock")
+    plain_noise(c, 242101, 0.3, 0.2, 0.1)
+    bd = (XX % 8 < 7)
+    c.paint(bd, "timber")
+    tone = r.normal(0, 0.07, 8)
+    g = wood_grain(242102, XX, 30, 6.0)
+    c.shade[bd] = (0.45 + tone[XX // 8] + (g - 0.5) * 0.15)[bd]
+    miss = bd & ((XX // 8) == 5) & (YY > 20) & (YY < 44)
+    c.paint(miss, "cave_rock")
+    c.shade[miss] = 0.25
+    for y0 in (8, 40):
+        cap = rect(0, y0, 64, 6)
+        c.paint(cap, "timber_dk")
+        c.shade[cap] = (0.55 + (YY == y0) * 0.15 - (YY == y0 + 5) * 0.2)[cap]
+        c.shade += emboss(cap, 0, 0, 0.25, 2) * ~cap
+    return c.render(dither=0.45, grain=0.3, seed=242103)
+
+
+@tex("ceil_tent", "Canvas Tent", "ceiling", "military hunting postapoc medieval", "tent canvas ceiling fabric ridge pole seams", "naturewalls")
+def ceil_tent():
+    """Canvas overhead, sagging between seams, a ridge pole down the middle, daylight glowing through."""
+    r = rng(242200)
+    c = Canvas("canvas")
+    sag = np.cos(2 * np.pi * XX / 32)
+    c.shade = 0.5 + sag * 0.08 + (fbm(4, 3, 242201) - 0.5) * 0.12 + (fbm(32, 1, 242202) - 0.5) * 0.05
+    weave = ((XX + YY) % 2 == 0)
+    c.shade[weave] += 0.03
+    c.shade += (fbm(2, 3, 242203) - 0.5) * 0.2
+    seam = (XX % 32 == 0) | (XX % 32 == 31)
+    c.shade[seam] -= 0.15
+    c.shade[(XX % 32 == 1)] += 0.06
+    pole = rect(14, 0, 4, 64)
+    c.paint(pole, "timber")
+    c.shade[pole] = (0.5 + (XX == 14) * 0.18 - (XX == 17) * 0.2)[pole]
+    c.shade += emboss(pole, 0, 0, 0.2, 2) * ~pole
+    for y in (12, 44):
+        tie = rect(13, y, 6, 2)
+        c.paint(tie, "rope")
+        c.shade[tie] = 0.6
+    st = (white(242204) < 0.006)
+    c.shade[st] -= 0.2
+    return c.render(dither=0.45, grain=0.2, seed=242205)
+
+
+@tex("ceil_wood", "Plank Ceiling", "ceiling", "medieval urban hunting fantasy ancient", "wood ceiling planks boards joists cabin", "naturewalls")
+def ceil_wood():
+    """Boards laid across heavy joists, dark knots and a little soot."""
+    r = rng(242300)
+    c = Canvas("ceil_plank")
+    row = YY // 8
+    bd = YY % 8 < 7
+    tone = r.normal(0, 0.06, 8)
+    g = wood_grain(242301, YY, 26, 7.0)
+    c.shade = np.where(bd, 0.5 + tone[row % 8] + (g - 0.5) * 0.15, 0.15)
+    for k in range(5):
+        knot(c, r.uniform(0, S), r.uniform(0, S), bd, 1.8, 1.0, 0.3)
+    for x0 in (8, 40):
+        j = rect(x0, 0, 6, 64)
+        c.paint(j, "timber_dk")
+        c.shade[j] = (0.55 + (XX == x0) * 0.2 - (XX == x0 + 5) * 0.2 + (wood_grain(242302, XX, 8, 3.0) - 0.5) * 0.1)[j]
+        c.shade += emboss(j, 0, 0, 0.25, 2) * ~j
+    grime(c, 242303, 0.55, 0.3)
+    return c.render(dither=0.45, grain=0.25, seed=242304)
+
+
+@tex("ceil_rafters", "Warehouse Rafters", "ceiling", "industrial urban postapoc", "rafters truss steel roof warehouse factory dark", "naturewalls")
+def ceil_rafters():
+    """Looking up into a dark roof: steel trusses across corrugated sheets."""
+    r = rng(242400)
+    c = Canvas("roof_dark")
+    corr = np.sin(2 * np.pi * XX / 4)
+    c.paint(np.ones((S, S), bool), "truss")
+    c.shade = 0.26 + corr * 0.08 + (fbm(4, 3, 242401) - 0.5) * 0.1
+    for y0 in (6, 38):
+        chord = rect(0, y0, 64, 3) | rect(0, y0 + 17, 64, 3)
+        web = np.zeros((S, S), bool)
+        for x in range(0, 64, 16):
+            web |= Pen().line([(x, y0 + 2), (x + 8, y0 + 18)], width=2).line([(x + 8, y0 + 18), (x + 16, y0 + 2)], width=2).mask()
+        t = (chord | web)
+        c.shade[t] = 0.55
+        c.shade[t & ~shift(t, 1, 0)] += 0.15
+        c.shade += emboss(t, 0, 0.15, 0.1, 1) * ~t
+    return c.render(dither=0.4, grain=0.2, seed=242402)
+
+
+@tex("ceil_canopy", "Forest Canopy", "ceiling", "nature prehistoric hunting fantasy", "canopy leaves overhead forest jungle sky gaps", "naturewalls")
+def ceil_canopy():
+    """Looking up through layered leaves, with bright gaps of sky."""
+    r = rng(242500)
+    c = Canvas("sky_gap")
+    c.shade = 0.6 + (fbm(4, 3, 242501) - 0.5) * 0.3
+    gaps = fbm(4, 4, 242502) > 0.7
+    c.paint(np.ones((S, S), bool), "foliage")
+    c.shade = 0.12 + (fbm(4, 3, 242501) - 0.5) * 0.1
+    leaves(c, r, 330, ("foliage", "foliage", "foliage_lt", "jungle_leaf"), 2.5, 4.5, 0.5)
+    holes = gaps & (fbm(10, 2, 242503) > 0.45)
+    c.paint(holes, "sky_gap")
+    c.shade[holes] = 0.75
+    branch = Pen().line([(0, 40), (20, 34), (40, 38), (64, 30)], width=3).line([(20, 34), (30, 18), (34, 0)], width=2).mask()
+    c.paint(branch, "bark")
+    c.shade[branch] = 0.25
+    return c.render(dither=0.4, grain=0.2, seed=242504)
+
+
+# ---------------------------------------------------------------------------
+# Ancient, Bronze Age, medieval and fantasy walls, floors and ceilings
+# ---------------------------------------------------------------------------
+
+PAL.update({
+    "castle":       ramp("26272a 37393c 4a4c50 5e6064 74767a 8a8c8e", 7),
+    "dungeon":      ramp("121412 1c1e1a 282a24 34362e 42443a 525446", 7),
+    "egypt_stone":  ramp("6a5434 86704a 9e8860 b6a078 cab690 dccaa6", 8),
+    "egypt_cut":    ramp("3a2c18 54422a 6a5636", 4),
+    "paint_ochre":  ramp("6a3a10 8e541a a8702a c08c3e", 4),
+    "paint_egblue": ramp("0e3a5a 1a5a80 2c7aa0 4c9cbe", 4),
+    "paint_egred":  ramp("5a160c 7e2414 a03820 b85030", 4),
+    "paint_black":  ramp("141210 201c18 2c2620", 3),
+    "egypt_plaster": ramp("9a8a6a b4a482 cabc9c dcd0b2 e8dfc6", 6),
+    "mudbrick":     ramp("4a3420 62482e 7a5e3e 927452 a8886a b89a7c", 7),
+    "mud_mortar":   ramp("3a2a1a 4e3a26 604a32", 3),
+    "glaze_lapis":  ramp("0a1e4a 122c6a 1c3e88 2c54a4 4670bc 6a8ed0", 7),
+    "glaze_gold":   ramp("5a400a 86621a b0882a d4ae44 ecd070", 5),
+    "glaze_white2": ramp("8a8a80 b4b4a8 d6d6cc", 3),
+    "tuff":         ramp("4a4436 625a48 7a705a 92886e a89e84", 6),
+    "roman_brick":  ramp("4a1c10 662816 823620 9a4630 ae5840", 6),
+    "fresco_red":   ramp("5a120a 7e1e10 a2301a c04826", 4),
+    "fresco_blue":  ramp("1e4a6a 2c6688 4486a8 66a6c4 94c6dc", 5),
+    "fresco_ochre": ramp("8a6420 aa8030 c69c44 dcb862", 4),
+    "fresco_ground": ramp("9a8a6c b6a684 cec09e e2d6b8", 5),
+    "boulder":      ramp("2e2a24 423c34 585046 6e665a 857c6e 9a9282", 7),
+    "indus_brick":  ramp("4a2212 662e18 7e3c20 96502c aa643a", 6),
+    "daub":         ramp("5a4a34 74624a 8c7a5e a49274 b8a888 c8ba9c", 7),
+    "wattle":       ramp("2a1c0e 3e2a16 54381e 6a4828", 4),
+    "jp_plaster":   ramp("9a9a92 b8b8ae d2d2c8 e4e4da", 5),
+    "jp_timber":    ramp("140e0a 201812 2e221a 3c2e22", 4),
+    "stave":        ramp("1e140c 2e2014 42301e 58402a 6c5236 7e6242", 7),
+    "ruin_stone":   ramp("2a2e26 3a4034 4c5444 5e6654 72786a", 6),
+    "relief":       ramp("4e483c 6a6252 847c6a 9e967e b6ae96 cac2aa", 7),
+    "bone":         ramp("3a3428 5a5240 7a7058 9a9076 b8ae92 d0c6aa", 7),
+    "crypt":        ramp("1e1e1c 2c2c28 3c3c36 4e4e46 626258 76766a", 7),
+    "tapestry_red": ramp("3a0a0e 5a1218 7a1c22 98282e b03a3a", 5),
+    "tapestry_gold": ramp("5a420e 7e6018 a28226 c2a43c", 4),
+    "tapestry_blue": ramp("0e1a3a 182a5a 243e7a 34549a", 4),
+    "leather":      ramp("1e0e06 2e180c 422412 563218 6a4220 7e5430", 7),
+    "wrought":      ramp("0a0a0c 16161a 222226 32323a 46464e", 5),
+    "rune_glow":    ramp("0a2a3a 105a6a 1a8a9a 40c0c8 9af0f0", 5),
+    "rune_stone":   ramp("14161c 1e2028 2a2c36 383a44 484a54", 6),
+    "cobble":       ramp("1e1c1a 2e2b28 403c38 54504a 68635c 7c766e", 7),
+    "pave_brick":   ramp("3a1810 562418 72321e 8a4228 a0543a", 6),
+    "tessera_w":    ramp("8a867a aaa698 c8c4b4 dedacc", 4),
+    "tessera_k":    ramp("141414 22221f 302f2b", 3),
+    "tessera_r":    ramp("5a1a10 7e2a1a a04026", 3),
+    "tessera_o":    ramp("8a5a1c a87428 c49040", 3),
+    "tessera_b":    ramp("1a3448 284c66 3c6684", 3),
+    "tessera_g":    ramp("1e3a22 2c5232 406a44", 3),
+    "parquet":      ramp("3a200e 562e14 6e3e1c 864e26 9a5e30 ac6e3c", 7),
+    "carpet_red":   ramp("2e080a 480e12 64161a 7e2024 962c2c", 5),
+    "carpet_gold":  ramp("5a400e 7e5c18 a07a26 bc9636", 4),
+    "carpet_navy":  ramp("0a0e22 121a36 1c264a 28345e", 4),
+    "carpet_worn":  ramp("3a2a26 4e3a34 624a42 765a50", 4),
+    "temple_floor": ramp("6a6458 868070 a09a88 b8b2a0 cec8b6 e0dcce", 7),
+    "temple_inlay": ramp("3a1a0a 5a2c12 7a4020 9a5830", 4),
+    "rushes":       ramp("3a3418 544a22 6e622e 887a3c a0924e b4a662", 7),
+    "reed_mat":     ramp("4a3a1c 66522a 806a3a 9a844c b29c60", 6),
+    "vault":        ramp("2a2824 3a3730 4c4840 5e5a50 726c60 868070", 7),
+    "vault_rib":    ramp("4e4a40 6a6456 867e6e a09886", 5),
+    "vault_blue":   ramp("0a1430 101e44 182a58 22386c", 4),
+    "star_gold":    ramp("8a6a1a b08c2a d4b040 f0d468", 4),
+    "coffer":       ramp("2e2a22 443e32 5c5444 746a58 8a806c a0967e", 7),
+})
+
+
+def frieze_band(c, y0, h, name, pattern, base=0.6, depth=0.25):
+    """A horizontal carved band: `pattern` is a mask builder (x, y local) -> bool raised parts."""
+    band = (YY >= y0) & (YY < y0 + h)
+    ly = YY - y0
+    m = band & pattern(XX, ly)
+    c.paint(band, name)
+    c.shade[band] = base - 0.12
+    c.shade[m] = base + 0.05
+    c.shade += emboss(m, 0.1, depth * 0.6, 0.15) * band
+    c.shade[band & (ly == 0)] += 0.12
+    c.shade[band & (ly == h - 1)] -= 0.15
+    return band, m
+
+
+def meander(px, py, cell=8):
+    """A Greek-key style step fret, as a function of local coordinates (cell 8 px)."""
+    x = px % (cell * 2)
+    y = py
+    key = (y == 1) | ((x == 1) & (y >= 1) & (y <= 6)) | ((y == 6) & (x >= 1) & (x <= 12)) | \
+          ((x == 12) & (y >= 3) & (y <= 6)) | ((y == 3) & (x >= 5) & (x <= 12)) | ((x == 5) & (y >= 3) & (y <= 4))
+    return key
+
+
+def glyph(pen, k, x, y, s=6):
+    """One of a dozen made-up pictogram signs drawn into a cell of size s at (x, y)."""
+    h = s / 2
+    if k == 0:   # eye-and-brow
+        pen.ellipse(x + 0.5, y + h - 1.5, x + s - 0.5, y + h + 1.5).line([(x, y + 1), (x + s, y + 1)])
+    elif k == 1:  # water zigzag
+        pen.line([(x, y + h), (x + 1.5, y + h - 1.5), (x + 3, y + h), (x + 4.5, y + h - 1.5), (x + s, y + h)])
+    elif k == 2:  # loop-cross
+        pen.ellipse(x + h - 1.5, y, x + h + 1.5, y + 3).line([(x + h, y + 3), (x + h, y + s)]).line([(x + 1, y + 3.5), (x + s - 1, y + 3.5)])
+    elif k == 3:  # bird
+        pen.poly([(x + 1, y + 2), (x + 3, y + 1), (x + 5, y + 3), (x + 5, y + 5), (x + 2, y + 5)]).line([(x + 2, y + 5), (x + 2, y + s)])
+    elif k == 4:  # reed leaf
+        pen.poly([(x + h - 1, y + s), (x + h, y), (x + h + 1, y + s)])
+    elif k == 5:  # sun disc
+        pen.ellipse(x + 1, y + 1, x + s - 1, y + s - 1)
+    elif k == 6:  # wavy snake
+        pen.line([(x, y + s - 1), (x + 2, y + 1), (x + 4, y + s - 1), (x + s, y + 1)])
+    elif k == 7:  # bowl
+        pen.poly([(x, y + h), (x + s, y + h), (x + s - 1, y + s - 1), (x + 1, y + s - 1)])
+    elif k == 8:  # hand
+        pen.poly([(x, y + h + 1), (x + s, y + h), (x + s, y + s - 1), (x, y + s - 1)])
+    elif k == 9:  # house plan
+        pen.line([(x + 1, y + 1), (x + s - 1, y + 1), (x + s - 1, y + s - 1), (x + 1, y + s - 1), (x + 1, y + h)])
+    elif k == 10:  # twisted flax
+        pen.ellipse(x + 1, y, x + s - 1, y + h).ellipse(x + 1, y + h, x + s - 1, y + s)
+    else:         # standing figure
+        pen.ellipse(x + h - 1, y, x + h + 1, y + 2).line([(x + h, y + 2), (x + h, y + s - 2)]).line([(x + h, y + s - 2), (x + 1, y + s)]).line(
+            [(x + h, y + s - 2), (x + s - 1, y + s)]).line([(x + 1, y + 3), (x + s - 1, y + 3)])
+    return pen
+
+
+def figure(pen, x, y, h=16, facing=1, arms=0):
+    """A flat painted figure in profile (head, torso, kilt, legs) for frieze paintings."""
+    f = facing
+    pen.ellipse(x - 2, y, x + 2, y + 4)
+    pen.poly([(x - 2, y + 4), (x + 2, y + 4), (x + 1.5, y + h * 0.55), (x - 1.5, y + h * 0.55)])
+    pen.poly([(x - 2.5, y + h * 0.55), (x + 2.5, y + h * 0.55), (x + 3, y + h * 0.75), (x - 3, y + h * 0.75)])
+    pen.line([(x - 1, y + h * 0.75), (x - 1 - f * 2, y + h)], width=1).line([(x + 1, y + h * 0.75), (x + 1 + f * 2, y + h)], width=1)
+    pen.line([(x, y + 6), (x + f * 5, y + 6 - arms * 3)], width=1)
+    return pen
+
+
+@tex("wall_castle", "Castle Wall", "wall", "medieval fantasy", "castle stone wall grey blocks keep fortress", "ancient")
+def wall_castle():
+    """Big weathered grey castle blocks, damp low down, with a dark putlog hole."""
+    r = rng(250100)
+    c = Canvas("mortar_dark")
+    bid, ux, uy, bw, bh, n = course_layout(r, [20, 22, 22], [24, 28, 32, 36])
+    face, ed = block_faces(ux, uy, bw, bh, 1)
+    c.paint(face, "castle")
+    fc = dress_stone(c, r, 250101, bid, n, face, ed, base=0.55, bevel=3.0, tone=0.08, rough=0.45, chip=0.8, k=1.3)
+    damp = (YY > 44) & (fbm(6, 3, 250102) > 0.45)
+    c.shade[damp] -= 0.08
+    moss = damp & ~fc & (white(250103) < 0.7)
+    c.paint(moss, "moss")
+    hole = rect(40, 28, 4, 4)
+    c.shade[hole] = 0.05
+    c.shade[shift(hole, -1, 0) & ~hole] += 0.1
+    specks(c, 250104, 0.05, 0.12, fc)
+    return c.render(dither=0.5, grain=0.3, seed=250105)
+
+
+@tex("wall_dungeon", "Dungeon Wall", "wall", "medieval fantasy horror", "dungeon wall stone wet dark rubble shackle", "ancient")
+def wall_dungeon():
+    """Rough dark rubble stone, wet and slimed, an iron ring set in the wall."""
+    r = rng(250200)
+    c = Canvas("mortar_dark")
+    cid, d1, d2 = voronoi(5, 6, 250201, jitter=0.8, warp=2.5, sx=1.0, sy=1.3)
+    e = d2 - d1
+    face = e > 1.3
+    c.paint(face, "dungeon")
+    h = np.where(face, np.sqrt(np.clip((e - 1.3) / 3.5, 0, 1)) + (fbm(8, 3, 250202) - 0.5) * 0.5, -0.3)
+    tone = r.normal(0, 0.07, int(cid.max()) + 1)
+    c.shade = np.where(face, 0.45 + tone[cid], 0.15) + h * 0.12 + relief(h, 1.8)
+    st = np.zeros((S, S))
+    for x in r.integers(0, S, 10):
+        streak(st, r, x, r.integers(0, S), r.integers(10, 30), width=1, strength=0.8, wander=0.1)
+    wet = st > 0.3
+    c.paint(wet & face, "slime")
+    c.shade[wet] = (c.shade + 0.05)[wet]
+    c.shade[(white(250203) < 0.02) & wet] += 0.3
+    ring_d = np.hypot(wrapd(XX + 0.5, 32), wrapd(YY + 0.5, 30))
+    ring = (ring_d > 2.5) & (ring_d < 4.2) & (YY > 28)
+    plate = rect(30, 25, 5, 4)
+    c.paint(ring | plate, "iron_black")
+    c.shade[plate] = 0.5
+    c.shade[ring] = (0.55 - wrapd(YY + 0.5, 30) * 0.05)[ring]
+    c.shade += emboss(ring | plate, 0.15, 0.1, 0.2) * ~(ring | plate)
+    rs = (YY > 32) & (np.abs(XX - 32) < 3) & (white(250204) < 0.4) & face
+    c.paint(rs, "rust_stain")
+    return c.render(dither=0.5, grain=0.3, seed=250205)
+
+
+@tex("wall_egypt", "Hieroglyph Wall", "wall", "ancient fantasy", "egypt hieroglyphs sandstone carved temple columns ochre blue", "ancient")
+def wall_egypt():
+    """Sandstone blocks cut with columns of picture-signs, traces of blue and ochre paint."""
+    r = rng(250300)
+    c = Canvas("egypt_stone")
+    bid, ux, uy, bw, bh, n = course_layout(r, [16, 16, 16, 16], [32], offsets=[0, 0, 0, 0])
+    face, ed = block_faces(ux, uy, bw, bh, 1)
+    c.paint(~face, "mortar_sand")
+    dress_stone(c, r, 250301, bid, n, face, ed, base=0.6, bevel=2.0, tone=0.04, rough=0.2, chip=0.4, k=0.8)
+    pen = Pen()
+    k = 0
+    for col in range(5):
+        x = 3 + col * 13
+        for row in range(7):
+            glyph(pen, (col * 5 + row * 7 + int(r.integers(0, 3))) % 12, x, 2 + row * 9, 7)
+            k += 1
+    cut = pen.mask()
+    c.paint(cut, "egypt_cut")
+    c.shade[cut] = 0.45
+    c.shade[shift(cut, 1, 1) & ~cut] += 0.1
+    div = np.zeros((S, S), bool)
+    for col in range(5):
+        div |= rect(col * 13 + 1, 0, 1, 64)
+    c.shade[div] -= 0.12
+    blue = cut & (fbm(4, 3, 250302) > 0.5) & (white(250303) < 0.7)
+    c.paint(blue, "paint_egblue")
+    ochre = cut & ~blue & (fbm(4, 3, 250304) > 0.6)
+    c.paint(ochre, "paint_ochre")
+    grime(c, 250305, 0.55, 0.2)
+    return c.render(dither=0.4, grain=0.25, seed=250306)
+
+
+@tex("wall_egypt_paint", "Tomb Painting", "wall", "ancient fantasy", "egypt tomb painting plaster figures frieze colour", "ancient")
+def wall_egypt_paint():
+    """Smooth tomb plaster painted with a register of striding figures between coloured bands."""
+    r = rng(250400)
+    c = Canvas("egypt_plaster")
+    plaster_wall(c, 250401, 0.62, "egypt_plaster")
+    for y0, h, name in ((0, 3, "paint_egblue"), (3, 2, "paint_egred"), (36, 2, "paint_egred"), (38, 3, "paint_egblue"),
+                        (58, 6, "paint_black")):
+        b = rect(0, y0, 64, h)
+        c.paint(b, name)
+        c.shade[b] = 0.55
+    for i, x in enumerate((8, 24, 40, 56)):
+        pen = figure(Pen(), x, 12, 23, 1, i % 2)
+        m = pen.mask()
+        skin = m & (YY < 18)
+        c.paint(m, "paint_egred")
+        c.shade[m] = 0.5
+        kilt = m & (YY >= 24) & (YY < 30)
+        c.paint(kilt, "egypt_plaster")
+        c.shade[kilt] = 0.85
+        hair = m & (YY < 14)
+        c.paint(hair, "paint_black")
+        c.shade[hair] = 0.4
+    gl = Pen()
+    for i in range(8):
+        glyph(gl, (i * 5) % 12, 2 + i * 8, 43, 6)
+    gm = gl.mask()
+    c.paint(gm, "paint_black")
+    c.shade[gm] = 0.5
+    flake = (fbm(8, 3, 250402) + (white(250403) - 0.5) * 0.3 > 0.82)
+    c.paint(flake, "egypt_stone")
+    c.shade[flake] = 0.5
+    return c.render(dither=0.35, grain=0.2, seed=250404)
+
+
+@tex("wall_mudbrick", "Mud Brick", "wall", "ancient prehistoric postapoc", "mudbrick adobe sun dried clay straw wall", "ancient")
+def wall_mudbrick():
+    """Sun-dried mud bricks with straw flecks, worn soft, with a patch of mud render."""
+    r = rng(250500)
+    c = Canvas("mud_mortar")
+    bid, face, ux, uy = brick_layout(16, 8, 2, 8, 0)
+    c.paint(face, "mudbrick")
+    tone = r.normal(0, 0.05, int(bid.max()) + 1)
+    h = np.where(face, 1.0, 0.0)
+    soft = fbm(8, 3, 250501)
+    c.shade = np.where(face, 0.52 + tone[bid], 0.32) + relief(h + soft * 0.5, 0.4) + (soft - 0.5) * 0.15
+    straw = face & (white(250502) < 0.05)
+    c.shade[straw] += 0.18
+    render = keep_big(blob_mask(250503, 0.22, 3, 4), 1)
+    c.paint(render, "mudbrick")
+    c.shade[render] = (0.6 + (fbm(16, 2, 250504) - 0.5) * 0.1)[render]
+    c.shade += emboss(render, 0.08, 0.08, 0.1)
+    for x, y, a in ((20, 10, 1.4), (48, 40, 1.8)):
+        draw_crack(c, crack(r, x, y, 14, a, 0.4, 0.05), 0.25, 0.05)
+    return c.render(dither=0.45, grain=0.25, seed=250505)
+
+
+@tex("wall_glazed_brick", "Glazed Gate Brick", "wall", "ancient fantasy", "glazed brick blue lapis gold beast relief babylon gate", "ancient")
+def wall_glazed_brick():
+    """Deep blue glazed bricks with a striding golden beast in relief and a band of rosettes."""
+    r = rng(250600)
+    c = Canvas("mortar_sand")
+    bid, face, ux, uy = brick_layout(8, 4, 1, 4, 0)
+    c.paint(face, "glaze_lapis")
+    tone = r.normal(0, 0.05, int(bid.max()) + 1)
+    c.shade = np.where(face, 0.5 + tone[bid], 0.45)
+    c.shade[face & (uy == 0)] += 0.1
+    beast = Pen().poly([(8, 34), (14, 28), (30, 27), (44, 28), (50, 24), (54, 22), (57, 25), (55, 30), (50, 32), (48, 40), (45, 40), (44, 34),
+                        (32, 34), (28, 41), (25, 41), (24, 35), (16, 36), (14, 41), (11, 41), (11, 36)]).line([(8, 34), (3, 28), (2, 24)], width=2).mask()
+    c.paint(beast, "glaze_gold")
+    c.shade[beast] = (0.55 + (face * 0.08) - (~face * 0.15))[beast]
+    c.shade += emboss(beast, 0.15, 0.15, 0.2)
+    ros = np.zeros((S, S), bool)
+    rc = np.zeros((S, S), bool)
+    for x in (8, 24, 40, 56):
+        d = np.hypot(wrapd(XX + 0.5, x), wrapd(YY + 0.5, 55))
+        petal = (d < 5) & (np.cos(np.arctan2(wrapd(YY + 0.5, 55), wrapd(XX + 0.5, x)) * 8) > -0.2)
+        ros |= petal
+        rc |= d < 1.8
+    c.paint(ros, "glaze_white2")
+    c.paint(rc, "glaze_gold")
+    c.shade[ros] = 0.7
+    c.shade[rc] = 0.7
+    c.shade += emboss(ros, 0.1, 0.12, 0.15)
+    band = rect(0, 48, 64, 1) | rect(0, 62, 64, 1)
+    c.paint(band, "glaze_gold")
+    c.shade[band] = 0.6
+    return c.render(dither=0.35, grain=0.2, seed=250601)
+
+
+@tex("wall_roman", "Roman Masonry", "wall", "ancient medieval", "roman masonry net stone brick bands opus wall", "ancient")
+def wall_roman():
+    """Square tuff stones set diagonally in a net, laced with bands of thin red brick."""
+    r = rng(250700)
+    c = Canvas("mortar")
+    u, v = (XX + YY) % 8, (XX - YY) % 8
+    did = ((XX + YY) // 8) * 16 + ((XX - YY) % S) // 8
+    face = (u > 0) & (v > 0)
+    c.paint(face, "tuff")
+    tone = r.normal(0, 0.06, int(did.max()) + 1)
+    c.shade = np.where(face, 0.55 + tone[did], 0.4) + (fbm(8, 3, 250701) - 0.5) * 0.15
+    c.shade[face & ((u == 1) | (v == 1))] += 0.08
+    c.shade[face & ((u == 7) | (v == 7))] -= 0.1
+    lace = (YY % 32 >= 24)
+    bid, bf, ux, uy = brick_layout(16, 3, 1, 8, 0)
+    c.paint(lace & bf, "roman_brick")
+    c.paint(lace & ~bf, "mortar")
+    c.shade[lace] = np.where(bf, 0.5 + r.normal(0, 0.06, int(bid.max()) + 1)[bid], 0.42)[lace]
+    c.shade[lace & bf & (uy == 0)] += 0.08
+    grime(c, 250702, 0.55, 0.25)
+    return c.render(dither=0.45, grain=0.25, seed=250703)
+
+
+@tex("wall_fresco", "Palace Fresco", "wall", "ancient fantasy", "fresco palace painted plaster spirals waves dolphins bronze age", "ancient")
+def wall_fresco():
+    """Bright palace fresco: blue sea with leaping fish above a red band of running spirals."""
+    r = rng(250800)
+    c = Canvas("fresco_ground")
+    plaster_wall(c, 250801, 0.62, "fresco_ground")
+    sea = YY < 40
+    c.paint(sea, "fresco_blue")
+    wave = np.sin(2 * np.pi * XX / 16 + YY * 0.0) * 1.5
+    c.shade[sea] = (0.5 + ((YY + wave.astype(int)) % 8 < 2) * 0.15 - YY / 40 * 0.1)[sea]
+    for fx, fy, f in ((14, 12, 1), (42, 26, -1), (52, 8, 1)):
+        fish = Pen().poly([(fx - 8 * f, fy), (fx - 2 * f, fy - 3), (fx + 6 * f, fy - 1), (fx + 8 * f, fy + 1), (fx, fy + 3)]).poly(
+            [(fx - 8 * f, fy), (fx - 11 * f, fy - 3), (fx - 11 * f, fy + 3)]).mask()
+        c.paint(fish, "fresco_ochre")
+        c.shade[fish] = 0.6
+        c.shade[fish & (YY > fy)] = 0.85
+        c.shade[(XX == fx + 4 * f) & (YY == fy - 1)] = 0.0
+    band = (YY >= 44) & (YY < 56)
+    c.paint(band, "fresco_red")
+    c.shade[band] = 0.55
+    sp = np.zeros((S, S), bool)
+    for x in range(8, 64, 16):
+        d = np.hypot(wrapd(XX + 0.5, x), wrapd(YY + 0.5, 50))
+        a = np.arctan2(wrapd(YY + 0.5, 50), wrapd(XX + 0.5, x))
+        sp |= (d < 5) & (np.abs(np.sin(d * 1.3 - a)) < 0.4)
+    sp |= band & (np.abs(YY - 50 - np.sin(2 * np.pi * XX / 16) * 4) < 0.7)
+    c.paint(sp, "fresco_ground")
+    c.shade[sp] = 0.8
+    for y0 in (42, 57):
+        b = rect(0, y0, 64, 2)
+        c.paint(b, "fresco_ochre")
+        c.shade[b] = 0.55
+    flake = (fbm(8, 3, 250802) + (white(250803) - 0.5) * 0.3 > 0.84)
+    c.paint(flake, "fresco_ground")
+    c.shade[flake] = 0.45
+    return c.render(dither=0.35, grain=0.2, seed=250804)
+
+
+@tex("wall_cyclopean", "Cyclopean Wall", "wall", "ancient fantasy medieval", "cyclopean huge boulders polygonal fitted stones citadel", "ancient")
+def wall_cyclopean():
+    """Huge unworked boulders fitted together, small stones packed into the gaps."""
+    r = rng(250900)
+    c = Canvas("mortar_dark")
+    cid, d1, d2 = voronoi(2, 2, 250901, jitter=0.95, warp=6.0)
+    e = d2 - d1
+    face = e > 2.0
+    c.paint(face, "boulder")
+    h = np.where(face, np.sqrt(np.clip((e - 2) / 10, 0, 1)) + (fbm(5, 4, 250902) - 0.5) * 0.6, -0.4)
+    tone = r.normal(0, 0.07, int(cid.max()) + 1)
+    c.shade = np.where(face, 0.5 + tone[cid], 0.2) + h * 0.15 + relief(h, 2.5)
+    gap = ~face
+    cid2, a1, a2 = voronoi(16, 16, 250903, jitter=0.9)
+    chink = gap & ((a2 - a1) > 0.8)
+    c.paint(chink, "boulder")
+    c.shade[chink] = (0.35 + rng(250904).normal(0, 0.06, int(cid2.max()) + 1)[cid2])[chink]
+    lich = face & (fbm(10, 3, 250905) + (white(250906) - 0.5) * 0.3 > 0.78)
+    c.paint(lich, "lichen")
+    return c.render(dither=0.5, grain=0.3, seed=250907)
+
+
+@tex("wall_indus", "Fired Brick (Old Town)", "wall", "ancient", "brick fired red thin old town bond indus city", "ancient")
+def wall_indus():
+    """Neat thin fired bricks in alternating courses of long and short faces."""
+    r = rng(251000)
+    c = Canvas("mortar_sand")
+    yy = YY % 8
+    course = YY // 4
+    wide = course % 2 == 0
+    bwid = np.where(wide, 16, 8)
+    lx = (XX + np.where(wide, 0, 4)) % S
+    bid = course * 16 + lx // bwid
+    ux = lx % bwid
+    uy = YY % 4
+    face = (uy < 3) & (ux < bwid - 1)
+    c.paint(face, "indus_brick")
+    tone = r.normal(0, 0.06, int(bid.max()) + 1)
+    c.shade = np.where(face, 0.5 + tone[bid], 0.5) + (fbm(8, 3, 251001) - 0.5) * 0.12
+    c.shade[face & (uy == 0)] += 0.08
+    c.shade[face & (uy == 2)] -= 0.08
+    salt = np.clip(fbm(4, 3, 251002) - 0.55, 0, 1) * (YY > 36)
+    c.shade += salt * 0.5 * face
+    return c.render(dither=0.4, grain=0.25, seed=251004)
+
+
+@tex("wall_wattle", "Wattle and Daub", "wall", "ancient medieval prehistoric", "wattle daub clay woven sticks hut timber", "ancient")
+def wall_wattle():
+    """Cracked clay daub between timber posts, the woven wattle showing where it has fallen away."""
+    r = rng(251100)
+    c = Canvas("daub")
+    plain_noise(c, 251101, 0.58, 0.2, 0.1)
+    c.shade += relief(fbm(8, 3, 251102), 1.5)
+    weave_x = (XX % 8)
+    over = ((YY // 4) + (XX // 8)) % 2 == 0
+    stick = (YY % 4 < 3)
+    hole = keep_big(blob_mask(251103, 0.22, 3, 4), 1) & ~rect(0, 0, 6, 64) & ~rect(32, 0, 6, 64)
+    wt = hole & stick
+    c.paint(hole, "wattle")
+    c.shade[hole] = 0.12
+    c.shade[wt] = (0.45 + np.where(over, 0.12, -0.08) + (YY % 4 == 0) * 0.1)[wt]
+    c.shade[hole & (XX % 8 == 0)] = 0.35
+    c.shade += emboss(~hole, 0.1, 0.1, 0.25, 2) * hole
+    for x0 in (0, 32):
+        post = rect(x0, 0, 6, 64)
+        c.paint(post, "timber")
+        c.shade[post] = (0.5 + (wood_grain(251104 + x0, XX, 10, 4.0) - 0.5) * 0.12 + (XX == x0) * 0.15 - (XX == x0 + 5) * 0.18)[post]
+        c.shade += emboss(post, 0, 0, 0.2, 1) * ~post
+    for x, y, a in ((14, 8, 1.3), (50, 28, 1.7), (20, 46, 0.4)):
+        draw_crack(c, crack(r, x, y, 14, a, 0.4, 0.06), 0.25, 0.06)
+    return c.render(dither=0.45, grain=0.25, seed=251105)
+
+
+@tex("wall_japanese", "Castle Plaster and Timber", "wall", "medieval fantasy ancient", "japanese castle white plaster dark timber posts weatherboard", "ancient")
+def wall_japanese():
+    """White plaster between dark timber posts above a band of black weatherboard."""
+    r = rng(251200)
+    c = Canvas("jp_plaster")
+    plaster_wall(c, 251201, 0.7, "jp_plaster")
+    for x0 in (0, 32):
+        p = rect(x0, 0, 5, 64)
+        c.paint(p, "jp_timber")
+        c.shade[p] = (0.5 + (XX == x0) * 0.15 - (XX == x0 + 4) * 0.15)[p]
+        c.shade += emboss(p, 0, 0, 0.15, 1) * ~p
+    beam = rect(0, 30, 64, 4)
+    c.paint(beam, "jp_timber")
+    c.shade[beam] = (0.5 + (YY == 30) * 0.15 - (YY == 33) * 0.15)[beam]
+    wb = YY >= 44
+    c.paint(wb, "jp_timber")
+    c.shade[wb] = (0.4 + ((YY - 44) % 5 == 0) * 0.2 - ((YY - 44) % 5 == 4) * 0.12 + (wood_grain(251202, YY, 30, 6.0) - 0.5) * 0.1)[wb]
+    c.shade += emboss(wb, 0, 0, 0.2, 2) * ~wb
+    st = np.zeros((S, S))
+    for x in r.integers(0, S, 6):
+        streak(st, r, x, 34, r.integers(4, 9), width=1, strength=0.5, wander=0.1)
+    c.shade -= st * 0.1
+    return c.render(dither=0.35, grain=0.2, seed=251203)
+
+
+@tex("wall_stave", "Stave Timber", "wall", "medieval fantasy ancient", "viking stave timber vertical planks carved interlace longhouse", "ancient")
+def wall_stave():
+    """Upright split staves, tarred dark, under a band of carved interlace."""
+    r = rng(251300)
+    c = Canvas("stave")
+    pid, lx = XX // 8, XX % 8
+    tone = r.normal(0, 0.06, 8)
+    g = wood_grain(251301, XX, 22, 8.0)
+    t = (lx + 0.5) / 8 * 2 - 1
+    c.shade = 0.35 + tone[pid] + cyl(t) * 0.3 + (g - 0.5) * 0.15
+    c.shade[lx == 7] = 0.08
+    band = (YY >= 6) & (YY < 18)
+    ly = YY - 6
+    knotwork = (np.abs(np.sin(2 * np.pi * XX / 16) * 4 + 6 - ly) < 1.2) | (np.abs(-np.sin(2 * np.pi * XX / 16) * 4 + 6 - ly) < 1.2)
+    c.paint(band, "stave")
+    c.shade[band] = 0.3
+    kw = band & knotwork
+    c.shade[kw] = 0.62
+    c.shade += emboss(kw, 0.12, 0.15, 0.15) * band
+    c.shade[band & ((ly == 0) | (ly == 11))] = 0.5
+    for y in (36, 54):
+        peg = (lx == 3) & (YY == y)
+        c.shade[peg] = 0.15
+    return c.render(dither=0.45, grain=0.25, seed=251302)
+
+
+@tex("wall_jungle_ruin", "Jungle Ruin", "wall", "ancient fantasy nature", "ruin jungle temple mossy carved stone vines overgrown", "ancient")
+def wall_jungle_ruin():
+    """Mossy temple blocks, a carved stepped-fret band half hidden by creeping vines."""
+    r = rng(251400)
+    c = Canvas("mortar_dark")
+    bid, ux, uy, bw, bh, n = course_layout(r, [16, 16, 16, 16], [16, 20, 24, 28])
+    face, ed = block_faces(ux, uy, bw, bh, 1)
+    c.paint(face, "ruin_stone")
+    fc = dress_stone(c, r, 251401, bid, n, face, ed, base=0.55, bevel=2.0, tone=0.07, rough=0.4, chip=0.9)
+    band, m = frieze_band(c, 18, 10, "ruin_stone", lambda x, y: meander(x, y), 0.55)
+    moss = (fbm(5, 4, 251402) + (0.5 - 0.5 * np.cos(2 * np.pi * YY / S)) * 0.25 > 0.62)
+    c.paint(moss & (white(251403) < 0.85), "moss_bright")
+    vm = np.zeros((S, S), bool)
+    for x in (10, 44):
+        pts = [(x + math.sin(k * 0.7) * 3, k * 4.0 - 4) for k in range(19)]
+        vm |= Pen().line(pts, width=1).mask()
+    c.paint(vm, "vine")
+    c.shade[vm] = 0.55
+    leaves(c, r, 26, ("jungle_leaf",), 1.8, 3.0, 0.5, mask=dilate(dilate(vm)))
+    return c.render(dither=0.45, grain=0.3, seed=251404)
+
+
+@tex("wall_carved", "Carved Relief", "wall", "ancient fantasy medieval", "carved relief frieze stone rosettes key pattern temple", "ancient")
+def wall_carved():
+    """A stone frieze carved in relief: a key-pattern band, rosettes and a row of figures."""
+    r = rng(251500)
+    c = Canvas("relief")
+    plain_noise(c, 251501, 0.55, 0.12, 0.06)
+    c.shade += relief(fbm(8, 3, 251502), 0.6)
+    frieze_band(c, 2, 9, "relief", lambda x, y: meander(x, y), 0.6)
+    fig = np.zeros((S, S), bool)
+    for i, x in enumerate((8, 24, 40, 56)):
+        cy = 38 if i % 2 == 0 else 18
+        d = np.hypot(wrapd(XX + 0.5, x), wrapd(YY + 0.5, cy))
+        a = np.arctan2(wrapd(YY + 0.5, cy), wrapd(XX + 0.5, x))
+        up = (np.sin(a) < 0.15) if i % 2 == 0 else (np.sin(a) > -0.15)
+        fig |= (d < 11) & (d > 2.5) & up & (np.cos(a * 9) > 0.1)
+        fig |= d < 2.2
+    fig &= (YY > 12) & (YY < 46)
+    c.shade[fig] = 0.66
+    c.shade += emboss(fig, 0.12, 0.2, 0.25, 2)
+    for x in (16, 48):
+        d = np.hypot(wrapd(XX + 0.5, x), wrapd(YY + 0.5, 54))
+        ro = (d < 5) & (np.cos(np.arctan2(wrapd(YY + 0.5, 54), wrapd(XX + 0.5, x)) * 6) > 0)
+        c.shade[ro] = 0.65
+        c.shade += emboss(ro, 0.1, 0.15, 0.15)
+    c.shade[(YY == 47)] -= 0.15
+    c.shade[(YY == 48)] += 0.1
+    grime(c, 251503, 0.55, 0.25)
+    return c.render(dither=0.4, grain=0.25, seed=251504)
+
+
+@tex("wall_bones", "Ossuary Wall", "wall", "horror medieval fantasy", "bones skulls ossuary catacomb stacked wall crypt", "ancient")
+def wall_bones():
+    """Long bones stacked end-on in rows, with a course of skulls between."""
+    r = rng(251600)
+    c = Canvas("crypt")
+    c.shade = 0.15 + (fbm(4, 3, 251601) - 0.5) * 0.1
+    ends = np.zeros((S, S), bool)
+    for y0 in (0, 8, 40, 48, 56):
+        for x in range(0, 64, 4):
+            cx = x + 2 + r.uniform(-0.5, 0.5)
+            cy = y0 + 4 + r.uniform(-0.6, 0.6)
+            d = np.hypot(wrapd(XX + 0.5, cx), wrapd(YY + 0.5, cy) * 1.1)
+            e = d < 2.1
+            ends |= e
+            c.paint(e, "bone")
+            c.shade[e] = (0.6 + r.normal(0, 0.06) - (wrapd(XX + 0.5, cx) + wrapd(YY + 0.5, cy)) * 0.06)[e]
+            c.shade[d < 0.8] -= 0.12
+    for x in range(0, 64, 11):
+        cx = x + 5.5
+        sk = Pen().ellipse(cx - 5, 18, cx + 5, 30).poly([(cx - 3, 28), (cx + 3, 28), (cx + 2.5, 34), (cx - 2.5, 34)]).mask()
+        c.paint(sk, "bone")
+        c.shade[sk] = (0.62 - (YY - 18) * 0.008 - wrapd(XX + 0.5, cx) * 0.02)[sk]
+        eyes = (Pen().ellipse(cx - 3.5, 23, cx - 0.8, 26.5).ellipse(cx + 0.8, 23, cx + 3.5, 26.5).mask()) & sk
+        c.shade[eyes] = 0.05
+        nose = (np.abs(XX + 0.5 - cx) < 0.8) & (YY >= 27) & (YY <= 28)
+        c.shade[nose] = 0.1
+        teeth = sk & (YY == 32) & ((XX % 2) == 0)
+        c.shade[teeth] = 0.2
+        c.shade += emboss(sk, 0.1, 0.1, 0.2) * ~sk
+    return c.render(dither=0.4, grain=0.25, seed=251602)
+
+
+@tex("wall_crypt", "Crypt Niches", "wall", "horror medieval ancient fantasy", "crypt niches tomb burial wall plaques catacomb", "ancient")
+def wall_crypt():
+    """Plastered stone with rows of burial niches, some sealed with inscribed slabs."""
+    r = rng(251700)
+    c = Canvas("crypt")
+    plain_noise(c, 251701, 0.5, 0.2, 0.08)
+    c.shade += relief(fbm(8, 3, 251702), 1.0)
+    k = 0
+    for y0 in (4, 36):
+        for x0 in (4, 36):
+            n = rect(x0, y0, 24, 12)
+            if k in (1, 2):
+                c.paint(n, "limestone")
+                c.shade[n] = (0.6 + (fbm(8, 2, 251703 + k) - 0.5) * 0.15)[n]
+                ins = rect(x0 + 4, y0 + 4, 16, 1) | rect(x0 + 6, y0 + 7, 12, 1)
+                c.shade[ins & (white(251705) < 0.7)] -= 0.25
+                c.shade += emboss(n, 0.1, 0.1, 0.0)
+            else:
+                c.shade[n] = (0.08 + (YY - y0) * 0.01)[n]
+                c.shade[n & (YY == y0 + 11)] = 0.25
+                if k == 0:
+                    sk = Pen().ellipse(x0 + 6, y0 + 6, x0 + 11, y0 + 11).mask()
+                    c.paint(sk, "bone")
+                    c.shade[sk] = 0.45
+                    bn = rect(x0 + 12, y0 + 9, 9, 2)
+                    c.paint(bn, "bone")
+                    c.shade[bn] = 0.4
+            c.shade += emboss(~n, 0.0, 0.0, 0.0) + np.where(shift(n, 1, 1) & ~n, -0.12, 0) + np.where(shift(n, -1, -1) & ~n, 0.08, 0)
+            k += 1
+    for y in (20, 52):
+        lip = rect(0, y, 64, 3)
+        c.shade[lip] += 0.12
+        c.shade[rect(0, y + 3, 64, 1)] -= 0.15
+    grime(c, 251706, 0.5, 0.3)
+    return c.render(dither=0.45, grain=0.3, seed=251707)
+
+
+@tex("wall_tapestry", "Tapestry", "wall", "medieval fantasy", "tapestry cloth woven banner heraldry hanging red gold", "ancient")
+def wall_tapestry():
+    """A woven wall hanging: red field, gold border and a diaper of lilies."""
+    r = rng(251800)
+    c = Canvas("tapestry_red")
+    weave = ((XX % 2) ^ (YY % 2)).astype(float)
+    fold = np.sin(2 * np.pi * XX / 16) * 0.1
+    c.shade = 0.5 + weave * 0.04 + fold + (fbm(6, 3, 251801) - 0.5) * 0.08
+    lattice = (np.abs(((XX + YY) % 16) - 8) < 0.6) | (np.abs(((XX - YY) % 16) - 8) < 0.6)
+    c.paint(lattice, "tapestry_gold")
+    c.shade[lattice] = (0.6 + fold)[lattice]
+    lil = Pen()
+    for x in range(0, 64, 16):
+        for y in range(0, 64, 16):
+            lil.poly([(x, y - 3), (x + 1.5, y), (x, y + 3), (x - 1.5, y)]).line([(x - 3, y + 1), (x - 1, y + 2)]).line([(x + 3, y + 1), (x + 1, y + 2)])
+    lm = lil.mask()
+    c.paint(lm, "tapestry_gold")
+    c.shade[lm] = (0.7 + fold)[lm]
+    bd = (YY % 32 >= 28) & (YY % 32 < 31)
+    c.paint(bd, "tapestry_blue")
+    c.shade[bd] = (0.5 + fold + ((XX + YY) % 4 == 0) * 0.2)[bd]
+    wear = fbm(8, 3, 251802) > 0.75
+    c.shade[wear] -= 0.08
+    return c.render(dither=0.35, grain=0.2, seed=251803)
+
+
+@tex("wall_leather", "Studded Leather", "wall", "fantasy medieval horror", "leather studded panels padded brown rivets", "ancient")
+def wall_leather():
+    """Buttoned brown leather panels, worn pale at the edges, brass studs on the seams."""
+    r = rng(251900)
+    c = Canvas("leather")
+    lx, ly = XX % 16, YY % 16
+    pid = (YY // 16) * 4 + XX // 16
+    tone = r.normal(0, 0.05, 16)
+    t = np.maximum(np.abs(lx - 7.5), np.abs(ly - 7.5)) / 8
+    c.shade = 0.5 + tone[pid] + (1 - t) * 0.12 - np.clip(wrapd(lx, 7.5) + wrapd(ly, 7.5), -8, 8) * 0.01
+    c.shade += (fbm(16, 2, 251901) - 0.5) * 0.1
+    seam = (lx == 15) | (ly == 15)
+    c.shade[seam] = 0.12
+    wear = (t > 0.8) & (white(251902) < 0.5)
+    c.shade[wear] += 0.12
+    st = ((lx == 15) & (ly == 15)) | ((lx == 7) & (ly == 15)) | ((lx == 15) & (ly == 7))
+    c.paint(dilate(st), "brass")
+    c.shade[dilate(st)] = 0.55
+    c.shade[st] = 0.95
+    return c.render(dither=0.35, grain=0.2, seed=251903)
+
+
+@tex("wall_ornate", "Wrought Iron Screen", "wall", "medieval fantasy horror", "ornamental iron wrought scroll grille metal decorative", "ancient")
+def wall_ornate():
+    """Black wrought-iron scrollwork in a frame, set against dark stone."""
+    r = rng(252000)
+    c = Canvas("castle")
+    plain_noise(c, 252001, 0.62, 0.15, 0.06)
+    pen = Pen()
+    for cx in (16, 48):
+        for cy in (16, 48):
+            for sy in (-1, 1):
+                pts = [(cx, cy + sy * 14)]
+                for k in range(28):
+                    a = k * 0.3
+                    rr = 10 - k * 0.27
+                    pts.append((cx - sy * rr * math.sin(a), cy + sy * (rr * math.cos(a) + 1)))
+                pen.line(pts, width=1)
+    pen.line([(0, 0), (64, 0)], width=3).line([(0, 32), (64, 32)], width=2).line([(0, 0), (0, 64)], width=3).line([(32, 0), (32, 64)], width=2)
+    m = pen.mask()
+    c.paint(m, "wrought")
+    c.shade[m] = 0.3
+    c.shade[m & ~shift(m, 1, 1)] = 0.75
+    c.shade += emboss(m, 0, 0, 0.3, 2) * ~m
+    for cx in (32,):
+        for cy in (32,):
+            k = disc(cx, cy, 3)
+            c.paint(k, "brass")
+            c.shade[k] = 0.6
+    return c.render(dither=0.35, grain=0.2, seed=252002)
+
+
+@tex("wall_rune", "Rune Stone", "wall", "fantasy medieval horror", "runes glowing magic stone carved sigils arcane", "ancient")
+def wall_rune():
+    """Dark dressed stone cut with runes that glow a cold cyan."""
+    r = rng(252100)
+    c = Canvas("mortar_dark")
+    bid, ux, uy, bw, bh, n = course_layout(r, [16, 16, 16, 16], [16, 24, 32])
+    face, ed = block_faces(ux, uy, bw, bh, 1)
+    c.paint(face, "rune_stone")
+    dress_stone(c, r, 252101, bid, n, face, ed, base=0.5, bevel=2.0, tone=0.06, rough=0.3, chip=0.5)
+    pen = Pen()
+    for y0 in (20, 36):
+        for i in range(7):
+            x = 3 + i * 9
+            k = int(r.integers(0, 5))
+            pts = [(x, y0), (x, y0 + 8)]
+            pen.line(pts)
+            if k == 0:
+                pen.line([(x, y0 + 1), (x + 3, y0 + 3)])
+            elif k == 1:
+                pen.line([(x, y0 + 1), (x + 3, y0 + 3), (x, y0 + 5)])
+            elif k == 2:
+                pen.line([(x, y0 + 4), (x + 3, y0 + 1)]).line([(x, y0 + 4), (x + 3, y0 + 7)])
+            elif k == 3:
+                pen.line([(x + 3, y0), (x + 3, y0 + 8)]).line([(x, y0 + 2), (x + 3, y0 + 6)])
+            else:
+                pen.line([(x, y0 + 2), (x + 3, y0 + 4), (x, y0 + 6)]).line([(x + 3, y0 + 4), (x + 3, y0 + 8)])
+    m = pen.mask()
+    c.paint(m, "rune_glow")
+    c.shade[m] = 0.85
+    halo = dilate(m) & ~m
+    c.shade[halo] += 0.15
+    return c.render(dither=0.35, grain=0.25, seed=252102)
+
+
+@tex("floor_cobble", "Cobblestones", "floor", "medieval urban fantasy ancient", "cobblestones street round stones old town", "ancient")
+def floor_cobble():
+    """Rounded cobbles set in rows, worn shiny on top, dirt in the joints."""
+    r = rng(252200)
+    c = Canvas("dirt")
+    c.shade = 0.3 + (fbm(8, 3, 252201) - 0.5) * 0.2
+    cid, d1, d2 = voronoi(8, 8, 252202, jitter=0.55, warp=1.5)
+    e = d2 - d1
+    face = e > 1.3
+    c.paint(face, "cobble")
+    h = np.sqrt(np.clip((e - 1.3) / 3.5, 0, 1))
+    tone = r.normal(0, 0.07, int(cid.max()) + 1)
+    c.shade[face] = (0.45 + tone[cid] + h * 0.2)[face]
+    c.shade += relief(np.where(face, h, -0.2), 1.6)
+    c.shade[face & (h > 0.8) & (white(252203) < 0.3)] += 0.1
+    return c.render(dither=0.45, grain=0.25, seed=252204)
+
+
+def herringbone(W, L):
+    """Herringbone of W x L blocks (both dividing 64): block id, position along
+    and across each block, and whether it lies across (horizontal)."""
+    bid = np.full((S, S), -1, int)
+    along = np.zeros((S, S), int)
+    across = np.zeros((S, S), int)
+    horiz = np.zeros((S, S), bool)
+    n = 0
+    for a in range(S // W):
+        for b in range(S // L):
+            x0, y0 = a * W + b * L, a * W - b * L
+            for hz, (bx, by, w, h) in ((True, (x0, y0, L, W)), (False, (x0 - W, y0, W, L))):
+                ys = (np.arange(by, by + h) % S)[:, None]
+                xs = (np.arange(bx, bx + w) % S)[None, :]
+                bid[ys, xs] = n
+                horiz[ys, xs] = hz
+                if hz:
+                    along[ys, xs] = np.arange(w)[None, :]
+                    across[ys, xs] = np.arange(h)[:, None]
+                else:
+                    along[ys, xs] = np.arange(h)[:, None]
+                    across[ys, xs] = np.arange(w)[None, :]
+                n += 1
+    assert (bid >= 0).all()
+    return bid, along, across, horiz
+
+
+@tex("floor_brick_paving", "Brick Paving", "floor", "urban medieval ancient", "brick paving herringbone path red street", "ancient")
+def floor_brick_paving():
+    """Red paving bricks laid herringbone, sand-filled joints, a few worn dark."""
+    r = rng(252300)
+    c = Canvas("mortar_sand")
+    bid, al, ac, hz = herringbone(4, 8)
+    face = (al < 7) & (ac < 3)
+    c.paint(face, "pave_brick")
+    tone = r.normal(0, 0.07, int(bid.max()) + 1)
+    c.shade = np.where(face, 0.5 + tone[bid], 0.4)
+    c.shade[face & (ac == 0)] += 0.07
+    c.shade[face & (ac == 2)] -= 0.07
+    grime(c, 252301, 0.55, 0.3)
+    return c.render(dither=0.4, grain=0.25, seed=252302)
+
+
+@tex("floor_mosaic", "Mosaic Floor", "floor", "ancient urban fantasy", "mosaic tesserae tiles pattern geometric floor", "ancient")
+def floor_mosaic():
+    """Small square tesserae in a pattern of interlocking squares and diamonds."""
+    r = rng(252400)
+    c = Canvas("tessera_w")
+    tx, ty = XX // 2, YY // 2
+    tid = ty * 32 + tx
+    face = (XX % 2 == 0) | (YY % 2 == 0)
+    gx, gy = (tx % 16) - 7.5, (ty % 16) - 7.5
+    diamond = (np.abs(gx) + np.abs(gy)) < 7
+    ring = (np.maximum(np.abs(gx), np.abs(gy)) > 6.5)
+    core = (np.abs(gx) + np.abs(gy)) < 3
+    c.paint(diamond, "tessera_r")
+    c.paint(ring, "tessera_k")
+    c.paint(core, "tessera_o")
+    c.paint(diamond & ~core & ((np.abs(gx) + np.abs(gy)) > 5), "tessera_b")
+    tone = r.normal(0, 0.08, 32 * 32)
+    c.shade = 0.55 + tone[tid] + (fbm(4, 3, 252401) - 0.5) * 0.1
+    c.shade[(XX % 2 == 1) & (YY % 2 == 1)] = 0.2
+    c.shade[(XX % 2 == 1) ^ (YY % 2 == 1)] -= 0.08
+    grime(c, 252402, 0.6, 0.25)
+    return c.render(dither=0.3, grain=0.2, seed=252403)
+
+
+@tex("floor_mosaic_roman", "Ancient Mosaic", "floor", "ancient fantasy medieval", "ancient mosaic black white tesserae guilloche border floor villa", "ancient")
+def floor_mosaic_roman():
+    """Black and white tesserae with a twisted-rope border and a dark star in the centre, worn and missing in places."""
+    r = rng(252500)
+    c = Canvas("tessera_w")
+    tx, ty = XX // 2, YY // 2
+    tid = ty * 32 + tx
+    gx, gy = tx - 15.5, ty - 15.5
+    border = (np.maximum(np.abs(gx), np.abs(gy)) > 12) & (np.maximum(np.abs(gx), np.abs(gy)) < 15.5)
+    bp = np.where(np.abs(gx) > np.abs(gy), ty, tx)
+    rope = border & (np.sin(bp * 1.2 + np.where(np.abs(gx) > np.abs(gy), np.abs(gx), np.abs(gy)) * 2.0) > 0.0)
+    c.paint(border & ~rope, "tessera_k")
+    c.paint(rope, "tessera_r")
+    ang = np.arctan2(gy, gx)
+    rad = np.hypot(gx, gy)
+    star = rad < 5 + 3 * np.cos(ang * 8)
+    c.paint(star & (rad < 9), "tessera_k")
+    c.paint((rad < 2.5), "tessera_o")
+    tone = r.normal(0, 0.08, 32 * 32)
+    c.shade = 0.55 + tone[tid]
+    c.shade[(XX % 2 == 1) & (YY % 2 == 1)] = 0.2
+    c.shade[(XX % 2 == 1) ^ (YY % 2 == 1)] -= 0.08
+    lost = keep_big(blob_mask(252501, 0.06, 4, 3), 0)
+    c.paint(lost, "mortar_sand")
+    c.shade[lost] = (0.35 + white(252502)[lost] * 0.2)
+    c.shade += emboss(~lost, 0.0, 0.0, 0.15) * lost
+    grime(c, 252503, 0.55, 0.3)
+    return c.render(dither=0.3, grain=0.2, seed=252504)
+
+
+@tex("floor_parquet", "Parquet", "floor", "urban classic", "parquet wood floor herringbone blocks polished", "ancient")
+def floor_parquet():
+    """Polished oak blocks laid herringbone, alternating grain, a soft sheen."""
+    r = rng(252600)
+    c = Canvas("parquet")
+    bid, al, ac, hz = herringbone(4, 16)
+    tone = r.normal(0, 0.07, int(bid.max()) + 1)
+    grain = np.where(hz, wood_grain(252601, YY, 32, 6.0), wood_grain(252602, XX, 32, 6.0))
+    c.shade = 0.5 + tone[bid] + (grain - 0.5) * 0.12 + np.where(hz, 0.04, -0.04)
+    c.shade[(al == 15) | (ac == 3)] = 0.2
+    c.shade += np.clip(1 - np.abs(wrapd(XX + YY, 20)) / 10, 0, 1) * 0.06
+    return c.render(dither=0.35, grain=0.2, seed=252603)
+
+
+@tex("floor_carpet", "Patterned Carpet", "floor", "urban classic horror", "carpet patterned red gold hotel palace floor", "ancient")
+def floor_carpet():
+    """Deep red carpet with a repeating gold and navy medallion pattern."""
+    r = rng(252700)
+    c = Canvas("carpet_red")
+    c.shade = 0.5 + (white(252701) - 0.5) * 0.15 + (fbm(8, 2, 252702) - 0.5) * 0.06
+    gx, gy = (XX % 32) - 15.5, (YY % 32) - 15.5
+    d = np.abs(gx) + np.abs(gy)
+    med = (d > 9) & (d < 12)
+    inner = d < 5
+    corner = np.hypot(np.minimum(XX % 32, 32 - XX % 32), np.minimum(YY % 32, 32 - YY % 32)) < 4
+    c.paint(med, "carpet_gold")
+    c.paint(inner | corner, "carpet_navy")
+    c.paint((d < 2), "carpet_gold")
+    c.shade[med | inner | corner] = (0.55 + (white(252703) - 0.5) * 0.2)[med | inner | corner]
+    dots = ((XX % 8 == 4) & (YY % 8 == 0)) & ~(med | inner | corner)
+    c.paint(dots, "carpet_gold")
+    c.shade[dots] = 0.5
+    return c.render(dither=0.3, grain=0.3, seed=252704)
+
+
+@tex("floor_carpet_damaged", "Ruined Carpet", "floor", "horror urban postapoc", "carpet damaged stained torn worn dirty floor abandoned", "ancient")
+def floor_carpet_damaged():
+    """Worn-out carpet: threadbare tracks, water stains, a torn hole onto boards."""
+    r = rng(252800)
+    c = Canvas("carpet_worn")
+    c.shade = 0.5 + (white(252801) - 0.5) * 0.15 + (fbm(8, 2, 252802) - 0.5) * 0.08
+    stripe = (np.abs(((XX + 4) % 16) - 8) < 1)
+    c.shade[stripe] += 0.1
+    track = np.abs(wrapd(XX + 0.5 + (fbm(2, 3, 252803) - 0.5) * 8, 32)) < 6
+    c.shade[track] += 0.08
+    for cx, cy, rad in ((14, 46, 9), (50, 14, 6)):
+        st = ragged(r, cx, cy, rad, rad * 0.8, 18, 0.35)
+        c.shade[st] -= 0.12
+        c.shade[tide_ring(st)] -= 0.12
+    hole = ragged(r, 44, 44, 7, 5, 16, 0.45)
+    c.paint(hole, "oak_dark")
+    c.shade[hole] = (0.35 + (YY % 8 == 0) * -0.2 + (wood_grain(252804, YY, 20, 6.0) - 0.5) * 0.1)[hole]
+    fr = dilate(hole) & ~hole
+    c.paint(fr, "carpet_worn")
+    c.shade[fr] = 0.7
+    c.shade += emboss(~hole, 0, 0, 0.2) * hole
+    grime(c, 252805, 0.5, 0.3)
+    return c.render(dither=0.35, grain=0.3, seed=252806)
+
+
+@tex("floor_temple", "Temple Floor", "floor", "ancient fantasy medieval", "temple floor polished slabs inlay sun pattern sacred", "ancient")
+def floor_temple():
+    """Big polished pale slabs with a dark inlaid sun-and-ray pattern at the joints."""
+    r = rng(252900)
+    c = Canvas("temple_floor")
+    tid, ux, uy = grid_layout(32, 32)
+    face = (ux > 0) & (uy > 0)
+    tone = r.normal(0, 0.04, int(tid.max()) + 1)
+    c.shade = np.where(face, 0.6 + tone[tid] + (fbm(6, 3, 252901) - 0.5) * 0.1, 0.25)
+    c.shade += np.clip(1 - np.abs(wrapd(XX + YY, 24)) / 12, 0, 1) * 0.05
+    d = np.hypot(wrapd(XX + 0.5, 0), wrapd(YY + 0.5, 0))
+    a = np.arctan2(wrapd(YY + 0.5, 0), wrapd(XX + 0.5, 0))
+    sun = (d < 5) | ((d < 12) & (np.cos(a * 8) > 0.85))
+    ring = (d > 7) & (d < 8.2)
+    c.paint(sun | ring, "temple_inlay")
+    c.shade[sun | ring] = 0.55
+    cross = ((np.abs(wrapd(XX + 0.5, 16)) < 1) | (np.abs(wrapd(YY + 0.5, 16)) < 1)) & (np.hypot(wrapd(XX + 0.5, 16), wrapd(YY + 0.5, 16)) < 4)
+    c.paint(cross, "temple_inlay")
+    c.shade[cross] = 0.5
+    return c.render(dither=0.35, grain=0.2, seed=252902)
+
+
+@tex("floor_dungeon", "Dungeon Floor", "floor", "medieval fantasy horror", "dungeon floor wet flagstones straw dark grime", "ancient")
+def floor_dungeon():
+    """Uneven wet flagstones, black in the joints, old straw and a dark stain."""
+    r = rng(253000)
+    c = Canvas("mortar_dark")
+    cid, d1, d2 = voronoi(4, 4, 253001, jitter=0.7, warp=2.0)
+    e = d2 - d1
+    face = e > 1.2
+    c.paint(face, "dungeon")
+    h = np.sqrt(np.clip((e - 1.2) / 4, 0, 1)) + (fbm(8, 3, 253002) - 0.5) * 0.4
+    tone = r.normal(0, 0.07, int(cid.max()) + 1)
+    c.shade = np.where(face, 0.48 + tone[cid], 0.12) + relief(np.where(face, h, -0.3), 1.6)
+    wet = fbm(4, 3, 253003) > 0.58
+    c.shade[wet & face] -= 0.08
+    c.shade[wet & face & (white(253004) < 0.03)] += 0.35
+    for _ in range(60):
+        x0, y0 = r.uniform(0, S, 2)
+        if fbm(3, 3, 253005)[int(y0), int(x0)] < 0.5:
+            continue
+        a = r.uniform(0, math.pi)
+        ys, xs = line_pts(x0, y0, x0 + math.cos(a) * 5, y0 + math.sin(a) * 5)
+        c.mat[ys, xs] = mat(c, "straw")
+        c.shade[ys, xs] = r.uniform(0.3, 0.6)
+    return c.render(dither=0.45, grain=0.3, seed=253006)
+
+
+@tex("floor_rushes", "Strewn Rushes", "floor", "medieval ancient fantasy", "rushes straw floor hall boards medieval strewn", "ancient")
+def floor_rushes():
+    """Dried rushes and herbs strewn thick over old floorboards."""
+    r = rng(253100)
+    c = Canvas("oak_dark")
+    g = wood_grain(253101, YY, 24, 6.0)
+    c.shade = 0.35 + (g - 0.5) * 0.1
+    c.shade[YY % 8 == 7] = 0.1
+    m = mat(c, "rushes")
+    for _ in range(260):
+        x0, y0 = r.uniform(0, S, 2)
+        a = r.normal(0.3, 0.5)
+        L = r.uniform(5, 12)
+        ys, xs = line_pts(x0, y0, x0 + math.cos(a) * L, y0 + math.sin(a) * L)
+        c.mat[ys, xs] = m
+        c.shade[ys, xs] = r.uniform(0.35, 0.85)
+    leaves(c, r, 10, ("leaf_green", "leaf_brown"), 1.5, 2.5)
+    return c.render(dither=0.35, grain=0.2, seed=253102)
+
+
+@tex("floor_reed_mat", "Reed Matting", "floor", "ancient fantasy prehistoric", "reed mat woven floor straw tatami hut", "ancient")
+def floor_reed_mat():
+    """Woven reed mats in a basket pattern, edged with dark binding."""
+    r = rng(253200)
+    c = Canvas("reed_mat")
+    bx, by = XX // 8, YY // 8
+    vert = (bx + by) % 2 == 0
+    stripe = np.where(vert, (XX // 2) % 2, (YY // 2) % 2)
+    c.shade = 0.55 + np.where(stripe == 0, 0.14, -0.1) + (fbm(8, 3, 253201) - 0.5) * 0.1
+    c.shade[(XX % 8 == 0) | (YY % 8 == 0)] -= 0.1
+    edge = (YY % 32 >= 30)
+    c.paint(edge, "oak_dark")
+    c.shade[edge] = (0.4 + (XX % 4 == 0) * 0.1)[edge]
+    grime(c, 253202, 0.55, 0.25)
+    return c.render(dither=0.35, grain=0.2, seed=253203)
+
+
+@tex("ceil_vault", "Stone Vault", "ceiling", "medieval fantasy ancient horror", "vault stone ceiling barrel arch courses crypt", "ancient")
+def ceil_vault():
+    """A barrel vault seen from below: courses of stone curving away into shadow."""
+    r = rng(253300)
+    c = Canvas("mortar_dark")
+    bid, ux, uy, bw, bh, n = course_layout(r, [8] * 8, [12, 16, 20])
+    face, ed = block_faces(ux, uy, bw, bh, 1)
+    c.paint(face, "vault")
+    dress_stone(c, r, 253301, bid, n, face, ed, base=0.5, bevel=1.5, tone=0.06, rough=0.3, chip=0.5)
+    curve = np.cos(2 * np.pi * (YY + 0.5) / S)
+    c.shade += curve * 0.1
+    grime(c, 253302, 0.55, 0.25)
+    return c.render(dither=0.45, grain=0.3, seed=253303)
+
+
+@tex("ceil_cathedral", "Ribbed Vault", "ceiling", "medieval fantasy horror", "cathedral ceiling ribbed vault stars blue gothic boss", "ancient")
+def ceil_cathedral():
+    """Stone ribs crossing to a carved boss, painted blue between them and scattered with gold stars."""
+    r = rng(253400)
+    c = Canvas("vault_blue")
+    c.shade = 0.5 + (fbm(4, 3, 253401) - 0.5) * 0.15
+    pen = Pen()
+    for st in ((5, 5), (5, 5)):
+        pass
+    for x in (5, 10, 15, 20, 26, 31, 36, 41, 47, 52, 57, 62):
+        for y in (5, 13, 21, 29, 37, 45, 53, 61):
+            if (x * 7 + y * 3) % 5 < 2:
+                pen.poly(star_pts(x + (y % 3), y, 1.8, 0.4))
+    stars = pen.mask()
+    c.paint(stars, "star_gold")
+    c.shade[stars] = 0.8
+    rib = Pen().line([(0, 0), (64, 64)], width=3).line([(64, 0), (0, 64)], width=3).line([(32, 0), (32, 64)], width=3).line([(0, 32), (64, 32)], width=3).mask()
+    c.paint(rib, "vault_rib")
+    c.shade[rib] = 0.55
+    c.shade[rib & ~shift(rib, 1, 0)] += 0.2
+    c.shade[rib & ~shift(rib, -1, 0)] -= 0.2
+    c.shade += emboss(rib, 0, 0, 0.2, 2) * ~rib
+    for bx, by in ((0, 0), (32, 32)):
+        b = disc(bx, by, 4)
+        c.paint(b, "glaze_gold")
+        c.shade[b] = (0.6 + (np.hypot(wrapd(XX, bx), wrapd(YY, by)) < 2) * 0.2)[b]
+        c.shade += emboss(b, 0.1, 0.15, 0.25)
+    return c.render(dither=0.35, grain=0.2, seed=253402)
+
+
+@tex("ceil_temple", "Star Ceiling", "ceiling", "ancient fantasy", "temple ceiling blue stars gold tomb painted night", "ancient")
+def ceil_temple():
+    """A tomb ceiling painted night blue, crowded with yellow five-pointed stars in rows."""
+    r = rng(253500)
+    c = Canvas("paint_egblue")
+    c.shade = 0.35 + (fbm(4, 3, 253501) - 0.5) * 0.12
+    pen = Pen()
+    for y in range(4, 64, 8):
+        for x in range(4, 64, 8):
+            pen.poly(star_pts(x + (y // 8 % 2) * 4, y, 2.8, 0.4))
+    st = pen.mask()
+    c.paint(st, "star_gold")
+    c.shade[st] = 0.65
+    band = (YY % 32 >= 30)
+    c.paint(band, "paint_egred")
+    c.shade[band] = 0.5
+    flake = (fbm(8, 3, 253502) + (white(253503) - 0.5) * 0.3 > 0.84)
+    c.paint(flake, "egypt_stone")
+    c.shade[flake] = 0.5
+    return c.render(dither=0.3, grain=0.2, seed=253504)
+
+
+@tex("ceil_coffered", "Coffered Ceiling", "ceiling", "ancient medieval urban fantasy", "coffered ceiling sunken panels rosettes palace", "ancient")
+def ceil_coffered():
+    """Deep square coffers stepped back in two rings, a rosette in each."""
+    r = rng(253600)
+    c = Canvas("coffer")
+    lx, ly = XX % 32, YY % 32
+    t = np.maximum(np.abs(lx - 15.5), np.abs(ly - 15.5))
+    c.shade = 0.6 + (fbm(8, 3, 253601) - 0.5) * 0.1
+    step1 = t < 12
+    step2 = t < 8
+    c.shade[step1] -= 0.1
+    c.shade[step2] -= 0.1
+    for k, m in ((12, step1), (8, step2)):
+        edge = m & (t > k - 1)
+        top = edge & ((ly < 16) & (np.abs(lx - 15.5) <= np.abs(ly - 15.5)))
+        left = edge & ((lx < 16) & (np.abs(lx - 15.5) > np.abs(ly - 15.5)))
+        c.shade[top | left] -= 0.12
+        c.shade[edge & ~top & ~left] += 0.1
+    d = np.hypot(lx - 15.5, ly - 15.5)
+    ros = (d < 4) & (np.cos(np.arctan2(ly - 15.5, lx - 15.5) * 6) > -0.1)
+    c.paint(ros, "glaze_gold")
+    c.shade[ros] = 0.6
+    c.shade += emboss(ros, 0.12, 0.12, 0.15)
+    grime(c, 253602, 0.55, 0.2)
+    return c.render(dither=0.35, grain=0.2, seed=253603)
+
+
+@tex("ceil_collapsed", "Collapsed Ceiling", "ceiling", "postapoc horror urban military", "ceiling collapsed broken slab rebar hole debris", "ancient")
+def ceil_collapsed():
+    """A concrete ceiling broken through: a ragged black hole, bent rebar and hanging slabs."""
+    r = rng(253700)
+    c = Canvas("concrete")
+    plain_noise(c, 253701, 0.5, 0.2, 0.08)
+    hole = ragged(r, 34, 30, 16, 12, 22, 0.4)
+    slab = ragged(r, 22, 26, 7, 5, 10, 0.3) & hole
+    c.shade[hole] = 0.04
+    c.paint(hole, "void")
+    c.paint(slab, "concrete")
+    c.shade[slab] = 0.35
+    c.shade += emboss(slab, 0.1, 0.1, 0.2, 2) * ~slab
+    lip = dilate(dilate(hole)) & ~hole
+    c.shade[lip] -= 0.1
+    c.shade[dilate(hole) & ~hole] = 0.6
+    rb = np.zeros((S, S), bool)
+    for x, y, a in ((20, 18, 0.9), (44, 20, 2.0), (48, 40, 2.6), (24, 42, -0.6), (34, 16, 1.5)):
+        pts = [(x + math.cos(a) * k * 2 + math.sin(k) * 0.5, y + math.sin(a) * k * 2) for k in range(5)]
+        rb |= Pen().line(pts, width=1).mask()
+    c.paint(rb, "rebar")
+    c.shade[rb] = 0.55
+    for x, y, a in ((6, 6, 0.6), (58, 54, 3.8)):
+        draw_crack(c, crack(r, x, y, 20, a, 0.4, 0.08), 0.3, 0.06)
+    st = np.zeros((S, S))
+    for x in r.integers(0, S, 5):
+        streak(st, r, x, 0, r.integers(10, 30), width=2, strength=0.6, wander=0.1)
+    c.shade -= st * 0.1 * ~hole
+    return c.render(dither=0.45, grain=0.3, seed=253702)
+
+
+# ---------------------------------------------------------------------------
+# Industrial, military, sci-fi, medical and horror materials; modern rooms
+# ---------------------------------------------------------------------------
+
+PAL.update({
+    "ind_panel":    ramp("1a2026 26303a 34404c 44525e 566674 6a7a88", 7),
+    "partition":    ramp("2a3038 3a424c 4c5662 5e6a76 707c88", 6),
+    "alu_trim":     ramp("5a5e62 7c8084 a0a4a8 c4c8cc", 4),
+    "fungus":       ramp("3a2a1a 5a4430 7a6044 9a7e5a b49a74 cab48e", 7),
+    "fungus_glow":  ramp("1a4a3a 2a7a5a 4aaa7a 8ae0a8 c8fad8", 5),
+    "mycel":        ramp("8a8478 aaa496 cac4b4", 3),
+    "flesh":        ramp("2a0608 46100e 641a16 822a20 9c3e2e b45a46 c87a62", 8),
+    "flesh_vein":   ramp("1a0a1e 2e1236 461c4e 5e2866", 4),
+    "camo_sand":    ramp("6a5a3a 8a7850 a89668 c0b080", 5),
+    "camo_khaki":   ramp("4a4028 665a38 82744a", 4),
+    "camo_choc":    ramp("2e2016 44301e 5a4028", 4),
+    "camo_grey":    ramp("3a3e42 52575c 6c7176 878c90", 5),
+    "camo_dkgrey":  ramp("1e2124 2c3034 3c4044", 4),
+    "army_canvas":  ramp("22281a 323a24 444e30 56603c 6a744a", 6),
+    "armor":        ramp("1e2220 2c302c 3c4240 4e5452 626866 787e7c", 7),
+    "composite":    ramp("4a5056 6a7078 8a9098 a8aeb6 c4c9d0 dde1e6", 7),
+    "energy":       ramp("061826 0a2e4a 1050780 2a80b0 60c0e8 b0f0ff".replace("1050780", "105078"), 6),
+    "holo":         ramp("041418 082a30 0e4650 18707a 38a8b0 88e8ee", 6),
+    "lab_white":    ramp("6a7074 8a9094 aab0b4 c6ccd0 dee2e4", 6),
+    "contam":       ramp("101a08 1e300e 304a16 466620 62842e", 5),
+    "corrupt":      ramp("1a0a24 2e1240 481e60 663080 8a4ca4 b478d0", 6),
+    "ward_green":   ramp("3e5244 526a5a 688270 809a88 98b2a0", 6),
+    "ward_cream":   ramp("8a8470 a6a08a c0baa2 d6d0b8", 5),
+    "locker":       ramp("1e2a38 2a3a4c 384c60 466076 587490", 6),
+    "rack_orange":  ramp("5a2a08 8a4210 b45a1a d47a2a", 4),
+    "rack_blue":    ramp("0e2244 18346a 244a8a 3462aa", 4),
+    "cardboard":    ramp("4a3418 664a24 826032 9c7a44 b49458", 6),
+    "goods_a":      ramp("6a1010 a01c1c d43a2a", 3),
+    "goods_b":      ramp("10406a 1c64a0 3a8ad4", 3),
+    "goods_c":      ramp("6a5a0a a08a18 d4bc3a", 3),
+    "goods_d":      ramp("1a5a24 2a8a3a 4ab85a", 3),
+    "book_a":       ramp("3a0e0a 5a1a12 7a2a1e", 3),
+    "book_b":       ramp("0e1e3a 1a2e5a 2a427a", 3),
+    "book_c":       ramp("1a3a1a 2a5a2a 3a7a3a", 3),
+    "book_d":       ramp("4a3a10 6a5418 8a7024", 3),
+    "chalk":        ramp("142218 1c3022 264030 30503c", 4),
+    "chalk_line":   ramp("8a9a8e b0beb4 d6e0d8", 3),
+    "steel_plate":  ramp("22262a 32373c 444a50 585e64 6c7278 80868c", 7),
+    "bunker_floor": ramp("2a2e26 3a4034 4c5444 5e6654 70786a", 6),
+    "hangar_floor": ramp("4a4c4e 5e6062 727476 86888a 9a9c9e aeb0b2", 7),
+    "office_carpet": ramp("1e2430 2a3240 364050 445060", 5),
+    "asphalt":      ramp("16171a 1e2024 282a2e 32353a 3e4146 4a4d52", 6),
+    "paint_white":  ramp("8a8c8a aeb0ae d0d2d0 e4e6e4", 4),
+    "slab":         ramp("4a4844 625f5a 7a7670 928d86 a8a39a", 6),
+    "tactile":      ramp("6a5208 9a7a10 c8a01e e4c03a", 4),
+    "ceil_white2":   ramp("7a7e80 9a9ea0 b8bcbe d0d4d6 e2e6e8", 6),
+    "cryo_ice":     ramp("4a6a80 6a8ea4 8eb2c6 b2d2e2 d6eef6", 6),
+    "alien_rib":    ramp("1a0e1a 2a1628 3e2238 543048 6c4058 845470", 7),
+    "membrane2":    ramp("2a1a10 4a3018 6a4a24 8a6a34", 4),
+    "garage_conc":  ramp("3a3a38 4e4e4a 62625e 767672 8a8a84", 6),
+    "tube":         ramp("8a9aa0 b6c6cc e0eef2 f6fcfe", 4),
+})
+
+
+def panel_grid(c, pw, ph, gap_shade=0.12, bevel=0.1, seed=0, tone=0.04):
+    """Rectangular panels pw x ph with dark gaps and a lit top-left bevel; returns (pid, lx, ly, face)."""
+    lx, ly = XX % pw, YY % ph
+    pid = (YY // ph) * (S // pw) + XX // pw
+    face = (lx > 0) & (ly > 0)
+    t = rng(seed).normal(0, tone, int(pid.max()) + 1)
+    c.shade = np.where(face, 0.55 + t[pid], gap_shade)
+    c.shade[face & ((lx == 1) | (ly == 1))] += bevel
+    c.shade[face & ((lx == pw - 1) | (ly == ph - 1))] -= bevel
+    return pid, lx, ly, face
+
+
+def seg_digit(pen, d, x, y, w=3, h=5):
+    """A stencil-style seven-segment digit."""
+    segs = {0: "abcdef", 1: "bc", 2: "abged", 3: "abgcd", 4: "fgbc", 5: "afgcd", 6: "afgedc", 7: "abc", 8: "abcdefg", 9: "abfgcd"}[d]
+    m = h // 2
+    pts = {"a": [(x, y), (x + w, y)], "b": [(x + w, y), (x + w, y + m)], "c": [(x + w, y + m), (x + w, y + h)],
+           "d": [(x, y + h), (x + w, y + h)], "e": [(x, y + m), (x, y + h)], "f": [(x, y), (x, y + m)], "g": [(x, y + m), (x + w, y + m)]}
+    for s_ in segs:
+        pen.line(pts[s_])
+    return pen
+
+
+@tex("wall_industrial_panel", "Industrial Panels", "wall", "industrial scifi military", "industrial panels steel bolted blue grey numbers factory", "modern")
+def wall_industrial_panel():
+    """Big bolted blue-grey steel panels with stencilled numbers and oily streaks."""
+    r = rng(260100)
+    c = Canvas("ind_panel")
+    pid, lx, ly, face = panel_grid(c, 32, 32, 0.12, 0.1, 260101)
+    c.shade += (fbm(6, 3, 260102) - 0.5) * 0.12
+    for x in (3, 16, 28):
+        for y in (3, 28):
+            for ox in (0, 32):
+                for oy in (0, 32):
+                    stamp(c.shade, x + ox, y + oy, BOLT_HEAD, BOLT_SHADOW)
+    pen = Pen()
+    seg_digit(pen, 4, 8, 10, 4, 7)
+    seg_digit(pen, 2, 14, 10, 4, 7)
+    seg_digit(pen, 1, 44, 42, 4, 7)
+    seg_digit(pen, 7, 50, 42, 4, 7)
+    stencil(c, pen.mask(), "paint_pale", 260103, 0.6)
+    st = np.zeros((S, S))
+    for x in r.integers(0, S, 6):
+        streak(st, r, x, r.integers(0, S), r.integers(8, 20), width=1, strength=0.7, wander=0.08)
+    c.paint((st > 0.3) & face, "oil")
+    c.shade -= st * 0.08
+    return c.render(dither=0.4, grain=0.25, seed=260104)
+
+
+@tex("wall_partition", "Office Partition", "wall", "urban", "office partition cubicle fabric panel aluminium grey", "modern")
+def wall_partition():
+    """Grey-blue fabric cubicle panels in aluminium frames."""
+    r = rng(260200)
+    c = Canvas("partition")
+    c.shade = 0.5 + (white(260201) - 0.5) * 0.12 + (fbm(8, 2, 260202) - 0.5) * 0.06
+    fr = (XX % 32 < 2) | (YY % 32 < 2)
+    c.paint(fr, "alu_trim")
+    c.shade[fr] = 0.6
+    c.shade[(XX % 32 == 0) | (YY % 32 == 0)] = 0.8
+    c.shade[fr & ((XX % 32 == 1) | (YY % 32 == 1))] = 0.4
+    memo = rect(40, 8, 6, 7) | rect(48, 12, 6, 6)
+    c.paint(memo, "paper")
+    c.shade[memo] = 0.75
+    c.shade[memo & (YY % 2 == 0) & (XX % 6 > 0)] -= 0.15
+    pin = (XX == 43) & (YY == 8) | (XX == 51) & (YY == 12)
+    c.paint(pin, "btn_red")
+    c.shade[pin] = 0.7
+    c.shade += emboss(memo, 0, 0, 0.12)
+    return c.render(dither=0.35, grain=0.25, seed=260203)
+
+
+@tex("wall_timber_frame", "Timber Frame", "wall", "medieval urban fantasy", "timber frame half timbered beams brick nogging tudor", "modern")
+def wall_timber_frame():
+    """Exposed oak framing with a diagonal brace, brick nogging between the timbers."""
+    r = rng(260300)
+    c = Canvas("mortar_light")
+    red_brick(c, r, 260301)
+    c.shade -= 0.04
+    pen = Pen().line([(0, 2), (64, 2)], width=5).line([(0, 34), (64, 34)], width=4).line([(4, 0), (4, 64)], width=6).line(
+        [(36, 0), (36, 64)], width=5).line([(8, 36), (34, 62)], width=4).line([(40, 30), (62, 6)], width=4)
+    tm = pen.mask()
+    c.paint(tm, "oak_dark")
+    g = wood_grain(260302, XX + YY // 3, 18, 6.0)
+    c.shade[tm] = (0.45 + (g - 0.5) * 0.15)[tm]
+    c.shade[tm & ~shift(tm, 1, 0)] += 0.12
+    c.shade[tm & ~shift(tm, -1, 0)] -= 0.15
+    c.shade += emboss(tm, 0, 0, 0.2, 2) * ~tm
+    for x, y in ((4, 2), (36, 2), (4, 34), (36, 34)):
+        c.shade[(XX == x) & (YY == y)] = 0.1
+    return c.render(dither=0.4, grain=0.25, seed=260303)
+
+
+@tex("wall_fungus", "Fungal Wall", "wall", "horror fantasy nature", "fungus mushrooms shelf fungi mycelium glowing growth", "modern")
+def wall_fungus():
+    """A damp wall eaten by shelf fungi and white threads, a few caps glowing green."""
+    r = rng(260400)
+    c = Canvas("cave_rock")
+    h = fbm(4, 4, 260401)
+    c.shade = 0.35 + (h - 0.5) * 0.3 + relief(h, 2.0)
+    my = np.zeros((S, S))
+    for _ in range(18):
+        streak(my, r, r.integers(0, S), r.integers(0, S), r.integers(6, 16), width=1, strength=0.8, wander=0.6)
+    mm = my > 0.3
+    c.paint(mm, "mycel")
+    c.shade[mm] = 0.5
+    for _ in range(20):
+        x, y = r.uniform(0, S), r.uniform(0, S)
+        w = r.uniform(4, 9)
+        glow = r.random() < 0.25
+        cap = Pen().ellipse(x - w, y - w * 0.45, x + w, y + w * 0.45).mask() & (wrapd(YY + 0.5, y) < w * 0.15)
+        c.paint(cap, "fungus_glow" if glow else "fungus")
+        dy = wrapd(YY + 0.5, y)
+        c.shade[cap] = (0.65 - dy * 0.08 + (np.abs(wrapd(XX + 0.5, x)) < 0.6) * 0.05)[cap]
+        rim = cap & ~shift(cap, -1, 0)
+        c.shade[rim] -= 0.15
+        c.shade += emboss(cap, 0, 0, 0.25, 2) * ~cap
+        gills = cap & (dy > 0) & (np.abs(wrapd(XX + 0.5, x)) % 2 < 1)
+        c.shade[gills] -= 0.1
+    return c.render(dither=0.4, grain=0.25, seed=260402)
+
+
+@tex("wall_flesh", "Flesh Wall", "wall", "horror fantasy scifi", "flesh meat organic veins wet pulsing gore wall", "modern")
+def wall_flesh():
+    """Folded raw flesh, wet highlights, dark veins and pores."""
+    r = rng(260500)
+    c = Canvas("flesh")
+    fold = np.sin(2 * np.pi * (YY + 6 * fbm(3, 4, 260501)) * 5 / S)
+    h = fold * 0.5 + fbm(5, 4, 260502)
+    c.shade = 0.42 + (h - 0.5) * 0.25 + relief(h, 2.6)
+    vm = np.zeros((S, S), bool)
+    for _ in range(7):
+        x, y = r.uniform(0, S, 2)
+        a = r.uniform(0, 6.28)
+        pts = []
+        for k in range(14):
+            a += r.normal(0, 0.4)
+            x, y = x + math.cos(a) * 3, y + math.sin(a) * 3
+            pts.append((x, y))
+        vm |= Pen().line(pts, width=1).mask()
+    c.paint(vm, "flesh_vein")
+    c.shade[vm] = 0.55
+    c.shade += emboss(vm, 0.1, 0.0, 0.0)
+    pores = white(260503) < 0.02
+    c.shade[pores] = 0.1
+    wet = (relief(h, 2.6) > 0.08) & (white(260504) < 0.4)
+    c.shade[wet] += 0.2
+    return c.render(dither=0.4, grain=0.25, seed=260505)
+
+
+@tex("wall_camo_paint", "Camouflage Paint", "wall", "military", "camouflage painted steel desert khaki brown splinter plates", "modern")
+def wall_camo_paint():
+    """Steel plates sprayed in a three-colour desert camouflage, chipped at the seams."""
+    r = rng(260600)
+    c = Canvas("camo_sand")
+    pid, lx, ly, face = panel_grid(c, 32, 64, 0.15, 0.06, 260601, 0.02)
+    a = fbm(3, 4, 260602) + (fbm(12, 2, 260603) - 0.5) * 0.15
+    b = fbm(3, 4, 260604) + (fbm(12, 2, 260605) - 0.5) * 0.15
+    c.paint(face & (a > 0.56), "camo_khaki")
+    c.paint(face & (b > 0.62), "camo_choc")
+    c.shade[face] += (fbm(8, 3, 260606) - 0.5)[face] * 0.1
+    chip_paint(c, face, 260607, 0.82, bias=np.where((lx < 4) | (lx > 27), 0.12, 0.0))
+    for y in (4, 30, 56):
+        for x in (4, 28):
+            stamp(c.shade, x, y, RIVET_HEAD, RIVET_SHADOW)
+    return c.render(dither=0.4, grain=0.25, seed=260608)
+
+
+@tex("wall_tactical", "Tactical Fabric", "wall", "military", "tactical fabric digital camouflage nylon webbing grey", "modern")
+def wall_tactical():
+    """Grey digital-camouflage nylon stretched taut, crossed by stitched webbing straps."""
+    r = rng(260700)
+    c = Canvas("camo_grey")
+    px = (XX // 2, YY // 2)
+    blocks = (fbm(4, 3, 260701) + (rng(260702).random((32, 32))[px[1], px[0]] - 0.5) * 0.35)
+    c.paint(blocks > 0.58, "camo_dkgrey")
+    c.paint(blocks < 0.38, "olive_pale")
+    c.shade = 0.5 + ((XX + YY) % 2) * 0.03 + (fbm(8, 2, 260703) - 0.5) * 0.08
+    for y0 in (12, 44):
+        web = (YY >= y0) & (YY < y0 + 6)
+        c.paint(web, "camo_dkgrey")
+        c.shade[web] = (0.5 + (XX % 4 == 0) * 0.08 + (YY == y0) * 0.15 - (YY == y0 + 5) * 0.15)[web]
+        stitch = web & ((YY == y0 + 1) | (YY == y0 + 4)) & (XX % 4 == 1)
+        c.shade[stitch] += 0.15
+        c.shade += emboss(web, 0, 0, 0.15) * ~web
+    for x0 in (20, 52):
+        bt = rect(x0, 11, 5, 8) | rect(x0, 43, 5, 8)
+        c.paint(bt, "rubber_seal")
+        c.shade[bt] = 0.45
+        c.shade += emboss(bt, 0.12, 0.12, 0.15)
+    return c.render(dither=0.35, grain=0.2, seed=260704)
+
+
+@tex("wall_canvas", "Army Canvas", "wall", "military hunting postapoc", "canvas tent wall olive fabric grommets ties field", "modern")
+def wall_canvas():
+    """Olive tent canvas, creased and sagging, with grommets and tie-down tapes."""
+    r = rng(260800)
+    c = Canvas("army_canvas")
+    sag = np.cos(2 * np.pi * XX / 32) * 0.08
+    c.shade = 0.5 + sag + (fbm(4, 3, 260801) - 0.5) * 0.15 + ((XX + YY) % 2) * 0.03
+    crease = np.zeros((S, S))
+    for _ in range(6):
+        streak(crease, r, r.integers(0, S), r.integers(0, S), r.integers(10, 26), width=1, strength=1.0, wander=0.25)
+    c.shade += np.where(crease > 0.3, -0.12, 0) + np.where(shift(crease > 0.3, 0, -1) & ~(crease > 0.3), 0.08, 0)
+    seam = (XX % 32 == 31)
+    c.shade[seam] -= 0.15
+    c.shade[XX % 32 == 30] += 0.05
+    for x in (31, 63):
+        for y in (8, 40):
+            g = np.hypot(wrapd(XX + 0.5, x), wrapd(YY + 0.5, y))
+            ring = (g > 0.8) & (g < 2.2)
+            c.paint(ring, "brass")
+            c.shade[ring] = 0.55
+            c.shade[g <= 0.8] = 0.05
+    tape = rect(10, 54, 12, 2) | rect(42, 54, 12, 2)
+    c.paint(tape, "olive_pale")
+    c.shade[tape] = 0.5
+    grime(c, 260802, 0.5, 0.3)
+    return c.render(dither=0.4, grain=0.25, seed=260803)
+
+
+@tex("wall_armor", "Armour Plate", "wall", "military scifi industrial", "armour plate thick steel heavy bolts welded tank", "modern")
+def wall_armor():
+    """Thick armour plates with welded seams and heavy bolts, scarred by impacts."""
+    r = rng(260900)
+    c = Canvas("armor")
+    lx = XX % 32
+    ly = (YY + (XX // 32) * 16) % 32
+    pid = ((YY + (XX // 32) * 16) // 32 % 2) * 2 + XX // 32
+    face = (lx > 1) & (ly > 1)
+    t = r.normal(0, 0.04, 4)
+    c.shade = np.where(face, 0.5 + t[pid], 0.2) + (fbm(8, 3, 260901) - 0.5) * 0.1
+    c.shade[face & ((lx == 2) | (ly == 2))] += 0.12
+    c.shade[face & ((lx == 31) | (ly == 31))] -= 0.12
+    weld = ~face & (white(260902) < 0.6)
+    c.shade[weld] = 0.35
+    for x in (6, 26):
+        for y in (6, 26):
+            for ox in (0, 32):
+                yy = (y + ox // 2) % S
+                d = np.hypot(wrapd(XX + 0.5, x + ox), wrapd(YY + 0.5, yy))
+                hd = d < 2.2
+                c.shade[hd] = (0.7 - (wrapd(XX + 0.5, x + ox) + wrapd(YY + 0.5, yy)) * 0.08)[hd]
+                c.shade[(d < 3.0) & ~hd & (wrapd(YY + 0.5, yy) > 0)] -= 0.12
+    for x, y in ((18, 44), (46, 14)):
+        d = np.hypot(wrapd(XX + 0.5, x), wrapd(YY + 0.5, y))
+        c.shade[d < 2] -= 0.2
+        c.shade[(d >= 2) & (d < 3.4)] += 0.12
+    scratches(c, r, 10, 0.1)
+    return c.render(dither=0.4, grain=0.25, seed=260903)
+
+
+@tex("wall_composite", "Composite Panels", "wall", "scifi urban", "composite panels white sci-fi smooth seams future clean", "modern")
+def wall_composite():
+    """Smooth pale composite panels with chamfered seams and recessed light slots."""
+    r = rng(261000)
+    c = Canvas("composite")
+    lx, ly = XX % 32, YY % 16
+    pid = (YY // 16) * 2 + XX // 32
+    t = r.normal(0, 0.03, 8)
+    c.shade = 0.62 + t[pid] - ly * 0.006
+    seam = (lx == 0) | (ly == 0)
+    c.shade[seam] = 0.25
+    c.shade[(lx == 1) | (ly == 1)] += 0.08
+    c.shade[(lx == 31) | (ly == 15)] -= 0.08
+    slot = (ly >= 7) & (ly <= 8) & (lx > 6) & (lx < 25) & ((YY // 16) % 2 == 1)
+    c.paint(slot, "glow_cyan")
+    c.shade[slot] = 0.85
+    vent = (ly >= 4) & (ly <= 11) & (lx > 26) & (lx < 30) & (YY % 2 == 0) & ((YY // 16) % 2 == 0)
+    c.shade[vent] -= 0.25
+    return c.render(dither=0.3, grain=0.15, seed=261001)
+
+
+@tex("wall_energy", "Energy Panel", "wall", "scifi", "energy panel glowing blue lines circuits power conduit", "modern")
+def wall_energy():
+    """Dark panels traced with glowing blue energy channels and junction nodes."""
+    r = rng(261100)
+    c = Canvas("scifi_dark")
+    pid, lx, ly, face = panel_grid(c, 32, 32, 0.08, 0.06, 261101)
+    c.shade -= 0.15
+    ch = np.zeros((S, S), bool)
+    for x0, y0, pts in ((0, 0, [(6, 0), (6, 10), (16, 16), (16, 32)]), (32, 0, [(0, 22), (12, 22), (18, 16), (32, 16)]),
+                        (0, 32, [(0, 8), (10, 8), (10, 24), (26, 24), (26, 32)]), (32, 32, [(20, 0), (20, 12), (8, 18), (8, 32)])):
+        ch |= Pen().line([(x0 + x, y0 + y) for x, y in pts], width=1).mask()
+    c.paint(ch, "energy")
+    c.shade[ch] = 0.95
+    halo = dilate(ch) & ~ch
+    c.paint(halo, "energy")
+    c.shade[halo] = 0.45
+    for x, y in ((6, 10), (16, 16), (44, 22), (10, 40), (26, 56), (52, 44)):
+        nd = disc(x, y, 1.6)
+        c.paint(nd, "glow_white")
+        c.shade[nd] = 0.9
+    return c.render(dither=0.3, grain=0.15, seed=261102)
+
+
+@tex("wall_holo", "Holographic Wall", "wall", "scifi", "hologram holographic display cyan scanlines interface glass", "modern")
+def wall_holo():
+    """Dark glass alive with cyan holographic readouts: graphs, rings and scanlines."""
+    r = rng(261200)
+    c = Canvas("holo")
+    c.shade = 0.15 + (fbm(4, 3, 261201) - 0.5) * 0.08 + (YY % 2) * 0.04
+    pen = Pen()
+    pen.ellipse(6, 8, 26, 28).ellipse(10, 12, 22, 24)
+    pts = [(32 + k * 2, 22 - 8 * abs(math.sin(k * 0.9)) - k * 0.3) for k in range(14)]
+    pen.line(pts).line([(32, 24), (60, 24)]).line([(32, 6), (32, 24)])
+    for k in range(6):
+        pen.line([(6, 36 + k * 4), (6 + int(r.integers(8, 26)), 36 + k * 4)])
+    for k in range(5):
+        h = int(r.integers(4, 16))
+        pen.poly([(40 + k * 4, 58), (42 + k * 4, 58), (42 + k * 4, 58 - h), (40 + k * 4, 58 - h)])
+    m = pen.mask()
+    c.shade[m] = 0.85
+    c.shade[dilate(m) & ~m] += 0.12
+    c.shade[(YY % 4 == 0)] -= 0.05
+    gl = (np.abs(wrapd(XX - YY, 10)) < 3)
+    c.shade[gl] += 0.06
+    return c.render(dither=0.3, grain=0.15, seed=261202)
+
+
+@tex("wall_contaminated", "Contaminated Lab", "wall", "scifi horror", "contaminated lab wall toxic green black spill panels hazard", "modern")
+def wall_contaminated():
+    """White lab panels splashed and running with a black-green contaminant."""
+    r = rng(261300)
+    c = Canvas("lab_white")
+    pid, lx, ly, face = panel_grid(c, 32, 32, 0.25, 0.06, 261301, 0.02)
+    con = blob_mask(261302, 0.22, 3, 4, 0.4, 261303)
+    st = np.zeros((S, S))
+    for x in r.integers(0, S, 9):
+        streak(st, r, x, r.integers(0, 30), r.integers(12, 34), width=int(r.integers(1, 3)), strength=0.9, wander=0.06)
+    con |= st > 0.3
+    c.paint(con, "contam")
+    c.shade[con] = (0.4 + (fbm(8, 3, 261304) - 0.5) * 0.3)[con]
+    c.shade[tide_ring(con)] -= 0.1
+    glint = con & (white(261305) < 0.04)
+    c.shade[glint] = 0.9
+    tape = (np.abs(wrapd(YY + 0.5, 48)) < 2)
+    hazard_paint(c, tape & ~con, 261306, 8, 0.8)
+    return c.render(dither=0.35, grain=0.2, seed=261307)
+
+
+@tex("wall_corrupted", "Corrupted Lab", "wall", "scifi horror fantasy", "corrupted lab panels alien growth purple veins infected glitch", "modern")
+def wall_corrupted():
+    """Lab panels being overgrown: purple veined growth bursting through the seams."""
+    r = rng(261400)
+    c = Canvas("lab_white")
+    pid, lx, ly, face = panel_grid(c, 32, 32, 0.25, 0.06, 261401, 0.03)
+    c.shade -= 0.08
+    grow = fbm(3, 4, 261402) + (1 - np.minimum(np.minimum(lx, 31 - lx), np.minimum(ly, 31 - ly)) / 16) * 0.35
+    gm = grow > 0.72
+    c.paint(gm, "corrupt")
+    c.shade[gm] = (0.4 + relief(fbm(8, 3, 261403), 2.0) + (grow - 0.7) * 0.6)[gm]
+    vein = gm & (np.abs(np.sin(fbm(6, 3, 261404) * 30)) < 0.25)
+    c.shade[vein] += 0.25
+    c.shade += emboss(gm, 0.1, 0.0, 0.2, 2) * ~gm
+    pus = gm & (white(261405) < 0.015)
+    c.paint(dilate(pus) & gm, "alien_glow")
+    c.shade[dilate(pus) & gm] = 0.8
+    return c.render(dither=0.35, grain=0.2, seed=261406)
+
+
+@tex("wall_ward", "Two-tone Ward Paint", "wall", "horror urban", "hospital ward paint two tone green cream handrail medical", "modern")
+def wall_ward():
+    """Institutional two-tone paint: green below, cream above, a wooden handrail between, scuffed."""
+    r = rng(261500)
+    c = Canvas("ward_cream")
+    plaster_wall(c, 261501, 0.6, "ward_cream")
+    low = YY >= 36
+    c.paint(low, "ward_green")
+    c.shade[low] = (0.55 + (fbm(4, 3, 261502) - 0.5) * 0.1)[low]
+    line = (YY == 36)
+    c.paint(line, "ward_green")
+    c.shade[line] = 0.3
+    rail = rect(0, 30, 64, 4)
+    c.paint(rail, "oak")
+    c.shade[rail] = (0.5 + (YY == 30) * 0.2 - (YY == 33) * 0.2)[rail]
+    c.shade += emboss(rail, 0, 0, 0.25, 2) * ~rail
+    for x in (14, 46):
+        br = rect(x, 34, 2, 3)
+        c.paint(br, "chrome")
+        c.shade[br] = 0.6
+    scuffs(c, r, 14, 50, 63, 0.2)
+    peel(c, 261503, 0.8, "plaster_core", 0.6)
+    return c.render(dither=0.35, grain=0.25, seed=261504)
+
+
+@tex("wall_blood_concrete", "Bloodied Concrete", "wall", "horror postapoc", "blood concrete stained smear handprints gore wall", "modern")
+def wall_blood_concrete():
+    """Stained concrete with a long smear of dried blood and bloody handprints."""
+    r = rng(261700)
+    c = Canvas("concrete")
+    plain_concrete(c, r, 261701)
+    grime(c, 261702, 0.5, 0.3)
+    smear = (np.abs(wrapd(YY + 0.5, 22 + XX * 0.0 + np.sin(XX * 0.15) * 3)) < 3 + fbm(8, 2, 261703) * 3) & (XX > 6) & (XX < 54)
+    c.paint(smear & (white(261704) < 0.9), "blood_dry")
+    c.shade[smear] = (0.4 + (fbm(8, 3, 261705) - 0.5) * 0.3)[smear]
+    blood_splat(c, r, 50, 40, 4, 261706, drips=4, fresh=False)
+    for hx, hy in ((14, 40), (26, 46)):
+        hm = handprint(hx, hy)
+        c.paint(hm, "blood")
+        c.shade[hm] = 0.35
+    return c.render(dither=0.4, grain=0.3, seed=261707)
+
+
+@tex("wall_lockers", "Lockers", "wall", "urban military industrial horror", "lockers metal locker room vents doors school gym", "modern")
+def wall_lockers():
+    """A row of tall painted steel lockers with vent slots, handles and number plates."""
+    r = rng(261800)
+    c = Canvas("locker")
+    lx = XX % 16
+    did = XX // 16
+    t = r.normal(0, 0.04, 4)
+    c.shade = 0.5 + t[did] + (fbm(8, 3, 261801) - 0.5) * 0.06
+    c.shade[lx == 0] = 0.15
+    c.shade[lx == 1] += 0.1
+    c.shade[lx == 15] -= 0.12
+    vent = (lx > 4) & (lx < 12) & (((YY > 4) & (YY < 13)) | ((YY > 50) & (YY < 59))) & (YY % 2 == 0)
+    c.shade[vent] = 0.15
+    c.shade[shift(vent, 1, 0) & ~vent] += 0.08
+    hd = (lx >= 11) & (lx <= 12) & (YY > 28) & (YY < 36)
+    c.paint(hd, "chrome")
+    c.shade[hd] = 0.6
+    plate = (lx > 4) & (lx < 11) & (YY > 17) & (YY < 21)
+    c.paint(plate, "paper")
+    c.shade[plate] = 0.7
+    dent = disc(37, 44, 3)
+    c.shade[dent] -= 0.1
+    scratches(c, r, 12, 0.1)
+    chip_paint(c, np.ones((S, S), bool), 261802, 0.86)
+    return c.render(dither=0.35, grain=0.25, seed=261803)
+
+
+@tex("wall_racking", "Pallet Racking", "wall", "industrial urban", "pallet racking warehouse shelves boxes orange blue storage", "modern")
+def wall_racking():
+    """Orange and blue warehouse racking loaded with cardboard boxes on pallets."""
+    r = rng(261900)
+    c = Canvas("roof_dark")
+    c.shade = 0.3 + (fbm(4, 3, 261901) - 0.5) * 0.1
+    for y0 in (0, 32):
+        for x0, w in ((4, 12), (17, 10), (36, 14), (51, 9)):
+            hgt = int(r.integers(14, 26))
+            bx = rect(x0, y0 + 28 - hgt, w, hgt)
+            c.paint(bx, "cardboard")
+            c.shade[bx] = (0.55 + r.normal(0, 0.06) + ((XX - x0) == 0) * 0.1 - ((XX - x0) == w - 1) * 0.12)[bx]
+            tape = bx & (np.abs(XX - (x0 + w // 2)) < 1)
+            c.shade[tape] += 0.1
+            c.shade += emboss(bx, 0, 0, 0.15) * ~bx
+        pal = rect(0, y0 + 28, 64, 2)
+        c.paint(pal, "oak")
+        c.shade[pal] = 0.5
+        beam = rect(0, y0 + 30, 64, 2)
+        c.paint(beam, "rack_orange")
+        c.shade[beam] = (0.6 + (YY == y0 + 30) * 0.15)[beam]
+    up = (XX % 32 < 2)
+    c.paint(up, "rack_blue")
+    c.shade[up] = (0.55 + (XX % 32 == 0) * 0.15 - (YY % 4 == 0) * 0.25)[up]
+    return c.render(dither=0.35, grain=0.2, seed=261902)
+
+
+@tex("wall_shop_shelves", "Shop Shelves", "wall", "urban postapoc", "shop shelves goods groceries store supermarket cans boxes", "modern")
+def wall_shop_shelves():
+    """Shop shelving stacked with colourful packets, cans and bottles."""
+    r = rng(262000)
+    c = Canvas("galv_white")
+    c.shade = 0.2 + (fbm(4, 3, 262001) - 0.5) * 0.05
+    names = ("goods_a", "goods_b", "goods_c", "goods_d", "cardboard", "paper")
+    for y0 in (0, 16, 32, 48):
+        x = 0
+        while x < 64:
+            w = int(r.integers(3, 7))
+            h = int(r.integers(6, 13))
+            name = names[int(r.integers(0, len(names)))]
+            it = rect(x, y0 + 14 - h, min(w - 1, 64 - x), h)
+            c.paint(it, name)
+            c.shade[it] = (0.55 + ((XX - x) == 0) * 0.15 - ((YY - (y0 + 14 - h)) > h - 3) * 0.05 + ((YY - (y0 + 14 - h)) == 2) * 0.2)[it]
+            x += w
+        sh = rect(0, y0 + 14, 64, 2)
+        c.paint(sh, "galv_white")
+        c.shade[sh] = (0.7 - (YY == y0 + 15) * 0.25)[sh]
+    return c.render(dither=0.3, grain=0.2, seed=262002)
+
+
+@tex("wall_bookshelf", "Bookshelves", "wall", "urban fantasy medieval horror classic", "bookshelves books library shelves study wood", "modern")
+def wall_bookshelf():
+    """Wooden shelves packed with leaning books of every colour and height."""
+    r = rng(262100)
+    c = Canvas("oak_dark")
+    c.shade = 0.18 + (fbm(4, 3, 262101) - 0.5) * 0.05
+    names = ("book_a", "book_b", "book_c", "book_d", "leather", "paper")
+    for y0 in (0, 16, 32, 48):
+        x = 1
+        while x < 63:
+            w = int(r.integers(2, 4))
+            h = int(r.integers(9, 14))
+            name = names[int(r.integers(0, len(names)))]
+            bk = rect(x, y0 + 14 - h, min(w, 63 - x), h)
+            c.paint(bk, name)
+            c.shade[bk] = (0.55 + r.normal(0, 0.06) + ((XX - x) == 0) * 0.15 + ((YY - (y0 + 14 - h)) % 5 == 2) * 0.2)[bk]
+            x += w + (1 if r.random() < 0.15 else 0)
+        sh = rect(0, y0 + 14, 64, 2)
+        c.paint(sh, "oak")
+        c.shade[sh] = (0.6 - (YY == y0 + 15) * 0.25)[sh]
+    side = (XX == 0) | (XX == 63)
+    c.paint(side, "oak")
+    c.shade[side] = 0.45
+    return c.render(dither=0.3, grain=0.2, seed=262102)
+
+
+@tex("wall_chalkboard", "Chalkboard", "wall", "urban horror", "chalkboard school classroom blackboard chalk writing", "modern")
+def wall_chalkboard():
+    """A green chalkboard in a wooden frame, half-erased lessons and a chalk tray."""
+    r = rng(262200)
+    c = Canvas("ward_cream")
+    plaster_wall(c, 262201, 0.6, "ward_cream")
+    bd = rect(0, 6, 64, 42)
+    c.paint(bd, "chalk")
+    c.shade[bd] = (0.5 + (fbm(4, 3, 262202) - 0.5) * 0.2)[bd]
+    smear = bd & (fbm(3, 3, 262203) > 0.6)
+    c.shade[smear] += 0.1
+    pen = Pen()
+    for y in (12, 18, 24):
+        x = 4
+        while x < 40:
+            w = int(r.integers(3, 8))
+            pen.line([(x, y), (x + w, y - 1), (x + w + 1, y + 1)])
+            x += w + 3
+    seg_digit(pen, 2, 44, 12, 3, 5)
+    pen.line([(49, 14), (51, 14)]).line([(50, 13), (50, 15)])
+    seg_digit(pen, 3, 53, 12, 3, 5)
+    pen.line([(44, 20), (58, 20)])
+    pen.ellipse(8, 30, 20, 42).line([(24, 40), (36, 30), (44, 40)])
+    ch = pen.mask() & bd
+    c.paint(ch, "chalk_line")
+    c.shade[ch] = (0.6 + (white(262204) - 0.5) * 0.4)[ch]
+    fr = (rect(0, 5, 64, 2) | rect(0, 47, 64, 2)) & ~bd | rect(0, 47, 64, 3)
+    c.paint(fr, "oak")
+    c.shade[fr] = (0.55 + (YY == 47) * 0.15)[fr]
+    c.shade += emboss(fr, 0, 0, 0.2) * ~fr
+    for x in (20, 23, 40):
+        st = rect(x, 46, 2, 1)
+        c.paint(st, "paper")
+        c.shade[st] = 0.9
+    return c.render(dither=0.3, grain=0.2, seed=262205)
+
+
+@tex("floor_steel", "Steel Plate Floor", "floor", "industrial military scifi", "steel plate floor welded bolts industrial heavy", "modern")
+def floor_steel():
+    """Heavy welded steel floor plates, bolted at the corners, worn bright where walked."""
+    r = rng(262300)
+    c = Canvas("steel_plate")
+    pid, lx, ly, face = panel_grid(c, 32, 32, 0.2, 0.06, 262301, 0.03)
+    c.shade += (fbm(6, 3, 262302) - 0.5) * 0.12
+    walk = np.abs(wrapd(XX + 0.5 + (fbm(2, 3, 262303) - 0.5) * 6, 32)) < 7
+    c.shade[walk & face] += 0.07
+    for x in (3, 28):
+        for y in (3, 28):
+            for ox in (0, 32):
+                for oy in (0, 32):
+                    stamp(c.shade, x + ox, y + oy, SCREW_HEAD, SCREW_SHADOW)
+    scratches(c, r, 18, 0.1)
+    c.paint(face & (fbm(4, 3, 262304) > 0.66) & (white(262305) < 0.6), "oxide")
+    return c.render(dither=0.4, grain=0.25, seed=262306)
+
+
+@tex("floor_bunker", "Bunker Floor", "floor", "military", "bunker floor painted concrete grey green stencil drain military", "modern")
+def floor_bunker():
+    """Grey-green painted concrete, worn through on the walkways, with a stencilled arrow and a drain."""
+    r = rng(262400)
+    c = Canvas("bunker_floor")
+    plain_noise(c, 262401, 0.52, 0.15, 0.08)
+    wear = (fbm(4, 4, 262402) + (white(262403) - 0.5) * 0.2 > 0.66)
+    c.paint(wear, "conc_dark")
+    c.shade[wear] = 0.45
+    c.shade[(XX % 32 == 0) | (YY % 32 == 0)] -= 0.12
+    arrow = Pen().poly([(10, 18), (22, 18), (22, 14), (30, 21), (22, 28), (22, 24), (10, 24)]).mask()
+    stencil(c, arrow, "step_yellow", 262404, 0.6)
+    dr = rect(42, 42, 12, 12)
+    c.paint(dr, "iron_black")
+    c.shade[dr] = np.where((XX % 3 == 0), 0.1, 0.5)[dr]
+    c.shade += emboss(dr, 0.1, 0.1, 0.0)
+    return c.render(dither=0.4, grain=0.25, seed=262405)
+
+
+@tex("floor_hangar", "Hangar Floor", "floor", "military industrial scifi", "hangar floor sealed concrete yellow lines tie down rings", "modern")
+def floor_hangar():
+    """Sealed hangar concrete with a yellow guide line, tie-down rings and tyre marks."""
+    r = rng(262500)
+    c = Canvas("hangar_floor")
+    plain_noise(c, 262501, 0.55, 0.12, 0.05)
+    c.shade[(XX % 64 == 0) | (YY % 64 == 0)] -= 0.12
+    c.shade += np.clip(1 - np.abs(wrapd(XX + YY, 30)) / 14, 0, 1) * 0.05
+    gl = np.abs(wrapd(XX + 0.5, 20)) < 1.5
+    stencil(c, gl, "step_yellow", 262502, 0.62, 0.9)
+    for x, y in ((44, 12), (44, 44)):
+        d = np.hypot(wrapd(XX + 0.5, x), wrapd(YY + 0.5, y))
+        ring = (d > 1.2) & (d < 2.8)
+        c.paint(ring, "galv_dull")
+        c.shade[ring] = 0.55
+        c.shade[d <= 1.2] = 0.1
+    tm = np.zeros((S, S))
+    for x0 in (30, 36):
+        tm += np.clip(1 - np.abs(wrapd(XX + 0.5 - np.sin(YY / S * 2 * np.pi) * 3, x0)) / 2, 0, 1) * (fbm(4, 2, 262503 + x0) > 0.45)
+    c.shade -= tm * 0.12
+    c.paint((fbm(4, 3, 262504) > 0.7) & (white(262505) < 0.5), "oil")
+    return c.render(dither=0.35, grain=0.2, seed=262506)
+
+
+@tex("floor_reactor", "Reactor Grating", "floor", "scifi industrial", "reactor grating glowing blue below floor grid hot", "modern")
+def floor_reactor():
+    """Heavy grating over a glowing blue reactor well."""
+    r = rng(262600)
+    c = Canvas("glow_blue")
+    glow = 0.55 + (fbm(3, 3, 262601) - 0.5) * 0.3
+    c.shade = glow
+    bar = (XX % 8 < 2) | (YY % 8 < 2)
+    c.paint(bar, "steel_plate")
+    c.shade[bar] = (0.5 + (XX % 8 == 0) * 0.15 * (YY % 8 >= 2) + (YY % 8 == 0) * 0.15 - (YY % 8 == 1) * 0.1)[bar]
+    frame = (XX % 32 < 3) | (YY % 32 < 3)
+    c.paint(frame, "steel_plate")
+    c.shade[frame] = (0.4 + ((XX % 32 == 0) | (YY % 32 == 0)) * 0.2)[frame]
+    c.shade[~bar & shift(bar, 1, 1)] -= 0.2
+    return c.render(dither=0.35, grain=0.2, seed=262602)
+
+
+@tex("floor_flesh", "Flesh Floor", "floor", "horror fantasy scifi", "flesh floor organic meat veins wet gore", "modern")
+def floor_flesh():
+    """A floor of raw living tissue: lumpy, veined and glistening."""
+    r = rng(262700)
+    c = Canvas("flesh")
+    cid, d1, d2 = voronoi(6, 6, 262701, jitter=0.9, warp=3.0)
+    e = d2 - d1
+    h = np.sqrt(np.clip(e / 6, 0, 1)) + (fbm(6, 3, 262702) - 0.5) * 0.4
+    c.shade = 0.4 + h * 0.2 + relief(h, 2.0)
+    gr = e < 1.2
+    c.paint(gr, "flesh_vein")
+    c.shade[gr] = 0.4
+    wet = white(262703) < 0.03
+    c.shade[wet & ~gr] += 0.25
+    blood_splat(c, r, 20, 40, 5, 262704, drips=0, fresh=True)
+    return c.render(dither=0.4, grain=0.25, seed=262705)
+
+
+@tex("floor_hive", "Hive Resin", "floor", "scifi horror", "alien hive resin floor eggs slime organic dark", "modern")
+def floor_hive():
+    """Dark alien resin poured over everything, ridged, slick, with a cluster of leathery eggs."""
+    r = rng(262800)
+    c = Canvas("alien_rib")
+    ridge = np.sin(2 * np.pi * (XX + 8 * fbm(3, 4, 262801)) * 6 / S)
+    h = ridge * 0.4 + fbm(5, 4, 262802)
+    c.shade = 0.35 + (h - 0.5) * 0.2 + relief(h, 2.5)
+    sl = fbm(4, 3, 262803) > 0.62
+    c.paint(sl, "slime")
+    c.shade[sl] = (0.4 + relief(h, 2.0))[sl]
+    for x, y in ((40, 40), (47, 44), (42, 49), (50, 52)):
+        egg = Pen().ellipse(x - 3, y - 4, x + 3, y + 4).mask()
+        c.paint(egg, "membrane2")
+        c.shade[egg] = (0.5 - wrapd(XX + 0.5, x) * 0.05 - wrapd(YY + 0.5, y) * 0.04)[egg]
+        top = egg & (np.abs(wrapd(XX + 0.5, x)) < 1.5) & (wrapd(YY + 0.5, y) < -2.5)
+        c.shade[top] = 0.15
+        c.shade += emboss(egg, 0, 0, 0.25, 2) * ~egg
+    return c.render(dither=0.4, grain=0.25, seed=262804)
+
+
+@tex("floor_office_carpet", "Office Carpet Tiles", "floor", "urban", "carpet tiles office grey blue floor modern", "modern")
+def floor_office_carpet():
+    """Grey-blue carpet tiles laid in alternating directions, a coffee stain."""
+    r = rng(262900)
+    c = Canvas("office_carpet")
+    tid, ux, uy = grid_layout(16, 16)
+    alt = ((XX // 16) + (YY // 16)) % 2
+    ribs = np.where(alt == 0, XX % 2, YY % 2)
+    c.shade = 0.55 + ribs * 0.12 + (white(262901) - 0.5) * 0.12 + r.normal(0, 0.05, int(tid.max()) + 1)[tid]
+    c.shade[(ux == 0) | (uy == 0)] -= 0.15
+    st = ragged(r, 44, 20, 4, 3, 14, 0.3)
+    c.shade[st] -= 0.12
+    c.shade[tide_ring(st)] -= 0.08
+    return c.render(dither=0.3, grain=0.25, seed=262902)
+
+
+@tex("floor_asphalt", "Asphalt", "floor", "urban military postapoc", "asphalt road tarmac parking lines street car park", "modern")
+def floor_asphalt():
+    """Worn black asphalt with a white painted line, a tar-sealed crack and an oil stain."""
+    r = rng(263000)
+    c = Canvas("asphalt")
+    c.shade = 0.45 + (white(263001) - 0.5) * 0.35 + (fbm(4, 3, 263002) - 0.5) * 0.15
+    agg = white(263003) < 0.06
+    c.shade[agg] += 0.2
+    ln = np.abs(wrapd(XX + 0.5, 4)) < 2
+    stencil(c, ln, "paint_white", 263004, 0.6, 0.84)
+    m = crack(r, 30, 0, 64, 1.5, 0.35, 0.05)
+    tar = dilate(m)
+    c.paint(tar, "tar")
+    c.shade[tar] = 0.3
+    oil = ragged(r, 44, 40, 7, 5, 14, 0.3)
+    c.paint(oil, "oil")
+    c.shade[oil] = 0.35
+    return c.render(dither=0.35, grain=0.3, seed=263005)
+
+
+@tex("floor_paving", "Paving Slabs", "floor", "urban", "paving slabs pavement sidewalk concrete flags street", "modern")
+def floor_paving():
+    """Square concrete paving slabs, one cracked, gum spots and weeds in the joints."""
+    r = rng(263100)
+    c = Canvas("slab")
+    tid, ux, uy = grid_layout(32, 32)
+    face = (ux > 0) & (uy > 0)
+    t = r.normal(0, 0.04, int(tid.max()) + 1)
+    c.shade = np.where(face, 0.55 + t[tid] + (fbm(8, 3, 263101) - 0.5) * 0.1, 0.25)
+    c.shade[face & ((ux == 1) | (uy == 1))] += 0.06
+    draw_crack(c, crack(r, 36, 36, 26, 0.7, 0.3, 0.05), 0.3, 0.06)
+    weed = ~face & (white(263102) < 0.3) & (fbm(6, 2, 263103) > 0.55)
+    c.paint(dilate(weed) & (white(263104) < 0.5), "grass")
+    gum = (white(263105) < 0.004) & face
+    c.shade[dilate(gum)] -= 0.15
+    return c.render(dither=0.35, grain=0.25, seed=263106)
+
+
+@tex("floor_platform", "Station Platform", "floor", "urban", "platform edge subway station tactile yellow warning strip", "modern")
+def floor_platform():
+    """Station platform: worn terrazzo, a white edge line and a strip of yellow tactile studs."""
+    r = rng(263200)
+    c = Canvas("slab")
+    c.shade = 0.55 + (fbm(6, 3, 263201) - 0.5) * 0.1
+    chips = white(263202) < 0.15
+    c.shade[chips] += (white(263203)[chips] - 0.5) * 0.3
+    strip = (XX >= 44) & (XX < 58)
+    c.paint(strip, "tactile")
+    c.shade[strip] = 0.5
+    stud = strip & (np.hypot((XX - 44) % 4 - 1.5, YY % 4 - 1.5) < 1.2)
+    c.shade[stud] = (0.7 - ((YY % 4) - 1.5) * 0.1)[stud]
+    edge = XX >= 60
+    c.paint(edge, "paint_white")
+    c.shade[edge] = 0.6
+    c.shade[XX == 63] = 0.2
+    grime(c, 263204, 0.55, 0.25)
+    return c.render(dither=0.35, grain=0.25, seed=263205)
+
+
+@tex("ceil_factory", "Factory Roof", "ceiling", "industrial postapoc", "factory roof sawtooth skylights trusses glass ceiling", "modern")
+def ceil_factory():
+    """A sawtooth factory roof: grimy glazing strips between steel trusses."""
+    r = rng(263300)
+    c = Canvas("truss")
+    c.shade = 0.3 + (fbm(4, 3, 263301) - 0.5) * 0.08
+    for y0 in (0, 32):
+        gl = (YY >= y0 + 4) & (YY < y0 + 18)
+        c.paint(gl, "sky_refl")
+        c.shade[gl] = (0.55 - (YY - y0 - 4) * 0.012 + (fbm(6, 3, 263302) - 0.5) * 0.2)[gl]
+        bars = gl & (XX % 8 == 0)
+        c.paint(bars, "truss")
+        c.shade[bars] = 0.4
+        dirt = gl & (fbm(8, 3, 263303) > 0.6)
+        c.shade[dirt] -= 0.15
+        slope = (YY >= y0 + 18) & (YY < y0 + 30)
+        c.shade[slope] = (0.25 + (YY - y0 - 18) * 0.012)[slope]
+        tr = rect(0, y0 + 30, 64, 2)
+        c.shade[tr] = 0.55
+    return c.render(dither=0.35, grain=0.2, seed=263304)
+
+
+@tex("ceil_hospital", "Hospital Ceiling", "ceiling", "horror urban", "hospital ceiling tiles light curtain track stains", "modern")
+def ceil_hospital():
+    """Ceiling tiles with a flat panel light and a bed-curtain track, a damp stain spreading."""
+    r = rng(263400)
+    c = Canvas("ceil_white2")
+    tid, ux, uy = grid_layout(16, 16)
+    c.shade = 0.6 + (fbm(8, 3, 263401) - 0.5) * 0.06 + ((white(263402) < 0.2) * -0.04)
+    c.shade[(ux == 0) | (uy == 0)] = 0.35
+    lt = rect(17, 17, 15, 15)
+    c.paint(lt, "light_panel")
+    c.shade[lt] = (0.85 + (((XX - 17) % 4 == 0) * -0.1))[lt]
+    track = rect(0, 50, 64, 2)
+    c.paint(track, "alu_trim")
+    c.shade[track] = (0.6 + (YY == 50) * 0.2)[track]
+    for x in range(4, 64, 8):
+        c.shade[(XX == x) & (YY == 52)] = 0.4
+    st = ragged(r, 48, 20, 9, 7, 16, 0.4)
+    c.paint(st, "ceil_stain")
+    c.shade[st] = (0.5 + (fbm(8, 2, 263403) - 0.5) * 0.2)[st]
+    c.shade[tide_ring(st)] -= 0.1
+    return c.render(dither=0.3, grain=0.2, seed=263404)
+
+
+@tex("ceil_lab", "Lab Ceiling", "ceiling", "scifi urban", "lab ceiling clean white panels vent light strip sterile", "modern")
+def ceil_lab():
+    """Sealed white ceiling panels with a long light strip and a round air diffuser."""
+    r = rng(263500)
+    c = Canvas("ceil_white2")
+    pid, lx, ly, face = panel_grid(c, 32, 32, 0.4, 0.04, 263501, 0.01)
+    c.shade += 0.1
+    strip = (np.abs(wrapd(YY + 0.5, 16)) < 2) & (XX % 32 > 3) & (XX % 32 < 29)
+    c.paint(strip, "light_panel")
+    c.shade[strip] = 0.92
+    d = np.hypot(wrapd(XX + 0.5, 48), wrapd(YY + 0.5, 48))
+    diff = d < 7
+    c.shade[diff] = (0.55 + (np.sin(d * 2.2) > 0) * 0.15)[diff]
+    c.shade[d < 1.5] = 0.3
+    return c.render(dither=0.3, grain=0.15, seed=263502)
+
+
+@tex("ceil_hangar", "Hangar Ceiling", "ceiling", "military industrial scifi", "hangar ceiling trusses high bay lamps roof deep", "modern")
+def ceil_hangar():
+    """Deep roof trusses over a dark hangar, high-bay lamps hanging between them."""
+    r = rng(263600)
+    c = Canvas("truss")
+    c.shade = 0.15 + (fbm(4, 3, 263601) - 0.5) * 0.06
+    t = rect(0, 0, 64, 3) | rect(0, 32, 64, 3) | rect(0, 0, 3, 64) | rect(32, 0, 3, 64)
+    web = Pen().line([(0, 0), (32, 32)], width=1).line([(32, 0), (0, 32)], width=1).line([(32, 32), (64, 64)], width=1).line([(64, 32), (32, 64)], width=1).mask()
+    tw = t | web
+    c.shade[tw] = 0.5
+    c.shade[tw & ~shift(tw, 1, 0)] += 0.15
+    for x, y in ((48, 16), (16, 48)):
+        d = np.hypot(wrapd(XX + 0.5, x), wrapd(YY + 0.5, y))
+        lamp = d < 4
+        c.paint(lamp, "lamp")
+        c.shade[lamp] = (1.0 - d / 4 * 0.4)[lamp]
+        c.shade[(d >= 4) & (d < 5)] = 0.4
+        c.shade[(d >= 5) & (d < 10)] += 0.08
+    return c.render(dither=0.35, grain=0.2, seed=263602)
+
+
+@tex("ceil_reactor", "Reactor Ceiling", "ceiling", "scifi industrial", "reactor ceiling machinery glowing ring vents conduits", "modern")
+def ceil_reactor():
+    """Heavy machinery overhead around a glowing ring vent, conduits running out from it."""
+    r = rng(263700)
+    c = Canvas("scifi_dark")
+    pid, lx, ly, face = panel_grid(c, 32, 32, 0.1, 0.06, 263701)
+    c.shade -= 0.1
+    d = np.hypot(wrapd(XX + 0.5, 32), wrapd(YY + 0.5, 32))
+    ring = (d > 9) & (d < 13)
+    c.paint(ring, "glow_blue")
+    c.shade[ring] = (0.7 + np.cos(np.arctan2(wrapd(YY + 0.5, 32), wrapd(XX + 0.5, 32)) * 8) * 0.15)[ring]
+    hub = d < 7
+    c.paint(hub, "steel_plate")
+    c.shade[hub] = (0.55 - d * 0.03)[hub]
+    for k in range(4):
+        a = k * math.pi / 2 + math.pi / 4
+        cm = Pen().line([(32 + math.cos(a) * 14, 32 + math.sin(a) * 14), (32 + math.cos(a) * 44, 32 + math.sin(a) * 44)], width=3).mask()
+        c.paint(cm, "conduit_wall")
+        c.shade[cm] = 0.5
+        c.shade += emboss(cm, 0.1, 0.1, 0.2) * ~cm
+    return c.render(dither=0.35, grain=0.2, seed=263702)
+
+
+@tex("ceil_cryo", "Cryo Ceiling", "ceiling", "scifi horror", "cryo ceiling frost ice icicles frozen cold panels blue", "modern")
+def ceil_cryo():
+    """Frosted ceiling panels furred with ice, icicle tips and a cold blue light."""
+    r = rng(263800)
+    c = Canvas("cryo_ice")
+    pid, lx, ly, face = panel_grid(c, 32, 32, 0.3, 0.06, 263801)
+    fr = fbm(4, 4, 263802)
+    c.shade += (fr - 0.5) * 0.2
+    rime = (white(263803) < 0.25) & (fr > 0.45)
+    c.shade[rime] += 0.2
+    lt = rect(6, 6, 20, 4)
+    c.paint(lt, "glow_cyan")
+    c.shade[lt] = 0.85
+    for _ in range(10):
+        x, y = int(r.integers(0, S)), int(r.integers(0, S))
+        tip = disc(x, y, 1.5)
+        c.shade[tip] = 0.95
+        c.shade[shift(tip, 1, 1) & ~tip] -= 0.15
+    return c.render(dither=0.35, grain=0.2, seed=263804)
+
+
+@tex("ceil_alien", "Alien Ceiling", "ceiling", "scifi horror fantasy", "alien ceiling organic ribs membrane resin hive", "modern")
+def ceil_alien():
+    """Organic ribs arching overhead with taut membranes stretched between them."""
+    r = rng(263900)
+    c = Canvas("membrane2")
+    c.shade = 0.35 + (fbm(4, 3, 263901) - 0.5) * 0.2
+    vein = np.abs(np.sin(fbm(5, 3, 263902) * 25)) < 0.15
+    c.shade[vein] -= 0.12
+    for y0 in (6, 38):
+        rib = np.abs(wrapd(YY + 0.5, y0 + np.sin(2 * np.pi * XX / S) * 3)) < 4
+        c.paint(rib, "alien_rib")
+        t = wrapd(YY + 0.5, y0 + np.sin(2 * np.pi * XX / S) * 3) / 4
+        c.shade[rib] = cyl(t)[rib]
+        nub = rib & ((XX % 8) == 3) & (np.abs(t) < 0.3)
+        c.shade[nub] += 0.15
+        c.shade += emboss(rib, 0, 0, 0.25, 2) * ~rib
+    drip = (white(263903) < 0.01)
+    c.paint(dilate(drip), "slime")
+    c.shade[dilate(drip)] = 0.7
+    return c.render(dither=0.4, grain=0.25, seed=263904)
+
+
+@tex("ceil_garage", "Garage Ceiling", "ceiling", "urban industrial", "parking garage ceiling concrete beams fluorescent tube pipe", "modern")
+def ceil_garage():
+    """A bare concrete slab between deep beams, a fluorescent tube and a sprinkler pipe."""
+    r = rng(264000)
+    c = Canvas("garage_conc")
+    plain_noise(c, 264001, 0.48, 0.15, 0.08)
+    beam = (YY % 32) < 8
+    c.shade[beam] += 0.1
+    c.shade[(YY % 32) == 8] -= 0.2
+    c.shade[(YY % 32) == 0] += 0.08
+    tube = rect(10, 18, 22, 3)
+    c.paint(tube, "tube")
+    c.shade[tube] = (0.9 - (YY == 20) * 0.2)[tube]
+    c.shade[rect(8, 17, 26, 5) & ~tube] = 0.4
+    pipe = rect(0, 26, 64, 2)
+    c.paint(pipe, "pipe_red")
+    c.shade[pipe] = (0.6 - (YY == 27) * 0.2)[pipe]
+    st = np.zeros((S, S))
+    for x in r.integers(0, S, 4):
+        streak(st, r, x, 8, r.integers(6, 20), width=2, strength=0.6, wander=0.1)
+    c.shade -= st * 0.1
+    return c.render(dither=0.35, grain=0.25, seed=264002)
+
+
+# ---------------------------------------------------------------------------
+# Traversal and architectural pieces: walkways, bridges, fences, stairs, columns
+# ---------------------------------------------------------------------------
+
+PAL.update({
+    "plank_grey":   ramp("2a2824 3e3a34 524d45 666057 7a7468 8c8678", 7),
+    "plank_tar":    ramp("140f0a 211a12 2e251a 3c3022 4a3c2a", 5),
+    "deep_water":   ramp("040a10 08141e 0e1e2c 16293a", 4),
+    "void_dark":    ramp("020203 060608 0c0c10", 3),
+    "scaffold":     ramp("3a3e42 565c62 767c82 9aa0a6 bcc2c6", 5),
+    "scaf_board":   ramp("4a3418 664a24 826032 9a7840", 5),
+    "girder":       ramp("3a1410 5a2018 7a2e20 98402a b0563a", 6),
+    "fence_wire":   ramp("5a5e60 7e8284 a2a6a8 c4c8ca", 4),
+    "fence_sky":    ramp("4a5a6a 5e7080 74889a 8aa0b2", 4),
+    "fence_wood":   ramp("3a2a1a 54402a 6e563a 86704c 9c8660", 6),
+    "tyre":         ramp("0e0e0e 1a1a1a 262626 343434", 4),
+    "railing":      ramp("2a3a2a 3a503a 4e684e 648064", 4),
+    "gabion_wire":  ramp("6a6e70 8e9294 b2b6b8", 3),
+    "tunnel":       ramp("2a2a28 3a3a36 4c4c46 5e5e56 707068", 6),
+    "cable_tray":   ramp("3a3e40 565a5c 72767a 8e9296", 4),
+    "column":       ramp("6a665c 868074 a09a8c b8b2a2 ccc6b6 dcd8ca", 7),
+    "riser_paint":  ramp("3a3a36 52524c 6a6a62 828278", 4),
+})
+
+
+@tex("floor_catwalk", "Catwalk", "floor", "industrial scifi military", "catwalk grating walkway steel narrow mesh drop", "traversal")
+def floor_catwalk():
+    """A steel grating walkway: open mesh over a dark drop, solid stringers along both sides."""
+    r = rng(270100)
+    c = Canvas("void_dark")
+    c.shade = 0.4 + (fbm(4, 3, 270101) - 0.5) * 0.2
+    mesh = (XX % 4 == 0) | (YY % 4 == 0)
+    c.paint(mesh, "steel_plate")
+    c.shade[mesh] = (0.5 + (XX % 4 == 0) * (YY % 4 != 0) * 0.08 - (YY % 4 == 0) * 0.04)[mesh]
+    c.shade[~mesh & shift(mesh, 1, 1)] = 0.15
+    side = (XX < 6) | (XX >= 58)
+    c.paint(side, "steel_plate")
+    c.shade[side] = (0.5 + (XX == 0) * 0.15 + (XX == 58) * 0.15 - (XX == 5) * 0.2 - (XX == 63) * 0.2)[side]
+    for y in (8, 40):
+        for x in (2, 61):
+            stamp(c.shade, x, y, BOLT_HEAD, BOLT_SHADOW)
+    edge = (XX == 6) | (XX == 57)
+    c.paint(edge, "hz_yellow")
+    c.shade[edge] = 0.6
+    scratches(c, r, 8, 0.08, mask=side)
+    return c.render(dither=0.35, grain=0.2, seed=270102)
+
+
+@tex("floor_boardwalk", "Boardwalk", "floor", "nature hunting horror urban", "boardwalk planks wood walkway swamp beach weathered gaps", "traversal")
+def floor_boardwalk():
+    """Weathered grey boards across a walkway, dark water glinting through the gaps."""
+    r = rng(270200)
+    c = Canvas("deep_water")
+    c.shade = 0.5 + (fbm(4, 3, 270201) - 0.5) * 0.3
+    bd = (YY % 8) < 7
+    c.paint(bd, "plank_grey")
+    row = YY // 8
+    tone = r.normal(0, 0.06, 8)
+    off = r.integers(0, S, 8)
+    g = wood_grain(270202, YY, 30, 7.0)
+    butt = bd & (((XX + off[row % 8]) % 64) == 0)
+    c.shade[bd] = (0.5 + tone[row % 8] + (g - 0.5) * 0.15 + (YY % 8 == 0) * 0.1 - (YY % 8 == 6) * 0.1)[bd]
+    c.shade[butt] = 0.1
+    for x0 in (10, 42):
+        nails = bd & (np.abs(XX - x0) < 1) & ((YY % 8 == 2) | (YY % 8 == 4))
+        c.shade[nails] = 0.25
+    c.shade[~bd & (white(270203) < 0.2)] += 0.3
+    grime(c, 270204, 0.55, 0.25)
+    return c.render(dither=0.4, grain=0.25, seed=270205)
+
+
+@tex("floor_dock", "Dock Planks", "floor", "urban nature military ancient", "dock pier planks tarred wood harbour cleat rope wharf", "traversal")
+def floor_dock():
+    """Heavy tarred dock timbers with iron spikes, a mooring cleat and a coil of rope."""
+    r = rng(270300)
+    c = Canvas("plank_tar")
+    bd = (XX % 16) < 15
+    pid = XX // 16
+    tone = r.normal(0, 0.06, 4)
+    g = wood_grain(270301, XX, 20, 8.0)
+    c.shade = np.where(bd, 0.5 + tone[pid] + (g - 0.5) * 0.15, 0.05)
+    c.shade[bd & ((XX % 16) == 0)] += 0.12
+    c.shade[bd & ((XX % 16) == 14)] -= 0.12
+    sp = bd & ((XX % 16 == 3) | (XX % 16 == 11)) & ((YY % 32 == 4) | (YY % 32 == 20))
+    c.paint(sp, "iron_black")
+    c.shade[sp] = 0.7
+    cleat = rect(20, 40, 12, 3) | rect(24, 37, 4, 8)
+    c.paint(cleat, "iron_black")
+    c.shade[cleat] = (0.6 - (YY - 37) * 0.03)[cleat]
+    c.shade += emboss(cleat, 0.15, 0.1, 0.25, 2) * ~cleat
+    d = np.hypot(wrapd(XX + 0.5, 48), wrapd(YY + 0.5, 16))
+    coil = (d < 7) & (d > 2) & (np.sin(d * 3.2) > -0.3)
+    c.paint(coil, "rope")
+    c.shade[coil] = (0.5 + np.sin(d * 3.2) * 0.2)[coil]
+    c.shade += emboss(coil, 0.0, 0.0, 0.2) * ~coil
+    salt = (fbm(6, 3, 270302) > 0.65) & bd
+    c.shade[salt] += 0.08
+    return c.render(dither=0.4, grain=0.25, seed=270303)
+
+
+@tex("floor_rope_bridge", "Rope Bridge", "floor", "nature fantasy ancient hunting", "rope bridge slats planks gaps chasm suspension", "traversal")
+def floor_rope_bridge():
+    """Rough wooden slats lashed to ropes, a deep drop showing between them."""
+    r = rng(270400)
+    c = Canvas("void_dark")
+    c.shade = 0.3 + (fbm(4, 3, 270401) - 0.5) * 0.2
+    sl = (YY % 8) < 5
+    row = YY // 8
+    jag = r.integers(0, 3, (8, 2))
+    lo = jag[row % 8, 0] + 6
+    hi = 58 - jag[row % 8, 1]
+    slat = sl & (XX >= lo) & (XX <= hi)
+    c.paint(slat, "fence_wood")
+    g = wood_grain(270402, YY, 26, 7.0)
+    c.shade[slat] = (0.45 + r.normal(0, 0.05, 8)[row % 8] + (g - 0.5) * 0.15 + (YY % 8 == 0) * 0.12 - (YY % 8 == 4) * 0.15)[slat]
+    c.shade += emboss(slat, 0, 0, 0.25, 2) * ~slat
+    rope = (np.abs(XX - 8) < 1.5) | (np.abs(XX - 56) < 1.5)
+    c.paint(rope, "rope")
+    c.shade[rope] = (0.5 + ((YY + XX) % 3 == 0) * 0.15)[rope]
+    lash = sl & ((np.abs(XX - 8) < 3) | (np.abs(XX - 56) < 3)) & (YY % 8 == 2)
+    c.paint(lash, "rope")
+    c.shade[lash] = 0.7
+    return c.render(dither=0.35, grain=0.25, seed=270403)
+
+
+@tex("floor_ramp", "Ridged Ramp", "floor", "industrial military urban", "ramp loading ridged anti slip metal ribs yellow edge", "traversal")
+def floor_ramp():
+    """A steel loading ramp with raised anti-slip ribs and yellow painted edges."""
+    r = rng(270500)
+    c = Canvas("steel_plate")
+    c.shade = 0.45 + (fbm(6, 3, 270501) - 0.5) * 0.12
+    rib = (YY % 8) < 2
+    c.shade[rib] = 0.65
+    c.shade[(YY % 8) == 2] = 0.25
+    edge = (XX < 4) | (XX >= 60)
+    hazard_paint(c, edge, 270502, 8, 0.8)
+    scratches(c, r, 14, 0.1)
+    return c.render(dither=0.35, grain=0.2, seed=270503)
+
+
+@tex("wall_scaffold", "Scaffolding", "wall", "urban industrial postapoc", "scaffolding tubes boards clamps building site construction", "traversal")
+def wall_scaffold():
+    """Steel scaffold tubes and boarded lifts in front of a half-finished block wall."""
+    r = rng(270600)
+    c = Canvas("cmu")
+    bid, face, ux, uy = brick_layout(16, 8, 1, 8, 0)
+    c.shade = np.where(face, 0.4 + r.normal(0, 0.04, int(bid.max()) + 1)[bid], 0.25)
+    tubes = rect(6, 0, 3, 64) | rect(38, 0, 3, 64) | rect(0, 14, 64, 3) | rect(0, 46, 64, 3)
+    br = Pen().line([(8, 17), (39, 46)], width=2).mask()
+    tb = tubes | br
+    c.paint(tb, "scaffold")
+    c.shade[tb] = 0.6
+    c.shade[tb & ~shift(tb, 1, 0) & ~shift(tb, 0, 1)] += 0.2
+    c.shade += emboss(tb, 0, 0, 0.25, 2) * ~tb
+    for y0 in (17, 49):
+        bd = rect(0, y0, 64, 4) & ~(rect(6, 0, 3, 64) | rect(38, 0, 3, 64))
+        c.paint(bd, "scaf_board")
+        c.shade[bd] = (0.55 + (YY == y0) * 0.15 - (YY == y0 + 3) * 0.2 + ((XX % 32) == 20) * -0.3)[bd]
+    for x, y in ((7, 15), (39, 15), (7, 47), (39, 47)):
+        cl = rect(x - 1, y - 1, 5, 5)
+        c.paint(cl, "galv_dull")
+        c.shade[cl] = 0.5
+        c.shade += emboss(cl, 0.15, 0.1, 0.15) * ~cl
+    return c.render(dither=0.35, grain=0.25, seed=270604)
+
+
+@tex("wall_girder", "Steel Girders", "wall", "industrial urban postapoc", "girders i-beams steel structure bracing rivets red primer", "traversal")
+def wall_girder():
+    """Red-primed steel I-beams and diagonal bracing, riveted, with darkness behind."""
+    r = rng(270700)
+    c = Canvas("void_dark")
+    c.shade = 0.35 + (fbm(4, 3, 270701) - 0.5) * 0.2
+    col = rect(0, 0, 12, 64) | rect(32, 0, 12, 64)
+    beam = rect(0, 0, 64, 10) | rect(0, 32, 64, 10)
+    brace = Pen().line([(12, 10), (32, 32)], width=4).line([(44, 42), (64, 64)], width=4).mask()
+    st = col | beam | brace
+    c.paint(st, "girder")
+    c.shade[st] = 0.55
+    web = (rect(4, 0, 4, 64) | rect(36, 0, 4, 64)) & ~beam
+    c.shade[web] = 0.4
+    fl = (rect(0, 0, 64, 2) | rect(0, 8, 64, 2) | rect(0, 32, 64, 2) | rect(0, 40, 64, 2))
+    c.shade[fl & st] += 0.12
+    c.shade += emboss(st, 0.1, 0.1, 0.3, 2) * ~st
+    for y in range(3, 64, 6):
+        for x in (1, 10, 33, 42):
+            if not beam[y, x]:
+                stamp(c.shade, x, y, RIVET_HEAD, RIVET_SHADOW)
+    chip_paint(c, st, 270702, 0.84)
+    return c.render(dither=0.35, grain=0.25, seed=270703)
+
+
+@tex("wall_ladder", "Wall Ladder", "wall", "industrial military urban scifi", "ladder rungs steel wall climb maintenance", "traversal")
+def wall_ladder():
+    """Steel ladder rungs fixed to a concrete wall on stand-off brackets."""
+    r = rng(270800)
+    c = Canvas("concrete")
+    plain_concrete(c, r, 270801)
+    rails = rect(20, 0, 3, 64) | rect(41, 0, 3, 64)
+    rungs = (YY % 8 < 2) & (XX >= 20) & (XX < 44)
+    lad = rails | rungs
+    c.paint(lad, "galv_dull")
+    c.shade[lad] = 0.6
+    c.shade[lad & ~shift(lad, 1, 0)] += 0.2
+    c.shade[rungs & (YY % 8 == 1)] -= 0.15
+    c.shade += emboss(lad, 0, 0, 0.3, 3) * ~lad
+    for y in (12, 44):
+        bk = rect(17, y, 3, 3) | rect(44, y, 3, 3)
+        c.paint(bk, "galv_dull")
+        c.shade[bk] = 0.45
+    st = np.zeros((S, S))
+    for x in (21, 42):
+        streak(st, r, x, 0, 64, width=1, strength=0.6, wander=0.0)
+    c.shade -= st * 0.08 * ~lad
+    return c.render(dither=0.4, grain=0.25, seed=270802)
+
+
+@tex("wall_fence_chain", "Chain-link Fence", "wall", "urban military postapoc industrial", "fence chain link wire mesh posts sky perimeter", "traversal")
+def wall_fence_chain():
+    """Chain-link mesh between galvanised posts, a grey sky and distant trees behind."""
+    r = rng(270900)
+    c = Canvas("fence_sky")
+    c.shade = 0.5 - YY / S * 0.0 + (fbm(3, 3, 270901) - 0.5) * 0.2
+    tree = (YY > 38 + (fbm(8, 3, 270902) - 0.5) * 12)
+    c.paint(tree, "foliage")
+    c.shade[tree] = (0.3 + (fbm(10, 2, 270903) - 0.5) * 0.2)[tree]
+    d1 = (XX + YY) % 6 == 0
+    d2 = (XX - YY) % 6 == 0
+    mesh = d1 | d2
+    c.paint(mesh, "fence_wire")
+    c.shade[mesh] = np.where(d1 & d2, 0.85, 0.55)[mesh]
+    post = rect(30, 0, 4, 64)
+    rail = rect(0, 2, 64, 2)
+    pr = post | rail
+    c.paint(pr, "galv_dull")
+    c.shade[pr] = (0.55 + (XX == 30) * 0.2 - (XX == 33) * 0.2)[pr]
+    for y in (14, 30, 46, 60):
+        tie = rect(29, y, 6, 1)
+        c.paint(tie, "fence_wire")
+        c.shade[tie] = 0.8
+    return c.render(dither=0.3, grain=0.2, seed=270904)
+
+
+@tex("wall_fence_wood", "Wooden Fence", "wall", "urban nature hunting horror", "fence wooden boards rails garden yard weathered", "traversal")
+def wall_fence_wood():
+    """A weathered board fence: overlapping upright boards on two rails, one board missing."""
+    r = rng(271000)
+    c = Canvas("fence_wood")
+    bx = XX // 8
+    lx = XX % 8
+    tone = r.normal(0, 0.06, 8)
+    g = wood_grain(271001, XX, 20, 8.0)
+    c.shade = 0.5 + tone[bx] + (g - 0.5) * 0.15 + (lx == 0) * 0.12 - (lx == 7) * 0.18
+    for y0 in (10, 48):
+        rl = rect(0, y0, 64, 5)
+        c.shade[rl] -= 0.06
+        c.shade[rl & (YY == y0)] += 0.05
+        nails = rl & ((lx == 2) | (lx == 5)) & (YY == y0 + 2)
+        c.shade[nails] = 0.15
+    gap = (bx == 5) & (YY > 16) & (YY < 46)
+    c.paint(gap, "foliage")
+    c.shade[gap] = (0.25 + (fbm(10, 2, 271002) - 0.5) * 0.2)[gap]
+    c.shade += emboss(~gap, 0, 0, 0.2) * gap
+    moss = (YY > 54) & (fbm(6, 3, 271003) > 0.55)
+    c.paint(moss, "moss")
+    grime(c, 271004, 0.55, 0.25)
+    return c.render(dither=0.4, grain=0.25, seed=271005)
+
+
+@tex("wall_barricade", "Barricade", "wall", "postapoc military horror urban", "barricade boards sheet metal tyres sandbags junk pile", "traversal")
+def wall_barricade():
+    """A heaped barricade: sandbags, a tyre, corrugated sheets and boards nailed across."""
+    r = rng(271100)
+    c = Canvas("void_dark", 0.3)
+    sh = rect(0, 0, 64, 40)
+    c.paint(sh, "galv_dull")
+    c.shade[sh] = (0.45 + np.sin(2 * np.pi * XX / 8) * 0.12 + (fbm(6, 3, 271101) - 0.5) * 0.15)[sh]
+    rs = sh & (fbm(5, 3, 271102) > 0.55)
+    c.paint(rs, "rust")
+    bags = YY >= 40
+    bid, face, ux, uy = brick_layout(16, 8, 1, 8, 0)
+    bg = bags & face
+    c.paint(bg, "sandbag")
+    t = (uy + 0.5) / 7 * 2 - 1
+    c.shade[bg] = (cyl(t) * 0.75 + 0.1 + (white(271103) - 0.5) * 0.1)[bg]
+    c.shade[bags & ~face] = 0.15
+    d = np.hypot(wrapd(XX + 0.5, 46), wrapd(YY + 0.5, 30))
+    ty = (d < 11) & (d > 5)
+    c.paint(ty, "tyre")
+    c.shade[ty] = (0.45 + np.cos(np.arctan2(wrapd(YY + 0.5, 30), wrapd(XX + 0.5, 46)) + 2.3) * 0.15)[ty]
+    c.shade[d <= 5] = 0.08
+    c.shade += emboss(ty, 0, 0, 0.25, 2) * ~ty
+    for (x0, y0, x1, y1) in ((0, 8, 40, 20), (4, 28, 34, 22)):
+        bd = Pen().line([(x0, y0), (x1, y1)], width=4).mask()
+        c.paint(bd, "fence_wood")
+        c.shade[bd] = 0.55
+        c.shade += emboss(bd, 0.12, 0.1, 0.25, 2) * ~bd
+    return c.render(dither=0.4, grain=0.25, seed=271104)
+
+
+@tex("wall_railing", "Balcony Railing", "wall", "urban industrial horror", "railing balcony balustrade bars drop void observation", "traversal")
+def wall_railing():
+    """Green-painted railing bars against an open drop, a handrail across the top."""
+    r = rng(271200)
+    c = Canvas("void_dark")
+    c.shade = 0.35 + (YY / S) * -0.25 + (fbm(3, 3, 271201) - 0.5) * 0.2
+    bars = (XX % 8) < 2
+    rl = rect(0, 4, 64, 4) | rect(0, 56, 64, 3)
+    m = bars | rl
+    c.paint(m, "railing")
+    c.shade[m] = (0.55 + (XX % 8 == 0) * 0.15 * bars)[m]
+    c.shade[rl & (YY == 4)] = 0.85
+    c.shade[rl & (YY == 7)] = 0.3
+    chip_paint(c, m, 271202, 0.84)
+    return c.render(dither=0.35, grain=0.2, seed=271203)
+
+
+@tex("wall_gabion", "Gabion Wall", "wall", "military urban nature industrial", "gabion wire cages stones retaining wall embankment", "traversal")
+def wall_gabion():
+    """Wire mesh cages packed with grey stones, stacked into a retaining wall."""
+    r = rng(271300)
+    c = Canvas("void_dark", 0.15)
+    pebbles(c, r, 150, 2.6, 4.6, "gravel")
+    pebbles(c, r, 90, 2.0, 3.4, "scree")
+    grid = ((XX % 8 == 0) | (YY % 8 == 0)) & (white(271302) < 0.85)
+    c.paint(grid, "gabion_wire")
+    c.shade[grid] = 0.35
+    cage = (XX % 32 < 1) | (YY % 32 < 1)
+    c.paint(cage, "gabion_wire")
+    c.shade[cage] = 0.8
+    c.shade[shift(cage, 1, 1) & ~cage] -= 0.15
+    return c.render(dither=0.35, grain=0.25, seed=271301)
+
+
+@tex("wall_tunnel", "Service Tunnel", "wall", "industrial urban military scifi", "tunnel service cables trays pipes concrete utility", "traversal")
+def wall_tunnel():
+    """A concrete service tunnel wall lined with cable trays and a pair of pipes."""
+    r = rng(271400)
+    c = Canvas("tunnel")
+    plain_noise(c, 271401, 0.5, 0.2, 0.08)
+    c.shade[(XX % 32 == 0)] -= 0.12
+    for y0 in (8, 22):
+        tray = rect(0, y0, 64, 6)
+        c.paint(tray, "cable_tray")
+        c.shade[tray] = (0.45 + (YY == y0) * 0.25 + ((XX % 4) == 0) * -0.05)[tray]
+        cab = rect(0, y0 + 1, 64, 4) & (((XX + YY) % 5) > 1)
+        c.paint(cab, "cable")
+        c.shade[cab] = (0.45 + (YY == y0 + 1) * 0.2)[cab]
+        c.shade += emboss(tray, 0, 0, 0.25, 2) * ~tray
+    for y0, name in ((40, "pipe_yellow"), (50, "pipe_red")):
+        pp = rect(0, y0, 64, 6)
+        c.paint(pp, name)
+        t = (YY - y0 + 0.5) / 6 * 2 - 1
+        c.shade[pp] = cyl(t)[pp]
+        c.shade += emboss(pp, 0, 0, 0.25, 2) * ~pp
+        for x in (12, 44):
+            cl = rect(x, y0 - 1, 2, 8)
+            c.paint(cl, "galv_dull")
+            c.shade[cl] = 0.55
+    st = np.zeros((S, S))
+    for x in r.integers(0, S, 4):
+        streak(st, r, x, 30, r.integers(6, 16), width=1, strength=0.6, wander=0.1)
+    c.shade -= st * 0.1
+    return c.render(dither=0.35, grain=0.25, seed=271402)
+
+
+@tex("wall_column", "Fluted Column", "wall", "ancient fantasy medieval urban", "column pillar fluted stone classical temple", "traversal")
+def wall_column():
+    """Pale stone column shafts with deep flutes, standing side by side."""
+    r = rng(271500)
+    c = Canvas("column")
+    lx = XX % 32
+    t = (lx + 0.5) / 32 * 2 - 1
+    base = cyl(t)
+    flute = np.cos(2 * np.pi * lx / 4)
+    c.shade = base * 0.8 + 0.1 + flute * 0.08 * np.sqrt(np.clip(1 - t * t, 0, 1)) + (fbm(8, 3, 271501, aspect=(1, 0.3)) - 0.5) * 0.08
+    c.shade[(lx == 0) | (lx == 31)] = 0.15
+    grime(c, 271502, 0.55, 0.2)
+    return c.render(dither=0.35, grain=0.2, seed=271503)
+
+
+@tex("wall_arch", "Stone Arcade", "wall", "ancient medieval fantasy", "arch arcade stone arches blind archway columns", "traversal")
+def wall_arch():
+    """A blind arcade: round stone arches on short columns, shadowed recesses within."""
+    r = rng(271600)
+    c = Canvas("mortar_dark")
+    bid, ux, uy, bw, bh, n = course_layout(r, [8] * 8, [16, 24])
+    face, ed = block_faces(ux, uy, bw, bh, 1)
+    c.paint(face, "limestone")
+    dress_stone(c, r, 271601, bid, n, face, ed, base=0.6, bevel=1.5, tone=0.05, rough=0.2, chip=0.4)
+    for cx in (16, 48):
+        d = np.hypot(wrapd(XX + 0.5, cx), YY + 0.5 - 24)
+        rec = ((d < 11) & (YY < 24)) | ((np.abs(wrapd(XX + 0.5, cx)) < 11) & (YY >= 24) & (YY < 60))
+        c.paint(rec, "limestone")
+        c.shade[rec] = (0.22 + (YY - 13) * 0.004 - (wrapd(XX + 0.5, cx) < -8) * 0.06)[rec]
+        vous = (d >= 11) & (d < 15) & (YY < 24)
+        a = np.arctan2(YY + 0.5 - 24, wrapd(XX + 0.5, cx))
+        c.paint(vous, "limestone")
+        c.shade[vous] = (0.62 + (np.abs(np.sin(a * 6)) < 0.12) * -0.25)[vous]
+        c.shade += emboss(vous, 0.1, 0.12, 0.0)
+    for x in (0, 32):
+        col = rect(x - 2, 24, 5, 36)
+        cap = rect(x - 3, 22, 7, 3)
+        c.paint(col | cap, "column")
+        c.shade[col] = (0.55 + (np.abs(wrapd(XX + 0.5, x)) < 1) * 0.15)[col]
+        c.shade[cap] = 0.7
+    sill = rect(0, 60, 64, 4)
+    c.paint(sill, "limestone")
+    c.shade[sill] = (0.6 + (YY == 60) * 0.15)[sill]
+    return c.render(dither=0.35, grain=0.25, seed=271602)
+
+
+@tex("trim_stairs_stone", "Stone Steps", "trim", "medieval ancient fantasy horror", "stairs steps stone worn nosing riser", "traversal")
+def trim_stairs_stone():
+    """Stone steps: a rounded, worn nosing and a weathered riser below it."""
+    r = rng(271700)
+    c = Canvas("limestone")
+    plain_noise(c, 271701, 0.5, 0.2, 0.1)
+    prof = (0.88, 0.78, 0.7, 0.64, 0.58, 0.5, 0.4, 0.22)
+    for i, v in enumerate(prof):
+        c.shade[i, :] = v + (fbm(8, 2, 271702)[i, :] - 0.5) * 0.15
+    worn = (YY < 3) & (np.abs(wrapd(XX + 0.5, 32)) < 14)
+    c.shade[worn] -= 0.12
+    c.shade[8, :] -= 0.2
+    joint = (XX % 32 == 0) & (YY > 8)
+    c.shade[joint] = 0.2
+    chips = (YY < 2) & (white(271703) < 0.1)
+    c.shade[chips] -= 0.3
+    moss = (YY > 50) & (fbm(6, 3, 271704) > 0.6)
+    c.paint(moss, "moss")
+    return c.render(dither=0.4, grain=0.3, seed=271705)
+
+
+@tex("trim_stairs_metal", "Metal Stair Treads", "trim", "industrial military scifi", "stairs metal treads diamond plate nosing perforated riser", "traversal")
+def trim_stairs_metal():
+    """Steel stair treads: a diamond-plate nosing with a yellow edge over a perforated riser."""
+    r = rng(271800)
+    c = Canvas("steel_plate")
+    c.shade = 0.45 + (fbm(6, 3, 271801) - 0.5) * 0.1
+    nose = YY < 10
+    dia = nose & ((((XX + YY * 2) % 8) == 0) | (((XX - YY * 2) % 8) == 0))
+    c.shade[nose] = (0.6 - YY * 0.02)[nose]
+    c.shade[dia] += 0.15
+    edge = YY < 3
+    hazard_paint(c, edge, 271802, 8, 0.85)
+    c.shade[10, :] = 0.15
+    holes = (YY > 14) & (((XX + 2) % 6) < 2) & (((YY + 1) % 6) < 2)
+    c.shade[holes] = 0.08
+    scratches(c, r, 10, 0.1)
+    return c.render(dither=0.35, grain=0.2, seed=271803)
+
+
+@tex("trim_stairs_wood", "Wooden Stairs", "trim", "urban horror medieval hunting", "stairs wooden treads nosing riser boards old house", "traversal")
+def trim_stairs_wood():
+    """Old wooden stairs: a worn oak tread nosing over a riser of darker boards, scuffed by boots."""
+    r = rng(271900)
+    c = Canvas("walnut")
+    # The riser: two boards with horizontal grain, a seam between them and butt joints.
+    g2 = wood_grain(271905, YY, 24, 6.0)
+    board = np.where(YY < 36, 0, 1)
+    c.shade = 0.5 + (g2 - 0.5) * 0.22 + board * 0.04 + (fbm(4, 3, 271906) - 0.5) * 0.08
+    c.shade[35, :] = 0.18
+    c.shade[63, :] = 0.2
+    butt = ((XX == 21) & (YY > 9) & (YY < 35)) | ((XX == 47) & (YY > 35))
+    c.shade[butt] = 0.2
+    nails = ((XX % 32 == 4) | (XX % 32 == 27)) & ((YY == 14) | (YY == 40) | (YY == 58))
+    c.shade[nails] = 0.12
+    nose = YY < 9
+    c.paint(nose, "oak")
+    g = wood_grain(271902, YY, 24, 7.0)
+    prof = np.array((0.85, 0.75, 0.68, 0.64, 0.6, 0.56, 0.5, 0.42, 0.25))
+    c.shade[nose] = (prof[np.clip(YY, 0, 8)] + (g - 0.5) * 0.1)[nose]
+    worn = (YY < 4) & (np.abs(wrapd(XX + 0.5, 32)) < 12)
+    c.shade[worn] += 0.08
+    c.shade[9, :] = 0.15
+    scuffs(c, r, 16, 12, 40, 0.2)
+    return c.render(dither=0.35, grain=0.25, seed=271904)
+
+
+# ==== registration of the expansion library (keep this block last) ====
+
+TEXTURES += [(t[0], t[1], t[2], t[3]) for t in LIB]
+META.update({t[0]: (t[4], t[5]) for t in LIB})
+SETS = {}
+for _t in LIB:
+    SETS.setdefault(_t[6], []).append(_t[0])
 
 
 if __name__ == "__main__":

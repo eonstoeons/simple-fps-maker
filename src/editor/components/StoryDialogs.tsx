@@ -5,7 +5,7 @@
  * Every change is saved at once and can be undone.
  */
 import { ArrowDown, ArrowUp, Copy, Eye, MapPin, Play, Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ACTIONS,
@@ -105,11 +105,22 @@ export function usePreview() {
   return { show, el };
 }
 
+/**
+ * A story window whose item is not there (it was on the map left behind, or undone) closes
+ * itself, rather than staying open unseen and stopping every key shortcut.
+ */
+export function useCloseWhenGone(gone: boolean): void {
+  useEffect(() => {
+    if (gone) store.closeDialog();
+  }, [gone]);
+}
+
 // ---------------------------------------------------------------- documents
 
 export function DocumentDialog({ id }: { id: string }) {
   const doc = useEditor((s) => s.project?.story.documents.find((d) => d.id === id));
   const preview = usePreview();
+  useCloseWhenGone(!doc);
   if (!doc) return null;
   const edit = (label: string, fn: (d: StoryDocument) => StoryDocument) =>
     store.editStory(label, (s) => ({ ...s, documents: s.documents.map((d) => (d.id === id ? fn(d) : d)) }));
@@ -201,6 +212,7 @@ export function DocumentDialog({ id }: { id: string }) {
               multiline
               rows={7}
               value={p.text}
+              placeholder="Write the text here."
               testId={`doc-page-text-${i}`}
               onCommit={(v) =>
                 setPages(
@@ -242,6 +254,7 @@ export function SequenceDialog({ id }: { id: string }) {
   const seq = useEditor((s) => s.project?.story.sequences.find((q) => q.id === id));
   const preview = usePreview();
   const [voices] = useState(() => deviceVoices());
+  useCloseWhenGone(!seq);
   if (!seq) return null;
   const edit = (label: string, fn: (q: StorySequence) => StorySequence) =>
     store.editStory(label, (s) => ({ ...s, sequences: s.sequences.map((q) => (q.id === id ? fn(q) : q)) }));
@@ -565,6 +578,7 @@ export function EventDialog({ id }: { id: string }) {
   const ev = useEditor((s) => s.project?.levels.find((l) => l.id === s.levelId)?.story.events.find((e) => e.id === id));
   const thingName = useThingName();
   const [adding, setAdding] = useState<ActionKind>('message');
+  useCloseWhenGone(!ev);
   if (!ev) return null;
   const edit = (label: string, fn: (e: GameEvent) => GameEvent) =>
     store.editLevelStory(label, (ls) => ({ ...ls, events: ls.events.map((e) => (e.id === id ? fn(e) : e)) }));
@@ -721,6 +735,7 @@ export function CutsceneDialog({ id }: { id: string }) {
   const cut = useEditor((s) => s.project?.levels.find((l) => l.id === s.levelId)?.story.cutscenes.find((c) => c.id === id));
   const thingName = useThingName();
   const [adding, setAdding] = useState<StepKind>('camera');
+  useCloseWhenGone(!cut);
   if (!cut) return null;
   const edit = (label: string, fn: (c: Cutscene) => Cutscene) =>
     store.editLevelStory(label, (ls) => ({ ...ls, cutscenes: ls.cutscenes.map((c) => (c.id === id ? fn(c) : c)) }));

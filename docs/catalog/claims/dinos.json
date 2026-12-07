@@ -1,0 +1,478 @@
+[
+ {
+  "name": "Tyrannosaurus rex",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Theropods",
+  "covers": [
+   "creature:trex"
+  ],
+  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Velociraptor",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Theropods",
+  "covers": [
+   "creature:velociraptor"
+  ],
+  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Deinonychus",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Theropods",
+  "covers": [
+   "creature:deinonychus"
+  ],
+  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Utahraptor",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Theropods",
+  "covers": [
+   "creature:utahraptor"
+  ],
+  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Allosaurus",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Theropods",
+  "covers": [
+   "creature:allosaurus"
+  ],
+  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Spinosaurus",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Theropods",
+  "covers": [
+   "creature:spinosaurus"
+  ],
+  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Carnotaurus",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Theropods",
+  "covers": [
+   "creature:carnotaurus"
+  ],
+  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Dilophosaurus",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Theropods",
+  "covers": [
+   "creature:dilophosaurus"
+  ],
+  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Ceratosaurus",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Theropods",
+  "covers": [
+   "creature:ceratosaurus"
+  ],
+  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Giganotosaurus",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Theropods",
+  "covers": [
+   "creature:giganotosaurus"
+  ],
+  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Albertosaurus",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Theropods",
+  "covers": [
+   "creature:albertosaurus"
+  ],
+  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Acrocanthosaurus",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Theropods",
+  "covers": [
+   "creature:acrocanthosaurus"
+  ],
+  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Baryonyx",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Theropods",
+  "covers": [
+   "creature:baryonyx"
+  ],
+  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Suchomimus",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Theropods",
+  "covers": [
+   "creature:suchomimus"
+  ],
+  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Compsognathus",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Theropods",
+  "covers": [
+   "creature:compsognathus"
+  ],
+  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Oviraptor",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Theropods",
+  "covers": [
+   "creature:oviraptor"
+  ],
+  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Gallimimus",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Theropods",
+  "covers": [
+   "creature:gallimimus"
+  ],
+  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Therizinosaurus",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Theropods",
+  "covers": [
+   "creature:therizinosaurus"
+  ],
+  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Megalosaurus",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Theropods",
+  "covers": [
+   "creature:megalosaurus"
+  ],
+  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Mapusaurus",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Theropods",
+  "covers": [
+   "creature:giganotosaurus"
+  ],
+  "notes": "Mapusaurus is a near twin of Giganotosaurus (same family, size and build); the Giganotosaurus stands in. dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Other theropods",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Theropods",
+  "covers": [
+   "creature:allosaurus",
+   "creature:giganotosaurus",
+   "creature:albertosaurus",
+   "creature:carnotaurus",
+   "creature:ceratosaurus",
+   "creature:dilophosaurus",
+   "creature:baryonyx",
+   "creature:suchomimus",
+   "creature:acrocanthosaurus",
+   "creature:megalosaurus",
+   "creature:utahraptor",
+   "creature:compsognathus",
+   "creature:oviraptor",
+   "creature:gallimimus",
+   "creature:therizinosaurus"
+  ],
+  "notes": "The whole theropod set. dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Triceratops",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Herbivores and armored dinosaurs",
+  "covers": [
+   "creature:triceratops"
+  ],
+  "notes": "dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Stegosaurus",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Herbivores and armored dinosaurs",
+  "covers": [
+   "creature:stegosaurus"
+  ],
+  "notes": "dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Ankylosaurus",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Herbivores and armored dinosaurs",
+  "covers": [
+   "creature:ankylosaurus"
+  ],
+  "notes": "dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Brachiosaurus",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Herbivores and armored dinosaurs",
+  "covers": [
+   "creature:brachiosaurus"
+  ],
+  "notes": "dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Diplodocus",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Herbivores and armored dinosaurs",
+  "covers": [
+   "creature:diplodocus"
+  ],
+  "notes": "dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Apatosaurus",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Herbivores and armored dinosaurs",
+  "covers": [
+   "creature:apatosaurus"
+  ],
+  "notes": "dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Brontosaurus",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Herbivores and armored dinosaurs",
+  "covers": [
+   "creature:apatosaurus"
+  ],
+  "notes": "Brontosaurus and Apatosaurus are near-identical apatosaurines; the Apatosaurus stands in. dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Parasaurolophus",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Herbivores and armored dinosaurs",
+  "covers": [
+   "creature:parasaurolophus"
+  ],
+  "notes": "dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Iguanodon",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Herbivores and armored dinosaurs",
+  "covers": [
+   "creature:iguanodon"
+  ],
+  "notes": "dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Pachycephalosaurus",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Herbivores and armored dinosaurs",
+  "covers": [
+   "creature:pachycephalosaurus"
+  ],
+  "notes": "dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Styracosaurus",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Herbivores and armored dinosaurs",
+  "covers": [
+   "creature:styracosaurus"
+  ],
+  "notes": "dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Corythosaurus",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Herbivores and armored dinosaurs",
+  "covers": [
+   "creature:corythosaurus"
+  ],
+  "notes": "dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Edmontosaurus",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Herbivores and armored dinosaurs",
+  "covers": [
+   "creature:edmontosaurus"
+  ],
+  "notes": "dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Centrosaurus",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Herbivores and armored dinosaurs",
+  "covers": [
+   "creature:centrosaurus"
+  ],
+  "notes": "dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Kentrosaurus",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Herbivores and armored dinosaurs",
+  "covers": [
+   "creature:kentrosaurus"
+  ],
+  "notes": "dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Euoplocephalus",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Herbivores and armored dinosaurs",
+  "covers": [
+   "creature:ankylosaurus"
+  ],
+  "notes": "Euoplocephalus is a close ankylosaurid relative of the same build (armour, tail club); the Ankylosaurus stands in. dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Maiasaura",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Herbivores and armored dinosaurs",
+  "covers": [
+   "creature:maiasaura"
+  ],
+  "notes": "dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Plateosaurus",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Herbivores and armored dinosaurs",
+  "covers": [
+   "creature:plateosaurus"
+  ],
+  "notes": "dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Camarasaurus",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Herbivores and armored dinosaurs",
+  "covers": [
+   "creature:camarasaurus"
+  ],
+  "notes": "dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Argentinosaurus",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Herbivores and armored dinosaurs",
+  "covers": [
+   "creature:argentinosaurus"
+  ],
+  "notes": "dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Other herbivores",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Herbivores and armored dinosaurs",
+  "covers": [
+   "creature:styracosaurus",
+   "creature:centrosaurus",
+   "creature:kentrosaurus",
+   "creature:corythosaurus",
+   "creature:edmontosaurus",
+   "creature:maiasaura",
+   "creature:pachycephalosaurus",
+   "creature:plateosaurus",
+   "creature:camarasaurus",
+   "creature:argentinosaurus"
+  ],
+  "notes": "The rest of the herbivore set. dinos-herbivores pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Pteranodon",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Flying and marine prehistoric reptiles",
+  "covers": [
+   "creature:pteranodon"
+  ],
+  "notes": "dinos-sea-and-sky pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Quetzalcoatlus",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Flying and marine prehistoric reptiles",
+  "covers": [
+   "creature:quetzalcoatlus"
+  ],
+  "notes": "dinos-sea-and-sky pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Dimorphodon",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Flying and marine prehistoric reptiles",
+  "covers": [
+   "creature:dimorphodon"
+  ],
+  "notes": "dinos-sea-and-sky pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Rhamphorhynchus",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Flying and marine prehistoric reptiles",
+  "covers": [
+   "creature:rhamphorhynchus"
+  ],
+  "notes": "dinos-sea-and-sky pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Pterodactylus",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Flying and marine prehistoric reptiles",
+  "covers": [
+   "creature:pterodactylus"
+  ],
+  "notes": "dinos-sea-and-sky pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Other pterosaurs",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Flying and marine prehistoric reptiles",
+  "covers": [
+   "creature:dimorphodon",
+   "creature:rhamphorhynchus",
+   "creature:pterodactylus",
+   "creature:quetzalcoatlus"
+  ],
+  "notes": "The pterosaur set. dinos-sea-and-sky pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Terror bird",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Prehistoric mammals and megafauna",
+  "covers": [
+   "creature:terror_bird"
+  ],
+  "notes": "dinos-megafauna pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ },
+ {
+  "name": "Other prehistoric megafauna",
+  "cat": "Dinosaurs and prehistoric creatures",
+  "sub": "Prehistoric mammals and megafauna",
+  "covers": [
+   "creature:terror_bird"
+  ],
+  "notes": "The rest of the megafauna set. dinos-megafauna pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+ }
+]

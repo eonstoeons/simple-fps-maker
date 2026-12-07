@@ -1,0 +1,613 @@
+import { expect, test, type Page } from '@playwright/test';
+import { collectErrors } from './helpers';
+
+// The renderer: a graphics card reset, odd window sizes, cutscene cameras, big pictures, pictures
+// that cannot be read, lamps behind walls, and maps with more pictures than a small card holds.
+
+/** Keep every WebGL2 context the page makes, and the last viewports set. */
+const INSTRUMENT = () => {
+  const w = window as unknown as { __gl: { ctx: WebGL2RenderingContext[]; vp: number[][] } };
+  w.__gl = { ctx: [], vp: [] };
+  const gc = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, opts?: unknown) {
+    const c = (gc as (t: string, o?: unknown) => RenderingContext | null).call(this, type, opts);
+    if (type === 'webgl2' && c && !w.__gl.ctx.includes(c as WebGL2RenderingContext)) w.__gl.ctx.push(c as WebGL2RenderingContext);
+    return c;
+  } as typeof gc;
+  const vp = WebGL2RenderingContext.prototype.viewport;
+  WebGL2RenderingContext.prototype.viewport = function (x: number, y: number, ww: number, hh: number) {
+    w.__gl.vp.push([x, y, ww, hh]);
+    if (w.__gl.vp.length > 8) w.__gl.vp.shift();
+    return vp.call(this, x, y, ww, hh);
+  };
+};
+
+/** An empty project with one 10 x 10 room (cells 3..12) and the player at (4, 4) facing east. */
+async function room(page: Page): Promise<void> {
+  await page.addInitScript(INSTRUMENT);
+  await page.goto('/');
+  await expect(page.getByTestId('home')).toBeVisible();
+  await page.evaluate(async () => {
+    localStorage.setItem('sfm.play.touch', 'off');
+    const sfm = window.sfm;
+    await sfm.newProject('Renderer', 'empty');
+    sfm.createRoom(2, 2, 12, 12);
+    sfm.placePlayerStart(4, 4, 0);
+  });
+}
+
+async function play(page: Page): Promise<void> {
+  expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+  await page.evaluate(() => window.sfm.play.holdTime(true));
+}
+
+interface Picture {
+  /** Mean brightness, 0 to 255, and the brightness at the centre of the screen. */
+  mean: number;
+  centre: number;
+  /** Mean brightness of each cell of a 24 x 16 grid over the screen, top row first. */
+  grid: number[];
+  /** Pixels of the lamp sprite's yellow in the top half. */
+  yellow: number;
+  lost: boolean;
+}
+
+/** Draw one frame (without moving time on) and read the screen back. */
+async function picture(page: Page): Promise<Picture> {
+  return page.evaluate(() => {
+    const w = window as unknown as { __gl: { ctx: WebGL2RenderingContext[] } };
+    window.sfm.play.simulate({}, 0);
+    const gl = w.__gl.ctx.at(-1)!;
+    const c = gl.canvas as HTMLCanvasElement;
+    const W = c.width;
+    const H = c.height;
+    const px = new Uint8Array(W * H * 4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    const lum = (x: number, y: number) => {
+      const i = ((H - 1 - y) * W + x) * 4;
+      return (px[i] + px[i + 1] + px[i + 2]) / 3;
+    };
+    const GW = 24;
+    const GH = 16;
+    const sums = new Array(GW * GH).fill(0);
+    const counts = new Array(GW * GH).fill(0);
+    let sum = 0;
+    let yellow = 0;
+    for (let y = 0; y < H; y += 2)
+      for (let x = 0; x < W; x += 2) {
+        const v = lum(x, y);
+        sum += v;
+        const k = Math.floor((y * GH) / H) * GW + Math.floor((x * GW) / W);
+        sums[k] += v;
+        counts[k]++;
+        const i = ((H - 1 - y) * W + x) * 4;
+        if (y < H / 2 && px[i] > 200 && px[i + 1] > 170 && px[i + 2] < px[i + 1]) yellow++;
+      }
+    return {
+      mean: sum / (Math.ceil(W / 2) * Math.ceil(H / 2)),
+      centre: lum(W >> 1, H >> 1),
+      grid: sums.map((s, k) => s / Math.max(1, counts[k])),
+      yellow,
+      lost: gl.isContextLost(),
+    };
+  });
+}
+
+/** A graphics card reset: the browser loses the context, waits, then gives it back (only because the game asked for it). */
+async function resetGpu(page: Page, waitMs = 200): Promise<{ lost: boolean; said: boolean }> {
+  return page.evaluate(async (wait) => {
+    const w = window as unknown as { __gl: { ctx: WebGL2RenderingContext[] } };
+    const gl = w.__gl.ctx.at(-1)!;
+    const ext = gl.getExtension('WEBGL_lose_context')!;
+    const c = gl.canvas as HTMLCanvasElement;
+    const restored = new Promise((r) => c.addEventListener('webglcontextrestored', r, { once: true }));
+    ext.loseContext();
+    await new Promise((r) => setTimeout(r, wait));
+    const during = { lost: window.sfm.play.gpu().lost, said: !!document.querySelector('[data-testid=play-gpu-reset]') };
+    ext.restoreContext();
+    await Promise.race([restored, new Promise((r) => setTimeout(r, 3000))]);
+    await new Promise((r) => setTimeout(r, 200));
+    return during;
+  }, waitMs);
+}
+
+/** The picture after a reset is the picture before it: the same brightness, and no part of the screen different. */
+function same(before: Picture, after: Picture, what: string): void {
+  expect(after.lost, what).toBe(false);
+  expect(after.mean, `${what}: brightness`).toBeGreaterThan(before.mean * 0.8);
+  expect(after.mean, `${what}: brightness`).toBeLessThan(before.mean * 1.2 + 1);
+  const diffs = before.grid.map((v, k) => Math.abs(v - after.grid[k]));
+  expect(Math.max(...diffs), `${what}: the most different part of the screen`).toBeLessThan(12);
+}
+
+test('after the graphics card resets (context lost, then given back) the whole game picture comes back', async ({ page }) => {
+  const errors = collectErrors(page);
+  await room(page);
+  await play(page);
+  // A lamp sprite ahead; walls, floor and ceiling all round (no sky); the weapon in hand.
+  await page.evaluate(() => {
+    window.sfm.play.addSprite(7.5, 4.5);
+    window.sfm.play.face(0);
+  });
+  const before = await picture(page);
+  expect(before.centre).toBeGreaterThan(8);
+  expect(before.yellow).toBeGreaterThan(50);
+  const during = await resetGpu(page, 700);
+  // While it is gone the game waits and says what is happening.
+  expect(during).toEqual({ lost: true, said: true });
+  const after = await picture(page);
+  same(before, after, 'after the reset');
+  expect(after.centre, 'the wall ahead is drawn').toBeGreaterThan(8);
+  expect(after.yellow, 'the lamp sprite is drawn').toBeGreaterThan(before.yellow * 0.8);
+  // The weapon in hand: the grid cells at the bottom middle (where it is drawn) match.
+  const weapon = [13, 14, 15, 16].flatMap((x) => [12, 13, 14, 15].map((y) => y * 24 + x));
+  expect(Math.max(...weapon.map((k) => Math.abs(before.grid[k] - after.grid[k]))), 'the weapon is drawn').toBeLessThan(12);
+  expect(await page.evaluate(() => window.sfm.play.gpu().lost)).toBe(false);
+  await expect(page.getByTestId('play-gpu-reset')).toHaveCount(0);
+  // And again (a second reset works as well as the first).
+  await resetGpu(page);
+  same(before, await picture(page), 'after a second reset');
+  expect(errors).toEqual([]);
+});
+
+test('a graphics card reset during a cutscene, and on the death screen, gives the same picture back', async ({ page }) => {
+  const errors = collectErrors(page);
+  await room(page);
+  const cut = await page.evaluate(() =>
+    window.sfm.story.addCutscene('Look round', [
+      { do: 'camera', floor: 0, x: 10.5, y: 10.5, angle: 225, pitch: 0, seconds: 0.1 },
+      { do: 'wait', seconds: 20 },
+    ] as never),
+  );
+  await play(page);
+  await page.evaluate((id) => {
+    window.sfm.play.addSprite(7.5, 7.5);
+    window.sfm.play.playCutscene(id);
+    window.sfm.play.simulate({}, 0.5);
+  }, cut);
+  const inCutscene = await picture(page);
+  expect(inCutscene.centre).toBeGreaterThan(8);
+  await resetGpu(page);
+  same(inCutscene, await picture(page), 'in a cutscene');
+  expect(await page.evaluate(() => window.sfm.play.state()!.story.cutscene)).toBeTruthy();
+  // The death screen.
+  await page.evaluate(() => {
+    window.sfm.play.skipCutscene();
+    window.sfm.play.damage(1000);
+    window.sfm.play.simulate({}, 0.5);
+  });
+  expect(await page.evaluate(() => window.sfm.play.state()!.dead)).toBe(true);
+  const dead = await picture(page);
+  expect(dead.mean).toBeGreaterThan(4);
+  await resetGpu(page);
+  same(dead, await picture(page), 'on the death screen');
+  expect(errors).toEqual([]);
+});
+
+/** The size of the off-screen picture and of the screen in the last frame drawn. */
+async function sizes(page: Page): Promise<{ picture: number[]; canvas: number[] }> {
+  return page.evaluate(() => {
+    const w = window as unknown as { __gl: { ctx: WebGL2RenderingContext[]; vp: number[][] } };
+    window.sfm.play.simulate({}, 0.05);
+    const c = w.__gl.ctx.at(-1)!.canvas as HTMLCanvasElement;
+    const vp = w.__gl.vp.slice(-2);
+    return { picture: vp[0].slice(2), canvas: [c.width, c.height] };
+  });
+}
+
+test('on a narrow, tall screen the low-resolution styles never draw a picture bigger than the screen', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await room(page);
+  await play(page);
+  for (const p of ['dos', 'enhanced', 'hires'] as const) {
+    await page.evaluate((x) => window.sfm.play.setPreset(x), p);
+    const s = await sizes(page);
+    expect(s.picture[0], p).toBeLessThanOrEqual(s.canvas[0]);
+    expect(s.picture[1], p).toBeLessThanOrEqual(s.canvas[1]);
+  }
+});
+
+/** Draw a frame and count the lamp-yellow pixels in the top half of the screen (the weapon is at the bottom). */
+async function lampPixels(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const w = window as unknown as { __gl: { ctx: WebGL2RenderingContext[] } };
+    window.sfm.play.simulate({}, 0.05);
+    const gl = w.__gl.ctx.at(-1)!;
+    const c = gl.canvas as HTMLCanvasElement;
+    const h = Math.floor(c.height / 2);
+    const px = new Uint8Array(c.width * h * 4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.readPixels(0, c.height - h, c.width, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    let n = 0;
+    for (let i = 0; i < px.length; i += 4) if (px[i] > 200 && px[i + 1] > 170 && px[i + 2] < px[i + 1]) n++;
+    return n;
+  });
+}
+
+test('in a cutscene, sprites face the cutscene camera, not the player', async ({ page }) => {
+  await room(page);
+  // A cutscene camera 4 cells south of the lamp, looking north at it; the player stays at the start, facing east.
+  const cut = await page.evaluate(() =>
+    window.sfm.story.addCutscene('Look at the lamp', [
+      { do: 'camera', floor: 0, x: 7.5, y: 9.5, angle: 270, pitch: 0, seconds: 0.1 },
+      { do: 'wait', seconds: 20 },
+    ] as never),
+  );
+  await play(page);
+  await page.evaluate(() => window.sfm.play.addSprite(7.5, 5.5));
+  await page.evaluate(() => {
+    window.sfm.play.teleport(7.5, 9.5);
+    window.sfm.play.face(270);
+  });
+  const seenByPlayer = await lampPixels(page);
+  await page.evaluate((id) => {
+    window.sfm.play.teleport(4.5, 4.5);
+    window.sfm.play.face(0);
+    window.sfm.play.playCutscene(id);
+    window.sfm.play.simulate({}, 0.5);
+  }, cut);
+  const seenInCutscene = await lampPixels(page);
+  expect(seenByPlayer).toBeGreaterThan(50);
+  expect(seenInCutscene).toBeGreaterThan(seenByPlayer * 0.5);
+});
+
+test('a window wider than the graphics card allows still shows the game', async ({ page }) => {
+  await room(page);
+  await play(page);
+  const max = await page.evaluate(() => {
+    const gl = (window as unknown as { __gl: { ctx: WebGL2RenderingContext[] } }).__gl.ctx.at(-1)!;
+    return gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
+  });
+  await page.setViewportSize({ width: max + 100, height: 200 });
+  await page.waitForTimeout(300);
+  const out = await page.evaluate(() => {
+    const w = window as unknown as { __gl: { ctx: WebGL2RenderingContext[] } };
+    window.sfm.play.simulate({}, 0.05);
+    const gl = w.__gl.ctx.at(-1)!;
+    return { err: gl.getError(), sample: window.sfm.play.sample() };
+  });
+  expect(out.err).toBe(0);
+  expect(out.sample.coverage).toBeGreaterThan(0.5);
+});
+
+test("a creator's 128-pixel sprite keeps its pixels in the game", async ({ page }) => {
+  await room(page);
+  // 128 x 128: even columns red, odd columns blue (each stripe one pixel wide).
+  await page.evaluate(async () => {
+    const rows = Array.from({ length: 128 }, () => Array.from({ length: 128 }, (_, x) => (x % 2 ? '#0000ff' : '#ff0000')));
+    const id = await window.sfm.addArt('Stripes', 'sprite', rows);
+    window.sfm.placeThing(7, 5, 'decoration', { props: { art: id! } });
+  });
+  await play(page);
+  expect(await page.evaluate(() => window.sfm.play.gpu())).toMatchObject({ big: 1, bigSize: 128 });
+  const counts = await page.evaluate(() => {
+    const w = window as unknown as { __gl: { ctx: WebGL2RenderingContext[] } };
+    window.sfm.play.teleport(7.5, 7.5);
+    window.sfm.play.face(270);
+    const gl = w.__gl.ctx.at(-1)!;
+    const c = gl.canvas as HTMLCanvasElement;
+    const h = Math.floor(c.height / 2);
+    const px = new Uint8Array(c.width * h * 4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.readPixels(0, c.height - h, c.width, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    let red = 0;
+    let blue = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      if (px[i] > 2 * px[i + 2] + 40 && px[i + 1] < 40) red++;
+      if (px[i + 2] > 2 * px[i] + 40 && px[i + 1] < 40) blue++;
+    }
+    return { red, blue };
+  });
+  // Both colours were drawn in equal amounts; the game shows both, not one.
+  expect(Math.min(counts.red, counts.blue)).toBeGreaterThan(Math.max(counts.red, counts.blue) * 0.25);
+});
+
+test('a picture that cannot be decoded is tried once, not again and again', async ({ page }) => {
+  await room(page);
+  const ids = await page.evaluate(async () => {
+    const rows = Array.from({ length: 16 }, () => Array.from({ length: 16 }, () => '#ff0000'));
+    const art = (await window.sfm.addArt('Red', 'sprite', rows))!;
+    window.sfm.placeThing(7, 5, 'decoration', { props: { art } });
+    await window.sfm.save();
+    const p = window.sfm.getProject()!;
+    return { project: p.id, file: p.assets.find((a) => a.id === art)!.file as string };
+  });
+  // Spoil the stored picture (as a damaged file, or a kind of picture this browser cannot read, would be).
+  await page.evaluate(
+    ({ project, file }) =>
+      new Promise<void>((resolve, reject) => {
+        const r = indexedDB.open('simple-fps-maker');
+        r.onsuccess = () => {
+          const tx = r.result.transaction('files', 'readwrite');
+          tx.objectStore('files').put({ key: `${project}/${file}`, projectId: project, assetId: file, data: new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]) });
+          tx.oncomplete = () => {
+            r.result.close();
+            resolve();
+          };
+          tx.onerror = () => reject(tx.error);
+        };
+      }),
+    ids,
+  );
+  // Count picture decodes from now on.
+  await page.addInitScript(() => {
+    const w = window as unknown as { __decodes: number };
+    w.__decodes = 0;
+    const cib = window.createImageBitmap;
+    window.createImageBitmap = function (...a: unknown[]) {
+      w.__decodes++;
+      return (cib as (...x: unknown[]) => Promise<ImageBitmap>).apply(window, a);
+    } as typeof createImageBitmap;
+  });
+  // Reload: the app opens the project again (by itself, or from the home page).
+  await page.goto('/');
+  await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
+  if ((await page.evaluate(() => window.sfm.getProject()?.id)) !== ids.project) await page.evaluate((id) => window.sfm.openProject(id), ids.project);
+  await expect(page.getByTestId('editor')).toBeVisible();
+  await page.waitForTimeout(500);
+  const a = await page.evaluate(() => (window as unknown as { __decodes: number }).__decodes);
+  await page.waitForTimeout(2000);
+  const b = await page.evaluate(() => (window as unknown as { __decodes: number }).__decodes);
+  await play(page);
+  expect((await page.evaluate(() => window.sfm.play.sample())).coverage).toBeGreaterThan(0.5);
+  expect(b - a).toBeLessThan(3);
+});
+
+test("a lamp's light does not shine through a wall into the next room", async ({ page }) => {
+  await page.addInitScript(INSTRUMENT);
+  await page.goto('/');
+  await expect(page.getByTestId('home')).toBeVisible();
+  // Room A (inside x 3..8) and room B (inside x 10..15) share the wall at x = 9. No door: they are sealed apart.
+  await page.evaluate(async () => {
+    localStorage.setItem('sfm.play.touch', 'off');
+    const sfm = window.sfm;
+    await sfm.newProject('Leak', 'empty');
+    sfm.createRoom(2, 2, 8, 8);
+    sfm.createRoom(9, 2, 8, 8);
+    sfm.setEnvironment({ ambientLight: 0 });
+    sfm.selectRoom(12, 5);
+    sfm.setLight(10);
+    sfm.placePlayerStart(14, 5, 180);
+  });
+  // Room B's west wall, and room A's east wall, without and with a work light in room A by that wall.
+  const look = async () => {
+    await play(page);
+    const s = await page.evaluate(() => {
+      window.sfm.play.teleport(13.5, 5.5);
+      window.sfm.play.face(180);
+      const b = window.sfm.play.sample().brightness;
+      window.sfm.play.teleport(4.5, 5.5);
+      window.sfm.play.face(0);
+      return { b, a: window.sfm.play.sample().brightness };
+    });
+    await page.evaluate(() => window.sfm.play.stop());
+    await expect(page.getByTestId('play-view')).toHaveCount(0);
+    return s;
+  };
+  const dark = await look();
+  await page.evaluate(() => window.sfm.placeThing(8, 5, 'decoration', { props: { art: 'deco_work_light' } }));
+  const lamp = await look();
+  // Room B stays as dark; room A, with the lamp, is lit.
+  expect(lamp.b).toBeLessThan(dark.b * 1.2 + 0.01);
+  expect(lamp.a).toBeGreaterThan(dark.a + 0.03);
+});
+
+test('a lamp downstairs does not light the room upstairs through the floor between them', async ({ page }) => {
+  await page.addInitScript(INSTRUMENT);
+  await page.goto('/');
+  await expect(page.getByTestId('home')).toBeVisible();
+  // The same dark room on two storeys, one above the other.
+  await page.evaluate(async () => {
+    localStorage.setItem('sfm.play.touch', 'off');
+    const sfm = window.sfm;
+    await sfm.newProject('Storeys', 'empty');
+    sfm.setEnvironment({ ambientLight: 0 });
+    sfm.createRoom(2, 2, 10, 10);
+    sfm.selectRoom(6, 6);
+    sfm.setLight(10);
+    sfm.placePlayerStart(4, 4, 0);
+    sfm.addFloor();
+    sfm.createRoom(2, 2, 10, 10);
+    sfm.selectRoom(6, 6);
+    sfm.setLight(10);
+    sfm.switchFloor(0);
+  });
+  // Upstairs, looking down at the floor right above where the lamp goes; and downstairs, at the lamp.
+  const look = async () => {
+    await play(page);
+    const s = await page.evaluate(() => {
+      window.sfm.play.teleport(6.5, 8.5, 1);
+      window.sfm.play.face(270, -0.9);
+      const up = window.sfm.play.sample().brightness;
+      window.sfm.play.teleport(6.5, 8.5, 0);
+      window.sfm.play.face(270, -0.5);
+      return { up, down: window.sfm.play.sample().brightness };
+    });
+    await page.evaluate(() => window.sfm.play.stop());
+    await expect(page.getByTestId('play-view')).toHaveCount(0);
+    return s;
+  };
+  const dark = await look();
+  await page.evaluate(() => window.sfm.placeThing(6, 6, 'decoration', { props: { art: 'deco_work_light' } }));
+  const lamp = await look();
+  // Downstairs is lit by the lamp; upstairs stays as dark.
+  expect(lamp.down).toBeGreaterThan(dark.down + 0.03);
+  expect(lamp.up).toBeLessThan(dark.up * 1.2 + 0.01);
+});
+
+/** Is the missing-picture checkerboard (magenta and black) in the middle of the screen? Counts its magenta pixels. */
+async function checkerboard(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const w = window as unknown as { __gl: { ctx: WebGL2RenderingContext[] } };
+    window.sfm.play.simulate({}, 0);
+    const gl = w.__gl.ctx.at(-1)!;
+    const c = gl.canvas as HTMLCanvasElement;
+    const x0 = Math.floor(c.width / 3);
+    const y0 = Math.floor(c.height * 0.2);
+    const W = Math.floor(c.width / 3);
+    const H = Math.floor(c.height * 0.6);
+    const px = new Uint8Array(W * H * 4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.readPixels(x0, y0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    let n = 0;
+    // The checkerboard's #c0208a, however it is lit: strong red, blue about three quarters of it, very little green.
+    for (let i = 0; i < px.length; i += 4) {
+      const [r, g, b] = [px[i], px[i + 1], px[i + 2]];
+      if (r > 60 && g < r * 0.3 && b > r * 0.5 && b < r * 0.95) n++;
+    }
+    return n;
+  });
+}
+
+test('a very busy map on a small graphics card draws every enemy (none a checkerboard), shrinking props first', async ({ page }) => {
+  // About a minute on its own; a busy machine (other tests running) can take several times that.
+  test.setTimeout(480_000);
+  const errors = collectErrors(page);
+  await page.addInitScript(INSTRUMENT);
+  await page.goto('/');
+  await expect(page.getByTestId('home')).toBeVisible();
+  const placed = await page.evaluate(async () => {
+    localStorage.setItem('sfm.play.touch', 'off');
+    const sfm = window.sfm;
+    await sfm.newProject('Full house', 'empty');
+    sfm.createRoom(1, 1, 46, 46);
+    sfm.placePlayerStart(24, 24, 270);
+    // The nine classic enemies and the 25 biggest library creatures, 4 cells apart in rows 6 apart.
+    const classic = ['soldier', 'zombie', 'demon', 'skitter', 'boss', 'alien', 'gunner', 'hound', 'bloater'];
+    const lib = sfm
+      .creatures()
+      .filter((c) => c.group !== 'people' && !classic.includes(c.id))
+      .sort((a, b) => b.size - a.size)
+      .slice(0, 25);
+    const enemies = [...classic, ...lib.map((c) => c.id)].map((id, i) => ({ id, x: 3 + (i % 10) * 4, y: 3 + Math.floor(i / 10) * 6 }));
+    for (const e of enemies) sfm.placeThing(e.x, e.y, `enemy_${e.id}` as never);
+    // 60 library props.
+    const props = sfm
+      .props()
+      .filter((p) => p.mount !== 'wall' && p.mount !== 'ceiling')
+      .slice(0, 60);
+    props.forEach((p, i) => sfm.placeThing(3 + (i % 20) * 2, 27 + Math.floor(i / 20) * 2, 'decoration', { props: { art: p.id } }));
+    // Every placeable effect.
+    const effects = sfm.effects();
+    effects.forEach((e, i) => sfm.placeThing(3 + (i % 21) * 2, 34 + Math.floor(i / 21) * 2, 'decoration', { props: { art: e.id } }));
+    // 30 of the creator's own sprites, each different.
+    for (let k = 0; k < 30; k++) {
+      const rows = Array.from({ length: 64 }, (_, y) =>
+        Array.from({ length: 64 }, (_, x) =>
+          Math.abs(x - 32) + Math.abs(y - 32) < 24
+            ? `#${(((k * 37 + x * 3) % 200) + 40).toString(16).padStart(2, '0')}60${(y * 3 + 30).toString(16).padStart(2, '0')}`
+            : '',
+        ),
+      );
+      const id = await sfm.addArt(`Own ${k}`, 'sprite', rows);
+      sfm.placeThing(3 + (k % 15) * 3, 40 + Math.floor(k / 15) * 3, 'decoration', { props: { art: id! } });
+    }
+    // 40 different wall textures, on the room's south wall (behind the player while the enemies are looked at: some have magenta paint).
+    const walls = sfm
+      .textures()
+      .filter((t) => t.category === 'wall')
+      .slice(0, 40);
+    walls.forEach((t, i) => sfm.paint([{ x: 3 + i, y: 46 }], 'wall', t.id));
+    return { enemies, props: props.length, effects: effects.length, walls: walls.length };
+  });
+  expect(placed.enemies.length).toBe(34);
+  expect(placed.props).toBeGreaterThanOrEqual(40);
+  expect(placed.effects).toBeGreaterThanOrEqual(40);
+
+  /** For each enemy: stand 3 cells south of it, facing it, and count checkerboard pixels round the middle of the screen. */
+  const lookAtEach = async () => {
+    const out: Record<string, number> = {};
+    for (const e of placed.enemies) {
+      await page.evaluate(
+        ([x, y]) => {
+          window.sfm.play.teleport(x + 0.5, y + 3.5);
+          window.sfm.play.face(270);
+        },
+        [e.x, e.y] as const,
+      );
+      out[e.id] = await checkerboard(page);
+    }
+    return out;
+  };
+
+  // The control: a card that holds far too few pictures, so many are missing; the checkerboard is seen.
+  await page.evaluate(() => window.sfm.play.limitGpu({ layers: 2 }));
+  await play(page);
+  const starved = await lookAtEach();
+  expect(Object.values(starved).filter((n) => n > 200).length, 'the checkerboard is seen when pictures are missing').toBeGreaterThan(10);
+  await page.evaluate(() => window.sfm.play.stop());
+  await expect(page.getByTestId('play-view')).toHaveCount(0);
+
+  // A card that holds only 256 pictures in one texture array (WebGL 2's least).
+  await page.evaluate(() => window.sfm.play.limitGpu({ layers: 256 }));
+  await play(page);
+  const gpu = await page.evaluate(() => window.sfm.play.gpu());
+  console.log(`busy map on a 256-layer card: ${JSON.stringify(gpu)}`);
+  expect(gpu.limit).toBe(256);
+  expect(gpu.arrays.length).toBeGreaterThan(1);
+  const st = await page.evaluate(() => window.sfm.play.state()!);
+  expect(st.enemies.filter((e) => !e.loaded).map((e) => e.type)).toEqual([]);
+  const seen = await lookAtEach();
+  expect(Object.entries(seen).filter(([, n]) => n > 20)).toEqual([]);
+  // Nothing left out at all here: props were shrunk instead, if anything had to give.
+  expect(gpu.dropped).toBe(0);
+  expect(st.props.filter((p) => !p.loaded).map((p) => p.art)).toEqual([]);
+  await page.evaluate(() => window.sfm.play.limitGpu({ layers: null }));
+  expect(errors).toEqual([]);
+});
+
+test('when only shrinking fits, big props are drawn as one smaller picture each (never a checkerboard)', async ({ page }) => {
+  test.setTimeout(300_000);
+  const errors = collectErrors(page);
+  await page.addInitScript(INSTRUMENT);
+  await page.goto('/');
+  await expect(page.getByTestId('home')).toBeVisible();
+  // The 12 biggest standing props in a row, the player to the south.
+  const props = await page.evaluate(async () => {
+    localStorage.setItem('sfm.play.touch', 'off');
+    const sfm = window.sfm;
+    await sfm.newProject('Big props', 'empty');
+    sfm.createRoom(1, 1, 40, 14);
+    sfm.placePlayerStart(20, 11, 270);
+    const list = sfm
+      .props()
+      .filter((p) => p.mount === 'stand')
+      .sort((a, b) => b.size - a.size)
+      .slice(0, 12);
+    list.forEach((p, i) => sfm.placeThing(3 + i * 3, 4, 'decoration', { props: { art: p.id } }));
+    return list.map((p, i) => ({ id: p.id, x: 3 + i * 3 }));
+  });
+  // How many layers the map takes in full, then a pretend card a little too small for that.
+  await play(page);
+  const full = await page.evaluate(() => window.sfm.play.gpu());
+  await page.evaluate(() => window.sfm.play.stop());
+  await expect(page.getByTestId('play-view')).toHaveCount(0);
+  const layers = Math.floor((full.arrays.reduce((a, b) => a + b, 0) - 1) / 14) - 1;
+  await page.evaluate((n) => window.sfm.play.limitGpu({ layers: n }), layers);
+  await play(page);
+  const gpu = await page.evaluate(() => window.sfm.play.gpu());
+  expect(gpu.merged).toBeGreaterThan(0);
+  expect(gpu.dropped).toBe(0);
+  const st = await page.evaluate(() => window.sfm.play.state()!);
+  expect(st.props.filter((p) => !p.loaded).map((p) => p.art)).toEqual([]);
+  for (const p of props) {
+    await page.evaluate((x) => {
+      window.sfm.play.teleport(x + 0.5, 8.5);
+      window.sfm.play.face(270);
+    }, p.x);
+    expect(await checkerboard(page), p.id).toBeLessThan(20);
+  }
+  await page.evaluate(() => window.sfm.play.limitGpu({ layers: null }));
+  expect(errors).toEqual([]);
+});
+
+test('face() keeps the pitch within what the mouse can do', async ({ page }) => {
+  await room(page);
+  await play(page);
+  const st = await page.evaluate(() => [window.sfm.play.face(0, Math.PI / 2).pitch, window.sfm.play.face(0, -9).pitch, window.sfm.play.face(0, 0.4).pitch]);
+  expect(st[0]).toBeCloseTo(1.15, 5);
+  expect(st[1]).toBeCloseTo(-1.15, 5);
+  expect(st[2]).toBeCloseTo(0.4, 5);
+  expect((await page.evaluate(() => window.sfm.play.sample())).coverage).toBeGreaterThan(0.3);
+});

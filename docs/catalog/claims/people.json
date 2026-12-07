@@ -1,0 +1,997 @@
+[
+ {
+  "name": "Heavy gunner",
+  "cat": "Enemies and monsters",
+  "sub": "Human and military enemies",
+  "kind": "creature",
+  "covers": [
+   "enemy:gunner",
+   "creature:ppl_heavy_armored"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Sniper",
+  "cat": "Enemies and monsters",
+  "sub": "Human and military enemies",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_sniper"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Grenadier",
+  "cat": "Enemies and monsters",
+  "sub": "Human and military enemies",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_grenadier"
+  ],
+  "notes": "Grenades fly as the game's rocket missile (the only explosive missile creatures have). Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Turret operator",
+  "cat": "Enemies and monsters",
+  "sub": "Human and military enemies",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_turret_operator"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Heavy armored soldier",
+  "cat": "Enemies and monsters",
+  "sub": "Human and military enemies",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_heavy_armored"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Hostile scientist",
+  "cat": "Enemies and monsters",
+  "sub": "Human and military enemies",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_mad_scientist"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Gang member",
+  "cat": "Enemies and monsters",
+  "sub": "Human and military enemies",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_gang_member"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Raider",
+  "cat": "Enemies and monsters",
+  "sub": "Human and military enemies",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_raider"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Ancient enemy warrior",
+  "cat": "Enemies and monsters",
+  "sub": "Human and military enemies",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_berserker"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Civilian",
+  "cat": "Characters and NPCs",
+  "sub": "Civilians, contacts and companions",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_civilian"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Survivor",
+  "cat": "Characters and NPCs",
+  "sub": "Civilians, contacts and companions",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_survivor"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Refugee",
+  "cat": "Characters and NPCs",
+  "sub": "Civilians, contacts and companions",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_refugee"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Hostage",
+  "cat": "Characters and NPCs",
+  "sub": "Civilians, contacts and companions",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_hostage"
+  ],
+  "notes": "Wrists tied; kneels when frightened (attack frames). Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Captive",
+  "cat": "Characters and NPCs",
+  "sub": "Civilians, contacts and companions",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_captive"
+  ],
+  "notes": "Blindfolded with tied wrists. Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Prisoner",
+  "cat": "Characters and NPCs",
+  "sub": "Civilians, contacts and companions",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_prisoner"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Shopkeeper",
+  "cat": "Characters and NPCs",
+  "sub": "Civilians, contacts and companions",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_shopkeeper"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Merchant",
+  "cat": "Characters and NPCs",
+  "sub": "Civilians, contacts and companions",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_merchant"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Quest giver",
+  "cat": "Characters and NPCs",
+  "sub": "Civilians, contacts and companions",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_quest_giver"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Companion",
+  "cat": "Characters and NPCs",
+  "sub": "Civilians, contacts and companions",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_companion"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Friendly soldier",
+  "cat": "Characters and NPCs",
+  "sub": "Civilians, contacts and companions",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_soldier"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Friendly guard",
+  "cat": "Characters and NPCs",
+  "sub": "Civilians, contacts and companions",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_military_guard"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Friendly robot",
+  "cat": "Characters and NPCs",
+  "sub": "Civilians, contacts and companions",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_robot_guide",
+   "creature:ppl_humanoid_robot"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Friendly android",
+  "cat": "Characters and NPCs",
+  "sub": "Civilians, contacts and companions",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_android"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Scientist",
+  "cat": "Characters and NPCs",
+  "sub": "Science, medical and workplace",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_scientist"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Doctor",
+  "cat": "Characters and NPCs",
+  "sub": "Science, medical and workplace",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_doctor"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Surgeon",
+  "cat": "Characters and NPCs",
+  "sub": "Science, medical and workplace",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_surgeon"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Nurse",
+  "cat": "Characters and NPCs",
+  "sub": "Science, medical and workplace",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_nurse"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Paramedic",
+  "cat": "Characters and NPCs",
+  "sub": "Science, medical and workplace",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_paramedic"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Patient",
+  "cat": "Characters and NPCs",
+  "sub": "Science, medical and workplace",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_patient"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Technician",
+  "cat": "Characters and NPCs",
+  "sub": "Science, medical and workplace",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_technician"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Engineer",
+  "cat": "Characters and NPCs",
+  "sub": "Science, medical and workplace",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_engineer"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Mechanic",
+  "cat": "Characters and NPCs",
+  "sub": "Science, medical and workplace",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_mechanic"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Janitor",
+  "cat": "Characters and NPCs",
+  "sub": "Science, medical and workplace",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_janitor"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Maintenance worker",
+  "cat": "Characters and NPCs",
+  "sub": "Science, medical and workplace",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_maintenance"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Office worker",
+  "cat": "Characters and NPCs",
+  "sub": "Science, medical and workplace",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_office_woman"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Receptionist",
+  "cat": "Characters and NPCs",
+  "sub": "Science, medical and workplace",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_receptionist"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Administrator",
+  "cat": "Characters and NPCs",
+  "sub": "Science, medical and workplace",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_administrator"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Executive",
+  "cat": "Characters and NPCs",
+  "sub": "Science, medical and workplace",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_executive"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Soldier",
+  "cat": "Characters and NPCs",
+  "sub": "Military and law enforcement",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_soldier"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Marine",
+  "cat": "Characters and NPCs",
+  "sub": "Military and law enforcement",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_marine"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Officer",
+  "cat": "Characters and NPCs",
+  "sub": "Military and law enforcement",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_officer"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Commander",
+  "cat": "Characters and NPCs",
+  "sub": "Military and law enforcement",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_commander"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Pilot",
+  "cat": "Characters and NPCs",
+  "sub": "Military and law enforcement",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_pilot"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Radio operator",
+  "cat": "Characters and NPCs",
+  "sub": "Military and law enforcement",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_radio_operator"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Sniper",
+  "cat": "Characters and NPCs",
+  "sub": "Military and law enforcement",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_sniper_npc"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Medic",
+  "cat": "Characters and NPCs",
+  "sub": "Military and law enforcement",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_medic"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Special-forces operator",
+  "cat": "Characters and NPCs",
+  "sub": "Military and law enforcement",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_special_forces"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Mercenary",
+  "cat": "Characters and NPCs",
+  "sub": "Military and law enforcement",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_mercenary_npc"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Bounty hunter",
+  "cat": "Characters and NPCs",
+  "sub": "Military and law enforcement",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_bounty_hunter_npc"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Police officer",
+  "cat": "Characters and NPCs",
+  "sub": "Military and law enforcement",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_police"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Detective",
+  "cat": "Characters and NPCs",
+  "sub": "Military and law enforcement",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_detective"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Infantry",
+  "cat": "Characters and NPCs",
+  "sub": "Military and law enforcement",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_soldier"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Special operations personnel",
+  "cat": "Characters and NPCs",
+  "sub": "Military and law enforcement",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_special_forces"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Military guard",
+  "cat": "Characters and NPCs",
+  "sub": "Military and law enforcement",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_military_guard"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Private military contractor",
+  "cat": "Characters and NPCs",
+  "sub": "Military and law enforcement",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_pmc_npc"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Resistance fighter",
+  "cat": "Characters and NPCs",
+  "sub": "Military and law enforcement",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_resistance"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Farmer",
+  "cat": "Characters and NPCs",
+  "sub": "Working, frontier and outlaw",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_farmer"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Hunter",
+  "cat": "Characters and NPCs",
+  "sub": "Working, frontier and outlaw",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_hunter"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Explorer",
+  "cat": "Characters and NPCs",
+  "sub": "Working, frontier and outlaw",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_explorer"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Historian",
+  "cat": "Characters and NPCs",
+  "sub": "Working, frontier and outlaw",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_historian"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Sailor",
+  "cat": "Characters and NPCs",
+  "sub": "Working, frontier and outlaw",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_sailor"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Miner",
+  "cat": "Characters and NPCs",
+  "sub": "Working, frontier and outlaw",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_miner"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Construction worker",
+  "cat": "Characters and NPCs",
+  "sub": "Working, frontier and outlaw",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_construction"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Driver",
+  "cat": "Characters and NPCs",
+  "sub": "Working, frontier and outlaw",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_driver"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Trader",
+  "cat": "Characters and NPCs",
+  "sub": "Working, frontier and outlaw",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_merchant"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Traveler",
+  "cat": "Characters and NPCs",
+  "sub": "Working, frontier and outlaw",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_traveler"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Raider",
+  "cat": "Characters and NPCs",
+  "sub": "Working, frontier and outlaw",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_raider"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Archer",
+  "cat": "Characters and NPCs",
+  "sub": "Medieval and fantasy",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_archer"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Monk",
+  "cat": "Characters and NPCs",
+  "sub": "Medieval and fantasy",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_monk"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Wizard",
+  "cat": "Characters and NPCs",
+  "sub": "Medieval and fantasy",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_wizard"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Witch",
+  "cat": "Characters and NPCs",
+  "sub": "Medieval and fantasy",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_witch"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Bard",
+  "cat": "Characters and NPCs",
+  "sub": "Medieval and fantasy",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_bard"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Samurai (Japan)",
+  "cat": "Characters and NPCs",
+  "sub": "Feudal Japan",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_samurai"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Daimyo (Japan)",
+  "cat": "Characters and NPCs",
+  "sub": "Feudal Japan",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_daimyo"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Elf",
+  "cat": "Characters and NPCs",
+  "sub": "Fantasy folk",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_elf"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Orc",
+  "cat": "Characters and NPCs",
+  "sub": "Fantasy folk",
+  "kind": "creature",
+  "covers": [
+   "creature:fantasy_orc"
+  ],
+  "notes": "Made by the monsters pack (hostile); there is no friendly orc."
+ },
+ {
+  "name": "Goblin",
+  "cat": "Characters and NPCs",
+  "sub": "Fantasy folk",
+  "kind": "creature",
+  "covers": [
+   "creature:fantasy_goblin"
+  ],
+  "notes": "Made by the monsters pack (hostile); there is no friendly goblin."
+ },
+ {
+  "name": "Android",
+  "cat": "Characters and NPCs",
+  "sub": "Synthetic and supernatural",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_android"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Robot guide",
+  "cat": "Characters and NPCs",
+  "sub": "Synthetic and supernatural",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_robot_guide"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Digital avatar",
+  "cat": "Characters and NPCs",
+  "sub": "Synthetic and supernatural",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_digital_avatar"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Man",
+  "cat": "Characters and NPCs",
+  "sub": "Civilian characters",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_man"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Woman",
+  "cat": "Characters and NPCs",
+  "sub": "Civilian characters",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_woman"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Older adult",
+  "cat": "Characters and NPCs",
+  "sub": "Civilian characters",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_older_man",
+   "creature:ppl_older_woman"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Young adult",
+  "cat": "Characters and NPCs",
+  "sub": "Civilian characters",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_young_adult",
+   "creature:ppl_young_woman"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Worker",
+  "cat": "Characters and NPCs",
+  "sub": "Civilian characters",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_worker"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Office employee",
+  "cat": "Characters and NPCs",
+  "sub": "Civilian characters",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_office_man"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Maintenance personnel",
+  "cat": "Characters and NPCs",
+  "sub": "Civilian characters",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_maintenance"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Tourist",
+  "cat": "Characters and NPCs",
+  "sub": "Civilian characters",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_tourist"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Homeless survivor",
+  "cat": "Characters and NPCs",
+  "sub": "Civilian characters",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_homeless"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Medical researcher",
+  "cat": "Characters and NPCs",
+  "sub": "Medical and scientific characters",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_medical_researcher"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Laboratory technician",
+  "cat": "Characters and NPCs",
+  "sub": "Medical and scientific characters",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_lab_technician"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Security researcher",
+  "cat": "Characters and NPCs",
+  "sub": "Medical and scientific characters",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_security_researcher"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Expedition personnel",
+  "cat": "Characters and NPCs",
+  "sub": "Medical and scientific characters",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_expedition"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Test subject",
+  "cat": "Characters and NPCs",
+  "sub": "Medical and scientific characters",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_test_subject"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Undead warrior",
+  "cat": "Characters and NPCs",
+  "sub": "Fantasy characters",
+  "kind": "creature",
+  "covers": [
+   "creature:undead_skeleton_warrior"
+  ],
+  "notes": "Made by the monsters pack."
+ },
+ {
+  "name": "Other fantasy humanoids",
+  "cat": "Characters and NPCs",
+  "sub": "Fantasy characters",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_gnome",
+   "creature:ppl_elf"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Astronaut",
+  "cat": "Characters and NPCs",
+  "sub": "Science-fiction characters",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_astronaut"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Space marine",
+  "cat": "Characters and NPCs",
+  "sub": "Science-fiction characters",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_orbital_marine"
+  ],
+  "notes": "Named \"Orbital marine\". Reviewed on sheet (pass 2)."
+ },
+ {
+  "name": "Humanoid robot",
+  "cat": "Characters and NPCs",
+  "sub": "Science-fiction characters",
+  "kind": "creature",
+  "covers": [
+   "creature:ppl_humanoid_robot"
+  ],
+  "notes": "Reviewed on sheet (pass 2)."
+ }
+]

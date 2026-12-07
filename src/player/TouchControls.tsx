@@ -82,7 +82,29 @@ export function TouchControls({
   const [stick, setStick] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null);
   const [firing, setFiring] = useState(false);
   const pointers = useRef(new Map<number, { role: 'move' | 'look'; x: number; y: number; ox: number; oy: number }>());
+  /** The shoot and aim buttons are held down (so letting go can be done for them when the controls are hidden). */
+  const fireHeld = useRef(false);
+  const aimHeld = useRef(false);
   const reach = REACH * layout.size;
+
+  // Hidden mid-press (a cutscene or story screen that ends by itself, the pause menu, Android's Back button): the finger
+  // is lifted while nothing listens, so let go of what it held. Otherwise the player walks or shoots on alone.
+  useEffect(() => {
+    const held = pointers.current;
+    return () => {
+      const g = game.current;
+      if (g && [...held.values()].some((p) => p.role === 'move')) {
+        g.controls.forward = 0;
+        g.controls.strafe = 0;
+        g.controls.run = false;
+      }
+      if (g && fireHeld.current) g.controls.fire = false;
+      if (aimHeld.current) g?.setAim('touch', false);
+      held.clear();
+      fireHeld.current = false;
+      aimHeld.current = false;
+    };
+  }, [game]);
 
   useEffect(() => {
     const g = game.current;
@@ -139,6 +161,7 @@ export function TouchControls({
   };
   const setFire = (on: boolean) => {
     setFiring(on);
+    fireHeld.current = on;
     if (on) vibrate(layout, 12);
     if (game.current) game.current.controls.fire = on;
   };
@@ -210,14 +233,22 @@ export function TouchControls({
             e.stopPropagation();
             (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
             vibrate(layout, 8);
-            if (game.current) game.current.controls.aim = true;
+            aimHeld.current = true;
+            game.current?.setAim('touch', true);
           }}
           onPointerUp={(e) => {
             e.stopPropagation();
-            if (game.current) game.current.controls.aim = false;
+            aimHeld.current = false;
+            game.current?.setAim('touch', false);
           }}
-          onPointerCancel={() => game.current && (game.current.controls.aim = false)}
-          onLostPointerCapture={() => game.current && (game.current.controls.aim = false)}
+          onPointerCancel={() => {
+            aimHeld.current = false;
+            game.current?.setAim('touch', false);
+          }}
+          onLostPointerCapture={() => {
+            aimHeld.current = false;
+            game.current?.setAim('touch', false);
+          }}
         >
           {ICON.aim(BASE.aim * layout.size)}
         </button>

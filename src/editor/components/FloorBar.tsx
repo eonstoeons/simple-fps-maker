@@ -26,7 +26,8 @@ function floorMenu(level: Level, id: string): MenuItem[] {
   const i = level.floors.findIndex((f) => f.id === id);
   const full = !!cannotAddFloor(level);
   return [
-    { label: 'Rename or change height…', action: () => (store.switchFloor(id), store.focusProperties()) },
+    // The floor's settings show in Properties only with nothing selected.
+    { label: 'Rename or change height…', action: () => (store.switchFloor(id), store.clearSelection(), store.focusProperties()) },
     { label: 'Duplicate floor (copy goes on top)', disabled: full, action: () => store.duplicateFloor(id) },
     { separator: true },
     { label: 'Move up', disabled: i >= level.floors.length - 1, action: () => store.moveFloor(id, 1) },

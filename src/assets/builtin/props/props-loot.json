@@ -1,0 +1,427 @@
+{
+ "pack": "props-loot",
+ "props": {
+  "gold_coins": {
+   "name": "Gold coins",
+   "group": "Loot and collectibles",
+   "tags": [
+    "gold",
+    "coins",
+    "money",
+    "treasure",
+    "pile",
+    "currency"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient",
+    "survival"
+   ],
+   "file": "gold_coins.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": "Shown at about 0% of real size so it fits its picture."
+  },
+  "gemstones": {
+   "name": "Gemstones",
+   "group": "Loot and collectibles",
+   "tags": [
+    "gems",
+    "gemstones",
+    "jewels",
+    "rubies",
+    "emeralds",
+    "sapphires",
+    "treasure"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient",
+    "survival"
+   ],
+   "file": "gemstones.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": "Shown at about 0% of real size so it fits its picture."
+  },
+  "jewelry": {
+   "name": "Jewellery",
+   "group": "Loot and collectibles",
+   "tags": [
+    "jewellery",
+    "jewelry",
+    "necklace",
+    "rings",
+    "bracelet",
+    "gold",
+    "gems",
+    "treasure"
+   ],
+   "packs": [
+    "ancient",
+    "fantasy"
+   ],
+   "file": "jewelry.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": "Shown at about 0% of real size so it fits its picture."
+  },
+  "cash_bundles": {
+   "name": "Cash bundles",
+   "group": "Loot and collectibles",
+   "tags": [
+    "cash",
+    "money",
+    "banknotes",
+    "bundles",
+    "stacks",
+    "loot",
+    "heist",
+    "reward"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "military",
+    "survival"
+   ],
+   "file": "cash_bundles.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": "Made-up banknotes: plain green paper with a band, no real currency. Shown at about 0% of real size so it fits its picture."
+  },
+  "cash_briefcase": {
+   "name": "Briefcase of cash",
+   "group": "Loot and collectibles",
+   "tags": [
+    "briefcase",
+    "cash",
+    "money",
+    "case",
+    "open",
+    "bribe",
+    "ransom",
+    "loot"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "military"
+   ],
+   "file": "cash_briefcase.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": "Shown at about 0% of real size so it fits its picture."
+  },
+  "gold_bars": {
+   "name": "Gold bars",
+   "group": "Loot and collectibles",
+   "tags": [
+    "gold",
+    "bars",
+    "bullion",
+    "ingots",
+    "treasure",
+    "vault",
+    "heist",
+    "reward"
+   ],
+   "packs": [
+    "urban",
+    "fantasy",
+    "military",
+    "survival",
+    "boomer"
+   ],
+   "file": "gold_bars.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": "Shown at about 0% of real size so it fits its picture."
+  },
+  "relic_chalice": {
+   "name": "Relic chalice",
+   "group": "Loot and collectibles",
+   "tags": [
+    "relic",
+    "chalice",
+    "goblet",
+    "holy",
+    "cup",
+    "golden",
+    "jewelled",
+    "artefact",
+    "sacred"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient",
+    "horror"
+   ],
+   "file": "relic_chalice.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": "Shown at about 0% of real size so it fits its picture."
+  },
+  "ammo_cache": {
+   "name": "Ammunition cache",
+   "group": "Loot and collectibles",
+   "tags": [
+    "ammunition",
+    "cache",
+    "ammo",
+    "boxes",
+    "cans",
+    "bullets",
+    "shells",
+    "stash",
+    "supply"
+   ],
+   "packs": [
+    "military",
+    "boomer",
+    "survival",
+    "horror",
+    "urban"
+   ],
+   "file": "ammo_cache.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": "Shown at about 0% of real size so it fits its picture."
+  },
+  "armor_vest": {
+   "name": "Armour vest and helmet",
+   "group": "Loot and collectibles",
+   "tags": [
+    "armour",
+    "vest",
+    "body",
+    "armor",
+    "helmet",
+    "tactical",
+    "kevlar",
+    "plate",
+    "carrier",
+    "pickup"
+   ],
+   "packs": [
+    "military",
+    "urban",
+    "survival",
+    "boomer",
+    "horror"
+   ],
+   "file": "armor_vest.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": "Shown at about 0% of real size so it fits its picture."
+  },
+  "armor_plate": {
+   "name": "Plate armour pieces",
+   "group": "Loot and collectibles",
+   "tags": [
+    "armour",
+    "plate",
+    "breastplate",
+    "helm",
+    "knight",
+    "medieval",
+    "steel",
+    "pickup",
+    "armor"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient",
+    "boomer"
+   ],
+   "file": "armor_plate.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": "Shown at about 0% of real size so it fits its picture."
+  },
+  "photographs": {
+   "name": "Photographs",
+   "group": "Loot and collectibles",
+   "tags": [
+    "photographs",
+    "photos",
+    "pictures",
+    "prints",
+    "polaroid",
+    "evidence",
+    "clue",
+    "memories"
+   ],
+   "packs": [
+    "horror",
+    "urban",
+    "survival"
+   ],
+   "file": "photographs.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": "Shown at about 0% of real size so it fits its picture."
+  },
+  "video_tapes": {
+   "name": "Video tapes",
+   "group": "Loot and collectibles",
+   "tags": [
+    "video",
+    "tapes",
+    "cassettes",
+    "vhs",
+    "recordings",
+    "evidence",
+    "tape",
+    "footage"
+   ],
+   "packs": [
+    "horror",
+    "urban"
+   ],
+   "file": "video_tapes.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": "Plain made-up cassettes with blank handwritten labels. Shown at about 0% of real size so it fits its picture."
+  },
+  "dino_fossil": {
+   "name": "Dinosaur skull fossil",
+   "group": "Loot and collectibles",
+   "tags": [
+    "dinosaur",
+    "fossil",
+    "skull",
+    "bones",
+    "prehistoric",
+    "museum",
+    "specimen",
+    "teeth"
+   ],
+   "packs": [
+    "prehistoric",
+    "fantasy",
+    "survival",
+    "horror"
+   ],
+   "file": "dino_fossil.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": "Shown at about 0% of real size so it fits its picture."
+  },
+  "mission_token": {
+   "name": "Mission token",
+   "group": "Loot and collectibles",
+   "tags": [
+    "mission",
+    "token",
+    "medallion",
+    "objective",
+    "collectible",
+    "coin",
+    "emblem",
+    "glowing",
+    "pickup"
+   ],
+   "packs": [
+    "military",
+    "scifi",
+    "fantasy",
+    "boomer",
+    "urban"
+   ],
+   "file": "mission_token.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": {
+    "color": "#ffd040",
+    "radius": 1,
+    "flicker": false
+   },
+   "notes": "Shown at about 0% of real size so it fits its picture."
+  },
+  "dog_tags": {
+   "name": "Dog tags",
+   "group": "Loot and collectibles",
+   "tags": [
+    "dog",
+    "tags",
+    "identity",
+    "tags",
+    "chain",
+    "soldier",
+    "military",
+    "collectible",
+    "memento"
+   ],
+   "packs": [
+    "military",
+    "horror",
+    "survival",
+    "urban"
+   ],
+   "file": "dog_tags.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": "Shown at about 0% of real size so it fits its picture."
+  }
+ }
+}

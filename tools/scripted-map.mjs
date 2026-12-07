@@ -9,8 +9,8 @@
  * Open → Import. Copy this file to start your own map script.
  */
 import { chromium } from '@playwright/test';
-import { existsSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const app = resolve(process.env.SFM_APP ?? 'release/Simple FPS Maker.html');
@@ -98,6 +98,7 @@ console.log('Play test:', played);
 
 // ---- save the project as a backup file the editor can import.
 const file = await page.evaluate(() => window.sfm.backupFile());
+mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, Buffer.from(file.base64, 'base64'));
 console.log(`Saved ${out} (${file.bytes} bytes). Open it in Simple FPS Maker with Open → Import.`);
 

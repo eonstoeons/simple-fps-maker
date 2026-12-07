@@ -7,6 +7,8 @@ import { TEMPLATES, buildTemplateLevel, type TemplateId } from '../../project/te
 import { textureCache } from '../map/textureCache';
 import { drawThumbnail } from '../map/render';
 import { store, useEditor } from '../store';
+import type { DialogState } from '../types';
+import { commitTyping } from '../shortcuts';
 import { TOOLS } from '../tools';
 import { Segmented, Stepper, Toggle } from './controls';
 import { AdjustTextureDialog } from './AdjustTextureDialog';
@@ -51,8 +53,13 @@ export function Modal({
     const key = (e: KeyboardEvent) => {
       // A preview over the window (a story, a document, a dialogue) closes itself first.
       const close = closeRef.current;
+      // A question shown over a drawing window: Esc is for the question, not the drawing under it.
+      const all = document.querySelectorAll('.modal');
+      if (all[all.length - 1] !== ref.current) return;
       if (e.key === 'Escape' && close && !document.querySelector('.story-preview')) {
         e.stopPropagation();
+        // Boxes keep what was typed when they lose focus: let the one being typed in keep it, then close.
+        commitTyping();
         close();
       }
     };
@@ -60,7 +67,14 @@ export function Modal({
     return () => window.removeEventListener('keydown', key, true);
   }, []);
   return (
-    <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose?.()}>
+    <div
+      className="modal-backdrop"
+      onPointerDown={(e) => {
+        if (e.target !== e.currentTarget || !onClose) return;
+        commitTyping();
+        onClose();
+      }}
+    >
       <div className={`modal${wide ? ' wide' : ''}`} role="dialog" aria-modal aria-label={title} ref={ref} tabIndex={-1} data-testid={testId ?? 'dialog'}>
         <div className="modal-head">
           <h2>{title}</h2>
@@ -77,11 +91,24 @@ export function Modal({
   );
 }
 
+/** Is this window the one in front? (A question can open over a drawing window, which waits under it.) */
+export function isTopModal(testId: string): boolean {
+  const all = document.querySelectorAll('.modal');
+  return all[all.length - 1]?.getAttribute('data-testid') === testId;
+}
+
 const close = () => store.closeDialog();
 
+/** The same key wherever a window is drawn, so a drawing window keeps its drawing while a question shows over it. */
+const dialogKey = (d: DialogState) => (d.kind === 'pixel-art' ? `pixel-art:${d.assetId ?? 'new'}` : d.kind);
+
 export function DialogHost() {
+  const behind = useEditor((s) => s.dialogBehind);
   const d = useEditor((s) => s.dialog);
-  if (!d) return null;
+  return <>{[d && behind, d].map((x) => x && <OneDialog key={dialogKey(x)} d={x} />)}</>;
+}
+
+function OneDialog({ d }: { d: DialogState }) {
   switch (d.kind) {
     case 'game-settings':
       return <GameSettingsDialog tab={d.tab} />;
@@ -133,14 +160,20 @@ export function DialogHost() {
           title={d.title}
           onClose={close}
           testId="confirm-dialog"
+          wide={!!d.moreLabel}
           footer={
             <>
               <button className="btn" onClick={close}>
                 Cancel
               </button>
               {d.altLabel && (
-                <button className="btn" onClick={d.onAlt} data-testid="confirm-alt">
+                <button className={`btn${d.altDanger ? ' btn-danger' : ''}`} onClick={d.onAlt} data-testid="confirm-alt">
                   {d.altLabel}
+                </button>
+              )}
+              {d.moreLabel && (
+                <button className="btn" onClick={d.onMore} data-testid="confirm-more">
+                  {d.moreLabel}
                 </button>
               )}
               <button className={`btn ${d.danger ? 'btn-danger' : 'btn-primary'}`} data-autofocus onClick={d.onConfirm} data-testid="confirm-ok">
@@ -154,14 +187,16 @@ export function DialogHost() {
       );
     case 'prompt':
       return <PromptDialog {...d} />;
-    case 'notice':
+    case 'notice': {
+      // A notice can lead on to another window (the recovery offer after the repairs notice).
+      const done = d.next ? () => store.openDialog(d.next!) : close;
       return (
         <Modal
           title={d.title}
-          onClose={close}
+          onClose={done}
           testId="notice-dialog"
           footer={
-            <button className="btn btn-primary" data-autofocus onClick={close}>
+            <button className="btn btn-primary" data-autofocus onClick={done}>
               OK
             </button>
           }
@@ -176,19 +211,33 @@ export function DialogHost() {
           )}
         </Modal>
       );
-    case 'recover':
+    }
+    case 'recover': {
+      // More than one tab can leave unsaved changes: once one set is open here, the others can be kept as projects of their own.
+      const busy = store.dirty;
       return (
         <Modal
           title="Recover unsaved changes?"
           testId="recover-dialog"
+          wide
           footer={
             <>
               <button className="btn" onClick={() => void store.discardRecovery()} data-testid="recover-discard">
                 Discard them
               </button>
-              <button className="btn btn-primary" data-autofocus onClick={() => store.acceptRecovery(d.recovered)} data-testid="recover-accept">
-                Recover changes
+              <button
+                className={`btn${busy ? ' btn-primary' : ''}`}
+                data-autofocus={busy || undefined}
+                onClick={() => void store.keepRecoveryAsCopy()}
+                data-testid="recover-copy"
+              >
+                Keep as a new project
               </button>
+              {!busy && (
+                <button className="btn btn-primary" data-autofocus onClick={() => store.acceptRecovery(d.recovered)} data-testid="recover-accept">
+                  Recover changes
+                </button>
+              )}
             </>
           }
         >
@@ -196,9 +245,17 @@ export function DialogHost() {
             "{d.projectName}" has changes from <strong>{new Date(d.savedAt).toLocaleString()}</strong> that were never saved, probably because the page was
             closed or refreshed.
           </p>
-          <p className="muted">Recovering opens them as unsaved changes. Your saved copy is not touched until you press Save.</p>
+          {busy ? (
+            <p className="muted">Other unsaved changes are open here already. Keep these as a new project, so nothing is lost, or discard them.</p>
+          ) : (
+            <p className="muted">
+              Recovering opens them as unsaved changes. Your saved copy is not touched until you press Save. "Keep as a new project" leaves this project as it
+              is.
+            </p>
+          )}
         </Modal>
       );
+    }
     case 'load-error':
       return (
         <Modal
@@ -561,6 +618,11 @@ function SettingsDialog({ tab: first }: { tab?: 'editor' | 'keys' }) {
             checked={settings.confirmDeletes}
             onChange={(confirmDeletes) => store.updateSettings({ confirmDeletes })}
             label="Ask before deleting maps and projects"
+          />
+          <Toggle
+            checked={settings.rightErase}
+            onChange={(rightErase) => store.updateSettings({ rightErase })}
+            label="Right-click erase: hold the right mouse button and drag on the map to erase cells (Shift + right-click opens the menu)"
           />
           <p className="muted">
             The visual style, rain, difficulty and touch controls are in the game's pause menu (press Esc while playing). Difficulty levels, weapon and enemy

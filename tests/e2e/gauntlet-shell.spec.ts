@@ -1,0 +1,765 @@
+/**
+ * The player shell (title screen, pause menu, touch controls, score screen) and
+ * exported games: keys, touches and saves that used to go wrong.
+ */
+import { expect, test, type CDPSession, type Page, type Request } from '@playwright/test';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { collectErrors, newProject } from './helpers';
+
+const escapeDown = (page: Page) => page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })));
+
+// ---------------------------------------------------------------- touch
+
+/**
+ * On a phone, a real touch (CDP) holds the move stick. Something hides the
+ * on-screen controls (a cutscene, a story screen, the pause menu); the finger
+ * is lifted while they are hidden; they come back without a tap. Nobody is
+ * touching the screen now: the player must stand still.
+ */
+test.describe('touch', () => {
+  test.use({ viewport: { width: 900, height: 500 }, hasTouch: true, isMobile: true });
+
+  const state = (page: Page) => page.evaluate(() => window.sfm.play.state()!);
+
+  async function setup(page: Page, story: 'cutscene' | 'sequence' | null): Promise<CDPSession> {
+    await page.addInitScript(() => localStorage.setItem('sfm.play.touch', 'on'));
+    await page.goto('/');
+    await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
+    await page.evaluate(async (story) => {
+      const sfm = window.sfm;
+      await sfm.newProject('Touch', 'empty');
+      sfm.createRoom(4, 4, 40, 10, { roomHeight: 32 });
+      sfm.placePlayerStart(6, 8, 0);
+      if (story === 'cutscene') {
+        const cut = sfm.story.addCutscene('Pause a moment', [{ do: 'wait', seconds: 1.2 }], true);
+        sfm.story.addEvent('Look', { enter: { x: 9, y: 4, w: 2, h: 10 } } as never, [{ do: 'cutscene', id: cut }]);
+      }
+      if (story === 'sequence') {
+        const seq = sfm.story.addSequence('Flash', [{ title: 'A memory', seconds: 1 }], { advance: 'timed' });
+        sfm.story.addEvent('Remember', { enter: { x: 9, y: 4, w: 2, h: 10 } } as never, [{ do: 'sequence', id: seq }]);
+      }
+    }, story);
+    await expect(page.getByTestId('editor')).toBeVisible();
+    expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+    await expect(page.getByTestId('touch-controls')).toBeVisible();
+    return page.context().newCDPSession(page);
+  }
+
+  /** Hold the move stick pushed forward with finger 1 (a real touch). */
+  async function holdForward(cdp: CDPSession): Promise<void> {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 200, y: 300, id: 1 }] });
+    for (const y of [280, 250, 220]) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 200, y, id: 1 }] });
+  }
+
+  const lift = (cdp: CDPSession) => cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+
+  async function drift(page: Page): Promise<number> {
+    const a = (await state(page)).x;
+    await page.waitForTimeout(800);
+    return (await state(page)).x - a;
+  }
+
+  test('walking into a cutscene, lifting the finger during it: the player stands still afterwards', async ({ page }) => {
+    const errors = collectErrors(page);
+    const cdp = await setup(page, 'cutscene');
+    await holdForward(cdp);
+    await expect(page.getByTestId('cutscene')).toBeVisible({ timeout: 5000 });
+    await expect(page.getByTestId('touch-controls')).toHaveCount(0);
+    await lift(cdp);
+    await expect(page.getByTestId('cutscene')).toHaveCount(0, { timeout: 5000 });
+    await expect(page.getByTestId('touch-controls')).toBeVisible();
+    expect(await drift(page), 'player walks with no finger on the screen').toBeLessThan(0.05);
+    expect(errors).toEqual([]);
+  });
+
+  test('a timed story screen from an event, finger lifted during it: the player stands still afterwards', async ({ page }) => {
+    const errors = collectErrors(page);
+    const cdp = await setup(page, 'sequence');
+    await holdForward(cdp);
+    await expect(page.getByTestId('story-sequence')).toBeVisible({ timeout: 5000 });
+    await lift(cdp);
+    await expect(page.getByTestId('story-sequence')).toHaveCount(0, { timeout: 5000 });
+    await expect(page.getByTestId('touch-controls')).toBeVisible();
+    expect(await drift(page), 'player walks with no finger on the screen').toBeLessThan(0.05);
+    expect(errors).toEqual([]);
+  });
+
+  test('Android Back (an Escape keydown only) pauses and resumes mid-press: the player stands still afterwards', async ({ page }) => {
+    const errors = collectErrors(page);
+    const cdp = await setup(page, null);
+    await holdForward(cdp);
+    await page.waitForTimeout(200);
+    expect((await state(page)).x, 'the stick walks the player').toBeGreaterThan(6.6);
+    await escapeDown(page);
+    await expect(page.getByTestId('play-menu')).toBeVisible();
+    await lift(cdp);
+    await escapeDown(page);
+    await expect(page.getByTestId('play-menu')).toHaveCount(0);
+    expect(await drift(page), 'player walks with no finger on the screen').toBeLessThan(0.05);
+    expect(errors).toEqual([]);
+  });
+
+  test('Back/Esc with "Move and size the on-screen controls" open from the pause menu closes it; the game stays paused', async ({ page }) => {
+    const errors = collectErrors(page);
+    await setup(page, null);
+    await page.getByTestId('touch-pause').dispatchEvent('pointerdown');
+    await expect(page.getByTestId('play-menu')).toBeVisible();
+    await page.getByTestId('play-touch-layout').click();
+    await expect(page.getByTestId('touch-layout-editor')).toBeVisible();
+    await escapeDown(page);
+    await expect(page.getByTestId('touch-layout-editor')).toHaveCount(0);
+    await expect(page.getByTestId('play-menu')).toBeVisible();
+    expect((await state(page)).paused).toBe(true);
+    // And Esc again closes the menu as usual.
+    await escapeDown(page);
+    await expect(page.getByTestId('play-menu')).toHaveCount(0);
+    expect((await state(page)).paused).toBe(false);
+    expect(errors).toEqual([]);
+  });
+
+  test('title screen: "Move and size the on-screen controls" keeps Done in view, and Back/Esc closes it, then the options', async ({ page }) => {
+    const errors = collectErrors(page);
+    await page.addInitScript(() => localStorage.setItem('sfm.play.touch', 'on'));
+    await page.goto('/');
+    await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
+    await page.evaluate(async () => {
+      const sfm = window.sfm;
+      await sfm.newProject('Title Touch', 'empty');
+      sfm.createRoom(4, 4, 20, 10, { roomHeight: 32 });
+      sfm.placePlayerStart(6, 8, 0);
+      sfm.placeThing(16, 8, 'exit');
+    });
+    await expect(page.getByTestId('editor')).toBeVisible();
+    expect(await page.evaluate(() => window.sfm.play.startGame('maps'))).toBe(true);
+    await page.getByTestId('title-options').click();
+    await page.getByTestId('play-touch-layout').click();
+    await expect(page.getByTestId('touch-layout-editor')).toBeVisible();
+    await expect(page.getByTestId('tle-done'), 'Done is on the screen without scrolling').toBeInViewport({ ratio: 1 });
+    // Android's Back button: an Escape keydown at window.
+    await escapeDown(page);
+    await expect(page.getByTestId('touch-layout-editor')).toHaveCount(0);
+    await expect(page.getByTestId('title-options-panel')).toBeVisible();
+    await escapeDown(page);
+    await expect(page.getByTestId('title-options-panel')).toHaveCount(0);
+    expect(await page.evaluate(() => window.sfm.shell.screen())).toBe('title');
+    expect(errors).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------- keys
+
+async function arena(page: Page): Promise<void> {
+  await page.goto('/');
+  await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
+  await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('Keys', 'empty');
+    sfm.createRoom(4, 4, 20, 10, { roomHeight: 32 });
+    sfm.placePlayerStart(6, 8, 0);
+    sfm.placeThing(16, 8, 'exit');
+  });
+  await expect(page.getByTestId('editor')).toBeVisible();
+}
+
+test('the last map’s score screen: Enter does what its main button (Continue) does, not play the map again', async ({ page }) => {
+  const errors = collectErrors(page);
+  await arena(page);
+  expect(await page.evaluate(() => window.sfm.play.startGame('maps'))).toBe(true);
+  await page.getByTestId('title-new').click();
+  await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0)).toBeGreaterThan(2);
+  const finished = await page.evaluate(() => {
+    const p = window.sfm.play;
+    p.holdTime(true);
+    p.teleport(16.5, 8.5);
+    return p.simulate({}, 0.3).finished;
+  });
+  expect(finished).toBe(true);
+  await expect(page.getByTestId('play-done')).toContainText('You finished the game!');
+  await expect(page.getByTestId('play-from-start')).toContainText('Continue');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('the-end')).toBeVisible();
+  const after = await page.evaluate(() => ({ screen: window.sfm.shell.screen(), finished: window.sfm.play.state()?.finished, x: window.sfm.play.state()?.x }));
+  expect(after, 'after Enter on the final score screen').toEqual({ screen: 'the-end', finished: undefined, x: undefined });
+  expect(errors).toEqual([]);
+});
+
+test('pause menu: after flipping a switch in it, Esc still closes the menu', async ({ page }) => {
+  const errors = collectErrors(page);
+  await arena(page);
+  expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+  await expect(page.getByTestId('play-view')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('play-menu')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('play-menu'), 'Esc closes it').toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('play-menu')).toBeVisible();
+  // Turn head bob off by clicking its switch: the switch now has the focus.
+  await page.locator('label.play-option', { has: page.getByTestId('play-bob') }).click();
+  expect(await page.getByTestId('play-bob').isChecked()).toBe(false);
+  const focused = await page.evaluate(() => document.activeElement?.tagName);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('play-menu'), `Esc ignored while focus is on an ${focused}`).toHaveCount(0, { timeout: 2000 });
+  expect(errors).toEqual([]);
+});
+
+test('title screen: Enter on a focused button (Options) presses that button, not Start', async ({ page }) => {
+  const errors = collectErrors(page);
+  await arena(page);
+  expect(await page.evaluate(() => window.sfm.play.startGame('maps'))).toBe(true);
+  await page.getByTestId('title-options').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('title-options-panel')).toBeVisible({ timeout: 2000 });
+  expect(await page.evaluate(() => window.sfm.shell.screen()), 'screen after Enter on the focused Options button').toBe('title');
+  // Enter with nothing focused still starts the game.
+  await page.getByTestId('title-options-done').click();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => page.evaluate(() => window.sfm.shell.screen())).toBe('play');
+  expect(errors).toEqual([]);
+});
+
+// ---------------------------------------------------------------- controller
+
+/** A fake controller (standard layout) the page reads through navigator.getGamepads. */
+async function fakePad(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const pad = {
+      id: 'Test Controller (STANDARD GAMEPAD)',
+      index: 0,
+      connected: true,
+      mapping: 'standard',
+      timestamp: 0,
+      axes: [0, 0, 0, 0],
+      buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })),
+    };
+    (window as unknown as { __pad: typeof pad }).__pad = pad;
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad, null, null, null] });
+    localStorage.setItem('sfm.play.touch', 'off');
+  });
+}
+
+const PAD = { a: 0, b: 1, down: 13 } as const;
+
+/** Press and let go of a controller button. */
+async function tap(page: Page, button: number): Promise<void> {
+  const set = (on: boolean) =>
+    page.evaluate(
+      ([b, on]) => ((window as unknown as { __pad: { buttons: unknown[] } }).__pad.buttons[b as number] = { pressed: on, touched: on, value: on ? 1 : 0 }),
+      [button, on] as const,
+    );
+  await set(true);
+  await page.waitForTimeout(200);
+  await set(false);
+  await page.waitForTimeout(250);
+}
+
+test('controller only: every screen that waits takes A and B, one press doing one thing, and the pause menu never opens', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  await fakePad(page);
+  await page.goto('/');
+  await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
+  const ids = await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('Pad', 'empty');
+    sfm.createRoom(4, 4, 24, 10, { roomHeight: 32 });
+    sfm.placePlayerStart(6, 8, 0);
+    sfm.placeThing(22, 8, 'exit');
+    const doc = sfm.story.addDocument('Note', { title: 'A note', text: 'Read me.' });
+    sfm.placeThing(8, 5, 'document', { props: { doc } });
+    const slides = sfm.story.addSequence('Memory', [{ title: 'Slide one' }, { title: 'Slide two' }], { skippable: false });
+    sfm.story.addEvent('Remember', { enter: { x: 10, y: 4, w: 1, h: 10 } } as never, [{ do: 'sequence', id: slides }]);
+    const skippable = sfm.story.addSequence('Flash', [{ title: 'Skip me' }, { title: 'Never seen' }], { skippable: true });
+    sfm.story.addEvent('Flash', { enter: { x: 13, y: 4, w: 1, h: 10 } } as never, [{ do: 'sequence', id: skippable }]);
+    const cut = sfm.story.addCutscene('Look', [{ do: 'wait', seconds: 30 }], true);
+    sfm.story.addEvent('Look', { enter: { x: 16, y: 4, w: 1, h: 10 } } as never, [{ do: 'cutscene', id: cut }]);
+    const talk = sfm.addDialogue('Talk', { skippable: false });
+    sfm.addLine(talk, 'First line.', { voiced: false });
+    const ask = sfm.addLine(talk, 'Left or right?', { voiced: false });
+    sfm.addChoice(talk, ask, 'Left', { set: { went_left: true } });
+    sfm.addChoice(talk, ask, 'Right', { set: { went_right: true } });
+    const chat = sfm.addDialogue('Chat', { skippable: true });
+    sfm.addLine(chat, 'Skip this.', { voiced: false });
+    sfm.addLine(chat, 'And this.', { voiced: false });
+    return { talk, chat };
+  });
+  await expect(page.getByTestId('editor')).toBeVisible();
+  expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0)).toBeGreaterThan(2);
+  const menuShut = async (after: string) => {
+    await expect(page.getByTestId('play-menu'), `the pause menu after ${after}`).toHaveCount(0);
+    expect((await page.evaluate(() => window.sfm.play.state()!)).paused, `paused after ${after}`).toBe(false);
+  };
+  const walkTo = (x: number) =>
+    page.evaluate((x) => {
+      const p = window.sfm.play;
+      p.holdTime(true);
+      p.teleport(x, 8.5);
+      p.simulate({}, 0.2);
+    }, x);
+  const readDoc = () =>
+    page.evaluate(() => {
+      const p = window.sfm.play;
+      p.holdTime(true);
+      p.teleport(8.5, 6.5);
+      p.face(270);
+      p.use(0.1);
+    });
+  /** The dialogue line is all on screen (the first press of A would only show the rest of it). */
+  const lineShown = (text: string) =>
+    expect(page.getByTestId('dialogue-text'))
+      .toHaveAttribute('data-full', 'yes')
+      .then(() => expect(page.getByTestId('dialogue-text')).toContainText(text));
+
+  // A document: B closes it; opened again, A closes it.
+  await readDoc();
+  await expect(page.getByTestId('doc-reader')).toBeVisible();
+  await tap(page, PAD.b);
+  await expect(page.getByTestId('doc-reader')).toHaveCount(0);
+  await menuShut('B on a document');
+  await readDoc();
+  await expect(page.getByTestId('doc-reader')).toBeVisible();
+  await tap(page, PAD.a);
+  await expect(page.getByTestId('doc-reader')).toHaveCount(0);
+  await menuShut('A on a document');
+
+  // Story slides: each A goes on one slide; B does nothing on a screen that cannot be skipped.
+  await walkTo(10.5);
+  await expect(page.getByTestId('story-slide-title')).toHaveText('Slide one');
+  await tap(page, PAD.b);
+  await expect(page.getByTestId('story-slide-title')).toHaveText('Slide one');
+  await menuShut('B on a story screen that cannot be skipped');
+  await tap(page, PAD.a);
+  await expect(page.getByTestId('story-slide-title')).toHaveText('Slide two');
+  await menuShut('A on a story slide');
+  await tap(page, PAD.a);
+  await expect(page.getByTestId('story-sequence')).toHaveCount(0);
+  await menuShut('A on the last story slide');
+  // A story screen that can be skipped: B skips all of it.
+  await walkTo(13.5);
+  await expect(page.getByTestId('story-slide-title')).toHaveText('Skip me');
+  await tap(page, PAD.b);
+  await expect(page.getByTestId('story-sequence')).toHaveCount(0);
+  await menuShut('B on a story screen that can be skipped');
+
+  // A conversation: A goes on one line a press; the D-pad picks an answer, A takes it.
+  expect(await page.evaluate((id) => window.sfm.play.talk(id), ids.talk)).toBe(true);
+  await lineShown('First line.');
+  await tap(page, PAD.a);
+  await lineShown('Left or right?');
+  await menuShut('A on a conversation line');
+  await tap(page, PAD.down);
+  await expect(page.getByTestId('dialogue-choice-1')).toHaveClass(/\bon\b/);
+  await tap(page, PAD.a);
+  await expect(page.getByTestId('dialogue')).toHaveCount(0);
+  expect((await page.evaluate(() => window.sfm.play.state()!)).story.flags).toContain('went_right');
+  await menuShut('A on an answer');
+  // A conversation that can be skipped: B ends it.
+  expect(await page.evaluate((id) => window.sfm.play.talk(id), ids.chat)).toBe(true);
+  await lineShown('Skip this.');
+  await tap(page, PAD.b);
+  await expect(page.getByTestId('dialogue')).toHaveCount(0);
+  await menuShut('B on a conversation that can be skipped');
+
+  // A cutscene: A skips it.
+  await walkTo(16.5);
+  await expect(page.getByTestId('cutscene')).toBeVisible();
+  await tap(page, PAD.a);
+  await expect(page.getByTestId('cutscene')).toHaveCount(0);
+  await menuShut('A in a cutscene');
+
+  // Dead: A starts again.
+  await page.evaluate(() => window.sfm.play.damage(1000));
+  await expect(page.getByTestId('play-dead')).toBeVisible();
+  await tap(page, PAD.a);
+  await expect(page.getByTestId('play-dead')).toHaveCount(0);
+  expect((await page.evaluate(() => window.sfm.play.state()!)).dead).toBe(false);
+  await menuShut('A on the death screen');
+
+  // The score screen: A presses its main button (a playtest: play from the start).
+  await walkTo(22.5);
+  await expect(page.getByTestId('play-done')).toBeVisible();
+  await tap(page, PAD.a);
+  await expect(page.getByTestId('play-done')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.finished)).toBe(false);
+  await menuShut('A on the score screen');
+  expect(errors).toEqual([]);
+});
+
+test('Android Back on a document (Esc sent at window, as the app does) closes it and does not pause the game', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto('/');
+  await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
+  await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('Back', 'empty');
+    sfm.createRoom(4, 4, 20, 10, { roomHeight: 32 });
+    sfm.placePlayerStart(6, 8, 0);
+    const doc = sfm.story.addDocument('Note', { title: 'A note', text: 'Read me.' });
+    sfm.placeThing(8, 5, 'document', { props: { doc } });
+  });
+  await expect(page.getByTestId('editor')).toBeVisible();
+  expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+  await page.evaluate(() => {
+    const p = window.sfm.play;
+    p.holdTime(true);
+    p.teleport(8.5, 6.5);
+    p.face(270);
+    p.use(0.1);
+  });
+  await expect(page.getByTestId('doc-reader')).toBeVisible();
+  // What the .apk app's MainActivity.onBackPressed sends (the Android Studio project's now sends it at the focus).
+  await page.evaluate(() => {
+    const o = { code: 'Escape', key: 'Escape', keyCode: 27, bubbles: true };
+    window.dispatchEvent(new KeyboardEvent('keydown', o));
+    window.dispatchEvent(new KeyboardEvent('keyup', o));
+  });
+  await expect(page.getByTestId('doc-reader')).toHaveCount(0);
+  await page.waitForTimeout(300);
+  await expect(page.getByTestId('play-menu')).toHaveCount(0);
+  expect((await page.evaluate(() => window.sfm.play.state()!)).paused).toBe(false);
+  // Back with nothing open still pauses.
+  await escapeDown(page);
+  await expect(page.getByTestId('play-menu')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+// ---------------------------------------------------------------- focused buttons
+
+test('a focused button takes Enter: Restart in the pause menu, "Play this map again" on the last score screen, Skip on a story screen, a page in a document', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  await arena(page);
+  await page.evaluate(() => {
+    const sfm = window.sfm;
+    const doc = sfm.story.addDocument('Letter', {
+      title: 'A letter',
+      pages: [
+        { text: 'Page one.', image: null },
+        { text: 'Page two.', image: null },
+      ],
+    });
+    sfm.placeThing(8, 5, 'document', { props: { doc } });
+    const seq = sfm.story.addSequence('Flash', [{ title: 'One' }, { title: 'Two' }, { title: 'Three' }], { skippable: true });
+    sfm.story.addEvent('Flash', { enter: { x: 12, y: 4, w: 1, h: 10 } } as never, [{ do: 'sequence', id: seq }]);
+  });
+  // From the title screen, as players play (so the last map's main button is Continue, to "The end").
+  expect(await page.evaluate(() => window.sfm.play.startGame('maps'))).toBe(true);
+  await page.getByTestId('title-new').click();
+  await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0)).toBeGreaterThan(2);
+  const x = async () => (await page.evaluate(() => window.sfm.play.state()!)).x;
+  const blur = () => page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.evaluate(() => {
+    window.sfm.play.holdTime(true);
+    window.sfm.play.teleport(10.5, 8.5);
+  });
+
+  // The pause menu: plain Enter (nothing focused) resumes, as before.
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('play-menu')).toBeVisible();
+  await blur();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('play-menu')).toHaveCount(0);
+  expect(await x()).toBeCloseTo(10.5, 1);
+  // Enter on a focused Restart restarts the map.
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('play-menu')).toBeVisible();
+  await page.getByTestId('play-restart').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('play-menu')).toHaveCount(0);
+  await expect.poll(x, { message: 'back at the start after Restart' }).toBeLessThan(7);
+
+  // A story screen: Enter on a focused Skip skips it all (not one slide).
+  await page.evaluate(() => {
+    const p = window.sfm.play;
+    p.holdTime(true);
+    p.teleport(12.5, 8.5);
+    p.simulate({}, 0.2);
+  });
+  await expect(page.getByTestId('story-slide-title')).toHaveText('One');
+  await page.getByTestId('story-skip').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('story-sequence')).toHaveCount(0);
+  await expect(page.getByTestId('play-menu')).toHaveCount(0);
+
+  // A document: Enter on a focused "Next page" turns the page (the document stays open); plain Enter closes it.
+  await page.evaluate(() => {
+    const p = window.sfm.play;
+    p.holdTime(true);
+    p.teleport(8.5, 6.5);
+    p.face(270);
+    p.use(0.1);
+  });
+  await expect(page.getByTestId('doc-page')).toHaveText('1 / 2');
+  await page.getByTestId('doc-next').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('doc-page')).toHaveText('2 / 2');
+  await expect(page.getByTestId('doc-reader')).toBeVisible();
+  await blur();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('doc-reader')).toHaveCount(0);
+  await expect(page.getByTestId('play-menu')).toHaveCount(0);
+
+  // The last map's score screen: Enter on a focused "Play this map again" plays it again (not "The end").
+  const finished = await page.evaluate(() => {
+    const p = window.sfm.play;
+    p.holdTime(true);
+    p.teleport(16.5, 8.5);
+    return p.simulate({}, 0.3).finished;
+  });
+  expect(finished).toBe(true);
+  await expect(page.getByTestId('play-from-start')).toContainText('Continue');
+  await page.getByTestId('play-again').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('play-done')).toHaveCount(0);
+  expect(await page.evaluate(() => window.sfm.shell.screen())).toBe('play');
+  await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.finished)).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+// ---------------------------------------------------------------- a button left focused outside the player's menus
+
+test('after clicking the editor’s Play, and after the pause menu with the mouse, Space jumps and Enter restarts after a death', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  await page.goto('/');
+  await expect(page.getByTestId('home')).toBeVisible();
+  await newProject(page, 'Focus', 'starter-room');
+  await page.evaluate(() => localStorage.setItem('sfm.play.touch', 'off'));
+  await page.getByTestId('play-button').click();
+  await expect(page.getByTestId('play-view')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0)).toBeGreaterThan(1);
+
+  const jumpsAndRestarts = async (when: string) => {
+    await expect.poll(() => page.evaluate(() => window.sfm.play.state()!.onGround), { message: `${when}: standing` }).toBe(true);
+    // The highest the player's feet get in the 700 ms after Space.
+    const highest = page.evaluate(
+      () =>
+        new Promise<number>((done) => {
+          let top = 0;
+          const t0 = performance.now();
+          const look = () => {
+            top = Math.max(top, window.sfm.play.state()!.z);
+            if (performance.now() - t0 < 700) requestAnimationFrame(look);
+            else done(top);
+          };
+          look();
+        }),
+    );
+    await page.keyboard.press('Space');
+    expect(await highest, `${when}: Space jumps`).toBeGreaterThan(0.5);
+    expect(await page.evaluate(() => window.sfm.play.damage(500).dead)).toBe(true);
+    await expect(page.getByTestId('play-dead')).toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('play-dead'), `${when}: Enter restarts`).toHaveCount(0);
+    expect(await page.evaluate(() => window.sfm.play.state()!)).toMatchObject({ dead: false, health: 100 });
+    await expect(page.getByTestId('play-menu'), `${when}: no pause menu`).toHaveCount(0);
+  };
+
+  await jumpsAndRestarts('just after clicking Play');
+  // Focus back on the editor's Play button mid-game (a stray click or Tab): the keys are still the game's.
+  await page.getByTestId('play-button').focus();
+  await expect(page.getByTestId('play-button')).toBeFocused();
+  await jumpsAndRestarts('with the editor’s Play button focused');
+
+  // The pause menu with the mouse: the pause button, then Resume.
+  await page.getByTestId('play-pause').click();
+  await expect(page.getByTestId('play-menu')).toBeVisible();
+  await page.getByTestId('play-resume').click();
+  await expect(page.getByTestId('play-menu')).toHaveCount(0);
+  await jumpsAndRestarts('after the pause menu with the mouse');
+
+  // A button clicked in the pause menu keeps the focus; Esc back to play lets go of it.
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('play-menu')).toBeVisible();
+  await page.getByTestId('play-controls-standard').click();
+  await expect(page.getByTestId('play-controls-standard')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('play-menu')).toHaveCount(0);
+  await jumpsAndRestarts('after clicking a button in the pause menu');
+  expect(errors).toEqual([]);
+});
+
+// ---------------------------------------------------------------- exporting from the served app
+
+test('export from the served app: the app is fetched once, past the browser cache, and two exports in a row both work', async ({ page }) => {
+  test.setTimeout(180_000);
+  const errors = collectErrors(page);
+  const fetched: Request[] = [];
+  page.on('request', (r) => {
+    if (r.resourceType() === 'fetch' && /\/assets\/[^/]+\.js$/.test(new URL(r.url()).pathname)) fetched.push(r);
+  });
+  await arena(page);
+  // The dialog's size estimate and both exports share one copy of the app.
+  const first = await exportHtml(page, 'Twice', null);
+  const second = await exportHtml(page, 'Twice', null);
+  for (const file of [first, second]) {
+    const text = readFileSync(file, 'utf8');
+    expect(text.length).toBeGreaterThan(1_000_000);
+    expect(text).toContain('id="sfm-game"');
+  }
+  expect(fetched.length, 'times the app script was fetched').toBe(1);
+  const headers = await fetched[0].allHeaders();
+  expect(headers['cache-control'], 'the fetch skips the browser cache').toBe('no-cache');
+  expect(errors).toEqual([]);
+});
+
+// ---------------------------------------------------------------- exported games
+
+/**
+ * A web-page export opened from disk with no network. Creator text full of
+ * HTML must show as text and run nothing; the game must start, go to the next
+ * map, and offer Continue.
+ */
+const BAD = `"><img src=x onerror="window.__pwned=1"></title><script>window.__pwned=2</script>'&amp;`;
+/** The title field takes 80 characters. */
+const BAD_TITLE = `</title><script>window.__pwned=3</script>"'&amp;<img src=x onerror=alert(1)>`;
+
+async function exportHtml(page: Page, title: string, target: string | null, description = ''): Promise<string> {
+  const out = test.info().outputPath('exports');
+  mkdirSync(out, { recursive: true });
+  await page.getByTestId('export-button').click();
+  await expect(page.getByTestId('export-dialog')).toBeVisible();
+  await page.getByTestId('export-title').fill(title);
+  await page.getByTestId('export-title').blur();
+  if (description) {
+    await page.getByTestId('export-description').fill(description);
+    await page.getByTestId('export-description').blur();
+  }
+  if (target) await page.getByTestId('export-target').selectOption(target);
+  await page.getByTestId('export-platform-html').click();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('export-go').click()]);
+  const file = resolve(out, `${Date.now()}.html`);
+  await download.saveAs(file);
+  await expect(page.getByTestId('export-done')).toContainText('Saved');
+  await page.keyboard.press('Escape');
+  return file;
+}
+
+async function makeGame(page: Page): Promise<void> {
+  await page.goto('/');
+  await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
+  await page.evaluate(async (bad) => {
+    const sfm = window.sfm;
+    await sfm.newProject('Export Shell', 'empty');
+    sfm.createRoom(4, 4, 20, 10, { roomHeight: 32 });
+    sfm.placePlayerStart(6, 8, 0);
+    sfm.placeThing(16, 8, 'exit');
+    const doc = sfm.story.addDocument(bad, { title: bad, text: `# ${bad}\n\n**${bad}**`, author: bad });
+    sfm.placeThing(8, 5, 'document', { props: { doc } });
+    const intro = sfm.story.addSequence(bad, [{ title: bad, text: bad, subtext: bad }]);
+    sfm.story.setMapStory({ intro });
+    sfm.addMap('empty', `Map two ${bad}`);
+    sfm.createRoom(4, 4, 20, 10, { roomHeight: 32 });
+    sfm.placePlayerStart(6, 8, 0);
+    sfm.placeThing(16, 8, 'exit');
+  }, BAD);
+  await expect(page.getByTestId('editor')).toBeVisible();
+}
+
+const pos = (game: Page) => game.evaluate(() => window.sfm.shell.position());
+
+test('export: creator text stays text; home-screen tags; play, next map, Continue after reopening, and Enter on the focused Continue', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const ctx = await browser.newContext({ acceptDownloads: true });
+  const page = await ctx.newPage();
+  const errors = collectErrors(page);
+  await makeGame(page);
+  const file = await exportHtml(page, BAD_TITLE, null, `Desc ${BAD}`);
+  // The page head: the title and description are escaped, and the home-screen app tags are there.
+  const text = readFileSync(file, 'utf8');
+  const head = text.slice(0, text.search(/<script type="module"/));
+  expect(head).not.toContain('<img src=x');
+  expect(head).not.toContain('<script>window.__pwned');
+  expect(head).toContain('<title>&lt;/title&gt;&lt;script&gt;');
+  expect(head, 'home-screen app tags in the exported page').toContain('<meta name="apple-mobile-web-app-capable" content="yes" />');
+  expect(head).toContain('<meta name="mobile-web-app-capable" content="yes" />');
+
+  await ctx.setOffline(true);
+  const game = await ctx.newPage();
+  const gameErrors = collectErrors(game);
+  await game.goto(pathToFileURL(file).href);
+  await expect(game.getByTestId('title-name')).toHaveText(BAD_TITLE);
+  await expect(game.getByTestId('title-screen')).toContainText(`Desc ${BAD}`);
+  expect(await game.title()).toBe(BAD_TITLE);
+  await game.getByTestId('title-new').click();
+  await expect(game.getByTestId('story-slide-title')).toHaveText(BAD);
+  await game.getByTestId('story-next').click();
+  await expect.poll(() => game.evaluate(() => window.sfm.play.state()?.frames ?? 0)).toBeGreaterThan(2);
+  // Read the document.
+  await game.evaluate(() => {
+    const p = window.sfm.play;
+    p.holdTime(true);
+    p.teleport(8.5, 6.5);
+    p.face(270);
+    p.use(0.1);
+  });
+  await expect(game.getByTestId('doc-title')).toHaveText(BAD);
+  await game.getByTestId('doc-close').click();
+  // To the exit: next map.
+  await game.evaluate(() => {
+    const p = window.sfm.play;
+    p.teleport(16.5, 8.5);
+    p.simulate({}, 0.3);
+  });
+  await expect(game.getByTestId('play-next')).toContainText(`Map two ${BAD}`);
+  await game.getByTestId('play-next').click();
+  await expect.poll(() => pos(game)).toMatchObject({ episode: 0, level: 1 });
+  await expect(game.locator('.play-map')).toHaveText(`Map two ${BAD}`);
+  // Quit to the title screen: Continue offers map two.
+  await game.keyboard.press('Escape');
+  await game.getByTestId('play-exit').click();
+  await expect(game.getByTestId('title-continue')).toContainText(`Map two ${BAD}`);
+  // Opened again later: still there.
+  await game.reload();
+  await expect(game.getByTestId('title-continue')).toContainText(`Map two ${BAD}`);
+  expect(await game.evaluate(() => (window as unknown as { __pwned?: number }).__pwned)).toBeUndefined();
+  expect(gameErrors).toEqual([]);
+  // A keyboard player: Tab to Continue, press Enter. It continues; the save is not overwritten by a new game.
+  await game.getByTestId('title-continue').focus();
+  await game.keyboard.press('Enter');
+  await expect.poll(() => game.evaluate(() => window.sfm.shell.screen())).toBe('play');
+  const save = await game.evaluate(() =>
+    Object.keys(localStorage)
+      .filter((k) => k.startsWith('sfm.save.'))
+      .map((k) => localStorage.getItem(k))
+      .join(),
+  );
+  expect({ at: await pos(game), save }, 'where Enter on the focused Continue button took the player, and the save now').toMatchObject({
+    at: { episode: 0, level: 1 },
+    save: expect.stringContaining('"level":1'),
+  });
+  expect(errors).toEqual([]);
+  await ctx.close();
+});
+
+test('export of one map: the title screen offers Continue after quitting', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const ctx = await browser.newContext({ acceptDownloads: true });
+  const page = await ctx.newPage();
+  await makeGame(page);
+  const second = await page.evaluate(() => window.sfm.getProject()!.levels[1].id);
+  const file = await exportHtml(page, 'One Map Game', `map:${second}`);
+  const game = await ctx.newPage();
+  const gameErrors = collectErrors(game);
+  await game.goto(pathToFileURL(file).href);
+  await game.getByTestId('title-new').click();
+  await expect.poll(() => game.evaluate(() => window.sfm.play.state()?.frames ?? 0)).toBeGreaterThan(2);
+  await game.keyboard.press('Escape');
+  await game.getByTestId('play-exit').click();
+  await expect(game.getByTestId('title-screen')).toBeVisible();
+  const saved = await game.evaluate(() =>
+    Object.keys(localStorage)
+      .filter((k) => k.startsWith('sfm.save.'))
+      .map((k) => localStorage.getItem(k)),
+  );
+  expect(saved.join(), 'a save was written').toContain(`map:${second}`);
+  await expect(game.getByTestId('title-continue'), 'Continue on the title screen').toBeVisible({ timeout: 2000 });
+  await expect(game.getByTestId('title-continue')).toContainText(`Map two ${BAD}`);
+  expect(gameErrors).toEqual([]);
+  await ctx.close();
+});

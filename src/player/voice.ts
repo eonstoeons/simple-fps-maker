@@ -27,7 +27,14 @@ export interface VoiceRecord {
   radio: boolean;
 }
 
+/** The last lines read aloud or played (newest last): a long game keeps only the last VOICE_LOG_SIZE. */
 export const voiceLog: VoiceRecord[] = [];
+export const VOICE_LOG_SIZE = 200;
+
+function logVoice(r: VoiceRecord): void {
+  voiceLog.push(r);
+  if (voiceLog.length > VOICE_LOG_SIZE) voiceLog.splice(0, voiceLog.length - VOICE_LOG_SIZE);
+}
 
 let ctx: AudioContext | null = null;
 function audio(): AudioContext | null {
@@ -90,12 +97,21 @@ function staticNoise(volume: number): () => void {
   };
 }
 
+/** Stops a voice for good; `hold(true)` pauses it (the game is paused) and `hold(false)` lets it go on. */
+export type VoiceStop = (() => void) & { hold?: (on: boolean) => void };
+
+/** Pause or go on with the voices' own sound (radio static and filtered recordings). */
+function holdSound(on: boolean): void {
+  if (!ctx) return;
+  void (on ? ctx.suspend() : ctx.resume()).catch(() => {});
+}
+
 /**
  * Say a line with the device voice. Returns a function that stops it; `onEnd` runs when it is
  * over, with false when nothing could be heard (no voice on this device, or it failed).
  */
-export function speakLine(text: string, o: SpeechOpts, onEnd: (heard: boolean) => void): () => void {
-  voiceLog.push({ kind: 'speech', text, voice: o.voice, pitch: o.pitch, rate: o.rate, radio: o.radio });
+export function speakLine(text: string, o: SpeechOpts, onEnd: (heard: boolean) => void): VoiceStop {
+  logVoice({ kind: 'speech', text, voice: o.voice, pitch: o.pitch, rate: o.rate, radio: o.radio });
   if (!canSpeak() || !text.trim()) {
     onEnd(false);
     return () => {};
@@ -109,26 +125,44 @@ export function speakLine(text: string, o: SpeechOpts, onEnd: (heard: boolean) =
   u.volume = Math.max(0, Math.min(1, o.volume));
   const stopStatic = o.radio ? staticNoise(o.volume) : () => {};
   let done = false;
+  // Some devices never say that speech has ended: after as long as the line could take, it counts as said.
+  const longest = (2 + text.length / 7 / u.rate) * 1000;
+  let guard: ReturnType<typeof setTimeout> | undefined;
   const end = (heard: boolean) => {
     if (done) return;
     done = true;
+    clearTimeout(guard);
     stopStatic();
     onEnd(heard);
   };
+  guard = setTimeout(() => end(true), longest);
   u.onend = () => end(true);
   u.onerror = () => end(false);
   speechSynthesis.cancel();
   speechSynthesis.speak(u);
-  return () => {
+  const stop: VoiceStop = () => {
     done = true;
+    clearTimeout(guard);
     stopStatic();
     speechSynthesis.cancel();
+    speechSynthesis.resume(); // a paused device voice would hold back the next line
   };
+  stop.hold = (on) => {
+    if (done) return;
+    clearTimeout(guard);
+    holdSound(on);
+    if (on) speechSynthesis.pause();
+    else {
+      speechSynthesis.resume();
+      guard = setTimeout(() => end(true), longest);
+    }
+  };
+  return stop;
 }
 
 /** Play a recorded line (an <audio> URL). Returns a function that stops it; `onEnd` as for speakLine. */
-export function playRecording(url: string, text: string, o: { volume: number; radio: boolean }, onEnd: (heard: boolean) => void): () => void {
-  voiceLog.push({ kind: 'recording', text, voice: '', pitch: 1, rate: 1, radio: o.radio });
+export function playRecording(url: string, text: string, o: { volume: number; radio: boolean }, onEnd: (heard: boolean) => void): VoiceStop {
+  logVoice({ kind: 'recording', text, voice: '', pitch: 1, rate: 1, radio: o.radio });
   const el = new Audio(url);
   let done = false;
   let stopStatic = () => {};
@@ -167,10 +201,17 @@ export function playRecording(url: string, text: string, o: { volume: number; ra
     }
   } else el.volume = Math.max(0, Math.min(1, o.volume));
   void el.play().catch(() => end(false));
-  return () => {
+  const stop: VoiceStop = () => {
     done = true;
     stopStatic();
     el.onended = null;
     el.pause();
   };
+  stop.hold = (on) => {
+    if (done) return;
+    holdSound(on);
+    if (on) el.pause();
+    else void el.play().catch(() => end(false));
+  };
+  return stop;
 }

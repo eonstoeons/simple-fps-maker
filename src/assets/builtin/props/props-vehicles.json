@@ -1,0 +1,1228 @@
+{
+ "pack": "props-vehicles",
+ "props": {
+  "jeep_military": {
+   "name": "Military jeep",
+   "group": "Vehicles",
+   "tags": [
+    "jeep",
+    "military",
+    "4x4",
+    "utility",
+    "vehicle",
+    "army",
+    "olive",
+    "open",
+    "top"
+   ],
+   "packs": [
+    "military",
+    "survival",
+    "urban"
+   ],
+   "file": "jeep_military.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 2.5,
+   "solid": true,
+   "light": null,
+   "notes": "5 views. A 128-pixel picture covering 2.5 map units (51 pixels per unit)."
+  },
+  "pickup_truck": {
+   "name": "Pickup truck",
+   "group": "Vehicles",
+   "tags": [
+    "pickup",
+    "truck",
+    "utility",
+    "vehicle",
+    "civilian",
+    "farm",
+    "work",
+    "light",
+    "truck"
+   ],
+   "packs": [
+    "urban",
+    "survival",
+    "horror"
+   ],
+   "file": "pickup_truck.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 3.0,
+   "solid": true,
+   "light": null,
+   "notes": "5 views. A 128-pixel picture covering 3 map units (43 pixels per unit)."
+  },
+  "sedan": {
+   "name": "Civilian car",
+   "group": "Vehicles",
+   "tags": [
+    "car",
+    "sedan",
+    "civilian",
+    "saloon",
+    "family",
+    "vehicle",
+    "street",
+    "parked"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "survival"
+   ],
+   "file": "sedan.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 2.5,
+   "solid": true,
+   "light": null,
+   "notes": "5 views. A 128-pixel picture covering 2.5 map units (51 pixels per unit)."
+  },
+  "police_car": {
+   "name": "Police car",
+   "group": "Vehicles",
+   "tags": [
+    "police",
+    "car",
+    "cop",
+    "patrol",
+    "cruiser",
+    "lightbar",
+    "siren",
+    "law"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "file": "police_car.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 2.5,
+   "solid": true,
+   "light": {
+    "color": "#4060ff",
+    "radius": 2,
+    "flicker": true
+   },
+   "notes": "5 views. A 128-pixel picture covering 2.5 map units (51 pixels per unit)."
+  },
+  "ambulance": {
+   "name": "Ambulance",
+   "group": "Vehicles",
+   "tags": [
+    "ambulance",
+    "emergency",
+    "van",
+    "medical",
+    "paramedic",
+    "hospital",
+    "siren"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "survival"
+   ],
+   "file": "ambulance.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 3.0,
+   "solid": true,
+   "light": {
+    "color": "#ff3030",
+    "radius": 2,
+    "flicker": true
+   },
+   "notes": "5 views. A 128-pixel picture covering 3 map units (43 pixels per unit)."
+  },
+  "cargo_truck": {
+   "name": "Cargo truck",
+   "group": "Vehicles",
+   "tags": [
+    "truck",
+    "cargo",
+    "transport",
+    "lorry",
+    "military",
+    "canvas",
+    "covered",
+    "army",
+    "six",
+    "wheels"
+   ],
+   "packs": [
+    "military",
+    "survival",
+    "urban"
+   ],
+   "file": "cargo_truck.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 3.5,
+   "solid": true,
+   "light": null,
+   "notes": "5 views. A 128-pixel picture covering 3.5 map units (37 pixels per unit)."
+  },
+  "fire_truck": {
+   "name": "Fire engine",
+   "group": "Vehicles",
+   "tags": [
+    "fire",
+    "truck",
+    "engine",
+    "ladder",
+    "firefighters",
+    "red",
+    "emergency",
+    "hose"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "survival"
+   ],
+   "file": "fire_truck.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 4.0,
+   "solid": true,
+   "light": {
+    "color": "#ff3020",
+    "radius": 2,
+    "flicker": true
+   },
+   "notes": "5 views. A 128-pixel picture covering 4 map units (32 pixels per unit)."
+  },
+  "forklift": {
+   "name": "Forklift",
+   "group": "Vehicles",
+   "tags": [
+    "forklift",
+    "lift",
+    "truck",
+    "warehouse",
+    "pallet",
+    "forks",
+    "loading",
+    "dock"
+   ],
+   "packs": [
+    "urban",
+    "survival",
+    "military"
+   ],
+   "file": "forklift.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 2.5,
+   "solid": true,
+   "light": null,
+   "notes": "5 views. A 128-pixel picture covering 2.5 map units (51 pixels per unit)."
+  },
+  "motorcycle": {
+   "name": "Motorcycle",
+   "group": "Vehicles",
+   "tags": [
+    "motorcycle",
+    "motorbike",
+    "bike",
+    "two",
+    "wheels",
+    "rider",
+    "road"
+   ],
+   "packs": [
+    "urban",
+    "survival",
+    "military",
+    "horror"
+   ],
+   "file": "motorcycle.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": "5 views. A 128-pixel picture covering 1 map units (128 pixels per unit)."
+  },
+  "helicopter": {
+   "name": "Helicopter",
+   "group": "Vehicles",
+   "tags": [
+    "helicopter",
+    "chopper",
+    "military",
+    "transport",
+    "rotor",
+    "aircraft",
+    "gunship"
+   ],
+   "packs": [
+    "military",
+    "urban",
+    "survival"
+   ],
+   "file": "helicopter.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 4.0,
+   "solid": true,
+   "light": null,
+   "notes": "5 views. A 128-pixel picture covering 4 map units (32 pixels per unit)."
+  },
+  "fighter_jet": {
+   "name": "Fighter jet",
+   "group": "Vehicles",
+   "tags": [
+    "fighter",
+    "jet",
+    "aircraft",
+    "military",
+    "plane",
+    "air",
+    "force",
+    "wings"
+   ],
+   "packs": [
+    "military",
+    "scifi"
+   ],
+   "file": "fighter_jet.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 4.0,
+   "solid": true,
+   "light": null,
+   "notes": "5 views. A 128-pixel picture covering 4 map units (32 pixels per unit)."
+  },
+  "transport_plane": {
+   "name": "Transport plane",
+   "group": "Vehicles",
+   "tags": [
+    "cargo",
+    "transport",
+    "aircraft",
+    "plane",
+    "propeller",
+    "twin",
+    "engine",
+    "airlift"
+   ],
+   "packs": [
+    "military",
+    "survival",
+    "urban"
+   ],
+   "file": "transport_plane.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 4.0,
+   "solid": true,
+   "light": null,
+   "notes": "5 views. A 128-pixel picture covering 4 map units (32 pixels per unit)."
+  },
+  "wheel_loader": {
+   "name": "Wheel loader",
+   "group": "Vehicles",
+   "tags": [
+    "wheel",
+    "loader",
+    "front",
+    "loader",
+    "bucket",
+    "construction",
+    "mining",
+    "earthmover",
+    "yellow"
+   ],
+   "packs": [
+    "urban",
+    "survival",
+    "military"
+   ],
+   "file": "wheel_loader.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 4.0,
+   "solid": true,
+   "light": null,
+   "notes": "5 views. A 128-pixel picture covering 4 map units (32 pixels per unit)."
+  },
+  "excavator": {
+   "name": "Excavator",
+   "group": "Vehicles",
+   "tags": [
+    "excavator",
+    "digger",
+    "tracked",
+    "construction",
+    "arm",
+    "bucket",
+    "earthmover"
+   ],
+   "packs": [
+    "urban",
+    "survival",
+    "military"
+   ],
+   "file": "excavator.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 4.0,
+   "solid": true,
+   "light": null,
+   "notes": "5 views. A 128-pixel picture covering 4 map units (32 pixels per unit)."
+  },
+  "bulldozer": {
+   "name": "Bulldozer",
+   "group": "Vehicles",
+   "tags": [
+    "bulldozer",
+    "dozer",
+    "tracked",
+    "blade",
+    "construction",
+    "earthmover",
+    "crawler"
+   ],
+   "packs": [
+    "urban",
+    "survival",
+    "military"
+   ],
+   "file": "bulldozer.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 3.5,
+   "solid": true,
+   "light": null,
+   "notes": "5 views. A 128-pixel picture covering 3.5 map units (37 pixels per unit)."
+  },
+  "mining_vehicle": {
+   "name": "Mining shuttle car",
+   "group": "Vehicles",
+   "tags": [
+    "mining",
+    "vehicle",
+    "shuttle",
+    "car",
+    "underground",
+    "mine",
+    "low",
+    "profile",
+    "haulage",
+    "machine"
+   ],
+   "packs": [
+    "urban",
+    "survival",
+    "horror"
+   ],
+   "file": "mining_vehicle.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 3.5,
+   "solid": true,
+   "light": null,
+   "notes": "5 views. A 128-pixel picture covering 3.5 map units (37 pixels per unit)."
+  },
+  "mining_drill": {
+   "name": "Drill rig",
+   "group": "Vehicles",
+   "tags": [
+    "mining",
+    "drill",
+    "rig",
+    "tracked",
+    "mast",
+    "boring",
+    "rock",
+    "quarry",
+    "jumbo"
+   ],
+   "packs": [
+    "urban",
+    "survival"
+   ],
+   "file": "mining_drill.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 3.5,
+   "solid": true,
+   "light": null,
+   "notes": "5 views. A 128-pixel picture covering 3.5 map units (37 pixels per unit)."
+  },
+  "boxcar": {
+   "name": "Freight wagon",
+   "group": "Vehicles",
+   "tags": [
+    "train",
+    "freight",
+    "wagon",
+    "boxcar",
+    "railway",
+    "cargo",
+    "rail",
+    "car"
+   ],
+   "packs": [
+    "urban",
+    "survival",
+    "horror",
+    "military"
+   ],
+   "file": "boxcar.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 4.0,
+   "solid": true,
+   "light": null,
+   "notes": "5 views. A 128-pixel picture covering 4 map units (32 pixels per unit)."
+  },
+  "locomotive": {
+   "name": "Diesel locomotive",
+   "group": "Vehicles",
+   "tags": [
+    "train",
+    "locomotive",
+    "diesel",
+    "engine",
+    "railway",
+    "passenger",
+    "cargo",
+    "rail"
+   ],
+   "packs": [
+    "urban",
+    "survival",
+    "horror",
+    "military"
+   ],
+   "file": "locomotive.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 4.0,
+   "solid": true,
+   "light": null,
+   "notes": "5 views. A 128-pixel picture covering 4 map units (32 pixels per unit)."
+  },
+  "subway_car": {
+   "name": "Subway car",
+   "group": "Vehicles",
+   "tags": [
+    "subway",
+    "metro",
+    "underground",
+    "train",
+    "carriage",
+    "commuter",
+    "doors"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "survival",
+    "scifi"
+   ],
+   "file": "subway_car.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 4.0,
+   "solid": true,
+   "light": null,
+   "notes": "5 views. A 128-pixel picture covering 4 map units (32 pixels per unit)."
+  },
+  "armored_train": {
+   "name": "Armoured railcar",
+   "group": "Vehicles",
+   "tags": [
+    "armoured",
+    "train",
+    "railcar",
+    "turret",
+    "military",
+    "rail",
+    "armored",
+    "war"
+   ],
+   "packs": [
+    "military",
+    "survival",
+    "horror"
+   ],
+   "file": "armored_train.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 4.0,
+   "solid": true,
+   "light": null,
+   "notes": "5 views. A 128-pixel picture covering 4 map units (32 pixels per unit)."
+  },
+  "apc": {
+   "name": "Armoured personnel carrier",
+   "group": "Vehicles",
+   "tags": [
+    "apc",
+    "armored",
+    "personnel",
+    "carrier",
+    "eight",
+    "wheels",
+    "military",
+    "troop",
+    "transport",
+    "turret"
+   ],
+   "packs": [
+    "military",
+    "survival"
+   ],
+   "file": "apc.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 4.0,
+   "solid": true,
+   "light": null,
+   "notes": "5 views. A 128-pixel picture covering 4 map units (32 pixels per unit)."
+  },
+  "tank": {
+   "name": "Battle tank",
+   "group": "Vehicles",
+   "tags": [
+    "tank",
+    "battle",
+    "tank",
+    "armour",
+    "tracks",
+    "turret",
+    "cannon",
+    "military",
+    "war"
+   ],
+   "packs": [
+    "military",
+    "survival"
+   ],
+   "file": "tank.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 4.0,
+   "solid": true,
+   "light": null,
+   "notes": "5 views. A 128-pixel picture covering 4 map units (32 pixels per unit)."
+  },
+  "artillery_gun": {
+   "name": "Field artillery gun",
+   "group": "Vehicles",
+   "tags": [
+    "artillery",
+    "howitzer",
+    "field",
+    "gun",
+    "cannon",
+    "towed",
+    "military",
+    "emplacement"
+   ],
+   "packs": [
+    "military",
+    "survival"
+   ],
+   "file": "artillery_gun.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 4.0,
+   "solid": true,
+   "light": null,
+   "notes": "5 views. A 128-pixel picture covering 4 map units (32 pixels per unit)."
+  },
+  "radar_truck": {
+   "name": "Radar installation",
+   "group": "Vehicles",
+   "tags": [
+    "radar",
+    "installation",
+    "trailer",
+    "dish",
+    "rotating",
+    "antenna",
+    "military",
+    "air",
+    "defence"
+   ],
+   "packs": [
+    "military",
+    "scifi",
+    "survival"
+   ],
+   "file": "radar_truck.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 3.5,
+   "solid": true,
+   "light": null,
+   "notes": "5 views. A 128-pixel picture covering 3.5 map units (37 pixels per unit)."
+  },
+  "generator_trailer": {
+   "name": "Generator trailer",
+   "group": "Vehicles",
+   "tags": [
+    "generator",
+    "trailer",
+    "industrial",
+    "power",
+    "diesel",
+    "genset",
+    "mobile",
+    "big"
+   ],
+   "packs": [
+    "urban",
+    "military",
+    "survival"
+   ],
+   "file": "generator_trailer.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 3.0,
+   "solid": true,
+   "light": null,
+   "notes": "5 views. A 128-pixel picture covering 3 map units (43 pixels per unit)."
+  },
+  "mobile_crane": {
+   "name": "Mobile crane",
+   "group": "Vehicles",
+   "tags": [
+    "crane",
+    "mobile",
+    "truck",
+    "crane",
+    "boom",
+    "lifting",
+    "construction",
+    "industrial"
+   ],
+   "packs": [
+    "urban",
+    "survival",
+    "military"
+   ],
+   "file": "mobile_crane.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 4.0,
+   "solid": true,
+   "light": null,
+   "notes": "5 views. A 128-pixel picture covering 4 map units (32 pixels per unit). Shown with its boom lowered."
+  },
+  "scissor_lift": {
+   "name": "Scissor lift",
+   "group": "Vehicles",
+   "tags": [
+    "scissor",
+    "lift",
+    "cargo",
+    "lift",
+    "platform",
+    "aerial",
+    "work",
+    "platform",
+    "warehouse",
+    "raised"
+   ],
+   "packs": [
+    "urban",
+    "survival",
+    "scifi"
+   ],
+   "file": "scissor_lift.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 2.5,
+   "solid": true,
+   "light": null,
+   "notes": "5 views. A 128-pixel picture covering 2.5 map units (51 pixels per unit)."
+  },
+  "river_boat": {
+   "name": "Rowing boat",
+   "group": "Vehicles",
+   "tags": [
+    "boat",
+    "rowing",
+    "river",
+    "small",
+    "wooden",
+    "oars",
+    "dinghy",
+    "fishing"
+   ],
+   "packs": [
+    "survival",
+    "urban",
+    "fantasy",
+    "horror",
+    "ancient"
+   ],
+   "file": "river_boat.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 3.0,
+   "solid": true,
+   "light": null,
+   "notes": "5 views. A 128-pixel picture covering 3 map units (43 pixels per unit)."
+  },
+  "patrol_boat": {
+   "name": "Patrol boat",
+   "group": "Vehicles",
+   "tags": [
+    "naval",
+    "vessel",
+    "patrol",
+    "boat",
+    "warship",
+    "gunboat",
+    "navy",
+    "military",
+    "ship"
+   ],
+   "packs": [
+    "military",
+    "survival",
+    "urban"
+   ],
+   "file": "patrol_boat.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 4.0,
+   "solid": true,
+   "light": null,
+   "notes": "5 views. A 128-pixel picture covering 4 map units (32 pixels per unit)."
+  },
+  "submarine": {
+   "name": "Small submarine",
+   "group": "Vehicles",
+   "tags": [
+    "submarine",
+    "sub",
+    "underwater",
+    "naval",
+    "research",
+    "midget",
+    "conning",
+    "tower"
+   ],
+   "packs": [
+    "military",
+    "scifi",
+    "survival"
+   ],
+   "file": "submarine.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 4.0,
+   "solid": true,
+   "light": null,
+   "notes": "5 views. A 128-pixel picture covering 4 map units (32 pixels per unit). A small submarine."
+  },
+  "sailing_ship": {
+   "name": "Sailing ship",
+   "group": "Vehicles",
+   "tags": [
+    "sailing",
+    "ship",
+    "galleon",
+    "tall",
+    "ship",
+    "masts",
+    "sails",
+    "wooden",
+    "navy",
+    "merchant"
+   ],
+   "packs": [
+    "fantasy",
+    "survival",
+    "ancient"
+   ],
+   "file": "sailing_ship.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 4.0,
+   "solid": true,
+   "light": null,
+   "notes": "5 views. A 128-pixel picture covering 4 map units (32 pixels per unit)."
+  },
+  "pirate_ship": {
+   "name": "Pirate ship",
+   "group": "Vehicles",
+   "tags": [
+    "pirate",
+    "ship",
+    "black",
+    "sails",
+    "skull",
+    "flag",
+    "galleon",
+    "cannons",
+    "sea"
+   ],
+   "packs": [
+    "fantasy",
+    "survival",
+    "horror"
+   ],
+   "file": "pirate_ship.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 4.0,
+   "solid": true,
+   "light": null,
+   "notes": "5 views. A 128-pixel picture covering 4 map units (32 pixels per unit). The flag is a plain made-up skull mark."
+  },
+  "longship": {
+   "name": "Longship",
+   "group": "Vehicles",
+   "tags": [
+    "longship",
+    "viking",
+    "norse",
+    "dragon",
+    "prow",
+    "shields",
+    "oars",
+    "square",
+    "sail",
+    "raid"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient",
+    "survival"
+   ],
+   "file": "longship.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 4.0,
+   "solid": true,
+   "light": null,
+   "notes": "5 views. A 128-pixel picture covering 4 map units (32 pixels per unit)."
+  },
+  "shuttle_craft": {
+   "name": "Shuttle craft",
+   "group": "Vehicles",
+   "tags": [
+    "space",
+    "shuttle",
+    "craft",
+    "spaceplane",
+    "delta",
+    "wing",
+    "orbiter",
+    "landing",
+    "gear",
+    "sci-fi"
+   ],
+   "packs": [
+    "scifi"
+   ],
+   "file": "shuttle_craft.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 4.0,
+   "solid": true,
+   "light": null,
+   "notes": "5 views. A 128-pixel picture covering 4 map units (32 pixels per unit)."
+  },
+  "spaceship": {
+   "name": "Starfighter",
+   "group": "Vehicles",
+   "tags": [
+    "spaceship",
+    "starfighter",
+    "space",
+    "fighter",
+    "sci-fi",
+    "ship",
+    "wings",
+    "engines",
+    "cockpit"
+   ],
+   "packs": [
+    "scifi"
+   ],
+   "file": "spaceship.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 4.0,
+   "solid": true,
+   "light": null,
+   "notes": "5 views. A 128-pixel picture covering 4 map units (32 pixels per unit)."
+  },
+  "escape_pod": {
+   "name": "Escape pod",
+   "group": "Vehicles",
+   "tags": [
+    "escape",
+    "pod",
+    "capsule",
+    "lifeboat",
+    "space",
+    "emergency",
+    "hatch",
+    "sci-fi",
+    "landed"
+   ],
+   "packs": [
+    "scifi",
+    "survival"
+   ],
+   "file": "escape_pod.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 2.5,
+   "solid": true,
+   "light": null,
+   "notes": "5 views. A 128-pixel picture covering 2.5 map units (51 pixels per unit)."
+  },
+  "hover_car": {
+   "name": "Hover car",
+   "group": "Vehicles",
+   "tags": [
+    "hover",
+    "car",
+    "vehicle",
+    "futuristic",
+    "transport",
+    "floating",
+    "sci-fi",
+    "speeder"
+   ],
+   "packs": [
+    "scifi",
+    "urban"
+   ],
+   "file": "hover_car.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 3.0,
+   "solid": true,
+   "light": {
+    "color": "#40d0ff",
+    "radius": 2,
+    "flicker": false
+   },
+   "notes": "5 views. A 128-pixel picture covering 3 map units (43 pixels per unit)."
+  },
+  "hover_tank": {
+   "name": "Hover tank",
+   "group": "Vehicles",
+   "tags": [
+    "futuristic",
+    "tank",
+    "hover",
+    "tank",
+    "sci-fi",
+    "armour",
+    "cannon",
+    "floating"
+   ],
+   "packs": [
+    "scifi",
+    "military"
+   ],
+   "file": "hover_tank.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 4.0,
+   "solid": true,
+   "light": null,
+   "notes": "5 views. A 128-pixel picture covering 4 map units (32 pixels per unit)."
+  },
+  "mech": {
+   "name": "Mech walker",
+   "group": "Vehicles",
+   "tags": [
+    "mech",
+    "robot",
+    "walker",
+    "bipedal",
+    "combat",
+    "machine",
+    "armoured",
+    "legs",
+    "cannons",
+    "sci-fi"
+   ],
+   "packs": [
+    "scifi",
+    "military"
+   ],
+   "file": "mech.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 3.0,
+   "solid": true,
+   "light": null,
+   "notes": "5 views. A 128-pixel picture covering 3 map units (43 pixels per unit)."
+  },
+  "walker_quad": {
+   "name": "Four-legged walker",
+   "group": "Vehicles",
+   "tags": [
+    "walking",
+    "machine",
+    "walker",
+    "quadruped",
+    "legs",
+    "sci-fi",
+    "cargo",
+    "mech",
+    "spider"
+   ],
+   "packs": [
+    "scifi",
+    "military"
+   ],
+   "file": "walker_quad.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 4.0,
+   "solid": true,
+   "light": null,
+   "notes": "5 views. A 128-pixel picture covering 4 map units (32 pixels per unit)."
+  },
+  "alien_craft": {
+   "name": "Alien craft",
+   "group": "Vehicles",
+   "tags": [
+    "alien",
+    "vehicle",
+    "saucer",
+    "craft",
+    "ufo",
+    "hovering",
+    "otherworldly",
+    "ship",
+    "organic"
+   ],
+   "packs": [
+    "scifi",
+    "horror"
+   ],
+   "file": "alien_craft.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 3.5,
+   "solid": true,
+   "light": {
+    "color": "#80ff60",
+    "radius": 3,
+    "flicker": false
+   },
+   "notes": "5 views. A 128-pixel picture covering 3.5 map units (37 pixels per unit)."
+  },
+  "catapult": {
+   "name": "Siege catapult",
+   "group": "Vehicles",
+   "tags": [
+    "catapult",
+    "siege",
+    "engine",
+    "mangonel",
+    "medieval",
+    "war",
+    "machine",
+    "fantasy",
+    "throwing",
+    "arm"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient"
+   ],
+   "file": "catapult.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 3.5,
+   "solid": true,
+   "light": null,
+   "notes": "5 views. A 128-pixel picture covering 3.5 map units (37 pixels per unit)."
+  },
+  "horse_cart": {
+   "name": "Horse-drawn cart",
+   "group": "Vehicles",
+   "tags": [
+    "horse",
+    "cart",
+    "wagon",
+    "drawn",
+    "wooden",
+    "farm",
+    "medieval",
+    "hay",
+    "carriage"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient",
+    "survival",
+    "horror"
+   ],
+   "file": "horse_cart.png",
+   "views": 5,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 3.5,
+   "solid": true,
+   "light": null,
+   "notes": "5 views. A 128-pixel picture covering 3.5 map units (37 pixels per unit)."
+  }
+ }
+}

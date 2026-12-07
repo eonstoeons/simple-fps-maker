@@ -1,0 +1,343 @@
+# Gauntlet bug list
+
+The lead keeps this list. Builders report to the lead and critics confirm; nobody closes their own bug.
+Every bug here was proven by a hunter with a failing test, a script reproduction or an exact code trace,
+against the frozen copy of the last pushed version (git 495a748) unless the row says otherwise.
+The hunters' original reproductions are kept in the review copy (SFM-REVIEW) as `review-*` specs.
+
+Severity: CRITICAL (crash, freeze, data loss, softlock, security) · HIGH (feature broken) ·
+MEDIUM (wrong, with a workaround) · LOW (polish). See tests/BAR.md.
+
+Status: open · with builder · fixed, awaiting critic · critic approved · reopened · not a bug · blocked.
+
+## Round 1 (2026-12-06): 11 hunters, 142 distinct bugs (duplicates between hunters merged)
+
+### TDY: today's changes (max ammo box, aiming on by default, arrow-key look, the asset tracker)
+
+| id | sev | bug | status | test |
+|---|---|---|---|---|
+| TDY-1 | MEDIUM | unit suite red: the objects list in things.test.ts lacked the max ammo box | fixed, awaiting critic | src/project/things.test.ts |
+| TDY-2 | MEDIUM | `simulate({ pitch })` left the view tilting after it returned | fixed, awaiting critic | aim-inputs.spec.ts |
+| TDY-3 | MEDIUM | letting go of a controller trigger lowered the weapon while Q was held (same for touch) | fixed, awaiting critic | aim-inputs.spec.ts |
+| TDY-4 | MEDIUM | tracker crashed or corrupted entries on malformed claims, broken PNGs, a bad passes.json | fixed, awaiting critic | scratch run (tracker) |
+| TDY-5 | LOW | a claim without a category marked same-named entries in every category | fixed, awaiting critic | scratch run (tracker) |
+| TDY-6 | LOW | tracker scored creatures, props and weapons with missing pictures as "in game" | fixed, awaiting critic | scratch run (tracker) |
+| TDY-7 | LOW | map scripting docs lacked the max ammo box; stale comment; a test clicked the default; Aiming tab hidden in "Just the basics" | fixed, awaiting critic | features09.spec.ts |
+| TDY-8 | MEDIUM | my aiming change: an old project saved before aiming existed now opens with aiming on ("hold"); BAR 4 says old projects keep their choice (saving critic) | fixed, awaiting critic | aiming.test.ts, rules.test.ts |
+
+### WPN: weapons, combat and pickups
+
+| id | sev | bug | status | test |
+|---|---|---|---|---|
+| WPN-1 | CRITICAL | crash: aiming with a weapon that cannot aim (after quick load, switching, restart) throws every frame | critic approved | gauntlet-combat.spec.ts |
+| WPN-2 | HIGH | automatic weapons fire 7-17% slower than their shots-per-second setting | critic approved | gauntlet-combat.spec.ts |
+| WPN-3 | HIGH | hopping on lava, acid or slime never hurts | critic approved | gauntlet-combat.spec.ts |
+| WPN-4 | MEDIUM | a bow shoots by itself after a restart or respawn mid-draw | critic approved | gauntlet-combat.spec.ts |
+| WPN-5 | HIGH | shots and stabs hit enemies on the floor above, through the ceiling | critic approved | gauntlet-combat.spec.ts |
+| WPN-6 | HIGH | plasma, arrows, bolts and rockets fly over short enemies (Skitter, Hellhound) | fixed again, awaiting a fresh critic | gauntlet-combat.spec.ts |
+| WPN-7 | LOW | a lit barrel never explodes after a quick load | critic approved | gauntlet-world.spec.ts |
+| WPN-8 | MEDIUM | quick load refills a used health station (same as WLD-5) | critic approved | gauntlet-world.spec.ts |
+| WPN-9 | LOW | picking up an owned weapon reports the full ammo amount, not what was added | critic approved | gauntlet-combat.spec.ts |
+| WPN-10 | MEDIUM | a rocket with range over ~104 vanishes without exploding | critic approved | gauntlet-combat.spec.ts |
+| WPN-11 | MEDIUM | online guests' flying shots ignore their damage boost; a forged rocket event can crash the host | fixed again, awaiting a fresh critic | gauntlet-combat.spec.ts |
+| WPN-12 | LOW | `play.give`/`setReserve` cap ammo below the backpack maximum | critic approved | gauntlet-combat.spec.ts |
+| WPN-13 | LOW | flying shots set to 0 damage still do 1 | critic approved | gauntlet-combat.spec.ts |
+| WPN-14 | HIGH | regression from the WPN-6 fix: plasma, arrows and bolts hit enemies upstairs through a 1-step floor (combat critic) | fixed, awaiting critic | gauntlet-combat.spec.ts |
+| WPN-15 | MEDIUM | switching weapons skips the wait: shotgun, switch away and back, the next shot comes after 0.37 s instead of 0.95 s (old) | fixed, awaiting critic | gauntlet-combat.spec.ts |
+| WPN-16 | LOW | single-round weapons fire slower than their set rate because the reload is added after the shot wait (rocket 0.5/s, crossbow 0.375/s vs 1) (old) | fixed, awaiting critic | gauntlet-combat.spec.ts |
+
+### WLD: movement, lifts, doors, water, map flow
+
+| id | sev | bug | status | test |
+|---|---|---|---|---|
+| WLD-1 | CRITICAL | softlock: standing at a lift's edge lifts the player part-way and leaves them stuck in the air | critic approved | gauntlet-world.spec.ts |
+| WLD-2 | CRITICAL | softlock: riding a lift near its edge carries the player into a wall upstairs | critic approved | gauntlet-world.spec.ts |
+| WLD-3 | CRITICAL | softlock: a teleporter onto a raised lift puts the player inside the platform | critic approved | gauntlet-world.spec.ts |
+| WLD-4 | CRITICAL | softlock: a lift to the floor above cannot be called from the floor above | critic approved | gauntlet-world.spec.ts |
+| WLD-5 | MEDIUM | quick load resets the flashlight battery, the breath under water and health stations | critic approved | gauntlet-world.spec.ts |
+| WLD-6 | CRITICAL | story flags are lost between campaign episodes (can softlock flag-gated maps) | critic approved | gauntlet-world.spec.ts |
+| WLD-7 | CRITICAL | Continue in exported games loses flags, weapons, ammo and health | critic approved | gauntlet-world.spec.ts |
+| WLD-8 | LOW | a taken artifact counts as an item found but not in the item total ("2 / 1") | critic approved | gauntlet-world.spec.ts |
+| WLD-9 | LOW | a battery that can never be taken counts in the item total | critic approved | gauntlet-world.spec.ts |
+| WLD-10 | LOW | kills by lava (or by barrels and bursts) are counted wrongly in the score | critic approved | gauntlet-world.spec.ts |
+| WLD-11 | HIGH | a lift held up by a switch stays down for good after something turns it back (found real by the builder) | critic approved | lifts.test.ts, gauntlet-world.spec.ts |
+| WLD-12 | HIGH | exit and teleporter pads on a lift stop working once it moves (found real by the builder) | critic approved | gauntlet-world.spec.ts |
+| WLD-13 | LOW | hurting floors under a lift hurt enemies standing on it (found real by the builder) | critic approved | gauntlet-world.spec.ts |
+| WLD-14 | MEDIUM | regression from the WLD-1 fix: a creature wider than half a cell (boss, T-rex, crocodile…) at a lift's edge stops the lift and is left floating (world critic) | critic approved | gauntlet-world.spec.ts, lifts.test.ts |
+| WLD-15 | LOW | a switch-held lift with wait 0 and a rider under a low ceiling bobs up and down nonstop (world critic) | critic approved | gauntlet-world.spec.ts, lifts.test.ts |
+| WLD-16 | LOW | loading a quick save made under water plays the jump-in splash; water state is empty until the next frame (world critic) | critic approved | gauntlet-world.spec.ts, lifts.test.ts |
+| WLD-17 | LOW | on a lift several cells wide the inward pull shoves the player off the seam between its cells (world critic) | critic approved | gauntlet-world.spec.ts, lifts.test.ts |
+| WLD-18 | MEDIUM | a lift that cannot move (a big creature pinned at its edge against a wall) replays its start sound: 300 times in 10 s with wait 0 (story/world critic 2) | fixed, awaiting critic | gauntlet-world.spec.ts, lifts.test.ts |
+| WLD-19 | LOW | what an enemy drops on a raised lift stays in the air when the lift goes down and cannot be picked up | fixed, awaiting critic | gauntlet-world.spec.ts, lifts.test.ts |
+| WLD-20 | LOW | arrows and bolts that can be picked back up land at floor height, not on a lift under them (world builder; bow code) | open | needs a test |
+
+### SAV: saving, undo, project data
+
+| id | sev | bug | status | test |
+|---|---|---|---|---|
+| SAV-1 | CRITICAL | an edit made while a save is being written is thrown away and marked saved | critic approved | saving-safety.test.ts, gauntlet-saving.spec.ts |
+| SAV-2 | CRITICAL | unsaved changes outside the maps (name, settings, story, art, episodes) are never offered after a crash | critic approved | saving-safety.test.ts |
+| SAV-3 | CRITICAL | a failed async AI batch wipes the owner's own edits made during it | reopened: CRITICAL, a save during a waiting batch swaps history entries, so a failed batch comes back with Ctrl+Z | gauntlet-saving.spec.ts |
+| SAV-4 | CRITICAL | two tabs on one project: the last save silently wins and deletes the other's recovery copy and art | reopened: CRITICAL, the first APK export (signing key) saves over another tab's save without asking | saving-safety.test.ts |
+| SAV-5 | CRITICAL | `sfm.newProject`/`openProject`/`importBackup` throw away unsaved changes | critic approved | gauntlet-saving.spec.ts |
+| SAV-6 | CRITICAL | bringing in a map loses its dialogues, silently | critic approved | saving-safety.test.ts |
+| SAV-7 | CRITICAL | F5 during a cutscene or on the score screen reloads the page and loses the run | critic approved | gauntlet-saving.spec.ts |
+| SAV-8 | HIGH | duplicating a map breaks its teleporters and events | critic approved | saving-safety.test.ts |
+| SAV-9 | HIGH | bringing in a map from a copy of the same project breaks its teleporters and events | critic approved | saving-safety.test.ts |
+| SAV-10 | CRITICAL | two async batches at once undo the wrong things | reopened: a plain batch run while an async one waits is undone with it | gauntlet-saving.spec.ts |
+| SAV-11 | HIGH | `importBackup` reports failure when the import only needed repairs (breaks `npm run sfm -- --in`) | critic approved | gauntlet-saving.spec.ts |
+| SAV-12 | MEDIUM | Rename or Duplicate of an unreadable project fails silently | critic approved | gauntlet-saving.spec.ts |
+| SAV-13 | LOW | script-made events change when the project is reopened (long text cut, light clamped) | critic approved | gauntlet-saving.spec.ts |
+| SAV-14 | MEDIUM | a project that needed repairs never offers its recovery copy | critic approved | saving-safety.test.ts |
+| SAV-15 | LOW | repairing a broken file can set floors above the height limit | critic approved | saving-safety.test.ts |
+| SAV-16 | MEDIUM | picture and sound caches grow for the whole session | critic approved | saving-safety.test.ts |
+| SAV-17 | CRITICAL | an AI batch that never finishes leaves the editor with no undo (API hunter A14) | critic approved | gauntlet-saving.spec.ts |
+| SAV-18 | HIGH | a huge or hostile .zip is unpacked whole before any size check (found by the builder; now capped at 256 MB a file, 1 GB in all) | critic approved | saving-safety.test.ts |
+| SAV-19 | CRITICAL | a file with thousands of maps or giant maps is loaded without limit (found by the builder; now 500 maps and a cell budget, with a repair note) | critic approved | saving-safety.test.ts |
+| SAV-20 | MEDIUM | a picture over 8192 pixels is decoded before being refused (found by the builder) | reopened: the Animation studio still decodes 8193-px .sfmsprite layers | saving-safety.test.ts |
+| SAV-21 | MEDIUM | saving art, copying assets or importing parts writes into a different project if one is opened during the wait (found by the builder) | critic approved | saving-safety.test.ts |
+| SAV-22 | LOW | `sfm.save()` answers false on a two-tab conflict with no `lastError` | critic approved | gauntlet-api.spec.ts |
+| SAV-23 | CRITICAL | after a two-tab conflict, Recover then Save silently replaces the newer saved work (saving critic held-out 2) | critic approved | saving-safety.test.ts, gauntlet-saving.spec.ts |
+| SAV-24 | LOW | Ctrl+S during a slow save is silently ignored but shows "Saved" (old) | critic approved | saving-safety.test.ts, gauntlet-saving.spec.ts |
+| SAV-25 | LOW | the docs don't describe the one-batch-at-a-time rule, owner edits during async batches, or Ctrl+Z ending a waiting batch | critic approved | saving-safety.test.ts, gauntlet-saving.spec.ts |
+| SAV-26 | LOW | conflict dialog wording: "theirs" sounds like another person; "drop mine" is not shown as dangerous; buttons wrap | critic approved | saving-safety.test.ts, gauntlet-saving.spec.ts |
+| SAV-27 | CRITICAL | a sound or microphone recording that finishes while the owner holds a brush stroke is silently dropped, but "Added sound" is shown; `copyAssetsFrom` and `importParts` likely the same (saving critic 2) | open | critic2-saving-probes.spec.ts |
+| SAV-28 | LOW | release/Scripted Example.sfm (pre-aiming) opens with minigun aim on/zoom changed by the new default; aiming stays off so it plays the same | open | critic2 report |
+| SAV-29 | LOW | the studio's sheet-PNG path refuses a too-big picture with "could not be read. Use a PNG" (wrong reason) | open | needs a test |
+| SAV-30 | LOW | AI_GUIDE.md "What to expect" doesn't say the owner can keep working during a request, or that Ctrl+Z ends a waiting one | open | docs |
+
+### MP: multiplayer
+
+| id | sev | bug | status | test |
+|---|---|---|---|---|
+| MP-1 | HIGH | guests cannot use step-on lifts | critic approved | gauntlet-multiplayer.spec.ts |
+| MP-2 | MEDIUM | levers never look "on" for guests | critic approved | gauntlet-multiplayer.spec.ts |
+| MP-3 | HIGH | map events never fire for what a guest does (areas, pickups, reading) | fixed again, awaiting a fresh critic | gauntlet-multiplayer.spec.ts |
+| MP-4 | HIGH | "light" and "hide" actions are not sent; hiding scrambles which enemy is which on guests | critic approved | gauntlet-multiplayer.spec.ts |
+| MP-5 | HIGH | an artifact key only works for whoever took it (co-op softlock) | critic approved | gauntlet-multiplayer.spec.ts |
+| MP-6 | LOW | each computer has its own copy of a health station | critic approved | gauntlet-multiplayer.spec.ts |
+| MP-7 | CRITICAL | security: the host obeys host-only messages from guests (keys, weapons, kills, match over) | critic approved | gauntlet-multiplayer.spec.ts |
+| MP-8 | CRITICAL | security: numbers from guests are not checked (NaN health, text positions) | critic approved | net-safety.test.ts |
+| MP-9 | MEDIUM | guests can take items from anywhere on the map | fixed again, awaiting a fresh critic | gauntlet-multiplayer.spec.ts |
+| MP-10 | MEDIUM | "I died" counts every time it is sent | critic approved | gauntlet-multiplayer.spec.ts |
+| MP-11 | HIGH | malformed messages throw errors on the host and hang a connection | critic approved | net-safety.test.ts |
+| MP-12 | MEDIUM | other players jump instead of gliding, walk animation frozen, until they fire | critic approved | gauntlet-multiplayer.spec.ts |
+| MP-13 | HIGH | a guest who leaves during loading stays in the game forever (horde never ends) | critic approved | net-safety.test.ts |
+| MP-14 | HIGH | Cancel while joining leaves the menu busy for 10 minutes | critic approved | gauntlet-multiplayer.spec.ts |
+| MP-15 | LOW | leaving the multiplayer menu leaves a waiting connection open | critic approved | gauntlet-multiplayer.spec.ts |
+| MP-16 | LOW | in horde, a revived bot never takes hazard damage again | critic approved | net-safety.test.ts |
+| MP-17 | MEDIUM | horde bodies and taken drops pile up for ever (enemy hunter E13) | fixed again, awaiting a fresh critic | gauntlet-multiplayer.spec.ts |
+| MP-18 | MEDIUM | a guest who joins late sees doors and lifts in the wrong state (found real by the builder) | fixed again, awaiting a fresh critic | gauntlet-multiplayer.spec.ts |
+| MP-19 | LOW | a background tab piles up effects from snapshots (found real by the builder) | fixed again, awaiting a fresh critic | net-safety.test.ts |
+| MP-20 | LOW | a used-up invite that failed to connect gives no way forward (found real by the builder) | critic approved | none (browser test missing) |
+| MP-21 | LOW | a closed lobby keeps sending notes (found real by the builder) | critic approved | net-safety.test.ts |
+| MP-22 | HIGH | one guest message can kill any player or enemy anywhere: no range, wall, damage or rate check on guest hits (cheat; MP critic) | fixed, awaiting critic | gauntlet-multiplayer.spec.ts, net-safety.test.ts |
+| MP-23 | HIGH | guest rockets are not checked: unknown weapon flies as a rocket, no ownership/ammo/rate limit; 10,000 stall the host ~5 s (MP critic) | fixed, awaiting critic | gauntlet-multiplayer.spec.ts, net-safety.test.ts |
+| MP-24 | MEDIUM | guest positions have no speed check, so every reach check can be bypassed with one forged position (MP critic) | fixed, awaiting critic | gauntlet-multiplayer.spec.ts, net-safety.test.ts |
+| MP-25 | LOW | horde drops nobody takes are never cleared (50 after 3 minutes, still rising) | fixed, awaiting critic | gauntlet-multiplayer.spec.ts, net-safety.test.ts |
+| MP-26 | LOW | `placeTeleporter` with its destination on the exit silently replaces the exit; `problems()` says nothing | fixed, awaiting critic | gauntlet-multiplayer.spec.ts, net-safety.test.ts |
+| MP-27 | LOW | music changes and sequences from map events are not sent to co-op guests | fixed, awaiting critic | gauntlet-multiplayer.spec.ts, net-safety.test.ts |
+| MP-28 | LOW | the host gets no note when a player with a different version is refused | fixed, awaiting critic | gauntlet-multiplayer.spec.ts, net-safety.test.ts |
+| MP-29 | LOW | the held-events queue (40) is shared by all guests: one guest's flood can push out another's | fixed, awaiting critic | gauntlet-multiplayer.spec.ts, net-safety.test.ts |
+| MP-30 | LOW | the host's own idea of a guest's place moves in a straight line and ignores walls, so a cheat could still slip through walls at run speed (MP builder) | open | needs a test |
+
+### STY: story, dialogue, sound and music
+
+| id | sev | bug | status | test |
+|---|---|---|---|---|
+| STY-1 | CRITICAL | crash: two flag events that set each other overflow the stack | critic approved | story-safety.test.ts |
+| STY-2 | CRITICAL | softlock: a cutscene started by the map ending freezes forever | critic approved | gauntlet-story.spec.ts |
+| STY-3 | HIGH | a dialogue started by another dialogue's first line is lost; a first-line "end the map" ends at once | critic approved | story-safety.test.ts |
+| STY-4 | HIGH | actions waiting on a cutscene run too early (the map ends as the next cutscene starts) | critic approved | story-safety.test.ts |
+| STY-5 | HIGH | dying during an over-the-action goodbye still completes the map | critic approved | gauntlet-story.spec.ts |
+| STY-6 | MEDIUM | over-the-action dialogue keeps going (and runs its actions) while paused (shell hunter SH-4 too) | critic approved | gauntlet-story.spec.ts |
+| STY-7 | MEDIUM | skipping a cutscene leaves walks unfinished; the enemy finishes it in a later cutscene (enemy hunter too) | fixed again, awaiting a fresh critic | gauntlet-story.spec.ts |
+| STY-8 | MEDIUM | after death and quick load the music stays on its fight layer and stays dipped | critic approved | gauntlet-story.spec.ts |
+| STY-9 | MEDIUM | race: map music overrides a start event's music change; two musics play at once | critic approved | gauntlet-story.spec.ts |
+| STY-10 | LOW | restart does not bring back the map's music after a "change the music" event | critic approved | gauntlet-story.spec.ts |
+| STY-11 | LOW | leak: title-music WAV blob URLs (~4 MB each) are never freed | critic approved | gauntlet-story.spec.ts |
+| STY-12 | LOW | leak: every playtest makes new sound blob URLs that are never freed (shell hunter SH-11 too) | critic approved | gauntlet-story.spec.ts |
+| STY-13 | LOW | a campaign with no title music of its own plays silence (shell hunter SH-7 too) | critic approved | gauntlet-story.spec.ts |
+| STY-14 | LOW | the manual says tunes are 20-60 s; the Music window allows 9 s to 3 minutes | critic approved | manual text |
+| STY-15 | HIGH | speech that never ends holds a dialogue for ever (found real by the builder) | critic approved | gauntlet-story.spec.ts |
+| STY-16 | MEDIUM | skipping a cutscene drops its dialogues' flags and actions (found real by the builder) | fixed again, awaiting a fresh critic | story-safety.test.ts |
+| STY-17 | MEDIUM | "every enemy is defeated" fires at the start of a map with no enemies (found real by the builder) | fixed again, awaiting a fresh critic | story-safety.test.ts |
+| STY-18 | LOW | the victory sting leaves the music dipped (found real by the builder) | critic approved | gauntlet-story.spec.ts |
+| STY-19 | MEDIUM | long dialogues stop at 500 lines in total, not 500 skipped in a row (found real by the builder) | critic approved | story-safety.test.ts |
+| STY-20 | CRITICAL | softlock: Esc on a skippable dialogue drops the flags and actions of its remaining lines (a line that opens the only door never runs); in the old version too (story critic) | critic approved | story-safety.test.ts, gauntlet-story.spec.ts |
+| STY-21 | LOW | the map checker ignores door actions on dialogue lines and wrongly says no event opens the door (story critic) | fixed again, awaiting a fresh critic | story-safety.test.ts, gauntlet-story.spec.ts |
+| STY-22 | MEDIUM | caused by the STY-1 fix: a branching flag loop uses the whole per-step budget, so other flag events wait for ever (story critic) | critic approved | story-safety.test.ts, gauntlet-story.spec.ts |
+| STY-23 | MEDIUM | caused by the STY-6 fix: in online co-op the pause menu freezes the host's over-the-action dialogue for every player (story critic, from the code) | critic approved | story-safety.test.ts, gauntlet-story.spec.ts |
+| STY-24 | LOW | a cutscene caption sits under an over-the-action dialogue box in the same place (story critic) | fixed again, awaiting a fresh critic | story-safety.test.ts, gauntlet-story.spec.ts |
+| STY-25 | CRITICAL | softlock from the STY-16 fix: skipping a cutscene while its question shows runs the next dialogue at once, before the answer, so its "not answered yes" branch runs and the key is never given (story critic 2) | fixed, awaiting critic | story-safety.test.ts, gauntlet-story.spec.ts |
+
+### API: automation API, tools and their docs
+
+| id | sev | bug | status | test |
+|---|---|---|---|---|
+| API-5 | MEDIUM | `placeTeleporter` with pad and destination on one cell answers both ids but keeps one | critic approved | gauntlet-api.spec.ts |
+| API-6 | MEDIUM | half-given triggers are stored as NaN (events that can never fire), silently | critic approved | gauntlet-api.spec.ts |
+| API-7 | MEDIUM | out-of-range game settings and speakers are kept until a reload clamps them | critic approved | gauntlet-api.spec.ts |
+| API-8 | LOW | six play calls answer false with no reason | reopened: the six new play error codes are not documented | gauntlet-api.spec.ts |
+| API-9 | MEDIUM | lift, secret, hazard, light-effect and water calls replace the owner's selection | critic approved | gauntlet-api.spec.ts |
+| API-10 | LOW | repeating a setting that is already so answers false | critic approved | gauntlet-api.spec.ts |
+| API-12 | HIGH | calls made while the owner holds the mouse answer true but do nothing | reopened: newProject, openProject, importBackup, addMap, switchMap, switchFloor, addFloor still run during a held stroke; `busy` undocumented | gauntlet-api.spec.ts |
+| API-13 | MEDIUM | misspelled object settings and event fields are accepted silently | critic approved | gauntlet-api.spec.ts |
+| API-D1 | LOW | three doc examples use textures that do not exist | critic approved | gauntlet-api.spec.ts (every HELP example) |
+| API-D2 | LOW | AI_GUIDE's page-URL check never matches (spaces are %20) | critic approved | docs |
+| API-T1 | LOW | `npm run sfm` prints "maps added: [object Object]" | critic approved | tool run |
+| API-T2 | LOW | `npm run map:example` crashes when release/ does not exist | critic approved | tool run |
+| API-T3 | LOW | the standalone manual breaks nested lists and links to docs | critic approved | tool run |
+| API-L1 | LOW | the spoken-lines log grows for ever | critic approved | unit |
+| API-M1 | MEDIUM | a huge area in `setWater`/`copyArea` hangs the tab | critic approved | gauntlet-api.spec.ts |
+| API-M2 | LOW | a null in a list throws a raw TypeError instead of a clear message | critic approved | gauntlet-api.spec.ts |
+| API-M3 | LOW | `buildLevel` silently changes widths; sky, fog and music ids are not checked | critic approved | gauntlet-api.spec.ts |
+| API-M4 | LOW | `play.simulate` with a huge time freezes the tab | critic approved | gauntlet-api.spec.ts |
+| API-14 | CRITICAL | a script's newProject (or openProject/importBackup) during the owner's held stroke loses the drawing; the stroke lands as an undo step in the new project, Ctrl+Z swaps back to the old project, then save reports a false conflict (API critic) | open | critic-api-heldout.spec.ts H1 |
+| API-15 | MEDIUM | addArt has no size limit: 2048² blocks 3–5 s, 10000² runs for minutes; sparse arrays accepted as blank art; uneven rows accepted | open | critic-api-heldout.spec.ts H6 |
+| API-16 | LOW | script-made dialogue lines, documents, sequences and buildLevel rooms are accepted then cut or changed on reopen (21 flags → 20, 81-letter names → 80, light 500 → 100, floorHeight 1e6 → 128…) | open | critic-api-heldout.spec.ts H5 |
+| API-17 | LOW | water stays in memory on cells covered by paint('wall') or setLift, dropped on reopen | open | critic-api repro-reload |
+| API-18 | LOW | 17 error codes are used but not documented (busy, not_ready, no_such_dialogue…); help('lastError') names nothing_changed, which nothing answers | open | docs |
+| API-19 | LOW | `sfm.help('constructor')` throws a raw TypeError (help.ts reads HELP[name] without an own-property check) | open | needs a test |
+| API-20 | LOW | misspelt buildLevel keys (prest, widht, dor, cuont) are accepted silently | open | critic-api-heldout.spec.ts H4 |
+| API-21 | LOW | events on a thing that doesn't exist are stored though the docs say they throw; the checker later says "deleted" | open | critic-api-heldout.spec.ts H9 |
+| API-22 | LOW | CLI: `npm run sfm -- --help` exits 1; `--out` into a missing folder crashes ENOENT; `sfm help <bad>` prints a stack trace | open | needs a test |
+
+(API hunter's A1, A2, A3, A4, A11 and A14 are SAV-1, SAV-5, SAV-11, SAV-3, SAV-10 and SAV-17.)
+
+### ENM: enemies and AI
+
+| id | sev | bug | status | test |
+|---|---|---|---|---|
+| ENM-1 | HIGH | tall enemies look from above the ceiling: the Warlord never sees or attacks in a normal room | critic approved | gauntlet-enemies.spec.ts |
+| ENM-2 | HIGH | ranged enemies have a dead zone where they neither attack nor move | fixed again, awaiting a fresh critic | gauntlet-enemies.spec.ts |
+| ENM-3 | HIGH | non-swimmers stick at deep water even when there is a dry way round | fixed again, awaiting a fresh critic | gauntlet-enemies.spec.ts |
+| ENM-4 | HIGH | the Warlord cannot pass any 1-cell doorway or corridor | critic approved | gauntlet-enemies.spec.ts |
+| ENM-5 | MEDIUM | an enemy killed in mid-air floats down slowly; its ammo hangs in the air | critic approved | gauntlet-enemies.spec.ts |
+| ENM-6 | CRITICAL | softlock: "every enemy is dead" never happens after an event hides a body | critic approved | gauntlet-enemies.spec.ts |
+| ENM-7 | MEDIUM | an enemy placed in a doorway is stuck inside the closed door | fixed again, awaiting a fresh critic | gauntlet-enemies.spec.ts |
+| ENM-8 | HIGH | enemies cannot come down "next floor" stairs | fixed again, awaiting a fresh critic | enemy-paths.test.ts |
+| ENM-9 | MEDIUM | after a cutscene walk the enemy hunts the player without having noticed them | critic approved | gauntlet-enemies.spec.ts |
+| ENM-10 | CRITICAL | softlock: on Easy, bosses and enemies that events wait for can be left out | fixed again, awaiting a fresh critic | gauntlet-enemies.spec.ts |
+| ENM-11 | MEDIUM | shots fired from a ledge enemies cannot walk to wake nobody | critic approved | gauntlet-enemies.spec.ts |
+| ENM-12 | LOW | a creature with speed 0 can still leap (found real by the builder) | critic approved | enemy-paths.test.ts |
+| ENM-13 | LOW | enemy ammo drops ignore the difficulty's ammo setting (found real by the builder) | critic approved | gauntlet-enemies.spec.ts |
+| ENM-14 | MEDIUM | explosions wake enemies near the player instead of near the blast (found real by the builder) | critic approved | gauntlet-enemies.spec.ts |
+| ENM-15 | MEDIUM | a chasing enemy standing on a lift never calls it; lifts worked only by a switch are still not handled | partly fixed | gauntlet-enemies.spec.ts |
+| ENM-16 | MEDIUM | quick save forgets that an enemy was killed and then hidden | open | needs a test |
+| ENM-17 | LOW | cutscene walkers move with the full body radius (the Warlord can stick in doorways in cutscenes) | open | needs a test |
+| ENM-18 | CRITICAL | softlock: Easy leaves out enemies a dialogue line waits for (`when: { if: 'killed' }`) (enemies critic) | fixed, awaiting critic | gauntlet-enemies.spec.ts, enemy-paths.test.ts |
+| ENM-19 | CRITICAL | softlock: a map where Easy leaves out every enemy never runs "every enemy is dead" on Easy (enemies critic; ties to STY-17) | fixed, awaiting critic | gauntlet-enemies.spec.ts, enemy-paths.test.ts |
+| ENM-20 | MEDIUM | a crowd jams at the mouth of a 1-cell corridor: 3 of 6 never get through in 60 s (probably old) | fixed, awaiting critic | gauntlet-enemies.spec.ts, enemy-paths.test.ts |
+| ENM-21 | MEDIUM | an enemy stays stuck for good on a solid prop in its path (distance map ignores props); seen in the fantasy and survival templates (probably old) | fixed, awaiting critic | gauntlet-enemies.spec.ts, enemy-paths.test.ts |
+| ENM-22 | LOW | zombies queue in single file in open rooms and never go round the front one | fixed, awaiting critic | gauntlet-enemies.spec.ts, enemy-paths.test.ts |
+| ENM-23 | LOW | the Warlord's head is cut off by the ceiling in an 8-step room | won\'t fix (by design): scaling it per room would make it grow and shrink between rooms and stop matching its hit body; its eyes and muzzle stay under the ceiling; manual advice: 14+ step rooms | n/a |
+| ENM-24 | LOW | `play.navDistance` answers -1 until the first game step | fixed, awaiting critic | gauntlet-enemies.spec.ts, enemy-paths.test.ts |
+| ENM-25 | LOW | bots call `nav.next` without their position (bots.ts) and may stick at stair tops (untested) | fixed, awaiting critic | gauntlet-enemies.spec.ts, enemy-paths.test.ts |
+
+(Enemy hunter's E12 is MP-4; E13 is MP-17; the skip part of E9 is STY-7.)
+
+### RND: renderer, textures and sprites
+
+| id | sev | bug | status | test |
+|---|---|---|---|---|
+| RND-1 | CRITICAL | the game goes black for good after the graphics card resets | fixed again, awaiting a fresh critic | gauntlet-renderer.spec.ts |
+| RND-2 | LOW | a narrow, tall window draws a picture bigger than the screen | critic approved | gauntlet-renderer.spec.ts |
+| RND-3 | HIGH | sprites vanish in cutscenes (drawn facing the player, not the camera) | critic approved | gauntlet-renderer.spec.ts |
+| RND-5 | MEDIUM | a window wider than the card's texture limit shows a black game | critic approved | gauntlet-renderer.spec.ts |
+| RND-6 | HIGH | creators' sprites bigger than 64 px lose pixels | critic approved | gauntlet-renderer.spec.ts |
+| RND-7 | MEDIUM | sprite-sheet repair clamps bad frames instead of dropping them (docs say drop) | critic approved | sheet-repair.test.ts |
+| RND-8 | MEDIUM | a missing view does not use the nearest view drawn; a body can vanish from the front | critic approved | sheet-repair.test.ts |
+| RND-9 | HIGH | a picture that cannot be decoded is retried ~1000 times a second | critic approved | gauntlet-renderer.spec.ts |
+| RND-10 | MEDIUM | lamp light goes through walls and floors | fixed again, awaiting a fresh critic | gauntlet-renderer.spec.ts |
+| RND-11 | HIGH | maps needing more than 256 texture layers show checkerboards on some cards; worse with the new library | fixed again, awaiting a fresh critic | gauntlet-renderer.spec.ts |
+| RND-12 | LOW | `play.face` does not limit the pitch | critic approved | gauntlet-renderer.spec.ts |
+
+### SH: player shell and exported games
+
+| id | sev | bug | status | test |
+|---|---|---|---|---|
+| SH-1 | HIGH | on a phone the player keeps walking with no finger on the screen | critic approved | gauntlet-shell.spec.ts |
+| SH-2 | CRITICAL | Enter on a focused title button starts a new game and overwrites the save | critic approved | gauntlet-shell.spec.ts |
+| SH-3 | HIGH | Enter on the last map's score screen replays the map | critic approved | gauntlet-shell.spec.ts |
+| SH-5 | LOW | Esc stops closing the pause menu after touching a switch or slider in it | critic approved | gauntlet-shell.spec.ts |
+| SH-6 | HIGH | a "One map" export never offers Continue | critic approved | gauntlet-shell.spec.ts |
+| SH-8 | MEDIUM | Back or Esc in the on-screen layout editor un-pauses the game behind it | critic approved | gauntlet-shell.spec.ts |
+| SH-10 | LOW | the home-screen app tags never reach exported games | critic approved | gauntlet-shell.spec.ts |
+| SH-12 | HIGH | an apostrophe in the title breaks the Android Studio project build | critic approved | unit |
+| SH-13 | HIGH | a controller-only player cannot close documents, get past story screens, dialogues or cutscenes, or restart after dying (found real by the builder) | reopened: a document/story/conversation opened by a cutscene that cannot be skipped cannot be passed with a controller (A/B go to skip) | gauntlet-shell.spec.ts |
+| SH-14 | MEDIUM | a controller still cannot use the title screen, pause menu, episode cards or the story screens between maps (the manual now says so) | open | none |
+| SH-15 | MEDIUM | pause menu: Enter on a focused button (Restart…) resumes the game instead of pressing it (shell critic) | critic approved | gauntlet-shell.spec.ts, android.test.ts |
+| SH-16 | MEDIUM | score screen: Enter on a focused "Play this map again" / Quit does the main button instead (shell critic) | critic approved | gauntlet-shell.spec.ts, android.test.ts |
+| SH-17 | MEDIUM | Android Back on a document closes it and also opens the pause menu (old; same cause as SH-13) | reopened: the shipped .apk still sends Back at window; works only by listener order luck; double actions on a re-read document, journal, skippable story/conversation | gauntlet-shell.spec.ts, android.test.ts |
+| SH-18 | MEDIUM | a non-ASCII title (emoji, é) makes a non-ASCII Android Studio folder name, which Gradle on Windows refuses (shell critic, from the code) | critic approved | gauntlet-shell.spec.ts, android.test.ts |
+| SH-19 | LOW | the title screen's on-screen-controls editor ignores Back/Esc; Done is below the fold at 900x500 | critic approved | gauntlet-shell.spec.ts, android.test.ts |
+| SH-20 | LOW | story screens: Enter/Space on a focused Skip advances one slide; Enter on a document's page or audio button closes it (from the code) | critic approved | gauntlet-shell.spec.ts, android.test.ts |
+| SH-21 | HIGH | regression from the SH-15/16 fix: a focused button swallows the game's own keys. After clicking the editor's Play, Space never jumps and Enter never restarts after death (Session.tsx `pressesFocused` runs before the game keys) | critic approved | gauntlet-shell.spec.ts, weapons.spec.ts |
+| SH-22 | CRITICAL | softlock, controller only: a cutscene that can't be skipped opens a document, story screen or conversation; A and B never close it (shell critic 2) | open | critic2-shell-heldout.spec.ts 1 |
+| SH-23 | MEDIUM | one A on the score screen also skips the first slide of the next map's intro (each map's new Gamepads doesn't know A is held) | open | critic2-shell-heldout.spec.ts 2 |
+| SH-24 | MEDIUM | Back/Esc on a story screen that can't be skipped opens the pause menu hidden behind it; the game is paused when the story ends | open | critic2-shell probe2 |
+| SH-25 | LOW | in a skippable cutscene, one A skips the whole cutscene including its conversation; keyboard Enter goes one line | open | needs a test |
+
+(Shell hunter's SH-4, SH-7, SH-9 and SH-11 are STY-6, STY-13, SAV-7 and STY-12.)
+
+### EDT: the editor
+
+| id | sev | bug | status | test |
+|---|---|---|---|---|
+| EDT-3 | CRITICAL | Esc or a click outside the pixel art maker throws the drawing away without asking | critic approved | gauntlet-editor.spec.ts |
+| EDT-4 | CRITICAL | Esc closes a story window and loses the words being typed | critic approved | gauntlet-editor.spec.ts |
+| EDT-5 | CRITICAL | closing the tab does not warn about an unsaved drawing or animation | critic approved | gauntlet-editor.spec.ts |
+| EDT-6 | CRITICAL | Ctrl+S while typing in a box saves the old value | reopened: Ctrl+S now ends typing; next letters switch tools, Backspace deletes the selected object | gauntlet-editor.spec.ts |
+| EDT-7 | CRITICAL | after undoing a map resize, Delete erases cells that were never selected | critic approved | gauntlet-editor.spec.ts |
+| EDT-1 | HIGH | "Pick doors" silently swallows every map click once its switch is off screen | critic approved | gauntlet-editor.spec.ts |
+| EDT-2 | HIGH | switching maps during "drag an area" kills every keyboard shortcut | critic approved | gauntlet-editor.spec.ts |
+| EDT-8 | HIGH | + or - beside a mixed value flattens the whole selection to the minimum | critic approved | gauntlet-editor.spec.ts |
+| EDT-9 | MEDIUM | Ctrl+Z and tool keys do nothing after clicking a switch, slider or list | reopened: after a drop-down, tool keys still change the list (B: Storm to Blizzard) | gauntlet-editor.spec.ts |
+| EDT-10 | LOW | Esc in a name box keeps the typed text | reopened: Esc in the boss-name box keeps the typed name | gauntlet-editor.spec.ts |
+| EDT-11 | LOW | paste and Select-drag can put objects inside walls | critic approved | gauntlet-editor.spec.ts |
+| EDT-12 | LOW | Esc that closes a menu also clears the map selection | critic approved | gauntlet-editor.spec.ts |
+| EDT-13 | LOW | the + key does not zoom | critic approved | gauntlet-editor.spec.ts |
+| EDT-14 | LOW | the floor menu's Rename shows cell settings when cells are selected | critic approved | gauntlet-editor.spec.ts |
+| EDT-15 | MEDIUM | between 821 and ~1000 px wide the map gets almost no room; top-bar buttons fall off | critic approved | gauntlet-editor.spec.ts |
+| EDT-16 | LOW | a tune started with Listen keeps playing after the project closes | critic approved | gauntlet-editor.spec.ts |
+| EDT-17 | MEDIUM | in the compact layout (now up to 1099 px wide) the "?" help button covers the end of the Room tool's option bar | open | needs a test |
+| EDT-18 | LOW | the command palette has entries with the same name (hunter's unit test in SFM-REVIEW src/editor/review-editor.test.ts) | open | review-editor.test.ts |
+| EDT-19 | CRITICAL | the Animation studio throws away an unsaved animation: Esc (it asks), then Esc again or a second click outside closes without saving (old; editor critic) | open | critic-editor-heldout.spec.ts |
+| EDT-20 | CRITICAL | two tabs lose a pixel-art drawing: another tab saves; here Ctrl+S in the pixel art maker shows "Saved somewhere else meanwhile", which replaces the drawing window, and the drawing is gone (studio too) | open | critic-editor-heldout.spec.ts |
+| EDT-21 | MEDIUM | paste and Select-drag put an enemy in a doorway, which Place Object refuses (`pasteAt` calls `placeRefusal` without the object type) | open | needs a test |
+| EDT-22 | LOW | the library cuts off the third column of texture cards at 1100–1440 px ("Hospital Wal…") | open | critic-editor-ab |
+| EDT-23 | LOW | the zoom bar wraps to two rows at 1100–1200 px for the right-click-erase button alone | open | critic-editor-ab |
+| EDT-24 | LOW | compact: the "Created project" toast is cut off at the left edge (old; now up to 1099 px) | open | needs a test |
+| EDT-25 | LOW | a new note page starts with real text "Write the text here.", so typing is added after it (old) | open | needs a test |
+
+### GEN: found while building the asset library
+
+| id | sev | bug | status | test |
+|---|---|---|---|---|
+| GEN-1 | LOW | the game loop's first frame after a map is built gets a negative time step (HUD agent; clamped in the HUD only) | open | needs a test |
+| GEN-2 | HIGH | (seen once, under load) a new project can start before browser storage is ready: "Browser storage is not available" | open: reproduced by saving critic 2 (newProject while "Opening browser storage…" shows, fresh profile) | needs a test |
+| GEN-3 | LOW | the separately-served build re-downloads its 20 MB script to export and fails after the first export ("Failed to fetch"); the single-file app is NOT affected (world critic proved it offline). Blocks the browser suite (scenarios A, H) | critic approved | critic-world-cache.spec.ts |
+| GEN-4 | HIGH | regression: build-level.spec.ts fails: "Laboratory sign goes on a wall, but there is no wall beside it" after today's room-style changes | open | build-level.spec.ts |
+| GEN-5 | LOW | possible regression: scenarios.spec.ts scenario C: `tools/sfm.mjs` reports success but writes no .sfm (engine agent) | fixed (test only): not a code bug. The release HTML was stale (old lab sign; rebuilt at checkpoint), and other Playwright runs emptied test-results mid-test; scenario files now go to their own temp folder | scenarios.spec.ts |
+| GEN-6 | MEDIUM | the export dialog fetches the app twice at once; with a 16 MB+ bundle the second fetch fails on the served build (engine agent; likely the cause of GEN-3) | critic approved | gauntlet-shell.spec.ts, android.test.ts |
+| GEN-7 | HIGH | every exported game carries every built-in pack picture (13.7 MB compressed and growing), not just the ones it uses | open | needs a test |
+| GEN-8 | HIGH | `buildLevel` puts the player start (and keys, pickups, exit) in a room style's lava, acid or deep-water centre; the player dies at once and `problems()` says nothing (textures critic) | fixed, awaiting critic | room-styles.spec.ts, presets.test.ts |
+| GEN-9 | MEDIUM | three "blocked" reasons in docs/catalog/claims/textures.json are false (storeys do stack; doors do close by themselves) | fixed, awaiting critic | claims |
+| GEN-10 | MEDIUM | big solid trees in alpine, mountain and lake styles crowd the east wall middle, where a door goes | fixed, awaiting critic | presets.test.ts |
+| GEN-11 | LOW | textures: two named "Bloodstained Tiles"; floor_desert looks like camouflage; trim_stairs_wood mostly grey; `roomPresets()` lacks group/centre; centre undocumented; size-4 middle props overlap the start | fixed, awaiting critic | presets.test.ts, help.test.ts |
+| GEN-12 | LOW | the library ladybug is left out at every load (sheet.size 0.08 < 0.1); two insects have health 1 so Weak can't be lower (strength.test) | open | strength.test.ts |
+| GEN-13 | LOW | 390×844 window, touch controls off: the keyboard help text overlaps the weapon and ammo panel | open | critic-render ctx/new-phone.png |
+
+### Not yet implemented (not bugs; listed so nobody counts them as bugs)
+
+- Field of view setting (the renderer is fixed at 90°).
+- Crouch.
+- A level select on the title screen.
+- Confirmation questions on Restart and Exit (the owner decides).
+- Trapdoors, secret doors, timed doors, spiral stairs, round rooms, walkways over other floors (the map is one floor per cell on a square grid).
+- Spoken human dialogue made in code (only wordless voices, radio murmur and the device voice).
+
+### Round 1 by severity
+
+CRITICAL 29 · HIGH 34 · MEDIUM 38 · LOW 41 (142 rows, after duplicates).

@@ -389,7 +389,8 @@ function nextStep(h: BotHost, f: Fighter, b: BotState): { x: number; y: number }
     b.goal = null;
     return null;
   }
-  return b.nav.next(here);
+  // Its feet too: on the edge of a slab over a stairwell, it first steps into the middle of its cell and drops in.
+  return b.nav.next(here, p);
 }
 
 /** Eye height of a fighter standing at z. */

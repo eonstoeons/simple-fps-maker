@@ -1,0 +1,5728 @@
+[
+ {
+  "name": "Coins",
+  "cat": "Pickups and items",
+  "sub": "Loot and collectibles",
+  "covers": [
+   "prop:gold_coins"
+  ],
+  "notes": "Checked on review pass 3."
+ },
+ {
+  "name": "Cash",
+  "cat": "Pickups and items",
+  "sub": "Loot and collectibles",
+  "covers": [
+   "prop:cash_bundles",
+   "prop:cash_briefcase"
+  ],
+  "notes": "Checked on review pass 3."
+ },
+ {
+  "name": "Gold bars",
+  "cat": "Pickups and items",
+  "sub": "Loot and collectibles",
+  "covers": [
+   "prop:gold_bars"
+  ],
+  "notes": "Checked on review pass 3."
+ },
+ {
+  "name": "Gemstones",
+  "cat": "Pickups and items",
+  "sub": "Loot and collectibles",
+  "covers": [
+   "prop:gemstones"
+  ],
+  "notes": "Checked on review pass 3."
+ },
+ {
+  "name": "Relics",
+  "cat": "Pickups and items",
+  "sub": "Loot and collectibles",
+  "covers": [
+   "prop:relic_chalice"
+  ],
+  "notes": "Checked on review pass 3."
+ },
+ {
+  "name": "Artifacts",
+  "cat": "Pickups and items",
+  "sub": "Loot and collectibles",
+  "covers": [
+   "thing:artifact"
+  ],
+  "notes": "Existing asset: thing:artifact."
+ },
+ {
+  "name": "Ammunition caches",
+  "cat": "Pickups and items",
+  "sub": "Loot and collectibles",
+  "covers": [
+   "prop:ammo_cache"
+  ],
+  "notes": "Checked on review pass 3."
+ },
+ {
+  "name": "Supply crates",
+  "cat": "Pickups and items",
+  "sub": "Loot and collectibles",
+  "covers": [
+   "prop:supply_crates"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Weapon cases",
+  "cat": "Pickups and items",
+  "sub": "Loot and collectibles",
+  "covers": [
+   "prop:weapon_case"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Armor pieces",
+  "cat": "Pickups and items",
+  "sub": "Loot and collectibles",
+  "covers": [
+   "prop:armor_vest",
+   "prop:armor_plate"
+  ],
+  "notes": "Checked on review pass 3."
+ },
+ {
+  "name": "Documents",
+  "cat": "Pickups and items",
+  "sub": "Loot and collectibles",
+  "covers": [
+   "thing:document"
+  ],
+  "notes": "Existing asset: thing:document."
+ },
+ {
+  "name": "Photographs",
+  "cat": "Pickups and items",
+  "sub": "Loot and collectibles",
+  "covers": [
+   "prop:photographs"
+  ],
+  "notes": "Checked on review pass 3."
+ },
+ {
+  "name": "Audio tapes",
+  "cat": "Pickups and items",
+  "sub": "Loot and collectibles",
+  "covers": [
+   "doc:audio"
+  ],
+  "notes": "Existing asset: doc:audio."
+ },
+ {
+  "name": "Data drives",
+  "cat": "Pickups and items",
+  "sub": "Loot and collectibles",
+  "covers": [
+   "artifact:artifact_chip"
+  ],
+  "notes": "Existing asset: artifact:artifact_chip."
+ },
+ {
+  "name": "Research samples",
+  "cat": "Pickups and items",
+  "sub": "Loot and collectibles",
+  "covers": [
+   "prop:specimen_jars"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Trophies",
+  "cat": "Pickups and items",
+  "sub": "Loot and collectibles",
+  "covers": [
+   "prop:trophy_head"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Animal specimens",
+  "cat": "Pickups and items",
+  "sub": "Loot and collectibles",
+  "covers": [
+   "prop:specimen_jars"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Ancient tablets",
+  "cat": "Pickups and items",
+  "sub": "Loot and collectibles",
+  "covers": [
+   "artifact:artifact_tablet"
+  ],
+  "notes": "Existing asset: artifact:artifact_tablet."
+ },
+ {
+  "name": "Scrolls",
+  "cat": "Pickups and items",
+  "sub": "Loot and collectibles",
+  "covers": [
+   "prop:scroll_rack"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Keys",
+  "cat": "Pickups and items",
+  "sub": "Loot and collectibles",
+  "covers": [
+   "thing:key_red",
+   "thing:key_blue",
+   "thing:key_yellow"
+  ],
+  "notes": "Existing assets: thing:key_red, thing:key_blue, thing:key_yellow."
+ },
+ {
+  "name": "Mission tokens",
+  "cat": "Pickups and items",
+  "sub": "Loot and collectibles",
+  "covers": [
+   "prop:mission_token"
+  ],
+  "notes": "Checked on review pass 3."
+ },
+ {
+  "name": "Hidden secrets",
+  "cat": "Pickups and items",
+  "sub": "Loot and collectibles",
+  "covers": [
+   "feature:secret"
+  ],
+  "notes": "Existing asset: feature:secret."
+ },
+ {
+  "name": "Oil drums",
+  "cat": "Props and decorations",
+  "sub": "Industrial and factory",
+  "covers": [
+   "deco:deco_oil_drum"
+  ],
+  "notes": "Existing asset: deco:deco_oil_drum."
+ },
+ {
+  "name": "Chemical barrels",
+  "cat": "Props and decorations",
+  "sub": "Industrial and factory",
+  "covers": [
+   "deco:deco_barrel_toxic"
+  ],
+  "notes": "Existing asset: deco:deco_barrel_toxic."
+ },
+ {
+  "name": "Fuel tanks",
+  "cat": "Props and decorations",
+  "sub": "Industrial and factory",
+  "covers": [
+   "prop:fuel_tank"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Gas cylinders",
+  "cat": "Props and decorations",
+  "sub": "Industrial and factory",
+  "covers": [
+   "deco:deco_gas_tanks"
+  ],
+  "notes": "Existing asset: deco:deco_gas_tanks."
+ },
+ {
+  "name": "Pressure tanks",
+  "cat": "Props and decorations",
+  "sub": "Industrial and factory",
+  "covers": [
+   "prop:pressure_tank"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Storage tanks",
+  "cat": "Props and decorations",
+  "sub": "Industrial and factory",
+  "covers": [
+   "prop:storage_tank"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Industrial pipes",
+  "cat": "Props and decorations",
+  "sub": "Industrial and factory",
+  "covers": [
+   "deco:deco_pipes"
+  ],
+  "notes": "Existing asset: deco:deco_pipes."
+ },
+ {
+  "name": "Pipe elbows",
+  "cat": "Props and decorations",
+  "sub": "Industrial and factory",
+  "covers": [
+   "prop:pipe_elbow"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Pipe junctions",
+  "cat": "Props and decorations",
+  "sub": "Industrial and factory",
+  "covers": [
+   "prop:pipe_junction"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Valves",
+  "cat": "Props and decorations",
+  "sub": "Industrial and factory",
+  "covers": [
+   "prop:pipe_junction",
+   "deco:deco_pipes"
+  ],
+  "notes": "Checked on review pass 2. Existing asset: deco:deco_pipes."
+ },
+ {
+  "name": "Pumps",
+  "cat": "Props and decorations",
+  "sub": "Industrial and factory",
+  "covers": [
+   "prop:pump"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Generators",
+  "cat": "Props and decorations",
+  "sub": "Industrial and factory",
+  "covers": [
+   "deco:deco_generator"
+  ],
+  "notes": "Existing asset: deco:deco_generator."
+ },
+ {
+  "name": "Transformers",
+  "cat": "Props and decorations",
+  "sub": "Industrial and factory",
+  "covers": [
+   "prop:transformer"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Electrical cabinets",
+  "cat": "Props and decorations",
+  "sub": "Industrial and factory",
+  "covers": [
+   "deco:deco_electric_cabinet"
+  ],
+  "notes": "Existing asset: deco:deco_electric_cabinet."
+ },
+ {
+  "name": "Circuit breakers",
+  "cat": "Props and decorations",
+  "sub": "Industrial and factory",
+  "covers": [
+   "prop:breaker_panel"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Tool cabinets",
+  "cat": "Props and decorations",
+  "sub": "Industrial and factory",
+  "covers": [
+   "deco:deco_tool_cart"
+  ],
+  "notes": "Existing asset: deco:deco_tool_cart."
+ },
+ {
+  "name": "Workbenches",
+  "cat": "Props and decorations",
+  "sub": "Industrial and factory",
+  "covers": [
+   "deco:deco_workbench"
+  ],
+  "notes": "Existing asset: deco:deco_workbench."
+ },
+ {
+  "name": "Welding equipment",
+  "cat": "Props and decorations",
+  "sub": "Industrial and factory",
+  "covers": [
+   "prop:welding_cart"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Industrial machinery",
+  "cat": "Props and decorations",
+  "sub": "Industrial and factory",
+  "covers": [
+   "prop:machine_lathe"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Conveyor belts",
+  "cat": "Props and decorations",
+  "sub": "Industrial and factory",
+  "covers": [
+   "prop:conveyor"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Forklifts",
+  "cat": "Props and decorations",
+  "sub": "Industrial and factory",
+  "covers": [
+   "prop:forklift"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Pallets",
+  "cat": "Props and decorations",
+  "sub": "Industrial and factory",
+  "covers": [
+   "deco:deco_pallet_boxes"
+  ],
+  "notes": "Existing asset: deco:deco_pallet_boxes."
+ },
+ {
+  "name": "Shipping crates",
+  "cat": "Props and decorations",
+  "sub": "Industrial and factory",
+  "covers": [
+   "prop:shipping_crate"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Cargo containers",
+  "cat": "Props and decorations",
+  "sub": "Industrial and factory",
+  "covers": [
+   "prop:cargo_container"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Industrial fans",
+  "cat": "Props and decorations",
+  "sub": "Industrial and factory",
+  "covers": [
+   "prop:industrial_fan"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Ventilation units",
+  "cat": "Props and decorations",
+  "sub": "Industrial and factory",
+  "covers": [
+   "prop:vent_unit"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Compressors",
+  "cat": "Props and decorations",
+  "sub": "Industrial and factory",
+  "covers": [
+   "prop:air_compressor"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Hydraulic equipment",
+  "cat": "Props and decorations",
+  "sub": "Industrial and factory",
+  "covers": [
+   "prop:hydraulic_press"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Cranes",
+  "cat": "Props and decorations",
+  "sub": "Industrial and factory",
+  "covers": [
+   "prop:jib_crane"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Hoists",
+  "cat": "Props and decorations",
+  "sub": "Industrial and factory",
+  "covers": [
+   "prop:chain_hoist"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Warning lights",
+  "cat": "Props and decorations",
+  "sub": "Industrial and factory",
+  "covers": [
+   "prop:warning_beacon"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Pressure gauges",
+  "cat": "Props and decorations",
+  "sub": "Industrial and factory",
+  "covers": [
+   "prop:gauge_panel"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Meters",
+  "cat": "Props and decorations",
+  "sub": "Industrial and factory",
+  "covers": [
+   "prop:electric_meter"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Industrial shelving",
+  "cat": "Props and decorations",
+  "sub": "Industrial and factory",
+  "covers": [
+   "prop:pallet_rack"
+  ],
+  "notes": "Checked on review pass 3."
+ },
+ {
+  "name": "Cable spools",
+  "cat": "Props and decorations",
+  "sub": "Industrial and factory",
+  "covers": [
+   "prop:cable_spool"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Hoses",
+  "cat": "Props and decorations",
+  "sub": "Industrial and factory",
+  "covers": [
+   "prop:hose_reel"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Machinery guards",
+  "cat": "Props and decorations",
+  "sub": "Industrial and factory",
+  "covers": [
+   "prop:machine_guard"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Maintenance carts",
+  "cat": "Props and decorations",
+  "sub": "Industrial and factory",
+  "covers": [
+   "prop:maintenance_cart"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Sandbags",
+  "cat": "Props and decorations",
+  "sub": "Military and tactical",
+  "covers": [
+   "deco:deco_sandbags"
+  ],
+  "notes": "Existing asset: deco:deco_sandbags."
+ },
+ {
+  "name": "Barricades",
+  "cat": "Props and decorations",
+  "sub": "Military and tactical",
+  "covers": [
+   "prop:jersey_barrier"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Ammunition crates",
+  "cat": "Props and decorations",
+  "sub": "Military and tactical",
+  "covers": [
+   "deco:deco_ammo_crates"
+  ],
+  "notes": "Existing asset: deco:deco_ammo_crates."
+ },
+ {
+  "name": "Weapon racks",
+  "cat": "Props and decorations",
+  "sub": "Military and tactical",
+  "covers": [
+   "deco:deco_weapon_rack"
+  ],
+  "notes": "Existing asset: deco:deco_weapon_rack."
+ },
+ {
+  "name": "Weapon cases",
+  "cat": "Props and decorations",
+  "sub": "Military and tactical",
+  "covers": [
+   "prop:weapon_case"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Military lockers",
+  "cat": "Props and decorations",
+  "sub": "Military and tactical",
+  "covers": [
+   "prop:lockers"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Supply boxes",
+  "cat": "Props and decorations",
+  "sub": "Military and tactical",
+  "covers": [
+   "prop:supply_crates"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Tents",
+  "cat": "Props and decorations",
+  "sub": "Military and tactical",
+  "covers": [
+   "prop:tent_military"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Field equipment",
+  "cat": "Props and decorations",
+  "sub": "Military and tactical",
+  "covers": [
+   "prop:field_kit"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Radios",
+  "cat": "Props and decorations",
+  "sub": "Military and tactical",
+  "covers": [
+   "deco:deco_radio_set"
+  ],
+  "notes": "Existing asset: deco:deco_radio_set."
+ },
+ {
+  "name": "Radar equipment",
+  "cat": "Props and decorations",
+  "sub": "Military and tactical",
+  "covers": [
+   "prop:radar_dish"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Communications equipment",
+  "cat": "Props and decorations",
+  "sub": "Military and tactical",
+  "covers": [
+   "prop:comms_station"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Tactical desks",
+  "cat": "Props and decorations",
+  "sub": "Military and tactical",
+  "covers": [
+   "prop:tactical_table"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Command consoles",
+  "cat": "Props and decorations",
+  "sub": "Military and tactical",
+  "covers": [
+   "prop:command_console"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Military beds",
+  "cat": "Props and decorations",
+  "sub": "Military and tactical",
+  "covers": [
+   "deco:deco_army_cot"
+  ],
+  "notes": "Existing asset: deco:deco_army_cot."
+ },
+ {
+  "name": "Barracks furniture",
+  "cat": "Props and decorations",
+  "sub": "Military and tactical",
+  "covers": [
+   "prop:bunk_bed"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Checkpoint barriers",
+  "cat": "Props and decorations",
+  "sub": "Military and tactical",
+  "covers": [
+   "prop:boom_barrier"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Camouflage netting",
+  "cat": "Props and decorations",
+  "sub": "Military and tactical",
+  "covers": [
+   "prop:camo_net"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Military signage",
+  "cat": "Props and decorations",
+  "sub": "Military and tactical",
+  "covers": [
+   "prop:sign_military_zone"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Security equipment",
+  "cat": "Props and decorations",
+  "sub": "Military and tactical",
+  "covers": [
+   "prop:security_camera",
+   "prop:body_scanner"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Observation equipment",
+  "cat": "Props and decorations",
+  "sub": "Military and tactical",
+  "covers": [
+   "prop:spotting_scope"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Training equipment",
+  "cat": "Props and decorations",
+  "sub": "Military and tactical",
+  "covers": [
+   "prop:target_dummy"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Field stretchers",
+  "cat": "Props and decorations",
+  "sub": "Military and tactical",
+  "covers": [
+   "prop:stretcher_field"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Ration boxes",
+  "cat": "Props and decorations",
+  "sub": "Military and tactical",
+  "covers": [
+   "prop:ration_boxes"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Map boards",
+  "cat": "Props and decorations",
+  "sub": "Military and tactical",
+  "covers": [
+   "prop:map_board"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Portable generators",
+  "cat": "Props and decorations",
+  "sub": "Military and tactical",
+  "covers": [
+   "prop:generator_portable"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Antenna arrays",
+  "cat": "Props and decorations",
+  "sub": "Military and tactical",
+  "covers": [
+   "prop:antenna_mast"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Field toilets",
+  "cat": "Props and decorations",
+  "sub": "Military and tactical",
+  "covers": [
+   "prop:field_toilet"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Portable lights",
+  "cat": "Props and decorations",
+  "sub": "Military and tactical",
+  "covers": [
+   "deco:deco_work_light"
+  ],
+  "notes": "Existing asset: deco:deco_work_light."
+ },
+ {
+  "name": "Vehicle barriers",
+  "cat": "Props and decorations",
+  "sub": "Military and tactical",
+  "covers": [
+   "deco:deco_hedgehog"
+  ],
+  "notes": "Existing asset: deco:deco_hedgehog."
+ },
+ {
+  "name": "Roadblocks",
+  "cat": "Props and decorations",
+  "sub": "Military and tactical",
+  "covers": [
+   "prop:roadblock"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Hospital beds",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "deco:deco_hospital_bed"
+  ],
+  "notes": "Existing asset: deco:deco_hospital_bed."
+ },
+ {
+  "name": "Wheelchairs",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "deco:deco_wheelchair"
+  ],
+  "notes": "Existing asset: deco:deco_wheelchair."
+ },
+ {
+  "name": "Medical carts",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "prop:medical_cart"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Examination tables",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "prop:exam_table"
+  ],
+  "notes": "Checked on review pass 3."
+ },
+ {
+  "name": "Cabinets",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "deco:deco_medicine_cabinet"
+  ],
+  "notes": "Existing asset: deco:deco_medicine_cabinet."
+ },
+ {
+  "name": "Morgue drawers",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "texture:wall_morgue"
+  ],
+  "notes": "Existing asset: texture:wall_morgue."
+ },
+ {
+  "name": "Operating equipment",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "deco:deco_operating_table"
+  ],
+  "notes": "Existing asset: deco:deco_operating_table."
+ },
+ {
+  "name": "Bloodstained furniture",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "prop:armchair_bloody"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Broken furniture",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "prop:chair_broken"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Abandoned desks",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "prop:desk_abandoned"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Rotting chairs",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "prop:armchair_rotting"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Old televisions",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "prop:tv_crt"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Broken televisions",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "prop:tv_broken"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Dirty mattresses",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "prop:mattress_dirty"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Abandoned toys",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "prop:toys_abandoned"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Dolls",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "deco:deco_broken_doll"
+  ],
+  "notes": "Existing asset: deco:deco_broken_doll."
+ },
+ {
+  "name": "Mannequins",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "prop:mannequin"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Coffins",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "prop:coffin",
+   "prop:coffin_open"
+  ],
+  "notes": "Checked on review pass 3."
+ },
+ {
+  "name": "Tombstones",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "prop:tombstone",
+   "prop:grave_cross"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Sarcophagi",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "prop:sarcophagus"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Ritual altars",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "prop:ritual_altar"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Candles",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "prop:candles_floor",
+   "prop:candlestick"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Bone piles",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "deco:deco_bones"
+  ],
+  "notes": "Existing asset: deco:deco_bones."
+ },
+ {
+  "name": "Corpse props",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "prop:corpse_covered"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Fungal growths",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "prop:fungal_growth"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Organic growths",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "prop:organic_growth"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Creature nests",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "prop:creature_nest"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Abandoned personal belongings",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "prop:belongings"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "IV stands",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "deco:deco_iv_stand"
+  ],
+  "notes": "Existing asset: deco:deco_iv_stand."
+ },
+ {
+  "name": "Monitors",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "prop:vitals_monitor"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Oxygen tanks",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "prop:oxygen_tanks"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Medical trays",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "prop:surgical_tray"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Surgical lights",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "prop:surgical_lamp"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Gurneys",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "deco:deco_gurney"
+  ],
+  "notes": "Existing asset: deco:deco_gurney."
+ },
+ {
+  "name": "Privacy curtains",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "prop:privacy_screen"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Specimen jars",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "prop:specimen_jars"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Medical waste bins",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "prop:medical_waste_bin"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Cracked mirrors",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "prop:cracked_mirror"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Broken clocks",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "prop:clock_broken"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Torn curtains",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "prop:curtain_torn"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Boarded windows",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "prop:boarded_window"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Scattered papers",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "prop:scattered_papers"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Overturned furniture",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "prop:table_overturned"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Damaged doors",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "prop:door_broken"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Collapsed ceiling pieces",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "prop:ceiling_debris"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Abandoned luggage",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "prop:luggage_pile"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Suitcases",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "prop:suitcase"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Hospital signage",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "prop:sign_ward",
+   "prop:sign_surgery"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Quarantine barriers",
+  "cat": "Props and decorations",
+  "sub": "Horror, medical and abandoned",
+  "covers": [
+   "prop:quarantine_barrier"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Hologram tables",
+  "cat": "Props and decorations",
+  "sub": "Sci-fi and futuristic",
+  "covers": [
+   "prop:holo_table"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Computer terminals",
+  "cat": "Props and decorations",
+  "sub": "Sci-fi and futuristic",
+  "covers": [
+   "prop:scifi_terminal"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Data consoles",
+  "cat": "Props and decorations",
+  "sub": "Sci-fi and futuristic",
+  "covers": [
+   "prop:command_console"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Reactor cores",
+  "cat": "Props and decorations",
+  "sub": "Sci-fi and futuristic",
+  "covers": [
+   "deco:deco_reactor_core"
+  ],
+  "notes": "Existing asset: deco:deco_reactor_core."
+ },
+ {
+  "name": "Power generators",
+  "cat": "Props and decorations",
+  "sub": "Sci-fi and futuristic",
+  "covers": [
+   "prop:scifi_generator"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Energy storage cells",
+  "cat": "Props and decorations",
+  "sub": "Sci-fi and futuristic",
+  "covers": [
+   "prop:energy_cells"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Teleportation devices",
+  "cat": "Props and decorations",
+  "sub": "Sci-fi and futuristic",
+  "covers": [
+   "prop:teleporter_pad"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Transport pods",
+  "cat": "Props and decorations",
+  "sub": "Sci-fi and futuristic",
+  "covers": [
+   "prop:transport_pod"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Cryogenic chambers",
+  "cat": "Props and decorations",
+  "sub": "Sci-fi and futuristic",
+  "covers": [
+   "deco:deco_cryo_pod"
+  ],
+  "notes": "Existing asset: deco:deco_cryo_pod."
+ },
+ {
+  "name": "Alien artifacts",
+  "cat": "Props and decorations",
+  "sub": "Sci-fi and futuristic",
+  "covers": [
+   "prop:alien_artifact"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Robotic workstations",
+  "cat": "Props and decorations",
+  "sub": "Sci-fi and futuristic",
+  "covers": [
+   "prop:robot_arm"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Android charging stations",
+  "cat": "Props and decorations",
+  "sub": "Sci-fi and futuristic",
+  "covers": [
+   "prop:android_charger"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Drone charging stations",
+  "cat": "Props and decorations",
+  "sub": "Sci-fi and futuristic",
+  "covers": [
+   "prop:drone_dock"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Futuristic medical pods",
+  "cat": "Props and decorations",
+  "sub": "Sci-fi and futuristic",
+  "covers": [
+   "prop:med_pod"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Scanner stations",
+  "cat": "Props and decorations",
+  "sub": "Sci-fi and futuristic",
+  "covers": [
+   "prop:body_scanner"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Force-field generators",
+  "cat": "Props and decorations",
+  "sub": "Sci-fi and futuristic",
+  "covers": [
+   "prop:energy_barrier"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Energy barriers",
+  "cat": "Props and decorations",
+  "sub": "Sci-fi and futuristic",
+  "covers": [
+   "prop:energy_barrier"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Communication arrays",
+  "cat": "Props and decorations",
+  "sub": "Sci-fi and futuristic",
+  "covers": [
+   "prop:comm_array"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Navigation consoles",
+  "cat": "Props and decorations",
+  "sub": "Sci-fi and futuristic",
+  "covers": [
+   "prop:nav_console"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Space equipment racks",
+  "cat": "Props and decorations",
+  "sub": "Sci-fi and futuristic",
+  "covers": [
+   "prop:space_rack"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Futuristic storage containers",
+  "cat": "Props and decorations",
+  "sub": "Sci-fi and futuristic",
+  "covers": [
+   "prop:scifi_crate"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Hover devices",
+  "cat": "Props and decorations",
+  "sub": "Sci-fi and futuristic",
+  "covers": [
+   "prop:hover_sled"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Alien machinery",
+  "cat": "Props and decorations",
+  "sub": "Sci-fi and futuristic",
+  "covers": [
+   "prop:alien_machine"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Biomechanical structures",
+  "cat": "Props and decorations",
+  "sub": "Sci-fi and futuristic",
+  "covers": [
+   "prop:biomech_pillar"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Experimental devices",
+  "cat": "Props and decorations",
+  "sub": "Sci-fi and futuristic",
+  "covers": [
+   "prop:tesla_device"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Quantum equipment",
+  "cat": "Props and decorations",
+  "sub": "Sci-fi and futuristic",
+  "covers": [
+   "prop:quantum_core"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Research holograms",
+  "cat": "Props and decorations",
+  "sub": "Sci-fi and futuristic",
+  "covers": [
+   "prop:research_hologram"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "AI terminals",
+  "cat": "Props and decorations",
+  "sub": "Sci-fi and futuristic",
+  "covers": [
+   "prop:ai_terminal"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Holographic maps",
+  "cat": "Props and decorations",
+  "sub": "Sci-fi and futuristic",
+  "covers": [
+   "prop:holo_table"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Energy conduits",
+  "cat": "Props and decorations",
+  "sub": "Sci-fi and futuristic",
+  "covers": [
+   "texture:wall_conduit"
+  ],
+  "notes": "Existing asset: texture:wall_conduit."
+ },
+ {
+  "name": "Power cells",
+  "cat": "Props and decorations",
+  "sub": "Sci-fi and futuristic",
+  "covers": [
+   "prop:power_cell"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Robotic maintenance stations",
+  "cat": "Props and decorations",
+  "sub": "Sci-fi and futuristic",
+  "covers": [
+   "prop:repair_station"
+  ],
+  "notes": "Checked on review pass 3."
+ },
+ {
+  "name": "Specimen containers",
+  "cat": "Props and decorations",
+  "sub": "Sci-fi and futuristic",
+  "covers": [
+   "prop:containment_chamber",
+   "deco:deco_specimen_tank"
+  ],
+  "notes": "Checked on review pass 2. Existing asset: deco:deco_specimen_tank."
+ },
+ {
+  "name": "Airlocks",
+  "cat": "Props and decorations",
+  "sub": "Sci-fi and futuristic",
+  "covers": [
+   "feature:door",
+   "texture:door_airlock"
+  ],
+  "notes": "Existing assets: feature:door, texture:door_airlock."
+ },
+ {
+  "name": "Life-support units",
+  "cat": "Props and decorations",
+  "sub": "Sci-fi and futuristic",
+  "covers": [
+   "prop:life_support"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Stasis pods",
+  "cat": "Props and decorations",
+  "sub": "Sci-fi and futuristic",
+  "covers": [
+   "prop:containment_chamber"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Observation screens",
+  "cat": "Props and decorations",
+  "sub": "Sci-fi and futuristic",
+  "covers": [
+   "prop:observation_screen"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Ship consoles",
+  "cat": "Props and decorations",
+  "sub": "Sci-fi and futuristic",
+  "covers": [
+   "prop:nav_console"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Wooden barrels",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:barrel_wood",
+   "prop:barrels_stack"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Wooden crates",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "deco:deco_crate"
+  ],
+  "notes": "Existing asset: deco:deco_crate."
+ },
+ {
+  "name": "Treasure chests",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:chest_wood",
+   "prop:treasure_chest"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Armor stands",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:armor_stand"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Shields",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:shield_swords",
+   "prop:shield_round"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Swords",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:weapon_rack_medieval",
+   "prop:shield_swords"
+  ],
+  "notes": "Checked on review pass 3."
+ },
+ {
+  "name": "Spears",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:weapon_rack_medieval"
+  ],
+  "notes": "Checked on review pass 3."
+ },
+ {
+  "name": "Banners",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:banner_wall",
+   "prop:banner_pole"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Torches",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:wall_torch",
+   "prop:standing_torch"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Candlesticks",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "deco:deco_candelabra"
+  ],
+  "notes": "Existing asset: deco:deco_candelabra."
+ },
+ {
+  "name": "Chandeliers",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:chandelier"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Thrones",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:throne"
+  ],
+  "notes": "Checked on review pass 3."
+ },
+ {
+  "name": "Tables",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "deco:deco_table"
+  ],
+  "notes": "Existing asset: deco:deco_table."
+ },
+ {
+  "name": "Chairs",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:chair_wood"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Benches",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:bench_wood"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Bookshelves",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:bookshelf_old"
+  ],
+  "notes": "Checked on review pass 3."
+ },
+ {
+  "name": "Scroll racks",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:scroll_rack"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Books",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:books_stack"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Spell books",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:spellbook_lectern"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Cauldrons",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:cauldron"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Alchemy tables",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:alchemy_table"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Magic crystals",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:crystal_cluster"
+  ],
+  "notes": "Checked on review pass 3."
+ },
+ {
+  "name": "Pedestals",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:pedestal"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Statues",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:statue_knight"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Gargoyle statues",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:gargoyle"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Stone altars",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:stone_altar"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Religious relics",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:reliquary"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Ancient artifacts",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:golden_idol"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Treasure piles",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:treasure_chest"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Gold coins",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:gold_coins"
+  ],
+  "notes": "Checked on review pass 3."
+ },
+ {
+  "name": "Gemstones",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:gemstones"
+  ],
+  "notes": "Checked on review pass 3."
+ },
+ {
+  "name": "Ancient urns",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:urn_ancient"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Ritual objects",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:ritual_objects"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Animal trophies",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:trophy_head"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Crests",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:heraldry_shield"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Armor displays",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:armor_stand"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Anvils",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:anvil"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Forges",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:forge"
+  ],
+  "notes": "Checked on review pass 3."
+ },
+ {
+  "name": "Mine carts",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:mine_cart"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Wooden carts",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:hand_cart"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Rune stones",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:runestone"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Tapestries",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:tapestry"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Heraldic signs",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:inn_sign"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Barrels of grain",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:grain_barrel"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Baskets",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:basket_apples"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Market stalls",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:market_stall"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Hay bales",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:hay_bales"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Wells",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:well"
+  ],
+  "notes": "Checked on review pass 3."
+ },
+ {
+  "name": "Water troughs",
+  "cat": "Props and decorations",
+  "sub": "Fantasy and medieval",
+  "covers": [
+   "prop:water_trough"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Park benches",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "prop:park_bench"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Streetlights",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "prop:gas_lamp",
+   "prop:street_lamp",
+   "deco:deco_street_light"
+  ],
+  "notes": "Checked on review pass 2. Existing asset: deco:deco_street_light."
+ },
+ {
+  "name": "Traffic lights",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "prop:traffic_light"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Traffic signs",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "prop:road_sign_stop",
+   "prop:road_sign_no_entry",
+   "prop:road_sign_curve",
+   "prop:road_sign_speed"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Road barriers",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "prop:jersey_barrier"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Trash cans",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "deco:deco_trash"
+  ],
+  "notes": "Existing asset: deco:deco_trash."
+ },
+ {
+  "name": "Dumpsters",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "prop:dumpster"
+  ],
+  "notes": "Checked on review pass 3."
+ },
+ {
+  "name": "Fire hydrants",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "prop:fire_hydrant"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Mailboxes",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "prop:mailbox"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Telephone booths",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "prop:phone_booth"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Bus stops",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "prop:bus_stop_sign",
+   "prop:bus_shelter"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Parking meters",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "prop:parking_meter"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Newspaper boxes",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "prop:newspaper_box"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Vending machines",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "prop:vending_machine"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Utility poles",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "prop:utility_pole"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Electrical transformers",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "prop:transformer",
+   "prop:utility_pole"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Road cones",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "deco:deco_cone"
+  ],
+  "notes": "Existing asset: deco:deco_cone."
+ },
+ {
+  "name": "Construction equipment",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "prop:cement_mixer",
+   "prop:wheelbarrow"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Construction barriers",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "prop:jersey_barrier",
+   "prop:roadblock"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Scaffolding",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "prop:scaffolding"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Street furniture",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "prop:park_bench"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Store displays",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "prop:display_shelves",
+   "prop:newspaper_stand"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Shopping carts",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "prop:shopping_cart"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Bicycle racks",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "prop:bike_rack"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Fences",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "prop:fence_chainlink",
+   "prop:fence_picket",
+   "prop:fence_iron"
+  ],
+  "notes": "Checked on review pass 3."
+ },
+ {
+  "name": "Gates",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "prop:boom_barrier"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Planters",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "prop:flower_bed"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Trees",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "prop:tree_oak",
+   "prop:tree_maple"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Shrubs",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "prop:bush"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Flower beds",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "prop:flower_bed"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Outdoor tables",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "prop:picnic_table"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Picnic benches",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "prop:picnic_table"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Kiosks",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "prop:kiosk"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Public phones",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "prop:phone_booth",
+   "prop:payphone_wall"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Parking barriers",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "prop:boom_barrier"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "ATM machines",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "prop:atm"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Newspaper stands",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "prop:kiosk",
+   "prop:newspaper_stand"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Bus shelters",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "prop:bus_shelter"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Parking signs",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "prop:road_sign_parking"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Road markings",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "prop:parking_lines",
+   "prop:road_arrow"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Manholes",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "prop:manhole"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Drain grates",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "prop:drain_grate"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Bollards",
+  "cat": "Props and decorations",
+  "sub": "Urban and contemporary",
+  "covers": [
+   "prop:bollards"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Sofas",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:sofa"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Armchairs",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:armchair"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Coffee tables",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:coffee_table"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Dining tables",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:dining_table"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Stools",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:stool_bar"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Beds",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:bed_single",
+   "prop:bed_double"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Mattresses",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:mattress",
+   "prop:mattress_dirty"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Dressers",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:dresser"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Wardrobes",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:wardrobe"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Shelves",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:bookcase"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Desks",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:desk_wood",
+   "deco:deco_desk"
+  ],
+  "notes": "Checked on review pass 2. Existing asset: deco:deco_desk."
+ },
+ {
+  "name": "Office chairs",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "deco:deco_chair"
+  ],
+  "notes": "Existing asset: deco:deco_chair."
+ },
+ {
+  "name": "Filing cabinets",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "deco:deco_cabinet"
+  ],
+  "notes": "Existing asset: deco:deco_cabinet."
+ },
+ {
+  "name": "Computers",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:computer_pc"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Keyboards",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:keyboard"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Printers",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:printer"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Copiers",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:copier"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Phones",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:phone_desk"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Clocks",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:clock_wall"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Lamps",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "deco:deco_lamp"
+  ],
+  "notes": "Existing asset: deco:deco_lamp."
+ },
+ {
+  "name": "Televisions",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:tv_flat"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Refrigerators",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:fridge"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Microwaves",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:microwave"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Ovens",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:stove"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Sinks",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:sink_kitchen"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Toilets",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:toilet"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Bathtubs",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:bathtub"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Showers",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:shower"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Mirrors",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:mirror_wall"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Curtains",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:curtains"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Blinds",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:blinds"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Carpets",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:carpet"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Rugs",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:rug"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Paintings",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:painting"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Picture frames",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:picture_frames"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Plants",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "deco:deco_plant"
+  ],
+  "notes": "Existing asset: deco:deco_plant."
+ },
+ {
+  "name": "Trash bins",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:wastebasket"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Coat racks",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:coat_rack"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Paperwork",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:paper_stack"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Folders",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:folder_box"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Whiteboards",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:whiteboard"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Reception desks",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:reception_desk"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Cash registers",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:cash_register"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Display shelves",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:display_shelves"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Shopping baskets",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:shopping_basket"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Restaurant tables",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:cafe_table"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Kitchen equipment",
+  "cat": "Props and decorations",
+  "sub": "Home, office and commercial interiors",
+  "covers": [
+   "prop:kitchen_commercial"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Fallen logs",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:log_fallen"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Stumps",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:tree_stump"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Branches",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:branches_pile"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Rocks",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:rocks_small"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Boulders",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "deco:deco_rock"
+  ],
+  "notes": "Existing asset: deco:deco_rock."
+ },
+ {
+  "name": "Cliffs",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:cliff_face"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Stones",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:rocks_small"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Pebbles",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:pebbles"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Nests",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:bird_nest"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Burrows",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:burrow"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Animal dens",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:animal_den"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Bones",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "deco:deco_bones"
+  ],
+  "notes": "Existing asset: deco:deco_bones."
+ },
+ {
+  "name": "Fossils",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:fossil_imprint"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Footprints",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:footprints_mud"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Tracks",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:animal_tracks"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Feathers",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:feathers"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Shells",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:shells"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Coral",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:coral"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Driftwood",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:driftwood"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Fallen leaves",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:leaves_scatter"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Mushrooms",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:mushrooms"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Flowers",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:flowers"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Reeds",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:reeds"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Cattails",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:reeds"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Vines",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:ivy_wall"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Roots",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:roots_exposed"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Tree roots",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:roots_exposed"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Beehives",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:beehive"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Termite mounds",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:termite_mound"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Anthills",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:anthill"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Bird nests",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:bird_nest"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Spider webs",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:spider_web"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Hanging moss",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:hanging_moss"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Hanging vines",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:hanging_vines"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Natural arches",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:rock_arch"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Waterfalls",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:waterfall"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Pools",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:pond",
+   "prop:rock_pool"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Ponds",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:pond"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Streams",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:stream"
+  ],
+  "notes": "Checked on review pass 3."
+ },
+ {
+  "name": "Riverbanks",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:riverbank"
+  ],
+  "notes": "Checked on review pass 3."
+ },
+ {
+  "name": "Beach debris",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:beach_debris"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Kelp",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:kelp"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Ice chunks",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:ice_chunks"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Snowdrifts",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:snowdrift"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Icicles",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:icicles"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Stalactites",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:stalactites"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Stalagmites",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:stalagmites"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Crystals",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:crystals_natural"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Mineral deposits",
+  "cat": "Props and decorations",
+  "sub": "Nature and outdoor props",
+  "covers": [
+   "prop:ore_vein"
+  ],
+  "notes": "Checked on review pass 3."
+ },
+ {
+  "name": "Clay tablets",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:clay_tablets"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Cuneiform tablets",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:clay_tablets"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Papyrus",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:papyrus_table"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Scrolls",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:scroll_rack"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Stone inscriptions",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:ancient_inscription"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Pottery",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:urn_ancient",
+   "prop:pottery_group"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Urns",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:urn_ancient"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Amphorae",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:amphorae"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Ceremonial vessels",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:ceremonial_vessel"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Jewelry",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:jewelry"
+  ],
+  "notes": "Checked on review pass 3."
+ },
+ {
+  "name": "Gold artifacts",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:golden_idol"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Bronze tools",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:bronze_tools"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Bronze weapons",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:bronze_weapons"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Bows",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:bow_rack"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Chariots",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:chariot"
+  ],
+  "notes": "Checked on review pass 3."
+ },
+ {
+  "name": "Carts",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:hand_cart"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Ancient furniture",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:ancient_chair"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Altars",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:stone_altar"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Mummies",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:mummy_case"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Religious objects",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:reliquary"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Ritual equipment",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:ritual_objects"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Trade goods",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:amphorae",
+   "prop:trade_goods"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Storage jars",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:storage_jars"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Looms",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:loom"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Pottery wheels",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:pottery_wheel"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Grinding stones",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:grinding_stone"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Grain baskets",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:grain_basket"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Oil lamps",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:oil_lamp"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Braziers",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:brazier_tripod",
+   "deco:deco_brazier"
+  ],
+  "notes": "Checked on review pass 2. Existing asset: deco:deco_brazier."
+ },
+ {
+  "name": "Incense burners",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:incense_burner"
+  ],
+  "notes": "Checked on review pass 3."
+ },
+ {
+  "name": "Offering tables",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:offering_table"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Ceremonial masks",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:mask_wall"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Seals",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:cylinder_seals"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Weights",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:balance_scale"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Measuring tools",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:balance_scale"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Fishing nets",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:fishing_net"
+  ],
+  "notes": "Checked on review pass 3."
+ },
+ {
+  "name": "Anchors",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:anchor"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Ship fittings",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:ship_fittings"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Ancient musical instruments",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:ancient_instruments"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Writing tools",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:papyrus_table"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Stone reliefs",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:carving_relief",
+   "prop:mural_hunt",
+   "prop:stele"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Obelisks",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:obelisk"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Stelae",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:stele"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Boundary stones",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:boundary_stone"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Royal standards",
+  "cat": "Props and decorations",
+  "sub": "Bronze Age and ancient civilization props",
+  "covers": [
+   "prop:banner_pole"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Oak",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:tree_oak"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Pine",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:tree_pine",
+   "prop:tree_pine_snowy"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Spruce",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:tree_spruce",
+   "prop:tree_pine_snowy"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Fir",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:tree_fir",
+   "prop:tree_pine_snowy"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Birch",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:tree_birch"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Willow",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:tree_willow"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Maple",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:tree_maple"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Beech",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:tree_beech"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Cedar",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:tree_cedar"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Redwood",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:tree_redwood"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Giant sequoia",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:tree_sequoia"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Palm",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:tree_palm"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Jungle tree",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:tree_jungle"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Baobab",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:tree_baobab"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Acacia",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:tree_acacia"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Mangrove",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:tree_mangrove"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Bamboo",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:bamboo"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Dead tree",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "deco:deco_tree"
+  ],
+  "notes": "Existing asset: deco:deco_tree."
+ },
+ {
+  "name": "Ancient tree",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:tree_ancient",
+   "prop:tree_prehistoric"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Stump",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:tree_stump"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Roots",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:roots_exposed"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Bushes",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:bush"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Ferns",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:ferns"
+  ],
+  "notes": "Checked on review pass 3."
+ },
+ {
+  "name": "Tall grass",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:tall_grass"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Short grass",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:grass_clump"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Flowers",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:flowers"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Vines",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:ivy_wall"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Moss",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:moss_floor",
+   "prop:moss_wall"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Mushrooms",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:mushrooms"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Fungi",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:mushrooms"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Reeds",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:reeds"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Cattails",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:reeds"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Cacti",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:cactus"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Desert plants",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:succulents"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Tropical vegetation",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:tree_palm",
+   "prop:tree_jungle",
+   "prop:tropical_plant"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Aquatic plants",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:aquatic_plants"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Coral",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:coral"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Kelp",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:kelp"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Prehistoric ferns",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:tree_fern"
+  ],
+  "notes": "Checked on review pass 3."
+ },
+ {
+  "name": "Cycads",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:cycad"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Giant horsetails",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:horsetails"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Ancient flowering plants",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:ancient_flower"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Hanging vines",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:hanging_vines"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Water lilies",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:water_lilies"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Lotus",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:lotus"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Grasses and ground cover",
+  "cat": "Nature, biomes and weather",
+  "sub": "Trees and vegetation",
+  "covers": [
+   "prop:grass_patch"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Exit",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "sign:exit"
+  ],
+  "notes": "Existing asset: sign:exit."
+ },
+ {
+  "name": "Emergency exit",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "prop:sign_exit_pictogram",
+   "prop:sign_emergency_exit"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Warning",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "sign:warning"
+  ],
+  "notes": "Existing asset: sign:warning."
+ },
+ {
+  "name": "Radiation",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "prop:sign_radiation"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Biohazard",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "prop:sign_biohazard"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Chemical hazard",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "prop:sign_corrosive"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Military",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "prop:sign_military_zone"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Restricted area",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "sign:restricted"
+  ],
+  "notes": "Existing asset: sign:restricted."
+ },
+ {
+  "name": "Authorized personnel",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "prop:sign_authorized"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Security level",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "prop:sign_security_level"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Floor number",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "sign:floor"
+  ],
+  "notes": "Existing asset: sign:floor."
+ },
+ {
+  "name": "Room number",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "prop:sign_room_number"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Hospital department",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "prop:sign_ward",
+   "prop:sign_surgery"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Laboratory",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "prop:sign_lab"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Storage",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "sign:storage"
+  ],
+  "notes": "Existing asset: sign:storage."
+ },
+ {
+  "name": "Maintenance",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "prop:sign_maintenance"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Elevator",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "prop:sign_lift"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Stairwell",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "prop:sign_stairs"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Directional arrows",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "prop:sign_directions",
+   "sign:arrow"
+  ],
+  "notes": "Checked on review pass 2. Existing asset: sign:arrow."
+ },
+ {
+  "name": "Facility maps",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "prop:sign_facility_map"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Directories",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "prop:sign_directory"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Labels",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "sign:custom"
+  ],
+  "notes": "Existing asset: sign:custom."
+ },
+ {
+  "name": "Weapon labels",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "prop:sign_weapon_label"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Cargo labels",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "prop:sign_cargo_label"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Warning stripes",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "texture:wall_hazard"
+  ],
+  "notes": "Existing asset: texture:wall_hazard."
+ },
+ {
+  "name": "Floor markings",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "texture:floor_marked"
+  ],
+  "notes": "Existing asset: texture:floor_marked."
+ },
+ {
+  "name": "Loading-bay markings",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "prop:hazard_floor"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Parking lines",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "prop:parking_lines"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Hazard symbols",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "prop:sign_warning_triangle",
+   "prop:sign_high_voltage",
+   "prop:sign_flammable"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Fictional company logos",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "prop:logo_omnivex",
+   "prop:logo_quorva",
+   "prop:logo_braxton"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Military insignia",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "prop:insignia_chevrons",
+   "prop:insignia_wings"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Unit emblems",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "prop:unit_emblem"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Graffiti",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "prop:graffiti_tag",
+   "prop:graffiti_run",
+   "prop:graffiti_skull"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Posters",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "prop:poster_film"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Propaganda",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "prop:poster_propaganda"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Advertisements",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "prop:poster_ad"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Recruitment posters",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "prop:poster_recruit"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Religious symbols",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "prop:symbol_sun_disc"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Cult symbols",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "prop:symbol_cult"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Ancient runes",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "prop:runes_stone"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Alien symbols",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "prop:alien_glyphs"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Holographic labels",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "prop:holo_label"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Fantasy heraldry",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "prop:heraldry_shield"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Ancient inscriptions",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "prop:ancient_inscription"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Road signs",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "prop:road_sign_stop",
+   "prop:road_sign_no_entry",
+   "prop:road_sign_curve",
+   "prop:road_sign_speed"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Trail markers",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "prop:trail_marker"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Park signs",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "prop:park_sign"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Historical plaques",
+  "cat": "Signs, lights and decals",
+  "sub": "Signs and graphic details",
+  "covers": [
+   "prop:plaque_historic"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Ceiling light",
+  "cat": "Signs, lights and decals",
+  "sub": "Lighting fixtures",
+  "covers": [
+   "prop:fluorescent_ceiling",
+   "prop:ceiling_dome_light",
+   "prop:scifi_ceiling_light",
+   "texture:ceil_light_panel"
+  ],
+  "notes": "Checked on review pass 2. Existing asset: texture:ceil_light_panel."
+ },
+ {
+  "name": "Fluorescent light",
+  "cat": "Signs, lights and decals",
+  "sub": "Lighting fixtures",
+  "covers": [
+   "prop:fluorescent_ceiling"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Flickering fluorescent",
+  "cat": "Signs, lights and decals",
+  "sub": "Lighting fixtures",
+  "covers": [
+   "prop:fluorescent_broken"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Emergency light",
+  "cat": "Signs, lights and decals",
+  "sub": "Lighting fixtures",
+  "covers": [
+   "prop:emergency_twin_light",
+   "deco:deco_emergency_light"
+  ],
+  "notes": "Checked on review pass 2. Existing asset: deco:deco_emergency_light."
+ },
+ {
+  "name": "Red alarm light",
+  "cat": "Signs, lights and decals",
+  "sub": "Lighting fixtures",
+  "covers": [
+   "prop:alarm_light_red"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Blue security light",
+  "cat": "Signs, lights and decals",
+  "sub": "Lighting fixtures",
+  "covers": [
+   "prop:security_light_blue"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Green indicator",
+  "cat": "Signs, lights and decals",
+  "sub": "Lighting fixtures",
+  "covers": [
+   "prop:indicator_panel"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Industrial floodlight",
+  "cat": "Signs, lights and decals",
+  "sub": "Lighting fixtures",
+  "covers": [
+   "prop:floodlight_wall"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Spotlight",
+  "cat": "Signs, lights and decals",
+  "sub": "Lighting fixtures",
+  "covers": [
+   "prop:spotlight"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Searchlight",
+  "cat": "Signs, lights and decals",
+  "sub": "Lighting fixtures",
+  "covers": [
+   "deco:deco_searchlight"
+  ],
+  "notes": "Existing asset: deco:deco_searchlight."
+ },
+ {
+  "name": "Wall sconce",
+  "cat": "Signs, lights and decals",
+  "sub": "Lighting fixtures",
+  "covers": [
+   "prop:wall_sconce"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Desk lamp",
+  "cat": "Signs, lights and decals",
+  "sub": "Lighting fixtures",
+  "covers": [
+   "prop:desk_lamp"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Floor lamp",
+  "cat": "Signs, lights and decals",
+  "sub": "Lighting fixtures",
+  "covers": [
+   "deco:deco_lamp"
+  ],
+  "notes": "Existing asset: deco:deco_lamp."
+ },
+ {
+  "name": "Hanging lamp",
+  "cat": "Signs, lights and decals",
+  "sub": "Lighting fixtures",
+  "covers": [
+   "prop:hanging_lamp",
+   "prop:industrial_pendant",
+   "prop:bare_bulb"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Chandelier",
+  "cat": "Signs, lights and decals",
+  "sub": "Lighting fixtures",
+  "covers": [
+   "prop:chandelier"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Torch",
+  "cat": "Signs, lights and decals",
+  "sub": "Lighting fixtures",
+  "covers": [
+   "prop:wall_torch",
+   "prop:standing_torch"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Candle",
+  "cat": "Signs, lights and decals",
+  "sub": "Lighting fixtures",
+  "covers": [
+   "prop:candles_floor",
+   "prop:oil_lamp",
+   "prop:candlestick"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Lantern",
+  "cat": "Signs, lights and decals",
+  "sub": "Lighting fixtures",
+  "covers": [
+   "prop:lantern"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Neon sign",
+  "cat": "Signs, lights and decals",
+  "sub": "Lighting fixtures",
+  "covers": [
+   "prop:neon_sign"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "LED strip",
+  "cat": "Signs, lights and decals",
+  "sub": "Lighting fixtures",
+  "covers": [
+   "prop:led_strip"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Glowing floor panel",
+  "cat": "Signs, lights and decals",
+  "sub": "Lighting fixtures",
+  "covers": [
+   "texture:floor_glow_grid"
+  ],
+  "notes": "Existing asset: texture:floor_glow_grid."
+ },
+ {
+  "name": "Reactor light",
+  "cat": "Signs, lights and decals",
+  "sub": "Lighting fixtures",
+  "covers": [
+   "prop:reactor_light"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Alien bioluminescence",
+  "cat": "Signs, lights and decals",
+  "sub": "Lighting fixtures",
+  "covers": [
+   "prop:bioluminescent_pods"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Magical crystal",
+  "cat": "Signs, lights and decals",
+  "sub": "Lighting fixtures",
+  "covers": [
+   "prop:crystal_lamp"
+  ],
+  "notes": "Checked on review pass 3."
+ },
+ {
+  "name": "Streetlight",
+  "cat": "Signs, lights and decals",
+  "sub": "Lighting fixtures",
+  "covers": [
+   "prop:street_lamp",
+   "deco:deco_street_light"
+  ],
+  "notes": "Checked on review pass 2. Existing asset: deco:deco_street_light."
+ },
+ {
+  "name": "Warning beacon",
+  "cat": "Signs, lights and decals",
+  "sub": "Lighting fixtures",
+  "covers": [
+   "prop:warning_beacon"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Flashing strobe",
+  "cat": "Signs, lights and decals",
+  "sub": "Lighting fixtures",
+  "covers": [
+   "prop:strobe_light"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Portable work light",
+  "cat": "Signs, lights and decals",
+  "sub": "Lighting fixtures",
+  "covers": [
+   "deco:deco_work_light"
+  ],
+  "notes": "Existing asset: deco:deco_work_light."
+ },
+ {
+  "name": "Damaged light",
+  "cat": "Signs, lights and decals",
+  "sub": "Lighting fixtures",
+  "covers": [
+   "prop:fluorescent_broken"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Mine lantern",
+  "cat": "Signs, lights and decals",
+  "sub": "Lighting fixtures",
+  "covers": [
+   "prop:mine_lantern"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Gas lamp",
+  "cat": "Signs, lights and decals",
+  "sub": "Lighting fixtures",
+  "covers": [
+   "prop:gas_lamp"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Ancient brazier",
+  "cat": "Signs, lights and decals",
+  "sub": "Lighting fixtures",
+  "covers": [
+   "prop:brazier_tripod",
+   "deco:deco_brazier"
+  ],
+  "notes": "Checked on review pass 2. Existing asset: deco:deco_brazier."
+ },
+ {
+  "name": "Fire pit",
+  "cat": "Signs, lights and decals",
+  "sub": "Lighting fixtures",
+  "covers": [
+   "prop:fire_pit"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Lava illumination",
+  "cat": "Signs, lights and decals",
+  "sub": "Lighting fixtures",
+  "covers": [
+   "prop:lava_rocks"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Underwater light",
+  "cat": "Signs, lights and decals",
+  "sub": "Lighting fixtures",
+  "covers": [
+   "prop:underwater_light"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Holographic light",
+  "cat": "Signs, lights and decals",
+  "sub": "Lighting fixtures",
+  "covers": [
+   "prop:holo_projector"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Energy light",
+  "cat": "Signs, lights and decals",
+  "sub": "Lighting fixtures",
+  "covers": [
+   "prop:reactor_light",
+   "prop:energy_lamp"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Campfire",
+  "cat": "Signs, lights and decals",
+  "sub": "Lighting fixtures",
+  "covers": [
+   "prop:campfire"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Bonfire",
+  "cat": "Signs, lights and decals",
+  "sub": "Lighting fixtures",
+  "covers": [
+   "prop:bonfire"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Bullet holes",
+  "cat": "Signs, lights and decals",
+  "sub": "Decals and surface details",
+  "covers": [
+   "prop:bullet_holes"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Scorch marks",
+  "cat": "Signs, lights and decals",
+  "sub": "Decals and surface details",
+  "covers": [
+   "prop:scorch_mark"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Blood stains",
+  "cat": "Signs, lights and decals",
+  "sub": "Decals and surface details",
+  "covers": [
+   "prop:blood_pool",
+   "prop:blood_splat",
+   "prop:blood_spray_wall",
+   "prop:blood_handprints"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Footprints",
+  "cat": "Signs, lights and decals",
+  "sub": "Decals and surface details",
+  "covers": [
+   "prop:footprints_mud",
+   "prop:footprints_bloody"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Tire tracks",
+  "cat": "Signs, lights and decals",
+  "sub": "Decals and surface details",
+  "covers": [
+   "prop:tyre_tracks"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Scratches",
+  "cat": "Signs, lights and decals",
+  "sub": "Decals and surface details",
+  "covers": [
+   "prop:scratches_metal"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Dents",
+  "cat": "Signs, lights and decals",
+  "sub": "Decals and surface details",
+  "covers": [
+   "prop:dents"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Rust",
+  "cat": "Signs, lights and decals",
+  "sub": "Decals and surface details",
+  "covers": [
+   "prop:rust_streaks"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Corrosion",
+  "cat": "Signs, lights and decals",
+  "sub": "Decals and surface details",
+  "covers": [
+   "prop:corrosion"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Cracks",
+  "cat": "Signs, lights and decals",
+  "sub": "Decals and surface details",
+  "covers": [
+   "prop:cracks_wall",
+   "prop:cracks_floor"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Leaks",
+  "cat": "Signs, lights and decals",
+  "sub": "Decals and surface details",
+  "covers": [
+   "prop:leak_stain"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Water stains",
+  "cat": "Signs, lights and decals",
+  "sub": "Decals and surface details",
+  "covers": [
+   "prop:water_stain"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Mold",
+  "cat": "Signs, lights and decals",
+  "sub": "Decals and surface details",
+  "covers": [
+   "prop:mold_patch"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Mildew",
+  "cat": "Signs, lights and decals",
+  "sub": "Decals and surface details",
+  "covers": [
+   "prop:mildew_spots"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Stickers",
+  "cat": "Signs, lights and decals",
+  "sub": "Decals and surface details",
+  "covers": [
+   "prop:stickers"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Warning tape",
+  "cat": "Signs, lights and decals",
+  "sub": "Decals and surface details",
+  "covers": [
+   "prop:warning_tape"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Hazard stripes",
+  "cat": "Signs, lights and decals",
+  "sub": "Decals and surface details",
+  "covers": [
+   "prop:hazard_floor"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Dirt",
+  "cat": "Signs, lights and decals",
+  "sub": "Decals and surface details",
+  "covers": [
+   "prop:dirt_patch"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Dust",
+  "cat": "Signs, lights and decals",
+  "sub": "Decals and surface details",
+  "covers": [
+   "prop:dust_patch"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Cobwebs",
+  "cat": "Signs, lights and decals",
+  "sub": "Decals and surface details",
+  "covers": [
+   "prop:cobweb_corner",
+   "prop:spider_web"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Moss",
+  "cat": "Signs, lights and decals",
+  "sub": "Decals and surface details",
+  "covers": [
+   "prop:moss_floor",
+   "prop:moss_wall"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Vines",
+  "cat": "Signs, lights and decals",
+  "sub": "Decals and surface details",
+  "covers": [
+   "prop:ivy_wall"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Grime",
+  "cat": "Signs, lights and decals",
+  "sub": "Decals and surface details",
+  "covers": [
+   "prop:grime_wall"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Peeling paint",
+  "cat": "Signs, lights and decals",
+  "sub": "Decals and surface details",
+  "covers": [
+   "prop:peeling_paint"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Broken plaster",
+  "cat": "Signs, lights and decals",
+  "sub": "Decals and surface details",
+  "covers": [
+   "prop:broken_plaster"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Shattered glass",
+  "cat": "Signs, lights and decals",
+  "sub": "Decals and surface details",
+  "covers": [
+   "prop:shattered_glass"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Shell casings",
+  "cat": "Signs, lights and decals",
+  "sub": "Decals and surface details",
+  "covers": [
+   "prop:shell_casings"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Debris",
+  "cat": "Signs, lights and decals",
+  "sub": "Decals and surface details",
+  "covers": [
+   "prop:debris_scatter"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Drag marks",
+  "cat": "Signs, lights and decals",
+  "sub": "Decals and surface details",
+  "covers": [
+   "prop:blood_drag"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Claw marks",
+  "cat": "Signs, lights and decals",
+  "sub": "Decals and surface details",
+  "covers": [
+   "prop:claw_marks"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Burn marks",
+  "cat": "Signs, lights and decals",
+  "sub": "Decals and surface details",
+  "covers": [
+   "prop:burn_marks_wall"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Ancient carvings",
+  "cat": "Signs, lights and decals",
+  "sub": "Decals and surface details",
+  "covers": [
+   "prop:carving_relief"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Inscriptions",
+  "cat": "Signs, lights and decals",
+  "sub": "Decals and surface details",
+  "covers": [
+   "prop:inscription_wall"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Murals",
+  "cat": "Signs, lights and decals",
+  "sub": "Decals and surface details",
+  "covers": [
+   "prop:mural_hunt"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Mosaic fragments",
+  "cat": "Signs, lights and decals",
+  "sub": "Decals and surface details",
+  "covers": [
+   "prop:mosaic_fragment"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Fossils",
+  "cat": "Signs, lights and decals",
+  "sub": "Decals and surface details",
+  "covers": [
+   "prop:fossil_imprint"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Military jeep",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:jeep_military"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Armored personnel carrier",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:apc"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Tank",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:tank"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Transport truck",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:cargo_truck"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Cargo truck",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:cargo_truck"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Ambulance",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:ambulance"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Police car",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:police_car"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Fire truck",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:fire_truck"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Civilian car",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:sedan"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Motorcycle",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:motorcycle"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Helicopter",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:helicopter"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Fighter aircraft",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:fighter_jet"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Cargo aircraft",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:transport_plane"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Transport aircraft",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:transport_plane"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Utility vehicle",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:pickup_truck"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Forklift",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:forklift"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Industrial loader",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:wheel_loader"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Excavator",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:excavator"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Bulldozer",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:bulldozer"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Mining vehicle",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:mining_vehicle"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Mining drill",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:mining_drill"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Cargo train",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:boxcar",
+   "prop:locomotive"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Subway train",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:subway_car"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Passenger train",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:locomotive"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Freight train",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:boxcar"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Naval vessel",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:patrol_boat"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Submarine",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:submarine"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Space shuttle",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:shuttle_craft"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Spaceship",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:spaceship"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Escape pod",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:escape_pod"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Hover vehicle",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:hover_car"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Futuristic tank",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:hover_tank"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Mech",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:mech"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Walking machine",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:walker_quad"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Industrial crane",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:mobile_crane"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Cargo lift",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:scissor_lift"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Stationary artillery",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:artillery_gun"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Radar installation",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:radar_truck"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Industrial generator",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:generator_trailer"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Mining machine",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:mining_vehicle"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Futuristic transport",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:hover_car"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Alien vehicle",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:alien_craft"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Fantasy siege machine",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:catapult"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Armored train",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:armored_train"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Horse-drawn cart",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:horse_cart"
+  ],
+  "notes": "Checked on review pass 2."
+ },
+ {
+  "name": "Chariot",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:chariot"
+  ],
+  "notes": "Checked on review pass 3."
+ },
+ {
+  "name": "River boat",
+  "cat": "Vehicles",
+  "sub": "Vehicles and large machinery",
+  "covers": [
+   "prop:river_boat"
+  ],
+  "notes": "Checked on review pass 3."
+ }
+]

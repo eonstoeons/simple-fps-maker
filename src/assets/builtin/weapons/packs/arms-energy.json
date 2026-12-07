@@ -1,0 +1,372 @@
+{
+ "pack": "arms-energy",
+ "weapons": {
+  "experimental_rifle": {
+   "name": "Coil rifle",
+   "base": "sniper",
+   "group": "Odd and experimental",
+   "packs": [
+    "scifi",
+    "military"
+   ],
+   "tags": [
+    "experimental",
+    "coil",
+    "magnetic",
+    "rifle",
+    "copper"
+   ],
+   "stats": {
+    "damage": 100,
+    "shotsPerSecond": 0.9,
+    "magazine": 6,
+    "reload": 2.4,
+    "range": 120
+   },
+   "frames": {
+    "idle": {
+     "file": "experimental_rifle_idle.png",
+     "x": 244,
+     "y": 206,
+     "w": 358,
+     "h": 194,
+     "muzzle": [
+      296,
+      217
+     ]
+    },
+    "fire1": {
+     "file": "experimental_rifle_fire1.png",
+     "x": 238,
+     "y": 171,
+     "w": 402,
+     "h": 229,
+     "muzzle": [
+      294,
+      199
+     ]
+    },
+    "fire2": {
+     "file": "experimental_rifle_fire2.png",
+     "x": 218,
+     "y": 159,
+     "w": 422,
+     "h": 241,
+     "muzzle": [
+      290,
+      164
+     ]
+    },
+    "fire3": {
+     "file": "experimental_rifle_fire3.png",
+     "x": 119,
+     "y": 200,
+     "w": 521,
+     "h": 200,
+     "muzzle": [
+      124,
+      216
+     ]
+    },
+    "aim": {
+     "file": "experimental_rifle_aim.png",
+     "x": 187,
+     "y": 165,
+     "w": 416,
+     "h": 235,
+     "muzzle": [
+      320,
+      227
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "experimental_rifle_aimfire.png",
+     "x": 176,
+     "y": 149,
+     "w": 412,
+     "h": 251,
+     "muzzle": [
+      320,
+      207
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "reload1": {
+     "file": "experimental_rifle_reload1.png",
+     "x": 153,
+     "y": 170,
+     "w": 487,
+     "h": 230,
+     "muzzle": [
+      176,
+      206
+     ]
+    },
+    "reload2": {
+     "file": "experimental_rifle_reload2.png",
+     "x": 153,
+     "y": 168,
+     "w": 487,
+     "h": 232,
+     "muzzle": [
+      176,
+      206
+     ]
+    }
+   },
+   "pickup": "experimental_rifle",
+   "sound": {
+    "preset": "railgun",
+    "pitch": 0.9
+   },
+   "notes": ""
+  },
+  "freeze_gun": {
+   "name": "Freeze gun",
+   "base": "plasma",
+   "group": "Odd and experimental",
+   "packs": [
+    "scifi"
+   ],
+   "tags": [
+    "freeze",
+    "ice",
+    "cold",
+    "sprayer"
+   ],
+   "stats": {
+    "damage": 9,
+    "shotsPerSecond": 9,
+    "magazine": 60,
+    "reload": 2.0,
+    "range": 25
+   },
+   "frames": {
+    "idle": {
+     "file": "freeze_gun_idle.png",
+     "x": 224,
+     "y": 223,
+     "w": 321,
+     "h": 177,
+     "muzzle": [
+      312,
+      240
+     ]
+    },
+    "fire1": {
+     "file": "freeze_gun_fire1.png",
+     "x": 219,
+     "y": 189,
+     "w": 328,
+     "h": 211,
+     "muzzle": [
+      311,
+      230
+     ]
+    },
+    "fire2": {
+     "file": "freeze_gun_fire2.png",
+     "x": 212,
+     "y": 190,
+     "w": 338,
+     "h": 210,
+     "muzzle": [
+      310,
+      219
+     ]
+    },
+    "aim": {
+     "file": "freeze_gun_aim.png",
+     "x": 152,
+     "y": 187,
+     "w": 336,
+     "h": 213,
+     "muzzle": [
+      320,
+      237
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "freeze_gun_aimfire.png",
+     "x": 154,
+     "y": 183,
+     "w": 322,
+     "h": 217,
+     "muzzle": [
+      320,
+      229
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "reload1": {
+     "file": "freeze_gun_reload1.png",
+     "x": 0,
+     "y": 155,
+     "w": 541,
+     "h": 245,
+     "muzzle": [
+      183,
+      249
+     ]
+    },
+    "reload2": {
+     "file": "freeze_gun_reload2.png",
+     "x": 0,
+     "y": 183,
+     "w": 541,
+     "h": 217,
+     "muzzle": [
+      183,
+      249
+     ]
+    }
+   },
+   "pickup": "freeze_gun",
+   "sound": {
+    "preset": "freeze",
+    "pitch": 1.0
+   },
+   "notes": ""
+  },
+  "shock_gun": {
+   "name": "Shock gun",
+   "base": "plasma",
+   "group": "Odd and experimental",
+   "packs": [
+    "scifi"
+   ],
+   "tags": [
+    "shock",
+    "electric",
+    "coil",
+    "arc",
+    "violet"
+   ],
+   "stats": {
+    "damage": 14,
+    "shotsPerSecond": 6,
+    "magazine": 30,
+    "reload": 1.6,
+    "range": 22
+   },
+   "frames": {
+    "idle": {
+     "file": "shock_gun_idle.png",
+     "x": 286,
+     "y": 201,
+     "w": 195,
+     "h": 199,
+     "muzzle": [
+      315,
+      234
+     ]
+    },
+    "fire1": {
+     "file": "shock_gun_fire1.png",
+     "x": 275,
+     "y": 187,
+     "w": 213,
+     "h": 213,
+     "muzzle": [
+      315,
+      224
+     ]
+    },
+    "fire2": {
+     "file": "shock_gun_fire2.png",
+     "x": 286,
+     "y": 197,
+     "w": 199,
+     "h": 203,
+     "muzzle": [
+      315,
+      229
+     ]
+    },
+    "aim": {
+     "file": "shock_gun_aim.png",
+     "x": 230,
+     "y": 180,
+     "w": 184,
+     "h": 220,
+     "muzzle": [
+      320,
+      252
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "shock_gun_aimfire.png",
+     "x": 226,
+     "y": 176,
+     "w": 191,
+     "h": 224,
+     "muzzle": [
+      320,
+      245
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "reload1": {
+     "file": "shock_gun_reload1.png",
+     "x": 125,
+     "y": 71,
+     "w": 339,
+     "h": 329,
+     "muzzle": [
+      271,
+      139
+     ]
+    },
+    "reload2": {
+     "file": "shock_gun_reload2.png",
+     "x": 119,
+     "y": 71,
+     "w": 345,
+     "h": 329,
+     "muzzle": [
+      271,
+      139
+     ]
+    },
+    "reload3": {
+     "file": "shock_gun_reload3.png",
+     "x": 95,
+     "y": 165,
+     "w": 372,
+     "h": 235,
+     "muzzle": [
+      262,
+      204
+     ]
+    }
+   },
+   "pickup": "shock_gun",
+   "sound": {
+    "preset": "tesla",
+    "pitch": 1.0
+   },
+   "notes": ""
+  }
+ }
+}

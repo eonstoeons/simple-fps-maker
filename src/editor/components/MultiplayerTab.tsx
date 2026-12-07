@@ -5,7 +5,9 @@
  */
 import { RotateCcw } from 'lucide-react';
 import { ENEMY_DEFS } from '../../runtime/enemies';
-import { BOT_SKILLS, DEFAULT_MULTIPLAYER, MP_LIMITS, type BotSkill, type MultiplayerSettings } from '../../project/multiplayer';
+import { BOT_SKILLS, DEFAULT_MULTIPLAYER, MP_LIMITS, isHordeCreature, type BotSkill, type MultiplayerSettings } from '../../project/multiplayer';
+import { CREATURE_GROUPS } from '../../assets/creatures';
+import { CREATURE_LIST, getCreature } from '../../assets/library';
 import { ENEMY_IDS } from '../../project/rules';
 import type { EnemyId, GameSettings } from '../../project/types';
 import { store } from '../store';
@@ -37,11 +39,15 @@ export function MultiplayerTab({ settings }: { settings: GameSettings }) {
     </label>
   );
   const hordeKinds = ENEMY_IDS.filter((e) => e !== 'boss');
+  // The classic enemies in their usual order, then library creatures in the order they were added.
+  const ordered = (list: EnemyId[]) => [...ENEMY_IDS.filter((x) => list.includes(x)), ...list.filter((x) => !(ENEMY_IDS as readonly string[]).includes(x))];
   const toggleKind = (e: EnemyId, on: boolean) =>
     update('Change horde enemies', (m) => {
-      const list = on ? [...m.horde.enemies, e] : m.horde.enemies.filter((x) => x !== e);
-      return { ...m, horde: { ...m.horde, enemies: ENEMY_IDS.filter((x) => list.includes(x)) } };
+      const list = on ? [...m.horde.enemies.filter((x) => x !== e), e] : m.horde.enemies.filter((x) => x !== e);
+      return { ...m, horde: { ...m.horde, enemies: ordered(list) } };
     });
+  const hordeCreatures = mp.horde.enemies.filter((e) => !(ENEMY_IDS as readonly string[]).includes(e));
+  const canAdd = CREATURE_LIST.filter((c) => isHordeCreature(c.id) && !mp.horde.enemies.includes(c.id));
 
   return (
     <div className="gs-body" data-testid="gs-multiplayer">
@@ -181,7 +187,36 @@ export function MultiplayerTab({ settings }: { settings: GameSettings }) {
                 onChange={(v) => (v || mp.horde.enemies.length > 1) && toggleKind(e, v)}
               />
             ))}
+            {hordeCreatures.map((e) => (
+              <Toggle
+                key={e}
+                checked
+                label={getCreature(e)?.name ?? e}
+                testId={`gs-mp-horde-${e}`}
+                onChange={(v) => !v && mp.horde.enemies.length > 1 && toggleKind(e, false)}
+              />
+            ))}
           </div>
+          {canAdd.length > 0 && (
+            <label className="gs-field">
+              <span>Add a creature from the library</span>
+              <select className="select" value="" data-testid="gs-mp-horde-add" onChange={(ev) => ev.target.value && toggleKind(ev.target.value, true)}>
+                <option value="">Choose one…</option>
+                {CREATURE_GROUPS.map((g) => {
+                  const list = canAdd.filter((c) => c.group === g.id);
+                  return list.length ? (
+                    <optgroup key={g.id} label={g.name}>
+                      {list.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ) : null;
+                })}
+              </select>
+            </label>
+          )}
           <p className="muted">
             Horde enemies come in at the map's Horde entry markers (Multiplayer tab of the library), or where you placed enemies when there are none. Players
             who die are out until the wave is beaten; when everyone is down, it is over. A boss every 0 waves: no boss.

@@ -1,0 +1,569 @@
+{
+ "pack": "props-trees",
+ "props": {
+  "tree_oak": {
+   "name": "Oak tree",
+   "group": "Trees",
+   "tags": [
+    "tree",
+    "oak",
+    "broadleaf",
+    "deciduous",
+    "park",
+    "forest",
+    "green"
+   ],
+   "packs": [
+    "survival",
+    "urban",
+    "fantasy",
+    "horror"
+   ],
+   "file": "tree_oak.png",
+   "views": 1,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 3.0,
+   "solid": true,
+   "light": null,
+   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall."
+  },
+  "tree_maple": {
+   "name": "Maple tree (autumn)",
+   "group": "Trees",
+   "tags": [
+    "tree",
+    "maple",
+    "autumn",
+    "red",
+    "orange",
+    "leaves",
+    "deciduous",
+    "park"
+   ],
+   "packs": [
+    "survival",
+    "urban",
+    "fantasy",
+    "horror"
+   ],
+   "file": "tree_maple.png",
+   "views": 1,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 3.0,
+   "solid": true,
+   "light": null,
+   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall."
+  },
+  "tree_beech": {
+   "name": "Beech tree",
+   "group": "Trees",
+   "tags": [
+    "tree",
+    "beech",
+    "broadleaf",
+    "smooth",
+    "grey",
+    "bark",
+    "forest"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "horror"
+   ],
+   "file": "tree_beech.png",
+   "views": 1,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 3.0,
+   "solid": true,
+   "light": null,
+   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall."
+  },
+  "tree_birch": {
+   "name": "Birch tree",
+   "group": "Trees",
+   "tags": [
+    "tree",
+    "birch",
+    "white",
+    "bark",
+    "slender",
+    "deciduous",
+    "forest"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "horror",
+    "urban"
+   ],
+   "file": "tree_birch.png",
+   "views": 1,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 3.0,
+   "solid": true,
+   "light": null,
+   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall."
+  },
+  "tree_willow": {
+   "name": "Weeping willow",
+   "group": "Trees",
+   "tags": [
+    "tree",
+    "willow",
+    "weeping",
+    "drooping",
+    "river",
+    "pond"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "horror"
+   ],
+   "file": "tree_willow.png",
+   "views": 1,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 3.0,
+   "solid": true,
+   "light": null,
+   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall."
+  },
+  "tree_pine": {
+   "name": "Pine tree",
+   "group": "Trees",
+   "tags": [
+    "tree",
+    "pine",
+    "conifer",
+    "evergreen",
+    "tall",
+    "forest",
+    "needles"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "horror",
+    "military"
+   ],
+   "file": "tree_pine.png",
+   "views": 1,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 3.0,
+   "solid": true,
+   "light": null,
+   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall."
+  },
+  "tree_spruce": {
+   "name": "Spruce tree",
+   "group": "Trees",
+   "tags": [
+    "tree",
+    "spruce",
+    "conifer",
+    "evergreen",
+    "christmas",
+    "dark",
+    "forest"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "horror",
+    "military"
+   ],
+   "file": "tree_spruce.png",
+   "views": 1,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 3.0,
+   "solid": true,
+   "light": null,
+   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall."
+  },
+  "tree_fir": {
+   "name": "Fir tree",
+   "group": "Trees",
+   "tags": [
+    "tree",
+    "fir",
+    "conifer",
+    "evergreen",
+    "blue",
+    "green",
+    "forest"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "horror",
+    "military"
+   ],
+   "file": "tree_fir.png",
+   "views": 1,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 3.0,
+   "solid": true,
+   "light": null,
+   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall."
+  },
+  "tree_pine_snowy": {
+   "name": "Snowy pine",
+   "group": "Trees",
+   "tags": [
+    "tree",
+    "pine",
+    "snow",
+    "winter",
+    "conifer",
+    "evergreen",
+    "frozen"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "horror",
+    "military"
+   ],
+   "file": "tree_pine_snowy.png",
+   "views": 1,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 3.0,
+   "solid": true,
+   "light": null,
+   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall."
+  },
+  "tree_cedar": {
+   "name": "Cedar tree",
+   "group": "Trees",
+   "tags": [
+    "tree",
+    "cedar",
+    "conifer",
+    "layered",
+    "flat",
+    "branches",
+    "mountain"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "ancient"
+   ],
+   "file": "tree_cedar.png",
+   "views": 1,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 3.0,
+   "solid": true,
+   "light": null,
+   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall."
+  },
+  "tree_redwood": {
+   "name": "Redwood tree",
+   "group": "Trees",
+   "tags": [
+    "tree",
+    "redwood",
+    "giant",
+    "tall",
+    "conifer",
+    "red",
+    "bark",
+    "forest"
+   ],
+   "packs": [
+    "survival",
+    "fantasy"
+   ],
+   "file": "tree_redwood.png",
+   "views": 1,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 3.0,
+   "solid": true,
+   "light": null,
+   "notes": "Shown about 6 m tall so it fits a 3-unit picture (43 pixels per unit); a real redwood is far taller."
+  },
+  "tree_sequoia": {
+   "name": "Giant sequoia",
+   "group": "Trees",
+   "tags": [
+    "tree",
+    "sequoia",
+    "giant",
+    "huge",
+    "trunk",
+    "conifer",
+    "red",
+    "bark",
+    "ancient"
+   ],
+   "packs": [
+    "survival",
+    "fantasy"
+   ],
+   "file": "tree_sequoia.png",
+   "views": 1,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 3.0,
+   "solid": true,
+   "light": null,
+   "notes": "Shown about 6 m tall with a very thick trunk, in a 3-unit picture (43 pixels per unit); a real giant sequoia is far taller."
+  },
+  "tree_palm": {
+   "name": "Palm tree",
+   "group": "Trees",
+   "tags": [
+    "tree",
+    "palm",
+    "tropical",
+    "beach",
+    "coconut",
+    "island",
+    "fronds"
+   ],
+   "packs": [
+    "survival",
+    "urban",
+    "fantasy"
+   ],
+   "file": "tree_palm.png",
+   "views": 1,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 3.0,
+   "solid": true,
+   "light": null,
+   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall."
+  },
+  "tree_jungle": {
+   "name": "Jungle tree",
+   "group": "Trees",
+   "tags": [
+    "tree",
+    "jungle",
+    "rainforest",
+    "tropical",
+    "buttress",
+    "roots",
+    "vines",
+    "canopy"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "prehistoric",
+    "military"
+   ],
+   "file": "tree_jungle.png",
+   "views": 1,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 3.0,
+   "solid": true,
+   "light": null,
+   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall."
+  },
+  "tree_baobab": {
+   "name": "Baobab tree",
+   "group": "Trees",
+   "tags": [
+    "tree",
+    "baobab",
+    "savanna",
+    "africa",
+    "thick",
+    "bottle",
+    "trunk",
+    "dry"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "prehistoric"
+   ],
+   "file": "tree_baobab.png",
+   "views": 1,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 3.0,
+   "solid": true,
+   "light": null,
+   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall."
+  },
+  "tree_acacia": {
+   "name": "Acacia tree",
+   "group": "Trees",
+   "tags": [
+    "tree",
+    "acacia",
+    "savanna",
+    "umbrella",
+    "flat",
+    "canopy",
+    "dry",
+    "thorn"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "prehistoric"
+   ],
+   "file": "tree_acacia.png",
+   "views": 1,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 3.0,
+   "solid": true,
+   "light": null,
+   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall."
+  },
+  "tree_mangrove": {
+   "name": "Mangrove tree",
+   "group": "Trees",
+   "tags": [
+    "tree",
+    "mangrove",
+    "swamp",
+    "roots",
+    "water",
+    "coast",
+    "arching",
+    "stilt"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "prehistoric"
+   ],
+   "file": "tree_mangrove.png",
+   "views": 1,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 3.0,
+   "solid": true,
+   "light": null,
+   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall."
+  },
+  "bamboo": {
+   "name": "Bamboo clump",
+   "group": "Trees",
+   "tags": [
+    "bamboo",
+    "canes",
+    "grove",
+    "asian",
+    "tall",
+    "green",
+    "stalks"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "ancient",
+    "military"
+   ],
+   "file": "bamboo.png",
+   "views": 1,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 2.0,
+   "solid": true,
+   "light": null,
+   "notes": "Standard density: a 128-pixel picture covering 2 units."
+  },
+  "tree_ancient": {
+   "name": "Ancient tree",
+   "group": "Trees",
+   "tags": [
+    "tree",
+    "ancient",
+    "huge",
+    "gnarled",
+    "old",
+    "oak",
+    "twisted",
+    "roots",
+    "enchanted"
+   ],
+   "packs": [
+    "fantasy",
+    "survival",
+    "horror"
+   ],
+   "file": "tree_ancient.png",
+   "views": 1,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 3.0,
+   "solid": true,
+   "light": null,
+   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall."
+  },
+  "tree_prehistoric": {
+   "name": "Prehistoric conifer",
+   "group": "Trees",
+   "tags": [
+    "tree",
+    "prehistoric",
+    "araucaria",
+    "monkey",
+    "puzzle",
+    "jurassic",
+    "dinosaur",
+    "conifer"
+   ],
+   "packs": [
+    "prehistoric",
+    "fantasy",
+    "survival"
+   ],
+   "file": "tree_prehistoric.png",
+   "views": 1,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 3.0,
+   "solid": true,
+   "light": null,
+   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit, coarser than most props) so a tree can stand about three walls tall."
+  },
+  "fallen_tree": {
+   "name": "Fallen tree",
+   "group": "Trees",
+   "tags": [
+    "fallen",
+    "tree",
+    "log",
+    "uprooted",
+    "trunk",
+    "roots",
+    "forest",
+    "storm"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "horror"
+   ],
+   "file": "fallen_tree.png",
+   "views": 1,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 3.0,
+   "solid": true,
+   "light": null,
+   "notes": "Shown at about 0% of real size so it fits its picture."
+  }
+ }
+}

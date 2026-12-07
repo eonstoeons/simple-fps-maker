@@ -1835,5 +1835,5030 @@
       "old",
       "paint"
     ]
+  },
+  {
+    "id": "wall_concrete_cracked",
+    "name": "Cracked Concrete",
+    "category": "wall",
+    "avg": "#6e6b64",
+    "packs": [
+      "urban",
+      "industrial",
+      "horror",
+      "postapoc"
+    ],
+    "tags": [
+      "concrete",
+      "crack",
+      "grey",
+      "damage"
+    ]
+  },
+  {
+    "id": "wall_concrete_painted",
+    "name": "Painted Concrete",
+    "category": "wall",
+    "avg": "#808b81",
+    "packs": [
+      "urban",
+      "horror"
+    ],
+    "tags": [
+      "concrete",
+      "paint",
+      "cream",
+      "teal",
+      "peeling",
+      "stripe"
+    ]
+  },
+  {
+    "id": "wall_concrete_board",
+    "name": "Board-Formed Concrete",
+    "category": "wall",
+    "avg": "#5e5c56",
+    "packs": [
+      "urban",
+      "industrial",
+      "military"
+    ],
+    "tags": [
+      "concrete",
+      "board",
+      "wood",
+      "imprint",
+      "grey",
+      "worn"
+    ]
+  },
+  {
+    "id": "wall_concrete_stained",
+    "name": "Stained Concrete",
+    "category": "wall",
+    "avg": "#636055",
+    "packs": [
+      "horror",
+      "industrial",
+      "urban"
+    ],
+    "tags": [
+      "concrete",
+      "stain",
+      "rust",
+      "water",
+      "dirty"
+    ]
+  },
+  {
+    "id": "wall_cinderblock",
+    "name": "Cinder Block",
+    "category": "wall",
+    "avg": "#686761",
+    "packs": [
+      "urban",
+      "industrial",
+      "military",
+      "postapoc"
+    ],
+    "tags": [
+      "concrete",
+      "block",
+      "cinder",
+      "grey"
+    ]
+  },
+  {
+    "id": "wall_plaster",
+    "name": "Plaster Wall",
+    "category": "wall",
+    "avg": "#b2ab9a",
+    "packs": [
+      "urban",
+      "classic",
+      "medieval"
+    ],
+    "tags": [
+      "plaster",
+      "cream",
+      "smooth",
+      "wall"
+    ]
+  },
+  {
+    "id": "wall_plaster_dirty",
+    "name": "Grimy Plaster",
+    "category": "wall",
+    "avg": "#665d4e",
+    "packs": [
+      "horror",
+      "urban",
+      "postapoc"
+    ],
+    "tags": [
+      "plaster",
+      "dirty",
+      "grime",
+      "smoke",
+      "stain",
+      "brick"
+    ]
+  },
+  {
+    "id": "wall_drywall",
+    "name": "Drywall",
+    "category": "wall",
+    "avg": "#b3b2ab",
+    "packs": [
+      "urban"
+    ],
+    "tags": [
+      "drywall",
+      "office",
+      "white",
+      "plaster",
+      "board"
+    ]
+  },
+  {
+    "id": "wall_sheet_metal",
+    "name": "Sheet Metal",
+    "category": "wall",
+    "avg": "#6e7476",
+    "packs": [
+      "industrial",
+      "urban",
+      "postapoc"
+    ],
+    "tags": [
+      "metal",
+      "sheet",
+      "galvanized",
+      "screw",
+      "zinc"
+    ]
+  },
+  {
+    "id": "wall_brushed_steel",
+    "name": "Brushed Steel",
+    "category": "wall",
+    "avg": "#93999c",
+    "packs": [
+      "scifi",
+      "industrial",
+      "urban"
+    ],
+    "tags": [
+      "steel",
+      "brushed",
+      "metal",
+      "panel",
+      "clean",
+      "silver"
+    ]
+  },
+  {
+    "id": "wall_aluminium",
+    "name": "Aluminium Cladding",
+    "category": "wall",
+    "avg": "#9fa4a7",
+    "packs": [
+      "scifi",
+      "urban",
+      "industrial"
+    ],
+    "tags": [
+      "aluminium",
+      "metal",
+      "cladding",
+      "silver",
+      "ribbed"
+    ]
+  },
+  {
+    "id": "wall_copper",
+    "name": "Copper Sheeting",
+    "category": "wall",
+    "avg": "#815734",
+    "packs": [
+      "classic",
+      "fantasy",
+      "urban"
+    ],
+    "tags": [
+      "copper",
+      "metal",
+      "patina",
+      "green",
+      "verdigris"
+    ]
+  },
+  {
+    "id": "wall_bronze_aged",
+    "name": "Aged Bronze",
+    "category": "wall",
+    "avg": "#827144",
+    "packs": [
+      "fantasy",
+      "ancient",
+      "medieval"
+    ],
+    "tags": [
+      "bronze",
+      "metal",
+      "patina",
+      "green",
+      "ornate",
+      "boss"
+    ]
+  },
+  {
+    "id": "wall_ceramic",
+    "name": "Ceramic Tiles",
+    "category": "wall",
+    "avg": "#abada6",
+    "packs": [
+      "urban",
+      "horror"
+    ],
+    "tags": [
+      "tile",
+      "ceramic",
+      "white",
+      "bathroom",
+      "kitchen",
+      "small"
+    ]
+  },
+  {
+    "id": "wall_subway_tile",
+    "name": "Subway Tile",
+    "category": "wall",
+    "avg": "#969284",
+    "packs": [
+      "urban",
+      "horror"
+    ],
+    "tags": [
+      "tile",
+      "subway",
+      "cream",
+      "glazed",
+      "band",
+      "navy",
+      "station"
+    ]
+  },
+  {
+    "id": "wall_tile_cracked",
+    "name": "Cracked Tiles",
+    "category": "wall",
+    "avg": "#a5a6a0",
+    "packs": [
+      "horror",
+      "urban",
+      "postapoc"
+    ],
+    "tags": [
+      "tile",
+      "white",
+      "crack",
+      "broken",
+      "missing"
+    ]
+  },
+  {
+    "id": "wall_granite",
+    "name": "Polished Granite",
+    "category": "wall",
+    "avg": "#6f615f",
+    "packs": [
+      "urban",
+      "classic"
+    ],
+    "tags": [
+      "granite",
+      "stone",
+      "polished",
+      "speckle",
+      "pink"
+    ]
+  },
+  {
+    "id": "wall_limestone",
+    "name": "Limestone Blocks",
+    "category": "wall",
+    "avg": "#958b74",
+    "packs": [
+      "classic",
+      "medieval",
+      "ancient"
+    ],
+    "tags": [
+      "limestone",
+      "stone",
+      "block",
+      "pale",
+      "fossil"
+    ]
+  },
+  {
+    "id": "wall_sandstone",
+    "name": "Sandstone Blocks",
+    "category": "wall",
+    "avg": "#a2754c",
+    "packs": [
+      "ancient",
+      "fantasy",
+      "nature"
+    ],
+    "tags": [
+      "sandstone",
+      "stone",
+      "block",
+      "orange",
+      "desert"
+    ]
+  },
+  {
+    "id": "wall_slate",
+    "name": "Stacked Slate",
+    "category": "wall",
+    "avg": "#2b2c2e",
+    "packs": [
+      "nature",
+      "medieval",
+      "fantasy"
+    ],
+    "tags": [
+      "slate",
+      "stone",
+      "stacked",
+      "dark",
+      "grey",
+      "dry"
+    ]
+  },
+  {
+    "id": "wall_marble_dark",
+    "name": "Green Marble",
+    "category": "wall",
+    "avg": "#36433d",
+    "packs": [
+      "classic",
+      "fantasy",
+      "urban"
+    ],
+    "tags": [
+      "marble",
+      "green",
+      "dark",
+      "polished",
+      "vein"
+    ]
+  },
+  {
+    "id": "wall_clapboard",
+    "name": "Painted Siding",
+    "category": "wall",
+    "avg": "#9d9c91",
+    "packs": [
+      "urban",
+      "horror",
+      "nature"
+    ],
+    "tags": [
+      "wood",
+      "siding",
+      "paint",
+      "white",
+      "clapboard",
+      "peeling",
+      "house"
+    ]
+  },
+  {
+    "id": "wall_barnwood",
+    "name": "Weathered Boards",
+    "category": "wall",
+    "avg": "#675d4c",
+    "packs": [
+      "nature",
+      "horror",
+      "hunting"
+    ],
+    "tags": [
+      "wood",
+      "weathered",
+      "grey",
+      "barn",
+      "boards",
+      "batten",
+      "old"
+    ]
+  },
+  {
+    "id": "wall_glass",
+    "name": "Glass Curtain Wall",
+    "category": "wall",
+    "avg": "#556e89",
+    "packs": [
+      "urban",
+      "scifi"
+    ],
+    "tags": [
+      "glass",
+      "window",
+      "office",
+      "reflection",
+      "blue",
+      "modern"
+    ]
+  },
+  {
+    "id": "wall_glass_wired",
+    "name": "Wired Glass",
+    "category": "wall",
+    "avg": "#444f4c",
+    "packs": [
+      "urban",
+      "industrial",
+      "horror"
+    ],
+    "tags": [
+      "glass",
+      "wired",
+      "reinforced",
+      "mesh",
+      "window",
+      "safety"
+    ]
+  },
+  {
+    "id": "wall_bullet",
+    "name": "Bullet-Marked Concrete",
+    "category": "wall",
+    "avg": "#76736c",
+    "packs": [
+      "military",
+      "urban",
+      "postapoc"
+    ],
+    "tags": [
+      "concrete",
+      "bullet",
+      "holes",
+      "damage",
+      "battle"
+    ]
+  },
+  {
+    "id": "floor_concrete_cracked",
+    "name": "Cracked Concrete Floor",
+    "category": "floor",
+    "avg": "#5c5a52",
+    "packs": [
+      "urban",
+      "industrial",
+      "postapoc"
+    ],
+    "tags": [
+      "concrete",
+      "crack",
+      "weeds",
+      "grey",
+      "slab"
+    ]
+  },
+  {
+    "id": "floor_tile_blood",
+    "name": "Bloodstained Floor Tiles",
+    "category": "floor",
+    "avg": "#969083",
+    "packs": [
+      "horror"
+    ],
+    "tags": [
+      "tile",
+      "blood",
+      "white",
+      "hospital",
+      "stain",
+      "gore"
+    ]
+  },
+  {
+    "id": "floor_hex_tile",
+    "name": "Hexagon Tiles",
+    "category": "floor",
+    "avg": "#7f7d71",
+    "packs": [
+      "urban",
+      "horror"
+    ],
+    "tags": [
+      "tile",
+      "hexagon",
+      "white",
+      "bathroom",
+      "small"
+    ]
+  },
+  {
+    "id": "floor_slate",
+    "name": "Slate Flagstones",
+    "category": "floor",
+    "avg": "#393937",
+    "packs": [
+      "medieval",
+      "fantasy",
+      "urban",
+      "nature"
+    ],
+    "tags": [
+      "slate",
+      "stone",
+      "flagstone",
+      "dark",
+      "floor"
+    ]
+  },
+  {
+    "id": "floor_sandstone",
+    "name": "Sandstone Paving",
+    "category": "floor",
+    "avg": "#aa7f55",
+    "packs": [
+      "ancient",
+      "fantasy"
+    ],
+    "tags": [
+      "sandstone",
+      "paving",
+      "stone",
+      "floor",
+      "warm",
+      "worn"
+    ]
+  },
+  {
+    "id": "ceil_concrete_cracked",
+    "name": "Cracked Concrete Ceiling",
+    "category": "ceiling",
+    "avg": "#3e3c38",
+    "packs": [
+      "urban",
+      "industrial",
+      "horror",
+      "postapoc"
+    ],
+    "tags": [
+      "concrete",
+      "crack",
+      "ceiling",
+      "rebar",
+      "leak"
+    ]
+  },
+  {
+    "id": "ceil_popcorn",
+    "name": "Popcorn Ceiling",
+    "category": "ceiling",
+    "avg": "#aba79a",
+    "packs": [
+      "urban",
+      "horror"
+    ],
+    "tags": [
+      "ceiling",
+      "plaster",
+      "stipple",
+      "textured",
+      "stain",
+      "apartment"
+    ]
+  },
+  {
+    "id": "ceil_plaster_damaged",
+    "name": "Fallen Plaster Ceiling",
+    "category": "ceiling",
+    "avg": "#908879",
+    "packs": [
+      "horror",
+      "urban",
+      "postapoc"
+    ],
+    "tags": [
+      "ceiling",
+      "plaster",
+      "lath",
+      "damage",
+      "hole",
+      "old"
+    ]
+  },
+  {
+    "id": "ceil_rust",
+    "name": "Rusted Metal Ceiling",
+    "category": "ceiling",
+    "avg": "#532d19",
+    "packs": [
+      "industrial",
+      "horror",
+      "postapoc"
+    ],
+    "tags": [
+      "rust",
+      "metal",
+      "ceiling",
+      "deck",
+      "corroded",
+      "holes"
+    ]
+  },
+  {
+    "id": "door_wood_double",
+    "name": "Double Wood Door",
+    "category": "door",
+    "avg": "#593421",
+    "packs": [
+      "classic",
+      "urban",
+      "medieval"
+    ],
+    "tags": [
+      "wood",
+      "door",
+      "double",
+      "brown",
+      "brass",
+      "panel"
+    ]
+  },
+  {
+    "id": "door_apartment",
+    "name": "Apartment Door",
+    "category": "door",
+    "avg": "#774032",
+    "packs": [
+      "urban",
+      "horror"
+    ],
+    "tags": [
+      "door",
+      "apartment",
+      "red",
+      "paint",
+      "number",
+      "peephole"
+    ]
+  },
+  {
+    "id": "door_office",
+    "name": "Office Door",
+    "category": "door",
+    "avg": "#876946",
+    "packs": [
+      "urban"
+    ],
+    "tags": [
+      "door",
+      "office",
+      "wood",
+      "veneer",
+      "glass",
+      "strip",
+      "lever"
+    ]
+  },
+  {
+    "id": "door_hotel",
+    "name": "Hotel Door",
+    "category": "door",
+    "avg": "#4b301e",
+    "packs": [
+      "urban",
+      "horror"
+    ],
+    "tags": [
+      "door",
+      "hotel",
+      "walnut",
+      "keycard",
+      "number",
+      "brass"
+    ]
+  },
+  {
+    "id": "door_classroom",
+    "name": "Classroom Door",
+    "category": "door",
+    "avg": "#786245",
+    "packs": [
+      "urban",
+      "horror"
+    ],
+    "tags": [
+      "door",
+      "school",
+      "classroom",
+      "wood",
+      "wired",
+      "glass",
+      "window"
+    ]
+  },
+  {
+    "id": "door_bathroom",
+    "name": "Restroom Door",
+    "category": "door",
+    "avg": "#656f76",
+    "packs": [
+      "urban",
+      "horror"
+    ],
+    "tags": [
+      "door",
+      "bathroom",
+      "restroom",
+      "toilet",
+      "sign",
+      "blue",
+      "vent"
+    ]
+  },
+  {
+    "id": "door_reinforced",
+    "name": "Reinforced Door",
+    "category": "door",
+    "avg": "#5a5f65",
+    "packs": [
+      "military",
+      "industrial",
+      "postapoc"
+    ],
+    "tags": [
+      "door",
+      "reinforced",
+      "steel",
+      "heavy",
+      "brace",
+      "bolts"
+    ]
+  },
+  {
+    "id": "door_vault",
+    "name": "Vault Door",
+    "category": "door",
+    "avg": "#6e7376",
+    "packs": [
+      "urban",
+      "military",
+      "industrial"
+    ],
+    "tags": [
+      "door",
+      "vault",
+      "round",
+      "steel",
+      "bank",
+      "safe",
+      "wheel",
+      "bolts"
+    ]
+  },
+  {
+    "id": "door_bars",
+    "name": "Barred Cell Gate",
+    "category": "door",
+    "avg": "#322c29",
+    "packs": [
+      "horror",
+      "military",
+      "medieval"
+    ],
+    "tags": [
+      "door",
+      "bars",
+      "cell",
+      "prison",
+      "gate",
+      "iron",
+      "jail"
+    ]
+  },
+  {
+    "id": "door_glass",
+    "name": "Glass Sliding Door",
+    "category": "door",
+    "avg": "#555d62",
+    "packs": [
+      "urban",
+      "scifi"
+    ],
+    "tags": [
+      "door",
+      "glass",
+      "automatic",
+      "sliding",
+      "shop",
+      "lobby",
+      "aluminium"
+    ]
+  },
+  {
+    "id": "door_garage",
+    "name": "Garage Door",
+    "category": "door",
+    "avg": "#a8a599",
+    "packs": [
+      "urban"
+    ],
+    "tags": [
+      "door",
+      "garage",
+      "sectional",
+      "white",
+      "paint",
+      "panel"
+    ]
+  },
+  {
+    "id": "door_elevator",
+    "name": "Elevator Door",
+    "category": "door",
+    "avg": "#777c7f",
+    "packs": [
+      "urban",
+      "scifi",
+      "horror"
+    ],
+    "tags": [
+      "door",
+      "elevator",
+      "lift",
+      "steel",
+      "brushed",
+      "floor",
+      "indicator"
+    ]
+  },
+  {
+    "id": "door_pressure",
+    "name": "Pressure Door",
+    "category": "door",
+    "avg": "#754726",
+    "packs": [
+      "industrial",
+      "scifi",
+      "military"
+    ],
+    "tags": [
+      "door",
+      "pressure",
+      "seal",
+      "hatch",
+      "wheel",
+      "orange",
+      "heavy"
+    ]
+  },
+  {
+    "id": "door_ship_hatch",
+    "name": "Ship Hatch",
+    "category": "door",
+    "avg": "#4c545a",
+    "packs": [
+      "military",
+      "industrial"
+    ],
+    "tags": [
+      "door",
+      "hatch",
+      "ship",
+      "navy",
+      "oval",
+      "watertight",
+      "dogs"
+    ]
+  },
+  {
+    "id": "door_dungeon",
+    "name": "Dungeon Door",
+    "category": "door",
+    "avg": "#412f23",
+    "packs": [
+      "medieval",
+      "fantasy",
+      "horror"
+    ],
+    "tags": [
+      "door",
+      "dungeon",
+      "oak",
+      "plank",
+      "iron",
+      "band",
+      "grille",
+      "ring"
+    ]
+  },
+  {
+    "id": "door_iron_gate",
+    "name": "Wrought Iron Gate",
+    "category": "door",
+    "avg": "#222123",
+    "packs": [
+      "medieval",
+      "fantasy",
+      "horror",
+      "classic"
+    ],
+    "tags": [
+      "door",
+      "gate",
+      "iron",
+      "wrought",
+      "bars",
+      "spear",
+      "scroll"
+    ]
+  },
+  {
+    "id": "door_portcullis",
+    "name": "Portcullis",
+    "category": "door",
+    "avg": "#29221d",
+    "packs": [
+      "medieval",
+      "fantasy"
+    ],
+    "tags": [
+      "door",
+      "portcullis",
+      "castle",
+      "gate",
+      "lattice",
+      "spikes",
+      "iron",
+      "wood"
+    ]
+  },
+  {
+    "id": "door_broken",
+    "name": "Broken Door",
+    "category": "door",
+    "avg": "#492b1c",
+    "packs": [
+      "horror",
+      "postapoc",
+      "urban"
+    ],
+    "tags": [
+      "door",
+      "broken",
+      "wood",
+      "smashed",
+      "hole",
+      "splinter",
+      "old"
+    ]
+  },
+  {
+    "id": "door_barricaded",
+    "name": "Barricaded Door",
+    "category": "door",
+    "avg": "#523f34",
+    "packs": [
+      "horror",
+      "postapoc"
+    ],
+    "tags": [
+      "door",
+      "barricade",
+      "boards",
+      "planks",
+      "nailed",
+      "blocked"
+    ]
+  },
+  {
+    "id": "door_keypad",
+    "name": "Keypad Door",
+    "category": "door",
+    "avg": "#373b3f",
+    "packs": [
+      "scifi",
+      "military",
+      "industrial"
+    ],
+    "tags": [
+      "door",
+      "keypad",
+      "code",
+      "lock",
+      "steel",
+      "security",
+      "panel"
+    ]
+  },
+  {
+    "id": "door_boss",
+    "name": "Great Iron Gate",
+    "category": "door",
+    "avg": "#312c2e",
+    "packs": [
+      "fantasy",
+      "horror",
+      "classic"
+    ],
+    "tags": [
+      "door",
+      "gate",
+      "iron",
+      "spikes",
+      "runes",
+      "red",
+      "glow",
+      "boss",
+      "arena"
+    ]
+  },
+  {
+    "id": "door_exit",
+    "name": "Emergency Exit Door",
+    "category": "door",
+    "avg": "#636d6d",
+    "packs": [
+      "urban",
+      "industrial",
+      "horror"
+    ],
+    "tags": [
+      "door",
+      "exit",
+      "emergency",
+      "fire",
+      "push",
+      "bar",
+      "green",
+      "sign"
+    ]
+  },
+  {
+    "id": "door_shutter",
+    "name": "Security Shutter",
+    "category": "door",
+    "avg": "#3b4043",
+    "packs": [
+      "urban",
+      "postapoc"
+    ],
+    "tags": [
+      "door",
+      "shutter",
+      "grille",
+      "gate",
+      "scissor",
+      "shop",
+      "security",
+      "lattice"
+    ]
+  },
+  {
+    "id": "door_quarantine",
+    "name": "Quarantine Door",
+    "category": "door",
+    "avg": "#ad9e90",
+    "packs": [
+      "horror",
+      "scifi"
+    ],
+    "tags": [
+      "door",
+      "quarantine",
+      "sealed",
+      "lab",
+      "warning",
+      "white",
+      "red"
+    ]
+  },
+  {
+    "id": "door_stone_sealed",
+    "name": "Sealed Stone Door",
+    "category": "door",
+    "avg": "#656760",
+    "packs": [
+      "ancient",
+      "fantasy",
+      "medieval"
+    ],
+    "tags": [
+      "door",
+      "stone",
+      "sealed",
+      "ancient",
+      "slab",
+      "carved",
+      "circle"
+    ]
+  },
+  {
+    "id": "door_portal",
+    "name": "Magic Portal",
+    "category": "door",
+    "avg": "#6b478e",
+    "packs": [
+      "fantasy",
+      "scifi"
+    ],
+    "tags": [
+      "door",
+      "portal",
+      "magic",
+      "energy",
+      "swirl",
+      "purple",
+      "glow",
+      "arch"
+    ]
+  },
+  {
+    "id": "door_drawbridge",
+    "name": "Drawbridge",
+    "category": "door",
+    "avg": "#463223",
+    "packs": [
+      "medieval",
+      "fantasy"
+    ],
+    "tags": [
+      "door",
+      "drawbridge",
+      "castle",
+      "planks",
+      "chains",
+      "iron",
+      "raised"
+    ]
+  },
+  {
+    "id": "door_temple",
+    "name": "Temple Doors",
+    "category": "door",
+    "avg": "#7a6438",
+    "packs": [
+      "ancient",
+      "fantasy"
+    ],
+    "tags": [
+      "door",
+      "temple",
+      "bronze",
+      "studs",
+      "ring",
+      "knocker",
+      "double"
+    ]
+  },
+  {
+    "id": "door_tomb",
+    "name": "Tomb Door",
+    "category": "door",
+    "avg": "#a7764b",
+    "packs": [
+      "ancient",
+      "fantasy",
+      "horror"
+    ],
+    "tags": [
+      "door",
+      "tomb",
+      "stone",
+      "carved",
+      "glyphs",
+      "sand",
+      "ancient"
+    ]
+  },
+  {
+    "id": "door_cellar",
+    "name": "Cellar Door",
+    "category": "door",
+    "avg": "#5e5950",
+    "packs": [
+      "nature",
+      "horror",
+      "medieval",
+      "hunting"
+    ],
+    "tags": [
+      "door",
+      "cellar",
+      "plank",
+      "rustic",
+      "z",
+      "brace",
+      "hinge",
+      "old"
+    ]
+  },
+  {
+    "id": "door_stable",
+    "name": "Stable Door",
+    "category": "door",
+    "avg": "#7a5d55",
+    "packs": [
+      "nature",
+      "hunting",
+      "urban"
+    ],
+    "tags": [
+      "door",
+      "stable",
+      "barn",
+      "red",
+      "white",
+      "cross",
+      "split"
+    ]
+  },
+  {
+    "id": "door_castle_gate",
+    "name": "Castle Gate",
+    "category": "door",
+    "avg": "#3d2d22",
+    "packs": [
+      "medieval",
+      "fantasy"
+    ],
+    "tags": [
+      "door",
+      "gate",
+      "castle",
+      "oak",
+      "studs",
+      "iron",
+      "bands",
+      "heavy"
+    ]
+  },
+  {
+    "id": "door_industrial",
+    "name": "Industrial Door",
+    "category": "door",
+    "avg": "#7d6c33",
+    "packs": [
+      "industrial"
+    ],
+    "tags": [
+      "door",
+      "industrial",
+      "yellow",
+      "steel",
+      "hazard",
+      "window",
+      "heavy"
+    ]
+  },
+  {
+    "id": "wall_win_sash",
+    "name": "Sash Window",
+    "category": "wall",
+    "avg": "#958179",
+    "packs": [
+      "urban",
+      "classic",
+      "horror"
+    ],
+    "tags": [
+      "window",
+      "glass",
+      "sash",
+      "brick",
+      "daylight",
+      "white",
+      "frame"
+    ]
+  },
+  {
+    "id": "wall_win_modern",
+    "name": "Double-Glazed Window",
+    "category": "wall",
+    "avg": "#8b8d8a",
+    "packs": [
+      "urban"
+    ],
+    "tags": [
+      "window",
+      "glass",
+      "double",
+      "pane",
+      "modern",
+      "pvc",
+      "white",
+      "render"
+    ]
+  },
+  {
+    "id": "wall_win_office",
+    "name": "Office Windows",
+    "category": "wall",
+    "avg": "#677787",
+    "packs": [
+      "urban"
+    ],
+    "tags": [
+      "window",
+      "glass",
+      "office",
+      "ribbon",
+      "aluminium",
+      "panel",
+      "city"
+    ]
+  },
+  {
+    "id": "wall_win_apartment",
+    "name": "Apartment Window",
+    "category": "wall",
+    "avg": "#786e5a",
+    "packs": [
+      "urban",
+      "horror"
+    ],
+    "tags": [
+      "window",
+      "apartment",
+      "yellow",
+      "brick",
+      "net",
+      "curtain",
+      "lit",
+      "evening"
+    ]
+  },
+  {
+    "id": "wall_win_hotel",
+    "name": "Hotel Window",
+    "category": "wall",
+    "avg": "#582b28",
+    "packs": [
+      "urban",
+      "horror"
+    ],
+    "tags": [
+      "window",
+      "hotel",
+      "curtain",
+      "drapes",
+      "red",
+      "night",
+      "city"
+    ]
+  },
+  {
+    "id": "wall_win_hospital",
+    "name": "Hospital Window",
+    "category": "wall",
+    "avg": "#8b8f83",
+    "packs": [
+      "horror",
+      "urban"
+    ],
+    "tags": [
+      "window",
+      "hospital",
+      "wired",
+      "frosted",
+      "green",
+      "glass"
+    ]
+  },
+  {
+    "id": "wall_win_lab",
+    "name": "Laboratory Window",
+    "category": "wall",
+    "avg": "#788381",
+    "packs": [
+      "scifi",
+      "horror"
+    ],
+    "tags": [
+      "window",
+      "lab",
+      "glass",
+      "observation",
+      "white",
+      "panel",
+      "tank"
+    ]
+  },
+  {
+    "id": "wall_glass_oneway",
+    "name": "One-Way Mirror",
+    "category": "wall",
+    "avg": "#656a6d",
+    "packs": [
+      "urban",
+      "horror",
+      "military"
+    ],
+    "tags": [
+      "window",
+      "glass",
+      "mirror",
+      "one",
+      "way",
+      "observation",
+      "interrogation"
+    ]
+  },
+  {
+    "id": "wall_win_armored",
+    "name": "Bulletproof Window",
+    "category": "wall",
+    "avg": "#5e5f5c",
+    "packs": [
+      "military",
+      "urban",
+      "industrial"
+    ],
+    "tags": [
+      "window",
+      "bulletproof",
+      "armored",
+      "glass",
+      "thick",
+      "bolts"
+    ]
+  },
+  {
+    "id": "wall_win_broken",
+    "name": "Broken Window",
+    "category": "wall",
+    "avg": "#42474a",
+    "packs": [
+      "horror",
+      "postapoc",
+      "urban"
+    ],
+    "tags": [
+      "window",
+      "broken",
+      "glass",
+      "smashed",
+      "shards",
+      "dark"
+    ]
+  },
+  {
+    "id": "wall_win_boarded",
+    "name": "Boarded Window",
+    "category": "wall",
+    "avg": "#695247",
+    "packs": [
+      "horror",
+      "postapoc",
+      "urban"
+    ],
+    "tags": [
+      "window",
+      "boarded",
+      "planks",
+      "nailed",
+      "abandoned"
+    ]
+  },
+  {
+    "id": "wall_win_stained",
+    "name": "Stained Glass",
+    "category": "wall",
+    "avg": "#6a635d",
+    "packs": [
+      "medieval",
+      "fantasy",
+      "horror",
+      "classic"
+    ],
+    "tags": [
+      "window",
+      "stained",
+      "glass",
+      "church",
+      "colour",
+      "lead",
+      "lancet"
+    ]
+  },
+  {
+    "id": "wall_win_gothic",
+    "name": "Gothic Windows",
+    "category": "wall",
+    "avg": "#585b57",
+    "packs": [
+      "medieval",
+      "fantasy",
+      "horror"
+    ],
+    "tags": [
+      "window",
+      "gothic",
+      "lancet",
+      "pair",
+      "diamond",
+      "leaded",
+      "stone"
+    ]
+  },
+  {
+    "id": "wall_win_rose",
+    "name": "Rose Window",
+    "category": "wall",
+    "avg": "#746b64",
+    "packs": [
+      "medieval",
+      "fantasy",
+      "classic"
+    ],
+    "tags": [
+      "window",
+      "rose",
+      "cathedral",
+      "stained",
+      "glass",
+      "round",
+      "church"
+    ]
+  },
+  {
+    "id": "wall_win_prison",
+    "name": "Prison Window",
+    "category": "wall",
+    "avg": "#676560",
+    "packs": [
+      "horror",
+      "military"
+    ],
+    "tags": [
+      "window",
+      "prison",
+      "barred",
+      "small",
+      "cell",
+      "concrete",
+      "high"
+    ]
+  },
+  {
+    "id": "wall_win_basement",
+    "name": "Basement Window",
+    "category": "wall",
+    "avg": "#63625e",
+    "packs": [
+      "urban",
+      "horror"
+    ],
+    "tags": [
+      "window",
+      "basement",
+      "cellar",
+      "low",
+      "dirty",
+      "leaves",
+      "concrete"
+    ]
+  },
+  {
+    "id": "wall_win_subway",
+    "name": "Subway Car Windows",
+    "category": "wall",
+    "avg": "#5b6065",
+    "packs": [
+      "urban",
+      "horror"
+    ],
+    "tags": [
+      "window",
+      "subway",
+      "train",
+      "car",
+      "metal",
+      "tunnel"
+    ]
+  },
+  {
+    "id": "wall_win_space",
+    "name": "Viewport Window",
+    "category": "wall",
+    "avg": "#413d52",
+    "packs": [
+      "scifi"
+    ],
+    "tags": [
+      "window",
+      "space",
+      "stars",
+      "nebula",
+      "planet",
+      "ship",
+      "observation"
+    ]
+  },
+  {
+    "id": "wall_win_alien",
+    "name": "Alien Membrane",
+    "category": "wall",
+    "avg": "#7f5a40",
+    "packs": [
+      "scifi",
+      "horror"
+    ],
+    "tags": [
+      "window",
+      "alien",
+      "membrane",
+      "organic",
+      "glow",
+      "veins",
+      "flesh"
+    ]
+  },
+  {
+    "id": "wall_win_blinds",
+    "name": "Window Blinds",
+    "category": "wall",
+    "avg": "#b5b6b0",
+    "packs": [
+      "urban",
+      "horror"
+    ],
+    "tags": [
+      "window",
+      "blinds",
+      "venetian",
+      "slats",
+      "office",
+      "plaster"
+    ]
+  },
+  {
+    "id": "wall_win_curtains",
+    "name": "Curtained Window",
+    "category": "wall",
+    "avg": "#a29785",
+    "packs": [
+      "urban",
+      "classic",
+      "horror",
+      "nature"
+    ],
+    "tags": [
+      "window",
+      "curtains",
+      "closed",
+      "fabric",
+      "cottage"
+    ]
+  },
+  {
+    "id": "wall_win_shutters",
+    "name": "Shuttered Window",
+    "category": "wall",
+    "avg": "#686e59",
+    "packs": [
+      "urban",
+      "classic",
+      "nature",
+      "fantasy"
+    ],
+    "tags": [
+      "window",
+      "shutters",
+      "louvre",
+      "wood",
+      "green",
+      "closed"
+    ]
+  },
+  {
+    "id": "wall_win_bars",
+    "name": "Barred Window",
+    "category": "wall",
+    "avg": "#5b584d",
+    "packs": [
+      "urban",
+      "horror",
+      "medieval"
+    ],
+    "tags": [
+      "window",
+      "bars",
+      "iron",
+      "grille",
+      "security",
+      "plaster"
+    ]
+  },
+  {
+    "id": "wall_win_grille",
+    "name": "Ornate Window Grille",
+    "category": "wall",
+    "avg": "#7c796f",
+    "packs": [
+      "urban",
+      "classic",
+      "fantasy"
+    ],
+    "tags": [
+      "window",
+      "grille",
+      "wrought",
+      "iron",
+      "scroll",
+      "decorative"
+    ]
+  },
+  {
+    "id": "wall_win_storefront",
+    "name": "Shop Window",
+    "category": "wall",
+    "avg": "#675f52",
+    "packs": [
+      "urban",
+      "postapoc"
+    ],
+    "tags": [
+      "window",
+      "shop",
+      "storefront",
+      "display",
+      "neon",
+      "glass"
+    ]
+  },
+  {
+    "id": "wall_arrow_slit",
+    "name": "Arrow Slit",
+    "category": "wall",
+    "avg": "#666864",
+    "packs": [
+      "medieval",
+      "fantasy"
+    ],
+    "tags": [
+      "window",
+      "arrow",
+      "slit",
+      "castle",
+      "stone",
+      "narrow",
+      "loop"
+    ]
+  },
+  {
+    "id": "wall_loophole",
+    "name": "Bunker Loophole",
+    "category": "wall",
+    "avg": "#56584a",
+    "packs": [
+      "military"
+    ],
+    "tags": [
+      "window",
+      "loophole",
+      "bunker",
+      "firing",
+      "slit",
+      "concrete",
+      "embrasure"
+    ]
+  },
+  {
+    "id": "wall_win_lattice",
+    "name": "Lattice Window",
+    "category": "wall",
+    "avg": "#6f604e",
+    "packs": [
+      "ancient",
+      "fantasy",
+      "classic"
+    ],
+    "tags": [
+      "window",
+      "lattice",
+      "wood",
+      "screen",
+      "ancient",
+      "mud",
+      "plaster"
+    ]
+  },
+  {
+    "id": "wall_porthole",
+    "name": "Porthole",
+    "category": "wall",
+    "avg": "#596162",
+    "packs": [
+      "military",
+      "industrial",
+      "scifi"
+    ],
+    "tags": [
+      "window",
+      "porthole",
+      "round",
+      "brass",
+      "ship",
+      "hull",
+      "sea"
+    ]
+  },
+  {
+    "id": "ceil_skylight",
+    "name": "Glass Skylight",
+    "category": "ceiling",
+    "avg": "#8298af",
+    "packs": [
+      "urban",
+      "industrial"
+    ],
+    "tags": [
+      "ceiling",
+      "skylight",
+      "glass",
+      "sky",
+      "roof",
+      "light",
+      "frame"
+    ]
+  },
+  {
+    "id": "floor_mud",
+    "name": "Mud",
+    "category": "floor",
+    "avg": "#372d22",
+    "packs": [
+      "nature",
+      "military",
+      "postapoc"
+    ],
+    "tags": [
+      "mud",
+      "wet",
+      "brown",
+      "dirt",
+      "puddle"
+    ]
+  },
+  {
+    "id": "floor_gravel",
+    "name": "Gravel",
+    "category": "floor",
+    "avg": "#5c5954",
+    "packs": [
+      "nature",
+      "urban",
+      "industrial"
+    ],
+    "tags": [
+      "gravel",
+      "stone",
+      "small",
+      "grey",
+      "path"
+    ]
+  },
+  {
+    "id": "floor_pebbles",
+    "name": "Pebbles",
+    "category": "floor",
+    "avg": "#71685a",
+    "packs": [
+      "nature"
+    ],
+    "tags": [
+      "pebbles",
+      "stones",
+      "round",
+      "river",
+      "beach"
+    ]
+  },
+  {
+    "id": "floor_rock",
+    "name": "Bare Rock",
+    "category": "floor",
+    "avg": "#5a5954",
+    "packs": [
+      "nature",
+      "prehistoric"
+    ],
+    "tags": [
+      "rock",
+      "stone",
+      "bedrock",
+      "grey",
+      "ground",
+      "crack",
+      "lichen"
+    ]
+  },
+  {
+    "id": "floor_moss",
+    "name": "Moss",
+    "category": "floor",
+    "avg": "#3a4c22",
+    "packs": [
+      "nature",
+      "fantasy",
+      "prehistoric"
+    ],
+    "tags": [
+      "moss",
+      "green",
+      "ground",
+      "soft",
+      "stones",
+      "forest"
+    ]
+  },
+  {
+    "id": "floor_forest",
+    "name": "Forest Floor",
+    "category": "floor",
+    "avg": "#392a18",
+    "packs": [
+      "nature",
+      "hunting",
+      "fantasy",
+      "horror"
+    ],
+    "tags": [
+      "forest",
+      "leaves",
+      "needles",
+      "twigs",
+      "soil",
+      "ground"
+    ]
+  },
+  {
+    "id": "floor_swamp",
+    "name": "Swamp Ground",
+    "category": "floor",
+    "avg": "#30321e",
+    "packs": [
+      "nature",
+      "horror",
+      "prehistoric"
+    ],
+    "tags": [
+      "swamp",
+      "marsh",
+      "bog",
+      "mud",
+      "water",
+      "reeds",
+      "algae"
+    ]
+  },
+  {
+    "id": "floor_ash",
+    "name": "Ash",
+    "category": "floor",
+    "avg": "#605e5a",
+    "packs": [
+      "nature",
+      "postapoc",
+      "horror"
+    ],
+    "tags": [
+      "ash",
+      "grey",
+      "burnt",
+      "fire",
+      "volcanic",
+      "dust",
+      "ember"
+    ]
+  },
+  {
+    "id": "floor_basalt",
+    "name": "Volcanic Rock",
+    "category": "floor",
+    "avg": "#323237",
+    "packs": [
+      "nature",
+      "prehistoric",
+      "fantasy"
+    ],
+    "tags": [
+      "basalt",
+      "volcanic",
+      "rock",
+      "black",
+      "lava",
+      "cooled"
+    ]
+  },
+  {
+    "id": "floor_seabed",
+    "name": "Seabed",
+    "category": "floor",
+    "avg": "#657b75",
+    "packs": [
+      "nature"
+    ],
+    "tags": [
+      "seabed",
+      "sand",
+      "underwater",
+      "sea",
+      "ocean",
+      "ripples",
+      "shells",
+      "weed"
+    ]
+  },
+  {
+    "id": "floor_coral",
+    "name": "Coral Bed",
+    "category": "floor",
+    "avg": "#65544e",
+    "packs": [
+      "nature"
+    ],
+    "tags": [
+      "coral",
+      "reef",
+      "underwater",
+      "pink",
+      "orange",
+      "purple",
+      "sea"
+    ]
+  },
+  {
+    "id": "floor_beach",
+    "name": "Beach Sand",
+    "category": "floor",
+    "avg": "#bfb194",
+    "packs": [
+      "nature"
+    ],
+    "tags": [
+      "beach",
+      "sand",
+      "pale",
+      "shells",
+      "wet",
+      "seaweed",
+      "coast"
+    ]
+  },
+  {
+    "id": "floor_alien_soil",
+    "name": "Alien Soil",
+    "category": "floor",
+    "avg": "#473651",
+    "packs": [
+      "scifi"
+    ],
+    "tags": [
+      "alien",
+      "soil",
+      "purple",
+      "crystal",
+      "glow",
+      "spores",
+      "planet"
+    ]
+  },
+  {
+    "id": "floor_jungle",
+    "name": "Jungle Ground",
+    "category": "floor",
+    "avg": "#312919",
+    "packs": [
+      "nature",
+      "prehistoric"
+    ],
+    "tags": [
+      "jungle",
+      "ground",
+      "leaves",
+      "broad",
+      "roots",
+      "soil",
+      "wet"
+    ]
+  },
+  {
+    "id": "floor_scree",
+    "name": "Mountain Scree",
+    "category": "floor",
+    "avg": "#696968",
+    "packs": [
+      "nature"
+    ],
+    "tags": [
+      "scree",
+      "rock",
+      "mountain",
+      "stones",
+      "angular",
+      "grey"
+    ]
+  },
+  {
+    "id": "floor_cave",
+    "name": "Cave Floor",
+    "category": "floor",
+    "avg": "#3c3733",
+    "packs": [
+      "nature",
+      "fantasy",
+      "prehistoric",
+      "horror"
+    ],
+    "tags": [
+      "cave",
+      "floor",
+      "gravel",
+      "damp",
+      "rock",
+      "dark"
+    ]
+  },
+  {
+    "id": "floor_desert_cracked",
+    "name": "Cracked Earth",
+    "category": "floor",
+    "avg": "#785034",
+    "packs": [
+      "nature",
+      "ancient",
+      "postapoc"
+    ],
+    "tags": [
+      "earth",
+      "cracked",
+      "dry",
+      "mud",
+      "desert",
+      "drought"
+    ]
+  },
+  {
+    "id": "floor_desert",
+    "name": "Desert Ground",
+    "category": "floor",
+    "avg": "#9f8b6c",
+    "packs": [
+      "nature",
+      "ancient",
+      "military"
+    ],
+    "tags": [
+      "desert",
+      "ground",
+      "gravel",
+      "hardpan",
+      "stones",
+      "dry",
+      "sand"
+    ]
+  },
+  {
+    "id": "floor_wasteland",
+    "name": "Rocky Wasteland",
+    "category": "floor",
+    "avg": "#635c4f",
+    "packs": [
+      "postapoc",
+      "nature",
+      "military"
+    ],
+    "tags": [
+      "wasteland",
+      "rocks",
+      "dust",
+      "dead",
+      "barren"
+    ]
+  },
+  {
+    "id": "floor_toxic",
+    "name": "Toxic Ground",
+    "category": "floor",
+    "avg": "#4b5229",
+    "packs": [
+      "postapoc",
+      "scifi",
+      "horror"
+    ],
+    "tags": [
+      "toxic",
+      "ground",
+      "waste",
+      "green",
+      "puddle",
+      "cracked",
+      "poison"
+    ]
+  },
+  {
+    "id": "floor_tundra",
+    "name": "Tundra",
+    "category": "floor",
+    "avg": "#6a6750",
+    "packs": [
+      "nature",
+      "prehistoric"
+    ],
+    "tags": [
+      "tundra",
+      "moss",
+      "lichen",
+      "snow",
+      "cold",
+      "low",
+      "plants"
+    ]
+  },
+  {
+    "id": "floor_permafrost",
+    "name": "Permafrost",
+    "category": "floor",
+    "avg": "#55626b",
+    "packs": [
+      "nature",
+      "prehistoric"
+    ],
+    "tags": [
+      "permafrost",
+      "frozen",
+      "soil",
+      "ice",
+      "polygons",
+      "cold"
+    ]
+  },
+  {
+    "id": "floor_frost",
+    "name": "Frozen Ground",
+    "category": "floor",
+    "avg": "#6c6a57",
+    "packs": [
+      "nature",
+      "horror"
+    ],
+    "tags": [
+      "frozen",
+      "frost",
+      "ground",
+      "hoarfrost",
+      "grass",
+      "cold",
+      "winter"
+    ]
+  },
+  {
+    "id": "floor_grass_dead",
+    "name": "Dead Grass",
+    "category": "floor",
+    "avg": "#625236",
+    "packs": [
+      "nature",
+      "postapoc",
+      "horror",
+      "military"
+    ],
+    "tags": [
+      "grass",
+      "dead",
+      "dry",
+      "yellow",
+      "brown",
+      "straw"
+    ]
+  },
+  {
+    "id": "floor_leaves_wet",
+    "name": "Wet Leaves",
+    "category": "floor",
+    "avg": "#372817",
+    "packs": [
+      "nature",
+      "horror"
+    ],
+    "tags": [
+      "leaves",
+      "wet",
+      "fallen",
+      "dark",
+      "brown",
+      "autumn",
+      "rain"
+    ]
+  },
+  {
+    "id": "floor_leaves_autumn",
+    "name": "Autumn Leaves",
+    "category": "floor",
+    "avg": "#46431d",
+    "packs": [
+      "nature",
+      "hunting",
+      "horror"
+    ],
+    "tags": [
+      "leaves",
+      "autumn",
+      "red",
+      "orange",
+      "yellow",
+      "fallen",
+      "grass"
+    ]
+  },
+  {
+    "id": "floor_roots",
+    "name": "Forest Roots",
+    "category": "floor",
+    "avg": "#3a3622",
+    "packs": [
+      "nature",
+      "fantasy",
+      "horror"
+    ],
+    "tags": [
+      "roots",
+      "forest",
+      "tree",
+      "gnarled",
+      "soil",
+      "moss"
+    ]
+  },
+  {
+    "id": "floor_salt",
+    "name": "Salt Flat",
+    "category": "floor",
+    "avg": "#c5c5be",
+    "packs": [
+      "nature"
+    ],
+    "tags": [
+      "salt",
+      "flat",
+      "white",
+      "crust",
+      "polygons",
+      "dry",
+      "lake"
+    ]
+  },
+  {
+    "id": "floor_badlands",
+    "name": "Badlands Clay",
+    "category": "floor",
+    "avg": "#8f603e",
+    "packs": [
+      "nature",
+      "prehistoric"
+    ],
+    "tags": [
+      "badlands",
+      "clay",
+      "red",
+      "eroded",
+      "rills",
+      "dry"
+    ]
+  },
+  {
+    "id": "floor_meadow",
+    "name": "Flower Meadow",
+    "category": "floor",
+    "avg": "#3d4f26",
+    "packs": [
+      "nature",
+      "fantasy"
+    ],
+    "tags": [
+      "meadow",
+      "grass",
+      "flowers",
+      "alpine",
+      "spring"
+    ]
+  },
+  {
+    "id": "floor_savanna",
+    "name": "Savanna Grass",
+    "category": "floor",
+    "avg": "#7b4e28",
+    "packs": [
+      "nature",
+      "prehistoric",
+      "hunting"
+    ],
+    "tags": [
+      "savanna",
+      "grass",
+      "dry",
+      "golden",
+      "tall",
+      "red",
+      "soil"
+    ]
+  },
+  {
+    "id": "floor_tar",
+    "name": "Tar Pit",
+    "category": "floor",
+    "avg": "#1e1d1d",
+    "packs": [
+      "prehistoric",
+      "nature",
+      "horror"
+    ],
+    "tags": [
+      "tar",
+      "pit",
+      "black",
+      "sticky",
+      "bubbles",
+      "oil",
+      "asphalt"
+    ]
+  },
+  {
+    "id": "floor_ferns",
+    "name": "Fern Floor",
+    "category": "floor",
+    "avg": "#2b2b18",
+    "packs": [
+      "prehistoric",
+      "nature",
+      "fantasy"
+    ],
+    "tags": [
+      "ferns",
+      "fronds",
+      "green",
+      "prehistoric",
+      "jungle",
+      "forest"
+    ]
+  },
+  {
+    "id": "floor_fossil",
+    "name": "Fossil Bed",
+    "category": "floor",
+    "avg": "#71706e",
+    "packs": [
+      "prehistoric",
+      "nature"
+    ],
+    "tags": [
+      "fossil",
+      "bed",
+      "rock",
+      "ammonite",
+      "bones",
+      "shell",
+      "ancient"
+    ]
+  },
+  {
+    "id": "floor_nest",
+    "name": "Nest Ground",
+    "category": "floor",
+    "avg": "#655337",
+    "packs": [
+      "prehistoric",
+      "nature"
+    ],
+    "tags": [
+      "nest",
+      "straw",
+      "twigs",
+      "eggshell",
+      "dinosaur",
+      "trampled"
+    ]
+  },
+  {
+    "id": "floor_farmland",
+    "name": "Ploughed Field",
+    "category": "floor",
+    "avg": "#423321",
+    "packs": [
+      "ancient",
+      "medieval",
+      "nature"
+    ],
+    "tags": [
+      "farm",
+      "field",
+      "soil",
+      "furrows",
+      "plough",
+      "crops",
+      "sprouts"
+    ]
+  },
+  {
+    "id": "floor_riverbed",
+    "name": "Riverbed Stones",
+    "category": "floor",
+    "avg": "#536157",
+    "packs": [
+      "nature",
+      "prehistoric",
+      "ancient"
+    ],
+    "tags": [
+      "riverbed",
+      "stones",
+      "algae",
+      "wet",
+      "river",
+      "pebbles"
+    ]
+  },
+  {
+    "id": "floor_burnt",
+    "name": "Burned Earth",
+    "category": "floor",
+    "avg": "#322c24",
+    "packs": [
+      "postapoc",
+      "military",
+      "horror",
+      "nature"
+    ],
+    "tags": [
+      "burnt",
+      "earth",
+      "charred",
+      "black",
+      "scorched",
+      "fire",
+      "ash"
+    ]
+  },
+  {
+    "id": "floor_battle_mud",
+    "name": "Battlefield Mud",
+    "category": "floor",
+    "avg": "#392e22",
+    "packs": [
+      "military",
+      "postapoc"
+    ],
+    "tags": [
+      "mud",
+      "battlefield",
+      "churned",
+      "tracks",
+      "shell",
+      "crater",
+      "war"
+    ]
+  },
+  {
+    "id": "wall_cliff",
+    "name": "Cliff Rock",
+    "category": "wall",
+    "avg": "#57534a",
+    "packs": [
+      "nature",
+      "prehistoric",
+      "military"
+    ],
+    "tags": [
+      "cliff",
+      "rock",
+      "face",
+      "grey",
+      "strata",
+      "ledges",
+      "mountain"
+    ]
+  },
+  {
+    "id": "wall_canyon",
+    "name": "Canyon Wall",
+    "category": "wall",
+    "avg": "#9e5e38",
+    "packs": [
+      "nature",
+      "ancient",
+      "prehistoric"
+    ],
+    "tags": [
+      "canyon",
+      "sandstone",
+      "red",
+      "orange",
+      "strata",
+      "desert",
+      "cliff"
+    ]
+  },
+  {
+    "id": "wall_ice",
+    "name": "Ice Wall",
+    "category": "wall",
+    "avg": "#699ab7",
+    "packs": [
+      "nature",
+      "prehistoric",
+      "scifi"
+    ],
+    "tags": [
+      "ice",
+      "wall",
+      "blue",
+      "glacier",
+      "frozen",
+      "cave",
+      "cold"
+    ]
+  },
+  {
+    "id": "wall_snow",
+    "name": "Snow Bank",
+    "category": "wall",
+    "avg": "#b3bcc6",
+    "packs": [
+      "nature",
+      "military",
+      "prehistoric"
+    ],
+    "tags": [
+      "snow",
+      "bank",
+      "wall",
+      "drift",
+      "white",
+      "cold",
+      "winter"
+    ]
+  },
+  {
+    "id": "wall_treeline",
+    "name": "Forest Edge",
+    "category": "wall",
+    "avg": "#222e17",
+    "packs": [
+      "nature",
+      "hunting",
+      "horror",
+      "fantasy"
+    ],
+    "tags": [
+      "forest",
+      "trees",
+      "trunks",
+      "woods",
+      "edge",
+      "foliage",
+      "dark"
+    ]
+  },
+  {
+    "id": "wall_jungle",
+    "name": "Jungle Foliage",
+    "category": "wall",
+    "avg": "#1c3c1c",
+    "packs": [
+      "nature",
+      "prehistoric",
+      "hunting"
+    ],
+    "tags": [
+      "jungle",
+      "foliage",
+      "leaves",
+      "dense",
+      "vines",
+      "green",
+      "tropical"
+    ]
+  },
+  {
+    "id": "wall_ferns",
+    "name": "Fern Thicket",
+    "category": "wall",
+    "avg": "#183517",
+    "packs": [
+      "prehistoric",
+      "nature",
+      "fantasy"
+    ],
+    "tags": [
+      "ferns",
+      "thicket",
+      "fronds",
+      "prehistoric",
+      "green",
+      "jungle"
+    ]
+  },
+  {
+    "id": "wall_bamboo",
+    "name": "Bamboo Grove",
+    "category": "wall",
+    "avg": "#475726",
+    "packs": [
+      "nature",
+      "fantasy"
+    ],
+    "tags": [
+      "bamboo",
+      "grove",
+      "stalks",
+      "green",
+      "asia",
+      "culms"
+    ]
+  },
+  {
+    "id": "wall_hedge",
+    "name": "Hedge",
+    "category": "wall",
+    "avg": "#1f3b1b",
+    "packs": [
+      "nature",
+      "urban",
+      "horror",
+      "fantasy"
+    ],
+    "tags": [
+      "hedge",
+      "clipped",
+      "green",
+      "garden",
+      "maze",
+      "bush"
+    ]
+  },
+  {
+    "id": "wall_reeds",
+    "name": "Reed Bed",
+    "category": "wall",
+    "avg": "#706937",
+    "packs": [
+      "nature",
+      "prehistoric",
+      "ancient"
+    ],
+    "tags": [
+      "reeds",
+      "marsh",
+      "tall",
+      "cattails",
+      "swamp",
+      "river"
+    ]
+  },
+  {
+    "id": "wall_redwood",
+    "name": "Giant Bark",
+    "category": "wall",
+    "avg": "#5d3324",
+    "packs": [
+      "nature",
+      "prehistoric",
+      "fantasy",
+      "hunting"
+    ],
+    "tags": [
+      "redwood",
+      "bark",
+      "giant",
+      "tree",
+      "trunk",
+      "red",
+      "fibrous"
+    ]
+  },
+  {
+    "id": "wall_reef",
+    "name": "Reef Wall",
+    "category": "wall",
+    "avg": "#3a3e45",
+    "packs": [
+      "nature"
+    ],
+    "tags": [
+      "reef",
+      "coral",
+      "wall",
+      "underwater",
+      "sea",
+      "sponge",
+      "fish"
+    ]
+  },
+  {
+    "id": "wall_volcanic",
+    "name": "Volcanic Rock Wall",
+    "category": "wall",
+    "avg": "#403a36",
+    "packs": [
+      "nature",
+      "prehistoric",
+      "fantasy"
+    ],
+    "tags": [
+      "volcanic",
+      "basalt",
+      "lava",
+      "magma",
+      "glowing",
+      "cracks",
+      "black",
+      "rock"
+    ]
+  },
+  {
+    "id": "wall_mine",
+    "name": "Mine Shaft",
+    "category": "wall",
+    "avg": "#393026",
+    "packs": [
+      "industrial",
+      "nature",
+      "postapoc",
+      "horror",
+      "ancient"
+    ],
+    "tags": [
+      "mine",
+      "shaft",
+      "timber",
+      "posts",
+      "rock",
+      "tunnel",
+      "support"
+    ]
+  },
+  {
+    "id": "wall_earth",
+    "name": "Earth Bank",
+    "category": "wall",
+    "avg": "#473727",
+    "packs": [
+      "nature",
+      "military",
+      "prehistoric",
+      "postapoc"
+    ],
+    "tags": [
+      "earth",
+      "dirt",
+      "bank",
+      "soil",
+      "roots",
+      "stones",
+      "dug",
+      "wall",
+      "embankment"
+    ]
+  },
+  {
+    "id": "wall_trench",
+    "name": "Trench Revetment",
+    "category": "wall",
+    "avg": "#413626",
+    "packs": [
+      "military",
+      "postapoc"
+    ],
+    "tags": [
+      "trench",
+      "wall",
+      "planks",
+      "stakes",
+      "mud",
+      "war",
+      "revetment"
+    ]
+  },
+  {
+    "id": "wall_sewer",
+    "name": "Sewer Brick",
+    "category": "wall",
+    "avg": "#38361f",
+    "packs": [
+      "urban",
+      "horror",
+      "industrial"
+    ],
+    "tags": [
+      "sewer",
+      "brick",
+      "slime",
+      "wet",
+      "tunnel",
+      "water",
+      "line",
+      "dark"
+    ]
+  },
+  {
+    "id": "wall_waterfall",
+    "name": "Waterfall",
+    "category": "wall",
+    "avg": "#9cbaca",
+    "packs": [
+      "nature",
+      "fantasy",
+      "prehistoric"
+    ],
+    "tags": [
+      "waterfall",
+      "falling",
+      "water",
+      "spray",
+      "cascade",
+      "river",
+      "cliff"
+    ]
+  },
+  {
+    "id": "wall_crystal",
+    "name": "Crystal Cave",
+    "category": "wall",
+    "avg": "#342c32",
+    "packs": [
+      "fantasy",
+      "scifi",
+      "nature"
+    ],
+    "tags": [
+      "crystal",
+      "cave",
+      "glowing",
+      "violet",
+      "gems",
+      "rock",
+      "magic"
+    ]
+  },
+  {
+    "id": "ceil_cave",
+    "name": "Cave Ceiling",
+    "category": "ceiling",
+    "avg": "#2e2a27",
+    "packs": [
+      "nature",
+      "fantasy",
+      "prehistoric",
+      "horror"
+    ],
+    "tags": [
+      "cave",
+      "ceiling",
+      "rock",
+      "stalactites",
+      "dark",
+      "wet"
+    ]
+  },
+  {
+    "id": "ceil_mine",
+    "name": "Mine Ceiling",
+    "category": "ceiling",
+    "avg": "#392a19",
+    "packs": [
+      "industrial",
+      "nature",
+      "horror",
+      "ancient"
+    ],
+    "tags": [
+      "mine",
+      "ceiling",
+      "timber",
+      "lagging",
+      "boards",
+      "beams",
+      "rock"
+    ]
+  },
+  {
+    "id": "ceil_tent",
+    "name": "Canvas Tent",
+    "category": "ceiling",
+    "avg": "#796f51",
+    "packs": [
+      "military",
+      "hunting",
+      "postapoc",
+      "medieval"
+    ],
+    "tags": [
+      "tent",
+      "canvas",
+      "ceiling",
+      "fabric",
+      "ridge",
+      "pole",
+      "seams"
+    ]
+  },
+  {
+    "id": "ceil_wood",
+    "name": "Plank Ceiling",
+    "category": "ceiling",
+    "avg": "#43301e",
+    "packs": [
+      "medieval",
+      "urban",
+      "hunting",
+      "fantasy",
+      "ancient"
+    ],
+    "tags": [
+      "wood",
+      "ceiling",
+      "planks",
+      "boards",
+      "joists",
+      "cabin"
+    ]
+  },
+  {
+    "id": "ceil_rafters",
+    "name": "Warehouse Rafters",
+    "category": "ceiling",
+    "avg": "#313438",
+    "packs": [
+      "industrial",
+      "urban",
+      "postapoc"
+    ],
+    "tags": [
+      "rafters",
+      "truss",
+      "steel",
+      "roof",
+      "warehouse",
+      "factory",
+      "dark"
+    ]
+  },
+  {
+    "id": "ceil_canopy",
+    "name": "Forest Canopy",
+    "category": "ceiling",
+    "avg": "#37502d",
+    "packs": [
+      "nature",
+      "prehistoric",
+      "hunting",
+      "fantasy"
+    ],
+    "tags": [
+      "canopy",
+      "leaves",
+      "overhead",
+      "forest",
+      "jungle",
+      "sky",
+      "gaps"
+    ]
+  },
+  {
+    "id": "wall_castle",
+    "name": "Castle Wall",
+    "category": "wall",
+    "avg": "#5d5f61",
+    "packs": [
+      "medieval",
+      "fantasy"
+    ],
+    "tags": [
+      "castle",
+      "stone",
+      "wall",
+      "grey",
+      "blocks",
+      "keep",
+      "fortress"
+    ]
+  },
+  {
+    "id": "wall_dungeon",
+    "name": "Dungeon Wall",
+    "category": "wall",
+    "avg": "#33362e",
+    "packs": [
+      "medieval",
+      "fantasy",
+      "horror"
+    ],
+    "tags": [
+      "dungeon",
+      "wall",
+      "stone",
+      "wet",
+      "dark",
+      "rubble",
+      "shackle"
+    ]
+  },
+  {
+    "id": "wall_egypt",
+    "name": "Hieroglyph Wall",
+    "category": "wall",
+    "avg": "#988e74",
+    "packs": [
+      "ancient",
+      "fantasy"
+    ],
+    "tags": [
+      "egypt",
+      "hieroglyphs",
+      "sandstone",
+      "carved",
+      "temple",
+      "columns",
+      "ochre",
+      "blue"
+    ]
+  },
+  {
+    "id": "wall_egypt_paint",
+    "name": "Tomb Painting",
+    "category": "wall",
+    "avg": "#a49682",
+    "packs": [
+      "ancient",
+      "fantasy"
+    ],
+    "tags": [
+      "egypt",
+      "tomb",
+      "painting",
+      "plaster",
+      "figures",
+      "frieze",
+      "colour"
+    ]
+  },
+  {
+    "id": "wall_mudbrick",
+    "name": "Mud Brick",
+    "category": "wall",
+    "avg": "#775f46",
+    "packs": [
+      "ancient",
+      "prehistoric",
+      "postapoc"
+    ],
+    "tags": [
+      "mudbrick",
+      "adobe",
+      "sun",
+      "dried",
+      "clay",
+      "straw",
+      "wall"
+    ]
+  },
+  {
+    "id": "wall_glazed_brick",
+    "name": "Glazed Gate Brick",
+    "category": "wall",
+    "avg": "#525b6d",
+    "packs": [
+      "ancient",
+      "fantasy"
+    ],
+    "tags": [
+      "glazed",
+      "brick",
+      "blue",
+      "lapis",
+      "gold",
+      "beast",
+      "relief",
+      "babylon",
+      "gate"
+    ]
+  },
+  {
+    "id": "wall_roman",
+    "name": "Roman Masonry",
+    "category": "wall",
+    "avg": "#756453",
+    "packs": [
+      "ancient",
+      "medieval"
+    ],
+    "tags": [
+      "roman",
+      "masonry",
+      "net",
+      "stone",
+      "brick",
+      "bands",
+      "opus",
+      "wall"
+    ]
+  },
+  {
+    "id": "wall_fresco",
+    "name": "Palace Fresco",
+    "category": "wall",
+    "avg": "#7c8989",
+    "packs": [
+      "ancient",
+      "fantasy"
+    ],
+    "tags": [
+      "fresco",
+      "palace",
+      "painted",
+      "plaster",
+      "spirals",
+      "waves",
+      "dolphins",
+      "bronze",
+      "age"
+    ]
+  },
+  {
+    "id": "wall_cyclopean",
+    "name": "Cyclopean Wall",
+    "category": "wall",
+    "avg": "#6c6559",
+    "packs": [
+      "ancient",
+      "fantasy",
+      "medieval"
+    ],
+    "tags": [
+      "cyclopean",
+      "huge",
+      "boulders",
+      "polygonal",
+      "fitted",
+      "stones",
+      "citadel"
+    ]
+  },
+  {
+    "id": "wall_indus",
+    "name": "Fired Brick (Old Town)",
+    "category": "wall",
+    "avg": "#714730",
+    "packs": [
+      "ancient"
+    ],
+    "tags": [
+      "brick",
+      "fired",
+      "red",
+      "thin",
+      "old",
+      "town",
+      "bond",
+      "indus",
+      "city"
+    ]
+  },
+  {
+    "id": "wall_wattle",
+    "name": "Wattle and Daub",
+    "category": "wall",
+    "avg": "#7e6d55",
+    "packs": [
+      "ancient",
+      "medieval",
+      "prehistoric"
+    ],
+    "tags": [
+      "wattle",
+      "daub",
+      "clay",
+      "woven",
+      "sticks",
+      "hut",
+      "timber"
+    ]
+  },
+  {
+    "id": "wall_japanese",
+    "name": "Castle Plaster and Timber",
+    "category": "wall",
+    "avg": "#817d75",
+    "packs": [
+      "medieval",
+      "fantasy",
+      "ancient"
+    ],
+    "tags": [
+      "japanese",
+      "castle",
+      "white",
+      "plaster",
+      "dark",
+      "timber",
+      "posts",
+      "weatherboard"
+    ]
+  },
+  {
+    "id": "wall_stave",
+    "name": "Stave Timber",
+    "category": "wall",
+    "avg": "#483625",
+    "packs": [
+      "medieval",
+      "fantasy",
+      "ancient"
+    ],
+    "tags": [
+      "viking",
+      "stave",
+      "timber",
+      "vertical",
+      "planks",
+      "carved",
+      "interlace",
+      "longhouse"
+    ]
+  },
+  {
+    "id": "wall_jungle_ruin",
+    "name": "Jungle Ruin",
+    "category": "wall",
+    "avg": "#475437",
+    "packs": [
+      "ancient",
+      "fantasy",
+      "nature"
+    ],
+    "tags": [
+      "ruin",
+      "jungle",
+      "temple",
+      "mossy",
+      "carved",
+      "stone",
+      "vines",
+      "overgrown"
+    ]
+  },
+  {
+    "id": "wall_carved",
+    "name": "Carved Relief",
+    "category": "wall",
+    "avg": "#908976",
+    "packs": [
+      "ancient",
+      "fantasy",
+      "medieval"
+    ],
+    "tags": [
+      "carved",
+      "relief",
+      "frieze",
+      "stone",
+      "rosettes",
+      "key",
+      "pattern",
+      "temple"
+    ]
+  },
+  {
+    "id": "wall_bones",
+    "name": "Ossuary Wall",
+    "category": "wall",
+    "avg": "#555146",
+    "packs": [
+      "horror",
+      "medieval",
+      "fantasy"
+    ],
+    "tags": [
+      "bones",
+      "skulls",
+      "ossuary",
+      "catacomb",
+      "stacked",
+      "wall",
+      "crypt"
+    ]
+  },
+  {
+    "id": "wall_crypt",
+    "name": "Crypt Niches",
+    "category": "wall",
+    "avg": "#4e4c44",
+    "packs": [
+      "horror",
+      "medieval",
+      "ancient",
+      "fantasy"
+    ],
+    "tags": [
+      "crypt",
+      "niches",
+      "tomb",
+      "burial",
+      "wall",
+      "plaques",
+      "catacomb"
+    ]
+  },
+  {
+    "id": "wall_tapestry",
+    "name": "Tapestry",
+    "category": "wall",
+    "avg": "#75332d",
+    "packs": [
+      "medieval",
+      "fantasy"
+    ],
+    "tags": [
+      "tapestry",
+      "cloth",
+      "woven",
+      "banner",
+      "heraldry",
+      "hanging",
+      "red",
+      "gold"
+    ]
+  },
+  {
+    "id": "wall_leather",
+    "name": "Studded Leather",
+    "category": "wall",
+    "avg": "#53351c",
+    "packs": [
+      "fantasy",
+      "medieval",
+      "horror"
+    ],
+    "tags": [
+      "leather",
+      "studded",
+      "panels",
+      "padded",
+      "brown",
+      "rivets"
+    ]
+  },
+  {
+    "id": "wall_ornate",
+    "name": "Wrought Iron Screen",
+    "category": "wall",
+    "avg": "#4c4e51",
+    "packs": [
+      "medieval",
+      "fantasy",
+      "horror"
+    ],
+    "tags": [
+      "ornamental",
+      "iron",
+      "wrought",
+      "scroll",
+      "grille",
+      "metal",
+      "decorative"
+    ]
+  },
+  {
+    "id": "wall_rune",
+    "name": "Rune Stone",
+    "category": "wall",
+    "avg": "#30373e",
+    "packs": [
+      "fantasy",
+      "medieval",
+      "horror"
+    ],
+    "tags": [
+      "runes",
+      "glowing",
+      "magic",
+      "stone",
+      "carved",
+      "sigils",
+      "arcane"
+    ]
+  },
+  {
+    "id": "floor_cobble",
+    "name": "Cobblestones",
+    "category": "floor",
+    "avg": "#4d4741",
+    "packs": [
+      "medieval",
+      "urban",
+      "fantasy",
+      "ancient"
+    ],
+    "tags": [
+      "cobblestones",
+      "street",
+      "round",
+      "stones",
+      "old",
+      "town"
+    ]
+  },
+  {
+    "id": "floor_brick_paving",
+    "name": "Brick Paving",
+    "category": "floor",
+    "avg": "#623a2b",
+    "packs": [
+      "urban",
+      "medieval",
+      "ancient"
+    ],
+    "tags": [
+      "brick",
+      "paving",
+      "herringbone",
+      "path",
+      "red",
+      "street"
+    ]
+  },
+  {
+    "id": "floor_mosaic",
+    "name": "Mosaic Floor",
+    "category": "floor",
+    "avg": "#75675d",
+    "packs": [
+      "ancient",
+      "urban",
+      "fantasy"
+    ],
+    "tags": [
+      "mosaic",
+      "tesserae",
+      "tiles",
+      "pattern",
+      "geometric",
+      "floor"
+    ]
+  },
+  {
+    "id": "floor_mosaic_roman",
+    "name": "Ancient Mosaic",
+    "category": "floor",
+    "avg": "#7d6e63",
+    "packs": [
+      "ancient",
+      "fantasy",
+      "medieval"
+    ],
+    "tags": [
+      "ancient",
+      "mosaic",
+      "black",
+      "white",
+      "tesserae",
+      "guilloche",
+      "border",
+      "floor",
+      "villa"
+    ]
+  },
+  {
+    "id": "floor_parquet",
+    "name": "Parquet",
+    "category": "floor",
+    "avg": "#6c4122",
+    "packs": [
+      "urban",
+      "classic"
+    ],
+    "tags": [
+      "parquet",
+      "wood",
+      "floor",
+      "herringbone",
+      "blocks",
+      "polished"
+    ]
+  },
+  {
+    "id": "floor_carpet",
+    "name": "Patterned Carpet",
+    "category": "floor",
+    "avg": "#5e2220",
+    "packs": [
+      "urban",
+      "classic",
+      "horror"
+    ],
+    "tags": [
+      "carpet",
+      "patterned",
+      "red",
+      "gold",
+      "hotel",
+      "palace",
+      "floor"
+    ]
+  },
+  {
+    "id": "floor_carpet_damaged",
+    "name": "Ruined Carpet",
+    "category": "floor",
+    "avg": "#55413a",
+    "packs": [
+      "horror",
+      "urban",
+      "postapoc"
+    ],
+    "tags": [
+      "carpet",
+      "damaged",
+      "stained",
+      "torn",
+      "worn",
+      "dirty",
+      "floor",
+      "abandoned"
+    ]
+  },
+  {
+    "id": "floor_temple",
+    "name": "Temple Floor",
+    "category": "floor",
+    "avg": "#b5ae9d",
+    "packs": [
+      "ancient",
+      "fantasy",
+      "medieval"
+    ],
+    "tags": [
+      "temple",
+      "floor",
+      "polished",
+      "slabs",
+      "inlay",
+      "sun",
+      "pattern",
+      "sacred"
+    ]
+  },
+  {
+    "id": "floor_dungeon",
+    "name": "Dungeon Floor",
+    "category": "floor",
+    "avg": "#31322b",
+    "packs": [
+      "medieval",
+      "fantasy",
+      "horror"
+    ],
+    "tags": [
+      "dungeon",
+      "floor",
+      "wet",
+      "flagstones",
+      "straw",
+      "dark",
+      "grime"
+    ]
+  },
+  {
+    "id": "floor_rushes",
+    "name": "Strewn Rushes",
+    "category": "floor",
+    "avg": "#5a4a2a",
+    "packs": [
+      "medieval",
+      "ancient",
+      "fantasy"
+    ],
+    "tags": [
+      "rushes",
+      "straw",
+      "floor",
+      "hall",
+      "boards",
+      "medieval",
+      "strewn"
+    ]
+  },
+  {
+    "id": "floor_reed_mat",
+    "name": "Reed Matting",
+    "category": "floor",
+    "avg": "#7d683f",
+    "packs": [
+      "ancient",
+      "fantasy",
+      "prehistoric"
+    ],
+    "tags": [
+      "reed",
+      "mat",
+      "woven",
+      "floor",
+      "straw",
+      "tatami",
+      "hut"
+    ]
+  },
+  {
+    "id": "ceil_vault",
+    "name": "Stone Vault",
+    "category": "ceiling",
+    "avg": "#514d46",
+    "packs": [
+      "medieval",
+      "fantasy",
+      "ancient",
+      "horror"
+    ],
+    "tags": [
+      "vault",
+      "stone",
+      "ceiling",
+      "barrel",
+      "arch",
+      "courses",
+      "crypt"
+    ]
+  },
+  {
+    "id": "ceil_cathedral",
+    "name": "Ribbed Vault",
+    "category": "ceiling",
+    "avg": "#3b414f",
+    "packs": [
+      "medieval",
+      "fantasy",
+      "horror"
+    ],
+    "tags": [
+      "cathedral",
+      "ceiling",
+      "ribbed",
+      "vault",
+      "stars",
+      "blue",
+      "gothic",
+      "boss"
+    ]
+  },
+  {
+    "id": "ceil_temple",
+    "name": "Star Ceiling",
+    "category": "ceiling",
+    "avg": "#597069",
+    "packs": [
+      "ancient",
+      "fantasy"
+    ],
+    "tags": [
+      "temple",
+      "ceiling",
+      "blue",
+      "stars",
+      "gold",
+      "tomb",
+      "painted",
+      "night"
+    ]
+  },
+  {
+    "id": "ceil_coffered",
+    "name": "Coffered Ceiling",
+    "category": "ceiling",
+    "avg": "#6b6251",
+    "packs": [
+      "ancient",
+      "medieval",
+      "urban",
+      "fantasy"
+    ],
+    "tags": [
+      "coffered",
+      "ceiling",
+      "sunken",
+      "panels",
+      "rosettes",
+      "palace"
+    ]
+  },
+  {
+    "id": "ceil_collapsed",
+    "name": "Collapsed Ceiling",
+    "category": "ceiling",
+    "avg": "#67635e",
+    "packs": [
+      "postapoc",
+      "horror",
+      "urban",
+      "military"
+    ],
+    "tags": [
+      "ceiling",
+      "collapsed",
+      "broken",
+      "slab",
+      "rebar",
+      "hole",
+      "debris"
+    ]
+  },
+  {
+    "id": "wall_industrial_panel",
+    "name": "Industrial Panels",
+    "category": "wall",
+    "avg": "#424e58",
+    "packs": [
+      "industrial",
+      "scifi",
+      "military"
+    ],
+    "tags": [
+      "industrial",
+      "panels",
+      "steel",
+      "bolted",
+      "blue",
+      "grey",
+      "numbers",
+      "factory"
+    ]
+  },
+  {
+    "id": "wall_partition",
+    "name": "Office Partition",
+    "category": "wall",
+    "avg": "#575f68",
+    "packs": [
+      "urban"
+    ],
+    "tags": [
+      "office",
+      "partition",
+      "cubicle",
+      "fabric",
+      "panel",
+      "aluminium",
+      "grey"
+    ]
+  },
+  {
+    "id": "wall_timber_frame",
+    "name": "Timber Frame",
+    "category": "wall",
+    "avg": "#6d4736",
+    "packs": [
+      "medieval",
+      "urban",
+      "fantasy"
+    ],
+    "tags": [
+      "timber",
+      "frame",
+      "half",
+      "timbered",
+      "beams",
+      "brick",
+      "nogging",
+      "tudor"
+    ]
+  },
+  {
+    "id": "wall_fungus",
+    "name": "Fungal Wall",
+    "category": "wall",
+    "avg": "#3e3931",
+    "packs": [
+      "horror",
+      "fantasy",
+      "nature"
+    ],
+    "tags": [
+      "fungus",
+      "mushrooms",
+      "shelf",
+      "fungi",
+      "mycelium",
+      "glowing",
+      "growth"
+    ]
+  },
+  {
+    "id": "wall_flesh",
+    "name": "Flesh Wall",
+    "category": "wall",
+    "avg": "#6e302a",
+    "packs": [
+      "horror",
+      "fantasy",
+      "scifi"
+    ],
+    "tags": [
+      "flesh",
+      "meat",
+      "organic",
+      "veins",
+      "wet",
+      "pulsing",
+      "gore",
+      "wall"
+    ]
+  },
+  {
+    "id": "wall_camo_paint",
+    "name": "Camouflage Paint",
+    "category": "wall",
+    "avg": "#766849",
+    "packs": [
+      "military"
+    ],
+    "tags": [
+      "camouflage",
+      "painted",
+      "steel",
+      "desert",
+      "khaki",
+      "brown",
+      "splinter",
+      "plates"
+    ]
+  },
+  {
+    "id": "wall_tactical",
+    "name": "Tactical Fabric",
+    "category": "wall",
+    "avg": "#4f5353",
+    "packs": [
+      "military"
+    ],
+    "tags": [
+      "tactical",
+      "fabric",
+      "digital",
+      "camouflage",
+      "nylon",
+      "webbing",
+      "grey"
+    ]
+  },
+  {
+    "id": "wall_canvas",
+    "name": "Army Canvas",
+    "category": "wall",
+    "avg": "#444c32",
+    "packs": [
+      "military",
+      "hunting",
+      "postapoc"
+    ],
+    "tags": [
+      "canvas",
+      "tent",
+      "wall",
+      "olive",
+      "fabric",
+      "grommets",
+      "ties",
+      "field"
+    ]
+  },
+  {
+    "id": "wall_armor",
+    "name": "Armour Plate",
+    "category": "wall",
+    "avg": "#454b49",
+    "packs": [
+      "military",
+      "scifi",
+      "industrial"
+    ],
+    "tags": [
+      "armour",
+      "plate",
+      "thick",
+      "steel",
+      "heavy",
+      "bolts",
+      "welded",
+      "tank"
+    ]
+  },
+  {
+    "id": "wall_composite",
+    "name": "Composite Panels",
+    "category": "wall",
+    "avg": "#9ba3a9",
+    "packs": [
+      "scifi",
+      "urban"
+    ],
+    "tags": [
+      "composite",
+      "panels",
+      "white",
+      "sci-fi",
+      "smooth",
+      "seams",
+      "future",
+      "clean"
+    ]
+  },
+  {
+    "id": "wall_energy",
+    "name": "Energy Panel",
+    "category": "wall",
+    "avg": "#253038",
+    "packs": [
+      "scifi"
+    ],
+    "tags": [
+      "energy",
+      "panel",
+      "glowing",
+      "blue",
+      "lines",
+      "circuits",
+      "power",
+      "conduit"
+    ]
+  },
+  {
+    "id": "wall_holo",
+    "name": "Holographic Wall",
+    "category": "wall",
+    "avg": "#163e44",
+    "packs": [
+      "scifi"
+    ],
+    "tags": [
+      "hologram",
+      "holographic",
+      "display",
+      "cyan",
+      "scanlines",
+      "interface",
+      "glass"
+    ]
+  },
+  {
+    "id": "wall_contaminated",
+    "name": "Contaminated Lab",
+    "category": "wall",
+    "avg": "#8a9288",
+    "packs": [
+      "scifi",
+      "horror"
+    ],
+    "tags": [
+      "contaminated",
+      "lab",
+      "wall",
+      "toxic",
+      "green",
+      "black",
+      "spill",
+      "panels",
+      "hazard"
+    ]
+  },
+  {
+    "id": "wall_corrupted",
+    "name": "Corrupted Lab",
+    "category": "wall",
+    "avg": "#7d678b",
+    "packs": [
+      "scifi",
+      "horror",
+      "fantasy"
+    ],
+    "tags": [
+      "corrupted",
+      "lab",
+      "panels",
+      "alien",
+      "growth",
+      "purple",
+      "veins",
+      "infected",
+      "glitch"
+    ]
+  },
+  {
+    "id": "wall_ward",
+    "name": "Two-tone Ward Paint",
+    "category": "wall",
+    "avg": "#959a87",
+    "packs": [
+      "horror",
+      "urban"
+    ],
+    "tags": [
+      "hospital",
+      "ward",
+      "paint",
+      "two",
+      "tone",
+      "green",
+      "cream",
+      "handrail",
+      "medical"
+    ]
+  },
+  {
+    "id": "wall_blood_concrete",
+    "name": "Bloodied Concrete",
+    "category": "wall",
+    "avg": "#685f59",
+    "packs": [
+      "horror",
+      "postapoc"
+    ],
+    "tags": [
+      "blood",
+      "concrete",
+      "stained",
+      "smear",
+      "handprints",
+      "gore",
+      "wall"
+    ]
+  },
+  {
+    "id": "wall_lockers",
+    "name": "Lockers",
+    "category": "wall",
+    "avg": "#3c4d5d",
+    "packs": [
+      "urban",
+      "military",
+      "industrial",
+      "horror"
+    ],
+    "tags": [
+      "lockers",
+      "metal",
+      "locker",
+      "room",
+      "vents",
+      "doors",
+      "school",
+      "gym"
+    ]
+  },
+  {
+    "id": "wall_racking",
+    "name": "Pallet Racking",
+    "category": "wall",
+    "avg": "#54412d",
+    "packs": [
+      "industrial",
+      "urban"
+    ],
+    "tags": [
+      "pallet",
+      "racking",
+      "warehouse",
+      "shelves",
+      "boxes",
+      "orange",
+      "blue",
+      "storage"
+    ]
+  },
+  {
+    "id": "wall_shop_shelves",
+    "name": "Shop Shelves",
+    "category": "wall",
+    "avg": "#848172",
+    "packs": [
+      "urban",
+      "postapoc"
+    ],
+    "tags": [
+      "shop",
+      "shelves",
+      "goods",
+      "groceries",
+      "store",
+      "supermarket",
+      "cans",
+      "boxes"
+    ]
+  },
+  {
+    "id": "wall_bookshelf",
+    "name": "Bookshelves",
+    "category": "wall",
+    "avg": "#554932",
+    "packs": [
+      "urban",
+      "fantasy",
+      "medieval",
+      "horror",
+      "classic"
+    ],
+    "tags": [
+      "bookshelves",
+      "books",
+      "library",
+      "shelves",
+      "study",
+      "wood"
+    ]
+  },
+  {
+    "id": "wall_chalkboard",
+    "name": "Chalkboard",
+    "category": "wall",
+    "avg": "#626c5b",
+    "packs": [
+      "urban",
+      "horror"
+    ],
+    "tags": [
+      "chalkboard",
+      "school",
+      "classroom",
+      "blackboard",
+      "chalk",
+      "writing"
+    ]
+  },
+  {
+    "id": "floor_steel",
+    "name": "Steel Plate Floor",
+    "category": "floor",
+    "avg": "#525458",
+    "packs": [
+      "industrial",
+      "military",
+      "scifi"
+    ],
+    "tags": [
+      "steel",
+      "plate",
+      "floor",
+      "welded",
+      "bolts",
+      "industrial",
+      "heavy"
+    ]
+  },
+  {
+    "id": "floor_bunker",
+    "name": "Bunker Floor",
+    "category": "floor",
+    "avg": "#4b4f41",
+    "packs": [
+      "military"
+    ],
+    "tags": [
+      "bunker",
+      "floor",
+      "painted",
+      "concrete",
+      "grey",
+      "green",
+      "stencil",
+      "drain",
+      "military"
+    ]
+  },
+  {
+    "id": "floor_hangar",
+    "name": "Hangar Floor",
+    "category": "floor",
+    "avg": "#7d7e7e",
+    "packs": [
+      "military",
+      "industrial",
+      "scifi"
+    ],
+    "tags": [
+      "hangar",
+      "floor",
+      "sealed",
+      "concrete",
+      "yellow",
+      "lines",
+      "tie",
+      "down",
+      "rings"
+    ]
+  },
+  {
+    "id": "floor_reactor",
+    "name": "Reactor Grating",
+    "category": "floor",
+    "avg": "#3f5a7f",
+    "packs": [
+      "scifi",
+      "industrial"
+    ],
+    "tags": [
+      "reactor",
+      "grating",
+      "glowing",
+      "blue",
+      "below",
+      "floor",
+      "grid",
+      "hot"
+    ]
+  },
+  {
+    "id": "floor_flesh",
+    "name": "Flesh Floor",
+    "category": "floor",
+    "avg": "#723332",
+    "packs": [
+      "horror",
+      "fantasy",
+      "scifi"
+    ],
+    "tags": [
+      "flesh",
+      "floor",
+      "organic",
+      "meat",
+      "veins",
+      "wet",
+      "gore"
+    ]
+  },
+  {
+    "id": "floor_hive",
+    "name": "Hive Resin",
+    "category": "floor",
+    "avg": "#352c30",
+    "packs": [
+      "scifi",
+      "horror"
+    ],
+    "tags": [
+      "alien",
+      "hive",
+      "resin",
+      "floor",
+      "eggs",
+      "slime",
+      "organic",
+      "dark"
+    ]
+  },
+  {
+    "id": "floor_office_carpet",
+    "name": "Office Carpet Tiles",
+    "category": "floor",
+    "avg": "#353d4b",
+    "packs": [
+      "urban"
+    ],
+    "tags": [
+      "carpet",
+      "tiles",
+      "office",
+      "grey",
+      "blue",
+      "floor",
+      "modern"
+    ]
+  },
+  {
+    "id": "floor_asphalt",
+    "name": "Asphalt",
+    "category": "floor",
+    "avg": "#333538",
+    "packs": [
+      "urban",
+      "military",
+      "postapoc"
+    ],
+    "tags": [
+      "asphalt",
+      "road",
+      "tarmac",
+      "parking",
+      "lines",
+      "street",
+      "car",
+      "park"
+    ]
+  },
+  {
+    "id": "floor_paving",
+    "name": "Paving Slabs",
+    "category": "floor",
+    "avg": "#7c7872",
+    "packs": [
+      "urban"
+    ],
+    "tags": [
+      "paving",
+      "slabs",
+      "pavement",
+      "sidewalk",
+      "concrete",
+      "flags",
+      "street"
+    ]
+  },
+  {
+    "id": "floor_platform",
+    "name": "Station Platform",
+    "category": "floor",
+    "avg": "#8d8368",
+    "packs": [
+      "urban"
+    ],
+    "tags": [
+      "platform",
+      "edge",
+      "subway",
+      "station",
+      "tactile",
+      "yellow",
+      "warning",
+      "strip"
+    ]
+  },
+  {
+    "id": "ceil_factory",
+    "name": "Factory Roof",
+    "category": "ceiling",
+    "avg": "#3a4755",
+    "packs": [
+      "industrial",
+      "postapoc"
+    ],
+    "tags": [
+      "factory",
+      "roof",
+      "sawtooth",
+      "skylights",
+      "trusses",
+      "glass",
+      "ceiling"
+    ]
+  },
+  {
+    "id": "ceil_hospital",
+    "name": "Hospital Ceiling",
+    "category": "ceiling",
+    "avg": "#bdc0c0",
+    "packs": [
+      "horror",
+      "urban"
+    ],
+    "tags": [
+      "hospital",
+      "ceiling",
+      "tiles",
+      "light",
+      "curtain",
+      "track",
+      "stains"
+    ]
+  },
+  {
+    "id": "ceil_lab",
+    "name": "Lab Ceiling",
+    "category": "ceiling",
+    "avg": "#c3c7c9",
+    "packs": [
+      "scifi",
+      "urban"
+    ],
+    "tags": [
+      "lab",
+      "ceiling",
+      "clean",
+      "white",
+      "panels",
+      "vent",
+      "light",
+      "strip",
+      "sterile"
+    ]
+  },
+  {
+    "id": "ceil_hangar",
+    "name": "Hangar Ceiling",
+    "category": "ceiling",
+    "avg": "#313335",
+    "packs": [
+      "military",
+      "industrial",
+      "scifi"
+    ],
+    "tags": [
+      "hangar",
+      "ceiling",
+      "trusses",
+      "high",
+      "bay",
+      "lamps",
+      "roof",
+      "deep"
+    ]
+  },
+  {
+    "id": "ceil_reactor",
+    "name": "Reactor Ceiling",
+    "category": "ceiling",
+    "avg": "#262f39",
+    "packs": [
+      "scifi",
+      "industrial"
+    ],
+    "tags": [
+      "reactor",
+      "ceiling",
+      "machinery",
+      "glowing",
+      "ring",
+      "vents",
+      "conduits"
+    ]
+  },
+  {
+    "id": "ceil_cryo",
+    "name": "Cryo Ceiling",
+    "category": "ceiling",
+    "avg": "#99b9c8",
+    "packs": [
+      "scifi",
+      "horror"
+    ],
+    "tags": [
+      "cryo",
+      "ceiling",
+      "frost",
+      "ice",
+      "icicles",
+      "frozen",
+      "cold",
+      "panels",
+      "blue"
+    ]
+  },
+  {
+    "id": "ceil_alien",
+    "name": "Alien Ceiling",
+    "category": "ceiling",
+    "avg": "#463225",
+    "packs": [
+      "scifi",
+      "horror",
+      "fantasy"
+    ],
+    "tags": [
+      "alien",
+      "ceiling",
+      "organic",
+      "ribs",
+      "membrane",
+      "resin",
+      "hive"
+    ]
+  },
+  {
+    "id": "ceil_garage",
+    "name": "Garage Ceiling",
+    "category": "ceiling",
+    "avg": "#63615d",
+    "packs": [
+      "urban",
+      "industrial"
+    ],
+    "tags": [
+      "parking",
+      "garage",
+      "ceiling",
+      "concrete",
+      "beams",
+      "fluorescent",
+      "tube",
+      "pipe"
+    ]
+  },
+  {
+    "id": "floor_catwalk",
+    "name": "Catwalk",
+    "category": "floor",
+    "avg": "#363938",
+    "packs": [
+      "industrial",
+      "scifi",
+      "military"
+    ],
+    "tags": [
+      "catwalk",
+      "grating",
+      "walkway",
+      "steel",
+      "narrow",
+      "mesh",
+      "drop"
+    ]
+  },
+  {
+    "id": "floor_boardwalk",
+    "name": "Boardwalk",
+    "category": "floor",
+    "avg": "#53504b",
+    "packs": [
+      "nature",
+      "hunting",
+      "horror",
+      "urban"
+    ],
+    "tags": [
+      "boardwalk",
+      "planks",
+      "wood",
+      "walkway",
+      "swamp",
+      "beach",
+      "weathered",
+      "gaps"
+    ]
+  },
+  {
+    "id": "floor_dock",
+    "name": "Dock Planks",
+    "category": "floor",
+    "avg": "#2e261c",
+    "packs": [
+      "urban",
+      "nature",
+      "military",
+      "ancient"
+    ],
+    "tags": [
+      "dock",
+      "pier",
+      "planks",
+      "tarred",
+      "wood",
+      "harbour",
+      "cleat",
+      "rope",
+      "wharf"
+    ]
+  },
+  {
+    "id": "floor_rope_bridge",
+    "name": "Rope Bridge",
+    "category": "floor",
+    "avg": "#3f3425",
+    "packs": [
+      "nature",
+      "fantasy",
+      "ancient",
+      "hunting"
+    ],
+    "tags": [
+      "rope",
+      "bridge",
+      "slats",
+      "planks",
+      "gaps",
+      "chasm",
+      "suspension"
+    ]
+  },
+  {
+    "id": "floor_ramp",
+    "name": "Ridged Ramp",
+    "category": "floor",
+    "avg": "#525554",
+    "packs": [
+      "industrial",
+      "military",
+      "urban"
+    ],
+    "tags": [
+      "ramp",
+      "loading",
+      "ridged",
+      "anti",
+      "slip",
+      "metal",
+      "ribs",
+      "yellow",
+      "edge"
+    ]
+  },
+  {
+    "id": "wall_scaffold",
+    "name": "Scaffolding",
+    "category": "wall",
+    "avg": "#63615b",
+    "packs": [
+      "urban",
+      "industrial",
+      "postapoc"
+    ],
+    "tags": [
+      "scaffolding",
+      "tubes",
+      "boards",
+      "clamps",
+      "building",
+      "site",
+      "construction"
+    ]
+  },
+  {
+    "id": "wall_girder",
+    "name": "Steel Girders",
+    "category": "wall",
+    "avg": "#51261d",
+    "packs": [
+      "industrial",
+      "urban",
+      "postapoc"
+    ],
+    "tags": [
+      "girders",
+      "i-beams",
+      "steel",
+      "structure",
+      "bracing",
+      "rivets",
+      "red",
+      "primer"
+    ]
+  },
+  {
+    "id": "wall_ladder",
+    "name": "Wall Ladder",
+    "category": "wall",
+    "avg": "#6e6c68",
+    "packs": [
+      "industrial",
+      "military",
+      "urban",
+      "scifi"
+    ],
+    "tags": [
+      "ladder",
+      "rungs",
+      "steel",
+      "wall",
+      "climb",
+      "maintenance"
+    ]
+  },
+  {
+    "id": "wall_fence_chain",
+    "name": "Chain-link Fence",
+    "category": "wall",
+    "avg": "#626f70",
+    "packs": [
+      "urban",
+      "military",
+      "postapoc",
+      "industrial"
+    ],
+    "tags": [
+      "fence",
+      "chain",
+      "link",
+      "wire",
+      "mesh",
+      "posts",
+      "sky",
+      "perimeter"
+    ]
+  },
+  {
+    "id": "wall_fence_wood",
+    "name": "Wooden Fence",
+    "category": "wall",
+    "avg": "#645239",
+    "packs": [
+      "urban",
+      "nature",
+      "hunting",
+      "horror"
+    ],
+    "tags": [
+      "fence",
+      "wooden",
+      "boards",
+      "rails",
+      "garden",
+      "yard",
+      "weathered"
+    ]
+  },
+  {
+    "id": "wall_barricade",
+    "name": "Barricade",
+    "category": "wall",
+    "avg": "#584e41",
+    "packs": [
+      "postapoc",
+      "military",
+      "horror",
+      "urban"
+    ],
+    "tags": [
+      "barricade",
+      "boards",
+      "sheet",
+      "metal",
+      "tyres",
+      "sandbags",
+      "junk",
+      "pile"
+    ]
+  },
+  {
+    "id": "wall_railing",
+    "name": "Balcony Railing",
+    "category": "wall",
+    "avg": "#222a22",
+    "packs": [
+      "urban",
+      "industrial",
+      "horror"
+    ],
+    "tags": [
+      "railing",
+      "balcony",
+      "balustrade",
+      "bars",
+      "drop",
+      "void",
+      "observation"
+    ]
+  },
+  {
+    "id": "wall_gabion",
+    "name": "Gabion Wall",
+    "category": "wall",
+    "avg": "#626260",
+    "packs": [
+      "military",
+      "urban",
+      "nature",
+      "industrial"
+    ],
+    "tags": [
+      "gabion",
+      "wire",
+      "cages",
+      "stones",
+      "retaining",
+      "wall",
+      "embankment"
+    ]
+  },
+  {
+    "id": "wall_tunnel",
+    "name": "Service Tunnel",
+    "category": "wall",
+    "avg": "#524b42",
+    "packs": [
+      "industrial",
+      "urban",
+      "military",
+      "scifi"
+    ],
+    "tags": [
+      "tunnel",
+      "service",
+      "cables",
+      "trays",
+      "pipes",
+      "concrete",
+      "utility"
+    ]
+  },
+  {
+    "id": "wall_column",
+    "name": "Fluted Column",
+    "category": "wall",
+    "avg": "#a6a194",
+    "packs": [
+      "ancient",
+      "fantasy",
+      "medieval",
+      "urban"
+    ],
+    "tags": [
+      "column",
+      "pillar",
+      "fluted",
+      "stone",
+      "classical",
+      "temple"
+    ]
+  },
+  {
+    "id": "wall_arch",
+    "name": "Stone Arcade",
+    "category": "wall",
+    "avg": "#8a806c",
+    "packs": [
+      "ancient",
+      "medieval",
+      "fantasy"
+    ],
+    "tags": [
+      "arch",
+      "arcade",
+      "stone",
+      "arches",
+      "blind",
+      "archway",
+      "columns"
+    ]
+  },
+  {
+    "id": "trim_stairs_stone",
+    "name": "Stone Steps",
+    "category": "trim",
+    "avg": "#91866e",
+    "packs": [
+      "medieval",
+      "ancient",
+      "fantasy",
+      "horror"
+    ],
+    "tags": [
+      "stairs",
+      "steps",
+      "stone",
+      "worn",
+      "nosing",
+      "riser"
+    ]
+  },
+  {
+    "id": "trim_stairs_metal",
+    "name": "Metal Stair Treads",
+    "category": "trim",
+    "avg": "#4b5052",
+    "packs": [
+      "industrial",
+      "military",
+      "scifi"
+    ],
+    "tags": [
+      "stairs",
+      "metal",
+      "treads",
+      "diamond",
+      "plate",
+      "nosing",
+      "perforated",
+      "riser"
+    ]
+  },
+  {
+    "id": "trim_stairs_wood",
+    "name": "Wooden Stairs",
+    "category": "trim",
+    "avg": "#4c311f",
+    "packs": [
+      "urban",
+      "horror",
+      "medieval",
+      "hunting"
+    ],
+    "tags": [
+      "stairs",
+      "wooden",
+      "treads",
+      "nosing",
+      "riser",
+      "boards",
+      "old",
+      "house"
+    ]
   }
 ]

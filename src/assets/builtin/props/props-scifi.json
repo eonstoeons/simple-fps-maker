@@ -1,0 +1,836 @@
+{
+ "pack": "props-scifi",
+ "props": {
+  "scifi_terminal": {
+   "name": "Computer terminal",
+   "group": "Sci-fi",
+   "tags": [
+    "terminal",
+    "computer",
+    "console",
+    "screen",
+    "keyboard",
+    "station",
+    "sci-fi"
+   ],
+   "packs": [
+    "scifi",
+    "military"
+   ],
+   "file": "scifi_terminal.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#6ad8ff",
+    "radius": 2,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "ai_terminal": {
+   "name": "AI terminal",
+   "group": "Sci-fi",
+   "tags": [
+    "ai",
+    "terminal",
+    "artificial",
+    "intelligence",
+    "eye",
+    "core",
+    "console",
+    "computer"
+   ],
+   "packs": [
+    "scifi",
+    "horror"
+   ],
+   "file": "ai_terminal.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#ff3a2a",
+    "radius": 2,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "holo_table": {
+   "name": "Hologram map table",
+   "group": "Sci-fi",
+   "tags": [
+    "hologram",
+    "table",
+    "map",
+    "projector",
+    "tactical",
+    "planet",
+    "terrain",
+    "holographic"
+   ],
+   "packs": [
+    "scifi",
+    "military"
+   ],
+   "file": "holo_table.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#5ad0ff",
+    "radius": 3,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "research_hologram": {
+   "name": "Research hologram",
+   "group": "Sci-fi",
+   "tags": [
+    "hologram",
+    "dna",
+    "helix",
+    "molecule",
+    "research",
+    "projector",
+    "lab",
+    "science"
+   ],
+   "packs": [
+    "scifi"
+   ],
+   "file": "research_hologram.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#6affc0",
+    "radius": 2,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "scifi_generator": {
+   "name": "Power generator (sci-fi)",
+   "group": "Sci-fi",
+   "tags": [
+    "generator",
+    "power",
+    "plasma",
+    "energy",
+    "core",
+    "rings",
+    "sci-fi",
+    "machine"
+   ],
+   "packs": [
+    "scifi"
+   ],
+   "file": "scifi_generator.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#59c8ff",
+    "radius": 3,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "energy_cells": {
+   "name": "Energy cell rack",
+   "group": "Sci-fi",
+   "tags": [
+    "energy",
+    "cells",
+    "batteries",
+    "power",
+    "storage",
+    "rack",
+    "glowing",
+    "canisters"
+   ],
+   "packs": [
+    "scifi",
+    "military"
+   ],
+   "file": "energy_cells.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#7affb0",
+    "radius": 2,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "power_cell": {
+   "name": "Power cell",
+   "group": "Sci-fi",
+   "tags": [
+    "power",
+    "cell",
+    "battery",
+    "canister",
+    "energy",
+    "core",
+    "fuel",
+    "glowing",
+    "portable"
+   ],
+   "packs": [
+    "scifi",
+    "military"
+   ],
+   "file": "power_cell.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": true,
+   "light": {
+    "color": "#59c8ff",
+    "radius": 1,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "teleporter_pad": {
+   "name": "Teleporter pad",
+   "group": "Sci-fi",
+   "tags": [
+    "teleporter",
+    "pad",
+    "transporter",
+    "platform",
+    "beam",
+    "ring",
+    "portal",
+    "device"
+   ],
+   "packs": [
+    "scifi"
+   ],
+   "file": "teleporter_pad.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#8ab8ff",
+    "radius": 3,
+    "flicker": true
+   },
+   "notes": ""
+  },
+  "transport_pod": {
+   "name": "Transport pod",
+   "group": "Sci-fi",
+   "tags": [
+    "pod",
+    "capsule",
+    "transport",
+    "travel",
+    "seat",
+    "cabin",
+    "hatch"
+   ],
+   "packs": [
+    "scifi"
+   ],
+   "file": "transport_pod.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#9fd8ff",
+    "radius": 2,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "alien_artifact": {
+   "name": "Alien artifact",
+   "group": "Sci-fi",
+   "tags": [
+    "alien",
+    "artifact",
+    "relic",
+    "monolith",
+    "glowing",
+    "floating",
+    "shard",
+    "pedestal",
+    "xeno"
+   ],
+   "packs": [
+    "scifi",
+    "horror",
+    "fantasy"
+   ],
+   "file": "alien_artifact.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#b070ff",
+    "radius": 2,
+    "flicker": true
+   },
+   "notes": ""
+  },
+  "robot_arm": {
+   "name": "Robot arm workstation",
+   "group": "Sci-fi",
+   "tags": [
+    "robot",
+    "arm",
+    "industrial",
+    "robotic",
+    "assembly",
+    "workstation",
+    "factory"
+   ],
+   "packs": [
+    "scifi",
+    "urban"
+   ],
+   "file": "robot_arm.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "android_charger": {
+   "name": "Android charging station",
+   "group": "Sci-fi",
+   "tags": [
+    "android",
+    "robot",
+    "charging",
+    "station",
+    "dock",
+    "alcove",
+    "synthetic",
+    "humanoid"
+   ],
+   "packs": [
+    "scifi",
+    "horror"
+   ],
+   "file": "android_charger.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#6ad8ff",
+    "radius": 2,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "drone_dock": {
+   "name": "Drone charging station",
+   "group": "Sci-fi",
+   "tags": [
+    "drone",
+    "dock",
+    "charging",
+    "pad",
+    "station",
+    "quadcopter",
+    "robot"
+   ],
+   "packs": [
+    "scifi",
+    "military",
+    "urban"
+   ],
+   "file": "drone_dock.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#6ad8ff",
+    "radius": 1,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "med_pod": {
+   "name": "Medical pod",
+   "group": "Sci-fi",
+   "tags": [
+    "medical",
+    "pod",
+    "healing",
+    "bed",
+    "capsule",
+    "sci-fi",
+    "hospital",
+    "regeneration"
+   ],
+   "packs": [
+    "scifi",
+    "horror"
+   ],
+   "file": "med_pod.png",
+   "views": 5,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#7affd0",
+    "radius": 2,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "body_scanner": {
+   "name": "Scanner arch",
+   "group": "Sci-fi",
+   "tags": [
+    "scanner",
+    "arch",
+    "body",
+    "scan",
+    "security",
+    "checkpoint",
+    "station",
+    "sci-fi"
+   ],
+   "packs": [
+    "scifi",
+    "military"
+   ],
+   "file": "body_scanner.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#ff5a3a",
+    "radius": 2,
+    "flicker": true
+   },
+   "notes": ""
+  },
+  "energy_barrier": {
+   "name": "Energy barrier",
+   "group": "Sci-fi",
+   "tags": [
+    "energy",
+    "barrier",
+    "force",
+    "field",
+    "shield",
+    "wall",
+    "emitter",
+    "posts"
+   ],
+   "packs": [
+    "scifi"
+   ],
+   "file": "energy_barrier.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#5ab4ff",
+    "radius": 3,
+    "flicker": true
+   },
+   "notes": ""
+  },
+  "comm_array": {
+   "name": "Communication array",
+   "group": "Sci-fi",
+   "tags": [
+    "communication",
+    "array",
+    "antenna",
+    "dish",
+    "transmitter",
+    "sci-fi",
+    "relay"
+   ],
+   "packs": [
+    "scifi",
+    "military"
+   ],
+   "file": "comm_array.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#ff4030",
+    "radius": 1,
+    "flicker": true
+   },
+   "notes": ""
+  },
+  "nav_console": {
+   "name": "Navigation console",
+   "group": "Sci-fi",
+   "tags": [
+    "navigation",
+    "console",
+    "star",
+    "map",
+    "helm",
+    "pilot",
+    "ship",
+    "bridge",
+    "hologram"
+   ],
+   "packs": [
+    "scifi"
+   ],
+   "file": "nav_console.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#6ab8ff",
+    "radius": 2,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "space_rack": {
+   "name": "Space suit rack",
+   "group": "Sci-fi",
+   "tags": [
+    "space",
+    "suit",
+    "rack",
+    "helmets",
+    "eva",
+    "equipment",
+    "locker",
+    "astronaut",
+    "gear"
+   ],
+   "packs": [
+    "scifi",
+    "military",
+    "survival"
+   ],
+   "file": "space_rack.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "scifi_crate": {
+   "name": "Sci-fi storage container",
+   "group": "Sci-fi",
+   "tags": [
+    "container",
+    "crate",
+    "storage",
+    "case",
+    "sci-fi",
+    "cargo",
+    "hardshell",
+    "glowing"
+   ],
+   "packs": [
+    "scifi",
+    "military"
+   ],
+   "file": "scifi_crate.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#6ad8ff",
+    "radius": 1,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "hover_sled": {
+   "name": "Hover cargo sled",
+   "group": "Sci-fi",
+   "tags": [
+    "hover",
+    "sled",
+    "cargo",
+    "floating",
+    "antigravity",
+    "platform",
+    "drone",
+    "pallet"
+   ],
+   "packs": [
+    "scifi"
+   ],
+   "file": "hover_sled.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#6ad8ff",
+    "radius": 2,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "alien_machine": {
+   "name": "Alien machine",
+   "group": "Sci-fi",
+   "tags": [
+    "alien",
+    "machine",
+    "xeno",
+    "device",
+    "organic",
+    "tech",
+    "purple",
+    "glowing",
+    "unknown"
+   ],
+   "packs": [
+    "scifi",
+    "horror"
+   ],
+   "file": "alien_machine.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#c060ff",
+    "radius": 2,
+    "flicker": true
+   },
+   "notes": ""
+  },
+  "biomech_pillar": {
+   "name": "Biomechanical pillar",
+   "group": "Sci-fi",
+   "tags": [
+    "biomechanical",
+    "pillar",
+    "organic",
+    "ribs",
+    "tubes",
+    "alien",
+    "structure",
+    "column",
+    "flesh"
+   ],
+   "packs": [
+    "scifi",
+    "horror"
+   ],
+   "file": "biomech_pillar.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "tesla_device": {
+   "name": "Experimental device",
+   "group": "Sci-fi",
+   "tags": [
+    "experimental",
+    "device",
+    "tesla",
+    "coil",
+    "arcs",
+    "lightning",
+    "lab",
+    "energy",
+    "prototype"
+   ],
+   "packs": [
+    "scifi",
+    "horror",
+    "urban"
+   ],
+   "file": "tesla_device.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#9ad0ff",
+    "radius": 3,
+    "flicker": true
+   },
+   "notes": ""
+  },
+  "quantum_core": {
+   "name": "Quantum device",
+   "group": "Sci-fi",
+   "tags": [
+    "quantum",
+    "core",
+    "sphere",
+    "rings",
+    "device",
+    "equipment",
+    "levitating",
+    "physics",
+    "lab"
+   ],
+   "packs": [
+    "scifi"
+   ],
+   "file": "quantum_core.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#ffffff",
+    "radius": 2,
+    "flicker": true
+   },
+   "notes": ""
+  },
+  "repair_station": {
+   "name": "Robot maintenance station",
+   "group": "Sci-fi",
+   "tags": [
+    "robot",
+    "maintenance",
+    "repair",
+    "station",
+    "arms",
+    "frame",
+    "service",
+    "bay",
+    "drone"
+   ],
+   "packs": [
+    "scifi",
+    "military"
+   ],
+   "file": "repair_station.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#ffb050",
+    "radius": 2,
+    "flicker": false
+   },
+   "notes": "Shown at about 0% of real size so it fits its picture."
+  },
+  "life_support": {
+   "name": "Life-support unit",
+   "group": "Sci-fi",
+   "tags": [
+    "life",
+    "support",
+    "oxygen",
+    "recycler",
+    "tanks",
+    "tubes",
+    "unit",
+    "machine",
+    "sci-fi",
+    "station"
+   ],
+   "packs": [
+    "scifi",
+    "survival"
+   ],
+   "file": "life_support.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#6affb0",
+    "radius": 2,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "observation_screen": {
+   "name": "Observation screen",
+   "group": "Sci-fi",
+   "tags": [
+    "screen",
+    "observation",
+    "display",
+    "large",
+    "monitor",
+    "planet",
+    "view",
+    "wall",
+    "bridge"
+   ],
+   "packs": [
+    "scifi",
+    "military"
+   ],
+   "file": "observation_screen.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": {
+    "color": "#7ab8ff",
+    "radius": 2,
+    "flicker": false
+   },
+   "notes": ""
+  }
+ }
+}

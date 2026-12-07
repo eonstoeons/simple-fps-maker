@@ -1,0 +1,2762 @@
+{
+ "pack": "dinos-theropods",
+ "creatures": {
+  "trex": {
+   "name": "Tyrannosaurus rex",
+   "group": "dinosaurs",
+   "family": "Tyrannosaurs",
+   "tags": [
+    "tyrannosaur",
+    "predator",
+    "cretaceous",
+    "giant"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "trex.png",
+    "cols": 8,
+    "tiles": 3,
+    "size": 6.05,
+    "height": 0.343,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.95,
+    "height": 16.6,
+    "stride": 0.39,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.5
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.74,
+      "cooldown": 1.1
+     }
+    ]
+   },
+   "stats": {
+    "health": 900,
+    "damage": 45,
+    "speed": 3.2,
+    "aggression": 75,
+    "sight": 30
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "theropod",
+    "pitch": 0.7
+   },
+   "boss": false,
+   "notes": "Huge, deep skull and tiny arms; roars, then bites."
+  },
+  "velociraptor": {
+   "name": "Velociraptor",
+   "group": "dinosaurs",
+   "family": "Raptors",
+   "tags": [
+    "raptor",
+    "dromaeosaur",
+    "feathered",
+    "predator",
+    "cretaceous"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "velociraptor.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.07,
+    "height": 0.314,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.26,
+    "height": 2.7,
+    "stride": 0.063,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack2",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.85,
+      "cooldown": 0.5
+     },
+     {
+      "kind": "leap",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.3
+       },
+       {
+        "frame": "attack1",
+        "time": 0.42,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 1.2,
+      "maxRange": 3.6,
+      "cooldown": 1.4
+     }
+    ]
+   },
+   "stats": {
+    "health": 35,
+    "damage": 10,
+    "speed": 5.8,
+    "aggression": 90,
+    "sight": 18
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "raptor",
+    "pitch": 1.3
+   },
+   "boss": false,
+   "notes": "Small, fast and feathered, with a raised sickle claw; leaps at you."
+  },
+  "allosaurus": {
+   "name": "Allosaurus",
+   "group": "dinosaurs",
+   "family": "Big theropods",
+   "tags": [
+    "allosaur",
+    "predator",
+    "jurassic"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "allosaurus.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 4.69,
+    "height": 0.332,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.7,
+    "height": 12.4,
+    "stride": 0.302,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.5
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.49,
+      "cooldown": 1.1
+     }
+    ]
+   },
+   "stats": {
+    "health": 500,
+    "damage": 32,
+    "speed": 3.6,
+    "aggression": 80,
+    "sight": 26
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "theropod",
+    "pitch": 0.85
+   },
+   "boss": false,
+   "notes": "Jurassic hunter: narrow skull, small horns before the eyes, banded back; bites."
+  },
+  "giganotosaurus": {
+   "name": "Giganotosaurus",
+   "group": "dinosaurs",
+   "family": "Big theropods",
+   "tags": [
+    "carcharodontosaur",
+    "predator",
+    "cretaceous",
+    "giant"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "giganotosaurus.png",
+    "cols": 8,
+    "tiles": 3,
+    "size": 6.05,
+    "height": 0.322,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.95,
+    "height": 15.6,
+    "stride": 0.377,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.5
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.74,
+      "cooldown": 1.1
+     }
+    ]
+   },
+   "stats": {
+    "health": 950,
+    "damage": 46,
+    "speed": 3.3,
+    "aggression": 75,
+    "sight": 30
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "theropod",
+    "pitch": 0.65
+   },
+   "boss": false,
+   "notes": "One of the biggest meat-eaters: a long, low skull and a grey hide; roars, then bites."
+  },
+  "albertosaurus": {
+   "name": "Albertosaurus",
+   "group": "dinosaurs",
+   "family": "Tyrannosaurs",
+   "tags": [
+    "tyrannosaur",
+    "predator",
+    "cretaceous"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "albertosaurus.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 4.87,
+    "height": 0.335,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.7,
+    "height": 13.1,
+    "stride": 0.314,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.5
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.49,
+      "cooldown": 1.1
+     }
+    ]
+   },
+   "stats": {
+    "health": 450,
+    "damage": 30,
+    "speed": 4.0,
+    "aggression": 80,
+    "sight": 26
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "theropod",
+    "pitch": 0.9
+   },
+   "boss": false,
+   "notes": "A lighter, faster cousin of the tyrannosaur, olive with dark bands; hunts in packs."
+  },
+  "carnotaurus": {
+   "name": "Carnotaurus",
+   "group": "dinosaurs",
+   "family": "Big theropods",
+   "tags": [
+    "abelisaur",
+    "horned",
+    "predator",
+    "cretaceous"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "carnotaurus.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 4.76,
+    "height": 0.348,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.65,
+    "height": 13.2,
+    "stride": 0.314,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.5
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.44,
+      "cooldown": 1.1
+     }
+    ]
+   },
+   "stats": {
+    "health": 380,
+    "damage": 28,
+    "speed": 4.6,
+    "aggression": 85,
+    "sight": 24
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "theropod",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "Bull-like horns over the eyes, stubby arms, studded hide; fast and aggressive."
+  },
+  "ceratosaurus": {
+   "name": "Ceratosaurus",
+   "group": "dinosaurs",
+   "family": "Big theropods",
+   "tags": [
+    "ceratosaur",
+    "horned",
+    "predator",
+    "jurassic"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "ceratosaurus.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 3.81,
+    "height": 0.323,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.55,
+    "height": 9.8,
+    "stride": 0.239,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.5
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.34,
+      "cooldown": 1.1
+     }
+    ]
+   },
+   "stats": {
+    "health": 300,
+    "damage": 24,
+    "speed": 4.2,
+    "aggression": 80,
+    "sight": 22
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "theropod",
+    "pitch": 1.05
+   },
+   "boss": false,
+   "notes": "A blade of a horn on the nose and a row of bony studs down its back; dark with rust bands."
+  },
+  "dilophosaurus": {
+   "name": "Dilophosaurus",
+   "group": "dinosaurs",
+   "family": "Big theropods",
+   "tags": [
+    "crested",
+    "predator",
+    "jurassic"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "dilophosaurus.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 3.61,
+    "height": 0.324,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.5,
+    "height": 9.4,
+    "stride": 0.22,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.5
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.29,
+      "cooldown": 1.1
+     }
+    ]
+   },
+   "stats": {
+    "health": 220,
+    "damage": 20,
+    "speed": 4.6,
+    "aggression": 80,
+    "sight": 22
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "theropod",
+    "pitch": 1.15
+   },
+   "boss": false,
+   "notes": "Slender, with two thin red crests along the top of its head; bites."
+  },
+  "spinosaurus": {
+   "name": "Spinosaurus",
+   "group": "dinosaurs",
+   "family": "Spinosaurs",
+   "tags": [
+    "spinosaur",
+    "sail",
+    "fish-eater",
+    "predator",
+    "cretaceous",
+    "giant"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "spinosaurus.png",
+    "cols": 8,
+    "tiles": 3,
+    "size": 5.85,
+    "height": 0.345,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.95,
+    "height": 16.2,
+    "stride": 0.263,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.5
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.74,
+      "cooldown": 1.1
+     }
+    ],
+    "swims": true
+   },
+   "stats": {
+    "health": 850,
+    "damage": 40,
+    "speed": 3.0,
+    "aggression": 70,
+    "sight": 26
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "theropod",
+    "pitch": 0.75
+   },
+   "boss": false,
+   "notes": "A tall sail, a long crocodile-like snout, short legs and a finned tail; at home in rivers."
+  },
+  "baryonyx": {
+   "name": "Baryonyx",
+   "group": "dinosaurs",
+   "family": "Spinosaurs",
+   "tags": [
+    "spinosaur",
+    "fish-eater",
+    "predator",
+    "cretaceous"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "baryonyx.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 4.25,
+    "height": 0.303,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.65,
+    "height": 10.3,
+    "stride": 0.251,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.5
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.44,
+      "cooldown": 1.1
+     }
+    ],
+    "swims": true
+   },
+   "stats": {
+    "health": 380,
+    "damage": 26,
+    "speed": 3.8,
+    "aggression": 70,
+    "sight": 22
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "theropod",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A long, narrow snout and a huge hooked thumb claw; hunts fish by rivers."
+  },
+  "suchomimus": {
+   "name": "Suchomimus",
+   "group": "dinosaurs",
+   "family": "Spinosaurs",
+   "tags": [
+    "spinosaur",
+    "fish-eater",
+    "predator",
+    "cretaceous"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "suchomimus.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 4.76,
+    "height": 0.302,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.7,
+    "height": 11.5,
+    "stride": 0.277,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.5
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.49,
+      "cooldown": 1.1
+     }
+    ],
+    "swims": true
+   },
+   "stats": {
+    "health": 420,
+    "damage": 26,
+    "speed": 3.6,
+    "aggression": 65,
+    "sight": 22
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "theropod",
+    "pitch": 0.95
+   },
+   "boss": false,
+   "notes": "Sandy coloured, a crocodile snout and a low ridge of a sail over its hips."
+  },
+  "acrocanthosaurus": {
+   "name": "Acrocanthosaurus",
+   "group": "dinosaurs",
+   "family": "Big theropods",
+   "tags": [
+    "carcharodontosaur",
+    "ridge",
+    "predator",
+    "cretaceous",
+    "giant"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "acrocanthosaurus.png",
+    "cols": 8,
+    "tiles": 3,
+    "size": 5.28,
+    "height": 0.335,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.8,
+    "height": 14.2,
+    "stride": 0.339,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.5
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.59,
+      "cooldown": 1.1
+     }
+    ]
+   },
+   "stats": {
+    "health": 650,
+    "damage": 38,
+    "speed": 3.4,
+    "aggression": 75,
+    "sight": 26
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "theropod",
+    "pitch": 0.8
+   },
+   "boss": false,
+   "notes": "A big hunter with a tall ridge from its neck along its back to the tail."
+  },
+  "megalosaurus": {
+   "name": "Megalosaurus",
+   "group": "dinosaurs",
+   "family": "Big theropods",
+   "tags": [
+    "megalosaur",
+    "predator",
+    "jurassic"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "megalosaurus.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 3.91,
+    "height": 0.332,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.6,
+    "height": 10.4,
+    "stride": 0.251,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.5
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.39,
+      "cooldown": 1.1
+     }
+    ]
+   },
+   "stats": {
+    "health": 340,
+    "damage": 26,
+    "speed": 3.8,
+    "aggression": 75,
+    "sight": 22
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "theropod",
+    "pitch": 1.0
+   },
+   "boss": false,
+   "notes": "A sturdy Jurassic meat-eater with strong arms, rust-brown; bites."
+  },
+  "deinonychus": {
+   "name": "Deinonychus",
+   "group": "dinosaurs",
+   "family": "Raptors",
+   "tags": [
+    "raptor",
+    "dromaeosaur",
+    "feathered",
+    "predator",
+    "cretaceous"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "deinonychus.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 1.85,
+    "height": 0.32,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.32,
+    "height": 4.8,
+    "stride": 0.111,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack2",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.91,
+      "cooldown": 0.5
+     },
+     {
+      "kind": "leap",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.3
+       },
+       {
+        "frame": "attack1",
+        "time": 0.42,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 1.2,
+      "maxRange": 3.6,
+      "cooldown": 1.4
+     }
+    ]
+   },
+   "stats": {
+    "health": 70,
+    "damage": 14,
+    "speed": 5.4,
+    "aggression": 90,
+    "sight": 20
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "raptor",
+    "pitch": 1.1
+   },
+   "boss": false,
+   "notes": "A wolf-sized raptor, dark grey feathers with pale wing bars; sickle claws, leaps."
+  },
+  "utahraptor": {
+   "name": "Utahraptor",
+   "group": "dinosaurs",
+   "family": "Raptors",
+   "tags": [
+    "raptor",
+    "dromaeosaur",
+    "feathered",
+    "predator",
+    "cretaceous"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "utahraptor.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 3.0,
+    "height": 0.331,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.45,
+    "height": 7.9,
+    "stride": 0.189,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack2",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.04,
+      "cooldown": 0.5
+     },
+     {
+      "kind": "leap",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.3
+       },
+       {
+        "frame": "attack1",
+        "time": 0.42,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 1.2,
+      "maxRange": 3.6,
+      "cooldown": 1.4
+     }
+    ]
+   },
+   "stats": {
+    "health": 160,
+    "damage": 22,
+    "speed": 5.0,
+    "aggression": 90,
+    "sight": 22
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "raptor",
+    "pitch": 0.85
+   },
+   "boss": false,
+   "notes": "The giant raptor: heavy, dark brown with black stripes; sickle claws, leaps."
+  },
+  "compsognathus": {
+   "name": "Compsognathus",
+   "group": "dinosaurs",
+   "family": "Small theropods",
+   "tags": [
+    "small",
+    "predator",
+    "jurassic",
+    "pack"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "compsognathus.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.49,
+    "height": 0.284,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.14,
+    "height": 1.1,
+    "stride": 0.026,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack2",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.73,
+      "cooldown": 0.5
+     },
+     {
+      "kind": "leap",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.3
+       },
+       {
+        "frame": "attack1",
+        "time": 0.42,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 1.2,
+      "maxRange": 3.6,
+      "cooldown": 1.4
+     }
+    ]
+   },
+   "stats": {
+    "health": 8,
+    "damage": 3,
+    "speed": 6.0,
+    "aggression": 70,
+    "sight": 14
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "raptor",
+    "pitch": 1.8
+   },
+   "boss": false,
+   "notes": "A chicken-sized hunter with a long tail; comes in packs, nips and leaps."
+  },
+  "oviraptor": {
+   "name": "Oviraptor",
+   "group": "dinosaurs",
+   "family": "Small theropods",
+   "tags": [
+    "oviraptorosaur",
+    "feathered",
+    "beaked",
+    "cretaceous"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "oviraptor.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.06,
+    "height": 0.422,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.28,
+    "height": 3.6,
+    "stride": 0.078,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.3
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.25
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.97,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 30,
+    "damage": 8,
+    "speed": 5.0,
+    "aggression": 55,
+    "sight": 16
+   },
+   "temper": "defensive",
+   "moves": "walk",
+   "voice": {
+    "preset": "big-bird",
+    "pitch": 1.3
+   },
+   "boss": false,
+   "notes": "Feathered, with a parrot-like beak and a tall red crest; pecks if cornered."
+  },
+  "gallimimus": {
+   "name": "Gallimimus",
+   "group": "dinosaurs",
+   "family": "Small theropods",
+   "tags": [
+    "ornithomimid",
+    "feathered",
+    "beaked",
+    "fast",
+    "cretaceous"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "gallimimus.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 3.18,
+    "height": 0.428,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4",
+     "graze0_r0",
+     "graze0_r1",
+     "graze0_r2",
+     "graze0_r3",
+     "graze0_r4",
+     "graze1_r0",
+     "graze1_r1",
+     "graze1_r2",
+     "graze1_r3",
+     "graze1_r4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   "def": {
+    "radius": 0.4,
+    "height": 10.9,
+    "stride": 0.28,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.3
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.25
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.09,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 60,
+    "damage": 8,
+    "speed": 6.4,
+    "aggression": 30,
+    "sight": 20
+   },
+   "temper": "skittish",
+   "moves": "walk",
+   "voice": {
+    "preset": "big-bird",
+    "pitch": 1.1
+   },
+   "boss": false,
+   "notes": "Ostrich-like: long legs and neck, a small beaked head; fast, runs from danger."
+  },
+  "therizinosaurus": {
+   "name": "Therizinosaurus",
+   "group": "dinosaurs",
+   "family": "Small theropods",
+   "tags": [
+    "therizinosaur",
+    "feathered",
+    "claws",
+    "herbivore",
+    "cretaceous",
+    "giant"
+   ],
+   "packs": [
+    "prehistoric"
+   ],
+   "sheet": {
+    "file": "therizinosaurus.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 4.33,
+    "height": 0.591,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4",
+     "graze0_r0",
+     "graze0_r1",
+     "graze0_r2",
+     "graze0_r3",
+     "graze0_r4",
+     "graze1_r0",
+     "graze1_r1",
+     "graze1_r2",
+     "graze1_r3",
+     "graze1_r4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   "def": {
+    "radius": 0.8,
+    "height": 20.5,
+    "stride": 0.327,
+    "painChance": 0.3,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.4
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.64,
+      "cooldown": 1.1
+     }
+    ]
+   },
+   "stats": {
+    "health": 600,
+    "damage": 34,
+    "speed": 2.4,
+    "aggression": 45,
+    "sight": 18
+   },
+   "temper": "defensive",
+   "moves": "walk",
+   "voice": {
+    "preset": "big-bird",
+    "pitch": 0.7
+   },
+   "boss": false,
+   "notes": "A tall, pot-bellied, feathered plant-eater with metre-long scythe claws; slashes when threatened."
+  }
+ }
+}

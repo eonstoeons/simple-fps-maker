@@ -11,9 +11,11 @@ import { DEFAULT_MULTIPLAYER, normalizeMultiplayer } from './multiplayer';
 import { DEFAULT_FLASHLIGHT, normalizeFlashlight } from './flashlight';
 import { DEFAULT_HANDS, normalizeHands } from './hands';
 import { DEFAULT_AIM, defaultWeaponAim, normalizeAim, normalizeWeaponAim } from './aiming';
+import { CREATURE_LIST, getCreature } from '../assets/library';
 import type {
   AmmoType,
   ArcherySettings,
+  ClassicEnemyId,
   Difficulty,
   DifficultyRules,
   DifficultySettings,
@@ -22,12 +24,14 @@ import type {
   GameRules,
   GameSettings,
   HazardKind,
+  Level,
   PlayerSettings,
   PowerSettings,
   Thing,
   WeaponId,
   WeaponSettings,
 } from './types';
+import type { Story } from './story';
 
 export const DIFFICULTIES: readonly Difficulty[] = ['easy', 'medium', 'hard', 'insane'];
 /** Every weapon, in the order of their number keys (two weapons can share a key: pressing it again switches between them). */
@@ -70,7 +74,9 @@ export const CLASSIC_WEAPONS: readonly WeaponId[] = ['knife', 'pistol', 'shotgun
 /** Weapons that hit up close and need no ammunition. */
 export const MELEE_WEAPONS: readonly WeaponId[] = ['knife', 'axe'];
 export const isMelee = (w: WeaponId): boolean => MELEE_WEAPONS.includes(w);
-export const ENEMY_IDS: readonly EnemyId[] = ['soldier', 'zombie', 'demon', 'skitter', 'boss', 'alien', 'gunner', 'hound', 'bloater'];
+/** The game's own nine enemies. Creatures from the built-in library are in src/assets/library.ts. */
+export const ENEMY_IDS: readonly ClassicEnemyId[] = ['soldier', 'zombie', 'demon', 'skitter', 'boss', 'alien', 'gunner', 'hound', 'bloater'];
+export const isClassicEnemy = (id: string): id is ClassicEnemyId => (ENEMY_IDS as readonly string[]).includes(id);
 export const AMMO_TYPES: readonly AmmoType[] = ['bullets', 'shells', 'rockets', 'heavy', 'grenades', 'cells', 'arrows', 'bolts'];
 
 export const AMMO_NAMES: Record<AmmoType, string> = {
@@ -371,7 +377,8 @@ export const DEFAULT_WEAPONS: Record<WeaponId, WeaponSettings> = {
 };
 for (const w of Object.keys(DEFAULT_WEAPONS) as WeaponId[]) DEFAULT_WEAPONS[w].aim = defaultWeaponAim(w);
 
-export const DEFAULT_ENEMIES: Record<EnemyId, EnemySettings> = {
+/** The nine classic enemies' built-in numbers: every project's Game settings start with these. */
+export const CLASSIC_ENEMY_DEFAULTS: Record<ClassicEnemyId, EnemySettings> = {
   soldier: { health: 30, damage: 7, speed: 2.0, aggression: 60, sight: 16 },
   zombie: { health: 60, damage: 15, speed: 1.3, aggression: 70, sight: 12 },
   demon: { health: 100, damage: 18, speed: 1.8, aggression: 50, sight: 20 },
@@ -381,6 +388,12 @@ export const DEFAULT_ENEMIES: Record<EnemyId, EnemySettings> = {
   gunner: { health: 160, damage: 6, speed: 1.4, aggression: 55, sight: 20 },
   hound: { health: 55, damage: 14, speed: 5, aggression: 90, sight: 16 },
   bloater: { health: 90, damage: 20, speed: 1, aggression: 60, sight: 12 },
+};
+
+/** Every creature's built-in numbers: the nine classic enemies' and the library creatures' (from their packs). */
+export const DEFAULT_ENEMIES: Readonly<Record<ClassicEnemyId, EnemySettings>> & Readonly<Record<string, EnemySettings>> = {
+  ...Object.fromEntries(CREATURE_LIST.map((c) => [c.id, { ...c.stats }])),
+  ...CLASSIC_ENEMY_DEFAULTS,
 };
 
 export const DEFAULT_PLAYER: PlayerSettings = {
@@ -438,7 +451,7 @@ export function defaultRules(): GameRules {
   return structuredClone({
     difficulty: { default: 'medium' as Difficulty, playerChooses: true, levels: DEFAULT_DIFFICULTY_LEVELS },
     weapons: DEFAULT_WEAPONS,
-    enemies: DEFAULT_ENEMIES,
+    enemies: CLASSIC_ENEMY_DEFAULTS,
     player: DEFAULT_PLAYER,
     sounds: {},
     looks: {},
@@ -499,16 +512,21 @@ export function normalizeRules(raw: Record<string, unknown>): GameRules {
   }
   const enemies = d.enemies;
   const er = isObj(raw.enemies) ? raw.enemies : {};
-  for (const e of ENEMY_IDS) {
-    const r = isObj(er[e]) ? er[e] : {};
-    const base = enemies[e];
-    enemies[e] = {
-      health: Math.round(clampNum(r.health, LIMITS.enemy.health, base.health)),
-      damage: clampNum(r.damage, LIMITS.enemy.damage, base.damage),
-      speed: clampNum(r.speed, LIMITS.enemy.speed, base.speed),
-      aggression: Math.round(clampNum(r.aggression, LIMITS.enemy.aggression, base.aggression)),
-      sight: clampNum(r.sight, LIMITS.enemy.sight, base.sight),
-    };
+  const enemyNumbers = (r: Record<string, unknown>, base: EnemySettings): EnemySettings => ({
+    health: Math.round(clampNum(r.health, LIMITS.enemy.health, base.health)),
+    damage: clampNum(r.damage, LIMITS.enemy.damage, base.damage),
+    speed: clampNum(r.speed, LIMITS.enemy.speed, base.speed),
+    aggression: Math.round(clampNum(r.aggression, LIMITS.enemy.aggression, base.aggression)),
+    sight: clampNum(r.sight, LIMITS.enemy.sight, base.sight),
+  });
+  for (const e of ENEMY_IDS) enemies[e] = enemyNumbers(isObj(er[e]) ? er[e] : {}, enemies[e]);
+  // Library creatures: only the ones the creator changed are stored. A creature whose pack is
+  // missing keeps its numbers (the pack may come back); one back at its pack's numbers is dropped.
+  for (const [id, r] of Object.entries(er)) {
+    if (isClassicEnemy(id) || !isObj(r) || !/^[a-z][a-z0-9_]*$/.test(id)) continue;
+    const next = enemyNumbers(r, enemyDefaults(id));
+    if (getCreature(id) && sameNumbers(next, enemyDefaults(id))) continue;
+    enemies[id] = next;
   }
   const pr = isObj(raw.player) ? raw.player : {};
   const ar = isObj(pr.startAmmo) ? pr.startAmmo : {};
@@ -578,9 +596,81 @@ export function keptByCount(thing: Thing, percent: number): boolean {
   return ((h >>> 0) % 1000) / 10 < percent;
 }
 
+/** Every word in the map's story and the project's (events, cutscenes, objectives, dialogues, sequences): the objects they name are among them. */
+export function storyWords(level: Level, story?: Story | null): Set<string> {
+  const out = new Set<string>();
+  const walk = (v: unknown): void => {
+    if (typeof v === 'string') out.add(v);
+    else if (Array.isArray(v)) for (const x of v) walk(x);
+    else if (v && typeof v === 'object') for (const x of Object.values(v)) walk(x);
+  };
+  walk(level.story);
+  if (story) walk(story);
+  return out;
+}
+
+/** A boss: the Warlord, a library boss, or any enemy marked as one. */
+export function isBossThing(t: Thing): boolean {
+  return t.type === 'enemy_boss' || t.props.boss === true || (t.type.startsWith('enemy_') && getCreature(t.type.slice(6))?.boss === true);
+}
+
+/**
+ * The enemies the difficulty's enemy count leaves out of a map (their ids). It
+ * never leaves out a boss or an enemy the story names (an event, a cutscene, an
+ * objective, a dialogue line), and never every enemy of a map whose story
+ * waits for every enemy to be defeated: the first one placed stays.
+ * Hidden enemies (an event shows them) are never left out.
+ */
+export function thinnedEnemies(level: Level, story: Story | null | undefined, d: Difficulty, percent: number): Set<string> {
+  const out = new Set<string>();
+  if (percent >= 100) return out;
+  const named = storyWords(level, story);
+  const counts = (t: Thing) => getCreature(t.type.slice(6))?.counts !== false;
+  let left = 0;
+  let first: Thing | null = null;
+  for (const f of level.floors)
+    for (const t of f.things) {
+      if (!t.type.startsWith('enemy_') || t.props[d] === false) continue;
+      if (t.props.hidden === true || keptByCount(t, percent) || isBossThing(t) || named.has(t.id)) {
+        if (counts(t)) left++;
+        continue;
+      }
+      out.add(t.id);
+      if (!first && counts(t)) first = t;
+    }
+  const ls = level.story;
+  const waits = !!ls && (ls.events.some((e) => e.trigger.kind === 'all_killed') || (ls.objectives ?? []).some((o) => o.goal === 'kill_all'));
+  if (waits && !left && first) out.delete(first.id);
+  return out;
+}
+
+const sameNumbers = (a: EnemySettings, b: EnemySettings) =>
+  a.health === b.health && a.damage === b.damage && a.speed === b.speed && a.aggression === b.aggression && a.sight === b.sight;
+
+/** A creature's built-in numbers: a classic enemy's defaults, or the numbers in its pack (a zombie's when it is unknown). */
+export function enemyDefaults(id: EnemyId): EnemySettings {
+  return { ...(DEFAULT_ENEMIES[id] ?? DEFAULT_ENEMIES.zombie) };
+}
+
+/** A creature's numbers in this game: what the creator set in Game settings, or its built-in numbers. */
+export function enemySettingsOf(settings: Pick<GameSettings, 'enemies'>, id: EnemyId): EnemySettings {
+  return settings.enemies[id] ?? enemyDefaults(id);
+}
+
+/**
+ * Game settings' enemy numbers with one creature's numbers changed. A library creature
+ * set back to its pack's numbers is taken out, so the settings never fill up with copies.
+ */
+export function withEnemySettings(enemies: GameSettings['enemies'], id: EnemyId, value: EnemySettings): GameSettings['enemies'] {
+  const out = { ...enemies };
+  if (!isClassicEnemy(id) && sameNumbers(value, enemyDefaults(id))) delete out[id];
+  else out[id] = { ...value };
+  return out;
+}
+
 /** An enemy's numbers for one placed enemy on one difficulty. */
 export function enemyStats(settings: GameSettings, id: EnemyId, thing: Thing | null, d: Difficulty): EnemySettings {
-  const base = settings.enemies[id];
+  const base = enemySettingsOf(settings, id);
   const rules = settings.difficulty.levels[d];
   const own = (k: keyof EnemySettings) => {
     const v = thing?.props[k];

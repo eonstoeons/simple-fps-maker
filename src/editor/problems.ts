@@ -17,7 +17,25 @@ interface Entry {
   cells: Map<string, Uint8Array>;
 }
 
-let cache = new WeakMap<Level, Problem[]>();
+/** The map check, and the doors the story's dialogues open that it counted (it runs again when they change). */
+let cache = new WeakMap<Level, { doors: string; problems: Problem[] }>();
+const dialogueDoorKeys = new WeakMap<Story, string>();
+
+/** The doors the project's dialogue lines open, and the dialogues they start (which counts), as a key. */
+function dialogueDoors(story: Story | undefined): string {
+  if (!story) return '';
+  let key = dialogueDoorKeys.get(story);
+  if (key === undefined) {
+    const doors: string[] = [];
+    for (const d of story.dialogues)
+      for (const l of d.lines)
+        for (const a of l.actions)
+          if (a.do === 'door' && a.open) doors.push(`${d.id}>${a.floor}:${a.x}:${a.y}`);
+          else if (a.do === 'dialogue') doors.push(`${d.id}>${a.id}`);
+    dialogueDoorKeys.set(story, (key = doors.sort().join('|')));
+  }
+  return key;
+}
 /** Everything for one map, with the map-check result and the story it was made from. */
 const full = new WeakMap<Level, { base: Problem[]; story: Story | undefined; entry: Entry }>();
 
@@ -35,9 +53,11 @@ function storyOf(level: Level): Story | undefined {
 }
 
 function compute(level: Level): Entry {
-  let base = cache.get(level);
-  if (!base) cache.set(level, (base = validateLevel(level, textureExists)));
   const story = storyOf(level);
+  const doors = dialogueDoors(story);
+  let checked = cache.get(level);
+  if (!checked || checked.doors !== doors) cache.set(level, (checked = { doors, problems: validateLevel(level, textureExists, story) }));
+  const base = checked.problems;
   const hit = full.get(level);
   if (hit && hit.base === base && hit.story === story) return hit.entry;
   const problems = [...base, ...validateStory(level, story)].sort((a, b) => ORDER[a.severity] - ORDER[b.severity]);

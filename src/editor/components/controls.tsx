@@ -1,6 +1,18 @@
 /** Small shared form controls. */
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { Minus, Plus } from 'lucide-react';
+
+/**
+ * Esc in a box that keeps its text when you leave it: put the old text back (`reset`), then leave the box,
+ * so what was typed by mistake is not kept. (In a window, Esc closes the window and keeps the typing.)
+ */
+export function escPutsBack(e: KeyboardEvent<HTMLElement>, reset: () => void): void {
+  if (e.key !== 'Escape') return;
+  // The box shows the old text before it loses focus, so leaving it keeps nothing.
+  flushSync(reset);
+  e.currentTarget.blur();
+}
 
 export function Field({
   label,
@@ -34,6 +46,7 @@ export function Stepper({
   max,
   step = 1,
   onChange,
+  onStep,
   testId,
   suffix,
 }: {
@@ -42,6 +55,8 @@ export function Stepper({
   max: number;
   step?: number;
   onChange: (v: number) => void;
+  /** Mixed values: − and + raise or lower each one by `step` (like PageUp). Without it they are off for mixed values. */
+  onStep?: (delta: number) => void;
   testId?: string;
   suffix?: string;
 }) {
@@ -56,9 +71,12 @@ export function Stepper({
     setText(String(c));
     if (c !== value) onChange(c);
   };
+  // − and + on mixed values never set them all to one number (that flattened a selection to the lowest height).
+  const bump = (d: number) => (value === null ? onStep?.(d) : commit(value + d));
+  const off = value === null && !onStep;
   return (
     <div className="stepper" data-testid={testId}>
-      <button type="button" className="stepper-btn" aria-label="Less" onClick={() => commit((value ?? min) - step)}>
+      <button type="button" className="stepper-btn" aria-label="Less" disabled={off} onClick={() => bump(-step)}>
         <Minus size={13} />
       </button>
       <input
@@ -69,18 +87,19 @@ export function Stepper({
         onBlur={() => text !== '' && commit(Number(text))}
         onKeyDown={(e) => {
           if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+          escPutsBack(e, () => setText(value === null ? '' : String(value)));
           if (e.key === 'ArrowUp') {
             e.preventDefault();
-            commit((value ?? min) + step);
+            bump(step);
           }
           if (e.key === 'ArrowDown') {
             e.preventDefault();
-            commit((value ?? min) - step);
+            bump(-step);
           }
         }}
       />
       {suffix && <span className="stepper-suffix">{suffix}</span>}
-      <button type="button" className="stepper-btn" aria-label="More" onClick={() => commit((value ?? min) + step)}>
+      <button type="button" className="stepper-btn" aria-label="More" disabled={off} onClick={() => bump(step)}>
         <Plus size={13} />
       </button>
     </div>
@@ -117,17 +136,7 @@ export function Segmented<T extends string | number>({
   );
 }
 
-export function Toggle({
-  checked,
-  onChange,
-  label,
-  testId,
-}: {
-  checked: boolean;
-  onChange: (v: boolean) => void;
-  label: string;
-  testId?: string;
-}) {
+export function Toggle({ checked, onChange, label, testId }: { checked: boolean; onChange: (v: boolean) => void; label: string; testId?: string }) {
   return (
     <label className="toggle">
       <input type="checkbox" checked={checked} data-testid={testId} onChange={(e) => onChange(e.target.checked)} />

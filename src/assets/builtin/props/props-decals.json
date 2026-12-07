@@ -1,0 +1,1463 @@
+{
+ "pack": "props-decals",
+ "props": {
+  "blood_pool": {
+   "name": "Pool of blood",
+   "group": "Decals",
+   "tags": [
+    "blood",
+    "pool",
+    "gore",
+    "floor",
+    "stain",
+    "dark",
+    "red"
+   ],
+   "packs": [
+    "horror",
+    "boomer",
+    "survival"
+   ],
+   "file": "blood_pool.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "blood_splat": {
+   "name": "Blood splatter",
+   "group": "Decals",
+   "tags": [
+    "blood",
+    "splatter",
+    "splash",
+    "gore",
+    "floor"
+   ],
+   "packs": [
+    "horror",
+    "boomer",
+    "survival"
+   ],
+   "file": "blood_splat.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "blood_spray_wall": {
+   "name": "Blood spray (wall)",
+   "group": "Decals",
+   "tags": [
+    "blood",
+    "spray",
+    "splatter",
+    "wall",
+    "drips",
+    "gore"
+   ],
+   "packs": [
+    "horror",
+    "boomer",
+    "survival"
+   ],
+   "file": "blood_spray_wall.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "blood_handprints": {
+   "name": "Bloody handprints",
+   "group": "Decals",
+   "tags": [
+    "blood",
+    "handprints",
+    "hands",
+    "smear",
+    "wall",
+    "horror"
+   ],
+   "packs": [
+    "horror",
+    "survival"
+   ],
+   "file": "blood_handprints.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "blood_drag": {
+   "name": "Blood drag marks",
+   "group": "Decals",
+   "tags": [
+    "blood",
+    "drag",
+    "trail",
+    "smear",
+    "floor",
+    "body"
+   ],
+   "packs": [
+    "horror",
+    "survival"
+   ],
+   "file": "blood_drag.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "footprints_mud": {
+   "name": "Muddy footprints",
+   "group": "Decals",
+   "tags": [
+    "footprints",
+    "boots",
+    "mud",
+    "tracks",
+    "floor",
+    "trail"
+   ],
+   "packs": [
+    "horror",
+    "survival",
+    "urban",
+    "military"
+   ],
+   "file": "footprints_mud.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "footprints_bloody": {
+   "name": "Bloody footprints",
+   "group": "Decals",
+   "tags": [
+    "footprints",
+    "blood",
+    "boots",
+    "tracks",
+    "floor",
+    "trail"
+   ],
+   "packs": [
+    "horror",
+    "survival"
+   ],
+   "file": "footprints_bloody.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "animal_tracks": {
+   "name": "Animal tracks",
+   "group": "Decals",
+   "tags": [
+    "tracks",
+    "paws",
+    "prints",
+    "animal",
+    "wolf",
+    "dog",
+    "trail",
+    "mud",
+    "snow"
+   ],
+   "packs": [
+    "survival",
+    "prehistoric",
+    "horror"
+   ],
+   "file": "animal_tracks.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "tyre_tracks": {
+   "name": "Tyre tracks",
+   "group": "Decals",
+   "tags": [
+    "tyre",
+    "tire",
+    "tracks",
+    "tread",
+    "vehicle",
+    "mud",
+    "road"
+   ],
+   "packs": [
+    "urban",
+    "military",
+    "survival"
+   ],
+   "file": "tyre_tracks.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "bullet_holes": {
+   "name": "Bullet holes",
+   "group": "Decals",
+   "tags": [
+    "bullet",
+    "holes",
+    "impacts",
+    "gunfire",
+    "wall",
+    "damage"
+   ],
+   "packs": [
+    "military",
+    "urban",
+    "horror",
+    "boomer",
+    "survival"
+   ],
+   "file": "bullet_holes.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "scorch_mark": {
+   "name": "Scorch mark",
+   "group": "Decals",
+   "tags": [
+    "scorch",
+    "burn",
+    "explosion",
+    "blast",
+    "soot",
+    "floor",
+    "black"
+   ],
+   "packs": [
+    "military",
+    "boomer",
+    "horror",
+    "urban",
+    "scifi"
+   ],
+   "file": "scorch_mark.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "burn_marks_wall": {
+   "name": "Burn marks (wall)",
+   "group": "Decals",
+   "tags": [
+    "burn",
+    "soot",
+    "fire",
+    "marks",
+    "charred",
+    "wall",
+    "black"
+   ],
+   "packs": [
+    "horror",
+    "military",
+    "urban",
+    "survival",
+    "boomer"
+   ],
+   "file": "burn_marks_wall.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "scratches_metal": {
+   "name": "Scratches",
+   "group": "Decals",
+   "tags": [
+    "scratches",
+    "scrapes",
+    "metal",
+    "paint",
+    "wall",
+    "marks"
+   ],
+   "packs": [
+    "urban",
+    "scifi",
+    "horror",
+    "military"
+   ],
+   "file": "scratches_metal.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "claw_marks": {
+   "name": "Claw marks",
+   "group": "Decals",
+   "tags": [
+    "claw",
+    "marks",
+    "scratches",
+    "monster",
+    "beast",
+    "wall",
+    "gouges"
+   ],
+   "packs": [
+    "horror",
+    "prehistoric",
+    "survival",
+    "fantasy"
+   ],
+   "file": "claw_marks.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "dents": {
+   "name": "Dents",
+   "group": "Decals",
+   "tags": [
+    "dents",
+    "dent",
+    "damage",
+    "metal",
+    "impact",
+    "wall",
+    "panel"
+   ],
+   "packs": [
+    "urban",
+    "military",
+    "scifi"
+   ],
+   "file": "dents.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "rust_streaks": {
+   "name": "Rust streaks",
+   "group": "Decals",
+   "tags": [
+    "rust",
+    "streaks",
+    "stains",
+    "metal",
+    "corrosion",
+    "bolts",
+    "wall"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "survival",
+    "military"
+   ],
+   "file": "rust_streaks.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "corrosion": {
+   "name": "Corrosion",
+   "group": "Decals",
+   "tags": [
+    "corrosion",
+    "patina",
+    "verdigris",
+    "oxidised",
+    "metal",
+    "green",
+    "crust"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "ancient",
+    "survival"
+   ],
+   "file": "corrosion.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "cracks_wall": {
+   "name": "Wall cracks",
+   "group": "Decals",
+   "tags": [
+    "cracks",
+    "crack",
+    "plaster",
+    "concrete",
+    "wall",
+    "damage"
+   ],
+   "packs": [
+    "horror",
+    "urban",
+    "survival",
+    "military"
+   ],
+   "file": "cracks_wall.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "cracks_floor": {
+   "name": "Floor cracks",
+   "group": "Decals",
+   "tags": [
+    "cracks",
+    "crack",
+    "floor",
+    "concrete",
+    "broken",
+    "damage"
+   ],
+   "packs": [
+    "horror",
+    "urban",
+    "survival",
+    "military"
+   ],
+   "file": "cracks_floor.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "leak_stain": {
+   "name": "Leak stain",
+   "group": "Decals",
+   "tags": [
+    "leak",
+    "water",
+    "stain",
+    "wet",
+    "drip",
+    "pipe",
+    "wall",
+    "damp"
+   ],
+   "packs": [
+    "horror",
+    "urban",
+    "survival"
+   ],
+   "file": "leak_stain.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "water_stain": {
+   "name": "Water stain",
+   "group": "Decals",
+   "tags": [
+    "water",
+    "stain",
+    "damp",
+    "ring",
+    "brown",
+    "ceiling",
+    "wall"
+   ],
+   "packs": [
+    "horror",
+    "urban",
+    "survival"
+   ],
+   "file": "water_stain.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "mold_patch": {
+   "name": "Black mould",
+   "group": "Decals",
+   "tags": [
+    "mould",
+    "mold",
+    "fungus",
+    "damp",
+    "wall",
+    "black",
+    "patch"
+   ],
+   "packs": [
+    "horror",
+    "survival",
+    "urban"
+   ],
+   "file": "mold_patch.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "mildew_spots": {
+   "name": "Mildew",
+   "group": "Decals",
+   "tags": [
+    "mildew",
+    "spots",
+    "fuzz",
+    "damp",
+    "wall",
+    "white",
+    "grey"
+   ],
+   "packs": [
+    "horror",
+    "survival"
+   ],
+   "file": "mildew_spots.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "stickers": {
+   "name": "Stickers",
+   "group": "Decals",
+   "tags": [
+    "stickers",
+    "labels",
+    "smiley",
+    "star",
+    "made up",
+    "wall"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "file": "stickers.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "warning_tape": {
+   "name": "Warning tape",
+   "group": "Decals",
+   "tags": [
+    "tape",
+    "warning",
+    "caution",
+    "crime scene",
+    "barrier",
+    "yellow"
+   ],
+   "packs": [
+    "horror",
+    "urban",
+    "military"
+   ],
+   "file": "warning_tape.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "hazard_floor": {
+   "name": "Hazard stripes (floor)",
+   "group": "Decals",
+   "tags": [
+    "hazard",
+    "stripes",
+    "floor",
+    "yellow",
+    "black",
+    "warning",
+    "edge"
+   ],
+   "packs": [
+    "urban",
+    "military",
+    "scifi"
+   ],
+   "file": "hazard_floor.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "parking_lines": {
+   "name": "Parking bay lines",
+   "group": "Decals",
+   "tags": [
+    "parking",
+    "lines",
+    "bay",
+    "car",
+    "park",
+    "floor",
+    "markings",
+    "white"
+   ],
+   "packs": [
+    "urban"
+   ],
+   "file": "parking_lines.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "road_arrow": {
+   "name": "Road arrow marking",
+   "group": "Decals",
+   "tags": [
+    "road",
+    "marking",
+    "arrow",
+    "lane",
+    "street",
+    "floor",
+    "white"
+   ],
+   "packs": [
+    "urban"
+   ],
+   "file": "road_arrow.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "keep_clear_marking": {
+   "name": "Keep clear marking",
+   "group": "Decals",
+   "tags": [
+    "floor",
+    "marking",
+    "keep",
+    "clear",
+    "warning",
+    "text",
+    "yellow"
+   ],
+   "packs": [
+    "urban",
+    "military",
+    "scifi"
+   ],
+   "file": "keep_clear_marking.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "dirt_patch": {
+   "name": "Dirt patch",
+   "group": "Decals",
+   "tags": [
+    "dirt",
+    "mud",
+    "soil",
+    "patch",
+    "floor",
+    "dirty"
+   ],
+   "packs": [
+    "survival",
+    "urban",
+    "horror",
+    "military"
+   ],
+   "file": "dirt_patch.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "dust_patch": {
+   "name": "Dust",
+   "group": "Decals",
+   "tags": [
+    "dust",
+    "dusty",
+    "powder",
+    "floor",
+    "grey",
+    "abandoned"
+   ],
+   "packs": [
+    "horror",
+    "survival",
+    "urban"
+   ],
+   "file": "dust_patch.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "cobweb_corner": {
+   "name": "Cobweb (corner)",
+   "group": "Decals",
+   "tags": [
+    "cobweb",
+    "web",
+    "spider",
+    "corner",
+    "dusty",
+    "abandoned"
+   ],
+   "packs": [
+    "horror",
+    "fantasy",
+    "survival"
+   ],
+   "file": "cobweb_corner.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "spider_web": {
+   "name": "Spider web",
+   "group": "Decals",
+   "tags": [
+    "spider",
+    "web",
+    "cobweb",
+    "cave",
+    "forest",
+    "horror"
+   ],
+   "packs": [
+    "horror",
+    "fantasy",
+    "survival",
+    "prehistoric"
+   ],
+   "file": "spider_web.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "moss_floor": {
+   "name": "Moss (floor)",
+   "group": "Decals",
+   "tags": [
+    "moss",
+    "green",
+    "ground",
+    "forest",
+    "cave",
+    "damp"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "prehistoric",
+    "horror",
+    "ancient"
+   ],
+   "file": "moss_floor.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "moss_wall": {
+   "name": "Moss (wall)",
+   "group": "Decals",
+   "tags": [
+    "moss",
+    "green",
+    "wall",
+    "stone",
+    "damp",
+    "ruin"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "prehistoric",
+    "horror",
+    "ancient"
+   ],
+   "file": "moss_wall.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "ivy_wall": {
+   "name": "Ivy (wall)",
+   "group": "Decals",
+   "tags": [
+    "ivy",
+    "vines",
+    "climbing",
+    "plant",
+    "wall",
+    "leaves",
+    "green",
+    "ruin"
+   ],
+   "packs": [
+    "survival",
+    "fantasy",
+    "horror",
+    "ancient",
+    "urban"
+   ],
+   "file": "ivy_wall.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "grime_wall": {
+   "name": "Grime",
+   "group": "Decals",
+   "tags": [
+    "grime",
+    "dirt",
+    "filth",
+    "wall",
+    "bottom",
+    "stains",
+    "dirty"
+   ],
+   "packs": [
+    "horror",
+    "urban",
+    "survival"
+   ],
+   "file": "grime_wall.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "peeling_paint": {
+   "name": "Peeling paint",
+   "group": "Decals",
+   "tags": [
+    "peeling",
+    "paint",
+    "flakes",
+    "wall",
+    "old",
+    "damaged"
+   ],
+   "packs": [
+    "horror",
+    "urban",
+    "survival"
+   ],
+   "file": "peeling_paint.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "broken_plaster": {
+   "name": "Broken plaster",
+   "group": "Decals",
+   "tags": [
+    "broken",
+    "plaster",
+    "hole",
+    "wall",
+    "bricks",
+    "lath",
+    "damage"
+   ],
+   "packs": [
+    "horror",
+    "urban",
+    "survival",
+    "military"
+   ],
+   "file": "broken_plaster.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "shattered_glass": {
+   "name": "Shattered glass",
+   "group": "Decals",
+   "tags": [
+    "glass",
+    "shards",
+    "broken",
+    "window",
+    "floor"
+   ],
+   "packs": [
+    "horror",
+    "urban",
+    "survival",
+    "military"
+   ],
+   "file": "shattered_glass.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "shell_casings": {
+   "name": "Shell casings",
+   "group": "Decals",
+   "tags": [
+    "shell",
+    "casings",
+    "brass",
+    "bullets",
+    "spent",
+    "ammo",
+    "floor"
+   ],
+   "packs": [
+    "military",
+    "urban",
+    "boomer",
+    "survival"
+   ],
+   "file": "shell_casings.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "debris_scatter": {
+   "name": "Debris",
+   "group": "Decals",
+   "tags": [
+    "debris",
+    "rubble",
+    "chunks",
+    "concrete",
+    "papers",
+    "floor",
+    "mess"
+   ],
+   "packs": [
+    "horror",
+    "urban",
+    "military",
+    "survival"
+   ],
+   "file": "debris_scatter.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "carving_relief": {
+   "name": "Carved relief",
+   "group": "Decals",
+   "tags": [
+    "carving",
+    "relief",
+    "ancient",
+    "stone",
+    "serpent",
+    "sun",
+    "temple",
+    "wall"
+   ],
+   "packs": [
+    "ancient",
+    "fantasy"
+   ],
+   "file": "carving_relief.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "inscription_wall": {
+   "name": "Wall inscription",
+   "group": "Decals",
+   "tags": [
+    "inscription",
+    "carved",
+    "letters",
+    "glyphs",
+    "wall",
+    "ancient",
+    "temple"
+   ],
+   "packs": [
+    "ancient",
+    "fantasy",
+    "horror"
+   ],
+   "file": "inscription_wall.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "mural_hunt": {
+   "name": "Painted mural",
+   "group": "Decals",
+   "tags": [
+    "mural",
+    "painting",
+    "wall",
+    "ancient",
+    "hunters",
+    "animals",
+    "ochre"
+   ],
+   "packs": [
+    "ancient",
+    "prehistoric",
+    "fantasy"
+   ],
+   "file": "mural_hunt.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "mosaic_fragment": {
+   "name": "Mosaic fragment",
+   "group": "Decals",
+   "tags": [
+    "mosaic",
+    "tiles",
+    "floor",
+    "ancient",
+    "roman",
+    "pattern",
+    "broken"
+   ],
+   "packs": [
+    "ancient",
+    "fantasy"
+   ],
+   "file": "mosaic_fragment.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "fossil_imprint": {
+   "name": "Fossil imprint",
+   "group": "Decals",
+   "tags": [
+    "fossil",
+    "ammonite",
+    "imprint",
+    "rock",
+    "stone",
+    "prehistoric"
+   ],
+   "packs": [
+    "prehistoric",
+    "ancient",
+    "survival"
+   ],
+   "file": "fossil_imprint.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "puddle": {
+   "name": "Puddle",
+   "group": "Decals",
+   "tags": [
+    "puddle",
+    "water",
+    "wet",
+    "floor",
+    "rain",
+    "reflection"
+   ],
+   "packs": [
+    "horror",
+    "urban",
+    "survival"
+   ],
+   "file": "puddle.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "oil_stain": {
+   "name": "Oil stain",
+   "group": "Decals",
+   "tags": [
+    "oil",
+    "stain",
+    "spill",
+    "garage",
+    "black",
+    "floor",
+    "slick"
+   ],
+   "packs": [
+    "urban",
+    "military",
+    "survival"
+   ],
+   "file": "oil_stain.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "toxic_slime": {
+   "name": "Toxic slime",
+   "group": "Decals",
+   "tags": [
+    "slime",
+    "toxic",
+    "ooze",
+    "acid",
+    "glowing",
+    "green",
+    "floor"
+   ],
+   "packs": [
+    "horror",
+    "scifi",
+    "boomer",
+    "urban"
+   ],
+   "file": "toxic_slime.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1.0,
+   "solid": false,
+   "light": {
+    "color": "#7aff3a",
+    "radius": 2,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "graffiti_tag": {
+   "name": "Graffiti tag",
+   "group": "Decals",
+   "tags": [
+    "graffiti",
+    "tag",
+    "spray",
+    "paint",
+    "street",
+    "wall",
+    "urban",
+    "made up"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "survival"
+   ],
+   "file": "graffiti_tag.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "graffiti_run": {
+   "name": "Scrawled warning: RUN",
+   "group": "Decals",
+   "tags": [
+    "graffiti",
+    "run",
+    "warning",
+    "scrawl",
+    "blood",
+    "horror",
+    "wall",
+    "paint"
+   ],
+   "packs": [
+    "horror",
+    "survival"
+   ],
+   "file": "graffiti_run.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "graffiti_skull": {
+   "name": "Stencil skull graffiti",
+   "group": "Decals",
+   "tags": [
+    "graffiti",
+    "skull",
+    "stencil",
+    "spray",
+    "wall",
+    "urban",
+    "gang"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "survival"
+   ],
+   "file": "graffiti_skull.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "ancient_symbols": {
+   "name": "Painted ancient symbols",
+   "group": "Decals",
+   "tags": [
+    "symbols",
+    "ancient",
+    "spiral",
+    "sun",
+    "painted",
+    "ochre",
+    "cave",
+    "wall"
+   ],
+   "packs": [
+    "ancient",
+    "prehistoric",
+    "fantasy"
+   ],
+   "file": "ancient_symbols.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "military_stencil": {
+   "name": "Military stencil marking",
+   "group": "Decals",
+   "tags": [
+    "military",
+    "stencil",
+    "marking",
+    "sector",
+    "number",
+    "wall",
+    "army"
+   ],
+   "packs": [
+    "military",
+    "scifi",
+    "urban"
+   ],
+   "file": "military_stencil.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "seaweed_pile": {
+   "name": "Seaweed",
+   "group": "Decals",
+   "tags": [
+    "seaweed",
+    "washed",
+    "up",
+    "beach",
+    "kelp",
+    "pile",
+    "shore"
+   ],
+   "packs": [
+    "survival",
+    "fantasy"
+   ],
+   "file": "seaweed_pile.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  }
+ }
+}

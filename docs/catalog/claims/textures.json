@@ -1,0 +1,3815 @@
+[
+  {
+    "name": "Concrete (wall)",
+    "cat": "Architecture and level pieces",
+    "sub": "Wall materials and styles",
+    "covers": [
+      "texture:wall_concrete",
+      "texture:wall_concrete_panels",
+      "texture:wall_concrete_board"
+    ]
+  },
+  {
+    "name": "Cracked concrete (wall)",
+    "cat": "Architecture and level pieces",
+    "sub": "Wall materials and styles",
+    "covers": [
+      "texture:wall_concrete_cracked"
+    ]
+  },
+  {
+    "name": "Painted concrete (wall)",
+    "cat": "Architecture and level pieces",
+    "sub": "Wall materials and styles",
+    "covers": [
+      "texture:wall_concrete_painted"
+    ]
+  },
+  {
+    "name": "Brick (wall)",
+    "cat": "Architecture and level pieces",
+    "sub": "Wall materials and styles",
+    "covers": [
+      "texture:wall_brick",
+      "texture:wall_brick_red",
+      "texture:wall_brick_grey",
+      "texture:wall_brick_painted"
+    ]
+  },
+  {
+    "name": "Stone (wall)",
+    "cat": "Architecture and level pieces",
+    "sub": "Wall materials and styles",
+    "covers": [
+      "texture:wall_stone",
+      "texture:wall_limestone",
+      "texture:wall_sandstone",
+      "texture:wall_granite",
+      "texture:wall_slate"
+    ]
+  },
+  {
+    "name": "Plaster (wall)",
+    "cat": "Architecture and level pieces",
+    "sub": "Wall materials and styles",
+    "covers": [
+      "texture:wall_plaster",
+      "texture:wall_plaster_dirty"
+    ]
+  },
+  {
+    "name": "Drywall",
+    "cat": "Architecture and level pieces",
+    "sub": "Wall materials and styles",
+    "covers": [
+      "texture:wall_drywall"
+    ]
+  },
+  {
+    "name": "Peeling wallpaper",
+    "cat": "Architecture and level pieces",
+    "sub": "Wall materials and styles",
+    "covers": [
+      "texture:wall_wallpaper"
+    ]
+  },
+  {
+    "name": "Wood planks (wall)",
+    "cat": "Architecture and level pieces",
+    "sub": "Wall materials and styles",
+    "covers": [
+      "texture:wall_wood",
+      "texture:wall_barnwood",
+      "texture:wall_clapboard"
+    ]
+  },
+  {
+    "name": "Timber (wall)",
+    "cat": "Architecture and level pieces",
+    "sub": "Wall materials and styles",
+    "covers": [
+      "texture:wall_timber_frame",
+      "texture:wall_stave"
+    ]
+  },
+  {
+    "name": "Corrugated metal (wall)",
+    "cat": "Architecture and level pieces",
+    "sub": "Wall materials and styles",
+    "covers": [
+      "texture:wall_corrugated"
+    ]
+  },
+  {
+    "name": "Sheet metal (wall)",
+    "cat": "Architecture and level pieces",
+    "sub": "Wall materials and styles",
+    "covers": [
+      "texture:wall_sheet_metal"
+    ]
+  },
+  {
+    "name": "Rusted steel (wall)",
+    "cat": "Architecture and level pieces",
+    "sub": "Wall materials and styles",
+    "covers": [
+      "texture:wall_rust",
+      "texture:wall_riveted"
+    ]
+  },
+  {
+    "name": "Reinforced blast wall",
+    "cat": "Architecture and level pieces",
+    "sub": "Wall materials and styles",
+    "covers": [
+      "texture:wall_blast"
+    ]
+  },
+  {
+    "name": "Industrial panels (wall)",
+    "cat": "Architecture and level pieces",
+    "sub": "Wall materials and styles",
+    "covers": [
+      "texture:wall_industrial_panel"
+    ]
+  },
+  {
+    "name": "Spaceship bulkheads (wall)",
+    "cat": "Architecture and level pieces",
+    "sub": "Wall materials and styles",
+    "covers": [
+      "texture:wall_bulkhead"
+    ]
+  },
+  {
+    "name": "Illuminated panels (wall)",
+    "cat": "Architecture and level pieces",
+    "sub": "Wall materials and styles",
+    "covers": [
+      "texture:wall_light_strip"
+    ]
+  },
+  {
+    "name": "Glass (wall)",
+    "cat": "Architecture and level pieces",
+    "sub": "Wall materials and styles",
+    "covers": [
+      "texture:wall_glass"
+    ],
+    "notes": "A painted glass wall; see-through openings come from the Window tool."
+  },
+  {
+    "name": "Reinforced glass (wall)",
+    "cat": "Architecture and level pieces",
+    "sub": "Wall materials and styles",
+    "covers": [
+      "texture:wall_glass_wired"
+    ]
+  },
+  {
+    "name": "One-way observation glass (wall)",
+    "cat": "Architecture and level pieces",
+    "sub": "Wall materials and styles",
+    "covers": [
+      "texture:wall_glass_oneway"
+    ]
+  },
+  {
+    "name": "Alien organic walls",
+    "cat": "Architecture and level pieces",
+    "sub": "Wall materials and styles",
+    "covers": [
+      "texture:wall_alien"
+    ]
+  },
+  {
+    "name": "Fungal walls",
+    "cat": "Architecture and level pieces",
+    "sub": "Wall materials and styles",
+    "covers": [
+      "texture:wall_fungus"
+    ]
+  },
+  {
+    "name": "Fleshy walls",
+    "cat": "Architecture and level pieces",
+    "sub": "Wall materials and styles",
+    "covers": [
+      "texture:wall_flesh"
+    ]
+  },
+  {
+    "name": "Subway tile (wall)",
+    "cat": "Architecture and level pieces",
+    "sub": "Wall materials and styles",
+    "covers": [
+      "texture:wall_subway_tile"
+    ]
+  },
+  {
+    "name": "Graffiti walls",
+    "cat": "Architecture and level pieces",
+    "sub": "Wall materials and styles",
+    "covers": [
+      "texture:wall_graffiti"
+    ]
+  },
+  {
+    "name": "Hospital tile (wall)",
+    "cat": "Architecture and level pieces",
+    "sub": "Wall materials and styles",
+    "covers": [
+      "texture:wall_hospital",
+      "texture:wall_tile_blood"
+    ]
+  },
+  {
+    "name": "Office partitions (wall)",
+    "cat": "Architecture and level pieces",
+    "sub": "Wall materials and styles",
+    "covers": [
+      "texture:wall_partition"
+    ]
+  },
+  {
+    "name": "Castle stone (wall)",
+    "cat": "Architecture and level pieces",
+    "sub": "Wall materials and styles",
+    "covers": [
+      "texture:wall_castle",
+      "texture:wall_stone"
+    ]
+  },
+  {
+    "name": "Dungeon stone (wall)",
+    "cat": "Architecture and level pieces",
+    "sub": "Wall materials and styles",
+    "covers": [
+      "texture:wall_dungeon"
+    ]
+  },
+  {
+    "name": "Egyptian temple stone (wall)",
+    "cat": "Architecture and level pieces",
+    "sub": "Wall materials and styles",
+    "covers": [
+      "texture:wall_egypt",
+      "texture:wall_egypt_paint"
+    ]
+  },
+  {
+    "name": "Mesopotamian brick (wall)",
+    "cat": "Architecture and level pieces",
+    "sub": "Wall materials and styles",
+    "covers": [
+      "texture:wall_mudbrick",
+      "texture:wall_glazed_brick"
+    ]
+  },
+  {
+    "name": "Roman masonry (wall)",
+    "cat": "Architecture and level pieces",
+    "sub": "Wall materials and styles",
+    "covers": [
+      "texture:wall_roman"
+    ]
+  },
+  {
+    "name": "Japanese castle walls",
+    "cat": "Architecture and level pieces",
+    "sub": "Wall materials and styles",
+    "covers": [
+      "texture:wall_japanese"
+    ]
+  },
+  {
+    "name": "Viking timber walls",
+    "cat": "Architecture and level pieces",
+    "sub": "Wall materials and styles",
+    "covers": [
+      "texture:wall_stave"
+    ]
+  },
+  {
+    "name": "Cave rock (wall)",
+    "cat": "Architecture and level pieces",
+    "sub": "Wall materials and styles",
+    "covers": [
+      "texture:wall_rock"
+    ]
+  },
+  {
+    "name": "Cliff rock (wall)",
+    "cat": "Architecture and level pieces",
+    "sub": "Wall materials and styles",
+    "covers": [
+      "texture:wall_cliff",
+      "texture:wall_canyon"
+    ]
+  },
+  {
+    "name": "Ice walls",
+    "cat": "Architecture and level pieces",
+    "sub": "Wall materials and styles",
+    "covers": [
+      "texture:wall_ice"
+    ]
+  },
+  {
+    "name": "Snow walls",
+    "cat": "Architecture and level pieces",
+    "sub": "Wall materials and styles",
+    "covers": [
+      "texture:wall_snow"
+    ]
+  },
+  {
+    "name": "Jungle ruins (wall)",
+    "cat": "Architecture and level pieces",
+    "sub": "Wall materials and styles",
+    "covers": [
+      "texture:wall_jungle_ruin"
+    ]
+  },
+  {
+    "name": "Ancient carved stone (wall)",
+    "cat": "Architecture and level pieces",
+    "sub": "Wall materials and styles",
+    "covers": [
+      "texture:wall_carved",
+      "texture:wall_egypt"
+    ]
+  },
+  {
+    "name": "Concrete (floor)",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_concrete"
+    ]
+  },
+  {
+    "name": "Cracked concrete (floor)",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_concrete_cracked"
+    ]
+  },
+  {
+    "name": "Painted concrete (floor)",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_painted"
+    ]
+  },
+  {
+    "name": "Metal grating (floor)",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_grate"
+    ]
+  },
+  {
+    "name": "Diamond plate (floor)",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_metal"
+    ]
+  },
+  {
+    "name": "Industrial steel (floor)",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_steel"
+    ]
+  },
+  {
+    "name": "Military bunker flooring",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_bunker"
+    ]
+  },
+  {
+    "name": "Hangar flooring",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_hangar"
+    ]
+  },
+  {
+    "name": "Spaceship panels (floor)",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_deck",
+      "texture:floor_scifi"
+    ]
+  },
+  {
+    "name": "Reactor grating (floor)",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_reactor"
+    ]
+  },
+  {
+    "name": "Laboratory tile (floor)",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_lab"
+    ]
+  },
+  {
+    "name": "Hospital tile (floor)",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_tile"
+    ]
+  },
+  {
+    "name": "Bloodstained tile (floor)",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_tile_blood"
+    ]
+  },
+  {
+    "name": "Carpet (floor)",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_carpet"
+    ]
+  },
+  {
+    "name": "Damaged carpet (floor)",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_carpet_damaged"
+    ]
+  },
+  {
+    "name": "Wood planks (floor)",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_wood"
+    ]
+  },
+  {
+    "name": "Parquet (floor)",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_parquet"
+    ]
+  },
+  {
+    "name": "Stone slabs (floor)",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_stone",
+      "texture:floor_slate",
+      "texture:floor_sandstone"
+    ]
+  },
+  {
+    "name": "Marble (floor)",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_marble"
+    ]
+  },
+  {
+    "name": "Mosaic (floor)",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_mosaic"
+    ]
+  },
+  {
+    "name": "Cobblestone (floor)",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_cobble"
+    ]
+  },
+  {
+    "name": "Brick paving (floor)",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_brick_paving"
+    ]
+  },
+  {
+    "name": "Dirt (floor)",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_dirt"
+    ]
+  },
+  {
+    "name": "Mud (floor)",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_mud"
+    ]
+  },
+  {
+    "name": "Sand (floor)",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_sand"
+    ]
+  },
+  {
+    "name": "Gravel (floor)",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_gravel"
+    ]
+  },
+  {
+    "name": "Grass (floor)",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_grass"
+    ]
+  },
+  {
+    "name": "Dead grass (floor)",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_grass_dead"
+    ]
+  },
+  {
+    "name": "Forest floor",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_forest"
+    ]
+  },
+  {
+    "name": "Swamp ground (floor)",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_swamp"
+    ]
+  },
+  {
+    "name": "Snow (floor)",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_snow"
+    ]
+  },
+  {
+    "name": "Ice (floor)",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_ice"
+    ]
+  },
+  {
+    "name": "Ash (floor)",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_ash"
+    ]
+  },
+  {
+    "name": "Volcanic rock (floor)",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_basalt"
+    ]
+  },
+  {
+    "name": "Lava (floor)",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_lava"
+    ],
+    "notes": "Hurts the player."
+  },
+  {
+    "name": "Shallow water (floor)",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "feature:water"
+    ],
+    "notes": "Water over a floor cell (wade or swim)."
+  },
+  {
+    "name": "Underwater terrain (floor)",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_seabed",
+      "texture:floor_coral"
+    ]
+  },
+  {
+    "name": "Beach sand (floor)",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_beach"
+    ]
+  },
+  {
+    "name": "Alien soil (floor)",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_alien_soil"
+    ]
+  },
+  {
+    "name": "Jungle ground (floor)",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_jungle"
+    ]
+  },
+  {
+    "name": "Mountain terrain (floor)",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_scree",
+      "texture:floor_rock"
+    ]
+  },
+  {
+    "name": "Battlefield mud (floor)",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_battle_mud"
+    ]
+  },
+  {
+    "name": "Burned earth (floor)",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_burnt"
+    ]
+  },
+  {
+    "name": "Wet leaves (floor)",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_leaves_wet"
+    ]
+  },
+  {
+    "name": "Cracked desert earth (floor)",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_desert_cracked"
+    ]
+  },
+  {
+    "name": "Ancient mosaic floors",
+    "cat": "Architecture and level pieces",
+    "sub": "Floor materials",
+    "covers": [
+      "texture:floor_mosaic_roman"
+    ]
+  },
+  {
+    "name": "Concrete (ceiling)",
+    "cat": "Architecture and level pieces",
+    "sub": "Ceiling materials",
+    "covers": [
+      "texture:ceil_concrete"
+    ]
+  },
+  {
+    "name": "Cracked concrete (ceiling)",
+    "cat": "Architecture and level pieces",
+    "sub": "Ceiling materials",
+    "covers": [
+      "texture:ceil_concrete_cracked"
+    ]
+  },
+  {
+    "name": "Industrial metal (ceiling)",
+    "cat": "Architecture and level pieces",
+    "sub": "Ceiling materials",
+    "covers": [
+      "texture:ceil_metal"
+    ]
+  },
+  {
+    "name": "Rusted metal (ceiling)",
+    "cat": "Architecture and level pieces",
+    "sub": "Ceiling materials",
+    "covers": [
+      "texture:ceil_rust"
+    ]
+  },
+  {
+    "name": "Exposed beams (ceiling)",
+    "cat": "Architecture and level pieces",
+    "sub": "Ceiling materials",
+    "covers": [
+      "texture:ceil_beams"
+    ]
+  },
+  {
+    "name": "Pipes (ceiling)",
+    "cat": "Architecture and level pieces",
+    "sub": "Ceiling materials",
+    "covers": [
+      "texture:ceil_pipes"
+    ]
+  },
+  {
+    "name": "Ventilation ducts (ceiling)",
+    "cat": "Architecture and level pieces",
+    "sub": "Ceiling materials",
+    "covers": [
+      "texture:ceil_duct",
+      "texture:ceil_vent"
+    ]
+  },
+  {
+    "name": "Factory ceilings",
+    "cat": "Architecture and level pieces",
+    "sub": "Ceiling materials",
+    "covers": [
+      "texture:ceil_factory"
+    ]
+  },
+  {
+    "name": "Warehouse rafters (ceiling)",
+    "cat": "Architecture and level pieces",
+    "sub": "Ceiling materials",
+    "covers": [
+      "texture:ceil_rafters"
+    ]
+  },
+  {
+    "name": "Suspended office ceilings",
+    "cat": "Architecture and level pieces",
+    "sub": "Ceiling materials",
+    "covers": [
+      "texture:ceil_tiles",
+      "texture:ceil_panels"
+    ]
+  },
+  {
+    "name": "Hospital ceilings",
+    "cat": "Architecture and level pieces",
+    "sub": "Ceiling materials",
+    "covers": [
+      "texture:ceil_hospital"
+    ]
+  },
+  {
+    "name": "Laboratory ceilings",
+    "cat": "Architecture and level pieces",
+    "sub": "Ceiling materials",
+    "covers": [
+      "texture:ceil_lab"
+    ]
+  },
+  {
+    "name": "Military bunker ceilings",
+    "cat": "Architecture and level pieces",
+    "sub": "Ceiling materials",
+    "covers": [
+      "texture:ceil_bunker"
+    ]
+  },
+  {
+    "name": "Hangar ceilings",
+    "cat": "Architecture and level pieces",
+    "sub": "Ceiling materials",
+    "covers": [
+      "texture:ceil_hangar"
+    ]
+  },
+  {
+    "name": "Spaceship ceilings",
+    "cat": "Architecture and level pieces",
+    "sub": "Ceiling materials",
+    "covers": [
+      "texture:ceil_scifi"
+    ]
+  },
+  {
+    "name": "Reactor ceilings",
+    "cat": "Architecture and level pieces",
+    "sub": "Ceiling materials",
+    "covers": [
+      "texture:ceil_reactor"
+    ]
+  },
+  {
+    "name": "Cryogenic ceilings",
+    "cat": "Architecture and level pieces",
+    "sub": "Ceiling materials",
+    "covers": [
+      "texture:ceil_cryo"
+    ]
+  },
+  {
+    "name": "Alien organic ceilings",
+    "cat": "Architecture and level pieces",
+    "sub": "Ceiling materials",
+    "covers": [
+      "texture:ceil_alien"
+    ]
+  },
+  {
+    "name": "Cave ceilings",
+    "cat": "Architecture and level pieces",
+    "sub": "Ceiling materials",
+    "covers": [
+      "texture:ceil_cave"
+    ]
+  },
+  {
+    "name": "Stone vaults (ceiling)",
+    "cat": "Architecture and level pieces",
+    "sub": "Ceiling materials",
+    "covers": [
+      "texture:ceil_vault"
+    ]
+  },
+  {
+    "name": "Cathedral ceilings",
+    "cat": "Architecture and level pieces",
+    "sub": "Ceiling materials",
+    "covers": [
+      "texture:ceil_cathedral"
+    ]
+  },
+  {
+    "name": "Wooden ceilings",
+    "cat": "Architecture and level pieces",
+    "sub": "Ceiling materials",
+    "covers": [
+      "texture:ceil_wood"
+    ]
+  },
+  {
+    "name": "Damaged plaster (ceiling)",
+    "cat": "Architecture and level pieces",
+    "sub": "Ceiling materials",
+    "covers": [
+      "texture:ceil_plaster_damaged",
+      "texture:ceil_popcorn"
+    ]
+  },
+  {
+    "name": "Collapsed ceilings",
+    "cat": "Architecture and level pieces",
+    "sub": "Ceiling materials",
+    "covers": [
+      "texture:ceil_collapsed",
+      "texture:ceil_broken"
+    ]
+  },
+  {
+    "name": "Ancient temple ceilings",
+    "cat": "Architecture and level pieces",
+    "sub": "Ceiling materials",
+    "covers": [
+      "texture:ceil_temple",
+      "texture:ceil_coffered"
+    ]
+  },
+  {
+    "name": "Mine ceilings",
+    "cat": "Architecture and level pieces",
+    "sub": "Ceiling materials",
+    "covers": [
+      "texture:ceil_mine"
+    ]
+  },
+  {
+    "name": "Glass skylights (ceiling)",
+    "cat": "Architecture and level pieces",
+    "sub": "Ceiling materials",
+    "covers": [
+      "texture:ceil_skylight"
+    ]
+  },
+  {
+    "name": "Fabric tent ceilings",
+    "cat": "Architecture and level pieces",
+    "sub": "Ceiling materials",
+    "covers": [
+      "texture:ceil_tent"
+    ]
+  },
+  {
+    "name": "Standard wooden door",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door",
+      "texture:door_wood"
+    ]
+  },
+  {
+    "name": "Double wooden door",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door",
+      "texture:door_wood_double"
+    ],
+    "notes": "One cell wide; both leaves rise together."
+  },
+  {
+    "name": "Apartment door",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door",
+      "texture:door_apartment"
+    ]
+  },
+  {
+    "name": "Office door",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door",
+      "texture:door_office"
+    ]
+  },
+  {
+    "name": "Hotel door",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door",
+      "texture:door_hotel"
+    ]
+  },
+  {
+    "name": "Hospital door",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door",
+      "texture:door_hospital",
+      "texture:door_hospital_old"
+    ]
+  },
+  {
+    "name": "Classroom door",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door",
+      "texture:door_classroom"
+    ]
+  },
+  {
+    "name": "Bathroom door",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door",
+      "texture:door_bathroom"
+    ]
+  },
+  {
+    "name": "Security door",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door",
+      "texture:door_security"
+    ]
+  },
+  {
+    "name": "Reinforced metal door",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door",
+      "texture:door_reinforced",
+      "texture:door_metal"
+    ]
+  },
+  {
+    "name": "Military blast door",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door",
+      "texture:door_blast"
+    ]
+  },
+  {
+    "name": "Vault door",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door",
+      "texture:door_vault"
+    ],
+    "notes": "Doors rise into the ceiling when opened (the engine's only door movement)."
+  },
+  {
+    "name": "Prison cell door",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door",
+      "texture:door_cell",
+      "texture:door_bars"
+    ]
+  },
+  {
+    "name": "Sliding sci-fi door",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door",
+      "texture:door_scifi"
+    ],
+    "notes": "Doors rise into the ceiling when opened (the engine's only door movement)."
+  },
+  {
+    "name": "Automatic glass door",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door",
+      "texture:door_glass"
+    ],
+    "notes": "Doors rise into the ceiling when opened (the engine's only door movement)."
+  },
+  {
+    "name": "Garage door",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door",
+      "texture:door_garage"
+    ]
+  },
+  {
+    "name": "Hangar door",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door",
+      "texture:door_hangar"
+    ]
+  },
+  {
+    "name": "Elevator door",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door",
+      "texture:door_elevator"
+    ],
+    "notes": "Doors rise into the ceiling when opened (the engine's only door movement)."
+  },
+  {
+    "name": "Airlock",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door",
+      "texture:door_airlock"
+    ]
+  },
+  {
+    "name": "Pressure door",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door",
+      "texture:door_pressure"
+    ]
+  },
+  {
+    "name": "Industrial roller door",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door",
+      "texture:door_loading",
+      "texture:door_industrial"
+    ]
+  },
+  {
+    "name": "Dungeon door",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door",
+      "texture:door_dungeon"
+    ]
+  },
+  {
+    "name": "Iron dungeon gate",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door",
+      "texture:door_iron_gate",
+      "texture:door_bars"
+    ]
+  },
+  {
+    "name": "Portcullis",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door",
+      "texture:door_portcullis"
+    ]
+  },
+  {
+    "name": "Secret door",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "blocked": "The engine has no hidden-door mechanism (secret areas are only counted). A door with a wall-like texture can stand in."
+  },
+  {
+    "name": "Hidden wall door",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "blocked": "The engine has no hidden-door mechanism (secret areas are only counted). A door with a wall-like texture can stand in."
+  },
+  {
+    "name": "Broken door",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door",
+      "texture:door_broken"
+    ]
+  },
+  {
+    "name": "Barricaded door",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door",
+      "texture:door_barricaded"
+    ]
+  },
+  {
+    "name": "Keycard door",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door_key"
+    ],
+    "notes": "Needs the red, blue or yellow keycard."
+  },
+  {
+    "name": "Key-locked door",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door_key",
+      "texture:door_dungeon"
+    ],
+    "notes": "Any door can need a key."
+  },
+  {
+    "name": "Code-locked door",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door_remote",
+      "texture:door_keypad"
+    ],
+    "notes": "The keypad is painted on; the door opens from a linked switch or button (no code entry)."
+  },
+  {
+    "name": "Timed door",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door"
+    ],
+    "notes": "Every door closes by itself 4 seconds after it is fully open (unless someone stands in it). The delay cannot be changed."
+  },
+  {
+    "name": "Switch-activated door",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door_remote"
+    ]
+  },
+  {
+    "name": "Boss-arena door",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door",
+      "texture:door_boss"
+    ]
+  },
+  {
+    "name": "Exit door",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door",
+      "texture:door_exit"
+    ]
+  },
+  {
+    "name": "Trapdoor",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "blocked": "Doors are wall pieces that rise; the engine has no doors in floors or ceilings."
+  },
+  {
+    "name": "Floor hatch",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "blocked": "Doors are wall pieces that rise; the engine has no doors in floors or ceilings."
+  },
+  {
+    "name": "Security shutter",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door",
+      "texture:door_shutter"
+    ]
+  },
+  {
+    "name": "Quarantine door",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door",
+      "texture:door_quarantine"
+    ]
+  },
+  {
+    "name": "Ancient sealed door",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door",
+      "texture:door_stone_sealed"
+    ]
+  },
+  {
+    "name": "Magical portal door",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door",
+      "texture:door_portal"
+    ],
+    "notes": "Looks like a portal; it opens like a door, it does not teleport."
+  },
+  {
+    "name": "Drawbridge gate",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door",
+      "texture:door_drawbridge"
+    ],
+    "notes": "Rises like a door; it does not fold down."
+  },
+  {
+    "name": "Temple door",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door",
+      "texture:door_temple"
+    ]
+  },
+  {
+    "name": "Tomb door",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door",
+      "texture:door_tomb"
+    ]
+  },
+  {
+    "name": "Cellar door",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door",
+      "texture:door_cellar"
+    ]
+  },
+  {
+    "name": "Stable door",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door",
+      "texture:door_stable"
+    ]
+  },
+  {
+    "name": "Ship hatch",
+    "cat": "Architecture and level pieces",
+    "sub": "Doors and gates",
+    "covers": [
+      "feature:door",
+      "texture:door_ship_hatch"
+    ]
+  },
+  {
+    "name": "Standard glass",
+    "cat": "Architecture and level pieces",
+    "sub": "Windows and openings",
+    "covers": [
+      "texture:wall_win_sash",
+      "texture:wall_window"
+    ],
+    "notes": "A wall texture painted as this window; for a see-through opening use the Window tool, whose frame is the wall texture."
+  },
+  {
+    "name": "Double-pane glass",
+    "cat": "Architecture and level pieces",
+    "sub": "Windows and openings",
+    "covers": [
+      "texture:wall_win_modern"
+    ],
+    "notes": "A wall texture painted as this window; for a see-through opening use the Window tool, whose frame is the wall texture."
+  },
+  {
+    "name": "Office windows",
+    "cat": "Architecture and level pieces",
+    "sub": "Windows and openings",
+    "covers": [
+      "texture:wall_win_office"
+    ],
+    "notes": "A wall texture painted as this window; for a see-through opening use the Window tool, whose frame is the wall texture."
+  },
+  {
+    "name": "Apartment windows",
+    "cat": "Architecture and level pieces",
+    "sub": "Windows and openings",
+    "covers": [
+      "texture:wall_win_apartment"
+    ],
+    "notes": "A wall texture painted as this window; for a see-through opening use the Window tool, whose frame is the wall texture."
+  },
+  {
+    "name": "Hotel windows",
+    "cat": "Architecture and level pieces",
+    "sub": "Windows and openings",
+    "covers": [
+      "texture:wall_win_hotel"
+    ],
+    "notes": "A wall texture painted as this window; for a see-through opening use the Window tool, whose frame is the wall texture."
+  },
+  {
+    "name": "Hospital windows",
+    "cat": "Architecture and level pieces",
+    "sub": "Windows and openings",
+    "covers": [
+      "texture:wall_win_hospital"
+    ],
+    "notes": "A wall texture painted as this window; for a see-through opening use the Window tool, whose frame is the wall texture."
+  },
+  {
+    "name": "Laboratory windows",
+    "cat": "Architecture and level pieces",
+    "sub": "Windows and openings",
+    "covers": [
+      "texture:wall_win_lab"
+    ],
+    "notes": "A wall texture painted as this window; for a see-through opening use the Window tool, whose frame is the wall texture."
+  },
+  {
+    "name": "Observation windows",
+    "cat": "Architecture and level pieces",
+    "sub": "Windows and openings",
+    "covers": [
+      "texture:wall_win_lab",
+      "texture:wall_glass_oneway"
+    ],
+    "notes": "A wall texture painted as this window; for a see-through opening use the Window tool, whose frame is the wall texture."
+  },
+  {
+    "name": "Bulletproof windows",
+    "cat": "Architecture and level pieces",
+    "sub": "Windows and openings",
+    "covers": [
+      "texture:wall_win_armored"
+    ],
+    "notes": "A wall texture painted as this window; for a see-through opening use the Window tool, whose frame is the wall texture."
+  },
+  {
+    "name": "Reinforced glass",
+    "cat": "Architecture and level pieces",
+    "sub": "Windows and openings",
+    "covers": [
+      "texture:wall_glass_wired",
+      "texture:wall_win_armored"
+    ],
+    "notes": "A wall texture painted as this window; for a see-through opening use the Window tool, whose frame is the wall texture."
+  },
+  {
+    "name": "Broken glass",
+    "cat": "Architecture and level pieces",
+    "sub": "Windows and openings",
+    "covers": [
+      "texture:wall_win_broken"
+    ],
+    "notes": "A wall texture painted as this window; for a see-through opening use the Window tool, whose frame is the wall texture."
+  },
+  {
+    "name": "Boarded windows",
+    "cat": "Architecture and level pieces",
+    "sub": "Windows and openings",
+    "covers": [
+      "texture:wall_win_boarded"
+    ],
+    "notes": "A wall texture painted as this window; for a see-through opening use the Window tool, whose frame is the wall texture."
+  },
+  {
+    "name": "Stained glass",
+    "cat": "Architecture and level pieces",
+    "sub": "Windows and openings",
+    "covers": [
+      "texture:wall_win_stained"
+    ],
+    "notes": "A wall texture painted as this window; for a see-through opening use the Window tool, whose frame is the wall texture."
+  },
+  {
+    "name": "Prison windows",
+    "cat": "Architecture and level pieces",
+    "sub": "Windows and openings",
+    "covers": [
+      "texture:wall_win_prison"
+    ],
+    "notes": "A wall texture painted as this window; for a see-through opening use the Window tool, whose frame is the wall texture."
+  },
+  {
+    "name": "Basement windows",
+    "cat": "Architecture and level pieces",
+    "sub": "Windows and openings",
+    "covers": [
+      "texture:wall_win_basement"
+    ],
+    "notes": "A wall texture painted as this window; for a see-through opening use the Window tool, whose frame is the wall texture."
+  },
+  {
+    "name": "Subway windows",
+    "cat": "Architecture and level pieces",
+    "sub": "Windows and openings",
+    "covers": [
+      "texture:wall_win_subway"
+    ],
+    "notes": "A wall texture painted as this window; for a see-through opening use the Window tool, whose frame is the wall texture."
+  },
+  {
+    "name": "Spaceship observation windows",
+    "cat": "Architecture and level pieces",
+    "sub": "Windows and openings",
+    "covers": [
+      "texture:wall_win_space"
+    ],
+    "notes": "A wall texture painted as this window; for a see-through opening use the Window tool, whose frame is the wall texture."
+  },
+  {
+    "name": "Alien glass",
+    "cat": "Architecture and level pieces",
+    "sub": "Windows and openings",
+    "covers": [
+      "texture:wall_win_alien"
+    ],
+    "notes": "A wall texture painted as this window; for a see-through opening use the Window tool, whose frame is the wall texture."
+  },
+  {
+    "name": "Blinds",
+    "cat": "Architecture and level pieces",
+    "sub": "Windows and openings",
+    "covers": [
+      "texture:wall_win_blinds"
+    ],
+    "notes": "A wall texture painted as this window; for a see-through opening use the Window tool, whose frame is the wall texture."
+  },
+  {
+    "name": "Curtains",
+    "cat": "Architecture and level pieces",
+    "sub": "Windows and openings",
+    "covers": [
+      "texture:wall_win_curtains",
+      "texture:wall_win_hotel"
+    ],
+    "notes": "A wall texture painted as this window; for a see-through opening use the Window tool, whose frame is the wall texture."
+  },
+  {
+    "name": "Shutters",
+    "cat": "Architecture and level pieces",
+    "sub": "Windows and openings",
+    "covers": [
+      "texture:wall_win_shutters"
+    ],
+    "notes": "A wall texture painted as this window; for a see-through opening use the Window tool, whose frame is the wall texture."
+  },
+  {
+    "name": "Window bars",
+    "cat": "Architecture and level pieces",
+    "sub": "Windows and openings",
+    "covers": [
+      "texture:wall_win_bars",
+      "texture:wall_win_grille"
+    ],
+    "notes": "A wall texture painted as this window; for a see-through opening use the Window tool, whose frame is the wall texture."
+  },
+  {
+    "name": "Skylights",
+    "cat": "Architecture and level pieces",
+    "sub": "Windows and openings",
+    "covers": [
+      "texture:ceil_skylight"
+    ],
+    "notes": "A ceiling texture; an open sky ceiling also works."
+  },
+  {
+    "name": "Gothic windows",
+    "cat": "Architecture and level pieces",
+    "sub": "Windows and openings",
+    "covers": [
+      "texture:wall_win_gothic"
+    ],
+    "notes": "A wall texture painted as this window; for a see-through opening use the Window tool, whose frame is the wall texture."
+  },
+  {
+    "name": "Cathedral windows",
+    "cat": "Architecture and level pieces",
+    "sub": "Windows and openings",
+    "covers": [
+      "texture:wall_win_rose"
+    ],
+    "notes": "A wall texture painted as this window; for a see-through opening use the Window tool, whose frame is the wall texture."
+  },
+  {
+    "name": "One-way observation glass",
+    "cat": "Architecture and level pieces",
+    "sub": "Windows and openings",
+    "covers": [
+      "texture:wall_glass_oneway"
+    ],
+    "notes": "A wall texture painted as this window; for a see-through opening use the Window tool, whose frame is the wall texture."
+  },
+  {
+    "name": "Storefront windows",
+    "cat": "Architecture and level pieces",
+    "sub": "Windows and openings",
+    "covers": [
+      "texture:wall_win_storefront"
+    ],
+    "notes": "A wall texture painted as this window; for a see-through opening use the Window tool, whose frame is the wall texture."
+  },
+  {
+    "name": "Vehicle windows",
+    "cat": "Architecture and level pieces",
+    "sub": "Windows and openings",
+    "blocked": "Vehicles are decorations made by the props agent; their windows belong to those sprites."
+  },
+  {
+    "name": "Arrow slits",
+    "cat": "Architecture and level pieces",
+    "sub": "Windows and openings",
+    "covers": [
+      "texture:wall_arrow_slit"
+    ],
+    "notes": "A wall texture painted as this window; for a see-through opening use the Window tool, whose frame is the wall texture."
+  },
+  {
+    "name": "Loopholes",
+    "cat": "Architecture and level pieces",
+    "sub": "Windows and openings",
+    "covers": [
+      "texture:wall_loophole"
+    ],
+    "notes": "A wall texture painted as this window; for a see-through opening use the Window tool, whose frame is the wall texture."
+  },
+  {
+    "name": "Ancient lattice windows",
+    "cat": "Architecture and level pieces",
+    "sub": "Windows and openings",
+    "covers": [
+      "texture:wall_win_lattice"
+    ],
+    "notes": "A wall texture painted as this window; for a see-through opening use the Window tool, whose frame is the wall texture."
+  },
+  {
+    "name": "Port windows",
+    "cat": "Architecture and level pieces",
+    "sub": "Windows and openings",
+    "covers": [
+      "texture:wall_porthole"
+    ],
+    "notes": "A wall texture painted as this window; for a see-through opening use the Window tool, whose frame is the wall texture."
+  },
+  {
+    "name": "Straight stairs",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "feature:stairs",
+      "texture:trim_step",
+      "texture:trim_stairs_stone"
+    ],
+    "notes": "The Stairs tool builds a straight flight; the trim textures are the risers."
+  },
+  {
+    "name": "Spiral stairs",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "blocked": "The Stairs tool builds straight flights on a square grid, one stair per cell; there is no curved geometry. A square 'spiral' can be made by hand from short flights that turn at the corners."
+  },
+  {
+    "name": "Metal stairs",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "feature:stairs",
+      "texture:trim_stairs_metal"
+    ]
+  },
+  {
+    "name": "Wooden stairs",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "feature:stairs",
+      "texture:trim_stairs_wood"
+    ]
+  },
+  {
+    "name": "Stone stairs",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "feature:stairs",
+      "texture:trim_stairs_stone"
+    ]
+  },
+  {
+    "name": "Industrial staircases",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "feature:stairs",
+      "texture:trim_stairs_metal",
+      "texture:trim_hazard",
+      "texture:floor_grate"
+    ]
+  },
+  {
+    "name": "Ladders",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "texture:wall_ladder",
+      "feature:lift"
+    ],
+    "notes": "The ladder is a wall picture: the engine has no climbing, so put a lift (or stairs) in front of it to go up."
+  },
+  {
+    "name": "Railings",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "texture:wall_railing"
+    ],
+    "notes": "A wall texture: a railing in front of open air, painted on a full wall block."
+  },
+  {
+    "name": "Balconies",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "feature:floors",
+      "feature:heights",
+      "texture:wall_railing"
+    ],
+    "notes": "Build the balcony on the floor above (Floors strip), along a wall of a tall room below, with the Opening texture on the upper floor's cells beside it so it looks down into the room. Or a raised strip of floor along a wall (see room style sunken_hall)."
+  },
+  {
+    "name": "Bridges",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "feature:heights",
+      "texture:floor_boardwalk",
+      "texture:floor_catwalk",
+      "texture:floor_cobble"
+    ],
+    "notes": "A raised path of floor across a lower area or over water."
+  },
+  {
+    "name": "Catwalks",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "texture:floor_catwalk",
+      "texture:ceil_catwalk",
+      "feature:heights"
+    ]
+  },
+  {
+    "name": "Platforms",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "feature:heights",
+      "texture:floor_steel",
+      "texture:floor_catwalk"
+    ]
+  },
+  {
+    "name": "Pillars",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "texture:wall_column"
+    ],
+    "notes": "As a one-cell wall block; the built-in deco_pillar decoration stands on the floor."
+  },
+  {
+    "name": "Support beams",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "texture:wall_girder"
+    ]
+  },
+  {
+    "name": "Arches",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "texture:wall_arch"
+    ],
+    "notes": "An arch painted on a wall block; the opening itself is a doorway or a window."
+  },
+  {
+    "name": "Door frames",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "blocked": "A door fills its doorway cell and slides away; the doorway's sides are the neighbouring walls, so a frame is not a separate piece. Some door textures paint a frame on."
+  },
+  {
+    "name": "Window frames",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "feature:window"
+    ],
+    "notes": "A window cell's wall texture is its frame, so any wall texture frames a window."
+  },
+  {
+    "name": "Elevators",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "feature:lift",
+      "texture:door_elevator"
+    ]
+  },
+  {
+    "name": "Lift platforms",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "feature:lift"
+    ]
+  },
+  {
+    "name": "Moving platforms",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "feature:lift"
+    ],
+    "notes": "Lifts move up and down only; no sideways moving platforms."
+  },
+  {
+    "name": "Drawbridges",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "texture:door_drawbridge",
+      "feature:door",
+      "feature:door_remote"
+    ],
+    "notes": "A door with the drawbridge texture, opened by a switch. It slides up like any door; it does not swing down."
+  },
+  {
+    "name": "Service tunnels",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "texture:wall_tunnel",
+      "room:maintenance"
+    ]
+  },
+  {
+    "name": "Crawl spaces",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "room:crawlspace",
+      "feature:heights"
+    ],
+    "notes": "Lower the ceiling to make it a crawl."
+  },
+  {
+    "name": "Fences",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "texture:wall_fence_chain",
+      "texture:wall_fence_wood"
+    ]
+  },
+  {
+    "name": "Barricades",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "texture:wall_barricade",
+      "texture:wall_sandbags",
+      "texture:door_barricaded"
+    ]
+  },
+  {
+    "name": "Turnstiles",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "blocked": "A turnstile is a moving object (a prop with a one-way gate), not a texture or room style; it belongs to the props side."
+  },
+  {
+    "name": "Walkways",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "texture:floor_catwalk",
+      "texture:floor_boardwalk",
+      "room:walkway"
+    ]
+  },
+  {
+    "name": "Fire escapes",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "feature:stairs",
+      "texture:trim_stairs_metal",
+      "texture:floor_catwalk",
+      "texture:wall_railing"
+    ],
+    "notes": "Metal stairs and a catwalk floor against an outside wall."
+  },
+  {
+    "name": "Observation decks",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "room:observation_deck"
+    ]
+  },
+  {
+    "name": "Overhead walkways",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "feature:floors",
+      "texture:floor_catwalk",
+      "texture:wall_railing"
+    ],
+    "notes": "Floors stack: build the walkway on the floor above, over a room on the floor below, with the Opening texture on the upper floor's cells beside it. Players can walk on it (reach it by stairs or a lift) and under it."
+  },
+  {
+    "name": "Suspended platforms",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "feature:floors",
+      "texture:floor_catwalk",
+      "texture:floor_steel"
+    ],
+    "notes": "Floors stack: a patch of floor on an upper floor, with the Opening texture all round it, hangs over the room below with open space under it."
+  },
+  {
+    "name": "Retractable bridges",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "feature:lift",
+      "feature:door_remote",
+      "texture:floor_catwalk"
+    ],
+    "notes": "A row of lift cells across a pit, started by a switch: they rise to make a bridge, wait, and go back down."
+  },
+  {
+    "name": "Industrial gantries",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "texture:floor_catwalk",
+      "texture:wall_girder",
+      "feature:heights"
+    ]
+  },
+  {
+    "name": "Loading ramps",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "texture:floor_ramp",
+      "feature:stairs"
+    ],
+    "notes": "A ramp is a flight of one-step stairs; the ramp texture is its floor."
+  },
+  {
+    "name": "Underground passages",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "room:maintenance",
+      "room:crawlspace",
+      "texture:wall_earth",
+      "texture:wall_tunnel"
+    ]
+  },
+  {
+    "name": "Sewer tunnels",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "texture:wall_sewer",
+      "room:sewer"
+    ]
+  },
+  {
+    "name": "Mine shafts",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "texture:wall_mine",
+      "texture:ceil_mine",
+      "room:mine"
+    ]
+  },
+  {
+    "name": "Rooftop access",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "room:rooftop",
+      "room:stairwell",
+      "feature:stairs"
+    ]
+  },
+  {
+    "name": "Ancient temple bridges",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "feature:heights",
+      "texture:floor_temple",
+      "texture:wall_arch"
+    ],
+    "notes": "A raised stone path over a pit or water."
+  },
+  {
+    "name": "Fantasy stone staircases",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "feature:stairs",
+      "texture:trim_stairs_stone",
+      "texture:wall_castle"
+    ]
+  },
+  {
+    "name": "Ramps",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "texture:floor_ramp",
+      "feature:stairs"
+    ],
+    "notes": "A ramp is a flight of one-step stairs."
+  },
+  {
+    "name": "Docks",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "texture:floor_dock"
+    ]
+  },
+  {
+    "name": "Piers",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "texture:floor_dock",
+      "feature:water"
+    ]
+  },
+  {
+    "name": "Boardwalks",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "texture:floor_boardwalk"
+    ]
+  },
+  {
+    "name": "Scaffolding",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "texture:wall_scaffold",
+      "room:scaffold_yard"
+    ]
+  },
+  {
+    "name": "Rope bridges",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "texture:floor_rope_bridge",
+      "feature:heights"
+    ]
+  },
+  {
+    "name": "Zipline anchors",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "blocked": "Riding a zipline needs movement along a cable, which the engine does not have; the anchor post alone would be a prop for the props side."
+  },
+  {
+    "name": "Cave passages",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "texture:wall_rock",
+      "texture:floor_cave",
+      "texture:ceil_cave",
+      "room:cave"
+    ]
+  },
+  {
+    "name": "Tunnels",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "texture:wall_tunnel",
+      "room:maintenance"
+    ]
+  },
+  {
+    "name": "Trenches",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "texture:wall_trench",
+      "texture:floor_battle_mud",
+      "room:trench"
+    ]
+  },
+  {
+    "name": "Retaining walls",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "texture:wall_gabion",
+      "texture:wall_concrete_board"
+    ]
+  },
+  {
+    "name": "Embankments",
+    "cat": "Architecture and level pieces",
+    "sub": "Traversal and architectural pieces",
+    "covers": [
+      "texture:wall_earth",
+      "feature:heights"
+    ]
+  },
+  {
+    "name": "Straight corridor",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:corridor"
+    ]
+  },
+  {
+    "name": "Narrow corridor",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:corridor",
+      "room:ship_corridor"
+    ],
+    "notes": "Draw it 1 cell wide inside; narrow rooms get no furniture in the way."
+  },
+  {
+    "name": "Wide corridor",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:corridor",
+      "room:ship_corridor"
+    ],
+    "notes": "Draw it 3 or more cells wide inside."
+  },
+  {
+    "name": "Curved corridor",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "blocked": "The map is a square grid: corridors bend at right angles only. A curve can only be stepped out of square cells by hand."
+  },
+  {
+    "name": "T-junction",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:corridor",
+      "feature:room_tool"
+    ],
+    "notes": "Draw corridors so that three meet; the Corridor tool joins them."
+  },
+  {
+    "name": "Four-way intersection",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:corridor",
+      "feature:room_tool"
+    ],
+    "notes": "Draw corridors so that four meet."
+  },
+  {
+    "name": "Dead end",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:corridor"
+    ],
+    "notes": "A corridor style room with one way in."
+  },
+  {
+    "name": "Small room",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:storage",
+      "room:bathroom",
+      "room:asylum"
+    ],
+    "notes": "Any style fits a small room; under 3 cells across inside it gets its corner pieces only."
+  },
+  {
+    "name": "Large chamber",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:chamber"
+    ]
+  },
+  {
+    "name": "Open arena",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:arena"
+    ]
+  },
+  {
+    "name": "Circular arena",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "blocked": "Rooms are rectangles on a square grid; a round arena can only be stepped out of square cells by hand."
+  },
+  {
+    "name": "Multi-level room",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:sunken_hall",
+      "feature:heights"
+    ],
+    "notes": "A ledge along the walls two steps above a sunken middle."
+  },
+  {
+    "name": "Balcony room",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:sunken_hall",
+      "feature:floors"
+    ],
+    "notes": "The sunken_hall style is a ledge round the room looking down into the middle. For a true balcony with room under it, build it on the floor above, with the Opening texture beside it."
+  },
+  {
+    "name": "Atrium",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:atrium"
+    ]
+  },
+  {
+    "name": "Stairwell",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:stairwell",
+      "feature:stairs"
+    ]
+  },
+  {
+    "name": "Elevator shaft",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:shaft",
+      "feature:lift",
+      "texture:door_elevator"
+    ]
+  },
+  {
+    "name": "Vertical shaft",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:shaft",
+      "feature:heights"
+    ]
+  },
+  {
+    "name": "Maintenance tunnel",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:maintenance"
+    ]
+  },
+  {
+    "name": "Secret passage",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:crawlspace",
+      "feature:secret"
+    ]
+  },
+  {
+    "name": "Hidden room",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:treasure",
+      "feature:secret"
+    ]
+  },
+  {
+    "name": "Vault room",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:vault",
+      "texture:door_vault"
+    ]
+  },
+  {
+    "name": "Boss arena",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:boss_arena"
+    ]
+  },
+  {
+    "name": "Puzzle room",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:puzzle_room"
+    ]
+  },
+  {
+    "name": "Trap room",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:trap_room"
+    ],
+    "notes": "A ledge round a sunken acid floor that hurts."
+  },
+  {
+    "name": "Treasure room",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:treasure"
+    ]
+  },
+  {
+    "name": "Armory",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:armory"
+    ]
+  },
+  {
+    "name": "Medical room",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:clinic",
+      "room:ward",
+      "room:operating"
+    ]
+  },
+  {
+    "name": "Storage room",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:storage"
+    ]
+  },
+  {
+    "name": "Office",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:office"
+    ]
+  },
+  {
+    "name": "Security room",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:security"
+    ]
+  },
+  {
+    "name": "Control room",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:control"
+    ]
+  },
+  {
+    "name": "Reactor chamber",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:reactor"
+    ]
+  },
+  {
+    "name": "Laboratory",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:lab"
+    ]
+  },
+  {
+    "name": "Prison cell",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:cellblock",
+      "room:dungeon_cell"
+    ]
+  },
+  {
+    "name": "Barracks",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:barracks"
+    ]
+  },
+  {
+    "name": "Cafeteria",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:cafeteria"
+    ]
+  },
+  {
+    "name": "Locker room",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:locker_room"
+    ]
+  },
+  {
+    "name": "Bathroom",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:bathroom"
+    ]
+  },
+  {
+    "name": "Server room",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:server"
+    ]
+  },
+  {
+    "name": "Generator room",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:generator"
+    ]
+  },
+  {
+    "name": "Loading bay",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:loading_bay"
+    ]
+  },
+  {
+    "name": "Vehicle garage",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:garage"
+    ]
+  },
+  {
+    "name": "Observation room",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:observation"
+    ]
+  },
+  {
+    "name": "Teleporter chamber",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:teleporter"
+    ],
+    "notes": "The room's look; the teleporter pad itself is placed as usual."
+  },
+  {
+    "name": "Escape route",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:escape"
+    ]
+  },
+  {
+    "name": "Extraction zone",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:extraction"
+    ]
+  },
+  {
+    "name": "Outdoor courtyard",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:courtyard"
+    ]
+  },
+  {
+    "name": "Rooftop",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:rooftop"
+    ]
+  },
+  {
+    "name": "Underground cavern",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:cavern"
+    ]
+  },
+  {
+    "name": "Cliffside path",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:cliff_path"
+    ]
+  },
+  {
+    "name": "Garden",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:garden"
+    ]
+  },
+  {
+    "name": "Ruin",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:ruin"
+    ]
+  },
+  {
+    "name": "Catacomb",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:catacomb"
+    ]
+  },
+  {
+    "name": "Mine",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:mine"
+    ]
+  },
+  {
+    "name": "Sewer",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:sewer"
+    ]
+  },
+  {
+    "name": "Hangar",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:hangar"
+    ]
+  },
+  {
+    "name": "Warehouse",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:warehouse",
+      "room:racked_store"
+    ]
+  },
+  {
+    "name": "Vehicle depot",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:motor_pool"
+    ]
+  },
+  {
+    "name": "Bunker",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:bunker"
+    ]
+  },
+  {
+    "name": "Multi-floor atrium",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:atrium",
+      "feature:floors"
+    ]
+  },
+  {
+    "name": "Exterior walkway",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:walkway"
+    ]
+  },
+  {
+    "name": "Stable",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:stable"
+    ]
+  },
+  {
+    "name": "Temple chamber",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:temple"
+    ]
+  },
+  {
+    "name": "Tomb chamber",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:tomb"
+    ]
+  },
+  {
+    "name": "Palace hall",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:palace"
+    ]
+  },
+  {
+    "name": "Market square",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:market"
+    ]
+  },
+  {
+    "name": "Village street",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:village_street"
+    ]
+  },
+  {
+    "name": "Ship deck",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:ship_deck"
+    ]
+  },
+  {
+    "name": "Cave chamber",
+    "cat": "Architecture and level pieces",
+    "sub": "Room and map modules",
+    "covers": [
+      "room:cave"
+    ]
+  },
+  {
+    "name": "Grass",
+    "cat": "Nature, biomes and weather",
+    "sub": "Terrain and ground surfaces",
+    "covers": [
+      "texture:floor_grass",
+      "texture:floor_meadow"
+    ]
+  },
+  {
+    "name": "Dead grass",
+    "cat": "Nature, biomes and weather",
+    "sub": "Terrain and ground surfaces",
+    "covers": [
+      "texture:floor_grass_dead"
+    ]
+  },
+  {
+    "name": "Dirt",
+    "cat": "Nature, biomes and weather",
+    "sub": "Terrain and ground surfaces",
+    "covers": [
+      "texture:floor_dirt"
+    ]
+  },
+  {
+    "name": "Mud",
+    "cat": "Nature, biomes and weather",
+    "sub": "Terrain and ground surfaces",
+    "covers": [
+      "texture:floor_mud"
+    ]
+  },
+  {
+    "name": "Sand",
+    "cat": "Nature, biomes and weather",
+    "sub": "Terrain and ground surfaces",
+    "covers": [
+      "texture:floor_sand"
+    ]
+  },
+  {
+    "name": "Gravel",
+    "cat": "Nature, biomes and weather",
+    "sub": "Terrain and ground surfaces",
+    "covers": [
+      "texture:floor_gravel"
+    ]
+  },
+  {
+    "name": "Pebbles",
+    "cat": "Nature, biomes and weather",
+    "sub": "Terrain and ground surfaces",
+    "covers": [
+      "texture:floor_pebbles"
+    ]
+  },
+  {
+    "name": "Snow",
+    "cat": "Nature, biomes and weather",
+    "sub": "Terrain and ground surfaces",
+    "covers": [
+      "texture:floor_snow"
+    ]
+  },
+  {
+    "name": "Ice",
+    "cat": "Nature, biomes and weather",
+    "sub": "Terrain and ground surfaces",
+    "covers": [
+      "texture:floor_ice"
+    ]
+  },
+  {
+    "name": "Rock",
+    "cat": "Nature, biomes and weather",
+    "sub": "Terrain and ground surfaces",
+    "covers": [
+      "texture:floor_rock"
+    ]
+  },
+  {
+    "name": "Moss (ground)",
+    "cat": "Nature, biomes and weather",
+    "sub": "Terrain and ground surfaces",
+    "covers": [
+      "texture:floor_moss"
+    ]
+  },
+  {
+    "name": "Forest floor",
+    "cat": "Nature, biomes and weather",
+    "sub": "Terrain and ground surfaces",
+    "covers": [
+      "texture:floor_forest"
+    ]
+  },
+  {
+    "name": "Swamp ground",
+    "cat": "Nature, biomes and weather",
+    "sub": "Terrain and ground surfaces",
+    "covers": [
+      "texture:floor_swamp"
+    ]
+  },
+  {
+    "name": "Ash",
+    "cat": "Nature, biomes and weather",
+    "sub": "Terrain and ground surfaces",
+    "covers": [
+      "texture:floor_ash"
+    ]
+  },
+  {
+    "name": "Volcanic rock",
+    "cat": "Nature, biomes and weather",
+    "sub": "Terrain and ground surfaces",
+    "covers": [
+      "texture:floor_basalt"
+    ]
+  },
+  {
+    "name": "Lava",
+    "cat": "Nature, biomes and weather",
+    "sub": "Terrain and ground surfaces",
+    "covers": [
+      "texture:floor_lava"
+    ],
+    "notes": "Hurts the player."
+  },
+  {
+    "name": "Shallow water",
+    "cat": "Nature, biomes and weather",
+    "sub": "Terrain and ground surfaces",
+    "covers": [
+      "feature:water"
+    ],
+    "notes": "Water up to 4 height steps is waded through."
+  },
+  {
+    "name": "Deep water",
+    "cat": "Nature, biomes and weather",
+    "sub": "Terrain and ground surfaces",
+    "covers": [
+      "feature:water"
+    ],
+    "notes": "Deeper water is swum in, with breath."
+  },
+  {
+    "name": "Beach sand",
+    "cat": "Nature, biomes and weather",
+    "sub": "Terrain and ground surfaces",
+    "covers": [
+      "texture:floor_beach"
+    ]
+  },
+  {
+    "name": "Desert ground",
+    "cat": "Nature, biomes and weather",
+    "sub": "Terrain and ground surfaces",
+    "covers": [
+      "texture:floor_desert"
+    ]
+  },
+  {
+    "name": "Frozen terrain",
+    "cat": "Nature, biomes and weather",
+    "sub": "Terrain and ground surfaces",
+    "covers": [
+      "texture:floor_frost",
+      "texture:floor_permafrost"
+    ]
+  },
+  {
+    "name": "Alien soil",
+    "cat": "Nature, biomes and weather",
+    "sub": "Terrain and ground surfaces",
+    "covers": [
+      "texture:floor_alien_soil"
+    ]
+  },
+  {
+    "name": "Marshland",
+    "cat": "Nature, biomes and weather",
+    "sub": "Terrain and ground surfaces",
+    "covers": [
+      "texture:floor_swamp"
+    ]
+  },
+  {
+    "name": "Jungle ground",
+    "cat": "Nature, biomes and weather",
+    "sub": "Terrain and ground surfaces",
+    "covers": [
+      "texture:floor_jungle"
+    ]
+  },
+  {
+    "name": "Rocky wasteland",
+    "cat": "Nature, biomes and weather",
+    "sub": "Terrain and ground surfaces",
+    "covers": [
+      "texture:floor_wasteland"
+    ]
+  },
+  {
+    "name": "Mountain terrain",
+    "cat": "Nature, biomes and weather",
+    "sub": "Terrain and ground surfaces",
+    "covers": [
+      "texture:floor_scree"
+    ]
+  },
+  {
+    "name": "Battlefield mud",
+    "cat": "Nature, biomes and weather",
+    "sub": "Terrain and ground surfaces",
+    "covers": [
+      "texture:floor_battle_mud"
+    ]
+  },
+  {
+    "name": "Burned earth",
+    "cat": "Nature, biomes and weather",
+    "sub": "Terrain and ground surfaces",
+    "covers": [
+      "texture:floor_burnt"
+    ]
+  },
+  {
+    "name": "Wet leaves",
+    "cat": "Nature, biomes and weather",
+    "sub": "Terrain and ground surfaces",
+    "covers": [
+      "texture:floor_leaves_wet"
+    ]
+  },
+  {
+    "name": "Autumn leaves",
+    "cat": "Nature, biomes and weather",
+    "sub": "Terrain and ground surfaces",
+    "covers": [
+      "texture:floor_leaves_autumn"
+    ]
+  },
+  {
+    "name": "Forest roots",
+    "cat": "Nature, biomes and weather",
+    "sub": "Terrain and ground surfaces",
+    "covers": [
+      "texture:floor_roots"
+    ]
+  },
+  {
+    "name": "Cave gravel",
+    "cat": "Nature, biomes and weather",
+    "sub": "Terrain and ground surfaces",
+    "covers": [
+      "texture:floor_cave"
+    ]
+  },
+  {
+    "name": "Cracked desert earth",
+    "cat": "Nature, biomes and weather",
+    "sub": "Terrain and ground surfaces",
+    "covers": [
+      "texture:floor_desert_cracked"
+    ]
+  },
+  {
+    "name": "Toxic wasteland ground",
+    "cat": "Nature, biomes and weather",
+    "sub": "Terrain and ground surfaces",
+    "covers": [
+      "texture:floor_toxic"
+    ]
+  },
+  {
+    "name": "Riverbed",
+    "cat": "Nature, biomes and weather",
+    "sub": "Terrain and ground surfaces",
+    "covers": [
+      "texture:floor_riverbed"
+    ]
+  },
+  {
+    "name": "Seabed",
+    "cat": "Nature, biomes and weather",
+    "sub": "Terrain and ground surfaces",
+    "covers": [
+      "texture:floor_seabed"
+    ]
+  },
+  {
+    "name": "Coral bed",
+    "cat": "Nature, biomes and weather",
+    "sub": "Terrain and ground surfaces",
+    "covers": [
+      "texture:floor_coral"
+    ]
+  },
+  {
+    "name": "Tundra",
+    "cat": "Nature, biomes and weather",
+    "sub": "Terrain and ground surfaces",
+    "covers": [
+      "texture:floor_tundra"
+    ]
+  },
+  {
+    "name": "Permafrost",
+    "cat": "Nature, biomes and weather",
+    "sub": "Terrain and ground surfaces",
+    "covers": [
+      "texture:floor_permafrost"
+    ]
+  },
+  {
+    "name": "Temperate forest",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:forest",
+      "room:autumn_forest"
+    ]
+  },
+  {
+    "name": "Tropical rainforest",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:rainforest"
+    ]
+  },
+  {
+    "name": "Jungle",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:jungle"
+    ]
+  },
+  {
+    "name": "Savanna",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:savanna"
+    ]
+  },
+  {
+    "name": "Grassland",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:grassland"
+    ]
+  },
+  {
+    "name": "Prairie",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:grassland",
+      "room:savanna"
+    ],
+    "notes": "The grassland and savanna styles."
+  },
+  {
+    "name": "Desert",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:desert"
+    ]
+  },
+  {
+    "name": "Rocky desert",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:rocky_desert"
+    ]
+  },
+  {
+    "name": "Mountain range",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:mountain"
+    ]
+  },
+  {
+    "name": "Snowy mountain",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:snowy_peak"
+    ]
+  },
+  {
+    "name": "Arctic tundra",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:tundra"
+    ]
+  },
+  {
+    "name": "Glacier",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:glacier"
+    ]
+  },
+  {
+    "name": "Swamp",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:swamp"
+    ]
+  },
+  {
+    "name": "Marsh",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:marsh"
+    ]
+  },
+  {
+    "name": "Wetland",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:marsh",
+      "room:delta"
+    ],
+    "notes": "The marsh and river delta styles."
+  },
+  {
+    "name": "River",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:river"
+    ]
+  },
+  {
+    "name": "Lake",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:lake"
+    ]
+  },
+  {
+    "name": "Waterfall",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:waterfall"
+    ]
+  },
+  {
+    "name": "Beach",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:beach"
+    ]
+  },
+  {
+    "name": "Coastal cliff",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:sea_cliff"
+    ]
+  },
+  {
+    "name": "Ocean",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:ocean"
+    ]
+  },
+  {
+    "name": "Underwater reef",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:reef"
+    ]
+  },
+  {
+    "name": "Underwater trench",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:abyss"
+    ]
+  },
+  {
+    "name": "Cave",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:cave"
+    ]
+  },
+  {
+    "name": "Volcanic region",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:volcanic",
+      "room:volcanic_cave"
+    ]
+  },
+  {
+    "name": "Lava field",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:lava_field"
+    ]
+  },
+  {
+    "name": "Ancient forest",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:ancient_forest"
+    ]
+  },
+  {
+    "name": "Prehistoric jungle",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:cretaceous"
+    ]
+  },
+  {
+    "name": "Prehistoric coastline",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:prehistoric_coast"
+    ]
+  },
+  {
+    "name": "Dinosaur nesting ground",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:nesting"
+    ]
+  },
+  {
+    "name": "Ice Age environment",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:ice_cave",
+      "room:steppe",
+      "room:mammoth_plain"
+    ]
+  },
+  {
+    "name": "Frozen prehistoric plain",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:mammoth_plain"
+    ]
+  },
+  {
+    "name": "Underground cavern",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:cavern"
+    ]
+  },
+  {
+    "name": "Canyon",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:canyon"
+    ]
+  },
+  {
+    "name": "Oasis",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:oasis"
+    ]
+  },
+  {
+    "name": "Mangrove swamp",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:mangrove"
+    ]
+  },
+  {
+    "name": "Bamboo forest",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:bamboo"
+    ]
+  },
+  {
+    "name": "Redwood forest",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:redwood"
+    ]
+  },
+  {
+    "name": "Alpine meadow",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:alpine"
+    ]
+  },
+  {
+    "name": "Coastal forest",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:coastal_forest"
+    ]
+  },
+  {
+    "name": "Island",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:atoll",
+      "feature:water"
+    ],
+    "notes": "The atoll style is a ring of sand round a lagoon. For a sand island in open water, flood the ring along the walls with the Water tool."
+  },
+  {
+    "name": "Coral atoll",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:atoll"
+    ]
+  },
+  {
+    "name": "Deep ocean",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:ocean",
+      "room:abyss"
+    ]
+  },
+  {
+    "name": "River delta",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:delta"
+    ]
+  },
+  {
+    "name": "Salt flat",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:salt_flat"
+    ]
+  },
+  {
+    "name": "Badlands",
+    "cat": "Nature, biomes and weather",
+    "sub": "Biomes and natural locations",
+    "covers": [
+      "room:badlands"
+    ]
+  },
+  {
+    "name": "Jurassic forest",
+    "cat": "Nature, biomes and weather",
+    "sub": "Prehistoric and dinosaur environments",
+    "covers": [
+      "room:jurassic",
+      "room:fern_forest"
+    ]
+  },
+  {
+    "name": "Cretaceous jungle",
+    "cat": "Nature, biomes and weather",
+    "sub": "Prehistoric and dinosaur environments",
+    "covers": [
+      "room:cretaceous"
+    ]
+  },
+  {
+    "name": "Dinosaur floodplain",
+    "cat": "Nature, biomes and weather",
+    "sub": "Prehistoric and dinosaur environments",
+    "covers": [
+      "room:floodplain"
+    ]
+  },
+  {
+    "name": "Nesting grounds",
+    "cat": "Nature, biomes and weather",
+    "sub": "Prehistoric and dinosaur environments",
+    "covers": [
+      "room:nesting"
+    ]
+  },
+  {
+    "name": "Volcanic dinosaur island",
+    "cat": "Nature, biomes and weather",
+    "sub": "Prehistoric and dinosaur environments",
+    "covers": [
+      "room:volcanic_island"
+    ]
+  },
+  {
+    "name": "Prehistoric coast",
+    "cat": "Nature, biomes and weather",
+    "sub": "Prehistoric and dinosaur environments",
+    "covers": [
+      "room:prehistoric_coast"
+    ]
+  },
+  {
+    "name": "Fern prairie",
+    "cat": "Nature, biomes and weather",
+    "sub": "Prehistoric and dinosaur environments",
+    "covers": [
+      "room:fern_prairie"
+    ]
+  },
+  {
+    "name": "Conifer forest",
+    "cat": "Nature, biomes and weather",
+    "sub": "Prehistoric and dinosaur environments",
+    "covers": [
+      "room:jurassic"
+    ]
+  },
+  {
+    "name": "Ancient river",
+    "cat": "Nature, biomes and weather",
+    "sub": "Prehistoric and dinosaur environments",
+    "covers": [
+      "room:ancient_river"
+    ]
+  },
+  {
+    "name": "Swamp forest",
+    "cat": "Nature, biomes and weather",
+    "sub": "Prehistoric and dinosaur environments",
+    "covers": [
+      "room:swamp_forest"
+    ]
+  },
+  {
+    "name": "Tar pit",
+    "cat": "Nature, biomes and weather",
+    "sub": "Prehistoric and dinosaur environments",
+    "covers": [
+      "room:tar_pit"
+    ],
+    "notes": "The tar is a sunken floor; it does not trap or hurt."
+  },
+  {
+    "name": "Fossil bed",
+    "cat": "Nature, biomes and weather",
+    "sub": "Prehistoric and dinosaur environments",
+    "covers": [
+      "room:fossil_bed"
+    ]
+  },
+  {
+    "name": "Dinosaur cave",
+    "cat": "Nature, biomes and weather",
+    "sub": "Prehistoric and dinosaur environments",
+    "covers": [
+      "room:dino_cave"
+    ]
+  },
+  {
+    "name": "Predator territory",
+    "cat": "Nature, biomes and weather",
+    "sub": "Prehistoric and dinosaur environments",
+    "covers": [
+      "room:predator"
+    ]
+  },
+  {
+    "name": "Herbivore migration route",
+    "cat": "Nature, biomes and weather",
+    "sub": "Prehistoric and dinosaur environments",
+    "covers": [
+      "room:migration"
+    ]
+  },
+  {
+    "name": "Watering hole",
+    "cat": "Nature, biomes and weather",
+    "sub": "Prehistoric and dinosaur environments",
+    "covers": [
+      "room:watering_hole"
+    ]
+  },
+  {
+    "name": "Prehistoric shoreline",
+    "cat": "Nature, biomes and weather",
+    "sub": "Prehistoric and dinosaur environments",
+    "covers": [
+      "room:prehistoric_coast"
+    ],
+    "notes": "The same style as Prehistoric coast."
+  },
+  {
+    "name": "Ice Age steppe",
+    "cat": "Nature, biomes and weather",
+    "sub": "Prehistoric and dinosaur environments",
+    "covers": [
+      "room:steppe"
+    ]
+  },
+  {
+    "name": "Mammoth plain",
+    "cat": "Nature, biomes and weather",
+    "sub": "Prehistoric and dinosaur environments",
+    "covers": [
+      "room:mammoth_plain"
+    ]
+  },
+  {
+    "name": "Glacial valley",
+    "cat": "Nature, biomes and weather",
+    "sub": "Prehistoric and dinosaur environments",
+    "covers": [
+      "room:glacial_valley"
+    ]
+  },
+  {
+    "name": "Ancient tundra",
+    "cat": "Nature, biomes and weather",
+    "sub": "Prehistoric and dinosaur environments",
+    "covers": [
+      "room:permafrost"
+    ]
+  },
+  {
+    "name": "Megafauna forest",
+    "cat": "Nature, biomes and weather",
+    "sub": "Prehistoric and dinosaur environments",
+    "covers": [
+      "room:megafauna_forest"
+    ]
+  },
+  {
+    "name": "Ancient Egyptian city",
+    "cat": "Nature, biomes and weather",
+    "sub": "Ancient and Bronze Age environments",
+    "covers": [
+      "room:egypt_street"
+    ]
+  },
+  {
+    "name": "Nile riverbank",
+    "cat": "Nature, biomes and weather",
+    "sub": "Ancient and Bronze Age environments",
+    "covers": [
+      "room:riverbank"
+    ]
+  },
+  {
+    "name": "Desert settlement",
+    "cat": "Nature, biomes and weather",
+    "sub": "Ancient and Bronze Age environments",
+    "covers": [
+      "room:desert_village"
+    ]
+  },
+  {
+    "name": "Pyramid complex",
+    "cat": "Nature, biomes and weather",
+    "sub": "Ancient and Bronze Age environments",
+    "covers": [
+      "room:pyramid"
+    ]
+  },
+  {
+    "name": "Royal tomb",
+    "cat": "Nature, biomes and weather",
+    "sub": "Ancient and Bronze Age environments",
+    "covers": [
+      "room:tomb"
+    ]
+  },
+  {
+    "name": "Necropolis",
+    "cat": "Nature, biomes and weather",
+    "sub": "Ancient and Bronze Age environments",
+    "covers": [
+      "room:necropolis"
+    ]
+  },
+  {
+    "name": "Temple precinct",
+    "cat": "Nature, biomes and weather",
+    "sub": "Ancient and Bronze Age environments",
+    "covers": [
+      "room:temple_court"
+    ]
+  },
+  {
+    "name": "Mesopotamian city",
+    "cat": "Nature, biomes and weather",
+    "sub": "Ancient and Bronze Age environments",
+    "covers": [
+      "room:meso_street"
+    ]
+  },
+  {
+    "name": "Ziggurat district",
+    "cat": "Nature, biomes and weather",
+    "sub": "Ancient and Bronze Age environments",
+    "covers": [
+      "room:ziggurat"
+    ]
+  },
+  {
+    "name": "Palace courtyard",
+    "cat": "Nature, biomes and weather",
+    "sub": "Ancient and Bronze Age environments",
+    "covers": [
+      "room:palace_court"
+    ]
+  },
+  {
+    "name": "Bronze Age fortress",
+    "cat": "Nature, biomes and weather",
+    "sub": "Ancient and Bronze Age environments",
+    "covers": [
+      "room:bronze_fort"
+    ]
+  },
+  {
+    "name": "Mycenaean citadel",
+    "cat": "Nature, biomes and weather",
+    "sub": "Ancient and Bronze Age environments",
+    "covers": [
+      "room:citadel"
+    ]
+  },
+  {
+    "name": "Minoan palace",
+    "cat": "Nature, biomes and weather",
+    "sub": "Ancient and Bronze Age environments",
+    "covers": [
+      "room:minoan"
+    ]
+  },
+  {
+    "name": "Ancient harbor",
+    "cat": "Nature, biomes and weather",
+    "sub": "Ancient and Bronze Age environments",
+    "covers": [
+      "room:harbour"
+    ]
+  },
+  {
+    "name": "Phoenician port",
+    "cat": "Nature, biomes and weather",
+    "sub": "Ancient and Bronze Age environments",
+    "covers": [
+      "room:harbour",
+      "room:harbour_store"
+    ],
+    "notes": "The ancient harbour and harbour store styles."
+  },
+  {
+    "name": "Indus-inspired city",
+    "cat": "Nature, biomes and weather",
+    "sub": "Ancient and Bronze Age environments",
+    "covers": [
+      "room:indus_street"
+    ]
+  },
+  {
+    "name": "Ancient market",
+    "cat": "Nature, biomes and weather",
+    "sub": "Ancient and Bronze Age environments",
+    "covers": [
+      "room:market"
+    ]
+  },
+  {
+    "name": "Farming village",
+    "cat": "Nature, biomes and weather",
+    "sub": "Ancient and Bronze Age environments",
+    "covers": [
+      "room:farm_village"
+    ]
+  },
+  {
+    "name": "Irrigation canal",
+    "cat": "Nature, biomes and weather",
+    "sub": "Ancient and Bronze Age environments",
+    "covers": [
+      "room:canal"
+    ]
+  },
+  {
+    "name": "Ancient battlefield",
+    "cat": "Nature, biomes and weather",
+    "sub": "Ancient and Bronze Age environments",
+    "covers": [
+      "room:ancient_battlefield"
+    ]
+  },
+  {
+    "name": "Caravan route",
+    "cat": "Nature, biomes and weather",
+    "sub": "Ancient and Bronze Age environments",
+    "covers": [
+      "room:caravan"
+    ]
+  },
+  {
+    "name": "Quarry",
+    "cat": "Nature, biomes and weather",
+    "sub": "Ancient and Bronze Age environments",
+    "covers": [
+      "room:quarry"
+    ]
+  },
+  {
+    "name": "Copper mine",
+    "cat": "Nature, biomes and weather",
+    "sub": "Ancient and Bronze Age environments",
+    "covers": [
+      "room:copper_mine"
+    ]
+  },
+  {
+    "name": "Tin mine",
+    "cat": "Nature, biomes and weather",
+    "sub": "Ancient and Bronze Age environments",
+    "covers": [
+      "room:copper_mine"
+    ],
+    "notes": "The same style as the copper mine."
+  },
+  {
+    "name": "Bronze workshop",
+    "cat": "Nature, biomes and weather",
+    "sub": "Ancient and Bronze Age environments",
+    "covers": [
+      "room:bronze_workshop"
+    ]
+  },
+  {
+    "name": "Ancient shipyard",
+    "cat": "Nature, biomes and weather",
+    "sub": "Ancient and Bronze Age environments",
+    "covers": [
+      "room:shipyard"
+    ]
+  }
+]

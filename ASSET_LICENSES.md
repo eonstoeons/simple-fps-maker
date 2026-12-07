@@ -202,6 +202,13 @@ game). MIT License, like the rest.
 | `sprites/fx_arrow_stuck.png`, `fx_quarrel_stuck.png` | an arrow and a bolt stuck in the ground |
 | `sprites/fx_splinter0-2.png` | wood splinters and dust (drawn in code) |
 
+## Max ammo box (src/assets/builtin/sprites/ammo_all.png)
+
+Made for Simple FPS Maker by its own scripts, MIT: `tools/art/max_ammo.py` builds an open
+olive supply crate from Blender primitives (rounds, shells, a rocket, a grenade, energy cells,
+arrows and bolts inside; a white band with a red chevron on the front) and renders it with
+Blender; `tools/art/max_ammo_sprite.py` turns the render into the 64 x 64 pickup picture.
+
 ## Enemies (src/assets/builtin/enemies/)
 
 The soldier, the zombie, the fire demon, the skitter (the project's own monster: a

@@ -1,0 +1,792 @@
+{
+ "pack": "props-urban",
+ "props": {
+  "picnic_table": {
+   "name": "Picnic table",
+   "group": "Street and urban",
+   "tags": [
+    "picnic",
+    "table",
+    "bench",
+    "park",
+    "camp",
+    "outdoor",
+    "wood"
+   ],
+   "packs": [
+    "urban",
+    "survival"
+   ],
+   "file": "picnic_table.png",
+   "views": 1,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 2.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "flower_bed": {
+   "name": "Flower bed",
+   "group": "Street and urban",
+   "tags": [
+    "flower",
+    "bed",
+    "planter",
+    "garden",
+    "park",
+    "flowers",
+    "border"
+   ],
+   "packs": [
+    "urban",
+    "survival"
+   ],
+   "file": "flower_bed.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "park_bench": {
+   "name": "Park bench",
+   "group": "Street and urban",
+   "tags": [
+    "bench",
+    "park",
+    "seat",
+    "wooden",
+    "slats",
+    "cast",
+    "iron",
+    "street",
+    "furniture"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "survival"
+   ],
+   "file": "park_bench.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "traffic_light": {
+   "name": "Traffic lights",
+   "group": "Street and urban",
+   "tags": [
+    "traffic",
+    "light",
+    "signal",
+    "stop",
+    "go",
+    "red",
+    "amber",
+    "green",
+    "junction",
+    "pole",
+    "road"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "military"
+   ],
+   "file": "traffic_light.png",
+   "views": 1,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 2.0,
+   "solid": true,
+   "light": {
+    "color": "#ff3020",
+    "radius": 1,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "dumpster": {
+   "name": "Dumpster",
+   "group": "Street and urban",
+   "tags": [
+    "dumpster",
+    "skip",
+    "bin",
+    "trash",
+    "waste",
+    "alley",
+    "rubbish",
+    "container",
+    "green"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "survival"
+   ],
+   "file": "dumpster.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": "Shown at about 0% of real size so it fits its picture."
+  },
+  "fire_hydrant": {
+   "name": "Fire hydrant",
+   "group": "Street and urban",
+   "tags": [
+    "fire",
+    "hydrant",
+    "red",
+    "street",
+    "pavement",
+    "water",
+    "pipe"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "survival"
+   ],
+   "file": "fire_hydrant.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 0.5,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "mailbox": {
+   "name": "Post box",
+   "group": "Street and urban",
+   "tags": [
+    "mailbox",
+    "post",
+    "box",
+    "letters",
+    "street",
+    "pillar",
+    "mail"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "file": "mailbox.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "phone_booth": {
+   "name": "Telephone booth",
+   "group": "Street and urban",
+   "tags": [
+    "phone",
+    "booth",
+    "telephone",
+    "box",
+    "kiosk",
+    "public",
+    "call",
+    "glass"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "file": "phone_booth.png",
+   "views": 1,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 2.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "payphone_wall": {
+   "name": "Wall payphone",
+   "group": "Street and urban",
+   "tags": [
+    "payphone",
+    "public",
+    "phone",
+    "wall",
+    "coin",
+    "telephone",
+    "handset"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "file": "payphone_wall.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "wall",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "bus_stop_sign": {
+   "name": "Bus stop sign",
+   "group": "Street and urban",
+   "tags": [
+    "bus",
+    "stop",
+    "sign",
+    "pole",
+    "timetable",
+    "street",
+    "transit"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "file": "bus_stop_sign.png",
+   "views": 1,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 2.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "bus_shelter": {
+   "name": "Bus shelter",
+   "group": "Street and urban",
+   "tags": [
+    "bus",
+    "shelter",
+    "stop",
+    "glass",
+    "roof",
+    "bench",
+    "poster",
+    "street",
+    "transit"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "file": "bus_shelter.png",
+   "views": 1,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 2.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "parking_meter": {
+   "name": "Parking meter",
+   "group": "Street and urban",
+   "tags": [
+    "parking",
+    "meter",
+    "coin",
+    "street",
+    "kerb",
+    "pole",
+    "pay"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "file": "parking_meter.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "newspaper_box": {
+   "name": "Newspaper box",
+   "group": "Street and urban",
+   "tags": [
+    "newspaper",
+    "box",
+    "vending",
+    "dispenser",
+    "street",
+    "corner",
+    "papers"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "file": "newspaper_box.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "vending_machine": {
+   "name": "Vending machine",
+   "group": "Street and urban",
+   "tags": [
+    "vending",
+    "machine",
+    "drinks",
+    "cans",
+    "soda",
+    "cold",
+    "lit",
+    "glass",
+    "front"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "scifi",
+    "survival"
+   ],
+   "file": "vending_machine.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#d8ecff",
+    "radius": 2,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "utility_pole": {
+   "name": "Utility pole",
+   "group": "Street and urban",
+   "tags": [
+    "utility",
+    "pole",
+    "telegraph",
+    "power",
+    "line",
+    "wooden",
+    "crossarm",
+    "insulators",
+    "transformer"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "survival",
+    "military"
+   ],
+   "file": "utility_pole.png",
+   "views": 1,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 3.0,
+   "solid": true,
+   "light": null,
+   "notes": "A 128-pixel picture covering 3 map units (43 pixels per unit) so the pole stands about 6.3 m tall."
+  },
+  "cement_mixer": {
+   "name": "Cement mixer",
+   "group": "Street and urban",
+   "tags": [
+    "cement",
+    "mixer",
+    "concrete",
+    "drum",
+    "construction",
+    "site",
+    "building",
+    "equipment"
+   ],
+   "packs": [
+    "urban",
+    "survival",
+    "military"
+   ],
+   "file": "cement_mixer.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "wheelbarrow": {
+   "name": "Wheelbarrow",
+   "group": "Street and urban",
+   "tags": [
+    "wheelbarrow",
+    "barrow",
+    "construction",
+    "garden",
+    "builder",
+    "sand"
+   ],
+   "packs": [
+    "urban",
+    "survival",
+    "horror"
+   ],
+   "file": "wheelbarrow.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "scaffolding": {
+   "name": "Scaffolding",
+   "group": "Street and urban",
+   "tags": [
+    "scaffolding",
+    "scaffold",
+    "poles",
+    "planks",
+    "construction",
+    "site",
+    "building",
+    "ladder"
+   ],
+   "packs": [
+    "urban",
+    "survival",
+    "horror",
+    "military"
+   ],
+   "file": "scaffolding.png",
+   "views": 1,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 2.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "shopping_cart": {
+   "name": "Shopping cart",
+   "group": "Street and urban",
+   "tags": [
+    "shopping",
+    "cart",
+    "trolley",
+    "supermarket",
+    "wire",
+    "basket",
+    "wheels"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "survival"
+   ],
+   "file": "shopping_cart.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "bike_rack": {
+   "name": "Bicycle rack",
+   "group": "Street and urban",
+   "tags": [
+    "bicycle",
+    "rack",
+    "bike",
+    "stand",
+    "cycle",
+    "parking",
+    "hoops",
+    "street"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "survival"
+   ],
+   "file": "bike_rack.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "fence_chainlink": {
+   "name": "Chain-link fence",
+   "group": "Street and urban",
+   "tags": [
+    "fence",
+    "chain",
+    "link",
+    "wire",
+    "mesh",
+    "security",
+    "yard",
+    "barrier",
+    "posts"
+   ],
+   "packs": [
+    "urban",
+    "military",
+    "horror",
+    "survival"
+   ],
+   "file": "fence_chainlink.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": "Shown at about 0% of real size so it fits its picture."
+  },
+  "fence_picket": {
+   "name": "Picket fence",
+   "group": "Street and urban",
+   "tags": [
+    "picket",
+    "fence",
+    "white",
+    "wooden",
+    "garden",
+    "suburban",
+    "yard"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "survival"
+   ],
+   "file": "fence_picket.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "fence_iron": {
+   "name": "Wrought-iron fence",
+   "group": "Street and urban",
+   "tags": [
+    "fence",
+    "wrought",
+    "iron",
+    "railings",
+    "spikes",
+    "cemetery",
+    "park",
+    "manor",
+    "gate"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "fantasy"
+   ],
+   "file": "fence_iron.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": "Shown at about 0% of real size so it fits its picture."
+  },
+  "kiosk": {
+   "name": "Street kiosk",
+   "group": "Street and urban",
+   "tags": [
+    "kiosk",
+    "booth",
+    "newsstand",
+    "snack",
+    "stall",
+    "street",
+    "corner",
+    "awning",
+    "shutters"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "file": "kiosk.png",
+   "views": 1,
+   "tiles": 2,
+   "mount": "stand",
+   "size": 2.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "newspaper_stand": {
+   "name": "Newspaper rack",
+   "group": "Street and urban",
+   "tags": [
+    "newspaper",
+    "rack",
+    "magazines",
+    "stand",
+    "news",
+    "papers",
+    "shop",
+    "street",
+    "display"
+   ],
+   "packs": [
+    "urban",
+    "horror"
+   ],
+   "file": "newspaper_stand.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  },
+  "atm": {
+   "name": "Cash machine (ATM)",
+   "group": "Street and urban",
+   "tags": [
+    "atm",
+    "cash",
+    "machine",
+    "bank",
+    "money",
+    "withdraw",
+    "screen",
+    "keypad"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "scifi"
+   ],
+   "file": "atm.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": {
+    "color": "#9fd8ff",
+    "radius": 1,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "manhole": {
+   "name": "Manhole cover",
+   "group": "Street and urban",
+   "tags": [
+    "manhole",
+    "cover",
+    "sewer",
+    "iron",
+    "road",
+    "street",
+    "drain",
+    "round"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "survival"
+   ],
+   "file": "manhole.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "drain_grate": {
+   "name": "Drain grate",
+   "group": "Street and urban",
+   "tags": [
+    "drain",
+    "grate",
+    "gutter",
+    "storm",
+    "sewer",
+    "street",
+    "floor",
+    "grille"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "survival"
+   ],
+   "file": "drain_grate.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "bollards": {
+   "name": "Bollards",
+   "group": "Street and urban",
+   "tags": [
+    "bollards",
+    "posts",
+    "traffic",
+    "barrier",
+    "pedestrian",
+    "street",
+    "steel"
+   ],
+   "packs": [
+    "urban",
+    "military",
+    "horror"
+   ],
+   "file": "bollards.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "stand",
+   "size": 1.0,
+   "solid": true,
+   "light": null,
+   "notes": ""
+  }
+ }
+}

@@ -1,0 +1,137 @@
+{
+ "pack": "firearms-ammo",
+ "ammo": {
+  "ammo_revolver": {
+   "name": "Revolver rounds",
+   "file": "ammo_revolver.png",
+   "refills": "heavy",
+   "for": [
+    "magnum",
+    "service_revolver",
+    "heavy_revolver",
+    "antique_revolver",
+    "heavy_pistol"
+   ],
+   "tags": [
+    "revolver",
+    "speedloader",
+    "magnum",
+    "heavy pistol"
+   ],
+   "notes": ""
+  },
+  "ammo_smg": {
+   "name": "Submachine gun magazines",
+   "file": "ammo_smg.png",
+   "refills": "bullets",
+   "for": [
+    "smg",
+    "military_smg",
+    "tactical_smg",
+    "heavy_smg",
+    "suppressed_smg",
+    "classic_smg",
+    "drum_smg",
+    "light_smg",
+    "dual_smgs",
+    "machine_pistol"
+   ],
+   "tags": [
+    "smg",
+    "magazines",
+    "pistol calibre"
+   ],
+   "notes": ""
+  },
+  "ammo_sniper": {
+   "name": "Rifle rounds",
+   "file": "ammo_sniper.png",
+   "refills": "heavy",
+   "for": [
+    "sniper",
+    "classic_rifle",
+    "hunting_rifle",
+    "scoped_classic",
+    "precision_rifle",
+    "suppressed_sniper",
+    "anti_materiel",
+    "marksman_rifle",
+    "semi_sniper",
+    "lever_rifle"
+   ],
+   "tags": [
+    "sniper",
+    "rifle",
+    "stripper clip",
+    "long rounds"
+   ],
+   "notes": ""
+  },
+  "ammo_hmg": {
+   "name": "Machine gun belt",
+   "file": "ammo_hmg.png",
+   "refills": "bullets",
+   "for": [
+    "minigun",
+    "lmg",
+    "gpmg",
+    "rotary_cannon",
+    "gatling",
+    "hmg",
+    "battle_rifle",
+    "heavy_rifle"
+   ],
+   "tags": [
+    "machine gun",
+    "belt",
+    "linked rounds",
+    "heavy rifle"
+   ],
+   "notes": ""
+  },
+  "ammo_slugs": {
+   "name": "Shotgun slugs",
+   "file": "ammo_slugs.png",
+   "refills": "shells",
+   "for": [
+    "slug_shotgun"
+   ],
+   "tags": [
+    "slugs",
+    "shotgun",
+    "lead"
+   ],
+   "notes": ""
+  },
+  "ammo_missiles": {
+   "name": "Guided missile",
+   "file": "ammo_missiles.png",
+   "refills": "rockets",
+   "for": [
+    "guided_launcher",
+    "recoilless",
+    "rocket"
+   ],
+   "tags": [
+    "missile",
+    "launch tube",
+    "rocket"
+   ],
+   "notes": ""
+  },
+  "ammo_flares": {
+   "name": "Flare cartridges",
+   "file": "ammo_flares.png",
+   "refills": "grenades",
+   "for": [
+    "flare_pistol"
+   ],
+   "tags": [
+    "flares",
+    "signal",
+    "orange"
+   ],
+   "notes": ""
+  }
+ }
+}

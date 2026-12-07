@@ -1,0 +1,25 @@
+[
+  {
+    "name": "Max ammo box (fills every weapon's ammo)",
+    "cat": "Ammunition",
+    "kind": "collectible",
+    "covers": ["thing:ammo_all"],
+    "notes": "Asked for by the owner on 2026-12-06. Fills every kind of ammunition to the most the player can carry and reloads every weapon they carry; stays on the floor when all is full."
+  },
+  {
+    "name": "Aim down the sights on every ranged weapon (right click or Q)",
+    "cat": "Story, HUD and menus",
+    "sub": "HUD styles and components",
+    "kind": "n/a",
+    "covers": ["feature:sights"],
+    "notes": "On for new games; Game settings → Aiming turns it off (hip-fire only) or to press-to-toggle. Melee weapons do not aim."
+  },
+  {
+    "name": "Keyboard-only play: arrow keys look up, down, left and right (alternative layout)",
+    "cat": "Story, HUD and menus",
+    "sub": "Menus and accessibility",
+    "kind": "n/a",
+    "covers": ["ui:play-controls-"],
+    "notes": "Pause menu → Controls → Alternative: Space shoots, V jumps, W A S D move, the arrow keys look, Q aims."
+  }
+]

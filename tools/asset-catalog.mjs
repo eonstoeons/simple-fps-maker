@@ -107,6 +107,102 @@ try {
   process.exit(1);
 }
 
+// ---------------------------------------------------------------- claims (docs/catalog/claims/*.json)
+// Whoever makes assets says which catalog entries they fulfil in a claims file (see
+// docs/ASSET_PIPELINE.md): [{ name, cat?, sub?, covers?: [refs], blocked?: reason, notes? }].
+// Claims are laid over catalog.json here, so the hand-kept catalog and the makers' claims
+// never get out of step. A claim whose name is in no catalog entry adds a new entry (the
+// owner's later lists name things the first catalog did not).
+const CLAIMS_DIR = 'docs/catalog/claims';
+const claimFiles = exists(CLAIMS_DIR) ? fs.readdirSync(abs(CLAIMS_DIR)).filter((f) => f.endsWith('.json')) : [];
+const ADDED_SUB = 'Added from the owner’s later lists';
+let claimCount = 0;
+const claimsBy = {};
+const knownCats = new Set(catalog.entries.map((e) => e.cat));
+for (const f of claimFiles) {
+  let list;
+  try {
+    list = readJson(`${CLAIMS_DIR}/${f}`);
+    if (!Array.isArray(list)) throw new Error('not a list');
+  } catch (e) {
+    warn(`claims ${f}: could not be read (${e.message})`);
+    continue;
+  }
+  const who = f.replace(/\.json$/, '');
+  const matchedCats = [];
+  const unmatched = [];
+  for (const raw of list) {
+    const show = JSON.stringify(raw)?.slice(0, 120);
+    if (!raw || typeof raw !== 'object' || typeof raw.name !== 'string' || !raw.name.trim()) {
+      warn(`claims ${f}: an item without a name: ${show}`);
+      continue;
+    }
+    // "covers" is a list of references such as "creature:orc"; anything else in it is skipped with a warning.
+    if (raw.covers !== undefined && !Array.isArray(raw.covers)) warn(`claims ${f}: "covers" of "${raw.name}" should be a list, like ["creature:orc"]`);
+    const listed = Array.isArray(raw.covers) ? raw.covers : [];
+    const covers = listed.filter((x) => typeof x === 'string' && /^[a-z]+:.+/.test(x));
+    if (covers.length < listed.length)
+      warn(
+        `claims ${f}: "${raw.name}" has covers that are not references like "creature:orc": ${JSON.stringify(listed.filter((x) => !covers.includes(x))).slice(0, 80)}`,
+      );
+    const blocked = typeof raw.blocked === 'string' && raw.blocked.trim() ? raw.blocked : undefined;
+    if (!covers.length && !blocked) {
+      warn(`claims ${f}: "${raw.name}" has neither usable "covers" nor a "blocked" reason: ${show}`);
+      continue;
+    }
+    if (raw.cat !== undefined && !knownCats.has(raw.cat)) {
+      warn(`claims ${f}: "${raw.name}" names a category the catalog does not have: "${raw.cat}" (one of: ${[...knownCats].join(', ')})`);
+      continue;
+    }
+    const c = { ...raw, covers, blocked };
+    // Matched by name and category; the claim's sub only picks between several entries of the same name.
+    let hits = catalog.entries.filter((e) => e.name === c.name && (!c.cat || e.cat === c.cat));
+    if (c.sub && hits.length > 1) {
+      const narrow = hits.filter((e) => e.sub === c.sub);
+      if (narrow.length) hits = narrow;
+    }
+    if (!c.cat && new Set(hits.map((e) => e.cat)).size > 1) {
+      warn(`claims ${f}: "${c.name}" is in more than one category (${[...new Set(hits.map((e) => e.cat))].join(', ')}): add "cat" to say which`);
+      continue;
+    }
+    claimCount++;
+    claimsBy[who] = (claimsBy[who] ?? 0) + 1;
+    if (!hits.length) {
+      unmatched.push(c);
+      continue;
+    }
+    for (const e of hits) {
+      matchedCats.push(e.cat);
+      if (covers.length) {
+        e.covers = [...new Set([...(e.covers ?? []), ...covers])];
+        delete e.blocked;
+      } else if (!e.covers?.length) e.blocked = blocked;
+      if (c.notes && !(e.notes ?? '').includes(c.notes)) e.notes = e.notes ? `${e.notes} ${c.notes}` : c.notes;
+      e._claimedBy = [...new Set([...(e._claimedBy ?? []), who])];
+    }
+  }
+  // New entries: in the category the claim names, else the one most of this file's claims are in.
+  const usual = Object.entries(matchedCats.reduce((m, c) => ((m[c] = (m[c] ?? 0) + 1), m), {})).sort((a, b) => b[1] - a[1])[0]?.[0];
+  for (const c of unmatched) {
+    const cat = c.cat ?? usual;
+    if (!cat) {
+      warn(`claims ${f}: "${c.name}" matches no catalog entry, and no "cat" says where it belongs`);
+      continue;
+    }
+    catalog.entries.push({
+      cat,
+      sub: c.sub ?? ADDED_SUB,
+      name: c.name,
+      src: ['D'],
+      kind: c.kind ?? (cat === 'Audio and music' ? 'n/a' : 'decorative'),
+      covers: c.covers,
+      ...(c.blocked && !c.covers.length ? { blocked: c.blocked } : {}),
+      ...(c.notes ? { notes: c.notes } : {}),
+      _claimedBy: [who],
+    });
+  }
+}
+
 // ---------------------------------------------------------------- registries
 const weapons = attempt(
   'weapons (src/runtime/weapons.ts)',
@@ -157,6 +253,71 @@ const files = {
   textures: pngs(`${B}/textures`),
 };
 
+/**
+ * Packs: src/assets/builtin/<kind>/<pack>.json with its pictures in <kind>/<pack>/ (see
+ * docs/ASSET_PIPELINE.md). Returns id -> { ...entry, pack, dir }.
+ */
+function readPacks(dir, key) {
+  const out = new Map();
+  if (!exists(dir)) return out;
+  for (const f of fs.readdirSync(abs(dir)).filter((x) => x.endsWith('.json'))) {
+    let data;
+    try {
+      data = readJson(`${dir}/${f}`);
+    } catch (e) {
+      warn(`${dir}/${f}: could not be read (${e.message})`);
+      continue;
+    }
+    const base = f.replace(/\.json$/, '');
+    for (const [id, entry] of Object.entries(data[key] ?? {})) {
+      if (out.has(id)) warn(`${dir}/${f}: "${id}" is also in ${out.get(id).pack}`);
+      out.set(id, { ...entry, pack: data.pack ?? base, dir: `${dir}/${base}` });
+    }
+  }
+  return out;
+}
+const creatures = readPacks(`${B}/creatures`, 'creatures');
+const props = readPacks(`${B}/props`, 'props');
+const packWeapons = readPacks(`${B}/weapons/packs`, 'weapons');
+/** Sweep results (tests/e2e/sweep.spec.ts and the like): id -> passed. Copied to docs/catalog/sweep after a full run. */
+function readSweep(name) {
+  for (const p of [`test-results/sweep/${name}.json`, `docs/catalog/sweep/${name}.json`]) {
+    if (!exists(p)) continue;
+    try {
+      const raw = readJson(p);
+      const items = Array.isArray(raw) ? raw.map((r) => [r.id, r]) : Object.entries(raw.results ?? raw);
+      return new Map(items.map(([id, r]) => [id, r === true || r?.ok === true || r?.passed === true || r?.status === 'pass']));
+    } catch (e) {
+      warn(`${p}: could not be read (${e.message})`);
+    }
+  }
+  return new Map();
+}
+const sweep = {
+  creatures: readSweep('creatures'),
+  props: readSweep('props'),
+  weapons: readSweep('weapons'),
+  textures: readSweep('textures'),
+  rooms: readSweep('rooms'),
+};
+const roomPresets = attempt(
+  'room styles (src/project/presets.ts ROOM_PRESETS)',
+  () =>
+    new Map(
+      [...block(read('src/project/presets.ts'), 'export const ROOM_PRESETS').matchAll(/\n {4}id: '([a-z0-9_]+)',\s*\n\s*name: '([^']+)'/g)].map((m) => [
+        m[1],
+        { name: m[2] },
+      ]),
+    ),
+  new Map(),
+);
+const voicesSrc = exists('src/runtime/voices.ts') ? read('src/runtime/voices.ts') : '';
+const voicePresets = new Map(
+  voicesSrc
+    ? [...(voicesSrc.split('export const VOICE_PRESETS')[1] ?? '').matchAll(/\bid: '([a-z0-9_-]+)',\s*name: '([^']+)'/g)].map((m) => [m[1], { name: m[2] }])
+    : [],
+);
+
 const sounds = attempt(
   'game sounds (src/project/media.ts GAME_SOUNDS)',
   () => {
@@ -199,6 +360,26 @@ const skies = attempt(
     return new Map(ids.map((id) => [id, { name: names[id] ?? id }]));
   },
   new Map(),
+);
+
+// The map weather kinds (storm, snow, sandstorm…), from WEATHER_KINDS in src/project/types.ts.
+const weatherKinds = attempt(
+  'weather (src/project/types.ts)',
+  () => new Set(listLiteral(read('src/project/types.ts'), /WEATHER_KINDS[^=]*= \[([^\]]+)\]/).filter((k) => k !== 'none')),
+  new Set(),
+);
+
+// Tunes in the music library (`t('id', 'Name', …)`) and the short stingers (victory, death, boss…).
+const tunes = attempt(
+  'music (src/music/library.ts, src/music/stingers.ts)',
+  () => {
+    const lib = read('src/music/library.ts');
+    const music = new Map([...lib.matchAll(/\bt\(\s*'([a-z0-9-]+)',\s*'([^']+)'/g)].map((m) => [m[1], { name: m[2] }]));
+    const st = read('src/music/stingers.ts');
+    const stingers = new Map([...st.matchAll(/\{ id: '([a-z0-9-]+)', name: '([^']+)'/g)].map((m) => [m[1], { name: m[2] }]));
+    return { music, stingers };
+  },
+  { music: new Map(), stingers: new Map() },
 );
 
 const storySrc = attempt('story (src/project/story.ts)', () => read('src/project/story.ts'), '');
@@ -288,6 +469,35 @@ const gameSrc = ['src/runtime', 'src/player', 'src/project']
 const uiSrc = walk('src', (p) => p.endsWith('.tsx') && !isTestFile(p))
   .map(read)
   .join('\n');
+const SOUND_FILES = ['src/runtime/sound.ts', 'src/runtime/voices.ts', 'src/runtime/ambience.ts'];
+const srcFiles = walk('src', (p) => /\.tsx?$/.test(p) && !isTestFile(p));
+const allSrc = srcFiles.map(read).join('\n');
+/** Code that plays sounds (everything but the files that define them). */
+const callerSrc = srcFiles
+  .filter((p) => !SOUND_FILES.includes(p))
+  .map(read)
+  .join('\n');
+/** Whether the game and the editor load each kind of pack (docs/ASSET_PIPELINE.md). */
+const engine = {
+  creatures: /builtin\/creatures\//.test(allSrc) && /assets\/creatures['"]/.test(editorSrc + gameSrc),
+  props: /builtin\/props\//.test(allSrc) && /assets\/props['"]/.test(editorSrc + gameSrc),
+  weapons: /builtin\/weapons\/packs\//.test(allSrc),
+};
+/** Sound and voice presets made in code (case labels and preset ids in the sound files). */
+const soundPresets = new Set(
+  SOUND_FILES.filter(exists).flatMap((p) => [...read(p).matchAll(/case '([a-z0-9_-]+)':|\bid: '([a-z0-9_-]+)'/g)].map((m) => m[1] ?? m[2])),
+);
+/** Width and height of a PNG file, from its header. */
+/** A PNG's width and height from its header; null when the file is not a PNG (or is cut short). */
+function pngSize(p) {
+  try {
+    const b = fs.readFileSync(abs(p));
+    if (b.length < 24 || b.readUInt32BE(0) !== 0x89504e47) return null;
+    return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) };
+  } catch {
+    return null;
+  }
+}
 // The game draws effects as `fx_${kind}<frame>` for each kind in its effect union (src/runtime/game.ts).
 const effectKinds = attempt(
   'effect kinds (src/runtime/game.ts)',
@@ -314,6 +524,9 @@ const quoted = (id) => new RegExp(`['"\`]${esc(id)}['"\`]`);
 
 // ---------------------------------------------------------------- resolving one reference
 const LEVEL = { missing: 0, created: 1, integrated: 2 };
+const CREATURE_TEMPERS = ['hostile', 'defensive', 'skittish', 'passive', 'friendly'];
+const CREATURE_MOVES = ['walk', 'fly', 'swim', 'static'];
+const PROP_MOUNTS = ['stand', 'wall', 'floor', 'ceiling'];
 const TAB_LABEL = {
   weapons: 'weapon',
   objects: 'object',
@@ -332,7 +545,97 @@ function resolve(ref) {
   const id = ref.slice(i + 1);
   const r = { ref, type, id, level: LEVEL.missing, name: id, tests: [] };
   switch (type) {
+    case 'creature': {
+      const c = creatures.get(id);
+      r.name = `${c?.name ?? id} (${c?.group ?? 'creature'})`;
+      if (!c) break;
+      const sheet = c.sheet ?? {};
+      const png = !!sheet.file && exists(`${c.dir}/${sheet.file}`);
+      const have = new Set(sheet.frames ?? []);
+      const views = [0, 1, 2, 3, 4];
+      const need = [
+        ...views.map((v) => `idle_r${v}`),
+        ...[0, 1, 2, 3].flatMap((f) => views.map((v) => `walk${f}_r${v}`)),
+        'attack0',
+        'pain',
+        ...[0, 1, 2, 3, 4].map((d) => `death${d}`),
+      ];
+      const animation = need.filter((f) => have.has(f)).length / need.length;
+      const data =
+        c.def && Array.isArray(c.def.attacks) && c.stats && CREATURE_TEMPERS.includes(c.temper ?? 'hostile') && CREATURE_MOVES.includes(c.moves ?? 'walk')
+          ? 1
+          : 0;
+      const tested = sweep.creatures.get(id) === true;
+      r.parts = {
+        picture: png ? 1 : 0,
+        animation,
+        data,
+        sound: voicePresets.has(c.voice?.preset) ? 1 : 0,
+        'in game': engine.creatures && png ? 1 : 0, // the game skips a creature whose picture is missing
+        tested: tested ? 1 : 0,
+      };
+      r.level = !png ? LEVEL.missing : animation === 1 && data && engine.creatures ? LEVEL.integrated : LEVEL.created;
+      r.tests = tested ? ['sweep.spec.ts'] : testHits([quoted(id), quoted(`enemy_${id}`)]);
+      if (png && animation < 1)
+        r.note = `missing frames: ${need
+          .filter((f) => !have.has(f))
+          .slice(0, 4)
+          .join(', ')}…`;
+      break;
+    }
+    case 'prop': {
+      const p = props.get(id);
+      r.name = `${p?.name ?? id} (${(p?.group ?? 'prop').toLowerCase()})`;
+      if (!p) break;
+      const size = p.file && exists(`${p.dir}/${p.file}`) ? pngSize(`${p.dir}/${p.file}`) : null;
+      const png = !!size;
+      if (p.file && exists(`${p.dir}/${p.file}`) && !size) r.note = `${p.file} is not a readable PNG`;
+      let views = png ? 1 : 0;
+      if (png && p.views === 5) {
+        views = Math.abs(size.w / size.h - 5) < 0.02 ? 1 : 0;
+        if (!views) r.note = `a 5-view strip should be 5 times as wide as high (it is ${size.w} x ${size.h})`;
+      }
+      const data = p.name && p.group && PROP_MOUNTS.includes(p.mount ?? 'stand') ? 1 : 0;
+      const tested = sweep.props.get(id) === true;
+      r.parts = { picture: png ? 1 : 0, views, data, 'in game': engine.props && png ? 1 : 0, tested: tested ? 1 : 0 };
+      r.level = !png ? LEVEL.missing : views && data && engine.props ? LEVEL.integrated : LEVEL.created;
+      r.tests = tested ? ['sweep.spec.ts'] : testHits([quoted(id)]);
+      break;
+    }
+    case 'room': {
+      const p = roomPresets.get(id);
+      r.name = `${p?.name ?? id} (room style)`;
+      r.level = p ? LEVEL.integrated : LEVEL.missing;
+      r.tests = sweep.rooms.get(id) ? ['sweep.spec.ts'] : testHits([quoted(id)]);
+      break;
+    }
     case 'weapon': {
+      if (!weapons.has(id) && packWeapons.has(id)) {
+        // A weapon variant from a pack: its own pictures on a weapon the game knows how to run.
+        const w = packWeapons.get(id);
+        const frames = Object.values(w.frames ?? {}).filter((f) => f && typeof f.file === 'string');
+        const onDisk = frames.filter((f) => exists(`${w.dir}/${f.file}`)).length;
+        const names = Object.keys(w.frames ?? {});
+        const melee = ['knife', 'axe'].includes(w.base) || !!w.profile || /melee|blade|blunt/i.test(w.group ?? '');
+        // An attack frame: fire1, or a melee profile's light1, or a chainsaw's cut0.
+        const attack = ['fire1', 'light1', 'cut0'].find((n) => names.includes(n)) ?? 'fire1';
+        const needs = ['idle', attack, ...(melee ? [] : ['aim'])];
+        const set = needs.filter((n) => names.includes(n)).length / needs.length;
+        const pickup = !!w.pickup && exists(`${w.dir}/${w.pickup}.png`);
+        const tested = sweep.weapons.get(id) === true;
+        r.name = `${w.name ?? id} (weapon)`;
+        r.parts = {
+          frames: frames.length ? (onDisk / frames.length) * set : 0,
+          pickup: pickup ? 1 : 0,
+          sound: w.sound?.preset ? 1 : 0,
+          'in game': engine.weapons && onDisk === frames.length && frames.length ? 1 : 0,
+          tested: tested ? 1 : 0,
+        };
+        r.level = !onDisk ? LEVEL.missing : onDisk === frames.length && set === 1 && pickup && engine.weapons ? LEVEL.integrated : LEVEL.created;
+        r.tests = tested ? ['sweep'] : testHits([quoted(id), quoted(`weapon_${id}`)]);
+        if (set < 1) r.note = `missing frames: ${needs.filter((n) => !names.includes(n)).join(', ')}`;
+        break;
+      }
       const def = weapons.get(id);
       const thing = [...things.values()].find((t) => t.weapon === id && t.tab === 'weapons');
       const art = !!weaponFrames[id] || files.weapons.has(`${id}_idle.png`) || !!sprites[`pickup_${id}`];
@@ -386,6 +689,18 @@ function resolve(ref) {
       break;
     }
     case 'sound': {
+      if (!id.includes('*') && !sounds.has(id) && (soundPresets.has(id) || voicePresets.has(id))) {
+        // A preset made in code (sound.ts, voices.ts, ambience.ts) rather than one of the game's named sounds.
+        const voice = voicePresets.has(id);
+        r.name = `${voicePresets.get(id)?.name ?? id} (${voice ? 'creature voice' : 'sound'})`;
+        const used = voice
+          ? /playVoice\(/.test(callerSrc) && [...creatures.values()].some((c) => c.voice?.preset === id)
+          : new RegExp(`['"\`]${esc(id)}['"\`]`).test(callerSrc) || [...packWeapons.values()].some((w) => w.sound?.preset === id);
+        r.level = used ? LEVEL.integrated : LEVEL.created;
+        if (!used) r.note = voice ? 'no creature uses this voice yet' : 'nothing in the game plays this sound yet';
+        r.tests = testHits([quoted(id), ...(voice ? [/VOICE_PRESETS/] : [])]);
+        break;
+      }
       const ids = id.includes('*') ? [...sounds.keys()].filter((s) => new RegExp(`^${id.split('*').map(esc).join('.*')}$`).test(s)) : [id];
       const known = ids.filter((s) => sounds.has(s));
       const kind = id.match(/^\*_([a-z]+)$/)?.[1];
@@ -398,6 +713,20 @@ function resolve(ref) {
         testHits([new RegExp(`\\{ id: '${esc(s)}', custom:`), new RegExp(`gs-sound-${esc(s)}\\b`), new RegExp(`recent\\)\\.toContain\\(['"]${esc(s)}['"]\\)`)]),
       );
       r.tests = per.every((h) => h.length) ? [...new Set(per.flat())] : [];
+      break;
+    }
+    case 'weather': {
+      r.name = `${id} (weather)`;
+      r.level = weatherKinds.has(id) ? LEVEL.integrated : LEVEL.missing;
+      r.tests = testHits([quoted(id)]);
+      break;
+    }
+    case 'music':
+    case 'stinger': {
+      const m = (type === 'music' ? tunes.music : tunes.stingers).get(id);
+      r.name = `${m?.name ?? id} (${type === 'music' ? 'tune' : 'stinger'})`;
+      r.level = m ? LEVEL.integrated : LEVEL.missing;
+      r.tests = testHits([quoted(id)]);
       break;
     }
     case 'sky': {
@@ -508,6 +837,32 @@ for (const e of catalog.entries) {
   e._status = tested ? 'Tested and passed' : seen ? 'Verified' : 'Integrated';
 }
 for (const m of mappingErrors) warn(`mapping: ${m}`);
+
+// ---------------------------------------------------------------- how complete (percent)
+// Each covering asset scores 0-100. Pack assets (creatures, props, weapon variants) are scored
+// from their parts: picture, animation frames, data, sound, whether the game offers them, and a
+// passing sweep test. Everything else from its level: made 50, offered by the game 75, seen in
+// the game 90, named by a test 100. An entry scores the mean of what covers it (0 when nothing
+// does, blocked included: blocked is not done).
+const PART_WEIGHTS = { picture: 30, frames: 35, animation: 20, views: 10, data: 10, pickup: 10, sound: 10, 'in game': 20, tested: 20 };
+function refScore(r) {
+  if (r.parts) {
+    let sum = 0;
+    let weight = 0;
+    for (const [k, v] of Object.entries(r.parts)) {
+      sum += (PART_WEIGHTS[k] ?? 10) * v;
+      weight += PART_WEIGHTS[k] ?? 10;
+    }
+    return weight ? (sum / weight) * 100 : 0;
+  }
+  if (r.level === LEVEL.missing) return 0;
+  if (r.level === LEVEL.created) return 50;
+  return r.tests.length ? 100 : verified.has(r.ref) ? 90 : 75;
+}
+const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
+for (const e of catalog.entries) e._pct = e._covers.length ? mean(e._covers.map(refScore)) : 0;
+const pctOf = (list) => mean(list.map((e) => e._pct));
+const pctText = (list) => `${Math.floor(pctOf(list))}%`;
 for (const v of catalog.verified ?? []) if (res(v.ref).level !== LEVEL.integrated) warn(`verified list: ${v.ref} is not integrated`);
 
 // ---------------------------------------------------------------- what is in the game but not in the catalog
@@ -567,13 +922,52 @@ const unmatched = [
   ],
 ];
 
+// ---------------------------------------------------------------- passes
+// `node tools/asset-catalog.mjs --pass "Pass 2: creation"` records where things stand after a
+// pass in docs/catalog/passes.json; the document lists every recorded pass.
+const PASSES = 'docs/catalog/passes.json';
+let passes = [];
+if (exists(PASSES)) {
+  try {
+    passes = readJson(PASSES);
+  } catch (e) {
+    warn(`${PASSES}: could not be read (${e.message}); starting a new list`);
+  }
+  if (!Array.isArray(passes)) {
+    warn(`${PASSES}: should be a list of passes; starting a new list`);
+    passes = [];
+  }
+}
+const passArg = process.argv.indexOf('--pass');
+if (passArg >= 0 && !(process.argv[passArg + 1] ?? '').trim()) warn('--pass needs a label, like --pass "Pass 2: creation" (nothing recorded)');
+if (passArg >= 0 && (process.argv[passArg + 1] ?? '').trim()) {
+  const label = process.argv[passArg + 1];
+  const done = catalog.entries.filter((e) => ['Integrated', 'Verified', 'Tested and passed'].includes(e._status)).length;
+  const row = {
+    label,
+    date: new Date().toISOString().slice(0, 10),
+    complete: Math.floor(pctOf(catalog.entries) * 10) / 10,
+    entries: catalog.entries.length,
+    inGame: done,
+    tested: catalog.entries.filter((e) => e._status === 'Tested and passed').length,
+    blocked: catalog.entries.filter((e) => e._status === 'Blocked').length,
+    byCategory: Object.fromEntries(
+      [...new Set(catalog.entries.map((e) => e.cat))].map((c) => [c, Math.floor(pctOf(catalog.entries.filter((e) => e.cat === c)))]),
+    ),
+  };
+  const i = passes.findIndex((x) => x.label === label);
+  if (i >= 0) passes[i] = row;
+  else passes.push(row);
+  fs.writeFileSync(abs(PASSES), `${JSON.stringify(passes, null, 1)}\n`);
+}
+
 // ---------------------------------------------------------------- writing the document
 const cell = (s) =>
   String(s ?? '')
     .replace(/\|/g, '\\|')
     .replace(/\n/g, ' ');
 const pct = (n, d) => (d ? `${Math.round((n / d) * 100)}%` : '0%');
-const cats = catalog.categories ?? [...new Set(catalog.entries.map((e) => e.cat))];
+const cats = [...new Set([...(catalog.categories ?? []), ...catalog.entries.map((e) => e.cat)])];
 const count = (list) => Object.fromEntries(STATUSES.map((s) => [s, list.filter((e) => e._status === s).length]));
 const all = count(catalog.entries);
 const real = (c) => c.Integrated + c.Verified + c['Tested and passed'];
@@ -587,7 +981,7 @@ w(
 );
 w();
 w(
-  `**In short:** ${real(all)} of ${catalog.entries.length} catalog entries (${pct(real(all), catalog.entries.length)}) are real and offered in the game; ${all['Tested and passed']} of those are used by an automated test. ${all.Planned} are planned and not started, ${all.Blocked} are blocked, ${all.Created} are made but not yet offered. The full catalog is **not** complete.`,
+  `**Complete: ${pctText(catalog.entries)}** (every entry scored 0–100% from what covers it; see "How complete" below). ${real(all)} of ${catalog.entries.length} catalog entries (${pct(real(all), catalog.entries.length)}) are real and offered in the game; ${all['Tested and passed']} of those are used by an automated test. ${all.Planned} are planned and not started, ${all.Blocked} are blocked, ${all.Created} are made but not yet offered. The full catalog is **not** complete.`,
 );
 w();
 w('## How to read this');
@@ -613,16 +1007,41 @@ w(
   '- **Kind** says what the item is or would be: decorative, interactive, destructible, collectible, animated or combat (combat-capable). "n/a" means it is not a single object (a sound, a screen, a whole place or a pack). For Planned items it is the intended kind.',
 );
 w(
-  '- **Source:** `P1-n` is part 1 of the catalog ("complete weapon, character & creature coverage", section n); `Mx.y` is the master built-in asset library, section x.y. An item listed in both, or twice, appears once with every source.',
+  '- **Source:** `P1-n` is part 1 of the catalog ("complete weapon, character & creature coverage", section n); `Mx.y` is the master built-in asset library, section x.y; `D` is an item from the owner’s later lists, added by a claim. An item listed in both, or twice, appears once with every source.',
 );
 w(
   '- Sections of the catalog that describe behaviour or requirements rather than assets (weapon presentation, animation sets, AI behaviour, library organisation, quality and testing rules) are not listed here.',
 );
 w();
+w('## How complete');
+w();
+w(
+  'Each asset that covers an entry scores 0–100%. Creatures, props and weapon variants from packs are scored from their parts: picture (30), animation frames or first-person frames (20 / 35), the five views of a 5-view prop (10), data (10), pickup picture (10), sound (10), offered by the editor and the game (20), and a passing sweep test (20). Everything else scores 50% when made, 75% when the game offers it, 90% when someone has seen it in the game, and 100% when a test uses it. An entry scores the mean of what covers it; an entry nothing covers scores 0%, blocked ones too.',
+);
+w();
+if (passes.length) {
+  w('### Passes');
+  w();
+  w('| Pass | Date | Complete | In the game | Tested | Blocked |');
+  w('| --- | --- | ---: | ---: | ---: | ---: |');
+  for (const x of passes) w(`| ${cell(x.label)} | ${x.date} | ${x.complete}% | ${x.inGame} of ${x.entries} | ${x.tested} | ${x.blocked} |`);
+  w();
+}
+if (claimFiles.length) {
+  w(
+    `Claims read from ${CLAIMS_DIR}: ${
+      Object.entries(claimsBy)
+        .map(([k, v]) => `${k} (${v})`)
+        .join(', ') || 'none yet'
+    }.`,
+  );
+  w();
+}
+
 w('## Summary');
 w();
-w('| Category | Entries | Planned | Blocked | Created | Integrated | Verified | Tested and passed | Seen |');
-w('| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
+w('| Category | Entries | Complete | Planned | Blocked | Created | Integrated | Verified | Tested and passed | Seen |');
+w('| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
 for (const c of cats) {
   const list = catalog.entries.filter((e) => e.cat === c);
   const n = count(list);
@@ -630,11 +1049,11 @@ for (const c of cats) {
     `| [${c}](#${c
       .toLowerCase()
       .replace(/[^a-z0-9 -]/g, '')
-      .replace(/ /g, '-')}) | ${list.length} | ${STATUSES.map((s) => n[s]).join(' | ')} | ${list.filter((e) => e._seen.length).length} |`,
+      .replace(/ /g, '-')}) | ${list.length} | ${pctText(list)} | ${STATUSES.map((s) => n[s]).join(' | ')} | ${list.filter((e) => e._seen.length).length} |`,
   );
 }
 w(
-  `| **All** | **${catalog.entries.length}** | ${STATUSES.map((s) => `**${all[s]}**`).join(' | ')} | **${catalog.entries.filter((e) => e._seen.length).length}** |`,
+  `| **All** | **${catalog.entries.length}** | **${pctText(catalog.entries)}** | ${STATUSES.map((s) => `**${all[s]}**`).join(' | ')} | **${catalog.entries.filter((e) => e._seen.length).length}** |`,
 );
 w();
 
@@ -702,8 +1121,8 @@ for (const c of cats) {
     w();
     const note = catalog.subNotes?.[`${c}|${sub}`];
     if (note) (w(`*${note}*`), w());
-    w('| Item | Status | In the game | Kind | Source | Notes |');
-    w('| --- | --- | --- | --- | --- | --- |');
+    w('| Item | Status | Done | In the game | Kind | Source | Notes |');
+    w('| --- | --- | ---: | --- | --- | --- | --- |');
     for (const e of list.filter((x) => x.sub === sub)) {
       const notes = [];
       if (e.notes) notes.push(e.notes);
@@ -713,9 +1132,18 @@ for (const c of cats) {
       if (e._seen.length) notes.push(`seen: ${e._seen.map((s) => path.basename(s)).join(', ')}`);
       for (const r of e._covers) if (r.level === LEVEL.missing) notes.push(`mapping error: ${r.ref} not found`);
       for (const r of e._covers) if (r.note) notes.push(`${r.ref}: ${r.note}`);
+      for (const r of e._covers)
+        if (r.parts && Object.values(r.parts).some((v) => v < 1))
+          notes.push(
+            `${r.ref} still needs: ${Object.entries(r.parts)
+              .filter(([, v]) => v < 1)
+              .map(([k, v]) => (v > 0 ? `${k} (${Math.round(v * 100)}%)` : k))
+              .join(', ')}`,
+          );
+      if (e._claimedBy?.length) notes.push(`claimed by: ${e._claimedBy.join(', ')}`);
       const inGame = e._covers.length ? e._covers.map((r) => r.name).join('; ') : '—';
       const text = notes.map((n) => (/[.!?)]$/.test(n) ? n : `${n}.`)).join(' ');
-      w(`| ${cell(e.name)} | ${e._status} | ${cell(inGame)} | ${e.kind ?? ''} | ${e.src.join(', ')} | ${cell(text)} |`);
+      w(`| ${cell(e.name)} | ${e._status} | ${Math.floor(e._pct)}% | ${cell(inGame)} | ${e.kind ?? ''} | ${e.src.join(', ')} | ${cell(text)} |`);
     }
   }
 }
@@ -726,10 +1154,12 @@ fs.writeFileSync(abs(OUT), out.join('\n'));
 // ---------------------------------------------------------------- console summary
 const pad = (s, n) => String(s).padEnd(n);
 console.log(`Wrote ${OUT}: ${catalog.entries.length} entries.`);
-console.log(pad('Category', 38) + STATUSES.map((s) => pad(s, 11)).join(''));
+console.log(pad('Category', 38) + pad('Complete', 10) + STATUSES.map((s) => pad(s, 11)).join(''));
 for (const c of cats) {
-  const n = count(catalog.entries.filter((e) => e.cat === c));
-  console.log(pad(c, 38) + STATUSES.map((s) => pad(n[s], 11)).join(''));
+  const list = catalog.entries.filter((e) => e.cat === c);
+  const n = count(list);
+  console.log(pad(c, 38) + pad(pctText(list), 10) + STATUSES.map((s) => pad(n[s], 11)).join(''));
 }
-console.log(pad('All', 38) + STATUSES.map((s) => pad(all[s], 11)).join(''));
+console.log(pad('All', 38) + pad(pctText(catalog.entries), 10) + STATUSES.map((s) => pad(all[s], 11)).join(''));
+if (claimCount) console.log(`${claimCount} claims read from ${CLAIMS_DIR}.`);
 if (problems.length) console.log(`${problems.length} problem(s); see "Problems found while reading" in ${OUT}.`);

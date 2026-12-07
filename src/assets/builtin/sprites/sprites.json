@@ -2607,6 +2607,1754 @@
     53
    ],
    "units": 1
+  },
+  "ammo_all": {
+   "name": "Max ammo box",
+   "kind": "pickup",
+   "box": [
+    4,
+    13,
+    56,
+    51
+   ],
+   "tags": [
+    "ammo",
+    "max",
+    "all",
+    "crate",
+    "supply",
+    "refill"
+   ]
+  },
+  "fx_sparks0": {
+   "name": "Metal sparks 1",
+   "kind": "effect"
+  },
+  "fx_sparks1": {
+   "name": "Metal sparks 2",
+   "kind": "effect"
+  },
+  "fx_sparks2": {
+   "name": "Metal sparks 3",
+   "kind": "effect"
+  },
+  "fx_dust0": {
+   "name": "Stone dust 1",
+   "kind": "effect"
+  },
+  "fx_dust1": {
+   "name": "Stone dust 2",
+   "kind": "effect"
+  },
+  "fx_dust2": {
+   "name": "Stone dust 3",
+   "kind": "effect"
+  },
+  "fx_dust3": {
+   "name": "Stone dust 4",
+   "kind": "effect"
+  },
+  "fx_dirt0": {
+   "name": "Earth kicked up 1",
+   "kind": "effect"
+  },
+  "fx_dirt1": {
+   "name": "Earth kicked up 2",
+   "kind": "effect"
+  },
+  "fx_dirt2": {
+   "name": "Earth kicked up 3",
+   "kind": "effect"
+  },
+  "fx_glass0": {
+   "name": "Glass shards 1",
+   "kind": "effect"
+  },
+  "fx_glass1": {
+   "name": "Glass shards 2",
+   "kind": "effect"
+  },
+  "fx_glass2": {
+   "name": "Glass shards 3",
+   "kind": "effect"
+  },
+  "fx_powder0": {
+   "name": "Snow powder 1",
+   "kind": "effect"
+  },
+  "fx_powder1": {
+   "name": "Snow powder 2",
+   "kind": "effect"
+  },
+  "fx_powder2": {
+   "name": "Snow powder 3",
+   "kind": "effect"
+  },
+  "fx_acid0": {
+   "name": "Acid splash 1",
+   "kind": "effect"
+  },
+  "fx_acid1": {
+   "name": "Acid splash 2",
+   "kind": "effect"
+  },
+  "fx_acid2": {
+   "name": "Acid splash 3",
+   "kind": "effect"
+  },
+  "fx_frost0": {
+   "name": "Ice burst 1",
+   "kind": "effect"
+  },
+  "fx_frost1": {
+   "name": "Ice burst 2",
+   "kind": "effect"
+  },
+  "fx_frost2": {
+   "name": "Ice burst 3",
+   "kind": "effect"
+  },
+  "fx_magic0": {
+   "name": "Magic burst 1",
+   "kind": "effect"
+  },
+  "fx_magic1": {
+   "name": "Magic burst 2",
+   "kind": "effect"
+  },
+  "fx_magic2": {
+   "name": "Magic burst 3",
+   "kind": "effect"
+  },
+  "fx_shield0": {
+   "name": "Shield ripple 1",
+   "kind": "effect"
+  },
+  "fx_shield1": {
+   "name": "Shield ripple 2",
+   "kind": "effect"
+  },
+  "fx_shield2": {
+   "name": "Shield ripple 3",
+   "kind": "effect"
+  },
+  "fx_smoke0": {
+   "name": "Smoke 1",
+   "kind": "effect"
+  },
+  "fx_smoke1": {
+   "name": "Smoke 2",
+   "kind": "effect"
+  },
+  "fx_smoke2": {
+   "name": "Smoke 3",
+   "kind": "effect"
+  },
+  "fx_smoke3": {
+   "name": "Smoke 4",
+   "kind": "effect"
+  },
+  "fx_trail0": {
+   "name": "Smoke trail 1",
+   "kind": "effect"
+  },
+  "fx_trail1": {
+   "name": "Smoke trail 2",
+   "kind": "effect"
+  },
+  "fx_trail2": {
+   "name": "Smoke trail 3",
+   "kind": "effect"
+  },
+  "fx_debris0": {
+   "name": "Debris 1",
+   "kind": "effect"
+  },
+  "fx_debris1": {
+   "name": "Debris 2",
+   "kind": "effect"
+  },
+  "fx_debris2": {
+   "name": "Debris 3",
+   "kind": "effect"
+  },
+  "fx_debris3": {
+   "name": "Debris 4",
+   "kind": "effect"
+  },
+  "fx_ember0": {
+   "name": "Ember 1",
+   "kind": "effect"
+  },
+  "fx_ember1": {
+   "name": "Ember 2",
+   "kind": "effect"
+  },
+  "fx_spark0": {
+   "name": "Spark 1",
+   "kind": "effect"
+  },
+  "fx_spark1": {
+   "name": "Spark 2",
+   "kind": "effect"
+  },
+  "fx_blast0": {
+   "name": "Large explosion 1",
+   "kind": "effect"
+  },
+  "fx_blast1": {
+   "name": "Large explosion 2",
+   "kind": "effect"
+  },
+  "fx_blast2": {
+   "name": "Large explosion 3",
+   "kind": "effect"
+  },
+  "fx_blast3": {
+   "name": "Large explosion 4",
+   "kind": "effect"
+  },
+  "fx_blast4": {
+   "name": "Large explosion 5",
+   "kind": "effect"
+  },
+  "fx_blast5": {
+   "name": "Large explosion 6",
+   "kind": "effect"
+  },
+  "fx_casing0": {
+   "name": "Brass casing 1",
+   "kind": "effect"
+  },
+  "fx_casing1": {
+   "name": "Brass casing 2",
+   "kind": "effect"
+  },
+  "fx_casing2": {
+   "name": "Brass casing 3",
+   "kind": "effect"
+  },
+  "fx_casing3": {
+   "name": "Brass casing 4",
+   "kind": "effect"
+  },
+  "fx_shell0": {
+   "name": "Shotgun shell 1",
+   "kind": "effect"
+  },
+  "fx_shell1": {
+   "name": "Shotgun shell 2",
+   "kind": "effect"
+  },
+  "fx_shell2": {
+   "name": "Shotgun shell 3",
+   "kind": "effect"
+  },
+  "fx_shell3": {
+   "name": "Shotgun shell 4",
+   "kind": "effect"
+  },
+  "fx_arc0": {
+   "name": "Electric arc 1",
+   "kind": "effect"
+  },
+  "fx_arc1": {
+   "name": "Electric arc 2",
+   "kind": "effect"
+  },
+  "fx_arc2": {
+   "name": "Electric arc 3",
+   "kind": "effect"
+  },
+  "fx_flame0": {
+   "name": "Flames 1",
+   "kind": "effect"
+  },
+  "fx_flame1": {
+   "name": "Flames 2",
+   "kind": "effect"
+  },
+  "fx_flame2": {
+   "name": "Flames 3",
+   "kind": "effect"
+  },
+  "fx_flame3": {
+   "name": "Flames 4",
+   "kind": "effect"
+  },
+  "fx_steam0": {
+   "name": "Steam 1",
+   "kind": "effect"
+  },
+  "fx_steam1": {
+   "name": "Steam 2",
+   "kind": "effect"
+  },
+  "fx_steam2": {
+   "name": "Steam 3",
+   "kind": "effect"
+  },
+  "fx_steam3": {
+   "name": "Steam 4",
+   "kind": "effect"
+  },
+  "fx_drip0": {
+   "name": "Water drop 1",
+   "kind": "effect"
+  },
+  "fx_drip1": {
+   "name": "Water drop 2",
+   "kind": "effect"
+  },
+  "fx_drip2": {
+   "name": "Water drop 3",
+   "kind": "effect"
+  },
+  "fx_bleed0": {
+   "name": "Blood drop 1",
+   "kind": "effect"
+  },
+  "fx_bleed1": {
+   "name": "Blood drop 2",
+   "kind": "effect"
+  },
+  "fx_bleed2": {
+   "name": "Blood drop 3",
+   "kind": "effect"
+  },
+  "fx_leaf0": {
+   "name": "Leaf 1",
+   "kind": "effect"
+  },
+  "fx_leaf1": {
+   "name": "Leaf 2",
+   "kind": "effect"
+  },
+  "fx_leaf2": {
+   "name": "Leaf 3",
+   "kind": "effect"
+  },
+  "fx_leaf3": {
+   "name": "Leaf 4",
+   "kind": "effect"
+  },
+  "fx_mist0": {
+   "name": "Mist 1",
+   "kind": "effect"
+  },
+  "fx_mist1": {
+   "name": "Mist 2",
+   "kind": "effect"
+  },
+  "fx_mist2": {
+   "name": "Mist 3",
+   "kind": "effect"
+  },
+  "fx_gas0": {
+   "name": "Toxic gas 1",
+   "kind": "effect"
+  },
+  "fx_gas1": {
+   "name": "Toxic gas 2",
+   "kind": "effect"
+  },
+  "fx_gas2": {
+   "name": "Toxic gas 3",
+   "kind": "effect"
+  },
+  "fx_gloom0": {
+   "name": "Dark mist 1",
+   "kind": "effect"
+  },
+  "fx_gloom1": {
+   "name": "Dark mist 2",
+   "kind": "effect"
+  },
+  "fx_gloom2": {
+   "name": "Dark mist 3",
+   "kind": "effect"
+  },
+  "fx_lava0": {
+   "name": "Lava blob 1",
+   "kind": "effect"
+  },
+  "fx_lava1": {
+   "name": "Lava blob 2",
+   "kind": "effect"
+  },
+  "fx_heal0": {
+   "name": "Healing sparkles 1",
+   "kind": "effect"
+  },
+  "fx_heal1": {
+   "name": "Healing sparkles 2",
+   "kind": "effect"
+  },
+  "fx_heal2": {
+   "name": "Healing sparkles 3",
+   "kind": "effect"
+  },
+  "fx_sparkle0": {
+   "name": "Magic sparkles 1",
+   "kind": "effect"
+  },
+  "fx_sparkle1": {
+   "name": "Magic sparkles 2",
+   "kind": "effect"
+  },
+  "fx_sparkle2": {
+   "name": "Magic sparkles 3",
+   "kind": "effect"
+  },
+  "fx_tele0": {
+   "name": "Teleport swirl 1",
+   "kind": "effect"
+  },
+  "fx_tele1": {
+   "name": "Teleport swirl 2",
+   "kind": "effect"
+  },
+  "fx_tele2": {
+   "name": "Teleport swirl 3",
+   "kind": "effect"
+  },
+  "fx_tele3": {
+   "name": "Teleport swirl 4",
+   "kind": "effect"
+  },
+  "fx_curse0": {
+   "name": "Dark energy 1",
+   "kind": "effect"
+  },
+  "fx_curse1": {
+   "name": "Dark energy 2",
+   "kind": "effect"
+  },
+  "fx_curse2": {
+   "name": "Dark energy 3",
+   "kind": "effect"
+  },
+  "fx_holy0": {
+   "name": "Holy light 1",
+   "kind": "effect"
+  },
+  "fx_holy1": {
+   "name": "Holy light 2",
+   "kind": "effect"
+  },
+  "fx_holy2": {
+   "name": "Holy light 3",
+   "kind": "effect"
+  },
+  "fx_ghost0": {
+   "name": "Apparition 1",
+   "kind": "effect"
+  },
+  "fx_ghost1": {
+   "name": "Apparition 2",
+   "kind": "effect"
+  },
+  "fx_ghost2": {
+   "name": "Apparition 3",
+   "kind": "effect"
+  },
+  "fx_ghost3": {
+   "name": "Apparition 4",
+   "kind": "effect"
+  },
+  "fx_shade0": {
+   "name": "Shadow figure 1",
+   "kind": "effect"
+  },
+  "fx_shade1": {
+   "name": "Shadow figure 2",
+   "kind": "effect"
+  },
+  "fx_wisp0": {
+   "name": "Ghostly wisp 1",
+   "kind": "effect"
+  },
+  "fx_wisp1": {
+   "name": "Ghostly wisp 2",
+   "kind": "effect"
+  },
+  "fx_wisp2": {
+   "name": "Ghostly wisp 3",
+   "kind": "effect"
+  },
+  "fx_orbfire0": {
+   "name": "Fire spell glow 1",
+   "kind": "effect"
+  },
+  "fx_orbfire1": {
+   "name": "Fire spell glow 2",
+   "kind": "effect"
+  },
+  "fx_orbfire2": {
+   "name": "Fire spell glow 3",
+   "kind": "effect"
+  },
+  "fx_orbice0": {
+   "name": "Ice spell glow 1",
+   "kind": "effect"
+  },
+  "fx_orbice1": {
+   "name": "Ice spell glow 2",
+   "kind": "effect"
+  },
+  "fx_orbice2": {
+   "name": "Ice spell glow 3",
+   "kind": "effect"
+  },
+  "fx_orbshock0": {
+   "name": "Lightning spell glow 1",
+   "kind": "effect"
+  },
+  "fx_orbshock1": {
+   "name": "Lightning spell glow 2",
+   "kind": "effect"
+  },
+  "fx_orbshock2": {
+   "name": "Lightning spell glow 3",
+   "kind": "effect"
+  },
+  "fx_orbpoison0": {
+   "name": "Poison spell glow 1",
+   "kind": "effect"
+  },
+  "fx_orbpoison1": {
+   "name": "Poison spell glow 2",
+   "kind": "effect"
+  },
+  "fx_orbpoison2": {
+   "name": "Poison spell glow 3",
+   "kind": "effect"
+  },
+  "fx_orbholy0": {
+   "name": "Holy spell glow 1",
+   "kind": "effect"
+  },
+  "fx_orbholy1": {
+   "name": "Holy spell glow 2",
+   "kind": "effect"
+  },
+  "fx_orbholy2": {
+   "name": "Holy spell glow 3",
+   "kind": "effect"
+  },
+  "fx_orbshadow0": {
+   "name": "Shadow spell glow 1",
+   "kind": "effect"
+  },
+  "fx_orbshadow1": {
+   "name": "Shadow spell glow 2",
+   "kind": "effect"
+  },
+  "fx_orbshadow2": {
+   "name": "Shadow spell glow 3",
+   "kind": "effect"
+  },
+  "fx_portal0": {
+   "name": "Portal swirl 1",
+   "kind": "effect"
+  },
+  "fx_portal1": {
+   "name": "Portal swirl 2",
+   "kind": "effect"
+  },
+  "fx_portal2": {
+   "name": "Portal swirl 3",
+   "kind": "effect"
+  },
+  "fx_portal3": {
+   "name": "Portal swirl 4",
+   "kind": "effect"
+  },
+  "fx_runes0": {
+   "name": "Rune circle 1",
+   "kind": "effect"
+  },
+  "fx_runes1": {
+   "name": "Rune circle 2",
+   "kind": "effect"
+  },
+  "fx_summon0": {
+   "name": "Summoning circle 1",
+   "kind": "effect"
+  },
+  "fx_summon1": {
+   "name": "Summoning circle 2",
+   "kind": "effect"
+  },
+  "fx_barrier0": {
+   "name": "Magic barrier 1",
+   "kind": "effect"
+  },
+  "fx_barrier1": {
+   "name": "Magic barrier 2",
+   "kind": "effect"
+  },
+  "fx_barrier2": {
+   "name": "Magic barrier 3",
+   "kind": "effect"
+  },
+  "fx_bloodwall0": {
+   "name": "Bleeding wall 1",
+   "kind": "effect"
+  },
+  "fx_bloodwall1": {
+   "name": "Bleeding wall 2",
+   "kind": "effect"
+  },
+  "fx_bloodwall2": {
+   "name": "Bleeding wall 3",
+   "kind": "effect"
+  },
+  "fx_bloodwall3": {
+   "name": "Bleeding wall 4",
+   "kind": "effect"
+  },
+  "fx_bloodwall4": {
+   "name": "Bleeding wall 5",
+   "kind": "effect"
+  },
+  "fx_bloodwall5": {
+   "name": "Bleeding wall 6",
+   "kind": "effect"
+  },
+  "fx_flesh0": {
+   "name": "Breathing flesh 1",
+   "kind": "effect"
+  },
+  "fx_flesh1": {
+   "name": "Breathing flesh 2",
+   "kind": "effect"
+  },
+  "fx_flesh2": {
+   "name": "Breathing flesh 3",
+   "kind": "effect"
+  },
+  "fx_flesh3": {
+   "name": "Breathing flesh 4",
+   "kind": "effect"
+  },
+  "fx_nest0": {
+   "name": "Creature nest 1",
+   "kind": "effect"
+  },
+  "fx_nest1": {
+   "name": "Creature nest 2",
+   "kind": "effect"
+  },
+  "fx_brazier": {
+   "name": "Brazier (stand)",
+   "kind": "decoration",
+   "units": 1,
+   "solid": true,
+   "packs": [
+    "fantasy"
+   ],
+   "tags": [
+    "effect",
+    "fire"
+   ],
+   "box": [
+    14,
+    27,
+    36,
+    37
+   ]
+  },
+  "fx_firebarrel": {
+   "name": "Fire barrel (stand)",
+   "kind": "decoration",
+   "units": 1,
+   "solid": true,
+   "packs": [
+    "urban",
+    "industrial"
+   ],
+   "tags": [
+    "effect",
+    "fire"
+   ],
+   "box": [
+    19,
+    23,
+    26,
+    40
+   ]
+  },
+  "fx_vent": {
+   "name": "Floor vent",
+   "kind": "effect"
+  },
+  "fx_wire": {
+   "name": "Broken cable",
+   "kind": "effect"
+  },
+  "emit_flames": {
+   "name": "Fire (flames)",
+   "kind": "decoration",
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "urban",
+    "industrial",
+    "fantasy",
+    "horror"
+   ],
+   "tags": [
+    "effect",
+    "animated",
+    "fire",
+    "flame",
+    "burning",
+    "campfire"
+   ],
+   "box": [
+    21,
+    6,
+    24,
+    57
+   ]
+  },
+  "emit_brazier": {
+   "name": "Brazier fire",
+   "kind": "decoration",
+   "units": 1,
+   "solid": true,
+   "packs": [
+    "fantasy",
+    "horror"
+   ],
+   "tags": [
+    "effect",
+    "animated",
+    "fire",
+    "brazier",
+    "flame",
+    "torch",
+    "light"
+   ],
+   "box": [
+    14,
+    0,
+    36,
+    64
+   ]
+  },
+  "emit_firebarrel": {
+   "name": "Fire barrel",
+   "kind": "decoration",
+   "units": 1,
+   "solid": true,
+   "packs": [
+    "urban",
+    "industrial"
+   ],
+   "tags": [
+    "effect",
+    "animated",
+    "fire",
+    "barrel",
+    "drum",
+    "flame",
+    "homeless",
+    "light"
+   ],
+   "box": [
+    19,
+    0,
+    26,
+    63
+   ]
+  },
+  "emit_smoke": {
+   "name": "Smoke column",
+   "kind": "decoration",
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "urban",
+    "industrial",
+    "military"
+   ],
+   "tags": [
+    "effect",
+    "animated",
+    "smoke",
+    "chimney",
+    "wreck",
+    "fire"
+   ],
+   "box": [
+    22,
+    12,
+    21,
+    41
+   ]
+  },
+  "emit_steam": {
+   "name": "Steam vent",
+   "kind": "decoration",
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "industrial",
+    "scifi",
+    "urban"
+   ],
+   "tags": [
+    "effect",
+    "animated",
+    "steam",
+    "vent",
+    "grate",
+    "pipe",
+    "hiss"
+   ],
+   "box": [
+    4,
+    29,
+    56,
+    32
+   ]
+  },
+  "emit_drip": {
+   "name": "Dripping water",
+   "kind": "decoration",
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "nature",
+    "industrial",
+    "horror"
+   ],
+   "tags": [
+    "effect",
+    "animated",
+    "water",
+    "drip",
+    "drop",
+    "leak",
+    "cave"
+   ],
+   "box": [
+    16,
+    3,
+    32,
+    61
+   ]
+  },
+  "emit_sparks": {
+   "name": "Broken wire sparks",
+   "kind": "decoration",
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "industrial",
+    "scifi",
+    "urban"
+   ],
+   "tags": [
+    "effect",
+    "animated",
+    "sparks",
+    "electric",
+    "wire",
+    "cable",
+    "broken"
+   ],
+   "box": [
+    17,
+    0,
+    30,
+    63
+   ]
+  },
+  "emit_arcs": {
+   "name": "Electrical arcs",
+   "kind": "decoration",
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "scifi",
+    "industrial"
+   ],
+   "tags": [
+    "effect",
+    "animated",
+    "electric",
+    "arc",
+    "lightning",
+    "tesla",
+    "energy"
+   ],
+   "box": [
+    4,
+    9,
+    52,
+    51
+   ]
+  },
+  "emit_motes": {
+   "name": "Dust motes",
+   "kind": "decoration",
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "horror",
+    "urban",
+    "nature"
+   ],
+   "tags": [
+    "effect",
+    "animated",
+    "dust",
+    "motes",
+    "specks",
+    "air",
+    "light"
+   ],
+   "box": [
+    11,
+    11,
+    45,
+    46
+   ]
+  },
+  "emit_fireflies": {
+   "name": "Fireflies",
+   "kind": "decoration",
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "nature",
+    "fantasy"
+   ],
+   "tags": [
+    "effect",
+    "animated",
+    "fireflies",
+    "glow",
+    "night",
+    "insects",
+    "bugs"
+   ],
+   "box": [
+    13,
+    14,
+    40,
+    41
+   ]
+  },
+  "emit_insects": {
+   "name": "Flies buzzing",
+   "kind": "decoration",
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "nature",
+    "horror"
+   ],
+   "tags": [
+    "effect",
+    "animated",
+    "flies",
+    "insects",
+    "bugs",
+    "swarm",
+    "buzz",
+    "gnats"
+   ],
+   "box": [
+    12,
+    20,
+    34,
+    22
+   ]
+  },
+  "emit_leaves": {
+   "name": "Falling leaves",
+   "kind": "decoration",
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "nature"
+   ],
+   "tags": [
+    "effect",
+    "animated",
+    "leaves",
+    "autumn",
+    "tree",
+    "falling",
+    "fall"
+   ],
+   "box": [
+    13,
+    11,
+    33,
+    41
+   ]
+  },
+  "emit_mist": {
+   "name": "Mist (waterfall spray)",
+   "kind": "decoration",
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "nature"
+   ],
+   "tags": [
+    "effect",
+    "animated",
+    "mist",
+    "spray",
+    "waterfall",
+    "fog",
+    "haze"
+   ],
+   "box": [
+    12,
+    14,
+    49,
+    35
+   ]
+  },
+  "emit_gas": {
+   "name": "Toxic gas",
+   "kind": "decoration",
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "industrial",
+    "scifi",
+    "horror"
+   ],
+   "tags": [
+    "effect",
+    "animated",
+    "gas",
+    "toxic",
+    "poison",
+    "fumes",
+    "chemical",
+    "cloud"
+   ],
+   "box": [
+    8,
+    24,
+    47,
+    25
+   ]
+  },
+  "emit_embers": {
+   "name": "Rising embers",
+   "kind": "decoration",
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "nature",
+    "fantasy",
+    "horror"
+   ],
+   "tags": [
+    "effect",
+    "animated",
+    "embers",
+    "fire",
+    "volcano",
+    "ash",
+    "sparks"
+   ],
+   "box": [
+    17,
+    9,
+    33,
+    49
+   ]
+  },
+  "emit_lava": {
+   "name": "Lava bubbles",
+   "kind": "decoration",
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "nature",
+    "fantasy"
+   ],
+   "tags": [
+    "effect",
+    "animated",
+    "lava",
+    "magma",
+    "volcano",
+    "bubbles",
+    "hot"
+   ],
+   "box": [
+    15,
+    11,
+    29,
+    39
+   ]
+  },
+  "emit_spores": {
+   "name": "Floating spores",
+   "kind": "decoration",
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "nature",
+    "scifi",
+    "horror"
+   ],
+   "tags": [
+    "effect",
+    "animated",
+    "spores",
+    "alien",
+    "fungus",
+    "glow",
+    "pollen"
+   ],
+   "box": [
+    12,
+    9,
+    43,
+    49
+   ]
+  },
+  "emit_radiation": {
+   "name": "Radiation glow",
+   "kind": "decoration",
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "industrial",
+    "scifi"
+   ],
+   "tags": [
+    "effect",
+    "animated",
+    "radiation",
+    "nuclear",
+    "glow",
+    "green",
+    "reactor"
+   ],
+   "box": [
+    9,
+    8,
+    46,
+    42
+   ]
+  },
+  "emit_magic": {
+   "name": "Magical particles",
+   "kind": "decoration",
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "fantasy"
+   ],
+   "tags": [
+    "effect",
+    "animated",
+    "magic",
+    "sparkles",
+    "particles",
+    "enchanted",
+    "glitter"
+   ],
+   "box": [
+    16,
+    20,
+    36,
+    35
+   ]
+  },
+  "emit_heal": {
+   "name": "Healing light (heals)",
+   "kind": "decoration",
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "fantasy",
+    "scifi"
+   ],
+   "tags": [
+    "effect",
+    "animated",
+    "heal",
+    "health",
+    "healing",
+    "spring",
+    "shrine",
+    "restore"
+   ],
+   "box": [
+    10,
+    30,
+    42,
+    26
+   ]
+  },
+  "emit_portal": {
+   "name": "Portal swirl",
+   "kind": "decoration",
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "fantasy",
+    "scifi",
+    "horror"
+   ],
+   "tags": [
+    "effect",
+    "animated",
+    "portal",
+    "gate",
+    "rift",
+    "swirl",
+    "vortex"
+   ],
+   "box": [
+    5,
+    0,
+    54,
+    64
+   ]
+  },
+  "emit_runes": {
+   "name": "Glowing rune circle",
+   "kind": "decoration",
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "fantasy"
+   ],
+   "tags": [
+    "effect",
+    "animated",
+    "runes",
+    "glyphs",
+    "circle",
+    "magic",
+    "floor",
+    "sigil"
+   ],
+   "box": [
+    1,
+    1,
+    62,
+    63
+   ]
+  },
+  "emit_summon": {
+   "name": "Summoning circle",
+   "kind": "decoration",
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "fantasy",
+    "horror"
+   ],
+   "tags": [
+    "effect",
+    "animated",
+    "summoning",
+    "circle",
+    "ritual",
+    "occult",
+    "floor",
+    "sigil"
+   ],
+   "box": [
+    1,
+    1,
+    62,
+    62
+   ]
+  },
+  "emit_barrier": {
+   "name": "Magic barrier",
+   "kind": "decoration",
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "fantasy",
+    "scifi"
+   ],
+   "tags": [
+    "effect",
+    "animated",
+    "barrier",
+    "shield",
+    "force field",
+    "ward",
+    "energy field"
+   ],
+   "box": [
+    0,
+    0,
+    64,
+    64
+   ]
+  },
+  "emit_blooddrip": {
+   "name": "Dripping blood",
+   "kind": "decoration",
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "horror"
+   ],
+   "tags": [
+    "effect",
+    "animated",
+    "blood",
+    "drip",
+    "drop",
+    "gore",
+    "ceiling"
+   ],
+   "box": [
+    16,
+    3,
+    32,
+    61
+   ]
+  },
+  "emit_bleedwall": {
+   "name": "Bleeding wall",
+   "kind": "decoration",
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "horror"
+   ],
+   "tags": [
+    "effect",
+    "animated",
+    "blood",
+    "wall",
+    "bleeding",
+    "gore",
+    "drip"
+   ],
+   "box": [
+    2,
+    2,
+    60,
+    60
+   ]
+  },
+  "emit_flesh": {
+   "name": "Breathing flesh wall",
+   "kind": "decoration",
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "horror",
+    "scifi"
+   ],
+   "tags": [
+    "effect",
+    "animated",
+    "flesh",
+    "organic",
+    "breathing",
+    "pulsing",
+    "growth",
+    "wall",
+    "alien"
+   ],
+   "box": [
+    2,
+    2,
+    60,
+    60
+   ]
+  },
+  "emit_nest": {
+   "name": "Creature nest",
+   "kind": "decoration",
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "horror",
+    "scifi"
+   ],
+   "tags": [
+    "effect",
+    "animated",
+    "nest",
+    "eggs",
+    "hive",
+    "alien",
+    "slime",
+    "pulsing"
+   ],
+   "box": [
+    1,
+    23,
+    63,
+    41
+   ]
+  },
+  "emit_gloom": {
+   "name": "Dark mist",
+   "kind": "decoration",
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "horror",
+    "fantasy"
+   ],
+   "tags": [
+    "effect",
+    "animated",
+    "mist",
+    "dark",
+    "shadow",
+    "fog",
+    "unnatural",
+    "evil"
+   ],
+   "box": [
+    4,
+    20,
+    49,
+    31
+   ]
+  },
+  "emit_shadow": {
+   "name": "Flickering shadow",
+   "kind": "decoration",
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "horror"
+   ],
+   "tags": [
+    "effect",
+    "animated",
+    "shadow",
+    "figure",
+    "silhouette",
+    "stalker",
+    "flicker"
+   ],
+   "box": [
+    14,
+    7,
+    35,
+    57
+   ]
+  },
+  "emit_ghost": {
+   "name": "Ghostly apparition",
+   "kind": "decoration",
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "horror",
+    "fantasy"
+   ],
+   "tags": [
+    "effect",
+    "animated",
+    "ghost",
+    "spirit",
+    "apparition",
+    "phantom",
+    "silhouette"
+   ],
+   "box": [
+    12,
+    7,
+    42,
+    56
+   ]
+  },
+  "emit_wisps": {
+   "name": "Ghostly wisps",
+   "kind": "decoration",
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "horror",
+    "fantasy"
+   ],
+   "tags": [
+    "effect",
+    "animated",
+    "wisp",
+    "ghost",
+    "soul",
+    "spirit",
+    "will-o-wisp",
+    "light"
+   ],
+   "box": [
+    15,
+    16,
+    33,
+    30
+   ]
+  },
+  "emit_possessed": {
+   "name": "Possessed object (shakes things)",
+   "kind": "decoration",
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "horror"
+   ],
+   "tags": [
+    "effect",
+    "animated",
+    "possessed",
+    "haunted",
+    "shake",
+    "rattle",
+    "poltergeist"
+   ],
+   "box": [
+    8,
+    9,
+    47,
+    53
+   ]
+  },
+  "emit_dread": {
+   "name": "Fear zone (screen effect)",
+   "kind": "decoration",
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "horror"
+   ],
+   "tags": [
+    "effect",
+    "animated",
+    "fear",
+    "dread",
+    "scare",
+    "vignette",
+    "heartbeat",
+    "hallucination"
+   ],
+   "box": [
+    4,
+    8,
+    56,
+    48
+   ]
+  },
+  "emit_curse": {
+   "name": "Dark energy",
+   "kind": "decoration",
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "fantasy",
+    "horror"
+   ],
+   "tags": [
+    "effect",
+    "animated",
+    "curse",
+    "dark",
+    "energy",
+    "shadow",
+    "evil",
+    "cloud"
+   ],
+   "box": [
+    4,
+    8,
+    55,
+    51
+   ]
+  },
+  "emit_holy": {
+   "name": "Holy light",
+   "kind": "decoration",
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "fantasy"
+   ],
+   "tags": [
+    "effect",
+    "animated",
+    "holy",
+    "light",
+    "divine",
+    "blessing",
+    "shrine",
+    "rays"
+   ],
+   "box": [
+    6,
+    9,
+    54,
+    47
+   ]
+  },
+  "emit_orbfire": {
+   "name": "Fire spell glow",
+   "kind": "decoration",
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "fantasy"
+   ],
+   "tags": [
+    "effect",
+    "animated",
+    "spell",
+    "glow",
+    "orb",
+    "magic",
+    "fire",
+    "fire"
+   ],
+   "box": [
+    17,
+    15,
+    32,
+    36
+   ]
+  },
+  "emit_orbice": {
+   "name": "Ice spell glow",
+   "kind": "decoration",
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "fantasy"
+   ],
+   "tags": [
+    "effect",
+    "animated",
+    "spell",
+    "glow",
+    "orb",
+    "magic",
+    "ice",
+    "ice"
+   ],
+   "box": [
+    15,
+    11,
+    37,
+    42
+   ]
+  },
+  "emit_orbshock": {
+   "name": "Lightning spell glow",
+   "kind": "decoration",
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "fantasy"
+   ],
+   "tags": [
+    "effect",
+    "animated",
+    "spell",
+    "glow",
+    "orb",
+    "magic",
+    "shock",
+    "lightning"
+   ],
+   "box": [
+    19,
+    12,
+    29,
+    37
+   ]
+  },
+  "emit_orbpoison": {
+   "name": "Poison spell glow",
+   "kind": "decoration",
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "fantasy"
+   ],
+   "tags": [
+    "effect",
+    "animated",
+    "spell",
+    "glow",
+    "orb",
+    "magic",
+    "poison",
+    "poison"
+   ],
+   "box": [
+    15,
+    10,
+    36,
+    36
+   ]
+  },
+  "emit_orbholy": {
+   "name": "Holy spell glow",
+   "kind": "decoration",
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "fantasy"
+   ],
+   "tags": [
+    "effect",
+    "animated",
+    "spell",
+    "glow",
+    "orb",
+    "magic",
+    "holy",
+    "holy"
+   ],
+   "box": [
+    12,
+    11,
+    41,
+    47
+   ]
+  },
+  "emit_orbshadow": {
+   "name": "Shadow spell glow",
+   "kind": "decoration",
+   "units": 1,
+   "solid": false,
+   "packs": [
+    "fantasy"
+   ],
+   "tags": [
+    "effect",
+    "animated",
+    "spell",
+    "glow",
+    "orb",
+    "magic",
+    "shadow",
+    "shadow"
+   ],
+   "box": [
+    15,
+    13,
+    38,
+    38
+   ]
   }
  }
 }

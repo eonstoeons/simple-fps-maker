@@ -88,6 +88,57 @@ export const GROUPS = [
   'Title screens (sfm.shell)',
 ] as const;
 
+/** Every code sfm.lastError() can give, and what it means (src/api/errors.test.ts checks the calls use no other). */
+export const ERROR_CODES: readonly (readonly [string, string])[] = [
+  ['off_map', 'the place is not on the map'],
+  ['too_small', 'a room smaller than the smallest one'],
+  ['empty_space', 'nothing is built there'],
+  ['not_in_wall', 'it must go in a wall'],
+  ['not_open_floor', 'it must go on open floor'],
+  ['door_cell', 'an enemy in a doorway'],
+  ['no_wall_beside', 'no wall next to it to go on'],
+  ['no_wall_that_side', 'no wall on the side asked'],
+  ['not_from_a_room', 'a corridor between two points of empty space'],
+  ['same_point', 'from a place to itself'],
+  ['exit_in_the_way', 'the exit is on that cell'],
+  ['no_floor_above', 'there is no floor above'],
+  ['no_such_floor', 'no floor with that id'],
+  ['cannot_add_floor', 'no more floors fit on this map'],
+  ['no_window_here', 'a window needs open floor on two opposite sides'],
+  ['wrong_cell', 'the cell is not the kind the call starts from'],
+  ['no_such_thing', 'no object with that id on this map'],
+  ['not_a_switch', 'the object is not a switch'],
+  ['not_a_door', 'the cell is not a door or lift'],
+  ['nothing_selected', 'no cells are selected'],
+  ['nothing_copied', 'nothing was copied to paste'],
+  ['nothing_there', 'only empty space there'],
+  ['nothing_given', 'an empty list was given'],
+  ['no_such_problem', 'no problem with that id'],
+  ['no_fix', 'that problem has no one-click fix'],
+  ['cannot_fix', 'the fix could not be made here'],
+  ['no_project', 'no project is open'],
+  ['saving', 'a save is still going on'],
+  ['import_failed', 'the file could not be read'],
+  ['no_such_objective', 'no objective with that id'],
+  ['not_ready', 'the game cannot start yet; the message says what to fix'],
+  ['cannot_play', 'the game cannot start now'],
+  ['already_playing', 'a game is running already'],
+  ['timeout', 'the game did not answer in time'],
+  ['not_here', 'not in this game or mode'],
+  ['no_such_cutscene', 'no cutscene with that id on this map'],
+  ['no_such_dialogue', 'no dialogue with that id'],
+  ['no_dialogue', 'no dialogue is on screen'],
+  ['no_choices', 'the line on screen has no choices'],
+  ['no_such_choice', 'no choice with that number'],
+  ['not_multiplayer', 'only in a multiplayer match'],
+  ['not_dead', 'the player is alive'],
+  ['too_soon', 'the player cannot come back yet'],
+  ['busy', 'the owner is drawing on the map with the mouse: every call that changes something does nothing until the button is let go'],
+  ['failed', 'any other refusal; the message says why'],
+  ['bad_input', 'wrong input: the call threw'],
+  ['error', 'something else went wrong: the call threw'],
+];
+
 export const HELP: Record<string, HelpEntry> = {
   // ------------------------------------------------------------ help and undo
   help: {
@@ -101,10 +152,11 @@ export const HELP: Record<string, HelpEntry> = {
     group: 'Help and undo',
     about: 'Why the last call could not do what it was asked, or null after a success.',
     args: [],
-    returns: "{ code, message, hint } | null. code is a fixed word such as 'empty_space', 'off_map', 'not_open_floor', 'nothing_changed' or 'bad_input'.",
+    returns: "{ code, message, hint } | null. code is a fixed word such as 'empty_space', 'off_map', 'not_open_floor' or 'bad_input'; the notes list them all.",
     example: 'if (!sfm.placeDoor(9, 4)) console.log(sfm.lastError().message)',
     notes:
-      'Calls that cannot work here answer false or null and set this. Wrong input (an unknown texture, type, colour or option) throws an Error instead, and sets this too.',
+      'Calls that cannot work here answer false or null and set this. Wrong input (an unknown texture, type, colour or option) throws an Error instead, and sets this too. ' +
+      `The codes: ${ERROR_CODES.map(([code, why]) => `'${code}' (${why})`).join(', ')}.`,
   },
   batch: {
     group: 'Help and undo',
@@ -116,7 +168,8 @@ export const HELP: Record<string, HelpEntry> = {
     returns: 'What fn returns (a Promise of it when fn is async). If fn throws, the error is passed on after the undo.',
     example:
       "sfm.batch('AI: two rooms', () => {\n  sfm.createRoom(2, 2, 10, 8);\n  sfm.createRoom(14, 2, 10, 8);\n  sfm.connect({ x: 10, y: 5 }, { x: 15, y: 5 });\n});",
-    notes: 'A batch inside a batch joins the outer one. undo() and redo() cannot be used inside a batch. sfm.changes() then tells what the batch changed.',
+    notes:
+      "One batch at a time: while an async batch waits, another batch that waits too (an async fn, or one returning a promise) is refused; wait for the first, or start it with the sfm fn is given (await s.batch(…)) to make it part of the first. One that does not wait, started meanwhile by other code (not with that sfm), is an undo step of its own, kept if the waiting batch fails. A batch inside a batch is part of the outer one's undo step; if it fails, only its own changes are undone. While an async batch waits, the owner can keep working: their changes get undo steps of their own and stay if the batch fails. The owner's Ctrl+Z ends a batch that is still waiting: what it changed so far becomes one undo step, and what it does after that gets undo steps of its own. undo() and redo() cannot be used inside a batch. sfm.changes() then tells what the batch changed.",
   },
   changes: {
     group: 'Help and undo',
@@ -182,8 +235,11 @@ export const HELP: Record<string, HelpEntry> = {
     group: 'Projects',
     about: 'Save the open project in this browser.',
     args: [],
-    returns: 'Promise<boolean>: true when saved.',
+    returns:
+      'Promise<boolean>: true when saved; false when it was not (no project, a save already running, it was saved in another tab or window meanwhile, or storage failed): sfm.lastError() says why.',
     example: 'await sfm.save()',
+    notes: 'When another tab or window saved the project meanwhile, nothing is replaced: the owner is asked which version to keep.',
+    fails: 'false',
   },
   backupFile: {
     group: 'Projects',
@@ -272,13 +328,51 @@ export const HELP: Record<string, HelpEntry> = {
           opt('fogDensity', 'number', '0 (no fog) to 100 (very thick).'),
           opt('ambientLight', 'number', 'The darkest anything gets, 0 to 100.'),
           opt('lightTint', 'string', "A colour '#rrggbb' mixed into all light ('#ffffff': none)."),
-          opt('music', 'string | null', 'One of your own sounds (an asset id), or null for none.'),
+          opt(
+            'music',
+            'string | null',
+            "One of your own sounds (an asset id from sfm.sounds()), or null for none. For a built-in tune use setMapMusic('hospital-ward').",
+          ),
           opt('rain', 'boolean', 'Rain falls wherever the ceiling is open to the sky.'),
+          opt('weather', 'string', "Weather besides the rain: an id from sfm.weatherKinds() ('none' takes it away). A storm turns the rain on too."),
+          opt('weatherStrength', 'number', 'How strong the weather is, 0 to 100 (50 when not set).'),
         ],
       }),
     ],
-    returns: 'boolean: true when something changed.',
+    returns: 'boolean: true when done (or already so).',
     example: "sfm.setEnvironment({ sky: 'night', fogDensity: 30, rain: true })",
+    notes:
+      'Anything out of range (a sky that is not one of the four, fogDensity over 100, a music id that is not a sound of the project) throws, and nothing changes.',
+  },
+  setWeather: {
+    group: 'Maps and floors',
+    about:
+      "The current map's weather: snow, a storm (lightning, thunder, wind and rain), a blizzard, hail, a sandstorm, falling ash… It shows wherever the ceiling is open to the sky.",
+    args: [
+      arg('kind', 'string', "An id from sfm.weatherKinds(), e.g. 'snow', 'storm', 'sandstorm'; 'none' for no weather."),
+      opt('strength', 'number', 'How strong, 0 to 100.', '50'),
+    ],
+    returns: 'boolean: true when done (or already so).',
+    example: "sfm.setWeather('snow', 70)",
+    notes: 'A storm also turns the rain on. Rain stays its own switch (setEnvironment({ rain })).',
+  },
+  weatherKinds: {
+    group: 'Maps and floors',
+    about: 'Every kind of weather a map can have (for setWeather): id, name and what it does.',
+    args: [],
+    returns: '{ id, name, hint }[]',
+    example: 'sfm.weatherKinds().map((w) => w.id)',
+  },
+  effects: {
+    group: 'Objects',
+    about:
+      "The placeable effects: fires, a brazier, a fire barrel, smoke, steam vents, dripping water or blood, sparking wires, electrical arcs, dust motes, fireflies, flies, falling leaves, mist, toxic gas, embers, lava, spores, spell glows, portals, rune and summoning circles, a barrier, bleeding and breathing walls, a creature nest, dark mist, shadows, ghosts, wisps, a shaking (possessed) object and a fear zone. Place one with placeThing(x, y, 'decoration', { props: { art: id } }).",
+    args: [],
+    returns:
+      "{ id, name, stands?, mount? }[]: stands: a brazier or barrel stands there too (solid); mount: 'wall' (drawn on the wall beside it) or 'flat' (on the floor).",
+    example: "sfm.placeThing(5, 5, 'decoration', { props: { art: 'emit_brazier', size: 1.2 } })",
+    notes:
+      'props.size scales an effect (1: as made). A possessed object shakes the decorations next to it; near a fear zone the screen edges darken and the view sways.',
   },
   problems: {
     group: 'Maps and floors',
@@ -342,15 +436,16 @@ export const HELP: Record<string, HelpEntry> = {
     returns: FAILS('build there (too small, or not inside the map)'),
     example: "sfm.addRoomPreset(2, 2, 12, 9, 'lab')",
     notes:
-      'The furniture stands in the corners and along the walls, with the middle of each wall and the cells in front of doorways left clear, so the room can be walked through. It is all ordinary objects: move or delete any of it.',
+      'The furniture stands in the corners and along the walls, with the middle of each wall, the cell inside it and the cells in front of doorways left clear, so the room can be walked through. It is all ordinary objects: move or delete any of it. Some styles have a centre (see sfm.roomPresets()): in a room at least 4 × 4 inside, the middle, inside a one-cell ring along the walls, gets its own floor, raised (a dais), sunk (a pit, maybe of lava or acid, which hurt) or under water up to the ring. The ring stays dry and level.',
     fails: 'false',
   },
   roomPresets: {
     group: 'Building',
     about: 'The room styles addRoomPreset and buildLevel take.',
     args: [],
-    returns: '{ id, name, description, wall, floor, ceiling }[]',
-    example: 'sfm.roomPresets().map((p) => p.id)',
+    returns:
+      "{ id, name, group, description, wall, floor, ceiling, centre? }[]. group: the list it is shown in ('Modern', 'Nature'…). centre, for styles with one: { floor?, height?, water?: { depth, color }, side? }: the middle's floor texture, how many height steps it is raised (more than 0) or sunk (less than 0), the water filling it up to the ring, and the texture of the step.",
+    example: 'sfm.roomPresets().filter((p) => p.centre?.water).map((p) => p.id)',
   },
   buildLevel: {
     group: 'Building',
@@ -360,9 +455,9 @@ export const HELP: Record<string, HelpEntry> = {
       arg('plan', '{ … }', 'What to build.', {
         fields: [
           opt('name', 'string', 'The map name.', "'Map 1'"),
-          opt('width', 'integer', 'Map width in cells.', '48'),
-          opt('height', 'integer', 'Map height in cells.', '48'),
-          opt('environment', '{ … }', 'Sky, fog, darkness, rain, as setEnvironment takes.'),
+          opt('width', 'integer', 'Map width in cells, 8 to 256.', '48'),
+          opt('height', 'integer', 'Map height in cells, 8 to 256.', '48'),
+          opt('environment', '{ … }', 'Sky, fog, darkness, rain, as setEnvironment takes (and checked the same way).'),
           arg(
             'rooms',
             '{ … }[]',
@@ -376,9 +471,13 @@ export const HELP: Record<string, HelpEntry> = {
           opt(
             'things',
             '{ … }[]',
-            "Objects: { type, room, count?, props? }. type is a thing type (enemy_zombie, weapon_shotgun, pickup_health…) or a decoration (deco_crate); they are spread over the room's free cells. Enemies face the start.",
+            "Objects: { type, room, count?, props? }. type is a thing type (enemy_zombie, weapon_shotgun, pickup_health…) or a decoration (deco_crate); they are spread over the room's free cells. Enemies face the start. props are the settings that type has (see setThingProps).",
           ),
-          arg('start', 'string', 'The room the player starts in (its middle, facing the first link).'),
+          arg(
+            'start',
+            'string',
+            'The room the player starts in (as near its middle as there is free, dry floor that does not hurt, facing the first link). Keys, objects and the exit also go only on such floor.',
+          ),
           opt('exit', 'string', 'The room with the level exit (put at its spot farthest from the start).'),
         ],
       }),
@@ -476,7 +575,7 @@ export const HELP: Record<string, HelpEntry> = {
       opt('texture', 'string', "The texture (default: 'floor_concrete', 'wall_concrete' or 'ceil_panels')."),
     ],
     returns: FAILS('fill from there (off the map, or the wrong kind of cell)'),
-    example: "sfm.fill(5, 5, 'floor', 'floor_tiles')",
+    example: "sfm.fill(5, 5, 'floor', 'floor_tile')",
     fails: 'false',
   },
   getCell: {
@@ -535,7 +634,7 @@ export const HELP: Record<string, HelpEntry> = {
     about: 'Give the selected cells a wall, floor or ceiling texture (without changing what they are).',
     args: [arg('slot', "'wall' | 'floor' | 'ceiling'", 'Which texture.'), arg('texture', 'string', 'A texture id.')],
     returns: FAILS('change them (nothing selected, or no open floor for a floor or ceiling texture)'),
-    example: "sfm.selectRoom(6, 6); sfm.setTexture('floor', 'floor_tiles')",
+    example: "sfm.selectRoom(6, 6); sfm.setTexture('floor', 'floor_tile')",
     fails: 'false',
   },
 
@@ -651,10 +750,18 @@ export const HELP: Record<string, HelpEntry> = {
     args: [
       X,
       Y,
-      arg('type', 'string', "The object type, e.g. 'weapon_shotgun', 'enemy_zombie', 'key_red', 'exit', 'switch' (sfm.thingTypes())."),
+      arg(
+        'type',
+        'string',
+        "The object type, e.g. 'weapon_shotgun', 'enemy_zombie', 'key_red', 'exit', 'switch' (sfm.thingTypes()), or 'enemy_' + a creature id from sfm.creatures().",
+      ),
       optsArg('Facing and settings.', [
         opt('angle', 'number', 'Facing: 0 east, 90 south, 180 west, 270 north. Switches, buttons, signs and stations face the wall they hang on.'),
-        opt('props', '{ … }', "Its settings, e.g. { ambush: true }, { exit: true }, { art: spriteId } (a 'decoration' needs art)."),
+        opt(
+          'props',
+          '{ … }',
+          "Its settings, e.g. { ambush: true }, { exit: true }: only ones that type has (see setThingProps). A 'decoration' needs art: a prop id from sfm.props() or your own sprite, e.g. { art: 'prop_id' }.",
+        ),
       ]),
     ],
     returns: 'string | null: its id, or null when it cannot go there (a wall, empty space, no wall to hang on); sfm.lastError() says why.',
@@ -676,6 +783,55 @@ export const HELP: Record<string, HelpEntry> = {
     args: [],
     returns: '{ type, name, tab }[]',
     example: 'sfm.thingTypes().map((t) => t.type)',
+    notes: 'Creatures from the library are in sfm.creatures(), and props in sfm.props().',
+  },
+  creatures: {
+    group: 'Objects',
+    about: "The creature library (monsters, animals, people from the creature packs). Place one with placeThing(x, y, 'enemy_' + id).",
+    args: [
+      arg('filter', 'string | { … }', 'Words to search for (name, family, group, tags, packs), or the options below.', {
+        optional: true,
+        fields: [
+          opt('search', 'string', 'Words that must all appear in its name, family, group, tags or packs.'),
+          opt(
+            'group',
+            'string',
+            "A group id: 'undead', 'demons', 'insects', 'aliens', 'mutants', 'humans', 'robots', 'fantasy', 'bosses', 'animals', 'dinosaurs', 'people'.",
+          ),
+          opt('pack', 'string', "A genre pack, e.g. 'horror', 'boomer', 'military', 'scifi', 'fantasy', 'survival', 'ancient', 'prehistoric', 'urban'."),
+          opt('temper', "'hostile' | 'defensive' | 'skittish' | 'passive' | 'friendly'", 'How it treats the player.'),
+          opt('moves', "'walk' | 'fly' | 'swim' | 'static'", 'How it gets about.'),
+        ],
+      }),
+    ],
+    returns:
+      '{ id, type, name, group, family, temper, moves, packs, tags, enemy, boss, size, radius, height, flyHeight, numbers }[]: type is what placeThing takes; enemy is false for creatures that do not count as enemies (animals, people); size is its picture in tiles (2 or 3 for big ones); radius in cells and height in steps (8 a wall); numbers are its starting health, damage, speed, aggression, sight',
+    example: "sfm.creatures({ group: 'animals', temper: 'passive' }).map((c) => c.id)",
+    notes:
+      "hostile attacks on sight; defensive fights back when hurt or crowded; skittish runs away; passive wanders and grazes; friendly never attacks. Change one's numbers with setGameSettings({ enemies: { [id]: { health: 80 } } }).",
+  },
+  props: {
+    group: 'Objects',
+    about: "The prop library (furniture, machines, plants, lamps… from the prop packs). Place one with placeThing(x, y, 'decoration', { props: { art: id } }).",
+    args: [
+      arg('filter', 'string | { … }', 'Words to search for (name, group, tags, packs), or the options below.', {
+        optional: true,
+        fields: [
+          opt('search', 'string', 'Words that must all appear in its name, group, tags or packs.'),
+          opt('group', 'string', "Its group's name, e.g. 'Furniture'."),
+          opt('pack', 'string', "A genre pack, e.g. 'horror', 'scifi', 'military'."),
+          opt(
+            'mount',
+            "'stand' | 'wall' | 'floor' | 'ceiling'",
+            'Where it goes: standing up, flat on the wall beside it, flat on the floor, or hanging from the ceiling.',
+          ),
+        ],
+      }),
+    ],
+    returns:
+      '{ id, name, group, mount, views, solid, size, light, packs, tags }[]: views is 5 when it looks different from each side; light is { color, radius, flicker } or null',
+    example: "sfm.props({ mount: 'wall' }).map((p) => p.id)",
+    notes: 'A wall prop hangs on the wall the angle points at (or the nearest one); solid props block the way unless props.solid is false.',
   },
   setThingProps: {
     group: 'Objects',
@@ -687,7 +843,7 @@ export const HELP: Record<string, HelpEntry> = {
     returns: FAILS('find that object on this floor'),
     example: "sfm.setThingProps(boss, { name: 'The Warden', boss: true })",
     notes:
-      'Any object: easy, medium, hard, insane (false leaves it out on that difficulty). Enemies: ambush, health, damage, speed, aggression, sight, boss, name, hidden. Switch: exit.',
+      'Any object: easy, medium, hard, insane (false leaves it out on that difficulty), modes, hidden. Enemies: ambush, health, damage, speed, aggression, sight, boss, name. Switch and button: exit. Teleporter: to. Teleport destination: name. Decoration: art, size, solid. Sign and sign post: template, text, fg, bg, border, font, icon, size, image. Document: doc, art. Terminal and computer: doc. Artifact: name, text, detail, art, image, collect, key, sequence, sound. Person (npc): name, dialogue, art, color. A setting that type does not have throws (with the ones it has); undefined removes any.',
     fails: 'false',
   },
   removeThing: {
@@ -727,7 +883,8 @@ export const HELP: Record<string, HelpEntry> = {
         opt('angle', 'number', 'Which way the player faces on arrival.', '0'),
       ]),
     ],
-    returns: '{ teleporter, destination } | null: both ids, or null when either cannot go there (nothing is placed then; sfm.lastError() says why).',
+    returns:
+      "{ teleporter, destination } | null: both ids, or null when either cannot go there (nothing is placed then; sfm.lastError() says why: `exit_in_the_way` when either would go on an exit's cell and replace it).",
     example: 'sfm.placeTeleporter(3, 9, 13, 18, { angle: 180 })',
     fails: 'null',
   },
@@ -753,7 +910,7 @@ export const HELP: Record<string, HelpEntry> = {
     returns: 'void',
     example: "sfm.setGameSettings({ enemies: { zombie: { health: 40 } }, aim: { mode: 'hold' } })",
     notes:
-      'Unknown parts throw with the allowed names: enemies are soldier, zombie, demon, skitter, boss, alien, gunner, hound, bloater; weapons are the keys of gameSettings().weapons.',
+      'Unknown parts throw with the allowed names: enemies are soldier, zombie, demon, skitter, boss, alien, gunner, hound, bloater; weapons are the keys of gameSettings().weapons. A number out of its range (an enemy health of 0, a player speed of 500…) throws naming the range, and nothing changes; what is kept is what the game plays (whole numbers where it uses them).',
   },
   powerUps: {
     group: 'Game settings',
@@ -775,6 +932,52 @@ export const HELP: Record<string, HelpEntry> = {
     args: [arg('on', 'boolean', 'true: players can jump.')],
     returns: 'void',
     example: 'sfm.setAllowJump(true)',
+  },
+  hud: {
+    group: 'Game settings',
+    about: "The game's HUD: style, crosshair (style, colour, size), the helpers it shows, the boss bar's look and the end credits.",
+    args: [],
+    returns:
+      '{ style, crosshair, crosshairColor, crosshairSize, hitMarkers, damageMarkers, warnings, compass, minimap, objectives, enemyHealth, collectibles, shake, bossBar, credits }',
+    example: 'sfm.hud().style',
+  },
+  hudStyles: {
+    group: 'Game settings',
+    about: 'The HUD styles, crosshairs and boss bar looks there are (ids, names, what they look like), and the crosshair size limits.',
+    args: [],
+    returns: '{ styles, crosshairs, bossBars, crosshairSize }',
+    example: 'sfm.hudStyles().styles.map((s) => s.id)',
+  },
+  setHud: {
+    group: 'Game settings',
+    about: 'Change the HUD (Game settings → HUD). Only what is given changes. One undo step.',
+    args: [
+      arg('patch', '{ … }', 'What to change.', {
+        fields: [
+          opt(
+            'style',
+            "'standard' | 'boomer' | 'pixel' | 'military' | 'minimal' | 'scifi' | 'horror' | 'fantasy'",
+            'The look: the same numbers in different frames, colours and letters.',
+          ),
+          opt('crosshair', "'dot' | 'cross' | 'circle' | 'none'", 'The crosshair.'),
+          opt('crosshairColor', 'string', "Its colour, '#rrggbb'."),
+          opt('crosshairSize', 'number', 'Its size, 50 to 200 percent.'),
+          opt('hitMarkers', 'boolean', 'A small cross on the crosshair when a shot hits (red when it kills).'),
+          opt('damageMarkers', 'boolean', 'Red marks show which way an attack came from.'),
+          opt('warnings', 'boolean', 'Low health and low ammunition warnings.'),
+          opt('compass', 'boolean', 'A compass strip across the top (with objective markers).'),
+          opt('minimap', 'boolean', 'A small round map in the top right corner (what the player has seen), turning with them.'),
+          opt('objectives', 'boolean', "The map's objectives on screen, with a marker on the next."),
+          opt('enemyHealth', 'boolean', 'A health bar over an enemy the player hits.'),
+          opt('collectibles', 'boolean', 'The collectibles counter (artifacts that can be taken).'),
+          opt('shake', 'boolean', 'The screen shakes a little when the player is hurt.'),
+          opt('bossBar', "'auto' | 'classic' | 'segmented' | 'thin' | 'ornate'", "The boss bar's look ('auto': it follows the style)."),
+          opt('credits', 'string', 'End credits rolled when the player finishes the game, one line per line (empty: none).'),
+        ],
+      }),
+    ],
+    returns: 'void',
+    example: "sfm.setHud({ style: 'scifi', crosshair: 'cross', crosshairColor: '#7ff6ff', compass: true })",
   },
   handLooks: {
     group: 'Game settings',
@@ -832,9 +1035,10 @@ export const HELP: Record<string, HelpEntry> = {
     args: [
       arg('name', 'string', 'Its name.'),
       arg('png', 'string', "The picture: 'data:image/png;base64,…'."),
-      arg('sheet', '{ … }', '{ frameW, frameH, animations: [{ name, frames, fps, loop }] } (docs/SPRITE_SHEETS.md).'),
+      arg('sheet', '{ … }', '{ frameW, frameH, animations: [{ name, frames, fps, loop }] } (docs/SPRITE_SHEETS.md). frameW and frameH: 4 to 512 pixels.'),
     ],
     returns: 'Promise<string>: its id.',
+    notes: 'A picture over 4096 pixels across, or a frame bigger than the picture, throws saying so.',
     example: "const id = await sfm.addSheet('Stomper', png, { frameW: 32, frameH: 48, animations: [{ name: 'idle', frames: [0], fps: 4, loop: true }] })",
   },
   setLook: {
@@ -903,7 +1107,7 @@ export const HELP: Record<string, HelpEntry> = {
     group: 'Music and sounds',
     about: "The current map's music, played over and over while the map is played.",
     args: [MUSIC_ID],
-    returns: 'boolean: true when set.',
+    returns: 'boolean: true when set (or already so).',
     example: "sfm.setMapMusic('hospital-ward')",
   },
   setTitleMusic: {
@@ -922,10 +1126,10 @@ export const HELP: Record<string, HelpEntry> = {
       arg('name', 'string', 'Their name.'),
       optsArg('Look and voice.', [
         opt('style', "'box' | 'radio'", "'box': a dialogue box with a portrait; 'radio': an intercom voice, no face.", "'box'"),
-        opt('portrait', 'string | null', 'One of your pictures, shown beside their lines.', 'null'),
+        opt('portrait', 'string | null', 'One of your pictures (sfm.art()), shown beside their lines.', 'null'),
         opt('color', 'string', "The colour of their name, '#rrggbb'.", "'#ffcf5a'"),
         opt('speak', 'boolean', "Read their lines aloud with the device's voice.", 'true'),
-        opt('voice', 'string', "A device voice name ('': the usual one).", "''"),
+        opt('voice', 'string', "A device voice name, up to 200 letters ('': the usual one).", "''"),
         opt('pitch', 'number', '0 to 2.', '1'),
         opt('rate', 'number', 'Speed, 0.5 to 2.', '1'),
         opt('radio', 'boolean', 'A gritty radio sound.', 'false'),
@@ -933,6 +1137,7 @@ export const HELP: Record<string, HelpEntry> = {
     ],
     returns: 'string: their id.',
     example: "const control = sfm.addSpeaker('Control', { style: 'radio', radio: true })",
+    notes: 'A pitch, rate or colour out of range, or a portrait that is not one of your pictures, throws.',
   },
   speakers: {
     group: 'Dialogue',
@@ -1080,7 +1285,8 @@ export const HELP: Record<string, HelpEntry> = {
     returns: 'string: its id.',
     example:
       "sfm.story.addEvent('Lights out', { kind: 'enter', area: { floor, x: 15, y: 5, w: 2, h: 8 } }, [{ do: 'light', level: 5 }, { do: 'message', text: 'The lights die.' }])",
-    notes: 'An area or door needs the floor id (sfm.floors()[i].id); the short forms fill it in from the floor being edited.',
+    notes:
+      'An area or door needs the floor id (sfm.floors()[i].id); the short forms fill it in from the floor being edited. Every part a trigger needs must be given (an area with x, y, w and h on the map; seconds from 0 to 3600), and each action takes only its own fields: anything else throws. So does anything the game would change when the project is opened again (a message over 600 letters, a light level over 100, a name over 80 letters, an id of nothing).',
   },
   'story.addCutscene': {
     group: 'Story (sfm.story)',
@@ -1108,6 +1314,41 @@ export const HELP: Record<string, HelpEntry> = {
     ],
     returns: 'void',
     example: 'sfm.story.setMapStory({ intro })',
+  },
+  'story.objectives': {
+    group: 'Story (sfm.story)',
+    about: "The current map's objectives in order, and whether they come one after another (chain).",
+    args: [],
+    returns: '{ chain: boolean, list: { id, text, goal, thing, flag, event, optional, marker }[] }',
+    example: 'sfm.story.objectives().list.map((o) => o.text)',
+  },
+  'story.addObjective': {
+    group: 'Story (sfm.story)',
+    about: 'An objective on the current map ("Find the red key"), shown on the HUD until it is done; it ticks itself off.',
+    args: [
+      arg('text', 'string', 'What to do, in a few words.'),
+      opt('goal', "'take' | 'kill' | 'kill_all' | 'reach' | 'read' | 'collect_all' | 'secrets' | 'flag' | 'event' | 'exit'", 'What finishes it.', "'exit'"),
+      opt('patch', '{ … }', 'More.', '{}'),
+    ],
+    returns: 'string: its id.',
+    example: "sfm.story.addObjective('Find the red key', 'take', { thing: keyId })",
+    notes:
+      'take, kill, reach (within 2 cells) and read need thing (an id from sfm.things()); flag needs flag; event needs event (an event id on this map). patch also takes optional (a side objective) and marker (false: no marker). Objectives come one after another unless sfm.story.setObjectiveChain(false).',
+  },
+  'story.setObjectiveChain': {
+    group: 'Story (sfm.story)',
+    about: "true: the map's objectives show one after another (the next when the last is done); false: all at once.",
+    args: [arg('on', 'boolean', 'One after another.')],
+    returns: 'void',
+    example: 'sfm.story.setObjectiveChain(false)',
+  },
+  'story.removeObjective': {
+    group: 'Story (sfm.story)',
+    about: 'Remove an objective from the current map.',
+    args: [arg('id', 'string', 'Its id (from sfm.story.addObjective or sfm.story.objectives()).')],
+    returns: 'boolean: false when there is no such objective (sfm.lastError() says so).',
+    example: 'sfm.story.removeObjective(id)',
+    fails: 'false',
   },
   'story.addEpisode': {
     group: 'Story (sfm.story)',
@@ -1179,8 +1420,9 @@ export const HELP: Record<string, HelpEntry> = {
     group: 'Play-testing (sfm.play)',
     about: 'Play the current map. Resolves once the game is running.',
     args: [opt('timeoutMs', 'number', 'How long to wait.', '10000')],
-    returns: 'Promise<boolean>: false if it cannot start.',
+    returns: 'Promise<boolean>: false if it cannot start (the map is not ready, or it took too long); sfm.lastError() says why.',
     example: 'await sfm.play.start(); sfm.play.holdTime(true)',
+    fails: 'false',
   },
   'play.startGame': {
     group: 'Play-testing (sfm.play)',
@@ -1189,8 +1431,9 @@ export const HELP: Record<string, HelpEntry> = {
       opt('target', 'string', "'maps', 'map:<id>', 'episode:<id>' or 'campaign:<id>'.", "'maps'"),
       opt('timeoutMs', 'number', 'How long to wait.', '10000'),
     ],
-    returns: 'Promise<boolean>',
+    returns: 'Promise<boolean>: false if it cannot start (a game is already running, a map is not ready, or it took too long); sfm.lastError() says why.',
     example: "await sfm.play.startGame('campaign:' + camp)",
+    fails: 'false',
   },
   'play.stop': {
     group: 'Play-testing (sfm.play)',
@@ -1234,9 +1477,9 @@ export const HELP: Record<string, HelpEntry> = {
       arg(
         'controls',
         '{ … }',
-        'Held: forward, strafe, turn (−1 to 1), run, fire, aim (booleans), rise (swim up 1 / down −1). Pressed once: use, jump, reload, weapon (an id), cycle (1 or −1), lookX, lookY.',
+        'Held: forward, strafe, turn (−1 to 1), pitch (look down −1 / up 1), run, fire, aim (booleans), rise (swim up 1 / down −1). Pressed once: use, jump, reload, weapon (an id), cycle (1 or −1), lookX, lookY.',
       ),
-      arg('seconds', 'number', 'How long.'),
+      arg('seconds', 'number', 'How long, 0 to 600.'),
     ],
     returns: 'GameState',
     example: 'sfm.play.simulate({ forward: 1, run: true }, 1.5)',
@@ -1244,7 +1487,10 @@ export const HELP: Record<string, HelpEntry> = {
   'play.face': {
     group: 'Play-testing (sfm.play)',
     about: 'Turn to face a compass angle.',
-    args: [arg('angle', 'number', '0 east, 90 south, 180 west, 270 north.'), opt('pitch', 'number', 'Look up (+) or down (−).', '0')],
+    args: [
+      arg('angle', 'number', '0 east, 90 south, 180 west, 270 north.'),
+      opt('pitch', 'number', 'Look up (+) or down (−), in radians: −1.15 to 1.15 (as far as the mouse goes; more is kept to that).', '0'),
+    ],
     returns: 'GameState',
     example: 'sfm.play.face(0)',
   },
@@ -1258,21 +1504,21 @@ export const HELP: Record<string, HelpEntry> = {
   'play.use': {
     group: 'Play-testing (sfm.play)',
     about: 'Press E once (doors, switches, buttons, people) and let time pass.',
-    args: [opt('seconds', 'number', 'How long to let pass.', '0.05')],
+    args: [opt('seconds', 'number', 'How long to let pass, 0 to 600.', '0.05')],
     returns: 'GameState',
     example: 'sfm.play.use(1)',
   },
   'play.fire': {
     group: 'Play-testing (sfm.play)',
     about: 'Hold fire for some seconds (with any other controls), then draw a frame.',
-    args: [opt('seconds', 'number', 'How long.', '0.05'), opt('controls', '{ … }', 'Other controls held at the same time.', '{}')],
+    args: [opt('seconds', 'number', 'How long, 0 to 600.', '0.05'), opt('controls', '{ … }', 'Other controls held at the same time.', '{}')],
     returns: 'GameState',
     example: 'sfm.play.fire(0.5)',
   },
   'play.drawAndRelease': {
     group: 'Play-testing (sfm.play)',
     about: 'Draw a bow for some seconds, then let go (it shoots). Other weapons just fire for that long.',
-    args: [arg('seconds', 'number', 'How long to draw.'), opt('controls', '{ … }', 'Other controls held at the same time.', '{}')],
+    args: [arg('seconds', 'number', 'How long to draw, 0 to 600.'), opt('controls', '{ … }', 'Other controls held at the same time.', '{}')],
     returns: 'GameState',
     example: 'sfm.play.drawAndRelease(1.2)',
   },
@@ -1369,8 +1615,9 @@ export const HELP: Record<string, HelpEntry> = {
     group: 'Play-testing (sfm.play)',
     about: "Play one of the map's cutscenes now.",
     args: [arg('id', 'string', 'The cutscene id.')],
-    returns: 'boolean',
+    returns: 'boolean: true when it plays (or waits for the one playing), false when the running map has no such cutscene; sfm.lastError() says why.',
     example: 'sfm.play.playCutscene(cut)',
+    fails: 'false',
   },
   'play.skipCutscene': {
     group: 'Play-testing (sfm.play)',
@@ -1390,8 +1637,10 @@ export const HELP: Record<string, HelpEntry> = {
     group: 'Play-testing (sfm.play)',
     about: 'Start a dialogue now.',
     args: [arg('dialogueId', 'string', 'The dialogue.')],
-    returns: 'boolean',
+    returns:
+      'boolean: true when it starts (or waits for the one on screen), false when the game has no such dialogue or cannot show one here; sfm.lastError() says why.',
     example: 'sfm.play.talk(d)',
+    fails: 'false',
   },
   'play.dialogueNext': {
     group: 'Play-testing (sfm.play)',
@@ -1404,8 +1653,9 @@ export const HELP: Record<string, HelpEntry> = {
     group: 'Play-testing (sfm.play)',
     about: 'Pick a choice of the line on screen.',
     args: [arg('i', 'integer', 'The choice, from 0.')],
-    returns: 'boolean',
+    returns: 'boolean: true when picked, false when no line with that choice is on screen; sfm.lastError() says why.',
     example: 'sfm.play.choose(0)',
+    fails: 'false',
   },
   'play.said': {
     group: 'Play-testing (sfm.play)',
@@ -1416,7 +1666,7 @@ export const HELP: Record<string, HelpEntry> = {
   },
   'play.voices': {
     group: 'Play-testing (sfm.play)',
-    about: 'What was read aloud or played as voices so far.',
+    about: 'What was read aloud or played as voices so far (the last 200).',
     args: [],
     returns: '{ kind, text, voice, pitch, rate, radio }[]',
     example: 'sfm.play.voices()',
@@ -1432,8 +1682,9 @@ export const HELP: Record<string, HelpEntry> = {
     group: 'Play-testing (sfm.play)',
     about: 'Come back after dying in a multiplayer game (when the wait is over).',
     args: [],
-    returns: 'boolean',
+    returns: 'boolean: true when back, false when not in a multiplayer game, not dead or the wait is not over; sfm.lastError() says why.',
     example: 'sfm.play.respawn()',
+    fails: 'false',
   },
   'play.setRain': {
     group: 'Play-testing (sfm.play)',
@@ -1441,6 +1692,33 @@ export const HELP: Record<string, HelpEntry> = {
     args: [arg('on', 'boolean', 'Rain or not.')],
     returns: 'void',
     example: 'sfm.play.setRain(true)',
+  },
+  'play.setWeather': {
+    group: 'Play-testing (sfm.play)',
+    about: 'Change the weather in the running game (not the map setting: see setWeather).',
+    args: [arg('kind', 'string', 'An id from sfm.weatherKinds().'), opt('strength', 'number', '0 to 100.', '50')],
+    returns: 'GameState: fx.weather says what is falling, the wind, lightning strikes so far.',
+    example: "sfm.play.setWeather('storm', 80)",
+  },
+  'play.effect': {
+    group: 'Play-testing (sfm.play)',
+    about:
+      "Make an effect at a map position in the running game: 'sparks', 'dust', 'splinter', 'dirt', 'glass', 'smoke', 'blast', 'explosion', 'blood', 'ichor', 'heal', 'sparkle', 'ghost', 'curse', 'holy'…",
+    args: [
+      arg('kind', 'string', "An effect kind (as in the game state's fx.kinds), or 'explosion' (a fireball with debris and smoke)."),
+      arg('x', 'number', 'Map x (cells, may be fractional).'),
+      arg('y', 'number', 'Map y.'),
+      opt('height', 'number', 'Height above the floor there, in height steps (8 = one wall).', '3'),
+    ],
+    returns: 'boolean: true (an unknown kind is an error).',
+    example: "sfm.play.effect('explosion', 6.5, 4.5)",
+  },
+  'play.fear': {
+    group: 'Play-testing (sfm.play)',
+    about: 'The fear screen effect: a dark red edge that swells with a slow heartbeat and a wavering picture. Never a bright or fast flash.',
+    args: [opt('seconds', 'number', 'How long.', '3'), opt('strength', 'number', '0 to 1 (above 0.5 adds a little grain).', '1')],
+    returns: 'GameState: fx.fear is the seconds left.',
+    example: 'sfm.play.fear(4, 0.8)',
   },
   'play.setPreset': {
     group: 'Play-testing (sfm.play)',
@@ -1462,6 +1740,22 @@ export const HELP: Record<string, HelpEntry> = {
     args: [],
     returns: '{ … }',
     example: 'sfm.play.sample()',
+  },
+  'play.limitGpu': {
+    group: 'Play-testing (sfm.play)',
+    about:
+      'For tests: pretend the graphics card holds at most this many pictures in one texture array (every card holds 256, most 2048), from the next play start. The game then spreads the pictures over more arrays (up to 14), creatures first, and shrinks big props before leaving anything out.',
+    args: [arg('limits', '{ layers: number | null }', 'layers: the most in one array; null: as the card says.')],
+    returns: 'void',
+    example: 'sfm.play.limitGpu({ layers: 256 })',
+  },
+  'play.gpu': {
+    group: 'Play-testing (sfm.play)',
+    about:
+      "How the running game's pictures sit on the graphics card: the layer limit, the layers in each texture array, the bigger pictures (and their size) and any shrunk to fit, big prop views drawn as one smaller picture to fit (merged), any left out, and whether the card is being reset.",
+    args: [],
+    returns: '{ limit, arrays, big, bigSize, shrunk, merged, dropped, lost }',
+    example: 'sfm.play.gpu()',
   },
 
   // ------------------------------------------------------------ shell
@@ -1526,11 +1820,11 @@ export function helpText(name?: string): string {
     }
     return out.join('\n');
   }
-  const e = HELP[name] ?? HELP[name.replace(/^sfm\./, '')];
-  if (!e) {
-    bad(`There is no sfm.${name}.${didYouMean(name.replace(/^sfm\./, ''), Object.keys(HELP))} sfm.help() lists every call.`);
-  }
-  const key = HELP[name] ? name : name.replace(/^sfm\./, '');
+  if (typeof name !== 'string') bad(`sfm.help(name) takes the name of a call as text, such as 'createRoom', not ${shown(name)}.`);
+  // Only the table's own entries: 'constructor' or 'toString' are not calls.
+  const key = [name, name.replace(/^sfm\./, '')].find((n) => Object.prototype.hasOwnProperty.call(HELP, n));
+  if (!key) bad(`There is no sfm.${name}.${didYouMean(name.replace(/^sfm\./, ''), Object.keys(HELP))} sfm.help() lists every call.`);
+  const e = HELP[key];
   const out = [`sfm.${signature(key)}`, `  ${e.about}`];
   if (e.args.length) out.push('Arguments:', ...e.args.flatMap((a) => argLines(a)));
   out.push(`Returns: ${e.returns}`);

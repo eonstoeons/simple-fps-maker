@@ -14,6 +14,7 @@
 import type { MapModes, MultiplayerSettings } from './multiplayer';
 import type { FlashlightSettings } from './flashlight';
 import type { HandSettings } from './hands';
+import type { HudSettings } from './hud';
 import type { AimSettings, WeaponAim } from './aiming';
 import type { Campaign, Episode } from './campaign';
 import type { ExportSettings } from './exporting';
@@ -202,7 +203,10 @@ export type WeaponId =
   | 'huntxbow'
   | 'fantasyxbow'
   | 'crudexbow';
-export type EnemyId = 'soldier' | 'zombie' | 'demon' | 'skitter' | 'boss' | 'alien' | 'gunner' | 'hound' | 'bloater';
+/** The game's own nine enemies (always there, with their numbers in every project's settings). */
+export type ClassicEnemyId = 'soldier' | 'zombie' | 'demon' | 'skitter' | 'boss' | 'alien' | 'gunner' | 'hound' | 'bloater';
+/** Any creature: one of the nine, or a creature from the built-in library (src/assets/library.ts). */
+export type EnemyId = ClassicEnemyId | (string & {});
 export type AmmoType = 'bullets' | 'shells' | 'rockets' | 'heavy' | 'grenades' | 'cells' | 'arrows' | 'bolts';
 
 export type ThingType =
@@ -249,18 +253,13 @@ export type ThingType =
   | 'ammo_cells'
   | 'ammo_arrows'
   | 'ammo_bolts'
+  | 'ammo_all'
   | 'key_red'
   | 'key_blue'
   | 'key_yellow'
-  | 'enemy_soldier'
-  | 'enemy_zombie'
-  | 'enemy_demon'
-  | 'enemy_skitter'
-  | 'enemy_boss'
-  | 'enemy_alien'
-  | 'enemy_gunner'
-  | 'enemy_hound'
-  | 'enemy_bloater'
+  | `enemy_${ClassicEnemyId}`
+  /** A creature from the built-in library: enemy_<creature id>. */
+  | `enemy_${string}`
   | 'charger'
   | 'medic_station'
   | 'barrel'
@@ -292,13 +291,14 @@ export type ThingType =
  * - switch, button: exit (true = ends the map instead of working doors)
  * - enemies: boss (shows a health bar with its name), name (the bar's name)
  * - teleporter: to (id of a teleport_dest thing on any floor of the map)
- * - decoration: art (id of a pixel-art sprite), size (map units), solid
+ * - decoration: art (id of a pixel-art sprite, or of a library prop), size (map units), solid
  * - hidden (boolean): not there until an event shows it (enemies appear with a flash)
  * - sign, sign_post: template, text, fg, bg, border, font, icon, size, image (see story.ts signStyle)
  * - document, terminal, computer: doc (a story document id); document: art (its sprite)
  * - artifact: name, text, detail, art, image, collect, key, sequence, sound (see story.ts artifactInfo)
- * - npc (a person to talk to): name, dialogue (a dialogue id), art ('' = the built-in person, or an
- *   own sprite id), color (0–7: the person's clothes, as the multiplayer colours)
+ * - npc (a person to talk to): name, dialogue (a dialogue id), art ('' = the built-in person, an
+ *   own sprite id, or "creature:<id>" for a library creature from the People group),
+ *   color (0–7: the person's clothes, as the multiplayer colours)
  */
 export interface Thing {
   id: string;
@@ -351,7 +351,38 @@ export interface Environment {
   music: string | null;
   /** Rain falls wherever the ceiling is open to the sky. */
   rain: boolean;
+  /** Weather besides the rain (snow, a storm, a sandstorm…); absent: none. Shown where the ceiling is open to the sky. */
+  weather?: WeatherKind;
+  /** How strong the weather is, 0 to 100 (absent: 50). */
+  weatherStrength?: number;
 }
+
+/**
+ * Weather a map can have (one per map, with a strength). A storm brings lightning, thunder and
+ * wind, and the rain with it; the rest fall, blow or drift wherever the sky is open.
+ */
+export type WeatherKind =
+  'none' | 'storm' | 'snow' | 'blizzard' | 'hail' | 'sandstorm' | 'dust' | 'ash' | 'embers' | 'leaves' | 'pollen' | 'spores' | 'mist' | 'wind' | 'heat';
+// prettier-ignore
+export const WEATHER_KINDS: readonly WeatherKind[] = ['none', 'storm', 'snow', 'blizzard', 'hail', 'sandstorm', 'dust', 'ash', 'embers', 'leaves', 'pollen', 'spores', 'mist', 'wind', 'heat'];
+/** Each kind of weather's name, and what it does, for the editor. */
+export const WEATHER_NAMES: Readonly<Record<WeatherKind, { name: string; hint: string }>> = {
+  none: { name: 'None', hint: 'No weather (rain is its own switch above).' },
+  storm: { name: 'Storm', hint: 'Lightning lights up the sky now and then, thunder follows, and the wind blows the rain sideways.' },
+  snow: { name: 'Snow', hint: 'Snowflakes drift down and the sky turns grey.' },
+  blizzard: { name: 'Blizzard', hint: 'Thick snow driven by a howling wind, and a white fog.' },
+  hail: { name: 'Hail', hint: 'Hailstones streak down under a grey sky.' },
+  sandstorm: { name: 'Sandstorm', hint: 'Sand blows past on a strong wind and the air turns yellow-brown.' },
+  dust: { name: 'Dust storm', hint: 'Grey-brown dust blows through, and the distance fades.' },
+  ash: { name: 'Falling ash', hint: 'Grey ash drifts down from a dark sky, as near a volcano or a fire.' },
+  embers: { name: 'Drifting embers', hint: 'Glowing embers float up and drift on the wind.' },
+  leaves: { name: 'Blowing leaves', hint: 'Autumn leaves blow past and settle on the ground.' },
+  pollen: { name: 'Pollen', hint: 'Specks of pollen float in the sunlight.' },
+  spores: { name: 'Spores', hint: 'Glowing green and violet spores drift in the air, as on an alien world.' },
+  mist: { name: 'Mist', hint: 'Low mist drifts over the ground and the distance fades.' },
+  wind: { name: 'Wind', hint: 'Gusts of wind, with dust and bits of debris blowing past.' },
+  heat: { name: 'Heat haze', hint: 'The air shimmers above the horizon, as on a hot day.' },
+};
 
 /**
  * One storey of a map. Every floor has the same width and height as its map.
@@ -534,7 +565,11 @@ export interface GameSettings {
   allowJump: boolean;
   difficulty: DifficultySettings;
   weapons: Record<WeaponId, WeaponSettings>;
-  enemies: Record<EnemyId, EnemySettings>;
+  /**
+   * Enemy numbers: always the nine classic enemies, plus only the library creatures whose
+   * numbers the creator changed (the others use their pack's numbers: see enemySettingsOf in rules.ts).
+   */
+  enemies: Record<ClassicEnemyId, EnemySettings> & Partial<Record<string, EnemySettings>>;
   player: PlayerSettings;
   /** The creator's own sounds in place of the game's (sound asset ids). */
   sounds: Partial<Record<SoundId, string>>;
@@ -553,12 +588,14 @@ export interface GameSettings {
   multiplayer: MultiplayerSettings;
   /** The player's flashlight (F). */
   flashlight: FlashlightSettings;
-  /** Aiming down the sights (off by default: hip-fire). */
+  /** Aiming down the sights (on for new games: hold the right mouse button or Q; 'off' is hip-fire only). */
   aim: AimSettings;
   /** On-screen controls for players on phones and tablets. */
   touch: TouchSettings;
   /** What the last export used (what to play, version, app id, icon…). */
   export: ExportSettings;
+  /** The HUD: its style, crosshair and helpers, and the end credits (Game settings → HUD). Missing in older projects: hudOf() gives the defaults. */
+  hud?: HudSettings;
 }
 
 /** The parts of the game settings edited in the Game settings window. */

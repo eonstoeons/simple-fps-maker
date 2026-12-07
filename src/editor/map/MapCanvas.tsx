@@ -30,7 +30,7 @@ import {
 import { OPEN, type CellPos, type Floor, type ThingType } from '../../project/types';
 import { isWallThing, thingInfo } from '../../project/things';
 import { setMapPlayerStart } from '../../project/maps';
-import { commands, corridorOptions, roomOptions, stairsOptions } from '../commands';
+import { commands, corridorOptions, placeRefusal, roomOptions, stairsOptions } from '../commands';
 import { hoverStore } from '../hover';
 import { keyState } from '../keys';
 import { problemCells } from '../problems';
@@ -342,6 +342,10 @@ export function MapCanvas() {
     const canvas = canvasRef.current!;
     canvas.focus();
     if (e.pointerType === 'touch' && touchDown(e)) return;
+    // "Pick doors" ends once its switch is not on this floor (deleted, undone, or another floor shown),
+    // rather than taking every click on the map.
+    const linking = store.getState().linking;
+    if (linking && !level.things.some((t) => t.id === linking)) store.setLinking(null);
     const s = store.getState();
     // Move the view: the middle button or Space + drag at any time; the Grab tool
     // unless a switch or a story window is waiting for a click on the map.
@@ -350,6 +354,18 @@ export function MapCanvas() {
       drag.current = { kind: 'pan', sx: e.clientX, sy: e.clientY, vx: v.x, vy: v.y };
       canvas.setPointerCapture(e.pointerId);
       setCursor('grabbing');
+      e.preventDefault();
+      return;
+    }
+    // Right-click erase (switched on in the bar under the map): hold the right button and drag to erase
+    // cells with the brush size. Shift + right-click still opens the menu.
+    if (e.button === 2 && s.settings.rightErase && !e.shiftKey && !clipboard.pasting && !s.linking && !s.picking) {
+      canvas.setPointerCapture(e.pointerId);
+      const { cell } = toMap(e);
+      const paint: Paint = { mode: 'erase' };
+      store.beginStroke('Erase');
+      store.strokeFloor((l) => paintCells(l, brushFootprint(cell, s.brush.size), paint));
+      drag.current = { kind: 'paint', last: cell, paint };
       e.preventDefault();
       return;
     }
@@ -484,6 +500,8 @@ export function MapCanvas() {
         const x = e.altKey ? Math.round(mx * 4) / 4 : Math.floor(mx) + 0.5;
         const y = e.altKey ? Math.round(my * 4) / 4 : Math.floor(my) + 0.5;
         if (x < 0 || y < 0 || x >= level.width || y >= level.height) return;
+        // Only where the Place Object tool could put it: not into a wall, a window or empty space (an enemy not into a doorway).
+        if (placeRefusal(cellAt(level, Math.floor(x), Math.floor(y)), level.things.find((t) => t.id === d.id)?.type)) return;
         d.moved = true;
         store.strokeFloor((l) => updateThing(l, d.id, { x, y }));
         return;
@@ -578,6 +596,8 @@ export function MapCanvas() {
     e.preventDefault();
     const level = store.floor;
     if (!level || drag.current) return;
+    // With right-click erase on, the right button erases; Shift + right-click opens the menu.
+    if (store.getState().settings.rightErase && !e.shiftKey) return;
     const { mx, my, cell } = toMap(e);
     setMenu({ x: e.clientX, y: e.clientY, items: contextItems(level, cell, mx, my) });
   };

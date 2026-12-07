@@ -1802,7 +1802,9 @@ def add_hands(name, root, parts, holds=None):
         for axis, deg in h.get('turn', ()):
             hand.turn(axis, deg)
         hand.thumb['roll'] = h.get('roll', -70)
-        obst = Obstacles(gun + [o for other in hands for o in other.objects], root)
+        # own_space: the obstacles measured in the space of the part the hand follows (right when that
+        # part has been moved or sits away from the gun's origin; the first weapons keep the gun's space).
+        obst = Obstacles(gun + [o for other in hands for o in other.objects], parent if h.get('own_space') else root)
         hand.hug_deg = 0
         if h.get('hug', 30):
             hand.hug(obst, h.get('gap', -0.0008), h.get('hug', 30))
@@ -1971,6 +1973,10 @@ AIM = {
                    special=[('glow', 'plasma_cell', 9.0)]),
     'rocket': dict(rear=(-0.065, 0.168, 0.1455), sight=(-0.065, 0.236, 0.146), eye=0.13,
                    elbows=((0.2, -0.02, -0.32), (-0.1, 0.12, -0.36)), kick=((0, -0.025, 0.006), (2.5, 0, 0))),
+    # The minigun has no sights: it is raised and braced, centred, and aimed over its carrying bar
+    # along the barrels to the top of the front clamp; the barrels spin as it fires.
+    'minigun': dict(rear=(0, -0.06, 0.16), sight=(0, 0.61, 0.046), eye=0.3,
+                    elbows=((0.2, -0.14, -0.42), (-0.3, 0.0, -0.38)), kick=((0, -0.008, 0.002), (0.8, 0, 0)), special=('spin', 30)),
 }
 
 
@@ -2346,7 +2352,7 @@ def setup_view(name, pose=None):
     # View weapons are drawn a little chunkier than life, as retro shooters do.
     holder.scale = VIEW_SCALE.get(name, (1, 1, 1))
     root = empty('gun', holder)
-    parts = build_knife(root, upright=True) if name == 'knife' else BUILDERS[name](root)
+    parts = build_knife(root, upright=True) if name == 'knife' else (BUILDERS[name] if name in BUILDERS else FA[name]['build'])(root)
     view_parts(name, root, parts)
     aim = pose == 'aim'
     if aim:
@@ -2388,7 +2394,7 @@ def make_flash(name, root, parts, aim):
     m, core = (PLASMA_FLASH(), PLASMA_CORE()) if name == 'plasma' else (None, None)
     out = {'main': [], 'alt': []}
     for k, muzzle in enumerate(parts.get('muzzles', [parts['muzzle']])):
-        if name == 'grenade':
+        if name == 'grenade' or name in FA_PUFF:
             out['main'].append(smoke_puff(root, muzzle, size, name=f'flash{k}'))
             continue
         if aim:
@@ -5893,6 +5899,2409 @@ def pack_wanted(item_id, deco=False):
     return any(word in ONLY and item_id in ids for word, ids in PACK_OF.items())
 
 
+# --------------------------------------------------------------------- firearms (weapon packs)
+# The firearms of the weapon packs (src/assets/builtin/weapons/packs/firearms-*): real-world types,
+# each a variant of one of the game's guns (its `base`) with a model, hands, firing, reload and sight
+# pictures and a pickup of its own. They are not part of the default run: ask for them by id, or by a
+# group word (fa-pistols, fa-shotguns, fa-rifles, fa-smgs, fa-precision, fa-heavy, fa-ammo, or
+# firearms for all), rendered into their own folder:
+#   node tools/art/blender-queue.mjs tools/art/models.py -- tools/art/out/firearms compact_pistol,fa-shotguns
+# <id>_hip: the pictures but not the sight ones, <id>_aim: only the sight pictures, <id>_reload: only
+# the reloads, <id>_pickup: only the pickup, <id>@<frame>: one picture.
+# tools/art/firearm_sprites.py turns the renders into the packs.
+#
+# Each family keeps its grip, trigger and magazine where the game's own gun of that kind has them, so
+# that gun's holds and reloads fit (fa_hold moves a hold along the gun). Moving parts are empties at
+# the gun's origin (so a hold on them is given in the gun's space), except those that turn on a pin.
+
+FA = {}  # id -> {'build', 'group', 'pickup': (loc, rot, camera elevation)}
+FA_PUFF = set()  # weapons whose discharge is a puff of smoke (grenade launchers, mortars)
+FA_AMMO = {}  # ammunition pickups: id -> (builder, turn, camera elevation)
+FA_GROUPS = ('pistols', 'shotguns', 'rifles', 'smgs', 'precision', 'heavy')
+SOMETIMES = SOMETIMES + ('new_round', 'cartridge', 'smoke', 'new_mag', 'new_clip', 'spent', 'new_tube', 'new_box', 'new_drum', 'new_mag_l')
+FA_TAN = lambda: mat('fa_tan', (0.3, 0.22, 0.13), 0.0, 0.62)
+FA_OD = lambda: mat('fa_od', (0.11, 0.125, 0.07), 0.0, 0.62)
+FA_GREY = lambda: mat('fa_grey', (0.15, 0.155, 0.16), 0.0, 0.6)
+FA_PARK = lambda: mat('fa_parkerized', (0.1, 0.105, 0.1), 0.5, 0.55)
+FA_WALNUT = lambda: mat('fa_walnut', (0.2, 0.08, 0.03), 0.0, 0.4)
+FA_BEECH = lambda: mat('fa_beech', (0.4, 0.2, 0.07), 0.0, 0.5)
+FA_ORANGE = lambda: mat('fa_orange', (0.85, 0.2, 0.02), 0.0, 0.42)
+FA_NICKEL = lambda: mat('fa_nickel', (0.6, 0.6, 0.58), 1.0, 0.22)
+FA_CASE = lambda: mat('case_steel', (0.26, 0.25, 0.24), 1.0, 0.38)
+FA_BORE = lambda: mat('bore', (0.005, 0.005, 0.005), 0.0, 1.0)
+FA_PAPER = lambda: mat('fa_paper', (0.72, 0.68, 0.56), 0.0, 0.8)
+FA_SMOKE = lambda: mat('smoke', (0.42, 0.41, 0.39), 0.0, 1.0)
+FA_UP12 = Vector(UP12)
+PISTOL_GUARD = ([(0.004, -0.005), (0.042, -0.005), (0.047, 0.004), (0.045, 0.021)], (0.023, 0.02, 0.002))
+REV_GUARD = ([(0.005, -0.019), (0.034, -0.021), (0.042, -0.011), (0.042, 0.007)], (0.019, 0.004, -0.014))
+
+
+def fa_add(wid, group, build, view, scale, holds, frames, reloads, flash, aim=None, pickup=((0, 0, 0.015), (0, 90, 30), 14)):
+    """Register a pack firearm: its builder, how it sits in view (as VIEW, VIEW_SCALE), its hands (as
+    HOLDS), firing frames (as FRAMES), reloads (as RELOADS, or a function of the id giving them), muzzle
+    flash size and sight pictures (as AIM; the rear and front sight points come from the builder)."""
+    FA[wid] = {'build': build, 'group': group, 'pickup': pickup}
+    VIEW[wid], VIEW_SCALE[wid], HOLDS[wid], FLASH_SIZE[wid] = view, scale, holds, flash
+    FRAMES[wid] = dict(frames)
+    if aim:
+        AIM[wid] = aim
+    for k, fr in enumerate(reloads(wid) if callable(reloads) else reloads, 1):
+        f = f'reload{k}'
+        FRAMES[wid][f] = (fr['off'], fr['rot'], False, fr.get('set'))
+        POSES[(wid, f)] = {'frame': f, 'set': fr.get('set'), 'holds': fr['holds'], 'reload': True}
+
+
+def fa_hold(h, dy=0.0, dz=0.0, dx=0.0, **changes):
+    """A hold moved along the gun by (dx, dy, dz) (its handle, trigger and thumb points), then changed."""
+    out = dict(h)
+    for k in ('at', 'trigger', 'thumb'):
+        v = out.get(k)
+        if isinstance(v, tuple):
+            out[k] = (v[0] + dx, v[1] + dy, v[2] + dz)
+    out.update(changes)
+    return out
+
+
+def fa_shift(pts, dy=0.0, dz=0.0):
+    return [(y + dy, z + dz) for y, z in pts]
+
+
+def fa_inset(pts, ky=0.8, kz=0.8, dy=0.0, dz=0.0):
+    """An outline shrunk towards its middle (a grip panel inside a grip)."""
+    cy, cz = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
+    return [(cy + (y - cy) * ky + dy, cz + (z - cz) * kz + dz) for y, z in pts]
+
+
+def fa_guard(root, loop, trig, m=None, name='guard'):
+    """An open trigger guard (bars along `loop`) and a trigger (y, top z, bottom z) the finger can rest on."""
+    m = m or POLY()
+    for k, (a, b) in enumerate(zip(loop, loop[1:])):
+        bar(root, a, b, 0.012, 0.0045, m, f'{name}{k}')
+    y, zt, zb = trig
+    mid = (zt + zb) / 2
+    prof = [(y - 0.0025, zt), (y + 0.0025, zt), (y + 0.003, mid), (y + 0.0055, zb), (y + 0.002, zb), (y - 0.0015, mid)]
+    prism(root, prof, 0.006, m=BLUED(), bev=0.0008, name='trigger')
+
+
+def fa_reddot(parent, y, z, length=0.05, width=0.028, height=0.032, m=None, name='dot'):
+    """An open red-dot sight on a base at height z, centred at y: walls, roof, a glass edge and the dot.
+    Returns (rear, sight): the points the eye lines up in the sight pictures."""
+    m = m or POLY()
+    wall = 0.004
+    box(parent, (width, length, 0.007), (0, y, z + 0.0035), m=m, bev=0.002, name=f'{name}_base')
+    zc = z + 0.007 + (height - 0.011) / 2
+    for s in (-1, 1):
+        box(parent, (wall, length, height - 0.007), (s * (width - wall) / 2, y, z + 0.007 + (height - 0.007) / 2), m=m, bev=0.0015, name=f'{name}_wall{s}')
+    box(parent, (width, length, 0.004), (0, y, z + height - 0.002), m=m, bev=0.0015, name=f'{name}_roof')
+    box(parent, (width - 2 * wall, 0.003, 0.004), (0, y + length * 0.4, z + height - 0.006), m=LENS(), bev=0, name=f'{name}_glass')
+    ball(parent, 0.0017, (0, y + length * 0.35, zc), (1, 0.4, 1), m=SIGHT_DOT(), name=f'{name}_red')
+    return (0, y - length / 2, zc), (0, y + length * 0.35, zc)
+
+
+def fa_smoke(parent, loc, size, seed=5, name='smoke'):
+    """A cloud of powder smoke (no fire), as a part shown in some frames."""
+    root = empty(name, parent)
+    rnd = random.Random(seed)
+    dark = mat('smoke_dark', (0.25, 0.24, 0.23), 0.0, 1.0)
+    for k in range(11):
+        a = k / 11 * math.tau + rnd.uniform(-0.3, 0.3)
+        rr = size * rnd.uniform(0.2, 0.7)
+        ball(root, size * rnd.uniform(0.3, 0.5), (loc[0] + math.cos(a) * rr, loc[1] + size * rnd.uniform(0.2, 1.4), loc[2] + math.sin(a) * rr * 0.8 + size * 0.15),
+             m=FA_SMOKE() if k % 3 else dark, name=f'{name}_ball{k}')
+    return root
+
+
+# ---- pistols
+
+
+def fa_pistol(root, s):
+    """A semi-automatic pistol on the game pistol's frame (grip, trigger and magazine where the pistol
+    has them, so its hands fit): slide, barrel and fittings from the spec s."""
+    front = s.get('front', 0.155)
+    back = front - s.get('slide_len', 0.19)
+    sh, sw = s.get('slide_h', 0.03), s.get('slide_w', 0.026)
+    smat, fmat = s.get('slide_m', GUNMETAL)(), s.get('frame_m', POLY)()
+    gmat = s.get('grip_m', s.get('frame_m', POLY))()
+    z0 = 0.04
+    top = z0 + sh
+    bz = 0.058
+    mid, L = (front + back) / 2, front - back
+    nose = s.get('nose', 0.0)
+    slide = empty('slide', root)
+    if s.get('round_top'):
+        box(slide, (sw, L, sh - sw / 2), (0, mid, z0 + (sh - sw / 2) / 2), m=smat, bev=0.002, name='slide_body')
+        cyl(slide, sw / 2, L, (0, mid, top - sw / 2), m=smat, seg=20, bev=0.0015, name='slide_top')
+    else:
+        prism(slide, [(back, z0), (front, z0), (front, top - nose), (front - nose * 1.4, top), (back, top)], sw, m=smat, bev=0.003, name='slide_body')
+    for i in range(s.get('serr', 7)):
+        box(slide, (sw + 0.0015, 0.003, sh * 0.6), (0, back + 0.01 + i * 0.006, z0 + sh * 0.45), m=BLUED(), bev=0, name=f'serration{i}')
+    for i in range(s.get('front_serr', 0)):
+        box(slide, (sw + 0.0015, 0.003, sh * 0.5), (0, front - 0.03 - nose - i * 0.006, z0 + sh * 0.4), m=BLUED(), bev=0, name=f'serration_f{i}')
+    box(slide, (0.0125, 0.034, 0.003), (0, back + L * 0.56, top + 0.0002), m=BLUED(), bev=0.0008, name='port')
+    # Sights: a front post and a notched rear sight, with white dots.
+    tall = 0.006 if s.get('tall_sights') else 0.0
+    fy = front - 0.007 - nose * 1.4
+    sm = s.get('sight_m', BLUED)
+    box(slide, (0.0055, 0.01, 0.009 + tall), (0, fy, top + (0.009 + tall) / 2), m=sm(), bev=0.001, name='front_sight')
+    notch_sight(slide, back + 0.008, top - 0.001, top + 0.0085 + tall, gap=0.0085, ear=0.0068, m=sm())
+    white = mat('sight_white', (0.85, 0.85, 0.8), 0.0, 0.4, emit=(1.0, 1.0, 0.92), strength=0.6)
+    for x, y, z in ((0, fy - 0.0052, top + 0.005 + tall), (-0.0076, back + 0.0018, top + 0.0048 + tall), (0.0076, back + 0.0018, top + 0.0048 + tall)):
+        ball(slide, 0.0017, (x, y, z), (1, 0.4, 1), m=white, name='sight_dot')
+    sight, rear = (0, fy, top + 0.009 + tall), (0, back + 0.008, top + 0.0085 + tall)
+    cyl(root, 0.007, 0.012, (0, front + 0.002 - nose * 0.5, bz), m=BLUED(), seg=16, name='barrel_tip')
+    cyl(root, 0.0046, 0.003, (0, front + 0.0075 - nose * 0.5, bz), m=FA_BORE(), seg=12, name='bore_mouth')
+    muzzle = front + 0.01
+    # Frame, dust cover rail, grip (its bottom at grip_bottom), beavertail, hammer.
+    fy1 = s.get('frame_front', front - 0.015)
+    box(root, (0.024, fy1 + 0.01, 0.022), (0, (fy1 - 0.01) / 2, 0.03), m=fmat, bev=0.003, name='frame')
+    if s.get('rail', True):
+        box(root, (0.022, 0.032, 0.01), (0, fy1 - 0.025, 0.016), m=fmat, bev=0.002, name='rail')
+    b = s.get('grip_bottom', -0.075)
+    grip = [(-0.03, 0.022), (0.01, 0.022), (0.01 + (b - 0.017) * 0.1087, b + 0.005), (-0.03 + (b - 0.022) * 0.1546, b)]
+    prism(root, grip, 0.028, m=gmat, bev=0.004, name='grip')
+    if s.get('panels'):
+        pan = fa_inset(grip, 0.74, 0.7, 0.0, -0.004)
+        for x in (-1, 1):
+            prism(root, pan, 0.004, (x * 0.0136, 0, 0), m=s['panels'](), bev=0.0012, name=f'grip_panel{x}')
+    if s.get('beaver'):
+        prism(root, [(-0.028, 0.014), (-0.028, 0.034), (-0.044, 0.033), (-0.053, 0.026), (-0.04, 0.012)], 0.022, m=fmat, bev=0.003, name='beavertail')
+    if s.get('hammer'):
+        prism(root, fa_shift([(-0.032, 0.04), (-0.026, 0.046), (-0.033, 0.064), (-0.046, 0.071), (-0.05, 0.066), (-0.04, 0.054)], back + 0.035), 0.008,
+              m=BLUED(), bev=0.001, name='hammer')
+    box(root, (0.003, 0.016, 0.005), (-0.0135, 0.03, 0.036), m=BLUED(), bev=0.001, name='slide_stop')
+    if s.get('safety'):
+        box(root, (0.003, 0.013, 0.007), (-0.0135, -0.022, 0.037), m=BLUED(), bev=0.001, name='safety')
+    if s.get('selector'):
+        box(root, (0.003, 0.01, 0.012), (-0.0135, 0.0, 0.03), (20, 0, 0), RED(), bev=0.001, name='selector')
+    if s.get('lanyard'):
+        torus(root, 0.0055, 0.0014, (0, -0.03 + (b - 0.022) * 0.1546 + 0.006, b - 0.004), (0, 90, 0), m=STEEL(), seg=16, seg2=6, name='lanyard')
+    # The magazine: base plate, body (in the grip until it comes out), a round on top.
+    drop = s.get('mag_drop', 0.0)
+    bzm = b - 0.001 - drop
+    base = Vector((0, -0.022 + (bzm + 0.076) * 0.2126, bzm))
+    mag = empty('mag', root)
+    box(mag, (0.03, 0.05, 0.01), tuple(base), (-12, 0, 0), s.get('mag_m', POLY_LIGHT)(), bev=0.003, name='mag_base')
+    ml = (0.02 - bzm) / 0.978
+    box(mag, (0.02, 0.03, ml), tuple(base + FA_UP12 * (ml / 2)), (-12, 0, 0), BLUED(), bev=0.002, name='mag_body')
+    cyl(mag, 0.0045, 0.018, tuple(base + FA_UP12 * (ml + 0.003) + Vector((0, 0.004, 0))), m=BRASS(), seg=12, name='mag_round')
+    fa_guard(root, *PISTOL_GUARD, m=fmat)
+    # Fittings.
+    if s.get('comp'):
+        box(root, (sw, 0.03, sh - 0.002), (0, front + 0.015, z0 + (sh - 0.002) / 2), m=smat, bev=0.003, name='comp')
+        for i in range(3):
+            box(root, (0.012, 0.005, 0.003), (0, front + 0.007 + i * 0.008, top - 0.0015), m=FA_BORE(), bev=0, name=f'comp_port{i}')
+        cyl(root, 0.0046, 0.003, (0, front + 0.0305, bz), m=FA_BORE(), seg=12, name='comp_mouth')
+        muzzle = front + 0.033
+    if s.get('supp'):
+        Ls = s['supp']
+        cyl(root, 0.0068, 0.012, (0, front + 0.004, bz), m=BLUED(), seg=14, name='thread')
+        cyl(root, 0.0165, Ls, (0, front + 0.008 + Ls / 2, bz), m=POLY(), seg=24, bev=0.002, name='suppressor')
+        for k, y in enumerate((front + 0.011, front + 0.005 + Ls)):
+            cyl(root, 0.0172, 0.006, (0, y, bz), m=GUNMETAL(), seg=24, bev=0.001, name=f'supp_ring{k}')
+        cyl(root, 0.005, 0.003, (0, front + 0.0095 + Ls, bz), m=FA_BORE(), seg=12, name='supp_mouth')
+        muzzle = front + 0.012 + Ls
+    if s.get('light'):
+        ly = fy1 - 0.026
+        box(root, (0.028, 0.05, 0.026), (0, ly, 0.0), m=POLY(), bev=0.004, name='light')
+        cyl(root, 0.0105, 0.006, (0, ly + 0.026, 0.0), m=STEEL(), seg=18, name='light_bezel')
+        cyl(root, 0.0088, 0.002, (0, ly + 0.0292, 0.0), m=mat('fa_light_lens', (0.85, 0.85, 0.8), 0.0, 0.05, emit=(1, 1, 0.9), strength=0.3), seg=18, name='light_lens')
+    if s.get('dot'):
+        rear, sight = fa_reddot(slide, back + 0.047, top, length=0.034, width=0.024, height=0.027, name='dot')
+    if s.get('foregrip'):
+        gy = fy1 - 0.04
+        box(root, (0.02, 0.034, 0.008), (0, gy, 0.016), m=BLUED(), bev=0.002, name='foregrip_mount')
+        prism(root, [(gy - 0.017, 0.014), (gy + 0.015, 0.014), (gy + 0.012, -0.07), (gy - 0.014, -0.07)], 0.026, m=POLY(), bev=0.005, name='foregrip')
+    return {'muzzle': (0, muzzle, bz), 'slide': slide, 'mag': mag, 'sight': sight, 'rear': rear}
+
+
+FA_PISTOL_FRAMES = {
+    'idle': ((0, 0, 0), (0, 0, 0), False, None),
+    'fire1': ((0, -0.016, 0.008), (4, 0, 0), True, ('slide', -0.02)),
+    'fire2': ((0, -0.022, 0.016), (9, 0, 0), False, ('slide', -0.008)),
+}
+FA_AUTO_PISTOL_FRAMES = {
+    'idle': ((0, 0, 0), (0, 0, 0), False, None),
+    'fire1': ((0, -0.012, 0.006), (2.5, 0, 0), True, ('slide', -0.02)),
+    'fire2': ((0, -0.008, 0.004), (1.5, 0, 0), 'alt', ('slide', -0.012)),
+}
+FA_PISTOL_AIM = dict(eye=0.33, elbows=((0.15, 0.12, -0.36), (-0.15, 0.12, -0.36)), kick=((0, -0.012, 0.004), (4, 0, 0)), special=('slide', -0.02))
+
+
+def fa_pistol_reloads(wid, s):
+    """The pistol's reload for a pistol of spec s: magazine out, a fresh one pushed in by the left
+    hand, the slide racked over the top."""
+    dz = s.get('grip_bottom', -0.075) + 0.075 - s.get('mag_drop', 0.0)
+    under = Vector((0, -0.0245, -0.0877)) + FA_UP12 * (dz / 0.978)
+    front = s.get('front', 0.155)
+    back, top = front - s.get('slide_len', 0.19), 0.04 + s.get('slide_h', 0.03)
+    grab = 0.045 if s.get('hammer') or s.get('beaver') else 0.017  # where the fingers take the slide (ahead of a hammer)
+    right = lambda: hold(wid, 'R', elbow=(0.17, -0.05, -0.4))
+    return [
+        dict(off=(-0.03, 0.06, 0.09), rot=(12, 26, 12), set=[('move', 'mag', tuple(-FA_UP12 * 0.092), (0, 0, 0))], holds=[right()]),
+        dict(off=(-0.03, 0.06, 0.11), rot=(12, 26, 12), set=[('move', 'mag', tuple(-FA_UP12 * 0.03), (0, 0, 0))],
+             holds=[right(), dict(side='L', parent='mag', own_space=True, hug=0, at=tuple(under), up=(0, 0.978, -0.208), back=(0, -0.208, -0.978),
+                                  elbow=(-0.15, 0.0, -0.45), view_elbow=True, thumb='fist', cup=0.4)]),
+        dict(off=(-0.03, 0.14, 0.03), rot=(10, -30, 22), set=[('slide', -0.034)],
+             holds=[right(), dict(side='L', parent='slide', own_space=True, hug=0, at=(0, back + grab, top - 0.013), up=(0, -1, 0.1), back=(-0.6, 0.1, 1),
+                                  elbow=(-0.26, -0.02, -0.3), view_elbow=True, thumb=(-0.016, back + grab - 0.006, top - 0.02), thumb_dir=(0, 1, 0), cup=0.3)]),
+    ]
+
+
+def fa_add_pistol(wid, s, flash=0.05, auto=False):
+    s = dict(s)
+    left = HOLDS['pistol'][1]
+    aim = FA_PISTOL_AIM
+    if s.get('foregrip'):
+        gy = s.get('frame_front', s.get('front', 0.155) - 0.015) - 0.04
+        left = fa_hold(HOLDS['smg'][1], dy=gy - 0.203, dz=0.006, elbow=(-0.12, -0.06, -0.26))
+        aim = dict(FA_PISTOL_AIM, elbows=((0.15, 0.12, -0.36), (-0.14, 0.22, -0.34)))
+    fa_add(wid, 'pistols', lambda root: fa_pistol(root, s), VIEW['pistol'], VIEW_SCALE['pistol'], [dict(HOLDS['pistol'][0]), dict(left)],
+           FA_AUTO_PISTOL_FRAMES if auto else FA_PISTOL_FRAMES, lambda w: fa_pistol_reloads(w, s), flash, aim=aim)
+
+
+fa_add_pistol('compact_pistol', dict(front=0.128, slide_len=0.16, frame_front=0.114, grip_bottom=-0.056, nose=0.006, serr=6))
+fa_add_pistol('heavy_pistol', dict(front=0.19, slide_len=0.225, slide_h=0.035, slide_w=0.03, frame_front=0.172, slide_m=STAINLESS, comp=True, beaver=True,
+                                   hammer=True, front_serr=4, mag_drop=0.006, mag_m=STAINLESS, serr=8), flash=0.07)
+fa_add_pistol('classic_pistol', dict(front=0.165, slide_len=0.2, round_top=True, slide_m=BLUED, frame_m=BLUED, grip_m=BLUED, panels=FA_WALNUT, hammer=True,
+                                     beaver=True, rail=False, lanyard=True, serr=9, mag_m=BLUED, safety=True))
+fa_add_pistol('military_pistol', dict(front=0.162, slide_len=0.196, frame_front=0.15, slide_m=FA_PARK, frame_m=FA_TAN, hammer=True, nose=0.008, front_serr=4,
+                                      safety=True, mag_drop=0.005, mag_m=FA_TAN))
+fa_add_pistol('tactical_pistol', dict(front=0.162, slide_len=0.196, frame_front=0.15, nose=0.006, front_serr=5, dot=True, light=True, mag_drop=0.014,
+                                      mag_m=POLY, frame_m=FA_GREY))
+fa_add_pistol('suppressed_pistol', dict(supp=0.14, tall_sights=True, frame_m=FA_OD, nose=0.004), flash=0.025)
+fa_add_pistol('machine_pistol', dict(front=0.165, slide_len=0.195, frame_front=0.158, foregrip=True, mag_drop=0.055, comp=True, selector=True, slide_m=BLUED,
+                                     serr=6), flash=0.055, auto=True)
+
+
+# ---- revolvers (on the magnum's frame)
+
+
+def fa_revolver(root, s):
+    """A double-action revolver on the magnum's frame (so its hands and reload fit): barrel length,
+    underlug, rib, compensator, cylinder, grip and finish from the spec s."""
+    fm = s.get('frame_m', STAINLESS)()
+    cm = s.get('cyl_m', s.get('frame_m', STAINLESS))()
+    bmat = s.get('barrel_m', s.get('frame_m', STAINLESS))()
+    frame = [(-0.045, 0.022), (-0.04, 0.046), (-0.026, 0.062), (0.066, 0.066), (0.072, 0.046), (0.07, 0.012), (0.04, 0.006), (0.006, 0.004),
+             (-0.02, 0.004), (-0.03, -0.002)]
+    prism(root, frame, 0.026, m=fm, bev=0.003, name='frame')
+    cylinder = empty('cylinder', root, (0, 0.035, 0.0375))
+    n = s.get('shots', 6)
+    cyl(cylinder, 0.024, 0.046, (0, 0, 0), m=cm, seg=30, bev=0.002, name='cylinder_body')
+    cr, rr = (0.0145, 0.0062) if n == 6 else (0.0138, 0.0074)
+    for k in range(n):
+        a = math.radians(90 + (k + 0.5) * 360 / n)
+        if s.get('flutes', True):
+            box(cylinder, (0.004, 0.03, 0.0075 if n == 6 else 0.0088), (math.cos(a) * 0.0232, 0, math.sin(a) * 0.0232), (0, -math.degrees(a), 0), BLUED(),
+                bev=0.0015, name=f'flute{k}')
+        a = math.radians(90 + k * 360 / n)
+        cyl(cylinder, rr, 0.003, (math.cos(a) * cr, 0.0225, math.sin(a) * cr), m=FA_BORE(), seg=12, name=f'chamber{k}')
+    Lb = s.get('barrel', 0.18)
+    y1 = 0.066 + Lb
+    cyl(root, s.get('barrel_r', 0.0115), Lb, (0, 0.066 + Lb / 2, 0.052), m=bmat, seg=20, name='barrel')
+    cyl(root, 0.0068, 0.004, (0, y1 + 0.0005, 0.052), m=FA_BORE(), seg=14, name='bore_mouth')
+    lug = s.get('lug', 'full')
+    if lug == 'full':
+        box(root, (0.019, Lb - 0.004, 0.024), (0, 0.066 + Lb / 2 - 0.001, 0.034), m=bmat, bev=0.004, name='underlug')
+    elif lug == 'half':
+        ll = min(Lb * 0.8, 0.09)
+        box(root, (0.016, ll, 0.02), (0, 0.066 + ll / 2, 0.036), m=bmat, bev=0.004, name='underlug')
+    else:
+        rod(root, (0, 0.06, 0.038), (0, 0.066 + Lb * 0.55, 0.038), 0.0032, m=bmat, name='ejector_rod')
+        cyl(root, 0.0045, 0.008, (0, 0.066 + Lb * 0.55, 0.038), m=bmat, seg=12, name='ejector_knob')
+    rib = s.get('rib', 'vent')
+    if rib:
+        box(root, (0.013, Lb, 0.008), (0, 0.066 + Lb / 2 - 0.001, 0.063), m=bmat, bev=0.0015, name='rib')
+        if rib == 'vent':
+            for i in range(int((Lb - 0.03) / 0.022)):
+                box(root, (0.0135, 0.008, 0.003), (0, 0.083 + i * 0.022, 0.066), m=BLUED(), bev=0, name=f'rib_vent{i}')
+    dy, dz = y1 - 0.246, (0.0 if rib else -0.0035)
+    prism(root, fa_shift([(0.212, 0.067), (0.24, 0.067), (0.239, 0.08), (0.229, 0.08)], dy, dz), 0.0055, m=bmat, bev=0.0006, name='front_sight')
+    if s.get('red_insert', True):
+        box(root, (0.0058, 0.0025, 0.006), (0, 0.2284 + dy, 0.0765 + dz), m=SIGHT_RED(), bev=0.0004, name='front_insert')
+    notch_sight(root, -0.014, 0.066, 0.08, gap=0.0062, ear=0.0068, m=BLUED())
+    muzzle = y1 + 0.004
+    if s.get('comp'):
+        box(root, (0.022, 0.03, 0.03), (0, y1 + 0.014, 0.05), m=bmat, bev=0.004, name='comp')
+        for i in range(3):
+            box(root, (0.011, 0.005, 0.003), (0, y1 + 0.006 + i * 0.008, 0.0652), m=FA_BORE(), bev=0, name=f'comp_port{i}')
+        cyl(root, 0.0068, 0.003, (0, y1 + 0.0295, 0.052), m=FA_BORE(), seg=14, name='comp_mouth')
+        muzzle = y1 + 0.032
+    hp = [(-0.045, 0.03), (-0.036, 0.034), (-0.042, 0.058), (-0.056, 0.064), (-0.06, 0.058), (-0.05, 0.05)]
+    if s.get('bobbed'):
+        hp = [(-0.045, 0.03), (-0.036, 0.034), (-0.04, 0.05), (-0.05, 0.053), (-0.052, 0.045)]
+    prism(root, hp, 0.009, m=BLUED(), bev=0.001, name='hammer')
+    box(root, (0.004, 0.012, 0.008), (-0.0145, 0.004, 0.036), m=BLUED(), bev=0.001, name='latch')
+    cyl(root, 0.004, 0.003, (0.0135, -0.01, 0.024), m=BLUED(), seg=10, name='screw', axis='X')
+    if s.get('grip') == 'round':
+        grip = [(-0.032, 0.004), (0.004, 0.004), (0.008, -0.016), (0.0, -0.05), (-0.008, -0.068), (-0.036, -0.074), (-0.05, -0.06), (-0.05, -0.03), (-0.047, 0.016)]
+    else:
+        grip = [(-0.032, 0.004), (0.004, 0.004), (0.008, -0.016), (-0.002, -0.06), (-0.008, -0.088), (-0.046, -0.092), (-0.056, -0.072), (-0.05, -0.03), (-0.047, 0.016)]
+    prism(root, grip, 0.033, m=s.get('grip_m', WOOD_DARK)(), bev=0.007, name='grip')
+    if s.get('grip') == 'rubber':
+        for i, z in enumerate((-0.03, -0.055)):
+            box(root, (0.034, 0.006, 0.006), (0, 0.004 - (z + 0.016) * 0.11 - 0.002, z), m=RUBBER(), bev=0.002, name=f'grip_groove{i}')
+    fa_guard(root, *REV_GUARD, m=fm)
+    sl = empty('speedloader', cylinder, (0, -0.04, 0))
+    cyl(sl, 0.02, 0.014, (0, -0.02, 0), m=POLY(), seg=24, bev=0.002, name='loader_body')
+    cyl(sl, 0.007, 0.016, (0, -0.034, 0), m=POLY(), seg=14, bev=0.002, name='loader_knob')
+    for k in range(n):
+        a = math.radians(90 + k * 360 / n)
+        cartridge(sl, (math.cos(a) * cr, 0.01, math.sin(a) * cr), rr - 0.0007, 0.04, name=f'loader_round{k}')
+    return {'muzzle': (0, muzzle, 0.052), 'cylinder': cylinder, 'speedloader': sl, 'sight': (0, 0.2295 + dy, 0.08 + dz), 'rear': (0, -0.014, 0.08)}
+
+
+FA_REVOLVER_FRAMES = {
+    'idle': ((0, 0, 0), (0, 0, 0), False, None),
+    'fire1': ((0, -0.012, 0.006), (3, 0, 0), True, None),
+    'fire2': ((0, -0.03, 0.026), (15, 0, 0), False, None),
+}
+
+
+def fa_add_revolver(wid, s, flash=0.065):
+    s = dict(s)
+    fa_add(wid, 'pistols', lambda root: fa_revolver(root, s), VIEW['magnum'], VIEW_SCALE['magnum'], [dict(h) for h in HOLDS['magnum']], FA_REVOLVER_FRAMES,
+           RELOADS['magnum'], flash, aim=AIM['magnum'], pickup=((0, 0, 0.015), (0, 90, 30), 14))
+
+
+fa_add_revolver('service_revolver', dict(barrel=0.11, lug='half', rib='solid', frame_m=BLUED, grip_m=FA_WALNUT, red_insert=False), flash=0.055)
+fa_add_revolver('heavy_revolver', dict(barrel=0.2, barrel_r=0.0128, lug='full', rib='vent', comp=True, frame_m=GUNMETAL, grip='rubber', grip_m=RUBBER, shots=5),
+                flash=0.08)
+
+
+def fa_antique_revolver(root):
+    """A single-action frontier revolver: case-coloured frame, long round barrel with the ejector rod in
+    its housing on the right, a loading gate behind the cylinder, a long-spurred hammer, a brass
+    trigger guard and backstrap and a one-piece walnut grip."""
+    case, blue, brass = FA_CASE(), BLUED(), BRASS()
+    frame = [(-0.04, 0.026), (-0.033, 0.05), (-0.024, 0.06), (0.062, 0.062), (0.068, 0.046), (0.066, 0.014), (0.04, 0.007), (0.006, 0.004),
+             (-0.02, 0.004), (-0.03, -0.002)]
+    prism(root, frame, 0.025, m=case, bev=0.003, name='frame')
+    cylinder = empty('cylinder', root, (0, 0.035, 0.0375))
+    cyl(cylinder, 0.0228, 0.044, (0, 0, 0), m=blue, seg=30, bev=0.002, name='cylinder_body')
+    for k in range(6):
+        a = math.radians(120 + k * 60)
+        box(cylinder, (0.0035, 0.024, 0.0065), (math.cos(a) * 0.0222, 0, math.sin(a) * 0.0222), (0, -math.degrees(a), 0), GUNMETAL(), bev=0.0012, name=f'flute{k}')
+        a = math.radians(90 + k * 60)
+        cyl(cylinder, 0.0058, 0.003, (math.cos(a) * 0.014, 0.0215, math.sin(a) * 0.014), m=FA_BORE(), seg=12, name=f'chamber{k}')
+    cyl(root, 0.0102, 0.205, (0, 0.062 + 0.1025, 0.051), m=blue, seg=20, name='barrel')
+    cyl(root, 0.0065, 0.004, (0, 0.2675, 0.051), m=FA_BORE(), seg=14, name='bore_mouth')
+    box(root, (0.006, 0.006, 0.008), (0, 0.258, 0.064), m=blue, bev=0.001, name='front_sight')
+    # The ejector rod's housing along the barrel's right, its thumb-piece at the front.
+    cyl(root, 0.0048, 0.1, (0.0088, 0.117, 0.04), m=blue, seg=14, name='ejector_housing')
+    cyl(root, 0.0045, 0.008, (0.0088, 0.169, 0.04), m=case, seg=12, name='ejector_tip')
+    notch_sight(root, -0.02, 0.059, 0.065, gap=0.004, ear=0.0045, length=0.01, m=case)
+    hammer = empty('hammer', root, (0, -0.036, 0.034))
+    prism(hammer, [(-0.004, -0.004), (0.004, 0.0), (-0.002, 0.024), (-0.012, 0.036), (-0.026, 0.042), (-0.03, 0.036), (-0.014, 0.026), (-0.008, 0.012)], 0.009,
+          m=case, bev=0.001, name='hammer_body')
+    gate = empty('gate', root, (0.0125, 0.008, 0.026))
+    box(gate, (0.003, 0.013, 0.02), (0, 0, 0.01), m=case, bev=0.001, name='gate_plate')
+    cyl(root, 0.004, 0.003, (-0.0135, 0.0, 0.024), m=blue, seg=10, name='screw', axis='X')
+    grip = [(-0.032, 0.004), (0.004, 0.004), (0.006, -0.02), (-0.004, -0.06), (-0.004, -0.085), (-0.04, -0.09), (-0.06, -0.074), (-0.054, -0.03), (-0.046, 0.016)]
+    prism(root, grip, 0.032, m=FA_WALNUT(), bev=0.008, name='grip')
+    for a, b in zip([(-0.046, 0.016), (-0.054, -0.03), (-0.06, -0.074)], [(-0.054, -0.03), (-0.06, -0.074), (-0.04, -0.091)]):
+        bar(root, (a[0] - 0.002, a[1]), (b[0] - 0.002, b[1]), 0.012, 0.004, brass, 'backstrap')
+    fa_guard(root, *REV_GUARD, m=brass)
+    # A fresh round to push in at the gate, and a spent case falling out.
+    nr = empty('new_round', root)
+    cartridge(nr, (0.02, -0.004, 0.033), 0.0056, 0.04, name='new_round')
+    sp = empty('spent', root)
+    cyl(sp, 0.0058, 0.025, (0.026, -0.016, 0.012), (40, 0, 20), m=BRASS(), seg=12, name='spent_case')
+    return {'muzzle': (0, 0.27, 0.051), 'cylinder': cylinder, 'hammer': hammer, 'gate': gate, 'new_round': nr, 'spent': sp,
+            'sight': (0, 0.258, 0.068), 'rear': (0, -0.02, 0.065)}
+
+
+def fa_antique_reloads(wid):
+    right = lambda **k: hold(wid, 'R', elbow=(0.17, -0.05, -0.4), **k)
+    side = (16, -62, 18)  # rolled to the left: the gate side up
+    return [
+        # The gate open, a spent case dropping out.
+        dict(off=(-0.02, 0.05, 0.08), rot=side, set=[('turn', 'gate', (0, 75, 0)), ('show', 'spent')], holds=[right()]),
+        # A fresh round pushed into the gate by the left hand's fingertips.
+        dict(off=(-0.02, 0.12, 0.04), rot=side, set=[('turn', 'gate', (0, 75, 0)), ('show', 'new_round')],
+             holds=[right(), dict(side='L', parent='new_round', own_space=True, hug=30, at=(0.02, -0.026, 0.033), up=(0, 1, 0), back=(0.9, 0, 0.4),
+                                  elbow=(-0.45, 0.2, -0.1), view_elbow=True, thumb='fist', cup=0.4)]),
+        # Gate shut, the thumb draws the hammer back.
+        dict(off=(-0.01, 0.02, 0.03), rot=(10, -8, 10), set=[('turn', 'hammer', (28, 0, 0))],
+             holds=[right(thumb=(-0.006, -0.066, 0.06), thumb_dir=(0, -0.5, -1)), hold(wid, 'L', elbow=(-0.15, 0.1, -0.38))]),
+    ]
+
+
+fa_add('antique_revolver', 'pistols', fa_antique_revolver, VIEW['magnum'], VIEW_SCALE['magnum'], [dict(h) for h in HOLDS['magnum']],
+       dict(FA_REVOLVER_FRAMES, fire2=((0, -0.03, 0.026), (15, 0, 0), False, ('turn', 'hammer', (28, 0, 0)))), fa_antique_reloads, 0.07, aim=AIM['magnum'])
+
+
+def fa_flintlock(root):
+    """A flintlock pistol: an eight-sided barrel half sunk in a walnut stock, the lock on the right (plate,
+    pan, frizzen, the cock holding its flint), a ramrod in brass pipes, a brass butt cap and guard."""
+    wood, brass, blue, case = FA_WALNUT(), BRASS(), BLUED(), FA_CASE()
+    bz = 0.046
+    flat(cyl(root, 0.0105, 0.27, (0, 0.155, bz), m=blue, seg=8, name='barrel'))
+    cyl(root, 0.0066, 0.003, (0, 0.2905, bz), m=FA_BORE(), seg=14, name='bore_mouth')
+    stock = [(0.255, 0.044), (0.255, 0.031), (0.07, 0.027), (0.045, 0.008), (0.006, 0.004), (-0.002, -0.06), (-0.01, -0.084), (-0.048, -0.092),
+             (-0.062, -0.074), (-0.053, -0.03), (-0.036, 0.02), (-0.02, 0.047), (0.02, 0.05)]
+    prism(root, stock, 0.026, m=wood, bev=0.005, name='stock')
+    ball(root, 0.017, (0, -0.034, -0.086), (0.95, 1.3, 0.75), m=brass, name='butt_cap')
+    box(root, (0.027, 0.007, 0.017), (0, 0.256, 0.0375), m=brass, bev=0.002, name='nose_cap')
+    box(root, (0.01, 0.05, 0.004), (0, -0.01, 0.0505), m=blue, bev=0.001, name='tang')
+    box(root, (0.003, 0.008, 0.006), (0, 0.283, bz + 0.0125), m=brass, bev=0.0008, name='front_sight')
+    notch_sight(root, 0.012, bz + 0.0095, bz + 0.0145, gap=0.003, ear=0.0032, length=0.008, m=blue)
+    # Lock on the right, side plate on the left.
+    prism(root, [(-0.02, 0.03), (0.046, 0.032), (0.05, 0.042), (-0.016, 0.046)], 0.003, (0.0145, 0, 0), m=case, bev=0.0008, name='lock_plate')
+    box(root, (0.01, 0.016, 0.005), (0.018, 0.033, 0.051), m=case, bev=0.001, name='pan')
+    prism(root, [(0.027, 0.052), (0.037, 0.052), (0.037, 0.077), (0.032, 0.08), (0.028, 0.075)], 0.008, (0.019, 0, 0), m=case, bev=0.001, name='frizzen')
+    cock = empty('cock', root, (0.019, -0.006, 0.044))
+    prism(cock, [(-0.004, -0.004), (0.005, 0.0), (0.004, 0.016), (0.012, 0.027), (0.022, 0.029), (0.021, 0.035), (0.008, 0.035), (-0.003, 0.024), (-0.007, 0.006)],
+          0.007, m=case, bev=0.001, name='cock_body')
+    box(cock, (0.008, 0.009, 0.005), (0, 0.022, 0.031), m=mat('flint', (0.2, 0.19, 0.17), 0.0, 0.6), bev=0.001, name='flint')
+    prism(root, [(-0.015, 0.03), (0.04, 0.034), (0.034, 0.04), (-0.012, 0.039)], 0.002, (-0.0135, 0, 0), m=brass, bev=0.0005, name='side_plate')
+    fa_guard(root, *REV_GUARD, m=brass)
+    ramrod = empty('ramrod', root)
+    cyl(ramrod, 0.0032, 0.24, (0, 0.15, 0.0225), m=WOOD_DARK(), seg=10, name='ramrod_body')
+    cyl(ramrod, 0.0042, 0.012, (0, 0.273, 0.0225), m=brass, seg=10, name='ramrod_tip')
+    for y in (0.14, 0.215):
+        cyl(root, 0.0052, 0.012, (0, y, 0.0225), m=brass, seg=12, name=f'pipe{y}')
+    cart = empty('cartridge', root)
+    cyl(cart, 0.0075, 0.05, (0, 0.33, bz), m=FA_PAPER(), seg=12, name='paper')
+    cyl(cart, 0.0075, 0.014, (0, 0.362, bz), m=FA_PAPER(), r2=0.002, seg=12, name='paper_twist')
+    smoke = fa_smoke(root, (0, 0.3, bz), 0.05, name='smoke')
+    return {'muzzle': (0, 0.295, bz), 'cock': cock, 'ramrod': ramrod, 'cartridge': cart, 'smoke': smoke, 'sight': (0, 0.283, bz + 0.0155),
+            'rear': (0, 0.012, bz + 0.0145)}
+
+
+def fa_flintlock_reloads(wid):
+    right = lambda **k: hold(wid, 'R', elbow=(0.2, -0.02, -0.42), **k)
+    up = (0.0, 0.1, -0.07), (35, 0, 25)  # muzzle up, turned in, held low
+    return [
+        # A paper cartridge torn open over the muzzle.
+        dict(off=up[0], rot=up[1], set=[('show', 'cartridge'), ('turn', 'cock', (14, 0, 0))],
+             holds=[right(), dict(side='L', parent='cartridge', own_space=True, hug=0, at=(0, 0.334, 0.046), up=(0, 1, 0), back=(-1, 0, 0.2),
+                                  elbow=(-0.32, 0.15, -0.38), view_elbow=True, thumb='fist', cup=0.35)]),
+        # The ramrod drawn and pushed down the barrel.
+        dict(off=up[0], rot=up[1], set=[('move', 'ramrod', (0, 0.11, 0.0235), (0, 0, 0)), ('turn', 'cock', (14, 0, 0))],
+             holds=[right(), dict(side='L', parent='ramrod', own_space=True, hug=0, at=(0, 0.25, 0.0225), up=(0, -1, 0), back=(-1, 0, 0.2),
+                                  elbow=(-0.32, 0.15, -0.38), view_elbow=True, thumb='fist', cup=0.35)]),
+        # Back down, the thumb drawing the cock to full cock.
+        dict(off=(0, 0.01, 0.03), rot=(10, -14, 12), set=[('turn', 'cock', (22, 0, 0))],
+             holds=[right(thumb=(0.012, -0.022, 0.078), thumb_dir=(0.3, -0.4, -1))]),
+    ]
+
+
+fa_add('flintlock_pistol', 'pistols', fa_flintlock, ((0.05, 0.25, -0.105), (6, -10, 14)), VIEW_SCALE['magnum'], [dict(HOLDS['magnum'][0], elbow=(0.1, -0.32, -0.2))],
+       {'idle': ((0, 0, 0), (0, 0, 0), False, None),
+        'fire1': ((0, -0.014, 0.008), (4, 0, 0), True, ('turn', 'cock', (-38, 0, 0))),
+        'fire2': ((0, -0.03, 0.026), (14, 0, 0), False, [('turn', 'cock', (-38, 0, 0)), ('show', 'smoke')])},
+       fa_flintlock_reloads, 0.075, aim=dict(eye=0.36, elbows=((0.18, 0.12, -0.36),), kick=((0, -0.016, 0.006), (6, 0, 0))))
+
+
+def fa_flare(root):
+    """A break-open flare pistol: a big-bored orange barrel that tips down on a hinge, a squat frame
+    with a hammer, an orange grip with dark panels; the spent flare case and a fresh one for reloads."""
+    orange, dark = FA_ORANGE(), POLY()
+    grip = [(-0.03, 0.022), (0.01, 0.022), (0.0, -0.07), (-0.046, -0.075)]
+    prism(root, grip, 0.029, m=orange, bev=0.005, name='grip')
+    for x in (-1, 1):
+        prism(root, fa_inset(grip, 0.72, 0.7, 0.0, -0.006), 0.004, (x * 0.0142, 0, 0), m=dark, bev=0.0012, name=f'grip_panel{x}')
+    box(root, (0.026, 0.075, 0.03), (0, 0.0, 0.035), m=orange, bev=0.004, name='frame')
+    box(root, (0.038, 0.014, 0.05), (0, -0.03, 0.058), m=orange, bev=0.004, name='breech_shield')
+    prism(root, [(-0.038, 0.06), (-0.032, 0.066), (-0.038, 0.088), (-0.05, 0.094), (-0.054, 0.088), (-0.044, 0.074)], 0.008, m=dark, bev=0.001, name='hammer')
+    notch_sight(root, -0.03, 0.082, 0.089, gap=0.005, ear=0.005, length=0.01, m=dark)
+    barrels = empty('barrels', root)
+    cyl(barrels, 0.019, 0.157, (0, 0.0565, 0.058), m=orange, seg=24, bev=0.002, name='barrel')
+    cyl(barrels, 0.0205, 0.012, (0, 0.129, 0.058), m=dark, seg=24, bev=0.0015, name='muzzle_ring')
+    cyl(barrels, 0.0155, 0.004, (0, 0.1355, 0.058), m=FA_BORE(), seg=20, name='bore_mouth')
+    cyl(barrels, 0.0155, 0.003, (0, -0.0215, 0.058), m=FA_BORE(), seg=20, name='chamber')
+    box(barrels, (0.006, 0.12, 0.004), (0, 0.06, 0.078), m=orange, bev=0.001, name='rib')
+    box(barrels, (0.004, 0.006, 0.007), (0, 0.124, 0.0835), m=dark, bev=0.0008, name='front_sight')
+    box(barrels, (0.016, 0.022, 0.014), (0, 0.03, 0.038), m=dark, bev=0.002, name='lug')
+    shells = empty('shells', barrels)
+    cyl(shells, 0.0158, 0.04, (0, -0.005, 0.058), m=FA_ORANGE(), seg=20, name='spent_hull')
+    cyl(shells, 0.018, 0.004, (0, -0.026, 0.058), m=BRASS(), seg=20, name='spent_rim')
+    ns = empty('new_shells', barrels)
+    cyl(ns, 0.0158, 0.05, (0, -0.05, 0.058), m=mat('flare_red', (0.6, 0.03, 0.02), 0.0, 0.4), seg=20, name='flare_hull')
+    cyl(ns, 0.018, 0.005, (0, -0.0775, 0.058), m=BRASS(), seg=20, name='flare_rim')
+    cyl(root, 0.004, 0.03, (0, 0.033, 0.036), m=STEEL(), seg=10, name='hinge_pin', axis='X')
+    fa_guard(root, *PISTOL_GUARD, m=dark)
+    return {'muzzle': (0, 0.137, 0.058), 'barrels': barrels, 'hinge': (0, 0.033, 0.036), 'shells': shells, 'new_shells': ns,
+            'sight': (0, 0.124, 0.087), 'rear': (0, -0.03, 0.089)}
+
+
+def fa_flare_reloads(wid):
+    right = lambda: hold(wid, 'R', elbow=(0.17, -0.05, -0.4))
+    opened = ('pivot', 'barrels', 'hinge', (-42, 0, 0))
+    fist = lambda part, y: dict(side='L', parent=part, own_space=True, hug=30, at=(0, y, 0.058), up=(0, 1, 0), back=(-0.4, 0, 1), elbow=(-0.45, 0.2, -0.1),
+                                view_elbow=True, thumb='fist', cup=0.4)
+    return [
+        # Broken open: the left hand draws the spent case.
+        dict(off=(-0.02, 0.12, 0.0), rot=(28, 0, 12), set=[opened, ('show', 'shells'), ('move', 'shells', (0, -0.03, 0), (0, 0, 0))],
+             holds=[right(), fist('shells', -0.03)]),
+        # A fresh flare pushed in.
+        dict(off=(-0.02, 0.12, 0.0), rot=(28, 0, 12), set=[opened, ('show', 'new_shells'), ('move', 'new_shells', (0, 0.03, 0), (0, 0, 0))],
+             holds=[right(), fist('new_shells', -0.075)]),
+        # Snapped shut.
+        dict(off=(-0.015, 0.02, 0.03), rot=(14, 6, 6), set=None, holds=[right(), hold(wid, 'L', elbow=(-0.15, 0.1, -0.38))]),
+    ]
+
+
+fa_add('flare_pistol', 'pistols', fa_flare, VIEW['pistol'], VIEW_SCALE['pistol'], [dict(h) for h in HOLDS['pistol']],
+       {'idle': ((0, 0, 0), (0, 0, 0), False, None),
+        'fire1': ((0, -0.02, 0.012), (6, 0, 0), True, None),
+        'fire2': ((0, -0.03, 0.024), (13, 0, 0), False, None)},
+       fa_flare_reloads, 0.075, aim=dict(FA_PISTOL_AIM, special=None, kick=((0, -0.016, 0.006), (6, 0, 0))))
+
+
+DUAL_X = 0.105
+
+
+def fa_dual(root, s):
+    """Two pistols, one in each hand."""
+    gr, gl = empty('gun_r', root, (DUAL_X, 0, 0)), empty('gun_l', root, (-DUAL_X, 0, 0))
+    pr, pl = fa_pistol(gr, s), fa_pistol(gl, s)
+    m = lambda p, dx: (p[0] + dx, p[1], p[2])
+    return {'gun_r': gr, 'gun_l': gl, 'slide': pr['slide'], 'slide_l': pl['slide'], 'mag': pr['mag'], 'mag_l': pl['mag'],
+            'muzzle': m(pr['muzzle'], DUAL_X), 'muzzles': [m(pr['muzzle'], DUAL_X), m(pl['muzzle'], -DUAL_X)], 'sight': pr['sight'], 'rear': pr['rear']}
+
+
+def fa_dual_holds(base_r, parents=('gun_r', 'gun_l'), elbows=((0.26, 0.0, -0.42), (-0.26, 0.0, -0.42))):
+    """A right hand on the right gun and the same grip mirrored for the left hand on the left one."""
+    r = dict(base_r, parent=parents[0], own_space=True, view_elbow=True, elbow=elbows[0])
+    l = dict(r, side='L', parent=parents[1], back=(-r['back'][0], r['back'][1], r['back'][2]), elbow=elbows[1])
+    if isinstance(r.get('thumb'), tuple):
+        l['thumb'] = (-r['thumb'][0], r['thumb'][1], r['thumb'][2])
+    return [r, l]
+
+
+DUAL_SPEC = dict(front=0.15, slide_len=0.185, frame_front=0.136, nose=0.006, front_serr=4, frame_m=POLY, slide_m=STAINLESS)
+
+
+def fa_dual_reloads(wid, base_r, slide_y=-0.034):
+    tip = lambda a: [('move', 'gun_r', (0, 0, 0), (a, -20, 14)), ('move', 'gun_l', (0, 0, 0), (a, 20, -14))]
+    return [
+        # Both tipped up and in, the magazines dropping out.
+        dict(off=(0, 0.08, 0.02), rot=(0, 0, 0), set=tip(28) + [('move', 'mag', tuple(-FA_UP12 * 0.09), (0, 0, 0)), ('move', 'mag_l', tuple(-FA_UP12 * 0.09), (0, 0, 0))],
+             holds=fa_dual_holds(base_r, elbows=((0.24, 0.05, -0.42), (-0.24, 0.05, -0.42)))),
+        # Fresh magazines going in, the slides locked back.
+        dict(off=(0, 0.08, 0.0), rot=(0, 0, 0), set=tip(40) + [('slide', slide_y), ('move', 'slide_l', (0, slide_y, 0), (0, 0, 0)),
+                                                              ('move', 'mag', tuple(-FA_UP12 * 0.025), (0, 0, 0)), ('move', 'mag_l', tuple(-FA_UP12 * 0.025), (0, 0, 0))],
+             holds=fa_dual_holds(base_r, elbows=((0.24, 0.0, -0.44), (-0.24, 0.0, -0.44)))),
+        # Up again, the slides running forward.
+        dict(off=(0, 0.0, 0.02), rot=(6, 0, 0), set=[('slide', slide_y * 0.4), ('move', 'slide_l', (0, slide_y * 0.4, 0), (0, 0, 0))], holds=fa_dual_holds(base_r)),
+    ]
+
+
+fa_add('dual_pistols', 'pistols', lambda root: fa_dual(root, DUAL_SPEC), ((0.0, 0.25, -0.115), (5, 0, 0)), (1.2, 1.0, 1.1), fa_dual_holds(HOLDS['pistol'][0]),
+       {'idle': ((0, 0, 0), (0, 0, 0), False, None),
+        'fire1': ((0, -0.01, 0.006), (3, 0, 0), 0, ('slide', -0.02)),
+        'fire2': ((0, -0.01, 0.006), (3, 0, 0), 1, ('move', 'slide_l', (0, -0.02, 0), (0, 0, 0)))},
+       lambda w: fa_dual_reloads(w, HOLDS['pistol'][0]), 0.05,
+       aim=dict(eye=0.34, elbows=((0.24, 0.1, -0.38), (-0.24, 0.1, -0.38)), kick=((0, -0.01, 0.004), (3, 0, 0)), special=('slide', -0.02)),
+       pickup=((0, 0, 0.015), (0, 90, 30), 14))
+
+
+# ---- shotguns
+
+
+SG_GUARD = ([(-0.068, 0.002), (-0.068, -0.024), (-0.012, -0.024), (-0.009, 0.002)], (-0.04, 0.001, -0.017))
+RIFLE_GUARD = ([(0.0, -0.024), (0.042, -0.024), (0.047, -0.013), (0.047, 0.005)], (0.021, 0.004, -0.015))
+RIFLE_GRIP = [(-0.03, 0.005), (0.005, 0.005), (-0.01, -0.08), (-0.045, -0.085)]
+SG_PG = (-0.061, -0.003)  # where a shotgun's pistol grip sits: the rifle's grip moved so its trigger is the shotgun's
+
+
+def fa_pistol_grip(root, dy, dz, m, guard_m=None):
+    """The rifle's pistol grip, trigger guard and trigger, moved along the gun by (dy, dz)."""
+    prism(root, fa_shift(RIFLE_GRIP, dy, dz), 0.028, m=m, bev=0.004, name='grip')
+    loop, (y, zt, zb) = RIFLE_GUARD
+    fa_guard(root, fa_shift(loop, dy, dz), (y + dy, zt + dz, zb + dz), m=guard_m or m)
+
+
+def fa_rifle_right(dy, dz, elbow=(0.08, -0.3, -0.26)):
+    """The rifle's right hand on a pistol grip moved by (dy, dz)."""
+    return fa_hold(HOLDS['rifle'][0], dy=dy, dz=dz, elbow=(elbow[0], elbow[1] + dy, elbow[2] + dz))
+
+
+def fa_stock(root, kind, y0, z0, m, pad_m=None):
+    """A stock behind a receiver whose back is at y0, its top line at height z0: 'tube' (a buffer tube
+    and a sliding polymer stock), 'skeleton' (a folding stock of steel struts), 'sniper' (a thumbhole)."""
+    pad_m = pad_m or RUBBER()
+    if kind == 'tube':
+        cyl(root, 0.012, 0.2, (0, y0 - 0.1, z0 - 0.002), m=BLUED(), seg=16, name='buffer_tube')
+        prism(root, fa_shift([(-0.06, 0.02), (-0.06, -0.012), (-0.2, -0.05), (-0.235, -0.056), (-0.235, 0.024), (-0.12, 0.03)], y0, z0 - 0.02), 0.034, m=m,
+              bev=0.005, name='stock')
+        box(root, (0.036, 0.014, 0.092), (0, y0 - 0.24, z0 - 0.034), m=pad_m, bev=0.004, name='butt_pad')
+        return y0 - 0.247
+    if kind == 'skeleton':
+        for s in (-1, 1):
+            rod(root, (s * 0.013, y0, z0), (s * 0.013, y0 - 0.23, z0 - 0.01), 0.0045, m=BLUED(), name=f'strut_top{s}')
+            rod(root, (s * 0.013, y0, z0 - 0.04), (s * 0.013, y0 - 0.23, z0 - 0.07), 0.0045, m=BLUED(), name=f'strut_low{s}')
+        box(root, (0.036, 0.012, 0.085), (0, y0 - 0.232, z0 - 0.04), m=pad_m, bev=0.004, name='butt_plate')
+        return y0 - 0.238
+    if kind == 'fixed':  # a solid polymer stock, a hollow in its middle, a cheek rest on top
+        prism(root, fa_shift([(0.0, 0.016), (0.0, -0.034), (-0.08, -0.05), (-0.24, -0.07), (-0.27, -0.075), (-0.27, 0.03), (-0.1, 0.03)], y0, z0 - 0.02), 0.034,
+              m=m, bev=0.006, name='stock')
+        prism(root, fa_shift([(-0.07, -0.022), (-0.2, -0.045), (-0.2, 0.0), (-0.09, 0.0)], y0, z0 - 0.02), 0.036, m=FA_BORE(), bev=0.003, name='stock_hollow')
+        box(root, (0.036, 0.016, 0.11), (0, y0 - 0.277, z0 - 0.042), m=pad_m, bev=0.005, name='butt_pad')
+        return y0 - 0.285
+    return y0
+
+
+def fa_pump(root, s):
+    """A pump-action or semi-automatic shotgun on the game shotgun's receiver (so its hands and
+    shell-loading reload fit): barrel, magazine tube, fore-end, stock, sights and fittings from s."""
+    rm, bm_, fm = s.get('receiver_m', BLUED)(), s.get('barrel_m', BLUED)(), s.get('fore_m', WOOD)()
+    stm = s.get('stock_m', s.get('fore_m', WOOD))()
+    Lb, Lt = s.get('barrel', 0.62), s.get('tube', 0.5)
+    y1 = 0.03 + Lb
+    br = s.get('bore_r', 0.012)
+    cyl(root, br, Lb, (0, 0.03 + Lb / 2, 0.035), m=bm_, seg=20, name='barrel')
+    cyl(root, br * 0.72, 0.004, (0, y1 + 0.0005, 0.035), m=FA_BORE(), seg=16, name='bore_mouth')
+    if s.get('box_mag'):
+        Lt = 0.0
+    if Lt:
+        cyl(root, 0.0115, Lt, (0, 0.03 + Lt / 2, 0.008), m=s.get('tube_m', BLUED)(), seg=20, name='mag_tube')
+        cyl(root, 0.0125, 0.012, (0, 0.03 + Lt, 0.008), m=GUNMETAL(), seg=20, name='tube_cap')
+        if Lt < Lb - 0.04:
+            box(root, (0.012, 0.03, 0.045), (0, 0.03 + Lt - 0.01, 0.022), m=GUNMETAL(), bev=0.002, name='barrel_clamp')
+    # The receiver (a sloped back on the semi-automatics).
+    if s.get('action') == 'semi':
+        prism(root, [(-0.1, 0.0), (0.105, 0.0), (0.105, 0.062), (-0.06, 0.062), (-0.1, 0.044)], 0.035, m=rm, bev=0.004, name='receiver')
+    else:
+        box(root, (0.034, 0.2, 0.06), (0, 0.0, 0.03), m=rm, bev=0.004, name='receiver')
+    box(root, (0.0352, 0.05, 0.018), (0.0, 0.03, 0.036), m=GUNMETAL(), bev=0.002, name='ejection')
+    if s.get('rib'):
+        box(root, (0.008, Lb - 0.03, 0.004), (0, 0.03 + Lb / 2, 0.0495), m=bm_, bev=0.001, name='vent_rib')
+        for i in range(int(Lb / 0.05)):
+            box(root, (0.004, 0.006, 0.004), (0, 0.06 + i * 0.05, 0.0465), m=bm_, bev=0, name=f'rib_post{i}')
+    sights = s.get('sights', 'bead')
+    zt = 0.0475 + (0.004 if s.get('rib') else 0) + br - 0.012
+    if sights == 'ghost':
+        # A rear aperture between guard ears on the receiver, a post between ears at the muzzle.
+        box(root, (0.024, 0.018, 0.01), (0, -0.075, 0.065), m=BLUED(), bev=0.0015, name='ghost_base')
+        for k in (-1, 1):
+            box(root, (0.004, 0.016, 0.026), (k * 0.012, -0.075, 0.078), m=BLUED(), bev=0.0006, name=f'ghost_ear{k}')
+            box(root, (0.003, 0.012, 0.022), (k * 0.0085, y1 - 0.012, zt + 0.012), m=BLUED(), bev=0.0006, name=f'front_ear{k}')
+        box(root, (0.005, 0.008, 0.008), (0, -0.075, 0.074), m=BLUED(), bev=0.0006, name='ghost_stem')
+        torus(root, 0.0068, 0.0022, (0, -0.075, 0.084), (90, 0, 0), m=BLUED(), seg=24, seg2=8, name='ghost_ring')
+        box(root, (0.016, 0.014, 0.008), (0, y1 - 0.012, zt + 0.002), m=BLUED(), bev=0.001, name='front_base')
+        box(root, (0.0032, 0.006, 0.018), (0, y1 - 0.012, zt + 0.011), m=BLUED(), bev=0.0005, name='front_post')
+        sight, rear = (0, y1 - 0.012, zt + 0.02), (0, -0.075, 0.084)
+    elif sights == 'rifle':
+        box(root, (0.022, 0.016, 0.008), (0, 0.06, zt + 0.002), m=BLUED(), bev=0.001, name='leaf_base')
+        notch_sight(root, 0.06, zt + 0.006, zt + 0.016, gap=0.005, ear=0.006, length=0.008, m=BLUED())
+        box(root, (0.014, 0.018, 0.012), (0, y1 - 0.015, zt + 0.004), m=BLUED(), bev=0.001, name='front_base')
+        box(root, (0.003, 0.008, 0.012), (0, y1 - 0.015, zt + 0.014), m=BLUED(), bev=0.0005, name='front_post')
+        box(root, (0.003, 0.002, 0.003), (0, y1 - 0.019, zt + 0.019), m=SIGHT_RED(), bev=0.0003, name='front_glow')
+        cyl(root, 0.012, 0.02, (0, y1 - 0.015, zt + 0.014), m=BLUED(), seg=16, name='front_hood').scale = (1, 1, 0.9)
+        sight, rear = (0, y1 - 0.015, zt + 0.02), (0, 0.06, zt + 0.016)
+    else:
+        ball(root, 0.0035, (0, y1 - 0.008, zt + 0.002), m=BRASS(), name='bead')
+        sight, rear = (0, y1 - 0.008, zt + 0.0055), (0, -0.09, zt + 0.05)
+    if s.get('rail'):
+        box(root, (0.022, 0.12, 0.007), (0, -0.005, 0.0635), m=BLUED(), bev=0.001, name='top_rail')
+        for i in range(8):
+            box(root, (0.024, 0.006, 0.003), (0, -0.06 + i * 0.016, 0.0675), m=GUNMETAL(), bev=0, name=f'rail_tooth{i}')
+    if s.get('shield'):
+        Ls = s['shield']
+        box(root, (0.03, Ls, 0.012), (0, 0.11 + Ls / 2, 0.05), m=POLY(), bev=0.003, name='heat_shield')
+        for i in range(int(Ls / 0.03)):
+            box(root, (0.012, 0.014, 0.003), (0, 0.13 + i * 0.03, 0.0565), m=FA_BORE(), bev=0, name=f'shield_hole{i}')
+            box(root, (0.003, 0.014, 0.006), (-0.0152, 0.13 + i * 0.03, 0.05), m=FA_BORE(), bev=0, name=f'shield_hole_l{i}')
+    if s.get('saddle'):
+        box(root, (0.006, 0.09, 0.032), (-0.02, -0.025, 0.032), m=POLY(), bev=0.002, name='side_saddle')
+        for i in range(s['saddle']):
+            cyl(root, 0.0102, 0.048, (-0.0285, -0.06 + i * 0.0215, 0.022), m=SHELL(), seg=14, name=f'saddle_shell{i}', axis='Z')
+            cyl(root, 0.0108, 0.012, (-0.0285, -0.06 + i * 0.0215, 0.051), m=BRASS(), seg=14, name=f'saddle_base{i}', axis='Z')
+    if s.get('brake'):
+        cyl(root, br + 0.004, 0.05, (0, y1 + 0.02, 0.035), m=GUNMETAL(), seg=20, bev=0.002, name='muzzle_brake')
+        for i in range(3):
+            box(root, (br * 2 + 0.01, 0.006, 0.012), (0, y1 + 0.006 + i * 0.013, 0.035), m=FA_BORE(), bev=0, name=f'brake_port{i}')
+        y1 += 0.045
+    # The fore-end on its slide (a fixed one on the semi-automatics), round or a ribbed polymer one.
+    pump = empty('pump', root)
+    pc = s.get('pump_y', 0.24)
+    fore = s.get('fore', 'wood')
+    if fore == 'poly':
+        cyl(pump, 0.023, 0.15, (0, pc, 0.012), m=fm, seg=18, bev=0.004, name='forend')
+        for i in range(7):
+            box(pump, (0.048, 0.006, 0.01), (0, pc - 0.06 + i * 0.02, -0.006), m=POLY_LIGHT(), bev=0.001, name=f'forend_groove{i}')
+    elif fore == 'light':
+        cyl(pump, 0.024, 0.16, (0, pc, 0.012), m=fm, seg=18, bev=0.004, name='forend')
+        cyl(pump, 0.016, 0.03, (0, pc + 0.095, 0.0), m=fm, seg=18, bev=0.002, name='light_head')
+        cyl(pump, 0.013, 0.002, (0, pc + 0.111, 0.0), m=mat('fa_light_lens', (0.85, 0.85, 0.8), 0.0, 0.05, emit=(1, 1, 0.9), strength=0.3), seg=18, name='light_lens')
+    elif fore == 'slab':  # a long semi-automatic fore-end round the tube
+        prism(pump, [(pc - 0.1, 0.03), (pc + 0.1, 0.03), (pc + 0.11, 0.012), (pc + 0.1, -0.012), (pc - 0.1, -0.014)], 0.036, m=fm, bev=0.006, name='forend')
+    else:
+        cyl(pump, 0.022, 0.16, (0, pc, 0.012), m=fm, seg=18, bev=0.004, name='forend')
+        for i in range(6):
+            cyl(pump, 0.0228, 0.008, (0, pc - 0.06 + i * 0.022, 0.012), m=WOOD_DARK(), seg=18, name=f'forend_rib{i}')
+    # The stock and grip.
+    stock = s.get('stock', 'wood')
+    if stock == 'wood':
+        prism(root, [(-0.1, 0.05), (-0.09, 0.0), (-0.12, -0.05), (-0.17, -0.07), (-0.42, -0.06), (-0.42, 0.05)], 0.036, m=stm, bev=0.006, name='stock')
+        box(root, (0.038, 0.02, 0.12), (0, -0.43, -0.005), m=RUBBER() if s.get('pad', True) else stm, bev=0.004, name='butt_pad')
+        if not s.get('lever'):  # a lever-action's guard is its lever (fa_lever)
+            fa_guard(root, *SG_GUARD, m=rm)
+    else:
+        fa_pistol_grip(root, *SG_PG, m=s.get('grip_m', POLY)(), guard_m=rm)
+        if stock in ('tube', 'skeleton', 'fixed'):
+            fa_stock(root, stock, -0.1, 0.045, stm)
+        else:
+            box(root, (0.03, 0.03, 0.03), (0, -0.105, 0.03), m=rm, bev=0.004, name='end_cap')
+    # The magazine: a shell for the loading port (tube), or a box magazine.
+    parts = {}
+    if s.get('box_mag'):
+        mag = empty('mag', root)
+        if s.get('drum'):
+            # A round drum on a short neck, its winding key on the left.
+            box(mag, (0.034, 0.05, 0.03), (0, 0.042, -0.01), m=s.get('mag_m', POLY)(), bev=0.003, name='mag_neck')
+            cyl(mag, 0.062, 0.05, (0, 0.045, -0.078), m=s.get('mag_m', POLY)(), seg=32, bev=0.006, name='drum', axis='X')
+            cyl(mag, 0.05, 0.054, (0, 0.045, -0.078), m=GUNMETAL(), seg=32, bev=0.002, name='drum_face', axis='X')
+            cyl(mag, 0.012, 0.012, (-0.031, 0.045, -0.078), m=STEEL(), seg=16, bev=0.002, name='drum_key', axis='X')
+            box(mag, (0.006, 0.03, 0.006), (-0.038, 0.045, -0.078), m=STEEL(), bev=0.001, name='drum_wing')
+        else:
+            prism(mag, [(0.005, 0.0), (0.075, 0.0), (0.08, -0.12), (0.012, -0.126)], 0.034, m=s.get('mag_m', POLY)(), bev=0.004, name='magazine')
+            box(mag, (0.038, 0.072, 0.012), (0, 0.046, -0.128), (-3, 0, 0), POLY(), bev=0.003, name='mag_base')
+        box(root, (0.038, 0.08, 0.016), (0, 0.042, 0.004), m=rm, bev=0.003, name='mag_well')
+        parts['mag'] = mag
+    else:
+        sh = empty('load_shell', root, (0, 0.0, -0.016))
+        cyl(sh, 0.0108, 0.052, (0, 0.02, 0), m=SHELL(), seg=16, name='load_shell_hull')
+        cyl(sh, 0.0113, 0.012, (0, -0.012, 0), m=BRASS(), seg=16, name='load_shell_base')
+        parts['load_shell'] = sh
+    if s.get('action') == 'semi':
+        box(root, (0.002, 0.07, 0.008), (-0.0178, 0.04, 0.042), m=FA_BORE(), bev=0, name='charger_slot')
+        ch = empty('charger', root, (-0.018, 0.065, 0.042))
+        cyl(ch, 0.005, 0.022, (-0.011, 0, 0), m=STEEL(), seg=14, bev=0.0015, name='charger_rod', axis='X')
+        cyl(ch, 0.0075, 0.008, (-0.024, 0, 0), m=STEEL(), seg=16, bev=0.002, name='charger_knob', axis='X')
+        parts['charger'] = ch
+    parts.update({'muzzle': (0, y1 + 0.005, 0.035), 'pump': pump, 'sight': sight, 'rear': rear})
+    return parts
+
+
+SG_FRAMES = {
+    'idle': ((0, 0, 0), (0, 0, 0), False, None),
+    'fire1': ((0, -0.03, 0.012), (4, 0, 0), True, None),
+    'fire2': ((0, -0.024, 0.01), (3, 0, 0), False, ('pump', -0.08)),
+    'fire3': ((0, -0.01, 0.0), (1, 0, 0), False, ('pump', -0.04)),
+}
+SG_SEMI_FRAMES = {
+    'idle': ((0, 0, 0), (0, 0, 0), False, None),
+    'fire1': ((0, -0.03, 0.012), (4, 0, 0), True, None),
+    'fire2': ((0, -0.022, 0.012), (3.5, 0, 0), False, ('move', 'charger', (0, -0.05, 0), (0, 0, 0))),
+    'fire3': ((0, -0.01, 0.004), (1.5, 0, 0), False, None),
+}
+SG_AIM = AIM['shotgun']
+
+
+def fa_shotgun_reloads(wid, s):
+    """Shells pushed into the tube under the receiver, then the pump racked or (semi-automatics) the
+    bolt handle pulled; or, for a box magazine, the magazine changed and the action worked."""
+    right = lambda: hold(wid, 'R', elbow=(0.22, -0.05, -0.3))
+    pump = s.get('pump_y', 0.24) - 0.24
+    if s.get('box_mag'):
+        if s.get('drum'):  # the hand round the drum's front edge
+            grab = lambda dz: dict(side='L', parent='mag', own_space=True, hug=0, at=(0, 0.1, -0.078 + dz), up=(0, 0, 1), back=(-1, 0.4, 0),
+                                   elbow=(-0.18, 0.05, -0.42), view_elbow=True, thumb=(-0.03, 0.07, -0.06 + dz), thumb_dir=(0, -1, 0), cup=0.15)
+        else:
+            grab = lambda dz: dict(side='L', parent='mag', own_space=True, hug=0, at=(0, 0.048, -0.1 + dz), up=(0, 0, 1), back=(-1, 0.25, 0),
+                                   elbow=(-0.18, 0.05, -0.42), view_elbow=True, thumb=(-0.016, 0.04, -0.07 + dz), thumb_dir=(0, 0, 1), cup=0.3)
+        out = [
+            dict(off=(-0.03, 0.05, 0.1), rot=(8, 30, 8), set=[('move', 'mag', (0, 0.0, -0.07), (-6, 0, 0))], holds=[right(), grab(0)]),
+            dict(off=(-0.03, 0.05, 0.1), rot=(8, 30, 8), set=[('move', 'mag', (0, 0.0, -0.02), (0, 0, 0))], holds=[right(), grab(-0.015)]),
+        ]
+    else:
+        out = [dict(fr, holds=[right()] + fr['holds'][1:]) for fr in RELOADS['shotgun'][:2]]
+        if s.get('stock', 'wood') != 'wood':  # the shell (and the hand behind it) further forward, clear of the pistol grip
+            fwd = lambda sp: (sp[0], sp[1], (sp[2][0], sp[2][1] + 0.06, sp[2][2]), sp[3]) if sp[0] == 'move' else sp
+            out = [dict(fr, set=[fwd(sp) for sp in fr['set']]) for fr in out]
+    if s.get('action') == 'semi':
+        # The gun held further out, so the hand on the bolt handle does not fill the picture.
+        out.append(dict(off=(-0.02, 0.1, 0.0), rot=(6, 18, 12), set=[('move', 'charger', (0, -0.05, 0), (0, 0, 0))],
+                        holds=[right(), dict(side='L', parent='charger', hug=0, at=(-0.045, 0.0, 0.0), up=(1, 0, 0), back=(-0.2, -0.4, 1), elbow=(-0.2, -0.05, -0.42),
+                                             view_elbow=True, thumb='fist', cup=0.35)]))
+    else:
+        out.append(dict(off=(-0.01, 0.0, 0.02), rot=(4, 10, 4), set=[('pump', -0.085)], holds=[right(), hold(wid, 'L', elbow=(-0.16, 0.1 + pump, -0.34))]))
+    return out
+
+
+def fa_add_shotgun(wid, s, flash=0.085):
+    s = dict(s)
+    pump = s.get('pump_y', 0.24) - 0.24
+    if s.get('stock', 'wood') == 'wood':
+        right = dict(HOLDS['shotgun'][0])
+        aim = SG_AIM
+    else:
+        right = fa_rifle_right(*SG_PG, elbow=(0.08, -0.32, -0.26))
+        aim = dict(SG_AIM, holds=None)
+    left = fa_hold(HOLDS['shotgun'][1], dy=pump, elbow=(-0.2, 0.06 + pump, -0.2))
+    if s.get('fore') == 'slab':
+        left = fa_hold(left, dz=0.004)
+    # The sights are the builder's (barrels differ in length); the eye a little nearer for aperture sights.
+    aim = {k: v for k, v in aim.items() if k not in ('rear', 'sight')}
+    if s.get('sights', 'bead') != 'bead':
+        aim['eye'] = 0.34 if s.get('sights') == 'rifle' else 0.2  # a rifle rear sight sits well forward of the receiver
+    view = s.get('view', VIEW['shotgun'])
+    fa_add(wid, 'shotguns', lambda root: fa_pump(root, s), view, VIEW_SCALE['shotgun'], [right, left], SG_SEMI_FRAMES if s.get('action') == 'semi' else SG_FRAMES,
+           lambda w: fa_shotgun_reloads(w, s), flash, aim=aim, pickup=((0, 0, 0.02), (0, 90, 30), 14))
+
+
+fa_add_shotgun('tactical_shotgun', dict(barrel=0.5, tube=0.44, pump_y=0.22, stock='tube', receiver_m=BLUED, barrel_m=BLUED, fore='poly', fore_m=POLY, stock_m=POLY,
+                                        sights='ghost', rail=True))  # no side saddle: its shells foul the loading hand
+fa_add_shotgun('long_tactical_shotgun', dict(barrel=0.6, tube=0.57, stock='wood', stock_m=FA_OD, fore='light', fore_m=FA_OD, receiver_m=FA_PARK, sights='ghost',
+                                             shield=0.24, rail=True))
+fa_add_shotgun('riot_shotgun', dict(barrel=0.42, tube=0.38, pump_y=0.2, stock='skeleton', fore='poly', fore_m=POLY, receiver_m=FA_PARK, barrel_m=FA_PARK,
+                                    sights='bead', grip_m=POLY), flash=0.09)
+fa_add_shotgun('combat_shotgun', dict(action='semi', barrel=0.52, tube=0.48, pump_y=0.23, stock='tube', stock_m=FA_TAN, fore='slab', fore_m=FA_TAN, grip_m=FA_TAN,
+                                      receiver_m=BLUED, sights='ghost', shield=0.2, rail=True))
+fa_add_shotgun('semi_shotgun', dict(action='semi', barrel=0.68, tube=0.46, stock='wood', stock_m=FA_WALNUT, fore='slab', fore_m=FA_WALNUT, receiver_m=GUNMETAL,
+                                    rib=True, pump_y=0.22), flash=0.08)
+fa_add_shotgun('heavy_shotgun', dict(box_mag=True, barrel=0.54, bore_r=0.0145, pump_y=0.25, stock='tube', stock_m=POLY, fore='poly', fore_m=POLY, receiver_m=GUNMETAL,
+                                     brake=True, sights='ghost', rail=True, mag_m=POLY), flash=0.11)
+fa_add_shotgun('drum_shotgun', dict(action='semi', box_mag=True, drum=True, barrel=0.46, pump_y=0.23, stock='fixed', stock_m=FA_OD, fore='poly',
+                                    fore_m=FA_OD, grip_m=POLY, receiver_m=FA_PARK, mag_m=FA_OD, sights='ghost', shield=0.16), flash=0.095)
+fa_add_shotgun('slug_shotgun',dict(barrel=0.52, tube=0.42, pump_y=0.22, stock='wood', stock_m=STOCK_GREEN, fore='poly', fore_m=STOCK_GREEN, receiver_m=BLUED,
+                                    sights='rifle'), flash=0.08)
+
+
+# ---- lever-action rifle and shotgun: the pump gun's body with a lever for a trigger guard, loaded through a gate on the right
+
+
+def fa_lever(root, s):
+    """A lever-action gun: the straight-stocked pump gun's barrel, tube and fore-end, a lever whose
+    front is the trigger guard and whose loop runs under the wrist, an outside hammer and a loading
+    gate on the right of the receiver (with a round for the reload)."""
+    parts = fa_pump(root, dict(s, stock='wood', lever=True))
+    rm = s.get('receiver_m', BLUED)()
+    lever = empty('lever', root)
+    loop = [(-0.009, 0.002), (-0.012, -0.024), (-0.068, -0.024), (-0.08, -0.062), (-0.102, -0.092), (-0.15, -0.098), (-0.168, -0.077)]
+    for k, (a, b) in enumerate(zip(loop, loop[1:])):
+        bar(lever, a, b, 0.012, 0.0045, s.get('lever_m', BLUED)(), f'lever{k}')
+    y, zt, zb = SG_GUARD[1]
+    mid = (zt + zb) / 2
+    prism(root, [(y - 0.0025, zt), (y + 0.0025, zt), (y + 0.003, mid), (y + 0.0055, zb), (y + 0.002, zb), (y - 0.0015, mid)], 0.006, m=BLUED(), bev=0.0008,
+          name='trigger')
+    box(root, (0.008, 0.014, 0.022), (0, -0.092, 0.066), (-25, 0, 0), BLUED(), bev=0.002, name='hammer')
+    box(root, (0.008, 0.008, 0.006), (0, -0.1, 0.079), m=BLUED(), bev=0.001, name='hammer_spur')
+    box(root, (0.0025, 0.03, 0.016), (0.0175, 0.035, 0.014), m=s.get('gate_m', GUNMETAL)(), bev=0.001, name='loading_gate')
+    nr = empty('new_round', root)
+    if s.get('rifle'):
+        cartridge(nr, (0.03, -0.01, 0.016), 0.0055, 0.06, axis='Y', tip=FA_LEAD, name='load_round')
+    else:
+        cyl(nr, 0.0108, 0.052, (0.03, -0.006, 0.016), m=SHELL(), seg=16, name='load_round_hull')
+        cyl(nr, 0.0113, 0.012, (0.03, -0.038, 0.016), m=BRASS(), seg=16, name='load_round_base')
+    parts.update(lever=lever, lever_pin=(0, -0.009, 0.0), new_round=nr, round_base=(0.03, -0.044, 0.016))
+    return parts
+
+
+LEVER_FRAMES = {
+    'idle': ((0, 0, 0), (0, 0, 0), False, None),
+    'fire1': ((0, -0.03, 0.012), (4, 0, 0), True, None),
+    'fire2': ((0, -0.022, 0.008), (3, 0, 0), False, ('pivot', 'lever', 'lever_pin', (40, 0, 0))),
+    'fire3': ((0, -0.01, 0.0), (1, 0, 0), False, ('pivot', 'lever', 'lever_pin', (14, 0, 0))),
+}
+
+
+def fa_lever_reloads(wid, s):
+    """Rounds pushed into the gate on the right (the gun rolled to show it), then the lever worked."""
+    right = lambda: hold(wid, 'R', elbow=(0.22, -0.05, -0.3))
+    x, by, z = 0.03, -0.044, 0.016
+    push = lambda: dict(side='L', parent='new_round', own_space=True, hug=0, at=(x, by - 0.028, z), up=(0, -1, 0), back=(1, 0, 0.3), elbow=(-0.15, 0.05, -0.42),
+                        view_elbow=True, thumb=(x, by - 0.01, z + 0.004), thumb_dir=(0, 1, 0), cup=0.35)
+    roll = dict(off=(-0.11, 0.1, 0.03), rot=(8, -25, -15))  # moved left of the camera, so its right side (the gate) shows
+    return [
+        dict(roll, set=[('show', 'new_round')], holds=[right(), push()]),
+        dict(roll, set=[('show', 'new_round'), ('move', 'new_round', (-0.006, 0.025, 0), (0, 0, 0))], holds=[right(), push()]),
+        dict(off=(-0.01, 0.0, 0.02), rot=(4, 10, 4), set=[('pivot', 'lever', 'lever_pin', (40, 0, 0))],
+             holds=[right(), hold(wid, 'L', elbow=(-0.16, 0.1 + s.get('pump_y', 0.24) - 0.24, -0.34))]),
+    ]
+
+
+def fa_add_lever(wid, group, s, flash=0.08):
+    s = dict(s)
+    pump = s.get('pump_y', 0.24) - 0.24
+    left = fa_hold(HOLDS['shotgun'][1], dy=pump, dz=0.004 if s.get('fore') == 'slab' else 0.0, elbow=(-0.2, 0.06 + pump, -0.2))
+    aim = {k: v for k, v in SG_AIM.items() if k not in ('rear', 'sight')}
+    if s.get('sights', 'bead') != 'bead':
+        aim['eye'] = 0.34 if s.get('sights') == 'rifle' else 0.2
+    fa_add(wid, group, lambda root: fa_lever(root, s), VIEW['shotgun'], VIEW_SCALE['shotgun'], [dict(HOLDS['shotgun'][0]), left], LEVER_FRAMES,
+           lambda w: fa_lever_reloads(w, s), flash, aim=aim, pickup=((0, 0, 0.02), (0, 90, 30), 14))
+
+
+fa_add_lever('lever_shotgun', 'shotguns', dict(barrel=0.56, tube=0.5, pump_y=0.2, fore='slab', fore_m=FA_WALNUT, stock_m=FA_WALNUT, receiver_m=BLUED,
+                                               barrel_m=BLUED, sights='bead'), flash=0.085)
+fa_add_lever('lever_rifle', 'precision', dict(rifle=True, barrel=0.56, tube=0.5, bore_r=0.0085, pump_y=0.2, fore='slab', fore_m=FA_WALNUT, stock_m=FA_WALNUT,
+                                              receiver_m=FA_CASE, barrel_m=BLUED, lever_m=FA_CASE, sights='ghost'), flash=0.06)  # a peep sight on the receiver, clear of the hammer
+
+def fa_break(root, s):
+    """A break-action shotgun on the double's action (so its hands and reload fit): barrels side by
+    side ('sbs') or over-and-under ('ou'), their length, outside hammers, and a full stock or one
+    cut down to a pistol grip ('sawn')."""
+    barrels = empty('barrels', root)
+    Lb = s.get('barrel', 0.615)
+    y1 = 0.045 + Lb
+    ou = s.get('layout', 'sbs') == 'ou'
+    bm_, wood = s.get('barrel_m', BLUED)(), s.get('wood_m', WOOD)()
+    pos = [(0, 0.047), (0, 0.022)] if ou else [(-0.0125, 0.035), (0.0125, 0.035)]
+    for k, (x, z) in enumerate(pos):
+        cyl(barrels, 0.0125, Lb, (x, 0.045 + Lb / 2, z), m=bm_, seg=22, name=f'barrel{k}')
+        cyl(barrels, 0.009, 0.004, (x, y1 + 0.0005, z), m=FA_BORE(), seg=16, name=f'bore{k}')
+        cyl(barrels, 0.0095, 0.003, (x, 0.0445, z), m=FA_BORE(), seg=16, name=f'chamber{k}')
+        cyl(barrels, 0.0135, 0.012, (x, 0.052, z), m=GUNMETAL(), seg=22, name=f'breech{k}')
+    top = pos[0][1] + 0.0125
+    box(barrels, (0.009, Lb - 0.015, 0.006), (0, 0.045 + Lb / 2, top + 0.002), m=GUNMETAL(), bev=0.001, name='rib')
+    ball(barrels, 0.0032, (0, y1 - 0.012, top + 0.0072), m=BRASS(), name='bead')
+    if ou:
+        for i in range(int(Lb / 0.06)):
+            box(barrels, (0.006, 0.02, 0.006), (0, 0.09 + i * 0.06, 0.0345), m=GUNMETAL(), bev=0, name=f'side_rib{i}')
+        fz = 0.002
+    else:
+        box(barrels, (0.014, Lb - 0.015, 0.008), (0, 0.045 + Lb / 2, 0.0245), m=bm_, bev=0.001, name='under_rib')
+        fz = 0.012
+    box(barrels, (0.016, 0.05, 0.022), (0, 0.075, fz), m=GUNMETAL(), bev=0.003, name='lump')
+    fl = min(0.2, Lb * 0.5)
+    fy = 0.1 + fl / 2
+    box(barrels, (0.044, fl, 0.026), (0, fy, fz), m=wood, bev=0.009, name='forend')
+    box(barrels, (0.02, 0.014, 0.008), (0, fy + fl / 2 - 0.003, fz - 0.012), m=GUNMETAL(), bev=0.002, name='forend_tip')
+    shells = empty('shells', barrels)
+    ns = empty('new_shells', barrels, (0, 0.03, 0.035))
+    for k, (x, z) in enumerate(pos):
+        cyl(shells, 0.0102, 0.05, (x, 0.03, z), m=SHELL(), seg=16, name=f'shell{k}')
+        cyl(shells, 0.0108, 0.012, (x, 0.0, z), m=BRASS(), seg=16, name=f'shell_base{k}')
+        cyl(ns, 0.0102, 0.06, (x, 0.0, z - 0.035), m=SHELL(), seg=16, name=f'new_shell{k}')
+        cyl(ns, 0.0108, 0.012, (x, -0.036, z - 0.035), m=BRASS(), seg=16, name=f'new_shell_base{k}')
+    act = 0.062 if ou else 0.05
+    box(root, (0.05, 0.1, act), (0, -0.005, 0.03 + (act - 0.05) / 2), m=GUNMETAL(), bev=0.004, name='action')
+    box(root, (0.051, 0.055, 0.03), (0, -0.01, 0.024), m=s.get('plate_m', FA_CASE)(), bev=0.003, name='side_plates')
+    box(root, (0.046, 0.05, 0.016), (0, 0.065, 0.006), m=GUNMETAL(), bev=0.003, name='action_bar')
+    cyl(root, 0.006, 0.052, (0, 0.045, 0.012), m=BLUED(), seg=12, name='hinge_pin', axis='X')
+    tz = 0.057 + (act - 0.05)
+    box(root, (0.016, 0.06, 0.005), (0, -0.07, tz), m=BLUED(), bev=0.0015, name='tang')
+    box(root, (0.012, 0.034, 0.006), (0.008, -0.04, tz + 0.001), (0, 0, 18), BLUED(), bev=0.0015, name='top_lever')
+    if s.get('hammers'):
+        for x in (-1, 1):
+            prism(root, [(-0.04, 0.04), (-0.03, 0.046), (-0.036, 0.066), (-0.05, 0.074), (-0.054, 0.068), (-0.044, 0.056)], 0.007, (x * 0.019, 0, 0), m=FA_CASE(),
+                  bev=0.001, name=f'hammer{x}')
+    if s.get('stock', 'full') == 'sawn':
+        grip = [(-0.055, 0.052), (-0.055, 0.008), (-0.085, -0.002), (-0.112, -0.044), (-0.136, -0.074), (-0.164, -0.07), (-0.162, -0.036), (-0.135, 0.02),
+                (-0.12, 0.05)]
+        prism(root, grip, 0.037, m=wood, bev=0.008, name='stock')
+    else:
+        stock = [(-0.055, 0.052), (-0.055, 0.008), (-0.085, -0.002), (-0.112, -0.044), (-0.15, -0.066), (-0.178, -0.062), (-0.4, -0.07), (-0.408, 0.044),
+                 (-0.2, 0.046), (-0.12, 0.05)]
+        prism(root, stock, 0.037, m=wood, bev=0.007, name='stock')
+        box(root, (0.039, 0.016, 0.118), (0, -0.412, -0.013), (4, 0, 0), RUBBER(), bev=0.005, name='butt_pad')
+    loop, (y, zt, zb) = HOLDS_DOUBLE_GUARD
+    fa_guard(root, loop, (y, zt, zb), m=BLUED())
+    prism(root, [(y + 0.0145, zt), (y + 0.0195, zt), (y + 0.02, (zt + zb) / 2), (y + 0.0225, zb), (y + 0.019, zb), (y + 0.0155, (zt + zb) / 2)], 0.006, m=BLUED(),
+          bev=0.0008, name='trigger_front')
+    muzzles = [(x, y1 + 0.004, z) for x, z in pos]
+    return {'muzzle': muzzles[0], 'muzzles': muzzles, 'barrels': barrels, 'shells': shells, 'new_shells': ns, 'hinge': (0, 0.045, 0.012),
+            'sight': (0, y1 - 0.012, top + 0.0104), 'rear': (0, -0.03, top + 0.0205)}
+
+
+HOLDS_DOUBLE_GUARD = ([(-0.062, 0.004), (-0.062, -0.021), (-0.006, -0.021), (-0.003, 0.004)], (-0.044, 0.003, -0.014))
+
+
+def fa_add_break(wid, s, flash=0.07, view=None):
+    s = dict(s)
+    Lb = s.get('barrel', 0.615)
+    fl = min(0.2, Lb * 0.5)
+    dy = (0.1 + fl / 2) - 0.2
+    dz = -0.01 if s.get('layout') == 'ou' else 0.0
+    left = fa_hold(HOLDS['double'][1], dy=dy, dz=dz, elbow=(-0.2, 0.04 + dy, -0.2))
+    right = dict(HOLDS['double'][0])
+    if s.get('stock') == 'sawn':
+        right['elbow'] = (0.1, -0.34, -0.26)
+
+    def reloads(wid):  # the double's reload with this gun's hands (called once its holds are registered)
+        out = []
+        for k, fr in enumerate(RELOADS['double']):
+            hs = [hold(wid, 'R', elbow=(0.22, -0.05, -0.3))] + [fa_hold(h, dy=dy, dz=dz) if h.get('parent') == 'barrels' else h for h in fr['holds'][1:]]
+            if k in (0, 2):
+                hs = [hs[0], hold(wid, 'L', elbow=(-0.16, 0.12 + dy, -0.3))]
+            out.append(dict(fr, holds=hs))
+        return out
+    # The eye above the rib as on the double (lower on the short gun, so it does not tip up steeply).
+    top = 0.0595 if s.get('layout') == 'ou' else 0.0475
+    aim = dict(AIM['double'], rear=(0, -0.09, top + (0.032 if s.get('stock') == 'sawn' else 0.0525)))
+    fa_add(wid, 'shotguns', lambda root: fa_break(root, s), view or VIEW['double'], VIEW_SCALE['double'], [right, left], FRAMES['double'], reloads, flash, aim=aim,
+           pickup=((0, 0, 0.02), (0, 90, 30), 14))
+
+
+fa_add_break('sawed_off', dict(barrel=0.3, stock='sawn', wood_m=WOOD_DARK), flash=0.1, view=((0.07, 0.3, -0.15), (5, -10, 11)))
+fa_add_break('over_under', dict(layout='ou', barrel=0.64, wood_m=FA_WALNUT, plate_m=FA_NICKEL), flash=0.07)
+fa_add_break('hammer_double', dict(barrel=0.66, hammers=True, wood_m=FA_BEECH, barrel_m=GUNMETAL), flash=0.075)
+
+
+# ---- rifles, carbines, submachine guns, light machine guns, marksman rifles
+# All on the game rifle's pistol grip and trigger (so its right hand fits) with the magazine where
+# the rifle has it (or, on a bullpup, behind the grip), built from the spec s.
+
+RIFLE_RAKE = 0.228  # how far forward a magazine's bottom sits for each unit of its length (the rifle's magazine lean)
+
+
+def fa_muzzle(root, kind, y, z, r, m=None, supp=0.16):
+    """A muzzle device from y forward, on a barrel of radius r at height z. Returns where the muzzle is."""
+    m = m or BLUED()
+    if kind == 'brake':
+        cyl(root, r + 0.0055, 0.05, (0, y + 0.025, z), m=m, seg=18, bev=0.002, name='muzzle_brake')
+        for i in range(3):
+            box(root, (2 * r + 0.014, 0.005, r * 1.5), (0, y + 0.012 + i * 0.012, z), m=FA_BORE(), bev=0, name=f'brake_slot{i}')
+        end = y + 0.05
+    elif kind == 'flash':
+        cyl(root, r + 0.0025, 0.045, (0, y + 0.0225, z), m=m, seg=16, bev=0.0015, name='flash_hider')
+        for k in range(4):
+            a = math.radians(45 + k * 90)
+            box(root, (0.0032, 0.028, 0.0032), (math.cos(a) * (r + 0.0025), y + 0.027, z + math.sin(a) * (r + 0.0025)), (0, -math.degrees(a), 0), FA_BORE(),
+                bev=0, name=f'flash_slot{k}')
+        end = y + 0.045
+    elif kind == 'supp':
+        cyl(root, 0.0195, supp, (0, y + supp / 2, z), m=POLY(), seg=24, bev=0.003, name='suppressor')
+        for k, yy in enumerate((y + 0.006, y + supp - 0.005)):
+            cyl(root, 0.0202, 0.008, (0, yy, z), m=GUNMETAL(), seg=24, bev=0.001, name=f'supp_ring{k}')
+        end = y + supp
+    elif kind == 'comp':
+        cyl(root, r + 0.004, 0.03, (0, y + 0.015, z), m=m, seg=16, bev=0.0015, name='comp')
+        for i in range(2):
+            box(root, (0.008, 0.005, 0.004), (0, y + 0.009 + i * 0.011, z + r + 0.003), m=FA_BORE(), bev=0, name=f'comp_port{i}')
+        end = y + 0.03
+    else:
+        end = y
+    cyl(root, r * 0.55, 0.003, (0, end + 0.0005, z), m=FA_BORE(), seg=12, name='bore_mouth')
+    return end
+
+
+def fa_rail(root, y0, y1, z, name='top_rail'):
+    """A toothed rail on top from y0 to y1, its base at z. Returns the height of its top."""
+    box(root, (0.022, y1 - y0, 0.008), (0, (y0 + y1) / 2, z + 0.004), m=BLUED(), bev=0.001, name=name)
+    for i in range(int((y1 - y0) / 0.03)):
+        box(root, (0.024, 0.006, 0.004), (0, y0 + 0.012 + i * 0.03, z + 0.009), m=GUNMETAL(), bev=0, name=f'{name}_tooth{i}')
+    return z + 0.011
+
+
+def fa_scope(root, y, z, length=0.26, obj=0.024, m=None, base_z=None):
+    """A telescopic sight centred at y, its tube at height z, on two rings down to base_z."""
+    m = m or POLY()
+    tube = length * 0.55
+    cyl(root, 0.0145, tube, (0, y, z), m=m, seg=24, name='scope_tube')
+    cyl(root, 0.0145, 0.03, (0, y + tube / 2 + 0.015, z), m=m, r2=obj, seg=24, name='scope_cone')
+    cyl(root, obj, length * 0.2, (0, y + tube / 2 + 0.03 + length * 0.1, z), m=m, seg=24, bev=0.002, name='scope_bell')
+    cyl(root, obj - 0.0035, 0.004, (0, y + tube / 2 + 0.03 + length * 0.2, z), m=LENS(), seg=24, name='scope_lens')
+    cyl(root, 0.0145, 0.022, (0, y - tube / 2 - 0.011, z), m=m, r2=0.0175, seg=24, name='scope_ocular_cone')
+    cyl(root, 0.0178, length * 0.12, (0, y - tube / 2 - 0.022 - length * 0.06, z), m=m, seg=24, bev=0.002, name='scope_ocular')
+    cyl(root, 0.0105, 0.02, (0, y + 0.01, z + 0.022), m=m, seg=16, bev=0.002, name='turret_top', axis='Z')
+    cyl(root, 0.0105, 0.02, (-0.022, y + 0.01, z), m=m, seg=16, bev=0.002, name='turret_side', axis='X')
+    base_z = z - 0.03 if base_z is None else base_z
+    for k, yy in enumerate((y - tube * 0.35, y + tube * 0.35)):
+        cyl(root, 0.0175, 0.014, (0, yy, z), m=BLUED(), seg=24, name=f'scope_ring{k}')
+        box(root, (0.02, 0.014, z - base_z), (0, yy, (z + base_z) / 2), m=BLUED(), bev=0.002, name=f'ring_base{k}')
+
+
+def fa_sights(root, kind, ry0, ry1, fy, top, bz=0.035):
+    """Sights for a receiver whose top is at `top`, from ry0 to ry1, the front sight (if any) at fy.
+    Returns (rear, sight): the points lined up in the sight pictures (None for a telescopic sight)."""
+    if kind == 'scope':
+        rt = fa_rail(root, ry0 + 0.01, ry1 - 0.005, top)
+        fa_scope(root, (ry0 + ry1) / 2 + 0.01, rt + 0.03, base_z=rt)
+        return None, None
+    if kind == 'carry':
+        # A carrying handle with an aperture at its back; a tall front post on the gas block.
+        for k, yy in enumerate((ry0 + 0.03, ry1 - 0.03)):
+            box(root, (0.016, 0.02, 0.03), (0, yy, top + 0.015), m=BLUED(), bev=0.003, name=f'carry_post{k}')
+        box(root, (0.018, ry1 - ry0 - 0.04, 0.012), (0, (ry0 + ry1) / 2, top + 0.034), m=BLUED(), bev=0.003, name='carry_bar')
+        zc = top + 0.048
+        for k in (-1, 1):
+            box(root, (0.004, 0.014, 0.012), (k * 0.008, ry0 + 0.03, zc - 0.002), m=BLUED(), bev=0.0006, name=f'rear_ear{k}')
+        torus(root, 0.0045, 0.0016, (0, ry0 + 0.03, zc), (90, 0, 0), m=BLUED(), seg=20, seg2=6, name='rear_ring')
+        prism(root, [(fy - 0.016, bz), (fy + 0.016, bz), (fy + 0.007, zc - 0.012), (fy - 0.007, zc - 0.012)], 0.014, m=BLUED(), bev=0.002, name='front_base')
+        for k in (-1, 1):
+            box(root, (0.003, 0.01, 0.014), (k * 0.0075, fy, zc - 0.006), m=BLUED(), bev=0.0006, name=f'front_ear{k}')
+        box(root, (0.003, 0.004, 0.014), (0, fy, zc - 0.007), m=BLUED(), bev=0.0004, name='front_post')
+        return (0, ry0 + 0.03, zc), (0, fy, zc)
+    rt = fa_rail(root, ry0 + 0.01, ry1 - 0.005, top)
+    if kind == 'dot':
+        return fa_reddot(root, ry0 + 0.08, rt, length=0.056, width=0.03, height=0.042)
+    if kind == 'holo':
+        y = ry0 + 0.085
+        box(root, (0.03, 0.08, 0.012), (0, y, rt + 0.006), m=POLY(), bev=0.003, name='holo_base')
+        box(root, (0.026, 0.03, 0.008), (0, y - 0.03, rt + 0.016), m=POLY(), bev=0.002, name='holo_buttons')
+        h = 0.034
+        for k in (-1, 1):
+            box(root, (0.005, 0.04, h), (k * 0.0155, y + 0.014, rt + 0.012 + h / 2), m=POLY(), bev=0.0015, name=f'holo_side{k}')
+        box(root, (0.036, 0.04, 0.005), (0, y + 0.014, rt + 0.012 + h + 0.0025), m=POLY(), bev=0.0015, name='holo_hood')
+        box(root, (0.026, 0.003, h - 0.004), (0, y + 0.03, rt + 0.012 + h / 2), m=LENS(), bev=0, name='holo_glass')
+        zc = rt + 0.012 + h * 0.5
+        torus(root, 0.0055, 0.0007, (0, y + 0.028, zc), (90, 0, 0), m=SIGHT_DOT(), seg=24, seg2=5, name='holo_ring')
+        ball(root, 0.0013, (0, y + 0.028, zc), (1, 0.4, 1), m=SIGHT_DOT(), name='holo_dot')
+        return (0, y - 0.006, zc), (0, y + 0.028, zc)
+    # Iron sights: an aperture between ears at the back of the rail, a post between ears at fy.
+    zc = rt + 0.022
+    box(root, (0.024, 0.016, 0.01), (0, ry0 + 0.025, rt + 0.005), m=BLUED(), bev=0.0015, name='rear_base')
+    for k in (-1, 1):
+        box(root, (0.004, 0.014, 0.026), (k * 0.011, ry0 + 0.025, rt + 0.017), m=BLUED(), bev=0.0006, name=f'rear_ear{k}')
+    box(root, (0.005, 0.006, 0.01), (0, ry0 + 0.025, rt + 0.013), m=BLUED(), bev=0.0005, name='rear_stem')
+    torus(root, 0.0055, 0.0018, (0, ry0 + 0.025, zc), (90, 0, 0), m=BLUED(), seg=20, seg2=6, name='rear_ring')
+    prism(root, [(fy - 0.014, bz), (fy + 0.014, bz), (fy + 0.006, zc - 0.012), (fy - 0.006, zc - 0.012)], 0.016, m=BLUED(), bev=0.002, name='front_base')
+    for k in (-1, 1):
+        box(root, (0.003, 0.01, 0.016), (k * 0.0078, fy, zc - 0.005), m=BLUED(), bev=0.0006, name=f'front_ear{k}')
+    box(root, (0.003, 0.004, 0.015), (0, fy, zc - 0.0075), m=BLUED(), bev=0.0004, name='front_post')
+    return (0, ry0 + 0.025, zc), (0, fy, zc)
+
+
+# Magazines: (y of the middle of its top, length, width, shape). The magazine leans as the rifle's does.
+RIFLE_MAGS = {
+    'curved': (0.0675, 0.15, 0.024, 'curved'), 'long': (0.0675, 0.21, 0.024, 'curved'), 'straight': (0.067, 0.13, 0.026, 'box'),
+    'short': (0.067, 0.085, 0.026, 'box'), 'box_big': (0.07, 0.1, 0.03, 'box'), 'pistol': (0.062, 0.16, 0.022, 'box'),
+    'drum': (0.07, 0.15, 0.06, 'drum'), 'belt_box': (0.06, 0.12, 0.07, 'belt'),
+}
+
+
+def fa_rifle_mag(root, kind, m, dy=0.0):
+    """The magazine, in a part 'mag' (at the gun's origin) that the reload moves."""
+    mid, L, w, shape = RIFLE_MAGS[kind]
+    mag = empty('mag', root)
+    mid += dy
+    if shape == 'curved':
+        k = L / 0.15
+        front = [(mid + 0.0225 + 0.035 * k * math.sin(t / 6 * 0.9), -L * t / 6) for t in range(7)]
+        back = [(mid - 0.0225 + 0.055 * k * math.sin(t / 6 * 0.9), -(L - 0.01) * t / 6) for t in range(7)]
+        prism(mag, [*reversed(back), *front], w, m=m, bev=0.003, name='magazine')
+        (yb, zb), (yf, zf) = back[-1], front[-1]
+        box(mag, (w + 0.004, 0.05, 0.008), (0, (yb + yf) / 2, (zb + zf) / 2 - 0.004), (math.degrees(math.atan2(zf - zb, yf - yb)), 0, 0), POLY(), bev=0.002,
+            name='mag_base')
+    elif shape == 'box':
+        s = RIFLE_RAKE * L
+        prism(mag, [(mid - 0.022, 0.0), (mid + 0.022, 0.0), (mid + 0.022 + s, -L), (mid - 0.022 + s, -L)], w, m=m, bev=0.003, name='magazine')
+        box(mag, (w + 0.004, 0.05, 0.008), (0, mid + s, -L - 0.003), (12.8, 0, 0), POLY(), bev=0.002, name='mag_base')
+        for i in range(2):
+            box(mag, (w + 0.0008, 0.024, 0.0025), (0, mid + s * (0.3 + 0.3 * i), -L * (0.3 + 0.3 * i)), (12.8, 0, 0), BLUED(), bev=0, name=f'mag_rib{i}')
+    elif shape == 'drum':
+        box(mag, (0.026, 0.045, 0.04), (0, mid + 0.004, -0.018), (12.8, 0, 0), m=m, bev=0.003, name='mag_neck')
+        cyl(mag, 0.06, w, (0, mid + 0.025, -0.085), m=m, seg=32, bev=0.006, name='drum', axis='X')
+        cyl(mag, 0.047, w + 0.004, (0, mid + 0.025, -0.085), m=GUNMETAL(), seg=32, bev=0.002, name='drum_face', axis='X')
+        cyl(mag, 0.01, 0.012, (-w / 2 - 0.005, mid + 0.025, -0.085), m=STEEL(), seg=16, bev=0.002, name='drum_key', axis='X')
+    else:  # a belt box hanging under the left of the receiver, the belt running up into the feed
+        box(mag, (w, 0.11, L), (-0.012, mid + 0.02, -L / 2 - 0.004), m=m, bev=0.005, name='belt_box')
+        box(mag, (w + 0.002, 0.07, 0.01), (-0.012, mid + 0.02, -0.03), m=GUNMETAL(), bev=0.002, name='belt_box_latch')
+        for i in range(3):
+            box(mag, (0.042, 0.012, 0.01), (-0.03 - i * 0.004, mid + 0.02, 0.006 + i * 0.009), (0, 30, 0), BRASS(), bev=0.002, name=f'belt_link{i}')
+    return mag
+
+
+def fa_mag_grip(kind, dy=0.0, dz=0.0):
+    """The left hand's hold on a magazine part (in its space): (frame one, frame two) when it comes
+    out and goes in. dz: how far into the gun it is."""
+    mid, L, w, shape = RIFLE_MAGS[kind]
+    mid += dy
+    if shape == 'drum':
+        g = lambda z: dict(side='L', parent='mag', own_space=True, hug=0, at=(0, mid + 0.088, z), up=(0, 0, 1), back=(-1, 0.4, 0), elbow=(-0.18, 0.05, -0.42),
+                           view_elbow=True, thumb=(-0.034, mid + 0.06, z + 0.02), thumb_dir=(0, -1, 0), cup=0.15)
+        return g(-0.085), g(-0.1)
+    if shape == 'belt':
+        g = lambda z: dict(side='L', parent='mag', own_space=True, hug=0, at=(-0.012, mid + 0.02, z), up=(0, 1, 0), back=(0, 0, -1), elbow=(-0.18, 0.05, -0.42),
+                           view_elbow=True, thumb='fist', cup=0.35)
+        return g(-L - 0.012), g(-L - 0.016)
+
+    def g(z):
+        y = mid + RIFLE_RAKE * -z
+        return dict(side='L', parent='mag', own_space=True, hug=0, at=(0, y, z), up=tuple(RIFLE_MAG), back=(-1, 0.25, 0), elbow=(-0.18, 0.05, -0.42),
+                    view_elbow=True, thumb=(-0.014, y - 0.013, z + 0.03), thumb_dir=tuple(RIFLE_MAG), cup=0.3)
+    return g(-L + 0.05), g(-L + 0.03)
+
+
+def fa_rifle(root, s):
+    """A rifle, carbine, submachine gun, light machine gun or marksman rifle on the rifle's grip."""
+    rm = s.get('receiver_m', GUNMETAL)()
+    fm = s.get('furn_m', POLY)
+    hm, stm = s.get('hg_m', fm)(), s.get('stock_m', fm)()
+    bz, br = 0.035, s.get('barrel_r', 0.009)
+    bp = s.get('bullpup')
+    ry0, ry1 = s.get('rec', (-0.08, 0.18))
+    hl = s.get('hg_len', 0.22)
+    parts = {}
+    if bp:
+        # One long body from the butt to the fore-end, the action and magazine behind the grip.
+        ry0, ry1 = -0.1, 0.2
+        prism(root, [(0.2, 0.058), (0.21, 0.03), (0.2, 0.004), (-0.052, 0.004), (-0.064, -0.03), (-0.3, -0.036), (-0.345, -0.07), (-0.36, -0.07), (-0.36, 0.062),
+                     (-0.2, 0.064), (0.0, 0.062)], 0.044, m=hm, bev=0.006, name='body')
+        box(root, (0.046, 0.016, 0.13), (0, -0.366, -0.004), m=RUBBER(), bev=0.005, name='butt_pad')
+        box(root, (0.045, 0.09, 0.02), (0, -0.16, 0.035), m=rm, bev=0.003, name='ejection_cover')
+        hg0, hg1, top = 0.2, 0.2, 0.062
+    else:
+        top = 0.0575
+        box(root, (0.036, ry1 - ry0, 0.055), (0, (ry0 + ry1) / 2, 0.03), m=rm, bev=0.004, name='receiver')
+        box(root, (0.0365, 0.05, 0.016), (0, ry0 + 0.15, 0.036), m=BLUED(), bev=0.002, name='ejection_port')
+        box(root, (0.0345, 0.045, 0.024), (0, 0.068, 0.0), m=rm, bev=0.003, name='mag_well')
+        hg0, hg1 = ry1, ry1 + hl
+        kind = s.get('hg', 'vent')
+        zc = 0.032
+        if kind == 'rail':
+            box(root, (0.044, hl, 0.05), (0, hg0 + hl / 2, zc), m=hm, bev=0.004, name='handguard')
+            for k, (x, z, sx, sz) in enumerate(((-0.023, zc, 0.006, 0.014), (0, zc - 0.026, 0.014, 0.006))):
+                box(root, (sx, hl - 0.02, sz), (x, hg0 + hl / 2, z), m=BLUED(), bev=0.001, name=f'side_rail{k}')
+                for i in range(int((hl - 0.02) / 0.022)):
+                    box(root, (sx + 0.003 if x else sx * 0.6, 0.005, sz * 0.6 if x else sz + 0.003), (x - 0.0015 if x else 0, hg0 + 0.015 + i * 0.022, z), m=GUNMETAL(),
+                        bev=0, name=f'side_tooth{k}{i}')
+        elif kind == 'round':
+            cyl(root, 0.024, hl, (0, hg0 + hl / 2, bz), m=hm, seg=22, bev=0.003, name='handguard')
+            for i in range(int(hl / 0.026)):
+                box(root, (0.05, 0.012, 0.006), (0, hg0 + 0.016 + i * 0.026, bz + 0.01), m=FA_BORE(), bev=0, name=f'hg_slot{i}')
+            cyl(root, 0.026, 0.012, (0, hg0 + 0.006, bz), m=GUNMETAL(), seg=22, bev=0.002, name='hg_cap')
+        elif kind == 'wood':
+            box(root, (0.04, hl, 0.044), (0, hg0 + hl / 2, zc - 0.002), m=hm, bev=0.01, name='handguard')
+            cyl(root, 0.011, hl * 0.85, (0, hg0 + hl * 0.42, bz + 0.026), m=hm, seg=16, bev=0.002, name='gas_cover')
+        elif kind == 'slim':
+            box(root, (0.038, hl, 0.044), (0, hg0 + hl / 2, zc + 0.002), m=hm, bev=0.008, name='handguard')
+            for i in range(int(hl / 0.04)):
+                box(root, (0.0392, 0.022, 0.007), (0, hg0 + 0.02 + i * 0.04, zc), m=FA_BORE(), bev=0.002, name=f'hg_slot{i}')
+        elif kind == 'jacket':  # a perforated barrel jacket (submachine guns, machine guns)
+            cyl(root, 0.018, hl, (0, hg0 + hl / 2, bz + 0.004), m=hm, seg=22, bev=0.002, name='jacket')
+            for i in range(int(hl / 0.026)):
+                for x in (-1, 1):
+                    cyl(root, 0.0045, 0.006, (x * 0.0168, hg0 + 0.016 + i * 0.026, bz + 0.004), m=FA_BORE(), seg=10, name=f'hole{x}{i}', axis='X')
+                cyl(root, 0.0045, 0.006, (0, hg0 + 0.016 + i * 0.026, bz + 0.0215), m=FA_BORE(), seg=10, name=f'hole_top{i}', axis='Z')
+        else:
+            box(root, (0.04, hl, 0.05), (0, hg0 + hl / 2, zc), m=hm, bev=0.006, name='handguard')
+            for i in range(int(hl / 0.034)):
+                box(root, (0.041, 0.016, 0.008), (0, hg0 + 0.025 + i * 0.034, zc + 0.006), m=POLY_LIGHT(), bev=0, name=f'vent{i}')
+    lb = s.get('barrel', 0.16)
+    y1 = hg1 + lb
+    cyl(root, br, lb + 0.02, (0, hg1 + lb / 2 - 0.01, bz), m=BLUED(), seg=16, name='barrel')
+    fy = s.get('front_y', hg1 - 0.012 if not bp else hg1 + 0.03)
+    if s.get('gas_block', s.get('sights') in ('iron', 'carry')) and not bp:
+        box(root, (0.022, 0.024, 0.026), (0, fy, bz + 0.004), m=BLUED(), bev=0.002, name='gas_block')
+    muzzle = fa_muzzle(root, s.get('muzzle'), y1, bz, br, supp=s.get('supp', 0.16))
+    rear, sight = fa_sights(root, s.get('sights', 'dot'), ry0, ry1 if not bp else 0.16, fy, top)
+    # Grip, trigger, magazine, charging handle, stock.
+    fa_pistol_grip(root, 0, 0, s.get('grip_m', fm)(), guard_m=rm)
+    mk = s.get('mag', 'curved')
+    parts['mag'] = fa_rifle_mag(root, mk, s.get('mag_m', POLY_LIGHT)(), dy=-0.19 if bp else 0.0)
+    cy = s.get('charger_y', 0.12 if bp else ry1 - 0.025)
+    box(root, (0.002, 0.08, 0.008), (-0.0185 - (0.004 if bp else 0), cy - 0.035, 0.042), m=FA_BORE(), bev=0, name='charger_slot')
+    ch = empty('charger', root, (-0.018 - (0.004 if bp else 0), cy, 0.042))
+    cyl(ch, 0.006, 0.03, (-0.015, 0, 0), m=BLUED(), seg=14, bev=0.0015, name='charger_rod', axis='X')
+    cyl(ch, 0.0085, 0.01, (-0.032, 0, 0), m=POLY(), seg=16, bev=0.002, name='charger_knob', axis='X')
+    parts['charger'] = ch
+    if not bp:
+        stock = s.get('stock', 'tube')
+        if stock == 'wood':
+            prism(root, fa_shift([(0.0, 0.055), (0.0, -0.005), (-0.06, -0.03), (-0.28, -0.06), (-0.29, -0.065), (-0.29, 0.052), (-0.1, 0.058)], ry0), 0.034, m=stm,
+                  bev=0.008, name='stock')
+            box(root, (0.036, 0.012, 0.118), (0, ry0 - 0.295, -0.006), m=FA_BORE(), bev=0.004, name='butt_plate')
+        elif stock == 'side_folded':
+            for k, z in enumerate((0.045, 0.01)):
+                rod(root, (-0.024, ry0 + 0.01, z), (-0.024, ry0 + 0.22, z + 0.004), 0.004, m=BLUED(), name=f'folded_strut{k}')
+            box(root, (0.012, 0.012, 0.06), (-0.024, ry0 + 0.225, 0.03), m=RUBBER(), bev=0.003, name='folded_plate')
+            box(root, (0.03, 0.02, 0.04), (0, ry0 - 0.008, 0.035), m=rm, bev=0.004, name='end_cap')
+        elif stock != 'none':
+            fa_stock(root, stock, ry0, 0.045, stm)
+    # Fittings.
+    if s.get('foregrip'):
+        gy = s['foregrip'] + hg0
+        box(root, (0.02, 0.03, 0.008), (0, gy, 0.004), m=BLUED(), bev=0.002, name='foregrip_mount')
+        prism(root, [(gy - 0.018, 0.003), (gy + 0.016, 0.003), (gy + 0.012, -0.072), (gy - 0.015, -0.074)], 0.026, m=POLY(), bev=0.005, name='foregrip')
+    if s.get('bipod'):
+        by = hg1 - 0.025
+        box(root, (0.022, 0.024, 0.012), (0, by, 0.002), m=BLUED(), bev=0.002, name='bipod_mount')
+        for k in (-1, 1):
+            rod(root, (k * 0.009, by - 0.005, -0.004), (k * 0.009, by - 0.17, -0.002), 0.0045, m=BLUED(), name=f'bipod_leg{k}')
+            ball(root, 0.0058, (k * 0.009, by - 0.172, -0.002), m=RUBBER(), name=f'bipod_foot{k}')
+    if s.get('light'):
+        ly = hg1 - 0.05
+        cyl(root, 0.0115, 0.06, (-0.034, ly, 0.03), m=POLY(), seg=16, bev=0.002, name='light')
+        cyl(root, 0.0125, 0.008, (-0.034, ly + 0.03, 0.03), m=STEEL(), seg=16, name='light_bezel')
+        cyl(root, 0.0105, 0.002, (-0.034, ly + 0.0345, 0.03), m=mat('fa_light_lens', (0.85, 0.85, 0.8), 0.0, 0.05, emit=(1, 1, 0.9), strength=0.3), seg=16,
+            name='light_lens')
+    if s.get('carry_handle'):  # a machine gun's carrying handle on the barrel
+        hy = hg1 + 0.02
+        box(root, (0.014, 0.014, 0.05), (0.0, hy, bz + 0.03), m=BLUED(), bev=0.003, name='carry_post')
+        box(root, (0.016, 0.1, 0.014), (-0.0, hy - 0.04, bz + 0.058), m=POLY(), bev=0.004, name='carry_grip')
+    if s.get('feed_cover'):  # a belt feed: a hinged cover on top of the receiver
+        cov = empty('cover', root, (0, ry0 + 0.03, top))
+        box(cov, (0.04, 0.14, 0.014), (0, 0.07, 0.007), m=rm, bev=0.003, name='feed_cover')
+        box(cov, (0.02, 0.012, 0.01), (0, 0.004, 0.015), m=BLUED(), bev=0.002, name='cover_latch')
+        parts['cover'] = cov
+        parts['cover_pin'] = (0, ry0 + 0.03, top)
+    parts.update({'muzzle': (0, muzzle + 0.004, bz), 'rear': rear, 'sight': sight, 'hg': (hg0, hg1)})
+    if rear is None:
+        del parts['rear'], parts['sight']
+    return parts
+
+
+FA_RIFLE_FRAMES = {
+    'idle': ((0, 0, 0), (0, 0, 0), False, None),
+    'fire1': ((0, -0.016, 0.006), (1.5, 0, 0), True, None),
+    'fire2': ((0, -0.009, 0.003), (0.8, 0, 0), 'alt', None),
+}
+FA_BATTLE_FRAMES = {
+    'idle': ((0, 0, 0), (0, 0, 0), False, None),
+    'fire1': ((0, -0.024, 0.01), (3, 0, 0), True, None),
+    'fire2': ((0, -0.016, 0.008), (2, 0, 0), False, None),
+}
+
+
+def fa_rifle_reloads(wid, s):
+    """Magazine out, a fresh one in (the left hand on it), the charging handle pulled back."""
+    bp = s.get('bullpup')
+    mk = s.get('mag', 'curved')
+    a, b = fa_mag_grip(mk, dy=-0.19 if bp else 0.0)
+    right = lambda: hold(wid, 'R', elbow=(0.22, -0.02, -0.3))
+    axis = RIFLE_MAG if RIFLE_MAGS[mk][3] != 'belt' else Vector((0, 0, 1))
+    turn = (8, 30, 8) if not bp else (10, 40, 4)
+    out = [
+        dict(off=(-0.03, 0.06, 0.12), rot=turn, set=[('move', 'mag', tuple(-axis * 0.055), (-8, 0, 0))], holds=[right(), a]),
+        dict(off=(-0.03, 0.06, 0.12), rot=turn, set=[('move', 'mag', tuple(-axis * 0.018), (0, 0, 0))], holds=[right(), b]),
+    ]
+    if s.get('feed_cover'):
+        # The feed cover lifted and the belt laid in: the left hand on the cover.
+        out.append(dict(off=(-0.02, 0.02, 0.05), rot=(10, 16, 10), set=[('pivot', 'cover', 'cover_pin', (70, 0, 0))],
+                        holds=[right(), dict(side='L', parent='cover', own_space=True, hug=0, at=(0, 0.13, 0.016), up=(1, 0, 0), back=(0, -0.3, 1), elbow=(-0.2, 0.0, -0.4),
+                                             view_elbow=True, thumb='fist', cup=0.35)]))
+    else:
+        out.append(dict(off=(-0.02, 0.0, 0.03), rot=(6, 18, 12), set=[('move', 'charger', (0, -0.055, 0), (0, 0, 0))],
+                        holds=[right(), dict(side='L', parent='charger', hug=0, at=(-0.05, 0.0, 0.0), up=(1, 0, 0), back=(-0.2, -0.4, 1), elbow=(-0.2, -0.05, -0.42),
+                                             view_elbow=True, thumb='fist', cup=0.35)]))
+    return out
+
+
+def fa_add_rifle(wid, group, s, flash=0.06, frames=None, view=None, scale=None, aim_eye=0.2, pickup_elev=14):
+    s = dict(s)
+    right = dict(HOLDS['rifle'][0])
+    hl = s.get('hg_len', 0.22)
+    hg0 = 0.2 if s.get('bullpup') else s.get('rec', (-0.08, 0.18))[1]
+    if s.get('foregrip'):
+        gy = hg0 + s['foregrip']
+        left = fa_hold(HOLDS['smg'][1], dy=gy - 0.203, dz=-0.007, elbow=(-0.12, gy - 0.22, -0.28))
+        aim_l = (-0.14, 0.14, -0.34)
+    else:
+        ly = hg0 + (min(0.12, hl * 0.55) if not s.get('bullpup') else -0.07)
+        dz = {'round': 0.003, 'jacket': 0.007}.get(s.get('hg'), 0.0)
+        left = fa_hold(HOLDS['rifle'][1], dy=ly - 0.3, dz=dz, elbow=(-0.2, ly - 0.2, -0.2))
+        aim_l = (-0.16, 0.16, -0.32)
+    aim = None
+    if s.get('sights', 'dot') != 'scope':
+        aim = dict(eye=aim_eye, elbows=((0.22, -0.02, -0.3), aim_l), kick=((0, -0.01, 0.003), (1.5, 0, 0)))
+    fa_add(wid, group, lambda root: fa_rifle(root, s), view or VIEW['rifle'], scale or VIEW_SCALE['rifle'], [right, left], frames or FA_RIFLE_FRAMES,
+           lambda w: fa_rifle_reloads(w, s), flash, aim=aim, pickup=((0, 0, 0.02), (0, 90, 30), pickup_elev))
+
+
+# Rifles and carbines.
+fa_add_rifle('military_rifle', 'rifles', dict(hg='rail', hg_len=0.22, sights='holo', mag='straight', muzzle='flash', foregrip=0.1, receiver_m=FA_TAN, furn_m=FA_TAN,
+                                              mag_m=FA_TAN, hg_m=FA_TAN))
+fa_add_rifle('compact_rifle', 'rifles', dict(hg='slim', hg_len=0.15, barrel=0.07, sights='dot', mag='curved', muzzle='comp', stock='skeleton', receiver_m=GUNMETAL,
+                                             furn_m=POLY, mag_m=POLY), flash=0.07)
+fa_add_rifle('bullpup_rifle', 'rifles', dict(bullpup=True, barrel=0.2, sights='holo', mag='straight', muzzle='flash', furn_m=STOCK_GREEN, receiver_m=POLY,
+                                             mag_m=POLY_LIGHT))
+fa_add_rifle('burst_rifle', 'rifles', dict(hg='round', hg_len=0.2, barrel=0.18, sights='carry', mag='straight', muzzle='flash', stock='fixed', receiver_m=BLUED,
+                                           furn_m=POLY, mag_m=BLUED), frames=dict(FA_RIFLE_FRAMES, fire3=((0, -0.004, 0.001), (0.4, 0, 0), True, None)))
+fa_add_rifle('heavy_rifle', 'rifles', dict(hg='rail', hg_len=0.25, barrel=0.18, barrel_r=0.011, sights='dot', mag='box_big', muzzle='brake', stock='fixed', bipod=True,
+                                           receiver_m=GUNMETAL, furn_m=FA_GREY, mag_m=GUNMETAL), flash=0.075, frames=FA_BATTLE_FRAMES)
+fa_add_rifle('tactical_rifle', 'rifles', dict(hg='slim', hg_len=0.27, barrel=0.1, sights='holo', mag='straight', muzzle='flash', light=True, foregrip=0.15,
+                                              receiver_m=POLY, furn_m=FA_GREY, mag_m=POLY))
+fa_add_rifle('battle_rifle', 'rifles', dict(rec=(-0.08, 0.2), hg='wood', hg_len=0.2, barrel=0.2, barrel_r=0.01, sights='iron', mag='box_big', muzzle='flash',
+                                            stock='wood', receiver_m=BLUED, furn_m=WOOD, mag_m=BLUED, grip_m=WOOD), flash=0.075, frames=FA_BATTLE_FRAMES)
+fa_add_rifle('carbine', 'rifles', dict(hg='round', hg_len=0.17, barrel=0.1, sights='iron', mag='curved', muzzle='flash', receiver_m=FA_PARK, furn_m=FA_OD,
+                                       mag_m=FA_PARK))
+fa_add_rifle('drum_rifle', 'rifles', dict(hg='vent', hg_len=0.22, sights='dot', mag='drum', muzzle='brake', stock='fixed', receiver_m=GUNMETAL, furn_m=POLY,
+                                          mag_m=POLY))
+fa_add_rifle('suppressed_rifle', 'rifles', dict(hg='slim', hg_len=0.2, barrel=0.04, sights='holo', mag='straight', muzzle='supp', supp=0.17, receiver_m=FA_OD,
+                                                furn_m=FA_OD, mag_m=POLY), flash=0.025)
+fa_add_rifle('sporting_rifle', 'rifles', dict(hg='wood', hg_len=0.2, barrel=0.18, sights='iron', mag='short', stock='wood', receiver_m=BLUED, furn_m=FA_BEECH,
+                                              grip_m=FA_BEECH, mag_m=BLUED), frames=FA_BATTLE_FRAMES)
+
+# Submachine guns (the rifle's grip, a shorter gun, the SMG's place in view).
+SMG_VIEW, SMG_SCALE = VIEW['smg'], VIEW_SCALE['smg']
+FA_SMG_FRAMES = {
+    'idle': ((0, 0, 0), (0, 0, 0), False, None),
+    'fire1': ((0, -0.012, 0.006), (2, 0, 0), True, None),
+    'fire2': ((0, -0.007, 0.003), (1, 0, 0), 'alt', None),
+}
+fa_add_rifle('military_smg', 'smgs', dict(rec=(-0.06, 0.15), hg='rail', hg_len=0.1, barrel=0.04, sights='holo', mag='pistol', muzzle='flash', stock='side_folded',
+                                          foregrip=0.05, receiver_m=FA_OD, furn_m=POLY, mag_m=POLY), flash=0.05, frames=FA_SMG_FRAMES, view=SMG_VIEW, scale=SMG_SCALE)
+fa_add_rifle('tactical_smg', 'smgs', dict(rec=(-0.06, 0.15), hg='slim', hg_len=0.12, barrel=0.04, sights='dot', mag='pistol', muzzle='flash', stock='tube', light=True,
+                                          receiver_m=POLY, furn_m=FA_GREY, mag_m=POLY), flash=0.05, frames=FA_SMG_FRAMES, view=SMG_VIEW, scale=SMG_SCALE)
+fa_add_rifle('heavy_smg', 'smgs', dict(rec=(-0.06, 0.17), hg='rail', hg_len=0.12, barrel=0.05, barrel_r=0.011, sights='iron', mag='straight', muzzle='brake',
+                                       stock='fixed', receiver_m=FA_TAN, furn_m=FA_TAN, mag_m=POLY), flash=0.06, frames=FA_SMG_FRAMES, view=SMG_VIEW, scale=SMG_SCALE)
+fa_add_rifle('suppressed_smg', 'smgs', dict(rec=(-0.06, 0.12), hg='round', hg_len=0.13, barrel=0.0, sights='iron', mag='pistol', muzzle='supp', supp=0.1,
+                                            stock='skeleton', receiver_m=BLUED, furn_m=POLY, mag_m=BLUED), flash=0.02, frames=FA_SMG_FRAMES,
+             view=SMG_VIEW, scale=SMG_SCALE)
+fa_add_rifle('classic_smg', 'smgs', dict(rec=(-0.06, 0.14), hg='wood', hg_len=0.14, barrel=0.06, sights='iron', mag='pistol', muzzle='comp', stock='wood',
+                                         receiver_m=BLUED, furn_m=WOOD, grip_m=WOOD, mag_m=BLUED), flash=0.055, frames=FA_SMG_FRAMES, view=SMG_VIEW, scale=SMG_SCALE)
+fa_add_rifle('drum_smg', 'smgs', dict(rec=(-0.06, 0.14), hg='jacket', hg_len=0.12, barrel=0.03, sights='iron', mag='drum', muzzle='comp', stock='fixed',
+                                      receiver_m=GUNMETAL, furn_m=POLY, mag_m=GUNMETAL), flash=0.055, frames=FA_SMG_FRAMES, view=SMG_VIEW, scale=SMG_SCALE)
+fa_add_rifle('light_smg', 'smgs', dict(rec=(-0.06, 0.12), hg='jacket', hg_len=0.08, barrel=0.03, sights='iron', mag='short', stock='skeleton',
+                                       receiver_m=STAINLESS, furn_m=POLY, mag_m=POLY), flash=0.045, frames=FA_SMG_FRAMES, view=SMG_VIEW, scale=SMG_SCALE)
+
+DUAL_SMG_SPEC = dict(rec=(-0.06, 0.12), hg='jacket', hg_len=0.08, barrel=0.03, sights='iron', mag='pistol', stock='none', receiver_m=GUNMETAL, furn_m=POLY,
+                     mag_m=POLY)
+
+
+def fa_dual_smg(root, s, x=0.11):
+    """Two stockless submachine guns, one in each hand."""
+    gr, gl = empty('gun_r', root, (x, 0, 0)), empty('gun_l', root, (-x, 0, 0))
+    pr, pl = fa_rifle(gr, s), fa_rifle(gl, s)
+    m = lambda p, dx: (p[0] + dx, p[1], p[2])
+    return {'gun_r': gr, 'gun_l': gl, 'mag': pr['mag'], 'mag_l': pl['mag'], 'muzzle': m(pr['muzzle'], x), 'muzzles': [m(pr['muzzle'], x), m(pl['muzzle'], -x)],
+            'sight': pr['sight'], 'rear': pr['rear']}
+
+
+def fa_dual_smg_reloads(wid):
+    base_r = HOLDS['rifle'][0]
+    tip = lambda a: [('move', 'gun_r', (0, 0, 0), (a, -20, 14)), ('move', 'gun_l', (0, 0, 0), (a, 20, -14))]
+    out = lambda d: [('move', 'mag', tuple(-RIFLE_MAG * d), (0, 0, 0)), ('move', 'mag_l', tuple(-RIFLE_MAG * d), (0, 0, 0))]
+    return [
+        dict(off=(0, 0.08, 0.02), rot=(0, 0, 0), set=tip(28) + out(0.1), holds=fa_dual_holds(base_r, elbows=((0.24, 0.05, -0.42), (-0.24, 0.05, -0.42)))),
+        dict(off=(0, 0.08, 0.0), rot=(0, 0, 0), set=tip(40) + out(0.025), holds=fa_dual_holds(base_r, elbows=((0.24, 0.0, -0.44), (-0.24, 0.0, -0.44)))),
+        dict(off=(0, 0.0, 0.02), rot=(6, 0, 0), set=None, holds=fa_dual_holds(base_r)),
+    ]
+
+
+fa_add('dual_smgs', 'smgs', lambda root: fa_dual_smg(root, DUAL_SMG_SPEC), ((0.0, 0.28, -0.115), (5, 0, 0)), (1.2, 1.0, 1.1), fa_dual_holds(HOLDS['rifle'][0]),
+       {'idle': ((0, 0, 0), (0, 0, 0), False, None), 'fire1': ((0, -0.008, 0.004), (1.5, 0, 0), 0, None), 'fire2': ((0, -0.008, 0.004), (1.5, 0, 0), 1, None)},
+       fa_dual_smg_reloads, 0.045, aim=dict(eye=0.34, elbows=((0.24, 0.1, -0.38), (-0.24, 0.1, -0.38)), kick=((0, -0.008, 0.003), (1.5, 0, 0))))
+
+# Light and general-purpose machine guns (belt-fed: the feed cover opened to reload).
+fa_add_rifle('lmg', 'heavy', dict(rec=(-0.08, 0.2), hg='rail', hg_len=0.17, barrel=0.24, barrel_r=0.0115, sights='iron', mag='belt_box', muzzle='flash', stock='fixed',
+                                  bipod=True, carry_handle=True, feed_cover=True, receiver_m=GUNMETAL, furn_m=POLY, mag_m=FA_OD), flash=0.07)
+fa_add_rifle('gpmg', 'heavy', dict(rec=(-0.08, 0.24), hg='jacket', hg_len=0.18, barrel=0.2, barrel_r=0.012, sights='iron', mag='belt_box', muzzle='flash',
+                                   stock='wood', bipod=True, carry_handle=True, feed_cover=True, receiver_m=FA_PARK, furn_m=WOOD, grip_m=POLY, mag_m=FA_OD,
+                                   front_y=0.6), flash=0.08, view=VIEW['sniper'])
+
+# Marksman and semi-automatic precision rifles (telescopic sights: the game's sniper scope).
+fa_add_rifle('marksman_rifle', 'precision', dict(hg='slim', hg_len=0.26, barrel=0.18, barrel_r=0.01, sights='scope', mag='straight', muzzle='brake', stock='fixed',
+                                                 receiver_m=FA_TAN, furn_m=FA_TAN, mag_m=POLY), flash=0.07, frames=FA_BATTLE_FRAMES, view=VIEW['sniper'])
+fa_add_rifle('semi_sniper', 'precision', dict(rec=(-0.08, 0.2), hg='rail', hg_len=0.26, barrel=0.26, barrel_r=0.011, sights='scope', mag='box_big', muzzle='brake',
+                                              stock='fixed', bipod=True, receiver_m=GUNMETAL, furn_m=POLY, mag_m=GUNMETAL), flash=0.08, frames=FA_BATTLE_FRAMES,
+             view=VIEW['sniper'])
+
+
+# ---- bolt-action rifles (on the game sniper's grip and bolt, so its hands and bolt reload fit)
+
+SNIPER_GRIP = [(-0.03, -0.02), (-0.06, -0.088), (-0.112, -0.092), (-0.088, -0.03)]  # the pistol grip inside the sniper's stock
+
+
+def fa_bolt(root, s):
+    """A bolt-action rifle: receiver, barrel (its length and weight), the bolt with its handle and
+    knob, a stock ('sporter' wood, 'military' full-length wood, 'chassis', 'heavy', 'sniper'),
+    sights ('scope' or 'iron'), magazine ('box', 'internal') and fittings from s."""
+    bm_, wm = s.get('barrel_m', BLUED)(), s.get('stock_m', WOOD)()
+    rr = s.get('rec_r', 0.0165)
+    cyl(root, rr, 0.2, (0, 0.02, 0.04), m=bm_, seg=22, name='receiver')
+    box(root, (0.028, 0.2, 0.02), (0, 0.02, 0.028), m=bm_, bev=0.002, name='receiver_base')
+    box(root, (0.004, 0.05, 0.014), (0.0158, 0.04, 0.046), m=FA_BORE(), bev=0.0005, name='port')
+    lb, r0, r1 = s.get('barrel', 0.62), s.get('barrel_r', 0.0115), s.get('barrel_r1', 0.0088)
+    cyl(root, r0, lb, (0, 0.12 + lb / 2, 0.04), m=bm_, r2=r1, seg=20, name='barrel')
+    y1 = 0.12 + lb
+    if s.get('fluted'):
+        for k in range(6):
+            a = math.radians(30 + k * 60)
+            box(root, (0.003, lb * 0.5, 0.003), (math.cos(a) * (r0 * 0.9), 0.12 + lb * 0.35, 0.04 + math.sin(a) * (r0 * 0.9)), (0, -math.degrees(a), 0), FA_BORE(),
+                bev=0, name=f'flute{k}')
+    muzzle = fa_muzzle(root, s.get('muzzle'), y1, 0.04, r1, m=GUNMETAL(), supp=s.get('supp', 0.2))
+    bolt = empty('bolt', root, (0, 0.0, 0.04))
+    cyl(bolt, 0.0095, 0.13, (0, -0.03, 0), m=STEEL(), seg=16, name='bolt_body')
+    cyl(bolt, 0.0125, 0.03, (0, -0.1, 0), m=bm_, r2=0.011, seg=16, bev=0.002, name='bolt_shroud')
+    if s.get('bent_bolt', True):
+        rod(bolt, (0.006, -0.045, 0), (0.044, -0.052, -0.026), 0.0042, m=bm_, name='bolt_handle')
+        ball(bolt, 0.0095, (0.047, -0.053, -0.028), m=s.get('knob_m', BLUED)(), name='bolt_knob')
+    else:  # a straight handle out to the side, a round knob
+        rod(bolt, (0.006, -0.045, 0), (0.046, -0.05, -0.004), 0.0042, m=bm_, name='bolt_handle')
+        ball(bolt, 0.0095, (0.049, -0.051, -0.006), m=s.get('knob_m', BLUED)(), name='bolt_knob')
+    # The stock, its pistol grip where the sniper's is; a detachable magazine in a part the reload moves.
+    kind = s.get('stock', 'sporter')
+    mag = empty('mag', root)
+    g = SNIPER_GRIP
+    if kind == 'military':
+        fore = s.get('fore', 0.5)
+        stock = [(fore, 0.03), (fore, 0.004), (0.3, -0.01), (0.08, -0.014), (0.04, -0.02), g[0], (-0.07, -0.05), (-0.42, -0.08), (-0.43, -0.08), (-0.43, 0.05),
+                 (-0.2, 0.052), (-0.1, 0.044), (-0.08, 0.032)]
+        prism(root, stock, 0.036, m=wm, bev=0.006, name='stock')
+        box(root, (0.03, fore - 0.14, 0.014), (0, 0.14 + (fore - 0.14) / 2, 0.055), m=wm, bev=0.005, name='handguard')
+        for y in (0.28, fore - 0.02):
+            cyl(root, 0.022, 0.012, (0, y, 0.035), m=bm_, seg=20, name=f'band{y}').scale = (0.85, 1, 1.15)
+        box(root, (0.038, 0.012, 0.13), (0, -0.436, -0.015), m=bm_, bev=0.004, name='butt_plate')
+        if s.get('internal_mag', True):
+            box(root, (0.022, 0.07, 0.024), (0, 0.06, -0.02), m=bm_, bev=0.003, name='magazine_well')
+    elif kind == 'chassis':
+        box(root, (0.04, 0.26, 0.032), (0, 0.04, 0.02), m=s.get('chassis_m', FA_TAN)(), bev=0.004, name='chassis')
+        hl = s.get('hg_len', 0.3)
+        box(root, (0.044, hl, 0.044), (0, 0.17 + hl / 2, 0.034), m=s.get('chassis_m', FA_TAN)(), bev=0.006, name='handguard')
+        for i in range(int(hl / 0.04)):
+            box(root, (0.0452, 0.022, 0.008), (0, 0.19 + i * 0.04, 0.03), m=FA_BORE(), bev=0.002, name=f'hg_slot{i}')
+        prism(root, [g[0], (0.03, -0.02), (0.03, 0.004), (-0.08, 0.004), g[3], g[2], g[1]], 0.03, m=POLY(), bev=0.005, name='grip')
+        for k, z in enumerate((0.03, -0.012)):
+            box(root, (0.022, 0.24, 0.01), (0, -0.2, z), (0 if k == 0 else -3, 0, 0), BLUED(), bev=0.002, name=f'stock_bar{k}')
+        box(root, (0.03, 0.03, 0.07), (0, -0.08, 0.008), m=BLUED(), bev=0.004, name='stock_hinge')
+        box(root, (0.04, 0.03, 0.045), (0, -0.26, 0.06), m=POLY(), bev=0.006, name='cheek_rest')
+        box(root, (0.04, 0.02, 0.14), (0, -0.33, 0.005), m=RUBBER(), bev=0.005, name='butt_pad')
+        box(mag, (0.024, 0.065, 0.034), (0, 0.06, -0.026), m=POLY(), bev=0.003, name='magazine')
+    elif kind == 'heavy':
+        box(root, (0.05, 0.34, 0.05), (0, 0.06, 0.02), m=s.get('chassis_m', GUNMETAL)(), bev=0.006, name='upper')
+        box(root, (0.044, 0.3, 0.05), (0, 0.38, 0.034), m=s.get('chassis_m', GUNMETAL)(), bev=0.006, name='handguard')
+        prism(root, [g[0], (0.03, -0.02), (0.03, 0.004), (-0.08, 0.004), g[3], g[2], g[1]], 0.032, m=POLY(), bev=0.005, name='grip')
+        box(root, (0.044, 0.3, 0.06), (0, -0.25, 0.03), m=s.get('chassis_m', GUNMETAL)(), bev=0.008, name='stock_body')
+        box(root, (0.05, 0.03, 0.16), (0, -0.41, 0.01), m=RUBBER(), bev=0.008, name='butt_pad')
+        box(root, (0.034, 0.1, 0.04), (0, -0.25, 0.075), m=POLY(), bev=0.006, name='cheek_rest')
+        box(mag, (0.034, 0.08, 0.06), (0, 0.06, -0.035), m=GUNMETAL(), bev=0.004, name='magazine')
+        box(root, (0.03, 0.03, 0.08), (0, -0.33, -0.05), m=BLUED(), bev=0.004, name='monopod')
+    else:
+        # A sporting stock: a pistol grip, a raised cheek piece, a slim fore-end with a dark tip.
+        stock = [(0.34, 0.031), (0.34, 0.002), (0.3, -0.008), (0.08, -0.012), (0.04, -0.02), g[0], g[1], g[2], g[3], (-0.14, -0.044), (-0.42, -0.07),
+                 (-0.43, -0.07), (-0.43, 0.064), (-0.2, 0.07), (-0.13, 0.07), (-0.1, 0.044), (-0.08, 0.032)]
+        if kind == 'sniper':
+            stock = [(0.34, 0.031), (0.34, 0.002), (0.3, -0.008), (0.08, -0.012), (0.04, -0.02), g[0], g[1], g[2], g[3], (-0.14, -0.04), (-0.42, -0.07),
+                     (-0.43, -0.07), (-0.43, 0.062), (-0.2, 0.074), (-0.13, 0.072), (-0.1, 0.044), (-0.08, 0.032)]
+        prism(root, stock, 0.038, m=wm, bev=0.006, name='stock')
+        if kind == 'sporter':
+            box(root, (0.039, 0.02, 0.038), (0, 0.33, 0.016), m=FA_BORE() if s.get('tip_dark', True) else wm, bev=0.006, name='fore_tip')
+        box(root, (0.04, 0.016, 0.136), (0, -0.438, -0.004), m=RUBBER(), bev=0.005, name='butt_pad')
+        if s.get('internal_mag', False):
+            box(root, (0.024, 0.07, 0.006), (0, 0.06, -0.012), m=bm_, bev=0.002, name='floor_plate')
+        else:
+            box(mag, (0.024, 0.065, 0.032), (0, 0.06, -0.022), m=bm_, bev=0.003, name='magazine')
+    fa_guard(root, [(-0.033, -0.026), (-0.033, -0.045), (0.017, -0.045), (0.021, -0.019)], (-0.007, -0.02, -0.037), m=bm_)
+    if s.get('bipod'):
+        by = s.get('bipod_y', 0.33)
+        box(root, (0.02, 0.02, 0.014), (0, by, -0.006), m=BLUED(), bev=0.002, name='bipod_mount')
+        for k in (-1, 1):
+            if s.get('bipod_down'):
+                rod(root, (k * 0.012, by, -0.01), (k * 0.06, by + 0.03, -0.2), 0.0055, m=BLUED(), name=f'bipod_leg{k}')
+                ball(root, 0.008, (k * 0.06, by + 0.03, -0.2), m=RUBBER(), name=f'bipod_foot{k}')
+            else:
+                rod(root, (k * 0.012, by + 0.005, -0.008), (k * 0.012, by + 0.17, 0.016), 0.0048, m=BLUED(), name=f'bipod_leg{k}')
+                ball(root, 0.006, (k * 0.012, by + 0.172, 0.016), m=RUBBER(), name=f'bipod_foot{k}')
+    parts = {'muzzle': (0, muzzle + 0.004, 0.04), 'bolt': bolt, 'mag': mag}
+    sights = s.get('sights', 'scope')
+    if sights == 'scope':
+        box(root, (0.016, 0.22, 0.006), (0, 0.06, 0.06), m=BLUED(), bev=0.001, name='scope_rail')
+        fa_scope(root, s.get('scope_y', 0.07), 0.1, length=s.get('scope_len', 0.36), obj=s.get('scope_obj', 0.0235), m=s.get('scope_m', POLY)(), base_z=0.063)
+    else:
+        # A tangent rear sight on the barrel, a hooded post at the muzzle (sight pictures through them).
+        ry = 0.16
+        box(root, (0.022, 0.04, 0.01), (0, ry, 0.056), m=bm_, bev=0.002, name='rear_base')
+        notch_sight(root, ry + 0.01, 0.061, 0.072, gap=0.004, ear=0.006, length=0.008, m=bm_)
+        fy = y1 - 0.015
+        box(root, (0.012, 0.02, 0.012), (0, fy, 0.054), m=bm_, bev=0.002, name='front_base')
+        box(root, (0.003, 0.006, 0.014), (0, fy, 0.065), m=bm_, bev=0.0004, name='front_post')
+        for k in (-1, 1):
+            box(root, (0.003, 0.014, 0.018), (k * 0.008, fy, 0.067), m=bm_, bev=0.0006, name=f'front_ear{k}')
+        parts.update({'rear': (0, ry + 0.01, 0.072), 'sight': (0, fy, 0.072)})
+    # A stripper clip of rounds for the loading frame (internal magazines), or a fresh magazine.
+    clip = empty('new_clip', root, (0, 0.03, 0.075))
+    box(clip, (0.004, 0.04, 0.008), (0.0115, 0, -0.008), m=STEEL(), bev=0.001, name='clip_side_r')
+    box(clip, (0.004, 0.04, 0.008), (-0.0115, 0, -0.008), m=STEEL(), bev=0.001, name='clip_side_l')
+    for i in range(5):
+        cartridge(clip, (0, -0.016 + i * 0.008, 0.02), 0.0055, 0.065, axis='Z', name=f'clip_round{i}')
+    parts['new_clip'] = clip
+    return parts
+
+
+def fa_bolt_reloads(wid, s):
+    """Rounds in: the bolt drawn back, rounds pushed in from a clip (or a magazine changed), the bolt
+    run home. The right hand works the bolt as the sniper's does."""
+    on_bolt = lambda: dict(side='R', parent='bolt', hug=0, at=(0.05, -0.053, -0.03), up=(0, 1, 0), back=(1, -0.3, 0.5), elbow=(0.16, 0.15, -0.5),
+                           view_elbow=True, thumb='fist', cup=0.4)
+    left = lambda: hold(wid, 'L', elbow=(-0.16, 0.12, -0.3))
+    back = ('move', 'bolt', (0, -0.075, 0), (0, -62, 0))
+    if s.get('internal_mag', s.get('stock') == 'military'):
+        thumb_in = dict(side='L', parent='new_clip', own_space=True, hug=0, at=(-0.012, 0.0, 0.07), up=(0, 1, 0), back=(-1, 0, 0.4), elbow=(-0.25, 0.15, -0.3),
+                        view_elbow=True, thumb=(0.0, 0.0, 0.06), thumb_dir=(0, 0, -1), cup=0.5)
+        return [
+            dict(off=(-0.03, 0.08, 0.02), rot=(4, -12, 16), set=[back], holds=[on_bolt(), left()]),
+            dict(off=(-0.03, 0.08, 0.03), rot=(4, -12, 16), set=[back, ('show', 'new_clip'), ('move', 'new_clip', (0, -0.03, -0.012), (0, 0, 0))],
+                 holds=[on_bolt(), thumb_in]),
+            dict(off=(-0.03, 0.08, 0.02), rot=(4, -12, 16), set=[('move', 'bolt', (0, 0, 0), (0, -62, 0))], holds=[on_bolt(), left()]),
+        ]
+    right = lambda: hold(wid, 'R', elbow=(0.22, -0.05, -0.3))
+    bottom = {'chassis': -0.043, 'heavy': -0.065}.get(s.get('stock'), -0.038)
+    mag = dict(side='L', parent='mag', own_space=True, hug=0, at=(0, 0.06, bottom - 0.004), up=(0, 1, 0), back=(0, 0, -1), elbow=(-0.18, 0.05, -0.42),
+               view_elbow=True, thumb='fist', cup=0.4)
+    return [
+        dict(off=(-0.03, 0.06, 0.1), rot=(8, 30, 8), set=[('move', 'mag', (0, 0.004, -0.06), (-5, 0, 0))], holds=[right(), mag]),
+        dict(off=(-0.03, 0.08, 0.02), rot=(4, -12, 16), set=[back], holds=[on_bolt(), left()]),
+        dict(off=(-0.03, 0.08, 0.02), rot=(4, -12, 16), set=[('move', 'bolt', (0, 0, 0), (0, -62, 0))], holds=[on_bolt(), left()]),
+    ]
+
+
+def fa_add_bolt(wid, s, flash=0.08, aim_eye=0.24):
+    s = dict(s)
+    kind = s.get('stock', 'sporter')
+    right, left = dict(HOLDS['sniper'][0]), dict(HOLDS['sniper'][1])
+    if kind == 'chassis':
+        left = fa_hold(left, dy=0.04, dz=0.026)
+    elif kind == 'heavy':
+        left = fa_hold(left, dy=0.14, dz=0.026)
+    elif kind == 'military':
+        left = fa_hold(left, dy=0.02, dz=0.004)
+    aim = None
+    if s.get('sights', 'scope') == 'iron':
+        aim = dict(eye=aim_eye, elbows=((0.22, -0.02, -0.3), (-0.16, 0.16, -0.32)), kick=((0, -0.016, 0.006), (3, 0, 0)))
+    fa_add(wid, 'precision', lambda root: fa_bolt(root, s), s.get('view', VIEW['sniper']), VIEW_SCALE['sniper'], [right, left], FRAMES['sniper'],
+           lambda w: fa_bolt_reloads(w, s), flash, aim=aim, pickup=((0, 0, 0.02), (0, 90, 30), 14))
+
+
+fa_add_bolt('classic_rifle', dict(stock='military', sights='iron', barrel=0.56, barrel_r=0.011, barrel_r1=0.0085, stock_m=FA_WALNUT, bent_bolt=False, fore=0.6),
+            aim_eye=0.34)
+fa_add_bolt('hunting_rifle', dict(stock='sporter', barrel=0.5, stock_m=FA_WALNUT, internal_mag=True, scope_len=0.32, scope_m=BLUED, knob_m=BLUED))
+fa_add_bolt('scoped_classic', dict(stock='military', barrel=0.5, barrel_r=0.011, stock_m=FA_BEECH, bent_bolt=True, fore=0.46, scope_len=0.26, scope_obj=0.019,
+                                   scope_m=BLUED, scope_y=0.05))
+fa_add_bolt('precision_rifle', dict(stock='chassis', barrel=0.56, barrel_r=0.013, barrel_r1=0.012, fluted=True, muzzle='brake', bipod=True, bipod_y=0.43,
+                                    chassis_m=FA_TAN, scope_len=0.4, scope_obj=0.027, hg_len=0.3))
+fa_add_bolt('suppressed_sniper', dict(stock='chassis', barrel=0.4, barrel_r=0.013, barrel_r1=0.012, muzzle='supp', supp=0.22, bipod=True, bipod_y=0.43,
+                                      chassis_m=FA_OD, scope_len=0.38, scope_obj=0.025, hg_len=0.3), flash=0.03)
+fa_add_bolt('anti_materiel', dict(stock='heavy', barrel=0.66, barrel_r=0.017, barrel_r1=0.015, rec_r=0.021, muzzle='brake', bipod=True, bipod_y=0.5,
+                                  chassis_m=GUNMETAL, scope_len=0.42, scope_obj=0.03, view=((0.08, 0.4, -0.175), (5, -9, 10))), flash=0.12)
+
+
+# ---- launchers (on the rocket launcher's two grips, so its hands and reload fit)
+
+
+def fa_side_sight(root, x, y, z, m=None):
+    """A sight box on the launcher's left: an aperture at its back, a post at its front. Returns (rear, sight)."""
+    m = m or POLY()
+    box(root, (0.022, 0.09, 0.03), (x, y, z - 0.03), m=m, bev=0.004, name='sight_box')
+    box(root, (0.018, 0.012, 0.012), (x, y - 0.034, z - 0.012), m=m, bev=0.002, name='aperture_post')
+    torus(root, 0.008, 0.0024, (x, y - 0.034, z), (90, 0, 0), m=m, seg=24, seg2=8, name='aperture')
+    box(root, (0.016, 0.012, 0.008), (x, y + 0.034, z - 0.014), m=m, bev=0.002, name='front_base')
+    box(root, (0.0035, 0.006, 0.016), (x, y + 0.034, z - 0.006), m=m, bev=0.0005, name='front_post')
+    for k in (-1, 1):
+        box(root, (0.003, 0.012, 0.02), (x + k * 0.008, y + 0.034, z - 0.004), m=m, bev=0.0006, name=f'front_ear{k}')
+    return (x, y - 0.034, z), (x, y + 0.034, z + 0.002)
+
+
+def fa_rocket_round(parent, r, length, body_m, nose_m, name='new_rocket', loc=(0, 0, 0)):
+    """A rocket (or a launcher's round) along +Y, its nose at local y 0.12."""
+    rk = empty(name, parent, loc)
+    cyl(rk, r * 0.9, length, (0, 0.03 - length / 2, 0), m=body_m, seg=20, bev=0.002, name=f'{name}_body')
+    cyl(rk, r, 0.03, (0, 0.035, 0), m=nose_m, seg=20, bev=0.002, name=f'{name}_neck')
+    cyl(rk, r, 0.07, (0, 0.085, 0), m=nose_m, r2=0.002, seg=20, name=f'{name}_cone')
+    cyl(rk, r * 0.94, 0.012, (0, -0.05, 0), m=STRAP(), seg=20, name=f'{name}_band')
+    for k in range(4):
+        box(rk, (0.004, 0.04, r * 1.8), (0, 0.04 - length, 0), (0, k * 45, 0), mat('rocket_fin', (0.1, 0.1, 0.09), 0.4, 0.5), bev=0.001, name=f'{name}_fin{k}')
+    return rk
+
+
+def fa_launcher(root, s):
+    """A shoulder-fired launcher: a single tube ('tube', 'recoilless', 'guided', 'disposable') or a
+    four-tube pack ('multi'), on the rocket launcher's grip and front grip."""
+    kind = s.get('kind', 'tube')
+    tm = s.get('tube_m', OLIVE)()
+    tz, r = 0.06, s.get('tube_r', 0.052)
+    y0, y1 = s.get('ends', (-0.24, 0.6))
+    parts = {}
+    mouths = [(0, tz)]
+    if kind == 'multi':
+        mouths = [(-0.032, tz + 0.032), (0.032, tz + 0.032), (-0.032, tz - 0.026), (0.032, tz - 0.026)]
+        box(root, (0.13, y1 - y0, 0.118), (0, (y0 + y1) / 2, tz + 0.003), m=tm, bev=0.008, name='pod')
+        for k, (x, z) in enumerate(mouths):
+            cyl(root, 0.028, 0.012, (x, y1 + 0.004, z), m=GUNMETAL(), seg=22, name=f'tube_ring{k}')
+            cyl(root, 0.024, 0.006, (x, y1 + 0.008, z), m=FA_BORE(), seg=22, name=f'tube_mouth{k}')
+            cyl(root, 0.024, 0.006, (x, y0 - 0.002, z), m=FA_BORE(), seg=22, name=f'tube_back{k}')
+        for y in (y0 + 0.08, y1 - 0.08):
+            box(root, (0.134, 0.03, 0.122), (0, y, tz + 0.003), m=STRAP(), bev=0.004, name=f'pod_band{y}')
+        box(root, (0.05, 0.16, 0.03), (0, -0.04, tz - 0.07), m=GUNMETAL(), bev=0.004, name='pod_mount')
+        mz = [(x, y1 + 0.03, z) for x, z in mouths]
+        parts.update({'muzzle': mz[0], 'muzzles': mz})
+        rnd_r, rnd_at = 0.022, (mouths[2][0], y1 - 0.03, mouths[2][1])
+    else:
+        cyl(root, r, y1 - y0, (0, (y0 + y1) / 2, tz), m=tm, seg=28, bev=0.003, name='tube')
+        cyl(root, r * 0.86, 0.01, (0, y1 + 0.032, tz), m=FA_BORE(), seg=28, name='tube_mouth')
+        if kind == 'recoilless':
+            cyl(root, r + 0.006, 0.05, (0, y1 + 0.006, tz), m=GUNMETAL(), seg=28, bev=0.003, name='muzzle_ring')
+            cyl(root, r + 0.008, 0.06, (0, y0 + 0.02, tz), m=GUNMETAL(), seg=28, bev=0.003, name='breech_ring')
+            cyl(root, r, 0.12, (0, y0 - 0.07, tz), m=GUNMETAL(), r2=r + 0.03, seg=28, bev=0.003, name='venturi')
+            cyl(root, r + 0.026, 0.008, (0, y0 - 0.13, tz), m=FA_BORE(), seg=28, name='venturi_mouth')
+            box(root, (0.03, 0.12, 0.03), (0, -0.12, tz - r - 0.01), m=RUBBER(), bev=0.008, name='shoulder_pad')
+            for y in (0.1, 0.38):
+                cyl(root, r + 0.004, 0.02, (0, y, tz), m=GUNMETAL(), seg=28, name=f'band{y}')
+        elif kind == 'disposable':
+            inner = empty('inner', root)
+            cyl(inner, r - 0.004, 0.2, (0, y1 + 0.09, tz), m=s.get('inner_m', OLIVE)(), seg=24, bev=0.002, name='inner_tube')
+            cyl(inner, r + 0.002, 0.02, (0, y1 + 0.185, tz), m=RUBBER(), seg=24, bev=0.003, name='end_cap_front')
+            cyl(inner, r * 0.8, 0.006, (0, y1 + 0.196, tz), m=FA_BORE(), seg=24, name='inner_mouth')
+            cyl(root, r + 0.003, 0.02, (0, y0 + 0.005, tz), m=RUBBER(), seg=24, bev=0.003, name='end_cap_back')
+            box(root, (0.014, 0.4, 0.006), (0, (y0 + y1) / 2, tz + r), m=YELLOW(), bev=0.001, name='band_stripe')
+            parts['inner'] = inner
+            y1 += 0.19
+        else:
+            cyl(root, r + 0.008, 0.06, (0, y1, tz), m=tm, r2=r + 0.014, seg=28, bev=0.002, name='front_flare')
+            cyl(root, r + 0.006, 0.05, (0, y0, tz), m=tm, r2=r + 0.018, seg=28, bev=0.002, name='rear_flare')
+            for y in (0.4, 0.0):
+                cyl(root, r + 0.004, 0.03, (0, y, tz), m=STRAP(), seg=28, name=f'band{y}')
+        parts['muzzle'] = (0, y1 + 0.06, tz)
+        rnd_r, rnd_at = r * 0.64, (0, y1 - 0.03, tz)
+    if kind == 'guided':
+        # A command unit on the left: a box with two lenses at the front and an eyepiece at the back.
+        cu = s.get('unit_m', FA_GREY)()
+        box(root, (0.07, 0.16, 0.1), (-0.11, 0.12, tz + 0.01), m=cu, bev=0.01, name='command_unit')
+        for k, z in enumerate((tz + 0.03, tz - 0.012)):
+            cyl(root, 0.017, 0.012, (-0.11, 0.205, z), m=GUNMETAL(), seg=20, name=f'unit_lens_ring{k}')
+            cyl(root, 0.013, 0.004, (-0.11, 0.212, z), m=LENS(), seg=20, name=f'unit_lens{k}')
+        cyl(root, 0.018, 0.04, (-0.11, 0.02, tz + 0.03), m=RUBBER(), seg=20, bev=0.003, name='eyecup')
+        for k in (-1, 1):
+            box(root, (0.012, 0.05, 0.02), (-0.11 + k * 0.03, 0.12, tz - 0.05), m=POLY(), bev=0.004, name=f'unit_handle{k}')
+        box(root, (0.04, 0.05, 0.03), (-0.06, 0.12, tz), m=cu, bev=0.004, name='unit_mount')
+    # The rocket in the mouth (hidden while a fresh one goes in), and the fresh one.
+    wh = empty('warhead_in', root)
+    if kind not in ('multi', 'disposable'):
+        cyl(wh, min(0.033, r * 0.64), 0.07, (0, y1, tz), m=s.get('nose_m', RED)(), r2=0.002, seg=20, name='warhead')
+    parts['warhead_in'] = wh
+    parts['new_rocket'] = fa_rocket_round(root, rnd_r, s.get('round_len', 0.26), mat('rocket_body', (0.12, 0.13, 0.1), 0.3, 0.5), s.get('nose_m', RED)(),
+                                          loc=rnd_at)
+    # The grips (the rocket launcher's), a trigger guard and the sights.
+    gm = s.get('grip_m', POLY)()
+    prism(root, [(-0.03, 0.02), (0.02, 0.02), (0.0, -0.09), (-0.045, -0.09)], 0.03, m=gm, bev=0.005, name='grip')
+    prism(root, [(0.2, 0.02), (0.24, 0.02), (0.23, -0.07), (0.2, -0.07)], 0.028, m=gm, bev=0.005, name='front_grip')
+    if kind != 'multi':
+        for y, h in ((0.0, 0.03), (0.22, 0.03)):
+            box(root, (0.024, 0.05, tz - r + 0.006 - 0.012), (0, y, (tz - r + 0.006 + 0.012) / 2 + 0.003), m=GUNMETAL(), bev=0.003, name=f'grip_mount{y}')
+    fa_guard(root, [(0.012, -0.028), (0.06, -0.028), (0.064, -0.014), (0.062, 0.012)], (0.035, 0.01, -0.016), m=gm)
+    sx = -(r + 0.016) if kind != 'multi' else -0.081
+    if kind == 'guided':
+        sx = -0.155
+    if kind == 'disposable':
+        # Flip-up sights on top of the tube.
+        sight = empty('flip_sight', root, (0, 0.02, tz + r))
+        box(sight, (0.02, 0.008, 0.03), (0, 0, 0.015), m=POLY(), bev=0.002, name='flip_rear')
+        torus(sight, 0.005, 0.0018, (0, 0, 0.026), (90, 0, 0), m=POLY(), seg=20, seg2=6, name='flip_ring')
+        box(root, (0.018, 0.01, 0.024), (0, 0.3, tz + r + 0.012), m=POLY(), bev=0.002, name='front_frame')
+        box(root, (0.003, 0.004, 0.012), (0, 0.3, tz + r + 0.02), m=POLY(), bev=0.0004, name='front_post')
+        parts.update({'flip_sight': sight, 'rear': (0, 0.02, tz + r + 0.026), 'sight': (0, 0.3, tz + r + 0.026)})
+    else:
+        rear, sight = fa_side_sight(root, sx, 0.2, tz + 0.05)
+        box(root, (abs(sx) - r + 0.004, 0.04, 0.012), (sx / 2 - r / 2 + 0.004 if kind != 'multi' else -0.07, 0.2, tz + 0.01), m=POLY(), bev=0.002, name='sight_arm')
+        parts.update({'rear': rear, 'sight': sight})
+    return parts
+
+
+def fa_launcher_reloads(wid, s):
+    kind = s.get('kind', 'tube')
+    right = lambda: hold(wid, 'R', elbow=(0.24, -0.08, -0.45))
+    cap = s.get('ends', (-0.24, 0.6))[1] + 0.175  # the inner tube's front cap
+    if kind == 'disposable':
+        return [
+            # A fresh launcher, still shut: the left hand on its front cap.
+            dict(off=(0.04, 0.02, -0.06), rot=(8, 0, 20), set=[('move', 'inner', (0, -0.19, 0), (0, 0, 0)), ('turn', 'flip_sight', (-90, 0, 0))],
+                 holds=[right(), dict(side='L', parent='inner', own_space=True, hug=0, at=(0, cap, 0.06), up=(-1, 0, 0), back=(0, 0, 1), elbow=(-0.2, 0.25, -0.35),
+                                      view_elbow=True, thumb='fist', cup=0.25)]),
+            # Pulled open.
+            dict(off=(0.04, 0.02, -0.06), rot=(8, 0, 20), set=[('move', 'inner', (0, -0.06, 0), (0, 0, 0)), ('turn', 'flip_sight', (-90, 0, 0))],
+                 holds=[right(), dict(side='L', parent='inner', own_space=True, hug=0, at=(0, cap, 0.06), up=(-1, 0, 0), back=(0, 0, 1), elbow=(-0.2, 0.3, -0.3),
+                                      view_elbow=True, thumb='fist', cup=0.25)]),
+            # The sight flipped up, back on the shoulder.
+            dict(off=(0, -0.02, -0.03), rot=(6, 0, 8), set=[('turn', 'flip_sight', (-40, 0, 0))],
+                 holds=[right(), dict(side='L', parent='flip_sight', own_space=True, hug=0, at=(-0.012, 0.0, 0.02), up=(0, 0, 1), back=(-1, -0.3, 0), elbow=(-0.2, -0.05, -0.4),
+                                      view_elbow=True, thumb='fist', cup=0.3)]),
+        ]
+    out = [dict(fr, holds=[right()] + fr['holds'][1:]) for fr in RELOADS['rocket'][:2]]
+    if kind == 'multi':
+        # The pack's rounds go in one by one: the fresh round lined up with the lower-left tube.
+        out = [dict(fr, rot=(25, 0, 40)) for fr in out]
+    out.append(dict(RELOADS['rocket'][2], holds=[right(), hold(wid, 'L', elbow=(-0.14, 0.0, -0.4))]))
+    return out
+
+
+def fa_add_launcher(wid, s, flash=0.11):
+    s = dict(s)
+    frames = {'idle': ((0, 0, 0), (0, 0, 0), False, None), 'fire1': ((0, -0.05, 0.02), (4, 0, 0), True, None), 'fire2': ((0, -0.025, 0.01), (2, 0, 0), False, None)}
+    if s.get('kind') == 'multi':
+        frames = {'idle': ((0, 0, 0), (0, 0, 0), False, None), 'fire1': ((0, -0.04, 0.016), (3, 0, 0), 0, None),
+                  'fire2': ((0, -0.04, 0.016), (3, 0, 0), 1, None)}
+    aim = dict(eye=0.13 if s.get('kind') != 'disposable' else 0.2, elbows=AIM['rocket']['elbows'], kick=((0, -0.025, 0.006), (2.5, 0, 0)))
+    fa_add(wid, 'heavy', lambda root: fa_launcher(root, s), s.get('view', VIEW['rocket']), VIEW_SCALE['rocket'], [dict(h) for h in HOLDS['rocket']], frames,
+           lambda w: fa_launcher_reloads(w, s), flash, aim=aim, pickup=((0, 0, 0.06), (0, 90, 30), 14))
+
+
+fa_add_launcher('recoilless', dict(kind='recoilless', tube_r=0.045, ends=(-0.3, 0.62), tube_m=FA_GREY, nose_m=FA_OD, round_len=0.3), flash=0.13)
+fa_add_launcher('disposable_launcher', dict(kind='disposable', tube_r=0.038, ends=(-0.26, 0.4), tube_m=FA_OD, inner_m=FA_TAN, nose_m=FA_OD, round_len=0.2),
+                flash=0.1)
+fa_add_launcher('multi_rocket', dict(kind='multi', ends=(-0.2, 0.5), tube_m=FA_OD, nose_m=RED, round_len=0.2,
+                                     view=((0.11, 0.32, -0.19), (4, -8, 5))), flash=0.09)
+fa_add_launcher('guided_launcher', dict(kind='guided', tube_r=0.06, ends=(-0.3, 0.6), tube_m=STOCK_GREEN, nose_m=FA_GREY, round_len=0.3,
+                                        view=((0.1, 0.3, -0.18), (4, -8, 5))), flash=0.12)
+
+
+# ---- grenade launchers (on the grenade launcher's grip and front grip, so its hands fit)
+
+GL_GUARD = ([(0.004, -0.052), (0.039, -0.052), (0.045, -0.042), (0.046, -0.034)], (0.021, -0.035, -0.051))
+
+
+def fa_gl_round(parent, name, loc, length=0.1, spent=False):
+    """A fat grenade round along +Y, its base at loc."""
+    e = empty(name, parent, loc)
+    alu = mat('grenade_case', (0.5, 0.5, 0.48), 0.9, 0.35)
+    cyl(e, 0.024, 0.045, (0, 0.0225, 0), m=alu, seg=20, name=f'{name}_case')
+    cyl(e, 0.0255, 0.006, (0, 0.003, 0), m=alu, seg=20, name=f'{name}_rim')
+    if not spent:
+        cyl(e, 0.024, 0.02, (0, 0.055, 0), m=mat('grenade_head', (0.12, 0.14, 0.07), 0.3, 0.45), seg=20, name=f'{name}_head')
+        cyl(e, 0.0245, 0.01, (0, 0.068, 0), m=YELLOW(), seg=20, name=f'{name}_band')
+        cyl(e, 0.024, 0.024, (0, 0.085, 0), m=mat('grenade_head', (0.12, 0.14, 0.07), 0.3, 0.45), r2=0.01, seg=20, name=f'{name}_nose')
+    else:
+        cyl(e, 0.019, 0.003, (0, 0.046, 0), m=FA_BORE(), seg=20, name=f'{name}_mouth')
+    return e
+
+
+def fa_gl(root, s):
+    """A grenade launcher: 'break' (a single shot, its barrel tipping down to load) or 'auto' (a
+    self-loader fed from a box magazine)."""
+    kind = s.get('kind', 'break')
+    rm, bm_ = s.get('receiver_m', GUNMETAL)(), s.get('barrel_m', BLUED)()
+    gm = s.get('grip_m', POLY)()
+    parts = {}
+    prism(root, [(-0.03, -0.034), (0.008, -0.034), (-0.006, -0.12), (-0.042, -0.125)], 0.03, m=gm, bev=0.005, name='grip')
+    fa_guard(root, *GL_GUARD, m=gm)
+    if kind == 'break':
+        box(root, (0.052, 0.13, 0.07), (0, 0.005, 0.0), m=rm, bev=0.006, name='receiver')
+        box(root, (0.05, 0.04, 0.016), (0, 0.06, -0.022), m=rm, bev=0.004, name='hinge_block')
+        cyl(root, 0.006, 0.054, (0, 0.07, -0.02), m=STEEL(), seg=12, name='hinge_pin', axis='X')
+        barrels = empty('barrels', root)
+        bz = 0.012
+        cyl(barrels, 0.03, 0.33, (0, 0.235, bz), m=bm_, seg=26, bev=0.003, name='barrel')
+        cyl(barrels, 0.0225, 0.004, (0, 0.4015, bz), m=FA_BORE(), seg=22, name='bore_mouth')
+        cyl(barrels, 0.0225, 0.003, (0, 0.0695, bz), m=FA_BORE(), seg=22, name='chamber')
+        box(barrels, (0.022, 0.07, 0.016), (0, 0.31, -0.022), m=rm, bev=0.003, name='grip_mount')
+        prism(barrels, [(0.29, -0.02), (0.33, -0.02), (0.325, -0.11), (0.295, -0.11)], 0.028, m=gm, bev=0.005, name='front_grip')
+        for y in (0.15, 0.38):
+            cyl(barrels, 0.0315, 0.012, (0, y, bz), m=GUNMETAL(), seg=26, bev=0.002, name=f'barrel_ring{y}')
+        # Sights on the barrel: a leaf at the back, a post at the front.
+        box(barrels, (0.026, 0.016, 0.008), (0, 0.1, bz + 0.033), m=BLUED(), bev=0.001, name='leaf_base')
+        torus(barrels, 0.0075, 0.0022, (0, 0.1, bz + 0.05), (90, 0, 0), m=BLUED(), seg=20, seg2=6, name='leaf_ring')
+        for k in (-1, 1):
+            box(barrels, (0.003, 0.004, 0.02), (k * 0.0098, 0.1, bz + 0.045), m=BLUED(), bev=0.0005, name=f'leaf_side{k}')
+            box(barrels, (0.003, 0.012, 0.02), (k * 0.008, 0.38, bz + 0.042), m=BLUED(), bev=0.0006, name=f'front_ear{k}')
+        box(barrels, (0.003, 0.005, 0.02), (0, 0.38, bz + 0.04), m=BLUED(), bev=0.0005, name='front_post')
+        parts['shells'] = fa_gl_round(barrels, 'shells', (0, 0.045, bz), spent=True)
+        parts['new_shells'] = fa_gl_round(barrels, 'new_shells', (0, -0.04, bz))
+        parts.update({'barrels': barrels, 'hinge': (0, 0.07, -0.02), 'muzzle': (0, 0.41, bz), 'rear': (0, 0.1, bz + 0.05), 'sight': (0, 0.38, bz + 0.05)})
+        fa_stock(root, 'tube', -0.06, 0.03, gm)
+    else:
+        box(root, (0.056, 0.3, 0.08), (0, 0.07, 0.015), m=rm, bev=0.006, name='receiver')
+        cyl(root, 0.026, 0.2, (0, 0.32, 0.025), m=bm_, seg=24, bev=0.002, name='barrel')
+        cyl(root, 0.034, 0.14, (0, 0.29, 0.025), m=POLY(), seg=24, bev=0.004, name='heat_shield')
+        for i in range(4):
+            box(root, (0.07, 0.016, 0.01), (0, 0.24 + i * 0.03, 0.035), m=FA_BORE(), bev=0.002, name=f'shield_slot{i}')
+        cyl(root, 0.03, 0.03, (0, 0.415, 0.025), m=GUNMETAL(), seg=24, bev=0.003, name='muzzle_ring')
+        cyl(root, 0.021, 0.004, (0, 0.431, 0.025), m=FA_BORE(), seg=22, name='bore_mouth')
+        box(root, (0.022, 0.07, 0.03), (0, 0.31, -0.008), m=rm, bev=0.003, name='grip_mount')
+        prism(root, [(0.29, -0.018), (0.33, -0.018), (0.325, -0.108), (0.295, -0.108)], 0.028, m=gm, bev=0.005, name='front_grip')
+        mag = empty('mag', root)
+        box(mag, (0.056, 0.1, 0.15), (0, 0.13, -0.095), m=s.get('mag_m', FA_OD)(), bev=0.006, name='magazine')
+        box(mag, (0.06, 0.104, 0.014), (0, 0.13, -0.17), m=POLY(), bev=0.004, name='mag_base')
+        for i in range(3):
+            box(mag, (0.0572, 0.06, 0.004), (0, 0.13, -0.04 - i * 0.04), m=BLUED(), bev=0, name=f'mag_rib{i}')
+        parts['mag'] = mag
+        box(root, (0.002, 0.08, 0.01), (-0.0285, 0.08, 0.035), m=FA_BORE(), bev=0, name='charger_slot')
+        ch = empty('charger', root, (-0.028, 0.11, 0.035))
+        cyl(ch, 0.006, 0.03, (-0.015, 0, 0), m=BLUED(), seg=14, bev=0.0015, name='charger_rod', axis='X')
+        cyl(ch, 0.009, 0.012, (-0.032, 0, 0), m=POLY(), seg=16, bev=0.002, name='charger_knob', axis='X')
+        parts['charger'] = ch
+        rear, sight = fa_sights(root, 'holo', -0.07, 0.2, 0.2, 0.055)
+        fa_stock(root, 'fixed', -0.08, 0.04, gm)
+        parts.update({'muzzle': (0, 0.435, 0.025), 'rear': rear, 'sight': sight})
+    return parts
+
+
+def fa_gl_reloads(wid, s):
+    right = lambda: hold(wid, 'R', elbow=(0.22, -0.02, -0.3))
+    if s.get('kind', 'break') == 'break':
+        opened = ('pivot', 'barrels', 'hinge', (-35, 0, 0))
+        on = lambda part, y: dict(side='L', parent=part, own_space=True, hug=0, at=(0, y, 0), up=(0, 1, 0), back=(-0.6, 0, 1), elbow=(-0.3, 0.1, -0.35),
+                                  view_elbow=True, thumb='fist', cup=0.3)
+        return [
+            dict(off=(-0.03, 0.04, 0.08), rot=(26, 18, 10), set=[opened, ('show', 'shells'), ('move', 'shells', (0, -0.05, 0), (0, 0, 0))],
+                 holds=[right(), on('shells', 0.025)]),
+            dict(off=(-0.03, 0.04, 0.08), rot=(26, 18, 10), set=[opened, ('show', 'new_shells'), ('move', 'new_shells', (0, 0.04, 0), (0, 0, 0))],
+                 holds=[right(), on('new_shells', 0.03)]),
+            dict(off=(-0.015, 0.02, 0.03), rot=(12, 6, 6), set=None, holds=[right(), hold(wid, 'L', elbow=(-0.14, 0.12, -0.36))]),
+        ]
+    grab = lambda dz: dict(side='L', parent='mag', hug=0, at=(0, 0.13, -0.17 + dz), up=(0, 1, 0), back=(0, 0, -1), elbow=(-0.18, 0.05, -0.42), view_elbow=True,
+                           thumb='fist', cup=0.35)
+    return [
+        dict(off=(-0.03, 0.05, 0.1), rot=(8, 30, 8), set=[('move', 'mag', (0, 0.0, -0.08), (-5, 0, 0))], holds=[right(), grab(-0.012)]),
+        dict(off=(-0.03, 0.05, 0.1), rot=(8, 30, 8), set=[('move', 'mag', (0, 0.0, -0.025), (0, 0, 0))], holds=[right(), grab(-0.012)]),
+        dict(off=(-0.02, 0.0, 0.03), rot=(6, 18, 12), set=[('move', 'charger', (0, -0.05, 0), (0, 0, 0))],
+             holds=[right(), dict(side='L', parent='charger', hug=0, at=(-0.05, 0.0, 0.0), up=(1, 0, 0), back=(-0.2, -0.4, 1), elbow=(-0.2, -0.05, -0.42),
+                                  view_elbow=True, thumb='fist', cup=0.35)]),
+    ]
+
+
+def fa_add_gl(wid, s, flash=0.09):
+    s = dict(s)
+    left = dict(HOLDS['grenade'][1])
+    if s.get('kind', 'break') == 'break':
+        left = fa_hold(left, dz=-0.026, parent='barrels')
+    else:
+        left = fa_hold(left, dz=-0.02)
+    aim = dict(eye=0.16, elbows=AIM['grenade']['elbows'], kick=((0, -0.02, 0.006), (3, 0, 0)))
+    FA_PUFF.add(wid)
+    fa_add(wid, 'heavy', lambda root: fa_gl(root, s), s.get('view', VIEW['grenade']), VIEW_SCALE['grenade'], [dict(HOLDS['grenade'][0]), left],
+           {'idle': ((0, 0, 0), (0, 0, 0), False, None), 'fire1': ((0, -0.02, 0.01), (3, 0, 0), True, None),
+            'fire2': ((0, -0.035, 0.025), (8, 0, 0), False, None)},
+           lambda w: fa_gl_reloads(w, s), flash, aim=aim, pickup=((0, 0, 0.03), (0, 90, 30), 14))
+
+
+fa_add_gl('single_grenade', dict(kind='break', receiver_m=FA_PARK, barrel_m=FA_PARK, grip_m=POLY))
+fa_add_gl('auto_grenade', dict(kind='auto', receiver_m=FA_GREY, barrel_m=BLUED, grip_m=POLY, mag_m=FA_OD), flash=0.1)
+
+
+# ---- rotary guns (on the minigun's rear grip and side handle, so its hands and belt reload fit)
+
+
+def fa_rotary(root, s):
+    """A rotary machine gun or cannon: n barrels round a spindle, a housing, a drive, a belt on the right."""
+    n, rb, rc, Lb = s.get('n', 6), s.get('barrel_r', 0.0105), s.get('cluster_r', 0.03), s.get('barrel_len', 0.55)
+    bm_, hm = s.get('barrel_m', BLUED)(), s.get('housing_m', GUNMETAL)()
+    barrels = empty('barrels', root, (0, 0.25, 0.0))
+    for i in range(n):
+        a = i / n * math.tau
+        cyl(barrels, rb, Lb, (math.cos(a) * rc, -0.155 + Lb / 2, math.sin(a) * rc), m=bm_, seg=14, name=f'barrel{i}')
+        cyl(barrels, rb * 0.6, 0.012, (math.cos(a) * rc, -0.155 + Lb + 0.002, math.sin(a) * rc), m=FA_BORE(), seg=10, name=f'bore{i}')
+    clamp_r = rc + rb + 0.006
+    for y in s.get('clamps', (-0.08, 0.2, 0.36)):
+        cyl(barrels, clamp_r, 0.022, (0, y, 0), m=GUNMETAL(), seg=24, bev=0.003, name=f'clamp{y}')
+    if s.get('shroud'):
+        cyl(barrels, clamp_r + 0.004, 0.07, (0, -0.155 + Lb - 0.03, 0), m=hm, seg=24, bev=0.003, name='muzzle_shroud')
+    cyl(barrels, 0.014, Lb, (0, -0.155 + Lb / 2, 0), m=GUNMETAL(), seg=12, name='spindle')
+    cyl(root, clamp_r + 0.012, 0.2, (0, 0.06, 0), m=hm, seg=28, bev=0.006, name='housing')
+    box(root, s.get('motor', (0.12, 0.16, 0.1)), (0, -0.09, 0.0), m=s.get('motor_m', OLIVE)(), bev=0.01, name='motor')
+    box(root, (s.get('motor', (0.12,))[0] + 0.005, 0.04, 0.03), (0, -0.04, 0.0), m=s.get('stripe_m', YELLOW)(), bev=0.003, name='stripe')
+    box(root, (0.02, 0.16, 0.02), (0, 0.02, 0.085), m=POLY(), bev=0.005, name='carry_bar')
+    box(root, (0.02, 0.02, 0.06), (0, -0.06, 0.06), m=POLY(), bev=0.004, name='carry_post_back')
+    box(root, (0.02, 0.02, 0.06), (0, 0.09, 0.06), m=POLY(), bev=0.004, name='carry_post_front')
+    prism(root, [(-0.17, -0.02), (-0.13, -0.02), (-0.15, -0.13), (-0.19, -0.13)], 0.034, m=POLY(), bev=0.005, name='rear_grip')
+    box(root, (0.026, 0.05, 0.036), (-0.064, 0.075, -0.004), m=GUNMETAL(), bev=0.005, name='side_mount')
+    cyl(root, 0.0145, 0.1, (-0.125, 0.075, -0.004), m=POLY(), seg=18, bev=0.003, name='side_handle', axis='X')
+    cyl(root, 0.0175, 0.01, (-0.177, 0.075, -0.004), m=POLY(), seg=18, bev=0.003, name='side_handle_cap', axis='X')
+    if s.get('box'):  # an ammunition box on the right, the belt running up out of it
+        box(root, (0.08, 0.14, 0.12), (0.12, -0.08, -0.11), m=s.get('box_m', FA_OD)(), bev=0.008, name='ammo_box')
+    link = s.get('link', (0.05, 0.035, 0.03))
+    belt = empty('belt', root)
+    for i in range(5):
+        box(belt, link, (0.07 + i * 0.006, -0.06 - i * 0.03, -0.07 - i * 0.045), (25 + i * 6, 0, -10), BRASS(), bev=0.004, name=f'belt{i}')
+    nb = empty('new_belt', root, (0.07, -0.06, -0.07))
+    for i in range(4):
+        box(nb, link, (0.0, -i * 0.036, -i * 0.004), (8, 0, -10), BRASS(), bev=0.004, name=f'new_link{i}')
+    return {'muzzle': (0, 0.25 - 0.155 + Lb + 0.015, 0.0), 'barrels': barrels, 'belt': belt, 'new_belt': nb, 'rear': s.get('rear'), 'sight': s.get('sight')}
+
+
+def fa_add_rotary(wid, s, flash=0.07):
+    s = dict(s)
+    # Sight pictures: the minigun has none; a rotary gun is aimed over its carrying bar.
+    fa_add(wid, 'heavy', lambda root: fa_rotary(root, s), s.get('view', VIEW['minigun']), VIEW_SCALE['minigun'], [dict(h) for h in HOLDS['minigun']],
+           {'idle': ((0, 0, 0), (0, 0, 0), False, None), 'fire1': ((0, -0.012, 0.004), (1.5, 0, 0), True, ('spin', 360 / s.get('n', 6) / 2)),
+            'fire2': ((0, -0.006, 0.002), (0.8, 0, 0), 'alt', ('spin', 360 / s.get('n', 6)))},
+           RELOADS['minigun'], flash, pickup=((0, 0, 0.05), (0, 90, 30), 14))
+
+
+fa_add_rotary('rotary_cannon', dict(n=3, barrel_r=0.017, cluster_r=0.026, barrel_len=0.56, shroud=True, housing_m=FA_GREY, motor_m=FA_GREY, stripe_m=FA_ORANGE,
+                                    barrel_m=GUNMETAL, motor=(0.13, 0.17, 0.11), link=(0.06, 0.042, 0.036), box=True, clamps=(-0.08, 0.2)), flash=0.1)
+
+
+# ---- a heavy machine gun on a mount (spade grips) and a hand-cranked Gatling gun
+
+
+def fa_hmg(root, s):
+    """A heavy machine gun on a pintle mount: two spade grips with a thumb trigger between them, a
+    long receiver with a top cover hinged at its front, a perforated barrel jacket, a belt from a box
+    on the left, an aperture rear sight and a post on the jacket."""
+    rm, bm_ = s.get('receiver_m', FA_PARK)(), s.get('barrel_m', BLUED)()
+    for x in (-1, 1):
+        cyl(root, 0.0135, 0.09, (x * 0.05, -0.075, 0.0), m=s.get('grip_m', WOOD_DARK)(), seg=16, bev=0.003, name=f'spade_grip{x}', axis='Z')
+        for z in (-0.048, 0.048):
+            box(root, (0.05, 0.016, 0.012), (x * 0.03, -0.065, z), m=rm, bev=0.003, name=f'spade_arm{x}{z}')
+    box(root, (0.1, 0.02, 0.11), (0, -0.04, 0.0), m=rm, bev=0.005, name='back_plate')
+    box(root, (0.05, 0.006, 0.022), (0, -0.06, 0.03), (20, 0, 0), BLUED(), bev=0.002, name='thumb_trigger')
+    box(root, (0.08, 0.34, 0.1), (0, 0.145, 0.0), m=rm, bev=0.006, name='receiver')
+    for i in range(5):
+        box(root, (0.0812, 0.008, 0.06), (0, 0.04 + i * 0.05, -0.005), m=BLUED(), bev=0, name=f'receiver_rib{i}')
+    cover = empty('cover', root)
+    box(cover, (0.082, 0.24, 0.014), (0, 0.18, 0.057), m=rm, bev=0.003, name='top_cover')
+    box(cover, (0.03, 0.02, 0.012), (0, 0.07, 0.068), m=BLUED(), bev=0.002, name='cover_latch')
+    # Sights: an aperture on a leaf behind the cover, a post on the jacket.
+    box(root, (0.03, 0.02, 0.012), (0, 0.025, 0.056), m=BLUED(), bev=0.002, name='rear_base')
+    box(root, (0.008, 0.006, 0.03), (0, 0.025, 0.072), m=BLUED(), bev=0.001, name='rear_leaf')
+    torus(root, 0.0075, 0.0022, (0, 0.025, 0.09), (90, 0, 0), m=BLUED(), seg=20, seg2=6, name='rear_ring')
+    cyl(root, 0.032, 0.29, (0, 0.46, 0.0), m=bm_, seg=26, bev=0.003, name='jacket')
+    for i in range(7):
+        for x in (-1, 1):
+            cyl(root, 0.007, 0.006, (x * 0.0305, 0.34 + i * 0.035, 0.0), m=FA_BORE(), seg=12, name=f'jacket_hole{x}{i}', axis='X')
+        cyl(root, 0.007, 0.006, (0, 0.34 + i * 0.035, 0.0305), m=FA_BORE(), seg=12, name=f'jacket_hole_top{i}', axis='Z')
+    cyl(root, 0.0165, 0.36, (0, 0.78, 0.0), m=bm_, seg=18, name='barrel')
+    cyl(root, 0.022, 0.06, (0, 0.98, 0.0), m=bm_, r2=0.03, seg=20, bev=0.002, name='flash_cone')
+    cyl(root, 0.022, 0.004, (0, 1.0105, 0.0), m=FA_BORE(), seg=20, name='bore_mouth')
+    box(root, (0.016, 0.02, 0.05), (0, 0.585, 0.055), m=BLUED(), bev=0.002, name='front_base')
+    box(root, (0.004, 0.006, 0.012), (0, 0.585, 0.083), m=BLUED(), bev=0.0005, name='front_post')
+    # The belt from a box on the left, and a fresh end of belt for the reload.
+    box(root, (0.07, 0.15, 0.12), (-0.095, 0.15, -0.1), m=s.get('box_m', FA_OD)(), bev=0.008, name='ammo_box')
+    box(root, (0.03, 0.06, 0.02), (-0.05, 0.15, 0.0), m=BLUED(), bev=0.003, name='feed_tray')
+    for i in range(4):
+        cartridge(root, (-0.07 - i * 0.004, 0.15 - 0.015, -0.03 + i * 0.018 if i < 2 else 0.006 + (i - 2) * 0.003), 0.0095, 0.1, axis='Y', tip=FA_COPPER,
+                  name=f'belt_round{i}')
+    nb = empty('new_belt', root)
+    for i in range(4):
+        cartridge(nb, (-0.06 + i * 0.024, 0.15, 0.06), 0.0095, 0.1, axis='Y', tip=FA_COPPER, name=f'new_round{i}')
+        box(nb, (0.02, 0.03, 0.022), (-0.06 + i * 0.024, 0.13, 0.06), m=GUNMETAL(), bev=0.002, name=f'new_link{i}')
+    ch = empty('charger', root, (-0.042, 0.24, -0.02))
+    box(ch, (0.02, 0.012, 0.012), (-0.01, 0, 0), m=BLUED(), bev=0.002, name='charger_stem')
+    cyl(ch, 0.007, 0.04, (-0.022, 0, 0), m=BLUED(), seg=12, name='charger_t', axis='Z')
+    mount = empty('mount', root)
+    box(mount, (0.07, 0.14, 0.03), (0, 0.2, -0.065), m=GUNMETAL(), bev=0.004, name='cradle')
+    cyl(mount, 0.022, 0.28, (0, 0.2, -0.22), m=GUNMETAL(), seg=18, name='pintle', axis='Z')
+    return {'muzzle': (0, 1.02, 0.0), 'cover': cover, 'cover_pin': (0, 0.3, 0.057), 'new_belt': nb, 'charger': ch, 'mount': mount,
+            'rear': (0, 0.025, 0.09), 'sight': (0, 0.585, 0.089)}
+
+
+def fa_hmg_reloads(wid):
+    right = lambda: hold(wid, 'R', elbow=(0.24, -0.05, -0.42))
+    opened = ('pivot', 'cover', 'cover_pin', (-65, 0, 0))
+    flat_hand = lambda part, at: dict(side='L', parent=part, own_space=True, hug=0, at=at, up=(1, 0, 0), back=(0, -0.3, 1), elbow=(-0.24, 0.05, -0.38),
+                                      view_elbow=True, thumb='fist', cup=0.3)
+    return [
+        # The cover lifted by its back edge.
+        dict(off=(0.0, 0.02, -0.02), rot=(6, 0, 8), set=[opened], holds=[right(), flat_hand('cover', (-0.012, 0.075, 0.07))]),
+        # A fresh belt laid in the feed tray.
+        dict(off=(0.0, 0.02, -0.02), rot=(6, 0, 8), set=[opened, ('show', 'new_belt')], holds=[right(), flat_hand('new_belt', (-0.02, 0.15, 0.072))]),
+        # Shut, the charging handle drawn back.
+        dict(off=(0.0, 0.0, -0.01), rot=(3, 0, 10), set=[('move', 'charger', (0, -0.06, 0), (0, 0, 0))],
+             holds=[right(), dict(side='L', parent='charger', hug=0, at=(-0.022, 0.0, 0.0), up=(0, 0, 1), back=(-1, -0.3, 0), elbow=(-0.24, -0.05, -0.4),
+                                  view_elbow=True, thumb='fist', cup=0.35)]),
+    ]
+
+
+fa_add('hmg', 'heavy', lambda root: fa_hmg(root, {}), ((0.0, 0.3, -0.14), (3, 0, 0)), (1.15, 1.0, 1.1),
+       [dict(side='R', hug=0, at=(0.05, -0.075, 0.0), up=(0, 0, 1), back=(1, -0.25, 0), elbow=(0.22, -0.4, -0.22), thumb='fist', cup=0.35),
+        dict(side='L', hug=0, at=(-0.05, -0.075, 0.0), up=(0, 0, 1), back=(-1, -0.25, 0), elbow=(-0.22, -0.4, -0.22), thumb='fist', cup=0.35)],
+       {'idle': ((0, 0, 0), (0, 0, 0), False, None), 'fire1': ((0, -0.012, 0.004), (1, 0, 0), True, None),
+        'fire2': ((0, -0.006, 0.002), (0.5, 0, 0), 'alt', None)},
+       fa_hmg_reloads, 0.09, aim=dict(eye=0.32, elbows=((0.24, -0.05, -0.38), (-0.24, -0.05, -0.38)), kick=((0, -0.01, 0.003), (1, 0, 0))),
+       pickup=((0, 0, 0.06), (0, 90, 30), 14))
+FA['hmg']['pickup_drop'] = ('mount',)
+
+
+def fa_gatling(root):
+    """A hand-cranked Gatling gun: eight barrels in brass rings round a spindle, a brass breech
+    housing, a gravity magazine standing on top, a crank on the right, a side handle on the left and
+    sights offset to the left of the magazine."""
+    brass, blue = BRASS(), BLUED()
+    barrels = empty('barrels', root, (0, 0.25, 0.0))
+    for i in range(8):
+        a = i / 8 * math.tau
+        cyl(barrels, 0.0085, 0.6, (math.cos(a) * 0.033, 0.145, math.sin(a) * 0.033), m=blue, seg=12, name=f'barrel{i}')
+        cyl(barrels, 0.005, 0.012, (math.cos(a) * 0.033, 0.4455, math.sin(a) * 0.033), m=FA_BORE(), seg=10, name=f'bore{i}')
+    for y in (-0.08, 0.17, 0.4):
+        cyl(barrels, 0.048, 0.018, (0, y, 0), m=brass, seg=28, bev=0.002, name=f'ring{y}')
+    cyl(barrels, 0.012, 0.6, (0, 0.145, 0), m=GUNMETAL(), seg=12, name='spindle')
+    cyl(root, 0.062, 0.24, (0, 0.03, 0.0), m=brass, seg=30, bev=0.006, name='housing')
+    box(root, (0.11, 0.13, 0.12), (0, -0.15, 0.0), m=blue, bev=0.008, name='breech_case')
+    ball(root, 0.022, (0, -0.225, 0.0), m=brass, name='cascabel')
+    box(root, (0.115, 0.02, 0.125), (0, -0.09, 0.0), m=brass, bev=0.004, name='case_band')
+    # The gravity magazine standing in its hopper on top.
+    box(root, (0.05, 0.08, 0.02), (0, -0.01, 0.07), m=brass, bev=0.004, name='hopper')
+    mag = empty('mag', root)
+    box(mag, (0.03, 0.07, 0.17), (0, -0.01, 0.165), m=s_mag(), bev=0.004, name='magazine')
+    cartridge(mag, (0, -0.01, 0.258), 0.0095, 0.07, axis='Y', tip=FA_COPPER, name='mag_round')
+    # The crank on the right.
+    crank = empty('crank', root, (0.06, -0.15, 0.0))
+    box(crank, (0.012, 0.016, 0.08), (0.008, 0, -0.035), m=blue, bev=0.003, name='crank_arm')
+    cyl(crank, 0.011, 0.05, (0.035, 0, -0.072), m=WOOD_DARK(), seg=14, bev=0.002, name='crank_handle', axis='X')
+    cyl(crank, 0.014, 0.012, (0.002, 0, 0), m=brass, seg=16, name='crank_hub', axis='X')
+    # The side handle on the left (where the minigun has its own).
+    box(root, (0.026, 0.05, 0.036), (-0.069, 0.075, -0.004), m=GUNMETAL(), bev=0.005, name='side_mount')
+    cyl(root, 0.0145, 0.1, (-0.125, 0.075, -0.004), m=WOOD_DARK(), seg=18, bev=0.003, name='side_handle', axis='X')
+    cyl(root, 0.0175, 0.01, (-0.177, 0.075, -0.004), m=brass, seg=18, bev=0.003, name='side_handle_cap', axis='X')
+    # Sights on the left of the magazine: a notch on the breech case, a blade on an arm off the front ring.
+    sx = -0.045
+    box(root, (0.014, 0.012, 0.03), (sx, -0.17, 0.075), m=blue, bev=0.002, name='rear_post')
+    notch_sight(root, -0.17, 0.088, 0.1, gap=0.005, ear=0.006, length=0.01, m=blue)
+    for ob in root.children:
+        if ob.name.startswith('rear_sight'):
+            ob.location.x += sx
+    box(root, (0.012, 0.014, 0.058), (sx, 0.13, 0.071), m=blue, bev=0.002, name='front_blade')
+    mount = empty('mount', root)
+    box(mount, (0.09, 0.1, 0.03), (0, 0.03, -0.075), m=GUNMETAL(), bev=0.004, name='yoke')
+    cyl(mount, 0.022, 0.25, (0, 0.03, -0.21), m=GUNMETAL(), seg=18, name='pintle', axis='Z')
+    return {'muzzle': (0, 0.71, 0.0), 'barrels': barrels, 'mag': mag, 'crank': crank, 'mount': mount, 'rear': (sx, -0.17, 0.1), 'sight': (sx, 0.13, 0.1)}
+
+
+def s_mag():
+    return mat('fa_bronze', (0.42, 0.3, 0.12), 1.0, 0.35)
+
+
+def fa_gatling_reloads(wid):
+    left = lambda: hold(wid, 'L', elbow=(-0.3, 0.0, -0.38))
+    crank = hold(wid, 'R', elbow=(0.26, -0.05, -0.42))
+    top = dict(side='L', parent='mag', hug=0, at=(0, -0.01, 0.235), up=(0, 1, 0), back=(-0.3, 0, 1), elbow=(-0.24, 0.1, -0.35), view_elbow=True,
+               thumb='fist', cup=0.35)
+    return [
+        dict(off=(0.0, 0.03, -0.02), rot=(8, 0, 10), set=[('move', 'mag', (0, 0, 0.1), (0, 0, 0))], holds=[crank, top]),
+        dict(off=(0.0, 0.03, -0.02), rot=(8, 0, 10), set=[('move', 'mag', (0, 0, 0.025), (0, 0, 0))], holds=[crank, top]),
+        dict(off=(0.0, 0.0, -0.01), rot=(3, 0, 6), set=[('turn', 'crank', (60, 0, 0))], holds=[crank, left()]),
+    ]
+
+
+fa_add('gatling', 'heavy', fa_gatling, ((0.07, 0.5, -0.2), (5, -8, 8)), (1.15, 1.0, 1.1),
+       [dict(side='R', parent='crank', own_space=True, hug=10, at=(0.032, 0.0, -0.072), up=(-1, 0, 0), back=(0, 0.45, 1), elbow=(0.26, -0.2, -0.3),
+             thumb='fist', cup=0.35),  # the minigun's left hand on its side handle, mirrored
+        dict(HOLDS['minigun'][1])],
+       {'idle': ((0, 0, 0), (0, 0, 0), False, None), 'fire1': ((0, -0.01, 0.004), (1, 0, 0), True, [('spin', 15), ('turn', 'crank', (40, 0, 0))]),
+        'fire2': ((0, -0.005, 0.002), (0.5, 0, 0), 'alt', [('spin', 30), ('turn', 'crank', (80, 0, 0))])},
+       fa_gatling_reloads, 0.075, aim=dict(eye=0.3, elbows=((0.26, -0.05, -0.42), (-0.3, 0.0, -0.38)), kick=((0, -0.008, 0.002), (0.8, 0, 0)),
+                                           special=[('spin', 15), ('turn', 'crank', (40, 0, 0))]),
+       pickup=((0, 0, 0.05), (0, 90, 30), 14))
+FA['gatling']['pickup_drop'] = ('mount',)
+
+
+# ---- ammunition pickups for the new kinds of gun (each refills one of the game's ammunition types)
+
+FA_COPPER = lambda: mat('copper', (0.55, 0.25, 0.1), 1.0, 0.35)
+FA_LEAD = lambda: mat('fa_lead', (0.32, 0.32, 0.34), 0.6, 0.5)
+
+
+def build_ammo_revolver(root):
+    """Two loaded speedloaders and a small open box of revolver rounds."""
+    card = mat('fa_box_blue', (0.08, 0.14, 0.35), 0.0, 0.6)
+    box(root, (0.12, 0.08, 0.05), (0.05, 0.02, 0.025), m=card, bev=0.003, name='box')
+    box(root, (0.12, 0.008, 0.07), (0.05, 0.064, 0.075), (-20, 0, 0), card, bev=0.002, name='lid')
+    for i in range(3):
+        for j in range(2):
+            cartridge(root, (0.015 + i * 0.03, 0.0 + j * 0.03, 0.06), 0.0085, 0.04, axis='Z', tip=FA_LEAD, name=f'box_round{i}{j}')
+    for k, (x, y) in enumerate(((-0.07, -0.02), (-0.03, -0.075))):
+        sl = empty(f'loader{k}', root, (x, y, 0.0))
+        cyl(sl, 0.032, 0.022, (0, 0, 0.011), m=POLY(), seg=24, bev=0.003, axis='Z', name=f'loader_body{k}')
+        cyl(sl, 0.011, 0.024, (0, 0, -0.0), m=POLY(), seg=14, bev=0.002, axis='Z', name=f'loader_knob{k}')
+        for i in range(6):
+            a = i / 6 * math.tau
+            cartridge(sl, (math.cos(a) * 0.022, math.sin(a) * 0.022, 0.042), 0.0085, 0.04, axis='Z', tip=FA_LEAD, name=f'loader_round{k}{i}')
+
+
+def build_ammo_smg(root):
+    """Three straight submachine gun magazines held together with tape, and a small box of rounds."""
+    card = mat('fa_box_tan', (0.45, 0.33, 0.16), 0.0, 0.7)
+    for k in range(3):
+        x = -0.06 + k * 0.03
+        box(root, (0.026, 0.05, 0.2), (x, 0.0, 0.1), (0, 0, 0), BLUED(), bev=0.003, name=f'mag{k}')
+        box(root, (0.03, 0.056, 0.012), (x, 0.0, 0.006), m=POLY(), bev=0.003, name=f'mag_base{k}')
+        cartridge(root, (x, 0.004, 0.205), 0.0062, 0.026, axis='Y', tip=FA_COPPER, name=f'mag_top{k}')
+    box(root, (0.096, 0.058, 0.03), (-0.03, 0.0, 0.13), m=mat('fa_tape', (0.08, 0.08, 0.07), 0.0, 0.5), bev=0.003, name='tape')
+    box(root, (0.1, 0.07, 0.045), (0.07, -0.03, 0.0225), m=card, bev=0.003, name='box')
+    box(root, (0.07, 0.004, 0.02), (0.07, -0.066, 0.025), m=WHITE_CASE(), bev=0.001, name='label')
+
+
+def build_ammo_sniper(root):
+    """A long dark box of rifle rounds, lid off, and a five-round clip lying on top."""
+    dark = mat('fa_box_dark', (0.06, 0.07, 0.05), 0.1, 0.6)
+    box(root, (0.22, 0.09, 0.045), (0, 0, 0.0225), m=dark, bev=0.004, name='box')
+    box(root, (0.18, 0.004, 0.018), (0, -0.046, 0.024), m=FA_ORANGE(), bev=0.001, name='band')
+    for i in range(6):
+        cartridge(root, (-0.08 + i * 0.03, 0.0, 0.05), 0.0085, 0.1, axis='Y', tip=FA_COPPER, name=f'box_round{i}')
+    clip = empty('clip', root, (0.0, -0.01, 0.07), (0, 0, 12))
+    box(clip, (0.064, 0.012, 0.004), (0, -0.04, 0.0), m=STEEL(), bev=0.001, name='clip_back')
+    for i in range(5):
+        cartridge(clip, (-0.024 + i * 0.012, 0.0, 0.006), 0.0058, 0.09, axis='Y', tip=FA_COPPER, name=f'clip_round{i}')
+
+
+def build_ammo_hmg(root):
+    """An olive ammunition can, its lid open, a belt of big linked rounds running out over the edge."""
+    can = mat('ammo_can', (0.12, 0.15, 0.06), 0.35, 0.55)
+    box(root, (0.3, 0.14, 0.18), (0, 0, 0.09), m=can, bev=0.01, name='can')
+    box(root, (0.3, 0.012, 0.14), (0, 0.075, 0.24), (-30, 0, 0), m=mat('ammo_lid', (0.1, 0.12, 0.05), 0.4, 0.5), bev=0.006, name='lid')
+    box(root, (0.2, 0.004, 0.03), (0, -0.071, 0.1), m=YELLOW(), bev=0.001, name='stencil')
+    for i in range(9):
+        a = min(i, 4) * 0.42
+        x = -0.12 + i * 0.03
+        z = 0.19 - (max(0, i - 3) ** 1.3) * 0.03
+        y = -0.03 - max(0, i - 3) * 0.012
+        cartridge(root, (x, y, z), 0.011, 0.11, axis='Y', tip=FA_COPPER, name=f'belt_round{i}')
+        box(root, (0.024, 0.03, 0.026), (x, y - 0.01, z), m=GUNMETAL(), bev=0.002, name=f'belt_link{i}')
+
+
+def build_ammo_slugs(root):
+    """A green card box of shotgun slugs, lid open: shells standing with their lead slugs showing."""
+    card = mat('fa_box_green', (0.1, 0.28, 0.1), 0.0, 0.7)
+    hull = mat('fa_hull_green', (0.08, 0.3, 0.1), 0.0, 0.35)
+    box(root, (0.2, 0.12, 0.09), (0, 0, 0.045), m=card, bev=0.004, name='box')
+    box(root, (0.2, 0.012, 0.11), (0, 0.066, 0.14), (-18, 0, 0), m=card, bev=0.003, name='lid')
+    box(root, (0.12, 0.004, 0.035), (0, -0.061, 0.05), m=WHITE_CASE(), bev=0.001, name='label')
+    for row in range(2):
+        for col in range(4):
+            x, y = -0.066 + col * 0.044, -0.025 + row * 0.045
+            cyl(root, 0.016, 0.06, (x, y, 0.105), m=hull, seg=12, axis='Z', name=f'hull{row}{col}')
+            cyl(root, 0.0165, 0.018, (x, y, 0.082), m=BRASS(), seg=12, axis='Z', name=f'base{row}{col}')
+            ball(root, 0.0125, (x, y, 0.136), (1, 1, 0.8), m=FA_LEAD(), name=f'slug{row}{col}')
+
+
+def build_ammo_missiles(root):
+    """A sealed launch tube for a guided missile on two wooden blocks, its front cap showing the seeker."""
+    cyl(root, 0.06, 0.48, (0, 0, 0.08), m=STOCK_GREEN(), seg=24, bev=0.004, axis='Y', name='tube')
+    for y in (-0.24, 0.24):
+        cyl(root, 0.066, 0.03, (0, y, 0.08), m=RUBBER(), seg=24, bev=0.004, axis='Y', name=f'cap{y}')
+    cyl(root, 0.03, 0.006, (0, -0.258, 0.08), m=LENS(), seg=20, axis='Y', name='seeker')
+    box(root, (0.014, 0.3, 0.006), (0, 0.0, 0.142), m=YELLOW(), bev=0.001, name='stripe')
+    for y in (-0.14, 0.14):
+        box(root, (0.18, 0.05, 0.03), (0, y, 0.015), m=WOOD(), bev=0.004, name=f'block{y}')
+
+
+def build_ammo_flares(root):
+    """A small orange case of flare cartridges, lid open, the red-topped cartridges in a row."""
+    box(root, (0.16, 0.08, 0.05), (0, 0, 0.025), m=FA_ORANGE(), bev=0.005, name='case')
+    box(root, (0.16, 0.01, 0.06), (0, 0.044, 0.075), (-25, 0, 0), m=FA_ORANGE(), bev=0.004, name='lid')
+    red = mat('flare_red', (0.6, 0.03, 0.02), 0.0, 0.4)
+    for i in range(4):
+        x = -0.054 + i * 0.036
+        cyl(root, 0.0158, 0.05, (x, 0.0, 0.07), m=red, seg=18, axis='Z', name=f'flare{i}')
+        cyl(root, 0.018, 0.006, (x, 0.0, 0.044), m=BRASS(), seg=18, axis='Z', name=f'flare_rim{i}')
+
+
+FA_AMMO.update({
+    'ammo_revolver': (build_ammo_revolver, -20, 20),
+    'ammo_smg': (build_ammo_smg, -25, 20),
+    'ammo_sniper': (build_ammo_sniper, -15, 22),
+    'ammo_hmg': (build_ammo_hmg, -20, 20),
+    'ammo_slugs': (build_ammo_slugs, -15, 20),
+    'ammo_missiles': (build_ammo_missiles, 70, 18),
+    'ammo_flares': (build_ammo_flares, -15, 22),
+})
+
+
+# ---- rendering
+
+
+def fa_jobs():
+    """What the ids asked for want made: ({id: (pictures wanted, pickup?)}, [ammunition pickups])."""
+    jobs, ammo = {}, []
+    words = tuple(f'fa-{g}' for g in FA_GROUPS)
+    for word in ONLY or ():
+        if word in ('firearms',) + words:
+            for wid, f in FA.items():
+                if word == 'firearms' or word == f"fa-{f['group']}":
+                    jobs[wid] = ({'all'}, True)
+            if word == 'firearms':
+                ammo += list(FA_AMMO)
+            continue
+        if word == 'fa-ammo':
+            ammo += list(FA_AMMO)
+            continue
+        if word in FA_AMMO:
+            ammo.append(word)
+            continue
+        wid, _, frame = word.partition('@')
+        kind = 'frame' if frame else 'all'
+        for suffix in ('_hip', '_aim', '_reload', '_pickup'):
+            if wid.endswith(suffix) and wid[:-len(suffix)] in FA:
+                wid, kind = wid[:-len(suffix)], suffix[1:]
+                break
+        if wid not in FA:
+            continue
+        want, pick = jobs.get(wid, (set(), False))
+        if kind in ('all', 'pickup'):
+            pick = True
+        if kind == 'frame':
+            want.add(frame)
+        elif kind != 'pickup':
+            want.add(kind)
+        jobs[wid] = (want, pick)
+    return jobs, ammo
+
+
+def fa_frame_wanted(frame, want):
+    aim = frame in ('aim', 'aimfire')
+    return 'all' in want or frame in want or ('aim' in want and aim) or ('hip' in want and not aim) or ('reload' in want and frame.startswith('reload'))
+
+
+def fa_render_view(wid, meta, want):
+    """Like render_view, for a pack firearm: only the pictures wanted; a frame's flash may be the index
+    of the one muzzle that fires (two-gun weapons)."""
+    info = meta.setdefault(wid, {})
+    jobs = [(f, spec, POSES.get((wid, f))) for f, spec in FRAMES[wid].items()]
+    if wid in AIM:
+        a = AIM[wid]
+        jobs += [('aim', ((0, 0, 0), (0, 0, 0), False, None), 'aim'), ('aimfire', (a['kick'][0], a['kick'][1], True, a.get('special')), 'aim')]
+    cam, current = None, 'none'
+    for frame, (off, drot, show_flash, special), pose in jobs:
+        if not fa_frame_wanted(frame, want):
+            continue
+        if cam is None or pose != current:
+            cam, root, parts, flash = setup_view(wid, pose)
+            current = pose
+        root.location = off
+        root.rotation_euler = Euler([R(a) for a in drot], 'XYZ')
+        reset_parts(parts)
+        pose_parts(parts, special)
+        one = None if isinstance(show_flash, bool) or not isinstance(show_flash, int) else show_flash
+        if flash is not None:
+            for key in ('main', 'alt'):
+                for k, f in enumerate(flash[key]):
+                    if one is not None:
+                        on = key == 'main' and k == one
+                    else:
+                        on = (show_flash is True) if key == 'main' else show_flash == 'alt'
+                    show_part(f, on)
+        bpy.context.view_layer.update()
+        mz = parts.get('muzzles', [parts['muzzle']])[one] if one is not None else parts['muzzle']
+        info[frame] = {'muzzle': project(cam, root.matrix_world @ Vector(mz))}
+        if pose == 'aim':
+            info[frame]['aim'] = project(cam, parts['_aim_point'])
+        render_with_ids(os.path.join(OUT, f'view_{wid}_{frame}.png'))
+
+
+def fa_pickup(wid, meta):
+    """The firearm lying on the floor: its model without the parts only the reloads show."""
+    loc, rot, elev = FA[wid]['pickup']
+
+    def build(root):
+        parts = FA[wid]['build'](root)
+        for k in SOMETIMES + tuple(FA[wid].get('pickup_drop', ())):
+            if k in parts:
+                for ob in [parts[k], *parts[k].children_recursive]:
+                    bpy.data.objects.remove(ob, do_unlink=True)
+        if FA[wid].get('pickup_pose'):
+            parts['_rest'] = {k: (v.location.copy(), v.rotation_euler.copy()) for k, v in parts.items() if isinstance(v, bpy.types.Object)}
+            pose_parts(parts, FA[wid]['pickup_pose'])
+
+    shoot_pickup(wid, meta, build, loc, rot, elev)
+
+
+def fa_save_meta(meta):
+    """Merge what has been made so far into renders.json (after every weapon, so a later failure loses nothing)."""
+    meta_path = os.path.join(OUT, 'renders.json')
+    old = {}
+    if os.path.exists(meta_path):
+        with open(meta_path) as f:
+            old = json.load(f)
+    old.setdefault('pickups', {}).update(meta['pickups'])
+    for name, frames in meta['view'].items():
+        old.setdefault('view', {}).setdefault(name, {}).update(frames)
+    with open(meta_path, 'w') as f:
+        json.dump(old, f, indent=1)
+
+
+def main_firearms():
+    import traceback
+    jobs, ammo = fa_jobs()
+    meta = {'view': {}, 'pickups': {}}
+    failed = []
+
+    def attempt(what, fn):
+        try:
+            fn()
+        except Exception:
+            traceback.print_exc()
+            print('FIREARM FAILED', what, flush=True)
+            failed.append(what)
+        fa_save_meta(meta)
+
+    for wid, (want, pick) in jobs.items():
+        if want:
+            attempt(wid, lambda: fa_render_view(wid, meta['view'], want))
+    scene.cycles.samples = int(os.environ.get('SFM_SAMPLES', 64))
+    for wid, (want, pick) in jobs.items():
+        if pick:
+            attempt(f'{wid} pickup', lambda: fa_pickup(wid, meta['pickups']))
+    for aid in dict.fromkeys(ammo):
+        build, turn, elev = FA_AMMO[aid]
+        attempt(aid, lambda: shoot_pickup(aid, meta['pickups'], build, (0, 0, 0), (0, 0, turn), elev))
+    print('FIREARMS DONE', OUT, ('FAILED: ' + ', '.join(failed)) if failed else '')
+
+
 # --------------------------------------------------------------------- main
 
 
@@ -5915,6 +8324,8 @@ def view_which(name):
 
 
 def main():
+    if ONLY and any(fa_jobs()):  # the firearms of the weapon packs, only when asked for
+        return main_firearms()
     meta = {'view': {}, 'pickups': {}, 'wall': {}, 'decor': {}}
     for name in BUILDERS:
         which = view_which(name)

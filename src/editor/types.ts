@@ -1,5 +1,6 @@
 import type { Project, Rect, ThingType } from '../project/types';
 import type { FillLayer } from '../project/ops';
+import type { NewMapKind } from '../project/mapTypes';
 
 export type ToolId =
   'select' | 'hand' | 'wall' | 'floor' | 'ceiling' | 'erase' | 'room' | 'corridor' | 'fill' | 'door' | 'window' | 'stairs' | 'start' | 'exit' | 'thing' | 'pick';
@@ -136,7 +137,9 @@ export type DialogState =
   | { kind: 'campaign'; id: string }
   | { kind: 'export' }
   /** Take maps, episodes and story from another project or exported game. */
-  | { kind: 'import-parts'; source: import('../project/package').ImportedPackage; fileName: string }
+  | { kind: 'import-parts'; source: import('../project/importing').ImportSource; fileName: string }
+  /** Import from Another Project: choose a project saved in this browser or a backup file (.sfm). */
+  | { kind: 'import-source' }
   | {
       kind: 'sprite-sheet';
       /** Edit this sheet of the project's; absent for a new one. */
@@ -169,7 +172,7 @@ export type DialogState =
       category?: 'wall' | 'floor' | 'ceiling';
     }
   | { kind: 'new-project' }
-  | { kind: 'new-map' }
+  | { kind: 'new-map'; mapKind?: NewMapKind; episode?: string }
   | { kind: 'settings'; tab?: 'editor' | 'keys' }
   /** Find a command (Ctrl+K). */
   | { kind: 'commands' }

@@ -471,7 +471,8 @@ export function planStairs(floor: Floor, a: CellPos, b: CellPos, o: StairsOption
     if (turn && met && dir < 0 && end && end.kind === 'floor' && !end.window && end.floor !== OPEN && end.floorHeight === met.height) {
       const back = planStairs(floor, axis === 'x' ? { x: a.x + delta, y: a.y } : { x: a.x, y: a.y + delta }, a, { ...o, upTo: undefined }, false);
       if (back.endHeight === startHeight && (back.cells.length || back.needs))
-        return { ...back, startHeight, endHeight: back.startHeight, axis, sign, turned: true, room: undefined };
+        // Too short: `room` is the free floor past where the drag ends (behind the turned stairs' start).
+        return { ...back, startHeight, endHeight: back.startHeight, axis, sign, turned: true };
     }
     if (meet.length < steepest) {
       const short = steepest - meet.length;

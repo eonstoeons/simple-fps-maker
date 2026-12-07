@@ -28,7 +28,7 @@ import {
 import { OPEN, type CellPos, type Floor, type Thing, type ThingType } from '../../project/types';
 import { isEnemy, isWallThing, thingInfo } from '../../project/things';
 import { findPlayerStart, setMapPlayerStart } from '../../project/maps';
-import { commands, corridorOptions, handStairs, placeRefusal, roomOptions } from '../commands';
+import { commands, corridorOptions, handStairs, handStairsLevel, placeRefusal, roomOptions } from '../commands';
 import { eraseWithStairs, findStairs, stairsAt } from '../../project/stairs';
 import { store } from '../store';
 import type { Ghost } from './render';
@@ -88,6 +88,9 @@ const PAINT_LABEL: Record<string, string> = {
 const snap45 = (deg: number) => (Math.round(deg / 45) * 45 + 360) % 360;
 
 export const inMap = (level: Floor, p: CellPos) => p.x >= 0 && p.y >= 0 && p.x < level.width && p.y < level.height;
+/** A Level Exit stands in the cell: the player start may not go there. */
+export const exitAt = (level: Floor, p: CellPos) => level.things.some((t) => t.type === 'exit' && Math.floor(t.x) === p.x && Math.floor(t.y) === p.y);
+export const START_ON_EXIT = 'A Level Exit is here, so the map would end at once. Put the player start somewhere else, or move the exit first.';
 const OUTSIDE_LABEL = 'Outside the map: let go inside it';
 
 /** The Place Object tool: a switch goes on the wall nearest the spot clicked in its cell. */
@@ -221,6 +224,11 @@ export class ToolInput {
       case 'start':
         if (!inMap(level, cell)) {
           store.log('info', "That's outside the map. Click inside a room for the player start.", true);
+          return;
+        }
+        // As the Level Exit tool refuses the start (EDT-46 XS2): starting on the exit would end the map at once.
+        if (exitAt(level, cell)) {
+          store.log('info', START_ON_EXIT, true);
           return;
         }
         store.beginStroke('Place player start');
@@ -394,14 +402,19 @@ export class ToolInput {
       return;
     }
     // Stairs drawn by hand fit themselves: they meet a room at another height or the floor above where they end.
-    const { opts, plan, label } = handStairs(d.start, d.cur);
+    const hand = handStairs(d.start, d.cur);
+    const { opts, plan, label } = hand;
     if (!plan || plan.needs) {
       this.show(null, { outline: normRect(d.start, d.cur), label, labelAt: d.cur, tone: 'invalid' });
       return;
     }
-    this.show(createStairs(level, d.start, d.cur, opts), {
+    // Down to the floor below: this floor with the opening they come up through; heights as seen from here.
+    const all = store.level!;
+    const f = all.floors.indexOf(level);
+    const lift = hand.down ? level.elevation - all.floors[hand.on].elevation : 0;
+    this.show(hand.down ? handStairsLevel(all, hand).floors[f] : createStairs(level, d.start, d.cur, opts), {
       cells: plan.cells,
-      numbers: plan.cells.map((c) => ({ x: c.x, y: c.y, text: String(c.floorHeight) })),
+      numbers: plan.cells.map((c) => ({ x: c.x, y: c.y, text: String(c.floorHeight - lift) })),
       label,
       labelAt: d.cur,
     });

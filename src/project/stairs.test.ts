@@ -50,7 +50,8 @@ describe('finding stairs', () => {
     expect(row(f, 5, 8, 15)).toEqual([0, 0, 0, 1, 2, 3, 4, 4]);
     for (const x of [11, 12, 13]) {
       const run = findStairs(f, { x, y: 5 })!;
-      expect(run.cells.map((i) => at(f, i).x).sort()).toEqual([11, 12, 13]);
+      // The top stair (level with the high room) was drawn too, so it is part of them (GEO-1).
+      expect(run.cells.map((i) => at(f, i).x).sort()).toEqual([11, 12, 13, 14]);
       expect(run).toMatchObject({ base: 0, bottom: 0, top: 4, steps: 4, climb: 1, axis: 'x' });
     }
     expect(findStairs(f, { x: 5, y: 5 })).toBeNull();
@@ -98,7 +99,8 @@ describe('removing stairs', () => {
     const f = createStairs(twoRooms(), { x: 9, y: 5 }, { x: 14, y: 5 }, { ...stairs, meet: true });
     const level: Level = { ...createLevel('t', 26, 12), floors: [f] };
     const once = eraseWithStairs(level, 0, [{ x: 12, y: 5 }], []);
-    expect(row(once.floors[0], 5, 8, 15)).toEqual([0, 0, 0, 0, 0, 0, 4, 4]);
+    // The corridor goes back to how it was before the stairs, up to the high room's edge.
+    expect(row(once.floors[0], 5, 8, 15)).toEqual([0, 0, 0, 0, 0, 0, 0, 4]);
     const twice = eraseWithStairs(once, 0, [], [{ x: 12, y: 5 }]);
     expect(cellAt(twice.floors[0], 12, 5)!.kind).toBe('empty');
   });
@@ -333,6 +335,74 @@ describe('stairs: the harder cases', () => {
     const before = col(f);
     const after = removeStairs(l, 0, findStairs(f, { x: 6, y: 8 })!);
     expect(col(after.floors[0])).toEqual(before);
+  });
+
+  // EDT-43 / GEO-1: staircases are told apart by their number, never by shape alone.
+  it('side by side, the second one cell later: removing either takes all of it and none of the other', () => {
+    let f = createRoom(createLevel('t', 30, 20).floors[0], { x: 2, y: 2, w: 28, h: 18 }, tex);
+    f = createStairs(f, { x: 5, y: 6 }, { x: 12, y: 6 }, stairs);
+    f = createStairs(f, { x: 6, y: 7 }, { x: 13, y: 7 }, stairs);
+    const l: Level = { ...createLevel('t', 30, 20), floors: [f] };
+    const r6 = row(f, 6, 4, 14);
+    const r7 = row(f, 7, 4, 14);
+    const a = removeStairs(l, 0, findStairs(f, { x: 9, y: 7 })!).floors[0];
+    expect(row(a, 6, 4, 14)).toEqual(r6);
+    expect(row(a, 7, 4, 14).every((h) => h === 0)).toBe(true);
+    const b = removeStairs(l, 0, findStairs(f, { x: 9, y: 6 })!).floors[0];
+    expect(row(b, 7, 4, 14)).toEqual(r7);
+    expect(row(b, 6, 4, 14).every((h) => h === 0)).toBe(true);
+  });
+
+  it('crossing staircases drawn one after the other: either removed whole, the other left whole', () => {
+    let f = createRoom(createLevel('t', 30, 26).floors[0], { x: 2, y: 2, w: 28, h: 22 }, tex);
+    f = createStairs(f, { x: 4, y: 15 }, { x: 14, y: 15 }, stairs);
+    f = createStairs(f, { x: 9, y: 11 }, { x: 9, y: 21 }, stairs);
+    const l: Level = { ...createLevel('t', 30, 26), floors: [f] };
+    const rx = row(f, 15, 3, 15);
+    const col = (fl: Floor) => Array.from({ length: 13 }, (_, k) => cellAt(fl, 9, 10 + k)!.floorHeight);
+    const cy = col(f);
+    // The first one: found whole past the crossing; removed, only the crossing stair (the second one's) stays.
+    expect(findStairs(f, { x: 6, y: 15 })!.cells).toHaveLength(10);
+    expect(findStairs(f, { x: 12, y: 15 })!.cells).toHaveLength(10);
+    const a = removeStairs(l, 0, findStairs(f, { x: 6, y: 15 })!).floors[0];
+    expect(row(a, 15, 3, 15).filter((_, i) => i !== 6)).toEqual(Array(12).fill(0));
+    expect(col(a)).toEqual(cy);
+    // The second one: the first stays whole, its crossing stair back in it.
+    const b = removeStairs(l, 0, findStairs(f, { x: 9, y: 13 })!).floors[0];
+    expect(row(b, 15, 3, 15)).toEqual(rx);
+    expect(findStairs(b, { x: 6, y: 15 })!.cells).toHaveLength(10);
+    expect(findStairs(b, { x: 9, y: 15 })!.axis).toBe('x');
+    // Then the first one too: the stair left where they crossed goes with it (no bump left).
+    const c = removeStairs({ ...l, floors: [b] }, 0, findStairs(b, { x: 6, y: 15 })!).floors[0];
+    expect(row(c, 15, 3, 15)).toEqual(Array(13).fill(0));
+  });
+
+  it('stairs drawn down into a pool go back to the room floor when removed, not to the pool bottom (EDT-46 X4)', () => {
+    let f = createRoom(createLevel('t', 30, 20).floors[0], { x: 2, y: 2, w: 24, h: 14 }, tex);
+    const pool: number[] = [];
+    for (let y = 5; y <= 10; y++) for (let x = 14; x <= 20; x++) pool.push(y * f.width + x);
+    f = updateCells(f, pool, (c) => ({ ...c, floorHeight: -3, water: { depth: 3, color: 'clear' } }));
+    f = createStairs(f, { x: 6, y: 7 }, { x: 13, y: 7 }, { ...stairs, meet: true });
+    expect(row(f, 7, 5, 15)).toEqual([0, 0, 0, 0, 0, 0, -1, -2, -3, -3, -3]);
+    const l: Level = { ...createLevel('t', 30, 20), floors: [f] };
+    const a = removeStairs(l, 0, findStairs(f, { x: 12, y: 7 })!).floors[0];
+    expect(row(a, 7, 5, 15)).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, -3, -3]);
+    expect(cellAt(a, 14, 7)!.water?.depth).toBe(3);
+  });
+
+  it('stairs drawn beside stairs from before they were numbered are removed on their own', () => {
+    let f = createRoom(createLevel('t', 30, 20).floors[0], { x: 2, y: 2, w: 28, h: 18 }, tex);
+    f = createStairs(f, { x: 5, y: 6 }, { x: 12, y: 6 }, stairs);
+    f = createStairs(f, { x: 5, y: 7 }, { x: 12, y: 7 }, stairs);
+    // An old project: no numbers.
+    f = { ...f, cells: f.cells.map(({ stairs: _s, ...c }) => c) };
+    f = createStairs(f, { x: 5, y: 8 }, { x: 12, y: 8 }, stairs);
+    const l: Level = { ...createLevel('t', 30, 20), floors: [f] };
+    expect(findStairs(f, { x: 8, y: 8 })!.cells).toHaveLength(8);
+    expect(findStairs(f, { x: 8, y: 6 })!.cells).toHaveLength(16);
+    const a = removeStairs(l, 0, findStairs(f, { x: 8, y: 8 })!).floors[0];
+    expect([row(a, 6, 4, 13), row(a, 7, 4, 13)]).toEqual([row(f, 6, 4, 13), row(f, 7, 4, 13)]);
+    expect(row(a, 8, 4, 13).every((h) => h === 0)).toBe(true);
   });
 
   it('from the floor above: only stairs that come up to it are offered, and the eraser over their opening removes them', () => {

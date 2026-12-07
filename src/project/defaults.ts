@@ -1,4 +1,5 @@
 import { makeId } from './ids';
+import { typesForNew } from './mapTypes';
 import { defaultExportSettings } from './exporting';
 import { defaultRules } from './rules';
 import { emptyLevelStory, emptyStory } from './story';
@@ -83,6 +84,8 @@ export function createLevel(name: string, width = DEFAULT_MAP_SIZE, height = DEF
     floors: [createFloor(width, height)],
     environment: defaultEnvironment(),
     story: emptyLevelStory(),
+    // A new map is for the campaign and co-op (spec 1 §4.1); the Maps panel's sections make other kinds.
+    modes: typesForNew('map'),
   };
 }
 
@@ -101,7 +104,11 @@ export function createProject(name: string, firstLevel?: Level): Project {
     name,
     createdAt: now,
     updatedAt: now,
-    settings: defaultSettings(name, level.id),
+    // New projects have multiplayer on (older ones keep what they had: normalizeMultiplayer).
+    settings: (() => {
+      const s = defaultSettings(name, level.id);
+      return { ...s, multiplayer: { ...s.multiplayer, enabled: true } };
+    })(),
     levels: [level],
     assets: [],
     story: emptyStory(),

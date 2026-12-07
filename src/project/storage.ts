@@ -335,6 +335,16 @@ export class ProjectStore {
     await done(tx);
   }
 
+  /** Take stored files out again (an import that did not go in leaves none of its files behind). */
+  async deleteFiles(projectId: string, keys: Iterable<string>): Promise<void> {
+    const list = [...keys];
+    if (!list.length) return;
+    const tx = this.db.transaction('files', 'readwrite');
+    const store = tx.objectStore('files');
+    for (const k of list) store.delete(`${projectId}/${k}`);
+    await done(tx);
+  }
+
   async getFiles(projectId: string): Promise<Map<string, Uint8Array>> {
     const tx = this.db.transaction('files');
     const recs = (await req(tx.objectStore('files').index('projectId').getAll(projectId))) as FileRecord[];

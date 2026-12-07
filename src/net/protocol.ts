@@ -27,8 +27,11 @@ import type { MatchStatus } from '../runtime/match';
 import type { DialogueView } from '../runtime/talk';
 import type { KeyColor, ThingType, WeaponId } from '../project/types';
 
-/** Raised when the messages change in a way older copies of the game would not understand. */
-export const NET_PROTOCOL = 3;
+/**
+ * Raised when the messages change in a way older copies of the game would not understand. 4: players join a map in
+ * progress, downed and revived co-op players, pings (an older copy is told plainly it is another version).
+ */
+export const NET_PROTOCOL = 4;
 
 /** One player's state. */
 export interface NetState {
@@ -91,6 +94,8 @@ export type NetEvent =
   | { k: 'story'; id: string; how: 'use' | 'read' | 'artifact' }
   /** I use this health station and need this much health (the host keeps what the station holds). */
   | { k: 'heal'; id: string; need: number }
+  /** I revive this downed team mate (co-op: spec §7.5; the host decides). */
+  | { k: 'help'; slot: number }
   // host → guests
   | { k: 'hurt'; a: number; by: number; how: string; kick?: number }
   | { k: 'give'; id: string }
@@ -120,8 +125,38 @@ export type NetEvent =
   /** The dialogue line on the host's screen (null: it ended). */
   | { k: 'talk'; v: DialogueView | null }
   | { k: 'revive' }
+  /** You were revived where you lie (co-op), by this player, with this much health. */
+  | { k: 'up'; by: number; hp: number }
+  /** What has happened on the map so far, for a player who joins it in progress (spec §7.2). */
+  | { k: 'sync'; s: NetSync }
   | { k: 'finish' }
   | { k: 'over'; status: MatchStatus };
+
+/** NET builder: the map as it is now, for a player joining it in progress. */
+export interface NetSync {
+  /** Keys found (shared). */
+  keys: KeyColor[];
+  /** Objects map events hid (the placed ones hidden from the start included). */
+  hidden: string[];
+  /** Placed items taken (not to come back yet). */
+  taken: string[];
+  /** Enemies dead (their bodies lie there). */
+  dead: string[];
+  /** Barrels blown up. */
+  gone: string[];
+  /** Switches: [id, on (1/0), pressed]. */
+  sw: [string, number, number][];
+  /** Health stations: [id, what is left]. */
+  charge: [string, number][];
+  /** The light a map event set (null: the map's own). */
+  light: number | null;
+  /** Co-op: the checkpoint the team reached (its id), or null. */
+  cp: string | null;
+  /** Enemies that came in during play (horde waves) and are alive: [id, kind, x, y, z, yaw]. */
+  enemies: [string, string, number, number, number, number][];
+  /** Items dropped during play and not taken: [id, type, x, y, z, amount (−1: none), sprite ('' : its own)]. */
+  drops: [string, string, number, number, number, number, string][];
+}
 
 /** How a game reaches the other computers (set by the online session; null offline). */
 export interface NetLink {
@@ -153,7 +188,7 @@ const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.m
 const record = (v: unknown): Record<string, unknown> | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
 
 /** The events a guest may send the host. */
-export const GUEST_EVENTS: ReadonlySet<string> = new Set(['hit', 'rocket', 'use', 'take', 'died', 'exit', 'noise', 'story', 'heal']);
+export const GUEST_EVENTS: ReadonlySet<string> = new Set(['hit', 'rocket', 'use', 'take', 'died', 'exit', 'noise', 'story', 'heal', 'help']);
 /** The events only the host may send. */
 export const HOST_EVENTS: ReadonlySet<string> = new Set([
   'hurt',
@@ -167,6 +202,8 @@ export const HOST_EVENTS: ReadonlySet<string> = new Set([
   'msg',
   'talk',
   'revive',
+  'up',
+  'sync',
   'finish',
   'over',
   'sw',
@@ -225,6 +262,8 @@ export function guestEvent(raw: unknown): NetEvent | null {
     case 'heal':
       if (!text(e.id, ID_MAX) || !num(e.need)) return null;
       return { k: 'heal', id: e.id, need: clamp(e.need, 0, 1000) };
+    case 'help':
+      return int(e.slot, 0, 63) ? { k: 'help', slot: e.slot } : null;
   }
   return null;
 }
@@ -260,6 +299,12 @@ export function hostEvent(raw: unknown): NetEvent | null {
   if (e.k === 'charge' && (!num(e.left) || (e.a !== undefined && !num(e.a)))) return null;
   if ((e.k === 'addpk' || e.k === 'enemy') && (!num(e.x) || !num(e.y) || !num(e.z))) return null;
   if ((e.k === 'msg' || e.k === 'note') && typeof e.text !== 'string') return null;
+  if (e.k === 'up' && (!num(e.hp) || !num(e.by))) return null;
+  if (e.k === 'sync') {
+    const y = record(e.s);
+    const lists = ['keys', 'hidden', 'taken', 'dead', 'gone', 'sw', 'charge', 'enemies', 'drops'];
+    if (!y || lists.some((k) => !Array.isArray(y[k]))) return null;
+  }
   return e as NetEvent;
 }
 

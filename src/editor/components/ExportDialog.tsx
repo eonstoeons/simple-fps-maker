@@ -3,38 +3,27 @@
  * campaign) and for which system, check it, and download it.
  */
 import { AlertTriangle, CircleCheck, Download, KeyRound, MonitorPlay, OctagonX, Package } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { parseTarget, targetKey } from '../../project/campaign';
+import { useEffect, useMemo, useState } from 'react';
+import { targetKey } from '../../project/campaign';
 import { PLATFORMS, defaultPackageId, exportProblems, packageIdProblem, forGame, type ExportPlatform, type ExportSettings } from '../../project/exporting';
-import { buildPackage } from '../../project/package';
+import { EMPTY_SELECTION, presetProblems, type ExportSelection } from '../../project/release';
+import type { Project } from '../../project/types';
 import { buildAndroidProject } from '../../export/android';
 import { buildApk, type IconMaker } from '../../export/apk/apk';
 import { createSigningKey } from '../../export/apk/apksign';
 import { loadShell } from '../../export/apk/shell';
-import { appHtml, buildGameHtml, gameAppHtml } from '../../export/game';
+import { appHtml, gameAppHtml } from '../../export/game';
 import { buildLinuxSh, buildMacZip, buildWindowsExe, safeFileName } from '../../export/desktop';
 import { encodePng, makeCanvas, ctx2d } from '../art';
 import { levelProblems } from '../problems';
 import { downloadBytes, formatBytes, store, useEditor } from '../store';
+import { exportedProject, gameHtmlFor, iconPng } from '../releases';
+import { ExportInclude, ExportSummaryTable, type IncludeChoice } from './ExportInclude';
 import { Field, Segmented, Toggle } from './controls';
 import { Modal } from './Dialogs';
 import { CommitNumber, CommitText, PicturePick } from './storyControls';
 
 const close = () => store.closeDialog();
-
-/** The chosen icon picture as a 512 × 512 PNG (pixel art stays sharp). */
-async function iconPng(id: string | null): Promise<Uint8Array | null> {
-  const img = id ? store.artImage(id) : null;
-  if (!img) return null;
-  const c = makeCanvas(512, 512);
-  const g = ctx2d(c);
-  g.imageSmoothingEnabled = Math.max(img.width, img.height) > 128;
-  const k = 512 / Math.max(img.width, img.height);
-  const w = img.width * k;
-  const h = img.height * k;
-  g.drawImage(img, (512 - w) / 2, (512 - h) / 2, w, h);
-  return encodePng(c);
-}
 
 /** The chosen icon picture at the Android icon sizes (null: the standard icon). */
 function apkIcon(id: string | null): IconMaker | undefined {
@@ -57,19 +46,20 @@ function apkIcon(id: string | null): IconMaker | undefined {
 type AndroidKind = 'apk' | 'studio';
 
 /** About how big an exported web page will be: the game itself plus the project's own pictures and sounds (written as text, a third bigger). */
-function useGameSize(): number | null {
-  const projectId = useEditor((s) => s.project?.id);
-  const assets = useEditor((s) => s.project?.assets.length ?? 0);
+function useGameSize(part: Project | null): number | null {
+  const projectId = part?.id;
+  const assets = part?.assets.map((a) => a.file ?? a.id).join('|') ?? '';
   const [size, setSize] = useState<number | null>(null);
   useEffect(() => {
     let live = true;
     (async () => {
       try {
         // The game without the built-in pictures it never shows, as the export makes it.
-        const p = store.getState().project;
+        const p = part;
         const [html, files] = await Promise.all([p ? gameAppHtml(forGame(p)) : appHtml(), store.projectFiles()]);
         let own = 0;
-        for (const f of files.values()) own += f.length;
+        // Only the files of the pictures and sounds the game keeps.
+        for (const a of p?.assets ?? []) own += files.get(a.file ?? a.id)?.length ?? 0;
         if (live) setSize(html.length + Math.ceil((own * 4) / 3) + 4096);
       } catch {
         if (live) setSize(null); // a copy that cannot export says so when exporting
@@ -78,6 +68,7 @@ function useGameSize(): number | null {
     return () => {
       live = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId, assets]);
   return size;
 }
@@ -88,14 +79,25 @@ export function ExportDialog() {
   const [androidKind, setAndroidKind] = useState<AndroidKind>('apk');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
-  const size = useGameSize();
-  if (!project) return null;
+  // What to include: everything (one click, as always), a saved preset, or only what is chosen (ExportInclude).
+  const [choice, setChoice] = useState<IncludeChoice>('all');
+  const [sel, setSel] = useState<ExportSelection>(EMPTY_SELECTION);
+  const selection = choice === 'all' ? null : sel;
+  const exported = useMemo(() => (project ? exportedProject(project, selection) : null), [project, selection]);
+  const size = useGameSize(exported?.project ?? null);
+  if (!project || !exported) return null;
   const ex = project.settings.export;
-  const target = parseTarget(ex.play);
+  // The game is made from `part`: the project, or the chosen part of it (and what that part plays).
+  const part = exported.project;
+  const target = exported.target;
   const set = (label: string, patch: Partial<ExportSettings>) => store.updateGameSettings(label, (s) => ({ ...s, export: { ...s.export, ...patch } }));
   const hasFile = (key: string) => store.art.has(key) || store.soundFiles.has(key);
-  const problems = exportProblems(
-    project,
+  const preset = (ex.presets ?? []).find((x) => x.id === choice);
+  const problems = [
+    // A preset that points at deleted content is checked again before it is used (it may include more or less now).
+    ...(preset ? presetProblems(project, preset).map((message) => ({ severity: 'error' as const, message })) : []),
+    ...exportProblems(
+    part,
     target,
     platform,
     (id) => {
@@ -107,7 +109,8 @@ export function ExportDialog() {
         : [];
     },
     hasFile,
-  );
+  ),
+  ];
   const errors = problems.filter((p) => p.severity === 'error');
   const title = project.settings.title || project.name;
   const info = PLATFORMS.find((p) => p.id === platform)!;
@@ -116,13 +119,10 @@ export function ExportDialog() {
     setBusy(true);
     setDone(null);
     try {
-      const files = await store.projectFiles();
-      // The signing key stays in the project; it never goes inside the game.
-      const game = forGame(project);
-      const pkg = await buildPackage(game, files);
+      // The game: everything, or only the chosen part (releases.ts). The signing key and presets never go inside it;
+      // only the built-in pictures it shows go in (src/export/builtins.ts).
+      const { html } = await gameHtmlFor(project, selection);
       const icon = await iconPng(ex.icon);
-      // Only the built-in pictures this game shows go in (src/export/builtins.ts).
-      const html = await buildGameHtml(pkg, { title, play: targetKey(target), description: ex.description, iconPng: icon, project: game });
       const name = safeFileName(title);
       const desktop = { title, gameId: `${name}-${project.id.slice(-6)}`, version: ex.version, fullscreen: ex.fullscreen, iconPng: icon ?? undefined };
       let out: Uint8Array;
@@ -196,9 +196,9 @@ export function ExportDialog() {
 
   const targets = [
     { id: 'maps', name: 'Every map, in order (start map first)' },
-    ...project.campaigns.map((c) => ({ id: `campaign:${c.id}`, name: `Campaign: ${c.name}` })),
-    ...project.episodes.map((e) => ({ id: `episode:${e.id}`, name: `Episode: ${e.name}` })),
-    ...project.levels.map((l) => ({ id: `map:${l.id}`, name: `One map: ${l.name}` })),
+    ...part.campaigns.map((c) => ({ id: `campaign:${c.id}`, name: `Campaign: ${c.name}` })),
+    ...part.episodes.map((e) => ({ id: `episode:${e.id}`, name: `Episode: ${e.name}` })),
+    ...part.levels.map((l) => ({ id: `map:${l.id}`, name: `One map: ${l.name}` })),
   ];
 
   return (
@@ -219,6 +219,17 @@ export function ExportDialog() {
       }
     >
       <div className="story-form">
+        <Field label="What to include" stacked hint="Export includes everything unless you choose otherwise. Save a choice as a preset, like a demo.">
+          <ExportInclude
+            project={project}
+            choice={choice}
+            sel={sel}
+            onChoice={(c, s) => {
+              setChoice(c);
+              setSel(s);
+            }}
+          />
+        </Field>
         <Field label="What the game plays" stacked>
           <select
             className="select"
@@ -353,6 +364,8 @@ export function ExportDialog() {
             </p>
           </div>
         )}
+        <h3 className="sub-head">What the game holds</h3>
+        <ExportSummaryTable part={part} />
         <h3 className="sub-head">Checks</h3>
         <ul className="export-problems" data-testid="export-problems">
           {problems.length === 0 && (

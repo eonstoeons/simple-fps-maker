@@ -179,8 +179,8 @@ test('export a game for every system, play the web page on its own, and open the
   const p1 = await page.evaluate(() => window.sfm.getProject()!);
   expect(p1.levels.length).toBe(2);
   expect(p1.levels[0].id).toBe(mapId);
-  // Same name as a map here: it gets a number.
-  expect(p1.levels[1].name).toBe('Map 1 (2)');
+  // Same name as a map here: it is renamed "(Imported)" (spec 1, §8.7; it used to get a number).
+  expect(p1.levels[1].name).toBe('Map 1 (Imported)');
   // Its introduction came with it.
   expect(p1.story.sequences.map((q) => q.name)).toContain('Intro');
   expect(p1.levels[1].story.intro).toBe(p1.story.sequences.find((q) => q.name === 'Intro')!.id);

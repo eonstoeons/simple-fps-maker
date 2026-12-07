@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import { MAX_MAP_SIZE, MIN_MAP_SIZE } from '../../project/types';
 import { mapContentBounds } from '../../project/maps';
 import { TEMPLATES, buildTemplateLevel, type TemplateId } from '../../project/templates';
+import type { NewMapKind } from '../../project/mapTypes';
 import { textureCache } from '../map/textureCache';
 import { drawThumbnail } from '../map/render';
 import { store, useEditor } from '../store';
@@ -21,7 +22,7 @@ import { CutsceneDialog, DocumentDialog, EventDialog, SequenceDialog } from './S
 import { DialogueDialog, SpeakerDialog } from './DialogueDialogs';
 import { CampaignDialog, EpisodeDialog } from './CampaignDialogs';
 import { ExportDialog } from './ExportDialog';
-import { ImportPartsDialog } from './ImportPartsDialog';
+import { ImportPartsDialog, ImportSourceDialog } from './ImportPartsDialog';
 import { MusicDialog } from './MusicDialog';
 import { CommandPalette } from './CommandPalette';
 import { ReplaceTextureDialog, RestyleRoomsDialog } from './SurfaceTools';
@@ -147,6 +148,8 @@ function OneDialog({ d }: { d: DialogState }) {
       return <ExportDialog />;
     case 'import-parts':
       return <ImportPartsDialog source={d.source} fileName={d.fileName} />;
+    case 'import-source':
+      return <ImportSourceDialog />;
     case 'studio':
       return <StudioDialog />;
     case 'pixel-art':
@@ -154,7 +157,7 @@ function OneDialog({ d }: { d: DialogState }) {
     case 'new-project':
       return <NewProjectDialog />;
     case 'new-map':
-      return <NewMapDialog />;
+      return <NewMapDialog mapKind={d.mapKind} episode={d.episode} />;
     case 'settings':
       return <SettingsDialog tab={d.tab} />;
     case 'commands':
@@ -438,19 +441,20 @@ function NewProjectDialog() {
   );
 }
 
-function NewMapDialog() {
+function NewMapDialog({ mapKind = 'map', episode }: { mapKind?: NewMapKind; episode?: string }) {
   const project = useEditor((s) => s.project);
-  const [name, setName] = useState(`Map ${(project?.levels.length ?? 0) + 1}`);
+  const [name, setName] = useState(`${NEW_MAP_TITLE[mapKind]} ${(project?.levels.length ?? 0) + 1}`.replace(/^Map Map/, 'Map'));
   const [template, setTemplate] = useState<TemplateId>('starter-room');
   const [size, setSize] = useState(0);
+  const epName = episode ? project?.episodes.find((e) => e.id === episode)?.name : undefined;
   const go = () => {
     if (!name.trim()) return;
     close();
-    store.addLevel(template, name, size || undefined);
+    store.addLevel(template, name, size || undefined, mapKind, episode);
   };
   return (
     <Modal
-      title="Add a map"
+      title={epName ? `Add a map to ${epName}` : mapKind === 'map' || mapKind === 'campaign' ? 'Add a map' : `Add a ${NEW_MAP_TITLE[mapKind]} map`}
       onClose={close}
       wide
       testId="new-map-dialog"
@@ -485,10 +489,24 @@ function NewMapDialog() {
         onChange={setSize}
         testId="new-map-size"
       />
+      <p className="muted" data-testid="new-map-kind-note">
+        {NEW_MAP_NOTE[mapKind]}
+      </p>
       <p className="muted">{BIG_MAP_NOTE}</p>
     </Modal>
   );
 }
+
+/** What a map made from each section of the Maps panel starts as (spec 1 §5.5). */
+const NEW_MAP_TITLE: Record<NewMapKind, string> = { map: 'Map', campaign: 'Map', coop: 'Co-op', horde: 'Horde', arena: 'Arena', none: 'Map' };
+const NEW_MAP_NOTE: Record<NewMapKind, string> = {
+  map: 'A Campaign and Co-op map, with a player start.',
+  campaign: 'A Campaign and Co-op map, with a player start.',
+  coop: 'A Co-op map, with a player start. It becomes a Campaign map only if you put it in an episode.',
+  horde: 'A Horde map with a player start and two Horde entries (where the waves come in). Move them where you like.',
+  arena: 'A Deathmatch and Team map with four Deathmatch starts (Team deathmatch uses them too, until you place red and blue starts).',
+  none: 'A map with no type yet: it is not in any menu of the game until you choose what it is for (Map properties).',
+};
 
 /** Sizes the New map dialog offers (the template's own size comes first). */
 const MAP_SIZES = [64, 128, 256, MAX_MAP_SIZE];

@@ -14,6 +14,7 @@
 import type { Dialogue } from './dialogue';
 import { makeId, renameIds } from './ids';
 import { duplicateMap } from './maps';
+import { mapTypesOf } from './mapTypes';
 import { DIFFICULTIES } from './rules';
 import { storyActions, type EpisodeStory, type StoryDocument, type StoryHolder, type StorySequence } from './story';
 import type { Difficulty, Project } from './types';
@@ -150,9 +151,12 @@ export interface GamePlan {
   only?: boolean;
 }
 
-/** The maps in play order when there are no episodes: the start map first, then the rest as listed. */
+/**
+ * The maps in play order when there are no episodes: the start map first, then the rest as listed. Only Campaign maps
+ * (mapTypes.ts; every map saved before map types is one): a standalone Horde or Arena map is never played alone in order.
+ */
 export function mapsInOrder(project: Project): string[] {
-  const ids = project.levels.map((l) => l.id);
+  const ids = project.levels.filter((l) => mapTypesOf(l).campaign).map((l) => l.id);
   const start = ids.indexOf(project.settings.startLevelId);
   return start > 0 ? [...ids.slice(start), ...ids.slice(0, start)] : ids;
 }
@@ -325,7 +329,10 @@ export function playTargetFor(project: Project, levelId: string): PlayTarget {
   const c = project.campaigns.find((x) => x.episodes.some(inEpisode));
   if (c) return { kind: 'campaign', id: c.id };
   const e = project.episodes.find((x) => x.levels.includes(levelId));
-  return e ? { kind: 'episode', id: e.id } : { kind: 'maps' };
+  if (e) return { kind: 'episode', id: e.id };
+  // Not a Campaign map (a standalone Horde or Arena map): not in "every map in order", so it plays alone.
+  const level = project.levels.find((l) => l.id === levelId);
+  return level && !mapTypesOf(level).campaign ? { kind: 'map', id: levelId } : { kind: 'maps' };
 }
 
 /**

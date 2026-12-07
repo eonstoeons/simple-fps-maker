@@ -4,15 +4,12 @@ import {
   Box,
   ChevronLeft,
   BookOpen,
-  Ellipsis,
-  Flag,
   Layers,
   Flower,
   ImageUp,
   Library,
   Map as MapIcon,
   Paintbrush,
-  Plus,
   Skull,
   SlidersHorizontal,
   Star,
@@ -35,7 +32,6 @@ import { PACK_WEAPON_LIST, type PackWeaponKind } from '../../assets/weaponPacks'
 import { thingSearchItem, type SearchItem } from '../search';
 import { LibraryPanel, importPicture, openMaker } from './LibraryPanel';
 import { setTextureDrag, TEXTURE_DRAG_TYPE } from '../map/MapCanvas';
-import { levelProblems } from '../problems';
 import { store, useEditor } from '../store';
 import type { SidebarTab, ToolId } from '../types';
 import { ContextMenu, type MenuItem } from './ContextMenu';
@@ -49,7 +45,8 @@ import { SIGN_TEMPLATES } from '../../project/story';
 import { SignPreview } from './storyControls';
 import { StoryPanel } from './StoryPanel';
 import { CampaignsPanel } from './CampaignDialogs';
-import { ImportPartsButton } from './ImportPartsDialog';
+import { MapsPanel } from './MapsPanel';
+import { MultiplayerOff } from './MultiplayerTab';
 import { KindFilters, kindTest, RoomTextureActions, type KindFilter } from './SurfaceTools';
 import { textureSentence } from '../textureFilters';
 import { commands } from '../commands';
@@ -89,8 +86,8 @@ export function Sidebar() {
   const compact = useEditor((s) => s.compact);
   const info = TABS.find((t) => t.id === tab)!;
   const basics = useEditor((s) => s.settings.basics);
-  // The Multiplayer tab is there in Advanced mode only; "just the basics" hides it and Episodes.
-  const tabs = TABS.filter((t) => (t.id !== 'multiplayer' || (advanced && !basics)) && (t.id !== 'campaigns' || !basics || tab === 'campaigns'));
+  // The Multiplayer tab is always there (with multiplayer off it offers to turn it on); "just the basics" hides Episodes.
+  const tabs = TABS.filter((t) => t.id !== 'campaigns' || !basics || tab === 'campaigns');
   useLibraryPictures();
   return (
     <aside className={`sidebar${open ? '' : ' collapsed'}`} data-testid="sidebar">
@@ -135,7 +132,8 @@ export function Sidebar() {
                 </p>
               </WeaponsPanel>
             )}
-            {tab === 'multiplayer' && (
+            {tab === 'multiplayer' && !advanced && <MultiplayerOff />}
+            {tab === 'multiplayer' && advanced && (
               <ThingGrid
                 search={false}
                 tab="multiplayer"
@@ -188,97 +186,6 @@ export function Sidebar() {
         </div>
       )}
     </aside>
-  );
-}
-
-// ---------------------------------------------------------------- maps
-
-function MapsPanel() {
-  const project = useEditor((s) => s.project);
-  const levelId = useEditor((s) => s.levelId);
-  const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
-  if (!project) return null;
-
-  const rename = (id: string, name: string) =>
-    store.openDialog({
-      kind: 'prompt',
-      title: 'Rename map',
-      label: 'Map name',
-      value: name,
-      confirmLabel: 'Rename',
-      onConfirm: (v) => {
-        store.closeDialog();
-        store.renameLevel(id, v);
-      },
-    });
-
-  const itemsFor = (id: string, name: string, index: number): MenuItem[] => [
-    { label: 'Rename…', action: () => rename(id, name) },
-    { label: 'Duplicate', action: () => store.duplicateLevel(id) },
-    { label: 'Make this the start map', disabled: project.settings.startLevelId === id, action: () => store.setStartLevel(id) },
-    { separator: true },
-    { label: 'Move up', disabled: index === 0, action: () => store.moveLevel(id, -1) },
-    { label: 'Move down', disabled: index === project.levels.length - 1, action: () => store.moveLevel(id, 1) },
-    { separator: true },
-    { label: 'Delete map…', danger: true, disabled: project.levels.length === 1, action: () => store.deleteLevel(id) },
-  ];
-
-  return (
-    <div className="maps-panel">
-      <ul className="map-list" data-testid="map-list">
-        {project.levels.map((l, i) => {
-          const problems = levelProblems(l).filter((p) => p.severity !== 'info').length;
-          const isStart = project.settings.startLevelId === l.id;
-          return (
-            <li
-              key={l.id}
-              className={`map-row${l.id === levelId ? ' on' : ''}`}
-              onClick={() => store.switchLevel(l.id)}
-              onDoubleClick={() => rename(l.id, l.name)}
-              onContextMenu={(e) => {
-                e.preventDefault();
-                setMenu({ x: e.clientX, y: e.clientY, items: itemsFor(l.id, l.name, i) });
-              }}
-              data-testid="map-row"
-            >
-              <div className="map-row-main">
-                <span className="map-name">{l.name}</span>
-                <span className="map-meta">
-                  {l.width} × {l.height}
-                  {isStart && (
-                    <span className="badge start" data-tip="The game starts on this map">
-                      <Flag size={10} /> Start
-                    </span>
-                  )}
-                  {problems > 0 && (
-                    <span className="badge warn" data-tip="Problems on this map: see the Problems panel">
-                      {problems}
-                    </span>
-                  )}
-                </span>
-              </div>
-              <button
-                className="icon-btn row-menu"
-                aria-label="Map actions"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-                  setMenu({ x: r.left, y: r.bottom + 2, items: itemsFor(l.id, l.name, i) });
-                }}
-              >
-                <Ellipsis size={16} />
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      <button className="btn btn-block" data-testid="add-map" onClick={() => store.openDialog({ kind: 'new-map' })}>
-        <Plus size={15} /> Add map
-      </button>
-      <ImportPartsButton label="Bring in maps from another project…" testId="import-maps" />
-      <p className="panel-note">Double-click a map to rename it. Right-click for more. Put maps in order for your game in the Episodes &amp; campaigns tab.</p>
-      {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} />}
-    </div>
   );
 }
 

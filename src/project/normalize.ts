@@ -14,7 +14,7 @@ import { renameOldIds } from '../assets/renamed';
 import { maxFloorsFor } from './maps';
 import { clampHeight, normAngle } from './ops';
 import { normalizeRules } from './rules';
-import { normalizeMapModes } from './multiplayer';
+import { normalizeMapCard, normalizeMapTypes } from './mapTypes';
 import { normalizeCampaigns, normalizeEpisodes, storyHolders } from './campaign';
 import { normalizeExportSettings } from './exporting';
 import {
@@ -382,8 +382,10 @@ function normLevel(raw: unknown, index: number, usedIds: Set<string>, repairs: s
   if (fixed) repairs.push(`"${name}": the floors were out of order and have been sorted from bottom to top.`);
 
   const level: Level = { id, name, width, height, floors: sorted, environment: normEnvironment(raw.environment), story: normalizeLevelStory(raw.story, asset) };
-  const modes = normalizeMapModes(raw.modes);
+  // What the map is for (absent in maps saved before map types: every type, as they played), and its menu card.
+  const modes = normalizeMapTypes(raw.modes);
   if (modes) level.modes = modes;
+  Object.assign(level, normalizeMapCard(raw, (v) => asset(v, 'picture')));
   // Checkpoints numbered 1..N with no gaps (an edited file may have lost or repeated a number).
   return numberCheckpoints(level);
 }

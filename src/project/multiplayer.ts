@@ -40,6 +40,13 @@ export const BOT_SKILL_NAMES: Record<BotSkill, string> = { easy: 'Easy', normal:
 /** Most players in one game (people and bots together). */
 export const MAX_PLAYERS = 8;
 
+// --- NET builder (spec §7.5). (The player caps per mode are PLAYER_CAP in mapTypes.ts.)
+/** Seconds a co-op player who is down can be revived before they come back by themselves (spec §7.5). */
+export const DOWNED_SECONDS = 15;
+/** Health a revived player gets back. */
+export const REVIVE_HEALTH = 50;
+// --- end NET builder
+
 export interface DeathmatchSettings {
   /** Kills to win (0: no limit). */
   fragLimit: number;
@@ -65,6 +72,18 @@ export interface CoopSettings {
   respawnTime: number;
   /** A player who comes back keeps their weapons (otherwise they start again with the starting weapons). */
   keepWeapons: boolean;
+  /**
+   * A player whose health runs out is down, not dead, for DOWNED_SECONDS: a team mate standing next to them and
+   * pressing Use revives them where they are. Not revived in time: they come back at the highest checkpoint reached
+   * (or near the host). Only with another person in the game (bots do not revive). Older projects: off.
+   */
+  revive: boolean;
+  /** Co-op and horde: enemies get a little tougher for each extra person (bots do not count). Older projects: off. */
+  scaleEnemies: boolean;
+  /** Percent more enemy health for each person after the first (co-op and horde). */
+  scaleHealth: number;
+  /** Horde: percent more enemies in each wave for each person after the first. */
+  scaleCount: number;
 }
 
 export interface HordeSettings {
@@ -83,8 +102,10 @@ export interface HordeSettings {
 }
 
 export interface MultiplayerSettings {
-  /** Advanced mode is on: the editor shows the multiplayer tools and the game has a Multiplayer menu. */
+  /** MULTIPLAYER is on (Game settings): the game's title screen offers Co-op, Horde and Multiplayer, and the editor shows the multiplayer tools. Off hides them; nothing is deleted. */
   enabled: boolean;
+  /** Which multiplayer modes the game offers (missing in older projects: all of them). A mode with no map for it is not shown. */
+  modes: Record<MatchMode, boolean>;
   deathmatch: DeathmatchSettings;
   team: TeamSettings;
   coop: CoopSettings;
@@ -114,13 +135,16 @@ export const MP_LIMITS = {
   breakTime: [3, 120],
   bossEvery: [0, 50],
   bots: [0, MAX_PLAYERS - 1],
+  scaleHealth: [0, 100],
+  scaleCount: [0, 100],
 } as const;
 
 export const DEFAULT_MULTIPLAYER: MultiplayerSettings = {
   enabled: false,
+  modes: { coop: true, deathmatch: true, team: true, horde: true },
   deathmatch: { fragLimit: 20, timeLimit: 10, itemRespawn: 30, weaponsStay: true, enemies: false },
   team: { fragLimit: 30, timeLimit: 10, itemRespawn: 30, weaponsStay: true, enemies: false, friendlyFire: false },
-  coop: { friendlyFire: false, respawnTime: 5, keepWeapons: true },
+  coop: { friendlyFire: false, respawnTime: 5, keepWeapons: true, revive: true, scaleEnemies: true, scaleHealth: 20, scaleCount: 15 },
   horde: { waves: 10, firstWave: 6, growth: 30, breakTime: 12, bossEvery: 5, enemies: ['soldier', 'zombie', 'demon', 'skitter'] },
   bots: { count: 3, skill: 'normal' },
   internet: true,
@@ -159,14 +183,21 @@ export function normalizeMultiplayer(raw: unknown): MultiplayerSettings {
         ...[...new Set(ho.enemies)].filter((e): e is string => typeof e === 'string' && isHordeCreature(e)),
       ]
     : d.horde.enemies;
+  const mo = isObj(r.modes) ? r.modes : {};
   return {
     enabled: r.enabled === true,
+    modes: { coop: mo.coop !== false, deathmatch: mo.deathmatch !== false, team: mo.team !== false, horde: mo.horde !== false },
     deathmatch: match(dm, d.deathmatch),
     team: { ...match(tm, d.team), friendlyFire: bool(tm.friendlyFire, d.team.friendlyFire) },
     coop: {
       friendlyFire: bool(co.friendlyFire, d.coop.friendlyFire),
       respawnTime: num(co.respawnTime, MP_LIMITS.respawnTime, d.coop.respawnTime),
       keepWeapons: bool(co.keepWeapons, d.coop.keepWeapons),
+      // Saved before these existed: off, so an older game plays as it always did (new projects have them on).
+      revive: bool(co.revive, false),
+      scaleEnemies: bool(co.scaleEnemies, false),
+      scaleHealth: num(co.scaleHealth, MP_LIMITS.scaleHealth, d.coop.scaleHealth),
+      scaleCount: num(co.scaleCount, MP_LIMITS.scaleCount, d.coop.scaleCount),
     },
     horde: {
       waves: num(ho.waves, MP_LIMITS.waves, d.horde.waves),
@@ -184,21 +215,22 @@ export function normalizeMultiplayer(raw: unknown): MultiplayerSettings {
   };
 }
 
-/** Which modes a map can be played in (all of them unless the creator turned some off). */
-export function mapModes(level: Level): MapModes {
-  return { ...ALL_MODES, ...(level.modes ?? {}) };
+/**
+ * NET builder (spec §7.3): how much tougher enemies are with `people` people playing (bots never count). Co-op and
+ * horde only, with "Scale enemies" on: health × (1 + scaleHealth% × extra people); horde waves also have
+ * × (1 + scaleCount% × extra people) enemies. Defaults (20%, 15%): 2 people 1.2× health, 4 people 1.6× health;
+ * a horde wave of 10 is 13 with 3 people. One person (or scaling off): 1.
+ */
+export function enemyScale(s: MultiplayerSettings, mode: PlayMode, people: number, what: 'health' | 'count'): number {
+  if (!s.coop.scaleEnemies || (mode !== 'coop' && mode !== 'horde') || (what === 'count' && mode !== 'horde')) return 1;
+  const extra = Math.max(0, Math.min(people, MAX_PLAYERS) - 1);
+  return 1 + (extra * (what === 'health' ? s.coop.scaleHealth : s.coop.scaleCount)) / 100;
 }
 
-export function normalizeMapModes(raw: unknown): MapModes | undefined {
-  if (!isObj(raw)) return undefined;
-  const out = { ...ALL_MODES };
-  let changed = false;
-  for (const m of MATCH_MODES)
-    if (raw[m] === false) {
-      out[m] = false;
-      changed = true;
-    }
-  return changed ? out : undefined;
+/** Which multiplayer modes a map can be played in: its types (mapTypes.ts; a map saved before them: all of them). */
+export function mapModes(level: Pick<Level, 'modes'>): MapModes {
+  const m = level.modes;
+  return { coop: m?.coop !== false, deathmatch: m?.deathmatch !== false, team: m?.team !== false, horde: m?.horde !== false };
 }
 
 /** Does a placed object appear in this mode? Its "Appears in" choice (absent: every mode). */

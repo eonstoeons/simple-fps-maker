@@ -15,6 +15,7 @@ import {
   type HazardKind,
   type KeyColor,
   type Lift,
+  type Level,
   type LightFx,
   type Rect,
   type ThingType,
@@ -78,6 +79,7 @@ import {
   findStairs,
   floorStairs,
   removeStairs,
+  stairCell,
   stairsCrossing,
   stairsEnd,
   stairsUnderHole,
@@ -194,7 +196,31 @@ export function handStairs(a: CellPos, b: CellPos) {
   let label = plan ? stairsLabel(plan, above?.name ?? 'the floor above') : '';
   if (plan && !plan.needs && !plan.above && level && f >= 0 && stairsUnderHole(level, f, a, end))
     label += `: they end under the opening in ${above?.name ?? 'the floor above'}, with no floor past it to step onto`;
-  return { opts, plan, end, label };
+  /** Where they are built: on floor `on` from `from` to `to` (on this floor from a to the end, unless they go down). */
+  const here = { opts, plan, end, label, on: f, from: a, to: end, down: false };
+  // GEO-2 (EDT-46 M3): with nothing at another height to meet and nothing above to climb to, a drag on a
+  // floor with a floor below goes DOWN to it, the way it was dragged: the stairs are built on the floor
+  // below, climbing back up to where the drag started, and this floor gets the opening they come up through.
+  if (!auto || !level || f < 1 || !plan || plan.meets || plan.above) return here;
+  const lower = level.floors[f - 1];
+  const foot = Math.abs(b.x - a.x) >= Math.abs(b.y - a.y) ? { x: b.x, y: a.y } : { x: a.x, y: b.y };
+  if (!stairCell(cellAt(lower, foot.x, foot.y)) || !stairCell(cellAt(floor!, a.x, a.y))) return here;
+  const upTo = stairsUpTo(level, f - 1, foot, a);
+  if (upTo === undefined) return here;
+  const dopts = { ...stairsOptions(), meet: true, upTo };
+  const dplan = planStairs(lower, foot, a, dopts);
+  if (!dplan.above) return here;
+  const rise = floor!.elevation - lower.elevation;
+  const steps = `${dplan.steps} step${dplan.steps === 1 ? '' : 's'} down to ${lower.name}`;
+  const dlabel = dplan.needs
+    ? `Too short: drag ${dplan.short ?? 1} cell${(dplan.short ?? 1) === 1 ? '' : 's'} more to get down to ${lower.name}`
+    : `${steps} (height ${dplan.endHeight - rise} → ${dplan.startHeight - rise})`;
+  return { opts: dopts, plan: dplan, end: a, label: dlabel, on: f - 1, from: foot, to: a, down: true };
+}
+
+/** What stairs dragged by hand (handStairs) make of the map. */
+export function handStairsLevel(level: Level, hand: ReturnType<typeof handStairs>): Level {
+  return buildStairs(level, hand.on, hand.from, hand.to, hand.opts).level;
 }
 
 /** "8 steps up to the higher room", "10 steps up to Floor 2", or how to fix a drag that is too short. */
@@ -203,7 +229,10 @@ export function stairsLabel(plan: StairsPlan, aboveName: string): string {
   if (plan.needs) {
     const n = cells(plan.short ?? 1);
     if (plan.above) return `Too short: drag ${n} more to reach ${aboveName}`;
-    if (plan.turned) return `Too short: drag ${n} further to get down to height ${plan.endHeight}`;
+    if (plan.turned)
+      return (plan.room ?? 0) >= (plan.short ?? 1)
+        ? `Too short: drag ${n} further to get down to height ${plan.endHeight}`
+        : `Too short: the stairs need ${n} more to get down to height ${plan.endHeight}, and there is no floor for them past where you stopped`;
     if ((plan.room ?? 0) >= (plan.short ?? 1)) return `Too short: start ${n} further back to reach the room at height ${plan.endHeight}`;
     return `Too short: the stairs need ${n} more to reach height ${plan.endHeight}, and there is no floor for them behind where you started`;
   }
@@ -314,17 +343,17 @@ export const commands = {
     const hand = o.hand ? handStairs(a, b) : null;
     const opts = hand?.opts ?? stairsOptions();
     const end = hand?.end ?? b;
-    const crossed = hand?.plan ? stairsCrossing(floor, hand.plan) : null;
-    const ok = store.editLevel(
-      'Build stairs',
-      (l) =>
-        buildStairs(
-          l,
-          l.floors.findIndex((x) => x.id === floor.id),
-          a,
-          end,
-          opts,
-        ).level,
+    const crossed = hand?.plan ? stairsCrossing(hand.down ? store.level!.floors[hand.on] : floor, hand.plan) : null;
+    const ok = store.editLevel('Build stairs', (l) =>
+      hand?.down
+        ? handStairsLevel(l, hand)
+        : buildStairs(
+            l,
+            l.floors.findIndex((x) => x.id === floor.id),
+            a,
+            end,
+            opts,
+          ).level,
     );
     if (!ok && hand?.plan) tell(o, hand.plan.needs ? `${hand.label}.` : 'Nothing changed: those stairs are already there.');
     if (ok && crossed) {

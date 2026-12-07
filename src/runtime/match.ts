@@ -13,7 +13,7 @@
  * back after they die. Players' own deaths and comebacks happen in their game
  * (src/runtime/game.ts) and are reported here.
  */
-import { MODE_NAMES, TEAM_NAMES, type BotSkill, type MatchMode, type MultiplayerSettings } from '../project/multiplayer';
+import { DOWNED_SECONDS, MODE_NAMES, TEAM_NAMES, enemyScale, type BotSkill, type MatchMode, type MultiplayerSettings } from '../project/multiplayer';
 import type { EnemyId } from '../project/types';
 import type { Fighter } from './fighters';
 
@@ -37,6 +37,8 @@ export interface MatchSetup {
   localSlot: number;
   roster: RosterEntry[];
   settings: MultiplayerSettings;
+  /** This player joined the map while it was being played: where the host put them (spec §7.2). */
+  spawn?: { x: number; y: number; z: number; angle: number };
 }
 
 export type MatchPhase = 'playing' | 'break' | 'over';
@@ -52,6 +54,8 @@ export interface ScoreLine {
   kills: number;
   dead: boolean;
   left: boolean;
+  /** Co-op: down and can still be revived, for this many more seconds (spec §7.5). */
+  down?: number;
 }
 
 export interface MatchStatus {
@@ -162,8 +166,23 @@ export class Match {
   /** Seconds a fighter waits after dying before coming back (Infinity: not until the wave ends). */
   respawnDelay(f: Fighter): number {
     if (this.mode === 'horde') return Infinity;
-    if (this.mode === 'coop') return this.settings.coop.respawnTime;
+    if (this.mode === 'coop') return this.downable(f) ? DOWNED_SECONDS : this.settings.coop.respawnTime;
     return f.kind === 'bot' ? 2.5 : 1.2;
+  }
+
+  /**
+   * Co-op with "Down, not out" on: a person whose health runs out is down for DOWNED_SECONDS, and a team mate can
+   * revive them (spec §7.5). Only with another person in the game (bots do not revive); an online guest always has the host.
+   */
+  downable(f: Fighter): boolean {
+    if (this.mode !== 'coop' || !this.settings.coop.revive || f.kind === 'bot' || f.left) return false;
+    if (!this.isHost) return this.setup.online;
+    return this.host.fighters().some((o) => o !== f && o.kind !== 'bot' && !o.left);
+  }
+
+  /** People in the game now (bots do not count): enemy scaling (spec §7.3). */
+  people(): number {
+    return this.host.fighters().filter((f) => f.kind !== 'bot' && !f.left).length;
   }
 
   /** One step of the host's match: the clock, horde waves and bots coming back. */
@@ -225,7 +244,9 @@ export class Match {
     const hz = this.settings.horde;
     this.wave++;
     this.phase = 'playing';
-    this.toSpawn = Math.min(120, Math.round(hz.firstWave * Math.pow(1 + hz.growth / 100, this.wave - 1)));
+    // A little bigger with more people (spec §7.3: "Scale enemies").
+    const more = enemyScale(this.settings, this.mode, this.people(), 'count');
+    this.toSpawn = Math.min(120, Math.round(hz.firstWave * Math.pow(1 + hz.growth / 100, this.wave - 1) * more));
     this.bossDue = hz.bossEvery > 0 && this.wave % hz.bossEvery === 0;
     this.spawnTimer = 0;
     this.host.announce(this.bossDue ? `Wave ${this.wave}: a boss is coming!` : `Wave ${this.wave}!`);
@@ -323,6 +344,7 @@ export class Match {
         kills: f.kills,
         dead: f.dead,
         left: f.left,
+        ...(f.dead && this.downable(f) && f.deadTime < DOWNED_SECONDS ? { down: Math.max(0, Math.ceil(DOWNED_SECONDS - f.deadTime)) } : {}),
       })),
     };
   }

@@ -15,7 +15,7 @@ import { findStairs } from '../../project/stairs';
 import type { Cell, CellPos, Floor, Level, Thing, ThingType } from '../../project/types';
 import { commands, placeRefusal } from '../commands';
 import type { Ghost as MapGhost } from '../map/render';
-import { brushProps, inMap, placeExactly, ToolInput, towardFrom, type ToolKeys, type ToolPoint } from '../map/toolInput';
+import { brushProps, exitAt, inMap, placeExactly, START_ON_EXIT, ToolInput, towardFrom, type ToolKeys, type ToolPoint } from '../map/toolInput';
 import { store } from '../store';
 import { toolInfo } from '../tools';
 import type { ToolId } from '../types';
@@ -257,7 +257,7 @@ function aimAt(level: Level, space: Space, ray: Ray, pillars: readonly { id: str
 function whyNot(level: Level, f: number, at: CellPos, type: ThingType, props: Thing['props']): string | null {
   const floor = level.floors[f];
   if (!floor || !inMap(floor, at)) return "That's outside the map. Point inside a room.";
-  if (type === 'player_start') return null;
+  if (type === 'player_start') return exitAt(floor, at) ? START_ON_EXIT : null;
   const cell = floor.cells[at.y * floor.width + at.x];
   const refusal = placeRefusal(cell ?? null, type);
   if (refusal) return refusal;

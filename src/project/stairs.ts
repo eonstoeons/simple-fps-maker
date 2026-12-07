@@ -37,6 +37,8 @@ export interface StairRun {
   /** The cell past the bottom and past the top, along the stairs (-1 off the map). */
   beforeBottom: number;
   afterTop: number;
+  /** Stairs of another staircase these cross (that one's stair stays where they cross, so it is not in `cells`). */
+  over: number[];
 }
 
 /** A cell stairs can be made of: open floor, not a door, window, lift or opening. */
@@ -44,7 +46,13 @@ export const stairCell = (c: Cell | null | undefined): c is Cell => !!c && c.kin
 
 const MAX_LANES = 16;
 
-/** The staircase along one axis through pos, if there is one. */
+/**
+ * The staircase along one axis through pos, if there is one. Stairs drawn since staircases were
+ * numbered (Cell.stairs) are only ever made of cells with pos's number: a staircase drawn beside,
+ * after or across another never joins it. Where another staircase crosses it, its run goes on past
+ * the crossing stair (in `over`, not in `cells`). Stairs from before numbering (no number) are read
+ * from their shape alone, and never take in numbered cells.
+ */
 function runOn(floor: Floor, pos: CellPos, axis: 'x' | 'y'): StairRun | null {
   const ux = axis === 'x' ? 1 : 0;
   const uy = 1 - ux;
@@ -59,32 +67,47 @@ function runOn(floor: Floor, pos: CellPos, axis: 'x' | 'y'): StairRun | null {
     const c = i < 0 ? null : floor.cells[i];
     return stairCell(c) ? c.floorHeight : null;
   };
-  /** The stair numbers of two cells (see Cell.stairs) say they belong to different staircases. */
-  const apart = (k: number, o: number): boolean => {
+  const mine = floor.cells[idx(0)]?.stairs ?? 0;
+  const num = (k: number, o = 0): number => {
     const i = idx(k, o);
-    const j = idx(k);
-    const s = i < 0 ? undefined : floor.cells[i].stairs;
-    const t = j < 0 ? undefined : floor.cells[j].stairs;
-    return !!s && !!t && s !== t;
+    return i < 0 ? -1 : (floor.cells[i].stairs ?? 0);
   };
+  /** A cell of these stairs (or, unnumbered, a cell of old stairs or the plain floor round them). */
+  const member = (k: number, o = 0) => h(k, o) !== null && num(k, o) === mine;
+  /** The stair numbers of two cells (see Cell.stairs) say they belong to different staircases. */
+  const apart = (k: number, o: number): boolean => num(k, o) !== num(k);
   let dir = 0;
-  const rises = (from: number | null, to: number | null): boolean => {
+  const rises = (from: number | null, to: number | null, most = MAX_STEP_UP): boolean => {
     if (from === null || to === null) return false;
     const d = to - from;
-    if (Math.abs(d) < 1 || Math.abs(d) > MAX_STEP_UP || (dir && Math.sign(d) !== dir)) return false;
+    if (Math.abs(d) < 1 || Math.abs(d) > most || (dir && Math.sign(d) !== dir)) return false;
     dir = Math.sign(d);
     return true;
   };
+  /** A stair of another numbered staircase crossing these at k (they go on at k + step). */
+  const crossing = (k: number, step: 1 | -1): boolean =>
+    mine > 0 && h(k) !== null && num(k) > 0 && num(k) !== mine && member(k + step) && num(k + step) === mine;
+  const over = new Set<number>();
   const limit = Math.max(W, floor.height);
   let hi = 0;
-  while (hi < limit && rises(h(hi), h(hi + 1))) hi++;
+  for (; hi < limit && member(hi); hi++) {
+    if (crossing(hi + 1, 1) && rises(h(hi), h(hi + 2), 2 * MAX_STEP_UP)) {
+      over.add(hi + 1);
+      hi++;
+    } else if (!rises(h(hi), h(hi + 1))) break;
+  }
   let lo = 0;
-  while (lo > -limit && rises(h(lo - 1), h(lo))) lo--;
+  for (; lo > -limit && member(lo); lo--) {
+    if (crossing(lo - 1, -1) && rises(h(lo - 2), h(lo), 2 * MAX_STEP_UP)) {
+      over.add(lo - 1);
+      lo--;
+    } else if (!rises(h(lo - 1), h(lo))) break;
+  }
   if (hi - lo < 2) return null;
 
   // Lanes: rows beside it with the very same stair heights.
   const lane = (o: number) => {
-    for (let k = lo + 1; k < hi; k++) if (h(k, o) !== h(k) || apart(k, o)) return false;
+    for (let k = lo + 1; k < hi; k++) if (!over.has(k) && (h(k, o) !== h(k) || apart(k, o))) return false;
     return true;
   };
   let left = 0;
@@ -93,9 +116,11 @@ function runOn(floor: Floor, pos: CellPos, axis: 'x' | 'y'): StairRun | null {
   while (right < MAX_LANES && lane(right + 1)) right++;
 
   // An end is a stair when it is as narrow as the stairs and level floor does not go on past it.
+  // (Never a cell of other stairs, or numbered plain floor: that is where these start from or lead onto.)
   const endIn = (k: number, out: number) => {
+    if (!member(k)) return false;
     const v = h(k);
-    for (let o = -left; o <= right; o++) if (h(k, o) !== v) return false;
+    for (let o = -left; o <= right; o++) if (h(k, o) !== v || apart(k, o)) return false;
     const level = (o: number) => h(k, o) === v && !apart(k, o);
     return !level(-left - 1) && !level(right + 1) && h(k + out) !== v;
   };
@@ -105,11 +130,13 @@ function runOn(floor: Floor, pos: CellPos, axis: 'x' | 'y'): StairRun | null {
   const lowIn = endIn(lowK, -climb);
   const highIn = endIn(highK, climb);
   const rows: number[][] = [];
+  const crossed: number[] = [];
   for (let k = lowK; k !== highK + climb; k += climb) {
     if ((k === lowK && !lowIn) || (k === highK && !highIn)) continue;
     const row: number[] = [];
-    for (let o = -left; o <= right; o++) row.push(idx(k, o));
-    rows.push(row);
+    // Where another staircase crosses: its stairs stay; any lane of these past it is still theirs.
+    for (let o = -left; o <= right; o++) (over.has(k) && !member(k, o) ? crossed : row).push(idx(k, o));
+    if (row.length) rows.push(row);
   }
   if (rows.length < 2) return null;
 
@@ -117,19 +144,32 @@ function runOn(floor: Floor, pos: CellPos, axis: 'x' | 'y'): StairRun | null {
   const top = h(highK)!;
   const below = h(lowK - climb);
   // Back to the floor they start from. Stairs that start at a wall (or a window) go back to the floor
-  // beside them when that is all one height, else to the floor they lead onto.
+  // beside them when that is all one height, else to the floor they lead onto. Stairs drawn with the
+  // Stairs tool (numbered) were drawn on the floor beside them when that is all one height (stairs dug
+  // down into a pool go back to the room's floor, not the pool's bottom: EDT-46 X4).
   let beside: number | null = null;
-  if (lowIn && below === null) {
+  if ((lowIn && below === null) || mine > 0) {
     const seen = new Set<number | null>();
-    for (let k = lowK; k !== highK + climb; k += climb) for (const o of [-left - 1, right + 1]) seen.add(h(k, o));
+    for (let k = lowK; k !== highK + climb; k += climb)
+      for (const o of [-left - 1, right + 1]) if (!mine || num(k, o) === 0) seen.add(h(k, o));
     seen.delete(null);
     if (seen.size === 1) beside = [...seen][0];
   }
   const base = beside ?? (!lowIn || below !== null || highIn ? bottom : top);
   const ref = !lowIn ? floor.cells[idx(lowK)] : below === null && !highIn ? floor.cells[idx(highK)] : null;
+  // A drawn stair at an end that is level with the floor past it (the top stair of stairs that meet a room
+  // at their height, the bottom one of stairs dug down into a pool) is still these stairs' own cell
+  // (not drawn level floor at the height they go back to).
+  const ends: number[] = [];
+  if (mine > 0)
+    for (const [k, isIn] of [
+      [lowK, lowIn],
+      [highK, highIn],
+    ] as const)
+      if (!isIn && h(k) !== base) for (let o = -left; o <= right; o++) if (member(k, o)) ends.push(idx(k, o));
   const ceiling = Math.max(base + PLAYER_HEIGHT, ref ? ref.ceilingHeight : base + HEIGHT_STEPS_PER_WALL);
   return {
-    cells: rows.flat(),
+    cells: [...rows.flat(), ...ends],
     rows,
     axis,
     climb,
@@ -142,19 +182,47 @@ function runOn(floor: Floor, pos: CellPos, axis: 'x' | 'y'): StairRun | null {
     highIn,
     beforeBottom: idx(lowK - climb),
     afterTop: idx(highK + climb),
+    over: crossed,
   };
 }
 
-/** The staircase a cell is part of, or null. */
-export function findStairs(floor: Floor, pos: CellPos): StairRun | null {
+/** The staircase cell i is a stair of, by its own number (or shape, unnumbered), or null. */
+function ownStairs(floor: Floor, i: number): StairRun | null {
+  const x = i % floor.width;
+  const pos = { x, y: (i - x) / floor.width };
   if (!stairCell(cellAt(floor, pos.x, pos.y))) return null;
-  const i = pos.y * floor.width + pos.x;
   let best: StairRun | null = null;
   for (const axis of ['x', 'y'] as const) {
     const run = runOn(floor, pos, axis);
     if (run && run.cells.includes(i) && (!best || run.steps > best.steps)) best = run;
   }
   return best;
+}
+
+/** Another numbered staircase running along `axis` goes over numbered stair i (i is where they cross): that staircase. */
+function crossedBy(floor: Floor, i: number, axis: 'x' | 'y'): StairRun | null {
+  const W = floor.width;
+  const x = i % W;
+  const y = (i - x) / W;
+  const n = floor.cells[i].stairs ?? 0;
+  for (const p of axis === 'x' ? [{ x: x - 1, y }, { x: x + 1, y }] : [{ x, y: y - 1 }, { x, y: y + 1 }]) {
+    const c = cellAt(floor, p.x, p.y);
+    if (!stairCell(c) || !c.stairs || c.stairs === n) continue;
+    const run = runOn(floor, p, axis);
+    if (run && run.over.includes(i)) return run;
+  }
+  return null;
+}
+
+/**
+ * The staircase a cell is part of, or null. A stair where two staircases cross is the later one's; once
+ * that one is gone, the stair left where they crossed is part of the staircase that goes over it.
+ */
+export function findStairs(floor: Floor, pos: CellPos): StairRun | null {
+  const c = cellAt(floor, pos.x, pos.y);
+  if (!stairCell(c)) return null;
+  const i = pos.y * floor.width + pos.x;
+  return ownStairs(floor, i) ?? (c.stairs ? (crossedBy(floor, i, 'x') ?? crossedBy(floor, i, 'y')) : null);
 }
 
 const found = new WeakMap<Cell[], { runs: StairRun[]; of: Int32Array }>();
@@ -240,14 +308,23 @@ function riseTo(level: Level, f: number): number | null {
  */
 export function removeStairs(level: Level, f: number, run: StairRun): Level {
   const floor = level.floors[f];
-  // Where another staircase crosses these, its stair stays (no hole in it).
+  // Where another staircase crosses these, its stair stays (no hole in it). A stair these cross whose own
+  // staircase is gone (only that one stair of it is left) goes with these.
   const W0 = floor.width;
   const other = run.axis === 'x' ? 'y' : 'x';
-  const flat = run.cells.filter((i) => {
+  const keep = new Set<number>();
+  for (const i of run.cells) {
     const x = i % W0;
-    const cross = runOn(floor, { x, y: (i - x) / W0 }, other);
-    return !cross || !cross.cells.includes(i);
-  });
+    const y = (i - x) / W0;
+    if (floor.cells[i].stairs) {
+      if (crossedBy(floor, i, other)) keep.add(i);
+      continue;
+    }
+    const cross = runOn(floor, { x, y }, other);
+    if (cross && cross.cells.includes(i)) keep.add(i);
+  }
+  const orphans = run.over.filter((i) => !ownStairs(floor, i));
+  const flat = [...run.cells.filter((i) => !keep.has(i)), ...orphans];
   let next = replaceFloor(
     level,
     updateCells(floor, flat, ({ stairs: _s, ...c }) => ({ ...c, floorHeight: run.base, ceilingHeight: run.ceiling })),
@@ -417,7 +494,9 @@ export function buildStairs(level: Level, f: number, a: CellPos, b: CellPos, o: 
   let next = replaceFloor(level, createStairs(floor, a, b, o));
   const above = next.floors[f + 1];
   const rise = riseTo(level, f);
-  if (!plan.above || !plan.cells.length || !above || rise === null) return { level: next, plan };
+  // Up to the floor above: dragged there (Direction Auto), or built to climb exactly to it ("next floor").
+  const toAbove = plan.above || (o.targetHeight !== undefined && rise !== null && plan.endHeight === rise);
+  if (!toAbove || !plan.cells.length || !above || rise === null) return { level: next, plan };
   const last = plan.cells.reduce((m, c) => Math.max(m, c.stepIndex), 0);
   const floors: number[] = [];
   const walls: number[] = [];

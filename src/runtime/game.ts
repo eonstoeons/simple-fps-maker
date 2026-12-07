@@ -105,9 +105,12 @@ import { WATER_LOOKS } from '../project/water';
 import { fighterColor, fighterFrame, fighterGround, FIGHTER_SHEET, loadFighterImages, makeFighter, type Fighter } from './fighters';
 import { Talk, type DialogueView } from './talk';
 import { makeBot, thinkBot, type BotHost, type BotItem, type BotState } from './bots';
-import { Match, type MatchHost, type MatchSetup, type MatchStatus } from './match';
+import { Match, type MatchHost, type MatchSetup, type MatchStatus, type RosterEntry } from './match';
 import { appearsInMode, type MatchMode, type PlayMode } from '../project/multiplayer';
 import { GUEST_EVENTS, HOST_EVENTS, r2, r3, type NetEnemy, type NetEvent, type NetLink, type NetSnapshot, type NetState } from '../net/protocol';
+import { DOWNED_SECONDS, REVIVE_HEALTH, enemyScale } from '../project/multiplayer';
+import { PLAYER_CAP } from '../project/mapTypes';
+import type { NetSync } from '../net/protocol';
 import { Renderer, TEX_SIZE, skyLook, type FrameInput, type OverlayItem, type Preset } from './renderer';
 import { LightReach } from './lightReach';
 import { hexToRgb } from './gl';
@@ -226,6 +229,8 @@ const NET_SPEED_SLACK = 1.1;
 const NET_STEP_SLACK = 0.4;
 /** Online: seconds of late states (or shots) that may come at once; where everyone was, every so often, for so many times (guests' late hits). */
 const NET_LAG = 0.35;
+/** NET builder: how close (cells) a co-op player stands to a downed team mate to revive them with Use (spec §7.5). */
+const REVIVE_REACH = 1.6;
 const NET_FIRE_SLACK = 0.35;
 const NET_TRAIL_EVERY = 0.05;
 const NET_TRAIL = 18;
@@ -469,6 +474,8 @@ interface NetTrust {
   vz: number;
   /** How many times more ammunition it may carry (a backpack the host saw it take). */
   backpack: number;
+  /** NET: a team mate revived it where it lay (co-op): it may stand up there (not only at a start). */
+  up?: boolean;
 }
 
 interface Teleporter {
@@ -1330,6 +1337,14 @@ export class Game {
   private dropBorn = new WeakMap<Pickup, number>();
   /** Things to say about the match (kills, waves), shown like other messages. */
   onAnnounce: (text: string) => void = (t) => this.onMessage(t);
+  // NET builder (spec §7): joining a map in progress, downed and revived, enemy scaling.
+  /** This player joined a map in progress: where the host put them. */
+  private joinSpawn: { x: number; y: number; z: number; angle: number } | null = null;
+  /** Host: players who joined during the map and whose game has not sent its first state yet (left out until then). */
+  private joining = new WeakSet<Fighter>();
+  /** Host: each enemy's own health before scaling for more people, and when scaling is next looked at. */
+  private healthBase = new WeakMap<Enemy, number>();
+  private scaleIn = 0;
 
   private constructor(
     readonly canvas: HTMLCanvasElement,
@@ -1431,6 +1446,7 @@ export class Game {
         if (bot) this.bots.set(f.slot, makeBot(r.skill ?? setup.settings.bots.skill, []));
       }
       this.fighters.sort((a, b) => a.slot - b.slot);
+      this.joinSpawn = setup.spawn ?? null;
     }
     this.restart();
   }
@@ -1454,6 +1470,8 @@ export class Game {
     const signs: Thing[] = [];
     for (const f of level.floors) for (const t of f.things) if (t.type === 'sign' || t.type === 'sign_post') signs.push(t);
     const colors = setup ? setup.roster.map((r) => (r.team === 0 ? 1 : r.team === 1 ? 0 : r.color)) : [];
+    // NET: online, people may join during the map (spec §7.2): every colour one of them could wear.
+    if (setup?.online) for (let c = 0; c < PLAYER_CAP[setup.mode]; c++) colors.push(c);
     // People to talk to wear one of the same colours.
     for (const f of level.floors) for (const t of f.things) if (t.type === 'npc' && !(typeof t.props.art === 'string' && t.props.art)) colors.push(npcColor(t));
     // Weapon library weapons: only those this map places, the game starts with, or the player carries in.
@@ -2137,6 +2155,8 @@ export class Game {
     this.deadFor = 0;
     this.hurtBy = -1;
     if (this.match) this.placeFighters();
+    // NET: joined a map in progress: where the host put this player (spec §7.2).
+    if (this.joinSpawn) this.placeAt(this.me, this.joinSpawn);
     this.syncPlayerBody();
     this.updateHud();
   }
@@ -2476,7 +2496,7 @@ export class Game {
     // Switches, doors and the exit.
     if (this.useQueued) {
       this.useQueued = false;
-      if (!this.dead && !scene) this.tryUse();
+      if (!this.dead && !scene && !this.tryRevive()) this.tryUse();
     }
     for (const s of this.switches) s.pressed = Math.max(0, s.pressed - dt);
     let moved = false;
@@ -4148,6 +4168,11 @@ export class Game {
         const l = this.liftNear();
         if (l && l.pos === l.rest && l.target === l.rest) prompt = 'Use the lift';
       }
+    }
+    // NET: a downed team mate close by (co-op): Use revives them (spec §7.5).
+    if (this.mode === 'coop' && !this.dead && !this.finished) {
+      const mate = this.downedNear();
+      if (mate) prompt = `Revive ${mate.name}`;
     }
     const def = this.defs[this.weapon];
     const ammoType = WEAPON_AMMO[this.weapon];
@@ -7148,7 +7173,7 @@ export class Game {
     const keep = this.mode === 'coop' && this.match.settings.coop.keepWeapons;
     const kit = this.freshKit();
     const p = this.player;
-    this.placeAt(this.me, this.pickStart(this.me));
+    this.placeAt(this.me, this.respawnSpot(this.me));
     this.dead = false;
     this.deadFor = 0;
     this.health = kit.health;
@@ -7464,6 +7489,14 @@ export class Game {
         best = s;
       }
     }
+    // NET: co-op players also come back at the checkpoint the team reached, or beside the host (spec §7.5).
+    if (!best && this.mode === 'coop') {
+      const cp = this.checkpoint ? this.checkpoints.find((c) => c.id === this.checkpoint!.id) : undefined;
+      const cz = cp ? (cp.lift ? cp.lift.pos : cp.z) : 0;
+      if (cp && Math.hypot(cp.x - x, cp.y - y) <= 3 && Math.abs(cz - z) <= 2) return { x: cp.x, y: cp.y, z: cz };
+      const h = this.player;
+      if (!this.dead && Math.hypot(h.x - x, h.y - y) <= 6 && Math.abs(h.z - z) <= 2) return { x: h.x, y: h.y, z: h.z };
+    }
     return best;
   }
 
@@ -7504,8 +7537,15 @@ export class Game {
       t.dead = true;
       return;
     }
+    // NET: revived by a team mate where it lay (co-op): up again there.
+    if (t.dead && t.up && Math.hypot(x - t.x, y - t.y) < 2) {
+      t.dead = false;
+      t.up = false;
+      return;
+    }
     const start = this.startNear(x, y, z);
     if (t.dead) {
+      t.up = false;
       // Back only at a start, once its wait is over (or the host brought it back, in horde).
       const wait = this.match ? this.match.respawnDelay(f) : 0;
       if (!start || (!t.revived && now - t.deadAt < wait - NET_LAG)) return;
@@ -8096,6 +8136,12 @@ export class Game {
   /** Host: a guest's state arrived. */
   onNetState(from: number, st: NetState): void {
     const f = this.fighter(from);
+    // NET: a player who joined during the map is in once their game sends its first state.
+    if (f && this.joining.has(f) && st.s === from) {
+      this.joining.delete(f);
+      f.left = false;
+      f.body.solid = true;
+    }
     if (!f || f.kind !== 'remote' || f.left || st.s !== from) return;
     // Inside the map, whatever a buggy or changed copy of the game says.
     const s = this.space;
@@ -8336,6 +8382,15 @@ export class Game {
       case 'noise':
         this.noise = true;
         return;
+      case 'help': {
+        // NET: a guest revives a downed team mate standing next to it (spec §7.5): the host decides, once.
+        const t = this.fighter(ev.slot);
+        if (!f || f.dead || !t || t === f) return;
+        const at = t === this.me ? this.player : t.p;
+        if (!this.guestNear(f, ev, heldAt, at.x, at.y, REVIVE_REACH + 1, at.z + 1)) return;
+        this.reviveMate(t, f);
+        return;
+      }
       // ---- at a guest, from the host
       case 'hurt':
         this.hurtBy = ev.by;
@@ -8461,6 +8516,12 @@ export class Game {
         this.remoteTalk = ev.v ? { ...ev.v, holds: false, pause: false, remote: true } : null;
         this.onDialogue(this.remoteTalk);
         return;
+      case 'up':
+        this.standUp(ev.by, ev.hp);
+        return;
+      case 'sync':
+        this.applySync(ev.s);
+        return;
       case 'revive':
         this.respawnLocal();
         // Tell the host at once (not only at the next state, which may be a while if the game is held).
@@ -8483,6 +8544,7 @@ export class Game {
     if (this.runsWorld) {
       this.tickItems();
       m.tick(dt);
+      this.tickScale(dt);
     }
     if (this.dead && !this.finished) {
       this.deadFor += dt;
@@ -8509,6 +8571,300 @@ export class Game {
     this.heldEvents = this.heldEvents.filter((h) => h.f !== f);
     this.deathNews.delete(f);
     this.netTrust.delete(f);
+  }
+
+  // ------------------------------------------------------------ NET builder (spec §7): join, revive, scale
+
+  /**
+   * Someone joined the map being played (spec §7.2). Host: their fighter comes in where lateSpawn says (it stays out
+   * of the game, left alone by enemies, until their own game sends its first state); returns that place and the
+   * catch-up for them. Guests: the fighter appears (the host's snapshots place it). Null: nothing to do.
+   */
+  fighterJoined(entry: RosterEntry): { spawn: { x: number; y: number; z: number; angle: number }; sync: NetEvent } | null {
+    if (!this.match || entry.slot === this.me.slot || this.finished) return null;
+    const old = this.fighter(entry.slot);
+    if (old && !old.left && old.name === entry.name) return null;
+    const host = this.runsWorld;
+    const f = makeFighter(entry.slot, entry.name, entry.color, entry.team, entry.bot && host ? 'bot' : 'remote');
+    if (old) {
+      // A slot used again (someone left, someone else came): a new fighter, nothing carried over.
+      this.fighters = this.fighters.filter((x) => x !== old);
+      this.netTrust.delete(old);
+      this.deathNews.delete(old);
+      this.heldEvents = this.heldEvents.filter((h) => h.f !== old);
+      for (const e of this.enemies) if (e.foe === old) e.foe = null;
+    }
+    this.bots.delete(entry.slot);
+    this.fighters.push(f);
+    this.fighters.sort((a, b) => a.slot - b.slot);
+    this.updateBodies();
+    if (!host) return null;
+    const at = this.lateSpawn(f);
+    this.placeAt(f, at);
+    if (entry.bot) {
+      this.bots.set(f.slot, makeBot(entry.skill ?? this.match.settings.bots.skill, []));
+      this.kitBot(f);
+      return null;
+    }
+    f.left = true;
+    f.body.solid = false;
+    this.joining.add(f);
+    return { spawn: { x: at.x, y: at.y, z: at.z, angle: at.angle }, sync: { k: 'sync', s: this.syncNow() } };
+  }
+
+  /**
+   * Where a player joining the map in progress comes in (spec §7.2): co-op beside the host; deathmatch at a start
+   * away from everyone; team at one of their team's starts; horde at a start no enemy is near. Never inside a wall,
+   * a player or an enemy.
+   */
+  private lateSpawn(f: Fighter): { x: number; y: number; z: number; floor: number; angle: number } {
+    if (this.mode === 'coop') {
+      const s = this.spotNearMate(f);
+      if (s) return s;
+    }
+    if (this.mode === 'horde') {
+      const free = this.starts.filter((s) => !this.crowded(s.x, s.y, s.z, f, 3));
+      if (free.length) return free[Math.floor(this.rand() * free.length)];
+      const found = findPlayerStart(this.level);
+      const main = found ? { x: found.thing.x, y: found.thing.y } : null;
+      const near = main ? this.spotNear(main.x, main.y, this.level.floors.indexOf(found!.floor), f, 3) : null;
+      if (near) return near;
+    }
+    return this.pickStart(f);
+  }
+
+  /** Co-op: where a player comes back (spec §7.5): the checkpoint reached, else beside the host; else as before (a start). */
+  private respawnSpot(f: Fighter): { x: number; y: number; z: number; floor: number; angle: number } {
+    if (this.mode === 'coop' && this.match?.settings.coop.revive && this.match.downable(f)) {
+      const cp = this.checkpoint ? this.checkpoints.find((c) => c.id === this.checkpoint!.id) : undefined;
+      if (cp) return { x: cp.x, y: cp.y, z: cp.lift ? cp.lift.pos : cp.z, floor: cp.floor, angle: cp.angle };
+      const s = this.spotNearMate(f);
+      if (s) return s;
+    }
+    return this.pickStart(f);
+  }
+
+  /** Is anyone (a player up, or an enemy alive) within `r` cells of (x, y)? */
+  private crowded(x: number, y: number, z: number, not: Fighter, r: number): boolean {
+    for (const e of this.enemies) if (e.mode !== 'dead' && Math.hypot(e.x - x, e.y - y) < r && Math.abs(e.z - z) < 4) return true;
+    for (const o of this.fighters) {
+      if (o === not || o.dead || o.left) continue;
+      const p = o === this.me ? this.player : o.p;
+      if (Math.hypot(p.x - x, p.y - y) < Math.min(r, 0.8)) return true;
+    }
+    return false;
+  }
+
+  /** Open floor beside the host (or another person up), for a co-op player coming in or back. Null: nobody to stand by. */
+  private spotNearMate(f: Fighter): { x: number; y: number; z: number; floor: number; angle: number } | null {
+    const people = this.fighters.filter((o) => o !== f && !o.dead && !o.left && o.kind !== 'bot');
+    const mate = people.find((o) => o.slot === 0) ?? people[0];
+    if (!mate) return null;
+    const p = mate === this.me ? this.player : mate.p;
+    // Not before the host's place is known (a guest's game, before the first snapshot).
+    if (mate !== this.me && !this.netSeen.has(mate) && this.guest) return null;
+    const s = this.spotNear(p.x, p.y, bandAt(this.level, p.z + 1), f, 1.5, p.z + EYE_HEIGHT);
+    return s ? { ...s, angle: Math.round((p.yaw * 180) / Math.PI) } : null;
+  }
+
+  /**
+   * The nearest open floor to (x, y) on a floor, within 6 cells: walkable, no hurting floor, not in a wall, a door or
+   * a window, nobody standing there and no enemy within `clear` cells, and (with `eye`) in sight of (x, y).
+   */
+  private spotNear(x: number, y: number, floorIndex: number, f: Fighter, clear: number, eye?: number) {
+    const floor = this.level.floors[floorIndex];
+    if (!floor) return null;
+    const cx = Math.floor(x);
+    const cy = Math.floor(y);
+    let best: { x: number; y: number; z: number; floor: number; angle: number } | null = null;
+    let bestD = Infinity;
+    for (let r = 1; r <= 6 && !best; r++)
+      for (let ty = cy - r; ty <= cy + r; ty++)
+        for (let tx = cx - r; tx <= cx + r; tx++) {
+          if (Math.max(Math.abs(tx - cx), Math.abs(ty - cy)) !== r || tx < 0 || ty < 0 || tx >= floor.width || ty >= floor.height) continue;
+          const c = floor.cells[ty * floor.width + tx];
+          if (c.kind !== 'floor' || floorHazard(c) || c.window || c.door) continue;
+          const sx = tx + 0.5;
+          const sy = ty + 0.5;
+          const z = standHeight(this.space, floorIndex, sx, sy);
+          if (!Number.isFinite(z) || !this.mover.probe(sx, sy, z)) continue;
+          if (this.crowded(sx, sy, z, f, clear)) continue;
+          if (eye !== undefined && !this.lineClear(x, y, eye, sx, sy, z + EYE_HEIGHT)) continue;
+          const d = Math.hypot(sx - x, sy - y);
+          if (d < bestD) {
+            bestD = d;
+            best = { x: sx, y: sy, z, floor: floorIndex, angle: 0 };
+          }
+        }
+    return best;
+  }
+
+  /** Host: the map as it is now, for a player joining it in progress (spec §7.2, §7.4). */
+  private syncNow(): NetSync {
+    const placed = (id: string) => this.findThing(id) !== null;
+    return {
+      keys: [...this.keys],
+      hidden: [...this.hiddenThings.keys()],
+      taken: this.pickups.filter((pk) => pk.taken && !pk.dropped).map((pk) => pk.id),
+      dead: this.enemies.filter((e) => e.mode === 'dead').map((e) => e.id),
+      gone: this.barrels.filter((b) => b.gone).map((b) => b.id),
+      sw: this.switches.map((w) => [w.id, w.on ? 1 : 0, r2(w.pressed)]),
+      charge: this.wallItems.filter((w) => w.kind === 'medic').map((w) => [w.id, w.charge ?? 0]),
+      light: this.ambient,
+      cp: this.mode === 'coop' ? (this.checkpoint?.id ?? null) : null,
+      enemies: this.enemies.filter((e) => e.mode !== 'dead' && !placed(e.id)).map((e) => [e.id, e.def.id, r3(e.x), r3(e.y), r2(e.z), r2(e.yaw)]),
+      drops: this.pickups
+        .filter((pk) => pk.dropped && !pk.taken)
+        .map((pk) => [pk.id, pk.type, r3(pk.x), r3(pk.y), r2(pk.z), pk.amount ?? -1, pk.sprite !== thingInfo(pk.type).sprite ? pk.sprite : '']),
+    };
+  }
+
+  /** Guest: catch up with the map as the host has it (joined in progress). */
+  private applySync(y: NetSync): void {
+    const ids = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+    const hide = new Set(ids(y.hidden));
+    for (const [id, h] of [...this.hiddenThings])
+      if (!hide.has(id)) {
+        this.hiddenThings.delete(id);
+        this.spawn(h.thing, h.floor, true);
+      }
+    for (const id of hide) this.hideThing(id);
+    for (const k of ids(y.keys)) if (k === 'red' || k === 'blue' || k === 'yellow') this.keys.add(k);
+    const taken = new Set(ids(y.taken));
+    for (const pk of this.pickups) if (taken.has(pk.id)) pk.taken = true;
+    const dead = new Set(ids(y.dead));
+    for (const e of this.enemies)
+      if (dead.has(e.id)) {
+        e.mode = 'dead';
+        e.modeTime = 99;
+        e.health = 0;
+        e.awake = false;
+        e.body.solid = false;
+      }
+    const gone = new Set(ids(y.gone));
+    for (const b of this.barrels) if (gone.has(b.id)) b.gone = true;
+    if (Array.isArray(y.sw))
+      for (const [id, on, pressed] of y.sw) {
+        const w = this.switches.find((x) => x.id === id);
+        if (w) {
+          w.on = on === 1;
+          w.pressed = Number(pressed) || 0;
+        }
+      }
+    if (Array.isArray(y.charge))
+      for (const [id, left] of y.charge) {
+        const w = this.wallItems.find((x) => x.id === id && x.kind === 'medic');
+        if (w && Number.isFinite(left)) {
+          w.charge = Math.max(0, left);
+          w.tex = w.charge > 0 ? 'wall_medic_on' : 'wall_medic_off';
+        }
+      }
+    if (y.light === null || Number.isFinite(y.light)) this.ambient = y.light;
+    const cp = typeof y.cp === 'string' ? this.checkpoints.find((c) => c.id === y.cp) : undefined;
+    if (cp) this.setCheckpoint({ n: cp.n, id: cp.id, save: null });
+    if (Array.isArray(y.enemies))
+      for (const [id, kind, x, yy, z, yaw] of y.enemies) this.onNetEvent(0, { k: 'enemy', id, kind, x, y: yy, z, yaw });
+    if (Array.isArray(y.drops))
+      for (const [id, type, x, yy, z, amount, sprite] of y.drops)
+        this.onNetEvent(0, { k: 'addpk', id, type: type as ThingType, x, y: yy, z, ...(amount >= 0 ? { amount } : {}), ...(sprite ? { s: sprite } : {}) });
+    this.updateBodies();
+    this.hudKey = '';
+    this.updateHud();
+  }
+
+  /** Co-op: a downed team mate within reach of this player (null: none), as the host's match says (spec §7.5). */
+  private downedNear(): Fighter | null {
+    if (this.mode !== 'coop' || !this.match || this.dead || !this.match.settings.coop.revive) return null;
+    const p = this.player;
+    let best: Fighter | null = null;
+    let bestD = REVIVE_REACH;
+    let down: Set<number> | null = null;
+    for (const f of this.fighters) {
+      if (f === this.me || f.left || !f.dead) continue;
+      const d = Math.hypot(f.p.x - p.x, f.p.y - p.y);
+      if (d >= bestD || Math.abs(f.p.z - p.z) > 2) continue;
+      down ??= new Set(this.match.status().scores.filter((l) => l.down !== undefined).map((l) => l.slot));
+      if (!down.has(f.slot)) continue;
+      best = f;
+      bestD = d;
+    }
+    return best;
+  }
+
+  /** Use beside a downed team mate revives them (the host decides; a guest asks it). True: Use was for that. */
+  private tryRevive(): boolean {
+    const mate = this.downedNear();
+    if (!mate) return false;
+    if (this.isGuest) this.net!.event({ k: 'help', slot: mate.slot });
+    else this.reviveMate(mate, this.me);
+    return true;
+  }
+
+  /** Host: `by` revives `t` where it lies, once (not themselves, not after the wait, not twice). */
+  private reviveMate(t: Fighter, by: Fighter): boolean {
+    if (!this.match || t === by || by.dead || by.left || !t.dead || t.left || !this.match.downable(t)) return false;
+    if (t.deadTime > DOWNED_SECONDS + NET_LAG) return false;
+    if (t === this.me) this.standUp(by.slot, REVIVE_HEALTH);
+    else if (t.kind === 'remote') {
+      const tr = this.trustOf(t);
+      if (tr.up) return false;
+      tr.up = true;
+      this.net?.event({ k: 'up', by: by.slot, hp: REVIVE_HEALTH }, t.slot);
+    } else return false;
+    const text = `${by.name} revived ${t.name}.`;
+    this.onAnnounce(text);
+    this.net?.event({ k: 'msg', text });
+    return true;
+  }
+
+  /** This player was revived where they lie, by the player in slot `by`, with `hp` health. */
+  private standUp(by: number, hp: number): void {
+    if (!this.dead || this.finished || !this.match) return;
+    this.dead = false;
+    this.deadFor = 0;
+    this.me.deadTime = 0;
+    this.health = Math.max(1, Math.min(MAX_HEALTH, Math.round(hp) || REVIVE_HEALTH));
+    this.hurtBy = -1;
+    this.controls.fire = false;
+    this.useQueued = false;
+    this.cooldown = 0.3;
+    this.syncPlayerBody();
+    this.play('pickup');
+    const who = this.fighter(by);
+    this.onMessage(`${who && who !== this.me ? who.name : 'A team mate'} revived you.`);
+    this.hudKey = '';
+    this.updateHud();
+    // Tell the host at once.
+    if (this.isGuest) this.net!.state(this.ownState(this.me));
+  }
+
+  /**
+   * Host: co-op and horde enemies a little tougher for each extra person (spec §7.3), the same for every enemy,
+   * those that come in later too; again when someone joins or leaves. Bots do not count.
+   */
+  private tickScale(dt: number): void {
+    if (!this.match || (this.mode !== 'coop' && this.mode !== 'horde')) return;
+    this.scaleIn -= dt;
+    if (this.scaleIn > 0) return;
+    this.scaleIn = 0.25;
+    const k = enemyScale(this.match.settings, this.mode, this.match.people(), 'health');
+    for (const e of this.enemies) {
+      if (e.mode === 'dead') continue;
+      let base = this.healthBase.get(e);
+      if (base === undefined) {
+        base = e.stats.health;
+        this.healthBase.set(e, base);
+      }
+      const max = Math.max(1, Math.round(base * k));
+      if (max === e.stats.health) continue;
+      e.health = Math.max(1, Math.round((e.health * max) / Math.max(1, e.stats.health)));
+      e.stats = { ...e.stats, health: max };
+    }
+  }
+
+  /** How many times their own health enemies have now (1: not scaled), for tests and the automation API. */
+  enemyHealthScale(): number {
+    return this.match ? enemyScale(this.match.settings, this.mode, this.match.people(), 'health') : 1;
   }
 
   /** Everyone in a multiplayer game, for tests and the automation API. */

@@ -11,7 +11,8 @@
  * Heights are whole numbers of "height steps". HEIGHT_STEPS_PER_WALL (8)
  * steps make one standard wall, which is as tall as a cell is wide.
  */
-import type { MapModes, MultiplayerSettings } from './multiplayer';
+import type { MultiplayerSettings } from './multiplayer';
+import type { MapTypes } from './mapTypes';
 import type { FlashlightSettings } from './flashlight';
 import type { HandSettings } from './hands';
 import type { HudSettings } from './hud';
@@ -445,8 +446,14 @@ export interface Level {
   environment: Environment;
   /** Intro and outro sequences, events and cutscenes of this map. */
   story: LevelStory;
-  /** Advanced mode: the multiplayer modes this map can be played in (absent: all of them). */
-  modes?: MapModes;
+  /** What this map is for (mapTypes.ts): Campaign, Co-op, Deathmatch, Team, Horde. Absent (maps saved before map types): every type. */
+  modes?: MapTypes;
+  /** The map's card picture in the game's menus (own picture asset id); absent: the automatic picture. */
+  picture?: string | null;
+  /** A short description on the map's card in the game's menus. */
+  description?: string;
+  /** The automatic picture of the map (a small JPEG data URL), made with the game's renderer for exported games and playtests only. */
+  shot?: string;
 }
 
 export type AssetKind = 'texture' | 'sky' | 'sprite' | 'sound' | 'music';

@@ -6,6 +6,7 @@ import { makePlan, mapsInTwoEpisodes, parseTarget, targetKey, type PlayTarget } 
 import { findPlayerStart } from './maps';
 import type { Project } from './types';
 import { hasStoredFile } from './music';
+import { normalizePresets, type ExportPreset } from './release';
 
 export type ExportPlatform = 'html' | 'windows' | 'mac' | 'linux' | 'android';
 
@@ -62,6 +63,8 @@ export interface ExportSettings {
   description: string;
   /** Android: the key every APK of this game is signed with (null until the first APK export). */
   signingKey: AndroidSigningKey | null;
+  /** Named choices of what to include (release.ts), by stable ids. Absent: none (one-click Export includes everything). */
+  presets?: ExportPreset[];
 }
 
 export function slug(s: string): string {
@@ -120,9 +123,13 @@ export function withoutSigningKey(project: Project): Project {
   return ex.signingKey ? { ...project, settings: { ...project.settings, export: { ...ex, signingKey: null } } } : project;
 }
 
-/** What goes inside an exported game: no signing key, and no Animation studio layers (the game only needs the sheets). */
+/** What goes inside an exported game: no signing key, no export presets, and no Animation studio layers (the game only needs the sheets). */
 export function forGame(project: Project): Project {
-  const p = withoutSigningKey(project);
+  let p = withoutSigningKey(project);
+  if (p.settings.export.presets) {
+    const { presets: _presets, ...ex } = p.settings.export;
+    p = { ...p, settings: { ...p.settings, export: ex } };
+  }
   if (!p.assets.some((a) => a.studio)) return p;
   return { ...p, assets: p.assets.map((a) => (a.studio ? (({ studio: _studio, ...rest }) => rest)(a) : a)) };
 }
@@ -143,6 +150,8 @@ export function normalizeExportSettings(raw: unknown, title: string, picture: (v
     author: typeof raw.author === 'string' ? raw.author.slice(0, 80) : '',
     description: typeof raw.description === 'string' ? raw.description.slice(0, 1000) : '',
     signingKey: normalizeSigningKey(raw.signingKey),
+    // Only written when there are some, so projects without presets read back exactly as they were.
+    ...(Array.isArray(raw.presets) && normalizePresets(raw.presets).length ? { presets: normalizePresets(raw.presets) } : {}),
   };
 }
 

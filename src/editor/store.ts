@@ -57,13 +57,17 @@ import { normalizeProject, projectFingerprint, projectTooBig, serializeProject }
 import { alike, layOver, putIn, takeOut } from './merge';
 import { levelProblems } from './problems';
 import { ProjectError } from '../project/normalize';
-import { buildPackage, packageFileName, type ImportedPackage } from '../project/package';
+import { buildPackage, packageFileName } from '../project/package';
 import { readAnyProject } from '../export/game';
+import { applyImport, importSummary, planImport, type ImportPick, type ImportPlan, type ImportSource } from '../project/importing';
+import { readImportSource } from './importSource';
 import { ProjectLoadError, ProjectStore, type Autosave, type ProjectSummary } from '../project/storage';
 import { buildTemplateLevel, createProjectFromTemplate, type TemplateId } from '../project/templates';
 import type { AssetMeta, Floor, GameSettings, Level, Project, Thing } from '../project/types';
 import { MAX_MAP_SIZE, MIN_MAP_SIZE } from '../project/types';
 import type { MapModes } from '../project/multiplayer';
+import { setMapTypes, type MapTypes, type NewMapKind } from '../project/mapTypes';
+import { prepareNewMap } from '../project/starters';
 import { makePlan, parseTarget, playTargetFor, type Campaign, type Episode, type PlayTarget } from '../project/campaign';
 import type { AndroidSigningKey } from '../project/exporting';
 import type { LevelStory, Story } from '../project/story';
@@ -860,13 +864,13 @@ export class EditorStore {
 
   // ------------------------------------------------------------ bringing in parts of another project
 
-  /** Read another project (a backup or an exported game) and offer its maps, episodes and story to copy in. */
+  /** Read another project (a backup or an exported game) and offer its maps, campaigns, episodes and story to import. */
   async importPartsFile(file: Blob, fileName: string): Promise<void> {
     // It opens only in place of the window it was chosen in (or none): a window the owner opened
     // while the file was read is never replaced or closed (see noticeOver).
     const from = this.state.dialog;
     try {
-      const source = await readAnyProject(new Uint8Array(await file.arrayBuffer()));
+      const source = await readImportSource(new Uint8Array(await file.arrayBuffer()));
       if (this.state.dialog === from) this.openDialog({ kind: 'import-parts', source, fileName });
       else
         this.noticeOver(
@@ -879,128 +883,109 @@ export class EditorStore {
     }
   }
 
+  /** Another project saved in this browser, to import from (null: it is gone or cannot be read; lastError-style note logged). */
+  async importSourceFromProject(id: string): Promise<ImportSource | null> {
+    const db = this.requireDb();
+    if (id === this.state.project?.id) return null;
+    try {
+      const { project, repairs } = await db.load(id);
+      return { project, repairs, files: await db.getFiles(id) };
+    } catch {
+      return null;
+    }
+  }
+
+  /** Open the import window for another project saved in this browser. */
+  async importPartsFromProject(id: string): Promise<boolean> {
+    const from = this.state.dialog;
+    const source = await this.importSourceFromProject(id);
+    if (!source) {
+      this.noticeOver('Could not read that project', 'That project could not be opened. It may have been deleted in another tab.');
+      return false;
+    }
+    if (this.state.dialog !== from) return false; // a window opened meanwhile stays as it is
+    this.openDialog({ kind: 'import-parts', source, fileName: source.project.name });
+    return true;
+  }
+
+  /** What importing `pick` (left out: everything) from `source` would bring in; nothing changes. */
+  async planImportFrom(source: ImportSource, pick?: ImportPick): Promise<ImportPlan | null> {
+    const p = this.state.project;
+    if (!p) return null;
+    const files = await this.projectFiles();
+    return planImport(p, source, pick, (a) => files.get(a.file ?? a.id) ?? null);
+  }
+
   /**
-   * Copy maps, episodes, story sequences and documents from another project
-   * into this one (one undoable step). What they use comes too: an episode
-   * brings its maps, a map the sequences, documents, pictures and sounds it
-   * refers to. Anything whose id is already used here gets a new one.
+   * Import maps, campaigns, episodes, story sequences and documents from another project into this one (one
+   * undoable step); `pick` left out: everything. What they use comes too (see project/importing.ts): nothing here is
+   * replaced, a name already used here gets " (Imported)", and a picture or sound already here byte for byte is not
+   * copied again. All or nothing: when it cannot finish, the files it stored are taken out again and the project is
+   * as it was. Returns how many parts came in (0: none).
    */
-  async importParts(source: ImportedPackage, pick: { levels: string[]; episodes: string[]; sequences: string[]; documents: string[] }): Promise<number> {
+  async importParts(
+    source: ImportSource,
+    pick?: { levels?: readonly string[]; episodes?: readonly string[]; campaigns?: readonly string[]; sequences?: readonly string[]; documents?: readonly string[] },
+  ): Promise<number> {
     const p = this.state.project;
     if (!p) return 0;
     const src = source.project;
-    const episodes = src.episodes.filter((e) => pick.episodes.includes(e.id));
-    const levelIds = new Set([...pick.levels, ...episodes.flatMap((e) => e.levels)]);
-    const levels = src.levels.filter((l) => levelIds.has(l.id));
-    const uses = (text: string, id: string) => text.includes(`"${id}"`);
-    // The dialogues the maps use (people to talk to, events), the dialogues those lead to, and their speakers.
-    const dialogues: typeof src.story.dialogues = [];
-    let talk = JSON.stringify([levels, episodes]);
-    for (let grew = true; grew;) {
-      grew = false;
-      for (const d of src.story.dialogues)
-        if (!dialogues.includes(d) && uses(talk, d.id)) {
-          dialogues.push(d);
-          talk += JSON.stringify(d);
-          grew = true;
-        }
-    }
-    const speakers = src.story.speakers.filter((sp) => uses(JSON.stringify(dialogues), sp.id));
-    const used = JSON.stringify([levels, episodes, dialogues, speakers]);
-    const sequences = src.story.sequences.filter((q) => pick.sequences.includes(q.id) || uses(used, q.id));
-    const documents = src.story.documents.filter((d) => pick.documents.includes(d.id) || uses(used, d.id));
-    const all = JSON.stringify([levels, episodes, sequences, documents, dialogues, speakers]);
-    const assets = src.assets.filter((a) => uses(all, a.id));
-    if (!levels.length && !episodes.length && !sequences.length && !documents.length) return 0;
-    const tooBig = projectTooBig(p, { levels: [...p.levels, ...levels] });
+    const plan = await this.planImportFrom(source, pick);
+    if (!plan || !plan.preview.count) return 0;
+    if (!this.stillOpen(p, 'Nothing was imported')) return 0;
+    const tooBig = projectTooBig(this.state.project!, { levels: [...this.state.project!.levels, ...plan.levels] });
     if (tooBig) return this.refuseTooBig(tooBig) || 0;
     const asCaller = this.caller();
-    // New ids for anything that would clash: maps, their floors and objects, and the story's parts.
-    const inside = (ls: Level[]) => ls.flatMap((l) => l.floors.flatMap((f) => [f, ...f.things]));
-    const taken = new Set<string>([
-      ...p.levels.map((l) => l.id),
-      ...inside(p.levels).map((x) => x.id),
-      ...p.episodes.map((e) => e.id),
-      ...p.story.sequences.map((q) => q.id),
-      ...p.story.documents.map((d) => d.id),
-      ...p.story.dialogues.map((d) => d.id),
-      ...p.story.speakers.map((sp) => sp.id),
-      ...p.assets.map((a) => a.id),
-    ]);
-    const remap = new Map<string, string>();
-    for (const x of [...levels, ...inside(levels), ...episodes, ...sequences, ...documents, ...dialogues, ...speakers, ...assets])
-      if (taken.has(x.id)) remap.set(x.id, makeId(x.id.split('_')[0] || 'id'));
-    const fix = <T>(v: T): T => {
-      if (!remap.size) return structuredClone(v);
-      const text = JSON.stringify(v).replace(/"([A-Za-z0-9_-]+)"/g, (m, id: string) => (remap.has(id) ? `"${remap.get(id)}"` : m));
-      return JSON.parse(text) as T;
-    };
-    const names = new Set(p.levels.map((l) => l.name));
-    const unique = (n: string, set: Set<string>) => {
-      let out = n;
-      for (let i = 2; set.has(out); i++) out = `${n} (${i})`;
-      set.add(out);
-      return out;
-    };
-    const newLevels = levels.map((l) => ({ ...fix(l), name: unique(l.name, names) }));
-    const epNames = new Set(p.episodes.map((e) => e.name));
-    const newEpisodes = episodes.map((e) => ({ ...fix(e), name: unique(e.name, epNames) }));
-    const newSeqs = sequences.map(fix);
-    const newDocs = documents.map(fix);
-    const newTalks = dialogues.map(fix);
-    const newSpeakers = speakers.map(fix);
-    // Files for the pictures and sounds.
     const db = this.requireDb();
-    const bytes = new Map<string, Uint8Array>();
-    const newAssets = assets.flatMap((a): AssetMeta[] => {
-      if (isMadeMusic(a)) return [{ ...a, id: remap.get(a.id) ?? a.id }];
-      const data = source.files.get(a.file ?? a.id);
-      if (!data) return [];
-      const id = remap.get(a.id) ?? a.id;
-      const file = `${id}.${Date.now().toString(36)}`;
-      bytes.set(file, data);
-      return [{ ...a, id, file }];
-    });
-    if (bytes.size) await db.putFiles(p.id, bytes);
-    if (!this.stillOpen(p, 'Nothing was brought in')) return 0;
-    for (const a of newAssets) {
-      if (!a.file) continue; // a tune made in the app
-      const data = bytes.get(a.file)!;
-      if (a.kind === 'sound' || a.kind === 'music') this.soundFiles.set(a.file, data);
-      else {
-        const img = await decodeImage(data, a.mime);
-        if (img) this.art.set(a.file, img);
+    let stored = false;
+    let committed = false;
+    // Undo what was done so far: the files stored for it are taken out again.
+    const rollBack = async () => {
+      if (stored) await db.deleteFiles(p.id, plan.files.keys()).catch(() => {});
+      for (const k of plan.files.keys()) {
+        this.art.delete(k);
+        this.soundFiles.delete(k);
       }
+    };
+    try {
+      if (plan.files.size) {
+        stored = true;
+        await db.putFiles(p.id, plan.files);
+      }
+      if (!this.stillOpen(p, 'Nothing was imported')) return (await rollBack(), 0);
+      for (const a of plan.assets) {
+        if (!a.file) continue; // a tune made in the app
+        const data = plan.files.get(a.file)!;
+        if (a.kind === 'sound' || a.kind === 'music') this.soundFiles.set(a.file, data);
+        else {
+          const img = await decodeImage(data, a.mime);
+          if (img) this.art.set(a.file, img);
+        }
+      }
+      if (!(await this.whenNotDrawing(p, 'Nothing was imported'))) return (await rollBack(), 0);
+      const count = plan.preview.count;
+      let repairs: string[] = [];
+      const added = asCaller(() =>
+        this.edit(`Import ${count} part${count === 1 ? '' : 's'} from "${src.name}"`, (proj) => {
+          // Run it through the same checks as any loaded project, so nothing broken gets in.
+          const checked = normalizeProject(JSON.parse(serializeProject(applyImport(proj, plan))));
+          repairs = checked.repairs;
+          return checked.project;
+        }),
+      );
+      if (!added) return (await rollBack(), 0);
+      committed = true;
+      this.log('success', `Imported ${importSummary(plan.preview)} from "${src.name}".`, true);
+      if (repairs.length)
+        this.openDialog({ kind: 'notice', title: 'Imported with repairs', message: `Some parts from "${src.name}" needed fixing:`, items: repairs });
+      return count;
+    } catch (e) {
+      if (committed) throw e;
+      await rollBack();
+      if (this.scriptCalls > 0) throw e;
+      this.noticeOver('The import did not work', `Nothing was imported, and the project is as it was: ${(e as Error).message}`);
+      return 0;
     }
-    if (!(await this.whenNotDrawing(p, 'Nothing was brought in'))) return 0;
-    const count = newLevels.length + newEpisodes.length + newSeqs.length + newDocs.length;
-    let repairs: string[] = [];
-    const added = asCaller(() =>
-      this.edit(`Bring in ${count} part${count === 1 ? '' : 's'} from "${src.name}"`, (proj) => {
-        const merged = {
-          ...proj,
-          levels: [...proj.levels, ...newLevels],
-          episodes: [...proj.episodes, ...newEpisodes],
-          story: {
-            ...proj.story,
-            sequences: [...proj.story.sequences, ...newSeqs],
-            documents: [...proj.story.documents, ...newDocs],
-            speakers: [...proj.story.speakers, ...newSpeakers],
-            dialogues: [...proj.story.dialogues, ...newTalks],
-          },
-          assets: [...proj.assets, ...newAssets],
-        };
-        // Run it through the same checks as any loaded project, so nothing broken gets in.
-        const checked = normalizeProject(JSON.parse(serializeProject(merged)));
-        repairs = checked.repairs;
-        return checked.project;
-      }),
-    );
-    if (!added) return 0;
-    this.log('success', `Brought in ${count} part${count === 1 ? '' : 's'} from "${src.name}".`, true);
-    if (repairs.length)
-      this.openDialog({ kind: 'notice', title: 'Brought in with repairs', message: `Some parts from "${src.name}" needed fixing:`, items: repairs });
-    return count;
   }
 
   // ------------------------------------------------------------ the project's own sounds
@@ -2893,7 +2878,7 @@ export class EditorStore {
   }
 
   /** Add a map from a template; `size`: make it that many cells a side (bigger than the template only; what it has stays at the top left). */
-  addLevel(template: TemplateId = 'starter-room', name?: string, size?: number): void {
+  addLevel(template: TemplateId = 'starter-room', name?: string, size?: number, kind: NewMapKind = 'map', episode?: string): void {
     const p = this.state.project;
     if (!p) return;
     let level = buildTemplateLevel(template, name?.trim() || nextMapName(p));
@@ -2903,7 +2888,15 @@ export class EditorStore {
       const h = Math.max(level.height, side);
       if (level.floors.length <= maxFloorsFor(w, h)) level = resizeMap(level, w, h);
     }
-    if (!this.edit('Add map', (proj) => ({ ...proj, levels: [...proj.levels, level] }), level.id)) return;
+    // What it is for, and its starter markers (a Horde map's entries, an Arena's starts); in an episode, last in it.
+    level = prepareNewMap(level, episode ? 'campaign' : kind);
+    const inEp = episode && p.episodes.some((e) => e.id === episode) ? episode : null;
+    const add = (proj: Project): Project => ({
+      ...proj,
+      levels: [...proj.levels, level],
+      episodes: inEp ? proj.episodes.map((e) => (e.id === inEp ? { ...e, levels: [...e.levels, level.id] } : e)) : proj.episodes,
+    });
+    if (!this.edit('Add map', add, level.id)) return;
     this.switchLevel(level.id);
     this.log('info', `Added map "${level.name}".`);
   }
@@ -3220,12 +3213,17 @@ export class EditorStore {
   /** Change the current map's atmosphere (sky, fog, light, rain). */
   /** Which multiplayer modes the map can be played in. */
   setMapModes(modes: MapModes): boolean {
-    return this.editLevel('Change the modes this map is in', (l) => {
-      const next = { ...l };
-      if (Object.values(modes).every(Boolean)) delete next.modes;
-      else next.modes = { ...modes };
-      return next;
-    });
+    return this.setMapTypes(this.state.levelId ?? '', modes);
+  }
+
+  /** What a map is for (mapTypes.ts): the types given change, the others stay. One undo step; false when nothing changed. */
+  setMapTypes(levelId: string, patch: Partial<MapTypes>): boolean {
+    const p = this.state.project;
+    const level = p?.levels.find((l) => l.id === levelId);
+    if (!p || !level) return false;
+    const next = setMapTypes(level, patch);
+    if (next === level) return false;
+    return this.edit('Change what this map is for', (proj) => replaceLevel(proj, levelId, () => next), levelId);
   }
 
   setEnvironment(patch: Partial<Level['environment']>): boolean {

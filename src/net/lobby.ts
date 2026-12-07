@@ -12,6 +12,7 @@
  * Playing: the lobby carries the game's messages (protocol.ts) between the
  * host's Game and the guests' Games.
  */
+import { PLAYER_CAP } from '../project/mapTypes';
 import { BOT_NAMES, MAX_PLAYERS, PLAYER_COLORS, type BotSkill, type MatchMode } from '../project/multiplayer';
 import type { Difficulty } from '../project/types';
 import type { RosterEntry } from '../runtime/match';
@@ -35,6 +36,16 @@ export interface StartInfo extends GameTarget {
   seed: number;
   /** Counts the maps played in this lobby (each start is a new one). */
   round: number;
+  /** This player joined the map while it was being played: where the host put them (spec §7.2). */
+  late?: Spawn;
+}
+
+/** Where a player comes in: a place on the map and the way they face (degrees). */
+export interface Spawn {
+  x: number;
+  y: number;
+  z: number;
+  angle: number;
 }
 
 /** The part of the Game the lobby talks to. */
@@ -44,6 +55,13 @@ export interface NetGame {
   onNetState(from: number, st: NetState): void;
   onNetSnapshot(snap: NetSnapshot): void;
   fighterLeft(slot: number): void;
+  /**
+   * Someone joined the map being played (spec §7.2). Host: their fighter comes in; returns where (null: it could
+   * not) and the catch-up event that tells them what has happened on the map so far. Guests: the fighter appears.
+   */
+  fighterJoined?(entry: RosterEntry): { spawn: Spawn; sync: NetEvent } | null;
+  /** The map is over: nobody joins it now (they wait for the next one). */
+  readonly finished?: boolean;
 }
 
 type Msg =
@@ -52,13 +70,25 @@ type Msg =
   | { t: 'refuse'; why: string }
   | { t: 'pkg'; i: number; d: string }
   | { t: 'have' }
-  | { t: 'lobby'; roster: RosterEntry[]; waiting: number[]; target: GameTarget | null; host: string }
+  | { t: 'lobby'; roster: RosterEntry[]; waiting: number[]; target: GameTarget | null; host: string; inMap?: number[] }
   | { t: 'start'; info: StartInfo }
   | { t: 'back' }
   | { t: 'ev'; ev: NetEvent }
   | { t: 'st'; st: NetState }
   | { t: 'sn'; sn: NetSnapshot }
-  | { t: 'bye'; why: string };
+  | { t: 'bye'; why: string }
+  /** How long a message takes there and back (spec §7.6): the host asks, the guest answers, the host tells everyone. */
+  | { t: 'ping'; n: number }
+  | { t: 'pong'; n: number }
+  | { t: 'pings'; p: [number, number][] };
+
+/** Plain words for what can go wrong (spec §7.7). */
+export const FULL = 'The game is already full.';
+export const HOST_LEFT = 'The host has left the game.';
+export const INTERRUPTED = 'Your connection was interrupted. To play again, ask the host for a new invite code.';
+const PING_EVERY = 2000;
+/** A guest that has not answered for this long shows as "not answering". */
+export const SILENT_AFTER = 6000;
 
 const CHUNK = 16 * 1024;
 const NAME_MAX = 16;
@@ -116,6 +146,9 @@ export interface LobbyGuest {
   /** hello: just connected; download: getting the host's copy of the game; ready: can play. */
   state: 'hello' | 'download' | 'ready';
   progress: number;
+  /** Milliseconds there and back (−1: not measured yet), and when it last answered (Date.now()). */
+  ping: number;
+  heard: number;
 }
 
 /** The host's side. */
@@ -135,6 +168,10 @@ export class HostLobby {
   private started: RosterEntry[] = [];
   /** Closed: connections still closing say nothing more (no stale "Sam left." in the next lobby). */
   private closed = false;
+  /** The map now playing: its seed, and the guests playing it (the others are still getting the game, or wait for the next map). */
+  private seed = 0;
+  private inGame = new Set<number>();
+  private pingTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(
     name: string,
@@ -144,8 +181,24 @@ export class HostLobby {
     this.roster = [{ slot: 0, name: cleanName(name), color: 0, team: 0, bot: false }];
   }
 
+  /** The most players (people and bots) the chosen mode takes (spec §7.8). */
+  get cap(): number {
+    return this.target ? PLAYER_CAP[this.target.mode] : MAX_PLAYERS;
+  }
+
+  /** No room for anyone more, not even a bot. */
   get full(): boolean {
-    return this.roster.length >= MAX_PLAYERS;
+    return this.roster.length >= this.cap;
+  }
+
+  /** No room for another person: everyone in is a person (a bot would make room). */
+  get peopleFull(): boolean {
+    return this.roster.filter((r) => !r.bot).length >= this.cap;
+  }
+
+  /** Slots playing the map now: the host, bots, and the guests it was started for. */
+  get inMap(): number[] {
+    return this.playing ? this.roster.filter((r) => r.slot === 0 || r.bot || this.inGame.has(r.slot)).map((r) => r.slot) : [];
   }
 
   /** Everyone connected has the game ready. */
@@ -179,8 +232,9 @@ export class HostLobby {
   /** A player connected (their pipe is open): wait for their hello. */
   addGuest(pipe: Pipe): void {
     const send = (m: Msg) => pipe.send(JSON.stringify(m));
-    if (this.full || this.playing) {
-      send({ t: 'refuse', why: this.playing ? 'The game has already started. Ask the host to invite you after this map.' : 'The game is full (8 players).' });
+    // A game being played takes people too (they join the map in progress: spec §7.2).
+    if (this.peopleFull) {
+      send({ t: 'refuse', why: FULL });
       setTimeout(() => pipe.close(), 500);
       return;
     }
@@ -202,14 +256,24 @@ export class HostLobby {
           setTimeout(() => pipe.close(), 500);
           return;
         }
+        // Full of people: no. Full with bots: the newest bot makes room (spec §7.8).
+        if (!this.peopleFull && this.full) this.dropBot();
         const slot = this.freeSlot();
-        if (slot < 0 || this.playing) {
-          send({ t: 'refuse', why: 'The game is full (8 players).' });
+        if (slot < 0 || this.full) {
+          send({ t: 'refuse', why: FULL });
           setTimeout(() => pipe.close(), 500);
           return;
         }
         const same = m.hash === this.hash;
-        guest = { slot, name: this.uniqueName(typeof m.name === 'string' ? m.name : ''), pipe, state: same ? 'ready' : 'download', progress: same ? 1 : 0 };
+        guest = {
+          slot,
+          name: this.uniqueName(typeof m.name === 'string' ? m.name : ''),
+          pipe,
+          state: same ? 'ready' : 'download',
+          progress: same ? 1 : 0,
+          ping: -1,
+          heard: Date.now(),
+        };
         this.guests.set(slot, guest);
         this.roster.push({ slot, name: guest.name, color: this.freeColor(), team: this.smallerTeam(), bot: false });
         this.roster.sort((a, b) => a.slot - b.slot);
@@ -218,6 +282,9 @@ export class HostLobby {
         this.onNote(`${guest.name} joined${same ? '' : ' (getting your copy of the game)'}.`);
         if (!same) void this.sendPackage(guest, chunks);
         this.broadcastLobby();
+        this.startPings();
+        // A map is being played: in they come (once they have the game).
+        if (same) this.lateStart(guest);
         return;
       }
       this.fromGuest(guest, m, reliable);
@@ -225,9 +292,11 @@ export class HostLobby {
     pipe.onclose = () => {
       if (!guest || this.closed) return;
       this.guests.delete(guest.slot);
+      this.inGame.delete(guest.slot);
       this.onNote(`${guest.name} left.`);
       if (this.playing && this.game) this.game.fighterLeft(guest.slot);
-      else this.roster = this.roster.filter((r) => r.slot !== guest!.slot);
+      // Out of the roster at once (the other guests' games see them go too).
+      this.roster = this.roster.filter((r) => r.slot !== guest!.slot);
       this.broadcastLobby();
     };
   }
@@ -258,6 +327,13 @@ export class HostLobby {
         g.state = 'ready';
         g.progress = 1;
         this.broadcastLobby();
+        this.lateStart(g);
+        return;
+      case 'pong':
+        if (typeof m.n === 'number' && Number.isFinite(m.n)) {
+          g.ping = Math.max(0, Math.min(60_000, Date.now() - m.n));
+          g.heard = Date.now();
+        }
         return;
       case 'ev': {
         // Only what a guest may say, with its numbers checked (a buggy or changed copy of the game may send anything).
@@ -288,19 +364,66 @@ export class HostLobby {
   broadcastLobby(): void {
     const waiting = [...this.guests.values()].filter((g) => g.state !== 'ready').map((g) => g.slot);
     const host = this.roster.find((r) => r.slot === 0)!.name;
-    const data = JSON.stringify({ t: 'lobby', roster: this.roster, waiting, target: this.target, host } satisfies Msg);
+    const data = JSON.stringify({ t: 'lobby', roster: this.roster, waiting, target: this.target, host, inMap: this.inMap } satisfies Msg);
     for (const g of this.guests.values()) g.pipe.send(data);
     this.onChange();
   }
 
   setTarget(t: GameTarget): void {
     this.target = t;
+    this.fitBots();
     this.broadcastLobby();
+  }
+
+  /** Take out the newest bot (to make room for a person). False when there is none. */
+  private dropBot(): boolean {
+    const bot = [...this.roster].reverse().find((r) => r.bot);
+    if (!bot) return false;
+    this.roster = this.roster.filter((r) => r !== bot);
+    if (this.playing) this.game?.fighterLeft(bot.slot);
+    this.onNote(`${bot.name} (a bot) made room for a player.`);
+    return true;
+  }
+
+  /** No more people and bots than the mode takes: bots go first. */
+  private fitBots(): void {
+    while (this.roster.length > this.cap && this.dropBot());
+  }
+
+  /**
+   * A guest who has the game, while a map is being played: they join it now, where the host's game puts them, with
+   * what has happened so far (spec §7.1, §7.2). Still loading: attach() brings them in. The map is over: they wait for the next.
+   */
+  private lateStart(g: LobbyGuest): void {
+    if (!this.playing || this.closed || g.state !== 'ready' || this.inGame.has(g.slot) || !this.target) return;
+    const game = this.game;
+    const entry = this.roster.find((r) => r.slot === g.slot);
+    if (!game?.fighterJoined || game.finished || !entry) return;
+    const joined = game.fighterJoined(entry);
+    if (!joined) return;
+    this.inGame.add(g.slot);
+    const roster = this.roster.filter((r) => this.inMap.includes(r.slot));
+    this.send(g.slot, { t: 'start', info: { ...this.target, roster, slot: g.slot, seed: this.seed, round: this.round, late: joined.spawn } });
+    this.send(g.slot, { t: 'ev', ev: joined.sync });
+    this.onNote(`${g.name} is in the game.`);
+    this.broadcastLobby();
+  }
+
+  /** Ask every guest how long a message takes, and tell everyone the last answers (spec §7.6). */
+  private startPings(): void {
+    if (this.pingTimer || this.closed) return;
+    this.pingTimer = setInterval(() => {
+      if (this.closed || !this.guests.size) return;
+      const n = Date.now();
+      for (const g of this.guests.values()) g.pipe.send(JSON.stringify({ t: 'ping', n } satisfies Msg));
+      const p: [number, number][] = [...this.guests.values()].filter((g) => g.ping >= 0).map((g) => [g.slot, g.ping]);
+      this.broadcast({ t: 'pings', p });
+    }, PING_EVERY);
   }
 
   addBot(skill: BotSkill): void {
     const slot = this.freeSlot();
-    if (slot < 0) return;
+    if (slot < 0 || this.full) return;
     const name = BOT_NAMES.find((n) => !this.roster.some((r) => r.name === n)) ?? `Bot ${slot}`;
     this.roster.push({ slot, name, color: this.freeColor(), team: this.smallerTeam(), bot: true, skill });
     this.roster.sort((a, b) => a.slot - b.slot);
@@ -316,7 +439,10 @@ export class HostLobby {
       setTimeout(() => g.pipe.close(), 300);
       return;
     }
+    if (!this.roster.some((r) => r.slot === slot)) return;
     this.roster = this.roster.filter((r) => r.slot !== slot);
+    // A bot taken out during a map leaves it.
+    if (this.playing) this.game?.fighterLeft(slot);
     this.broadcastLobby();
   }
 
@@ -330,13 +456,16 @@ export class HostLobby {
   /** Start a map for everyone who is ready. Returns the host's own start. */
   start(t: GameTarget): StartInfo {
     this.target = t;
+    this.fitBots();
     this.round++;
-    // Players still downloading wait for the next map.
+    // Players still downloading come in once they have the game (lateStart).
     const roster = this.roster.filter((r) => r.bot || r.slot === 0 || this.guests.get(r.slot)?.state === 'ready');
     const seed = Math.floor(Math.random() * 2 ** 31);
+    this.seed = seed;
     this.playing = true;
     this.game = null;
     this.started = roster;
+    this.inGame = new Set(roster.filter((r) => !r.bot && r.slot !== 0).map((r) => r.slot));
     const info = (slot: number): StartInfo => ({ ...t, roster, slot, seed, round: this.round });
     for (const g of this.guests.values()) if (g.state === 'ready') this.send(g.slot, { t: 'start', info: info(g.slot) });
     return info(0);
@@ -356,11 +485,15 @@ export class HostLobby {
     };
     // Players who left while the map was loading: their fighters go too (in horde they would count as alive forever).
     for (const r of this.started) if (!r.bot && r.slot !== 0 && !this.guests.has(r.slot)) game.fighterLeft(r.slot);
+    // So do bots taken out meanwhile; players who got the game meanwhile come in.
+    for (const r of this.started) if (r.bot && !this.roster.some((x) => x.slot === r.slot)) game.fighterLeft(r.slot);
+    for (const g of this.guests.values()) this.lateStart(g);
   }
 
   /** Back to the lobby (the match or campaign is over). */
   back(): void {
     this.playing = false;
+    this.inGame.clear();
     if (this.game) this.game.net = null;
     this.game = null;
     // Players who left during the game are gone now.
@@ -371,12 +504,14 @@ export class HostLobby {
 
   close(): void {
     this.closed = true;
+    if (this.pingTimer) clearInterval(this.pingTimer);
+    this.pingTimer = null;
     this.onNote = () => {};
     this.onChange = () => {};
     if (this.game) this.game.net = null;
     this.game = null;
     for (const g of this.guests.values()) {
-      g.pipe.send(JSON.stringify({ t: 'bye', why: 'The host closed the game.' } satisfies Msg));
+      g.pipe.send(JSON.stringify({ t: 'bye', why: HOST_LEFT } satisfies Msg));
       const p = g.pipe;
       setTimeout(() => p.close(), 300);
     }
@@ -396,6 +531,12 @@ export class GuestLobby {
   progress = 0;
   /** Why it closed, in plain words. */
   closedWhy = '';
+  /** Milliseconds there and back to the host, for each guest (the host measures them: spec §7.6). */
+  pings = new Map<number, number>();
+  /** Slots playing the map now (the others in the roster are still getting the game, or wait for the next map). */
+  inMap: number[] = [];
+  /** Slots this computer's game has fighters for (it learns of players who join or leave the map from the roster). */
+  private known = new Set<number>();
   onChange: () => void = () => {};
   /** The host started a map. */
   onStart: (info: StartInfo) => void = () => {};
@@ -420,7 +561,7 @@ export class GuestLobby {
     pipe.onclose = () => {
       if (this.state === 'closed') return;
       this.state = 'closed';
-      this.closedWhy ||= 'The connection to the host was lost.';
+      this.closedWhy ||= INTERRUPTED;
       if (this.game) this.game.net = null;
       this.onChange();
     };
@@ -477,14 +618,25 @@ export class GuestLobby {
         this.waiting = m.waiting;
         this.target = m.target;
         this.hostName = m.host;
+        this.inMap = Array.isArray(m.inMap) ? m.inMap.filter((n) => Number.isInteger(n)) : [];
+        this.followRoster();
         this.onChange();
         return;
       case 'start':
         this.state = 'playing';
         this.game = null;
         this.queue = [];
+        this.known = new Set(Array.isArray(m.info?.roster) ? m.info.roster.map((r) => r.slot) : []);
+        this.inMap = [...this.known];
         this.onStart(m.info);
         this.onChange();
+        return;
+      case 'ping':
+        if (typeof m.n === 'number') this.pipe.send(JSON.stringify({ t: 'pong', n: m.n } satisfies Msg));
+        return;
+      case 'pings':
+        if (!Array.isArray(m.p)) return;
+        this.pings = new Map(m.p.filter((x) => Array.isArray(x) && Number.isInteger(x[0]) && Number.isFinite(x[1])).map((x) => [x[0], x[1]]));
         return;
       case 'back':
         if (this.game) this.game.net = null;
@@ -512,6 +664,20 @@ export class GuestLobby {
     }
   }
 
+  /**
+   * Players who joined the map being played, or left it (bots taken out to make room too): this computer's game
+   * gets or loses their fighters, as the host's roster says.
+   */
+  private followRoster(): void {
+    const game = this.game;
+    if (!game || this.state !== 'playing') return;
+    const now = new Set(this.roster.filter((r) => this.inMap.includes(r.slot)).map((r) => r.slot));
+    for (const slot of this.known) if (!now.has(slot) && slot !== this.slot) game.fighterLeft(slot);
+    for (const r of this.roster) if (now.has(r.slot) && !this.known.has(r.slot) && r.slot !== this.slot) game.fighterJoined?.(r);
+    this.known = now;
+    this.known.add(this.slot);
+  }
+
   /** This computer's game for the map: it now sends and gets the game's messages. */
   attach(game: NetGame): void {
     this.game = game;
@@ -524,6 +690,8 @@ export class GuestLobby {
     const q = this.queue;
     this.queue = [];
     for (const ev of q) guarded(() => game.onNetEvent(0, ev));
+    // Anyone who came or went while the map was loading.
+    guarded(() => this.followRoster());
   }
 
   detach(game: NetGame): void {

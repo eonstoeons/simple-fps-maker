@@ -46,7 +46,7 @@ import { SpriteThumb } from './SpriteThumb';
 import { LooksTab, SoundsTab } from './GameMediaTabs';
 import { TouchTab } from './TouchTab';
 import { PowerupsTab } from './PowerupsTab';
-import { MultiplayerTab } from './MultiplayerTab';
+import { MultiplayerSwitch, MultiplayerTab } from './MultiplayerTab';
 import { FlashlightTab } from './FlashlightTab';
 import { HandsTab } from './HandsTab';
 import { AimingTab } from './AimingTab';
@@ -57,7 +57,7 @@ type Tab =
 
 /** Tabs that "just the basics" (Settings) leaves out. */
 // Aiming is not here: it is on for new games, so beginners can see it and turn it off.
-const ADVANCED_TABS: readonly Tab[] = ['sounds', 'looks', 'touch', 'multiplayer'];
+const ADVANCED_TABS: readonly Tab[] = ['sounds', 'looks', 'touch'];
 
 /** A number for people: at most two decimals. */
 const short = (n: number): string => String(Math.round(n * 100) / 100);
@@ -396,13 +396,24 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
   const [weaponShow, setWeaponShow] = useState('own');
   const placed = useEditor((s) => placedPackWeapons(s.project));
   // Ctrl+Z / Ctrl+Y undo and redo changes made here (out of a text box, where they undo the typing).
+  // Only those: a map edit made before the window opened is never undone behind it (EDT-46 G2).
   useEffect(() => {
+    const base = store.getState().past.at(-1);
+    let undone = 0;
     const key = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
       if (!(e.ctrlKey || e.metaKey) || (k !== 'z' && k !== 'y') || isTextEntry(e.target)) return;
       e.preventDefault();
-      if (k === 'y' || e.shiftKey) store.redo();
-      else store.undo();
+      const { past } = store.getState();
+      if (k === 'y' || e.shiftKey) {
+        if (undone > 0) {
+          undone--;
+          store.redo();
+        }
+      } else if (past.length && past.at(-1) !== base) {
+        undone++;
+        store.undo();
+      } else store.log('info', 'Nothing changed in Game settings to undo. Close it to undo map edits.', true);
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
@@ -429,6 +440,7 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
         </button>
       }
     >
+      <MultiplayerSwitch settings={settings} onOpen={() => setTab('multiplayer')} />
       <Segmented
         value={tab}
         testId="game-settings-tabs"

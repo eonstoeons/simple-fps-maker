@@ -1,16 +1,18 @@
 /**
- * Game settings → Multiplayer: Advanced mode (the switch that adds the
- * Multiplayer menu to the game and the multiplayer tools to the editor),
- * and the rules of each mode.
+ * Game settings → Multiplayer: the MULTIPLAYER switch (at the top of Game
+ * settings: it adds Co-op, Horde and Deathmatch to the game's title screen and
+ * the multiplayer tools to the editor), which modes the game offers, and the
+ * rules of each mode. Turning it off hides them; nothing is deleted.
  */
 import { RotateCcw } from 'lucide-react';
 import { ENEMY_DEFS } from '../../runtime/enemies';
-import { BOT_SKILLS, DEFAULT_MULTIPLAYER, MP_LIMITS, isHordeCreature, type BotSkill, type MultiplayerSettings } from '../../project/multiplayer';
+import { BOT_SKILLS, DEFAULT_MULTIPLAYER, MATCH_MODES, MODE_NAMES, MP_LIMITS, isHordeCreature, type BotSkill, type MatchMode, type MultiplayerSettings } from '../../project/multiplayer';
+import { PLAYER_CAP, mapsByType, type NewMapKind } from '../../project/mapTypes';
 import { CREATURE_GROUPS } from '../../assets/creatures';
 import { CREATURE_LIST, getCreature } from '../../assets/library';
 import { ENEMY_IDS } from '../../project/rules';
 import type { EnemyId, GameSettings } from '../../project/types';
-import { store } from '../store';
+import { store, useEditor } from '../store';
 import { Segmented, Toggle } from './controls';
 import { NumBox } from './GameSettingsDialog';
 
@@ -49,20 +51,24 @@ export function MultiplayerTab({ settings }: { settings: GameSettings }) {
   const hordeCreatures = mp.horde.enemies.filter((e) => !(ENEMY_IDS as readonly string[]).includes(e));
   const canAdd = CREATURE_LIST.filter((c) => isHordeCreature(c.id) && !mp.horde.enemies.includes(c.id));
 
+  const on = (m: MatchMode) => mp.modes[m] !== false;
   return (
     <div className="gs-body" data-testid="gs-multiplayer">
-      <Toggle
-        checked={mp.enabled}
-        label="Advanced mode: multiplayer"
-        testId="gs-mp-advanced"
-        onChange={(v) => update(v ? 'Turn on Advanced mode' : 'Turn off Advanced mode', (m) => ({ ...m, enabled: v }))}
-      />
-      <p className="muted">
-        Adds a <b>Multiplayer</b> menu to your game's title screen: deathmatch, team deathmatch, co-op and horde, against bots or online with up to 8 players.
-        Online games need no server: players connect with invite codes. It also adds the multiplayer tools to the editor (the Multiplayer tab of the library,
-        and which modes each map and each object appear in).
-      </p>
+      {!mp.enabled && (
+        <p className="muted" data-testid="gs-mp-off-note">
+          Multiplayer is off. Everything below is kept: your multiplayer maps, markers and rules come back when you turn it on again (the switch at the top).
+        </p>
+      )}
       {mp.enabled && (
+        <>
+          <GameModes mp={mp} update={update} />
+          <p className="muted">
+            Online games need no server: players connect with invite codes. Most players in one game: co-op {PLAYER_CAP.coop}, deathmatch{' '}
+            {PLAYER_CAP.deathmatch}, team deathmatch {PLAYER_CAP.team}, horde {PLAYER_CAP.horde} (people and bots together).
+          </p>
+        </>
+      )}
+      {mp.enabled && on('deathmatch') && (
         <>
           <h4 className="gs-sub">Deathmatch (everyone for themselves)</h4>
           <div className="gs-grid">
@@ -100,6 +106,10 @@ export function MultiplayerTab({ settings }: { settings: GameSettings }) {
             />
           </div>
 
+        </>
+      )}
+      {mp.enabled && on('team') && (
+        <>
           <h4 className="gs-sub">Team deathmatch (Red against Blue)</h4>
           <div className="gs-grid">
             {num('Team kill limit', mp.team.fragLimit, MP_LIMITS.fragLimit, 'gs-mp-team-frags', (m, v) => ({ ...m, team: { ...m.team, fragLimit: v } }))}
@@ -131,6 +141,10 @@ export function MultiplayerTab({ settings }: { settings: GameSettings }) {
             />
           </div>
 
+        </>
+      )}
+      {mp.enabled && on('coop') && (
+        <>
           <h4 className="gs-sub">Co-op (the maps together)</h4>
           <div className="gs-grid">
             {num(
@@ -155,6 +169,10 @@ export function MultiplayerTab({ settings }: { settings: GameSettings }) {
             />
           </div>
 
+        </>
+      )}
+      {mp.enabled && on('horde') && (
+        <>
           <h4 className="gs-sub">Horde (waves of enemies)</h4>
           <div className="gs-grid">
             {num('Waves (0: endless)', mp.horde.waves, MP_LIMITS.waves, 'gs-mp-horde-waves', (m, v) => ({ ...m, horde: { ...m.horde, waves: v } }))}
@@ -222,6 +240,10 @@ export function MultiplayerTab({ settings }: { settings: GameSettings }) {
             who die are out until the wave is beaten; when everyone is down, it is over. A boss every 0 waves: no boss.
           </p>
 
+        </>
+      )}
+      {mp.enabled && (
+        <>
           <h4 className="gs-sub">Bots</h4>
           <div className="gs-grid">
             {num('Bots to start with', mp.bots.count, MP_LIMITS.bots, 'gs-mp-bots', (m, v) => ({ ...m, bots: { ...m.bots, count: v } }))}
@@ -250,6 +272,99 @@ export function MultiplayerTab({ settings }: { settings: GameSettings }) {
           </button>
         </>
       )}
+    </div>
+  );
+}
+
+/** The MULTIPLAYER switch at the top of Game settings. Off hides the multiplayer modes and tools; nothing is deleted. */
+export function MultiplayerSwitch({ settings, onOpen }: { settings: GameSettings; onOpen?: () => void }) {
+  const mp = settings.multiplayer;
+  return (
+    <div className="gs-mp-switch" data-testid="gs-mp-switch">
+      <div>
+        <strong>MULTIPLAYER</strong>
+        <span className="muted"> Adds Co-op, Horde and Deathmatch to your game's title screen.</span>
+        {mp.enabled && onOpen && (
+          <>
+            {' '}
+            <button className="link-btn" data-testid="gs-mp-open" onClick={onOpen}>
+              Multiplayer settings
+            </button>
+          </>
+        )}
+      </div>
+      <Toggle
+        checked={mp.enabled}
+        label={mp.enabled ? 'On' : 'Off'}
+        testId="gs-mp-advanced"
+        onChange={(v) => setMultiplayer(v)}
+      />
+    </div>
+  );
+}
+
+/** Turn multiplayer on or off (one undo step). Nothing is deleted: maps, markers and rules stay. */
+export function setMultiplayer(on: boolean): void {
+  store.updateGameSettings(on ? 'Turn multiplayer on' : 'Turn multiplayer off', (s) => ({ ...s, multiplayer: { ...s.multiplayer, enabled: on } }));
+}
+
+const MODE_KIND: Record<MatchMode, NewMapKind> = { coop: 'coop', deathmatch: 'arena', team: 'arena', horde: 'horde' };
+
+/** Which modes the game offers, each with how many maps are for it (and a way to make one). */
+function GameModes({ mp, update }: { mp: MultiplayerSettings; update: (label: string, fn: (m: MultiplayerSettings) => MultiplayerSettings) => void }) {
+  const project = useEditor((s) => s.project);
+  if (!project) return null;
+  return (
+    <>
+      <h4 className="gs-sub">Game modes</h4>
+      <div className="gs-toggles" data-testid="gs-mp-modes">
+        {MATCH_MODES.map((m) => {
+          const n = mapsByType(project, m).length;
+          return (
+            <span key={m} className="gs-mode">
+              <Toggle
+                checked={mp.modes[m] !== false}
+                label={`${MODE_NAMES[m]} (${n ? `${n} map${n === 1 ? '' : 's'}` : 'no maps yet'})`}
+                testId={`gs-mp-mode-${m}`}
+                onChange={(v) => update(`${v ? 'Offer' : 'Stop offering'} ${MODE_NAMES[m].toLowerCase()}`, (x) => ({ ...x, modes: { ...x.modes, [m]: v } }))}
+              />
+              {mp.modes[m] !== false && !n && (
+                <button
+                  className="link-btn"
+                  data-testid={`gs-mp-make-${m}`}
+                  onClick={() => store.openDialog({ kind: 'new-map', mapKind: MODE_KIND[m] })}
+                >
+                  Make a map for it
+                </button>
+              )}
+            </span>
+          );
+        })}
+      </div>
+      <p className="muted">A mode with no map for it is not shown on the title screen. Choose what each map is for in its Map properties.</p>
+    </>
+  );
+}
+
+/** The library's Multiplayer tab while multiplayer is off: what it is, and a button to turn it on. */
+export function MultiplayerOff() {
+  return (
+    <div className="mp-off-panel" data-testid="mp-off-panel">
+      <p>
+        Multiplayer adds <b>Co-op</b>, <b>Horde</b> and <b>Deathmatch</b> to your game's title screen: friends play together over the internet with invite
+        codes (no server needed), or against bots on one computer.
+      </p>
+      <p className="muted">It is off now. Turning it on keeps everything you made; turning it off again deletes nothing.</p>
+      <button
+        className="btn btn-primary btn-block"
+        data-testid="mp-turn-on"
+        onClick={() => {
+          setMultiplayer(true);
+          store.setSidebarTab('multiplayer');
+        }}
+      >
+        Turn on multiplayer
+      </button>
     </div>
   );
 }

@@ -1950,6 +1950,7 @@ test('a drag too short says how to fix it; the floor brush left on "Opening" nev
   await page.getByTestId('tex-search').fill('opening');
   await page.getByTestId('tex-open').click();
   await page.getByTestId('tex-search').fill('');
+  await page.locator('[data-tool="stairs"]').click();
   await dragStairs(page, [13, 7], [19, 7]);
   expect(await stairRow(page, 7, 12, 20)).toEqual([0, 1, 2, 3, 5, 6, 7, 8, 8]);
   expect(await problemIds(page)).not.toContain('open-pit');

@@ -397,6 +397,15 @@ order; `-- bows`, `-- crossbows`, `-- arrows` or one id renders only those:
 magenta checkerboard, never as a crash; in the game the renderer also says once in the
 console which picture name it could not find.
 
+**Renamed assets** (`renamed.ts`): built-in creatures, weapons, voice presets and weapon
+sound presets that were given new ids so they do not borrow other games' names (Shambler,
+Revenant, Imp, Gravity gun), old id → new id. `normalizeProject` rewrites old ids when a
+project is opened or imported (map objects, Game settings numbers, horde creatures);
+`getCreature`, `getPackWeapon` and the voice and weapon sound lookups accept old ids; the
+sfm API maps them; Continue saves keep a renamed weapon. Add a line there when a built-in
+id changes, and never give an old id to something new. Where the built-in art, sound and
+music come from: ASSETS.md.
+
 ### The user's own pictures (`src/editor/art.ts`, `PixelArtDialog.tsx`)
 
 The pixel art maker draws on a 16, 32 or 64 pixel canvas. `pixelate` turns an imported

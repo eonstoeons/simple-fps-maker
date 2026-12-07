@@ -3668,11 +3668,13 @@ def finish_main(args):
             fname = f'{wid}_{frame}.png'
             sizes[fname] = save_pal(crop, os.path.join(folder, fname))
             steps = None
-            while sizes[fname] > 12000 and (colors > 16 or steps is None):  # keep every frame well under 15 KB
+            while sizes[fname] > 12000 and (colors > 8 or steps is None):  # keep every frame well under 15 KB
                 if colors > 16:
                     colors -= 8  # fewer colours on the weapon
-                else:
+                elif steps is None:
                     steps = GREY_STEPS[::2]  # then every other one of the hands' grey steps (still the same steps)
+                else:
+                    colors = 8  # a weapon filling the view (the chair): 8 colours
                 small = finish_view(Image.open(src), Image.open(src[:-4] + '_id.png'), colors, steps=steps)
                 bb = small.getchannel('A').getbbox()
                 crop = small.crop(bb)
@@ -3742,7 +3744,7 @@ def finish_main(args):
             for c in cells:
                 sheet.alpha_composite(c, (x, y + 13))
                 x += c.width + 3
-        name = f'review-{"-".join(only) if only else "all"}-{s // per}.png'.replace(':', '_')[:120]
+        name = f'review-{"-".join(only) if only else "all"}'.replace(':', '_')[:110] + f'-{s // per}.png'
         sheet.convert('RGB').save(os.path.join(renders, name))
         print('sheet', os.path.join(renders, name))
     if sizes:

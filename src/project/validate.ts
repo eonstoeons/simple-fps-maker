@@ -17,6 +17,7 @@ import { deadEndStairs } from './stairs';
 import { MAX_STEP_UP, OPEN, PLAYER_HEIGHT, SKY, type Cell, type CellPos, type Floor, type KeyColor, type Level, type Thing } from './types';
 import type { CutsceneStep, EventAction, Story } from './story';
 import { mapsInTwoEpisodes } from './campaign';
+import { canTalk } from './conversation';
 import type { Project } from './types';
 
 export type Severity = 'error' | 'warning' | 'info';
@@ -189,7 +190,7 @@ export function startedDialogues(level: Level, story?: Story): Talk[] {
     const d = a.do === 'dialogue' && typeof a.id === 'string' ? talks.get(a.id) : undefined;
     if (d && !started.includes(d)) started.push(d);
   };
-  for (const f of level.floors) for (const t of f.things) if (t.type === 'npc') start({ do: 'dialogue', id: t.props.dialogue });
+  for (const f of level.floors) for (const t of f.things) if (canTalk(t.type)) start({ do: 'dialogue', id: t.props.dialogue });
   for (const e of level.story?.events ?? []) e.actions.forEach(start);
   for (const c of level.story?.cutscenes ?? []) c.steps.forEach(start);
   for (let i = 0; i < started.length; i++) talkActions(started[i]).forEach(start);
@@ -601,7 +602,7 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
           floorId: floor.id,
           severity: 'warning',
           message: `A person${on(floor)} has nothing to say yet.`,
-          hint: 'Select them and pick a dialogue under "Says". Make dialogues in the Story tab.',
+          hint: 'Select them and type what they say under "What they say" in the Properties panel.',
           at: p,
           cells: [i],
         });

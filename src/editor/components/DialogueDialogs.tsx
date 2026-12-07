@@ -276,7 +276,7 @@ function GotoSelect({
 }
 
 /** The dialogue played over the editor, as players see it (flags start off; keys and enemies count as not had). */
-function DialoguePreview({ dialogue, done }: { dialogue: Dialogue; done: () => void }) {
+export function DialoguePreview({ dialogue, done }: { dialogue: Dialogue; done: () => void }) {
   const story = useEditor((s) => s.project!.story);
   const [view, setView] = useState<DialogueView | null>(null);
   const talk = useRef<Talk | null>(null);

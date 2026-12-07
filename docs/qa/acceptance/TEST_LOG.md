@@ -121,10 +121,11 @@ verified by reading source · not tested · failed · blocked.
   save" button, which appears only once something is saved) and F9 leaves the player dead
   (`shots/acc6-no-load-after-f5.png`; run log 07:43:42–07:43:57 UTC: "quick save (F5) before the research access door",
   then "died in the ambush", "after F9: still dead"). The browser's own F5 reload is blocked, so nothing else happens
-  either. Mission progress up to the death is lost unless the player restarts the whole map.
+  either. A player who relied on F5 loses everything since the map started: the death screen offers only Restart.
 - **Repro:** `05-m01-playtest.spec.ts` ("Quick save with F5" and "Quick load with F9 after a death" results).
-- **Workaround:** pause (Esc) → **Quick save**; after a death, the death screen's **Load your save** button (both
-  tested in the next run, see T-6).
+- **Workaround (tested manually, T-7):** pause (Esc) → **Quick save** works ("Game saved. F9 loads it."); after a
+  death, **Esc** (the pause menu opens over the death screen) → **Load** brings the player back to the save. The death
+  screen's own "Load your save (F9)" button cannot be clicked straight away: ACC-7.
 - **Console error:** none.
 - **Likely cause (verified by reading source and the served bundle):** `src/player/Session.tsx` key handler, first two
   lines: `if (e.code === 'F5' || e.code === 'F9') e.preventDefault();` and then
@@ -133,3 +134,147 @@ verified by reading source · not tested · failed · blocked.
   `tests/e2e/critic-world-heldout.spec.ts` presses F5 then F9 and expects "Game loaded."; it should fail on this code
   (not run here: the normal suite is off limits for this test).
 - **Fixed?** No. **Retest:** `05-m01-playtest.spec.ts`.
+
+### ACC-7 · 03:35 · Mission 01 · after dying, the mouse is still captured: "Load your save" cannot be clicked · MEDIUM (USABILITY) · build A
+- **Action:** play with the mouse captured (click the view), save from the pause menu, die; on the "You died" screen
+  click **Load your save (F9)**.
+- **Expected:** a cursor, and the click loads the save.
+- **Actual:** the game keeps the mouse captured after death, so there is no cursor and the click never reaches the
+  button (in the automated run the browser reported the click landing on **Restart**, where the hidden pointer was
+  frozen, and the player stayed dead). With F9 broken too (ACC-6), the only way back to a save is to know to press
+  **Esc** first: the pause menu opens and its **Load** works. "or press Enter" on the death screen restarts the whole
+  map instead. `shots/acc7-death-screen.png`; run log 08:34:59–08:35:08 UTC ("05b:").
+- **Repro:** `05b-m01-death.spec.ts` (results "Quick load with F9 after a death", "The death screen's 'Load your save',
+  clicked straight away", "Loading the quick save after a death: Esc, then the Load button").
+- **Workaround:** Esc, then Load in the pause menu. **Console error:** none.
+- **Likely cause (verified by reading source):** `src/player/Session.tsx` releases pointer lock for story screens, the
+  pause menu and the end-of-map screen (`if (locked() && g?.finished) document.exitPointerLock()`), but not when the
+  player dies; the death screen's buttons need a free mouse.
+- **Severity:** MEDIUM while ACC-6 is open (a beginner who saved has no visible way back); LOW once F9 works.
+- **Fixed?** No. **Retest:** `05b-m01-death.spec.ts`.
+
+### T-8 · 03:45 · Mission 01 · Part 12, save, close, reopen, edit and play again · build A
+- **Action (`06-m01-reopen.spec.ts`, run 08:44 UTC):** Open → Import the backup of 04 → Save → the toolbar's **Open**
+  (home screen) → the project's card → compare; then **reload the browser page** → compare; then an edit after
+  reopening (Objects → Health vial at 24,24 in reception) → Save → Open → the card → compare; then Episodes tab →
+  the campaign's **Play** → title screen → Start → leave → close and reopen → Play again → the title screen.
+  The comparison is a read-only digest of `sfm.getProject()`: maps and floors, episodes and their maps, the campaign,
+  speakers, dialogues (lines, choices, conditions), documents (title and length), events (trigger and actions),
+  cutscenes (steps), objectives, start weapons, My files, every placed thing (219, with position, hidden, sign words),
+  the 17 doors (texture and key), and broken references (event music, dialogue, cutscene, shown/hidden things,
+  document links).
+- **Results:**
+  - Close and reopen from the home screen: **identical** (tested manually). The home card read "THE SIGNAL BELOW ·
+    3 maps · saved just now".
+  - Browser page reload: the editor opened the project by itself (screens: loading → editor); **identical**; Problems
+    empty; no broken references (tested manually). `shots/p12-02-reopened.png`.
+  - Edit after reopening: the new health vial was there after closing and reopening, and nothing else changed (tested
+    manually).
+  - The campaign's Play: "**Not ready to play yet** — M02 CONTAINMENT: There is no player start. M03 THE SOURCE: There is
+    no player start." (`shots/p12-03-campaign-not-ready.png`). Expected while Missions 02 and 03 are empty maps; the
+    message is clear. MISSION 01's own Play (Episodes tab) opened the title screen (Difficulty, Start, Options, Back to
+    the editor), and Start put the player at the entrance (19.5, 44.5) after the episode card.
+  - Progress after reopening: **no Continue** on the title screen. Not a bug: playing from the editor keeps no game save
+    (verified by reading source: `GameShell.tsx` `const saved = inEditor ? null : readSave(…)`). The exported game is
+    where Continue lives: phase B.
+  - Backup: `.agents/acceptance/signal-below-06-m01-reopened.sfm` (11598 bytes). Console errors: none.
+- **Notes:** the first versions of this spec closed the project with a page load to "/" and clicked Open while the app
+  was still opening the last project by itself; the home screen then disappeared again. That was the test's timing,
+  not something an owner meets: the final spec uses the toolbar's Open button.
+
+### T-6 · 03:46 · Mission 01 · Parts 10 and 14, playing MISSION 01 start to ending with the real controls · build A
+- **Action (`05-m01-playtest.spec.ts`):** Open → Import the backup of 04 → Maps → M01 → the editor's **Play**. From
+  there only the player's controls: **W** to walk, the **arrow keys** to turn, a **click on the view** to capture the
+  mouse, **mouse moves** to look, **mouse button** to shoot, **E** to use, **R** to reload, **1/2/3** for weapons,
+  **1–3** to answer the radio, **Esc** for the pause menu. Where to walk is planned from a read-only look at the map
+  (`sfm.getLevel()`, `sfm.props()`), and what happened is read from `sfm.play.state()` (read-only). The route:
+  entrance → reception (radio) → receptionist note → checkpoint (helmet) → security office (pistol, bullets, the
+  wall computer) → employee corridor → the storage door without its key → maintenance (the hidden skitter, the yellow
+  key, a battery) → storage (shotgun, shells, bullets) → medical (medkit) → stairwell → Floor 2 → the research access
+  door without its card → upper security office → the keycard → records (missing persons report) → comms (radio) →
+  the journal → observation (soldier) → break room (armour) → landing (vial) → the research access door with the card
+  → the restricted hallway (ambush) → the research elevator (console, exit) → the end screen.
+- **Final runs:** 08:28–08:30 UTC and 08:46–08:49 UTC (the confirmation run): both **39 results: 36 passed, 1 failed
+  (F5), 2 not tested**; no console errors; game time 3:28 and 2:50; 8 of 8 enemies, 10 of 13 items.
+- **Results (all tested manually, i.e. by keys and mouse; the values come from the read-only state):**
+  - Opening cutscene: fade, camera at the entrance, caption "RESEARCH FACILITY 09", the three emergency-transmission
+    lines as radio subtitles, caption "MISSION 01 — THE ARRIVAL", fade into play: **passed** (`shots/p14-01…04`).
+  - Starts with the knife only: **passed**. Mouse look with the captured mouse: **passed** (yaw 306.7° → 324.5°).
+  - Event 1 at reception: the objective message "OBJECTIVE: Find the security keycard. The lower levels are locked
+    down.", music playing, the radio dialogue: **passed**. Radio answer **A** ("I'm at the main entrance.") → its reply →
+    the line said only without the keycard ("Find the SECURITY KEYCARD — LEVEL 1…"): **passed**.
+  - Documents with E: RECEPTIONIST NOTE, the SECURITY INCIDENT REPORT on the wall computer, MISSING PERSONS REPORT,
+    PERSONAL JOURNAL, and the CONTAINMENT STATUS console: **passed** (`shots/p14-07-receptionist-note.png`, `p14-08-incident-report.png`, `p14-15…`, `p14-16…`, `p14-19-console.png`).
+  - Weapons: the pistol picked up; **2** selects it; shots use the magazine (12 → 9); **R** reloads from the spare
+    bullets (9 → 12). The shotgun picked up in the locked storage room; **3** selects it; a shot uses a shell (8 → 7);
+    **R** reloads; **1** takes the knife: **passed**. Every enemy was fought with keys and mouse: zombies with the knife
+    and the pistol, the skitter with the pistol, the soldier and the hounds with the shotgun.
+  - Pickups: helmet (armour 0 → 25), medkit (+14/+15 health), armour (25 → 100), health vial: **passed**.
+  - Keycards (Part 10): the storage door says "This door is locked. It needs the yellow key." and plays the locked
+    sound without the key; the yellow key is picked up and shows as a key icon on the HUD; then "Opened with the yellow key.". The
+    research access door refuses with only the yellow key (wrong card) and opens with the red one ("Opened with the
+    red key."); it shuts by itself afterwards and opens again with the key from the hallway side: **passed**
+    (`shots/p14-09-storage-locked.png`, `p14-17-red-door-open.png`). **Kept or used up: not tested**: the card is
+    kept (still held after opening) and there is no setting to use it up.
+  - Stairs: walked up from the ground floor (height 0) to Floor 2 (height 10): **passed** (`shots/p14-11-top-of-stairs.png`).
+  - Event 2 (upper security office: the "secret" sound and "A SECURITY KEYCARD — LEVEL 1 lies on the desk."), event 3
+    (the keycard: notice, flag `has_keycard`, the objective chain moves on): **passed**.
+  - Radio in comms, answer **C** ("Who are you?") → its reply → the line said only with the red key ("You have the
+    Level 1 card…"): **passed**. The journal sets `signal_discovered` and shows "Something is answering from below.":
+    **passed**.
+  - Optional hidden encounter (event 6): the skitter appears in maintenance with its sound: **passed**.
+  - Event 4, the restricted corridor: "ALARM: CONTAINMENT BREACH IN THE RESTRICTED CORRIDOR.", music playing (the
+    state says a tune plays, not which), the hound sound, both hidden hounds appear; the ambush is fought off with the shotgun (health 93, armour 96 after):
+    **passed** (`shots/p14-18-ambush.png`).
+  - Event 5 at the elevator: "MISSION 01 COMPLETE", then the ending cutscene with "CONTAINMENT STATUS: CRITICAL" and
+    "Something moves behind the elevator doors…", then the end screen: **passed** (`shots/p14-caption-1.png`,
+    `p14-caption-2.png`, `p14-21-done.png`).
+  - The way on to Mission 02: the end screen offers "Next map: M02 CONTAINMENT" and says
+    "M02 CONTAINMENT is not ready to play yet: There is no player start." **Passed as far as phase A can go**; the real
+    transition is phase B's.
+  - **Quick save with F5: failed** (ACC-6). The pause menu's Quick save worked in every run ("Game saved. F9 loads it.").
+  - Coming back after a death: not needed in the final runs (no death); tested on its own in T-7.
+- **Earlier runs (not counted above), so nobody wonders about the rerun count:** run 1 (07:29) died in the hound
+  ambush (the test's aiming was too slow) before the ending; run 2 stopped on a test timeout reading a caption that had
+  just gone; run 3 died in the ambush and showed F9 doing nothing (ACC-6); run 4 stopped at the upper security
+  office's east door (40,23), where E did not open it for 4 minutes, and its browser kept running after I stopped the
+  shell, overlapping run 5 for a few minutes (one browser at a time was broken there; I killed it at 08:13). The door
+  problem did not come back in runs 5–8 and I could not find a cause: not logged as a bug, but phase B should watch that
+  door. Run 5 died in the ambush and found ACC-7; run 6 played to the end, but the test missed the ending's captions
+  (it was watching the cutscene in another loop; fixed in the test, not the app).
+- **Notes:** the end screen's "Next map: M02 CONTAINMENT" button is shown as the main (orange) button even though the
+  line under it says that map cannot be played yet. Small, not logged.
+
+### T-7 · 03:35 · Mission 01 · dying and coming back (quick save and load) · build A
+- **Action (`05b-m01-death.spec.ts`, run 08:34 UTC):** Import the backup of 04 → Play → watch the opening → **F5** →
+  **Esc** → pause menu **Quick save** → Resume → walk into reception without shooting until the zombies win → on
+  "You died": **F9**; then a plain click on **Load your save (F9)**; then **Esc** and **Load**.
+- **Results:**
+  - F5: nothing happens, no message: **failed** (ACC-6, again).
+  - Pause menu → Quick save: "Game saved. F9 loads it." and its Load button becomes active: **passed**.
+  - After dying, the death screen shows Restart and "Load your save (F9)"; the mouse is still captured by the game.
+  - F9 on the death screen: still dead: **failed** (ACC-6).
+  - Clicking "Load your save" straight away: the click does not reach it: **failed** (ACC-7, `shots/acc7-death-screen.png`).
+  - Esc (opens the pause menu) → **Load**: alive again at the saved spot (19.5, 44.6) with the saved health (100):
+    **passed** (`shots/p14b-death-after-esc.png`).
+  - Console errors: none.
+
+---
+
+## Usability notes (phase A)
+
+Logged as bugs: ACC-4 (objective object list), ACC-5 (signs default to EXIT), ACC-7 (death screen mouse). Smaller
+things seen while building and playing, not logged as bugs:
+
+- **Picking an area for an event:** the "pick on the map" banner covers the top rows of the map, so a drag cannot start
+  there; dragging from the other corner works (04, event 6's area was drawn from 46,13 to 41,3).
+- **Stairs:** nothing on the Stairs tool says it uses the current floor and wall brushes; that is how ACC-2 happens.
+- **The door brush is kept** from one door to the next, which helped here (17 doors).
+- **Flag names are stored in lower case** (`SIGNAL_DISCOVERED` → `signal_discovered`) without a word; harmless, but a
+  maker who reads the name back may wonder.
+- **The event music list** names the tunes "Lost Signal (yours)"; built-in tunes must first be put in My files through
+  the Music window ("Use on this map") before an event can play them.
+- **End screen:** "Next map: M02 CONTAINMENT" is the main button even when the line under it says that map cannot be
+  played yet.
+- **Campaign Play with unfinished maps** refuses with a clear list ("Not ready to play yet … There is no player
+  start"); MISSION 01's own Play still works. Good.

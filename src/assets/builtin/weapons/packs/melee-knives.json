@@ -1720,7 +1720,7 @@
    },
    "pickup": "stiletto",
    "sound": {
-    "preset": "knife-stab",
+    "preset": "knife",
     "pitch": 1.1
    },
    "notes": ""

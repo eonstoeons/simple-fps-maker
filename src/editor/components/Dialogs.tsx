@@ -25,6 +25,7 @@ import { ImportPartsDialog } from './ImportPartsDialog';
 import { MusicDialog } from './MusicDialog';
 import { CommandPalette } from './CommandPalette';
 import { ReplaceTextureDialog, RestyleRoomsDialog } from './SurfaceTools';
+import { About } from './About';
 
 export function Modal({
   title,
@@ -653,6 +654,7 @@ function SettingsDialog({ tab: first }: { tab?: 'editor' | 'keys' }) {
             </button>
             .
           </p>
+          <About />
         </div>
       ) : (
         <div className="shortcut-cols">

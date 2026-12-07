@@ -44,8 +44,14 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | WPN-13 | LOW | flying shots set to 0 damage still do 1 | critic approved | gauntlet-combat.spec.ts |
 | WPN-14 | HIGH | regression from the WPN-6 fix: plasma, arrows and bolts hit enemies upstairs through a 1-step floor (combat critic) | critic approved | gauntlet-combat.spec.ts |
 | WPN-15 | MEDIUM | switching weapons skips the wait: shotgun, switch away and back, the next shot comes after 0.37 s instead of 0.95 s (old) | critic approved | gauntlet-combat.spec.ts |
-| WPN-16 | LOW | single-round weapons fire slower than their set rate because the reload is added after the shot wait (rocket 0.5/s, crossbow 0.375/s vs 1) (old) | fixed again, awaiting a fresh critic | gauntlet-combat.spec.ts |
+| WPN-16 | LOW | single-round weapons fire slower than their set rate because the reload is added after the shot wait (rocket 0.5/s, crossbow 0.375/s vs 1) (old) | critic approved (critic 5 rcw) | gauntlet-combat.spec.ts |
 | WPN-17 | LOW | spare-ammo list now shows thrown-weapon ammo kinds (darts, rocks…) the player has no weapon for; gameplay.spec "ammunition runs out" fails | fixed, awaiting critic | gameplay.spec.ts |
+| WPN-18 | MEDIUM | aiming 12 library weapons hides the target (96–100% of crosshair covered): opaque red-dot lens (military/bullpup/tactical/suppressed rifle, military SMG, auto grenade launcher), scope back with no scope view (scifi sniper, coil rifle), hand over crosshair (throwing rock/star/darts, blowgun) | open | critic5-rcw shots aim-covers-*.png |
+| WPN-19 | LOW | fast single-round weapons fire ~9% slower than their "≈ X/s" label (two extra ticks per shot) | open | critic5-rcw-heldout HO7 |
+| WPN-20 | LOW | frying pan and spear melee hits land one frame early | open | critic5-rcw |
+| WPN-21 | LOW | slingshot stones never leave a pick-up while thrown rocks do (same Rocks ammo) | open | critic5-rcw |
+| WPN-22 | LOW | some library weapons are far weaker than their base (blowgun 0.19× hand crossbow, flare pistol 0.3× grenade launcher, gravity gun/soul staff/relic 0.33–0.39× plasma rifle) | open | critic5-rcw |
+| WPN-23 | LOW | held picture covers the crosshair when not aiming: repeating crossbow 99%, hunting crossbow 87%, energy pistol 80% | open | critic5-rcw shot held-covers-repeater.png |
 
 ### WLD: movement, lifts, doors, water, map flow
 
@@ -68,9 +74,9 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | WLD-15 | LOW | a switch-held lift with wait 0 and a rider under a low ceiling bobs up and down nonstop (world critic) | critic approved | gauntlet-world.spec.ts, lifts.test.ts |
 | WLD-16 | LOW | loading a quick save made under water plays the jump-in splash; water state is empty until the next frame (world critic) | critic approved | gauntlet-world.spec.ts, lifts.test.ts |
 | WLD-17 | LOW | on a lift several cells wide the inward pull shoves the player off the seam between its cells (world critic) | critic approved | gauntlet-world.spec.ts, lifts.test.ts |
-| WLD-18 | MEDIUM | a lift that cannot move (a big creature pinned at its edge against a wall) replays its start sound: 300 times in 10 s with wait 0 (story/world critic 2) | fixed again, awaiting a fresh critic | gauntlet-world.spec.ts, lifts.test.ts |
+| WLD-18 | MEDIUM | a lift that cannot move (a big creature pinned at its edge against a wall) replays its start sound: 300 times in 10 s with wait 0 (story/world critic 2) | critic approved (critic 5 rcw) | gauntlet-world.spec.ts, lifts.test.ts |
 | WLD-19 | LOW | what an enemy drops on a raised lift stays in the air when the lift goes down and cannot be picked up | critic approved | gauntlet-world.spec.ts, lifts.test.ts |
-| WLD-20 | LOW | arrows and bolts that can be picked back up land at floor height, not on a lift under them (world builder; bow code) | fixed, awaiting critic | needs a test |
+| WLD-20 | LOW | arrows and bolts that can be picked back up land at floor height, not on a lift under them (world builder; bow code) | critic approved (critic 5 rcw) | needs a test |
 
 ### SAV: saving, undo, project data
 
@@ -78,7 +84,7 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 |---|---|---|---|---|
 | SAV-1 | CRITICAL | an edit made while a save is being written is thrown away and marked saved | critic approved | saving-safety.test.ts, gauntlet-saving.spec.ts |
 | SAV-2 | CRITICAL | unsaved changes outside the maps (name, settings, story, art, episodes) are never offered after a crash | critic approved | saving-safety.test.ts |
-| SAV-3 | CRITICAL | a failed async AI batch wipes the owner's own edits made during it | REJECTED by critic 5: 5 data-loss paths (recovered room wiped when retried request fails; owner room overlapping a failed request loses walls; undo after Recover cuts a hole; failed request room stays after replace; request lands in another project). Cause: content-compare takeOut + batches continuing into the next project | gauntlet-saving.spec.ts |
+| SAV-3 | CRITICAL | a failed async AI batch wipes the owner's own edits made during it | fixed round 6 (redesign: batch bound to its project, op-replay revert, busy during Recover), awaiting critic | gauntlet-saving.spec.ts |
 | SAV-4 | CRITICAL | two tabs on one project: the last save silently wins and deletes the other's recovery copy and art | critic approved (critic 4) | saving-safety.test.ts |
 | SAV-5 | CRITICAL | `sfm.newProject`/`openProject`/`importBackup` throw away unsaved changes | critic approved | gauntlet-saving.spec.ts |
 | SAV-6 | CRITICAL | bringing in a map loses its dialogues, silently | critic approved | saving-safety.test.ts |
@@ -109,8 +115,8 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | SAV-31 | CRITICAL | "Copy from another project" (and likely Import parts) closes whatever window is open when it finishes: an unsaved pixel-art drawing opened meanwhile is lost (CopyAssetsDialog.tsx:47 closeDialog after await) | critic approved (critic 4) | critic3-ss |
 | SAV-32 | MEDIUM | false "saved in another tab or window" with ONE tab: sfm.save/Ctrl+S while the new signing key's save waits (Android export) is refused and offers "Open the other copy (drop mine)" (saveNow reads storedAt before keepSigningKey writes) | critic approved (critic 5) | critic4-ss-heldout 2 |
 | SAV-33 | LOW | an old-style (OS/2, 12-byte header) BMP that is too big is refused with a wrong size ("532481 × 1572865") | critic approved (critic 5) | critic4-ss-probe-sav20 |
-| SAV-34 | LOW | a slow picture Import that finishes after New texture is opened is dropped silently (both windows share React key 'new') | REJECTED by critic 5: slow Import still silently replaces a Story document being typed (text lost), the sprite sheet window (name lost) and Adjust texture | critic4-ss probe |
-| SAV-35 | LOW | after an Android export's key write and a save both finish, the project stays marked unsaved (keepSigningKey swap() doesn't replace the project object) | open | critic5-ss-heldout 8 |
+| SAV-34 | LOW | a slow picture Import that finishes after New texture is opened is dropped silently (both windows share React key 'new') | fixed round 6 (no import window over any window), awaiting critic | critic4-ss probe |
+| SAV-35 | LOW | after an Android export's key write and a save both finish, the project stays marked unsaved (keepSigningKey swap() doesn't replace the project object) | fixed, awaiting critic | critic5-ss-heldout 8 |
 
 ### MP: multiplayer
 
@@ -257,7 +263,7 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 
 | id | sev | bug | status | test |
 |---|---|---|---|---|
-| RND-1 | CRITICAL | the game goes black for good after the graphics card resets | fixed again, awaiting a fresh critic | gauntlet-renderer.spec.ts |
+| RND-1 | CRITICAL | the game goes black for good after the graphics card resets | critic approved (critic 5 rcw) | gauntlet-renderer.spec.ts |
 | RND-2 | LOW | a narrow, tall window draws a picture bigger than the screen | critic approved | gauntlet-renderer.spec.ts |
 | RND-3 | HIGH | sprites vanish in cutscenes (drawn facing the player, not the camera) | critic approved | gauntlet-renderer.spec.ts |
 | RND-5 | MEDIUM | a window wider than the card's texture limit shows a black game | critic approved | gauntlet-renderer.spec.ts |
@@ -265,13 +271,15 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | RND-7 | MEDIUM | sprite-sheet repair clamps bad frames instead of dropping them (docs say drop) | critic approved | sheet-repair.test.ts |
 | RND-8 | MEDIUM | a missing view does not use the nearest view drawn; a body can vanish from the front | critic approved | sheet-repair.test.ts |
 | RND-9 | HIGH | a picture that cannot be decoded is retried ~1000 times a second | critic approved | gauntlet-renderer.spec.ts |
-| RND-10 | MEDIUM | lamp light goes through walls and floors | fixed again, awaiting a fresh critic | gauntlet-renderer.spec.ts |
+| RND-10 | MEDIUM | lamp light goes through walls and floors | REJECTED by critic 5: lamp light still crosses the slab between storeys when they are joined anywhere in the room (lift shaft or hole ~8 cells away): lightReach keeps one height band per cell and measures distance flat; critic5-rcw HO1 | gauntlet-renderer.spec.ts |
 | RND-11 | HIGH | maps needing more than 256 texture layers show checkerboards on some cards; worse with the new library | critic approved | gauntlet-renderer.spec.ts |
 | RND-12 | LOW | `play.face` does not limit the pitch | critic approved | gauntlet-renderer.spec.ts |
-| RND-13 | HIGH | a graphics-card restore that fails leaves a black, frozen game with no message (renderer stays lost, Session hides "restoring…") (critic2-cr) | fixed, awaiting critic | critic2-cr-heldout.spec.ts CR2-6 |
-| RND-14 | MEDIUM | regression from the RND-10 fix: a size-2 Work light in a default room lights only the room upstairs, or nothing with no storey above (old build lit it) | fixed, awaiting critic | critic2-cr-heldout.spec.ts CR2-7 |
-| RND-15 | LOW | if the browser never gives the graphics context back, "restoring…" stays on screen for ever (render builder) | fixed, awaiting critic | needs a test |
-| RND-16 | MEDIUM | in a room two walls high (roomHeight 16) the plaster ceiling renders dark sky-blue at night; a one-wall room is fine (likely the roof span top sits at the ceiling height, lit as outdoors, drawn both sides) | fixed, awaiting critic | textures agent, ceiling-marks spec |
+| RND-13 | HIGH | a graphics-card restore that fails leaves a black, frozen game with no message (renderer stays lost, Session hides "restoring…") (critic2-cr) | critic approved (critic 5 rcw) | critic2-cr-heldout.spec.ts CR2-6 |
+| RND-14 | MEDIUM | regression from the RND-10 fix: a size-2 Work light in a default room lights only the room upstairs, or nothing with no storey above (old build lit it) | critic approved (critic 5 rcw) | critic2-cr-heldout.spec.ts CR2-7 |
+| RND-15 | LOW | if the browser never gives the graphics context back, "restoring…" stays on screen for ever (render builder) | critic approved (critic 5 rcw) | needs a test |
+| RND-16 | MEDIUM | in a room two walls high (roomHeight 16) the plaster ceiling renders dark sky-blue at night; a one-wall room is fine (likely the roof span top sits at the ceiling height, lit as outdoors, drawn both sides) | critic approved (critic 5 rcw) | textures agent, ceiling-marks spec |
+| RND-17 | MEDIUM | lamp light goes through a closed door (lightReach "doors count as open"): dark room behind 0.054 → 0.129 | open | critic5-rcw-heldout HO2 |
+| RND-18 | LOW | the "graphics failed" panel text overlaps the pause menu text, no backdrop of its own | open | critic5-rcw shot render-R2-paused-lost-forever.png |
 
 ### SH: player shell and exported games
 
@@ -344,9 +352,9 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | EDT-33 | MEDIUM | floor/ceiling filter buttons show other materials (ambiguous words: ground, diamond, resin, holes, straw, ribs, water); e.g. Liquids shows 6 non-liquids; builder's filter tests are circular | fixed, awaiting critic | critic3-editor-heldout HO2 |
 | EDT-34 | LOW | 29 filter pills crowd the Floors and Ceilings tabs: no texture visible at 1100×760 without scrolling; labels easy to miss | fixed, awaiting critic | screenshot p1-floors-tab-1100.png |
 | EDT-35 | LOW | texture hover "descriptions" are raw tag lists, not short descriptions (Part 10) | fixed, awaiting critic | screenshot p1-hover-card.png |
-| EDT-36 | HIGH | owner: right-clicking a stair to remove it removes the floor there too (erase makes stair cells empty space, not plain floor); there is no "Remove stairs" | open | — |
-| EDT-37 | MEDIUM | owner (usability): building stairs, especially to the floor above, takes too many choices; make it Doom/Easy-FPS-Editor simple (drag from here to there, auto-fit, plain preview), docs/catalog/requests/stairs-simple-2026-12-07.md | open | — |
-| EDT-38 | MEDIUM | owner: put a "Level Exit" tool right under Player Start in the tool strip; reaching it ends the mission and goes on to the next map/chapter if there is one (exit exists only buried in the Objects tab) | open | — |
+| EDT-36 | HIGH | owner: right-clicking a stair to remove it removes the floor there too (erase makes stair cells empty space, not plain floor); there is no "Remove stairs" | fixed, awaiting critic | — |
+| EDT-37 | MEDIUM | owner (usability): building stairs, especially to the floor above, takes too many choices; make it Doom/Easy-FPS-Editor simple (drag from here to there, auto-fit, plain preview), docs/catalog/requests/stairs-simple-2026-12-07.md | fixed, awaiting critic | — |
+| EDT-38 | MEDIUM | owner: put a "Level Exit" tool right under Player Start in the tool strip; reaching it ends the mission and goes on to the next map/chapter if there is one (exit exists only buried in the Objects tab) | fixed, awaiting critic | — |
 | API-23 | LOW | sfm.story.addDocument still fills a new page with "Write the text here." (the editor now starts empty with a hint) | critic approved (critic 3) | critic2-editor |
 | API-24 | CRITICAL | `sfm.addArt` with a 100,000-letter name freezes the page for about 78 s right after the call returns | critic approved (critic 4) | critic3-api-heldout (probe) |
 | API-25 | HIGH | no busy guard during Room, Corridor or Select drags: createRoom/applyRoomStyle/select/switchMap/newProject run mid-drag; the room lands on another map or project (same cause as API-12/14) | critic approved (critic 4) | critic3-api-heldout HO5 |
@@ -369,6 +377,7 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | API-42 | MEDIUM | design: "a room" is every area joined without a door, so rooms linked by connect() corridors restyle and select as one (106 cells); AI_GUIDE doesn't warn | fixed round 5, awaiting critic | probe |
 | API-43 | LOW | textures({search: 50,000 words, match:'any'}) freezes 2.6–2.9 s | fixed round 5, awaiting critic | critic4-api-heldout C4-8 |
 | API-44 | LOW | boss name of 100k letters accepted; 80 emoji refused as "160 letters"; restyle/reset replace sky ceilings (undocumented); replaceTexture({surface:'step'}) counts every floor cell | fixed round 5, awaiting critic | probes |
+| API-45 | LOW | createRoom off the map's edge returns nothing and lastError() is null | open | critic5-rcw |
 
 ### GEN: found while building the asset library
 
@@ -424,7 +433,7 @@ Found by the story audit (docs/qa/STORY_AUDIT.md). Each test fails now, for the 
 | STY-41 | LOW | the map check ignores keys given by story "give" actions (dialogue gives a key → still warns locked-no-key and exit-unreachable) | open | critic4-es probe |
 | STY-42 | LOW | at 640x360 with large text, the over-the-action question box covers the cutscene Skip button | fixed, awaiting critic | c3copy-phone-caption-question.png |
 | STY-43 | MEDIUM | owner: "assign each event to the specific map selected": Story tab must say which map it shows (map picker there), list only that map's events/cutscenes/objectives, Move/Copy event to map; dialogues/documents show "Used on" with This map/All filter | open | — |
-| STY-44 | HIGH | owner: "character dialogue doesnt work" (+ "if im just doing it wrong make the process easier and simpler"): talking to a placed character in Playtest/export must work, and setting it up must be one obvious path (character Properties → Conversation, auto speaker, "E — Talk to <name>") | open | character-dialogue.spec.ts (to write) |
+| STY-44 | HIGH | owner: "character dialogue doesnt work" (+ "if im just doing it wrong make the process easier and simpler"): talking to a placed character in Playtest/export must work, and setting it up must be one obvious path (character Properties → Conversation, auto speaker, "E — Talk to <name>") | fixed, awaiting critic: the talk itself worked, but (1) a dialogue made from a person had no speaker, so no name showed until a speaker was made in another list and picked on every line; (2) friendly people from Creatures → People (scientist, guard, villager…) could not be given anything to say at all; (3) the "Talk to" prompt stayed under the box. Now the person's Properties have "What they say" (lines, + Answer with a reply and one action, Play it, Open in the full editor), the speaker is made from their name, friendly library people talk too | character-dialogue.spec.ts (Playtest + export), conversation.test.ts |
 
 ### Acceptance test: THE SIGNAL BELOW (2026-12-07)
 
@@ -436,8 +445,10 @@ playwright.acceptance.config.ts). The brief's USABILITY counts as LOW here unles
 | id | sev | bug | status | test |
 | --- | --- | --- | --- | --- |
 | ACC-1 | MEDIUM | the first "New episode" silently takes every map in the project (here all three missions), so Mission 01's episode would also play Missions 02 and 03 unless each is taken out by hand | open | 01-campaign.spec.ts (logs the maps it lists) |
-| ACC-2 | MEDIUM | the Stairs tool builds its steps with the current floor brush even when that is "Opening (hole)" (left over from cutting the stairwell above), so every step is a hole; Problems only says "openings have nothing underneath" | open | 02-m01-floors.spec.ts without its two brush lines before the Stairs tool |
+| ACC-2 | MEDIUM | the Stairs tool builds its steps with the current floor brush even when that is "Opening (hole)" (left over from cutting the stairwell above), so every step is a hole; Problems only says "openings have nothing underneath" | fixed, awaiting critic | 02-m01-floors.spec.ts without its two brush lines before the Stairs tool |
 | ACC-3 | LOW | a key has no "Hidden" switch, so an event cannot reveal a keycard (enemies, weapons and pickups can be hidden); nothing tells the maker why | open | 03-m01-things.spec.ts (prop-hidden absent for the Red key) |
 | ACC-4 | LOW | Game settings → HUD → an objective's object list shows every thing on the map (220 here, 181 of them room-style furniture) and names documents only "Document · Floor 2 · 24,14", not by title | open | 04-m01-story.spec.ts (logs the list) |
-| ACC-5 | LOW | a new wall sign keeps the EXIT template's green board and running-man picture whatever words are typed, so "STORAGE" or "SECURITY OFFICE" looks like an emergency exit; long words shrink until unreadable a few cells away | open | 03-m01-things.spec.ts, shots acc5-*.png |
-| ACC-6 | MEDIUM | F5 and F9 do nothing while playing: Session.tsx's key handler calls preventDefault for F5/F9 and then returns on `e.defaultPrevented`, so quick save/load is never reached; no "Game saved", no "Load your save" after a death (pause menu Quick save works) | open | 05-m01-playtest.spec.ts, shot acc6-no-load-after-f5.png |
+| ACC-5 | LOW | a new wall sign keeps the EXIT template's green board and running-man picture whatever words are typed, so "STORAGE" or "SECURITY OFFICE" looks like an emergency exit; long words shrink until unreadable a few cells away | fixed, awaiting critic | 03-m01-things.spec.ts, shots acc5-*.png |
+| ACC-6 | MEDIUM | F5 and F9 do nothing while playing: Session.tsx's key handler calls preventDefault for F5/F9 and then returns on `e.defaultPrevented`, so quick save/load is never reached; no "Game saved", no "Load your save" after a death (pause menu Quick save works) | fixed, awaiting critic | 05-m01-playtest.spec.ts, shot acc6-no-load-after-f5.png |
+| ACC-7 | MEDIUM | after dying the game keeps the mouse captured, so the death screen's "Load your save" cannot be clicked (no cursor; the click goes elsewhere); with F9 broken (ACC-6) the only way back to a save is Esc → pause menu → Load. Session.tsx frees the mouse for the end-of-map screen but not on death. LOW once ACC-6 is fixed | open | 05b-m01-death.spec.ts, shot acc7-death-screen.png |
+| ACC-8 | LOW | keys can't be set to be used up (always kept); the brief asks the maker to choose kept or consumed | open | acceptance T-6 (not testable) |

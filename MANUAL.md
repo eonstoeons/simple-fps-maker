@@ -750,7 +750,18 @@ In the game, hold **Tab** for the scores; **M** opens the map. After dying, pres
 
 ## 21. Dialogue and narration
 
-Characters can talk: a box at the bottom of the screen with their name, an optional portrait, and the words typing out. They can be read aloud, and the player can answer. Make them in the **Story** tab under **Dialogues (all maps)** and **Speakers (all maps)**.
+Characters can talk: a box at the bottom of the screen with their name, an optional portrait, and the words typing out. They can be read aloud, and the player can answer.
+
+### A character who talks, the quick way
+
+1. Place a **Person to talk to** (Story tab), or a friendly person from **Creatures → People** (a scientist, a guard, a villager…).
+2. In their **Properties** panel, type their **Name**, then under **What they say** type their first line. **+ Line** adds the next one.
+3. **+ Answer** adds an answer the player can pick after the last line. Under it, type what they **say back** (leave it empty and the talk just ends), and pick what it **Also** does: give the player something, turn a flag on or off, or go to another map or episode.
+4. **Play it** plays the conversation right there. Then **Play**: walk up to them, and **E Talk to …** shows. Press E.
+
+Their name goes over their lines by itself (a speaker is made for them, and renaming them renames it). **Open in the full editor** opens the same conversation in the Dialogues window, for anything more: conditions, jumps between lines, recordings, a radio voice. A conversation given more there is listed in the panel with that button. **Or use a conversation from the Story tab** gives them one you already wrote.
+
+The full tools are in the **Story** tab under **Dialogues (all maps)** and **Speakers (all maps)**.
 
 ![Dialogues in the Story tab](docs/manual/images/story-dialogues.jpg)
 
@@ -799,7 +810,7 @@ An event can start when a flag turns on: for example, answering "Open it" turns 
 
 - From an **event**: **Start a dialogue** (walking into an area, picking something up, killing an enemy, the start or end of the map…);
 - from a **cutscene**: a **Start a dialogue** step. The cutscene waits for it;
-- from a **Person to talk to** (Story objects): the player presses E (or taps Use) next to them. Pick what they **Say**, their **Name** and their **Looks** (the built-in person in one of 8 colours, or one of your own sprites). They turn to face the player.
+- from a **Person to talk to** (Story objects) or a friendly creature from **Creatures → People**: the player presses E (or taps Use) next to them. Write **What they say** in their Properties panel (see the quick way above). A person also has **Looks** (the built-in person in one of 8 colours, one of your own sprites, or someone from the library). They turn to face the player; a friendly creature stops walking about while it talks.
 
 ![The intercom in the game](docs/manual/images/game-dialogue.jpg)
 

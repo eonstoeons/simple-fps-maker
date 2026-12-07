@@ -10,4 +10,4 @@
 - Insects and arachnids (beetle, stag beetle, rhinoceros beetle, ladybug, cockroach, praying mantis, stick insect, leaf insect, grasshopper, cricket, cicada, butterfly, moth, dragonfly, damselfly, bumblebee, wasp, hornet, spider, tarantula, black widow, scorpion, tick, mite): sprite sheets made for Simple FPS Maker by its own scripts (tools/art/wildlife.py). MIT.
 - Swarms (bees, flies, mosquitoes, fireflies, locusts, ants, termites, krill): sprite sheets made for Simple FPS Maker by its own scripts (tools/art/wildlife.py). MIT.
 
-All of them are built in code from simple shapes and rendered with Blender; no downloaded models, asset libraries, reference images or AI tools were used.
+All of them are built in code from simple shapes and rendered with Blender; no downloaded models, asset libraries, reference images or AI picture generators were used (Claude wrote the code that builds and renders them).

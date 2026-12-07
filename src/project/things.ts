@@ -433,7 +433,7 @@ export const THINGS: readonly ThingInfo[] = [
     tab: 'story',
     sprite: 'npc_person',
     facing: true,
-    hint: 'Someone standing in the map. The player talks to them with the use key (E): pick the dialogue they say.',
+    hint: 'Someone standing in the map. Type what they say in their Properties panel; the player talks to them with the use key (E).',
   },
   {
     type: 'artifact',

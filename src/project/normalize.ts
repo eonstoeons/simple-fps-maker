@@ -32,6 +32,7 @@ import { normalizeTouchSettings } from './touch';
 import { normalizeHud } from './hud';
 import { readRecipe } from './music';
 import { isThingType, npcCreature } from './things';
+import { canTalk } from './conversation';
 import {
   FLOOR_SPACING,
   HAZARD_KINDS,
@@ -506,13 +507,13 @@ export function normalizeProject(raw: unknown): NormalizeResult {
   for (const l of levels) dropMissingStoryRefs(l.story, story);
   // A line can play a cutscene: one of a map's (the map it is said on plays it).
   dropMissingDialogueRefs(story, new Set(levels.flatMap((l) => l.story.cutscenes.map((c) => c.id))));
-  // People to talk to: a dialogue and an own picture that still exist.
+  // People to talk to (and friendly creatures given something to say): a dialogue and an own picture that still exist.
   const talkIds = new Set(story.dialogues.map((d) => d.id));
   for (const l of levels)
     for (const f of l.floors)
       for (const t of f.things) {
+        if (typeof t.props.dialogue === 'string' && !(canTalk(t.type) && talkIds.has(t.props.dialogue))) delete t.props.dialogue;
         if (t.type !== 'npc') continue;
-        if (typeof t.props.dialogue === 'string' && !talkIds.has(t.props.dialogue)) delete t.props.dialogue;
         if (typeof t.props.art === 'string' && t.props.art && kindOf.get(t.props.art) !== 'sprite' && !npcCreature(t.props.art)) delete t.props.art;
       }
   const seqIds = new Set(story.sequences.map((q) => q.id));

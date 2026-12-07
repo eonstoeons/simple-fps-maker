@@ -44,7 +44,7 @@ All in `.agents/acceptance/` (not in git):
 | `signal-below-03-m01-things.sfm` | + enemies, weapons, pickups, keys, signs, documents |
 | `signal-below-04-m01-story.sfm` | + speakers, dialogues, cutscenes, events, objectives, start weapon: **Mission 01 complete; start phase B from this one** |
 | `signal-below-05-m01-played.sfm` | the same project saved after the playtest (the playtest changes nothing) |
-| `signal-below-06-m01-reopened.sfm` | after Part 12's close/reopen checks, with one extra health vial at 24,24 in reception |
+| `signal-below-06-m01-reopened.sfm` | after Part 12's close/reopen checks, with one extra health vial at 24,24 in reception (Part 12's "edit after reopening"); start phase B from 04 unless that vial is wanted |
 
 ## Replaying phase A
 
@@ -55,11 +55,27 @@ SFM_PORT=5267 npx playwright test -c playwright.acceptance.config.ts signal-belo
 ```
 
 The specs run in order and each opens the previous one's backup: `00-inventory`, `01-campaign`, `02-m01-floors`,
-`03-m01-things`, `04-m01-story`, `05-m01-playtest`, `06-m01-reopen`. A single one can be run by name (e.g.
+`03-m01-things`, `04-m01-story`, then `05-m01-playtest` (Mission 01 start to ending, about 4–6 minutes),
+`05b-m01-death` (die, then the ways back to a save; about 1 minute) and `06-m01-reopen` (Part 12), which all three
+open the backup of 04. A single one can be run by name (e.g.
 `signal-below/05-m01`). Each writes notes to `.agents/acceptance/acceptance-run.log` and screenshots to
 `docs/qa/acceptance/shots/`. The normal suite does not run them (`playwright.config.ts` has its own testDir).
 `tests/acceptance/signal-below/play.ts` drives the game with keys and the mouse and plans routes read-only; reuse it
 for Missions 02 and 03 (`Pilot.goTo`, `open`, `use`, `fight`, `story`).
+
+## Where Mission 01 stands (build A)
+
+- Built through the editor: everything above; Problems empty.
+- Played start to ending with keys and mouse twice in a row with the same result (TEST_LOG T-6): 39 checks, 36 passed,
+  1 failed (F5 quick save: ACC-6), 2 not tested (a keycard cannot be "used up": no such setting; no death in those runs).
+  Dying and loading a save: T-7 (F9 and the death screen's Load button fail: ACC-6, ACC-7; Esc → Load works).
+- Save, close, reopen, page reload, edit after reopening: everything kept (T-8).
+- Open bugs from phase A: ACC-1 … ACC-7 in `tests/BUGS.md` (MEDIUM: ACC-1 New episode takes every map, ACC-2 stairs
+  built as holes, ACC-6 F5/F9 dead, ACC-7 death screen mouse; LOW: ACC-3 keys cannot be hidden, ACC-4 the objective
+  object list, ACC-5 signs default to EXIT).
+- Watch: in one playtest run the upper security office's east door (Floor 2, 40,23) would not open with E for four
+  minutes; it never happened again in four later runs and no cause was found (T-6).
+- Builders were changing `src/` all through phase A: rebuild before phase B and note the new build in the log.
 
 ## What phase B must do
 
@@ -68,12 +84,16 @@ for Missions 02 and 03 (`Pilot.goTo`, `open`, `use`, `fight`, `story`).
    Final Access doors (blue and yellow keys), the bosses, their documents, dialogue, cutscenes, events, objectives.
    Watch for ACC-2 (pick a floor texture before the Stairs tool).
 2. **The transition test** (Part 11) in play: Mission 01's exit → Mission 02 → Mission 03, from the campaign
-   (Episodes tab → the campaign's Play, or Play whole game). Check `signal_discovered` (set by reading the journal in
+   (Episodes tab → the campaign's Play; it refuses to start while any of its maps has no player start, so finish
+   Missions 02 and 03 first). Check `signal_discovered` (set by reading the journal in
    M01) is still on in M02 and that something there depends on it; check the carry rules (health, weapons, ammo).
    Phase A could only see what the end of Mission 01 offers while Mission 02 is empty (TEST_LOG T-6).
-3. **The full campaign play-through** with the real controls, start to the final ending.
+3. **The full campaign play-through** with the real controls, start to the final ending (`play.ts`'s `Pilot` walks,
+   opens doors, uses things, answers dialogue and fights; give its `answers` and routes per mission). Use the pause
+   menu's Quick save while ACC-6 is open.
 4. **Part 12** again at the end of Missions 02 and 03 (save, close, reopen, edit, play).
 5. **The export** (Part 15): Export → standalone HTML → `THE_SIGNAL_BELOW_TEST_CAMPAIGN.html` in Downloads, then play
    it with the editor closed: menu, Mission 1's opening, dialogue choices, keycards, weapons, objectives, documents,
-   the transitions, the boss and the ending.
+   the transitions, the boss and the ending. Check the title screen's **Continue** there: the editor keeps no game
+   save, so Part 12's "progress after reopening" could only be checked in the export (T-8).
 6. Retest ACC-1 … when builders mark them fixed.

@@ -34,6 +34,7 @@ import { floorStairs, stairsJoin, type StairRun } from '../../project/stairs';
 import { store, useEditor } from '../store';
 import { Field, Segmented, Slider, Stepper, Toggle, escPutsBack, useBoxText } from './controls';
 import { TexturePicker } from './TexturePicker';
+import { ConversationEditor, TalkerName } from './ConversationEditor';
 
 /** The shared value of a property across cells, or null when they differ. */
 function common<T>(cells: Cell[], get: (c: Cell) => T): T | null {
@@ -978,6 +979,15 @@ function CreatureProps({ thing, creature: c }: { thing: Thing; creature: Creatur
           </>
         )}
       </section>
+      {/* Friendly people and creatures can be talked to: their name and what they say. */}
+      {c.temper === 'friendly' && (
+        <>
+          <section className="prop-section">
+            <TalkerName thing={thing} placeholder={c.name} />
+          </section>
+          <ConversationEditor thing={thing} />
+        </>
+      )}
       <section className="prop-section">
         <h3>This {c.name.toLowerCase()}</h3>
         <p className="panel-note">Empty boxes use the numbers in Game settings → Enemies. Difficulty then makes them stronger or weaker.</p>

@@ -28,6 +28,7 @@ test('part 14: die in MISSION 01 and come back', async ({ page }) => {
   await page.getByTestId('map-row').filter({ hasText: MAPS[0] }).click();
   const pilot = new Pilot(page, await readGrid(page));
   pilot.answers = [0];
+  pilot.shotPrefix = 'p14b';
 
   await page.getByTestId('play-button').click();
   await expect(page.getByTestId('play-view')).toBeVisible({ timeout: 30_000 });
@@ -76,7 +77,7 @@ test('part 14: die in MISSION 01 and come back', async ({ page }) => {
   note(`05b: dead: ${s.dead} at ${s.x.toFixed(1)},${s.y.toFixed(1)} after ${((Date.now() - t0) / 1000).toFixed(0)} s`);
   expect(s.dead, 'the zombie should win').toBe(true);
   await page.waitForTimeout(800);
-  await shot(page, 'p14-death-screen');
+  await shot(page, 'p14b-death-screen');
   const lockedAtDeath = await page.evaluate(() => document.pointerLockElement !== null);
   const loadShown = await page.getByTestId('play-dead-load').isVisible().catch(() => false);
   note(`05b: death screen: "Load your save" shown: ${loadShown}; mouse still captured by the game: ${lockedAtDeath}`);
@@ -108,7 +109,7 @@ test('part 14: die in MISSION 01 and come back', async ({ page }) => {
     await page.waitForTimeout(500);
     const locked = await page.evaluate(() => document.pointerLockElement !== null);
     const menu = await page.getByTestId('play-menu').isVisible().catch(() => false);
-    await shot(page, 'p14-death-after-esc');
+    await shot(page, 'p14b-death-after-esc');
     const button = menu ? page.getByTestId('play-quickload') : page.getByTestId('play-dead-load');
     const how = await button
       .click({ timeout: 4000 })

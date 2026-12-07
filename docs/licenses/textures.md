@@ -1,7 +1,7 @@
 # Textures and room styles
 
 All textures are 64 × 64 pictures in `src/assets/builtin/textures/`, painted from code
-(noise, shapes and colour ramps, no source images, no photos, no AI generation).
+(noise, shapes and colour ramps, no source images, no photos, no AI picture generators; Claude wrote the code that makes them).
 Running `python tools/art/textures.py` makes them again exactly, because the script is
 seeded. The first 120 are described in ASSET_LICENSES.md; the sets below were added after them.
 

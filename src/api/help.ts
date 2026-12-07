@@ -993,7 +993,7 @@ export const HELP: Record<string, HelpEntry> = {
     returns: FAILS('find that object on this floor'),
     example: "sfm.setThingProps(boss, { name: 'The Warden', boss: true })",
     notes:
-      'Any object: easy, medium, hard, insane (false leaves it out on that difficulty), modes, hidden. Enemies: ambush, health, damage, speed, aggression, sight, boss, name. Switch and button: exit. Teleporter: to. Teleport destination: name. Decoration: art, size, solid. Sign and sign post: template, text, fg, bg, border, font, icon, size, image. Document: doc, art. Terminal and computer: doc. Artifact: name, text, detail, art, image, collect, key, sequence, sound. Person (npc): name, dialogue, art, color. A setting that type does not have throws (with the ones it has); undefined removes any. A name over 40 letters throws (the boss bar and the words a person says show 40).',
+      'Any object: easy, medium, hard, insane (false leaves it out on that difficulty), modes, hidden. Enemies: ambush, health, damage, speed, aggression, sight, boss, name; a friendly creature (a library person such as enemy_ppl_scientist) also dialogue: what it says when the player talks to it (E). Switch and button: exit. Teleporter: to. Teleport destination: name. Decoration: art, size, solid. Sign and sign post: template, text, fg, bg, border, font, icon, size, image. Document: doc, art. Terminal and computer: doc. Artifact: name, text, detail, art, image, collect, key, sequence, sound. Person (npc): name, dialogue, art, color. A setting that type does not have throws (with the ones it has); undefined removes any. A name over 40 letters throws (the boss bar and the words a person says show 40).',
     fails: 'false',
   },
   removeThing: {

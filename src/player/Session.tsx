@@ -760,14 +760,20 @@ export function Session(props: SessionProps) {
       // Quick save and quick load (F5 would also reload the page: not while playing).
       if (e.code === 'F5' || e.code === 'F9') {
         e.preventDefault();
+        const died = !!g?.dead;
         if (!e.repeat && !matchRef.current) (e.code === 'F5' ? quickRef.current.quickSave : quickRef.current.quickLoad)();
+        // Loaded from the death screen, whose mouse was let go: back to mouse-look.
+        if (died && !matchRef.current) relockRef.current();
         return;
       }
       if (e.code === 'Escape' || e.code === 'Enter' || e.code === 'KeyP') {
         e.preventDefault();
         // A held key (repeating) is not pressed again: no pause, resume, pause… while Enter is held into a new map.
         if (e.repeat) return;
-        if (g?.dead && e.code === 'Enter' && !matchRef.current) doneRef.current.restart();
+        if (g?.dead && e.code === 'Enter' && !matchRef.current) {
+          doneRef.current.restart();
+          relockRef.current();
+        }
         // Not while a story screen, document or artifact is open (it takes its own keys): the menu would open out of sight
         // behind it, and the game be paused when it closes.
         else if (!overlayRef.current) pause(!pausedRef.current);
@@ -902,8 +908,9 @@ export function Session(props: SessionProps) {
       }
       // Leaving mouse-look with Esc pauses the game, like most PC games (not when a story screen took the mouse).
       const g = gameRef.current;
-      // The mouse was taken just as the map ended (the browser answers a request later): give it back for the score screen.
-      if (locked() && g?.finished) document.exitPointerLock();
+      // The mouse was taken just as the map ended or the player died (the browser answers a request later): give it back
+      // for the score screen's or the death screen's buttons.
+      if (locked() && (g?.finished || (g?.dead && !matchRef.current))) document.exitPointerLock();
       if (!document.pointerLockElement && g && !pausedRef.current && !g.dead && !g.finished && !touch && !heldRef.current) pause(true);
     };
     window.addEventListener('keydown', down);
@@ -929,8 +936,10 @@ export function Session(props: SessionProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [touch, scheme, props.journal.length]);
 
+  /** The death screen is up (online the game brings the player back by itself): its buttons want the mouse. */
+  const deathScreen = !match && hud.dead;
   const lockMouse = () => {
-    if (touch || paused || done || held || cutscene || talkHolds) return;
+    if (touch || paused || done || held || cutscene || talkHolds || deathScreen) return;
     setHint(false);
     const c = canvasRef.current;
     if (c && document.pointerLockElement !== c) void Promise.resolve(c.requestPointerLock()).catch(() => {});
@@ -943,6 +952,8 @@ export function Session(props: SessionProps) {
     const g = gameRef.current;
     const said = g?.talk.view();
     if (overlayRef.current || g?.storyRunner.cutscene || (said && (said.holds || said.choices.length > 0))) return;
+    // Nor while the death screen is up (F9 with nothing saved leaves it there).
+    if (g?.dead && !matchRef.current) return;
     const c = canvasRef.current;
     // Not when the map is ending (a "go to" or "end the map" answer): the score screen comes next and its buttons want the mouse.
     if (c && !pausedRef.current && !gameRef.current?.ending && document.pointerLockElement !== c)
@@ -957,6 +968,16 @@ export function Session(props: SessionProps) {
   }, []);
   // Play starts: the button that started it (the editor's Play) lets go of the keys.
   useEffect(blurControl, []);
+  // Died: the mouse is let go, so the death screen's buttons (Restart, Load your save) can be clicked. It stays free until
+  // the player picks one (a click, F9 or Enter), which goes back to mouse-look.
+  useEffect(() => {
+    if (deathScreen && document.pointerLockElement) document.exitPointerLock();
+  }, [deathScreen]);
+  /** One of the death screen's choices, then back to mouse-look (the click or key is the browser's go-ahead for it). */
+  const fromDeath = (choice: () => void) => {
+    choice();
+    relock();
+  };
 
   const relockRef = useRef(relock);
   relockRef.current = relock;
@@ -1191,7 +1212,8 @@ export function Session(props: SessionProps) {
               )}
             </div>
           </div>
-          {hud.prompt && !paused && !held && (
+          {/* Not under a dialogue box that waits for the player (its E goes on with the talk). */}
+          {hud.prompt && !paused && !held && !talk?.holds && (
             <div className="play-prompt" data-testid="play-prompt">
               {touch ? <Hand size={14} /> : <kbd>E</kbd>} {hud.prompt}
             </div>
@@ -1330,11 +1352,11 @@ export function Session(props: SessionProps) {
           {!match && hud.dead && !paused && !done && (
             <div className="play-dead" data-testid="play-dead">
               <h2>You died</h2>
-              <button className="btn btn-primary" data-testid="play-dead-restart" onClick={restart}>
+              <button className="btn btn-primary" data-testid="play-dead-restart" onClick={() => fromDeath(restart)}>
                 <RotateCcw size={15} /> Restart
               </button>
               {hasQuick && (
-                <button className="btn" data-testid="play-dead-load" onClick={quickLoad}>
+                <button className="btn" data-testid="play-dead-load" onClick={() => fromDeath(quickLoad)}>
                   <FolderOpen size={15} /> Load your save{touch ? '' : ' (F9)'}
                 </button>
               )}

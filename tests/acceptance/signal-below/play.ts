@@ -267,7 +267,7 @@ export class Pilot {
         if (cap && !this.captions.includes(cap)) {
           this.captions.push(cap);
           this.say(`cutscene caption: "${cap}"`);
-          await shot(this.page, `p14-caption-${this.captions.length}`);
+          await shot(this.page, `${this.shotPrefix}-caption-${this.captions.length}`);
         }
         await this.messages();
         await this.page.waitForTimeout(150);
@@ -279,6 +279,8 @@ export class Pilot {
 
   /** Cutscene captions seen while walking (story()). */
   captions: string[] = [];
+  /** Screenshot names start with this (p14 for the playtest, p14b for the death test). */
+  shotPrefix = 'p14';
 
   /** Messages seen at the top of the screen, in order (read from the page). */
   seen: string[] = [];
@@ -456,7 +458,7 @@ export class Pilot {
     const key = `${n.floor}:${x},${y}`;
     if (!this.doorShots.has(key)) {
       this.doorShots.add(key);
-      await shot(this.page, `p14-door-${n.floor}-${x}-${y}-stuck`);
+      await shot(this.page, `${this.shotPrefix}-door-${n.floor}-${x}-${y}-stuck`);
     }
     return false;
   }

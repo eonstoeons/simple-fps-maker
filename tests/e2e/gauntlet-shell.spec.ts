@@ -486,6 +486,19 @@ test.describe('phone, 844×390', () => {
     await mapClosesForTalk(page, true);
   });
 
+  test('the death screen’s "Load your save" takes a tap: back where the game was saved, with that health', async ({ page }) => {
+    const errors = collectErrors(page);
+    await quickKeysProject(page, 'on');
+    expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+    await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0)).toBeGreaterThan(2);
+    await page.getByTestId('touch-pause').tap();
+    await page.getByTestId('play-quicksave').tap();
+    await expect(page.getByTestId('play-quickload')).toBeEnabled();
+    await page.getByTestId('play-resume').tap();
+    await deathLoad(page, () => page.getByTestId('play-dead-load').tap());
+    expect(errors).toEqual([]);
+  });
+
   test('a conversation that can’t be skipped: Esc, P and Back (at window, at the focus) open no pause menu under it; the game plays on after', async ({
     page,
   }) => {
@@ -1586,8 +1599,8 @@ async function quickKeys(game: Page): Promise<void> {
   expect(Math.hypot(again.x - saved.x, again.y - saved.y)).toBeLessThan(0.3);
 }
 
-async function quickKeysProject(page: Page): Promise<void> {
-  await page.addInitScript(() => localStorage.setItem('sfm.play.touch', 'off'));
+async function quickKeysProject(page: Page, touch: 'on' | 'off' = 'off'): Promise<void> {
+  await page.addInitScript((on) => localStorage.setItem('sfm.play.touch', on), touch);
   await page.goto('/');
   await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
   await page.evaluate(async () => {
@@ -1684,4 +1697,76 @@ test('a new wall sign with its own words is a plain board (no EXIT green or runn
   await page.waitForTimeout(500);
   await page.screenshot({ path: test.info().outputPath('signs-3.5-cells.png') });
   expect(errors).toEqual([]);
+});
+
+/**
+ * Died, then "Load your save" (the way given): the death screen goes and the player is back where the game was saved,
+ * with that health. `locked`: on a computer, which element has the mouse (it must be let go while the screen shows).
+ */
+async function deathLoad(game: Page, load: () => Promise<void>, locked?: () => Promise<string | null>): Promise<void> {
+  const st = () => game.evaluate(() => window.sfm.play.state()!);
+  const saved = await st();
+  await game.evaluate(() => {
+    window.sfm.play.teleport(15, 9);
+    window.sfm.play.setCondition(30);
+    window.sfm.play.damage(10_000);
+  });
+  await expect(game.getByTestId('play-dead')).toBeVisible();
+  if (locked) {
+    await expect.poll(locked, 'the mouse let go for the death screen').toBe(null);
+    // A click beside the death screen's buttons does not take the mouse back.
+    await game.mouse.click(40, 60);
+    await game.waitForTimeout(300);
+    expect(await locked(), 'the mouse after a click beside the death screen').toBe(null);
+  }
+  await load();
+  await expect(game.getByTestId('play-dead')).toHaveCount(0);
+  const now = await st();
+  expect(now.dead).toBe(false);
+  expect(now.health, 'the saved health').toBe(saved.health);
+  expect(Math.hypot(now.x - saved.x, now.y - saved.y), 'back where the game was saved').toBeLessThan(0.3);
+}
+
+/** In mouse-look, F5, then died twice: "Load your save" by a click, then by Enter on it focused; each goes back to mouse-look. */
+async function deathLoadByMouse(game: Page): Promise<void> {
+  const locked = () => game.evaluate(() => document.pointerLockElement?.getAttribute('data-testid') ?? null);
+  await game.getByTestId('play-canvas').click();
+  await expect.poll(locked, 'mouse-look').toBe('play-canvas');
+  await game.keyboard.press('F5');
+  await expect(game.getByTestId('play-message')).toContainText('Game saved');
+  await deathLoad(game, () => game.getByTestId('play-dead-load').click(), locked);
+  await expect.poll(locked, 'back to mouse-look after the click').toBe('play-canvas');
+  await deathLoad(
+    game,
+    async () => {
+      await game.getByTestId('play-dead-load').focus();
+      await game.keyboard.press('Enter');
+    },
+    locked,
+  );
+}
+
+test('Playtest: died with the mouse captured, the mouse is let go and "Load your save" takes a click (and Enter)', async ({ page }) => {
+  const errors = collectErrors(page);
+  await quickKeysProject(page);
+  expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0)).toBeGreaterThan(2);
+  await deathLoadByMouse(page);
+  expect(errors).toEqual([]);
+});
+
+test('exported game: died with the mouse captured, the mouse is let go and "Load your save" takes a click (and Enter)', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const ctx = await browser.newContext({ acceptDownloads: true });
+  const page = await ctx.newPage();
+  await quickKeysProject(page);
+  const file = await exportHtml(page, 'Death Load', null);
+  const game = await ctx.newPage();
+  const errors = collectErrors(game);
+  await game.goto(pathToFileURL(file).href);
+  await game.getByTestId('title-new').click();
+  await expect.poll(() => game.evaluate(() => window.sfm.play.state()?.frames ?? 0)).toBeGreaterThan(2);
+  await deathLoadByMouse(game);
+  expect(errors).toEqual([]);
+  await ctx.close();
 });

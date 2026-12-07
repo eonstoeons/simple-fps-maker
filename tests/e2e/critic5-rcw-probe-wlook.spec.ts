@@ -363,3 +363,47 @@ test('W3 every non-melee weapon: how much of the crosshair area its picture cove
     await page.evaluate(() => window.sfm.play.simulate({ aim: false }, 0.6));
   }
 });
+
+test('W4 evidence: weapons whose picture covers the crosshair (aimed or held), in the magenta room', async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.addInitScript(() => localStorage.setItem('sfm.play.touch', 'off'));
+  await page.goto('/');
+  await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
+  await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('Crosshair cover 2', 'empty');
+    const rows = Array.from({ length: 16 }, () => Array.from({ length: 16 }, () => '#ff00ff'));
+    const tex = await sfm.addArt('plain magenta', 'texture', rows, 'wall');
+    sfm.createRoom(4, 4, 30, 12, { roomHeight: 24, wall: tex! });
+    sfm.selectRoom(10, 9);
+    sfm.setLight(100);
+    sfm.placePlayerStart(6, 10, 0);
+    sfm.placeThing(30, 10, 'enemy_soldier', { angle: 180, props: { ambush: true } });
+    sfm.setGameSettings({ hands: { skin: 'alien_green', gloves: 'none' }, aim: { mode: 'hold' }, enemies: { soldier: { health: 10000, damage: 0 } } } as never);
+  });
+  await expect(page.getByTestId('editor')).toBeVisible();
+  expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+  await expect(page.getByTestId('play-view')).toBeVisible();
+  await page.evaluate(() => window.sfm.play.holdTime(true));
+  for (const [w, aim] of [
+    ['bullpup_rifle', true],
+    ['military_smg', true],
+    ['throwing_darts', true],
+    ['lmg', true],
+    ['repeater', false],
+    ['energy_pistol', false],
+  ] as const) {
+    await page.evaluate(async (w) => {
+      const p = window.sfm.play;
+      p.give(w as never);
+      p.simulate({ weapon: w as never }, 0.6);
+      for (let i = 0; i < 60 && p.state()!.picturesLoading > 0; i++) await new Promise((ok) => setTimeout(ok, 50));
+      p.teleport(6.5, 10.5);
+      p.face(0, 0);
+      p.simulate({}, 0.8);
+    }, w);
+    if (aim) await page.evaluate(() => window.sfm.play.simulate({ aim: true }, 1));
+    await page.screenshot({ path: `${DIR}/../${aim ? 'aim' : 'held'}-covers-${w}.png` });
+    await page.evaluate(() => window.sfm.play.simulate({ aim: false }, 0.6));
+  }
+});

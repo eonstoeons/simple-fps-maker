@@ -3,7 +3,7 @@
 All effect pictures are small pictures in `src/assets/builtin/sprites/` (`fx_*` frames and
 the `emit_*` decoration icons), painted from code: shapes, noise, ordered dither and colour
 ramps in Python (numpy and Pillow). No source images, no photos, no asset sites, no AI
-generation. Running `python tools/art/effects.py` makes them again exactly, because the
+picture generators (Claude wrote the code that makes them). Running `python tools/art/effects.py` makes them again exactly, because the
 script is seeded; it also writes review sheets to `tools/art/out/effects/`.
 
 - Combat effects (metal sparks, stone dust, dirt, glass shards, snow powder, ice burst, acid splash, magic burst, shield ripple, smoke, smoke trail, debris, embers, large explosion, brass casing, shotgun shell, electric arc): painted in Python; made for Simple FPS Maker by its own script (tools/art/effects.py). MIT.

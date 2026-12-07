@@ -33,6 +33,7 @@ import {
 } from '../project/rules';
 import { SPAN_ROOF, SPAN_SKY, bandAt, buildSpace, canStepSpans, columnIndex, reachableSpans, spanAt, standHeight, type Space } from '../project/space';
 import { WEAPON_IDS, angleDir, isEnemy, isItem, isMarker, isPower, isThingType, npcCreature, thingInfo, type WeaponId } from '../project/things';
+import { canTalk, talkerName } from '../project/conversation';
 import { POWERS, floorHazard, powerInfo, powerOfThing } from '../project/powers';
 import { isScope, type AimStyle } from '../project/aiming';
 import { collectLifts, liftAt, startLift, stepLifts, type LiftState } from './lifts';
@@ -1150,6 +1151,8 @@ export class Game {
   private wallItems: WallItem[] = [];
   private posts: Post[] = [];
   private usables: Usable[] = [];
+  /** Friendly creatures from the library with something to say, by placed id: who they are and what they say (they walk about). */
+  private talkers = new Map<string, Usable>();
   /** Objects that are not in the world now (hidden until an event shows them, or hidden by one). */
   /** Objects hidden by events (or placed hidden). `enemy`: an enemy (or its body) hidden during play, as it was. */
   private hiddenThings = new Map<string, { thing: Thing; floor: number; enemy?: Enemy }>();
@@ -1577,6 +1580,7 @@ export class Game {
     this.wallItems = [];
     this.posts = [];
     this.usables = [];
+    this.talkers.clear();
     this.bosses.clear();
     this.barrels = [];
     this.teleporters = [];
@@ -1595,6 +1599,7 @@ export class Game {
           continue;
         }
         if (!appearsInMode(t, this.mode)) continue;
+        if (t.type !== 'npc' && canTalk(t.type) && typeof t.props.dialogue === 'string' && t.props.dialogue) this.talkers.set(t.id, this.talkerOf(t));
         if (isEnemy(t.type) && !enemiesHere) {
           enemySpots.push({ x: t.x, y: t.y, z: standHeight(this.space, f, t.x, t.y) });
           continue;
@@ -3706,6 +3711,16 @@ export class Game {
       if (!best || dist < best.dist) best = { u, dist };
     };
     for (const u of this.usables) if (!u.gone) look(u, u.x, u.y, u.z, USE_REACH, 0.55);
+    // Friendly creatures with something to say, where they have walked to.
+    if (this.talkers.size)
+      for (const e of this.enemies) {
+        const u = this.talkers.get(e.id);
+        if (!u || e.mode === 'dead' || e.health <= 0) continue;
+        u.x = e.x;
+        u.y = e.y;
+        u.z = e.z;
+        look(u, e.x, e.y, e.z, USE_REACH + e.def.radius, 0.55);
+      }
     for (const w of this.wallItems) {
       if (w.kind === 'sign') continue;
       const px = w.x + 0.5 + w.dx * 0.5;
@@ -3714,6 +3729,13 @@ export class Game {
       look(w, px, py, w.z, USE_REACH, 0.6);
     }
     return best;
+  }
+
+  /** Someone from the creature library to talk to: what the "Talk to …" prompt and the E key use. */
+  private talkerOf(t: Thing): Usable {
+    const dialogue = typeof t.props.dialogue === 'string' && t.props.dialogue ? t.props.dialogue : null;
+    const npc = { name: talkerName(t), dialogue, color: 0, own: null, yaw: 0, creature: null };
+    return { id: t.id, type: 'npc', x: t.x, y: t.y, z: 0, light: 1, sprite: '', size: 0, doc: null, artifact: null, gone: false, npc };
   }
 
   /** Is this a computer (a screen on a wall or a console)? */
@@ -3726,8 +3748,16 @@ export class Game {
     this.storyNotify('use', u.id);
     if ('npc' in u && u.npc) {
       const n = u.npc;
-      // They turn to face the player while they talk.
+      // They turn to face the player while they talk (a friendly creature also stops walking about).
       n.yaw = Math.atan2(this.player.y - u.y, this.player.x - u.x);
+      const e = this.talkers.get(u.id) === u ? this.enemies.find((x) => x.id === u.id) : undefined;
+      if (e && e.mode !== 'dead') {
+        e.yaw = n.yaw;
+        e.mode = 'idle';
+        e.modeTime = 0;
+        e.walk = 0;
+        e.restFor = Math.max(e.restFor, 8);
+      }
       if (!n.dialogue || !this.startDialogue(n.dialogue)) this.onMessage(`${n.name} has nothing to say.`);
       return;
     }
@@ -3992,7 +4022,8 @@ export class Game {
     const p = this.player;
     const floor = this.level.floors[bandAt(this.level, p.z + 1)];
     let prompt: string | null = null;
-    if (!this.dead && !this.finished && !this.storyRunner.cutscene) {
+    // No "Talk to …" or "Read" under a dialogue box that is waiting for the player.
+    if (!this.dead && !this.finished && !this.storyRunner.cutscene && !this.talk.holds) {
       const sw = this.switchAhead();
       const door = this.doorAhead();
       const thing = this.usableAhead();

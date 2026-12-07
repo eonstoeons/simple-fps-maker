@@ -41,8 +41,9 @@ test('wrong input throws an error that says what is allowed', async ({ page }) =
   expect(tex?.message).toMatch(/"wall_rusty_hospital" is not a texture\. Did you mean .*'wall_rust'/);
   expect(tex?.message).toContain('sfm.textures()');
 
-  const spider = await thrown(page, () => window.sfm.setGameSettings({ enemies: { spider: { health: 5 } } } as never));
-  expect(spider?.message).toMatch(/"spider" is not an enemy\. .*zombie/);
+  // "spider" became a real library creature (wildlife-insects), so the unknown example is a made-up id.
+  const spider = await thrown(page, () => window.sfm.setGameSettings({ enemies: { spidr_beast: { health: 5 } } } as never));
+  expect(spider?.message).toMatch(/"spidr_beast" is not an enemy\. .*zombie/);
 
   const sky = await thrown(page, () => window.sfm.setEnvironment({ sky: 'purple' as never }));
   expect(sky?.name).not.toBe('TypeError');

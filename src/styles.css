@@ -9895,3 +9895,36 @@ p.music-style-note {
   min-width: 90px;
   accent-color: var(--accent);
 }
+
+/* What someone says, in their Properties panel (ConversationEditor). */
+.talk-lines {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 6px;
+  padding-left: 20px;
+}
+.talk-line {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+.talk-line textarea {
+  flex: 1;
+  min-width: 0;
+}
+.talk-lines.read li {
+  color: var(--muted, #aaa);
+}
+.talk-answers {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+.talk-answer {
+  display: grid;
+  gap: 6px;
+}
+.talk-answer .pick-row input {
+  flex: 1;
+  min-width: 0;
+}

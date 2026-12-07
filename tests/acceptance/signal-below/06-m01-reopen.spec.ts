@@ -8,7 +8,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { resolve } from 'node:path';
 import { BACKUPS, backup, clickCell, collectErrors, importBackup, note, openTab, pickFloor, save, serious, shot } from './helpers';
-import { MAPS, PROJECT } from './names';
+import { EPISODES, MAPS, PROJECT } from './names';
 
 /** Read-only digest of what Part 12 says must survive. */
 async function digest(page: Page) {
@@ -73,6 +73,22 @@ async function close(page: Page): Promise<void> {
   throw new Error("the toolbar's Open button did not go to the home screen");
 }
 
+/** Episodes tab → the campaign's Play button (it starts at the campaign's title screen). */
+async function playCampaign(page: Page): Promise<void> {
+  await openTab(page, 'campaigns');
+  await page.getByTestId('campaigns-list').getByRole('button', { name: `Play ${PROJECT}`, exact: true }).click();
+  // Missions 02 and 03 are empty maps until phase B: the campaign may refuse to start. Then MISSION 01's own Play.
+  const notReady = page.getByRole('dialog', { name: 'Not ready to play yet' });
+  const refused = await notReady.waitFor({ timeout: 3000 }).then(() => true, () => false);
+  if (refused) {
+    note(`06: the campaign's Play: ${(await notReady.innerText()).replace(/\s+/g, ' ')}`);
+    await shot(page, 'p12-03-campaign-not-ready');
+    await notReady.getByRole('button', { name: 'OK' }).click();
+    note(`06: playing the episode ${EPISODES[0]} instead (its own Play button)`);
+    await page.getByRole('button', { name: `Play ${EPISODES[0]}`, exact: true }).click();
+  }
+}
+
 async function reopen(page: Page): Promise<void> {
   await expect(page.getByTestId('home')).toBeVisible();
   const cards = page.getByTestId('project-card');
@@ -101,7 +117,15 @@ test('part 12: save, close, reopen; edit and play after reopening', async ({ pag
 
   // Reload the browser page (like closing the tab and coming back), then open it again.
   await page.reload();
-  await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId('home').or(page.getByTestId('editor')).first()).toBeVisible({ timeout: 60_000 });
+  // What shows after the reload, over the first seconds (the app may open the last project by itself).
+  const seen: string[] = [];
+  for (let i = 0; i < 16; i++) {
+    const now = (await page.getByTestId('editor').isVisible().catch(() => false)) ? 'editor' : (await page.getByTestId('home').isVisible().catch(() => false)) ? 'home' : 'loading';
+    if (seen.at(-1) !== now) seen.push(now);
+    await page.waitForTimeout(250);
+  }
+  note(`06: after a page reload the screens were: ${seen.join(' → ')}`);
   if (await page.getByTestId('editor').isVisible()) note('06: after a page reload the editor opened the project by itself');
   else await reopen(page);
   const after2 = await digest(page);
@@ -127,8 +151,9 @@ test('part 12: save, close, reopen; edit and play after reopening', async ({ pag
   note(`06: edit after reopening, then close and reopen: added ${JSON.stringify(added)}`);
   expect(added).toEqual(['0:pickup_vial@24,24']);
 
-  // Progress after reopening: the whole game from its title screen; New game; leave; reopen; the title offers Continue.
-  await page.getByTestId('play-whole-game').click();
+  // Progress after reopening: the campaign from its title screen (Episodes tab → the campaign's Play); New game; leave;
+  // reopen; the title offers Continue.
+  await playCampaign(page);
   await expect(page.getByTestId('title-screen')).toBeVisible({ timeout: 30_000 });
   await shot(page, 'p12-03-title');
   const titleBefore = (await page.getByTestId('title-screen').innerText()).replace(/\s+/g, ' ');
@@ -141,7 +166,8 @@ test('part 12: save, close, reopen; edit and play after reopening', async ({ pag
     const screen = await page.evaluate(() => window.sfm.shell.screen());
     note(`06: game screen "${screen}": ${(await page.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 200)}`);
     await shot(page, `p12-04-screen-${i}`);
-    const next = page.getByTestId('story-next').or(page.getByRole('button', { name: /MISSION 01|Start|Play|Continue|Next/i })).first();
+    // The game's own screens only (the editor's buttons are behind them): the episode card's Go, a story screen's next.
+    const next = page.getByTestId('episode-card-go').or(page.getByTestId('story-next')).or(page.getByTestId('episode-done-go')).first();
     if (await next.isVisible().catch(() => false)) await next.click();
     else await page.keyboard.press('Space');
     await page.waitForTimeout(800);
@@ -150,36 +176,35 @@ test('part 12: save, close, reopen; edit and play after reopening', async ({ pag
   note(`06: the game is on ${st ? `"${st.floorName}" at ${st.x.toFixed(1)},${st.y.toFixed(1)}` : 'no map'}`);
   await page.waitForTimeout(1500);
   await shot(page, 'p12-05-whole-game-started');
-  await page.keyboard.press('Escape');
-  await page.waitForTimeout(500);
-  if (await page.getByTestId('cutscene').isVisible().catch(() => false)) {
-    await page.getByTestId('cutscene-skip').click();
-    await page.waitForTimeout(500);
+  // Esc skips the opening cutscene (and a dialogue line), then opens the pause menu.
+  for (let i = 0; i < 8 && !(await page.getByTestId('play-menu').isVisible().catch(() => false)); i++) {
     await page.keyboard.press('Escape');
+    await page.waitForTimeout(700);
   }
   await expect(page.getByTestId('play-menu')).toBeVisible();
   await page.getByTestId('play-exit').first().click();
   await expect(page.getByTestId('editor').or(page.getByTestId('title-screen')).first()).toBeVisible();
   if (await page.getByTestId('title-screen').isVisible().catch(() => false)) {
-    note('06: leaving the map went back to the title screen');
-    await page.keyboard.press('Escape');
+    note('06: leaving the map went back to the title screen; its "Back to the editor"');
+    await page.getByTestId('title-exit').click();
+    await expect(page.getByTestId('title-screen')).toBeHidden();
   }
   await expect(page.getByTestId('editor')).toBeVisible({ timeout: 30_000 });
   await close(page);
   await reopen(page);
-  await page.getByTestId('play-whole-game').click();
+  await playCampaign(page);
   await expect(page.getByTestId('title-screen')).toBeVisible({ timeout: 30_000 });
   const titleAfter = (await page.getByTestId('title-screen').innerText()).replace(/\s+/g, ' ');
   await shot(page, 'p12-06-title-after-reopen');
   note(`06: title screen after reopening: ${titleAfter.slice(0, 300)}`);
-  note(`06: RESULT progress after reopening: ${/Continue/i.test(titleAfter) ? 'Continue offered' : 'no Continue'}`);
-  await page.keyboard.press('Escape');
-  await page.waitForTimeout(500);
-  if (!(await page.getByTestId('editor').isVisible().catch(() => false))) {
-    const back = page.getByRole('button', { name: /editor|back|exit/i }).first();
-    if (await back.isVisible().catch(() => false)) await back.click();
-  }
+  // (GameShell.tsx: the title keeps no save while playing from the editor, so no Continue is expected here.)
+  note(`06: RESULT progress after reopening: ${/Continue/i.test(titleAfter) ? 'Continue offered' : 'no Continue (the editor keeps no game save: GameShell.tsx `saved = inEditor ? null : …`)'}`);
+  await page.getByTestId('title-exit').click();
+  await expect(page.getByTestId('title-screen')).toBeHidden();
   await expect(page.getByTestId('editor')).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(1500);
+  await shot(page, 'p12-07-back-in-editor');
+  note(`06: back in the editor: ${(await page.locator('header, [role=banner]').first().innerText().catch(() => '')).replace(/\s+/g, ' ')}`);
   await backup(page, 'signal-below-06-m01-reopened.sfm');
   note(`06: console errors: ${JSON.stringify(errors)}`);
   expect(errors).toEqual([]);

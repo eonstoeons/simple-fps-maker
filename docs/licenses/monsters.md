@@ -9,4 +9,4 @@
 - Fantasy creatures (orc, goblin, troll, ogre, minotaur, werewolf, vampire, harpy, stone and iron golems, lizard warrior, cultist, cultist archer, cult priest, necromancer, warlock, cursed wizard, fire, ice and shadow elementals, gargoyle, dwarf warrior, dark elf, forest spirit, giant, giant serpent, basilisk, ancient beast, wyvern): sprite sheets made for Simple FPS Maker by its own scripts (tools/art/monsters.py). MIT.
 - Bosses (demon lord, spider queen, giant mech, mutant titan, dragon, hell beast, corrupted AI core, bone colossus, cult leader, hive mind, alien queen, living reactor, giant tentacle creature, corrupted guardian, giant insect): sprite sheets made for Simple FPS Maker by its own scripts (tools/art/monsters.py). MIT.
 
-All of them are built in code from simple shapes and rendered with Blender; no downloaded models, asset libraries, reference images or AI tools were used.
+All of them are built in code from simple shapes and rendered with Blender; no downloaded models, asset libraries, reference images or AI picture generators were used (Claude wrote the code that builds and renders them).

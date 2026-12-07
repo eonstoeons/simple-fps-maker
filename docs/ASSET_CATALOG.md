@@ -411,7 +411,7 @@ Planned: 60 · Blocked: 13 · Created: 33 · Integrated: 54 · Verified: 0 · Te
 | Freeze gun | Tested and passed | 100% | Freeze gun (weapon) | combat | M1.10 | Pack: arms-energy. tests: sweep. claimed by: arms. |
 | Shock gun | Tested and passed | 100% | Shock gun (weapon) | combat | M1.10 | Pack: arms-energy. tests: sweep. claimed by: arms. |
 | Tether weapon | Tested and passed | 100% | Tether gun (weapon) | combat | M1.10 | Named "Tether gun". Pack: arms-energy. tests: sweep. claimed by: arms. |
-| Gravity weapon | Tested and passed | 78% | Implosion projector (weapon) | combat | M1.10 | Named "Implosion projector". Pack: arms-energy. tests: renamed.test.ts. weapon:implosion_projector still needs: tested. claimed by: arms. |
+| Gravity weapon | Tested and passed | 100% | Implosion projector (weapon) | combat | M1.10 | Named "Implosion projector". Pack: arms-energy. tests: sweep. claimed by: arms. |
 | Portal weapon | Blocked | 0% | — | combat | M1.10 | Blocked: Needs see-through portals, which the renderer does not have. |
 | Rune launcher | Tested and passed | 100% | Rune launcher (weapon) | combat | M1.10 | Pack: arms-magic. tests: sweep. claimed by: arms. |
 | Spirit bow | Tested and passed | 100% | Fantasy bow (weapon) | combat | M1.10 | The existing Fantasy bow (pearl riser, glowing runes, glowing arrows) is the spirit bow. tests: critic5-rcw-probe-wlook.spec.ts, weapon-library.spec.ts. claimed by: arms. |

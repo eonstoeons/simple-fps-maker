@@ -2119,7 +2119,8 @@ const api = {
         bad(
           `story.addObjective: an 'event' objective needs patch.event, the id of an event on this map.${didYouMean(String(patch.event ?? ''), events)} Make one with sfm.story.addEvent.`,
         );
-      const o = newObjective(text.trim(), goal, patch);
+      // A flag as events and dialogues store it (SIGNAL FOUND is signal_found).
+      const o = newObjective(text.trim(), goal, typeof patch.flag === 'string' ? { ...patch, flag: flagName(patch.flag) } : patch);
       store.editLevelStory('New objective', (s) => ({ ...s, objectives: [...(s.objectives ?? []), o] }));
       return o.id;
     },

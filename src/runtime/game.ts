@@ -36,6 +36,7 @@ import {
 import { SPAN_ROOF, SPAN_SKY, bandAt, buildSpace, canStepSpans, columnIndex, reachableSpans, spanAt, standHeight, type Space } from '../project/space';
 import { WEAPON_IDS, angleDir, isEnemy, isItem, isMarker, isPower, isThingType, npcCreature, thingInfo, type WeaponId } from '../project/things';
 import { canTalk, talkerName } from '../project/conversation';
+import { flagName } from '../project/dialogue';
 import { POWERS, floorHazard, powerInfo, powerOfThing } from '../project/powers';
 import { isScope, type AimStyle } from '../project/aiming';
 import { collectLifts, liftAt, startLift, stepLifts, type LiftState } from './lifts';
@@ -872,6 +873,7 @@ export interface GameState {
     dialogue: DialogueView | null;
     flags: string[];
     hidden: string[];
+    /** How dark a "Change the darkness" made the map, in % (0: as built). */
     darkness: number;
     walls: number;
     usables: number;
@@ -1162,6 +1164,7 @@ export class Game {
   private keep: CarryRules | null;
   private storyStarted = false;
   /** Darkness set by an event (null: the map's own). */
+  /** How dark a story's "Change the darkness" made the map, in % (null: as built). Saved as `ambient`. */
   private ambient: number | null = null;
   private envCache: { from: Level['environment']; ambient: number; env: Level['environment'] } | null = null;
   /** Enemies walking somewhere in a cutscene. */
@@ -1320,7 +1323,7 @@ export class Game {
     this.talk = new Talk(
       () => this.story,
       {
-        flag: (f) => this.flags.has(f),
+        flag: (f) => this.flags.has(flagName(f)),
         hasKey: (k) => this.keys.has(k),
         killed: (id) => this.enemies.some((e) => e.id === id && e.mode === 'dead'),
         setFlag: (f, on) => this.setFlag(f, on),
@@ -1333,7 +1336,8 @@ export class Game {
       },
       () => this.net !== null,
     );
-    this.startFlags = [...(options.carry?.flags ?? [])];
+    // Flags as stored (lower case…), whatever an older save or carried game wrote: SIGNAL_FOUND and signal_found are one flag.
+    this.startFlags = [...new Set((options.carry?.flags ?? []).map(flagName).filter(Boolean))];
     for (const f of this.startFlags) this.flags.add(f);
     this.carriedFlags = new Set(this.startFlags);
     this.rain = options.rain ?? level.environment.rain;
@@ -2580,6 +2584,8 @@ export class Game {
    * map or episode had turned it on).
    */
   setFlag(name: string, on: boolean): void {
+    // However it was typed: one flag (see flagName).
+    name = flagName(name);
     if (!name) return;
     const had = this.flags.has(name) && !this.carriedFlags.has(name);
     this.carriedFlags.delete(name);
@@ -3885,8 +3891,10 @@ export class Game {
       return;
     }
     if (sw && (!door || sw.dist <= door.dist + 0.2)) {
+      const ran = this.storyRunner.count;
       this.storyRunner.notify('use', { thing: sw.sw.id });
-      this.useSwitch(sw.sw, say);
+      // A switch that started an event did something: no "nothing seems to happen" over the event's own message.
+      this.useSwitch(sw.sw, say, this.storyRunner.count > ran);
       return;
     }
     if (!door) {
@@ -3909,7 +3917,7 @@ export class Game {
     d.wait = DOOR_WAIT;
   }
 
-  private useSwitch(s: SwitchState, say: (text: string) => void = this.onMessage): void {
+  private useSwitch(s: SwitchState, say: (text: string) => void = this.onMessage, startedEvent = false): void {
     if (s.type === 'button') {
       if (s.pressed > 0) return;
       s.pressed = 1;
@@ -3945,7 +3953,8 @@ export class Game {
       this.finish();
       return;
     }
-    if (!s.doors.length && !s.lifts.length) say(s.type === 'button' ? 'Click. Nothing seems to happen.' : 'The switch clicks. Nothing seems to happen.');
+    if (!s.doors.length && !s.lifts.length && !startedEvent)
+      say(s.type === 'button' ? 'Click. Nothing seems to happen.' : 'The switch clicks. Nothing seems to happen.');
   }
 
   private checkExit(): void {
@@ -5822,6 +5831,7 @@ export class Game {
       underwater: look ? { color: look.under, thick: look.thick } : null,
       camera: { eye: [cam.x, cam.z, cam.y], yaw: cam.yaw, pitch: cam.pitch },
       env,
+      dim: this.dim(),
       time: this.time,
       rain: this.rain ? this.rainVerts : null,
       rainCount,
@@ -6242,17 +6252,25 @@ export class Game {
     );
   }
 
-  /** The map's atmosphere, with the darkness an event may have changed. */
+  /** The map's atmosphere; light goggles light everything, even in the dark. */
   private environment(): Level['environment'] {
     const env = this.level.environment;
-    // Light goggles: everything is lit, even in the dark.
-    const ambient = this.powers.has('goggles') ? 135 : this.ambient;
+    const ambient = this.powers.has('goggles') ? 135 : null;
     if (ambient === null) return env;
     const c = this.envCache;
     if (c && c.from === env && c.ambient === ambient) return c.env;
     const next = { ...env, ambientLight: ambient };
     this.envCache = { from: env, ambient, env: next };
     return next;
+  }
+
+  /**
+   * How much of the map's own light is left: a story's "Change the darkness" to N% dark leaves 100 − N % of it
+   * (the editor shows the same "N% dark"); 1 when no event changed it, or with light goggles on.
+   */
+  private dim(): number {
+    if (this.ambient === null || this.powers.has('goggles')) return 1;
+    return 1 - Math.max(0, Math.min(100, this.ambient)) / 100;
   }
 
   /** A sign or computer screen flat on its wall. */
@@ -6697,7 +6715,7 @@ export class Game {
       cellLight *= l[0] * 0.3 + l[1] * 0.55 + l[2] * 0.15;
     }
     const ambient = (this.environment().ambientLight / 100) * 0.75;
-    return Math.min(1.7, Math.max(ambient, cellLight) + this.flash * 0.6);
+    return Math.min(1.7, Math.max(ambient, cellLight) * this.dim() + this.flash * 0.6);
   }
 
   /** A door panel face on the cell edge towards (sx, sy), facing out of the door cell. */
@@ -8620,7 +8638,7 @@ export class Game {
     for (const id of save.read) this.readThings.add(id);
     for (const id of save.collected) this.collected.add(id);
     this.flags.clear();
-    for (const f of save.flags ?? this.startFlags) this.flags.add(f);
+    for (const f of save.flags ?? this.startFlags) if (flagName(f)) this.flags.add(flagName(f));
     this.carriedFlags = new Set(this.startFlags.filter((f) => this.flags.has(f)));
     this.storyRunner.load(save.story);
     this.storyStarted = true;
@@ -8793,7 +8811,7 @@ export class Game {
         dialogue: this.talk.view() ?? this.remoteTalk,
         flags: [...this.flags].sort(),
         hidden: [...this.hiddenThings.keys()],
-        darkness: this.ambient ?? this.level.environment.ambientLight,
+        darkness: this.ambient ?? 0,
         walls: this.wallItems.length,
         usables: this.usables.filter((u) => !u.gone).length,
         posts: this.posts.length,

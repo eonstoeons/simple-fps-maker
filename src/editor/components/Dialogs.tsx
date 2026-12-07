@@ -62,6 +62,9 @@ export function Modal({
       // A question shown over a drawing window: Esc is for the question, not the drawing under it.
       const all = document.querySelectorAll('.modal');
       if (all[all.length - 1] !== ref.current) return;
+      // A number box that puts its number back on Esc gets the first Esc (see NumBox).
+      const box = document.activeElement;
+      if (e.key === 'Escape' && box instanceof HTMLElement && box.hasAttribute('data-esc-reverts') && ref.current?.contains(box)) return;
       if (e.key === 'Escape' && close && !document.querySelector('.story-preview')) {
         e.stopPropagation();
         // Boxes keep what was typed when they lose focus: let the one being typed in keep it, then close.

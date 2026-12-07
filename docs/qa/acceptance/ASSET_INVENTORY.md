@@ -31,9 +31,9 @@ only seen in the library. *Mission:* where THE SIGNAL BELOW uses it (M02 and M03
 | Knife | Knife [weapon_knife] (+17 more knives and daggers in the library) | close combat | yes | see test log (start weapon) | M01 start | no |
 | Pistol | Pistol [weapon_pistol] (+18 pistols) | gun | yes | placed (security office) | M01 | no |
 | Shotgun | Shotgun [weapon_shotgun], Double-barrel [weapon_double] (+13) | gun | yes | placed (storage, behind the yellow door) | M01 | no |
-| Assault rifle | Assault rifle [weapon_rifle] (+9) | gun | yes | listed | M02 | no |
-| Minigun | Minigun [weapon_minigun], Rotary cannon, Gatling gun | gun | yes | listed | M03 | no |
-| Rocket launcher | Rocket launcher [weapon_rocket] (+4) | launcher | yes | listed | M03 | no |
+| Assault rifle | Assault rifle [weapon_rifle] (+9) | gun | yes | placed (M02 security station, M03 abandoned lab); 4 selects it, fires and reloads (T-18) | M02, M03 | no |
+| Minigun | Minigun [weapon_minigun], Rotary cannon, Gatling gun | gun | yes | placed (M03 security room); 5 selects it, it spins up and fires (T-20) | M03 | no |
+| Rocket launcher | Rocket launcher [weapon_rocket] (+4) | launcher | yes | placed (M03 preparation room); used on THE SOURCE (T-20) | M03 | no |
 | Other firearms | Magnum revolver, Submachine gun, Sniper rifle, Plasma rifle, Grenade launcher; library: 9 SMGs, 29 "rifle" matches | gun | yes | listed | M02/M03 | no |
 | Other melee | Fire axe [weapon_axe]; library: 157 "melee" matches (swords, axes, hammers, spears, improvised, chainsaws, sci-fi melee) | close combat | yes | listed | optional | no |
 

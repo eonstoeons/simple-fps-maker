@@ -1450,13 +1450,13 @@ export const HELP: Record<string, HelpEntry> = {
       arg(
         'actions',
         '{ … }[]',
-        "[{ do: 'message', text } | { do: 'door', floor, x, y, open } | { do: 'show' | 'hide', thing } | { do: 'sequence' | 'cutscene' | 'document' | 'dialogue', id } | { do: 'sound', sound } | { do: 'music', asset } | { do: 'light', level } | { do: 'give', item } | { do: 'flag', flag, on } | { do: 'end' } | { do: 'goto', episode?, level?, transition? }]",
+        "[{ do: 'message', text } | { do: 'door', floor, x, y, open } | { do: 'show' | 'hide', thing } | { do: 'sequence' | 'cutscene' | 'document' | 'dialogue', id } | { do: 'sound', sound } | { do: 'music', asset } | { do: 'light', level } (how dark, in %: 0 the map as built, 100 black but for the flashlight and lamps) | { do: 'give', item } | { do: 'flag', flag, on } | { do: 'end' } | { do: 'goto', episode?, level?, transition? }]",
       ),
       opt('once', 'boolean', 'Only the first time.', 'true'),
     ],
     returns: 'string: its id.',
     example:
-      "sfm.story.addEvent('Lights out', { kind: 'enter', area: { floor, x: 15, y: 5, w: 2, h: 8 } }, [{ do: 'light', level: 5 }, { do: 'message', text: 'The lights die.' }])",
+      "sfm.story.addEvent('Lights out', { kind: 'enter', area: { floor, x: 15, y: 5, w: 2, h: 8 } }, [{ do: 'light', level: 90 }, { do: 'message', text: 'The lights die.' }])",
     notes:
       "An area or door needs the floor id (sfm.floors()[i].id); the short forms fill it in from the floor being edited. Every part a trigger needs must be given (an area with x, y, w and h on the map; seconds from 0 to 3600), and each action takes only its own fields: anything else throws. So does anything the game would change when the project is opened again (a message over 600 letters, a light level over 100, a name over 80 letters, an id of nothing, an object that is not on this map). { do: 'goto' } leaves the map for another episode (episode: its id; it starts at its first map, or at level when that map is in it) or another map (level: a map id), with an optional story sequence in between (transition). The map ends as at its exit; when the episode changes, its ending, then transition, then the new episode's card and intro play. It works in events, cutscene steps, dialogue lines and choices (sfm.addChoice opts.actions, sfm.story.setChoiceActions); in co-op it takes every player, in deathmatch modes it does nothing.",
   },

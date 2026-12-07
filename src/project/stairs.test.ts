@@ -219,7 +219,10 @@ describe('stairs: the harder cases', () => {
       expect(floorStairs(g).of[i], name).toBe(-1);
       for (const run of floorStairs(g).runs) expect(run.cells, name).not.toContain(i);
       // The stairs before it stop short of it.
-      expect(findStairs(g, { x: 3, y: 5 })?.cells.map((j) => at(g, j).x), name).toEqual([3, 4]);
+      expect(
+        findStairs(g, { x: 3, y: 5 })?.cells.map((j) => at(g, j).x),
+        name,
+      ).toEqual([3, 4]);
     }
   });
 
@@ -246,7 +249,13 @@ describe('stairs: the harder cases', () => {
     l = on(l, 0, (fl) => createRoom(fl, { x: 2, y: 2, w: 22, h: 12 }, tex));
     l = addFloor(l, 'top').level;
     l = on(l, 1, (fl) => createRoom(fl, { x: 2, y: 2, w: 22, h: 12 }, tex));
-    l = on(l, 1, (fl) => paintCells(fl, [10, 11, 12, 13, 14].map((x) => ({ x, y: 8 })), { mode: 'floor', texture: OPEN }));
+    l = on(l, 1, (fl) =>
+      paintCells(
+        fl,
+        [10, 11, 12, 13, 14].map((x) => ({ x, y: 8 })),
+        { mode: 'floor', texture: OPEN, ceiling: tex.ceiling },
+      ),
+    );
     const a = { x: 10, y: 8 };
     expect(stairsEnd(l, 0, a, { x: 14, y: 8 })).toEqual({ x: 14, y: 8 });
     // Ending in the middle of it: they run on to its far edge.
@@ -255,7 +264,8 @@ describe('stairs: the harder cases', () => {
     expect(upTo).toBe(10);
     const { level } = buildStairs(l, 0, a, { x: 14, y: 8 }, { ...stairs, meet: true, upTo });
     expect(row(level.floors[0], 8, 9, 15)).toEqual([0, 2, 4, 6, 8, 10, 0]);
-    expect(reachableFromStart(setMapPlayerStart(level, level.floors[0].id, { x: 4, y: 4 })).floor[1]).toBeTruthy();
+    const reach = reachableFromStart(setMapPlayerStart(level, level.floors[0].id, { x: 4, y: 4 }))!;
+    expect(reach[1][8 * level.floors[1].width + 18]).toBe(1);
   });
 
   it('a window on the way stays (no stairs cut through it), a lift stops being one, a door is taken away; each is reported', () => {
@@ -300,7 +310,17 @@ describe('stairs: the harder cases', () => {
       expect(row(after.floors[0], 7, 6, 12)).toEqual([1, 2, 3, 4, 5, 6, 7]);
     }
     // Built two wide in one drag: one staircase.
-    l = { ...l, floors: [createStairs(createRoom(createLevel('t', 26, 16).floors[0], { x: 2, y: 2, w: 24, h: 14 }, tex), { x: 6, y: 6 }, { x: 12, y: 6 }, { ...stairs, width: 2 })] };
+    l = {
+      ...l,
+      floors: [
+        createStairs(
+          createRoom(createLevel('t', 26, 16).floors[0], { x: 2, y: 2, w: 24, h: 14 }, tex),
+          { x: 6, y: 6 },
+          { x: 12, y: 6 },
+          { ...stairs, width: 2 },
+        ),
+      ],
+    };
     expect(findStairs(l.floors[0], { x: 9, y: 6 })!.cells).toHaveLength(14);
   });
 

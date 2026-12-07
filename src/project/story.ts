@@ -311,6 +311,7 @@ export type EventAction =
   | { do: 'show'; thing: string }
   | { do: 'hide'; thing: string }
   /** The darkest the map gets, 0 to 100 (its Darkness setting). */
+  /** `level`: how dark, in % of the map's own light taken away (0: as built, 100: black but for the flashlight and lamps). */
   | { do: 'light'; level: number }
   | { do: 'give'; item: GiveItem }
   /** Start a dialogue (in a cutscene, the cutscene waits for it). */
@@ -741,7 +742,8 @@ export function blankStep(kind: StepKind): CutsceneStep {
     case 'hide':
       return { do: kind, thing: '' };
     case 'light':
-      return { do: 'light', level: 10 };
+      // "N% dark": half the map's light gone at first (0 brings it back).
+      return { do: 'light', level: 50 };
     case 'give':
       return { do: 'give', item: 'health' };
     case 'dialogue':

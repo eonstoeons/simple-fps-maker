@@ -33,7 +33,8 @@ export interface KindFilter {
 export function kindTest(category: 'floor' | 'ceiling', f: KindFilter): (t: TextureItem) => boolean {
   const c = CONDITIONS.find((g) => g.id === f.condition);
   const k = STRUCTURES[category].find((g) => g.id === f.structure);
-  return (t) => (!c || inGroup(t, c)) && (!k || kindsOf(t, category).has(k.id));
+  // The Opening is no floor at all: it has no condition or kind (its "hole" is not damage).
+  return (t) => (t.id === OPEN ? !c && !k : (!c || inGroup(t, c)) && (!k || kindsOf(t, category).has(k.id)));
 }
 
 /** The condition and kind buttons above the Floors and Ceilings tabs' textures. */

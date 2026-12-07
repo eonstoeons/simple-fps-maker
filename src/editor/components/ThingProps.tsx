@@ -321,7 +321,11 @@ export function FriendlyToggle({ thing }: { thing: Thing }) {
       <Toggle
         checked={on}
         onChange={(v) =>
-          commands.setThingProps(thing.id, v ? { friendly: true, boss: undefined, ambush: undefined } : { friendly: undefined }, v ? 'Make it friendly' : 'Make it an enemy')
+          commands.setThingProps(
+            thing.id,
+            v ? { friendly: true, boss: undefined, ambush: undefined } : { friendly: undefined },
+            v ? 'Make it friendly' : 'Make it an enemy',
+          )
         }
         label={on ? 'Yes' : 'No'}
         testId="prop-enemy-friendly"
@@ -721,7 +725,7 @@ function ExitProps({ thing }: { thing: Thing }) {
             <SpriteThumb id="floor_exit" size={64} />
           </span>
           <p className="prop-summary">
-            Walking onto it finishes the map and shows the score. The next map in the Maps list comes next; after the last map the game is complete.
+            Walking onto it finishes the map and shows the score. Then the game goes on to the next map, or to the next episode in a campaign; after the last one the game is complete.
           </p>
         </div>
         <Position thing={thing} />

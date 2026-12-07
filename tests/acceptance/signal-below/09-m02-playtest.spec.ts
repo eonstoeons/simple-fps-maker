@@ -437,6 +437,9 @@ test('MISSION 02 played with the real controls, start to the exit, then on into 
   {
     const brute = s.enemies.find((e) => e.type === 'mutant_brute');
     const msg = await run.message(3000, /TERMINATED/);
+    // The door takes a moment to slide open (run 09#4 read it at 0.11).
+    for (let t = 0; t < 20 && (door(await pilot.state(), 40, 20, B2)?.open ?? 0) < 0.9; t++) await page.waitForTimeout(250);
+    s = await pilot.state();
     await shot(page, 'b09-19-boss-dead');
     run.mark('Mini-boss SPECIMEN 09-B: health bar with its name, 600 health (set in Properties), it fights back', /SPECIMEN 09-B/.test(String(bossInfo.bar)) && bossInfo.health === 600, JSON.stringify(bossInfo));
     run.mark('Mini-boss defeated', !!brute && brute.health <= 0 && !s.dead, `brute health ${brute?.health}, player health ${s.health}, deaths so far ${run.deaths}`);

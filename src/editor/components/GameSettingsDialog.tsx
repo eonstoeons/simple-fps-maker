@@ -40,7 +40,8 @@ import { enemyAt, enemyStrength, STRENGTHS, weaponAt, weaponStrength, type Stren
 import type { ArcherySettings, Difficulty, DifficultyRules, EnemyId, EnemySettings, GameSettings, WeaponId, WeaponSettings } from '../../project/types';
 import { store, useEditor } from '../store';
 import { Modal } from './Dialogs';
-import { Segmented, Toggle } from './controls';
+import { Segmented, Toggle, escPutsBack } from './controls';
+import { isTextEntry } from '../shortcuts';
 import { SpriteThumb } from './SpriteThumb';
 import { LooksTab, SoundsTab } from './GameMediaTabs';
 import { TouchTab } from './TouchTab';
@@ -108,7 +109,9 @@ export function NumBox({
         data-testid={testId}
         onChange={(e) => setText(e.target.value)}
         onBlur={commit}
-        onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+        // Esc puts the number back (and leaves the box); the next Esc closes the window.
+        data-esc-reverts=""
+        onKeyDown={(e) => (e.key === 'Enter' ? (e.target as HTMLInputElement).blur() : escPutsBack(e, () => setText(String(value))))}
       />
       {suffix && <span className="numbox-suffix">{suffix}</span>}
     </span>
@@ -392,6 +395,18 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
   const [weaponQuery, setWeaponQuery] = useState('');
   const [weaponShow, setWeaponShow] = useState('own');
   const placed = useEditor((s) => placedPackWeapons(s.project));
+  // Ctrl+Z / Ctrl+Y undo and redo changes made here (out of a text box, where they undo the typing).
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase();
+      if (!(e.ctrlKey || e.metaKey) || (k !== 'z' && k !== 'y') || isTextEntry(e.target)) return;
+      e.preventDefault();
+      if (k === 'y' || e.shiftKey) store.redo();
+      else store.undo();
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, []);
   if (!settings) return null;
   const close = () => store.closeDialog();
   const update = (label: string, fn: (s: GameSettings) => GameSettings) => store.updateGameSettings(label, fn);

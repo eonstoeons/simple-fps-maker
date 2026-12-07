@@ -88,14 +88,14 @@ Everything you do can be undone with **Ctrl+Z** and redone with **Ctrl+Y**. Pres
 | Grab | M | Drag the map to move around it. It never changes the map. |
 | Room | R | Drag a rectangle to build a room with walls. Rooms that overlap join together. Choose a **Style** in the options bar and the room comes with that style's textures, light and furniture. There are almost 200 styles in groups: Modern, Industrial, Military, Medical and horror, Sci-fi, Fantasy and medieval, Ancient, Nature, Prehistoric, and Corridors and arenas (office, morgue, barracks, reactor room, throne room, royal tomb, forest, lake, fern forest, boss arena…). The furniture stands in the corners and along the walls, with the middle of each wall and the cell inside it left clear for doors. Some styles also give the middle of a room at least 4 × 4 inside its own floor: a raised dais, a sunken pit, a pool to wade or swim in, or a pit of lava or acid that hurts. A dry, level strip along the walls stays free to walk round it. **Plain room** makes an empty one. |
 | Corridor | H | Drag from one room to another; it cuts through the walls to connect them. |
-| Stairs | S | Drag from where you are to where you want to get to, and let go. The stairs fit themselves: up or down to a room at another height, or up to the floor above when it has floor there (they cut the opening they need); over empty space, one stair up per cell. The preview says what you'll get ("4 steps up to the higher room", "10 steps up to Floor 2"), or how to fix a drag that is too short. Direction, step height and width are optional extras. To take stairs away, right-click them and choose **Remove stairs**: they go back to plain floor, and one undo brings them back. |
+| Stairs | S | Drag from where you are to where you want to get to, and let go. The stairs fit themselves: up or down to a room at another height, or up to the floor above when it has floor there (they cut the opening they need, or come up through one already cut); over empty space, one stair up per cell. Dragged down from a higher room, they go on the lower floor next to it, as if dragged up. A door or lift on the way is replaced (a message says so); a window stays, so build stairs beside it. The preview says what you'll get ("4 steps up to the higher room", "10 steps up to Floor 2"), or how to fix a drag that is too short. Direction, step height and width are optional extras. To take stairs away, right-click them and choose **Remove stairs**: they go back to plain floor, and one undo brings them back. |
 | Door | D | Click a wall or a corridor gap to put a door there. Click an existing door to give it the key colour and texture chosen in the options bar. |
 | Window | W | Click a wall between two open spaces to cut a window. |
 | Wall, Floor, Ceiling | B, F, C | Paint cells with the chosen texture. |
 | Fill | G | Fill a connected area. |
 | Eraser | E | Clear cells back to empty space. To erase with the right mouse button whatever tool is chosen, turn on **Right-click erase** (the eraser button at the bottom right of the map, or Settings): then hold the right button and drag to erase many cells at once, with the brush size. It is off at first, so a right-click opens the map's menu; with it on, **Shift + right-click** opens the menu. |
 | Player Start | P | Click where the player begins; drag away to choose which way they face. |
-| Level Exit | X | Click open floor where the map ends. When the player walks onto it the mission is complete, and the game goes on to the next map or chapter if there is one. A map can have several exits; click one to select it, drag to move it. |
+| Level Exit | X | Click open floor where the map ends. When the player walks onto it the mission is complete, and the game goes on to the next map or chapter if there is one. A map can have several exits; click one to select it, drag to move it. An exit cannot go on the player start (the map would end at once). |
 | Place Object | O | Click open floor to place the object chosen in a library tab. The new object is selected, so its settings show at once. |
 | Pick Textures | I | Click a cell to copy its textures into your brushes. |
 
@@ -228,7 +228,7 @@ Select something to change it in the **Properties** panel:
 
 ![Properties of a selected enemy](docs/manual/images/properties.jpg)
 
-An enemy can have its own health, damage and speed, wait in ambush, appear only on some difficulties, or start **hidden** (an event shows it later; see [Events](#12-events)). Weapons, pickups and keys can be hidden too: a keycard that appears as a reward, for example. Turn on **Boss** to give any enemy a health bar at the top of the screen, with a name you choose.
+An enemy can have its own health, damage and speed, wait in ambush, appear only on some difficulties, or start **hidden** (an event shows it later; see [Events](#12-events)). Weapons, pickups and keys can be hidden too: a keycard that appears as a reward, for example. Turn on **Friendly** and an enemy or creature never attacks: it strolls about, the player can talk to it (write **What they say** in the same panel), and it counts as no enemy: not in kills, not for "every enemy is defeated", and the difficulty's enemy count never leaves it out. A zombie that still remembers, a soldier on your side. Turn on **Boss** to give any enemy a health bar at the top of the screen, with a name you choose.
 
 ### Bows and crossbows
 
@@ -365,7 +365,7 @@ Players can turn **head bob** off in Options (on the title screen and in the pau
 
 Some problems have a **Fix it** button that mends them in one go: it puts in a missing player start or exit, puts a missing key somewhere the player can reach before its door, or takes away a door that has no wall around it. The map shows what changed, and **Ctrl+Z** undoes it.
 
-Problems also checks the story: an event or cutscene that points at something you deleted, or has a step with nothing picked (**Open** takes you to it); a document or computer with nothing to read; a hidden enemy or object that nothing ever shows; and a map's intro or outro story that is gone.
+Problems also checks the story: an event or cutscene that points at something you deleted, or has a step with nothing picked (**Open** takes you to it); a document or computer with nothing to read; a hidden enemy or object that nothing ever shows; and a map's intro or outro story that is gone. A key the story gives (an event, or a person's answer that gives the player something) counts as the player's, as a door the story opens counts as open: the checker cannot tell when they happen.
 
 ![The Problems panel](docs/manual/images/problems.jpg)
 
@@ -766,7 +766,7 @@ Characters can talk: a box at the bottom of the screen with their name, an optio
 
 ### A character who talks, the quick way
 
-1. Place a **Person to talk to** (Story tab), or a friendly person from **Creatures → People** (a scientist, a guard, a villager…).
+1. Place a **Person to talk to** (Story tab), or a friendly person from **Creatures → People** (a scientist, a guard, a villager…), or any enemy or creature with **Friendly** turned on in its Properties.
 2. In their **Properties** panel, type their **Name**, then under **What they say** type their first line. **+ Line** adds the next one.
 3. **+ Answer** adds an answer the player can pick after the last line. Under it, type what they **say back** (leave it empty and the talk just ends), and pick what it **Also** does: give the player something, turn a flag on or off, or go to another map or episode.
 4. **Play it** plays the conversation right there. Then **Play**: walk up to them, and **E Talk to …** shows. Press E.

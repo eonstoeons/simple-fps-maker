@@ -63,7 +63,7 @@ export function fixProblem(p: Problem): string | null {
       spot = farthestSpot(level);
       if (!spot) return fail('Place a player start first: the exit goes where the player can walk to.');
       store.switchFloor(spot.floorId);
-      if (!commands.placeThing({ x: spot.x, y: spot.y }, 'exit')) return fail('The exit could not be placed. Place a Level Exit from the Objects tab.');
+      if (!commands.placeThing({ x: spot.x, y: spot.y }, 'exit')) return fail('The exit could not be placed. Place one with the Level Exit tool (under Player Start).');
       done = `Placed a level exit at ${spot.x}, ${spot.y}${where(level, spot)}, the farthest spot the player can reach.`;
       break;
     }

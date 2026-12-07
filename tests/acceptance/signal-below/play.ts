@@ -579,7 +579,7 @@ export class Pilot {
           await this.page.waitForTimeout(300);
           continue;
         }
-        const other = Object.keys(KEY).find((w) => w !== s.weapon && s.owned.includes(w) && (reserve[AMMO[w]] ?? 0) > 0);
+        const other = Object.keys(KEY).find((w) => w !== s.weapon && (s.owned as string[]).includes(w) && (reserve[AMMO[w]] ?? 0) > 0);
         this.say(other ? `out of ammo for the ${s.weapon}: ${KEY[other].slice(5)} for the ${other}` : `out of ammo for the ${s.weapon}: 1 for the knife`);
         await kb.press(other ? KEY[other] : 'Digit1');
         await this.page.waitForTimeout(500);

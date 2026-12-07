@@ -10,6 +10,7 @@
  * captions take time; everything else happens at once. While a cutscene runs
  * the player cannot move and the host draws from the cutscene's camera.
  */
+import { flagName } from '../project/dialogue';
 import type { Cutscene, CutsceneStep, EventAction, GameEvent, TriggerKind } from '../project/story';
 
 export interface StoryHost {
@@ -179,7 +180,7 @@ export class StoryRunner {
       const t = e.trigger;
       if (t.kind !== kind) continue;
       if (kind === 'flag') {
-        if (!t.flag || t.flag !== ref.flag) continue;
+        if (!t.flag || !ref.flag || flagName(t.flag) !== flagName(ref.flag)) continue;
       } else if (kind === 'door') {
         if (!t.door || !ref.door || t.door.floor !== ref.door.floor || t.door.x !== ref.door.x || t.door.y !== ref.door.y) continue;
       } else if (t.thing && t.thing !== ref.thing) continue;

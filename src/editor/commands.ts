@@ -71,7 +71,18 @@ import {
 import { editFloor as editFloorOf, findPlayerStart, setMapPlayerStart } from '../project/maps';
 import { newDocument } from '../project/story';
 import { createPresetRoom, getRoomPreset } from '../project/presets';
-import { buildStairs, eraseWithStairs, findStairs, floorStairs, removeStairs, stairsCrossing, stairsEnd, stairsUnderHole, stairsUpTo, turnStairs } from '../project/stairs';
+import {
+  buildStairs,
+  eraseWithStairs,
+  findStairs,
+  floorStairs,
+  removeStairs,
+  stairsCrossing,
+  stairsEnd,
+  stairsUnderHole,
+  stairsUpTo,
+  turnStairs,
+} from '../project/stairs';
 import { replaceLevel, store } from './store';
 
 const s = () => store.getState();
@@ -304,7 +315,9 @@ export const commands = {
       if (crossed.doors.length) said.push(`The stairs took the door at ${at(crossed.doors)} away.`);
       if (crossed.lifts.length) said.push(`The stairs replaced the lift at ${at(crossed.lifts)}.`);
       if (crossed.windows.length)
-        said.push(`The window at ${at(crossed.windows)} stays, so there is no way through it: make it a door with the Door tool, or build the stairs beside it.`);
+        said.push(
+          `The window at ${at(crossed.windows)} stays, so there is no way through it: make it a door with the Door tool, or build the stairs beside it.`,
+        );
       if (said.length) tell(o, `${said.join(' ')} Ctrl+Z undoes it.`);
     }
     return ok;

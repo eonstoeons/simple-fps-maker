@@ -180,6 +180,14 @@ describe('keys, switches and exits', () => {
     expect(ids({ ...l, story: { ...l.story, events: [ends] } })).not.toContain('no-exit');
   });
 
+  it('warns when an exit is where the player starts (the map would end at once)', () => {
+    const l = twoRooms();
+    const start = l.floors[0].things.find((t) => t.type === 'player_start')!;
+    const moved = on(l, 0, (f) => ({ ...f, things: f.things.map((t) => (t.type === 'exit' ? { ...t, x: start.x, y: start.y } : t)) }));
+    expect(ids(moved)).toContain('exit-at-start');
+    expect(ids(l)).not.toContain('exit-at-start');
+  });
+
   it('warns when a locked door has no key before it', () => {
     const l = twoRooms({ key: 'red' });
     expect(ids(l)).toContain('locked-no-key');

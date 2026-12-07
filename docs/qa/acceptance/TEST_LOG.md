@@ -446,3 +446,195 @@ checks only (named in each entry), nothing in `src/` changed.
 - **Actual:** problems none, console errors none (run 4, 04:49:26–04:50:02).
 - **Result:** tested manually; passed. Backup **`signal-below-08-m03-story.sfm`** (both new missions, the one the
   playtests use). Shots: b08-10b…14, b-cut-*.png, b-ev-*.png.
+
+### T-18 · 05:43 · Mission 02 · Parts 9, 10, 11, 14: playing MISSION 02 on its own, start to exit and on into Mission 03 (`09-m02-playtest.spec.ts`) · build B
+- **Action:** Open → Import the backup of 08c → Maps → M02 → the editor's **Play**, then only the player's controls
+  (W, arrows, mouse look and shooting with the captured mouse, E, R, number keys for weapons and answers, F5, Esc), as
+  in T-6. Routes planned from a read-only look at the map; results read from `play.state` (read-only). Route: elevator
+  arrival (pistol) → research corridor → security station (red card, rifle, helmet) → research office (director's
+  message, the terminal) → Lab A (journal, shotgun) → Lab B → medical → specimen storage → maintenance corridor
+  (ambush) → stairs down to B1 → containment corridor (alarm) → red door → the blue door with only the red card →
+  specimen chambers → the researcher (three talks) → audio log → control room (breach report, blue card) → generator
+  room (fire demon, the switch) → blue door → stairs down to B2 → tunnel, storage → SPECIMEN 09-B → elevator control →
+  the deepest elevator (exit) → the end screen → Next map → on into Mission 03.
+- **Runs** (my harness, not the app, unless said):
+  - 09#1 (04:55–05:01, stopped): pressed the generator switch from 1.5 cells away (use reaches 1.4); counted a spider
+    on B2 as one left on B1; the researcher had walked off when the first talk was tried. Harness fixed.
+  - 09#2 (05:02): a syntax error in my spec; no browser ran.
+  - 09#3 (05:03–05:11, complete): 51 checks, 46 passed, 5 failed. Real: the generator's message (ACC-14). Harness: the
+    revelation's first caption missed; the answer key pressed before the line finished typing (digits are ignored
+    until then); the boss bar read after the boss was dead; asked_about_signal never asked for; and the darkness
+    check compared two different views (62.5 → 26.7, not a valid measurement). All fixed.
+  - **09#4 (05:36–05:44, complete, no deaths):** 53 checks, 50 passed, 3 failed: the generator's message (**ACC-14**,
+    real), "Change the darkness" (**ACC-11**, real, now measured on the same view) and the deepest elevator door read
+    at 0.11 open while still sliding (harness; the player walked through it to the exit a moment later; the check now
+    waits).
+- **Results of 09#4** (tested manually by keys and mouse; values from the read-only state):
+  - Opening: the arrival cutscene, captions "MISSION 02 — CONTAINMENT" and "FACILITY 09 · RESEARCH LEVEL", the radio's
+    lines 1 and 3: **passed**. Line 2 ("only if signal_discovered") was **not** said with the flag off, which is right
+    when Mission 02 is played on its own: **passed** (the "on" case is phase C's).
+  - Starts with the knife only (the project's start weapons): **passed**.
+  - Weapons: pistol, assault rifle (**4** selects it, 3 shots use 30 → 27, **R** reloads 27 → 30), shotgun: **passed**.
+    Helmet (armour 0 → 25), armour, health, ammo: **passed**.
+  - Keycards (Part 10): the red card shows on the HUD as a red key icon (the HUD shows keys as icons; T-9's empty
+    "keys text" was not a bug); it opens the security checkpoint ("Opened with the red key."); **the red (Level 1) card
+    does not open the Level 2 door** (it stays at 0; in 09#3 the message was "This door is locked. It needs the blue
+    key."); the blue card from the control room opens it ("Opened with the blue key."): **passed**.
+  - Stairs (Part 9): walked **down** both staircases, G → B1 (z 0 → −10) and B1 → B2 (z −10 → −20): **passed**.
+  - Documents with E: DIRECTOR'S MESSAGE, RESEARCH JOURNAL, PATIENT EXAMINATION REPORT, AUDIO TRANSMISSION, the wall
+    terminal CONTAINMENT BREACH REPORT and the console RESEARCH TERMINAL 4: SIGNAL ANALYSIS: **passed**.
+  - Events: E1 (sound, music, objective); E3 (terminal → signal_discovered and the revelation's two captions "THE
+    SIGNAL IS NOT COMING FROM THE FACILITY." / "THE FACILITY IS TRANSMITTING IT."); E3b (journal →
+    read_research_journal, "The last page has been torn out."); E2 (Lab B, "SPECIMEN TANK 3 — BREACHED", the hidden
+    spider let out); E4 (three hidden undead appear in the maintenance corridor); E5 (the decontamination door shuts
+    behind, alarm music, "ALARM: CONTAINMENT FAILURE ON LEVEL B1. DECONTAMINATION SEALED.", three skitters out); E7
+    ("SPECIMEN 09-B — CONTAINMENT FAILED.", alarm music); E8 ("SPECIMEN 09-B TERMINATED. The deepest elevator is
+    unlocked.", the door opens); E9 at the exit ("MISSION 02 COMPLETE", the ending cutscene with the radio's "…don't
+    let it hear you."): **passed**.
+  - **E6, the generator lever:** the lever sounds, the elevator-control door on B2 opens, the darkness setting goes
+    0 → 15: **passed**. Its message "POWER RESTORED. ELEVATOR CONTROL ONLINE ON LEVEL B2." is **never shown**; the
+    player reads "The switch clicks. Nothing seems to happen." instead: **failed, ACC-14** (seen in 09#3 and 09#4).
+  - **"Change the darkness" 0 → 15** at the lever: brightness of the same view 28.6 → 28.8 (shots b09-14 / b09-15),
+    no darker: **failed, ACC-11** (T-14's measurement in the research office agrees).
+  - Combat: every enemy on the route, **16 of 16** by the end screen, the fire demon guarding the generator room,
+    no deaths: **passed**.
+  - **Mini-boss SPECIMEN 09-B:** the health bar "SPECIMEN 09-B", 600 health as set in Properties, it fought back
+    (player 96 → 47), killed: **passed**.
+  - **The researcher ("What they say"):** E → "You shouldn't have come down here.", then **four** answers, the 4th "I
+    read your research journal." only because the journal was read, and its own reply ("Then you know. It isn't a
+    signal. It's a voice, and it has learned our names."): **passed**. "What happened?" → its reply and the health pack
+    (95 → 100): **passed**. "What is the signal?" → its reply and **asked_about_signal** set: **passed**.
+  - The end screen: "MAP COMPLETE · M02 CONTAINMENT · ENEMIES 16 / 16 · ITEMS 18 / 22 · TIME 5:29 · **Next map: M03
+    THE SOURCE**": **passed**.
+  - **Transition to Mission 03 (Part 11):** Next map → "EPISODE COMPLETE · MISSION 02 — CONTAINMENT" → Continue → the
+    story sequence **THE DESCENT** (2 slides; it is used only by the ending cutscene's "Go to episode" step, so that
+    step's transition played) → the episode card "MISSION 03 — THE SOURCE" → Mission 03 starts on Lower access with
+    knife, pistol, shotgun and rifle and the flags **asked_about_signal, read_research_journal, signal_discovered**:
+    **passed**. Keys are not carried (expected, T-13).
+  - Objectives: after the terminal set signal_discovered, the next one, "Take the RESEARCH KEYCARD — LEVEL 2", came up
+    (the objective on the flag, stored in lower case by the backup, was done): **passed**. Compare T-19.
+  - Quick save with **F5**: "Game saved. F9 loads it." (ACC-6's fix holds): **passed**.
+  - Console errors: none.
+- The second test in the file (09b, the objective flag typed in capitals) is T-19.
+- **Result:** tested manually; **failed** on ACC-14 and ACC-11 (and ACC-12 in 09b); everything else passed. Results:
+  `.agents/acceptance/playtest-m02-run4.json` (09#4), `playtest-m02-run2.json` (09#3), `playtest-m02-flag.json`
+  (09b). Shots: b09-*.png, b09b-*.png.
+
+### T-19 · 05:44 · Mission 02 · the objective on SIGNAL_DISCOVERED, typed and played at once (`09-m02-playtest.spec.ts`, second test) · build B
+- **Action:** import the backup of 08c → M02 → Game settings → HUD → objective 1's flag box (it shows
+  `signal_discovered`: the backup stored it in lower case) → type `SIGNAL_DISCOVERED`, as Part 6 writes it → Done →
+  Play → walk to the research office and read RESEARCH TERMINAL 4 with E. Read-only: the stored objective
+  (`getLevel`) and `play.state`.
+- **Expected:** reading the terminal sets the flag and ticks the objective "Find out where the signal comes from".
+- **Actual:** stored as typed, `SIGNAL_DISCOVERED`. In play the flag `signal_discovered` came on and the revelation
+  cutscene played, but the objective stayed open (objectives before and after: "Find out where the signal comes from
+  · Optional: read the research journal · Optional: take the spare SECURITY KEYCARD — LEVEL 1"). In T-18, where the
+  objective came from the backup (lower case), it ticked off.
+- **Result:** tested manually; **failed** (ACC-12, MEDIUM), the same in runs 09#3 (05:10) and 09#4 (05:44). Shots: b09b-01-objective-flag.png,
+  b09b-02-after-terminal.png. Source: HudTab.tsx ~319 stores the text as typed; hudProbe.ts ~100 compares exactly;
+  only story.ts's normObjective (~1014) lower-cases it when a project is opened.
+
+### T-20 · 05:52 · Mission 03 · Parts 9, 10, 14, 7: playing MISSION 03 on its own, start to all three endings (`10-m03-playtest.spec.ts`) · build B
+- **Action:** Open → Import the backup of 08c → Maps → M03 → the editor's **Play**, then only the player's controls
+  (W, A, D, S, arrows, mouse look and shooting with the captured mouse, E, R, number keys, F5, F9, Esc), as in
+  T-18. Route: elevator arrival (pistol) → security corridor (shotgun) → the Level 2 door without a card → storage →
+  maintenance (the failed experiment, the blue card) → RESEARCHER'S NOTE → medical preparation → the Level 2 door →
+  stairs down to the deep facility → the underground corridor → signal monitoring (the FINAL TERMINAL MESSAGE
+  console) → research archive (DIRECTOR'S FINAL JOURNAL) → security room (hell knight, the yellow FINAL ACCESS card,
+  minigun, FINAL SECURITY REPORT) → abandoned lab (rifle, SIGNAL RESEARCH RECORD) → generator chamber (abomination) →
+  stairs down to the source → final access corridor → the FINAL ACCESS door → preparation room (rocket launcher) →
+  the source chamber (cutscene, THE SOURCE) → reactor chamber → control platform → **F5, ending A, F9, ending B, F9,
+  ending C** (through the exit route and the final elevator to the Level Exit).
+- **Runs** (my harness, not the app, unless said):
+  - 10#1 (05:11–05:14, stopped): F1 fine (14 checks passed). The player died to the underground corridor's four
+    enemies; my harness's "click the view to capture the mouse" then landed on the death screen's **Restart** button,
+    which sits under the crosshair, and the map started again from the beginning (ACC-13). Fixed in the harness: the
+    pilot does nothing while dead and never clicks a death or end screen.
+  - 10#2 (05:16–05:23, stopped): died 3 times in the underground corridor, came back each time with **F9** (passed),
+    got through on the 4th try. At THE SOURCE it fired its 9 rockets and then kept pressing R on the empty launcher
+    and died 3 times. Fixed: the pilot changes to a weapon with ammo. Also the minigun check held the button 70 ms,
+    shorter than its spin-up; it now holds 1.5 s.
+  - 10#3 (05:24–05:27, stopped): quick save before the security room made with 36 health; the hell knight killed the
+    player 3 times in a row from there. Fixed: the pilot side-steps while shooting (A and D in turn) and backs off (S)
+    from an enemy at arm's length.
+  - 10#4 (05:28–05:35, complete, no deaths): 48 checks, 44 passed, 4 marked failed, all 4 my harness reading too
+    early or in the wrong window: the reactor chamber door read at 0.16 open while still sliding, and the three
+    endings' captions counted from after the answer (each ending's cutscene starts at once). The log had every
+    caption at the right time. Fixed.
+  - **10#5 (05:45–05:52, complete, no deaths): 48 checks, 48 passed.**
+- **Results of 10#5** (tested manually by keys and mouse; values from the read-only state; 10#4 agreed apart from the
+  harness marks above):
+  - Opening "Into the deep": captions "MISSION 03 — THE SOURCE", "FACILITY 09 · LOWER ACCESS", the radio's static
+    line; starts on F1 at the elevator with the knife only: **passed**.
+  - Weapons: pistol, shotgun, minigun (**5** selects it; held 1.5 s it fired 20 rounds, 120 → 100), assault rifle,
+    rocket launcher, each picked up where it was placed: **passed**. The rockets were used on THE SOURCE.
+  - Keycards: the Level 2 door stays shut with no card ("This door is locked. It needs the blue key."); the blue card
+    shows on the HUD and opens it ("Opened with the blue key."); the yellow FINAL ACCESS card shows and opens the
+    FINAL ACCESS door ("Opened with the yellow key."): **passed**.
+  - Stairs: walked down F1 → F2 (z 0 → −10) and F2 → F3 (z −10 → −20): **passed**.
+  - Documents with E: RESEARCHER'S NOTE, DIRECTOR'S FINAL JOURNAL, FINAL SECURITY REPORT, SIGNAL RESEARCH RECORD and
+    the console FINAL TERMINAL MESSAGE: **passed**.
+  - Events: E1 (music, objective), E2 ("THE SIGNAL IS EVERYWHERE NOW." with a sound), E3 (final_terminal_read, "The
+    screen keeps repeating it."), E4 (the cutscene "YOU WERE NEVER SUPPOSED TO FIND THIS PLACE.", THE SOURCE shown,
+    boss music): **passed**.
+  - Combat: every enemy on the route, **16 of 16** by the end screen (skitters, the failed experiment, spiders, a
+    zombie patient, the possessed scientist, the hell knight, the abomination, a fire demon): **passed**. It was hard
+    for my pilot standing still: the underground corridor (four enemies at a doorway) and the hell knight killed it
+    in 10#2 and 10#3; side-stepping, it ended every fight before THE SOURCE in 10#5 with 85 health or more. A balance note on my build, not an
+    app bug.
+  - **Final boss THE SOURCE:** the health bar with its name, 1500 health as set in Properties, it fights back (the
+    player went 100 → 69 in about 20 s, and it killed the pilot 3 times in 10#2), killed with the 9 rockets and then
+    the minigun: **passed**.
+  - **Event 5** (THE SOURCE defeated): the caption "THE SOURCE — SILENCED.", the message "The way to the reactor
+    chamber is open.", the reactor chamber door opens (1.0): **passed**.
+  - **FINAL DECISION** on the control platform: THE SOURCE's line, the radio's line, the three choices "DESTROY THE
+    SOURCE (overload the facility)", "CONTAIN THE SOURCE (seal the chamber)", "LEAVE IT ALONE (escape)": **passed**.
+    The two "only if" lines (signal_discovered, asked_about_signal) were left out with the flags off: **passed** (the
+    "on" case is phase C's).
+  - **Three endings** (F5 before the choice; F9 on the end screen goes back to try the next one: **passed** twice):
+    - A, destroy: ending_destroy set, the cutscene captions "OVERLOAD SEQUENCE INITIATED." and "CONNECTION
+      TERMINATED.", the AFTERMATH slide, "YOU FINISHED THE GAME!" with 16 / 16 enemies, 24 / 32 items, 5:29.
+    - B, contain: "CHAMBER SEALED." and "FACILITY 09 — STATUS: SILENT.", AFTERMATH, the end screen.
+    - C, leave: "Get to the final elevator. Don't look back.", the exit route opens, walked to the final elevator:
+      "YOU ESCAPED." and "OTHER SIGNALS DETECTED.", then the Level Exit, AFTERMATH, the end screen.
+    All three: **passed**. Played on its own, Mission 03 is the last map: the end screen says "YOU FINISHED THE
+    GAME!" and offers "Play from the start", "Play this map again" and "Back to the editor" (no next map).
+  - Limitation of my build (not the app): all three endings show the same closing story AFTERMATH, the map's ending.
+    A cutscene can play a story sequence of its own ("Play a story sequence" step, verified by reading source,
+    src/project/story.ts ~691), so per-ending slides were possible; I did not build them.
+  - Console errors: none.
+- **Result:** tested manually; **passed** (10#5: 48 of 48). New bug: **ACC-13** (LOW, the death screen's Restart
+  button under the crosshair). Results: `.agents/acceptance/playtest-m03-run5.json` (10#5, also
+  `playtest-m03.json`), `playtest-m03-run4.json` (10#4). Shots: b10-*.png (from 10#5).
+
+
+## Usability notes (phase B)
+
+Logged as bugs: ACC-9 (the wrong objects named), ACC-10 (style furniture in front of a new door), ACC-11 ("Change
+the darkness"), ACC-12 (the objective flag in capitals), ACC-13 (Restart under the crosshair on the death screen),
+ACC-14 (a switch's event message replaced by "Nothing seems to happen"). Smaller things, not logged as bugs:
+
+- **The map opens zoomed so that the last rows sit under the zoom bar** on a 48 × 48 map at 1600 × 940; a drag ending
+  there lands on the bar. "Show the whole map" then Zoom out shows it all (T-12).
+- **Select tool:** a drag that starts on a thing moves the thing; to select a room for Properties → Ceiling height the
+  drag must start on an empty cell (T-17). Reasonable, but nothing says so.
+- **Room height** on the Room tool (Optional) made the 24-step boss arena in one drag. The Problems tab's info note
+  "X is N steps tall, but its room is only M steps high" pointed straight at the one room to raise. Good.
+- **"What they say" (STY-44)** made the researcher's talk quick: lines, three answers, a reply each, "Play it". An
+  answer cannot be "only if" a flag there; that needs the full editor, and afterwards the simple panel only says
+  "This conversation branches (made in the full editor)". Fine for this test; a maker may expect to keep using the
+  simple panel.
+- **Library bosses** show the Boss switch as "Always": clear.
+- **Story tab, per map (STY-43):** the map picker and "Story for: M02 CONTAINMENT (THE SIGNAL BELOW › MISSION 02 —
+  CONTAINMENT › map 1 of 1)" made it plain which map's events were being edited; Mission 02's objective list
+  started empty while Mission 01 kept its 7.
+- **Event actions on another floor:** picking a door on the floor below (E6's elevator-control door) worked by
+  switching floors while the pick banner was up ("You can switch floors first.").
+- **Keys do not carry between maps** (the campaign carries health, armour, weapons, ammo and flags: `PlayerCarry` in
+  runtime/game.ts has no keys; verified by reading source). Part 6 says "keep Level 1 if supported": not supported, so
+  Mission 02 has its own spare Level 1 card.
+- **Trying every ending:** F5 before the choice, then **F9 on the end screen** goes straight back to the choice
+  (T-20). Quick and clear; nothing on the end screen says F9 works there.
+- **A switch that works through an event:** the lever in M02's generator room opens the door on B2 through its
+  event (E6), so the switch itself has no door link; that is what triggers ACC-14. A maker would not guess that the
+  event and the switch's own door links are told apart in play.

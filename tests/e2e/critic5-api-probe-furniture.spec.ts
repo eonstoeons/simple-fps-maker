@@ -49,7 +49,9 @@ window.__reach = function (o) {
         near.get(k).push(b);
       }
   }
-  const canStep = (a, b) => b.floorHeight - a.floorHeight <= 2 && Math.min(a.ceilingHeight, b.ceilingHeight) - Math.max(a.floorHeight, b.floorHeight) >= 6;
+  // In water the player wades or swims up to its top, and climbs out from there (the game lets them).
+  const top = (a) => a.floorHeight + (a.water && typeof a.water.depth === 'number' ? a.water.depth : 0);
+  const canStep = (a, b) => b.floorHeight - top(a) <= 2 && Math.min(a.ceilingHeight, b.ceilingHeight) - Math.max(a.floorHeight, b.floorHeight) >= 6;
   const SW = W * S, SH = H * S;
   const run = (keys) => {
     const pass = (c) => !c.door || o.allDoors || !c.door.key || keys.has(c.door.key);

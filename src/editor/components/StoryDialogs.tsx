@@ -569,16 +569,17 @@ export function ActionFields({
       return <SoundPick value={a.asset} none="Silence" testId={`${testPrefix}-music`} onChange={(v) => onChange({ ...a, asset: v }, 'Choose music')} />;
     case 'light':
       return (
-        <span className="pick-row">
+        <span className="pick-row" title="0% dark: the map's own light. 100% dark: black, but the flashlight, lamps and gunfire still light things.">
           <input
             type="range"
             min={0}
             max={100}
             value={a.level}
+            aria-label="How dark"
             data-testid={`${testPrefix}-light`}
             onChange={(e) => onChange({ ...a, level: Number(e.target.value) }, 'Change darkness')}
           />
-          <span className="pick-value">{a.level}% dark</span>
+          <span className="pick-value">{a.level === 0 ? '0% dark (the map as built)' : `${a.level}% dark`}</span>
         </span>
       );
     case 'give':

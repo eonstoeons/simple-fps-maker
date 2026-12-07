@@ -50,7 +50,7 @@ test('MISSION 03 played with the real controls, start to all three endings', asy
   const arm = async (order: string[]) => {
     for (const w of order) {
       const s0 = await pilot.state();
-      if (!s0.owned.includes(w)) continue;
+      if (!(s0.owned as string[]).includes(w)) continue;
       const spare = (s0.reserve as Record<string, number>)[AMMO[w]] ?? 0;
       if (s0.weapon === w && ((s0.ammo ?? 0) > 0 || spare > 0)) return w;
       if (spare <= 0 && !(s0.weapon === w && (s0.ammo ?? 0) > 0)) continue;
@@ -69,11 +69,13 @@ test('MISSION 03 played with the real controls, start to all three endings', asy
   };
 
   /** After an ending: its cutscene, the map's ending story (AFTERMATH), the end screen. */
-  const finish = async (label: string) => {
+  // capsFrom: where the ending's captions start in pilot.captions (taken before the answer: the ending cutscene starts
+  // right away, while pilot.story() is still on the decision; run 10#4 missed them by counting from here).
+  const finish = async (label: string, capsFrom?: number) => {
     const captions: string[] = [];
     const slides: string[] = [];
     const t0 = Date.now();
-    const caps0 = pilot.captions.length;
+    const caps0 = capsFrom ?? pilot.captions.length;
     while (Date.now() - t0 < 90_000) {
       const g = await page.evaluate(() => {
         const x = window.sfm.play.state();
@@ -417,6 +419,8 @@ test('MISSION 03 played with the real controls, start to all three endings', asy
     const r = s.enemies.find((e) => e.type === 'boss_reactor');
     await pilot.story();
     const msg = await run.message(3000, /reactor chamber is open/);
+    // The door takes a moment to slide open (run 10#4 read it at 0.16).
+    for (let t = 0; t < 20 && (door(await pilot.state(), 22, 31, F3)?.open ?? 0) < 0.9; t++) await page.waitForTimeout(250);
     s = await pilot.state();
     await shot(page, 'b10-14-source-dead');
     run.mark(
@@ -454,6 +458,7 @@ test('MISSION 03 played with the real controls, start to all three endings', asy
     ['C', 2],
   ] as const) {
     const logFrom = pilot.log.length;
+    const capsFrom = pilot.captions.length;
     pilot.answers = [pick];
     await pilot.goTo(36, 29, 'onto the control platform', { fight: false });
     await pilot.story();
@@ -482,7 +487,7 @@ test('MISSION 03 played with the real controls, start to all three endings', asy
       await pilot.story();
       await pilot.goTo(41, 45, 'the Level Exit', { fight: false });
     }
-    const end = await finish(`ending-${label}`);
+    const end = await finish(`ending-${label}`, capsFrom);
     endings[label] = { said: said.slice(-2), flags: s.story.flags, ...end };
     const want = { A: ['OVERLOAD SEQUENCE INITIATED.', 'CONNECTION TERMINATED.'], B: ['CHAMBER SEALED.', 'FACILITY 09 — STATUS: SILENT.'], C: ['YOU ESCAPED.', 'OTHER SIGNALS DETECTED.'] }[label];
     const names = { A: 'Ending A, destroy', B: 'Ending B, contain', C: 'Ending C, leave it alone' }[label];

@@ -748,12 +748,36 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
       solid[start] = 0;
       const left = progressReach(level, space, start, story, solid);
       if (!exitSpans.some((sp) => left.reach[sp])) {
-        // The ones in the way: between where the player can still go and where only they keep them from.
-        const side = (b: (typeof stand)[number], dx: number, dy: number) => {
-          const sp = cellSpan(space, b.f, Math.floor(b.t.x) + dx, Math.floor(b.t.y) + dy);
-          return sp < 0 ? 0 : left.reach[sp] ? 1 : progress.reach[sp] ? 2 : 0;
-        };
-        const edge = stand.filter((b) => N4.some(([dx, dy]) => side(b, dx, dy) === 1) && N4.some(([dx, dy]) => side(b, dx, dy) === 2));
+        // The ones in the way: between where the player can still go and the open floor only they keep them from. Solid
+        // objects side by side count as one block (two chairs across a corridor); a block that touches no such floor (a
+        // tank beside a bench in a corner) is in no one's way, however many solid objects stand next to it.
+        const near = (sp: number) => sp >= 0 && left.reach[sp] === 1;
+        const far = (sp: number) => sp >= 0 && !left.reach[sp] && !solid[sp] && progress.reach[sp] === 1;
+        const around = (b: (typeof stand)[number]) => N4.map(([dx, dy]) => cellSpan(space, b.f, Math.floor(b.t.x) + dx, Math.floor(b.t.y) + dy));
+        const bySpan = new Map<number, (typeof stand)[number][]>();
+        for (const b of stand) bySpan.set(b.span, [...(bySpan.get(b.span) ?? []), b]);
+        const seen = new Set<number>();
+        const edge: (typeof stand)[number][] = [];
+        for (const b of stand) {
+          if (seen.has(b.span)) continue;
+          // One block: the solid objects joined to this one, side by side.
+          const block: (typeof stand)[number][] = [];
+          const todo = [b.span];
+          seen.add(b.span);
+          while (todo.length) {
+            const sp = todo.pop()!;
+            for (const x of bySpan.get(sp) ?? []) {
+              block.push(x);
+              for (const q of around(x))
+                if (q >= 0 && solid[q] && bySpan.has(q) && !seen.has(q)) {
+                  seen.add(q);
+                  todo.push(q);
+                }
+            }
+          }
+          const sides = block.map((x) => around(x));
+          if (sides.some((a) => a.some(near)) && sides.some((a) => a.some(far))) edge.push(...block);
+        }
         const shown = (edge.length ? edge : stand).slice(0, 3);
         const first = shown[0];
         const named = shown.map((b) => `${propName(b.t)} at (${Math.floor(b.t.x)}, ${Math.floor(b.t.y)})`);
@@ -1101,9 +1125,7 @@ export function validateStory(level: Level, story?: Story): Problem[] {
   // "Every enemy is defeated" on a map with no enemies that count, on some difficulty (an enemy's tick boxes leave it
   // out there): there it happens as soon as the map starts, as in the game. (The enemy count never leaves out the last one.)
   const cleared = ls.events.filter((e) => e.trigger.kind === 'all_killed');
-  const none = DIFFICULTIES.filter(
-    (d) => !level.floors.some((f) => f.things.some((t) => isFoe(t) && t.props[d] !== false)),
-  );
+  const none = DIFFICULTIES.filter((d) => !level.floors.some((f) => f.things.some((t) => isFoe(t) && t.props[d] !== false)));
   if (cleared.length && none.length) {
     const who = cleared.length === 1 ? `The event "${cleared[0].name}" waits` : `The events ${andList(cleared.map((e) => `"${e.name}"`))} wait`;
     const where =

@@ -20,6 +20,7 @@ import {
   type HudStyle,
 } from '../../project/hud';
 import { TARGET_GROUPS, matchesSearch, objectiveTargets } from '../../project/objective-targets';
+import { flagName } from '../../project/dialogue';
 import { GOALS, newObjective, type GoalKind, type Objective, type Story } from '../../project/story';
 import { useState } from 'react';
 import type { GameSettings, Level } from '../../project/types';
@@ -317,6 +318,11 @@ export function ObjectivesEditor() {
                     placeholder="Flag name"
                     data-testid={`gs-objective-flag-${i}`}
                     onChange={(e) => patch(o.id, 'Change an objective flag', { flag: e.target.value.trim() || null })}
+                    // Stored as events and dialogues store flags (SIGNAL FOUND is signal_found); the game matches them either way.
+                    onBlur={(e) => {
+                      const f = flagName(e.target.value) || null;
+                      if (f !== (o.flag ?? null)) patch(o.id, 'Change an objective flag', { flag: f });
+                    }}
                   />
                 )}
                 {need === 'event' && (

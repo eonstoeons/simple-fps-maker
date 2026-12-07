@@ -2222,3 +2222,229 @@ test('the Level Exit tool under Player Start puts exits on open floor, the map c
   await ctx.close();
   expect(errors).toEqual([]);
 });
+
+// ---------------------------------------------------------------- stairs and exits: the harder cases
+
+/** What a row of cells is: a height, or what stands there (door, window or lift with its height; opening, wall, empty). */
+async function cellsRow(page: Page, y: number, x0: number, x1: number, f = 0) {
+  return page.evaluate(
+    ([y, x0, x1, f]) => {
+      const floor = window.sfm.getLevel()!.floors[f];
+      const out: (number | string)[] = [];
+      for (let x = x0; x <= x1; x++) {
+        const c = floor.cells[y * floor.width + x];
+        const what = c.door ? 'door' : c.window ? 'window' : c.lift ? 'lift' : '';
+        out.push(c.kind !== 'floor' ? c.kind : c.floor === 'open' ? 'opening' : what ? `${what}${c.floorHeight}` : c.floorHeight);
+      }
+      return out;
+    },
+    [y, x0, x1, f] as const,
+  );
+}
+
+test('a door, a window or a lift in a staircase is no stair: the summary counts only stairs, and Remove stairs leaves them as they are', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto('/', { waitUntil: 'domcontentloaded', timeout: 120_000 });
+  await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible({ timeout: 60_000 });
+  await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('Not stairs', 'empty');
+    sfm.createRoom(2, 2, 22, 12);
+    sfm.placePlayerStart(20, 3, 0);
+    sfm.setView({ zoom: 30, x: 20, y: 20 });
+  });
+  await expect(page.getByTestId('editor')).toBeVisible();
+  for (const y of [5, 8, 11]) await dragStairs(page, [4, y], [11, y]);
+  await page.evaluate(() => {
+    const sfm = window.sfm;
+    sfm.setLift([{ x: 7, y: 5 }], { to: 0 });
+    // A door and a window go in a wall across the stairs.
+    sfm.paint([7, 8, 9, 10, 11, 12].map((y) => ({ x: 7, y })), 'wall');
+    sfm.placeDoor(7, 8);
+    sfm.placeWindow(7, 11);
+  });
+  expect(await cellsRow(page, 5, 3, 12)).toEqual([0, 1, 2, 3, 'lift4', 5, 6, 7, 8, 0]);
+  expect((await cellsRow(page, 8, 3, 12))[4]).toMatch(/^door[1-9]/);
+  expect((await cellsRow(page, 11, 3, 12))[4]).toMatch(/^window[1-9]/);
+  // The Select tool on a stair: three steps up to the lift, not eight.
+  await page.keyboard.press('v');
+  await clickCell(page, 5, 5);
+  await expect(page.getByTestId('stairs-summary')).toHaveText('Stairs: 3 steps, height 0 → 3');
+  for (const y of [5, 8, 11]) {
+    const before = await cellsRow(page, y, 3, 12);
+    await clickCell(page, 5, y, { button: 'right' });
+    await page
+      .locator('.context-menu')
+      .getByRole('menuitem', { name: /^Remove stairs/ })
+      .click();
+    // The three stairs go; what is in the middle, and the stairs past it, stay.
+    expect(await cellsRow(page, y, 3, 12), `row ${y}`).toEqual([0, 0, 0, 0, ...before.slice(4)]);
+  }
+  expect(errors).toEqual([]);
+});
+
+test('the floor below is drawn on the floor above: its stairs show violet where they are, and the switch hides it', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto('/', { waitUntil: 'domcontentloaded', timeout: 120_000 });
+  await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible({ timeout: 60_000 });
+  await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('Below', 'empty');
+    sfm.createRoom(2, 2, 22, 10);
+    sfm.addFloor('top');
+    sfm.switchFloor(1);
+    sfm.createRoom(2, 2, 22, 10);
+    sfm.switchFloor(0);
+    sfm.placePlayerStart(4, 4, 0);
+    sfm.setView({ zoom: 30, x: 20, y: 20 });
+  });
+  await dragStairs(page, [4, 8], [15, 8]);
+  await page.evaluate(() => window.sfm.switchFloor(1));
+  /** The colour on the map at the middle of a cell. */
+  const pixel = (x: number, y: number) =>
+    page.evaluate(
+      ([x, y]) => {
+        const c = document.querySelector<HTMLCanvasElement>('[data-testid="map-canvas"]')!;
+        const k = c.width / c.clientWidth;
+        const v = window.sfm.getView();
+        const d = c.getContext('2d')!.getImageData(Math.floor((v.x + (x + 0.3) * v.zoom) * k), Math.floor((v.y + (y + 0.3) * v.zoom) * k), 1, 1).data;
+        return { r: d[0], g: d[1], b: d[2] };
+      },
+      [x, y] as const,
+    );
+  await expect(page.getByTestId('layer-below')).toHaveAttribute('aria-pressed', 'true');
+  await page.waitForTimeout(300);
+  // Over the lower stairs (where this floor is solid floor) and over a plain part of the room.
+  const stairsOn = await pixel(7, 8);
+  const plainOn = await pixel(7, 5);
+  await page.getByTestId('layer-below').click();
+  await expect(page.getByTestId('layer-below')).toHaveAttribute('aria-pressed', 'false');
+  await page.waitForTimeout(300);
+  const stairsOff = await pixel(7, 8);
+  const violet = (p: { r: number; g: number; b: number }) => p.b - p.g;
+  expect(violet(stairsOn), 'violet over the stairs below').toBeGreaterThan(violet(stairsOff) + 20);
+  expect(violet(stairsOn), 'only where the stairs are').toBeGreaterThan(violet(plainOn) + 20);
+  await page.getByTestId('layer-below').click();
+  expect(errors).toEqual([]);
+});
+
+test('stairs dragged down from the higher room fit like stairs dragged up, and a drag into an opening comes up through it', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto('/', { waitUntil: 'domcontentloaded', timeout: 120_000 });
+  await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible({ timeout: 60_000 });
+  await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('Down and through', 'empty');
+    sfm.createRoom(4, 4, 10, 8);
+    sfm.createRoom(19, 4, 8, 8, { floorHeight: 4 });
+    sfm.connect({ x: 12, y: 7 }, { x: 20, y: 7 });
+    sfm.placePlayerStart(6, 7, 0);
+    sfm.setView({ zoom: 30, x: 20, y: 20 });
+  });
+  // From the doorway of the high room back along the corridor: the preview says down, and nothing is dug into the high room.
+  await page.keyboard.press('s');
+  const a = await cellPoint(page, 20, 7);
+  const b = await cellPoint(page, 13, 7);
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move(b.x, b.y, { steps: 9 });
+  await page.screenshot({ path: `${STAIR_SHOTS}/after-12-downhill-preview.png` });
+  await page.mouse.up();
+  const r = await cellsRow(page, 7, 12, 22);
+  expect(r.slice(8)).toEqual([4, 4, 4]);
+  expect(r.slice(1, 8).filter((h) => typeof h === 'number' && h > 0 && h < 4).length).toBeGreaterThan(0);
+  await expect(page.getByTestId('toasts')).not.toContainText('Too short');
+  // Too short downhill says to drag further, which works.
+  await page.keyboard.press('Control+z');
+  await dragStairs(page, [20, 7], [19, 7]);
+  await expect(page.getByTestId('toasts')).toContainText('drag 1 cell further');
+  await dragStairs(page, [20, 7], [18, 7]);
+  expect((await cellsRow(page, 7, 18, 20)).every((h) => typeof h === 'number')).toBe(true);
+  expect(await cellsRow(page, 7, 20, 22)).toEqual([4, 4, 4]);
+
+  // Stairs inside an opening cut in Floor 2 come up through it onto the floor past it.
+  await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('Through the opening', 'empty');
+    sfm.createRoom(2, 2, 22, 12);
+    sfm.addFloor('top');
+    sfm.switchFloor(1);
+    sfm.createRoom(2, 2, 22, 12);
+    sfm.paint(
+      [10, 11, 12, 13, 14].map((x) => ({ x, y: 8 })),
+      'floor',
+      'open',
+    );
+    sfm.switchFloor(0);
+    sfm.placePlayerStart(4, 4, 0);
+    sfm.setView({ zoom: 28, x: 20, y: 20 });
+  });
+  await dragStairs(page, [10, 8], [14, 8], 'after-13-stairs-in-opening.png');
+  expect(await cellsRow(page, 8, 9, 15, 0)).toEqual([0, 2, 4, 6, 8, 10, 0]);
+  expect(
+    await page.evaluate(() =>
+      window.sfm
+        .problems()
+        .filter((p) => p.severity !== 'info')
+        .map((p) => p.id),
+    ),
+  ).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('a Level Exit is not put on the player start (it would end the map at once), and an exit dragged onto it is a map problem', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto('/', { waitUntil: 'domcontentloaded', timeout: 120_000 });
+  await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible({ timeout: 60_000 });
+  await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('Exit and start', 'empty');
+    sfm.createRoom(3, 3, 20, 10);
+    sfm.setView({ zoom: 28, x: 20, y: 20 });
+  });
+  await page.keyboard.press('p');
+  await clickCell(page, 6, 7);
+  await page.keyboard.press('x');
+  await clickCell(page, 6, 7);
+  await expect(page.getByTestId('toasts')).toContainText('The player starts here');
+  const exits = () => page.evaluate(() => window.sfm.getLevel()!.floors[0].things.filter((t) => t.type === 'exit').length);
+  expect(await exits()).toBe(0);
+  // Put down elsewhere, then dragged onto the start: the map check says so before Play.
+  await clickCell(page, 14, 7);
+  expect(await exits()).toBe(1);
+  await dragCells(page, [14, 7], [6, 7]);
+  const p = await page.evaluate(() => window.sfm.problems().find((q) => q.id === 'exit-at-start'));
+  expect(p?.message).toContain('right where the player starts');
+  await page.screenshot({ path: `${STAIR_SHOTS}/after-14-exit-on-start-problem.png` });
+  expect(errors).toEqual([]);
+});
+
+test('Game settings → Weapons: Esc in a number box puts the number back (the next Esc closes), and Ctrl+Z on a Start tick box undoes it', async ({ page }) => {
+  const errors = collectErrors(page);
+  await start(page, 'Weapon keys');
+  await page.evaluate(() => window.sfm.setTool('select'));
+  await openTab(page, 'weapons');
+  await page.getByTestId('sidebar').getByRole('button', { name: 'Game settings' }).click();
+  await page.getByTestId('game-settings-tabs').getByRole('radio', { name: 'Weapons' }).click();
+  await expect(page.getByTestId('gs-weapons')).toBeVisible();
+  const damage = page.getByTestId('gs-weapon-pistol-damage');
+  const was = await damage.inputValue();
+  await damage.fill('999');
+  await damage.press('Escape');
+  await expect(damage).toHaveValue(was);
+  await expect(page.getByTestId('gs-weapons')).toBeVisible();
+  expect(await page.evaluate(() => (window.sfm.gameSettings().weapons as Record<string, { damage: number }>).pistol?.damage)).toBe(Number(was));
+  // Ctrl+Z on a tick box undoes the tick (the search stays).
+  await page.getByTestId('gs-weapons-search').fill('shotgun');
+  const tick = page.getByTestId('gs-weapon-shotgun-start');
+  const ticked = await tick.isChecked();
+  await tick.click();
+  await expect(tick).toBeChecked({ checked: !ticked });
+  await page.keyboard.press('Control+z');
+  await expect(tick).toBeChecked({ checked: ticked });
+  await expect(page.getByTestId('gs-weapons-search')).toHaveValue('shotgun');
+  await page.getByTestId('gs-weapons-search').blur();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('gs-weapons')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

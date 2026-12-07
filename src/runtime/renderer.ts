@@ -128,6 +128,8 @@ uniform float uAmbient;
 uniform vec3 uTint;
 uniform float uDither;
 uniform float uFlash;
+// "Change the darkness" (a story action): the map's own light (its cells, the sky, the ambient floor) times this.
+uniform float uDim;
 float bayer4(vec2 p) {
   ivec2 i = ivec2(mod(p, 4.0));
   int idx = i.x + i.y * 4;
@@ -217,8 +219,8 @@ void main() {
   float d = distance(vWorld, uEye);
   float lit = vLight * clamp(1.18 - d * 0.045, 0.35, 1.0);
   // Under the open sky, the sky's own light (bright sun, grey cloud, warm dusk, dark night).
-  vec3 light = max(vec3(lit) * mix(vec3(1.0), uSkyLight, vOutdoor), vec3(uAmbient));
-  // Muzzle flash: a quick warm light around the player.
+  vec3 light = max(vec3(lit) * mix(vec3(1.0), uSkyLight, vOutdoor), vec3(uAmbient)) * uDim;
+  // Muzzle flash: a quick warm light around the player (it, the flashlight and lamps are not dimmed).
   light += uFlash * clamp(1.0 - d * 0.16, 0.0, 1.0);
   if (uTorchColor.r + uTorchColor.g + uTorchColor.b > 0.0) light += torch(vWorld);
   if (uLightCount > 0) light += glows(vWorld, probe);
@@ -419,6 +421,7 @@ const WORLD_UNIFORMS = [
   'uFogColor',
   'uFogDensity',
   'uAmbient',
+  'uDim',
   'uTint',
   'uDither',
   'uFlash',
@@ -557,6 +560,8 @@ export interface FrameInput {
   dynamic: MeshBuilder;
   /** Muzzle-flash light, 0 = none. */
   flash?: number;
+  /** The map's own light times this (1 = as built): a story's "Change the darkness". Not the flashlight, lamps or flash. */
+  dim?: number;
   /** The player's flashlight while it is on: colour × brightness, beam half-angle and edge (radians), reach (map units). */
   torch?: { color: Vec3; angle: number; soft: number; range: number };
   /**
@@ -1207,6 +1212,7 @@ export class Renderer {
     gl.uniform3fv(u.uFogColor, uw ? uw.color : hexToRgb(env.fogColor));
     gl.uniform1f(u.uFogDensity, uw ? Math.max(uw.thick, (env.fogDensity / 100) * 0.11) : (env.fogDensity / 100) * 0.11);
     gl.uniform1f(u.uAmbient, (env.ambientLight / 100) * 0.75);
+    if (u.uDim) gl.uniform1f(u.uDim, f.dim ?? 1);
     const tint = hexToRgb(env.lightTint);
     if (uw) {
       // Everything takes on the water's colour.

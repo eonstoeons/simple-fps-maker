@@ -8,6 +8,7 @@
  * parts of the HUD that need it subscribe to the probe (useProbe).
  */
 import { useSyncExternalStore } from 'react';
+import { flagName } from '../project/dialogue';
 import { currentObjective, visibleObjectives, type Objective } from '../project/story';
 import { thingInfo } from '../project/things';
 import type { Level, Thing, ThingType } from '../project/types';
@@ -97,7 +98,7 @@ export function goalMet(o: Objective, w: GoalWorld, spots: ReadonlyMap<string, T
     case 'secrets':
       return w.secrets.found >= w.secrets.total;
     case 'flag':
-      return !!o.flag && w.flags.has(o.flag);
+      return !!o.flag && !!flagName(o.flag) && w.flags.has(flagName(o.flag));
     case 'event':
       return !!o.event && w.fired.has(o.event);
     case 'exit':

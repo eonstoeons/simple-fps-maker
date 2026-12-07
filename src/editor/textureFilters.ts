@@ -139,6 +139,8 @@ export const STRUCTURES: Readonly<Record<'floor' | 'ceiling', readonly TextureGr
       name: 'Metal',
       words: ['metal', 'steel', 'iron', 'grate', 'grating', 'mesh', 'plate', 'plates', 'plating', 'tread', 'catwalk', 'perforated', 'aluminium'],
     },
+    // Glass panels in a steel frame are glass, not metal.
+    { id: 'glass', name: 'Glass', words: ['glass'] },
     { id: 'soft', name: 'Carpet & mats', words: ['carpet', 'mat', 'mats', 'matting', 'tatami', 'rubber', 'rushes', 'reed', 'woven'] },
     {
       id: 'ground',
@@ -191,7 +193,8 @@ export const STRUCTURES: Readonly<Record<'floor' | 'ceiling', readonly TextureGr
     {
       id: 'panels',
       name: 'Panels & tiles',
-      words: ['panels', 'panel', 'tiles', 'tile', 'acoustic', 't-bar', 'suspended', 'drop', 'pressed', 'grid'],
+      // A mosaic is laid in small tiles (tesserae), not painted on plaster.
+      words: ['panels', 'panel', 'tiles', 'tile', 'mosaic', 'acoustic', 't-bar', 'suspended', 'drop', 'pressed', 'grid'],
     },
     {
       id: 'beams',
@@ -219,7 +222,7 @@ export const STRUCTURES: Readonly<Record<'floor' | 'ceiling', readonly TextureGr
     {
       id: 'plaster',
       name: 'Plaster & painted',
-      words: ['plaster', 'drywall', 'stipple', 'popcorn', 'fresco', 'mural', 'ornate', 'coffered', 'mosaic', 'star', 'stars'],
+      words: ['plaster', 'drywall', 'stipple', 'popcorn', 'fresco', 'mural', 'ornate', 'coffered', 'star', 'stars'],
     },
     { id: 'stone', name: 'Stone & vaults', words: ['stone', 'vault', 'vaulted', 'granite', 'sandstone', 'masonry', 'arch', 'arches'] },
     { id: 'concrete', name: 'Concrete', words: ['concrete', 'slab', 'rebar', 'brutalist', 'waffle'] },

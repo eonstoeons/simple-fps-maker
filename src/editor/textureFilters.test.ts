@@ -40,6 +40,9 @@ describe('texture filters', () => {
     expect([...kindsOf({ name: 'Moldy Wet Carpet', tags: ['carpet', 'water'] }, 'floor')]).toEqual(['soft']);
     expect([...kindsOf({ name: 'Alien Soil', tags: [] }, 'floor')].sort()).toEqual(['ground', 'organic']);
     expect(kindsOf({ name: 'Mystery', tags: ['strange'] }, 'floor').size).toBe(0);
+    // Glass panels in a steel frame are glass; a gold mosaic is tiles, not plaster.
+    expect([...kindsOf({ name: 'Glass Floor Panels', tags: ['glass', 'transparent', 'floor', 'panels', 'steel', 'frame'] }, 'floor')]).toEqual(['glass']);
+    expect([...kindsOf({ name: 'Gold Mosaic Ceiling', tags: ['ceiling', 'mosaic', 'gold', 'ornate'] }, 'ceiling')]).toEqual(['panels']);
   });
 
   it('a condition word counts in the name or the tags; a hairline crack or a perforated panel is not damage', () => {

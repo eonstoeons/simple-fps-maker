@@ -5,6 +5,7 @@ import { commands } from './commands';
 import { keyState } from './keys';
 import { store } from './store';
 import { TOOL_BY_KEY } from './tools';
+import { view3dOwnsKey } from './view3d/state';
 
 /** Inputs that are not typed in: tick boxes, sliders, colours, buttons. */
 const NOT_TEXT = new Set(['checkbox', 'radio', 'range', 'color', 'button', 'submit', 'reset', 'file', 'image']);
@@ -117,6 +118,8 @@ export function installShortcuts(): () => void {
       return;
     }
     if (typing(e) || s.dialog || s.play) return;
+    // W A S D, Q and E fly the 3D view's camera while the pointer is over it (or it has focus): not tools then.
+    if (view3dOwnsKey(e)) return;
     // Letters on a closed drop-down are editor keys: they never also change it ("n" set Weather to None).
     if ((e.target as HTMLElement | null)?.tagName === 'SELECT' && e.key.length === 1 && !ctrl && !e.altKey) e.preventDefault();
     if (e.key === '?' && s.project) {
@@ -163,6 +166,11 @@ export function installShortcuts(): () => void {
     }
     if (ctrl || e.altKey) return;
 
+    // 3 (the key, on any keyboard layout): the next view, Map, Map + 3D, 3D.
+    if (!e.shiftKey && (e.code === 'Digit3' || e.key === '3')) {
+      store.cycleViewMode();
+      return;
+    }
     if (e.key === ' ') {
       keyState.space = true;
       if (e.target === document.body || (e.target as HTMLElement).classList?.contains('map-canvas')) e.preventDefault();

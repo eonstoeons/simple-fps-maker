@@ -2285,6 +2285,76 @@ Returns: void
 sfm.setTool('select')
 ```
 
+#### `view.mode()`
+
+Which view is showing: 'map' (the map), 'split' (the map with the 3D view beside it) or '3d' (the 3D view alone).
+
+Returns: 'map' | 'split' | '3d'
+
+```js
+sfm.view.mode()
+```
+
+#### `view.setMode(mode)`
+
+Show the map, the map with the 3D view beside it, or the 3D view alone, as the Map, Map + 3D and 3D buttons do. Kept in this browser, never in the project.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `mode` | `'map' \| 'split' \| '3d'` | required | The view. |
+
+Returns: void
+
+Turning the 3D view off lets its graphics context go. While a playtest runs it rests, and comes back after.
+
+```js
+sfm.view.setMode('split')
+```
+
+#### `view.camera()`
+
+The 3D view's camera on the map being edited: x and y in cells, z the eye's height in height steps (8 a wall), yaw and pitch in degrees.
+
+Returns: { x, y, z, yaw, pitch } | null (no map open)
+
+yaw 0 looks east (+x), 90 south (+y); pitch is up (+) or down (−). It starts at the player start, at eye height.
+
+```js
+sfm.view.camera().yaw
+```
+
+#### `view.setCamera(camera)`
+
+Move or turn the 3D view's camera. Anything left out stays as it is.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `camera` | `{ … }` | required | Any of x, y, z, yaw, pitch. |
+| `camera.x` | `number` | optional | Cell column (a little off the map is allowed). |
+| `camera.y` | `number` | optional | Cell row. |
+| `camera.z` | `number` | optional | Eye height in height steps: a floor's height plus 5 stands there. |
+| `camera.yaw` | `number` | optional | Degrees: 0 east, 90 south, 180 west, 270 north. |
+| `camera.pitch` | `number` | optional | Degrees, up (+) or down (−), at most 85 either way. |
+
+Returns: { x, y, z, yaw, pitch }: where it is now
+
+```js
+sfm.view.setCamera({ x: 10.5, y: 6.5, z: 5, yaw: 90, pitch: -10 })
+```
+
+#### `view.sample()`
+
+Read the 3D view's last picture: average brightness, how much of it is not black, the colour at its centre, and how many times it was built and drawn.
+
+Returns: { brightness, coverage, center: [r, g, b], builds, frames } | null (the 3D view is off)
+
+The picture is built again about 200 ms after the map changes (longer on a big map), and drawn only when something changed.
+
+```js
+sfm.view.setMode('split')
+sfm.view.sample().coverage
+```
+
 ### Play-testing (sfm.play)
 
 #### `play.start(timeoutMs?)`

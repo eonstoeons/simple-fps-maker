@@ -1633,6 +1633,54 @@ export const HELP: Record<string, HelpEntry> = {
     returns: 'void',
     example: "sfm.setTool('select')",
   },
+  'view.mode': {
+    group: 'Editor view',
+    about: "Which view is showing: 'map' (the map), 'split' (the map with the 3D view beside it) or '3d' (the 3D view alone).",
+    args: [],
+    returns: "'map' | 'split' | '3d'",
+    example: 'sfm.view.mode()',
+  },
+  'view.setMode': {
+    group: 'Editor view',
+    about: 'Show the map, the map with the 3D view beside it, or the 3D view alone, as the Map, Map + 3D and 3D buttons do. Kept in this browser, never in the project.',
+    args: [arg('mode', "'map' | 'split' | '3d'", 'The view.')],
+    returns: 'void',
+    example: "sfm.view.setMode('split')",
+    notes: "Turning the 3D view off lets its graphics context go. While a playtest runs it rests, and comes back after.",
+  },
+  'view.camera': {
+    group: 'Editor view',
+    about: "The 3D view's camera on the map being edited: x and y in cells, z the eye's height in height steps (8 a wall), yaw and pitch in degrees.",
+    args: [],
+    returns: '{ x, y, z, yaw, pitch } | null (no map open)',
+    example: 'sfm.view.camera().yaw',
+    notes: 'yaw 0 looks east (+x), 90 south (+y); pitch is up (+) or down (−). It starts at the player start, at eye height.',
+  },
+  'view.setCamera': {
+    group: 'Editor view',
+    about: "Move or turn the 3D view's camera. Anything left out stays as it is.",
+    args: [
+      arg('camera', '{ … }', 'Any of x, y, z, yaw, pitch.', {
+        fields: [
+          opt('x', 'number', 'Cell column (a little off the map is allowed).'),
+          opt('y', 'number', 'Cell row.'),
+          opt('z', 'number', "Eye height in height steps: a floor's height plus 5 stands there."),
+          opt('yaw', 'number', 'Degrees: 0 east, 90 south, 180 west, 270 north.'),
+          opt('pitch', 'number', 'Degrees, up (+) or down (−), at most 85 either way.'),
+        ],
+      }),
+    ],
+    returns: '{ x, y, z, yaw, pitch }: where it is now',
+    example: 'sfm.view.setCamera({ x: 10.5, y: 6.5, z: 5, yaw: 90, pitch: -10 })',
+  },
+  'view.sample': {
+    group: 'Editor view',
+    about: "Read the 3D view's last picture: average brightness, how much of it is not black, the colour at its centre, how many times it was built and drawn, and how long the last build took (ms).",
+    args: [],
+    returns: '{ brightness, coverage, center: [r, g, b], builds, frames, buildMs } | null (the 3D view is off)',
+    example: "sfm.view.setMode('split')\nsfm.view.sample().coverage",
+    notes: 'The picture is built again about 200 ms after the map changes (longer on a big map), and drawn only when something changed.',
+  },
 
   // ------------------------------------------------------------ play
   'play.start': {

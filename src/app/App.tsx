@@ -14,6 +14,7 @@ import { ToolOptionsBar, ViewControls } from '../editor/components/ToolOptions';
 import { ToolStrip } from '../editor/components/ToolStrip';
 import { TooltipLayer } from '../editor/components/Tooltips';
 import { MapCanvas } from '../editor/map/MapCanvas';
+import { View3D, ViewModeSwitch } from '../editor/view3d/View3D';
 import { installShortcuts } from '../editor/shortcuts';
 import { COMPACT_QUERY, store, useEditor } from '../editor/store';
 import { studio } from '../studio/session';
@@ -55,6 +56,8 @@ function Editor() {
   const compact = useCompactLayout();
   const left = useEditor((s) => s.panels.left);
   const right = useEditor((s) => s.panels.right);
+  // 3D alone shows the map again while a window waits for a click on it, or a switch's doors are being picked.
+  const view = useEditor((s) => (s.viewMode === '3d' && (s.picking || s.linking) ? 'split' : s.viewMode));
   return (
     <div className={`editor${compact ? ' compact' : ''}`} data-testid="editor">
       <Toolbar />
@@ -63,10 +66,16 @@ function Editor() {
         <ToolStrip />
         <div className="workspace">
           <ToolOptionsBar />
-          <div className="map-area">
-            <MapCanvas />
-            <FloorBar />
-            <ViewControls />
+          <div className={`views views-${view}`} data-testid="views" data-view={view}>
+            {view !== '3d' && (
+              <div className="map-area">
+                <MapCanvas />
+                <FloorBar />
+                <ViewControls />
+              </div>
+            )}
+            {view !== 'map' && <View3D />}
+            <ViewModeSwitch />
           </div>
         </div>
         <PropertiesPanel />

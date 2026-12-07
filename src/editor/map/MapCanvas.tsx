@@ -39,6 +39,10 @@ import { MapScrollbars } from './MapScrollbars';
 import { drawMap, type Ghost } from './render';
 import { textureCache } from './textureCache';
 import { ContextMenu, type MenuItem } from '../components/ContextMenu';
+import { bandAt } from '../../project/space';
+import { EYE_HEIGHT } from '../../runtime/player';
+import { drawCameraMark } from '../view3d/mapMark';
+import { view3d } from '../view3d/state';
 
 type Drag =
   | { kind: 'pan'; sx: number; sy: number; vx: number; vy: number }
@@ -143,6 +147,9 @@ export function MapCanvas() {
           (clip && hov ? { outline: { x: hov.x, y: hov.y, w: clip.w, h: clip.h }, label: 'Click to paste · Esc cancels', labelAt: hov } : hoverGhost()),
         hideHover: drag.current?.kind === 'pan' || s.tool === 'hand',
       });
+      // Map + 3D: where the 3D camera stands and which way it looks.
+      const cam = s.viewMode === 'split' ? view3d.camera(map.id) : null;
+      if (cam) drawCameraMark(ctx, store.view, cam, bandAt(map, cam.z - EYE_HEIGHT) === map.floors.indexOf(level));
     };
     const request = () => {
       if (!raf.current) raf.current = requestAnimationFrame(draw);
@@ -154,7 +161,7 @@ export function MapCanvas() {
     });
     ro.observe(wrap);
     store.canvasSize = { w: wrap.clientWidth, h: wrap.clientHeight };
-    const offs = [store.subscribe(request), hoverStore.subscribe(request), textures.onChange(request), clipboard.subscribe(request)];
+    const offs = [store.subscribe(request), hoverStore.subscribe(request), textures.onChange(request), clipboard.subscribe(request), view3d.subscribe(request)];
     request();
     return () => {
       ro.disconnect();
@@ -447,6 +454,8 @@ export function MapCanvas() {
     if (e.button !== 0) return;
     canvas.setPointerCapture(e.pointerId);
     const { mx, my, cell } = toMap(e);
+    // The 3D view's "Jump to map spot" goes here.
+    if (inMap(level, cell) && s.levelId) view3d.noteClick(s.levelId, level.id, cell);
     if (clipboard.pasting) {
       commands.pasteAt(cell);
       return;

@@ -87,6 +87,8 @@ import { voiceLog } from '../player/voice';
 import type { Actions, Controls, QuickSave } from '../runtime/game';
 import { gpuLimits, type Preset } from '../runtime/renderer';
 import { store } from '../editor/store';
+import { view3d } from '../editor/view3d/state';
+import { boundsOf, cameraForApi, clampCamera, startCamera, type ViewMode } from '../editor/view3d/camera';
 import { levelProblems } from '../editor/problems';
 import { fixFor, fixProblem } from '../editor/fixes';
 import { TEMPLATES, type TemplateId } from '../project/templates';
@@ -2312,6 +2314,34 @@ const api = {
       return getShell()?.journal() ?? [];
     },
   },
+  /** The 3D view: Map, Map + 3D or 3D, its camera and its picture (an editor preference: never saved in the project). */
+  view: {
+    mode(): ViewMode {
+      return store.getState().viewMode;
+    },
+    setMode(mode: ViewMode): void {
+      store.setViewMode(mode);
+    },
+    camera(): { x: number; y: number; z: number; yaw: number; pitch: number } | null {
+      const level = store.level;
+      return level ? cameraForApi(view3d.camera(level.id) ?? startCamera(level)) : null;
+    },
+    setCamera(cam: { x?: number; y?: number; z?: number; yaw?: number; pitch?: number }): { x: number; y: number; z: number; yaw: number; pitch: number } {
+      const level = needLevel();
+      const now = view3d.camera(level.id) ?? startCamera(level);
+      const rad = (deg: number | undefined, had: number) => (deg === undefined ? had : (deg * Math.PI) / 180);
+      const next = clampCamera(
+        { x: cam.x ?? now.x, y: cam.y ?? now.y, z: cam.z ?? now.z, yaw: rad(cam.yaw, now.yaw), pitch: rad(cam.pitch, now.pitch) },
+        boundsOf(level),
+      );
+      view3d.setCamera(level.id, next);
+      return cameraForApi(next);
+    },
+    sample(): { brightness: number; coverage: number; center: [number, number, number]; builds: number; frames: number; buildMs: number } | null {
+      const live = view3d.live;
+      return live ? { ...live.sample(), builds: live.builds, frames: live.frames, buildMs: live.buildMs } : null;
+    },
+  },
   /** The playtest: start it, drive it and read it. */
   play: {
     /**
@@ -3519,6 +3549,9 @@ const READS_ONLY = new Set([
   'dialogues',
   'story.objectives',
   'getView',
+  'view.mode',
+  'view.camera',
+  'view.sample',
 ]);
 
 /** Calls that only tell about earlier calls: they keep lastError() as it is. */

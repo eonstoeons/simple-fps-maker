@@ -75,6 +75,7 @@ import type { GameImage } from '../runtime/textures';
 import type { Problem } from '../project/validate';
 import { makeId } from '../project/ids';
 import { encodeLayers, sheetCanvas } from '../studio/browser';
+import { isViewMode, nextViewMode, type ViewMode } from './view3d/camera';
 import type { StudioDoc } from '../studio/doc';
 import { sheetCheck } from '../studio/sheet';
 import type {
@@ -185,6 +186,8 @@ export interface EditorState {
    * instead of taking room from it, and start closed.
    */
   compact: boolean;
+  /** Map, Map + 3D or 3D: an editor preference (kept in this browser, never in the project). */
+  viewMode: ViewMode;
 }
 
 /**
@@ -198,6 +201,16 @@ const HISTORY_LIMIT = 200;
 const LS_LAYOUT = 'sfm.layout';
 const LS_SETTINGS = 'sfm.settings';
 const LS_LAST = 'sfm.lastProject';
+const LS_VIEW = 'sfm.viewMode';
+
+function readViewMode(): ViewMode {
+  try {
+    const v = localStorage.getItem(LS_VIEW);
+    return isViewMode(v) ? v : 'map';
+  } catch {
+    return 'map';
+  }
+}
 
 const DEFAULT_SETTINGS: EditorSettings = {
   autosave: true,
@@ -382,6 +395,7 @@ export class EditorStore {
       previewBusy: false,
       recording: null,
       compact,
+      viewMode: readViewMode(),
     };
   }
 
@@ -2721,6 +2735,22 @@ export class EditorStore {
 
   setPanels(patch: Partial<Panels>): void {
     this.set({ panels: { ...this.state.panels, ...patch } });
+  }
+
+  /** Map, Map + 3D or 3D (remembered in this browser). */
+  setViewMode(viewMode: ViewMode): void {
+    if (viewMode === this.state.viewMode) return;
+    try {
+      localStorage.setItem(LS_VIEW, viewMode);
+    } catch {
+      /* storage blocked: the choice lasts until the page closes */
+    }
+    this.set({ viewMode });
+  }
+
+  /** The next view: Map, Map + 3D, 3D, and round again. */
+  cycleViewMode(): void {
+    this.setViewMode(nextViewMode(this.state.viewMode));
   }
 
   /** Switch between the full layout and the small-screen layout. */

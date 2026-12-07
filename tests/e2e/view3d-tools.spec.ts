@@ -218,7 +218,8 @@ test('the object and marker tools do the same in 3D as on the map: the same save
   await page.getByTestId('view-mode-3d').click();
   await expect.poll(() => page.evaluate(() => window.sfm.view.sample()?.builds ?? 0)).toBeGreaterThan(0);
   await page.evaluate(() => window.sfm.setTool('thing'));
-  await page.getByTestId('view3d-build').click();
+  // Any tool but Grab is Build mode in 3D.
+  await expect(page.getByTestId('view3d-build')).toHaveAttribute('aria-pressed', 'true');
   const wrap = page.getByTestId('view3d-wrap');
   for (const [i, s] of STEPS.entries()) {
     await choose(page, s.choose);
@@ -242,14 +243,18 @@ test('the object and marker tools do the same in 3D as on the map: the same save
   expect(errors).toEqual([]);
 });
 
-test('Build mode follows the tool: the hand box names it; Grab only looks (a click says so), and B with Grab picks Place Object', async ({ page }) => {
+// In the 3D view any tool but Grab is Build mode (the owner, build 3e19165: a tool picked in the strip did
+// nothing in 3D until B was pressed). Before, Build mode was its own switch, off at first.
+test('In 3D, Build mode follows the tool: any tool but Grab is on and the hand box names it; Grab turns it off and only looks; the Build button picks the last tool again', async ({
+  page,
+}) => {
   const errors = collectErrors(page);
   await newCourtyardHouse(page);
   await page.getByTestId('view-mode-3d').click();
   await expect.poll(() => page.evaluate(() => window.sfm.view.sample()?.builds ?? 0)).toBeGreaterThan(0);
-  // The Room tool is on: Build mode keeps it.
+  // The Room tool is on: Build mode is on with it.
   await expect(page.locator('.tool-btn[data-tool="room"]')).toHaveAttribute('aria-pressed', 'true');
-  await page.getByTestId('view3d-build').click();
+  await expect(page.getByTestId('view3d-build')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('view3d-hand-name')).toHaveText('Room: click or drag');
   for (const [tool, text] of [
     ['exit', 'Level Exit'],
@@ -257,23 +262,22 @@ test('Build mode follows the tool: the hand box names it; Grab only looks (a cli
     ['pick', 'Pick Textures'],
     ['door', 'Door'],
     ['wall', 'Wall: click or drag'],
-    ['hand', 'Grab: drag to look round'],
   ] as const) {
     await page.evaluate((t) => window.sfm.setTool(t), tool);
     await expect(page.getByTestId('view3d-hand-name')).toHaveText(text);
   }
-  // Grab: red, and a click says so and changes nothing.
+  // Grab: Build mode goes off, and a click only looks round (it changes nothing).
+  await page.locator('.tool-btn[data-tool="hand"]').click();
+  await expect(page.getByTestId('view3d-build')).toHaveAttribute('aria-pressed', 'false');
   await page.evaluate((c) => window.sfm.view.setCamera(c), GROUND);
   const p = (await page.evaluate(() => window.sfm.view.screenPoint(13.5, 22.5, 0)))!;
   await page.mouse.move(p.x, p.y);
-  await expect(page.getByTestId('view3d-wrap')).toHaveAttribute('data-ok', 'false');
   const before = await savedMap(page);
   await page.mouse.click(p.x, p.y);
-  expect(await lastSaid(page)).toContain('The Grab tool only looks round here');
   expect(await savedMap(page)).toEqual(before);
-  // Build mode off and on again with Grab: Place Object.
+  // The Build button: on again with the tool there was before Grab.
   await page.getByTestId('view3d-build').click();
-  await page.getByTestId('view3d-build').click();
-  await expect(page.getByTestId('view3d-hand-name')).toHaveText('Placing: Pistol');
+  await expect(page.getByTestId('view3d-build')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('view3d-hand-name')).toHaveText('Wall: click or drag');
   expect(errors).toEqual([]);
 });

@@ -69,6 +69,11 @@ export const CANCELLED = 'Cancelled.';
  * fails or takes too long, or at once when `stop.now()` is called (cancelled).
  */
 function opened(pc: RTCPeerConnection, ch: { rel: RTCDataChannel; fast: RTCDataChannel }, ms: number, stop: { now?: () => void } = {}): Promise<Pipe> {
+  // NET (MPX-5): a message can come on one channel before the other has opened (the other side's hello): keep it for
+  // whoever takes the pipe, rather than losing it (the join then hung with "The host is choosing.").
+  const early: [string, boolean][] = [];
+  ch.rel.onmessage = (e) => early.push([String(e.data), true]);
+  ch.fast.onmessage = (e) => early.push([String(e.data), false]);
   const p = new Promise<Pipe>((resolve, reject) => {
     let done = false;
     const fail = (why: string) => {
@@ -93,7 +98,7 @@ function opened(pc: RTCPeerConnection, ch: { rel: RTCDataChannel; fast: RTCDataC
       if (!done && ch.rel.readyState === 'open' && ch.fast.readyState === 'open') {
         done = true;
         clearTimeout(timer);
-        resolve(wrap(pc, ch));
+        resolve(wrap(pc, ch, early));
       }
     };
     ch.rel.addEventListener('open', check);
@@ -105,8 +110,10 @@ function opened(pc: RTCPeerConnection, ch: { rel: RTCDataChannel; fast: RTCDataC
   return p;
 }
 
-function wrap(pc: RTCPeerConnection, ch: { rel: RTCDataChannel; fast: RTCDataChannel }): Pipe {
+function wrap(pc: RTCPeerConnection, ch: { rel: RTCDataChannel; fast: RTCDataChannel }, early: [string, boolean][] = []): Pipe {
   let open = true;
+  // Messages before anyone listens are kept, and handed over (in order) once someone does.
+  let listener: ((data: string, reliable: boolean) => void) | null = null;
   const pipe: Pipe = {
     send(data, reliable = true) {
       if (!open) return;
@@ -120,7 +127,16 @@ function wrap(pc: RTCPeerConnection, ch: { rel: RTCDataChannel; fast: RTCDataCha
         /* closing */
       }
     },
-    onmessage: () => {},
+    get onmessage() {
+      return listener ?? ((data: string, reliable: boolean) => void early.push([data, reliable]));
+    },
+    set onmessage(f: (data: string, reliable: boolean) => void) {
+      listener = f;
+      while (early.length && listener === f) {
+        const [data, reliable] = early.shift()!;
+        f(data, reliable);
+      }
+    },
     onclose: () => {},
     get open() {
       return open;

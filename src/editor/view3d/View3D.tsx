@@ -18,6 +18,8 @@ import { store, useEditor } from '../store';
 import type { SidebarTab } from '../types';
 import { textureCache } from '../map/textureCache';
 import { rightErases } from '../map/toolInput';
+import { contextItems } from '../map/MapCanvas';
+import { ContextMenu, type MenuItem } from '../components/ContextMenu';
 import {
   aim,
   cancel,
@@ -30,12 +32,14 @@ import {
   drawTo,
   endDrawing,
   eraseAt,
+  followTool,
   handText,
   inHand,
+  menuAt,
   playFromHere,
   remove,
-  setBuild,
   startDrawing,
+  toggleBuild,
   turn,
   type Target,
 } from './build';
@@ -143,6 +147,8 @@ export function View3D() {
   const tool = useEditor((s) => s.tool);
   const b = view3d.build;
   const hand = b.on ? inHand() : null;
+  // In the 3D view any tool but Grab is Build mode: a tool picked in the strip works there at once.
+  useEffect(() => followTool(), [mode, tool]);
   return (
     <div className={`view3d${b.on ? ' building' : ''}`} data-testid="view3d">
       {playing ? (
@@ -159,7 +165,7 @@ export function View3D() {
           aria-pressed={b.on}
           data-tip="Build mode: the map's tools in 3D. Click or drag with the tool chosen in the toolbar; with Place Object, click an object to pick it up and move it"
           data-key="B"
-          onClick={() => setBuild(!b.on)}
+          onClick={toggleBuild}
         >
           <Hammer size={13} /> Build
         </button>
@@ -268,7 +274,7 @@ export function View3D() {
         {b.on
           ? `${b.held ? 'Click floor: put down' : tool === 'pick' ? 'Click a wall, floor or ceiling: pick its textures' : drawsWithDrag(tool) ? 'Click or drag: use the tool (right-drag looks round)' : tool === 'thing' || tool === 'exit' || tool === 'start' ? 'Click floor: put down' : 'Click: use the tool'} · Click object: pick up, click to put down · [ ] or wheel: turn · Del delete · C copy · Esc put back · G grid/free · P play from here · B stop building · WASD E/Q fly · arrows look`
           : 'Drag or arrows to look · WASD move · E/Space up · Q down · Shift fast · R reset · B build · P play from here'}
-        {mode === '3d' && !b.on ? ' · Press B or Build to place objects here.' : ''}
+        {mode === '3d' && !b.on ? ' · Pick a tool on the left (or press B) to build here.' : ''}
       </div>
     </div>
   );
@@ -280,6 +286,12 @@ function Live3D() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const overlayRef = useRef<HTMLCanvasElement>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  /** The map's right-click menu, opened in 3D on what is under the pointer. */
+  const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
+  useEffect(() => {
+    store.holdPointer(!!menu, 'menu3d');
+    return () => store.holdPointer(false, 'menu3d');
+  }, [menu]);
 
   useEffect(() => {
     const canvas = canvasRef.current!;
@@ -304,7 +316,8 @@ function Live3D() {
     let owed = false;
     const keys: FlyInput = {};
     /** A press on the view: a drag looks round; in Build mode a press that hardly moves is a click. */
-    let drag: { id: number; x: number; y: number; sx: number; sy: number; click: boolean; moved: boolean; draw: boolean; erase: boolean } | null = null;
+    let drag: { id: number; x: number; y: number; sx: number; sy: number; click: boolean; moved: boolean; draw: boolean; erase: boolean; menu: boolean } | null =
+      null;
     /** The pointer over the view (CSS pixels from its top left), for Build mode. */
     let pointer: { x: number; y: number } | null = null;
     let target: Target | null = null;
@@ -662,7 +675,9 @@ function Live3D() {
       const draw = pressed && drawing();
       // A right-click that does not move erases (when right-click erases, as on the map); a right-drag looks round.
       const erase = view3d.build.on && e.pointerType === 'mouse' && e.button === 2 && !view3d.build.held && rightErases(keysOf(e));
-      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, click: left && !pressed, moved: false, draw, erase };
+      // Otherwise a right-click that does not move opens the map's menu on what is under the pointer (as on the map).
+      const menu = e.pointerType === 'mouse' && e.button === 2 && !view3d.build.held && !rightErases(keysOf(e));
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, click: left && !pressed, moved: false, draw, erase, menu };
       try {
         canvas.setPointerCapture(e.pointerId);
       } catch {
@@ -683,7 +698,7 @@ function Live3D() {
           drawTo(level, preview.spaceNow, screenRay(c, pointer.x, pointer.y, canvas.clientWidth || 1, canvas.clientHeight || 1), keysOf(e));
         return request();
       }
-      if ((drag.click || drag.erase) && !drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6) return request();
+      if ((drag.click || drag.erase || drag.menu) && !drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6) return request();
       drag.moved = true;
       const dx = e.clientX - drag.x;
       const dy = e.clientY - drag.y;
@@ -705,6 +720,21 @@ function Live3D() {
         const c = cameraNow();
         const t = c && aimNow(c);
         if (t) eraseAt(t);
+        return request();
+      }
+      if (e.type === 'pointerup' && d.menu && !d.moved) {
+        pointer = at(e);
+        const c = cameraNow();
+        const level = store.level;
+        const space = preview.spaceNow;
+        const m = c && level && space && menuAt(level, space, screenRay(c, pointer.x, pointer.y, canvas.clientWidth || 1, canvas.clientHeight || 1), preview.pillars());
+        if (m && level) {
+          // The menu acts on the floor being edited, as on the map: that is the floor pointed at.
+          const id = level.floors[m.floor].id;
+          if (store.floor?.id !== id) store.switchFloor(id);
+          const floor = store.floor;
+          if (floor) setMenu({ x: e.clientX, y: e.clientY, items: contextItems(floor, m.cell, m.mx, m.my) });
+        }
         return request();
       }
       if (e.type === 'pointerup' && d.click && !d.moved && view3d.build.on) {
@@ -753,7 +783,7 @@ function Live3D() {
       const level = store.level;
       const c = cameraNow();
       if (key === RESET_KEY) return void (once && resetView());
-      if (key === BUILD_KEY) return void (once && setBuild(!view3d.build.on));
+      if (key === BUILD_KEY) return void (once && toggleBuild());
       if (key === PLAY_KEY) return void (once && level && c && playFromHere(level, preview.spaceNow, c));
       if (view3d.build.on && !Object.hasOwn(FLY_KEYS, key)) {
         const t = c ? aimNow(c) : null;
@@ -850,6 +880,7 @@ function Live3D() {
     <div className="view3d-wrap" ref={wrapRef} data-testid="view3d-wrap">
       <canvas ref={canvasRef} className="view3d-canvas" data-testid="view3d-canvas" tabIndex={0} aria-label="3D view of the map" />
       <canvas ref={overlayRef} className="view3d-overlay" data-testid="view3d-overlay" aria-hidden="true" />
+      {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} />}
       {failed && (
         <div className="view3d-note" data-testid="view3d-failed">
           The 3D view cannot open here: {failed}

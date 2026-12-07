@@ -118,7 +118,12 @@ test('export a game for every system, play the web page on its own, and open the
   expect(exe.endsWith('Night Run.exe')).toBe(true);
   const htmlSize = statSync(html).size;
   expect(htmlSize).toBeGreaterThan(1_000_000);
-  for (const f of [exe, mac, sh, apk, studio]) expect(statSync(f).size).toBeGreaterThan(htmlSize * 0.5);
+  for (const f of [exe, sh]) expect(statSync(f).size).toBeGreaterThan(htmlSize * 0.5);
+  // The .zip and .apk files hold the whole game page, compressed (their size says little: the page packs to about a third).
+  for (const f of [mac, apk, studio]) {
+    const inside = [...(await readZip(new Uint8Array(readFileSync(f)))).entries()].filter(([k]) => k.endsWith('game.html'));
+    expect(inside.map(([, v]) => v.length), f).toEqual([htmlSize]);
+  }
   expect(readFileSync(exe).subarray(0, 2).toString('latin1')).toBe('MZ');
   expect(readFileSync(sh).subarray(0, 2).toString('latin1')).toBe('#!');
   await page.keyboard.press('Escape');

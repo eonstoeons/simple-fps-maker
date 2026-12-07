@@ -21,7 +21,9 @@ async function setup(page: Page) {
     sfm.createRoom(2, 2, 20, 14, { floor: 'floor_wood' });
     sfm.placeThing(8, 6, 'enemy_zombie');
     sfm.placeDoor(10, 2);
-    sfm.placeWindow(14, 2, 'large');
+    // A window in a wall between two parts of the room (x 18, y 3..7).
+    sfm.paint([3, 4, 5, 6, 7].map((y) => ({ x: 18, y })), 'wall', 'wall_brick');
+    sfm.placeWindow(18, 5, 'large');
     sfm.createStairs({ x: 4, y: 12 }, { x: 8, y: 12 }, { direction: 'up', stepHeight: 1 });
     sfm.placeThing(6, 12, 'pickup_health');
     sfm.placePlayerStart(16, 10, 0);
@@ -78,9 +80,9 @@ test('the map Eraser takes one layer a click, as in 3D: objects, a door, a windo
   await clickCell(page, 10, 2);
   expect(await at(page, 10, 2)).toMatchObject({ kind: 'floor', door: false });
   expect(await lastUndo(page)).toBe('Remove door');
-  await hover(page, 14, 2, 'Erase: this window (leaves an opening)');
-  await clickCell(page, 14, 2);
-  expect(await at(page, 14, 2)).toMatchObject({ kind: 'floor', window: false });
+  await hover(page, 18, 5, 'Erase: this window (leaves an opening)');
+  await clickCell(page, 18, 5);
+  expect(await at(page, 18, 5)).toMatchObject({ kind: 'floor', window: false, h: 0 });
   expect(await lastUndo(page)).toBe('Remove window');
 
   // A wall opens up to floor like the floor beside it.

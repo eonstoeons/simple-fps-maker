@@ -91,16 +91,17 @@ test('Build mode puts objects down with a click, on the ground floor and on Floo
   await newCourtyardHouse(page);
   await open3d(page);
 
-  // ---- B over the view, and the button
-  await expect(page.getByTestId('view3d-build')).toHaveAttribute('aria-pressed', 'false');
+  // ---- In 3D any tool but Grab is Build mode (Place Object here); B over the view and the button turn it
+  // off (Grab: look round) and on again (the tool there was).
+  await expect(page.getByTestId('view3d-build')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('view3d-help')).toContainText('Click floor: put down');
   const mid = (await page.getByTestId('view3d-canvas').boundingBox())!;
   await page.mouse.move(mid.x + mid.width / 2, mid.y + mid.height / 2);
   await page.keyboard.press('b');
-  await expect(page.getByTestId('view3d-build')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('view3d-help')).toContainText('Click floor: put down');
-  await page.getByTestId('view3d-build').click();
   await expect(page.getByTestId('view3d-build')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('.tool-btn[data-tool="hand"]')).toHaveAttribute('aria-pressed', 'true');
   await page.getByTestId('view3d-build').click();
+  await expect(page.getByTestId('view3d-build')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('view3d-snap')).toHaveText(/Snap: grid/);
 
   // ---- what to put down: the library's choice (Choose… opens its tab)
@@ -298,7 +299,7 @@ test('Play from here starts at the camera, facing its way, and comes back to Bui
   await page.addInitScript(() => localStorage.setItem('sfm.play.touch', 'off'));
   await newCourtyardHouse(page);
   await open3d(page);
-  await page.getByTestId('view3d-build').click();
+  await expect(page.getByTestId('view3d-build')).toHaveAttribute('aria-pressed', 'true'); // any tool but Grab: Build mode
 
   // ---- typing in a text box: B, G, C, P, Delete and fly keys only type
   const search = page.getByPlaceholder('Search by name or kind');
@@ -354,7 +355,7 @@ test('on a phone, Build mode and choosing what to place still work', async ({ pa
   await newCourtyardHouse(page);
   await page.getByTestId('view-mode-3d').click();
   await expect(page.getByTestId('view3d-canvas')).toBeVisible();
-  await page.getByTestId('view3d-build').click();
+  await expect(page.getByTestId('view3d-build')).toHaveAttribute('aria-pressed', 'true'); // any tool but Grab: Build mode
   await expect(page.getByTestId('view3d-hand')).toBeVisible();
   await page.getByTestId('view3d-choose').click();
   await expect(page.getByTestId('thing-weapon_pistol')).toBeVisible();
@@ -392,7 +393,7 @@ test('placed freely in 3D (between cells, turned a few degrees): the exported ga
   await newCourtyardHouse(page);
   await page.getByTestId('view-mode-3d').click();
   await expect.poll(() => page.evaluate(() => window.sfm.view.sample()?.builds ?? 0)).toBeGreaterThan(0);
-  await page.getByTestId('view3d-build').click();
+  await expect(page.getByTestId('view3d-build')).toHaveAttribute('aria-pressed', 'true'); // any tool but Grab: Build mode
   await setCamera(page, GROUND);
   // A Level Exit on the grid (the game needs one).
   await page.evaluate(() => window.sfm.setTool('exit'));

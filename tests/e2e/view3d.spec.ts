@@ -71,7 +71,10 @@ test('the Map, Map + 3D and 3D buttons and the 3 key switch the view; 3 does not
   expect(await mode(page)).toBe('3d');
   await expect(page.getByTestId('map-canvas')).toHaveCount(0);
   await ready(page);
-  await expect(page.getByTestId('view3d-help')).toContainText('Press B or Build to place objects here');
+  // In 3D any tool but Grab builds (the Room tool here); with Grab it only looks, and says how to build.
+  await expect(page.getByTestId('view3d-help')).toContainText('Click or drag: use the tool (right-drag looks round)');
+  await page.locator('.tool-btn[data-tool="hand"]').click();
+  await expect(page.getByTestId('view3d-help')).toContainText('Pick a tool on the left (or press B) to build here');
   await page.screenshot({ path: `${SHOTS}/mode-3d.png` });
 
   await page.getByTestId('view-mode-map').click();
@@ -429,6 +432,8 @@ test('on a phone-sized screen, Map + 3D stacks the 3D view under the map, and on
 
   await page.getByTestId('view-mode-3d').click();
   await ready(page);
+  // In 3D a finger builds with the tool chosen; with Grab it looks round.
+  await page.evaluate(() => window.sfm.setTool('hand'));
   const yaw0 = (await camera(page)).yaw;
   // A one-finger drag, as pointer events from a touch screen.
   await page.getByTestId('view3d-canvas').evaluate((c) => {

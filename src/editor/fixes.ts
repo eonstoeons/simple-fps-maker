@@ -6,7 +6,8 @@
 import { farthestSpot, startSpot, type Spot } from '../project/fixes';
 import type { KeyColor, Level } from '../project/types';
 import type { Problem } from '../project/validate';
-import { commands } from './commands';
+import { commands } from './commands';
+import { addStarterMarkers } from '../project/starters';
 import { store } from './store';
 
 /** The problem kinds that have a one-click fix, and what the fix does (the button's tooltip). */
@@ -15,6 +16,13 @@ const FIXES: Record<string, string> = {
   'no-exit': 'Put a level exit at the farthest spot the player can reach.',
   'locked-no-key': 'Put a key where the player gets to it before this door.',
   'door-frame': 'Remove this door. The floor stays.',
+  // Map types and modes (spec 1 §9, modeChecks.ts).
+  'horde-no-entries': 'Add 2 Horde entry markers, spread out far from the start.',
+  'dm-no-starts': 'Add 4 Deathmatch starts, spread out around the map.',
+  'dm-few-starts': 'Add Deathmatch starts up to 4, spread out around the map.',
+  'team-starts-one-side': "Add 2 starts for the team that has none, on the other side of the map.",
+  'campaign-no-exit': 'Put a level exit at the farthest spot the player can reach.',
+  'episode-not-campaign': 'Make it a Campaign map (it stays in the episode).',
 };
 
 /** What "Fix it" would do for this problem, or null when it has no fix. */
@@ -59,6 +67,7 @@ export function fixProblem(p: Problem): string | null {
       done = `Placed the player start in the first room, at ${spot.x}, ${spot.y}${where(level, spot)}.`;
       break;
     }
+    case 'campaign-no-exit':
     case 'no-exit': {
       spot = farthestSpot(level);
       if (!spot) return fail('Place a player start first: the exit goes where the player can walk to.');
@@ -84,6 +93,30 @@ export function fixProblem(p: Problem): string | null {
       if (!commands.removeDoor(p.at)) return fail('That door is already gone.');
       done = `Removed the door at ${spot.x}, ${spot.y}${where(level, spot)}: it was not set in a wall.`;
       break;
+    }
+    case 'horde-no-entries':
+    case 'dm-no-starts':
+    case 'dm-few-starts':
+    case 'team-starts-one-side': {
+      const horde = kind === 'horde-no-entries';
+      const team = kind === 'team-starts-one-side';
+      const { level: next, added } = addStarterMarkers(level, horde ? 'horde' : 'arena', horde ? ['horde_spawn'] : team ? ['start_red', 'start_blue'] : ['start_dm']);
+      const n = (horde ? added.horde_spawn : team ? (added.start_red ?? 0) + (added.start_blue ?? 0) : added.start_dm) ?? 0;
+      if (!n) return fail('There is no free open floor for them. Draw a room first, or place them from the Multiplayer tab.');
+      store.editLevel(horde ? 'Add Horde entries' : team ? 'Add team starts' : 'Add Deathmatch starts', () => next);
+      done = horde
+        ? `Added ${n} Horde entr${n === 1 ? 'y' : 'ies'}, spread out far from the start.`
+        : team
+          ? `Added ${n} ${added.start_red ? 'red' : 'blue'} team start${n === 1 ? '' : 's'} on the other side of the map.`
+          : `Added ${n} Deathmatch start${n === 1 ? '' : 's'}, spread out around the map.`;
+      store.log('success', `${done} Ctrl+Z undoes it.`, true);
+      return done;
+    }
+    case 'episode-not-campaign': {
+      if (!store.setMapTypes(level.id, { campaign: true })) return fail('It is a Campaign map already.');
+      done = `"${level.name}" is a Campaign map now.`;
+      store.log('success', `${done} Ctrl+Z undoes it.`, true);
+      return done;
     }
     default:
       return null;

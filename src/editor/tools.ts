@@ -39,7 +39,7 @@ export const TOOLS: readonly ToolInfo[] = [
     id: 'erase',
     name: 'Eraser',
     key: 'E',
-    hint: 'Click or drag to clear cells back to empty space. Right-click erase (the eraser button under the map) lets the right mouse button erase with any tool.',
+    hint: 'Click to take the top layer off a cell: objects, then a wall, door, window or lift, then stairs; bare floor last, to empty space. A drag begun on bare floor erases floor. Right-click erase (the eraser button under the map) lets the right mouse button erase with any tool.',
   },
   { id: 'start', name: 'Player Start', key: 'P', hint: 'Click where the player begins. Drag away from it to choose which way they face.' },
   {

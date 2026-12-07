@@ -52,9 +52,11 @@ async function arena(page: Page): Promise<void> {
   await expect(page.getByTestId('editor')).toBeVisible();
 }
 
-async function openMultiplayer(page: Page, name: string): Promise<void> {
+/** The title screen's entries: Co-op, Horde, Multiplayer (deathmatch and team) and Join a Game. */
+type Entry = 'coop' | 'horde' | 'multiplayer' | 'join';
+async function openMultiplayer(page: Page, name: string, entry: Entry): Promise<void> {
   expect(await page.evaluate(() => window.sfm.play.startGame('maps'))).toBe(true);
-  await page.getByTestId('title-multiplayer').click();
+  await page.getByTestId(`title-${entry}`).click();
   await expect(page.getByTestId('mp-screen')).toBeVisible();
   await page.getByTestId('mp-name').fill(name);
 }
@@ -70,8 +72,7 @@ async function guestBrowser(browser: Browser, name: string) {
     await window.sfm.newProject('Guest copy', 'starter-room');
     window.sfm.setGameSettings({ multiplayer: { enabled: true, internet: false } });
   });
-  await openMultiplayer(guest, name);
-  await guest.getByTestId('mp-join-menu').click();
+  await openMultiplayer(guest, name, 'join');
   return { ctx, guest };
 }
 
@@ -93,13 +94,20 @@ async function joinWith(page: Page, guest: Page, code: string): Promise<void> {
   expect(reply).toMatch(/^SFM1-R-/);
   await page.getByTestId('mpx-reply-input').fill(reply);
   await page.getByTestId('mpx-connect').click();
-  await expect(guest.getByTestId('play-view')).toBeVisible({ timeout: 40_000 });
+  await expect(guest.getByTestId('play-view'))
+    .toBeVisible({ timeout: 40_000 })
+    .catch(async (e) => {
+      // What the host saw, to tell a failed connection from a slow download.
+      console.log('host menu:', await page.getByTestId('mpx-menu').textContent().catch(() => '(closed)'));
+      console.log('host players:', JSON.stringify(await page.evaluate(() => window.sfm.play.players())));
+      throw e;
+    });
   await expect.poll(async () => (await info(guest))?.online, { timeout: 20_000 }).toBe('guest');
 }
 
 /** Host an online game alone and start it. */
 async function hostAlone(page: Page, mode: 'coop' | 'deathmatch' | 'horde'): Promise<void> {
-  await openMultiplayer(page, 'Hosty');
+  await openMultiplayer(page, 'Hosty', mode === 'deathmatch' ? 'multiplayer' : mode);
   await page.getByTestId('mp-host-menu').click();
   await page.getByTestId(`mp-mode-${mode}`).click();
   if (mode === 'coop') await page.getByTestId('mp-mission').click();
@@ -255,7 +263,7 @@ test('deathmatch with 7 bots: a late joiner takes a bot’s place at a start, a 
   test.setTimeout(240_000);
   const errors = collectErrors(page);
   await arena(page);
-  await openMultiplayer(page, 'Hosty');
+  await openMultiplayer(page, 'Hosty', 'multiplayer');
   await page.getByTestId('mp-host-menu').click();
   await page.getByTestId('mp-mode-deathmatch').click();
   await expect(page.getByTestId('mp-mode-deathmatch')).toContainText('Up to 8 players');

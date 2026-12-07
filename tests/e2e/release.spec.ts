@@ -83,14 +83,20 @@ async function openGame(browser: Browser, file: string): Promise<{ game: Page; e
 
 /** Past story slides and episode cards until a map plays. */
 async function untilPlaying(game: Page, levelId?: string): Promise<void> {
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < 40; i++) {
     const sc = await game.evaluate(() => window.sfm.shell.screen());
-    const at = await game.evaluate(() => window.sfm.shell.position()?.levelId ?? null);
-    // A story over the map (its intro) is skipped as the player would.
-    const skipped = await game.evaluate(() => window.sfm.shell.skipStory());
-    if (sc === 'play' && !skipped && (!levelId || at === levelId) && (await game.evaluate(() => (window.sfm.play.state()?.frames ?? 0) > 2))) return;
+    // The buttons a player presses; story slides are skipped (a story over the map too).
     if (sc === 'episode-done') await game.getByTestId('episode-done-go').click();
-    else if (sc === 'play' && !skipped && (await game.getByTestId('play-next').isVisible())) await game.getByTestId('play-next').click(); // the map's score, then on
+    else if (sc === 'card') await game.getByTestId('episode-card-go').click();
+    else if (sc !== 'play') await game.evaluate(() => window.sfm.shell.skipStory());
+    else if (await game.evaluate(() => window.sfm.shell.skipStory())) {
+      // a story over the map, skipped
+    } else if (await game.getByTestId('play-next').isVisible())
+      await game.getByTestId('play-next').click(); // the map's score, then on
+    else {
+      const at = await game.evaluate(() => window.sfm.shell.position()?.levelId ?? null);
+      if ((!levelId || at === levelId) && (await game.evaluate(() => (window.sfm.play.state()?.frames ?? 0) > 2))) return;
+    }
     await game.waitForTimeout(300);
   }
   throw new Error(`Not playing ${levelId ?? 'a map'}: ${await game.evaluate(() => window.sfm.shell.screen())}`);

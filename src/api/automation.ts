@@ -87,7 +87,11 @@ import { voiceLog } from '../player/voice';
 import { buildStairs } from '../project/stairs';
 import type { Actions, Controls, QuickSave } from '../runtime/game';
 import { gpuLimits, type Preset } from '../runtime/renderer';
-import { store } from '../editor/store';
+import { store } from '../editor/store';
+import { MAP_TYPES, mapTypesOf, mapsByType, type MapType, type MapTypes } from '../project/mapTypes';
+import { NOT_CAMPAIGN, withEpisodeMaps } from '../editor/episodeMaps';
+import { MATCH_MODES, type MatchMode } from '../project/multiplayer';
+import { playFromTitle, testMultiplayer } from '../editor/playModes';
 import { deletePreset, exportChecks, exportedProject, findPreset, gameHtmlFor, presetsOf, savePreset } from '../editor/releases';
 import { readImportSource } from '../editor/importSource';
 import type { ImportPick, ImportPreview, ImportSource } from '../project/importing';
@@ -898,6 +902,91 @@ const api = {
     let bin = '';
     for (let i = 0; i < html.length; i += 0x8000) bin += String.fromCharCode(...html.subarray(i, i + 0x8000));
     return { name: `${safeFileName(title)}.html`, base64: btoa(bin), bytes: html.length, summary: exportSummary(part) };
+  },
+  // --- map types and game modes (spec 1 §10): what each map is for, and which modes the game offers
+  /** What a map is for (the current map when left out): { campaign, coop, deathmatch, team, horde }. */
+  mapTypes(mapId?: string): MapTypes {
+    return { ...mapTypesOf(typedMap(mapId, 'mapTypes')) };
+  },
+  /**
+   * Change what a map is for, e.g. setMapTypes(id, { horde: true, campaign: false }); types left out stay. One undo step.
+   * Returns the map's types. Taking Campaign off a map in an episode keeps it there (the checker says the campaign skips it).
+   */
+  setMapTypes(mapId: string, patch: Partial<MapTypes>): MapTypes {
+    const level = typedMap(mapId, 'setMapTypes');
+    if (!isObject(patch)) bad(`setMapTypes: the types must be an object like { horde: true, campaign: false }, not ${shown(patch)}.`);
+    for (const [k, v] of Object.entries(patch)) {
+      if (!(MAP_TYPES as readonly string[]).includes(k)) bad(`setMapTypes: "${k}" is not a map type.${didYouMean(k, [...MAP_TYPES])} Types: ${MAP_TYPES.join(', ')}.`);
+      if (typeof v !== 'boolean') bad(`setMapTypes: ${k} must be true or false, not ${shown(v)}.`);
+    }
+    store.setMapTypes(level.id, patch);
+    return api.mapTypes(level.id);
+  },
+  /** The maps marked for a type ('campaign', 'coop', 'deathmatch', 'team' or 'horde'), in the project's order. */
+  mapsByType(type: MapType): { id: string; name: string }[] {
+    if (!(MAP_TYPES as readonly string[]).includes(type)) bad(`mapsByType: ${shown(type)} is not a map type.${didYouMean(String(type), [...MAP_TYPES])} Types: ${MAP_TYPES.join(', ')}.`);
+    return mapsByType(needProject(), type).map((l) => ({ id: l.id, name: l.name }));
+  },
+  /** MULTIPLAYER on or off (Game settings): off hides Co-op, Horde and Deathmatch from the game and the editor; nothing is deleted. */
+  setMultiplayer(on: boolean): boolean {
+    if (typeof on !== 'boolean') bad(`setMultiplayer: give true or false, not ${shown(on)}.`);
+    needProject();
+    store.updateGameSettings(on ? 'Turn multiplayer on' : 'Turn multiplayer off', (s) => ({ ...s, multiplayer: { ...s.multiplayer, enabled: on } }));
+    return on;
+  },
+  /**
+   * A new map made for a type, with its starter markers, as the Maps panel's New map buttons make it:
+   * 'campaign' (Campaign + Co-op), 'coop' (Co-op only), 'horde' (2 Horde entries), 'arena' (Deathmatch + Team, 4 starts).
+   * It becomes the current map. Returns its id, name, types and the markers it got.
+   */
+  newMap(opts: { type?: 'campaign' | 'coop' | 'horde' | 'arena'; name?: string; template?: TemplateId } = {}): {
+    id: string;
+    name: string;
+    types: MapTypes;
+    markers: Partial<Record<ThingType, number>>;
+  } {
+    if (!isObject(opts)) bad(`newMap: give an object like { type: 'horde', name: 'The Pit' }, not ${shown(opts)}.`);
+    onlyKeys(opts, ['type', 'name', 'template'], 'newMap');
+    const kinds = ['campaign', 'coop', 'horde', 'arena'] as const;
+    const type = opts.type ?? 'campaign';
+    if (!(kinds as readonly string[]).includes(type)) bad(`newMap: type ${shown(type)} is not one of ${kinds.map((k) => `'${k}'`).join(', ')}.`);
+    if (opts.name !== undefined) nameOf(opts.name, 'newMap: name');
+    needProject();
+    store.addLevel(templateOf(opts.template ?? 'starter-room'), opts.name, undefined, type);
+    const level = store.level!;
+    const markers: Partial<Record<ThingType, number>> = {};
+    for (const f of level.floors) for (const t of f.things) markers[t.type] = (markers[t.type] ?? 0) + 1;
+    return { id: level.id, name: level.name, types: { ...mapTypesOf(level) }, markers };
+  },
+  /** Put a map in an episode (at `index`, else at the end). Only Campaign maps: makeCampaign: true makes it one too (one undo step). */
+  addMapToEpisode(episodeId: string, mapId: string, opts: { index?: number; makeCampaign?: boolean } = {}): boolean {
+    const ep = episodeOf(episodeId, 'addMapToEpisode');
+    const level = typedMap(mapId, 'addMapToEpisode');
+    if (ep.levels.includes(level.id)) return fail('already_there', `"${level.name}" is in the episode "${ep.name}" already.`, 'moveMapInEpisode changes its place.');
+    if (!mapTypesOf(level).campaign && !opts.makeCampaign)
+      return fail('not_campaign', `${NOT_CAMPAIGN} ("${level.name}")`, `Pass { makeCampaign: true } to make it one too, or sfm.setMapTypes('${level.id}', { campaign: true }) first.`);
+    const ids = [...ep.levels];
+    const at = opts.index === undefined ? ids.length : Math.max(0, Math.min(ids.length, Math.floor(opts.index)));
+    ids.splice(at, 0, level.id);
+    store.edit('Add a map to the episode', (q) => withEpisodeMaps(q, ep.id, ids, mapTypesOf(level).campaign ? [] : [level.id]));
+    return true;
+  },
+  /** Take a map out of an episode (the map stays in the project). */
+  removeMapFromEpisode(episodeId: string, mapId: string): boolean {
+    const ep = episodeOf(episodeId, 'removeMapFromEpisode');
+    if (!ep.levels.includes(mapId)) return fail('not_there', `"${mapId}" is not in the episode "${ep.name}".`, `Its maps: ${ep.levels.join(', ') || 'none'}.`);
+    store.edit('Take a map out of the episode', (q) => withEpisodeMaps(q, ep.id, ep.levels.filter((id) => id !== mapId)));
+    return true;
+  },
+  /** Move a map to another place in its episode (0 = first). */
+  moveMapInEpisode(episodeId: string, mapId: string, index: number): boolean {
+    const ep = episodeOf(episodeId, 'moveMapInEpisode');
+    if (!ep.levels.includes(mapId)) return fail('not_there', `"${mapId}" is not in the episode "${ep.name}".`, `Its maps: ${ep.levels.join(', ') || 'none'}.`);
+    if (typeof index !== 'number' || !Number.isFinite(index)) bad(`moveMapInEpisode: index must be a number, not ${shown(index)}.`);
+    const ids = ep.levels.filter((id) => id !== mapId);
+    ids.splice(Math.max(0, Math.min(ids.length, Math.floor(index))), 0, mapId);
+    store.edit('Move a map in the episode', (q) => withEpisodeMaps(q, ep.id, ids));
+    return true;
   },
   addMap(template: TemplateId = 'empty', name?: string): string {
     if (name !== undefined) nameOf(name, 'addMap: name');
@@ -2273,6 +2362,10 @@ const api = {
               maps.map((l) => l.id),
             )} Maps: ${maps.map((l) => `"${l.id}"`).join(', ')}.`,
           );
+        // Only Campaign maps go in an episode (spec 1 §4.3).
+        const level = maps.find((l) => l.id === id)!;
+        if (!mapTypesOf(level).campaign)
+          bad(`story.addEpisode: levels[${i}] "${level.name}": ${NOT_CAMPAIGN} Make it one first with sfm.setMapTypes('${id}', { campaign: true }).`);
       });
       onlyKeys(patch, EPISODE_KEYS, 'story.addEpisode: patch');
       textOf(name, 'story.addEpisode: name', 80);
@@ -2514,6 +2607,39 @@ const api = {
         await new Promise((r) => setTimeout(r, 30));
       }
       return fail('timeout', `The title screen did not show within ${timeoutMs} ms.`, 'Try again with a longer timeout.');
+    },
+    /** Play the game as players get it, from its title screen (the toolbar's Play from Title Screen). Resolves when the title screen shows. */
+    async fromTitle(timeoutMs = 10_000): Promise<boolean> {
+      needProject();
+      if (store.getState().play) return fail('already_playing', 'A game is already running.', 'Stop it first with sfm.play.stop().');
+      if (!playFromTitle()) return false;
+      const until = Date.now() + timeoutMs;
+      while (Date.now() < until) {
+        if (getShell()?.screen() === 'title') return true;
+        await new Promise((r) => setTimeout(r, 30));
+      }
+      return fail('timeout', `The title screen did not show within ${timeoutMs} ms.`, 'Try again with a longer timeout.');
+    },
+    /**
+     * Test Multiplayer (the toolbar's button): the multiplayer setup with a map (the current one when left out), a mode
+     * (one the map is for when left out) and bots (3 when left out), ready to start (click Start, or press its button).
+     */
+    async testMultiplayer(opts: { mapId?: string; mode?: MatchMode; bots?: number } = {}, timeoutMs = 10_000): Promise<boolean> {
+      if (!isObject(opts)) bad(`play.testMultiplayer: give an object like { mode: 'horde', bots: 3 }, not ${shown(opts)}.`);
+      onlyKeys(opts, ['mapId', 'mode', 'bots'], 'play.testMultiplayer');
+      const level = typedMap(opts.mapId, 'play.testMultiplayer');
+      if (opts.mode !== undefined && !MATCH_MODES.includes(opts.mode))
+        bad(`play.testMultiplayer: mode ${shown(opts.mode)} is not a mode.${didYouMean(String(opts.mode), [...MATCH_MODES])} Modes: ${MATCH_MODES.join(', ')}.`);
+      if (opts.bots !== undefined && (typeof opts.bots !== 'number' || !Number.isInteger(opts.bots) || opts.bots < 0))
+        bad(`play.testMultiplayer: bots must be a whole number from 0, not ${shown(opts.bots)}.`);
+      if (store.getState().play) return fail('already_playing', 'A game is already running.', 'Stop it first with sfm.play.stop().');
+      if (!testMultiplayer({ levelId: level.id, mode: opts.mode, bots: opts.bots })) return false;
+      const until = Date.now() + timeoutMs;
+      while (Date.now() < until) {
+        if (getShell()?.screen() === 'multiplayer') return true;
+        await new Promise((r) => setTimeout(r, 30));
+      }
+      return fail('timeout', `The multiplayer setup did not show within ${timeoutMs} ms.`, 'Try again with a longer timeout.');
     },
     stop(): void {
       store.stopPlay();
@@ -2844,6 +2970,28 @@ function merge<T>(base: T, patch: unknown): T {
   const out: Record<string, unknown> = { ...(base as Record<string, unknown>) };
   for (const [k, v] of Object.entries(patch)) out[k] = merge(out[k], v);
   return out as T;
+}
+
+/** A map of the project by id (the current map when left out), for the map type calls. */
+function typedMap(mapId: string | undefined, what: string): Level {
+  const p = needProject();
+  if (mapId === undefined) return needLevel();
+  const level = p.levels.find((l) => l.id === mapId);
+  if (!level)
+    bad(
+      `${what}: there is no map ${shown(mapId)} in this project.${didYouMean(
+        String(mapId),
+        p.levels.map((l) => l.id),
+      )} Maps: ${p.levels.map((l) => `"${l.id}" (${l.name})`).join(', ')}.`,
+    );
+  return level!;
+}
+
+function episodeOf(id: string, what: string): Episode {
+  const p = needProject();
+  const ep = p.episodes.find((e) => e.id === id);
+  if (!ep) bad(`${what}: ${shown(id)} is not an episode.${didYouMean(String(id), p.episodes.map((e) => e.id))} sfm.story.episodes() lists them.`);
+  return ep!;
 }
 
 function needProject(): Project {

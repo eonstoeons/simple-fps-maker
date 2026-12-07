@@ -136,10 +136,12 @@ export const inAnEpisode = (project: Pick<Project, 'episodes'>, levelId: string)
 
 /**
  * The type placing a marker turns on, on a standalone map whose types were chosen: the first Horde entry turns on
- * Horde, a Deathmatch start turns on Deathmatch. Nothing else changes, and nothing is ever turned off. Null: no change.
+ * Horde, a Deathmatch start turns on Deathmatch, a red or blue team start turns on Team. Nothing else changes, and
+ * nothing is ever turned off. Null: no change.
  */
 export function typeFromMarker(project: Pick<Project, 'episodes'>, level: Level, type: ThingType): MapType | null {
-  const t: MapType | null = type === 'horde_spawn' ? 'horde' : type === 'start_dm' ? 'deathmatch' : null;
+  const t: MapType | null =
+    type === 'horde_spawn' ? 'horde' : type === 'start_dm' ? 'deathmatch' : type === 'start_red' || type === 'start_blue' ? 'team' : null;
   if (!t || !typesChosen(level) || mapTypesOf(level)[t] || inAnEpisode(project, level.id)) return null;
   return t;
 }

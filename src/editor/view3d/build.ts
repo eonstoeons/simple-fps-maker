@@ -538,6 +538,48 @@ export function setBuild(on: boolean): void {
   view3d.changed();
 }
 
+/** The tool Build mode goes back to when it is turned on again in 3D (turning it off there picks Grab). */
+let lastTool: ToolId | null = null;
+
+/**
+ * The Build button and B. In the 3D view every tool but Grab is Build mode (the owner, build 3e19165: a
+ * tool picked in the strip did nothing in 3D until B was pressed, a click only looked round), so there
+ * they pick Grab (off) or the tool there was (on). In Map + 3D the 3D view is a preview: B turns its
+ * tools on and off as before.
+ */
+export function toggleBuild(): void {
+  const s = store.getState();
+  if (s.viewMode !== '3d') return setBuild(!view3d.build.on);
+  if (view3d.build.on) store.setTool('hand');
+  else store.setTool(lastTool && lastTool !== 'hand' ? lastTool : 'thing');
+}
+
+/** In the 3D view, Build mode follows the tool: on for any tool but Grab. */
+export function followTool(): void {
+  const s = store.getState();
+  if (s.tool !== 'hand') lastTool = s.tool;
+  if (s.viewMode === '3d') setBuild(s.tool !== 'hand');
+}
+
+/**
+ * What a right-click in 3D opens the map's menu on: the object pointed at (whatever the tool), else the
+ * cell of the face pointed at (a wall's or a door's own cell), with the spot in cells.
+ */
+export function menuAt(level: Level, space: Space, ray: Ray, pillars: readonly { id: string; floor: number; pillar: Pillar }[]): { floor: number; cell: CellPos; mx: number; my: number } | null {
+  const hit = pickFace(level, space, ray);
+  const p = pickPillar(
+    ray,
+    pillars.map((q) => q.pillar),
+  );
+  if (p && (!hit || p.t <= hit.t + 0.05)) {
+    const q = pillars[p.index];
+    return { floor: q.floor, cell: { x: Math.floor(q.pillar.x), y: Math.floor(q.pillar.y) }, mx: q.pillar.x, my: q.pillar.y };
+  }
+  if (!hit || !level.floors[hit.floor] || !inMap(level.floors[hit.floor], hit.cell)) return null;
+  const inCell = (v: number, c: number) => Math.min(c + 0.99, Math.max(c + 0.01, v));
+  return { floor: hit.floor, cell: hit.cell, mx: inCell(hit.x, hit.cell.x), my: inCell(hit.y, hit.cell.y) };
+}
+
 /** Something undone or done elsewhere took the object in hand away: let go of it. */
 export function checkHeld(level: Level | null): void {
   const held = view3d.build.held;

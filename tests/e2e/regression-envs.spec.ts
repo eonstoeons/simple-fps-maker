@@ -16,7 +16,8 @@ type Script = (sfm: unknown) => Promise<void>;
 /** A new empty project with the environment built in it (one undo step, as `npm run sfm -- run` does). Returns ms taken. */
 async function build(page: Page, name: string, script: Script): Promise<number> {
   await page.goto('/');
-  await expect(page.getByTestId('home')).toBeVisible();
+  // The first time the home screen; the second, the project built before opens again.
+  await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
   return page.evaluate(
     async ([name, src]) => {
       await window.sfm.newProject(name, 'empty');

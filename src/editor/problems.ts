@@ -8,6 +8,7 @@ import { textureExists } from '../assets/builtin';
 import type { Story } from '../project/story';
 import type { Level, Project } from '../project/types';
 import { validateGame, validateLevel, validateStory, type Problem, type Severity } from '../project/validate';
+import { modeProblems } from '../project/modeChecks';
 // The store imports this file too; the store is only read inside functions, never while the files load.
 import { store } from './store';
 
@@ -70,11 +71,25 @@ function compute(level: Level): Entry {
   const project = p && p.levels.includes(level) ? p : null;
   // The game's checks read every map's and the story's "go to" actions too (an episode no "go to" leads into).
   const game = project
-    ? [project.episodes, project.campaigns, mapIds(project.levels), project.levels, project.story, project.settings.export.play, project.settings.export.presets]
+    ? [
+        project.episodes,
+        project.campaigns,
+        mapIds(project.levels),
+        project.levels,
+        project.story,
+        project.settings.export.play,
+        project.settings.export.presets,
+        // Map types and modes (modeChecks.ts).
+        project.settings.multiplayer,
+        project.settings.startLevelId,
+      ]
     : [];
   const hit = full.get(level);
   if (hit && hit.base === base && hit.story === story && hit.game.length === game.length && hit.game.every((x, i) => x === game[i])) return hit.entry;
-  const problems = [...base, ...validateStory(level, story), ...(project ? validateGame(level, project) : [])].sort(
+  const modes = project ? modeProblems(level, project) : [];
+  // A Campaign map's missing exit is said once (as the campaign's problem, when a map comes after it).
+  const said = modes.some((m) => m.id === 'campaign-no-exit') ? base.filter((m) => m.id !== 'no-exit') : base;
+  const problems = [...said, ...validateStory(level, story), ...(project ? validateGame(level, project) : []), ...modes].sort(
     (a, b) => ORDER[a.severity] - ORDER[b.severity],
   );
   const cells = new Map<string, Uint8Array>();

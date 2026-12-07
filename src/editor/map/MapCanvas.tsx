@@ -559,7 +559,8 @@ function dropLabel(use: string): string {
   return use === 'wall' ? 'Paint these walls' : use === 'floor' ? 'Paint this floor' : 'Paint this ceiling';
 }
 
-function contextItems(level: Floor, cell: CellPos, mx: number, my: number): MenuItem[] {
+/** The right-click menu for a spot of a floor (the floor being edited): the map's, and the 3D view's (view3d/View3D.tsx). */
+export function contextItems(level: Floor, cell: CellPos, mx: number, my: number): MenuItem[] {
   const s = store.getState();
   const items: MenuItem[] = [];
   const t = thingAt(level, mx, my);

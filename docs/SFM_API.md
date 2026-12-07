@@ -47,6 +47,7 @@ The codes are fixed words: `off_map`, `too_small`, `empty_space`,
 `no_project`, `saving`, `no_such_objective`, the game's `not_ready`, `cannot_play`,
 `already_playing`, `timeout`, `not_here`, `no_such_cutscene`, `no_such_dialogue`,
 `no_dialogue`, `no_choices`, `no_such_choice`, `not_multiplayer`, `not_dead`, `too_soon`,
+the online game's `not_host`, `no_invite`, `not_connected`, `bad_slot`, `no_such_player`, `bad_invite`,
 `cannot_save` and `no_quick_save` (quick save and load), `nothing_to_skip`,
 `busy` (the owner is drawing on the map with the mouse, or dragging out a room,
 corridor, selection or object, or has the map's right-click menu open, or is
@@ -55,6 +56,7 @@ unsaved changes: every call that changes the project, map, floor, selection or
 view does nothing until they are done; calls that only read still work),
 `project_changed` (a batch was still running when the project it began on was
 replaced: every change is refused until its function ends),
+`already_there`, `not_there` and `not_campaign` (a map's place in an episode; only Campaign maps go in one),
 `failed` (any other refusal; the message says why), and `bad_input` (or
 `error`) after a throw. `sfm.help('lastError')` explains each one.
 A call asked for something that is already so (the same room twice, the same
@@ -434,7 +436,7 @@ Why the last call could not do what it was asked, or null after a success.
 
 Returns: { code, message, hint } | null. code is a fixed word such as 'empty_space', 'off_map', 'not_open_floor' or 'bad_input'; the notes list them all.
 
-Calls that cannot work here answer false or null and set this. Wrong input (an unknown texture, type, colour or option) throws an Error instead, and sets this too. The codes: 'off_map' (the place is not on the map), 'too_small' (a room smaller than the smallest one), 'empty_space' (nothing is built there), 'not_in_wall' (it must go in a wall), 'not_open_floor' (it must go on open floor), 'door_cell' (an enemy in a doorway), 'no_wall_beside' (no wall next to it to go on), 'no_wall_that_side' (no wall on the side asked), 'not_from_a_room' (a corridor between two points of empty space), 'same_point' (from a place to itself), 'exit_in_the_way' (the exit is on that cell), 'no_floor_above' (there is no floor above), 'no_such_floor' (no floor with that id), 'cannot_add_floor' (no more floors fit on this map), 'no_window_here' (a window needs open floor on two opposite sides), 'wrong_cell' (the cell is not the kind the call starts from), 'no_such_thing' (no object with that id on this map), 'not_a_switch' (the object is not a switch), 'not_a_door' (the cell is not a door or lift), 'nothing_selected' (no cells are selected), 'nothing_copied' (nothing was copied to paste), 'nothing_there' (only empty space there), 'nothing_given' (an empty list was given), 'no_such_problem' (no problem with that id), 'no_fix' (that problem has no one-click fix), 'cannot_fix' (the fix could not be made here), 'no_project' (no project is open), 'saving' (a save is still going on), 'import_failed' (the file could not be read), 'no_such_preset' (no export preset with that name or id), 'no_such_objective' (no objective with that id), 'not_ready' (the game cannot start yet; the message says what to fix), 'cannot_play' (the game cannot start now), 'already_playing' (a game is running already), 'timeout' (the game did not answer in time), 'not_here' (not in this game or mode), 'no_such_cutscene' (no cutscene with that id on this map), 'no_such_dialogue' (no dialogue with that id), 'no_dialogue' (no dialogue is on screen), 'no_choices' (the line on screen has no choices), 'no_such_choice' (no choice with that number), 'not_multiplayer' (only in a multiplayer match), 'not_dead' (the player is alive), 'too_soon' (the player cannot come back yet), 'cannot_save' (the game cannot be saved now (the player is dead, the map is finished, or a cutscene or conversation is on)), 'no_quick_save' (there is no quick save to go back to), 'nothing_to_skip' (no story screen, document or artifact view is showing), 'busy' (the owner is drawing on the map with the mouse (painting, or dragging out a room, corridor, selection or object), or using the map's right-click menu or a slider or number in Properties, or is being asked whether to recover unsaved changes: every call that changes something does nothing until they are done), 'project_changed' (a batch was still running when the project it began on was replaced (opened again, another copy, recovered changes, another project): every change is refused until its function ends), 'failed' (any other refusal; the message says why), 'bad_input' (wrong input: the call threw), 'error' (something else went wrong: the call threw).
+Calls that cannot work here answer false or null and set this. Wrong input (an unknown texture, type, colour or option) throws an Error instead, and sets this too. The codes: 'off_map' (the place is not on the map), 'too_small' (a room smaller than the smallest one), 'empty_space' (nothing is built there), 'not_in_wall' (it must go in a wall), 'not_open_floor' (it must go on open floor), 'door_cell' (an enemy in a doorway), 'no_wall_beside' (no wall next to it to go on), 'no_wall_that_side' (no wall on the side asked), 'not_from_a_room' (a corridor between two points of empty space), 'same_point' (from a place to itself), 'exit_in_the_way' (the exit is on that cell), 'no_floor_above' (there is no floor above), 'no_such_floor' (no floor with that id), 'cannot_add_floor' (no more floors fit on this map), 'no_window_here' (a window needs open floor on two opposite sides), 'wrong_cell' (the cell is not the kind the call starts from), 'no_such_thing' (no object with that id on this map), 'not_a_switch' (the object is not a switch), 'not_a_door' (the cell is not a door or lift), 'nothing_selected' (no cells are selected), 'nothing_copied' (nothing was copied to paste), 'nothing_there' (only empty space there), 'nothing_given' (an empty list was given), 'no_such_problem' (no problem with that id), 'no_fix' (that problem has no one-click fix), 'cannot_fix' (the fix could not be made here), 'no_project' (no project is open), 'saving' (a save is still going on), 'import_failed' (the file could not be read), 'no_such_preset' (no export preset with that name or id), 'no_such_objective' (no objective with that id), 'not_ready' (the game cannot start yet; the message says what to fix), 'cannot_play' (the game cannot start now), 'already_playing' (a game is running already), 'timeout' (the game did not answer in time), 'not_here' (not in this game or mode), 'no_such_cutscene' (no cutscene with that id on this map), 'no_such_dialogue' (no dialogue with that id), 'no_dialogue' (no dialogue is on screen), 'no_choices' (the line on screen has no choices), 'no_such_choice' (no choice with that number), 'not_multiplayer' (only in a multiplayer match), 'not_dead' (the player is alive), 'too_soon' (the player cannot come back yet), 'not_host' (only the host of an online game can do that), 'no_invite' (the invite code could not be made), 'not_connected' (the reply code did not connect (the message says why)), 'bad_slot' (the host cannot kick themselves), 'no_such_player' (nobody is in that slot), 'bad_invite' (that invite code cannot be used (the message says why)), 'cannot_save' (the game cannot be saved now (the player is dead, the map is finished, or a cutscene or conversation is on)), 'no_quick_save' (there is no quick save to go back to), 'nothing_to_skip' (no story screen, document or artifact view is showing), 'busy' (the owner is drawing on the map with the mouse (painting, or dragging out a room, corridor, selection or object), or using the map's right-click menu or a slider or number in Properties, or is being asked whether to recover unsaved changes: every call that changes something does nothing until they are done), 'project_changed' (a batch was still running when the project it began on was replaced (opened again, another copy, recovered changes, another project): every change is refused until its function ends), 'already_there' (the map is in that episode already), 'not_there' (the map is not in that episode), 'not_campaign' (only Campaign maps go in an episode), 'failed' (any other refusal; the message says why), 'bad_input' (wrong input: the call threw), 'error' (something else went wrong: the call threw).
 
 ```js
 if (!sfm.placeDoor(9, 4)) console.log(sfm.lastError().message)
@@ -895,6 +897,133 @@ Fixes: 'no-start' puts a player start in the first room, 'no-exit' an exit at th
 
 ```js
 for (const p of sfm.problems()) if (p.fix) console.log(sfm.fixProblem(p.id)?.did)
+```
+
+### Map types and modes
+
+#### `mapTypes(mapId?)`
+
+What a map is for: Campaign (story maps in episodes), Co-op, Deathmatch, Team deathmatch and Horde. A map can be for several.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `mapId` | `string` | optional | The map (default: the current map). |
+
+Returns: { campaign, coop, deathmatch, team, horde }: each true or false.
+
+```js
+sfm.mapTypes().horde
+```
+
+#### `setMapTypes(mapId, types)`
+
+Change what a map is for (as Map properties → "This map is for" does). Types left out stay as they are. One undo step.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `mapId` | `string` | required | The map. |
+| `types` | `{ … }` | required | The types to change, e.g. { horde: true, campaign: false }: campaign, coop, deathmatch, team, horde. |
+
+Returns: { campaign, coop, deathmatch, team, horde }: the map's types now.
+
+Only Campaign maps go in episodes; taking Campaign off a map in an episode keeps it there and the checker says the campaign skips it. While multiplayer is off, the multiplayer types are kept, not used.
+
+```js
+sfm.setMapTypes(sfm.getLevel().id, { deathmatch: true, team: true })
+```
+
+#### `mapsByType(type)`
+
+The maps marked for a type, in the project order.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `type` | `'campaign' \| 'coop' \| 'deathmatch' \| 'team' \| 'horde'` | required | The type. |
+
+Returns: { id, name }[]
+
+```js
+sfm.mapsByType('horde').map((m) => m.name)
+```
+
+#### `setMultiplayer(on)`
+
+MULTIPLAYER on or off (the switch at the top of Game settings). On adds Co-op, Horde and Deathmatch to the game's title screen; off hides them in the game and the editor. Nothing is deleted.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `on` | `boolean` | required | true: on. |
+
+Returns: boolean: the new state.
+
+```js
+sfm.setMultiplayer(true)
+```
+
+#### `newMap(opts?)`
+
+A new map made for a type, with its starter markers, as the Maps panel's New map buttons make it. It becomes the current map.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `opts` | `{ … }` | `{}` | What to make. |
+| `opts.type` | `'campaign' \| 'coop' \| 'horde' \| 'arena'` | `'campaign'` | campaign: Campaign + Co-op, a player start. coop: Co-op only. horde: Horde, a player start and 2 Horde entries. arena: Deathmatch + Team, 4 Deathmatch starts. |
+| `opts.name` | `string` | optional | Its name (default: "Map 2" and so on). |
+| `opts.template` | `string` | `'starter-room'` | What it starts as. A template id (sfm.templates() lists them). To start from: 'starter-room', 'two-rooms', 'courtyard-house', 'empty'. The 'game' templates are small ready-to-play games in a style: 'horror', 'classic', 'military', 'scifi', 'fantasy', 'survival'. |
+
+Returns: { id, name, types, markers }: markers counts its objects by type, e.g. { player_start: 1, horde_spawn: 2 }.
+
+```js
+const pit = sfm.newMap({ type: 'arena', name: 'The Pit' })
+```
+
+#### `addMapToEpisode(episodeId, mapId, opts?)`
+
+Put a map in an episode. Only Campaign maps go in episodes; makeCampaign: true makes it one too (one undo step).
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `episodeId` | `string` | required | The episode (sfm.story.episodes()). |
+| `mapId` | `string` | required | The map. |
+| `opts` | `{ … }` | `{}` | Where. |
+| `opts.index` | `integer` | optional | Its place, from 0 (default: at the end). |
+| `opts.makeCampaign` | `boolean` | `false` | Make it a Campaign map if it is not. |
+
+Returns: boolean: false if it is there already or is not a Campaign map (sfm.lastError() says why).
+
+```js
+sfm.addMapToEpisode(ep, sfm.getLevel().id, { index: 0 })
+```
+
+#### `removeMapFromEpisode(episodeId, mapId)`
+
+Take a map out of an episode. The map stays in the project.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `episodeId` | `string` | required | The episode. |
+| `mapId` | `string` | required | The map. |
+
+Returns: boolean: false if it was not in the episode.
+
+```js
+sfm.removeMapFromEpisode(ep, mapId)
+```
+
+#### `moveMapInEpisode(episodeId, mapId, index)`
+
+Move a map to another place in its episode (the order players play them in).
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `episodeId` | `string` | required | The episode. |
+| `mapId` | `string` | required | The map. |
+| `index` | `integer` | required | Its new place, from 0. |
+
+Returns: boolean: false if it is not in the episode.
+
+```js
+sfm.moveMapInEpisode(ep, mapId, 0)
 ```
 
 ### Building
@@ -2538,6 +2667,38 @@ Returns: Promise<boolean>: false if it cannot start (a game is already running, 
 
 ```js
 await sfm.play.startGame('campaign:' + camp)
+```
+
+#### `play.fromTitle(timeoutMs?)`
+
+Play the game as players get it, from its title screen (the toolbar's Play from Title Screen): Campaign, Co-op, Horde, Multiplayer and Join a Game, each when the game has maps for it. Resolves when the title screen shows.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `timeoutMs` | `number` | `10000` | How long to wait. |
+
+Returns: Promise<boolean>: false if it cannot start; sfm.lastError() says why.
+
+```js
+await sfm.play.fromTitle()
+```
+
+#### `play.testMultiplayer(opts?, timeoutMs?)`
+
+Test Multiplayer (the toolbar's button): the multiplayer setup with this map, a mode and bots chosen, as the exported game runs it. Resolves when the setup shows; its Start button starts the match.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `opts` | `{ … }` | `{}` | What to test. |
+| `opts.mapId` | `string` | optional | The map (default: the current map). |
+| `opts.mode` | `'coop' \| 'deathmatch' \| 'team' \| 'horde'` | optional | The mode (default: one the map is for: Horde, Deathmatch, Team, then Co-op). |
+| `opts.bots` | `integer` | `3` | Computer players (no more than the mode takes). |
+| `timeoutMs` | `number` | `10000` | How long to wait. |
+
+Returns: Promise<boolean>: false if it cannot start; sfm.lastError() says why.
+
+```js
+await sfm.play.testMultiplayer({ mode: 'horde', bots: 2 })
 ```
 
 #### `play.stop()`

@@ -793,7 +793,7 @@ export function MultiplayerShell({
               <button className="mp-choice" data-testid="mp-host-menu" disabled={!getPackage || busy} onClick={() => void startHosting()}>
                 <Radio size={22} />
                 <strong>Host an online game</strong>
-                <small>Up to 8 players. You invite each one with a code.</small>
+                <small>Up to {menu === 'coop' ? PLAYER_CAP.coop : PLAYER_CAP.deathmatch} players. You invite each one with a code.</small>
               </button>
               <button className="mp-choice" data-testid="mp-join-menu" onClick={() => setScreen({ kind: 'join' })}>
                 <Link2 size={22} />

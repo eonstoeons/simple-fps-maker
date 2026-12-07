@@ -224,12 +224,27 @@ export function populate(i: PopulateInput): Placed {
   const startSpots = byDist(spots(startArea, { lane: true }), plan.mirrored ? { x: W / 2 - 1, y: centreOf(startArea).y } : centreOf(startArea));
   const start = startSpots[0] ?? { x: Math.floor(centreOf(startArea).x), y: Math.floor(centreOf(startArea).y) };
   const firstOut = built.openings.find((o) => plan.links[o.link] && (plan.links[o.link].a === startArea || plan.links[o.link].b === startArea));
+  // Facing the way on: the first doorway out, else (open ground has none) the next area, else the middle of the map.
+  // Not straight at a wall close by: then the way with the longest clear view, the nearest to it first.
+  const startFacing = () => {
+    const link = plan.links.find((l) => l.a === startArea || l.b === startArea);
+    const want = firstOut ? face(start, firstOut.at) : face(start, link ? centreOf(link.a === startArea ? link.b : link.a) : { x: W / 2, y: H / 2 });
+    const clear = (deg: number) => {
+      const a = (deg * Math.PI) / 180;
+      let d = 0;
+      for (; d < 12; d += 0.25) {
+        const c = f.cells[Math.floor(start.y + 0.5 + Math.sin(a) * d) * W + Math.floor(start.x + 0.5 + Math.cos(a) * d)];
+        if (!c || c.kind !== 'floor') break;
+      }
+      return d;
+    };
+    if (clear(want) >= 3) return want;
+    const turn = (deg: number) => Math.min(Math.abs(deg - want), 360 - Math.abs(deg - want));
+    return [0, 45, 90, 135, 180, 225, 270, 315].map((deg) => ({ deg, d: clear(deg) })).sort((a, b) => b.d - a.d || turn(a.deg) - turn(b.deg))[0].deg;
+  };
   f = {
     ...f,
-    things: [
-      ...f.things,
-      { id: 'thg_start', type: 'player_start', x: start.x + 0.5, y: start.y + 0.5, angle: firstOut ? face(start, firstOut.at) : 0, props: {} },
-    ],
+    things: [...f.things, { id: 'thg_start', type: 'player_start', x: start.x + 0.5, y: start.y + 0.5, angle: startFacing(), props: {} }],
   };
   occ[start.y * W + start.x] = 1;
   pool(start, 2, 8);

@@ -61,7 +61,7 @@ export async function readPackage(bytes: Uint8Array): Promise<ImportedPackage> {
     try {
       raw = JSON.parse(text);
     } catch {
-      throw new ProjectError('The project file is damaged (it is not valid JSON).');
+      throw new ProjectError('The project file is damaged: it is not a valid Simple FPS Maker project file.');
     }
     return { ...normalizeProject(raw), files: new Map() };
   }
@@ -81,7 +81,7 @@ export async function readPackage(bytes: Uint8Array): Promise<ImportedPackage> {
   try {
     raw = JSON.parse(new TextDecoder().decode(zip.get(projectKey)!));
   } catch {
-    throw new ProjectError('The project inside this package is damaged (it is not valid JSON).');
+    throw new ProjectError('The project inside this file is damaged: it is not a valid Simple FPS Maker project.');
   }
   const result = normalizeProject(raw);
   const files = new Map<string, Uint8Array>();

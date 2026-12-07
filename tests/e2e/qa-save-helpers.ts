@@ -4,7 +4,7 @@
  *   settings, checkpoints, stairs between floors, story events, own pixel art, a made tune, an export preset).
  * - inside / openGame: what is in an exported game, and the game on its own with no network.
  */
-import { expect, type Browser, type Page } from '@playwright/test';
+import { expect, type Browser, type Locator, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import type { Project } from '../../src/project/types';
@@ -138,8 +138,9 @@ export async function openGame(browser: Browser, file: string): Promise<{ game: 
   return { game, errors, requests: requests, close: () => ctx.close() };
 }
 
-/** Past story slides, cards and dialogues until a map plays (and, when given, it is that map). */
-export async function untilPlaying(game: Page, levelId?: string): Promise<void> {
+/** Past story slides, cards and dialogues until a map plays (and, when given, it is that map). Returns the dialogue lines read on the way. */
+export async function untilPlaying(game: Page, levelId?: string): Promise<string[]> {
+  const said: string[] = [];
   for (let i = 0; i < 60; i++) {
     const sc = await game.evaluate(() => window.sfm.shell.screen());
     if (sc === 'episode-done') await game.getByTestId('episode-done-go').click();
@@ -147,10 +148,13 @@ export async function untilPlaying(game: Page, levelId?: string): Promise<void> 
     else if (sc !== 'play') await game.evaluate(() => window.sfm.shell.skipStory());
     else if (await game.evaluate(() => window.sfm.shell.skipStory())) {
       // a story over the map, skipped
-    } else if (await game.evaluate(() => !!window.sfm.play.dialogue())) await game.evaluate(() => window.sfm.play.dialogueNext());
+    } else if (await game.evaluate(() => !!window.sfm.play.dialogue())) {
+      said.push(await game.evaluate(() => window.sfm.play.dialogue()?.line.text ?? ''));
+      await game.evaluate(() => window.sfm.play.dialogueNext());
+    } else if (await game.getByTestId('play-next').isVisible()) await game.getByTestId('play-next').click(); // the map's score, then on
     else {
       const at = await game.evaluate(() => window.sfm.shell.position()?.levelId ?? null);
-      if ((!levelId || at === levelId) && (await game.evaluate(() => (window.sfm.play.state()?.frames ?? 0) > 2))) return;
+      if ((!levelId || at === levelId) && (await game.evaluate(() => (window.sfm.play.state()?.frames ?? 0) > 2))) return said;
     }
     await game.waitForTimeout(250);
   }
@@ -161,4 +165,15 @@ export async function untilPlaying(game: Page, levelId?: string): Promise<void> 
 export async function toHome(page: Page): Promise<void> {
   await page.locator('[data-tip="Open another project"]').click();
   await expect(page.getByTestId('home')).toBeVisible();
+}
+
+/** A thumbnail (an image, or the canvas own pixel art is drawn on) really shows a picture: loaded, or with drawn pixels. */
+export function thumbDrawn(loc: Locator): Promise<boolean> {
+  return loc.evaluate((e) => {
+    if (e instanceof HTMLImageElement) return e.complete && e.naturalWidth > 0;
+    if (!(e instanceof HTMLCanvasElement)) return false;
+    const d = e.getContext('2d')!.getImageData(0, 0, e.width, e.height).data;
+    for (let i = 3; i < d.length; i += 4) if (d[i] > 0) return true;
+    return false;
+  });
 }

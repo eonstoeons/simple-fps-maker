@@ -10495,6 +10495,22 @@ p.music-style-note {
 .mpx-rule input[type='number'] {
   width: 72px;
 }
+/* QPL-6: the rules' number boxes and lists look like the rest of the app (they were the browser's own light boxes). */
+.mpx-rule input[type='number'],
+.mpx-rule select {
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line-2);
+  background: var(--bg-1);
+  color: var(--text);
+  font: 500 13px var(--ui);
+}
+.mpx-rule input[type='number']:focus,
+.mpx-rule select:focus {
+  outline: none;
+  border-color: var(--accent);
+}
 .mpx-rule-none {
   display: inline-flex;
   align-items: center;

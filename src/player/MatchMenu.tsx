@@ -147,6 +147,12 @@ export function MatchMenu({
         </button>
       )}
       {invite?.full && !invite.code && <p className="play-option-note">The game is full.</p>}
+      {/* QPL (MPX-4): a game with bots on this computer has no connection to invite into: say how to play with friends. */}
+      {!invite && onEnd && (
+        <p className="play-option-note" data-testid="mpx-offline-note">
+          This game is on this computer only. To play with friends, choose Host an online game: add bots there, and friends can join at any time.
+        </p>
+      )}
       {invite && invite.code && (
         <div className="mp-invite" data-testid="mpx-invite-panel">
           <p>

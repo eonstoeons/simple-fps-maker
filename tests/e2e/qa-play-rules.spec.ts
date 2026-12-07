@@ -215,6 +215,9 @@ test('team with No limit for score and time (this match): every weapon, power-up
     }
   });
   await page.getByTestId('play-pause').click();
+  // MPX-4: an offline game with bots has no invite; the menu says how to play with friends instead.
+  await expect(page.getByTestId('mpx-invite')).toHaveCount(0);
+  await expect(page.getByTestId('mpx-offline-note')).toContainText('Host an online game');
   await page.getByTestId('mpx-end').click();
   await page.getByTestId('mpx-end-yes').click();
   s = await status(page);

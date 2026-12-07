@@ -115,15 +115,23 @@ test('a project naming pictures and sounds it does not have opens with plain rep
   await expect(notice).toBeVisible();
   const text = await notice.innerText();
   await notice.screenshot({ path: info.outputPath('repairs.png') });
-  expect(text).toContain('Imported with repairs');
+  expect(text).toMatch(/Imported with repairs/i);
   expect(text).not.toMatch(JARGON);
   await notice.getByRole('button').last().click();
   writeFileSync(info.outputPath('repairs.txt'), text);
 
   const p = await page.evaluate(() => window.sfm.getProject()!);
-  // Nothing left pointing at what is not there.
+  // Sounds and pictures the story or music name that are not there are taken out.
   const json = JSON.stringify(p);
-  for (const gone of ['tex_never_was', 'snd_gone', 'spr_missing']) expect(json, gone).not.toContain(gone);
+  for (const gone of ['snd_gone', 'spr_missing']) expect(json, gone).not.toContain(gone);
+  // A wall picture that is not there is kept by name and the checker says so plainly (the game shows a plain wall).
+  await page.evaluate((x) => window.sfm.switchMap(x), p.levels[0].id);
+  const gate = await page.evaluate(() => window.sfm.problems().map((x) => [x.id, x.severity, x.message, x.hint]));
+  expect(gate.find((x) => x[0] === 'missing-texture:tex_never_was')?.[1]).toBe('warning');
+  await page.evaluate((x) => window.sfm.switchMap(x), p.levels[1].id);
+  const yard = await page.evaluate(() => window.sfm.problems().map((x) => [x.id, x.severity, x.message, x.hint]));
+  expect(yard.find((x) => x[0] === 'missing-texture:tex_rep_yard')?.[1]).toBe('warning');
+  writeFileSync(info.outputPath('problems.json'), JSON.stringify({ gate, yard }, null, 2));
   // Every map and its objects are kept.
   expect(p.levels.map((l) => l.name)).toEqual(['Gate', 'Yard', 'Tower', 'The Pit', 'Arena One', 'Arena Two']);
   // The picture whose file is gone: kept (its name in the library) or left out, but the Yard map still plays.
@@ -140,8 +148,11 @@ test('a project naming pictures and sounds it does not have opens with plain rep
   await page.getByRole('button', { name: 'Open Release Test' }).click();
   await expect(page.getByTestId('editor')).toBeVisible();
   expect(await page.evaluate(() => window.sfm.getProject()!.levels.length)).toBe(6);
-  // The checker says nothing is broken (no errors).
-  const problems = await page.evaluate(() => window.sfm.problems().filter((x) => x.severity === 'error').map((x) => x.message));
-  expect(problems).toEqual([]);
+  // The checker finds nothing broken beyond the missing pictures (no errors).
+  for (const l of p.levels) {
+    await page.evaluate((x) => window.sfm.switchMap(x), l.id);
+    const problems = await page.evaluate(() => window.sfm.problems().filter((x) => x.severity === 'error').map((x) => x.message));
+    expect(problems, l.name).toEqual([]);
+  }
   expect(errors).toEqual([]);
 });

@@ -573,7 +573,7 @@ export function parseProjectJson(text: string): NormalizeResult {
   try {
     raw = JSON.parse(text);
   } catch {
-    throw new ProjectError('The project file is damaged (it is not valid JSON).');
+    throw new ProjectError('The project file is damaged: it is not a valid Simple FPS Maker project file.');
   }
   return normalizeProject(raw);
 }

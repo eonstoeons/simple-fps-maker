@@ -9,7 +9,7 @@ import { resolve } from 'node:path';
 import type { Project } from '../../src/project/types';
 import { readZip } from '../../src/project/zip';
 import { collectErrors, newProject, openTab } from './helpers';
-import { buildRich, fileBytes, inside, toHome } from './qa-save-helpers';
+import { buildRich, fileBytes, inside, thumbDrawn, toHome } from './qa-save-helpers';
 
 const backup = async (page: Page) => {
   const f = await page.evaluate(() => window.sfm.backupFile());
@@ -84,9 +84,7 @@ test('a project with every recent feature: Save, close, reopen, and a backup fil
   for (const id of [rich.tex, rich.floorTex, rich.spr]) {
     const img = page.getByTestId(`art-${id}`).locator('img, canvas').first();
     await expect(img).toBeVisible();
-    await expect
-      .poll(() => img.evaluate((e) => (e instanceof HTMLImageElement ? e.complete && e.naturalWidth : (e as HTMLCanvasElement).width)))
-      .toBeGreaterThan(0);
+    await expect.poll(() => thumbDrawn(img)).toBe(true);
   }
   await page.getByTestId('library').screenshot({ path: info.outputPath('library-after-reopen.png') });
 
@@ -125,7 +123,7 @@ test('a project with every recent feature: Save, close, reopen, and a backup fil
   await expect(page.getByTestId('import-conflict-dialog')).toBeVisible();
   await page.getByTestId('import-replace').click();
   await expect(page.getByTestId('import-conflict-dialog')).toBeHidden();
-  await page.getByRole('button', { name: 'Open QSV Rich', exact: true }).click();
+  // It opens straight away.
   await expect(page.getByTestId('editor')).toBeVisible();
   const replaced = await page.evaluate(() => window.sfm.getProject()!);
   expect({ ...replaced, updatedAt: 0 }).toEqual({ ...before, updatedAt: 0 });
@@ -151,7 +149,7 @@ for (const name of LEGACY)
     const notice = page.getByTestId('notice-dialog');
     await page.waitForTimeout(300);
     if (await notice.isVisible()) {
-      await expect(notice).toContainText('Imported with repairs');
+      await expect(notice).toContainText(/Imported with repairs/i);
       await notice.getByRole('button').last().click();
     }
     const p = await page.evaluate(() => window.sfm.getProject()!);
@@ -178,3 +176,45 @@ for (const name of LEGACY)
     expect(again.levels.map((l) => l.modes)).toEqual(p.levels.map(() => undefined));
     expect(errors).toEqual([]);
   });
+
+test('Duplicate on the projects list copies everything (files too), and saving over a project twice keeps the latest', async ({ page }) => {
+  test.setTimeout(150_000);
+  const errors = collectErrors(page);
+  await page.goto('/');
+  await newProject(page, 'QSV Dup', 'starter-room');
+  const rich = await buildRich(page);
+  await page.getByTestId('save-button').click();
+  await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
+  // Overwrite: change, save, change again, save; the second save is what reopens.
+  await page.evaluate(() => window.sfm.placeThing(26, 26, 'enemy_zombie'));
+  await page.keyboard.press('Control+s');
+  await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
+  await page.evaluate((m) => {
+    window.sfm.switchMap(m);
+    window.sfm.placeThing(27, 26, 'enemy_zombie');
+  }, rich.maps.c2);
+  await page.keyboard.press('Control+s');
+  await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
+  const saved = await page.evaluate(() => window.sfm.getProject()!);
+  const files = await backup(page);
+  await toHome(page);
+  await page.reload();
+  await page.getByRole('button', { name: 'Open QSV Dup' }).click();
+  await expect(page.getByTestId('editor')).toBeVisible();
+  expect(await page.evaluate(() => window.sfm.getProject()!)).toEqual(saved);
+  // Duplicate (the projects list's Duplicate button).
+  await toHome(page);
+  await page.locator('.project-card', { hasText: 'QSV Dup' }).locator('[data-tip="Duplicate"]').click();
+  await expect(page.getByRole('button', { name: 'Open QSV Dup (copy)' })).toBeVisible();
+  await page.getByRole('button', { name: 'Open QSV Dup (copy)' }).click();
+  await expect(page.getByTestId('editor')).toBeVisible();
+  const copy = await page.evaluate(() => window.sfm.getProject()!);
+  expect(copy.name).toBe('QSV Dup (copy)');
+  expect(content(copy)).toEqual(content(saved));
+  const copyFiles = await backup(page);
+  for (const [k, v] of files.files) expect(Buffer.compare(Buffer.from(copyFiles.files.get(k)!), Buffer.from(v)), k).toBe(0);
+  // Own art draws in the copy.
+  await openTab(page, 'library');
+  await expect.poll(() => thumbDrawn(page.getByTestId(`art-${rich.tex}`).locator('canvas, img').first())).toBe(true);
+  expect(errors).toEqual([]);
+});

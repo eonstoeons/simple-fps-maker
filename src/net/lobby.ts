@@ -13,7 +13,7 @@
  * host's Game and the guests' Games.
  */
 import { PLAYER_CAP } from '../project/mapTypes';
-import { BOT_NAMES, MAX_PLAYERS, PLAYER_COLORS, type BotSkill, type MatchMode } from '../project/multiplayer';
+import { BOT_NAMES, MAX_PLAYERS, PLAYER_COLORS, type BotSkill, type MatchMode, type MatchRules } from '../project/multiplayer';
 import type { Difficulty } from '../project/types';
 import type { RosterEntry } from '../runtime/match';
 import type { Pipe } from './peer';
@@ -26,6 +26,14 @@ export interface GameTarget {
   difficulty: Difficulty;
   /** Co-op: go on to the next map after this one (the whole campaign), or stop after it (one mission). */
   campaign: boolean;
+  /** NET: the host's rules for this match (deathmatch, team, horde); missing: the game's own. */
+  rules?: MatchRules;
+}
+
+/** NET: "Auto-balance teams": people spread over the two teams first, then bots fill in, so the teams are even. */
+export function balanceTeams(roster: RosterEntry[]): void {
+  const order = [...roster.filter((r) => !r.bot), ...roster.filter((r) => r.bot)];
+  order.forEach((r, i) => (r.team = i % 2));
 }
 
 /** Everything a computer needs to start the same map as everyone else. */
@@ -457,6 +465,7 @@ export class HostLobby {
   start(t: GameTarget): StartInfo {
     this.target = t;
     this.fitBots();
+    if (t.mode === 'team' && t.rules?.team.autoBalance) balanceTeams(this.roster);
     this.round++;
     // Players still downloading come in once they have the game (lateStart).
     const roster = this.roster.filter((r) => r.bot || r.slot === 0 || this.guests.get(r.slot)?.state === 'ready');

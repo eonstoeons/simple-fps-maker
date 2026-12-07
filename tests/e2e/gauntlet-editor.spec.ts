@@ -1884,7 +1884,9 @@ test('the right-click eraser, Del and Erase take stairs back to plain floor firs
   await twoHeights(page);
   await dragStairs(page, [13, 7], [19, 7]);
   const built = [0, 0, 0, 0, 1, 2, 3, 4, 4];
-  const flat = [0, 0, 0, 0, 0, 0, 0, 4, 4];
+  // The corridor was all at 0 up to the high room (x 20): the top stair (x 19, drawn level with the room)
+  // goes back to 0 too. Before GEO-4 it stayed at 4, a one-cell ledge in the corridor.
+  const flat = [0, 0, 0, 0, 0, 0, 0, 0, 4];
 
   // The right-click eraser: once flattens, again erases that cell.
   await page.getByTestId('right-erase').click();
@@ -1892,7 +1894,7 @@ test('the right-click eraser, Del and Erase take stairs back to plain floor firs
   expect(await stairRow(page, 7, 12, 20)).toEqual(flat);
   await page.screenshot({ path: `${STAIR_SHOTS}/after-4-right-erase-flat.png` });
   await clickCell(page, 16, 7, { button: 'right' });
-  expect(await stairRow(page, 7, 12, 20)).toEqual([0, 0, 0, 0, 'empty', 0, 0, 4, 4]);
+  expect(await stairRow(page, 7, 12, 20)).toEqual([0, 0, 0, 0, 'empty', 0, 0, 0, 4]);
   await page.keyboard.press('Control+z');
   await page.keyboard.press('Control+z');
   expect(await stairRow(page, 7, 12, 20)).toEqual(built);
@@ -1910,7 +1912,7 @@ test('the right-click eraser, Del and Erase take stairs back to plain floor firs
   await page.keyboard.press('Delete');
   expect(await stairRow(page, 7, 12, 20)).toEqual(flat);
   await page.keyboard.press('Delete');
-  expect(await stairRow(page, 7, 12, 20)).toEqual([0, 0, 0, 0, 'empty', 'empty', 'empty', 4, 4]);
+  expect(await stairRow(page, 7, 12, 20)).toEqual([0, 0, 0, 0, 'empty', 'empty', 'empty', 'empty', 4]);
   await page.keyboard.press('Control+z');
   await page.keyboard.press('Control+z');
   expect(await stairRow(page, 7, 12, 20)).toEqual(built);

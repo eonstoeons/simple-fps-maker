@@ -1587,6 +1587,7 @@ const api = {
     patch = renameSettingsPatch(patch);
     const base = needProject().settings;
     checkSettings(patch as Record<string, unknown>, base);
+    checkMatchRules(patch.multiplayer);
     if (patch.hands) checkHands(patch.hands as Partial<HandSettings>);
     // Library creatures' numbers start from their pack's; only changed ones are kept.
     const libraryIds = Object.keys(patch.enemies ?? {}).filter((id) => getCreature(id));
@@ -2880,14 +2881,17 @@ const api = {
     },
     // NET builder: hurt a bot (or this player) in a multiplayer game, e.g. to try down, not out.
     /** Hurt the bot (or this computer's player) in `slot` of a multiplayer game this computer runs (bots, or the host). */
-    hurtFighter(slot: number, amount: number): boolean {
+    hurtFighter(slot: number, amount: number, by?: number): boolean {
       const g = needGame();
       if (!g.match) return fail('not_multiplayer', 'Only a multiplayer game has bots and other players.', 'Start one from the Multiplayer menu.');
       const f = g.fighter(slot);
       if (!f || f.left) return fail('no_such_player', `Nobody is in slot ${slot}.`, 'sfm.play.match().fighters lists the slots.');
       if (f.kind === 'remote') return fail('not_here', 'A player at another computer is hurt only by the game itself.', 'Hurt bots, or this player.');
       if (f.dead) return fail('not_here', `${f.name} is already down.`, '');
-      g.hurtFighter(f, amount, null, 'was hurt');
+      // NET: `by`: the slot of the fighter who did it (a kill scores for them).
+      const who = by === undefined ? null : g.fighter(by);
+      if (by !== undefined && (!who || who.left)) return fail('no_such_player', `Nobody is in slot ${by}.`, 'sfm.play.match().fighters lists the slots.');
+      g.hurtFighter(f, amount, who, who ? 'was shot by' : 'was hurt');
       g.simulate({}, 0);
       return true;
     },
@@ -3495,6 +3499,22 @@ const SETTING_NAMES: Record<string, string> = {
 };
 
 /** Check a setGameSettings patch against the settings it changes: unknown parts and wrong kinds of value throw. */
+/** NET builder: the multiplayer match rules' word choices (numbers are checked by checkSettings). */
+function checkMatchRules(mp: unknown): void {
+  if (!isObject(mp)) return;
+  const pick = (path: string, v: unknown, ok: readonly string[]) => {
+    if (v !== undefined && !ok.includes(v as string)) bad(`setGameSettings: multiplayer.${path} must be ${quoteList([...ok])}, not ${shown(v)}.`);
+  };
+  for (const m of ['deathmatch', 'team'] as const) {
+    const r = (mp as Record<string, unknown>)[m];
+    if (!isObject(r)) continue;
+    pick(`${m}.startWith`, r.startWith, ['start', 'pistol', 'all']);
+    pick(`${m}.tie`, r.tie, ['sudden', 'draw']);
+  }
+  const h = (mp as Record<string, unknown>).horde;
+  if (isObject(h)) pick('horde.refill', h.refill, ['none', 'ammo', 'all']);
+}
+
 function checkSettings(patch: Record<string, unknown>, base: GameSettings): void {
   if (!isObject(patch)) bad(`setGameSettings needs an object like { enemies: { zombie: { health: 40 } } }, not ${shown(patch)}.`);
   for (const k of Object.keys(patch))

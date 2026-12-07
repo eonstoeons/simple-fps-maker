@@ -71,6 +71,8 @@ export interface DeathmatchSettings {
   tie: TieBreak;
 }
 
+/** NET: the rules a host can change for one match (the game's own are the defaults). */
+export type MatchRules = Pick<MultiplayerSettings, 'deathmatch' | 'team' | 'horde'>;
 export type StartWith = 'start' | 'pistol' | 'all';
 export type TieBreak = 'sudden' | 'draw';
 export type HordeRefill = 'none' | 'ammo' | 'all';

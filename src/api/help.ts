@@ -1265,7 +1265,7 @@ export const HELP: Record<string, HelpEntry> = {
     returns: 'void',
     example: "sfm.setGameSettings({ enemies: { zombie: { health: 40 } }, aim: { mode: 'hold' } })",
     notes:
-      'Unknown parts throw with the allowed names: enemies are soldier, zombie, demon, skitter, boss, alien, gunner, hound, bloater; weapons are the keys of gameSettings().weapons. A number out of its range (an enemy health of 0, a player speed of 500…) throws naming the range, and nothing changes; what is kept is what the game plays (whole numbers where it uses them).',
+      'Unknown parts throw with the allowed names: enemies are soldier, zombie, demon, skitter, boss, alien, gunner, hound, bloater; weapons are the keys of gameSettings().weapons. A number out of its range (an enemy health of 0, a player speed of 500…) throws naming the range, and nothing changes; what is kept is what the game plays (whole numbers where it uses them). Multiplayer match rules (the game\'s defaults; the host can change them for one match on the setup screen): deathmatch and team { fragLimit (0: no limit), timeLimit (minutes, 0: no limit), respawnTime (s, at least 1.2), spawnProtection (0–3 s, firing ends it), startWith: \'start\' | \'pistol\' | \'all\', powerups, tie: \'sudden\' | \'draw\' }, team { autoBalance }, horde { waves (0: endless), refill: \'none\' | \'ammo\' | \'all\', toughen (% more health each wave), lives (0: unlimited), revive }, coop { revive, scaleEnemies, scaleHealth, scaleCount }. Example: sfm.setGameSettings({ multiplayer: { deathmatch: { fragLimit: 0, timeLimit: 0 } } }) plays until the host ends the match (Esc → End the match).',
   },
   powerUps: {
     group: 'Game settings',
@@ -2257,7 +2257,7 @@ export const HELP: Record<string, HelpEntry> = {
   'play.hurtFighter': {
     group: 'Play-testing (sfm.play)',
     about: 'Hurt a bot (or this computer’s player) in a multiplayer game this computer runs: to try down, not out (co-op and horde), where a team mate can revive them.',
-    args: [arg('slot', 'integer', 'The slot (sfm.play.match().fighters).'), arg('amount', 'number', 'Damage (armour takes a third, as for players).')],
+    args: [arg('slot', 'integer', 'The slot (sfm.play.match().fighters).'), arg('amount', 'number', 'Damage (armour takes a third, as for players).'), opt('by', 'integer', 'The slot of the fighter who did it, so a kill scores for them (to try play to score and sudden death).')],
     returns: 'boolean: false when not in a multiplayer game, nobody is in that slot, it is a player at another computer, or they are already down; sfm.lastError() says why.',
     example: 'sfm.play.hurtFighter(1, 1000)',
     fails: 'false',

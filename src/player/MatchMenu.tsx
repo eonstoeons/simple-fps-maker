@@ -3,7 +3,7 @@
  * quickly their messages come back, whether they are still joining), Kick for the host (asked first), and the
  * host's "Invite a player" with the same invite and reply codes as the lobby. Online the game goes on behind it.
  */
-import { Check, Copy, Link2, UserMinus, UserPlus, X } from 'lucide-react';
+import { Check, Copy, Flag, Link2, UserMinus, UserPlus, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { TEAM_NAMES } from '../project/multiplayer';
 
@@ -69,15 +69,19 @@ export function MatchMenu({
   canKick,
   onKick,
   invite,
+  onEnd,
 }: {
   /** Read again every second (pings change). */
   players: () => MenuPlayer[];
   canKick: boolean;
   onKick: (slot: number) => void;
   invite: MenuInvite | null;
+  /** The host (or a game with bots): end the match now and show the scores (needed when there is no limit). */
+  onEnd?: () => void;
 }) {
   const [, setTick] = useState(0);
   const [asking, setAsking] = useState<number | null>(null);
+  const [ending, setEnding] = useState(false);
   useEffect(() => {
     const t = setInterval(() => setTick((n) => n + 1), 1000);
     return () => clearInterval(t);
@@ -166,6 +170,31 @@ export function MatchMenu({
             </button>
             <button className="btn" data-testid="mpx-invite-cancel" onClick={invite.cancel}>
               Cancel
+            </button>
+          </div>
+        </div>
+      )}
+      {onEnd && !ending && (
+        <button className="btn" data-testid="mpx-end" onClick={() => setEnding(true)}>
+          <Flag size={15} /> End the match
+        </button>
+      )}
+      {onEnd && ending && (
+        <div className="mpx-confirm" role="alertdialog" aria-label="End the match" data-testid="mpx-end-confirm">
+          <p>End the match for everyone now? The scores as they are decide who won.</p>
+          <div className="play-menu-row">
+            <button
+              className="btn btn-primary"
+              data-testid="mpx-end-yes"
+              onClick={() => {
+                setEnding(false);
+                onEnd();
+              }}
+            >
+              <Flag size={15} /> End the match
+            </button>
+            <button className="btn" data-testid="mpx-end-no" onClick={() => setEnding(false)}>
+              <X size={15} /> Keep playing
             </button>
           </div>
         </div>

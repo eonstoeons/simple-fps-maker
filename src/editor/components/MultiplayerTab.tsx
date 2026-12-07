@@ -15,6 +15,7 @@ import type { EnemyId, GameSettings } from '../../project/types';
 import { store, useEditor } from '../store';
 import { Segmented, Toggle } from './controls';
 import { NumBox } from './GameSettingsDialog';
+import { HordeRules, VersusRules } from '../../player/MatchRules';
 
 export function MultiplayerTab({ settings }: { settings: GameSettings }) {
   const mp = settings.multiplayer;
@@ -71,19 +72,9 @@ export function MultiplayerTab({ settings }: { settings: GameSettings }) {
       {mp.enabled && on('deathmatch') && (
         <>
           <h4 className="gs-sub">Deathmatch (everyone for themselves)</h4>
+          {/* NET builder: play to score / time limit ("No limit"), and the match extras. */}
+          <VersusRules value={mp.deathmatch} team={false} prefix="gs-mp-dm" onChange={(deathmatch) => update('Change deathmatch rules', (m) => ({ ...m, deathmatch }))} />
           <div className="gs-grid">
-            {num('Kill limit', mp.deathmatch.fragLimit, MP_LIMITS.fragLimit, 'gs-mp-dm-frags', (m, v) => ({
-              ...m,
-              deathmatch: { ...m.deathmatch, fragLimit: v },
-            }))}
-            {num(
-              'Time limit',
-              mp.deathmatch.timeLimit,
-              MP_LIMITS.timeLimit,
-              'gs-mp-dm-time',
-              (m, v) => ({ ...m, deathmatch: { ...m.deathmatch, timeLimit: v } }),
-              ' min',
-            )}
             {num(
               'Items come back after',
               mp.deathmatch.itemRespawn,
@@ -111,9 +102,9 @@ export function MultiplayerTab({ settings }: { settings: GameSettings }) {
       {mp.enabled && on('team') && (
         <>
           <h4 className="gs-sub">Team deathmatch (Red against Blue)</h4>
+          {/* NET builder: play to score / time limit ("No limit"), and the match extras. */}
+          <VersusRules value={mp.team} team prefix="gs-mp-team" onChange={(team) => update('Change team rules', (m) => ({ ...m, team }))} />
           <div className="gs-grid">
-            {num('Team kill limit', mp.team.fragLimit, MP_LIMITS.fragLimit, 'gs-mp-team-frags', (m, v) => ({ ...m, team: { ...m.team, fragLimit: v } }))}
-            {num('Time limit', mp.team.timeLimit, MP_LIMITS.timeLimit, 'gs-mp-team-time', (m, v) => ({ ...m, team: { ...m.team, timeLimit: v } }), ' min')}
             {num(
               'Items come back after',
               mp.team.itemRespawn,
@@ -209,8 +200,9 @@ export function MultiplayerTab({ settings }: { settings: GameSettings }) {
       {mp.enabled && on('horde') && (
         <>
           <h4 className="gs-sub">Horde (waves of enemies)</h4>
+          {/* NET builder: waves or Endless, refill, tougher each wave, team lives. */}
+          <HordeRules value={mp.horde} prefix="gs-mp-horde" onChange={(horde) => update('Change horde rules', (m) => ({ ...m, horde }))} />
           <div className="gs-grid">
-            {num('Waves (0: endless)', mp.horde.waves, MP_LIMITS.waves, 'gs-mp-horde-waves', (m, v) => ({ ...m, horde: { ...m.horde, waves: v } }))}
             {num('Enemies in wave 1', mp.horde.firstWave, MP_LIMITS.firstWave, 'gs-mp-horde-first', (m, v) => ({ ...m, horde: { ...m.horde, firstWave: v } }))}
             {num('More each wave', mp.horde.growth, MP_LIMITS.growth, 'gs-mp-horde-growth', (m, v) => ({ ...m, horde: { ...m.horde, growth: v } }), '%')}
             {num(

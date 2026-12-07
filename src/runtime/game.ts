@@ -7381,8 +7381,7 @@ export class Game {
   }
 
   private refillSelf(what: 'ammo' | 'all'): void {
-    const kit = this.freshKit();
-    for (const a of AMMO_TYPES) this.reserve[a] = Math.max(this.reserve[a], Math.min(AMMO_MAX[a] * this.backpack, Math.max(kit.reserve[a], AMMO_MAX[a])));
+    for (const a of AMMO_TYPES) this.reserve[a] = Math.max(this.reserve[a], AMMO_MAX[a]);
     if (what === 'all') this.health = Math.max(this.health, MAX_HEALTH);
     this.onMessage(what === 'all' ? 'Ammo and health refilled.' : 'Ammo refilled.');
     this.hudKey = '';

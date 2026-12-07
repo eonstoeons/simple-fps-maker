@@ -195,10 +195,11 @@ test('Aâ€“L, N: two storeys by hand; stairs up in all four directions (widths 1â
   await expect.poll(() => page.evaluate(() => window.sfm.isDirty())).toBe(false);
   const before = await page.evaluate(() => JSON.stringify(window.sfm.getLevel()!.floors.map((f) => f.cells)));
   await page.reload();
-  await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
+  // The last project may open again by itself; else Open it from the list.
   const open = page.getByRole('button', { name: /^Open Stairs A-L/ });
-  if (!(await page.getByTestId('editor').isVisible())) await open.click();
-  await expect(page.getByTestId('editor')).toBeVisible();
+  await expect(page.getByTestId('editor').or(open)).toBeVisible({ timeout: 30_000 });
+  if (!(await page.getByTestId('editor').isVisible())) await open.click({ timeout: 5_000 }).catch(() => {});
+  await expect(page.getByTestId('editor')).toBeVisible({ timeout: 30_000 });
   expect(await page.evaluate(() => JSON.stringify(window.sfm.getLevel()!.floors.map((f) => f.cells)))).toBe(before);
   await play(page);
   for (const f of FLIGHTS) await walkFlight(page, f);

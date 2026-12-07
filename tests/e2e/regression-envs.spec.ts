@@ -30,10 +30,15 @@ async function build(page: Page, name: string, script: Script): Promise<number> 
   );
 }
 
-/** The map without its ids (made fresh each time): cells, objects and floor names and heights. */
+/**
+ * The map without its ids (made fresh each time): cells, objects and floor names and heights, with the keys
+ * of every object in order (opening a project may list a cell's fields in another order; that is no change).
+ */
 const snapshot = (page: Page) =>
   page.evaluate(() => {
     const l = window.sfm.getLevel()!;
+    const sorted = (_k: string, v: unknown) =>
+      v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : v;
     return JSON.stringify({
       w: l.width,
       h: l.height,
@@ -43,7 +48,7 @@ const snapshot = (page: Page) =>
         cells: f.cells,
         things: f.things.map(({ id: _id, ...t }) => t),
       })),
-    });
+    }, sorted);
   });
 
 const problems = (page: Page) => page.evaluate(() => window.sfm.problems().filter((p) => p.severity !== 'info').map((p) => `${p.id}: ${p.message}`));
@@ -52,9 +57,11 @@ async function saveAndReopen(page: Page, name: string) {
   await page.keyboard.press('Control+s');
   await expect.poll(() => page.evaluate(() => window.sfm.isDirty())).toBe(false);
   await page.reload();
-  await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
-  if (!(await page.getByTestId('editor').isVisible())) await page.getByRole('button', { name: new RegExp(`^Open ${name}`) }).click();
-  await expect(page.getByTestId('editor')).toBeVisible();
+  // The last project may open again by itself (a big one a moment later); else Open it from the list.
+  const open = page.getByRole('button', { name: new RegExp(`^Open ${name}`) });
+  await expect(page.getByTestId('editor').or(open)).toBeVisible({ timeout: 30_000 });
+  if (!(await page.getByTestId('editor').isVisible())) await open.click({ timeout: 5_000 }).catch(() => {});
+  await expect(page.getByTestId('editor')).toBeVisible({ timeout: 30_000 });
 }
 
 /** Map + 3D, then 3D: the view draws the map (not black, built at least once). */

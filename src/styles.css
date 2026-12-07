@@ -10475,3 +10475,36 @@ p.music-style-note {
 .match-down h2 {
   color: var(--warn);
 }
+
+/* NET builder: match rules (Game settings → Multiplayer, and the match setup screen). */
+.mpx-rules {
+  display: grid;
+  gap: 6px;
+  margin: 6px 0 10px;
+}
+.mpx-rule {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font: 500 13px var(--ui);
+}
+.mpx-rule-label {
+  min-width: 190px;
+}
+.mpx-rule input[type='number'] {
+  width: 72px;
+}
+.mpx-rule-none {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.mpx-rule-unit {
+  opacity: 0.75;
+}
+.mpx-rules-box summary {
+  cursor: pointer;
+  font: 600 13px var(--ui);
+  margin: 4px 0;
+}

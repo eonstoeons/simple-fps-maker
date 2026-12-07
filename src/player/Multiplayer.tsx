@@ -21,9 +21,12 @@ import {
   TEAM_COLOR,
   TEAM_NAMES,
   mapModes,
+  normalizeMultiplayer,
   type BotSkill,
   type MatchMode,
 } from '../project/multiplayer';
+import { ModeRules, matchRulesOf } from './MatchRules';
+import { getActiveGame } from './active';
 import { readPackage } from '../project/package';
 import { MENU_MODES, MENU_TITLES, PLAYER_CAP, type MpMenu } from '../project/mapTypes';
 import { MapCards } from './MapCards';
@@ -33,7 +36,7 @@ import { setOnlineControl } from '../net/control';
 import { DIFFICULTIES } from '../project/rules';
 import type { Difficulty, Level, Project } from '../project/types';
 import type { MatchSetup, RosterEntry } from '../runtime/match';
-import { GuestLobby, HostLobby, SILENT_AFTER, cleanName, packageHash, type GameTarget, type StartInfo } from '../net/lobby';
+import { GuestLobby, HostLobby, SILENT_AFTER, balanceTeams, cleanName, packageHash, type GameTarget, type StartInfo } from '../net/lobby';
 import { answerInvite, makeInvite, type Invite, type Joining } from '../net/peer';
 import { bundleFromFiles, type GameBundle } from './bundle';
 import { Session, type MatchPlay } from './Session';
@@ -226,6 +229,13 @@ function SetupForm({
           </select>
         </label>
       )}
+      {/* NET builder: this match's rules (deathmatch, team, horde), starting from the game's. */}
+      {value.rules && value.mode !== 'coop' && (
+        <details className="mpx-rules-box" data-testid="mp-rules">
+          <summary>Match rules</summary>
+          <ModeRules mode={value.mode} value={value.rules} prefix="mp-rule" disabled={locked} onChange={(rules) => onChange({ ...value, rules })} />
+        </details>
+      )}
       {showBots && (
         <div className="mp-bots">
           <label className="mp-field">
@@ -365,6 +375,8 @@ export function MultiplayerShell({
     campaign: !start,
     bots: start?.bots ?? mp.bots.count,
     skill: mp.bots.skill,
+    // NET: this match's rules, from the game's (the host can change them on the setup screen).
+    rules: matchRulesOf(mp),
   }));
   const host = useRef<HostLobby | null>(null);
   const guest = useRef<GuestLobby | null>(null);
@@ -628,14 +640,15 @@ export function MultiplayerShell({
       online: screen.online !== null,
       localSlot: info.slot,
       roster: info.roster,
-      settings: active.project.settings.multiplayer,
+      // NET: the host's rules for this match over the game's own (checked as a saved game's would be).
+      settings: info.rules ? normalizeMultiplayer({ ...active.project.settings.multiplayer, ...info.rules }) : active.project.settings.multiplayer,
       // Joined a map in progress: where the host put this player (spec §7.2).
       ...(info.late ? { spawn: info.late } : {}),
     };
     const next = nextMap(active.project, screen.online === 'guest' ? null : plan, info);
     const decide = screen.online !== 'guest';
     const go = (levelId: string) => {
-      const t: GameTarget = { mode: info.mode, levelId, difficulty: info.difficulty, campaign: info.campaign };
+      const t: GameTarget = { mode: info.mode, levelId, difficulty: info.difficulty, campaign: info.campaign, ...(info.rules ? { rules: info.rules } : {}) };
       if (screen.online === 'host' && host.current) setScreen({ kind: 'play', info: host.current.start(t), online: 'host', n: screen.n + 1 });
       else setScreen({ kind: 'play', info: { ...info, ...t, round: info.round + 1 }, online: null, n: screen.n + 1 });
     };
@@ -661,6 +674,7 @@ export function MultiplayerShell({
           players={() => menuPlayers(info)}
           canKick={screen.online === 'host'}
           onKick={(slot) => host.current?.remove(slot)}
+          onEnd={screen.online === 'guest' ? undefined : () => getActiveGame()?.match?.end('The host ended the match.')}
           invite={screen.online === 'host' ? menuInvite() : null}
         />
       ),
@@ -717,6 +731,7 @@ export function MultiplayerShell({
     const others = botColors(color);
     for (let i = 1; i <= Math.min(choice.bots, PLAYER_CAP[choice.mode] - 1); i++)
       roster.push({ slot: i, name: BOT_NAMES[(i - 1) % BOT_NAMES.length], color: others[(i - 1) % others.length], team: i % 2, bot: true, skill: choice.skill });
+    if (choice.mode === 'team' && choice.rules?.team.autoBalance) balanceTeams(roster);
     const info: StartInfo = { ...choice, roster, slot: 0, seed: Math.floor(Math.random() * 2 ** 31), round: 1 };
     setScreen({ kind: 'play', info, online: null, n: 1 });
   };

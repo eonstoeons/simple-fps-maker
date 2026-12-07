@@ -323,6 +323,16 @@ export function selectedIn3d(): boolean {
   return s === madeIn3d && s.cells.length + s.things.length > 0;
 }
 
+/**
+ * Del, Backspace and the Erase buttons (the Select bar's, Properties'): in the 3D view (or what was selected in
+ * the 3D half of Map + 3D) the 3D view's rule, else the map's. Q3D-3: the buttons took the map's rule in 3D, so a
+ * wall selected there became empty space, drawn in 3D as the edge of the level (a "wall" that cannot be deleted).
+ */
+export function deleteHere(): boolean {
+  const mode = store.getState().viewMode;
+  return mode === '3d' || (mode === 'split' && selectedIn3d()) ? deleteSelection() : commands.eraseSelection();
+}
+
 /** The ghost of the stairs moved by `by`: where they would go, green, or red with why not. */
 function stairsGhost(by: CellPos): MapGhost {
   const r = stairsPreview({ move: by });
@@ -651,6 +661,12 @@ function ceilingPeel(level: Level, f: number, at: CellPos): Peel {
 
 /** The face the last Select click in 3D was on, for its cell (a ceiling selected is deleted by itself). */
 let picked: { floorId: string; i: number; ceiling: boolean } | null = null;
+
+/** The one cell selected is a ceiling clicked in 3D (its selection is drawn on the ceiling, what Delete takes: Q3D-2). */
+export function pickedCeiling(floorId: string, i: number): boolean {
+  const sel = store.getState().selection;
+  return !!picked?.ceiling && picked.floorId === floorId && picked.i === i && sel.cells.length === 1 && sel.cells[0] === i;
+}
 
 /** The right-click menu in 3D acts on a cell by the face it was opened on (a ceiling: the ceiling alone). */
 export function markPicked(floorId: string, i: number, ceiling: boolean): void {

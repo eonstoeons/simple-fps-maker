@@ -41,6 +41,7 @@ import {
   inHand,
   menuAt,
   menuDelete,
+  pickedCeiling,
   playFromHere,
   remove,
   startDrawing,
@@ -509,7 +510,11 @@ function Live3D() {
               );
             continue;
           }
-          const sz = standHeight(preview.spaceNow, fi, cx + 0.5, cy + 0.5) * UNIT + 0.025;
+          // A ceiling clicked from below: on the ceiling, what Delete takes (Q3D-2), not on the floor under it.
+          const sz =
+            floor && cell?.kind === 'floor' && pickedCeiling(floor.id, i)
+              ? (floor.elevation + cell.ceilingHeight) * UNIT - 0.025
+              : standHeight(preview.spaceNow, fi, cx + 0.5, cy + 0.5) * UNIT + 0.025;
           shape(cellAt(cx, cy, sz), SELECTED, 'rgba(76, 201, 255, 0.16)', 1.5);
         }
       if (selThings.length)
@@ -761,6 +766,12 @@ function Live3D() {
       pointer = at(e);
       let pressed = false;
       if (left && !view3d.build.held && drawsWithDrag(store.getState().tool)) {
+        // The picture is behind the map (a big map, a change made on the map a moment ago): a Select press would
+        // pick what was there before, and Delete then take what is there now (Q3D-4). Draw it as it is and let this press go.
+        if (caughtUp()) {
+          e.preventDefault();
+          return void request();
+        }
         const c = cameraNow();
         const t = c && aimNow(c);
         if (t) startDrawing(t, keysOf(e));

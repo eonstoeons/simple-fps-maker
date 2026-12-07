@@ -103,13 +103,24 @@ export function plotsRect(plan: Plan, a: Area): Rect {
   const c1 = Math.max(...a.plots.map((p) => p.c));
   const r0 = Math.min(...a.plots.map((p) => p.r));
   const r1 = Math.max(...a.plots.map((p) => p.r));
-  return { x: plan.margin + c0 * plan.P, y: plan.margin + r0 * plan.P, w: (c1 - c0 + 1) * plan.P, h: (r1 - r0 + 1) * plan.P };
+  return { x: plan.colX[c0], y: plan.rowY[r0], w: plan.colX[c1] + plan.colW[c1] - plan.colX[c0], h: plan.rowY[r1] + plan.rowH[r1] - plan.rowY[r0] };
 }
 
 const BAND = 3;
 
-/** Place each area's rectangle in its plots: rooms sized by their job (cramped and open take turns), yards and caverns fill them. */
+/**
+ * Place each area's rectangle in its plots. One anchor room (a two-plot hall, else the hub, the boss room or the
+ * best-joined room) takes all its plots; the others are smaller, each side by its own amount, so rooms sit off their
+ * corridors' line and their doorways are off-centre. Yards and caverns fill their plots.
+ */
 export function placeRects(plan: Plan, rng: Rng, roomShare = 0): void {
+  const rooms = plan.areas.filter((a) => a.kind === 'room');
+  const degree = (a: Area) => plan.links.filter((l) => l.a === a.id || l.b === a.id).length;
+  const anchor =
+    rooms.find((a) => a.big) ??
+    rooms.find((a) => a.role === 'hub') ??
+    rooms.find((a) => a.role === 'boss') ??
+    [...rooms].filter((a) => a.id !== plan.start).sort((p, q) => degree(q) - degree(p) || p.id - q.id)[0];
   for (const a of plan.areas) {
     const pr = plotsRect(plan, a);
     if (a.kind !== 'room') {
@@ -122,17 +133,18 @@ export function placeRects(plan: Plan, rng: Rng, roomShare = 0): void {
     const axMax = Math.max(...cs.map((c) => plan.ax[c])) + BAND - 1;
     const ayMin = Math.min(...rs.map((r) => plan.ay[r]));
     const ayMax = Math.max(...rs.map((r) => plan.ay[r])) + BAND - 1;
-    // How much of the plot it takes: halls and the boss room the most, side rooms the least; the main path alternates.
+    // How much of the plot each side takes: the anchor all of it, other halls and the boss room most, side rooms the
+    // least; the main path alternates roomier and tighter.
     const open = a.big || a.role === 'hub' || a.role === 'boss' || a.role === 'mid';
     const tight = a.role === 'side' || a.role === 'key';
-    const base = open ? 1 : tight ? rng.range(0.35, 0.7) : a.depth % 2 === 0 ? rng.range(0.7, 1) : rng.range(0.4, 0.8);
-    const share = Math.max(0.2, Math.min(1, base + (open ? 0 : roomShare)));
+    const base = a === anchor ? 1 : open ? rng.range(0.6, 0.9) : tight ? rng.range(0.15, 0.55) : a.depth % 2 === 0 ? rng.range(0.45, 0.85) : rng.range(0.2, 0.6);
+    const share = () => (a === anchor ? 1 : Math.max(0.05, Math.min(1, base + rng.range(-0.3, 0.3) + (open ? 0 : roomShare))));
     const span = (lo: number, hi: number, bandLo: number, bandHi: number) => {
       // The room's walls: from lo…bandLo-2 on one side to bandHi+2…hi on the other.
       const minA = bandLo - 2;
       const maxB = hi;
-      const a0 = Math.round(minA - (minA - lo) * share);
-      const b0 = Math.round(bandHi + 2 + (maxB - bandHi - 2) * share);
+      const a0 = Math.round(minA - (minA - lo) * share());
+      const b0 = Math.round(bandHi + 2 + (maxB - bandHi - 2) * share());
       return { a: Math.max(lo, Math.min(minA, a0)), b: Math.min(hi, Math.max(bandHi + 2, b0)) };
     };
     const sx = span(pr.x + 2, pr.x + pr.w - 3, axMin, axMax);
@@ -353,12 +365,12 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
       const cells: CellPos[] = [];
       if (tl.horizontal) {
         const x = tl.pa.c < tl.pb.c ? pr.x + pr.w - 1 : pr.x;
-        const y0 = plan.margin + tl.pa.r * plan.P;
-        for (let y = y0; y < y0 + plan.P; y++) cells.push({ x, y });
+        const y0 = plan.rowY[tl.pa.r];
+        for (let y = y0; y < y0 + plan.rowH[tl.pa.r]; y++) cells.push({ x, y });
       } else {
         const y = tl.pa.r < tl.pb.r ? pr.y + pr.h - 1 : pr.y;
-        const x0 = plan.margin + tl.pa.c * plan.P;
-        for (let x = x0; x < x0 + plan.P; x++) cells.push({ x, y });
+        const x0 = plan.colX[tl.pa.c];
+        for (let x = x0; x < x0 + plan.colW[tl.pa.c]; x++) cells.push({ x, y });
       }
       const wall = zoneLooks[lookOf[late.id]].outdoor.wall;
       for (const p of cells) {
@@ -460,7 +472,11 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
     const s1 = end(hi);
     const n = s1 - s0 + 1;
     const cg = new Cells(fl);
-    const pos = (k: number, j: number): CellPos => (t.horizontal ? { x: s0 + k, y: band0 + off + j } : { x: band0 + off + j, y: s0 + k });
+    const at = (k: number, q: number): CellPos => (t.horizontal ? { x: s0 + k, y: band0 + q } : { x: band0 + q, y: s0 + k });
+    // Where the way runs across the band: straight, or with a dogleg or two (out of the band and back) on long flat
+    // stretches. Its ends stay in the band, where the rooms' walls are opened for it.
+    let lat: (k: number) => number = () => off;
+    let bridge: (k: number) => [number, number] | null = () => null;
     const heightAt = (x: Area, p: CellPos) => {
       const c = cg.at(p.x, p.y);
       return x.kind === 'yard' && c && c.kind === 'floor' ? c.floorHeight : x.floorHeight;
@@ -471,6 +487,48 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
     const steps = Math.ceil(Math.abs(dh) / 2);
     const inner = n - 2;
     const rampAt = 1 + Math.max(0, Math.floor((inner - steps) / 2));
+    {
+      const room = BAND - w;
+      const e0 = rng.int(0, room);
+      const e1 = rng.int(0, room);
+      // Bends only where the floor is flat (never on the stairs), never right at a room, and not on gated ways.
+      const flat = (k: number) => k >= 2 && k <= n - 3 && (dh === 0 || k < rampAt - 1 || k > rampAt + steps);
+      const ks = Array.from({ length: n }, (_, k) => k).filter(flat);
+      if (l.kind === 'open' && ks.length >= 2 && rng.chance(0.75)) {
+        const two = ks.length >= 4 && rng.chance(0.5);
+        const k1 = ks[rng.int(0, ks.length - (two ? 3 : 1))];
+        const later = ks.filter((k) => k > k1 + (two ? 1 : 0));
+        const k2 = two && later.length ? later[rng.int(0, later.length - 1)] : n;
+        // The middle stretch: up to two cells out of the band either side.
+        let m = rng.int(-2, room + 2);
+        if (m === e0) m = m + (m > -2 ? -1 : 1);
+        const mid = k2 < n ? m : e1;
+        const latOf = (k: number) => (k < k1 ? e0 : k < k2 ? mid : e1);
+        const bridgeOf = (k: number): [number, number] | null => {
+          if (k !== k1 && k !== k2) return null;
+          const a0 = k === k1 ? e0 : mid;
+          const b0 = k === k1 ? mid : e1;
+          return [Math.min(a0, b0), Math.max(a0, b0) + w - 1];
+        };
+        // Only through empty ground: anything already there keeps the way straight.
+        let clear = true;
+        for (let k = 1; k < n - 1 && clear; k++) {
+          const sp = bridgeOf(k) ?? [latOf(k), latOf(k) + w - 1];
+          for (let q = sp[0] - 1; q <= sp[1] + 1 && clear; q++) {
+            if (q >= 0 && q < BAND) continue;
+            const c = cg.at(at(k, q).x, at(k, q).y);
+            if (!c || c.kind !== 'empty') clear = false;
+          }
+        }
+        if (clear) {
+          lat = latOf;
+          bridge = bridgeOf;
+        }
+      } else {
+        lat = () => e0;
+      }
+    }
+    const pos = (k: number, j: number): CellPos => at(k, lat(k) + j);
     const zl = zoneLooks[lookOf[(b.zone > a.zone ? b : a).id]];
     const sill = dh === 0 && n >= 4 ? 1 : 0;
     const light = Math.max(8, zl.light + RULES.light.corridor + (a.main && b.main ? RULES.light.mainBoost : 0));
@@ -483,8 +541,9 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
       const h = k === 0 ? hA : k === n - 1 ? hB : hA + Math.sign(dh) * Math.min(Math.abs(dh), 2 * taken) + sill;
       // Steps only where the floor climbs; flat landings either side.
       const ramp = dh !== 0 && k > 0 && k < n - 1 && k >= rampAt && k < rampAt + steps;
-      for (let j = 0; j < w; j++) {
-        const p = pos(k, j);
+      const sp = bridge(k) ?? [lat(k), lat(k) + w - 1];
+      for (let q = sp[0]; q <= sp[1]; q++) {
+        const p = at(k, q);
         const cur = cg.at(p.x, p.y);
         if (!cur) continue;
         const endCell = k === 0 || k === n - 1;
@@ -517,7 +576,8 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
       if (x.kind === 'room')
         for (let k = 1; k < (t.horizontal ? x.rect.w : x.rect.h) - 1; k++)
           for (let j = 0; j < w; j++) {
-            const p = t.horizontal ? { x: x.rect.x + k, y: band0 + off + j } : { x: band0 + off + j, y: x.rect.y + k };
+            const q = lat(x === lo ? 0 : n - 1) + j;
+            const p = t.horizontal ? { x: x.rect.x + k, y: band0 + q } : { x: band0 + q, y: x.rect.y + k };
             lane[p.y * W + p.x] = 1;
           }
     // Walls along the corridor.
@@ -772,8 +832,8 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
     for (const pl of a.plots) {
       const bx = plan.ax[pl.c];
       const by = plan.ay[pl.r];
-      for (let y = plan.margin + pl.r * plan.P; y < plan.margin + (pl.r + 1) * plan.P; y++) for (let x = bx; x < bx + BAND; x++) lane[y * W + x] = 1;
-      for (let x = plan.margin + pl.c * plan.P; x < plan.margin + (pl.c + 1) * plan.P; x++) for (let y = by; y < by + BAND; y++) lane[y * W + x] = 1;
+      for (let y = plan.rowY[pl.r]; y < plan.rowY[pl.r] + plan.rowH[pl.r]; y++) for (let x = bx; x < bx + BAND; x++) lane[y * W + x] = 1;
+      for (let x = plan.colX[pl.c]; x < plan.colX[pl.c] + plan.colW[pl.c]; x++) for (let y = by; y < by + BAND; y++) lane[y * W + x] = 1;
     }
   }
   {

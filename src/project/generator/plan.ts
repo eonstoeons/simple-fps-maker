@@ -59,6 +59,11 @@ export interface Plan {
   rows: number;
   P: number;
   margin: number;
+  /** Plot columns and rows are not all the same size (so rooms do not sit on an even grid): where each starts, and how big. */
+  colX: number[];
+  colW: number[];
+  rowY: number[];
+  rowH: number[];
   /** Corridor axes: the column x of each plot column, the row y of each plot row. */
   ax: number[];
   ay: number[];
@@ -255,16 +260,32 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
   const P = Math.max(12, (arena || o.maze ? s.plot - 2 : s.plot) + o.personality.plot);
   const side = arena ? Math.round(s.map * 0.75) : s.map;
   const margin = 2;
-  const cols = sketched ? Math.max(...sketch.map((row) => row.length)) : Math.max(2, Math.floor((side - margin * 2) / P));
-  const rows = sketched ? sketch.length : Math.max(2, Math.floor((side - margin * 2) / P));
-  const W = cols * P + margin * 2;
-  const H = rows * P + margin * 2;
   const mirrored = o.mode === 'team';
+  // The plot grid: square, or a plot wider one way and narrower the other (about as many plots), so maps of one size
+  // do not all have the same outline.
+  const n0 = Math.max(2, Math.floor((side - margin * 2) / P));
+  const shapes: [number, number][] = [[n0, n0], ...(n0 >= 3 ? ([[n0 + 1, n0 - 1], [n0 - 1, n0 + 1]] as [number, number][]) : [])];
+  const [gc, gr] = rng.weighted(shapes, shapes.map((_, k) => (k === 0 ? 2 : 1)));
+  const cols = sketched ? Math.max(...sketch.map((row) => row.length)) : gc;
+  const rows = sketched ? sketch.length : gr;
+  // Each column and row its own size (12 at least: a room round its corridor band needs it); team maps mirror theirs.
+  const sizes = (n: number, mirror: boolean) => {
+    const out = Array.from({ length: n }, () => P + rng.int(-Math.min(3, P - 12), 3));
+    if (mirror) for (let k = 0; k < Math.floor(n / 2); k++) out[n - 1 - k] = out[k];
+    return out;
+  };
+  const colW = sizes(cols, mirrored);
+  const rowH = sizes(rows, false);
+  const starts = (ws: number[]) => ws.map((_, k) => margin + ws.slice(0, k).reduce((a, b) => a + b, 0));
+  const colX = starts(colW);
+  const rowY = starts(rowH);
+  const W = colW.reduce((a, b) => a + b, 0) + margin * 2;
+  const H = rowH.reduce((a, b) => a + b, 0) + margin * 2;
 
-  // Corridor axes: near each plot's middle, a little off it.
-  const axis = () => Math.max(4, Math.min(P - 7, Math.floor(P / 2) - 1 + rng.int(-1, 1)));
-  const ax = Array.from({ length: cols }, (_, c) => margin + c * P + axis());
-  const ay = Array.from({ length: rows }, (_, r) => margin + r * P + axis());
+  // Corridor axes: somewhere round each plot's middle, often well off it (rooms and their doorways off-centre).
+  const axis = (w: number) => Math.max(4, Math.min(w - 7, Math.floor(w / 2) - 1 + rng.int(-2, 2)));
+  const ax = colX.map((x, c) => x + axis(colW[c]));
+  const ay = rowY.map((y, r) => y + axis(rowH[r]));
   // Team maps with a middle column: its corridors run along the mirror line, so the mirrored half joins them up.
   if (mirrored && cols % 2 === 1) ax[(cols - 1) / 2] = W % 2 === 0 ? W / 2 - 2 : (W - 1) / 2 - 1;
 
@@ -284,7 +305,12 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
     }
   const fill = versus ? Math.max(0.75, s.fill[o.complexity - 1]) : s.fill[o.complexity - 1];
   const want = Math.max(versus ? 4 : 3, Math.round(cols * rows * fill));
-  const centre = { c: Math.floor((cols - 1) / 2), r: Math.floor((rows - 1) / 2) };
+  // The middle a layout grows from: not always the exact middle (a hub off to one side, a T instead of a cross).
+  const jitter = (n: number) => (n >= 3 && !mirrored && !sketched && (o.layout === 'hub' || o.layout === 'branching' || o.layout === 'grid') ? rng.int(-1, 1) : 0);
+  const centre = {
+    c: Math.max(0, Math.min(cols - 1, Math.floor((cols - 1) / 2) + jitter(cols))),
+    r: Math.max(0, Math.min(rows - 1, Math.floor((rows - 1) / 2) + jitter(rows))),
+  };
   const inGrid = (p: Plot) => p.c >= 0 && p.r >= 0 && p.c < cols && p.r < rows;
   const nbrs = (p: Plot): Plot[] =>
     [
@@ -327,25 +353,34 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
     for (const p of plots) areaAt.set(key(p), id);
   };
   const order = [...used].sort();
-  const bigWanted = o.complexity >= 3 && (o.size === 'large' || o.size === 'huge') ? 2 : o.complexity >= 2 && o.size !== 'small' ? 1 : 0;
-  let bigs = 0;
+  // Two-plot halls (rooms and caverns), side by side or one above the other, not across the mirror line: the map's
+  // anchor spaces, much bigger than the rest.
+  const bigWanted = mirrored || sketched ? 0 : o.complexity >= 3 && (o.size === 'large' || o.size === 'huge') ? 2 : o.complexity >= 2 ? 1 : 0;
+  const pairs: [Plot, Plot][] = [];
+  for (const k of order) {
+    const [c, r] = k.split(',').map(Number);
+    const kind = kinds.get(k) ?? 'room';
+    if (kind === 'yard') continue;
+    for (const n of [
+      { c: c + 1, r },
+      { c, r: r + 1 },
+    ])
+      if (used.has(key(n)) && kinds.get(key(n)) === kind) pairs.push([{ c, r }, n]);
+  }
+  const bigPlots = new Map<string, Plot[]>();
+  for (let k = 0; k < bigWanted && pairs.length; k++) {
+    const [p, q] = pairs.splice(rng.int(0, pairs.length - 1), 1)[0];
+    if (bigPlots.has(key(p)) || bigPlots.has(key(q))) continue;
+    bigPlots.set(key(p), [p, q]);
+    bigPlots.set(key(q), [p, q]);
+  }
   for (const k of order) {
     if (areaAt.has(k)) continue;
     const [c, r] = k.split(',').map(Number);
     const kind = kinds.get(k) ?? 'room';
-    // A two-plot hall (rooms and caverns), not across the mirror line.
-    if (bigs < bigWanted && kind !== 'yard' && !mirrored) {
-      const right = key({ c: c + 1, r });
-      if (used.has(right) && !areaAt.has(right) && kinds.get(right) === kind && rng.chance(0.5)) {
-        add(kind, [
-          { c, r },
-          { c: c + 1, r },
-        ]);
-        bigs++;
-        continue;
-      }
-    }
-    add(kind, [{ c, r }]);
+    const big = bigPlots.get(k);
+    if (big && big.every((p) => !areaAt.has(key(p)))) add(kind, big);
+    else add(kind, [{ c, r }]);
   }
 
   // Adjacency between areas.
@@ -459,8 +494,10 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
   const links: Link[] = [];
   const linked = new Set<string>();
   const lk = (a: number, b: number) => (a < b ? `${a}-${b}` : `${b}-${a}`);
+  // Corridor widths: 1 to 3, varying from corridor to corridor (wider for co-op and versus, and into the halls).
   const width = (a: number, b: number) => {
-    const base = Math.max(1, Math.min(3, (o.mode === 'coop' || versus ? 2 : 1) + o.personality.width));
+    const wide = o.mode === 'coop' || versus;
+    const base = Math.max(wide ? 2 : 1, Math.min(3, (wide ? 2 : 1) + o.personality.width + rng.pick([-1, 0, 0, 1])));
     return areas[a].kind === 'yard' && areas[b].kind === 'yard' ? 3 : areas[a].big || areas[b].big ? Math.min(3, base + 1) : base;
   };
   const link = (a: number, b: number, kind: LinkKind, k?: KeyColor) => {
@@ -627,6 +664,10 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
     rows,
     P,
     margin,
+    colX,
+    colW,
+    rowY,
+    rowH,
     ax,
     ay,
     setting: o.setting,

@@ -6,6 +6,7 @@ import { toolInfo } from '../tools';
 import { Segmented, Stepper } from './controls';
 import { TexturePicker } from './TexturePicker';
 import { commands } from '../commands';
+import { deleteHere } from '../view3d/build';
 import { PLACEABLE, thingInfo } from '../../project/things';
 import { getRoomPreset, ROOM_PRESET_GROUPS, ROOM_PRESETS } from '../../project/presets';
 import { ArtThumb } from './ArtThumb';
@@ -52,7 +53,7 @@ export function ToolOptionsBar() {
           <button className="mini-btn" onClick={() => commands.paintSelection('floor')}>
             Make floor
           </button>
-          <button className="mini-btn danger" onClick={() => commands.eraseSelection()}>
+          <button className="mini-btn danger" onClick={() => deleteHere()}>
             <Eraser size={13} /> Erase
           </button>
         </>

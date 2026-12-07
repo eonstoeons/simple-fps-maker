@@ -30,6 +30,7 @@ import { AppearsInModes, AppearsOn, Compass, DeleteButton, FriendlyToggle, Hidde
 import { LibThumb } from './Sidebar';
 import { elevationRange, findPlayerStart } from '../../project/maps';
 import { commands } from '../commands';
+import { deleteHere } from '../view3d/build';
 import { floorStairs, stairsJoin, type StairRun } from '../../project/stairs';
 import { store, useEditor } from '../store';
 import { Field, Segmented, Slider, Stepper, Toggle, escPutsBack, useBoxText } from './controls';
@@ -364,7 +365,7 @@ function CellProps({ cells, level }: { cells: Cell[]; level: Floor }) {
       {floors.some((c) => !c.door && !c.window && !c.lift) && <WaterProps floors={floors.filter((c) => !c.door && !c.window && !c.lift)} />}
 
       <section className="prop-section">
-        <button className="btn btn-block danger-outline" onClick={() => commands.eraseSelection()}>
+        <button className="btn btn-block danger-outline" onClick={() => deleteHere()}>
           <Trash2 size={14} /> Erase selection
         </button>
       </section>

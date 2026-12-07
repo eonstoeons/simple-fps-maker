@@ -112,3 +112,24 @@ verified by reading source · not tested · failed · blocked.
 - **Workaround:** pick a template (there are STORAGE, SECURITY, RESTRICTED AREA, WARNING…), a colour and "no icon" in the sign's properties. **Console error:** none.
 - **Likely cause:** `story.ts` `signStyle` falls back to `SIGN_TEMPLATES[0]` (EXIT, icon "exit") when no template is chosen.
 - **Fixed?** No. **Retest:** look at the signs in play.
+
+### ACC-6 · 02:44 · Mission 01 · F5 and F9 (quick save, quick load) do nothing while playing · MEDIUM · build A
+- **Action:** play Mission 01 (editor → Play), walk a little, press **F5**; later die and press **F9**.
+- **Expected:** F5 shows "Game saved. F9 loads it." and F9 brings the player back to that moment (MANUAL.md, and the
+  death screen says "Load your save (F9)").
+- **Actual:** F5 shows nothing and saves nothing: after dying, the death screen has only **Restart** (no "Load your
+  save" button, which appears only once something is saved) and F9 leaves the player dead
+  (`shots/acc6-no-load-after-f5.png`; run log 07:43:42–07:43:57 UTC: "quick save (F5) before the research access door",
+  then "died in the ambush", "after F9: still dead"). The browser's own F5 reload is blocked, so nothing else happens
+  either. Mission progress up to the death is lost unless the player restarts the whole map.
+- **Repro:** `05-m01-playtest.spec.ts` ("Quick save with F5" and "Quick load with F9 after a death" results).
+- **Workaround:** pause (Esc) → **Quick save**; after a death, the death screen's **Load your save** button (both
+  tested in the next run, see T-6).
+- **Console error:** none.
+- **Likely cause (verified by reading source and the served bundle):** `src/player/Session.tsx` key handler, first two
+  lines: `if (e.code === 'F5' || e.code === 'F9') e.preventDefault();` and then
+  `if (e.defaultPrevented || isPadKey(e)) return;` — the handler cancels F5/F9 itself and then returns because the
+  event is cancelled, so the quick save/load code further down is never reached (also on the end-of-map screen).
+  `tests/e2e/critic-world-heldout.spec.ts` presses F5 then F9 and expects "Game loaded."; it should fail on this code
+  (not run here: the normal suite is off limits for this test).
+- **Fixed?** No. **Retest:** `05-m01-playtest.spec.ts`.

@@ -188,3 +188,178 @@ test('W1 contact sheets: pack weapons (green alien hands) and the classic of the
   console.log('W1 errors', JSON.stringify(errors));
   console.log('W1 frames', JSON.stringify(packRows.map((r) => [r.id, r.frames])));
 });
+
+test('W2 the dual melee weapons (melee-dual pack): in hand, and each hit of a light and a heavy swing', async ({ page, browser }) => {
+  test.setTimeout(900_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  const raw = JSON.parse(readFileSync('src/assets/builtin/weapons/packs/melee-dual.json', 'utf8')) as { weapons: Record<string, { hits?: unknown }> };
+  const ids = Object.keys(raw.weapons);
+  await arena(page, { skin: 'alien_green', gloves: 'none' });
+  const known = new Set(await page.evaluate(() => window.sfm.weapons().map((w) => w.id)));
+  const rows: Row[] = [];
+  const info: Record<string, unknown> = {};
+  for (const id of ids) {
+    if (!known.has(id)) {
+      info[id] = 'MISSING';
+      continue;
+    }
+    const files: Record<string, string> = {};
+    const frames: Record<string, string | null> = {};
+    frames.idle = await take(page, id);
+    files.idle = await shoot(page, `dual-${id}-idle`);
+    const res: Record<string, unknown> = { expected: raw.weapons[id].hits };
+    for (const [kind, keys] of [
+      ['light', ['aim', 'fire']],
+      ['heavy', ['reload']],
+    ] as const) {
+      await page.evaluate(() => {
+        const p = window.sfm.play;
+        p.teleport(6.5, 8.5);
+        p.face(0, 0);
+        p.moveEnemy(p.state()!.enemies[0].id, 7.3, 8.5);
+        p.simulate({}, 0.5);
+      });
+      const hp = () => page.evaluate(() => window.sfm.play.state()!.enemies[0].health);
+      let h0 = await hp();
+      const hits: { t: number; f: string; dmg: number }[] = [];
+      const seq: string[] = [];
+      for (let t = 0; t < 100; t++) {
+        const f = await page.evaluate(
+          ([t, kind]) => {
+            const p = window.sfm.play;
+            const s = kind === 'heavy' ? p.simulate({ aim: t === 0 }, 1 / 60) : t === 0 ? p.fire(1 / 60) : p.simulate({}, 1 / 60);
+            return (s.viewFrame ?? '').replace(/^.*\//, '');
+          },
+          [t, kind] as const,
+        );
+        if (seq.at(-1) !== f) seq.push(f);
+        const h1 = await hp();
+        if (h1 < h0) {
+          hits.push({ t: t + 1, f, dmg: h0 - h1 });
+          const k = keys[hits.length - 1];
+          if (k) files[k] = await shoot(page, `dual-${id}-${kind}-hit${hits.length}`);
+          h0 = h1;
+        }
+      }
+      await page.evaluate(() => window.sfm.play.simulate({}, 1));
+      res[kind] = { hits, seq: seq.join(' ') };
+    }
+    for (const k of ['aim', 'fire', 'reload']) files[k] ??= files.idle;
+    frames.fire = JSON.stringify((res.light as { hits: { f: string }[] }).hits.map((h) => h.f));
+    rows.push({ id, frames, files });
+    info[id] = res;
+  }
+  const sheetPage = await browser.newPage();
+  if (rows.length) await sheet(sheetPage, rows, `${DIR}/../weapons-sheet-dual.png`, 'Dual melee weapons (alien green hands): idle | light swing, 1st hit | light swing, 2nd hit | heavy swing hit');
+  await sheetPage.close();
+  console.log('W2', JSON.stringify(info));
+  console.log('W2 errors', JSON.stringify(errors));
+});
+
+/**
+ * W3: does aiming (or just holding) a weapon hide what the player aims at? Every non-melee weapon (library and the
+ * game's own) in a room whose walls are plain magenta, nothing else in view: the share of the screen's middle
+ * (a box 8 % of the height across, around the crosshair) that is no longer magenta, held and aimed.
+ */
+test('W3 every non-melee weapon: how much of the crosshair area its picture covers, held and aimed', async ({ page }) => {
+  test.setTimeout(900_000);
+  await page.addInitScript(() => {
+    const w = window as unknown as { __gl: { ctx: WebGL2RenderingContext[] } };
+    w.__gl = { ctx: [] };
+    const gc = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, opts?: unknown) {
+      const c = (gc as (t: string, o?: unknown) => RenderingContext | null).call(this, type, opts);
+      if (type === 'webgl2' && c && !w.__gl.ctx.includes(c as WebGL2RenderingContext)) w.__gl.ctx.push(c as WebGL2RenderingContext);
+      return c;
+    } as typeof gc;
+  });
+  await page.addInitScript(() => localStorage.setItem('sfm.play.touch', 'off'));
+  await page.goto('/');
+  await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
+  await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('Crosshair cover', 'empty');
+    const rows = Array.from({ length: 16 }, () => Array.from({ length: 16 }, () => '#ff00ff'));
+    const tex = await sfm.addArt('plain magenta', 'texture', rows, 'wall');
+    if (!tex) throw new Error(JSON.stringify(sfm.lastError()));
+    sfm.createRoom(4, 4, 30, 12, { roomHeight: 24, wall: tex });
+    sfm.selectRoom(10, 9);
+    sfm.setLight(100);
+    sfm.setEnvironment({ fogDensity: 0 } as never);
+    sfm.placePlayerStart(6, 10, 0);
+    sfm.setGameSettings({
+      hands: { skin: 'alien_green', gloves: 'none' },
+      aim: { mode: 'hold' },
+      player: { startAmmo: { bullets: 300, shells: 60, heavy: 60, cells: 300, rockets: 30, grenades: 30, arrows: 60, bolts: 40 } },
+    } as never);
+  });
+  await expect(page.getByTestId('editor')).toBeVisible();
+  expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+  await expect(page.getByTestId('play-view')).toBeVisible();
+  const ids = await page.evaluate(() => {
+    const melee = new Set(window.sfm.weapons({ kind: 'melee' }).map((w) => w.id));
+    const own = Object.keys(window.sfm.gameSettings().weapons).filter((w) => !['knife', 'axe'].includes(w));
+    return [...own, ...window.sfm.weapons().filter((w) => !melee.has(w.id)).map((w) => w.id)];
+  });
+  const res = await page.evaluate(async (ids) => {
+    const p = window.sfm.play;
+    p.holdTime(true);
+    const gl = (window as unknown as { __gl: { ctx: WebGL2RenderingContext[] } }).__gl.ctx.at(-1)!;
+    const cover = (s: () => void): number => {
+      s();
+      const W = gl.drawingBufferWidth;
+      const H = gl.drawingBufferHeight;
+      const r = Math.round(H * 0.04);
+      const px = new Uint8Array(4 * (2 * r) * (2 * r));
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.readPixels(Math.round(W / 2) - r, Math.round(H / 2) - r, 2 * r, 2 * r, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      let off = 0;
+      for (let i = 0; i < px.length; i += 4) if (!(px[i] > px[i + 1] + 40 && px[i + 2] > px[i + 1] + 40)) off++;
+      return Math.round((off / (px.length / 4)) * 100) / 100;
+    };
+    // Nothing in hand at all: the empty view (should be 0).
+    const out: Record<string, { held: number; aimed: number; zoom: number; frame: string | null }> = {};
+    for (const w of ids) {
+      p.give(w as never);
+      p.simulate({ weapon: w as never }, 0.6);
+      for (let i = 0; i < 60 && p.state()!.picturesLoading > 0; i++) await new Promise((ok) => setTimeout(ok, 50));
+      p.teleport(6.5, 10.5);
+      p.face(0, 0);
+      const held = cover(() => p.simulate({}, 0.8));
+      let zoom = 1;
+      let frame: string | null = null;
+      const aimed = cover(() => {
+        const s = p.simulate({ aim: true }, 1);
+        zoom = s.aim.zoom;
+        frame = s.viewFrame;
+      });
+      p.simulate({ aim: false }, 0.6);
+      out[w] = { held, aimed, zoom, frame };
+    }
+    return out;
+  }, ids);
+  const bad = Object.entries(res)
+    .filter(([, r]) => r.aimed > 0.5 || r.held > 0.3)
+    .map(([w, r]) => `${w} held ${r.held} aimed ${r.aimed} (zoom ${r.zoom}, ${r.frame})`);
+  console.log('W3 count', Object.keys(res).length);
+  console.log('W3 covering', JSON.stringify(bad));
+  console.log('W3 all', JSON.stringify(res));
+  // Evidence: a few of the worst, aimed.
+  const worst = Object.entries(res)
+    .sort((a, b) => b[1].aimed - a[1].aimed)
+    .slice(0, 6)
+    .map(([w]) => w);
+  for (const w of worst) {
+    await page.evaluate((w) => {
+      const p = window.sfm.play;
+      p.simulate({ weapon: w as never }, 0.6);
+      p.teleport(6.5, 10.5);
+      p.face(0, 0);
+      p.simulate({ aim: true }, 1);
+    }, w);
+    await page.screenshot({ path: `${DIR}/../aim-covers-${w}.png` });
+    await page.evaluate(() => window.sfm.play.simulate({ aim: false }, 0.6));
+  }
+});

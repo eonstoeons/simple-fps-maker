@@ -36,6 +36,35 @@ async function message(page: Page, ms = 4000): Promise<string> {
   return '';
 }
 
+/** Quick save: F5 first (the documented key); when F5 shows no "Game saved", the pause menu's Quick save button. */
+let f5Marked = false;
+async function quickSave(page: Page, pilot: Pilot, why: string): Promise<boolean> {
+  await page.keyboard.press('F5');
+  const m = await message(page, 1200);
+  const byKey = /saved/i.test(m);
+  if (!f5Marked) {
+    f5Marked = true;
+    mark('Quick save with F5', byKey, `message after F5: "${m}"`);
+  }
+  if (byKey) {
+    note(`05: quick save (F5) ${why}: "${m}"`);
+    return true;
+  }
+  await page.keyboard.press('Escape');
+  if (!(await page.getByTestId('play-menu').isVisible().catch(() => false))) {
+    await page.waitForTimeout(300);
+    if (!(await page.getByTestId('play-menu').isVisible().catch(() => false))) await page.keyboard.press('Escape');
+  }
+  await page.getByTestId('play-quicksave').click();
+  await page.waitForTimeout(300);
+  const ok = await page.getByTestId('play-quickload').isEnabled();
+  note(`05: quick save ${why} through the pause menu's Quick save button: ${ok ? 'saved (its Load button is enabled)' : 'NOT saved'}; message "${await text(page, 'play-message')}"`);
+  await page.getByTestId('play-resume').click();
+  await page.waitForTimeout(300);
+  await pilot.lock();
+  return ok;
+}
+
 test('part 14: play MISSION 01 with the real controls, start to ending', async ({ page }) => {
   test.setTimeout(30 * 60_000);
   const errors = collectErrors(page);
@@ -280,9 +309,7 @@ test('part 14: play MISSION 01 with the real controls, start to ending', async (
   }
 
   // ---------------------------------------------------------------- the stairs to Floor 2
-  await page.keyboard.press('F5');
-  await page.waitForTimeout(500);
-  note(`05: quick save (F5) before the stairs: message "${await text(page, 'play-message')}"`);
+  await quickSave(page, pilot, 'before the stairs');
   await pilot.goTo(44, 21, 'the stairwell');
   {
     const a = await pilot.state();
@@ -381,10 +408,9 @@ test('part 14: play MISSION 01 with the real controls, start to ending', async (
 
   // ---------------------------------------------------------------- the research access door with the key, the ambush (event 4)
   await pilot.goTo(43, 33, 'back to the research access door');
-  await page.keyboard.press('F5');
-  await page.waitForTimeout(400);
-  note(`05: quick save (F5) before the research access door; health ${(await pilot.state()).health}, armour ${(await pilot.state()).armor}`);
+  const savedAtDoor = await quickSave(page, pilot, `before the research access door (health ${(await pilot.state()).health}, armour ${(await pilot.state()).armor})`);
   let deaths = 0;
+  let ambush: { message: string; music: unknown; sounds: unknown[]; hounds: number; hidden: string[]; alarmSeen: boolean } | null = null;
   for (let attempt = 0; attempt < 3; attempt++) {
     const opened = await pilot.open(43, 34);
     s = await pilot.state();
@@ -396,16 +422,21 @@ test('part 14: play MISSION 01 with the real controls, start to ending', async (
       out.keyAfterUse = s.keys;
     }
     await pilot.goTo(43, 36, 'into the restricted hallway', { fight: false });
-    await page.waitForTimeout(600);
-    const msg = await message(page, 1500);
+    // No standing still here: the hounds are already running at the player. Read what is on screen, then fight.
+    const msg = (await text(page, 'play-message')) || (pilot.seen.find((m) => /ALARM/.test(m)) ?? '');
     s = await pilot.state();
+    const e4 = fired(s).includes('E4 Entering the restricted corridor');
     if (attempt === 0) {
       await shot(page, 'p14-18-ambush');
       const hounds = s.enemies.filter((e) => e.type === 'hound');
-      out.e4 = { message: msg, music: s.audio.music, sounds: s.audio.recent.slice(-4), hounds: hounds.length, hidden: s.story.hidden.map((id) => lvl.things[id] ?? id) };
-      mark('Event 4, the restricted corridor: alarm music, an audio cue, the hound ambush', fired(s).includes('E4 Entering the restricted corridor') && hounds.length === 2, JSON.stringify(out.e4));
+      ambush = { message: msg, music: s.audio.music, sounds: s.audio.recent.slice(-4), hounds: hounds.length, hidden: s.story.hidden.map((id) => lvl.things[id] ?? id), alarmSeen: false };
     }
     await pilot.fight(45);
+    if (attempt === 0 && ambush) {
+      ambush.alarmSeen = /ALARM/.test(ambush.message) || pilot.seen.some((m) => /ALARM/.test(m)) || /ALARM/.test(await text(page, 'play-message'));
+      out.e4 = ambush;
+      mark('Event 4, the restricted corridor: alarm music, an audio cue, the hound ambush', e4 && ambush.hounds === 2, JSON.stringify(ambush));
+    }
     s = await pilot.state();
     if (!s.dead) break;
     deaths++;
@@ -413,17 +444,25 @@ test('part 14: play MISSION 01 with the real controls, start to ending', async (
     note(`05: died in the ambush (attempt ${attempt + 1}); F9 loads the quick save`);
     await page.keyboard.press('F9');
     await page.waitForTimeout(1200);
-    const back = await pilot.state();
-    note(`05: after F9: ${back.dead ? 'still dead' : `alive at ${back.x.toFixed(1)},${back.y.toFixed(1)}, health ${back.health}, keys ${JSON.stringify(back.keys)}, fired ${JSON.stringify(fired(back))}`}`);
-    if (back.dead) {
-      // The death screen: Enter restarts the map (the quick save may be gone).
-      break;
-    }
+    let back = await pilot.state();
+    const desc = (b: typeof back) => (b.dead ? 'still dead' : `alive at ${b.x.toFixed(1)},${b.y.toFixed(1)}, health ${b.health}, keys ${JSON.stringify(b.keys)}, fired ${JSON.stringify(fired(b))}`);
+    note(`05: after F9: ${desc(back)}`);
+    if (deaths === 1) mark('Quick load with F9 after a death', !back.dead, `after F9: ${desc(back)}`);
+    if (back.dead && (await page.getByTestId('play-dead-load').isVisible().catch(() => false))) {
+      // The death screen's own button for the quick save.
+      await page.getByTestId('play-dead-load').click();
+      await page.waitForTimeout(1200);
+      back = await pilot.state();
+      note(`05: after the death screen's "Load your save" button: ${desc(back)}`);
+      if (deaths === 1) mark(`The death screen's "Load your save" button`, !back.dead, desc(back));
+      await pilot.lock();
+    } else if (back.dead) note(`05: the death screen has no "Load your save" button (saved at the door: ${savedAtDoor})`);
+    if (back.dead) break;
   }
   s = await pilot.state();
   out.deaths = deaths;
   mark('Combat: the ambush is fought off with the shotgun', s.enemies.filter((e) => e.type === 'hound' && e.health > 0).length === 0 && !s.dead, `health ${s.health}, armour ${s.armor}, kills ${s.kills}, deaths before winning ${deaths}`);
-  mark('Quick save and load (F5 / F9) after a death', deaths ? !s.dead : null, deaths ? `${deaths} death(s), each loaded with F9` : 'no death, F9 not needed');
+  mark('Coming back after a death (a quick save loaded)', deaths ? !s.dead : null, deaths ? `${deaths} death(s); alive now: ${!s.dead}` : 'no death, nothing to load');
   {
     // The door after use: it closes by itself; with the key it opens again from the hallway side.
     await page.waitForTimeout(500);

@@ -17,7 +17,6 @@ import {
   MIN_ROOM_SIZE,
   normRect,
   paintCells,
-  planStairs,
   playerStart,
   roomArea,
   roomWalls,
@@ -30,7 +29,8 @@ import {
 import { OPEN, type CellPos, type Floor, type ThingType } from '../../project/types';
 import { isWallThing, thingInfo } from '../../project/things';
 import { setMapPlayerStart } from '../../project/maps';
-import { commands, corridorOptions, placeRefusal, roomOptions, stairsOptions } from '../commands';
+import { commands, corridorOptions, handStairs, placeRefusal, roomOptions } from '../commands';
+import { eraseWithStairs, findStairs, stairsAt, stairsJoin } from '../../project/stairs';
 import { hoverStore } from '../hover';
 import { keyState } from '../keys';
 import { problemCells } from '../problems';
@@ -42,7 +42,8 @@ import { ContextMenu, type MenuItem } from '../components/ContextMenu';
 
 type Drag =
   | { kind: 'pan'; sx: number; sy: number; vx: number; vy: number }
-  | { kind: 'paint'; last: CellPos; paint: Paint }
+  /** `spared`: erasing, the cells of stairs this stroke made plain floor (they are not erased again in the same stroke). */
+  | { kind: 'paint'; last: CellPos; paint: Paint; spared?: Set<number> }
   | { kind: 'shape'; tool: 'room' | 'corridor' | 'stairs' | 'select'; start: CellPos; cur: CellPos; add: boolean }
   | { kind: 'thing'; id: string; moved: boolean }
   | { kind: 'start'; at: CellPos }
@@ -233,26 +234,45 @@ export function MapCanvas() {
       setPreview(next, { label: `Corridor · ${len} cells`, labelAt: d.cur });
       return;
     }
-    // Stairs drawn by hand meet an area at another height where they end.
-    const opts = { ...stairsOptions(), meet: true };
-    const plan = planStairs(level, d.start, d.cur, opts);
-    if (plan.needs) {
-      setPreview(null, {
-        outline: normRect(d.start, d.cur),
-        label: `Too short: it takes ${plan.needs} stairs to reach height ${plan.endHeight}`,
-        labelAt: d.cur,
-        tone: 'invalid',
-      });
+    // Stairs drawn by hand fit themselves: they meet a room at another height or the floor above where they end.
+    const { opts, plan, label } = handStairs(d.start, d.cur);
+    if (!plan || plan.needs) {
+      setPreview(null, { outline: normRect(d.start, d.cur), label, labelAt: d.cur, tone: 'invalid' });
       return;
     }
-    const next = createStairs(level, d.start, d.cur, opts);
-    const dir = plan.meets ? (plan.endHeight > plan.startHeight ? 'up' : 'down') : opts.direction;
-    setPreview(next, {
+    setPreview(createStairs(level, d.start, d.cur, opts), {
       cells: plan.cells,
       numbers: plan.cells.map((c) => ({ x: c.x, y: c.y, text: String(c.floorHeight) })),
-      label: `${plan.steps} stair${plan.steps === 1 ? '' : 's'} ${dir}: height ${plan.startHeight} → ${plan.endHeight}${plan.meets ? ', meets the room' : ''}`,
+      label,
       labelAt: d.cur,
     });
+  }
+
+  /**
+   * Paint (or erase) the cells of a stroke. Erasing, a stair cell takes the whole staircase back to
+   * plain floor first, like taking away the top thing, and those cells are spared for the rest of
+   * the stroke: erasing them again (another stroke) makes empty space.
+   */
+  function strokePaint(d: Extract<Drag, { kind: 'paint' }>, pts: CellPos[]) {
+    if (d.paint.mode !== 'erase') {
+      store.strokeFloor((l) => paintCells(l, pts, d.paint));
+      return;
+    }
+    const floor = store.floor!;
+    const spared = (d.spared ??= new Set());
+    const stairs: CellPos[] = [];
+    const plain: CellPos[] = [];
+    for (const p of pts) {
+      if (!inMap(floor, p) || spared.has(p.y * floor.width + p.x)) continue;
+      const run = findStairs(floor, p);
+      if (run && !stairs.some((q) => run.cells.includes(q.y * floor.width + q.x))) {
+        stairs.push(p);
+        for (const i of run.cells) spared.add(i);
+      } else if (!run) plain.push(p);
+    }
+    if (!stairs.length && !plain.length) return;
+    const id = floor.id;
+    store.strokeLevel((l) => eraseWithStairs(l, l.floors.findIndex((x) => x.id === id), stairs, plain));
   }
 
   // Dragging a texture or an object from a list onto the map lands on the drop: the API waits meanwhile
@@ -401,10 +421,10 @@ export function MapCanvas() {
     if (e.button === 2 && s.settings.rightErase && !e.shiftKey && !clipboard.pasting && !s.linking && !s.picking) {
       canvas.setPointerCapture(e.pointerId);
       const { cell } = toMap(e);
-      const paint: Paint = { mode: 'erase' };
+      const d: Drag = { kind: 'paint', last: cell, paint: { mode: 'erase' } };
       store.beginStroke('Erase');
-      store.strokeFloor((l) => paintCells(l, brushFootprint(cell, s.brush.size), paint));
-      drag.current = { kind: 'paint', last: cell, paint };
+      strokePaint(d, brushFootprint(cell, s.brush.size));
+      drag.current = d;
       e.preventDefault();
       return;
     }
@@ -439,9 +459,10 @@ export function MapCanvas() {
     }
     const paint = paintFor(s.tool);
     if (paint) {
+      const d: Drag = { kind: 'paint', last: cell, paint };
       store.beginStroke(PAINT_LABEL[s.tool]);
-      store.strokeFloor((l) => paintCells(l, brushFootprint(cell, s.brush.size), paint));
-      drag.current = { kind: 'paint', last: cell, paint };
+      strokePaint(d, brushFootprint(cell, s.brush.size));
+      drag.current = d;
       return;
     }
     switch (s.tool) {
@@ -527,8 +548,10 @@ export function MapCanvas() {
       case 'paint': {
         if (cell.x === d.last.x && cell.y === d.last.y) return;
         const size = store.getState().brush.size;
-        const pts = lineCells(d.last, cell).flatMap((p) => brushFootprint(p, size));
-        store.strokeFloor((l) => paintCells(l, pts, d.paint));
+        strokePaint(
+          d,
+          lineCells(d.last, cell).flatMap((p) => brushFootprint(p, size)),
+        );
         d.last = cell;
         return;
       }
@@ -606,6 +629,8 @@ export function MapCanvas() {
         if (w > 0 && h > 0) store.finishPick({ floorId: level.id, x, y, fx: x + w / 2, fy: y + h / 2, w, h, thing: null });
         return;
       }
+      // A click (no drag) on stairs selects the whole staircase.
+      if (!d.add && r.w === 1 && r.h === 1 && commands.selectStairs(d.start)) return;
       const cells: number[] = [];
       for (let y = Math.max(0, r.y); y < Math.min(level.height, r.y + r.h); y++)
         for (let x = Math.max(0, r.x); x < Math.min(level.width, r.x + r.w); x++) cells.push(y * level.width + x);
@@ -635,8 +660,8 @@ export function MapCanvas() {
     const { mx, my, cell } = toMap(e);
     const t = thingAt(level, mx, my);
     if (t && !e.shiftKey) store.setSelection({ things: [t.id] });
-    // Shift+double-click adds the room to what is selected, so several rooms can be restyled at once.
-    else commands.selectRoom(cell, e.shiftKey);
+    // On stairs: the whole staircase. Shift+double-click adds the room to what is selected, so several rooms can be restyled at once.
+    else if (!commands.selectStairs(cell, e.shiftKey)) commands.selectRoom(cell, e.shiftKey);
     store.focusProperties();
   };
 
@@ -830,6 +855,18 @@ function contextItems(level: Floor, cell: CellPos, mx: number, my: number): Menu
   }
   const c = cellAt(level, cell.x, cell.y);
   if (!c) return items.length ? items : [{ label: 'Outside the map', disabled: true }];
+  // Stairs here, on this floor or coming up from the floor below: take them away (back to plain floor).
+  const map = store.level;
+  const f = map ? map.floors.indexOf(level) : -1;
+  const stairs = map && f >= 0 ? stairsAt(map, f, cell) : [];
+  if (stairs.length) {
+    for (const { floor: g, run } of stairs) {
+      const label = g === f ? `Remove stairs${stairs.length > 1 ? ' (this floor)' : ''}` : `Remove stairs (from ${map!.floors[g].name})`;
+      items.push({ label, action: () => commands.removeStairs(cell, g) });
+      if (g === f && !stairsJoin(map!, f, run)) items.push({ label: 'Turn stairs around', action: () => commands.turnStairs(cell) });
+    }
+    items.push({ separator: true });
+  }
   const idx = cell.y * level.width + cell.x;
   const inSel = s.selection.cells.includes(idx) && s.selection.cells.length > 1;
   // Commands apply to the selection when right-clicking inside it, otherwise to this cell.

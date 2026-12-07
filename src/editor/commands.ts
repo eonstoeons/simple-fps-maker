@@ -31,7 +31,6 @@ import {
   clampHeight,
   createCorridor,
   createRoom,
-  createStairs,
   fillArea,
   planStairs,
   indicesToPositions,
@@ -55,6 +54,7 @@ import {
   updateCells,
   updateThing,
   type FillLayer,
+  type StairsPlan,
 } from '../project/ops';
 import { getTexture, textureExists } from '../assets/builtin';
 import {
@@ -71,6 +71,7 @@ import {
 import { editFloor as editFloorOf, findPlayerStart, setMapPlayerStart } from '../project/maps';
 import { newDocument } from '../project/story';
 import { createPresetRoom, getRoomPreset } from '../project/presets';
+import { buildStairs, eraseWithStairs, findStairs, floorStairs, removeStairs, stairsUpTo, turnStairs } from '../project/stairs';
 import { replaceLevel, store } from './store';
 
 const s = () => store.getState();
@@ -163,6 +164,37 @@ export function stairsOptions() {
   };
 }
 
+/**
+ * Stairs dragged by hand from a to b on the floor being edited: they meet a room at another height
+ * where they end, and with Direction on Auto climb to the floor above when it has floor over the end.
+ * What they will be (plan), what floor they reach, and a plain sentence saying so for the preview.
+ */
+export function handStairs(a: CellPos, b: CellPos) {
+  const level = store.level;
+  const floor = store.floor;
+  const f = level && floor ? level.floors.indexOf(floor) : -1;
+  const auto = s().options.stairsDirection === 'auto';
+  const opts = { ...stairsOptions(), meet: true, upTo: auto && level && f >= 0 ? stairsUpTo(level, f, a, b) : undefined };
+  const plan = floor ? planStairs(floor, a, b, opts) : null;
+  const above = level && f >= 0 ? level.floors[f + 1] : undefined;
+  return { opts, plan, label: plan ? stairsLabel(plan, above?.name ?? 'the floor above') : '' };
+}
+
+/** "8 steps up to the higher room", "10 steps up to Floor 2", or how to fix a drag that is too short. */
+export function stairsLabel(plan: StairsPlan, aboveName: string): string {
+  const cells = (n: number) => `${n} cell${n === 1 ? '' : 's'}`;
+  if (plan.needs)
+    return plan.above
+      ? `Too short: drag ${cells(plan.short ?? 1)} more to reach ${aboveName}`
+      : `Too short: start ${cells(plan.short ?? 1)} further back to reach the room at height ${plan.endHeight}`;
+  const up = plan.endHeight >= plan.startHeight;
+  const n = `${plan.steps} step${plan.steps === 1 ? '' : 's'} ${up ? 'up' : 'down'}`;
+  const heights = `(height ${plan.startHeight} → ${plan.endHeight})`;
+  if (plan.above) return `${n} to ${aboveName} ${heights}`;
+  if (plan.meets) return `${n} to the ${up ? 'higher' : 'lower'} room ${heights}`;
+  return `${n} ${heights}`;
+}
+
 export function doorOptions() {
   const { brush, options } = s();
   return { texture: brush.door, key: options.doorKey === 'none' ? null : (options.doorKey as KeyColor) };
@@ -235,22 +267,50 @@ export const commands = {
     return ok;
   },
   /**
-   * Stairs from a towards b. By hand they meet an area at another height
-   * where they end (the top reaches it); scripts get the stairs as dragged.
+   * Stairs from a towards b. By hand they fit themselves (see handStairs): they meet an area at
+   * another height where they end, or climb to the floor above through an opening cut for them;
+   * scripts get the stairs as dragged.
    */
   stairs(a: CellPos, b: CellPos, o: ByHand = {}): boolean {
-    const opts = { ...stairsOptions(), meet: !!o.hand };
-    const ok = store.editFloor('Build stairs', (l) => createStairs(l, a, b, opts));
-    if (!ok && o.hand && store.floor) {
-      const plan = planStairs(store.floor, a, b, opts);
-      tell(
-        o,
-        plan.needs
-          ? `Too short: it takes ${plan.needs} stairs to get from height ${plan.startHeight} to ${plan.endHeight}. Start the drag further back.`
-          : 'Nothing changed: those stairs are already there.',
-      );
-    }
+    const floor = store.floor;
+    if (!floor) return false;
+    const hand = o.hand ? handStairs(a, b) : null;
+    const opts = hand?.opts ?? stairsOptions();
+    const ok = store.editLevel('Build stairs', (l) => buildStairs(l, l.floors.findIndex((x) => x.id === floor.id), a, b, opts).level);
+    if (!ok && hand?.plan) tell(o, hand.plan.needs ? `${hand.label}.` : 'Nothing changed: those stairs are already there.');
     return ok;
+  },
+  /**
+   * Remove the staircase at pos (on floor `from`, by default the one being edited: the floor below
+   * for stairs that come up from it). Its cells become plain floor at the height of the floor the
+   * stairs start from; an opening above that was only there for them is closed. One undo step.
+   */
+  removeStairs(pos: CellPos, from?: number): boolean {
+    const level = store.level;
+    const floor = store.floor;
+    if (!level || !floor) return false;
+    const f = from ?? level.floors.indexOf(floor);
+    const run = level.floors[f] && findStairs(level.floors[f], pos);
+    if (!run) return false;
+    const ok = store.editLevel('Remove stairs', (l) => removeStairs(l, f, run));
+    if (ok) store.setSelection({ cells: f === level.floors.indexOf(floor) ? run.cells : [] });
+    return ok;
+  },
+  /** Turn the staircase at pos around: it climbs the other way, between the same heights. */
+  turnStairs(pos: CellPos): boolean {
+    const floor = store.floor;
+    const run = floor && findStairs(floor, pos);
+    if (!run) return false;
+    return store.editFloor('Turn stairs around', (l) => turnStairs(l, run));
+  },
+  /** Select the whole staircase at pos (or add it to what is selected). False when pos is not on stairs. */
+  selectStairs(pos: CellPos, add = false): boolean {
+    const floor = store.floor;
+    const run = floor && findStairs(floor, pos);
+    if (!run) return false;
+    const had = store.getState().selection.cells;
+    store.setSelection({ cells: add ? [...new Set([...had, ...run.cells])] : run.cells });
+    return true;
   },
   /**
    * Put a door in a cell. By hand, clicking a door that is already there gives
@@ -599,7 +659,7 @@ export const commands = {
     // Objects standing in cut cells go too.
     const inCells = floor.things.filter((t) => t.type !== 'player_start' && selection.cells.includes(Math.floor(t.y) * W + Math.floor(t.x))).map((t) => t.id);
     store.setSelection({ cells: selection.cells, things: [...new Set([...selection.things, ...inCells])] });
-    return commands.eraseSelection();
+    return commands.eraseSelection(true);
   },
   /** Start a paste: the copied part follows the mouse until a click puts it down (Ctrl+V). */
   startPaste(): boolean {
@@ -639,10 +699,23 @@ export const commands = {
       );
     return ok;
   },
-  eraseSelection(): boolean {
+  /**
+   * Erase the selected cells and delete the selected objects. Only stairs selected (Del on a
+   * staircase, Erase on a stair cell): the stairs go back to plain floor first, like taking away the
+   * top thing, and stay selected; erasing again makes empty space. `plain`: always erase (Cut).
+   */
+  eraseSelection(plain = false): boolean {
     const level = store.floor;
     const { selection } = s();
     if (!level) return false;
+    if (!plain && selection.cells.length && !selection.things.length) {
+      const { runs, of } = floorStairs(level);
+      if (selection.cells.every((i) => of[i] >= 0)) {
+        const picked = [...new Set(selection.cells.map((i) => runs[of[i]]))];
+        const reps = picked.map((r) => ({ x: r.cells[0] % level.width, y: Math.floor(r.cells[0] / level.width) }));
+        return store.editLevel('Remove stairs', (l) => eraseWithStairs(l, l.floors.findIndex((x) => x.id === level.id), reps, []));
+      }
+    }
     let changed = false;
     if (selection.cells.length) changed = store.editFloor('Erase', (l) => paintCells(l, indicesToPositions(l, selection.cells), { mode: 'erase' }));
     if (selection.things.length) changed = store.editFloor('Delete object', (l) => removeThings(l, selection.things)) || changed;

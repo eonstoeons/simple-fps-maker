@@ -359,6 +359,12 @@ export interface StairsOptions {
    * starts, so the top meets it. With nothing to meet they are built as dragged.
    */
   meet?: boolean;
+  /**
+   * With `meet`: when the drag meets nothing at another height, climb to this
+   * height at the end of the drag instead (the floor above, worked out by the
+   * caller: see stairs.ts). Only used when it is higher than where they start.
+   */
+  upTo?: number;
 }
 
 export interface StairsPlan {
@@ -376,6 +382,10 @@ export interface StairsPlan {
    * cells are planned. 0 otherwise.
    */
   needs: number;
+  /** When too short (`needs`): how many more cells the stairs need. */
+  short?: number;
+  /** The stairs climb to `upTo` (the floor above) rather than to an area on this floor. */
+  above?: boolean;
 }
 
 /**
@@ -434,15 +444,17 @@ export function planStairs(floor: Floor, a: CellPos, b: CellPos, o: StairsOption
     }
   };
 
-  const meet = o.meet && o.targetHeight === undefined ? stairsMeet(floor, a, axis, sign, Math.abs(delta) + 1, startHeight) : null;
+  const met = o.meet && o.targetHeight === undefined ? stairsMeet(floor, a, axis, sign, Math.abs(delta) + 1, startHeight) : null;
+  const up = !met && o.meet && o.targetHeight === undefined && o.upTo !== undefined && clampHeight(o.upTo) > startHeight;
+  const meet = met ?? (up ? { height: o.upTo!, length: Math.abs(delta) + 1 } : null);
   if (meet) {
     const target = clampHeight(meet.height);
     const diff = target - startHeight;
     const dir = Math.sign(diff);
     const need = Math.ceil(Math.abs(diff) / rise);
     const steepest = Math.ceil(Math.abs(diff) / MAX_STEP_UP);
-    const plan = { startHeight, endHeight: target, axis, sign, meets: true, needs: 0 };
-    if (meet.length < steepest) return { ...plan, cells: [], steps: steepest, meets: false, needs: steepest };
+    const plan = { startHeight, endHeight: target, axis, sign, meets: true, needs: 0, above: up };
+    if (meet.length < steepest) return { ...plan, cells: [], steps: steepest, meets: false, needs: steepest, short: steepest - meet.length };
     const cells: StairsPlan['cells'] = [];
     // Room for stairs of the chosen height: level floor first, then the stairs, ending at the area.
     // Too little room: steeper stairs spread evenly (never more than a player can climb).

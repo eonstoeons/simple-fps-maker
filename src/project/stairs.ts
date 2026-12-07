@@ -1,0 +1,371 @@
+/**
+ * Stairs as one thing: find a staircase from any of its cells, remove it back to plain floor, turn it
+ * around, and build stairs that climb to the floor above through a real opening.
+ *
+ * The map keeps no stairs of its own, only cells with floor heights, so a staircase is read from their
+ * shape (stairs in old projects are found the same way): a straight run along x or y whose floor goes
+ * up 1 or 2 height steps (MAX_STEP_UP) per cell, one or more cells wide, with at least two stair cells.
+ * The floor it starts from is not part of it, nor is level floor it leads onto, so removing stairs
+ * never touches the room round them.
+ */
+import { DEFAULT_TEXTURES } from './defaults';
+import { replaceFloor } from './maps';
+import { cellAt, createStairs, paintCells, planStairs, updateCells, type StairsOptions, type StairsPlan } from './ops';
+import { canStepSpans, cellSpan, columnIndex, type Space } from './space';
+import { HEIGHT_STEPS_PER_WALL, MAX_STEP_UP, OPEN, PLAYER_HEIGHT, type Cell, type CellPos, type Floor, type Level } from './types';
+
+export interface StairRun {
+  /** Every cell of the staircase (all its lanes), as indices on its floor. */
+  cells: number[];
+  /** The stair cells across the lanes, one row per stair, from the bottom stair to the top one. */
+  rows: number[][];
+  axis: 'x' | 'y';
+  /** 1: the stairs climb towards +x (or +y); -1: towards -x (-y). */
+  climb: 1 | -1;
+  /** How many stairs the player climbs. */
+  steps: number;
+  /** Floor height at the bottom (the floor they start from, or the bottom stair) and at the top. */
+  bottom: number;
+  top: number;
+  /** The plain floor height the stairs go back to when removed: the floor they start from. */
+  base: number;
+  /** Ceiling height for the cells once they are plain floor again. */
+  ceiling: number;
+  /** The bottom and top stair cells are stairs (not floor the stairs start from or lead onto). */
+  lowIn: boolean;
+  highIn: boolean;
+  /** The cell past the bottom and past the top, along the stairs (-1 off the map). */
+  beforeBottom: number;
+  afterTop: number;
+}
+
+/** A cell stairs can be made of: open floor, not a door, window, lift or opening. */
+export const stairCell = (c: Cell | null | undefined): c is Cell => !!c && c.kind === 'floor' && !c.door && !c.window && !c.lift && c.floor !== OPEN;
+
+const MAX_LANES = 16;
+
+/** The staircase along one axis through pos, if there is one. */
+function runOn(floor: Floor, pos: CellPos, axis: 'x' | 'y'): StairRun | null {
+  const ux = axis === 'x' ? 1 : 0;
+  const uy = 1 - ux;
+  const W = floor.width;
+  const idx = (k: number, o = 0): number => {
+    const x = pos.x + k * ux + o * uy;
+    const y = pos.y + k * uy + o * ux;
+    return x < 0 || y < 0 || x >= W || y >= floor.height ? -1 : y * W + x;
+  };
+  const h = (k: number, o = 0): number | null => {
+    const i = idx(k, o);
+    const c = i < 0 ? null : floor.cells[i];
+    return stairCell(c) ? c.floorHeight : null;
+  };
+  let dir = 0;
+  const rises = (from: number | null, to: number | null): boolean => {
+    if (from === null || to === null) return false;
+    const d = to - from;
+    if (Math.abs(d) < 1 || Math.abs(d) > MAX_STEP_UP || (dir && Math.sign(d) !== dir)) return false;
+    dir = Math.sign(d);
+    return true;
+  };
+  const limit = Math.max(W, floor.height);
+  let hi = 0;
+  while (hi < limit && rises(h(hi), h(hi + 1))) hi++;
+  let lo = 0;
+  while (lo > -limit && rises(h(lo - 1), h(lo))) lo--;
+  if (hi - lo < 2) return null;
+
+  // Lanes: rows beside it with the very same stair heights.
+  const lane = (o: number) => {
+    for (let k = lo + 1; k < hi; k++) if (h(k, o) !== h(k)) return false;
+    return true;
+  };
+  let left = 0;
+  while (left < MAX_LANES && lane(-(left + 1))) left++;
+  let right = 0;
+  while (right < MAX_LANES && lane(right + 1)) right++;
+
+  // An end is a stair when it is as narrow as the stairs and level floor does not go on past it.
+  const endIn = (k: number, out: number) => {
+    const v = h(k);
+    for (let o = -left; o <= right; o++) if (h(k, o) !== v) return false;
+    return h(k, -left - 1) !== v && h(k, right + 1) !== v && h(k + out) !== v;
+  };
+  const climb = dir as 1 | -1;
+  const lowK = climb > 0 ? lo : hi;
+  const highK = climb > 0 ? hi : lo;
+  const lowIn = endIn(lowK, -climb);
+  const highIn = endIn(highK, climb);
+  const rows: number[][] = [];
+  for (let k = lowK; k !== highK + climb; k += climb) {
+    if ((k === lowK && !lowIn) || (k === highK && !highIn)) continue;
+    const row: number[] = [];
+    for (let o = -left; o <= right; o++) row.push(idx(k, o));
+    rows.push(row);
+  }
+  if (rows.length < 2) return null;
+
+  const bottom = h(lowK)!;
+  const top = h(highK)!;
+  const below = h(lowK - climb);
+  // Back to the floor they start from; stairs that start at a wall go back to the floor they lead onto.
+  const base = !lowIn || below !== null || highIn ? bottom : top;
+  const ref = !lowIn ? floor.cells[idx(lowK)] : below === null && !highIn ? floor.cells[idx(highK)] : null;
+  const ceiling = Math.max(base + PLAYER_HEIGHT, ref ? ref.ceilingHeight : base + HEIGHT_STEPS_PER_WALL);
+  return {
+    cells: rows.flat(),
+    rows,
+    axis,
+    climb,
+    steps: (highK - lowK) * climb + (lowIn ? 1 : 0),
+    bottom,
+    top,
+    base,
+    ceiling,
+    lowIn,
+    highIn,
+    beforeBottom: idx(lowK - climb),
+    afterTop: idx(highK + climb),
+  };
+}
+
+/** The staircase a cell is part of, or null. */
+export function findStairs(floor: Floor, pos: CellPos): StairRun | null {
+  if (!stairCell(cellAt(floor, pos.x, pos.y))) return null;
+  const i = pos.y * floor.width + pos.x;
+  let best: StairRun | null = null;
+  for (const axis of ['x', 'y'] as const) {
+    const run = runOn(floor, pos, axis);
+    if (run && run.cells.includes(i) && (!best || run.steps > best.steps)) best = run;
+  }
+  return best;
+}
+
+const found = new WeakMap<Cell[], { runs: StairRun[]; of: Int32Array }>();
+
+/** Every staircase on a floor, and which one each cell belongs to (-1: none). Kept per cells array. */
+export function floorStairs(floor: Floor): { runs: StairRun[]; of: Int32Array } {
+  const known = found.get(floor.cells);
+  if (known && known.of.length === floor.cells.length) return known;
+  const { width: W, height: H, cells } = floor;
+  const of = new Int32Array(cells.length).fill(-1);
+  const runs: StairRun[] = [];
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      const c = cells[i];
+      if (of[i] >= 0 || !stairCell(c)) continue;
+      // Only where the floor steps up or down to a neighbour.
+      let steps = false;
+      for (const [dx, dy] of N4) {
+        const n = x + dx >= 0 && y + dy >= 0 && x + dx < W && y + dy < H ? cells[i + dy * W + dx] : null;
+        const d = stairCell(n) ? Math.abs(n.floorHeight - c.floorHeight) : 0;
+        if (d >= 1 && d <= MAX_STEP_UP) steps = true;
+      }
+      if (!steps) continue;
+      const run = findStairs(floor, { x, y });
+      if (!run || run.cells.some((j) => of[j] >= 0)) continue;
+      for (const j of run.cells) of[j] = runs.length;
+      runs.push(run);
+    }
+  const out = { runs, of };
+  found.set(floor.cells, out);
+  return out;
+}
+
+const N4 = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+] as const;
+
+/**
+ * The staircases at a cell, as seen from floor f: one on this floor, and one on the floor below that
+ * comes up under it. Each with the index of the floor it is on.
+ */
+export function stairsAt(level: Level, f: number, pos: CellPos): { floor: number; run: StairRun }[] {
+  const out: { floor: number; run: StairRun }[] = [];
+  for (const g of [f, f - 1]) {
+    const floor = level.floors[g];
+    if (!floor) continue;
+    const run = findStairs(floor, pos);
+    if (run) out.push({ floor: g, run });
+  }
+  return out;
+}
+
+/** Height of floor f+1's floor above floor f, in floor f's heights. */
+function riseTo(level: Level, f: number): number | null {
+  const up = level.floors[f + 1];
+  return up ? up.elevation - level.floors[f].elevation : null;
+}
+
+/**
+ * Remove a staircase on floor f: its cells become plain floor at the height of the floor the stairs start
+ * from. Textures, the rooms round them and objects on them stay. An opening in the floor above that is
+ * there only for these stairs (it lies over them and nowhere else, and they climb up into it) is closed
+ * again with the floor round it.
+ */
+export function removeStairs(level: Level, f: number, run: StairRun): Level {
+  const floor = level.floors[f];
+  let next = replaceFloor(level, updateCells(floor, run.cells, (c) => ({ ...c, floorHeight: run.base, ceilingHeight: run.ceiling })));
+  const above = level.floors[f + 1];
+  const rise = riseTo(level, f);
+  if (!above || rise === null || run.top + PLAYER_HEIGHT <= rise) return next;
+  const under = new Set(run.cells);
+  const hole = (c: Cell | undefined) => !!c && c.kind === 'floor' && c.floor === OPEN;
+  const seen = new Uint8Array(above.cells.length);
+  const W = above.width;
+  const close = new Map<string, number[]>();
+  for (const start of run.cells) {
+    if (seen[start] || !hole(above.cells[start])) continue;
+    const area: number[] = [];
+    const round = new Map<string, number>();
+    seen[start] = 1;
+    for (let q = [start]; q.length; ) {
+      const i = q.pop()!;
+      area.push(i);
+      const x = i % W;
+      const y = (i - x) / W;
+      for (const [dx, dy] of N4) {
+        if (x + dx < 0 || y + dy < 0 || x + dx >= W || y + dy >= above.height) continue;
+        const j = i + dy * W + dx;
+        const n = above.cells[j];
+        if (hole(n)) {
+          if (!seen[j]) {
+            seen[j] = 1;
+            q.push(j);
+          }
+        } else if (n.kind === 'floor') round.set(n.floor, (round.get(n.floor) ?? 0) + 1);
+      }
+    }
+    if (!area.every((i) => under.has(i))) continue;
+    const floorTex = [...round].sort((a, b) => b[1] - a[1])[0]?.[0] ?? run.cells.map((i) => floor.cells[i].floor).find((t) => t !== OPEN) ?? DEFAULT_TEXTURES.floor;
+    close.set(floorTex, [...(close.get(floorTex) ?? []), ...area]);
+  }
+  let up = above;
+  for (const [tex, area] of close) up = updateCells(up, area, (c) => ({ ...c, floor: tex }));
+  return up === above ? next : replaceFloor(next, up);
+}
+
+/**
+ * The eraser on floor f: the staircases at `stairs` (one cell of each) go back to plain floor first,
+ * like taking away the top thing; the `plain` cells are erased to empty space.
+ */
+export function eraseWithStairs(level: Level, f: number, stairs: readonly CellPos[], plain: readonly CellPos[]): Level {
+  if (f < 0) return level;
+  let next = level;
+  for (const p of stairs) {
+    const run = findStairs(next.floors[f], p);
+    if (run) next = removeStairs(next, f, run);
+  }
+  return plain.length ? replaceFloor(next, paintCells(next.floors[f], plain, { mode: 'erase' })) : next;
+}
+
+/** Turn a staircase around: it climbs the other way, between the same heights. */
+export function turnStairs(floor: Floor, run: StairRun): Floor {
+  const n = run.rows.length;
+  const hs = run.rows.map((r) => floor.cells[r[0]].floorHeight);
+  const cs = run.rows.map((r) => floor.cells[r[0]].ceilingHeight);
+  let out = floor;
+  run.rows.forEach((row, i) => {
+    out = updateCells(out, row, (c) => ({ ...c, floorHeight: hs[n - 1 - i], ceilingHeight: Math.max(cs[n - 1 - i], hs[n - 1 - i] + PLAYER_HEIGHT) }));
+  });
+  return out;
+}
+
+/**
+ * The stairs join two places: floor at both ends (or the floor above at the top). Turned around
+ * they would no longer reach either, so the editor does not offer it.
+ */
+export function stairsJoin(level: Level, f: number, run: StairRun): boolean {
+  if (!run.lowIn && !run.highIn) return true;
+  if (run.lowIn) return false;
+  const above = level.floors[f + 1];
+  const rise = riseTo(level, f);
+  if (!above || rise === null) return false;
+  return run.rows[run.rows.length - 1].some((i) => {
+    const u = above.cells[i];
+    return stairCell(u) && Math.abs(rise + u.floorHeight - run.top) <= MAX_STEP_UP;
+  });
+}
+
+/** The cell a stairs drag ends at, along the line the stairs run on (as planStairs works it out). */
+function dragEnd(a: CellPos, b: CellPos): CellPos {
+  return Math.abs(b.x - a.x) >= Math.abs(b.y - a.y) ? { x: b.x, y: a.y } : { x: a.x, y: b.y };
+}
+
+/**
+ * Where stairs drawn on floor f from a to b climb to the floor above: the height (in floor f's
+ * heights) of walkable floor on the floor above over the end of the drag, or undefined.
+ */
+export function stairsUpTo(level: Level, f: number, a: CellPos, b: CellPos): number | undefined {
+  const above = level.floors[f + 1];
+  if (!above) return undefined;
+  const end = dragEnd(a, b);
+  const u = cellAt(above, end.x, end.y);
+  return stairCell(u) ? above.elevation - level.floors[f].elevation + u.floorHeight : undefined;
+}
+
+/**
+ * Build stairs on floor f (createStairs), and when they climb to the floor above (`upTo`, see
+ * stairsUpTo) cut a real opening in it where the stairs need the room: its floor over the stairs
+ * becomes an opening, and walls there that leave too little headroom become openings too. The floor
+ * over the top stair stays: the stairs land on it.
+ */
+export function buildStairs(level: Level, f: number, a: CellPos, b: CellPos, o: StairsOptions): { level: Level; plan: StairsPlan } {
+  const floor = level.floors[f];
+  const plan = planStairs(floor, a, b, o);
+  let next = replaceFloor(level, createStairs(floor, a, b, o));
+  const above = next.floors[f + 1];
+  const rise = riseTo(level, f);
+  if (!plan.above || !plan.cells.length || !above || rise === null) return { level: next, plan };
+  const last = plan.cells.reduce((m, c) => Math.max(m, c.stepIndex), 0);
+  const floors: number[] = [];
+  const walls: number[] = [];
+  for (const c of plan.cells) {
+    const i = c.y * above.width + c.x;
+    const u = above.cells[i];
+    if (u.kind === 'floor' && u.floor !== OPEN && !u.door && !u.window) {
+      if (c.stepIndex < last && c.ceilingHeight > rise + u.floorHeight) floors.push(i);
+    } else if (u.kind === 'wall' && c.floorHeight + PLAYER_HEIGHT > rise) walls.push(i);
+  }
+  let up = updateCells(above, floors, ({ water: _w, lift: _l, ...c }) => ({ ...c, floor: OPEN }));
+  up = updateCells(up, walls, (c) => ({ ...c, kind: 'floor', floor: OPEN, ceiling: o.ceiling, floorHeight: 0, ceilingHeight: HEIGHT_STEPS_PER_WALL, door: null }));
+  if (up !== above) next = replaceFloor(next, up);
+  return { level: next, plan };
+}
+
+/**
+ * Stairs that lead nowhere: a bottom or top stair from which the player can go nowhere but back along
+ * the stairs (it ends at a wall or empty space, and not in the floor above). Per floor, with the cell.
+ */
+export function deadEndStairs(level: Level, space: Space): { floor: number; at: CellPos; end: 'top' | 'bottom' }[] {
+  const out: { floor: number; at: CellPos; end: 'top' | 'bottom' }[] = [];
+  level.floors.forEach((floor, f) => {
+    const W = floor.width;
+    for (const run of floorStairs(floor).runs) {
+      const mine = new Set(run.cells);
+      const ends: ['bottom' | 'top', number[]][] = [];
+      if (run.lowIn) ends.push(['bottom', run.rows[0]]);
+      if (run.highIn) ends.push(['top', run.rows[run.rows.length - 1]]);
+      for (const [end, row] of ends) {
+        const leads = row.some((i) => {
+          const x = i % W;
+          const y = (i - x) / W;
+          const s = cellSpan(space, f, x, y);
+          if (s < 0) return true;
+          return N4.some(([dx, dy]) => {
+            const col = columnIndex(space, x + dx, y + dy);
+            if (col < 0 || mine.has(col)) return false;
+            for (let t = space.first[col]; t < space.first[col] + space.count[col]; t++) if (canStepSpans(space, s, t)) return true;
+            return false;
+          });
+        });
+        const mid = row[Math.floor(row.length / 2)];
+        if (!leads) out.push({ floor: f, at: { x: mid % W, y: Math.floor(mid / W) }, end });
+      }
+    }
+  });
+  return out;
+}

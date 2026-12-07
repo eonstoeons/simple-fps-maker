@@ -33,8 +33,13 @@ export interface ToolOptions {
   corridorBend: 'horizontal-first' | 'vertical-first';
   stairsWidth: number;
   stairsStep: number;
-  /** 'next-floor': climb exactly to the floor above. */
-  stairsDirection: 'up' | 'down' | 'next-floor';
+  /**
+   * 'auto' (the default): stairs dragged by hand meet a room at another height where they end, or
+   * climb to the floor above when it has floor over the end of the drag; otherwise one stair up per
+   * cell. 'up' and 'down' still meet a room, but never climb to the floor above. 'next-floor' (older
+   * setting): climb exactly to the floor above, as many stairs as needed.
+   */
+  stairsDirection: 'auto' | 'up' | 'down' | 'next-floor';
   fillLayer: FillLayer;
   doorKey: 'none' | 'red' | 'blue' | 'yellow';
   windowSize: 'small' | 'large';

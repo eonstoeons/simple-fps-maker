@@ -322,7 +322,18 @@ export class Pilot {
         const d = s.doors.find((d) => d.x === Math.floor(tx) && d.y === Math.floor(ty) && d.floor === s.floor);
         if (d && d.open < 0.9) {
           await stop();
-          await this.open(Math.floor(tx), Math.floor(ty));
+          if (await this.open(Math.floor(tx), Math.floor(ty))) continue;
+          // A door that does not open after three tries: plan around it (the run log says why).
+          const key = `${s.floor}:${Math.floor(tx)},${Math.floor(ty)}`;
+          const fails = (this.doorFails.get(key) ?? 0) + 1;
+          this.doorFails.set(key, fails);
+          if (fails >= 3) {
+            const stuck = this.blockedCells.get(s.floor) ?? new Set<number>();
+            stuck.add(ci);
+            this.blockedCells.set(s.floor, stuck);
+            this.say(`door ${key} did not open after ${fails} tries: planning around it`);
+            return false;
+          }
           continue;
         }
       }
@@ -399,6 +410,10 @@ export class Pilot {
     return false;
   }
 
+  /** Doors that did not open, by "floor:x,y": how many tries. */
+  doorFails = new Map<string, number>();
+  doorShots = new Set<string>();
+
   /** Face a door and press E; returns whether it opened. */
   async open(x: number, y: number): Promise<boolean> {
     const s = await this.state();
@@ -412,7 +427,23 @@ export class Pilot {
     }
     const n = await this.state();
     const d = n.doors.find((d) => d.x === x && d.y === y && d.floor === n.floor);
-    this.say(`door ${x},${y}: still ${d ? `open ${d.open.toFixed(2)}` : 'not found'} after E (keys ${JSON.stringify(s.keys)}; sounds ${JSON.stringify(n.audio.recent.slice(-3))})`);
+    const why = await this.page.evaluate(() => ({
+      locked: document.pointerLockElement !== null,
+      menu: !!document.querySelector('[data-testid="play-menu"]'),
+      reader: !!document.querySelector('[data-testid="doc-reader"]'),
+      dialogue: !!document.querySelector('[data-testid="dialogue-text"]'),
+      message: document.querySelector('[data-testid="play-message"]')?.textContent ?? '',
+    }));
+    const dist = Math.hypot(x + 0.5 - n.x, y + 0.5 - n.y);
+    const facing = wrap((Math.atan2(y + 0.5 - n.y, x + 0.5 - n.x) * 180) / Math.PI - this.heading(n));
+    this.say(
+      `door ${x},${y}: still ${d ? `open ${d.open.toFixed(2)}` : 'not found'} after E (player ${n.x.toFixed(2)},${n.y.toFixed(2)} floor ${n.floor}, ${dist.toFixed(2)} from the door's centre, ${facing.toFixed(0)}° off; keys ${JSON.stringify(s.keys)}; sounds ${JSON.stringify(n.audio.recent.slice(-3))}; screen ${JSON.stringify(why)})`,
+    );
+    const key = `${n.floor}:${x},${y}`;
+    if (!this.doorShots.has(key)) {
+      this.doorShots.add(key);
+      await shot(this.page, `p14-door-${n.floor}-${x}-${y}-stuck`);
+    }
     return false;
   }
 
@@ -517,6 +548,10 @@ export class Pilot {
     await this.face(x + 0.5, y + 0.5, 4);
     await this.page.keyboard.press('KeyE');
     await this.page.waitForTimeout(500);
+    const n = await this.state();
+    const dist = Math.hypot(x + 0.5 - n.x, y + 0.5 - n.y);
+    const off = wrap((Math.atan2(y + 0.5 - n.y, x + 0.5 - n.x) * 180) / Math.PI - this.heading(n));
+    this.say(`E at ${x},${y} from ${n.x.toFixed(2)},${n.y.toFixed(2)}: ${dist.toFixed(2)} away, ${off.toFixed(0)}° off; reader open: ${await this.page.getByTestId('doc-reader').isVisible().catch(() => false)}`);
   }
 
   async snap(name: string): Promise<void> {

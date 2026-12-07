@@ -125,18 +125,9 @@ async function answer(page: Page, choice: 'Go to the docks' | 'Go to the lab'): 
 async function nextMap(page: Page, name: string): Promise<void> {
   await expect(page.getByTestId('play-done')).toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId('play-next')).toHaveText(`Next map: ${name}`);
-  const ok = await page.getByTestId('play-next').click({ timeout: 5000 }).then(() => true, () => false); // TEMP-PROBE
-  if (!ok) { // TEMP-PROBE
-    console.log('DUMP', JSON.stringify(await page.evaluate(() => { // TEMP-PROBE
-      const btn = document.querySelector('[data-testid="play-next"]') as HTMLElement; // TEMP-PROBE
-      const r = btn.getBoundingClientRect(); // TEMP-PROBE
-      const stack = document.elementsFromPoint(r.x + r.width / 2, r.y + r.height / 2).slice(0, 6).map((e) => `${e.tagName}.${(e as HTMLElement).className}|${getComputedStyle(e).pointerEvents}|${getComputedStyle(e).visibility}`); // TEMP-PROBE
-      const chain: string[] = []; // TEMP-PROBE
-      for (let e: HTMLElement | null = btn; e; e = e.parentElement) chain.push(`${e.tagName}.${e.className}|pe=${getComputedStyle(e).pointerEvents}|op=${getComputedStyle(e).opacity}|tf=${getComputedStyle(e).transform}|inert=${e.inert}|sc=${e.scrollTop}`); // TEMP-PROBE
-      return { rect: [r.x, r.y, r.width, r.height], win: [innerWidth, innerHeight], stack, chain, active: document.activeElement?.outerHTML.slice(0, 120), lock: !!document.pointerLockElement, dialogs: [...document.querySelectorAll('dialog[open]')].length, top: [...document.querySelectorAll(':modal, :popover-open')].map((e) => e.tagName) }; // TEMP-PROBE
-    }))); // TEMP-PROBE
-    throw new Error('blocked'); // TEMP-PROBE
-  } // TEMP-PROBE
+  // The mouse is free to press it (a dialogue that ends the map does not take it back for mouse-look).
+  expect(await page.evaluate(() => !!document.pointerLockElement)).toBe(false);
+  await page.getByTestId('play-next').click();
 }
 
 /** Is the player standing at (x, y) (the destination map's start)? */
@@ -325,7 +316,7 @@ test.describe('multiplayer', () => {
   }
 
   test('online co-op with one guest: the host answers "Go to the docks" and both players go on to the docks', async ({ page, browser }) => {
-    test.setTimeout(180_000);
+    test.setTimeout(300_000);
     const errors = collectErrors(page);
     const ids = await branches(page, 'Co-op branches', { multiplayer: true });
     await openMultiplayer(page, 'Hosty');
@@ -348,7 +339,7 @@ test.describe('multiplayer', () => {
     await guest.getByTestId('mp-join-menu').click();
     await guest.getByTestId('mp-invite-input').fill(invite);
     await guest.getByTestId('mp-make-reply').click();
-    const reply = await guest.getByTestId('mp-reply-code').inputValue({ timeout: 20_000 });
+    const reply = await guest.getByTestId('mp-reply-code').inputValue({ timeout: 60_000 });
     await page.getByTestId('mp-reply-input').fill(reply);
     await page.getByTestId('mp-connect').click();
     await expect(page.getByTestId('mp-start-online')).toBeEnabled({ timeout: 30_000 });

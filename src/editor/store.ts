@@ -352,7 +352,7 @@ export class EditorStore {
         corridorBend: 'horizontal-first',
         stairsWidth: 1,
         stairsStep: 1,
-        stairsDirection: 'up',
+        stairsDirection: 'auto',
         fillLayer: 'floor',
         doorKey: 'none',
         windowSize: 'small',

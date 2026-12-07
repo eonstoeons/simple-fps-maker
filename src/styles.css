@@ -10434,3 +10434,44 @@ p.music-style-note {
   max-height: 240px;
   overflow: auto;
 }
+
+/* NET builder (spec §7): in-game player list, kick, invite, downed team mates. */
+.mpx-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+}
+.mpx-players li {
+  flex-wrap: wrap;
+}
+.mpx-confirm {
+  padding: 10px 12px;
+  border: 1px solid var(--danger);
+  border-radius: var(--radius);
+  background: rgba(16, 18, 21, 0.9);
+}
+.mpx-confirm p {
+  margin: 0 0 8px;
+  font: 500 14px var(--ui);
+}
+.match-downed {
+  position: absolute;
+  top: 18%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border-radius: var(--radius);
+  background: rgba(16, 18, 21, 0.78);
+  color: var(--warn);
+  font: 600 15px var(--ui);
+  text-align: center;
+  pointer-events: none;
+  z-index: 5;
+}
+.match-downed p {
+  margin: 2px 0;
+}
+.match-down h2 {
+  color: var(--warn);
+}

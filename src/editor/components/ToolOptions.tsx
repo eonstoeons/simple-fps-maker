@@ -166,7 +166,7 @@ export function ToolOptionsBar() {
                     {
                       value: 'auto',
                       label: 'Auto',
-                      tip: 'Fit themselves: up or down to a room at another height where you let go, or up to the floor above when it has floor there. Otherwise one stair up per cell.',
+                      tip: 'Fit themselves: up or down to a room at another height where you let go, up to the floor above when it has floor there, or else down to the floor below (the way you drag is the way down). Otherwise one stair up per cell.',
                     },
                     { value: 'up', label: 'Up', tip: 'One stair up per cell (they still meet a room at another height). Never to the floor above.' },
                     { value: 'down', label: 'Down', tip: 'One stair down per cell (they still meet a room at another height).' },
@@ -183,10 +183,11 @@ export function ToolOptionsBar() {
                     { value: 2, label: 'Tall', tip: '2 height steps per stair: steep, fewer stairs' },
                   ]}
                   onChange={(stairsStep) => setO({ stairsStep })}
+                  testId="opt-stairs-step"
                 />
               </Opt>
               <Opt label="Width">
-                <Segmented value={o.stairsWidth} options={WIDTHS} onChange={(stairsWidth) => setO({ stairsWidth })} />
+                <Segmented value={o.stairsWidth} options={WIDTHS} onChange={(stairsWidth) => setO({ stairsWidth })} testId="opt-stairs-width" />
               </Opt>
             </>
           )}

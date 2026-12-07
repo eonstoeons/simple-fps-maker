@@ -81,6 +81,7 @@ const FAILS = (what: string) => `boolean: true when done (or already so), false 
 export const GROUPS = [
   'Help and undo',
   'Projects',
+  'Releases (export and import)',
   'Maps and floors',
   'Building',
   'Selected cells',
@@ -127,6 +128,7 @@ export const ERROR_CODES: readonly (readonly [string, string])[] = [
   ['no_project', 'no project is open'],
   ['saving', 'a save is still going on'],
   ['import_failed', 'the file could not be read'],
+  ['no_such_preset', 'no export preset with that name or id'],
   ['no_such_objective', 'no objective with that id'],
   ['not_ready', 'the game cannot start yet; the message says what to fix'],
   ['cannot_play', 'the game cannot start now'],
@@ -273,6 +275,122 @@ export const HELP: Record<string, HelpEntry> = {
     returns: 'Promise<string | null>: the new project id, or null when the file cannot be read (sfm.lastError() says why).',
     example: 'const id = await sfm.importBackup(base64)',
     notes: 'If this browser already has that project, the import is added as a copy.',
+    fails: 'null',
+  },
+  importPreview: {
+    group: 'Releases (export and import)',
+    about: 'What importing from another project would bring in, without changing anything: the preview the Import window shows.',
+    args: [
+      arg('from', 'string', 'A project id from sfm.listProjects() (not the open one), or a backup file (.sfm, or an exported game .html) as base64.'),
+      {
+        name: 'pick',
+        type: '{ … }',
+        default: '{}',
+        about: 'What to bring in, by ids in the other project (left out: everything). A campaign brings its episodes and maps, an episode its maps; what they use comes too.',
+        fields: [
+          opt('maps', 'string[]', 'Map ids.'),
+          opt('campaigns', 'string[]', 'Campaign ids.'),
+          opt('episodes', 'string[]', 'Episode ids.'),
+          opt('sequences', 'string[]', 'Story sequence ids.'),
+          opt('documents', 'string[]', 'Document ids.'),
+        ],
+      },
+    ],
+    returns:
+      'Promise<{ from, maps, campaigns, episodes, story: { sequences, documents, dialogues, speakers }, assets, sameAssets, settings, conflicts: { what, from, to }[], unsupported, missing, notes, count } | null>: names as they will be here; conflicts are the renamed ones ("Hospital" → "Hospital (Imported)"); sameAssets are pictures and sounds already here byte for byte (not copied again).',
+    example: "const other = sfm.listProjects().find((p) => p.name === 'Hospital Pack').id\nconst p = await sfm.importPreview(other)\np.conflicts   // [{ what: 'map', from: 'Hospital', to: 'Hospital (Imported)' }]",
+    notes: 'Unknown ids are refused with the list of what the other project has.',
+    fails: 'null',
+  },
+  importProject: {
+    group: 'Releases (export and import)',
+    about: 'Import from another project the same safe way as the Import window: nothing here is replaced, and it is one undo step.',
+    args: [
+      arg('from', 'string', 'A project id from sfm.listProjects() (not the open one), or a backup file (.sfm, or an exported game .html) as base64.'),
+      {
+        name: 'pick',
+        type: '{ … }',
+        default: '{}',
+        about: 'What to bring in, by ids in the other project (left out: everything).',
+        fields: [
+          opt('maps', 'string[]', 'Map ids.'),
+          opt('campaigns', 'string[]', 'Campaign ids.'),
+          opt('episodes', 'string[]', 'Episode ids.'),
+          opt('sequences', 'string[]', 'Story sequence ids.'),
+          opt('documents', 'string[]', 'Document ids.'),
+        ],
+      },
+    ],
+    returns: 'Promise<{ …the preview (sfm.importPreview), imported: number } | null>: what came in; null when nothing did (the project is as it was).',
+    example: "const r = await sfm.importProject(other, { campaigns: [campaignId] })\nr.imported   // maps, episodes, campaigns, sequences and documents added",
+    notes:
+      'A name already used here gets " (Imported)" (then " (Imported 2)"), and every reference inside what comes in is updated. A picture or sound is shared with one here only when its file is the same byte for byte; a matching file name never merges two. All or nothing: if it cannot finish, the files it stored are removed again.',
+    fails: 'null',
+  },
+  'exportPreset.save': {
+    group: 'Releases (export and import)',
+    about: 'Save a named export preset in the project: what an exported game includes, by stable ids (a preset with that name is changed, keeping its id).',
+    args: [
+      arg('name', 'string', 'Its name, like "itch demo" (up to 60 letters).'),
+      {
+        name: 'selection',
+        type: '{ … }',
+        default: '{}',
+        about:
+          'What to include. Ticking a map or an episode brings what it belongs to (its episode, its campaign); ticking inside a campaign keeps only what is ticked in it. The story, pictures and sounds they use always come.',
+        fields: [
+          opt('campaigns', 'string[]', 'Campaign ids.'),
+          opt('episodes', 'string[]', 'Episode ids.'),
+          opt('maps', 'string[]', 'Map ids.'),
+          opt('horde', 'boolean', 'Every Horde map.', 'false'),
+          opt('arena', 'boolean', 'Every Deathmatch or Team map.', 'false'),
+        ],
+      },
+    ],
+    returns: '{ id, name, campaigns, episodes, maps, horde, arena } | null',
+    example: "sfm.exportPreset.save('itch demo', { campaigns: [campaignId], maps: [firstMapId] })   // Campaign 1, first map only",
+    notes: 'Saved with the project (one undo step). One-click Export, and sfm.exportGame() without a preset, still include everything.',
+    fails: 'null',
+  },
+  'exportPreset.list': {
+    group: 'Releases (export and import)',
+    about: "The project's export presets, each with what it includes now and its problems (content it names that was deleted).",
+    args: [],
+    returns: '{ id, name, campaigns, episodes, maps, horde, arena, includes: { campaigns, episodes, maps } (names), problems: string[] }[]',
+    example: "sfm.exportPreset.list().map((p) => p.name)   // ['itch demo']",
+  },
+  'exportPreset.delete': {
+    group: 'Releases (export and import)',
+    about: 'Delete an export preset.',
+    args: [arg('preset', 'string', 'Its name or id.')],
+    returns: FAILS('find that preset'),
+    example: "sfm.exportPreset.delete('itch demo')",
+    fails: 'false',
+  },
+  exportSummary: {
+    group: 'Releases (export and import)',
+    about: "What an export holds, as the Export window's summary shows it: everything, or what a preset includes; with the checks.",
+    args: [opt('preset', 'string', 'A preset name or id (left out: everything).')],
+    returns:
+      '{ summary: { campaigns, episodes, campaignMaps, coopMaps, hordeMaps, deathmatchMaps, teamMaps, uniqueMaps, assets }, includes: { campaigns, episodes, maps } (names), plays, problems: { severity, message }[] } | null. uniqueMaps counts each map once, whatever its types.',
+    example: "sfm.exportSummary('itch demo').summary.uniqueMaps   // 1",
+    fails: 'null',
+  },
+  exportGame: {
+    group: 'Releases (export and import)',
+    about: 'Export the game as one web page (.html), as Export does: everything, or what a saved preset includes. For a script to write to disk.',
+    args: [
+      {
+        name: 'opts',
+        type: '{ … }',
+        default: '{}',
+        about: 'Options.',
+        fields: [opt('preset', 'string', 'A preset name or id (left out: everything).')],
+      },
+    ],
+    returns: 'Promise<{ name, base64, bytes, summary } | null>: null when a check stops the export (sfm.lastError() lists the problems).',
+    example: "const f = await sfm.exportGame({ preset: 'itch demo' })   // in Node: fs.writeFileSync(f.name, Buffer.from(f.base64, 'base64'))",
+    notes: 'The page works offline on its own. Only the web page: the other systems (Windows, macOS, Linux, Android) are in the Export window.',
     fails: 'null',
   },
   getProject: {

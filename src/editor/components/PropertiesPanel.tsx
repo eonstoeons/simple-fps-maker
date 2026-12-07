@@ -25,7 +25,7 @@ import { CREATURE_GROUPS } from '../../assets/creatures';
 import { PROP_LIST, getProp, type Creature, type Prop } from '../../assets/library';
 import { LIMITS, enemySettingsOf } from '../../project/rules';
 import { WEATHER_KINDS, WEATHER_NAMES, type EnemySettings, type Thing, type WeatherKind } from '../../project/types';
-import { MATCH_MODES, MODE_NAMES, mapModes } from '../../project/multiplayer';
+import { MapTypesSection } from './MapTypesSection';
 import { AppearsInModes, AppearsOn, Compass, DeleteButton, FriendlyToggle, HiddenToggle, Position, ThingBody } from './ThingProps';
 import { LibThumb } from './Sidebar';
 import { elevationRange, findPlayerStart } from '../../project/maps';
@@ -785,33 +785,7 @@ function LevelProps({ level, floor }: { level: Level; floor: Floor }) {
           <Slider value={env.ambientLight} min={0} max={100} onChange={(ambientLight) => store.setEnvironment({ ambientLight })} testId="prop-ambient" />
         </Field>
       </section>
-      {project.settings.multiplayer.enabled && (
-        <section className="prop-section" data-testid="prop-map-modes">
-          <h3>Multiplayer</h3>
-          <Field
-            label="Can be played in"
-            stacked
-            hint="Which multiplayer modes offer this map. Starts and horde entries are in the Multiplayer tab of the library."
-          >
-            <div className="chip-row">
-              {MATCH_MODES.map((m) => {
-                const modes = mapModes(level);
-                return (
-                  <label key={m} className={`chip${modes[m] ? ' on' : ''}`}>
-                    <input
-                      type="checkbox"
-                      checked={modes[m]}
-                      data-testid={`prop-map-mode-${m}`}
-                      onChange={(e) => store.setMapModes({ ...modes, [m]: e.target.checked })}
-                    />
-                    {MODE_NAMES[m]}
-                  </label>
-                );
-              })}
-            </div>
-          </Field>
-        </section>
-      )}
+      <MapTypesSection level={level} project={project} />
       <section className="prop-section">
         <h3>Game</h3>
         <Field label="Game title" hint="Shown on the title screen of the exported game.">

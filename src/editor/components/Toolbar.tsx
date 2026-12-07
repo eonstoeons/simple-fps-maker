@@ -1,6 +1,7 @@
-import { FilePlus, FolderOpen, Package, Play, Redo2, Save, Search, Settings, Undo2, FileArchive, SquarePlay } from 'lucide-react';
+import { FilePlus, FolderOpen, Package, Play, Redo2, Save, Search, Settings, Undo2, FileArchive, SquarePlay, MonitorPlay, Users } from 'lucide-react';
 import { playTargetFor } from '../../project/campaign';
 import { store, useEditor } from '../store';
+import { playFromTitle, testMultiplayer, testableMode } from '../playModes';
 import { LogoMark } from './icons';
 
 function savedLabel(dirty: boolean, saving: boolean, autosavedAt: number | null): { text: string; tone: string; tip: string } {
@@ -21,7 +22,9 @@ export function Toolbar() {
   const levelId = useEditor((s) => s.levelId);
   const dirty = !!project && project !== saved;
   /** The map is in an episode: Play goes on through it (and its campaign), so playing just this map is offered too. */
-  const inGame = !!project && !!levelId && playTargetFor(project, levelId).kind !== 'maps';
+  const inGame = !!project && !!levelId && playTargetFor(project, levelId).kind !== 'maps' && playTargetFor(project, levelId).kind !== 'map';
+  /** Test Multiplayer: the mode the current map would be tested in (null: it has no multiplayer type). */
+  const testMode = project ? testableMode(project, levelId) : null;
   const status = savedLabel(dirty, saving, autosavedAt);
   const undoLabel = past.length ? `Undo ${past[past.length - 1].label}` : 'Nothing to undo';
   const redoLabel = future.length ? `Redo ${future[0].label}` : 'Nothing to redo';
@@ -102,6 +105,28 @@ export function Toolbar() {
             <SquarePlay size={17} />
           </button>
         )}
+        <button
+          className="tb-btn icon"
+          data-tip="Play from Title Screen: your game as players get it, with its title screen and every menu (Campaign, Co-op, Horde, Multiplayer)."
+          data-testid="play-from-title"
+          disabled={!project}
+          onClick={() => void playFromTitle()}
+        >
+          <MonitorPlay size={17} />
+        </button>
+        <button
+          className="tb-btn icon"
+          data-tip={
+            testMode
+              ? 'Test Multiplayer: the multiplayer setup for this map, with 3 bots. Change the mode, bots or difficulty, then Start.'
+              : 'Test Multiplayer: tick Co-op, Deathmatch, Team or Horde for this map first (Map properties, This map is for).'
+          }
+          data-testid="test-multiplayer"
+          disabled={!project || !testMode}
+          onClick={() => void testMultiplayer()}
+        >
+          <Users size={17} />
+        </button>
         <button
           className="tb-btn"
           data-tip="Make your finished game: a web page, or a program for Windows, Mac, Linux or Android."

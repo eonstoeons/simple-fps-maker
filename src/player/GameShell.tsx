@@ -37,7 +37,9 @@ import { prefs, setPrefs, usePrefs } from './prefs';
 import { SequencePlayer } from './SequencePlayer';
 import { Session, formatTime, touchWanted, useTouchLayout } from './Session';
 import { TouchLayoutEditor } from './TouchControls';
-import { MultiplayerShell, hasMultiplayer } from './Multiplayer';
+import { MultiplayerShell, hasMultiplayer } from './Multiplayer';
+import type { MpMenu } from '../project/mapTypes';
+import type { MatchMode } from '../project/multiplayer';
 
 type Step =
   | { kind: 'title' }
@@ -47,7 +49,8 @@ type Step =
   /** `next`: the episode that comes next (absent: the one after it in the plan). */
   | { kind: 'episode-done'; episode: number; next?: number }
   | { kind: 'the-end' }
-  | { kind: 'multiplayer' };
+  /** The multiplayer menus: the title screen's Co-op, Horde, Multiplayer or Join a Game (absent: every mode). */
+  | { kind: 'multiplayer'; menu?: MpMenu };
 
 interface Totals {
   kills: number;
@@ -164,9 +167,11 @@ export interface ShellProps {
   notReady?: (level: Level) => string | null;
   /** This game as a package (online games send it to players with another version). */
   getPackage?: () => Promise<Uint8Array>;
+  /** Test Multiplayer (the editor): the multiplayer setup first, with this map, mode and bots chosen. */
+  multiplayer?: { mode: MatchMode; levelId: string; bots: number };
 }
 
-export function GameShell({ bundle, target, startLevel = null, intros = true, onExit, notReady, getPackage }: ShellProps) {
+export function GameShell({ bundle, target, startLevel = null, intros = true, onExit, notReady, getPackage, multiplayer }: ShellProps) {
   const project = bundle.project;
   const basePlan = useMemo(() => makePlan(project, target), [project, target]);
   // With what a story "go to" added to it (an episode in no campaign, a map in no episode), for the game being played.
@@ -186,6 +191,7 @@ export function GameShell({ bundle, target, startLevel = null, intros = true, on
   const [difficulty, setDifficulty] = useState<Difficulty>(plan.difficulty.default);
   const [run, setRun] = useState<Run>({ pos: startPos, carry: null, keep: null, n: 0 });
   const [steps, setSteps] = useState<Step[]>(() => {
+    if (multiplayer) return [{ kind: 'multiplayer' }];
     if (!test) return [{ kind: 'title' }];
     // Play from the editor on the first map of an episode: what players see before it first (the campaign's intro on
     // its first map, the episode's title card and intro), each skippable as in the game. Further in, and "Play this map
@@ -399,7 +405,18 @@ export function GameShell({ bundle, target, startLevel = null, intros = true, on
         saveTarget={targetKey(target)}
       />
     );
-  if (step.kind === 'multiplayer') return <MultiplayerShell bundle={bundle} plan={plan} getPackage={getPackage} onExit={() => setSteps([{ kind: 'title' }])} />;
+  if (step.kind === 'multiplayer')
+    return (
+      <MultiplayerShell
+        bundle={bundle}
+        plan={plan}
+        getPackage={getPackage}
+        menu={step.menu}
+        start={multiplayer}
+        // Test Multiplayer goes back to the editor; the title screen's menus back to the title screen.
+        onExit={() => (multiplayer ? exit() : setSteps([{ kind: 'title' }]))}
+      />
+    );
   if (step.kind === 'sequence') {
     const q = project.story.sequences.find((x) => x.id === step.id);
     if (!q) {

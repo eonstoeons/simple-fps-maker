@@ -8141,6 +8141,9 @@ export class Game {
       this.joining.delete(f);
       f.left = false;
       f.body.solid = true;
+      const text = `${f.name} joined the game.`;
+      this.onAnnounce(text);
+      this.net?.event({ k: 'msg', text });
     }
     if (!f || f.kind !== 'remote' || f.left || st.s !== from) return;
     // Inside the map, whatever a buggy or changed copy of the game says.
@@ -8895,6 +8898,8 @@ export class Game {
       // Rockets, plasma, arrows and bolts in the air.
       shots: this.rockets.length,
       online: this.net ? this.net.role : null,
+      // NET builder: how many times their own health enemies have now (co-op and horde scaling: spec §7.3).
+      enemyScale: this.enemyHealthScale(),
     };
   }
 

@@ -14,7 +14,6 @@ import {
   BOT_NAMES,
   BOT_SKILLS,
   MATCH_MODES,
-  MAX_PLAYERS,
   MODE_HINTS,
   MODE_NAMES,
   PLAYER_COLORS,
@@ -25,10 +24,12 @@ import {
   type MatchMode,
 } from '../project/multiplayer';
 import { readPackage } from '../project/package';
+import { MENU_MODES, PLAYER_CAP, type MpMenu } from '../project/mapTypes';
+import { MatchMenu, teamName, type MenuInvite, type MenuPlayer } from './MatchMenu';
 import { DIFFICULTIES } from '../project/rules';
 import type { Difficulty, Level, Project } from '../project/types';
 import type { MatchSetup, RosterEntry } from '../runtime/match';
-import { GuestLobby, HostLobby, cleanName, packageHash, type GameTarget, type StartInfo } from '../net/lobby';
+import { GuestLobby, HostLobby, SILENT_AFTER, cleanName, packageHash, type GameTarget, type StartInfo } from '../net/lobby';
 import { answerInvite, makeInvite, type Invite, type Joining } from '../net/peer';
 import { bundleFromFiles, type GameBundle } from './bundle';
 import { Session, type MatchPlay } from './Session';
@@ -127,6 +128,8 @@ function SetupForm({
   onChange,
   showBots,
   locked,
+  people,
+  modes = MATCH_MODES,
 }: {
   project: Project;
   plan: GamePlan | null;
@@ -134,28 +137,36 @@ function SetupForm({
   onChange: (c: Choice) => void;
   showBots: boolean;
   locked?: boolean;
+  /** The modes this menu offers (the title screen's Co-op, Horde or Multiplayer). */
+  modes?: readonly MatchMode[];
+  /** People in the lobby: a mode that takes fewer cannot be chosen (spec §7.8). */
+  people?: number;
 }) {
   const maps = mapsFor(project, plan, value.mode);
   const levels = project.settings.difficulty.levels;
   const setMode = (mode: MatchMode) => {
     const list = mapsFor(project, plan, mode);
-    onChange({ ...value, mode, levelId: list.some((l) => l.id === value.levelId) ? value.levelId : (list[0]?.id ?? '') });
+    // Bots: no more than the mode takes (co-op 4 players, the others 8).
+    const bots = Math.min(value.bots, PLAYER_CAP[mode] - 1);
+    onChange({ ...value, mode, bots, levelId: list.some((l) => l.id === value.levelId) ? value.levelId : (list[0]?.id ?? '') });
   };
   return (
     <div className="mp-setup">
       <span className="shell-label">Mode</span>
       <div className="mp-modes">
-        {MATCH_MODES.map((m) => (
+        {modes.map((m) => (
           <button
             key={m}
             className={`mp-mode${value.mode === m ? ' on' : ''}`}
             aria-pressed={value.mode === m}
             data-testid={`mp-mode-${m}`}
-            disabled={locked || !mapsFor(project, plan, m).length}
+            disabled={locked || !mapsFor(project, plan, m).length || (people ?? 1) > PLAYER_CAP[m]}
             onClick={() => setMode(m)}
           >
             <strong>{MODE_NAMES[m]}</strong>
-            <small>{MODE_HINTS[m]}</small>
+            <small>
+              {MODE_HINTS[m]} Up to {PLAYER_CAP[m]} players.
+            </small>
           </button>
         ))}
       </div>
@@ -215,12 +226,12 @@ function SetupForm({
             <input
               type="range"
               min={0}
-              max={MAX_PLAYERS - 1}
-              value={value.bots}
+              max={PLAYER_CAP[value.mode] - 1}
+              value={Math.min(value.bots, PLAYER_CAP[value.mode] - 1)}
               data-testid="mp-bots"
               onChange={(e) => onChange({ ...value, bots: Number(e.target.value) })}
             />
-            <b data-testid="mp-bots-count">{value.bots}</b>
+            <b data-testid="mp-bots-count">{Math.min(value.bots, PLAYER_CAP[value.mode] - 1)}</b>
           </label>
           <div className="play-presets">
             {BOT_SKILLS.map((s) => (
@@ -302,29 +313,37 @@ export function MultiplayerShell({
   plan,
   getPackage,
   onExit,
+  menu,
+  start,
 }: {
   bundle: GameBundle;
   plan: GamePlan | null;
   /** This copy of the game as a package (to send to players who have another version). */
   getPackage?: () => Promise<Uint8Array>;
   onExit: () => void;
+  /** Which of the title screen's menus this is (Co-op, Horde, Multiplayer, Join a Game); absent: every mode. */
+  menu?: MpMenu;
+  /** Test Multiplayer (the editor): straight to the setup, with this map, mode and bots chosen. */
+  start?: { mode: MatchMode; levelId: string; bots: number };
 }) {
   const project = bundle.project;
   const mp = project.settings.multiplayer;
-  const [screen, setScreen] = useState<Screen>({ kind: 'menu' });
+  // The modes this menu offers (the game's own choice of modes too); Test Multiplayer: the one it tests.
+  const allowed = start ? [start.mode] : (menu ? MENU_MODES[menu] : MATCH_MODES).filter((m) => mp.modes?.[m] !== false);
+  const [screen, setScreen] = useState<Screen>(start ? { kind: 'bots' } : menu === 'join' ? { kind: 'join' } : { kind: 'menu' });
   const [name, setName] = useState(savedName);
   const [internet, setInternet] = useState(mp.internet);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [, setTick] = useState(0);
   const refresh = () => setTick((t) => t + 1);
-  const firstMode = MATCH_MODES.find((m) => mapsFor(project, plan, m).length) ?? 'deathmatch';
+  const firstMode = start?.mode ?? allowed.find((m) => mapsFor(project, plan, m).length) ?? allowed[0] ?? 'deathmatch';
   const [choice, setChoice] = useState<Choice>(() => ({
     mode: firstMode,
-    levelId: mapsFor(project, plan, firstMode)[0]?.id ?? '',
+    levelId: start?.levelId ?? mapsFor(project, plan, firstMode)[0]?.id ?? '',
     difficulty: project.settings.difficulty.default,
-    campaign: true,
-    bots: mp.bots.count,
+    campaign: !start,
+    bots: start?.bots ?? mp.bots.count,
     skill: mp.bots.skill,
   }));
   const host = useRef<HostLobby | null>(null);
@@ -354,6 +373,7 @@ export function MultiplayerShell({
     mounted.current = true;
     return () => {
       mounted.current = false;
+      control = null;
       host.current?.close();
       guest.current?.leave();
       inviteRef.current?.cancel();
@@ -382,6 +402,192 @@ export function MultiplayerShell({
     setScreen({ kind: 'menu' });
   };
 
+  /** Make an invite (the lobby, or the host's in-game menu: spec §7.1). Resolves with its code ('' when it could not). */
+  const newInvite = async (): Promise<string> => {
+    setBusy(true);
+    setError('');
+    try {
+      setReply('');
+      // A fresh code every time: the one before (not used yet) closes, players already in stay in.
+      inviteRef.current?.cancel();
+      const made = await makeInvite(internet);
+      // The menu was closed meanwhile: nobody will use it.
+      if (!mounted.current) {
+        made.cancel();
+        return '';
+      }
+      setInvite(made);
+      return made.code;
+    } catch (e) {
+      console.info('Online game: making an invite failed.', e);
+      setError((e as Error).message);
+      return '';
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Paste the reply to the invite on screen: they join (the lobby, or the map being played). Resolves true when connected. */
+  const connectReply = async (text: string = reply): Promise<boolean> => {
+    const invite = inviteRef.current;
+    if (!invite || !host.current) return false;
+    setBusy(true);
+    setError('');
+    try {
+      const pipe = await invite.accept(text);
+      if (inviteRef.current !== invite) {
+        pipe.close();
+        return false;
+      }
+      host.current?.addGuest(pipe);
+      setInvite(null);
+      setReply('');
+      return true;
+    } catch (e) {
+      console.info('Online game: connecting with a reply code failed.', e);
+      // Cancelled meanwhile: nothing to say.
+      if (inviteRef.current !== invite) return false;
+      // A connection that failed used the invite up: show the buttons to make a new one.
+      if (invite.spent) {
+        invite.cancel();
+        setInvite(null);
+        setReply('');
+        setError(`${(e as Error).message} Make a new invite to try again.`);
+      } else setError((e as Error).message);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Paste an invite: make the reply code (`onReply` gets it), then wait for the host to paste it. */
+  const makeReply = async (code: string = inviteCode, onReply?: (reply: string) => void) => {
+    saveName(name);
+    setBusy(true);
+    setError('');
+    let j: Joining;
+    try {
+      j = await answerInvite(code, internet);
+    } catch (e) {
+      console.info('Online game: reading an invite failed.', e);
+      setError((e as Error).message);
+      setBusy(false);
+      onReply?.('');
+      return;
+    }
+    if (!mounted.current) return j.cancel();
+    setJoining(j);
+    onReply?.(j.reply);
+    // The reply code is on screen: nothing is busy while the host pastes it (Cancel and the other buttons work).
+    setBusy(false);
+    try {
+      const hash = await ownHash();
+      const pipe = await j.ready;
+      // Cancelled, or the menu was left, meanwhile.
+      if (joiningRef.current !== j) return pipe.close();
+      const lobby = new GuestLobby(pipe, name, hash, async (pkg) => {
+        const { project: p, files } = await readPackage(pkg);
+        setGuestBundle(await bundleFromFiles(p, files));
+      });
+      lobby.onChange = () => {
+        if (lobby.state === 'closed') {
+          setError(lobby.closedWhy);
+          guest.current = null;
+          setGuestBundle(null);
+          setScreen((s) => (s.kind === 'menu' ? s : { kind: 'join' }));
+        }
+        refresh();
+      };
+      lobby.onStart = (info) => setScreen((s) => ({ kind: 'play', info, online: 'guest', n: (s.kind === 'play' ? s.n : 0) + 1 }));
+      lobby.onBack = () => setScreen({ kind: 'guest' });
+      guest.current = lobby;
+      setJoining(null);
+      setScreen({ kind: 'guest' });
+    } catch (e) {
+      // Cancelled (Cancel, Back or leaving the menu): nothing to say.
+      if (joiningRef.current !== j) return;
+      setError((e as Error).message);
+      setJoining(null);
+    }
+  };
+
+  /** Who is playing, for the in-game menu and sfm.play.players() (spec §7.6). */
+  const menuPlayers = (info: StartInfo | null): MenuPlayer[] => {
+    const hl = host.current;
+    const gl = guest.current;
+    const teamGame = (info?.mode ?? hl?.target?.mode ?? gl?.target?.mode) === 'team';
+    if (hl) {
+      const inMap = hl.inMap;
+      return hl.roster.map((r) => {
+        const g = hl.guests.get(r.slot);
+        const status = !g
+          ? null
+          : g.state !== 'ready'
+            ? `getting the game ${Math.round(g.progress * 100)}%`
+            : hl.playing && !inMap.includes(r.slot)
+              ? 'joining…'
+              : Date.now() - g.heard > SILENT_AFTER
+                ? 'not answering'
+                : null;
+        return { slot: r.slot, name: r.name, host: r.slot === 0, bot: r.bot, me: r.slot === 0, team: teamName(r.team, teamGame), ping: g && g.ping >= 0 ? g.ping : null, status };
+      });
+    }
+    if (gl)
+      return gl.roster.map((r) => ({
+        slot: r.slot,
+        name: r.name,
+        host: r.slot === 0,
+        bot: r.bot,
+        me: r.slot === gl.slot,
+        team: teamName(r.team, teamGame),
+        ping: gl.pings.get(r.slot) ?? null,
+        status: gl.waiting.includes(r.slot) ? 'getting the game' : gl.state === 'playing' && !gl.inMap.includes(r.slot) ? 'joining…' : null,
+      }));
+    return (info?.roster ?? []).map((r) => ({
+      slot: r.slot,
+      name: r.name,
+      host: r.slot === 0,
+      bot: r.bot,
+      me: r.slot === info?.slot,
+      team: teamName(r.team, teamGame),
+      ping: null,
+      status: null,
+    }));
+  };
+
+  /** The host's Invite a player, in the in-game menu (the same codes as the lobby: spec §7.1). */
+  const menuInvite = (): MenuInvite => ({
+    code: invite?.code ?? null,
+    reply,
+    busy,
+    error,
+    full: !!host.current?.peopleFull,
+    make: () => void newInvite(),
+    setReply,
+    connect: () => void connectReply(),
+    cancel: () => {
+      inviteRef.current?.cancel();
+      setInvite(null);
+      setReply('');
+      setError('');
+    },
+  });
+
+  // For the automation API (sfm.play.players, invite, acceptReply, kick, join): the latest of these.
+  control = {
+    role: screen.kind === 'play' ? screen.online : host.current ? 'host' : guest.current ? 'guest' : null,
+    players: () => menuPlayers(screen.kind === 'play' ? screen.info : null),
+    invite: () => (host.current ? newInvite() : Promise.resolve('')),
+    connect: (text) => connectReply(text),
+    kick: (slot) => {
+      const hl = host.current;
+      if (!hl || slot === 0 || !hl.roster.some((r) => r.slot === slot)) return false;
+      hl.remove(slot);
+      return true;
+    },
+    join: (code) => new Promise<string>((resolve) => void makeReply(code, resolve)),
+  };
+
   // ---------------------------------------------------------------- playing
 
   if (screen.kind === 'play') {
@@ -400,6 +606,8 @@ export function MultiplayerShell({
       localSlot: info.slot,
       roster: info.roster,
       settings: active.project.settings.multiplayer,
+      // Joined a map in progress: where the host put this player (spec §7.2).
+      ...(info.late ? { spawn: info.late } : {}),
     };
     const next = nextMap(active.project, screen.online === 'guest' ? null : plan, info);
     const decide = screen.online !== 'guest';
@@ -424,6 +632,15 @@ export function MultiplayerShell({
             }
           : undefined,
       waitNote: decide ? null : `Waiting for ${guest.current?.hostName ?? 'the host'} to choose what is next…`,
+      // The in-game menu's player list, Kick and Invite a player (spec §7.1, §7.6).
+      menu: (
+        <MatchMenu
+          players={() => menuPlayers(info)}
+          canKick={screen.online === 'host'}
+          onKick={(slot) => host.current?.remove(slot)}
+          invite={screen.online === 'host' ? menuInvite() : null}
+        />
+      ),
     };
     if (!level)
       return (
@@ -474,7 +691,7 @@ export function MultiplayerShell({
   const startBots = () => {
     saveName(name);
     const roster: RosterEntry[] = [{ slot: 0, name: cleanName(name), color: 0, team: 0, bot: false }];
-    for (let i = 1; i <= choice.bots; i++)
+    for (let i = 1; i <= Math.min(choice.bots, PLAYER_CAP[choice.mode] - 1); i++)
       roster.push({ slot: i, name: BOT_NAMES[(i - 1) % BOT_NAMES.length], color: i % PLAYER_COLORS.length, team: i % 2, bot: true, skill: choice.skill });
     const info: StartInfo = { ...choice, roster, slot: 0, seed: Math.floor(Math.random() * 2 ** 31), round: 1 };
     setScreen({ kind: 'play', info, online: null, n: 1 });
@@ -497,94 +714,6 @@ export function MultiplayerShell({
       setError((e as Error).message);
     } finally {
       setBusy(false);
-    }
-  };
-
-  const newInvite = async () => {
-    setBusy(true);
-    setError('');
-    try {
-      setReply('');
-      const made = await makeInvite(internet);
-      // The menu was closed meanwhile: nobody will use it.
-      if (!mounted.current) return made.cancel();
-      setInvite(made);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const connectReply = async () => {
-    if (!invite || !host.current) return;
-    setBusy(true);
-    setError('');
-    try {
-      const pipe = await invite.accept(reply);
-      if (inviteRef.current !== invite) return pipe.close();
-      host.current?.addGuest(pipe);
-      setInvite(null);
-      setReply('');
-    } catch (e) {
-      // Cancelled meanwhile: nothing to say.
-      if (inviteRef.current !== invite) return;
-      // A connection that failed used the invite up: show the buttons to make a new one.
-      if (invite.spent) {
-        invite.cancel();
-        setInvite(null);
-        setReply('');
-        setError(`${(e as Error).message} Make a new invite to try again.`);
-      } else setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const makeReply = async () => {
-    saveName(name);
-    setBusy(true);
-    setError('');
-    let j: Joining;
-    try {
-      j = await answerInvite(inviteCode, internet);
-    } catch (e) {
-      setError((e as Error).message);
-      setBusy(false);
-      return;
-    }
-    if (!mounted.current) return j.cancel();
-    setJoining(j);
-    // The reply code is on screen: nothing is busy while the host pastes it (Cancel and the other buttons work).
-    setBusy(false);
-    try {
-      const hash = await ownHash();
-      const pipe = await j.ready;
-      // Cancelled, or the menu was left, meanwhile.
-      if (joiningRef.current !== j) return pipe.close();
-      const lobby = new GuestLobby(pipe, name, hash, async (pkg) => {
-        const { project: p, files } = await readPackage(pkg);
-        setGuestBundle(await bundleFromFiles(p, files));
-      });
-      lobby.onChange = () => {
-        if (lobby.state === 'closed') {
-          setError(lobby.closedWhy);
-          guest.current = null;
-          setGuestBundle(null);
-          setScreen((s) => (s.kind === 'menu' ? s : { kind: 'join' }));
-        }
-        refresh();
-      };
-      lobby.onStart = (info) => setScreen((s) => ({ kind: 'play', info, online: 'guest', n: (s.kind === 'play' ? s.n : 0) + 1 }));
-      lobby.onBack = () => setScreen({ kind: 'guest' });
-      guest.current = lobby;
-      setJoining(null);
-      setScreen({ kind: 'guest' });
-    } catch (e) {
-      // Cancelled (Cancel, Back or leaving the menu): nothing to say.
-      if (joiningRef.current !== j) return;
-      setError((e as Error).message);
-      setJoining(null);
     }
   };
 
@@ -639,7 +768,7 @@ export function MultiplayerShell({
 
         {screen.kind === 'bots' && (
           <>
-            <SetupForm project={project} plan={plan} value={choice} onChange={setChoice} showBots />
+            <SetupForm project={project} plan={plan} value={choice} onChange={setChoice} showBots modes={allowed} />
             <div className="title-actions">
               <button className="btn btn-primary" data-testid="mp-start-bots" disabled={!choice.levelId} onClick={startBots}>
                 <Play size={15} /> Start
@@ -655,6 +784,7 @@ export function MultiplayerShell({
           <div className="mp-lobby">
             <div className="mp-col">
               <SetupForm
+                modes={allowed}
                 project={project}
                 plan={plan}
                 value={choice}
@@ -663,6 +793,7 @@ export function MultiplayerShell({
                   hl.setTarget(c);
                 }}
                 showBots={false}
+                people={hl.roster.filter((r) => !r.bot).length}
               />
               {notes.length > 0 && (
                 <ul className="mp-notes" data-testid="mp-notes">
@@ -674,7 +805,7 @@ export function MultiplayerShell({
             </div>
             <div className="mp-col">
               <span className="shell-label">
-                <Users size={13} /> Players {hl.roster.length} / {MAX_PLAYERS}
+                <Users size={13} /> Players {hl.roster.length} / {hl.cap}
               </span>
               <Roster
                 roster={hl.roster}
@@ -687,7 +818,7 @@ export function MultiplayerShell({
               />
               {!invite && (
                 <div className="title-actions">
-                  <button className="btn" data-testid="mp-invite" disabled={hl.full || busy} onClick={() => void newInvite()}>
+                  <button className="btn" data-testid="mp-invite" disabled={hl.peopleFull || busy} onClick={() => void newInvite()}>
                     <UserPlus size={15} /> Invite a player
                   </button>
                   <button className="btn" data-testid="mp-add-bot" disabled={hl.full} onClick={() => hl.addBot(choice.skill)}>
@@ -699,7 +830,7 @@ export function MultiplayerShell({
               {invite && (
                 <div className="mp-invite" data-testid="mp-invite-panel">
                   <p>
-                    <b>1.</b> Send this invite code to the player (any chat or e-mail):
+                    <b>1.</b> Send this invite code to the player (any chat or e-mail). They choose <b>Join a game</b> and paste it:
                   </p>
                   <Copyable text={invite.code} testid="mp-invite-code" />
                   <p>
@@ -802,6 +933,22 @@ export function MultiplayerShell({
     </div>
   );
 }
+
+/** NET builder: the open multiplayer menu's online game, for the automation API (sfm.play.players, invite…). */
+export interface OnlineControl {
+  role: 'host' | 'guest' | null;
+  players(): MenuPlayer[];
+  /** Host: a fresh invite code ('' when it could not be made). */
+  invite(): Promise<string>;
+  /** Host: paste the reply to the newest invite. True once connected. */
+  connect(reply: string): Promise<boolean>;
+  /** Host: kick a player (or take a bot out). */
+  kick(slot: number): boolean;
+  /** Join: paste an invite; resolves with the reply code for the host ('' and an error on screen when the code is no good). */
+  join(code: string): Promise<string>;
+}
+let control: OnlineControl | null = null;
+export const onlineControl = (): OnlineControl | null => control;
 
 /** For the title screen: is there a Multiplayer menu in this game? */
 export const hasMultiplayer = (project: Project): boolean => project.settings.multiplayer.enabled && project.levels.length > 0;

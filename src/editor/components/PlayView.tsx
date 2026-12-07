@@ -30,6 +30,7 @@ export function PlayView() {
       onExit={() => store.stopPlay()}
       notReady={notReady}
       getPackage={async () => (await store.packageBytes()).bytes}
+      multiplayer={play.mp}
     />
   );
 }

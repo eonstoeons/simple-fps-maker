@@ -29,7 +29,7 @@ import {
   Undo2,
   Wind,
 } from 'lucide-react';
-import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { CarryRules } from '../project/campaign';
 import { ammoLow, hudOf, LOW_HEALTH } from '../project/hud';
 import { ALL_WEAPON_IDS, DIFFICULTIES } from '../project/rules';
@@ -38,7 +38,7 @@ import { defaultTouchLayout, type TouchLayout } from '../project/touch';
 import type { Difficulty, Level } from '../project/types';
 import { Game, type ActiveCheckpoint, type Hud, type LevelStats, type PlayerCarry, type QuickSave } from '../runtime/game';
 import type { MatchSetup, MatchStatus } from '../runtime/match';
-import { KillFeed, MatchOver, MatchStrip, RespawnNote, Scoreboard } from './MatchHud';
+import { DownedNote, KillFeed, MatchOver, MatchStrip, RespawnNote, Scoreboard } from './MatchHud';
 import { BossBar, Crosshair, HudLayer, HudNumber, Meter, Warnings } from './HudParts';
 import { HudProbe } from './hudProbe';
 import { Minimap } from './Minimap';
@@ -257,6 +257,8 @@ export interface MatchPlay {
   goto?: (to: GotoTarget) => { name: string; go: () => void } | null;
   /** Shown at the end on computers that wait for the host. */
   waitNote: string | null;
+  /** NET builder: the players, Kick and Invite a player, shown in the in-game menu (spec §7.1, §7.6). */
+  menu?: ReactNode;
 }
 
 type Overlay =
@@ -1444,9 +1446,12 @@ export function Session(props: SessionProps) {
               </div>
             </div>
           )}
+          {/* NET builder: team mates who are down and can be revived (spec §7.5). */}
+          {match && matchSt && !matchOver && <DownedNote st={matchSt} slot={match.setup.localSlot} touch={touch} />}
           {match && hud.dead && !paused && !matchOver && (
             <RespawnNote
               st={matchSt}
+              down={!!matchSt?.scores.some((l) => l.slot === match.setup.localSlot && l.down !== undefined)}
               wait={gameRef.current?.respawnWait() ?? 0}
               deadFor={deadFor}
               touch={touch}
@@ -1513,6 +1518,8 @@ export function Session(props: SessionProps) {
                 <button className="btn btn-primary" data-testid="play-resume" onClick={() => pause(false)}>
                   <Play size={15} /> Resume
                 </button>
+                {/* NET builder: players, Kick, Invite a player. */}
+                {match?.menu}
                 {/* Testing from the editor, the way back is near the top; in a game it is the last thing in the menu. */}
                 {test && (
                   <button className="btn" data-testid="play-exit" onClick={props.onExit}>

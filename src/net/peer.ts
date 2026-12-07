@@ -13,7 +13,13 @@
  * between players; those would need a relay server, which this game does not
  * use. Playing on the same network always works.
  */
-import { packCode, unpackCode } from './codes';
+import { INVITE_MINUTES, packCode, unpackCode } from './codes';
+
+/** Plain words for connections that fail (spec §7.7); the technical reason goes to the console. */
+export const CONNECT_FAILED = 'Connection failed. Try again, or ask the other player to try a different network.';
+export const INVITE_EXPIRED = 'That invitation has expired. Ask the host for a new code.';
+export const REPLY_INVALID = 'That reply code is not valid. Ask the other player to copy the whole code again.';
+export const REPLY_OTHER = 'That reply code is not valid: it answers a different invite code. Ask the player to paste your newest invite code.';
 
 /** A free public STUN server (it only tells a browser its outside address). */
 export const STUN_SERVER = 'stun:stun.l.google.com:19302';
@@ -73,13 +79,15 @@ function opened(pc: RTCPeerConnection, ch: { rel: RTCDataChannel; fast: RTCDataC
       reject(new Error(why));
     };
     stop.now = () => fail(CANCELLED);
-    const timer = setTimeout(
-      () => fail('The connection did not open in time. Check both codes were copied whole, or try "Same network only" if you are on the same Wi-Fi.'),
-      ms,
-    );
+    const timer = setTimeout(() => {
+      console.info('Online game: the connection did not open in time.', { ice: pc.iceConnectionState, state: pc.connectionState });
+      fail(`${CONNECT_FAILED} (Check both codes were copied whole; on the same Wi-Fi, "Same network only" can help.)`);
+    }, ms);
     pc.addEventListener('connectionstatechange', () => {
-      if (pc.connectionState === 'failed')
-        fail('Could not connect. The two networks may block direct connections (some company and mobile networks do); try on the same Wi-Fi.');
+      if (pc.connectionState === 'failed') {
+        console.info('Online game: the connection failed.', { ice: pc.iceConnectionState });
+        fail(`${CONNECT_FAILED} (Some company and mobile networks block direct connections; the same Wi-Fi always works.)`);
+      }
     });
     const check = () => {
       if (!done && ch.rel.readyState === 'open' && ch.fast.readyState === 'open') {
@@ -169,13 +177,24 @@ export async function makeInvite(internet: boolean): Promise<Invite> {
   await pc.setLocalDescription(await pc.createOffer());
   await gathered(pc, internet ? 5000 : 2500);
   const code = packCode('invite', pc.localDescription!.sdp);
+  const made = Date.now();
+  const myId = unpackCode(code).id;
   const stop: { now?: () => void } = {};
   let spent = false;
   return {
     code,
     async accept(reply) {
-      const r = unpackCode(reply);
+      let r: ReturnType<typeof unpackCode>;
+      try {
+        r = unpackCode(reply);
+      } catch (e) {
+        console.info('Online game: a reply code could not be read.', e);
+        throw new Error(REPLY_INVALID);
+      }
       if (r.kind !== 'reply') throw new Error('That is an invite code. Paste the reply code the other player sent back.');
+      // A reply made for another invite (an older one, or someone else's) would never connect: say so now.
+      if (r.answers && r.answers !== myId) throw new Error(REPLY_OTHER);
+      if (Date.now() - made > INVITE_MINUTES * 60_000) throw new Error('That invitation has expired. Make a new invite code and send it again.');
       spent = true;
       await pc.setRemoteDescription({ type: 'answer', sdp: r.sdp });
       return opened(pc, ch, 30000, stop);
@@ -203,6 +222,8 @@ export async function answerInvite(code: string, internet: boolean): Promise<Joi
   const inv = unpackCode(code);
   if (inv.kind !== 'invite') throw new Error('That is a reply code. Paste the invite code the host gave you.');
   if (!inv.addresses) throw new Error('That invite has no addresses in it. Ask the host to make a new one.');
+  // Made more than INVITE_MINUTES ago (a few minutes' leeway for the two computers' clocks).
+  if (inv.made !== undefined && Date.now() / 60_000 - inv.made > INVITE_MINUTES + 5) throw new Error(INVITE_EXPIRED);
   const pc = makePc(internet);
   const ch = channels(pc);
   await pc.setRemoteDescription({ type: 'offer', sdp: inv.sdp });
@@ -210,7 +231,7 @@ export async function answerInvite(code: string, internet: boolean): Promise<Joi
   await gathered(pc, internet ? 5000 : 2500);
   const stop: { now?: () => void } = {};
   return {
-    reply: packCode('reply', pc.localDescription!.sdp),
+    reply: packCode('reply', pc.localDescription!.sdp, inv.id),
     ready: opened(pc, ch, 10 * 60_000, stop),
     cancel: () => {
       stop.now?.();

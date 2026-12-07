@@ -24,7 +24,14 @@ interface Packed {
   s: 'a' | 'c' | 'p';
   /** Addresses to try: [h(ost) | s(erver reflexive) | r(elay), address, port]. */
   c: [string, string, number][];
+  /** An invite: when it was made (minutes since 1970), so an old one is turned down plainly (spec §7.7). */
+  t?: number;
+  /** A reply: the invite it answers (that invite's connection check user name), so a reply to another invite is caught. */
+  i?: string;
 }
+
+/** How long an invite can be used (minutes). */
+export const INVITE_MINUTES = 30;
 
 const PREFIX = 'SFM1-';
 const SETUP = { actpass: 'a', active: 'c', passive: 'p' } as const;
@@ -46,8 +53,8 @@ function unb64url(text: string): Uint8Array {
   return out;
 }
 
-/** Pack a browser's connection description (with its addresses gathered) into a code. */
-export function packCode(kind: CodeKind, sdp: string): string {
+/** Pack a browser's connection description (with its addresses gathered) into a code. `answers`: a reply's invite (its id). */
+export function packCode(kind: CodeKind, sdp: string, answers?: string): string {
   const line = (name: string) => sdp.match(new RegExp(`^a=${name}:(.*)$`, 'm'))?.[1]?.trim() ?? '';
   const fp = line('fingerprint').split(' ');
   if (fp[0]?.toLowerCase() !== 'sha-256' || !fp[1]) throw new Error('This browser describes its connection in a way the game does not understand.');
@@ -64,11 +71,16 @@ export function packCode(kind: CodeKind, sdp: string): string {
     if (!cands.some((x) => x[1] === c[1] && x[2] === c[2])) cands.push(c);
   }
   const packed: Packed = { u: line('ice-ufrag'), p: line('ice-pwd'), f: b64url(fpBytes), s: SETUP[setup] ?? 'a', c: cands.slice(0, 8) };
+  if (kind === 'invite') packed.t = Math.floor(Date.now() / 60_000);
+  else if (answers) packed.i = answers;
   return `${PREFIX}${kind === 'invite' ? 'I' : 'R'}-${b64url(new TextEncoder().encode(JSON.stringify(packed)))}`;
 }
 
-/** Read a code back into a full connection description. Throws a plain-language Error. */
-export function unpackCode(code: string): { kind: CodeKind; sdp: string; addresses: number } {
+/**
+ * Read a code back into a full connection description. Throws a plain-language Error. `id`: the code's own
+ * connection id; `made`: an invite's minute (older codes: none); `answers`: the invite a reply was made for.
+ */
+export function unpackCode(code: string): { kind: CodeKind; sdp: string; addresses: number; id: string; made?: number; answers?: string } {
   const text = code.replace(/\s+/g, '');
   const m = text.match(/^SFM(\d+)-([IR])-([A-Za-z0-9_-]+)$/);
   if (!m) throw new Error('That is not a join code. Codes start with SFM1- (copy the whole code).');
@@ -103,5 +115,12 @@ export function unpackCode(code: string): { kind: CodeKind; sdp: string; address
     'a=sctp-port:5000',
     'a=max-message-size:262144',
   ];
-  return { kind: m[2] === 'I' ? 'invite' : 'reply', sdp: lines.join('\r\n') + '\r\n', addresses: packed.c.length };
+  return {
+    kind: m[2] === 'I' ? 'invite' : 'reply',
+    sdp: lines.join('\r\n') + '\r\n',
+    addresses: packed.c.length,
+    id: packed.u,
+    ...(typeof packed.t === 'number' && Number.isFinite(packed.t) ? { made: packed.t } : {}),
+    ...(typeof packed.i === 'string' ? { answers: packed.i } : {}),
+  };
 }

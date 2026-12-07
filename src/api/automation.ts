@@ -60,7 +60,6 @@ import {
   cellIndex,
   createCorridor,
   createRoom,
-  createStairs,
   fillArea,
   inBounds,
   normAngle,
@@ -84,9 +83,15 @@ import {
   type Speaker,
 } from '../project/dialogue';
 import { voiceLog } from '../player/voice';
+import { buildStairs } from '../project/stairs';
 import type { Actions, Controls, QuickSave } from '../runtime/game';
 import { gpuLimits, type Preset } from '../runtime/renderer';
 import { store } from '../editor/store';
+import { deletePreset, exportChecks, exportedProject, findPreset, gameHtmlFor, presetsOf, savePreset } from '../editor/releases';
+import { readImportSource } from '../editor/importSource';
+import type { ImportPick, ImportPreview, ImportSource } from '../project/importing';
+import { exportSummary, presetProblems, selectsNothing, trimProject, type ExportPreset, type ExportSelection, type ExportSummary } from '../project/release';
+import { safeFileName } from '../export/desktop';
 import { cameraFor, resetCamera, view3d } from '../editor/view3d/state';
 import { cameraForApi, clampCamera, groundAt, type ViewMode } from '../editor/view3d/camera';
 import { project as projectPoint } from '../editor/view3d/pick';
@@ -794,6 +799,105 @@ const api = {
       });
     return added.id;
   },
+  // --- releases: Import from Another Project, export presets, exporting (spec 1, §8 and §10.4–10.5)
+  /**
+   * What importing from another project would bring in, without changing anything (the preview the Import window
+   * shows). `from`: a project id from sfm.listProjects() or a backup file (.sfm, or an exported game) as base64.
+   */
+  async importPreview(from: string, pick: ImportPickArg = {}): Promise<ImportPreview | null> {
+    needProject();
+    const src = await importSourceOf(from);
+    if (!src) return null;
+    const plan = await store.planImportFrom(src, importPickOf(src, pick, 'importPreview'));
+    return plan ? clone(plan.preview) : failNull('no_project', 'No project is open.');
+  },
+  /**
+   * Import from another project, the same safe way as the Import window: nothing here is replaced, clashing names get
+   * " (Imported)", pictures already here byte for byte are not copied again, and it is one undo step (all or nothing).
+   */
+  async importProject(from: string, pick: ImportPickArg = {}): Promise<(ImportPreview & { imported: number }) | null> {
+    needProject();
+    const src = await importSourceOf(from);
+    if (!src) return null;
+    const chosen = importPickOf(src, pick, 'importProject');
+    const plan = await store.planImportFrom(src, chosen);
+    if (!plan) return failNull('no_project', 'No project is open.');
+    if (!plan.preview.count)
+      return failNull('nothing_given', `There is nothing to import from "${src.project.name}" with that choice.`, 'Leave the choice out to import everything.');
+    const n = await store.importParts(src, chosen);
+    if (!n) return failNull('import_failed', `Nothing was imported from "${src.project.name}"; the project is as it was.`, 'See the Activity list for why.');
+    return { ...clone(plan.preview), imported: n };
+  },
+  exportPreset: {
+    /**
+     * Save a named export preset in the project (a new one, or the one with that name changed, keeping its id): what
+     * an exported game includes, by stable ids. Returns it.
+     */
+    save(name: string, selection: ExportSelectionArg = {}): ExportPreset | null {
+      const p = needProject();
+      nameOf(name, 'exportPreset.save: name', 60);
+      if (!name.trim()) bad('exportPreset.save needs a name, like "itch demo".');
+      const sel = selectionOf(p, selection, 'exportPreset.save');
+      if (selectsNothing(sel))
+        bad('exportPreset.save needs something to include: { campaigns, episodes, maps } (ids) and/or horde: true, arena: true. Everything is the default export.');
+      const saved = savePreset(name, sel);
+      return saved ? clone(saved) : failNull('failed', 'The preset could not be saved here.', 'Try again when nothing else is changing the project.');
+    },
+    /** The project's export presets, each with what it includes and any problems (content it names that was deleted). */
+    list(): (ExportPreset & { includes: { campaigns: string[]; episodes: string[]; maps: string[] }; problems: string[] })[] {
+      const p = needProject();
+      return presetsOf(p).map((x) => {
+        const t = trimProject(p, x).project;
+        return {
+          ...clone(x),
+          includes: { campaigns: t.campaigns.map((c) => c.name), episodes: t.episodes.map((e) => e.name), maps: t.levels.map((l) => l.name) },
+          problems: presetProblems(p, x),
+        };
+      });
+    },
+    /** Delete an export preset (by name or id). */
+    delete(preset: string): boolean {
+      const p = needProject();
+      const x = findPreset(p, preset);
+      if (!x) return fail('no_such_preset', `There is no export preset "${preset}".`, presetHint(p));
+      return deletePreset(x.id) || fail('failed', 'The preset could not be deleted here.');
+    },
+  },
+  /** What an export holds (everything, or a preset): the export summary of the Export window, and its checks. */
+  exportSummary(preset?: string): {
+    summary: ExportSummary;
+    includes: { campaigns: string[]; episodes: string[]; maps: string[] };
+    plays: string;
+    problems: { severity: 'error' | 'warning'; message: string }[];
+  } | null {
+    const p = needProject();
+    const x = preset === undefined ? undefined : findPreset(p, preset);
+    if (preset !== undefined && !x) return failNull('no_such_preset', `There is no export preset "${preset}".`, presetHint(p));
+    const { project: part, target } = exportedProject(p, x ?? null);
+    return {
+      summary: exportSummary(part),
+      includes: { campaigns: part.campaigns.map((c) => c.name), episodes: part.episodes.map((e) => e.name), maps: part.levels.map((l) => l.name) },
+      plays: part.settings.export.play,
+      problems: exportChecks(p, part, target, 'html', x),
+    };
+  },
+  /**
+   * Export the game as one web page (.html), as Export does: everything, or what a saved preset includes. For a
+   * script to write to disk. Null when the checks find a problem that stops the export (lastError lists them).
+   */
+  async exportGame(opts: { preset?: string } = {}): Promise<{ name: string; base64: string; bytes: number; summary: ExportSummary } | null> {
+    const p = needProject();
+    const x = opts.preset === undefined ? undefined : findPreset(p, opts.preset);
+    if (opts.preset !== undefined && !x) return failNull('no_such_preset', `There is no export preset "${opts.preset}".`, presetHint(p));
+    const { project: part, target } = exportedProject(p, x ?? null);
+    const errors = exportChecks(p, part, target, 'html', x).filter((e) => e.severity === 'error');
+    if (errors.length)
+      return failNull('not_ready', `The game cannot be exported yet: ${errors.map((e) => e.message).join(' ')}`, 'Fix those first (sfm.exportSummary() lists the checks).');
+    const { html, title } = await gameHtmlFor(p, x ?? null);
+    let bin = '';
+    for (let i = 0; i < html.length; i += 0x8000) bin += String.fromCharCode(...html.subarray(i, i + 0x8000));
+    return { name: `${safeFileName(title)}.html`, base64: btoa(bin), bytes: html.length, summary: exportSummary(part) };
+  },
   addMap(template: TemplateId = 'empty', name?: string): string {
     if (name !== undefined) nameOf(name, 'addMap: name');
     store.addLevel(templateOf(template), name);
@@ -1035,14 +1139,21 @@ const api = {
         );
       targetHeight = above.elevation - floor.elevation;
     }
-    store.editFloor('Build stairs', (l) =>
-      createStairs(l, a, b, {
-        ...look,
-        width,
-        stepHeight: opts.stepHeight ?? DEFAULTS.stairsStep,
-        direction: direction === 'down' ? 'down' : 'up',
-        targetHeight,
-      }),
+    // The same stairs as the editor's: up to the next floor, the floor above gets the opening they climb through (GEO-3).
+    store.editLevel('Build stairs', (l) =>
+      buildStairs(
+        l,
+        l.floors.findIndex((x) => x.id === floor.id),
+        a,
+        b,
+        {
+          ...look,
+          width,
+          stepHeight: opts.stepHeight ?? DEFAULTS.stairsStep,
+          direction: direction === 'down' ? 'down' : 'up',
+          targetHeight,
+        },
+      ).level,
     );
     return true;
   },
@@ -2705,6 +2816,84 @@ function needProject(): Project {
   if (!p) throw new Error('No project is open. Open or create one first: await sfm.newProject(name, "empty").');
   return p;
 }
+
+// ---------------------------------------------------------------- releases (import from another project, export presets)
+
+type ImportPickArg = { maps?: string[]; campaigns?: string[]; episodes?: string[]; sequences?: string[]; documents?: string[] };
+type ExportSelectionArg = { campaigns?: string[]; episodes?: string[]; maps?: string[]; horde?: boolean; arena?: boolean };
+
+/** A project saved here (by id), or a file given as base64; null (lastError says why) when it cannot be read. */
+async function importSourceOf(from: string): Promise<ImportSource | null> {
+  const here = store.getState().project;
+  if (from === here?.id) return failNull('failed', 'That is the project open now.', 'Give another project id from sfm.listProjects(), or a backup file as base64.');
+  if (store.getState().projects.some((x) => x.id === from)) {
+    const src = await store.importSourceFromProject(from);
+    return src ?? failNull('import_failed', 'That project could not be read.', 'It may have been deleted in another tab: sfm.listProjects() lists the projects.');
+  }
+  let bin: string;
+  try {
+    bin = atob(from.replace(/\s+/g, ''));
+  } catch {
+    return bad(`"${from.slice(0, 40)}" is not a project id from sfm.listProjects() or a file as base64 (in Node: fs.readFileSync(file).toString("base64")).`);
+  }
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  try {
+    return await readImportSource(bytes);
+  } catch (e) {
+    return failNull(
+      'import_failed',
+      `The file could not be read: ${e instanceof Error ? e.message : String(e)}`,
+      'Give a .sfm backup file (or an exported game .html), base64-encoded, or a project id from sfm.listProjects().',
+    );
+  }
+}
+
+/** The ids to import, checked against the other project (left out: everything). */
+function importPickOf(src: ImportSource, pick: ImportPickArg, call: string): ImportPick | undefined {
+  onlyKeys(pick, ['maps', 'campaigns', 'episodes', 'sequences', 'documents'], call);
+  const s = src.project;
+  const check = (list: unknown, have: { id: string; name: string }[], what: string): string[] => {
+    if (list === undefined) return [];
+    if (!Array.isArray(list) || list.some((x) => typeof x !== 'string')) bad(`${call}: ${what}s must be a list of ids.`);
+    for (const id of list as string[])
+      if (!have.some((x) => x.id === id))
+        bad(`${call}: "${s.name}" has no ${what} "${id}". Its ${what}s: ${have.map((x) => `${x.id} (${x.name})`).join(', ') || 'none'}.`);
+    return list as string[];
+  };
+  const out: ImportPick = {
+    levels: check(pick.maps, s.levels, 'map'),
+    campaigns: check(pick.campaigns, s.campaigns, 'campaign'),
+    episodes: check(pick.episodes, s.episodes, 'episode'),
+    sequences: check(pick.sequences, s.story.sequences, 'story sequence'),
+    documents: check(pick.documents, s.story.documents, 'document'),
+  };
+  return Object.values(out).some((l) => l && l.length) ? out : undefined;
+}
+
+/** What to include, checked against the project: ids that are not in it are refused. */
+function selectionOf(p: Project, raw: ExportSelectionArg, call: string): ExportSelection {
+  onlyKeys(raw, ['campaigns', 'episodes', 'maps', 'horde', 'arena'], call);
+  const check = (list: unknown, have: { id: string; name: string }[], what: string): string[] => {
+    if (list === undefined) return [];
+    if (!Array.isArray(list) || list.some((x) => typeof x !== 'string')) bad(`${call}: ${what}s must be a list of ids.`);
+    for (const id of list as string[])
+      if (!have.some((x) => x.id === id)) bad(`${call}: there is no ${what} "${id}". The ${what}s: ${have.map((x) => `${x.id} (${x.name})`).join(', ') || 'none'}.`);
+    return [...new Set(list as string[])];
+  };
+  return {
+    campaigns: check(raw.campaigns, p.campaigns, 'campaign'),
+    episodes: check(raw.episodes, p.episodes, 'episode'),
+    maps: check(raw.maps, p.levels, 'map'),
+    horde: raw.horde === true,
+    arena: raw.arena === true,
+  };
+}
+
+const presetHint = (p: Project) => {
+  const names = presetsOf(p).map((x) => `"${x.name}"`);
+  return names.length ? `The presets: ${names.join(', ')} (sfm.exportPreset.list()).` : 'There are no presets yet: sfm.exportPreset.save(name, { … }).';
+};
 
 /**
  * Check that at least one of the cells is open floor that can take `what` (and `can` allows);

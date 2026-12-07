@@ -157,3 +157,13 @@ export function normalizeMapCard(raw: Record<string, unknown>, picture: (v: unkn
     out.shot = raw.shot;
   return out;
 }
+
+/** The title screen's multiplayer menus (spec §6.3–§6.6) and the modes each offers. */
+export type MpMenu = 'coop' | 'horde' | 'versus' | 'join';
+export const MENU_MODES: Record<MpMenu, readonly MatchMode[]> = {
+  coop: ['coop'],
+  horde: ['horde'],
+  versus: ['deathmatch', 'team'],
+  join: MATCH_MODES,
+};
+export const MENU_TITLES: Record<MpMenu, string> = { coop: 'Co-op', horde: 'Horde', versus: 'Multiplayer', join: 'Join a Game' };

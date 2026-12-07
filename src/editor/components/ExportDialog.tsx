@@ -5,8 +5,8 @@
 import { AlertTriangle, CircleCheck, Download, KeyRound, MonitorPlay, OctagonX, Package } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { targetKey } from '../../project/campaign';
-import { PLATFORMS, defaultPackageId, exportProblems, packageIdProblem, forGame, type ExportPlatform, type ExportSettings } from '../../project/exporting';
-import { EMPTY_SELECTION, presetProblems, type ExportSelection } from '../../project/release';
+import { PLATFORMS, defaultPackageId, packageIdProblem, forGame, type ExportPlatform, type ExportSettings } from '../../project/exporting';
+import { EMPTY_SELECTION, type ExportSelection } from '../../project/release';
 import type { Project } from '../../project/types';
 import { buildAndroidProject } from '../../export/android';
 import { buildApk, type IconMaker } from '../../export/apk/apk';
@@ -15,9 +15,8 @@ import { loadShell } from '../../export/apk/shell';
 import { appHtml, gameAppHtml } from '../../export/game';
 import { buildLinuxSh, buildMacZip, buildWindowsExe, safeFileName } from '../../export/desktop';
 import { encodePng, makeCanvas, ctx2d } from '../art';
-import { levelProblems } from '../problems';
 import { downloadBytes, formatBytes, store, useEditor } from '../store';
-import { exportedProject, gameHtmlFor, iconPng } from '../releases';
+import { exportChecks, exportedProject, gameHtmlFor, iconPng } from '../releases';
 import { ExportInclude, ExportSummaryTable, type IncludeChoice } from './ExportInclude';
 import { Field, Segmented, Toggle } from './controls';
 import { Modal } from './Dialogs';
@@ -91,26 +90,8 @@ export function ExportDialog() {
   const part = exported.project;
   const target = exported.target;
   const set = (label: string, patch: Partial<ExportSettings>) => store.updateGameSettings(label, (s) => ({ ...s, export: { ...s.export, ...patch } }));
-  const hasFile = (key: string) => store.art.has(key) || store.soundFiles.has(key);
   const preset = (ex.presets ?? []).find((x) => x.id === choice);
-  const problems = [
-    // A preset that points at deleted content is checked again before it is used (it may include more or less now).
-    ...(preset ? presetProblems(project, preset).map((message) => ({ severity: 'error' as const, message })) : []),
-    ...exportProblems(
-    part,
-    target,
-    platform,
-    (id) => {
-      const l = project.levels.find((x) => x.id === id);
-      return l
-        ? levelProblems(l)
-            .filter((p) => p.severity === 'error')
-            .map((p) => p.message)
-        : [];
-    },
-    hasFile,
-  ),
-  ];
+  const problems = exportChecks(project, part, target, platform, preset);
   const errors = problems.filter((p) => p.severity === 'error');
   const title = project.settings.title || project.name;
   const info = PLATFORMS.find((p) => p.id === platform)!;

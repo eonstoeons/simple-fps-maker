@@ -14,6 +14,8 @@ import { exportSummary, included, newPreset, normalizePresets, presetProblems, t
 import { newDocument, newEvent, newSequence } from './story';
 import { createProjectFromTemplate } from './templates';
 import type { AssetMeta, Level, Project } from './types';
+import { readPackage } from './package';
+import { backupBytes, representativeGame } from '../../tests/fixtures/release-project';
 
 const pic = (id: string, name: string): AssetMeta => ({ id, name, kind: 'texture', mime: 'image/png', size: 4, width: 1, height: 1, file: `${id}.f`, category: 'wall' });
 
@@ -179,5 +181,21 @@ describe('choosing what an export includes', () => {
     expect(trimProject(gone, demo).project.levels.map((l) => l.id)).toEqual(['lvl_m2', 'lvl_m3']);
     expect(withoutDeleted(gone, demo).maps).toEqual([]);
     expect(presetProblems(p, demo)).toEqual([]);
+  });
+
+  test("the browser tests' representative project (tests/fixtures) reads as a saved project with nothing to repair", async () => {
+    const g = representativeGame();
+    const pkg = await readPackage(await backupBytes(g));
+    expect(pkg.repairs).toEqual([]);
+    const p = pkg.project;
+    expect(p.levels.map((l) => l.name)).toEqual(['Gate', 'Yard', 'Tower', 'The Pit', 'Arena One', 'Arena Two']);
+    expect(exportSummary(p)).toEqual({ campaigns: 1, episodes: 2, campaignMaps: 3, coopMaps: 3, hordeMaps: 1, deathmatchMaps: 2, teamMaps: 2, uniqueMaps: 6, assets: 7 });
+    expect(pkg.files.size).toBe(7);
+    expect(p.levels[0].story.intro).toBe(p.story.sequences[0].id);
+    expect(p.story.sequences[0].slides[0].image).toBe('spr_rep_slide');
+    expect(p.levels[0].picture).toBe('spr_rep_card');
+    const demo = trimProject(p, newPreset('itch demo', { campaigns: [g.ids.campaign], maps: [g.ids.maps[0]] })).project;
+    expect(demo.assets.map((a) => a.name).sort()).toEqual(['bell.wav', 'card.png', 'gate.png', 'slide.png']);
+    expect(reread(demo).repairs).toEqual([]);
   });
 });

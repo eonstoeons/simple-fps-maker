@@ -138,16 +138,31 @@ export function RespawnNote({
   deadFor,
   touch,
   onBack,
+  down = false,
 }: {
   st: MatchStatus | null;
   wait: number;
   deadFor: number;
   touch: boolean;
   onBack: () => void;
+  /** Co-op: down, not out: a team mate can revive this player (spec §7.5). */
+  down?: boolean;
 }) {
   const left = Math.max(0, Math.ceil(wait - deadFor));
   const horde = st?.mode === 'horde';
   const coop = st?.mode === 'coop';
+  if (down && left > 0)
+    return (
+      <div className="play-dead match-dead match-down" data-testid="match-down">
+        <h2>You are down!</h2>
+        <p>
+          A team mate can revive you: they stand next to you and press {touch ? 'Use' : <kbd>E</kbd>}.
+        </p>
+        <p data-testid="match-down-left">
+          Not revived in {left} s: you come back at the last checkpoint (or next to the host).
+        </p>
+      </div>
+    );
   return (
     <div className="play-dead match-dead" data-testid="match-dead">
       <h2>You were killed</h2>
@@ -165,6 +180,21 @@ export function RespawnNote({
           {!touch && <p>or press fire</p>}
         </>
       )}
+    </div>
+  );
+}
+
+/** NET builder: team mates who are down, how long they can still be revived, and how (spec §7.5). */
+export function DownedNote({ st, slot, touch }: { st: MatchStatus; slot: number; touch: boolean }) {
+  const down = st.scores.filter((l) => l.down !== undefined && l.slot !== slot && !l.left);
+  if (!down.length) return null;
+  return (
+    <div className="match-downed" data-testid="match-downed" role="status">
+      {down.map((l) => (
+        <p key={l.slot}>
+          <b>{l.name}</b> is down! Stand next to them and press {touch ? 'Use' : <kbd>E</kbd>} to revive them ({l.down} s).
+        </p>
+      ))}
     </div>
   );
 }

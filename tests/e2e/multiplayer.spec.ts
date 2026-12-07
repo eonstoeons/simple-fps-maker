@@ -58,23 +58,41 @@ async function openMultiplayer(page: Page, name: string): Promise<void> {
   await page.getByTestId('mp-name').fill(name);
 }
 
-test('Advanced mode adds the multiplayer tools to the editor and the Multiplayer menu to the game', async ({ page }) => {
+// Spec 1 §3 replaced "Advanced mode": new projects have MULTIPLAYER on, and the Multiplayer tab is always in the
+// sidebar (Basics too). With multiplayer off it explains it and offers "Turn on multiplayer"; turning it off deletes nothing.
+test('MULTIPLAYER: on for new projects, the tab is always there, off hides the tools without deleting anything', async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto('/');
   await expect(page.getByTestId('home')).toBeVisible();
   await page.evaluate(async () => {
     await window.sfm.newProject('Tools', 'starter-room');
   });
-  await expect(page.getByTestId('tab-multiplayer')).toHaveCount(0);
-  await page.getByTestId('open-game-settings').click();
-  await page.getByTestId('game-settings-tabs').getByText('Multiplayer').click();
-  await page.getByTestId('gs-mp-advanced').check({ force: true });
-  await expect(page.getByTestId('gs-mp-dm-frags')).toBeVisible();
-  await page.getByTestId('game-settings-done').click();
   await page.getByTestId('tab-multiplayer').click();
   await expect(page.getByTestId('thing-start_dm')).toBeVisible();
   await expect(page.getByTestId('thing-horde_spawn')).toBeVisible();
-  await expect(page.getByTestId('prop-map-modes')).toBeVisible();
+  await expect(page.getByTestId('prop-map-types')).toBeVisible();
+  await expect(page.getByTestId('prop-map-type-horde')).toBeVisible();
+  // Off (the switch at the top of Game settings): the tab stays, with the explanation and the button.
+  await page.getByTestId('open-game-settings').click();
+  await page.getByTestId('gs-mp-advanced').uncheck({ force: true });
+  await expect(page.getByTestId('gs-mp-switch')).toContainText('Adds Co-op, Horde and Deathmatch');
+  await page.getByTestId('game-settings-done').click();
+  await expect(page.getByTestId('tab-multiplayer')).toBeVisible();
+  await expect(page.getByTestId('mp-off-panel')).toBeVisible();
+  await expect(page.getByTestId('prop-map-type-horde')).toHaveCount(0);
+  await expect(page.getByTestId('prop-map-type-campaign')).toBeVisible();
+  // "Just the basics" keeps the tab too, and Game settings → Multiplayer is not hidden behind "Show every tab".
+  await page.getByTestId('open-settings').click();
+  await page.getByTestId('settings-basics').getByText('Just the basics').click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('tab-multiplayer')).toBeVisible();
+  await page.getByTestId('open-game-settings').click();
+  await expect(page.getByTestId('game-settings-tabs').getByText('Multiplayer')).toBeVisible();
+  await page.getByTestId('game-settings-done').click();
+  await page.getByTestId('mp-turn-on').click();
+  await expect(page.getByTestId('thing-start_dm')).toBeVisible();
+  expect(await page.evaluate(() => window.sfm.gameSettings().multiplayer.enabled)).toBe(true);
+  await page.getByTestId('prop-map-type-deathmatch').check({ force: true });
   expect(await page.evaluate(() => window.sfm.play.startGame('maps'))).toBe(true);
   await expect(page.getByTestId('title-multiplayer')).toBeVisible();
   expect(errors).toEqual([]);

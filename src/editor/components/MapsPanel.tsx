@@ -248,7 +248,7 @@ export function MapsPanel() {
         {list(unsorted)}
         <NewMapButton kind="none" testId="add-map-unsorted" />
       </Fold>
-      <ImportPartsButton label="Bring in maps from another project…" testId="import-maps" />
+      <ImportPartsButton testId="import-maps" />
       <p className="panel-note">
         Double-click a map to rename it. Right-click for more: what it is for, and putting it in an episode. Episode details are in the Episodes &amp; campaigns
         tab.

@@ -4,12 +4,13 @@
  * sfm.exportGame share this, so a script exports exactly what the window does.
  */
 import { parseTarget, targetKey, type PlayTarget } from '../project/campaign';
-import { forGame } from '../project/exporting';
+import { exportProblems, forGame, type ExportPlatform, type ExportProblem } from '../project/exporting';
 import { buildPackage } from '../project/package';
-import { newPreset, trimProject, withoutDeleted, type ExportPreset, type ExportSelection } from '../project/release';
+import { newPreset, presetProblems, trimProject, withoutDeleted, type ExportPreset, type ExportSelection } from '../project/release';
 import type { Project } from '../project/types';
 import { buildGameHtml } from '../export/game';
 import { encodePng, makeCanvas, ctx2d } from './art';
+import { levelProblems } from './problems';
 import { store } from './store';
 
 export const presetsOf = (p: Project | null | undefined): ExportPreset[] => p?.settings.export.presets ?? [];
@@ -86,4 +87,31 @@ export async function gameHtmlFor(project: Project, sel: ExportSelection | null)
   const title = project.settings.title || project.name;
   const html = await buildGameHtml(pkg, { title, play: targetKey(target), description: ex.description, iconPng: await iconPng(ex.icon), project: game });
   return { html, title, game };
+}
+
+/**
+ * The checks before exporting `part` (the project, or the chosen part of it): what would make the game broken (errors)
+ * or surprising (warnings). A preset that points at deleted content is an error until it is saved again (it may now
+ * include more or less than was meant, such as a whole campaign in a demo).
+ */
+export function exportChecks(project: Project, part: Project, target: PlayTarget, platform: ExportPlatform, preset?: ExportPreset): ExportProblem[] {
+  const hasFile = (key: string) => store.art.has(key) || store.soundFiles.has(key);
+  return [
+    ...(preset ? presetProblems(project, preset).map((message) => ({ severity: 'error' as const, message })) : []),
+    ...exportProblems(
+      part,
+      target,
+      platform,
+      (id) => {
+        // The map as it is in the project (the editor's map check knows its story there).
+        const l = project.levels.find((x) => x.id === id);
+        return l
+          ? levelProblems(l)
+              .filter((p) => p.severity === 'error')
+              .map((p) => p.message)
+          : [];
+      },
+      hasFile,
+    ),
+  ];
 }

@@ -20,6 +20,8 @@ import { makeId } from '../../project/ids';
 import { DIFFICULTIES } from '../../project/rules';
 import type { Difficulty } from '../../project/types';
 import { store, useEditor } from '../store';
+import { setEpisodeMaps } from '../episodeMaps';
+import { mapTypesOf } from '../../project/mapTypes';
 import { Field, Segmented, Toggle } from './controls';
 import { Modal } from './Dialogs';
 import { ImportPartsButton } from './ImportPartsDialog';
@@ -233,7 +235,7 @@ export function CampaignsPanel() {
                 episodes.map((x) => x.name),
               ),
               // The map being edited, when it is in no episode yet (add more in the window that opens).
-              levelId && levels.some((l) => l.id === levelId) && !episodes.some((x) => x.levels.includes(levelId)) ? [levelId] : [],
+              levelId && levels.some((l) => l.id === levelId && mapTypesOf(l).campaign) && !episodes.some((x) => x.levels.includes(levelId)) ? [levelId] : [],
             );
             // With one campaign, a new episode goes into it (last), so the campaign plays it and a "go to" it follows the
             // campaign's order on; with more, a note says it is in none yet.
@@ -391,7 +393,8 @@ export function EpisodeDialog({ id }: { id: string }) {
             testId="episode-maps"
             addLabel="Add map"
             empty="No maps yet. Add them below."
-            onChange={(ids, label) => set(label, { levels: ids })}
+            // Only Campaign maps go in an episode: adding another asks first (spec 1 §4.3).
+            onChange={(ids, label) => setEpisodeMaps(id, ids, label)}
           />
         </Section>
         <Section title="Pictures and story">

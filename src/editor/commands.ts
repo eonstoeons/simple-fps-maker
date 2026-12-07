@@ -70,6 +70,7 @@ import {
   type Surface,
 } from '../project/surfaces';
 import { editFloor as editFloorOf, findPlayerStart, setMapPlayerStart } from '../project/maps';
+import { MAP_TYPE_NAMES, setMapTypes, typeFromMarker } from '../project/mapTypes';
 import { newDocument } from '../project/story';
 import { createPresetRoom, getRoomPreset } from '../project/presets';
 import { clearNewDoorways, clearedWayMessage } from '../project/door-way';
@@ -514,7 +515,15 @@ export const commands = {
     const label = `Place ${thingInfo(type).name.toLowerCase()}`;
     const writing = opts.hand && !opts.props?.doc ? DOC_THINGS[type] : undefined;
     if (!opts.hand || !writing) {
-      const ok = store.editFloor(label, (l) => placeThing(l, type, pos, angle, undefined, opts.props));
+      // The first Horde entry or a Deathmatch start on a standalone map turns that type on, in the same undo step (spec 1 §4.2).
+      const auto = typeFromMarker(s().project!, level, type);
+      const ok = auto
+        ? store.editLevel(label, (l) => {
+            const n = editFloorOf(l, floor.id, (f) => placeThing(f, type, pos, angle, undefined, opts.props));
+            return n === l ? l : setMapTypes(n, { [auto]: true });
+          })
+        : store.editFloor(label, (l) => placeThing(l, type, pos, angle, undefined, opts.props));
+      if (ok && auto) store.log('info', `"${level.name}" is a ${MAP_TYPE_NAMES[auto]} map now (it has a ${thingInfo(type).name}). Change it in Map properties.`, true);
       const placed = opts.hand && inCell(store.floor ?? floor);
       if (placed && placed.type === type) {
         store.setSelection({ things: [placed.id] });

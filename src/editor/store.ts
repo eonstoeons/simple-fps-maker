@@ -65,8 +65,8 @@ import { ProjectLoadError, ProjectStore, type Autosave, type ProjectSummary } fr
 import { buildTemplateLevel, createProjectFromTemplate, type TemplateId } from '../project/templates';
 import type { AssetMeta, Floor, GameSettings, Level, Project, Thing } from '../project/types';
 import { MAX_MAP_SIZE, MIN_MAP_SIZE } from '../project/types';
-import type { MapModes } from '../project/multiplayer';
-import { setMapTypes, type MapTypes, type NewMapKind } from '../project/mapTypes';
+import { MATCH_MODES, type MapModes, type MatchMode } from '../project/multiplayer';
+import { setMapTypes, titleModes, type MapTypes, type NewMapKind } from '../project/mapTypes';
 import { prepareNewMap } from '../project/starters';
 import { makePlan, parseTarget, playTargetFor, type Campaign, type Episode, type PlayTarget } from '../project/campaign';
 import type { AndroidSigningKey } from '../project/exporting';
@@ -116,6 +116,8 @@ export interface PlayState {
   fromTitle: boolean;
   /** On the first map of an episode: its title card and intro (and the campaign's intro) first, as players see them. */
   intros: boolean;
+  /** Test Multiplayer: the multiplayer setup opens first, with this map, mode and bots chosen (editor/playModes.ts). */
+  mp?: { mode: MatchMode; levelId: string; bots: number };
 }
 
 /** What "pick on the map" gave: a cell (and the exact point), an area, or an object. */
@@ -3033,7 +3035,8 @@ export class EditorStore {
       for (const p of levelProblems(l).filter((q) => q.severity === 'error'))
         errors.push(`${fromTitle ? `"${l.name}": ` : ''}${p.hint ? `${p.message} ${p.hint}` : p.message}`);
     }
-    if (fromTitle && !ids.length) errors.push('There are no maps in it yet. Add some first.');
+    // A game of multiplayer maps only has no maps to play alone, but its title screen offers the multiplayer modes.
+    if (fromTitle && !ids.length && !MATCH_MODES.some((m) => titleModes(project, 0)[m])) errors.push('There are no maps in it yet. Add some first.');
     if (errors.length) {
       this.openDialog({ kind: 'notice', title: 'Not ready to play yet', message: 'Fix this first, then press Play again:', items: errors });
       return false;
@@ -3214,6 +3217,12 @@ export class EditorStore {
   /** Which multiplayer modes the map can be played in. */
   setMapModes(modes: MapModes): boolean {
     return this.setMapTypes(this.state.levelId ?? '', modes);
+  }
+
+  /** Change the running playtest's game copy or its start (editor/playModes.ts: map pictures, Test Multiplayer). Not the project. */
+  patchPlay(fn: (p: PlayState) => PlayState): void {
+    const play = this.state.play;
+    if (play) this.set({ play: fn(play) });
   }
 
   /** What a map is for (mapTypes.ts): the types given change, the others stay. One undo step; false when nothing changed. */

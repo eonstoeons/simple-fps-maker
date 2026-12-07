@@ -43,7 +43,7 @@ The codes are fixed words: `off_map`, `too_small`, `empty_space`,
 `not_from_a_room`, `same_point`, `exit_in_the_way`, `no_floor_above`, `no_such_floor`,
 `no_such_thing`, `not_a_switch`, `not_a_door`, `nothing_selected`,
 `nothing_copied`, `nothing_there`, `nothing_given`, `wrong_cell`, `cannot_add_floor`,
-`import_failed`, `no_window_here`, `no_such_problem`, `no_fix`, `cannot_fix`,
+`import_failed`, `no_such_preset`, `no_window_here`, `no_such_problem`, `no_fix`, `cannot_fix`,
 `no_project`, `saving`, `no_such_objective`, the game's `not_ready`, `cannot_play`,
 `already_playing`, `timeout`, `not_here`, `no_such_cutscene`, `no_such_dialogue`,
 `no_dialogue`, `no_choices`, `no_such_choice`, `not_multiplayer`, `not_dead`, `too_soon`,
@@ -434,7 +434,7 @@ Why the last call could not do what it was asked, or null after a success.
 
 Returns: { code, message, hint } | null. code is a fixed word such as 'empty_space', 'off_map', 'not_open_floor' or 'bad_input'; the notes list them all.
 
-Calls that cannot work here answer false or null and set this. Wrong input (an unknown texture, type, colour or option) throws an Error instead, and sets this too. The codes: 'off_map' (the place is not on the map), 'too_small' (a room smaller than the smallest one), 'empty_space' (nothing is built there), 'not_in_wall' (it must go in a wall), 'not_open_floor' (it must go on open floor), 'door_cell' (an enemy in a doorway), 'no_wall_beside' (no wall next to it to go on), 'no_wall_that_side' (no wall on the side asked), 'not_from_a_room' (a corridor between two points of empty space), 'same_point' (from a place to itself), 'exit_in_the_way' (the exit is on that cell), 'no_floor_above' (there is no floor above), 'no_such_floor' (no floor with that id), 'cannot_add_floor' (no more floors fit on this map), 'no_window_here' (a window needs open floor on two opposite sides), 'wrong_cell' (the cell is not the kind the call starts from), 'no_such_thing' (no object with that id on this map), 'not_a_switch' (the object is not a switch), 'not_a_door' (the cell is not a door or lift), 'nothing_selected' (no cells are selected), 'nothing_copied' (nothing was copied to paste), 'nothing_there' (only empty space there), 'nothing_given' (an empty list was given), 'no_such_problem' (no problem with that id), 'no_fix' (that problem has no one-click fix), 'cannot_fix' (the fix could not be made here), 'no_project' (no project is open), 'saving' (a save is still going on), 'import_failed' (the file could not be read), 'no_such_objective' (no objective with that id), 'not_ready' (the game cannot start yet; the message says what to fix), 'cannot_play' (the game cannot start now), 'already_playing' (a game is running already), 'timeout' (the game did not answer in time), 'not_here' (not in this game or mode), 'no_such_cutscene' (no cutscene with that id on this map), 'no_such_dialogue' (no dialogue with that id), 'no_dialogue' (no dialogue is on screen), 'no_choices' (the line on screen has no choices), 'no_such_choice' (no choice with that number), 'not_multiplayer' (only in a multiplayer match), 'not_dead' (the player is alive), 'too_soon' (the player cannot come back yet), 'cannot_save' (the game cannot be saved now (the player is dead, the map is finished, or a cutscene or conversation is on)), 'no_quick_save' (there is no quick save to go back to), 'nothing_to_skip' (no story screen, document or artifact view is showing), 'busy' (the owner is drawing on the map with the mouse (painting, or dragging out a room, corridor, selection or object), or using the map's right-click menu or a slider or number in Properties, or is being asked whether to recover unsaved changes: every call that changes something does nothing until they are done), 'project_changed' (a batch was still running when the project it began on was replaced (opened again, another copy, recovered changes, another project): every change is refused until its function ends), 'failed' (any other refusal; the message says why), 'bad_input' (wrong input: the call threw), 'error' (something else went wrong: the call threw).
+Calls that cannot work here answer false or null and set this. Wrong input (an unknown texture, type, colour or option) throws an Error instead, and sets this too. The codes: 'off_map' (the place is not on the map), 'too_small' (a room smaller than the smallest one), 'empty_space' (nothing is built there), 'not_in_wall' (it must go in a wall), 'not_open_floor' (it must go on open floor), 'door_cell' (an enemy in a doorway), 'no_wall_beside' (no wall next to it to go on), 'no_wall_that_side' (no wall on the side asked), 'not_from_a_room' (a corridor between two points of empty space), 'same_point' (from a place to itself), 'exit_in_the_way' (the exit is on that cell), 'no_floor_above' (there is no floor above), 'no_such_floor' (no floor with that id), 'cannot_add_floor' (no more floors fit on this map), 'no_window_here' (a window needs open floor on two opposite sides), 'wrong_cell' (the cell is not the kind the call starts from), 'no_such_thing' (no object with that id on this map), 'not_a_switch' (the object is not a switch), 'not_a_door' (the cell is not a door or lift), 'nothing_selected' (no cells are selected), 'nothing_copied' (nothing was copied to paste), 'nothing_there' (only empty space there), 'nothing_given' (an empty list was given), 'no_such_problem' (no problem with that id), 'no_fix' (that problem has no one-click fix), 'cannot_fix' (the fix could not be made here), 'no_project' (no project is open), 'saving' (a save is still going on), 'import_failed' (the file could not be read), 'no_such_preset' (no export preset with that name or id), 'no_such_objective' (no objective with that id), 'not_ready' (the game cannot start yet; the message says what to fix), 'cannot_play' (the game cannot start now), 'already_playing' (a game is running already), 'timeout' (the game did not answer in time), 'not_here' (not in this game or mode), 'no_such_cutscene' (no cutscene with that id on this map), 'no_such_dialogue' (no dialogue with that id), 'no_dialogue' (no dialogue is on screen), 'no_choices' (the line on screen has no choices), 'no_such_choice' (no choice with that number), 'not_multiplayer' (only in a multiplayer match), 'not_dead' (the player is alive), 'too_soon' (the player cannot come back yet), 'cannot_save' (the game cannot be saved now (the player is dead, the map is finished, or a cutscene or conversation is on)), 'no_quick_save' (there is no quick save to go back to), 'nothing_to_skip' (no story screen, document or artifact view is showing), 'busy' (the owner is drawing on the map with the mouse (painting, or dragging out a room, corridor, selection or object), or using the map's right-click menu or a slider or number in Properties, or is being asked whether to recover unsaved changes: every call that changes something does nothing until they are done), 'project_changed' (a batch was still running when the project it began on was replaced (opened again, another copy, recovered changes, another project): every change is refused until its function ends), 'failed' (any other refusal; the message says why), 'bad_input' (wrong input: the call threw), 'error' (something else went wrong: the call threw).
 
 ```js
 if (!sfm.placeDoor(9, 4)) console.log(sfm.lastError().message)
@@ -610,6 +610,132 @@ Returns: { id, name, description, group: 'start' | 'game' }[]
 
 ```js
 sfm.templates()
+```
+
+### Releases (export and import)
+
+#### `importPreview(from, pick?)`
+
+What importing from another project would bring in, without changing anything: the preview the Import window shows.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `from` | `string` | required | A project id from sfm.listProjects() (not the open one), or a backup file (.sfm, or an exported game .html) as base64. |
+| `pick` | `{ … }` | `{}` | What to bring in, by ids in the other project (left out: everything). A campaign brings its episodes and maps, an episode its maps; what they use comes too. |
+| `pick.maps` | `string[]` | optional | Map ids. |
+| `pick.campaigns` | `string[]` | optional | Campaign ids. |
+| `pick.episodes` | `string[]` | optional | Episode ids. |
+| `pick.sequences` | `string[]` | optional | Story sequence ids. |
+| `pick.documents` | `string[]` | optional | Document ids. |
+
+Returns: Promise<{ from, maps, campaigns, episodes, story: { sequences, documents, dialogues, speakers }, assets, sameAssets, settings, conflicts: { what, from, to }[], unsupported, missing, notes, count } | null>: names as they will be here; conflicts are the renamed ones ("Hospital" → "Hospital (Imported)"); sameAssets are pictures and sounds already here byte for byte (not copied again).
+
+Unknown ids are refused with the list of what the other project has.
+
+```js
+const other = sfm.listProjects().find((p) => p.name === 'Hospital Pack').id
+const p = await sfm.importPreview(other)
+p.conflicts   // [{ what: 'map', from: 'Hospital', to: 'Hospital (Imported)' }]
+```
+
+#### `importProject(from, pick?)`
+
+Import from another project the same safe way as the Import window: nothing here is replaced, and it is one undo step.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `from` | `string` | required | A project id from sfm.listProjects() (not the open one), or a backup file (.sfm, or an exported game .html) as base64. |
+| `pick` | `{ … }` | `{}` | What to bring in, by ids in the other project (left out: everything). |
+| `pick.maps` | `string[]` | optional | Map ids. |
+| `pick.campaigns` | `string[]` | optional | Campaign ids. |
+| `pick.episodes` | `string[]` | optional | Episode ids. |
+| `pick.sequences` | `string[]` | optional | Story sequence ids. |
+| `pick.documents` | `string[]` | optional | Document ids. |
+
+Returns: Promise<{ …the preview (sfm.importPreview), imported: number } | null>: what came in; null when nothing did (the project is as it was).
+
+A name already used here gets " (Imported)" (then " (Imported 2)"), and every reference inside what comes in is updated. A picture or sound is shared with one here only when its file is the same byte for byte; a matching file name never merges two. All or nothing: if it cannot finish, the files it stored are removed again.
+
+```js
+const r = await sfm.importProject(other, { campaigns: [campaignId] })
+r.imported   // maps, episodes, campaigns, sequences and documents added
+```
+
+#### `exportPreset.save(name, selection?)`
+
+Save a named export preset in the project: what an exported game includes, by stable ids (a preset with that name is changed, keeping its id).
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `name` | `string` | required | Its name, like "itch demo" (up to 60 letters). |
+| `selection` | `{ … }` | `{}` | What to include. Ticking a map or an episode brings what it belongs to (its episode, its campaign); ticking inside a campaign keeps only what is ticked in it. The story, pictures and sounds they use always come. |
+| `selection.campaigns` | `string[]` | optional | Campaign ids. |
+| `selection.episodes` | `string[]` | optional | Episode ids. |
+| `selection.maps` | `string[]` | optional | Map ids. |
+| `selection.horde` | `boolean` | `false` | Every Horde map. |
+| `selection.arena` | `boolean` | `false` | Every Deathmatch or Team map. |
+
+Returns: { id, name, campaigns, episodes, maps, horde, arena } | null
+
+Saved with the project (one undo step). One-click Export, and sfm.exportGame() without a preset, still include everything.
+
+```js
+sfm.exportPreset.save('itch demo', { campaigns: [campaignId], maps: [firstMapId] })   // Campaign 1, first map only
+```
+
+#### `exportPreset.list()`
+
+The project's export presets, each with what it includes now and its problems (content it names that was deleted).
+
+Returns: { id, name, campaigns, episodes, maps, horde, arena, includes: { campaigns, episodes, maps } (names), problems: string[] }[]
+
+```js
+sfm.exportPreset.list().map((p) => p.name)   // ['itch demo']
+```
+
+#### `exportPreset.delete(preset)`
+
+Delete an export preset.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `preset` | `string` | required | Its name or id. |
+
+Returns: boolean: true when done (or already so), false when it cannot find that preset; sfm.lastError() says why.
+
+```js
+sfm.exportPreset.delete('itch demo')
+```
+
+#### `exportSummary(preset?)`
+
+What an export holds, as the Export window's summary shows it: everything, or what a preset includes; with the checks.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `preset` | `string` | optional | A preset name or id (left out: everything). |
+
+Returns: { summary: { campaigns, episodes, campaignMaps, coopMaps, hordeMaps, deathmatchMaps, teamMaps, uniqueMaps, assets }, includes: { campaigns, episodes, maps } (names), plays, problems: { severity, message }[] } | null. uniqueMaps counts each map once, whatever its types.
+
+```js
+sfm.exportSummary('itch demo').summary.uniqueMaps   // 1
+```
+
+#### `exportGame(opts?)`
+
+Export the game as one web page (.html), as Export does: everything, or what a saved preset includes. For a script to write to disk.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `opts` | `{ … }` | `{}` | Options. |
+| `opts.preset` | `string` | optional | A preset name or id (left out: everything). |
+
+Returns: Promise<{ name, base64, bytes, summary } | null>: null when a check stops the export (sfm.lastError() lists the problems).
+
+The page works offline on its own. Only the web page: the other systems (Windows, macOS, Linux, Android) are in the Export window.
+
+```js
+const f = await sfm.exportGame({ preset: 'itch demo' })   // in Node: fs.writeFileSync(f.name, Buffer.from(f.base64, 'base64'))
 ```
 
 ### Maps and floors

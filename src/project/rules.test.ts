@@ -45,7 +45,21 @@ describe('game rules', () => {
       harpoons: 0,
     });
     // Everything missing comes back as the default, except aiming: a game saved before aiming existed keeps playing without it (BAR.md 4).
-    expect(normalizeRules({})).toEqual({ ...defaultRules(), aim: { ...defaultRules().aim, mode: 'off' } });
+    // The same for co-op's down-not-out revive and enemy scaling (spec §7.3, §7.5): a game saved before them plays as it did.
+    const d = defaultRules();
+    expect(normalizeRules({})).toEqual({
+      ...d,
+      aim: { ...d.aim, mode: 'off' },
+      multiplayer: { ...d.multiplayer, coop: { ...d.multiplayer.coop, revive: false, scaleEnemies: false } },
+    });
+    // Damaged co-op numbers and switches are repaired (numbers to the default or the nearest allowed value; switches off).
+    const co = normalizeRules({
+      multiplayer: { coop: { revive: 'yes', scaleEnemies: 1, scaleHealth: 'lots', scaleCount: 999, respawnTime: 5, keepWeapons: true, friendlyFire: false } },
+    } as never).multiplayer.coop;
+    expect(co).toMatchObject({ revive: false, scaleEnemies: false, scaleHealth: d.multiplayer.coop.scaleHealth, scaleCount: 100 });
+    // Turned on and set, they stay as they are.
+    const on = normalizeRules({ multiplayer: { coop: { ...d.multiplayer.coop, revive: true, scaleEnemies: true, scaleHealth: 35, scaleCount: 0 } } } as never).multiplayer.coop;
+    expect(on).toMatchObject({ revive: true, scaleEnemies: true, scaleHealth: 35, scaleCount: 0 });
   });
 
   it('does not share the default objects between projects', () => {

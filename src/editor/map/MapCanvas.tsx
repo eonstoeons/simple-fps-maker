@@ -24,7 +24,7 @@ import { bandAt } from '../../project/space';
 import { EYE_HEIGHT } from '../../runtime/player';
 import { drawCameraMark } from '../view3d/mapMark';
 import { view3d } from '../view3d/state';
-import { inMap, rightErases, ToolInput, type ToolKeys, type ToolPoint } from './toolInput';
+import { erasePeel, inMap, rightErases, ToolInput, type ToolKeys, type ToolPoint } from './toolInput';
 
 /** Moving the view (the tools' own presses and drags are in ToolInput). */
 type Drag =
@@ -169,8 +169,20 @@ export function MapCanvas() {
   function hoverGhost(): Ghost | null {
     const h = hoverStore.get();
     const s = store.getState();
+    // The Eraser says what a click takes from the cell under the pointer, as in the 3D view (map/peel.ts);
+    // the last layer, bare floor to solid empty space, in red. Tests read it from data-does.
+    const peel = h && !busy() && s.tool === 'erase' ? erasePeel(h) : null;
+    const canvas = canvasRef.current;
+    if (peel) canvas?.setAttribute('data-does', peel.text);
+    else canvas?.removeAttribute('data-does');
     if (!h || busy()) return null;
-    if (['wall', 'floor', 'ceiling', 'erase'].includes(s.tool) && s.brush.size > 1) return { cells: brushFootprint(h, s.brush.size) };
+    const cells = s.brush.size > 1 ? brushFootprint(h, s.brush.size) : null;
+    if (peel) {
+      const w = store.floor!.width;
+      const lot = peel.cells?.map((i) => ({ x: i % w, y: Math.floor(i / w) }));
+      return { cells: lot ?? cells ?? [h], label: peel.text, labelAt: h, tone: peel.kind === 'floor' ? 'invalid' : 'normal' };
+    }
+    if (['wall', 'floor', 'ceiling', 'erase'].includes(s.tool) && cells) return { cells };
     return null;
   }
 

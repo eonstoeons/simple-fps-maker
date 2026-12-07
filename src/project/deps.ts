@@ -33,7 +33,7 @@ export function usedStory(story: Story, roots: string, also: { sequences?: Itera
   const sequences: StorySequence[] = [];
   const documents: StoryDocument[] = [];
   let text = roots;
-  for (let grew = true; grew; ) {
+  for (let grew = true; grew;) {
     grew = false;
     for (const d of story.dialogues)
       if (!dialogues.includes(d) && mentions(text, d.id)) {

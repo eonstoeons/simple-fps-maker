@@ -17,6 +17,7 @@ import {
   MODE_HINTS,
   MODE_NAMES,
   PLAYER_COLORS,
+  PLAYER_COLOR_NAMES,
   TEAM_COLOR,
   TEAM_NAMES,
   mapModes,
@@ -24,8 +25,11 @@ import {
   type MatchMode,
 } from '../project/multiplayer';
 import { readPackage } from '../project/package';
-import { MENU_MODES, PLAYER_CAP, type MpMenu } from '../project/mapTypes';
+import { MENU_MODES, MENU_TITLES, PLAYER_CAP, type MpMenu } from '../project/mapTypes';
+import { MapCards } from './MapCards';
+import { botColors, saveIdentity, savedIdentity } from './identity';
 import { MatchMenu, teamName, type MenuInvite, type MenuPlayer } from './MatchMenu';
+import { setOnlineControl } from '../net/control';
 import { DIFFICULTIES } from '../project/rules';
 import type { Difficulty, Level, Project } from '../project/types';
 import type { MatchSetup, RosterEntry } from '../runtime/match';
@@ -34,23 +38,31 @@ import { answerInvite, makeInvite, type Invite, type Joining } from '../net/peer
 import { bundleFromFiles, type GameBundle } from './bundle';
 import { Session, type MatchPlay } from './Session';
 
-const NAME_KEY = 'sfm.play.name';
 const SKILL_NAMES: Record<BotSkill, string> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
 
-function savedName(): string {
-  try {
-    return localStorage.getItem(NAME_KEY) || 'Player';
-  } catch {
-    return 'Player';
-  }
-}
+// The player's name and colour are kept on this computer (identity.ts, spec 1 §6.8).
+const savedName = (): string => savedIdentity().name;
+const saveName = (name: string): void => saveIdentity({ name });
 
-function saveName(name: string): void {
-  try {
-    localStorage.setItem(NAME_KEY, cleanName(name));
-  } catch {
-    /* storage blocked */
-  }
+/** The player's colour, next to their name: chosen once, kept for every game. */
+function ColorPick({ color, onChange }: { color: number; onChange: (c: number) => void }) {
+  return (
+    <div className="identity-colors" role="radiogroup" aria-label="Your colour" data-testid="mp-color">
+      {PLAYER_COLORS.map((c, i) => (
+        <button
+          key={c}
+          type="button"
+          role="radio"
+          aria-checked={color === i}
+          aria-label={PLAYER_COLOR_NAMES[i]}
+          className={color === i ? 'on' : ''}
+          style={{ background: c }}
+          data-testid={`mp-color-${i}`}
+          onClick={() => onChange(i)}
+        />
+      ))}
+    </div>
+  );
 }
 
 /** Maps that can be played in a mode, in play order. */
@@ -130,8 +142,11 @@ function SetupForm({
   locked,
   people,
   modes = MATCH_MODES,
+  bundle = null,
 }: {
   project: Project;
+  /** The game's pictures, for the map cards. */
+  bundle?: GameBundle | null;
   plan: GamePlan | null;
   value: Choice;
   onChange: (c: Choice) => void;
@@ -190,16 +205,10 @@ function SetupForm({
           </button>
         </div>
       )}
-      <label className="mp-field">
+      <div className="mp-field">
         <span className="shell-label">{value.mode === 'coop' && value.campaign ? 'Start at' : 'Map'}</span>
-        <select value={value.levelId} disabled={locked} data-testid="mp-map" onChange={(e) => onChange({ ...value, levelId: e.target.value })}>
-          {maps.map((l) => (
-            <option key={l.id} value={l.id}>
-              {l.name}
-            </option>
-          ))}
-        </select>
-      </label>
+        <MapCards bundle={bundle} maps={maps} value={value.levelId} disabled={locked} onPick={(levelId) => onChange({ ...value, levelId })} />
+      </div>
       {(value.mode === 'coop' || value.mode === 'horde' || project.settings.multiplayer[value.mode as 'deathmatch' | 'team']?.enemies) && (
         <label className="mp-field">
           <span className="shell-label">Difficulty</span>
@@ -332,8 +341,19 @@ export function MultiplayerShell({
   const allowed = start ? [start.mode] : (menu ? MENU_MODES[menu] : MATCH_MODES).filter((m) => mp.modes?.[m] !== false);
   const [screen, setScreen] = useState<Screen>(start ? { kind: 'bots' } : menu === 'join' ? { kind: 'join' } : { kind: 'menu' });
   const [name, setName] = useState(savedName);
+  const [color, setColorState] = useState(() => savedIdentity().color);
+  const setColor = (c: number) => {
+    setColorState(c);
+    saveIdentity({ color: c });
+  };
   const [internet, setInternet] = useState(mp.internet);
-  const [error, setError] = useState('');
+  const [error, setErrorState] = useState('');
+  // NET builder: the latest message at once, for the automation API (it reads it before the next render).
+  const errorNow = useRef('');
+  const setError = (m: string) => {
+    errorNow.current = m;
+    setErrorState(m);
+  };
   const [busy, setBusy] = useState(false);
   const [, setTick] = useState(0);
   const refresh = () => setTick((t) => t + 1);
@@ -373,7 +393,7 @@ export function MultiplayerShell({
     mounted.current = true;
     return () => {
       mounted.current = false;
-      control = null;
+      setOnlineControl(null);
       host.current?.close();
       guest.current?.leave();
       inviteRef.current?.cancel();
@@ -399,7 +419,9 @@ export function MultiplayerShell({
     setGuestBundle(null);
     setNotes([]);
     setError('');
-    setScreen({ kind: 'menu' });
+    // Join a Game (its own title screen entry) and Test Multiplayer have no menu to go back to.
+    if (menu === 'join' || start) onExit();
+    else setScreen({ kind: 'menu' });
   };
 
   /** Make an invite (the lobby, or the host's in-game menu: spec §7.1). Resolves with its code ('' when it could not). */
@@ -574,7 +596,7 @@ export function MultiplayerShell({
   });
 
   // For the automation API (sfm.play.players, invite, acceptReply, kick, join): the latest of these.
-  control = {
+  setOnlineControl({
     role: screen.kind === 'play' ? screen.online : host.current ? 'host' : guest.current ? 'guest' : null,
     players: () => menuPlayers(screen.kind === 'play' ? screen.info : null),
     invite: () => (host.current ? newInvite() : Promise.resolve('')),
@@ -586,7 +608,8 @@ export function MultiplayerShell({
       return true;
     },
     join: (code) => new Promise<string>((resolve) => void makeReply(code, resolve)),
-  };
+    error: () => errorNow.current,
+  });
 
   // ---------------------------------------------------------------- playing
 
@@ -690,9 +713,10 @@ export function MultiplayerShell({
 
   const startBots = () => {
     saveName(name);
-    const roster: RosterEntry[] = [{ slot: 0, name: cleanName(name), color: 0, team: 0, bot: false }];
+    const roster: RosterEntry[] = [{ slot: 0, name: cleanName(name), color, team: 0, bot: false }];
+    const others = botColors(color);
     for (let i = 1; i <= Math.min(choice.bots, PLAYER_CAP[choice.mode] - 1); i++)
-      roster.push({ slot: i, name: BOT_NAMES[(i - 1) % BOT_NAMES.length], color: i % PLAYER_COLORS.length, team: i % 2, bot: true, skill: choice.skill });
+      roster.push({ slot: i, name: BOT_NAMES[(i - 1) % BOT_NAMES.length], color: others[(i - 1) % others.length], team: i % 2, bot: true, skill: choice.skill });
     const info: StartInfo = { ...choice, roster, slot: 0, seed: Math.floor(Math.random() * 2 ** 31), round: 1 };
     setScreen({ kind: 'play', info, online: null, n: 1 });
   };
@@ -705,6 +729,8 @@ export function MultiplayerShell({
     try {
       const pkg = await getPackage();
       const lobby = new HostLobby(name, pkg, await packageHash(pkg));
+      // The host's own colour (guests get the free ones).
+      if (lobby.roster[0]) lobby.roster[0].color = color;
       lobby.onChange = refresh;
       lobby.onNote = note;
       lobby.setTarget(choice);
@@ -728,8 +754,8 @@ export function MultiplayerShell({
   return (
     <div className="play-view shell title-screen mp-screen" data-testid="mp-screen">
       <div className="title-panel mp-panel">
-        <h1 className="title-name">
-          <Swords size={26} /> Multiplayer
+        <h1 className="title-name" data-testid="mp-title">
+          <Swords size={26} /> {start ? 'Test Multiplayer' : menu ? MENU_TITLES[menu] : 'Multiplayer'}
         </h1>
         {error && (
           <p className="mp-error" role="alert" data-testid="mp-error">
@@ -741,13 +767,28 @@ export function MultiplayerShell({
           <>
             <label className="mp-field">
               <span className="shell-label">Your name</span>
-              <input value={name} maxLength={16} data-testid="mp-name" onChange={(e) => setName(e.target.value)} />
+              <input value={name} maxLength={16} data-testid="mp-name" onChange={(e) => setName(e.target.value)} onBlur={() => saveName(name)} />
             </label>
+            <ColorPick color={color} onChange={setColor} />
             <div className="mp-choices">
+              {menu === 'horde' && (
+                <button
+                  className="mp-choice"
+                  data-testid="mp-solo-menu"
+                  onClick={() => {
+                    setChoice((c) => ({ ...c, bots: 0 }));
+                    setScreen({ kind: 'bots' });
+                  }}
+                >
+                  <Play size={22} />
+                  <strong>Play alone</strong>
+                  <small>Just you against the waves.</small>
+                </button>
+              )}
               <button className="mp-choice" data-testid="mp-bots-menu" onClick={() => setScreen({ kind: 'bots' })}>
                 <Bot size={22} />
                 <strong>Play with bots</strong>
-                <small>On this computer, against (or with) computer players.</small>
+                <small>{menu === 'horde' || menu === 'coop' ? 'On this computer, with computer players on your side.' : 'On this computer, against (or with) computer players.'}</small>
               </button>
               <button className="mp-choice" data-testid="mp-host-menu" disabled={!getPackage || busy} onClick={() => void startHosting()}>
                 <Radio size={22} />
@@ -768,12 +809,12 @@ export function MultiplayerShell({
 
         {screen.kind === 'bots' && (
           <>
-            <SetupForm project={project} plan={plan} value={choice} onChange={setChoice} showBots modes={allowed} />
+            <SetupForm project={project} bundle={bundle} plan={plan} value={choice} onChange={setChoice} showBots modes={allowed} />
             <div className="title-actions">
               <button className="btn btn-primary" data-testid="mp-start-bots" disabled={!choice.levelId} onClick={startBots}>
                 <Play size={15} /> Start
               </button>
-              <button className="btn" data-testid="mp-back" onClick={() => setScreen({ kind: 'menu' })}>
+              <button className="btn" data-testid="mp-back" onClick={() => (start ? onExit() : setScreen({ kind: 'menu' }))}>
                 <Undo2 size={15} /> Back
               </button>
             </div>
@@ -785,6 +826,7 @@ export function MultiplayerShell({
             <div className="mp-col">
               <SetupForm
                 modes={allowed}
+                bundle={bundle}
                 project={project}
                 plan={plan}
                 value={choice}
@@ -933,22 +975,6 @@ export function MultiplayerShell({
     </div>
   );
 }
-
-/** NET builder: the open multiplayer menu's online game, for the automation API (sfm.play.players, invite…). */
-export interface OnlineControl {
-  role: 'host' | 'guest' | null;
-  players(): MenuPlayer[];
-  /** Host: a fresh invite code ('' when it could not be made). */
-  invite(): Promise<string>;
-  /** Host: paste the reply to the newest invite. True once connected. */
-  connect(reply: string): Promise<boolean>;
-  /** Host: kick a player (or take a bot out). */
-  kick(slot: number): boolean;
-  /** Join: paste an invite; resolves with the reply code for the host ('' and an error on screen when the code is no good). */
-  join(code: string): Promise<string>;
-}
-let control: OnlineControl | null = null;
-export const onlineControl = (): OnlineControl | null => control;
 
 /** For the title screen: is there a Multiplayer menu in this game? */
 export const hasMultiplayer = (project: Project): boolean => project.settings.multiplayer.enabled && project.levels.length > 0;

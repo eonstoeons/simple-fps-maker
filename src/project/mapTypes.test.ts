@@ -75,7 +75,7 @@ describe('map types: data model', () => {
 
   it('turning multiplayer off and on keeps every type, marker and setting', () => {
     const p = createProject('Toggle');
-    p.levels.push(prepareNewMap(createLevel('H'), 'horde'));
+    p.levels.push(prepareNewMap(buildTemplateLevel('starter-room', 'H'), 'horde'));
     p.settings.multiplayer = { ...p.settings.multiplayer, horde: { ...p.settings.multiplayer.horde, waves: 7 } };
     const off = reopen({ ...p, settings: { ...p.settings, multiplayer: { ...p.settings.multiplayer, enabled: false } } });
     expect(off.settings.multiplayer.enabled).toBe(false);
@@ -168,8 +168,11 @@ describe('map types: real older projects (tests/fixtures/legacy)', () => {
     const raw = JSON.parse(new TextDecoder().decode((await readZip(bytes)).get('project.json')!));
     // Maps, objects, episodes, campaigns and settings kept.
     expect(project.levels.map((l) => l.id)).toEqual(raw.levels.map((l: { id: string }) => l.id));
-    const things = (r: { floors?: { things?: unknown[] }[]; things?: unknown[] }) =>
-      r.floors ? r.floors.reduce((n, f) => n + (f.things?.length ?? 0), 0) : (r.things?.length ?? 0);
+    // Every readable object (old.sfm has one deliberately broken one, which the normalizer has always dropped with a repair note).
+    type RawThing = { x?: unknown; y?: unknown };
+    const ok = (t: RawThing) => typeof t.x === 'number' && typeof t.y === 'number';
+    const things = (r: { floors?: { things?: RawThing[] }[]; things?: RawThing[] }) =>
+      r.floors ? r.floors.reduce((n, f) => n + (f.things ?? []).filter(ok).length, 0) : (r.things ?? []).filter(ok).length;
     project.levels.forEach((l, i) => expect(l.floors.reduce((n, f) => n + f.things.length, 0)).toBe(things(raw.levels[i])));
     expect(project.episodes.map((e) => [e.id, e.levels])).toEqual((raw.episodes ?? []).map((e: { id: string; levels: string[] }) => [e.id, e.levels]));
     expect(project.campaigns.map((c) => [c.id, c.episodes])).toEqual((raw.campaigns ?? []).map((c: { id: string; episodes: string[] }) => [c.id, c.episodes]));

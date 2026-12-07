@@ -28,7 +28,13 @@ class FakeGame implements NetGame {
   }
   fighterJoined(entry: RosterEntry) {
     this.joined.push(entry);
-    return { spawn: { x: 5.5, y: 6.5, z: 0, angle: 90 }, sync: { k: 'sync', s: { keys: ['red'], hidden: [], taken: [], dead: [], gone: [], sw: [], charge: [], light: null, cp: null, enemies: [], drops: [] } } as NetEvent };
+    return {
+      spawn: { x: 5.5, y: 6.5, z: 0, angle: 90 },
+      sync: {
+        k: 'sync',
+        s: { keys: ['red'], hidden: [], taken: [], dead: [], gone: [], sw: [], charge: [], light: null, cp: null, enemies: [], drops: [] },
+      } as NetEvent,
+    };
   }
 }
 
@@ -70,7 +76,12 @@ describe('player caps (spec §7.8)', () => {
     expect(host.roster.filter((r) => r.bot)).toHaveLength(2);
     await join(host, 'Cy', hash);
     await join(host, 'Di', hash);
-    expect(host.roster.filter((r) => !r.bot).map((r) => r.name).sort()).toEqual(['Ana', 'Ben', 'Cy', 'Di']);
+    expect(
+      host.roster
+        .filter((r) => !r.bot)
+        .map((r) => r.name)
+        .sort(),
+    ).toEqual(['Ana', 'Ben', 'Cy', 'Di']);
     expect(host.peopleFull).toBe(true);
     const ed = await join(host, 'Ed', hash);
     await until(() => ed.state === 'closed');
@@ -162,6 +173,24 @@ describe('joining a map in progress (spec §7.1, §7.2)', () => {
     await join(host, 'Ben', hash);
     expect(hg.left).toEqual([3]);
     expect(hg.joined.map((r) => r.slot)).toEqual([3]);
+    host.close();
+  });
+});
+
+describe('team games (spec §7.2)', () => {
+  it('a late joiner goes to the smaller team, and the host game gets them with that team', async () => {
+    const pkg = new Uint8Array([8]);
+    const hash = await packageHash(pkg);
+    const host = new HostLobby('Ana', pkg, hash);
+    host.setTarget({ mode: 'team', levelId: 'm', difficulty: 'medium', campaign: false });
+    for (let i = 0; i < 3; i++) host.addBot('easy');
+    for (const r of host.roster.filter((r) => r.bot)) host.setTeam(r.slot, 1);
+    host.start({ mode: 'team', levelId: 'm', difficulty: 'medium', campaign: false });
+    const hg = new FakeGame();
+    host.attach(hg);
+    await join(host, 'Ben', hash, () => {});
+    await until(() => hg.joined.length === 1);
+    expect(hg.joined[0]).toMatchObject({ name: 'Ben', team: 0 });
     host.close();
   });
 });

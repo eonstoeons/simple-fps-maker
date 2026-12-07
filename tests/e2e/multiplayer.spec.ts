@@ -51,9 +51,10 @@ async function arena(page: Page, name: string, extra: { horde?: boolean } = {}):
   await expect(page.getByTestId('editor')).toBeVisible();
 }
 
-async function openMultiplayer(page: Page, name: string): Promise<void> {
+/** The title screen's Multiplayer (Deathmatch/Team), Horde or Co-op entry (spec 1 §6.1). */
+async function openMultiplayer(page: Page, name: string, menu: 'multiplayer' | 'horde' | 'coop' = 'multiplayer'): Promise<void> {
   expect(await page.evaluate(() => window.sfm.play.startGame('maps'))).toBe(true);
-  await page.getByTestId('title-multiplayer').click();
+  await page.getByTestId(`title-${menu}`).click();
   await expect(page.getByTestId('mp-screen')).toBeVisible();
   await page.getByTestId('mp-name').fill(name);
 }
@@ -152,7 +153,7 @@ test('horde with a bot: waves come in at the entry markers, and beating a wave b
   test.setTimeout(150_000);
   const errors = collectErrors(page);
   await arena(page, 'Bots Horde', { horde: true });
-  await openMultiplayer(page, 'Tester');
+  await openMultiplayer(page, 'Tester', 'horde');
   await page.getByTestId('mp-bots-menu').click();
   await page.getByTestId('mp-mode-horde').click();
   await page.getByTestId('mp-bots').fill('2');
@@ -217,7 +218,7 @@ test('online: two browsers connect with codes, the guest gets the host’s versi
     await sfm.newProject('Guest copy', 'starter-room');
     sfm.setGameSettings({ multiplayer: { enabled: true, internet: false } });
   });
-  await openMultiplayer(guest, 'Guesty');
+  await openMultiplayer(guest, 'Guesty', 'coop');
   await guest.getByTestId('mp-join-menu').click();
   await guest.getByTestId('mp-invite-input').fill(invite);
   await guest.getByTestId('mp-make-reply').click();
@@ -299,7 +300,7 @@ test('online co-op: the guest’s shots kill the host’s enemy, and the guest r
     sfm.addChoice(d, ask, 'Ready', { goto: go });
     return d;
   });
-  await openMultiplayer(page, 'Hosty');
+  await openMultiplayer(page, 'Hosty', 'coop');
   await page.getByTestId('mp-host-menu').click();
   await page.getByTestId('mp-mode-coop').click();
   await page.getByTestId('mp-mission').click();
@@ -314,7 +315,7 @@ test('online co-op: the guest’s shots kill the host’s enemy, and the guest r
     await window.sfm.newProject('Guest copy', 'starter-room');
     window.sfm.setGameSettings({ multiplayer: { enabled: true, internet: false } });
   });
-  await openMultiplayer(guest, 'Guesty');
+  await openMultiplayer(guest, 'Guesty', 'coop');
   await guest.getByTestId('mp-join-menu').click();
   await guest.getByTestId('mp-invite-input').fill(invite);
   await guest.getByTestId('mp-make-reply').click();

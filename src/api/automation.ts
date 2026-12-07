@@ -26,6 +26,7 @@ import { dataUrlBytes } from '../studio/bytes';
 import { commands, floorAbove } from '../editor/commands';
 import type { GameState } from '../editor/components/PlayView';
 import { getActiveGame, getShell, requestDifficulty } from '../player/active';
+import { onlineControl } from '../net/control';
 import { copyEpisode, newCampaign, newEpisode, parseTarget, withoutEpisode, type Campaign, type Episode, type PlayTarget } from '../project/campaign';
 import { eventForMap } from '../project/story-maps';
 import {
@@ -2587,6 +2588,40 @@ const api = {
       g.respawnLocal();
       return true;
     },
+    // --- NET builder (spec §7): the online game of the open Multiplayer menu.
+    /** Everyone in the online game (or the bots game) of the open Multiplayer menu: name, host, team, ping, status. */
+    players() {
+      return onlineControl()?.players() ?? [];
+    },
+    /** Host: make a fresh invite code (the same as Invite a player in the lobby or the in-game menu). */
+    async invite(): Promise<string | null> {
+      const c = onlineControl();
+      if (c?.role !== 'host') return failNull('not_host', 'Only the host of an online game makes invite codes.', 'Open the Multiplayer menu and choose Host a game first.');
+      const code = await c.invite();
+      return code || failNull('no_invite', onlineControl()?.error() || 'The invite code could not be made.', 'Try again.');
+    },
+    /** Host: paste the reply code to the newest invite. Resolves true once the player is connected (they then join). */
+    async acceptReply(reply: string): Promise<boolean> {
+      const c = onlineControl();
+      if (c?.role !== 'host') return fail('not_host', 'Only the host of an online game pastes reply codes.', 'Open the Multiplayer menu and choose Host a game first.');
+      if (await c.connect(reply)) return true;
+      return fail('not_connected', onlineControl()?.error() || 'The reply code did not connect.', 'Make a new invite code (sfm.play.invite()) and ask the player for a new reply.');
+    },
+    /** Host: kick a player (or take a bot out) by their slot (see sfm.play.players()). */
+    kick(slot: number): boolean {
+      const c = onlineControl();
+      if (c?.role !== 'host') return fail('not_host', 'Only the host of an online game can kick players.', '');
+      if (slot === 0) return fail('bad_slot', 'The host cannot kick themselves.', 'Close the game instead.');
+      return c.kick(slot) || fail('no_such_player', `Nobody is in slot ${slot}.`, 'sfm.play.players() lists the slots.');
+    },
+    /** Join a game: paste the host's invite code. Resolves with the reply code to send back to the host. */
+    async join(invite: string): Promise<string | null> {
+      const c = onlineControl();
+      if (!c || c.role) return failNull('not_here', 'Join from the Multiplayer menu, not while in an online game.', 'sfm.play.startGame() then open Multiplayer.');
+      const reply = await c.join(invite);
+      return reply || failNull('bad_invite', onlineControl()?.error() || 'That invite code could not be used.', 'Ask the host for a new invite code.');
+    },
+    // --- end NET builder
     /** Hold the given controls for `seconds` of game time (runs instantly), then draw a frame. */
     simulate(controls: Partial<Controls> & Actions, seconds: number): GameState {
       const g = needGame();

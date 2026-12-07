@@ -30,7 +30,12 @@ async function arena(page: Page): Promise<void> {
     sfm.createRoom(32, 4, 6, 6, { roomHeight: 32 });
     sfm.placePlayerStart(6, 10, 0);
     sfm.setGameSettings({
-      multiplayer: { enabled: true, internet: false, deathmatch: { fragLimit: 0, timeLimit: 0 }, horde: { waves: 3, firstWave: 2, breakTime: 3, bossEvery: 0 } },
+      multiplayer: {
+        enabled: true,
+        internet: false,
+        deathmatch: { fragLimit: 0, timeLimit: 0 },
+        horde: { waves: 3, firstWave: 2, breakTime: 3, bossEvery: 0 },
+      },
     });
     for (const [x, y, a] of [
       [22, 6, 180],
@@ -147,7 +152,16 @@ test('co-op: invite from the in-game menu, the guest joins next to the host with
   expect(g0.health).toBeGreaterThan(0);
   expect(g0.dead).toBe(false);
   // Both see two players, once each.
-  await expect.poll(async () => (await info(page))!.fighters.filter((f) => !f.left).map((f) => f.name).sort(), { timeout: 15_000 }).toEqual(['Guesty', 'Hosty']);
+  await expect
+    .poll(
+      async () =>
+        (await info(page))!.fighters
+          .filter((f) => !f.left)
+          .map((f) => f.name)
+          .sort(),
+      { timeout: 15_000 },
+    )
+    .toEqual(['Guesty', 'Hosty']);
   expect((await info(guest))!.fighters.map((f) => f.name).sort()).toEqual(['Guesty', 'Hosty']);
 
   // Two players: enemies have 20% more health (the documented default).
@@ -166,13 +180,15 @@ test('co-op: invite from the in-game menu, the guest joins next to the host with
   await expect(guest.getByTestId('match-down')).toContainText('You are down');
   await expect(page.getByTestId('match-downed')).toContainText('Guesty is down', { timeout: 10_000 });
   // The guest cannot get up alone.
-  expect(await guest.evaluate(() => {
-    try {
-      return window.sfm.play.respawn();
-    } catch {
-      return false;
-    }
-  })).toBe(false);
+  expect(
+    await guest.evaluate(() => {
+      try {
+        return window.sfm.play.respawn();
+      } catch {
+        return false;
+      }
+    }),
+  ).toBe(false);
 
   // The host walks over and presses Use: the guest is back with half health.
   const gDown = (await info(page))!.fighters.find((f) => f.name === 'Guesty')!;
@@ -202,14 +218,15 @@ test('co-op: invite from the in-game menu, the guest joins next to the host with
   });
   expect(back.dead).toBe(false);
   expect(Math.hypot(back.x - 16.5, back.y - 10.5)).toBeLessThan(1);
-  // The host accepts the guest there (it does not pull them back).
+  // The host accepts the guest there (it does not pull them back), once its own 15 s have passed too (the guest's
+  // clock was run fast above; the host keeps real time and does not take a guest's word for the wait).
   await expect
     .poll(
       async () => {
         const g = (await info(page))!.fighters.find((f) => f.name === 'Guesty')!;
         return !g.dead && Math.hypot(g.x - 16.5, g.y - 10.5) < 1;
       },
-      { timeout: 10_000 },
+      { timeout: 30_000 },
     )
     .toBe(true);
 
@@ -247,7 +264,7 @@ test('deathmatch with 7 bots: a late joiner takes a bot’s place at a start, a 
     if (!(await add.isEnabled().catch(() => false))) break;
     await add.click();
   }
-  await expect(page.getByTestId('mp-roster')).toContainText('8 / 8');
+  await expect(page.getByTestId('mp-screen')).toContainText('Players 8 / 8');
   // Full of bots, but there is room for a person: a bot makes way.
   await expect(page.getByTestId('mp-invite')).toBeEnabled();
   await page.getByTestId('mp-start-online').click();
@@ -273,30 +290,34 @@ test('deathmatch with 7 bots: a late joiner takes a bot’s place at a start, a 
   expect(hostView.filter((f) => f.kind === 'bot')).toHaveLength(6);
   expect(hostView.filter((f) => f.name === 'Guesty')).toHaveLength(1);
   expect((await info(guest))!.fighters.filter((f) => !f.left)).toHaveLength(8);
-  // The guest starts on a deathmatch start, alive, with full health.
+  // The guest starts at a start (the map's 4 markers, or open floor the game adds when 8 need more), alive, with full
+  // health, in the arena and not on top of anyone.
   const g = await state(guest);
   expect(g.dead).toBe(false);
   expect(g.health).toBe(100);
-  const starts = [
-    [22.5, 6.5],
-    [22.5, 15.5],
-    [13.5, 6.5],
-    [13.5, 15.5],
-    [6.5, 10.5],
-  ];
-  expect(Math.min(...starts.map(([x, y]) => Math.hypot(g.x - x, g.y - y)))).toBeLessThan(1.5);
+  expect(g.x).toBeGreaterThan(4.5);
+  expect(g.x).toBeLessThan(26);
+  expect(g.y).toBeGreaterThan(4.5);
+  expect(g.y).toBeLessThan(18);
+  for (const o of (await info(guest))!.fighters.filter((f) => f.name !== 'Guesty' && !f.dead && !f.left))
+    expect(Math.hypot(o.x - g.x, o.y - g.y)).toBeGreaterThan(0.6);
   // The scoreboard counts the guest.
   await expect.poll(async () => (await info(page))!.status!.scores.some((l) => l.name === 'Guesty'), { timeout: 10_000 }).toBe(true);
 
-  // The host closes the game: the guest is told plainly.
+  // The host leaves the map: everyone is back in the lobby. Then the host closes the game: the guest is told plainly.
   await page.getByTestId('play-exit').click();
+  await expect(guest.getByTestId('mp-roster')).toContainText('Guesty', { timeout: 15_000 });
+  await page.getByTestId('mp-close').click();
   await expect(guest.getByTestId('mp-error')).toContainText('The host has left the game.', { timeout: 20_000 });
   expect(errors).toEqual([]);
   expect(guestErrors).toEqual([]);
   await ctx.close();
 });
 
-test('horde: a late joiner starts away from the enemies, and the next waves are bigger for two', async ({ page, browser }) => {
+test('horde, through the sfm API: invite, join, accept the reply, players, kick; the late joiner starts away from the enemies, which are tougher for two', async ({
+  page,
+  browser,
+}) => {
   test.setTimeout(240_000);
   const errors = collectErrors(page);
   await arena(page);
@@ -305,16 +326,39 @@ test('horde: a late joiner starts away from the enemies, and the next waves are 
     window.sfm.placeThing(5, 5, 'horde_spawn');
   });
   await hostAlone(page, 'horde');
-  const code = await inviteFromMenu(page);
+  // The host's clock waits while the guest gets ready (alone, the first wave could end the game before they arrive:
+  // a horde that is over takes nobody in, they wait for the next game).
+  await page.evaluate(() => window.sfm.play.holdTime(true));
+  const code = await page.evaluate(() => window.sfm.play.invite());
+  expect(code).toMatch(/^SFM1-I-/);
   const { ctx, guest } = await guestBrowser(browser, 'Guesty');
   const guestErrors = collectErrors(guest);
-  await joinWith(page, guest, code);
+  // A reply is not an invite: refused plainly.
+  expect(await guest.evaluate(() => window.sfm.play.join('SFM1-R-abc'))).toBeNull();
+  expect(await guest.evaluate(() => window.sfm.lastError()?.message)).toMatch(/reply code|not a join code|damaged/);
+  const reply = await guest.evaluate((c) => window.sfm.play.join(c), code!);
+  expect(reply).toMatch(/^SFM1-R-/);
+  expect(await page.evaluate((r) => window.sfm.play.acceptReply(r), reply!)).toBe(true);
+  await expect(guest.getByTestId('play-view')).toBeVisible({ timeout: 40_000 });
+  await expect.poll(async () => (await info(guest))?.online, { timeout: 20_000 }).toBe('guest');
   const g = await state(guest);
   expect(g.dead).toBe(false);
   // Not on top of an enemy.
   const foes = (await state(page)).enemies.filter((e) => e.mode !== 'dead');
   for (const e of foes) expect(Math.hypot(e.x - g.x, e.y - g.y)).toBeGreaterThan(1.5);
   expect((await info(page))!.enemyScale).toBeCloseTo(1.2);
+  // sfm.play.players(): both, the host marked, the guest's ping measured.
+  await expect
+    .poll(async () => (await page.evaluate(() => window.sfm.play.players())).map((p) => [p.name, p.host, p.ping !== null || p.host]), { timeout: 15_000 })
+    .toEqual([
+      ['Hosty', true, true],
+      ['Guesty', false, true],
+    ]);
+  const slot = (await page.evaluate(() => window.sfm.play.players())).find((p) => p.name === 'Guesty')!.slot;
+  expect(await page.evaluate(() => window.sfm.play.kick(0))).toBe(false);
+  expect(await guest.evaluate((s) => window.sfm.play.kick(s), slot)).toBe(false);
+  expect(await page.evaluate((s) => window.sfm.play.kick(s), slot)).toBe(true);
+  await expect(guest.getByTestId('mp-error')).toContainText('removed you', { timeout: 15_000 });
   expect(errors).toEqual([]);
   expect(guestErrors).toEqual([]);
   await ctx.close();

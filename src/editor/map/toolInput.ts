@@ -25,12 +25,12 @@ import {
   updateThing,
   type Paint,
 } from '../../project/ops';
-import { OPEN, type CellPos, type Floor, type Thing, type ThingType } from '../../project/types';
+import { type CellPos, type Floor, type Level, type Thing, type ThingType } from '../../project/types';
 import { isEnemy, isWallThing, thingInfo } from '../../project/things';
-import { findPlayerStart, setMapPlayerStart } from '../../project/maps';
+import { editFloor, findPlayerStart, setMapPlayerStart } from '../../project/maps';
 import { commands, corridorOptions, handStairs, handStairsLevel, placeRefusal, roomOptions } from '../commands';
-import { eraseWithStairs, findStairs, stairsAt } from '../../project/stairs';
 import { store } from '../store';
+import { peelCell, type Peel } from './peel';
 import type { Ghost } from './render';
 
 /** A spot a tool is used at. */
@@ -56,8 +56,12 @@ export interface ToolKeys {
 }
 
 type ToolDrag =
-  /** `spared`: erasing, the cells of stairs this stroke made plain floor (they are not erased again in the same stroke). */
-  | { kind: 'paint'; last: CellPos; paint: Paint; spared?: Set<number> }
+  /**
+   * `spared`: erasing, the cells this stroke has taken a layer from (each gives up one layer a stroke; a
+   * staircase is one layer for all its cells). `deep`: the stroke began on bare floor or empty space, so
+   * it erases bare floor too; begun on anything else, it takes only what is on the floor.
+   */
+  | { kind: 'paint'; last: CellPos; paint: Paint; spared?: Set<number>; deep?: boolean }
   | { kind: 'shape'; tool: 'room' | 'corridor' | 'stairs' | 'select'; start: CellPos; cur: CellPos; add: boolean }
   | { kind: 'thing'; id: string; moved: boolean }
   | { kind: 'start'; at: CellPos };
@@ -142,8 +146,9 @@ export class ToolInput {
     const s = store.getState();
     const { mx, my, cell } = p;
     if (button === 2) {
-      const d: ToolDrag = { kind: 'paint', last: cell, paint: { mode: 'erase' } };
-      store.beginStroke('Erase');
+      const top = erasePeel(cell);
+      const d: ToolDrag = { kind: 'paint', last: cell, paint: { mode: 'erase' }, deep: !top || top.kind === 'floor' };
+      store.beginStroke(top?.label ?? 'Erase');
       this.strokePaint(d, brushFootprint(cell, s.brush.size));
       this.drag = d;
       return;
@@ -177,8 +182,9 @@ export class ToolInput {
     }
     const paint = paintFor(s.tool);
     if (paint) {
-      const d: ToolDrag = { kind: 'paint', last: cell, paint };
-      store.beginStroke(PAINT_LABEL[s.tool]);
+      const top = paint.mode === 'erase' ? erasePeel(cell) : null;
+      const d: ToolDrag = { kind: 'paint', last: cell, paint, deep: !top || top.kind === 'floor' };
+      store.beginStroke(top?.label ?? PAINT_LABEL[s.tool]);
       this.strokePaint(d, brushFootprint(cell, s.brush.size));
       this.drag = d;
       return;
@@ -421,9 +427,10 @@ export class ToolInput {
   }
 
   /**
-   * Paint (or erase) the cells of a stroke. Erasing, a stair cell takes the whole staircase back to
-   * plain floor first, like taking away the top thing, and those cells are spared for the rest of
-   * the stroke: erasing them again (another stroke) makes empty space.
+   * Paint (or erase) the cells of a stroke. Erasing, each cell gives up its top layer, as the Eraser does
+   * in the 3D view (map/peel.ts): objects, then a wall (opened up to floor), a door, a window or a lift,
+   * then stairs (the whole staircase flattens), and only then the bare floor, to empty space. A cell
+   * gives up one layer a stroke; bare floor only goes in a stroke begun on bare floor or empty space.
    */
   private strokePaint(d: Extract<ToolDrag, { kind: 'paint' }>, pts: CellPos[]) {
     if (d.paint.mode !== 'erase') {
@@ -434,34 +441,33 @@ export class ToolInput {
     const level = store.level!;
     const f = level.floors.indexOf(floor);
     const spared = (d.spared ??= new Set());
-    const stairs: CellPos[] = [];
+    const edits: ((l: Level) => Level)[] = [];
     const plain: CellPos[] = [];
-    const below: CellPos[] = [];
     for (const p of pts) {
-      if (!inMap(floor, p) || spared.has(p.y * floor.width + p.x)) continue;
-      const run = findStairs(floor, p);
-      // Over the opening that stairs from the floor below come up through: those stairs go first.
-      const under = !run && cellAt(floor, p.x, p.y)?.floor === OPEN ? stairsAt(level, f, p).find((s) => s.floor === f - 1)?.run : undefined;
-      if (run && !stairs.some((q) => run.cells.includes(q.y * floor.width + q.x))) {
-        stairs.push(p);
-        for (const i of run.cells) spared.add(i);
-      } else if (under) {
-        below.push(p);
-        for (const i of under.cells) spared.add(i);
-      } else if (!run) plain.push(p);
+      const i = p.y * floor.width + p.x;
+      if (!inMap(floor, p) || spared.has(i)) continue;
+      spared.add(i);
+      const peel = peelCell(level, f, p, store.getState().brush);
+      if (!peel || (peel.kind === 'floor' && !d.deep)) continue;
+      for (const j of peel.cells ?? []) spared.add(j);
+      if (peel.kind === 'floor') plain.push(p);
+      else edits.push(peel.edit);
     }
-    if (!stairs.length && !plain.length && !below.length) return;
+    if (!edits.length && !plain.length) return;
     const id = floor.id;
-    store.strokeLevel((l) =>
-      eraseWithStairs(
-        l,
-        l.floors.findIndex((x) => x.id === id),
-        stairs,
-        plain,
-        below,
-      ),
-    );
+    store.strokeLevel((l) => {
+      const next = edits.reduce((acc, edit) => edit(acc), l);
+      return plain.length ? editFloor(next, id, (fl) => paintCells(fl, plain, { mode: 'erase' })) : next;
+    });
   }
+}
+
+/** What the Eraser would take from a cell of the floor being edited (the hover says it before the click). */
+export function erasePeel(cell: CellPos): Peel | null {
+  const level = store.level;
+  const floor = store.floor;
+  if (!level || !floor) return null;
+  return peelCell(level, level.floors.indexOf(floor), cell, store.getState().brush);
 }
 
 /** Objects that get their own writing when placed (a new document, or a sign's words): always as the map's tool does it. */

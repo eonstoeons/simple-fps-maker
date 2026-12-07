@@ -101,13 +101,31 @@ export function representativeGame(
   shift = 0,
 ): Game {
   const id = (k: string) => `${k}_${prefix}`;
-  const thing = (k: string, type: string, x: number, y: number, props: Raw = {}): Raw => ({ id: `thg_${prefix}_${k}`, type, x: x + 0.5, y: y + 0.5, angle: 0, props });
+  const thing = (k: string, type: string, x: number, y: number, props: Raw = {}): Raw => ({
+    id: `thg_${prefix}_${k}`,
+    type,
+    x: x + 0.5,
+    y: y + 0.5,
+    angle: 0,
+    props,
+  });
   const files = new Map<string, Uint8Array>();
   const assets: Raw[] = [];
   const picture = (key: string, name: string, kind: 'texture' | 'sprite', bytes: Uint8Array, w: number) => {
     const aid = `${kind === 'texture' ? 'tex' : 'spr'}_${prefix}_${key}`;
     files.set(`${aid}.f`, bytes);
-    assets.push({ id: aid, name, kind, mime: 'image/png', size: bytes.length, width: w, height: w, file: `${aid}.f`, pixelArt: true, ...(kind === 'texture' ? { category: 'wall' } : {}) });
+    assets.push({
+      id: aid,
+      name,
+      kind,
+      mime: 'image/png',
+      size: bytes.length,
+      width: w,
+      height: w,
+      file: `${aid}.f`,
+      pixelArt: true,
+      ...(kind === 'texture' ? { category: 'wall' } : {}),
+    });
     return aid;
   };
   const gate = picture('gate', 'gate.png', 'texture', solidPng(16, 16, [200 - shift, 40 + shift, 40]), 16);
@@ -127,7 +145,9 @@ export function representativeGame(
     name: names.maps[i],
     width: SIZE,
     height: SIZE,
-    floors: [{ id: `flr_${prefix}_${i}`, name: 'Ground', elevation: 0, cells: roomCells(wall), things: [thing(`${i}_start`, 'player_start', 19, 23), ...things] }],
+    floors: [
+      { id: `flr_${prefix}_${i}`, name: 'Ground', elevation: 0, cells: roomCells(wall), things: [thing(`${i}_start`, 'player_start', 19, 23), ...things] },
+    ],
     environment: {},
     story: { events: [], cutscenes: [] },
     modes: TYPES[kind],
@@ -147,7 +167,13 @@ export function representativeGame(
         intro: seqIntro,
         events: [
           { id: id('evt_talk'), name: 'Talk', trigger: { kind: 'start' }, actions: [{ do: 'dialogue', id: talk }], once: true },
-          { id: id('evt_short'), name: 'Shortcut', trigger: { kind: 'use' }, actions: [{ do: 'goto', episode: null, level: mapIds[2], transition: null }], once: true },
+          {
+            id: id('evt_short'),
+            name: 'Shortcut',
+            trigger: { kind: 'use' },
+            actions: [{ do: 'goto', episode: null, level: mapIds[2], transition: null }],
+            once: true,
+          },
         ],
         cutscenes: [],
       },

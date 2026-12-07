@@ -20,7 +20,13 @@ function ImportPreviewList({ plan }: { plan: ImportPlan }) {
   const row = (id: string, label: string, n: number, names?: string[]) => (
     <li data-testid={`import-preview-${id}`}>
       <strong>{label}:</strong> {n}
-      {names && names.length > 0 && <small className="muted"> ({names.slice(0, 8).join(', ')}{names.length > 8 ? `, and ${names.length - 8} more` : ''})</small>}
+      {names && names.length > 0 && (
+        <small className="muted">
+          {' '}
+          ({names.slice(0, 8).join(', ')}
+          {names.length > 8 ? `, and ${names.length - 8} more` : ''})
+        </small>
+      )}
     </li>
   );
   return (
@@ -33,7 +39,9 @@ function ImportPreviewList({ plan }: { plan: ImportPlan }) {
         {row('story', 'Story items (sequences, documents, dialogues)', story)}
         <li data-testid="import-preview-assets">
           <strong>Pictures and sounds:</strong> {p.assets.length} new
-          {p.sameAssets.length > 0 && <small className="muted"> ({plural(p.sameAssets.length, 'is', 'are')} already in this project, exactly the same, so not copied again)</small>}
+          {p.sameAssets.length > 0 && (
+            <small className="muted"> ({plural(p.sameAssets.length, 'is', 'are')} already in this project, exactly the same, so not copied again)</small>
+          )}
         </li>
         {p.settings.length > 0 && row('settings', 'Game settings', p.settings.length)}
       </ul>
@@ -111,10 +119,17 @@ export function ImportPartsDialog({ source, fileName }: { source: ImportSource; 
     { k: 'documents', title: 'Documents (notes, journals…)', items: src.story.documents.map((d) => ({ id: d.id, name: d.name, note: d.title })) },
   ];
   const everything = groups.every((g) => g.items.every((it) => pick[g.k].has(it.id)));
-  const tickAll = () => setPick(everything ? empty() : (Object.fromEntries(groups.map((g) => [g.k, new Set(g.items.map((it) => it.id))])) as Record<Kind, Set<string>>));
+  const tickAll = () =>
+    setPick(everything ? empty() : (Object.fromEntries(groups.map((g) => [g.k, new Set(g.items.map((it) => it.id))])) as Record<Kind, Set<string>>));
   const chosen: ImportPick | undefined = everything
     ? undefined
-    : { campaigns: [...pick.campaigns], levels: [...pick.levels], episodes: [...pick.episodes], sequences: [...pick.sequences], documents: [...pick.documents] };
+    : {
+        campaigns: [...pick.campaigns],
+        levels: [...pick.levels],
+        episodes: [...pick.episodes],
+        sequences: [...pick.sequences],
+        documents: [...pick.documents],
+      };
   const key = KINDS.map((k) => [...pick[k]].sort().join(',')).join('|');
   const projectNow = useEditor((s) => s.project);
   useEffect(() => {
@@ -178,7 +193,13 @@ export function ImportPartsDialog({ source, fileName }: { source: ImportSource; 
           </section>
         ))}
       </div>
-      {plan && count > 0 ? <ImportPreviewList plan={plan} /> : <p className="panel-note" data-testid="import-preview-none">Tick something to see what will be imported.</p>}
+      {plan && count > 0 ? (
+        <ImportPreviewList plan={plan} />
+      ) : (
+        <p className="panel-note" data-testid="import-preview-none">
+          Tick something to see what will be imported.
+        </p>
+      )}
     </Modal>
   );
 }

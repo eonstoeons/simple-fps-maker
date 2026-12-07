@@ -41,7 +41,7 @@ export default async (sfm) => {
   deco(19, 13, 'dining_table');
   deco(19, 14, 'chair_wood');
   deco(24, 10, 'desk_wood');
-  deco(28, 12, 'clock_wall', 0);
+  deco(30, 12, 'clock_wall', 0);
   deco(4, 25, 'bed_double');
   deco(16, 26, 'bed_single');
   deco(28, 27, 'toilet');

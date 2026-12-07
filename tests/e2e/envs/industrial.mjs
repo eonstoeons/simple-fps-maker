@@ -44,6 +44,7 @@ export default async (sfm) => {
   sfm.addFloor('bottom');
   sfm.createRoom(6, 20, 9, 130, { wall: 'wall_sewer', floor: 'floor_concrete_damp', ceiling: 'ceil_pipes' });
   sfm.createRoom(14, 60, 20, 12, { wall: 'wall_sewer', floor: 'floor_drain_channel', ceiling: 'ceil_pipes' });
+  sfm.placeDoor(14, 65, { texture: 'door_industrial' });
   sfm.placeThing(10, 100, 'enemy_zombie');
   sfm.placeThing(24, 65, 'weapon_shotgun');
   sfm.createStairs({ x: 10, y: 21 }, { x: 10, y: 31 }, { direction: 'next-floor', width: 3, stepHeight: 1 });

@@ -21,6 +21,7 @@ import { mapsInTwoEpisodes, parseTarget, storyHolders } from './campaign';
 import { canTalk } from './conversation';
 import { flagName } from './dialogue';
 import { storyUse } from './story-maps';
+import { presetProblems } from './release';
 import type { Project } from './types';
 
 export type Severity = 'error' | 'warning' | 'info';
@@ -1525,6 +1526,17 @@ export function validateGame(
         hint: `Open it (Story tab) and set "Plays in" to every episode${here.length === 1 ? ` or to "${here[0].name}"` : ''}, or use another one here.`,
       });
     }
+  // Export presets naming campaigns, episodes or maps that were deleted (said on the first map; Export says it too).
+  if (level.id === project.levels[0]?.id)
+    for (const preset of project.settings?.export.presets ?? [])
+      for (const message of presetProblems(project as Project, preset))
+        out.push({
+          id: `export-preset:${preset.id}`,
+          levelId: level.id,
+          severity: 'warning',
+          message,
+          hint: 'Open Export, pick the preset under "What to include", then save it again or delete it.',
+        });
   return out;
 }
 

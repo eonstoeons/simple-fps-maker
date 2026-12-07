@@ -14,10 +14,21 @@ import { exportSummary, included, newPreset, normalizePresets, presetProblems, t
 import { newDocument, newEvent, newSequence } from './story';
 import { createProjectFromTemplate } from './templates';
 import type { AssetMeta, Level, Project } from './types';
+import { validateGame } from './validate';
 import { readPackage } from './package';
 import { backupBytes, representativeGame } from '../../tests/fixtures/release-project';
 
-const pic = (id: string, name: string): AssetMeta => ({ id, name, kind: 'texture', mime: 'image/png', size: 4, width: 1, height: 1, file: `${id}.f`, category: 'wall' });
+const pic = (id: string, name: string): AssetMeta => ({
+  id,
+  name,
+  kind: 'texture',
+  mime: 'image/png',
+  size: 4,
+  width: 1,
+  height: 1,
+  file: `${id}.f`,
+  category: 'wall',
+});
 
 export function representativeProject(): Project {
   const p = createProjectFromTemplate('Release Test', 'starter-room');
@@ -40,7 +51,13 @@ export function representativeProject(): Project {
   ];
   p.settings.startLevelId = 'lvl_m1';
   p.settings.multiplayer = { ...p.settings.multiplayer, enabled: true };
-  p.assets = [pic('tex_gate', 'gate.png'), pic('tex_yard', 'yard.png'), pic('tex_pit', 'pit.png'), pic('tex_cover', 'cover.png'), pic('tex_unused', 'unused.png')];
+  p.assets = [
+    pic('tex_gate', 'gate.png'),
+    pic('tex_yard', 'yard.png'),
+    pic('tex_pit', 'pit.png'),
+    pic('tex_cover', 'cover.png'),
+    pic('tex_unused', 'unused.png'),
+  ];
   const paint = (l: Level, tex: string) => (l.floors[0].cells = l.floors[0].cells.map((c) => (c.kind === 'wall' ? { ...c, wall: tex } : c)));
   paint(p.levels[0], 'tex_gate');
   paint(p.levels[1], 'tex_yard');
@@ -123,8 +140,22 @@ describe('choosing what an export includes', () => {
     expect(titleModes(t, maps)).toEqual({ campaign: true, coop: true, deathmatch: false, team: false, horde: false });
     // The full game offers every mode.
     const full = makePlan(p, parseTarget(p.settings.export.play));
-    expect(titleModes(p, full.episodes.reduce((n, e) => n + e.levels.length, 0))).toEqual({ campaign: true, coop: true, deathmatch: true, team: true, horde: true });
-    expect(exportSummary(t)).toMatchObject({ campaigns: 1, episodes: 1, campaignMaps: 1, hordeMaps: 0, deathmatchMaps: 0, teamMaps: 0, uniqueMaps: 1, assets: 2 });
+    expect(
+      titleModes(
+        p,
+        full.episodes.reduce((n, e) => n + e.levels.length, 0),
+      ),
+    ).toEqual({ campaign: true, coop: true, deathmatch: true, team: true, horde: true });
+    expect(exportSummary(t)).toMatchObject({
+      campaigns: 1,
+      episodes: 1,
+      campaignMaps: 1,
+      hordeMaps: 0,
+      deathmatchMaps: 0,
+      teamMaps: 0,
+      uniqueMaps: 1,
+      assets: 2,
+    });
   });
 
   test('a map ticked inside a campaign brings its episode and campaign; an episode ticked alone brings the campaign data', () => {
@@ -164,7 +195,10 @@ describe('choosing what an export includes', () => {
     const p = representativeProject();
     const demo = newPreset('itch demo', { campaigns: ['cmp_1'], maps: ['lvl_m1'] });
     const settings = normalizeExportSettings({ ...p.settings.export, presets: [demo, { name: 'Bad', maps: [7, 'lvl_a1'] }, 'junk'] }, 'x', () => null);
-    expect(settings.presets).toEqual([demo, { id: expect.stringMatching(/^pre_/), name: 'Bad', campaigns: [], episodes: [], maps: ['lvl_a1'], horde: false, arena: false }]);
+    expect(settings.presets).toEqual([
+      demo,
+      { id: expect.stringMatching(/^pre_/), name: 'Bad', campaigns: [], episodes: [], maps: ['lvl_a1'], horde: false, arena: false },
+    ]);
     // A project without presets reads back without the field.
     expect('presets' in normalizeExportSettings({ play: 'maps' }, 'x', () => null)).toBe(false);
     expect(normalizePresets(undefined)).toEqual([]);
@@ -189,7 +223,17 @@ describe('choosing what an export includes', () => {
     expect(pkg.repairs).toEqual([]);
     const p = pkg.project;
     expect(p.levels.map((l) => l.name)).toEqual(['Gate', 'Yard', 'Tower', 'The Pit', 'Arena One', 'Arena Two']);
-    expect(exportSummary(p)).toEqual({ campaigns: 1, episodes: 2, campaignMaps: 3, coopMaps: 3, hordeMaps: 1, deathmatchMaps: 2, teamMaps: 2, uniqueMaps: 6, assets: 7 });
+    expect(exportSummary(p)).toEqual({
+      campaigns: 1,
+      episodes: 2,
+      campaignMaps: 3,
+      coopMaps: 3,
+      hordeMaps: 1,
+      deathmatchMaps: 2,
+      teamMaps: 2,
+      uniqueMaps: 6,
+      assets: 7,
+    });
     expect(pkg.files.size).toBe(7);
     expect(p.levels[0].story.intro).toBe(p.story.sequences[0].id);
     expect(p.story.sequences[0].slides[0].image).toBe('spr_rep_slide');
@@ -197,5 +241,19 @@ describe('choosing what an export includes', () => {
     const demo = trimProject(p, newPreset('itch demo', { campaigns: [g.ids.campaign], maps: [g.ids.maps[0]] })).project;
     expect(demo.assets.map((a) => a.name).sort()).toEqual(['bell.wav', 'card.png', 'gate.png', 'slide.png']);
     expect(reread(demo).repairs).toEqual([]);
+  });
+
+  test('9.7: a preset naming deleted content is a warning in Problems (on the first map), and goes when saved again', () => {
+    const g = representativeGame();
+    const p = normalizeProject(g.raw).project;
+    const preset = newPreset('itch demo', { campaigns: [g.ids.campaign], maps: [g.ids.maps[0], 'lvl_gone'] });
+    const withPreset = (x: Project, pre: (typeof preset)[]): Project => ({ ...x, settings: { ...x.settings, export: { ...x.settings.export, presets: pre } } });
+    const bad = withPreset(p, [preset]);
+    const said = validateGame(bad.levels[0], bad).filter((x) => x.id.startsWith('export-preset:'));
+    expect(said.map((x) => [x.id, x.severity])).toEqual([[`export-preset:${preset.id}`, 'warning']]);
+    expect(said[0].message).toContain('"itch demo" includes 1 map that was deleted');
+    expect(validateGame(bad.levels[1], bad).filter((x) => x.id.startsWith('export-preset:'))).toEqual([]);
+    const fixed = withPreset(p, [withoutDeleted(p, preset)]);
+    expect(validateGame(fixed.levels[0], fixed).filter((x) => x.id.startsWith('export-preset:'))).toEqual([]);
   });
 });

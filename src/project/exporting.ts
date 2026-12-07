@@ -4,6 +4,8 @@
  */
 import { makePlan, mapsInTwoEpisodes, parseTarget, targetKey, type PlayTarget } from './campaign';
 import { findPlayerStart } from './maps';
+import { titleModes } from './mapTypes';
+import { MATCH_MODES } from './multiplayer';
 import type { Project } from './types';
 import { hasStoredFile } from './music';
 import { normalizePresets, type ExportPreset } from './release';
@@ -222,7 +224,10 @@ export function exportProblems(
     const e = project.episodes.find((x) => x.id === target.id);
     if (e && !e.levels.length) err(`The episode "${e.name}" has no maps. Add at least one.`);
   }
-  if (!plan.episodes.length || !plan.episodes.some((e) => e.levels.length)) err('There is nothing to play: no maps are included.');
+  // A game of only Horde or Arena maps (no Campaign maps) still has its multiplayer modes on the title screen (spec 1 §6.1).
+  const modes = titleModes(project, 0);
+  if ((!plan.episodes.length || !plan.episodes.some((e) => e.levels.length)) && !MATCH_MODES.some((m) => modes[m]))
+    err('There is nothing to play: no maps are included.');
 
   // Every map that will be played.
   const seen = new Set<string>();

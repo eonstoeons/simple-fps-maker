@@ -168,6 +168,41 @@ export function MultiplayerTab({ settings }: { settings: GameSettings }) {
               onChange={(v) => update('Change friendly fire', (m) => ({ ...m, coop: { ...m.coop, friendlyFire: v } }))}
             />
           </div>
+          {/* NET builder (spec §7.3, §7.5): down-not-out and tougher enemies for more players. */}
+          <div className="gs-toggles">
+            <Toggle
+              checked={mp.coop.revive}
+              testId="gs-mp-coop-revive"
+              label="Down, not out: a player who falls can be revived by a team mate (15 s), else comes back at the last checkpoint"
+              onChange={(v) => update('Change revive', (m) => ({ ...m, coop: { ...m.coop, revive: v } }))}
+            />
+            <Toggle
+              checked={mp.coop.scaleEnemies}
+              testId="gs-mp-coop-scale"
+              label="Tougher enemies for more players (co-op and horde; bots do not count)"
+              onChange={(v) => update('Change enemy scaling', (m) => ({ ...m, coop: { ...m.coop, scaleEnemies: v } }))}
+            />
+          </div>
+          {mp.coop.scaleEnemies && (
+            <div className="gs-grid">
+              {num(
+                'Enemy health, each extra player',
+                mp.coop.scaleHealth,
+                MP_LIMITS.scaleHealth,
+                'gs-mp-coop-scale-health',
+                (m, v) => ({ ...m, coop: { ...m.coop, scaleHealth: v } }),
+                '%',
+              )}
+              {num(
+                'Horde enemies, each extra player',
+                mp.coop.scaleCount,
+                MP_LIMITS.scaleCount,
+                'gs-mp-coop-scale-count',
+                (m, v) => ({ ...m, coop: { ...m.coop, scaleCount: v } }),
+                '%',
+              )}
+            </div>
+          )}
 
         </>
       )}

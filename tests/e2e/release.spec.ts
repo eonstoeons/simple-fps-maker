@@ -57,6 +57,15 @@ async function exportHtml(page: Page, path: string): Promise<string> {
   return path;
 }
 
+/** Close the page and open the app again (it may open the last project by itself), then that project. */
+async function reopen(page: Page, id: string): Promise<void> {
+  await page.reload();
+  await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
+  if ((await page.evaluate(() => window.sfm.getProject()?.id ?? null)) !== id) await page.evaluate((x) => window.sfm.openProject(x), id);
+  await expect(page.getByTestId('editor')).toBeVisible();
+  expect(await page.evaluate(() => window.sfm.getProject()!.id)).toBe(id);
+}
+
 /** The exported game in a browser with no network; every request that is not the file itself is recorded. */
 async function openGame(browser: Browser, file: string): Promise<{ game: Page; errors: string[]; requests: string[]; close: () => Promise<void> }> {
   const ctx = await browser.newContext();
@@ -77,9 +86,11 @@ async function untilPlaying(game: Page, levelId?: string): Promise<void> {
   for (let i = 0; i < 30; i++) {
     const sc = await game.evaluate(() => window.sfm.shell.screen());
     const at = await game.evaluate(() => window.sfm.shell.position()?.levelId ?? null);
-    if (sc === 'play' && (!levelId || at === levelId) && (await game.evaluate(() => (window.sfm.play.state()?.frames ?? 0) > 2))) return;
+    // A story over the map (its intro) is skipped as the player would.
+    const skipped = await game.evaluate(() => window.sfm.shell.skipStory());
+    if (sc === 'play' && !skipped && (!levelId || at === levelId) && (await game.evaluate(() => (window.sfm.play.state()?.frames ?? 0) > 2))) return;
     if (sc === 'episode-done') await game.getByTestId('episode-done-go').click();
-    else if (sc !== 'play') await game.evaluate(() => window.sfm.shell.skipStory());
+    else if (sc === 'play' && !skipped && (await game.getByTestId('play-next').isVisible())) await game.getByTestId('play-next').click(); // the map's score, then on
     await game.waitForTimeout(300);
   }
   throw new Error(`Not playing ${levelId ?? 'a map'}: ${await game.evaluate(() => window.sfm.shell.screen())}`);
@@ -89,19 +100,49 @@ async function untilPlaying(game: Page, levelId?: string): Promise<void> {
 async function takeExit(game: Page): Promise<void> {
   await game.evaluate(() => {
     const p = window.sfm.play;
+    // The guard's greeting (a dialogue when the map starts) is read to its end first.
+    for (let i = 0; i < 20; i++) {
+      if (p.dialogue()) p.dialogueNext();
+      else p.simulate({}, 0.1);
+    }
     p.teleport(28.5, 23.5);
     p.face(0);
     p.simulate({ forward: 1 }, 0.6);
   });
 }
 
-/** Play a multiplayer mode with bots on a map from the title screen's Multiplayer menu. */
+/** The title screen's button for a mode (Deathmatch and Team are both under Multiplayer). */
+const TITLE_BUTTON: Record<string, string> = { coop: 'title-coop', horde: 'title-horde', deathmatch: 'title-multiplayer', team: 'title-multiplayer' };
+
+/** The title screen offers these modes (Campaign is New game / Start). */
+async function titleOffers(game: Page): Promise<string[]> {
+  const out: string[] = [];
+  for (const [mode, id] of [
+    ['campaign', 'title-new'],
+    ['coop', 'title-coop'],
+    ['horde', 'title-horde'],
+    ['versus', 'title-multiplayer'],
+  ])
+    if (await game.getByTestId(id).isVisible()) out.push(mode);
+  return out;
+}
+
+/** The maps the open multiplayer screen offers. */
+const mapCards = (game: Page) =>
+  game
+    .getByTestId('mp-map')
+    .getByRole('radio')
+    .evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+
+/** Play a multiplayer mode with bots on a map, from the title screen. */
 async function playWithBots(game: Page, mode: string, mapName: string): Promise<void> {
-  await game.getByTestId('title-multiplayer').click();
+  await game.getByTestId(TITLE_BUTTON[mode]).click();
   await game.getByTestId('mp-bots-menu').click();
-  await game.getByTestId(`mp-mode-${mode}`).click();
-  await game.getByTestId('mp-map').selectOption({ label: mapName });
-  await expect(game.getByTestId('mp-map').locator('option:checked')).toHaveText(mapName);
+  const pick = game.getByTestId(`mp-mode-${mode}`);
+  if (await pick.isVisible()) await pick.click();
+  const card = game.getByTestId('mp-map').getByRole('radio', { name: mapName });
+  await card.click();
+  await expect(card).toHaveAttribute('aria-checked', 'true');
   await game.getByTestId('mp-start-bots').click();
   await expect.poll(() => game.evaluate(() => window.sfm.play.state()?.frames ?? 0), { timeout: 30_000 }).toBeGreaterThan(2);
   expect(await game.evaluate(() => window.sfm.play.match()?.mode)).toBe(mode);
@@ -171,14 +212,9 @@ test('11.6: full export and an itch demo preset, each opened offline on its own'
   // Saved with the project: still there after closing and opening it again.
   const projectId = await page.evaluate(() => window.sfm.getProject()!.id);
   expect(await page.evaluate(() => window.sfm.save())).toBe(true);
-  await page.reload();
-  await expect(page.getByTestId('home')).toBeVisible();
-  await page.evaluate((id) => window.sfm.openProject(id), projectId);
-  await expect(page.getByTestId('editor')).toBeVisible();
+  await reopen(page, projectId);
   const presets = await page.evaluate(() => window.sfm.exportPreset.list());
-  expect(presets.map((p) => [p.name, p.campaigns, p.maps, p.includes.maps, p.problems])).toEqual([
-    ['itch demo', [rep.ids.campaign], [ids.Gate], ['Gate'], []],
-  ]);
+  expect(presets.map((p) => [p.name, p.campaigns, p.maps, p.includes.maps, p.problems])).toEqual([['itch demo', [rep.ids.campaign], [ids.Gate], ['Gate'], []]]);
 
   // Export with the preset: the window starts on Everything; the preset is one choice away.
   await page.getByTestId('export-button').click();
@@ -220,25 +256,50 @@ test('11.6: full export and an itch demo preset, each opened offline on its own'
   // The demo on its own, offline: the title, the intro (with its picture), the map, and the end after its exit.
   {
     const { game, errors: gameErrors, requests, close } = await openGame(browser, demo);
-    await expect(game.getByTestId('title-name')).toHaveText('Release Test');
+    await expect(game.getByTestId('title-name')).toHaveText('Campaign 1'); // a campaign's game is titled with its name
     await game.getByTestId('title-new').click();
+    // Episode 1's card (its cover picture came with it), then the map's intro with its slide picture.
+    await expect(game.getByTestId('episode-card')).toBeVisible();
+    await game.getByTestId('episode-card-go').click();
     await expect(game.getByTestId('story-slide-title')).toHaveText('Welcome');
-    await expect(game.locator('[data-testid="story-screen"] img, .story-slide img').first()).toBeVisible();
+    await expect(game.getByTestId('story-sequence').locator('img').first()).toBeVisible();
+    await expect
+      .poll(() =>
+        game
+          .getByTestId('story-sequence')
+          .locator('img')
+          .first()
+          .evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth),
+      )
+      .toBe(32);
     await untilPlaying(game, ids.Gate);
+    // The guard's greeting (its dialogue and speaker came with the map).
+    await expect.poll(() => game.evaluate(() => window.sfm.play.dialogue()?.line.text ?? null)).toBe('Halt!');
     await game.screenshot({ path: test.info().outputPath('03-demo-playing.png') });
     await takeExit(game);
-    await expect.poll(() => game.evaluate(() => window.sfm.shell.screen()), { timeout: 20_000 }).toMatch(/episode-done|the-end/);
+    // The demo's only map is done: no next map; the game ends there.
+    await expect(game.getByTestId('play-from-start').or(game.getByTestId('episode-done-go')).or(game.getByTestId('play-done-time')).first()).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(game.getByTestId('play-next')).toHaveCount(0);
+    await game.screenshot({ path: test.info().outputPath('03b-demo-done.png') });
     await close();
     expect(gameErrors).toEqual([]);
     expect(requests).toEqual([]);
   }
   {
     const { game, errors: gameErrors, close } = await openGame(browser, demo);
-    await game.getByTestId('title-multiplayer').click();
+    // The title offers only what the demo has maps for: Campaign and Co-op; no Horde, no Multiplayer (Deathmatch, Team).
+    expect(await titleOffers(game)).toEqual(['campaign', 'coop']);
+    await game.screenshot({ path: test.info().outputPath('04-demo-title.png') });
+    await game.getByTestId('title-coop').click();
     await game.getByTestId('mp-bots-menu').click();
-    await expect(game.getByTestId('mp-mode-coop')).toBeEnabled();
-    for (const m of ['horde', 'deathmatch', 'team']) await expect(game.getByTestId(`mp-mode-${m}`)).toBeDisabled();
-    await game.screenshot({ path: test.info().outputPath('04-demo-modes.png') });
+    expect(await mapCards(game)).toEqual(['Gate']);
+    for (const m of ['horde', 'deathmatch', 'team']) {
+      const b = game.getByTestId(`mp-mode-${m}`);
+      if (await b.count()) await expect(b).toBeDisabled();
+    }
+    await game.screenshot({ path: test.info().outputPath('04-demo-coop.png') });
     await close();
     expect(gameErrors).toEqual([]);
   }
@@ -246,6 +307,7 @@ test('11.6: full export and an itch demo preset, each opened offline on its own'
   // The full game on its own, offline: the campaign from its first map through Episode 1 into Episode 2.
   {
     const { game, errors: gameErrors, requests, close } = await openGame(browser, full);
+    expect(await titleOffers(game)).toEqual(['campaign', 'coop', 'horde', 'versus']);
     await game.getByTestId('title-new').click();
     await untilPlaying(game, ids.Gate);
     await takeExit(game);
@@ -362,10 +424,7 @@ test('11.7: Import from Another Project, with overlapping names and shared file 
 
   // It saves and opens again as it is.
   expect(await page.evaluate(() => window.sfm.save())).toBe(true);
-  await page.reload();
-  await expect(page.getByTestId('home')).toBeVisible();
-  await page.evaluate((id) => window.sfm.openProject(id), hereId!);
-  await expect(page.getByTestId('editor')).toBeVisible();
+  await reopen(page, hereId!);
   const reopened = await page.evaluate(() => window.sfm.getProject()!);
   expect(reopened.levels).toEqual(p.levels);
   expect(reopened.assets).toEqual(p.assets);
@@ -400,11 +459,9 @@ test('10.5: sfm.importProject from a backup file, a choice of parts, and clear e
   const there = representativeGame('b', { title: 'There', maps: ['Gate', 'Sewers', 'Tower', 'Nest', 'Arena One', 'Courtyard'] }, 60);
   await openEditorWith(page, await backupBase64(representativeGame('a')));
   const file = await backupBase64(there);
-  const r = await page.evaluate(
-    ({ f, ep }) => window.sfm.importProject(f, { episodes: [ep] }),
-    { f: file, ep: there.ids.episodes[1] },
-  );
-  expect(r!.imported).toBe(2); // Episode 2 and its map
+  const r = await page.evaluate(({ f, ep }) => window.sfm.importProject(f, { episodes: [ep] }), { f: file, ep: there.ids.episodes[1] });
+  expect(r!.imported).toBe(3); // Episode 2, its map and its ending (a story sequence)
+  expect(r!.story.sequences).toBe(1);
   expect(r!.maps).toEqual(['Tower (Imported)']);
   expect(r!.episodes).toEqual(['Episode 2 (Imported)']);
   expect(await page.evaluate(() => window.sfm.getProject()!.levels.length)).toBe(7);

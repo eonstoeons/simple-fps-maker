@@ -216,13 +216,14 @@ test("an episode's own event (Story for: the episode) runs on each of its maps, 
   // The same in a co-op game with a bot.
   await page.evaluate(() => window.sfm.setGameSettings({ multiplayer: { enabled: true, internet: false } } as never));
   expect(await page.evaluate(() => window.sfm.play.startGame('maps'))).toBe(true);
-  await page.getByTestId('title-multiplayer').click();
+  // Spec 1 §6: Co-op has its own title screen entry, and the map is picked from cards.
+  await page.getByTestId('title-coop').click();
   await expect(page.getByTestId('mp-screen')).toBeVisible();
   await page.getByTestId('mp-name').fill('Tester');
   await page.getByTestId('mp-bots-menu').click();
   await page.getByTestId('mp-mode-coop').click();
   await page.getByTestId('mp-mission').click();
-  await page.getByTestId('mp-map').selectOption({ label: 'Yard' });
+  await page.getByTestId('mp-map').getByRole('radio', { name: 'Yard' }).click();
   await page.getByTestId('mp-start-bots').click();
   await expect(page.getByTestId('play-view')).toBeVisible();
   await expect(page.getByTestId('play-message')).toContainText('Night falls.', { timeout: 15_000 });

@@ -54,7 +54,8 @@ describe('usedBuiltins (GEN-7)', () => {
     expect([...u.weapons].sort()).toEqual(WEAPON_IDS.filter((w) => p.settings.weapons[w].start).sort());
     expect(u.creatures.size).toBe(0);
     expect(u.props.size).toBe(0);
-    expect(u.fighters).toBe(false);
+    // New projects have multiplayer on (spec 1 §3.1) and their first map is a Co-op map: other players' pictures go in; no horde map, so no horde enemies.
+    expect(u.fighters).toBe(true);
     // Pickups, effects, documents and artifacts: always (drops, effects and story screens show them); placed-only decorations: never.
     for (const s of BUILTIN_SPRITES) expect(u.sprites.has(s.id), s.id).toBe(!placedOnly(s));
   });
@@ -150,6 +151,10 @@ describe('usedBuiltins (GEN-7)', () => {
       enabled: true,
       horde: { ...p.settings.multiplayer.horde, enemies: ['demon', 'brown_bear'], bossEvery: 5 },
     };
+    // No Horde map yet: the game shows no Horde, so its creatures stay out (spec 1 §6.1); the Co-op map needs the fighters.
+    expect(usedBuiltins(p).creatures.has('demon')).toBe(false);
+    expect(usedBuiltins(p).fighters).toBe(true);
+    p.levels[0] = { ...p.levels[0], modes: { campaign: true, coop: true, deathmatch: false, team: false, horde: true } };
     const u = usedBuiltins(p);
     for (const c of ['demon', 'brown_bear', 'boss', 'zombie']) expect(u.creatures.has(c), c).toBe(true);
     expect(u.fighters).toBe(true);

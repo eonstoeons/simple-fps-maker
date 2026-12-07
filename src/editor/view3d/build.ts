@@ -11,11 +11,11 @@ import { normAngle, removeThings, updateThing, wallSides } from '../../project/o
 import { SPAN_ROOF, spanAt, type Space } from '../../project/space';
 import { UNIT } from '../../runtime/mesh';
 import { isEnemy, isWallThing, thingInfo } from '../../project/things';
-import { findStairs } from '../../project/stairs';
-import type { Cell, CellPos, Floor, Level, Thing, ThingType } from '../../project/types';
+import type { CellPos, Floor, Level, Thing, ThingType } from '../../project/types';
 import { commands, placeRefusal } from '../commands';
 import type { Ghost as MapGhost } from '../map/render';
 import { brushProps, exitAt, inMap, placeExactly, START_ON_EXIT, ToolInput, towardFrom, type ToolKeys, type ToolPoint } from '../map/toolInput';
+import { peelCell } from '../map/peel';
 import { store } from '../store';
 import { toolInfo } from '../tools';
 import type { ToolId } from '../types';
@@ -460,20 +460,10 @@ export function remove(t: Target | null): void {
 
 type Peel = { text: string; refuse?: boolean; label?: string; edit?: (l: Level) => Level };
 
-/** The open floor beside a cell (the one in front first): what a wall or a window opened up takes after. */
-function openBeside(floor: Floor, at: CellPos, first: CellPos | null): Cell | null {
-  for (const q of [first, { x: at.x + 1, y: at.y }, { x: at.x - 1, y: at.y }, { x: at.x, y: at.y + 1 }, { x: at.x, y: at.y - 1 }]) {
-    if (!q || !inMap(floor, q)) continue;
-    const c = floor.cells[q.y * floor.width + q.x];
-    if (c.kind === 'floor' && !c.door && !c.window) return c;
-  }
-  return null;
-}
-
 /**
- * What the Eraser takes in 3D, top first: an object (the floor stays), then a door, a window or a lift
- * (a doorway, an opening, plain floor), stairs (flattened, as on the map), a wall pointed at (opened up
- * to floor like the floor beside it). Only bare floor goes to empty space, as the map's eraser does it.
+ * What the Eraser takes in 3D: an object pointed at, or the top layer of the cell pointed at, as the
+ * map's Eraser takes it (map/peel.ts, shared): objects, a wall (opened up to floor like the floor in
+ * front), a door, a window or a lift, stairs (flattened), and only then bare floor, to empty space.
  */
 function peel(level: Level, t: Target): Peel | null {
   if (t.kind === 'object' && t.id) {
@@ -488,71 +478,19 @@ function peel(level: Level, t: Target): Peel | null {
       edit: (l) => editFloor(l, id, (f) => removeThings(f, [thing.id])),
     };
   }
-  const floor = level.floors[t.floor];
-  const at = t.cell;
-  if (!floor || !at || !inMap(floor, at)) return null;
-  const i = at.y * floor.width + at.x;
-  const c = floor.cells[i];
-  const id = floor.id;
-  const change = (label: string, patch: (c: Cell) => Cell) => ({
-    label,
-    edit: (l: Level) => editFloor(l, id, (f) => ({ ...f, cells: f.cells.map((x, j) => (j === i ? patch(x) : x)) })),
-  });
-  const here = floor.things.filter((x) => x.type !== 'player_start' && Math.floor(x.x) === at.x && Math.floor(x.y) === at.y);
-  if (c.kind !== 'wall' && here.length) {
-    const ids = here.map((x) => x.id);
-    return {
-      text: `Erase: ${here.length === 1 ? thingInfo(here[0].type).name : `${here.length} objects`}`,
-      label: 'Erase objects',
-      edit: (l) => editFloor(l, id, (f) => removeThings(f, ids)),
-    };
-  }
-  const beside = openBeside(floor, at, t.face?.front ?? null);
-  if (c.kind === 'wall') {
-    const { brush } = store.getState();
-    return {
-      text: 'Erase: this wall (it opens up to floor)',
-      ...change('Open up wall', (x) => ({
-        ...x,
-        kind: 'floor',
-        door: null,
-        floor: beside?.floor ?? brush.floor,
-        ceiling: beside?.ceiling ?? brush.ceiling,
-        floorHeight: beside?.floorHeight ?? 0,
-        ceilingHeight: beside?.ceilingHeight ?? 8,
-      })),
-    };
-  }
-  if (c.door) return { text: 'Erase: this door (leaves a doorway)', ...change('Remove door', (x) => ({ ...x, door: null })) };
-  if (c.window)
-    return {
-      text: 'Erase: this window (leaves an opening)',
-      ...change('Remove window', ({ window: _w, ...x }) => ({
-        ...x,
-        floorHeight: beside?.floorHeight ?? x.floorHeight,
-        ceilingHeight: beside?.ceilingHeight ?? x.ceilingHeight,
-      })),
-    };
-  if (c.lift) return { text: 'Erase: this lift (leaves plain floor)', ...change('Remove lift', ({ lift: _l, ...x }) => x) };
-  if (findStairs(floor, at)) return { text: 'Erase: these stairs (they flatten to floor)' };
-  if (c.kind === 'floor') return { text: 'Erase: removes this floor (it becomes solid)' };
-  return null;
+  if (!t.cell) return null;
+  return peelCell(level, t.floor, t.cell, store.getState().brush, t.face?.front ?? null);
 }
 
 /** The Eraser's click (and a right-click, when right-click erases): one layer, one undo step. */
 export function eraseAt(t: Target): void {
   const level = store.level;
   const p = level && t.kind !== 'none' ? peel(level, t) : null;
-  if (!level || !p || p.refuse) {
+  if (!level || !p || p.refuse || !p.edit) {
     store.log('info', p?.text ?? 'Nothing to erase there.', true);
     return;
   }
-  if (p.edit) store.editLevel(p.label!, p.edit);
-  else if (t.cell) {
-    // Stairs and bare floor: the map's eraser, as a press and a release there.
-    tools3d.press({ floorId: level.floors[t.floor].id, mx: t.hx, my: t.hy, cell: t.cell }, 2, { shift: false, ctrl: false, alt: false });
-    tools3d.release(true);
-  }
+  store.editLevel(p.label ?? 'Erase', p.edit);
   view3d.changed();
 }
 

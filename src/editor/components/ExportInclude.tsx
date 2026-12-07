@@ -50,7 +50,11 @@ function MapRow({ l, sel, kept, onTick }: { l: Level; sel: ExportSelection; kept
     <label className={`check-row export-pick${kept.has(l.id) ? '' : ' muted'}`}>
       <input type="checkbox" checked={sel.maps.includes(l.id)} data-testid={`export-pick-${l.id}`} onChange={onTick} />
       <span>{l.name}</span>
-      <small className="muted">{MAP_TYPES.filter((x) => t[x]).map((x) => MAP_TYPE_NAMES[x]).join(' · ')}</small>
+      <small className="muted">
+        {MAP_TYPES.filter((x) => t[x])
+          .map((x) => MAP_TYPE_NAMES[x])
+          .join(' · ')}
+      </small>
     </label>
   );
 }
@@ -90,8 +94,8 @@ function IncludeTree({ project, sel, onChange }: { project: Project; sel: Export
   return (
     <div className="export-include-tree" data-testid="export-include-tree">
       <p className="panel-note">
-        Tick what the game includes. Ticking a map or an episode brings what it belongs to; ticking inside a campaign keeps only what is ticked in it.
-        The pictures, sounds and story they use always come with them.
+        Tick what the game includes. Ticking a map or an episode brings what it belongs to; ticking inside a campaign keeps only what is ticked in it. The
+        pictures, sounds and story they use always come with them.
       </p>
       {project.campaigns.map((c) => (
         <div key={c.id} className="export-pick-group">
@@ -104,7 +108,12 @@ function IncludeTree({ project, sel, onChange }: { project: Project; sel: Export
             />
             <strong>Campaign: {c.name}</strong>
           </label>
-          <div className="export-pick-inner">{c.episodes.map((id) => epById.get(id)).filter((e): e is Episode => !!e).map(episodeBlock)}</div>
+          <div className="export-pick-inner">
+            {c.episodes
+              .map((id) => epById.get(id))
+              .filter((e): e is Episode => !!e)
+              .map(episodeBlock)}
+          </div>
         </div>
       ))}
       {project.episodes.filter((e) => !inCampaign.has(e.id)).map(episodeBlock)}
@@ -183,7 +192,10 @@ export function ExportInclude({
             const v = e.target.value;
             const p = presets.find((x) => x.id === v);
             setOpen(false);
-            onChoice(v, p ? { campaigns: p.campaigns, episodes: p.episodes, maps: p.maps, horde: p.horde, arena: p.arena } : v === 'custom' ? sel : EMPTY_SELECTION);
+            onChoice(
+              v,
+              p ? { campaigns: p.campaigns, episodes: p.episodes, maps: p.maps, horde: p.horde, arena: p.arena } : v === 'custom' ? sel : EMPTY_SELECTION,
+            );
           }}
         >
           <option value="all">Everything</option>

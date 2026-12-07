@@ -116,7 +116,9 @@ export function MatchMenu({
       {askingFor && (
         <div className="mpx-confirm" role="alertdialog" aria-label="Kick" data-testid="mpx-kick-confirm">
           <p>
-            {askingFor.bot ? `Take ${askingFor.name} out of the game?` : `Kick ${askingFor.name}? They leave the game at once (they can join again with a new invite).`}
+            {askingFor.bot
+              ? `Take ${askingFor.name} out of the game?`
+              : `Kick ${askingFor.name}? They leave the game at once (they can join again with a new invite).`}
           </p>
           <div className="play-menu-row">
             <button

@@ -31,6 +31,8 @@ import { CLASSIC_ENEMY_IDS, CREATURE_LIST, PROP_LIST, getCreature, getProp } fro
 import { LEFT_OUT_URL } from '../assets/leftOut';
 import { PACK_AMMO, PACK_PICTURE_URLS, PACK_WEAPON_LIST, getPackWeapon, packWeaponUrls } from '../assets/weaponPacks';
 import { DEFAULT_TEXTURES } from '../project/defaults';
+import { mapTypesOf } from '../project/mapTypes';
+import { MATCH_MODES, type MatchMode } from '../project/multiplayer';
 import { ALL_WEAPON_IDS } from '../project/rules';
 import { thingInfo } from '../project/things';
 import type { Project, ThingType } from '../project/types';
@@ -98,9 +100,11 @@ export function usedBuiltins(project: Project): UsedBuiltins {
   // The start weapons (the knife when none is set).
   const start = ALL_WEAPON_IDS.filter((w) => weapons?.[w]?.start);
   for (const w of start.length ? start : ['knife']) u.weapons.add(w);
-  if (multiplayer?.enabled) {
+  // Only the multiplayer modes the game shows (on, offered, and with a map for them: spec 1 §6.1) need their pictures.
+  const offered = (m: MatchMode) => !!multiplayer?.enabled && multiplayer.modes?.[m] !== false && project.levels.some((l) => mapTypesOf(l)[m]);
+  if (MATCH_MODES.some(offered)) u.fighters = true;
+  if (offered('horde')) {
     walk(multiplayer);
-    u.fighters = true;
     // The horde sends zombies when it has no classic enemy, and the boss every few waves.
     u.creatures.add('zombie');
     if ((multiplayer.horde?.bossEvery ?? 0) > 0) u.creatures.add('boss');

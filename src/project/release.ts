@@ -130,7 +130,11 @@ export function included(project: Project, sel: ExportSelection): Included {
     if (!pickC.has(c.id) && !inside.length) continue;
     const kept = (inside.length ? inside : eps).filter((e) => narrowEpisode(e).length);
     for (const e of kept) keepEpisode(e, narrowEpisode(e));
-    if (kept.length) campaigns.set(c.id, kept.map((e) => e.id));
+    if (kept.length)
+      campaigns.set(
+        c.id,
+        kept.map((e) => e.id),
+      );
   }
   // Episodes in no campaign.
   for (const e of project.episodes) if (!inCampaign.has(e.id) && touched(e)) keepEpisode(e, narrowEpisode(e));
@@ -144,7 +148,10 @@ export function included(project: Project, sel: ExportSelection): Included {
     if (!viaHorde && !viaArena) continue;
     if (!levels.has(l.id)) {
       const t = mapTypesOf(l);
-      groupOnly.set(l.id, MAP_TYPES.filter((x) => t[x] && ((viaHorde && x === 'horde') || (viaArena && (x === 'deathmatch' || x === 'team')))));
+      groupOnly.set(
+        l.id,
+        MAP_TYPES.filter((x) => t[x] && ((viaHorde && x === 'horde') || (viaArena && (x === 'deathmatch' || x === 'team')))),
+      );
     }
     levels.add(l.id);
   }
@@ -190,7 +197,9 @@ export function trimProject(project: Project, sel: ExportSelection | null): Trim
       return { ...structuredClone(l), modes };
     });
   const episodes = project.episodes.filter((e) => inc.episodes.has(e.id)).map((e): Episode => ({ ...structuredClone(e), levels: inc.episodes.get(e.id)! }));
-  const campaigns = project.campaigns.filter((c) => inc.campaigns.has(c.id)).map((c): Campaign => ({ ...structuredClone(c), episodes: inc.campaigns.get(c.id)! }));
+  const campaigns = project.campaigns
+    .filter((c) => inc.campaigns.has(c.id))
+    .map((c): Campaign => ({ ...structuredClone(c), episodes: inc.campaigns.get(c.id)! }));
   const levelIds = new Set(levels.map((l) => l.id));
   const episodeIds = new Set(episodes.map((e) => e.id));
 
@@ -262,7 +271,8 @@ export function presetProblems(project: Project, preset: ExportSelection & { nam
     out.push(
       `${name} includes ${parts.join(', ')} that ${c + e + m === 1 ? 'was' : 'were'} deleted, so it may now include more or less than you meant. Choose it under Export, check what it includes, and save it again.`,
     );
-  else if (!selectsNothing(preset) && !included(project, preset).levels.size) out.push(`${name} includes no maps any more, so there is nothing to export with it.`);
+  else if (!selectsNothing(preset) && !included(project, preset).levels.size)
+    out.push(`${name} includes no maps any more, so there is nothing to export with it.`);
   return out;
 }
 
@@ -314,4 +324,3 @@ export function exportSummary(project: Project): ExportSummary {
     assets: project.assets.length,
   };
 }
-

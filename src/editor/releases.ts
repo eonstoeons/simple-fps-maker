@@ -11,6 +11,7 @@ import type { Project } from '../project/types';
 import { buildGameHtml } from '../export/game';
 import { encodePng, makeCanvas, ctx2d } from './art';
 import { levelProblems } from './problems';
+import { withMapShots } from './mapShots';
 import { store } from './store';
 
 export const presetsOf = (p: Project | null | undefined): ExportPreset[] => p?.settings.export.presets ?? [];
@@ -33,7 +34,15 @@ export function savePreset(name: string, sel: ExportSelection, id?: string): Exp
   const all = presetsOf(p);
   const old = id ? all.find((x) => x.id === id) : findPreset(p, name);
   const preset: ExportPreset = old
-    ? { id: old.id, name: name.trim() || old.name, campaigns: clean.campaigns, episodes: clean.episodes, maps: clean.maps, horde: clean.horde, arena: clean.arena }
+    ? {
+        id: old.id,
+        name: name.trim() || old.name,
+        campaigns: clean.campaigns,
+        episodes: clean.episodes,
+        maps: clean.maps,
+        horde: clean.horde,
+        arena: clean.arena,
+      }
     : newPreset(name.trim() || `Preset ${all.length + 1}`, clean);
   const list = old ? all.map((x) => (x.id === old.id ? preset : x)) : [...all, preset];
   store.updateGameSettings(old ? `Change the export preset "${preset.name}"` : `Save the export preset "${preset.name}"`, (s) => ({
@@ -80,7 +89,8 @@ export async function gameHtmlFor(project: Project, sel: ExportSelection | null)
   const { project: part, target } = exportedProject(project, sel);
   const files = await store.projectFiles();
   // The signing key and the presets stay in the project; they never go inside the game.
-  const game = forGame(part);
+  // Each map's automatic picture for the game's map cards (spec 1 §6.7), taken with the game's own renderer.
+  const game = await withMapShots(forGame(part));
   // Only the files of the pictures and sounds the game keeps go in (buildPackage takes the project's own).
   const pkg = await buildPackage(game, files);
   const ex = project.settings.export;

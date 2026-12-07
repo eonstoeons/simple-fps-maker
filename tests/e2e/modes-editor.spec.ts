@@ -11,6 +11,13 @@ const project = (page: Page) => page.evaluate(() => window.sfm.getProject()!);
 const markers = (p: Awaited<ReturnType<typeof project>>, name: string, type: string) =>
   p.levels.find((l) => l.name === name)!.floors.reduce((n, f) => n + f.things.filter((t) => t.type === type).length, 0);
 
+/** Show a sidebar tab (clicking the open tab hides the panel, so only click when it is not showing). */
+async function showTab(page: Page, id: string): Promise<void> {
+  const tab = page.getByTestId(`tab-${id}`);
+  if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+}
+
 async function fresh(page: Page, name: string): Promise<void> {
   await page.goto('/');
   await expect(page.getByTestId('home')).toBeVisible();
@@ -18,7 +25,7 @@ async function fresh(page: Page, name: string): Promise<void> {
     await window.sfm.newProject(n, 'starter-room');
   }, name);
   await expect(page.getByTestId('editor')).toBeVisible();
-  await page.getByTestId('tab-maps').click();
+  await showTab(page, 'maps');
 }
 
 /** New map through a section's button and the New map dialog. */
@@ -57,7 +64,16 @@ test('grouped Maps panel: New map per section makes typed maps with starter mark
   for (const t of ['deathmatch', 'team', 'horde']) await page.getByTestId(`prop-map-type-${t}`).uncheck({ force: true });
   await expect(page.getByTestId('map-group-unsorted').getByTestId('map-row')).toHaveText(/Pit/);
   // Automatic: a Deathmatch start placed on the standalone unsorted map turns Deathmatch on (and nothing else).
-  await page.evaluate(() => window.sfm.placeThing(3, 3, 'start_dm'));
+  const placed = await page.evaluate(() => {
+    const sfm = window.sfm;
+    const level = sfm.getLevel()!;
+    const taken = new Set(level.floors[0].things.map((t) => `${Math.floor(t.x)},${Math.floor(t.y)}`));
+    for (let y = 0; y < level.height; y++)
+      for (let x = 0; x < level.width; x++)
+        if (sfm.getCell(x, y)?.kind === 'floor' && !taken.has(`${x},${y}`)) return sfm.placeThing(x, y, 'start_dm');
+    return null;
+  });
+  expect(placed).toBeTruthy();
   p = await project(page);
   expect(p.levels.find((l) => l.name === 'Pit')!.modes).toEqual({ campaign: false, coop: false, deathmatch: true, team: false, horde: false });
   // Starters were not added twice; they can be deleted like any marker.
@@ -78,7 +94,7 @@ test('the MULTIPLAYER switch hides and brings back multiplayer without deleting 
   await expect(page.getByTestId('gs-mp-off-note')).toBeVisible();
   await page.getByTestId('game-settings-done').click();
   // Off: the tab is there with its button; the map keeps its Horde type and markers; only Campaign shows as a type.
-  await page.getByTestId('tab-multiplayer').click();
+  await showTab(page, 'multiplayer');
   await expect(page.getByTestId('mp-off-panel')).toBeVisible();
   let p = await project(page);
   expect(p.settings.multiplayer.enabled).toBe(false);
@@ -99,10 +115,10 @@ test('the MULTIPLAYER switch hides and brings back multiplayer without deleting 
   expect(p.settings.multiplayer.horde.waves).toBe(7);
   expect(markers(p, 'Waves', 'horde_spawn')).toBe(2);
   // On again from the tab's button: everything back.
-  await page.getByTestId('tab-multiplayer').click();
+  await showTab(page, 'multiplayer');
   await page.getByTestId('mp-turn-on').click();
   await expect(page.getByTestId('thing-horde_spawn')).toBeVisible();
-  await page.getByTestId('tab-maps').click();
+  await showTab(page, 'maps');
   await expect(page.getByTestId('map-group-horde').getByTestId('map-row')).toHaveText(/Waves/);
   await page.evaluate(async () => {
     await window.sfm.save();
@@ -141,7 +157,7 @@ test('only Campaign maps go in an episode: "Also make this a Campaign map" makes
   expect(p.episodes[0].levels.length).toBe(1);
   expect(p.levels.find((l) => l.name === 'Hive')!.modes!.campaign).toBe(false);
   // The Maps panel shows the episode with its map, in order.
-  await page.getByTestId('tab-maps').click();
+  await showTab(page, 'maps');
   await expect(page.getByTestId('map-group-campaign')).toContainText('Episode 1');
   expect(errors).toEqual([]);
 });

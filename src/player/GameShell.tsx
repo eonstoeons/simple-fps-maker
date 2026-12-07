@@ -8,7 +8,7 @@
  * the editor, starts at the title screen.
  */
 import { useMusicUrl } from './musicUrl';
-import { ArrowRight, Flag, Gauge, Play, RotateCcw, Settings2, Swords, Undo2, X } from 'lucide-react';
+import { ArrowRight, Flag, Gauge, Link2, Play, RotateCcw, Settings2, Skull, Swords, Undo2, Users, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   episodeAt,
@@ -38,7 +38,7 @@ import { SequencePlayer } from './SequencePlayer';
 import { Session, formatTime, touchWanted, useTouchLayout } from './Session';
 import { TouchLayoutEditor } from './TouchControls';
 import { MultiplayerShell, hasMultiplayer } from './Multiplayer';
-import type { MpMenu } from '../project/mapTypes';
+import { titleModes, type MapType, type MpMenu } from '../project/mapTypes';
 import type { MatchMode } from '../project/multiplayer';
 
 type Step =
@@ -401,7 +401,9 @@ export function GameShell({ bundle, target, startLevel = null, intros = true, on
         inEditor={inEditor}
         onExit={onExit}
         onStart={newGame}
-        onMultiplayer={hasMultiplayer(project) ? () => setSteps([{ kind: 'multiplayer' }]) : undefined}
+        // The title screen's menus (spec 1 §6.1): Campaign, Co-op, Horde, Multiplayer and Join a Game, each only when it can be played.
+        offered={titleModes(project, basePlan.episodes.reduce((n, e) => n + e.levels.length, 0))}
+        onMultiplayer={hasMultiplayer(project) ? (menu: MpMenu) => setSteps([{ kind: 'multiplayer', menu }]) : undefined}
         saveTarget={targetKey(target)}
       />
     );
@@ -594,6 +596,7 @@ function TitleScreen({
   inEditor,
   onExit,
   onStart,
+  offered,
   onMultiplayer,
   saveTarget,
 }: {
@@ -604,7 +607,9 @@ function TitleScreen({
   inEditor: boolean;
   onExit?: () => void;
   onStart: (episode?: number, from?: PlanPos | null, resume?: Resume | null) => void;
-  onMultiplayer?: () => void;
+  /** What the title screen offers: the campaign and each multiplayer mode the game has maps for. */
+  offered: Record<MapType, boolean>;
+  onMultiplayer?: (menu: MpMenu) => void;
   /** What the game plays, as its save is kept (targetKey): the save is read back under the same key it was written. */
   saveTarget: string;
 }) {
@@ -622,6 +627,8 @@ function TitleScreen({
   const savedLevel = saved ? withSides(project, plan, saved.side).episodes[saved.pos.episode]?.levels[saved.pos.level] : null;
   const savedName = savedLevel ? project.levels.find((l) => l.id === savedLevel)?.name : null;
   const many = plan.episodes.length > 1 && plan.episodes.every((e) => e.episode);
+  // Any multiplayer mode on the title screen (then the campaign's button says "Campaign", and Join a Game shows).
+  const multi = !!onMultiplayer && (offered.coop || offered.horde || offered.deathmatch || offered.team);
   const touchAllowed = project.settings.touch.mode !== 'off' && project.settings.touch.playerCanChange;
   const [touch, setTouch] = useState(() => touchWanted(bundle, false));
   const layout = useTouchLayout(bundle, false);
@@ -640,14 +647,14 @@ function TitleScreen({
       }
       if (onControl(e)) return;
       // Not for a held Enter (repeating) from the screen before.
-      if (e.code === 'Enter' && !options && !e.repeat) {
+      if (e.code === 'Enter' && !options && !e.repeat && offered.campaign) {
         e.preventDefault();
         onStart(episode);
       }
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [episode, onStart, options, layoutOpen]);
+  }, [episode, onStart, options, layoutOpen, offered.campaign]);
 
   return (
     <div className="play-view shell title-screen" data-testid="title-screen">
@@ -695,12 +702,29 @@ function TitleScreen({
                   <Play size={15} /> Continue: {savedName}
                 </button>
               )}
-              <button className={`btn${saved ? '' : ' btn-primary'}`} data-testid="title-new" onClick={() => onStart(episode)}>
-                <Play size={15} /> {saved ? 'New game' : 'Start'}
-              </button>
-              {onMultiplayer && (
-                <button className="btn" data-testid="title-multiplayer" onClick={onMultiplayer}>
+              {offered.campaign && (
+                <button className={`btn${saved ? '' : ' btn-primary'}`} data-testid="title-new" onClick={() => onStart(episode)}>
+                  <Play size={15} /> {saved ? 'New game' : multi ? 'Campaign' : 'Start'}
+                </button>
+              )}
+              {onMultiplayer && offered.coop && (
+                <button className="btn" data-testid="title-coop" onClick={() => onMultiplayer('coop')}>
+                  <Users size={15} /> Co-op
+                </button>
+              )}
+              {onMultiplayer && offered.horde && (
+                <button className="btn" data-testid="title-horde" onClick={() => onMultiplayer('horde')}>
+                  <Skull size={15} /> Horde
+                </button>
+              )}
+              {onMultiplayer && (offered.deathmatch || offered.team) && (
+                <button className="btn" data-testid="title-multiplayer" onClick={() => onMultiplayer('versus')}>
                   <Swords size={15} /> Multiplayer
+                </button>
+              )}
+              {onMultiplayer && multi && (
+                <button className="btn" data-testid="title-join" onClick={() => onMultiplayer('join')}>
+                  <Link2 size={15} /> Join a Game
                 </button>
               )}
               <button className="btn" data-testid="title-options" onClick={() => setOptions(true)}>

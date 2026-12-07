@@ -216,9 +216,7 @@ export async function planImport(
 
   // The story they use (or all of it, for everything).
   const roots = JSON.stringify([levels, episodes, campaigns]);
-  const story = all
-    ? { ...src.story }
-    : usedStory(src.story, roots, { sequences: pick?.sequences ?? [], documents: pick?.documents ?? [] });
+  const story = all ? { ...src.story } : usedStory(src.story, roots, { sequences: pick?.sequences ?? [], documents: pick?.documents ?? [] });
   const partsText = JSON.stringify([levels, episodes, campaigns, story.sequences, story.documents, story.dialogues, story.speakers]);
   const wanted = all ? src.assets.slice() : usedAssets(src.assets, partsText);
 
@@ -274,13 +272,28 @@ export async function planImport(
       return { ...x, name };
     };
   };
-  const newLevels = levels.map(fix).map(renamer('map', target.levels.map((l) => l.name)));
+  const newLevels = levels.map(fix).map(
+    renamer(
+      'map',
+      target.levels.map((l) => l.name),
+    ),
+  );
   const newEpisodes = episodes
     .map((e) => ({ ...fix(e), levels: e.levels.filter((id) => levelIds.has(id)).map((id) => remap.get(id) ?? id) }))
-    .map(renamer('episode', target.episodes.map((e) => e.name)));
+    .map(
+      renamer(
+        'episode',
+        target.episodes.map((e) => e.name),
+      ),
+    );
   const newCampaigns = campaigns
     .map((c) => ({ ...fix(c), episodes: c.episodes.filter((id) => episodeIds.has(id)).map((id) => remap.get(id) ?? id) }))
-    .map(renamer('campaign', target.campaigns.map((c) => c.name)));
+    .map(
+      renamer(
+        'campaign',
+        target.campaigns.map((c) => c.name),
+      ),
+    );
   const newEpisodeIds = new Set(newEpisodes.map((e) => e.id));
   // A story item for one episode only that is not coming in is shared again.
   const unscope = <T extends { scope?: { episode: string } }>(x: T): T => {
@@ -288,9 +301,33 @@ export async function planImport(
     const { scope: _scope, ...rest } = x;
     return rest as T;
   };
-  const newSeqs = story2.sequences.map(fix).map(unscope).map(renamer('story sequence', target.story.sequences.map((q) => q.name)));
-  const newDocs = story2.documents.map(fix).map(unscope).map(renamer('document', target.story.documents.map((d) => d.name)));
-  const newTalks = story2.dialogues.map(fix).map(unscope).map(renamer('dialogue', target.story.dialogues.map((d) => d.name)));
+  const newSeqs = story2.sequences
+    .map(fix)
+    .map(unscope)
+    .map(
+      renamer(
+        'story sequence',
+        target.story.sequences.map((q) => q.name),
+      ),
+    );
+  const newDocs = story2.documents
+    .map(fix)
+    .map(unscope)
+    .map(
+      renamer(
+        'document',
+        target.story.documents.map((d) => d.name),
+      ),
+    );
+  const newTalks = story2.dialogues
+    .map(fix)
+    .map(unscope)
+    .map(
+      renamer(
+        'dialogue',
+        target.story.dialogues.map((d) => d.name),
+      ),
+    );
   // Speakers keep their names: players see them in the game.
   const newSpeakers = story2.speakers.map(fix);
 
@@ -427,4 +464,3 @@ export function unknownContent(raw: unknown, isKnownThing: (type: unknown) => bo
   }
   return out;
 }
-

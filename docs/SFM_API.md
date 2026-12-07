@@ -2958,6 +2958,72 @@ Returns: boolean: true when back, false when not in a multiplayer game, not dead
 sfm.play.respawn()
 ```
 
+#### `play.players()`
+
+Everyone in the online game (or bots game) of the open Multiplayer menu, as the in-game menu lists them.
+
+Returns: { slot, name, host, bot, me, team, ping, status }[]: ping in milliseconds (null: not measured yet); status: "joining…", "not answering", … or null. Empty when no Multiplayer menu is open.
+
+```js
+sfm.play.players()
+```
+
+#### `play.invite()`
+
+Host of an online game (in the lobby or mid-map): make a fresh invite code, like Invite a player. The code before it (not used yet) stops working; players already in stay.
+
+Returns: Promise<string | null>: the invite code (SFM1-I-…), null when not the host or it could not be made; sfm.lastError() says why.
+
+The other player pastes it with sfm.play.join(code) (or Join a game) and sends back the reply code. An invite can be used for 30 minutes.
+
+```js
+const code = await sfm.play.invite()
+```
+
+#### `play.acceptReply(reply)`
+
+Host: paste the reply code to the newest invite. The player joins the lobby, or the map being played (near the host in co-op, at a free start otherwise).
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `reply` | `string` | required | The reply code (SFM1-R-…) the other player sent back. |
+
+Returns: Promise<boolean>: true once connected; false when not the host, the code is not a reply to this invite, or the connection failed; sfm.lastError() says why in plain words.
+
+```js
+await sfm.play.acceptReply(reply)
+```
+
+#### `play.kick(slot)`
+
+Host: kick a player (they are told the host removed them) or take a bot out, by slot. The in-game menu asks first; this does not.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `slot` | `integer` | required | The slot, from sfm.play.players(). |
+
+Returns: boolean: false when not the host, slot 0 (the host) or nobody in that slot; sfm.lastError() says why.
+
+```js
+sfm.play.kick(1)
+```
+
+#### `play.join(invite)`
+
+Join a game: paste the host’s invite code (the Multiplayer menu must be open, not in a game). Resolves with the reply code for the host.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `invite` | `string` | required | The invite code (SFM1-I-…) from the host. |
+
+Returns: Promise<string | null>: the reply code (SFM1-R-…); null when the invite is not one, has expired, or no Multiplayer menu is open; sfm.lastError() says why.
+
+Once the host pastes the reply, this player is in their lobby, or straight in the map when the host is playing.
+
+```js
+const reply = await sfm.play.join(code)
+```
+
 #### `play.setRain(on)`
 
 Turn rain on or off in the running game (not the map setting: see setEnvironment).

@@ -648,11 +648,12 @@ Press **Export** in the top bar.
 
 ![The Export window](docs/manual/images/export.jpg)
 
-1. **What the game plays:** every map in order, a campaign, an episode, or one map.
-2. **The system:** web page, Windows, macOS, Linux or Android.
-3. **Game title, version, made by, icon** (one of your pictures) and a **description** for the title screen. **Start full screen** for desktop versions.
-4. **Checks** lists anything that stops the export (in red) or that you may want to fix (in yellow).
-5. **Export** saves the file to your downloads.
+1. **What to include:** **Everything** (the default: one click exports the whole project), one of your export presets, or **Choose What to Include**: tick campaigns, episodes, maps, Horde maps and Arena maps. What they use (pictures, sounds, story, map pictures) comes with them and nothing else does; the title screen offers only the modes that still have maps. **Save as preset** keeps the choice in the project under a name (an "itch demo" with only the first map, say). A preset that names something you deleted is flagged here and in Problems until you save it again.
+2. **What the game plays:** every map in order, a campaign, an episode, or one map.
+3. **The system:** web page, Windows, macOS, Linux or Android.
+4. **Game title, version, made by, icon** (one of your pictures) and a **description** for the title screen. **Start full screen** for desktop versions.
+5. **What the game holds** counts campaigns, episodes, and the maps of each type; a map with several types counts once in **Maps in all**. **Checks** lists anything that stops the export (in red) or that you may want to fix (in yellow).
+6. **Export** saves the file to your downloads.
 
 **Play it as players will** runs the game from its title screen first.
 
@@ -672,7 +673,7 @@ Good to know:
 - **Windows** may say "Windows protected your PC" because the program is not signed (signing needs a paid certificate). Players choose **More info → Run anyway**. On some PCs, Smart App Control blocks unsigned programs completely; share the web page too, for them.
 - **macOS:** the first time, players right-click the app and choose **Open** (on macOS 15 and later: System Settings → Privacy & Security → **Open Anyway**). The READ ME explains it.
 - **Android:** the app id (like `com.yourname.yourgame`) can never change once the game is on a store. Raise the version number by one for every update. The .apk is signed with a key kept in your project: keep a backup (.sfm) of the project, or phones will not take a new version as an update to the old one.
-- Every exported game contains the whole project, so it can always be opened again as a project (see below). If you share a game, people can open it in Simple FPS Maker too.
+- Every exported game contains its project (all of it, or what you chose to include), so it can always be opened again as a project (see below). If you share a game, people can open it in Simple FPS Maker too.
 
 ---
 
@@ -680,12 +681,13 @@ Good to know:
 
 **Open a game or backup as a project:** on the home screen, **Import project**, and choose a `.sfm` backup or any exported game (`.html`, `.exe`, `.sh`, Mac `.zip`, Android `.zip`). If the project is already there, you choose between a copy and replacing it.
 
-**Bring parts into the open project:** in the Maps tab (**Bring in maps from another project…**) or the Episodes & campaigns tab, choose a backup or an exported game, then tick the maps, episodes, story sequences and documents you want.
+**Bring parts into the open project:** **Import from Another Project…** in the Maps tab or the Episodes & campaigns tab. Choose a project saved here, a `.sfm` backup or an exported game, then tick the campaigns, maps, episodes, story sequences and documents you want. Before anything changes, a preview lists what comes in, the names that clash, the pictures and sounds your project already has, and anything missing or not supported.
 
 ![Bringing in parts of another project](docs/manual/images/import-parts.jpg)
 
 - What they use comes with them: an episode brings its maps; a map brings its story, pictures and sounds.
-- Nothing in your project is replaced. Things with the same name get a number.
+- Nothing in your project is replaced. Things with the same name come in as "Name (Imported)", and everything that refers to them follows.
+- A picture or sound is shared only when it is the same file byte for byte; the same file name with other contents comes in as its own.
 - One **Ctrl+Z** takes it all back out.
 
 ---
@@ -816,10 +818,18 @@ In the game, hold **Tab** for the scores; **M** opens the map. After dying, pres
 - **Over the internet**, each player's browser asks a free public address server (Google's STUN server) how it looks from outside, so the two computers can find each other. No game data goes through it; the game goes straight from one computer to the other, encrypted. Turn **Over the internet** off (Same network only) to keep everything on your own network.
 - Some company, school and mobile networks block direct connections between players. Those players can still play on the same Wi-Fi.
 - The host's computer runs the enemies, doors, lifts and items. If the host leaves, the game ends for everyone. Keep the host's game window open and in front.
-- Players cannot join a map that has already started; they join for the next one.
+- Players can join a map that has already started (see **Joining during a game** below). A map that is over takes nobody in: they join for the next one.
 - In co-op, cutscenes are skipped and the map's events run on the host's computer. Notes, computers and artifacts open for the player who uses them.
 - In online co-op, dialogues show (and are read aloud) for everyone, but the game never stops for them: lines go on by themselves, and the host answers choices. Dialogues don't play in deathmatch, team deathmatch or horde.
-- Everyone needs a game made with Simple FPS Maker 0.8 or newer.
+- Everyone needs the same version of Simple FPS Maker: a player with an older copy is told so plainly and cannot join.
+
+### Joining during a game, reviving, and tougher enemies
+
+- **Players per game:** co-op takes up to **4** players, deathmatch, team deathmatch and horde up to **8**, people and bots together. When a person joins a game full of bots, a bot leaves to make room. When it is full of people, the next one is told "The game is already full."
+- **Invite a player mid-game (host):** press **Esc**: the menu lists everyone (name, host, team, ping, and "joining…" or "not answering") and has **Invite a player**. It works as in the lobby: send the code, the player chooses **Join a game** and pastes it, you paste their reply and press **Connect**. Each code is new; one not used closes when you make the next. An invite can be used for 30 minutes. The host can also **Kick** a player (asked first).
+- **Where a late player starts:** in co-op beside the host (with the team's keys and the last checkpoint), in deathmatch at a free start, in team deathmatch at their team's start (they join the smaller team), in horde at a start away from the enemies. Doors, switches, picked-up items and dead enemies are as the others left them.
+- **Down, not out (co-op):** a player who falls is **down** for 15 seconds. A team mate who stands next to them and presses **Use** (**E**) revives them with half health. Nobody comes: they come back at the last checkpoint the team reached (or beside the host). Playing alone, death is as before. Game settings → Multiplayer → Co-op can turn it off.
+- **Tougher enemies for more players (co-op and horde):** each extra person gives enemies 20% more health (2 players: 1.2×, 4 players: 1.6×), and horde waves get 15% more enemies each (a wave of 10 is 13 with three players). Bots do not count. Both numbers can be changed, or it can be turned off, in Game settings → Multiplayer → Co-op. Projects made before this keep both off.
 
 ---
 

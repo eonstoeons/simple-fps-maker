@@ -110,3 +110,23 @@ describe('buildLevel', () => {
     expect(things.filter((t) => t.type === 'pickup_health').length).toBeGreaterThan(10);
   });
 });
+
+describe('buildLevel: doors on wide corridors (GEO-5)', () => {
+  it('a door where a 2- or 3-wide corridor meets a room is set in a wall: the wall beside it closes up again', () => {
+    for (const width of [2, 3])
+      for (const [b, wall] of [
+        [{ id: 'b', x: 20, y: 2, w: 10, h: 10 }, 'east'],
+        [{ id: 'b', x: 2, y: 18, w: 10, h: 10 }, 'south'],
+      ] as const) {
+        const { level, notes, problems } = check({
+          rooms: [{ id: 'a', x: 2, y: 2, w: 10, h: 10 }, b],
+          links: [{ from: 'a', to: 'b', width, door: true }],
+          start: 'a',
+          exit: 'b',
+        });
+        expect(notes, `${width} wide, ${wall}`).toEqual([]);
+        expect(problems, `${width} wide, ${wall}`).toEqual([]);
+        expect(level.floors[0].cells.filter((c) => c.door).length).toBe(1);
+      }
+  });
+});

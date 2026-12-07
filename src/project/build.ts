@@ -19,7 +19,7 @@
 import { decorationProps, getSprite } from '../assets/builtin';
 import { createLevel } from './defaults';
 import { replaceFloor, setMapPlayerStart } from './maps';
-import { createCorridor, createRoom, placeDoor, placeThing, MIN_ROOM_SIZE } from './ops';
+import { createCorridor, createRoom, paintCells, placeDoor, placeThing, MIN_ROOM_SIZE } from './ops';
 import { bodyReaches, createPresetRoom, getRoomPreset, ROOM_PRESETS, solidRadius } from './presets';
 import { floorHazard } from './powers';
 import { isThingType } from './things';
@@ -256,7 +256,7 @@ export function buildLevel(plan: LevelPlan): BuildResult {
   }
 
   // Links: corridors first, then furniture (so it keeps out of the doorways), then doors.
-  const doors: { at: CellPos; texture: string; key: KeyColor | null; from: string }[] = [];
+  const doors: { at: CellPos; texture: string; key: KeyColor | null; from: string; beside: CellPos[] }[] = [];
   for (const l of plan.links ?? []) {
     const a = rooms.get(l.from);
     const b = rooms.get(l.to);
@@ -266,11 +266,16 @@ export function buildLevel(plan: LevelPlan): BuildResult {
     }
     const { from, to, bend } = route(a, b);
     const look = { wall: l.wall ?? DEFAULT_LOOK.wall, floor: l.floor ?? DEFAULT_LOOK.floor, ceiling: l.ceiling ?? DEFAULT_LOOK.ceiling };
-    f = createCorridor(f, from, to, { width: Math.max(1, Math.min(3, Math.round(l.width ?? 1))), bend, ...look });
+    const wide = Math.max(1, Math.min(3, Math.round(l.width ?? 1)));
+    f = createCorridor(f, from, to, { width: wide, bend, ...look });
     if (l.key && !KEY_COLORS.includes(l.key))
       notes.push(`The link from "${l.from}" to "${l.to}": there is no "${l.key}" key (red, blue or yellow); the door is not locked.`);
     const key = l.key && KEY_COLORS.includes(l.key) ? l.key : null;
-    if (l.door || key) doors.push({ at: to, texture: typeof l.door === 'string' ? l.door : key ? KEY_DOOR : 'door_metal', key, from: l.from });
+    // GEO-5: a corridor wider than one cell opens the room's wall wider than a door. The cells beside the
+    // door in that wall go back to wall, so the door is set in a wall (the corridor stays wide up to it).
+    const side = to.x === b.x || to.x === b.x + b.w - 1;
+    const beside = wide > 1 ? [-1, 1].map((d) => (side ? { x: to.x, y: to.y + d } : { x: to.x + d, y: to.y })) : [];
+    if (l.door || key) doors.push({ at: to, texture: typeof l.door === 'string' ? l.door : key ? KEY_DOOR : 'door_metal', key, from: l.from, beside });
   }
   for (const r of plan.rooms ?? []) {
     const rect = rooms.get(r.id);
@@ -279,7 +284,15 @@ export function buildLevel(plan: LevelPlan): BuildResult {
     // opened its walls next to a piece of furniture. Take out any that blocks a way in.
     if (rect && preset) f = clearDoorways(f, rect);
   }
-  for (const d of doors) f = placeDoor(f, d.at, { texture: d.texture, key: d.key });
+  for (const d of doors) {
+    const reopened = d.beside.filter((p) => f.cells[p.y * f.width + p.x]?.kind === 'floor');
+    if (reopened.length) {
+      const along = d.beside.map((p) => ({ x: 2 * p.x - d.at.x, y: 2 * p.y - d.at.y }));
+      const wall = along.map((p) => f.cells[p.y * f.width + p.x]).find((c) => c?.kind === 'wall')?.wall ?? DEFAULT_LOOK.wall;
+      f = paintCells(f, reopened, { mode: 'wall', texture: wall });
+    }
+    f = placeDoor(f, d.at, { texture: d.texture, key: d.key });
+  }
 
   // The start.
   const startRoom = rooms.get(plan.start);

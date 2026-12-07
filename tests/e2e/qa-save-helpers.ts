@@ -41,8 +41,29 @@ export async function buildRich(page: Page): Promise<Rich> {
 
     // Map 1 (Campaign): own art, two checkpoints, an exit, stairs up to a second floor, a story event, music.
     sfm.switchMap(c1);
-    if (!sfm.paint([{ x: 17, y: 20 }, { x: 17, y: 21 }, { x: 17, y: 22 }], 'wall', tex)) fail('paint wall');
-    if (!sfm.paint([{ x: 20, y: 20 }, { x: 21, y: 20 }], 'floor', floorTex)) fail('paint floor');
+    if (
+      !sfm.paint(
+        [
+          { x: 17, y: 20 },
+          { x: 17, y: 21 },
+          { x: 17, y: 22 },
+        ],
+        'wall',
+        tex,
+      )
+    )
+      fail('paint wall');
+    if (
+      !sfm.paint(
+        [
+          { x: 20, y: 20 },
+          { x: 21, y: 20 },
+        ],
+        'floor',
+        floorTex,
+      )
+    )
+      fail('paint floor');
     sfm.placeThing(22, 20, 'checkpoint') ?? fail('checkpoint 1');
     sfm.placeThing(25, 27, 'checkpoint') ?? fail('checkpoint 2');
     sfm.placeThing(29, 19, 'exit') ?? fail('exit');
@@ -151,7 +172,8 @@ export async function untilPlaying(game: Page, levelId?: string): Promise<string
     } else if (await game.evaluate(() => !!window.sfm.play.dialogue())) {
       said.push(await game.evaluate(() => window.sfm.play.dialogue()?.line.text ?? ''));
       await game.evaluate(() => window.sfm.play.dialogueNext());
-    } else if (await game.getByTestId('play-next').isVisible()) await game.getByTestId('play-next').click(); // the map's score, then on
+    } else if (await game.getByTestId('play-next').isVisible())
+      await game.getByTestId('play-next').click(); // the map's score, then on
     else {
       const at = await game.evaluate(() => window.sfm.shell.position()?.levelId ?? null);
       if ((!levelId || at === levelId) && (await game.evaluate(() => (window.sfm.play.state()?.frames ?? 0) > 2))) return said;

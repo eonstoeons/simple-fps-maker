@@ -28,12 +28,13 @@ test('Game settings switches: each hidden box stays inside its row, clicks flip 
   await expect(toggles.first()).toBeVisible();
   // Scroll the page of settings to the bottom: the boxes must still sit in their own rows.
   await toggles.last().scrollIntoViewIfNeeded();
-  const outside = await page.evaluate(() =>
-    [...document.querySelectorAll('.modal-backdrop .toggle')].filter((t) => {
-      const box = t.getBoundingClientRect();
-      const inp = t.querySelector('input')!.getBoundingClientRect();
-      return inp.top < box.top - 1 || inp.bottom > box.bottom + 1 || inp.left < box.left - 1 || inp.right > box.right + 1;
-    }).length,
+  const outside = await page.evaluate(
+    () =>
+      [...document.querySelectorAll('.modal-backdrop .toggle')].filter((t) => {
+        const box = t.getBoundingClientRect();
+        const inp = t.querySelector('input')!.getBoundingClientRect();
+        return inp.top < box.top - 1 || inp.bottom > box.bottom + 1 || inp.left < box.left - 1 || inp.right > box.right + 1;
+      }).length,
   );
   expect(outside).toBe(0);
   const count = await toggles.count();

@@ -70,7 +70,7 @@ test('import one map, then a campaign, from another project: clashes renamed, it
   const srcMap = src.levels.find((l) => l.id === rich.maps.c1)!;
   const assetName = (p: Project, id: string | null | undefined) => p.assets.find((a) => a.id === id)?.name;
   // Its walls: the imported moss (a new picture, not the one here with the same name); its floor: the tiles here.
-  const own = (id: string | null | undefined): id is string => !!id && src.assets.some((a) => a.id === id) || p1.assets.some((a) => a.id === id);
+  const own = (id: string | null | undefined): id is string => (!!id && src.assets.some((a) => a.id === id)) || p1.assets.some((a) => a.id === id);
   const wallIds = new Set(imp.floors.flatMap((f) => f.cells.map((c) => c.wall)).filter(own));
   expect([...wallIds].map((id) => assetName(p1, id)).sort()).toEqual(['QSV Moss (Imported)']);
   const floorIds = new Set(imp.floors.flatMap((f) => f.cells.map((c) => c.floor)).filter(own));
@@ -91,7 +91,11 @@ test('import one map, then a campaign, from another project: clashes renamed, it
   });
   expect(shape(imp)).toEqual(shape(srcMap));
   // Every own picture or sound the map names is in this project now.
-  for (const id of [...wallIds, ...floorIds, deco.props.art as string, imp.environment.music!]) expect(p1.assets.some((a) => a.id === id), id).toBe(true);
+  for (const id of [...wallIds, ...floorIds, deco.props.art as string, imp.environment.music!])
+    expect(
+      p1.assets.some((a) => a.id === id),
+      id,
+    ).toBe(true);
 
   // 2. A campaign: Campaign A (two episodes, three maps). Map 1 clashes again; the imported moss is shared now.
   const preview2 = await importParts(page, srcId, [rich.campaigns[0]]);
@@ -140,5 +144,53 @@ test('import one map, then a campaign, from another project: clashes renamed, it
   expect(out).toBeTruthy();
   const g = await inside(new Uint8Array(Buffer.from(out!.base64, 'base64')));
   for (const a of saved.assets.filter((x) => x.kind !== 'music')) expect(g.files.has(a.file!), a.name).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('import a map back from a duplicate of the same project (every id the same): no repairs, it plays, saves and reopens the same', async ({ page }, info) => {
+  test.setTimeout(180_000);
+  const errors = collectErrors(page);
+  await page.goto('/');
+  await newProject(page, 'QSV Twin', 'starter-room');
+  const rich = await buildRich(page);
+  expect(await page.evaluate(() => window.sfm.save())).toBe(true);
+  const srcId = (await project(page)).id;
+  await toHome(page);
+  await page.locator('.project-card', { hasText: 'QSV Twin' }).locator('[data-tip="Duplicate"]').click();
+  await page.getByRole('button', { name: 'Open QSV Twin (copy)' }).click();
+  await expect(page.getByTestId('editor')).toBeVisible();
+  const before = await project(page);
+  const text = await importParts(page, srcId, [rich.maps.c1, rich.maps.horde], info.outputPath('import-twin.png'));
+  writeFileSync(info.outputPath('preview-twin.txt'), text);
+  await page.waitForTimeout(300);
+  await expect(page.getByTestId('notice-dialog')).toHaveCount(0);
+  const p = await project(page);
+  expect(p.levels.slice(0, before.levels.length)).toEqual(before.levels);
+  expect(p.levels.map((l) => l.name).slice(-2)).toEqual(['Map 1 (Imported)', 'The Pit (Imported)']);
+  // No picture or sound twice (they are the same files).
+  expect(p.assets.map((a) => a.id)).toEqual(before.assets.map((a) => a.id));
+  const imp = p.levels[p.levels.length - 2];
+  expect(imp.story.events.map((e) => e.name)).toEqual(before.levels[0].story.events.map((e) => e.name));
+  // Every id in the project is used once (maps, floors, objects, events).
+  const all = p.levels.flatMap((l) => [
+    l.id,
+    ...l.floors.flatMap((f) => [f.id, ...f.things.map((t) => t.id)]),
+    ...l.story.events.map((e) => `evt:${l.id}:${e.id}`),
+  ]);
+  expect(new Set(all).size).toBe(all.length);
+  // Plays: its dialogue and its checkpoints work.
+  await page.evaluate((id) => window.sfm.switchMap(id), imp.id);
+  await page.evaluate(() => window.sfm.play.start());
+  await expect.poll(() => page.evaluate(() => window.sfm.play.dialogue()?.line.text ?? null)).toBe('Halt, who goes there?');
+  expect(await page.evaluate(() => window.sfm.play.state()!.checkpoints.length)).toBe(2);
+  await page.evaluate(() => window.sfm.play.stop());
+  // Saves and reopens the same.
+  expect(await page.evaluate(() => window.sfm.save())).toBe(true);
+  const saved = await project(page);
+  await toHome(page);
+  await page.reload();
+  await page.getByRole('button', { name: 'Open QSV Twin (copy)' }).click();
+  await expect(page.getByTestId('editor')).toBeVisible();
+  expect(await project(page)).toEqual(saved);
   expect(errors).toEqual([]);
 });

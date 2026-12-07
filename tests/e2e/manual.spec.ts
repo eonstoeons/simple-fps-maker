@@ -213,6 +213,8 @@ test('manual pictures', async ({ page }) => {
   await expect(page.getByTestId('import-parts-dialog')).toBeVisible();
   await page.getByTestId('import-parts-levels').locator('input[type=checkbox]').first().check();
   await page.getByTestId('import-parts-sequences').locator('input[type=checkbox]').first().check();
+  // The export's "Saved … to your downloads" note goes first (it covered the window in the picture).
+  await expect(page.locator('.toast')).toHaveCount(0, { timeout: 15_000 });
   await shot(page, 'import-parts');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('import-parts-dialog')).toBeHidden();

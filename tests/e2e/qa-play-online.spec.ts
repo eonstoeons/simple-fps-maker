@@ -142,10 +142,7 @@ test('online team: auto-balance evens out teams the host stacked; a late joiner 
   await ctx.close();
 });
 
-test('online horde: the host chooses "Ammo and health" refill for this match; between waves the guest gets ammo and health back', async ({
-  page,
-  browser,
-}) => {
+test('online horde: the host chooses "Ammo and health" refill for this match; between waves the guest gets ammo and health back', async ({ page, browser }) => {
   test.setTimeout(240_000);
   const errors = collectErrors(page);
   await arena(page, { horde: { waves: 3, firstWave: 1, growth: 0, breakTime: 8, bossEvery: 0, enemies: ['zombie'], refill: 'none' } });

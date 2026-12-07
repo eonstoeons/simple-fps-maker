@@ -57,7 +57,14 @@ test('a project with every recent feature: Save, close, reopen, and a backup fil
     ['Campaign A', 2],
     ['Campaign B', 1],
   ]);
-  expect(before.settings.multiplayer.deathmatch).toMatchObject({ fragLimit: 7, timeLimit: 4, spawnProtection: 1, startWith: 'pistol', powerups: false, tie: 'draw' });
+  expect(before.settings.multiplayer.deathmatch).toMatchObject({
+    fragLimit: 7,
+    timeLimit: 4,
+    spawnProtection: 1,
+    startWith: 'pistol',
+    powerups: false,
+    tie: 'draw',
+  });
   expect(before.settings.multiplayer.horde).toMatchObject({ waves: 4, refill: 'all', toughen: 25, lives: 3, revive: false });
   expect(before.settings.export.presets?.map((p) => p.name)).toEqual(['QSV demo']);
   expect(before.assets.map((a) => a.name).sort()).toEqual(['QSV Lamp', 'QSV Moss', 'QSV Tiles', 'QSV Tune']);
@@ -210,7 +217,9 @@ test('Duplicate on the projects list copies everything (files too), and saving o
   await expect(page.getByTestId('editor')).toBeVisible();
   const copy = await page.evaluate(() => window.sfm.getProject()!);
   expect(copy.name).toBe('QSV Dup (copy)');
-  expect(content(copy)).toEqual(content(saved));
+  // The game's title followed the project name (it was the same), by design (storage.ts duplicate); all else is the same.
+  expect(copy.settings.title).toBe('QSV Dup (copy)');
+  expect(content({ ...copy, settings: { ...copy.settings, title: saved.settings.title } })).toEqual(content(saved));
   const copyFiles = await backup(page);
   for (const [k, v] of files.files) expect(Buffer.compare(Buffer.from(copyFiles.files.get(k)!), Buffer.from(v)), k).toBe(0);
   // Own art draws in the copy.

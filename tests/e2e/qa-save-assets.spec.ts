@@ -59,8 +59,33 @@ test('own art in the library: category lists, search, packs, favourites, thumbna
   await page.getByText('Add to favourites').click();
   await expect(page.getByTestId(`tex-${ids.moss}`).getByTestId(`fav-${ids.moss}`)).toBeVisible();
   // Paint with the own textures by clicking the card and a cell, as the owner does.
-  await page.evaluate((x) => window.sfm.paint([{ x: 17, y: 20 }, { x: 17, y: 21 }, { x: 17, y: 22 }, { x: 17, y: 23 }, { x: 17, y: 24 }], 'wall', x), ids.moss);
-  await page.evaluate((x) => window.sfm.paint([{ x: 20, y: 22 }, { x: 21, y: 22 }], 'floor', x), ids.tiles);
+  await page.evaluate(
+    (x) =>
+      window.sfm.paint(
+        [
+          { x: 17, y: 20 },
+          { x: 17, y: 21 },
+          { x: 17, y: 22 },
+          { x: 17, y: 23 },
+          { x: 17, y: 24 },
+        ],
+        'wall',
+        x,
+      ),
+    ids.moss,
+  );
+  await page.evaluate(
+    (x) =>
+      window.sfm.paint(
+        [
+          { x: 20, y: 22 },
+          { x: 21, y: 22 },
+        ],
+        'floor',
+        x,
+      ),
+    ids.tiles,
+  );
   await page.evaluate((x) => window.sfm.paint([{ x: 20, y: 22 }], 'ceiling', x), ids.roof);
   // The own sprite in the decorations list, placed as a decoration.
   await openTab(page, 'decorations');

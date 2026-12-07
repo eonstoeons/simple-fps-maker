@@ -12,7 +12,7 @@ import { SKY, type Difficulty, type Environment, type Level, type WeatherKind } 
 import type { StoryDocument } from '../story';
 import type { MoodId } from '../../music/types';
 import { allThemes, themeById, themeKit, type ThemeKit } from './catalog';
-import { assignHeights, buildGeometry, mirrorFloor, placeRects, type AreaLook, type ZoneLook } from './geometry';
+import { assignHeights, buildGeometry, mirrorFloor, placeRects, type AreaLook, type Built, type ZoneLook } from './geometry';
 import { planMap, type Plan } from './plan';
 import { populate, type Placed } from './populate';
 import { RULES, type GenMode, type SizeId } from './rules';
@@ -372,7 +372,11 @@ function stableIds(level: Level, docs: StoryDocument[], seed: string): { level: 
 }
 
 /** Build one map for one variation. Exported for tests. */
-export function buildOnce(o: GenOptions, ctx: GenContext, attempt: number): Omit<GenResult, 'ms' | 'attempt' | 'ok'> & { placed: Placed; plan: Plan } {
+export function buildOnce(
+  o: GenOptions,
+  ctx: GenContext,
+  attempt: number,
+): Omit<GenResult, 'ms' | 'attempt' | 'ok'> & { placed: Placed; plan: Plan; built: Built } {
   const { theme, setting, layout, personality, personalityId } = resolve(o);
   const seedText = `${o.code}|${canonical(o)}|${attempt}`;
   const rng = new Rng(hashString(seedText));
@@ -530,6 +534,7 @@ export function buildOnce(o: GenOptions, ctx: GenContext, attempt: number): Omit
     resolved: { theme: theme.id, setting, layout, personality: personalityId },
     placed,
     plan,
+    built,
   };
 }
 
@@ -592,7 +597,7 @@ export function generateMap(raw: Partial<GenOptions>, ctx: GenContext = DEFAULT_
   }
   return finish(best!, best!.attempt, best!.check.ok);
   function finish(r: ReturnType<typeof buildOnce>, attempt: number, ok: boolean): GenResult {
-    const { placed: _p, plan: _pl, ...rest } = r;
+    const { placed: _p, plan: _pl, built: _b, ...rest } = r;
     return { ...rest, attempt, ok, ms: Math.max(0, now() - t0) };
   }
 }

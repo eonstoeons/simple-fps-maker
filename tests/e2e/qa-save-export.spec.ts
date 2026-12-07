@@ -95,7 +95,11 @@ test('a campaign-only game: own art, own sound and a made tune, played offline f
     const tex = (await sfm.addArt('QSV Brick', 'texture', rows, 'wall'))!;
     const tune = sfm.makeMusic({ mood: 'tense', genre: 'horror', seed: 3, name: 'QSV Dread' });
     const m1 = sfm.getProject()!.levels[0].id;
-    sfm.paint(Array.from({ length: 9 }, (_, i) => ({ x: 17, y: 19 + i })), 'wall', tex);
+    sfm.paint(
+      Array.from({ length: 9 }, (_, i) => ({ x: 17, y: 19 + i })),
+      'wall',
+      tex,
+    );
     sfm.placeThing(29, 23, 'exit');
     sfm.setMapMusic(tune);
     sfm.story.addEvent('Chime', 'start', [{ do: 'sound', sound: chime }]);
@@ -143,7 +147,10 @@ test('a campaign-only game: own art, own sound and a made tune, played offline f
   expect(requests).toEqual([]);
 });
 
-test('a Horde + Deathmatch game exported with the Export window: only those modes, its rules kept, played offline with bots', async ({ page, browser }, info) => {
+test('a Horde + Deathmatch game exported with the Export window: only those modes, its rules kept, played offline with bots', async ({
+  page,
+  browser,
+}, info) => {
   test.setTimeout(240_000);
   const errors = collectErrors(page);
   await page.goto('/');
@@ -237,9 +244,25 @@ test('the full project with a release preset that leaves things out: only what i
   expect(w.project.episodes.map((e) => e.name)).toEqual(['Episode A1', 'Episode A2']);
   expect(w.project.assets.map((x) => x.name).sort()).toEqual(['QSV Lamp', 'QSV Moss', 'QSV Tiles', 'QSV Tune']);
   for (const x of w.project.assets.filter((y) => y.kind !== 'music')) expect(w.files.has(x.file!), x.name).toBe(true);
-  expect([...w.files.keys()].sort()).toEqual(w.project.assets.filter((y) => y.kind !== 'music').map((y) => y.file!).sort());
+  expect([...w.files.keys()].sort()).toEqual(
+    w.project.assets
+      .filter((y) => y.kind !== 'music')
+      .map((y) => y.file!)
+      .sort(),
+  );
   // Nothing left out is named anywhere in it.
-  for (const gone of [rich.maps.c4, rich.maps.coop, rich.maps.horde, rich.maps.arena, rich.episodes[2], rich.campaigns[1], only.cellar, only.pit, 'Campaign B', 'Cellar'])
+  for (const gone of [
+    rich.maps.c4,
+    rich.maps.coop,
+    rich.maps.horde,
+    rich.maps.arena,
+    rich.episodes[2],
+    rich.campaigns[1],
+    only.cellar,
+    only.pit,
+    'Campaign B',
+    'Cellar',
+  ])
     expect(w.text, gone).not.toContain(gone);
   expect(w.project.settings.export.presets).toBeUndefined();
   // Kept: multiplayer rules, checkpoints, stairs, the second floor, events, dialogue, music.

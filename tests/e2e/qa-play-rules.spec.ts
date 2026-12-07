@@ -87,9 +87,7 @@ const killBot = (page: Page, slot: number) =>
 
 const powerUps = async (page: Page) => (await state(page)).pickups.filter((p) => p.type.startsWith('power_')).length;
 
-test('deathmatch rules typed on the setup screen: a pistol only, no power-ups, 1 minute; a tie goes to sudden death, shown on the HUD', async ({
-  page,
-}) => {
+test('deathmatch rules typed on the setup screen: a pistol only, no power-ups, 1 minute; a tie goes to sudden death, shown on the HUD', async ({ page }) => {
   test.setTimeout(150_000);
   const errors = collectErrors(page);
   await arena(page);
@@ -275,5 +273,40 @@ test('horde: enemies 50% tougher each wave, and 1 team life (shown on the HUD): 
   s = await status(page);
   expect(s.phase).toBe('over');
   expect(s.result).toBe('Out of lives on wave 2.');
+  expect(errors).toEqual([]);
+});
+
+test('horde with a bot, revive on: the bot revives the downed player; the player revives the downed bot with the real E key', async ({ page }) => {
+  test.setTimeout(150_000);
+  const errors = collectErrors(page);
+  await arena(page, { horde: { waves: 3, firstWave: 1, growth: 0, breakTime: 60, bossEvery: 0, enemies: ['zombie'], revive: true, lives: 0 } });
+  await setup(page, 'horde', 1);
+  const bot = (await info(page)).fighters.find((f) => f.kind === 'bot')!;
+  // Still in the first rest (no enemies): the player goes down, the bot comes over and revives them.
+  await page.evaluate(() => {
+    window.sfm.play.teleport(10.5, 10.5);
+    window.sfm.play.damage(1000);
+  });
+  await expect(page.getByTestId('match-down')).toBeVisible();
+  const up = await page.evaluate(() => {
+    const p = window.sfm.play;
+    for (let t = 0; t < 14 && p.state()!.dead; t += 0.2) p.simulate({}, 0.2);
+    return p.state()!;
+  });
+  expect(up.dead).toBe(false);
+  expect(up.health).toBe(50);
+  // The bot goes down; the player walks up to it and presses E (game time running).
+  await page.evaluate((slot) => {
+    window.sfm.play.hurtFighter(slot, 1000);
+    window.sfm.play.simulate({}, 0.1);
+  }, bot.slot);
+  await expect(page.getByTestId('match-downed')).toContainText(`${bot.name} is down`);
+  const lying = (await info(page)).fighters.find((f) => f.slot === bot.slot)!;
+  await page.evaluate(([x, y]) => window.sfm.play.teleport(x + 0.9, y), [lying.x, lying.y] as const);
+  await page.evaluate(() => window.sfm.play.holdTime(false));
+  await page.getByTestId('play-canvas').click();
+  await page.keyboard.press('e');
+  await expect.poll(async () => (await info(page)).fighters.find((f) => f.slot === bot.slot)!.dead, { timeout: 5_000 }).toBe(false);
+  await expect(page.getByTestId('match-downed')).toBeHidden();
   expect(errors).toEqual([]);
 });

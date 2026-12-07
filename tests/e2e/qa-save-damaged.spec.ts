@@ -151,7 +151,12 @@ test('a project naming pictures and sounds it does not have opens with plain rep
   // The checker finds nothing broken beyond the missing pictures (no errors).
   for (const l of p.levels) {
     await page.evaluate((x) => window.sfm.switchMap(x), l.id);
-    const problems = await page.evaluate(() => window.sfm.problems().filter((x) => x.severity === 'error').map((x) => x.message));
+    const problems = await page.evaluate(() =>
+      window.sfm
+        .problems()
+        .filter((x) => x.severity === 'error')
+        .map((x) => x.message),
+    );
     expect(problems, l.name).toEqual([]);
   }
   expect(errors).toEqual([]);

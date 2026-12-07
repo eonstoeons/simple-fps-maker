@@ -22,9 +22,9 @@ test('play basics: spawn, move, jump, stairs, weapon, enemy, keycard door, check
     // Map 2 first (so map 1 can be built last and stays open).
     const second = sfm.addMap('empty', 'Second')!;
     sfm.switchMap(second);
-    sfm.createRoom(40, 30, 10, 10);
-    sfm.placePlayerStart(44, 34, 0);
-    sfm.placeThing(47, 37, 'exit');
+    if (!sfm.createRoom(30, 30, 10, 10)) throw new Error(sfm.lastError()?.message ?? 'room');
+    sfm.placePlayerStart(34, 34, 0);
+    sfm.placeThing(37, 37, 'exit');
     sfm.switchMap(first);
     // Room A (inside x 3…30, y 3…12) with stairs, a shotgun, a zombie and the red key; room B through a red door.
     sfm.createRoom(2, 2, 30, 12, { roomHeight: 40 });
@@ -38,10 +38,24 @@ test('play basics: spawn, move, jump, stairs, weapon, enemy, keycard door, check
     sfm.placeThing(35, 8, 'checkpoint');
     sfm.placeThing(40, 8, 'exit');
     sfm.setMapMusic(sfm.makeMusic({ mood: 'tense', genre: 'industrial', seed: 7, name: 'QA tune' }));
+    // Story events: a message when every enemy is down, and one (and a story flag) on walking in through the door.
+    const floor = sfm.floors()[0].id;
+    sfm.story.addEvent('Clear', { kind: 'all_killed' }, [{ do: 'message', text: 'Room clear.' }]);
+    sfm.story.addEvent('Watched', { kind: 'enter', area: { floor, x: 32, y: 6, w: 2, h: 5 } }, [
+      { do: 'message', text: 'You feel watched.' },
+      { do: 'flag', flag: 'watched', on: true },
+    ]);
     return { first, second, door };
   });
   expect(ids.door).toBe(true);
-  expect(await page.evaluate(() => window.sfm.problems().filter((p) => p.severity === 'error').map((p) => p.id))).toEqual([]);
+  expect(
+    await page.evaluate(() =>
+      window.sfm
+        .problems()
+        .filter((p) => p.severity === 'error')
+        .map((p) => p.id),
+    ),
+  ).toEqual([]);
   expect(await page.evaluate(() => window.sfm.play.start(20_000))).toBe(true);
   await page.evaluate(() => window.sfm.play.holdTime(true));
 
@@ -112,12 +126,13 @@ test('play basics: spawn, move, jump, stairs, weapon, enemy, keycard door, check
     return p.state()!.kills;
   });
   expect(kills).toBe(1);
+  await expect(page.getByTestId('play-message')).toContainText('Room clear.');
 
   // The red door: shut without the key, open with it (the E key, game time running).
   const doorOpen = async () => (await state(page)).doors.find((d) => d.x === 31 && d.y === 8)!.open;
   await page.evaluate(() => {
     const p = window.sfm.play;
-    p.teleport(29.5, 8.5);
+    p.teleport(30.4, 8.5);
     p.face(0);
     p.use(0.1);
     p.simulate({}, 1);
@@ -127,25 +142,26 @@ test('play basics: spawn, move, jump, stairs, weapon, enemy, keycard door, check
     const p = window.sfm.play;
     p.teleport(20.5, 12.5);
     p.simulate({}, 0.3);
-    p.teleport(29.5, 8.5);
+    p.teleport(30.4, 8.5);
     p.face(0);
     return p.simulate({}, 0.1);
   });
   expect(s.keys).toContain('red');
   await page.evaluate(() => window.sfm.play.holdTime(false));
   await page.getByTestId('play-canvas').click();
-  console.log('after click', JSON.stringify(await page.evaluate(() => { const s = window.sfm.play.state()!; return { paused: s.paused, x: s.x, y: s.y, yaw: s.yaw, frames: s.frames }; })));
   await page.keyboard.press('e');
-  await page.waitForTimeout(1500);
-  console.log('after e', JSON.stringify(await page.evaluate(() => { const s = window.sfm.play.state()!; return { paused: s.paused, x: s.x, y: s.y, yaw: s.yaw, frames: s.frames, doors: s.doors }; })), await page.getByTestId('play-message').textContent().catch(() => '-'));
   await expect.poll(doorOpen, { timeout: 10_000 }).toBeGreaterThan(0.9);
   await page.evaluate(() => window.sfm.play.holdTime(true));
 
-  // Through the door to the checkpoint.
+  // Through the door: the area's story event; then the checkpoint.
+  await page.evaluate(() => {
+    const p = window.sfm.play;
+    p.teleport(32.5, 8.5);
+    p.simulate({ forward: 1 }, 0.2);
+  });
+  await expect(page.getByTestId('play-message')).toContainText('You feel watched.');
   s = await page.evaluate(() => {
     const p = window.sfm.play;
-    p.teleport(33.5, 8.5);
-    p.simulate({ forward: 1 }, 0.2);
     p.teleport(35.5, 8.5);
     return p.simulate({}, 0.3);
   });
@@ -177,12 +193,16 @@ test('play basics: spawn, move, jump, stairs, weapon, enemy, keycard door, check
     window.sfm.play.simulate({}, 0.3);
   });
   await expect(page.getByTestId('play-done')).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByTestId('play-next-problem')).toHaveCount(0);
   await page.getByTestId('play-next').click();
   await expect
-    .poll(async () => {
-      const st = await page.evaluate(() => window.sfm.play.state());
-      return st && !st.finished ? [Math.floor(st.x), Math.floor(st.y)] : null;
-    }, { timeout: 20_000 })
-    .toEqual([44, 34]);
+    .poll(
+      async () => {
+        const st = await page.evaluate(() => window.sfm.play.state());
+        return st && !st.finished ? [Math.floor(st.x), Math.floor(st.y)] : null;
+      },
+      { timeout: 20_000 },
+    )
+    .toEqual([34, 34]);
   expect(errors).toEqual([]);
 });

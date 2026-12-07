@@ -453,6 +453,11 @@ test('11.7: Import from Another Project, with overlapping names and shared file 
   await game.goto(pathToFileURL(file).href);
   await expect(game.getByTestId('title-screen')).toBeVisible({ timeout: 60_000 });
   await game.getByTestId('title-new').click();
+  // Two campaigns: New game opens Campaign Select (spec 1 §6.2), on the campaign the export plays, the imported one (QSV-3).
+  const select = game.getByTestId('campaign-select');
+  await expect(select).toBeVisible();
+  await expect(select.locator('[data-testid^="campaign-select-card-"][aria-pressed="true"]')).toContainText('Campaign 1 (Imported)');
+  await game.getByTestId('campaign-select-play').click();
   await untilPlaying(game, gate2.id);
   await takeExit(game);
   await untilPlaying(game, p.levels[7].id);

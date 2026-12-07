@@ -12,6 +12,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { cellPoint, collectErrors, dragCells } from './helpers';
 
+const START = process.env.Q3D_URL ?? '/';
 type Mode = '3d' | 'split';
 type How = 'eraser' | 'select' | 'menu';
 
@@ -41,7 +42,7 @@ function diff(a: Awaited<ReturnType<typeof level>>, b: Awaited<ReturnType<typeof
 
 /** Build the owner's test map on the 2D map: two rooms side by side, a door between them, a few objects. */
 async function buildIn2D(page: Page, name: string) {
-  await page.goto('/');
+  await page.goto(START);
   await expect(page.getByTestId('home')).toBeVisible();
   await page.getByTestId('new-project').click();
   await page.getByTestId('project-name-input').fill(name);
@@ -258,3 +259,117 @@ for (const mode of ['split', '3d'] as const)
         expect((await cellOn(page, 0, 11, 9)).kind).toBe('floor');
         expect(errors).toEqual([]);
       });
+
+test('a ceiling clicked from below with Select: its cyan box is on the ceiling (what Delete takes), not on the floor under it', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  await buildIn2D(page, 'Ceiling');
+  await page.getByTestId('view-mode-3d').click();
+  await expect.poll(() => page.evaluate(() => window.sfm.view.sample()?.builds ?? 0)).toBeGreaterThan(0);
+  await standIn(page, '3d', 6, 7);
+  await face(page, 0, 0);
+  await tool(page, 'select');
+  const p = await screenOf(page, 8.5, 7.5, 8);
+  await expect.poll(async () => (await hover(page)).aim).toBe('ceiling');
+  await page.mouse.click(p.x, p.y);
+  // The pointer off the view: only the selection is drawn. Where is the cyan: above the middle (the ceiling) or below (the floor)?
+  const strip = (await page.locator('.tool-btn[data-tool="select"]').boundingBox())!;
+  await page.mouse.move(strip.x + strip.width / 2, strip.y + strip.height / 2);
+  const where = () =>
+    page.evaluate(() => {
+      const c = document.querySelector('[data-testid="view3d-overlay"]') as HTMLCanvasElement;
+      const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+      let up = 0;
+      let down = 0;
+      for (let i = 0; i < d.length; i += 4)
+        if (d[i + 3] > 200 && d[i] < 110 && d[i + 1] > 170 && d[i + 2] > 220) {
+          if (Math.floor(i / 4 / c.width) < c.height / 2) up++;
+          else down++;
+        }
+      return { up, down };
+    });
+  await expect.poll(async () => (await where()).up + (await where()).down).toBeGreaterThan(40);
+  await page.screenshot({ path: test.info().outputPath('ceiling-selected.png') });
+  const w = await where();
+  expect(w.up, `the cyan box is on the ceiling (${JSON.stringify(w)})`).toBeGreaterThan(w.down);
+  // Delete: the ceiling goes (open to the sky), the floor stays.
+  await page.keyboard.press('Delete');
+  await expect.poll(async () => (await cellOn(page, 0, 8, 7)).ceiling).toBe('sky');
+  expect((await cellOn(page, 0, 8, 7)).kind).toBe('floor');
+  expect(errors).toEqual([]);
+});
+
+test('a big map: a wall erased on the map, then at once Select-clicked in the 3D half (still drawn) and Delete: the floor there never becomes the edge of the level', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const errors = collectErrors(page);
+  await page.goto(START);
+  await expect(page.getByTestId('home')).toBeVisible();
+  await page.getByTestId('new-project').click();
+  await page.getByTestId('project-name-input').fill('Big stale');
+  await page.getByTestId('template-empty').click();
+  await page.getByTestId('create-project').click();
+  await expect(page.getByTestId('editor')).toBeVisible();
+  // A 512 × 512 map (the New map window), so the 3D picture takes a while to draw again.
+  await page.getByTestId('tab-maps').click();
+  await page.getByTestId('add-map').click();
+  await page.getByTestId('template-empty').click();
+  await page.getByTestId('new-map-size').getByRole('radio', { name: '512 × 512' }).click();
+  await page.getByTestId('create-map').click();
+  await expect(page.getByTestId('map-row')).toHaveCount(2);
+  await page.evaluate(() => {
+    const sfm = window.sfm;
+    for (let k = 0; k < 6; k++) for (let j = 0; j < 6; j++) sfm.createRoom(30 + k * 12, 30 + j * 12, 10, 10);
+    sfm.createRoom(4, 4, 8, 8);
+    sfm.createRoom(11, 4, 8, 8);
+    sfm.placePlayerStart(16, 10);
+  });
+  await page.getByTestId('view-mode-split').click();
+  await page.evaluate(() => window.sfm.setView({ zoom: 20, x: 10, y: 20 }));
+  await expect.poll(() => page.evaluate(() => window.sfm.view.sample()?.builds ?? 0)).toBeGreaterThan(0);
+  await tool(page, 'select');
+  await page.evaluate(() => window.sfm.view.setCamera({ x: 8.5, y: 9.5, z: 5, yaw: 0, pitch: -5 }));
+  const p = await screenOf(page, 11.01, 9.5, 3);
+  await expect.poll(async () => (await hover(page)).cell).toBe('0:11,9');
+  // Wait for a slow picture (a quick one is drawn at once and cannot be behind).
+  const ms = await page.evaluate(() => window.sfm.view.sample()?.buildMs ?? 0);
+  test.skip(ms < 40, `the 3D picture is drawn in ${ms} ms here: never behind`);
+  // On the map, the Eraser opens the wall up; at once, in 3D, Select on where it was drawn, and Delete.
+  await tool(page, 'erase');
+  const m = await cellPoint(page, 11, 9);
+  await page.mouse.click(m.x, m.y);
+  await page.keyboard.press('v');
+  await page.mouse.click(p.x, p.y);
+  await page.keyboard.press('Delete');
+  const said = await page.evaluate(() => document.body.innerText.includes('still showing the last change'));
+  console.log(`Q3D big map: picture drawn in ${ms} ms; "still showing" said: ${said}`);
+  await page.waitForTimeout(300);
+  expect((await cellOn(page, 0, 11, 9)).kind, 'the opened wall is still open floor, not empty space').toBe('floor');
+  expect(errors).toEqual([]);
+});
+
+for (const where of ['bar', 'properties'] as const)
+  test(`3D: a wall selected with Select, then the ${where === 'bar' ? "Select bar's Erase button" : "Properties' Erase selection button"}: it opens up as Delete would, never to the edge of the level`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const errors = collectErrors(page);
+    await buildIn2D(page, `Erase button ${where}`);
+    await page.getByTestId('view-mode-3d').click();
+    await expect.poll(() => page.evaluate(() => window.sfm.view.sample()?.builds ?? 0)).toBeGreaterThan(0);
+    await standIn(page, '3d', 8, 9);
+    await face(page, 0, -5);
+    await tool(page, 'select');
+    const p = await screenOf(page, 11.01, 9.5, 3);
+    await expect.poll(async () => (await hover(page)).cell).toBe('0:11,9');
+    await page.mouse.click(p.x, p.y);
+    if (where === 'bar') await page.locator('.tool-options').getByRole('button', { name: 'Erase' }).click();
+    else await page.getByRole('button', { name: 'Erase selection' }).click();
+    await expect.poll(async () => (await cellOn(page, 0, 11, 9)).kind, { message: 'the wall opened up to floor (as Delete does in 3D)' }).toBe('floor');
+    // The pointer back on the same spot: through the opening (no stuck "wall").
+    await page.mouse.move(p.x + 2, p.y);
+    await page.mouse.move(p.x, p.y);
+    await expect.poll(async () => (await hover(page)).cell).not.toBe('0:11,9');
+    expect(errors).toEqual([]);
+  });

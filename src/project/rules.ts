@@ -671,7 +671,13 @@ export function normalizeRules(raw: Record<string, unknown>): GameRules {
     out.aim = normalizeWeaponAim(r.aim, like, base.aim);
     return out;
   };
-  for (const w of WEAPON_IDS) weapons[w] = readWeapon(isObj(wr[w]) ? wr[w] : {}, weapons[w], w);
+  // A game saved before aiming existed (no aim settings) keeps its minigun as it came then: it did not aim
+  // (it aims in games made now). Aiming stays off for such a game anyway (normalizeAim). (SAV-28, FXB)
+  const preAim = !isObj(raw.aim);
+  for (const w of WEAPON_IDS) {
+    const base = preAim && w === 'minigun' ? { ...weapons[w], aim: { on: false, style: 'zoom' as const, zoom: 1.3 } } : weapons[w];
+    weapons[w] = readWeapon(isObj(wr[w]) ? wr[w] : {}, base, w);
+  }
   // Pack weapons: only those the creator changed are stored (and kept for one left out of this version's library).
   for (const [id, r] of Object.entries(wr)) {
     if (isClassicWeapon(id) || !isObj(r)) continue;

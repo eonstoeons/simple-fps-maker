@@ -1667,6 +1667,7 @@ export function Session(props: SessionProps) {
           // The line holds only while the game itself is stopped (online it never is: the others play on).
           hold={!online && (paused || held)}
           caption={cutscene?.caption ?? null}
+          inCutscene={!!cutscene}
           onNext={() => gameRef.current?.talk.next()}
           onChoose={(i) => gameRef.current?.talk.choose(i)}
           onSkip={() => gameRef.current?.talk.skip()}

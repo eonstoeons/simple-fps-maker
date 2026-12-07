@@ -50,6 +50,8 @@ describe('game rules', () => {
     expect(normalizeRules({})).toEqual({
       ...d,
       aim: { ...d.aim, mode: 'off' },
+      // The minigun as it came before aiming existed: it did not aim (SAV-28).
+      weapons: { ...d.weapons, minigun: { ...d.weapons.minigun, aim: { on: false, style: 'zoom', zoom: 1.3 } } },
       // And the match rules (NET): as before them (1.2 s back, no protection, the game's weapons, a draw on time, no refill…).
       multiplayer: {
         ...d.multiplayer,

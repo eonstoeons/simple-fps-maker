@@ -29,6 +29,7 @@ export function DialogueBox({
   active = true,
   hold,
   caption = null,
+  inCutscene = false,
   onNext,
   onChoose,
   onSkip,
@@ -41,6 +42,8 @@ export function DialogueBox({
   hold?: boolean;
   /** A cutscene's caption on screen now: shown just above the box, so neither covers the other. */
   caption?: string | null;
+  /** A cutscene is on (it opened this conversation): Esc is left to it, so Esc still skips the cutscene. */
+  inCutscene?: boolean;
   onNext: () => void;
   onChoose: (i: number) => void;
   onSkip: () => void;
@@ -182,6 +185,8 @@ export function DialogueBox({
   goOnRef.current = goOn;
   const chooseRef = useRef({ pick, full, view, onChoose, onSkip });
   chooseRef.current = { pick, full, view, onChoose, onSkip };
+  const inCutsceneRef = useRef(inCutscene);
+  inCutsceneRef.current = inCutscene;
 
   // Keys, while the game waits for the dialogue.
   useEffect(() => {
@@ -200,6 +205,9 @@ export function DialogueBox({
       else if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyE') goOnRef.current();
       // A question is never skipped: only the player answers it.
       else if (e.code === 'Escape' && view.skippable && !n) onSkip();
+      // FXC-1: in a cutscene (its question, or a line that can't be skipped) Esc goes on to the game, which skips the
+      // cutscene as ever; the question stays for the player. No pause menu: the game's cutscene keys never pause.
+      else if (e.code === 'Escape' && inCutsceneRef.current) used = false;
       // Otherwise Esc (Android's Back) and P do nothing here (a conversation that can't be skipped, or a question): not a
       // pause menu opened under the conversation box. The game plays on when the conversation ends.
       else if (e.code !== 'Escape' && e.code !== 'KeyP') used = false;

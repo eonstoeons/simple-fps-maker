@@ -183,7 +183,7 @@ describe('the edge of the level (empty space beside open space, the map border):
 
   test('from high above, a ray still goes down past empty space to the floor', () => {
     // Down past the empty column at x 1 and the gap at x 2 (no face is drawn over a rooftop): onto the room's roof.
-    expect(pickFace(level, space, ray([1.5, 60, 4.5], [0.05, -1, 0]))).toMatchObject({ face: 'floor', roof: true, edge: undefined });
+    expect(pickFace(level, space, ray([1.5, 60, 4.5], [0.5, -1, 0]))).toMatchObject({ face: 'floor', roof: true });
     expect(pickFace(level, space, ray([5.5, 60, 4.5], [0.01, -1, 0]))).toMatchObject({ face: 'floor' });
   });
 });

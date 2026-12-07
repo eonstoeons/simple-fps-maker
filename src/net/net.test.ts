@@ -249,7 +249,9 @@ describe('the match', () => {
 
   it('co-op: players cannot hurt each other, and come back after the wait', () => {
     const fs = fighters();
-    const m = new Match(setup('coop'), world(fs).host);
+    // TDY: new games now have "down, not out" (revive) on, which makes a hit player wait to be revived instead; this is
+    // about coming back after the wait, so it turns revive off as games made before it have it.
+    const m = new Match(setup('coop', { coop: { ...DEFAULT_MULTIPLAYER.coop, revive: false } }), world(fs).host);
     expect(m.canHurt(fs[0], fs[1])).toBe(false);
     expect(m.respawnDelay(fs[0])).toBe(DEFAULT_MULTIPLAYER.coop.respawnTime);
   });

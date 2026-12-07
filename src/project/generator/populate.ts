@@ -104,7 +104,21 @@ export function populate(i: PopulateInput): Placed {
   const coop = i.mode === 'coop';
   const events: GameEvent[] = [];
   const notes: Placed['notes'] = [];
-  const stats: Placed['stats'] = { enemies: 0, enemyHealth: 0, ammoDamage: 0, health: 0, secrets: 0, keys: 0, weapons: 0, landmarks: 0, scenes: 0, lamps: 0, pacing: [], order: [], encounters: [] };
+  const stats: Placed['stats'] = {
+    enemies: 0,
+    enemyHealth: 0,
+    ammoDamage: 0,
+    health: 0,
+    secrets: 0,
+    keys: 0,
+    weapons: 0,
+    landmarks: 0,
+    scenes: 0,
+    lamps: 0,
+    pacing: [],
+    order: [],
+    encounters: [],
+  };
   const half = plan.mirrored ? Math.floor(W / 2) : W;
 
   const cell = (x: number, y: number) => f.cells[y * W + x];
@@ -121,15 +135,18 @@ export function populate(i: PopulateInput): Placed {
     if (r <= 0) return;
     const R = Math.ceil(r + 0.3);
     for (let y = ty - R; y <= ty + R; y++)
-      for (let x = tx - R; x <= tx + R; x++) if (x >= 0 && y >= 0 && x < W && y < H && Math.hypot(t.x - (x + 0.5), t.y - (y + 0.5)) < r + 0.3) solidGrid[y * W + x] = 1;
+      for (let x = tx - R; x <= tx + R; x++)
+        if (x >= 0 && y >= 0 && x < W && y < H && Math.hypot(t.x - (x + 0.5), t.y - (y + 0.5)) < r + 0.3) solidGrid[y * W + x] = 1;
   };
   f.things.forEach(mark);
   for (const o of built.openings)
-    for (let y = o.at.y - 1; y <= o.at.y + 1; y++) for (let x = o.at.x - 1; x <= o.at.x + 1; x++) if (x >= 0 && y >= 0 && x < W && y < H) doorGrid[y * W + x] = 1;
+    for (let y = o.at.y - 1; y <= o.at.y + 1; y++)
+      for (let x = o.at.x - 1; x <= o.at.x + 1; x++) if (x >= 0 && y >= 0 && x < W && y < H) doorGrid[y * W + x] = 1;
   const thingAt = (x: number, y: number) => occ[y * W + x] === 1;
   const nearSolid = (x: number, y: number) => solidGrid[y * W + x] === 1;
   const nearOpening = (x: number, y: number) => doorGrid[y * W + x] === 1;
-  const plain = (c: Cell | undefined) => !!c && c.kind === 'floor' && !c.door && !c.window && !c.water && !c.lift && c.stairs === undefined && !c.secret && (!c.hazard || c.hazard === 'none');
+  const plain = (c: Cell | undefined) =>
+    !!c && c.kind === 'floor' && !c.door && !c.window && !c.water && !c.lift && c.stairs === undefined && !c.secret && (!c.hazard || c.hazard === 'none');
 
   /** Free cells of an area: dry plain floor with nothing on it or in the way, away from doorways. */
   const spots = (area: number, o: { lane?: boolean; edge?: boolean } = {}): CellPos[] => {
@@ -179,7 +196,8 @@ export function populate(i: PopulateInput): Placed {
   /** Brighten the cells round a spot (a pool of light at what matters). */
   const pool = (p: CellPos, r = 2, add: number = RULES.light.pool) => {
     const idx: number[] = [];
-    for (let y = p.y - r; y <= p.y + r; y++) for (let x = p.x - r; x <= p.x + r; x++) if (x >= 0 && y >= 0 && x < W && y < f.height && Math.hypot(x - p.x, y - p.y) <= r + 0.2) idx.push(y * W + x);
+    for (let y = p.y - r; y <= p.y + r; y++)
+      for (let x = p.x - r; x <= p.x + r; x++) if (x >= 0 && y >= 0 && x < W && y < f.height && Math.hypot(x - p.x, y - p.y) <= r + 0.2) idx.push(y * W + x);
     f = updateCells(f, idx, (c) => (c.kind === 'floor' ? { ...c, light: Math.min(100, c.light + add) } : c));
   };
 
@@ -195,7 +213,10 @@ export function populate(i: PopulateInput): Placed {
   const firstOut = built.openings.find((o) => plan.links[o.link] && (plan.links[o.link].a === startArea || plan.links[o.link].b === startArea));
   f = {
     ...f,
-    things: [...f.things, { id: 'thg_start', type: 'player_start', x: start.x + 0.5, y: start.y + 0.5, angle: firstOut ? face(start, firstOut.at) : 0, props: {} }],
+    things: [
+      ...f.things,
+      { id: 'thg_start', type: 'player_start', x: start.x + 0.5, y: start.y + 0.5, angle: firstOut ? face(start, firstOut.at) : 0, props: {} },
+    ],
   };
   occ[start.y * W + start.x] = 1;
   pool(start, 2, 8);
@@ -286,7 +307,17 @@ export function populate(i: PopulateInput): Placed {
         const r = farHalf.filter((p) => side(p) > 0);
         const a1 = sample(l, Math.ceil(n / 2));
         const b1 = sample(r, n - a1.length, a1);
-        return [...a1, ...b1].length >= n ? [...a1, ...b1] : [...a1, ...b1, ...sample(farHalf.filter((p) => ![...a1, ...b1].includes(p)), n - a1.length - b1.length, [...a1, ...b1])];
+        return [...a1, ...b1].length >= n
+          ? [...a1, ...b1]
+          : [
+              ...a1,
+              ...b1,
+              ...sample(
+                farHalf.filter((p) => ![...a1, ...b1].includes(p)),
+                n - a1.length - b1.length,
+                [...a1, ...b1],
+              ),
+            ];
       }
       case 'high': {
         const up = high.filter((p) => !thingAt(p.x, p.y));
@@ -440,7 +471,9 @@ export function populate(i: PopulateInput): Placed {
   for (const o of built.openings) {
     if (o.door === 'key' || o.door === 'remote') pool(o.at, 2);
     if (o.door !== 'remote') continue;
-    const near = o.corridor.filter((p) => Math.abs(p.x - o.at.x) + Math.abs(p.y - o.at.y) >= 1 && Math.abs(p.x - o.at.x) + Math.abs(p.y - o.at.y) <= 3 && wallSides(f, p).length);
+    const near = o.corridor.filter(
+      (p) => Math.abs(p.x - o.at.x) + Math.abs(p.y - o.at.y) >= 1 && Math.abs(p.x - o.at.x) + Math.abs(p.y - o.at.y) <= 3 && wallSides(f, p).length,
+    );
     const sp = near.find((p) => plain(cell(p.x, p.y)) && !thingAt(p.x, p.y));
     if (sp) {
       const id = put('switch', sp, 0, {});
@@ -476,7 +509,9 @@ export function populate(i: PopulateInput): Placed {
     for (let k = 0; k < want; k++) {
       const tierWanted = 1 + Math.round((k / Math.max(1, want - 1)) * 3);
       const c = ladder.filter((a) => !chosen.includes(a) && a.tier > 0);
-      const best = c.sort((a, b) => Math.abs(a.tier - tierWanted) - Math.abs(b.tier - tierWanted) || (hash(a.id + rngTag) % 101) - (hash(b.id + rngTag) % 101))[0];
+      const best = c.sort(
+        (a, b) => Math.abs(a.tier - tierWanted) - Math.abs(b.tier - tierWanted) || (hash(a.id + rngTag) % 101) - (hash(b.id + rngTag) % 101),
+      )[0];
       if (best) chosen.push(best);
     }
     chosen.sort((a, b) => a.tier - b.tier);
@@ -604,7 +639,13 @@ export function populate(i: PopulateInput): Placed {
   }
 
   // ---------------------------------------------------------------- secrets: a closet behind a wall that looks a little different
-  const secretsWanted = versus ? 0 : Math.round(RULES.complexity[i.complexity - 1].secrets * (i.size === 'small' ? 0.7 : i.size === 'huge' ? 1.6 : i.size === 'large' ? 1.3 : 1) * i.personality.secrets);
+  const secretsWanted = versus
+    ? 0
+    : Math.round(
+        RULES.complexity[i.complexity - 1].secrets *
+          (i.size === 'small' ? 0.7 : i.size === 'huge' ? 1.6 : i.size === 'large' ? 1.3 : 1) *
+          i.personality.secrets,
+      );
   const rewards = ['pickup_armor', 'power_mega', 'power_berserk', 'pickup_medkit', 'power_invuln'];
   const strongest = [...i.arms].sort((a, b) => b.tier - a.tier)[0];
   for (let s = 0; s < secretsWanted; s++) {
@@ -612,7 +653,9 @@ export function populate(i: PopulateInput): Placed {
     if (!done) break;
   }
   function carveSecret(n: number): boolean {
-    const cands = areas.filter((a) => a.kind === 'room' && a.id !== startArea).sort((p, q) => (hash(`${p.id}:${n}:${rngTag}`) % 991) - (hash(`${q.id}:${n}:${rngTag}`) % 991));
+    const cands = areas
+      .filter((a) => a.kind === 'room' && a.id !== startArea)
+      .sort((p, q) => (hash(`${p.id}:${n}:${rngTag}`) % 991) - (hash(`${q.id}:${n}:${rngTag}`) % 991));
     for (const a of cands) {
       const r = a.rect;
       const sides: { wall: CellPos; dx: number; dy: number }[] = [];
@@ -650,7 +693,18 @@ export function populate(i: PopulateInput): Placed {
               k,
               ring
                 ? { ...EMPTY_CELL, kind: 'wall', wall: look.wall }
-                : { ...EMPTY_CELL, kind: 'floor', wall: z.kit.trim, floor: z.alt, ceiling: look.ceiling, floorHeight: h, ceilingHeight: h + 8, light: Math.max(10, look.light + RULES.light.secret), door: null, secret: true },
+                : {
+                    ...EMPTY_CELL,
+                    kind: 'floor',
+                    wall: z.kit.trim,
+                    floor: z.alt,
+                    ceiling: look.ceiling,
+                    floorHeight: h,
+                    ceilingHeight: h + 8,
+                    light: Math.max(10, look.light + RULES.light.secret),
+                    door: null,
+                    secret: true,
+                  },
             );
           }
         f = { ...f, cells: f.cells.map((c, k) => edits.get(k) ?? c) };

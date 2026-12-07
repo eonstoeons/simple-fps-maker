@@ -195,7 +195,13 @@ export function scoreLevel(level: Level, mode: GenMode = 'campaign'): Score {
   const ammo = things.filter((t) => t.type.startsWith('ammo_') || t.type.startsWith('weapon_')).length;
   const health = things.filter((t) => t.type.startsWith('pickup_')).length;
   const ratio = foes.length ? (ammo + health) / foes.length : versus ? 1 : 0;
-  const supply = versus ? clamp01((ammo + health) / Math.max(4, bigIds.length)) : ratio < 0.25 ? ratio / 0.25 : ratio <= 1.6 ? 1 : clamp01(1 - (ratio - 1.6) / 2);
+  const supply = versus
+    ? clamp01((ammo + health) / Math.max(4, bigIds.length))
+    : ratio < 0.25
+      ? ratio / 0.25
+      : ratio <= 1.6
+        ? 1
+        : clamp01(1 - (ratio - 1.6) / 2);
 
   // Exploration: secrets, rewards off the main way, notes.
   const secretCells = f.cells.filter((c) => c.kind === 'floor' && c.secret).length;

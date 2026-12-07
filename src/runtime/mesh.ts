@@ -278,7 +278,11 @@ export function buildMapMesh(
               if (n && n.kind !== 'empty') tex = n.wall;
               else if (mine.kind !== 'empty') tex = mine.wall;
               else if (fCell && fCell.kind !== 'empty') tex = fCell.wall;
-              if (voidSide && edgeLayer !== undefined) out.face(x, z, dx, dz, a * UNIT, end2 * UNIT, edgeLayer, 1, 0, 1, 0);
+              // The edge of the level: nothing built beside it on this storey (nor on the storey of the space in front).
+              const sf = space.floorOf[s];
+              const ns = inside && sf !== NO_FLOOR ? (level.floors[sf]?.cells[nc] ?? null) : null;
+              const edge = !inside || ((!n || n.kind === 'empty') && (!ns || ns.kind === 'empty'));
+              if (edge && edgeLayer !== undefined) out.face(x, z, dx, dz, a * UNIT, end2 * UNIT, edgeLayer, 1, 0, 1, 0);
               else out.face(x, z, dx, dz, a * UNIT, end2 * UNIT, layerOf(tex), light * shade, outdoor, scaleOf(tex), fx);
               a = end2;
             }

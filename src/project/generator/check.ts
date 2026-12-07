@@ -82,7 +82,8 @@ export function checkMap(level: Level, mode: GenMode, stats: Placed['stats'], do
   if ((mode === 'campaign' || mode === 'coop') && stats.enemyHealth > 0) {
     const share = stats.ammoDamage / stats.enemyHealth;
     if (share < RULES.ammoRange[0]) failures.push(`too little ammunition (${share.toFixed(2)}× the enemies' health)`);
-    if (share > RULES.ammoRange[1] * (mode === 'coop' ? RULES.coop.supplies : 1)) failures.push(`too much ammunition (${share.toFixed(2)}× the enemies' health)`);
+    if (share > RULES.ammoRange[1] * (mode === 'coop' ? RULES.coop.supplies : 1))
+      failures.push(`too much ammunition (${share.toFixed(2)}× the enemies' health)`);
   }
 
   // Frame-rate budget: things on the map.

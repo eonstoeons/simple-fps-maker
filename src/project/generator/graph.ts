@@ -52,7 +52,7 @@ export function validatePlan(plan: Plan, mode: GenMode): PlanProblem[] {
   // Progress: gates open once their key's area is reached; shortcuts only count once their far side is reached.
   const reached = new Set([plan.start]);
   const keys = new Set<string>();
-  for (let changed = true; changed; ) {
+  for (let changed = true; changed;) {
     changed = false;
     for (const l of plan.links) {
       const open = l.kind === 'open' || (l.kind === 'gate' && l.key && keys.has(l.key));
@@ -73,8 +73,10 @@ export function validatePlan(plan: Plan, mode: GenMode): PlanProblem[] {
       }
   }
   const lost = plan.areas.filter((a) => !reached.has(a.id));
-  if (lost.length) out.push({ code: 'unreachable', message: `${lost.length} area${lost.length === 1 ? '' : 's'} cannot be reached from the start in key order.` });
-  if ((mode === 'campaign' || mode === 'coop') && (plan.exit === null || !reached.has(plan.exit))) out.push({ code: 'no-exit', message: 'The exit cannot be reached.' });
+  if (lost.length)
+    out.push({ code: 'unreachable', message: `${lost.length} area${lost.length === 1 ? '' : 's'} cannot be reached from the start in key order.` });
+  if ((mode === 'campaign' || mode === 'coop') && (plan.exit === null || !reached.has(plan.exit)))
+    out.push({ code: 'no-exit', message: 'The exit cannot be reached.' });
   for (const k of plan.keys) {
     const gate = plan.links[k.gate];
     if (!gate) continue;
@@ -105,7 +107,8 @@ export function validatePlan(plan: Plan, mode: GenMode): PlanProblem[] {
     }
     if ([...left].some((id) => !seen.has(id))) out.push({ code: 'team-half', message: 'One team’s half does not hang together by itself.' });
   }
-  if (mode === 'horde' && plan.areas.filter((a) => a.depth >= 1).length < 2) out.push({ code: 'horde-entries', message: 'Too few areas away from the middle for the horde entries.' });
+  if (mode === 'horde' && plan.areas.filter((a) => a.depth >= 1).length < 2)
+    out.push({ code: 'horde-entries', message: 'Too few areas away from the middle for the horde entries.' });
   return out;
 }
 
@@ -149,7 +152,7 @@ export function describePlan(plan: Plan): { nodes: GraphNode[]; links: GraphLink
     kind: a.kind,
     role: a.role,
     archetype: a.archetype ?? '',
-    job: a.archetype ? ROOM_ARCHETYPES[a.archetype]?.name ?? a.archetype : a.role,
+    job: a.archetype ? (ROOM_ARCHETYPES[a.archetype]?.name ?? a.archetype) : a.role,
     zone: a.zone,
     main: a.main,
     rect: a.rect,

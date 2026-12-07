@@ -201,7 +201,7 @@ The app makes its own music, so a game needs no music files. Open the **Music** 
 
 In the game the music follows the action by itself: calm while you explore, tense when enemies are awake, and the fight layer when one is close, a boss appears or you are hurt. It settles again after a few quiet seconds. Short stings in the tune's key mark a secret, a key, a boss, the exit and dying. Tunes work everywhere music does: maps, the title screen, music between maps, story sequences and the "change the music" event.
 
-> Tunes made in the app have no singing. Horror, industrial, sci-fi and retro sound best; the rock and metal of the Action style is the weakest. A tune is a loop of about 6 seconds to just over 3 minutes, as its **Speed** and **Length** set it (the built-in tunes are 20 to 60 seconds). When a map starts, its tune takes about a second to make: the map starts at once and the music joins in.
+> Tunes made in the app have no singing. Horror, industrial, sci-fi and retro sound best; the rock and metal of the Action style is the weakest. A tune is a loop of about 6 seconds to 3 minutes, as its **Speed** and **Length** set it (the built-in tunes are 20 to 60 seconds). When a map starts, its tune takes about a second to make: the map starts at once and the music joins in.
 
 ### The Animation studio
 

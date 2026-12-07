@@ -404,6 +404,7 @@ function Live3D() {
       wrap.dataset.cell = target?.cell ? `${target.floor}:${target.cell.x},${target.cell.y}` : '';
       wrap.dataset.face = target?.face?.toward != null ? String(target.face.toward) : '';
       wrap.dataset.does = target?.does ?? '';
+      wrap.dataset.edge = target?.edge ? '1' : '';
     };
     const request = () => {
       if (!raf && !disposed) raf = requestAnimationFrame(frame);
@@ -695,6 +696,12 @@ function Live3D() {
       if (timer) clearTimeout(timer);
       // Only things moved (or the sky changed): quick, so soon (at once in Build mode). The walls changed: longer on a big map.
       const thingsOnly = sameCells(built?.level ?? null, next.level);
+      // While building on a map quick to build (an undo, say), at once: what is drawn is what a click meets.
+      if (view3d.build.on && !drawing() && preview.solidMs < 40) {
+        if (timer) clearTimeout(timer);
+        build();
+        return;
+      }
       const wait = thingsOnly ? (view3d.build.on ? 0 : rebuildWait(0)) : rebuildWait(preview.solidMs);
       timer = setTimeout(build, Math.max(0, waitEnds(firstChange, lastChange, wait) - now));
     };

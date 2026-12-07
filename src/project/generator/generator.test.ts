@@ -7,7 +7,15 @@ import { buildGenreLevel, GENRES } from '../genres';
 import { pickMusic } from './music';
 
 const sorted = (v: unknown): unknown =>
-  Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted((v as Record<string, unknown>)[k])])) : v;
+  Array.isArray(v)
+    ? v.map(sorted)
+    : v && typeof v === 'object'
+      ? Object.fromEntries(
+          Object.keys(v)
+            .sort()
+            .map((k) => [k, sorted((v as Record<string, unknown>)[k])]),
+        )
+      : v;
 
 describe('map generator', () => {
   it('makes the same map from the same code and settings, every time', () => {
@@ -71,7 +79,18 @@ describe('map generator', () => {
 
   it('picks music that fits, the same for the same code, and avoids a run’s last track', () => {
     const theme = THEMES.find((t) => t.id === 'horror')!;
-    const base = { theme, mix: null, mode: 'campaign' as const, setting: 'indoor' as const, weather: 'none' as const, sky: 'night' as const, mood: 'auto' as const, chaos: 0, code: 'MUSC-0001', avoid: [] };
+    const base = {
+      theme,
+      mix: null,
+      mode: 'campaign' as const,
+      setting: 'indoor' as const,
+      weather: 'none' as const,
+      sky: 'night' as const,
+      mood: 'auto' as const,
+      chaos: 0,
+      code: 'MUSC-0001',
+      avoid: [],
+    };
     const a = pickMusic(base);
     expect(pickMusic(base)).toEqual(a);
     expect(theme.music.moods).toContain(a.mood);

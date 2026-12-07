@@ -55,14 +55,14 @@ height that cannot be reached; secrets that hide required items.
 
 ## 6. How this shapes the generator
 
-| Step | File | What it does |
-| --- | --- | --- |
-| Plan | `plan.ts` | Plots, a layout pattern (hub, ring, horseshoe, branching, grid, lanes, line with shortcuts), zones split by key doors, loops, gates, shortcuts, the main route. The graph is validated before anything is built. |
-| Archetypes | `archetypes.ts` | Room jobs and encounter types as data tables. |
-| Build | `geometry.ts` | Rooms, outdoor ground, caverns, corridors with stairs and sills, shapes (pillars, daises, pits, cut corners, balconies), cover outdoors, water, windows, secrets. |
-| Fill | `populate.ts` | Mode rules, encounters on the pacing curve, weapon ladder, supplies budget, light pools, landmarks, scenes with notes. |
-| Check | `check.ts`, `score.ts` | Hard fails (the editor's own map checks plus reachability in key order, the mode's markers, supplies range, spawn safety, budget). A 0–10 "hand-made feel" score with plain-language diagnostics. Below the bar, the next variation is tried. |
-| Tune | `rules.ts`, `themes.ts` | Every weight and rule as a readable table. |
+| Step       | File                    | What it does                                                                                                                                                                                                                                  |
+| ---------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Plan       | `plan.ts`               | Plots, a layout pattern (hub, ring, horseshoe, branching, grid, lanes, line with shortcuts), zones split by key doors, loops, gates, shortcuts, the main route. The graph is validated before anything is built.                              |
+| Archetypes | `archetypes.ts`         | Room jobs and encounter types as data tables.                                                                                                                                                                                                 |
+| Build      | `geometry.ts`           | Rooms, outdoor ground, caverns, corridors with stairs and sills, shapes (pillars, daises, pits, cut corners, balconies), cover outdoors, water, windows, secrets.                                                                             |
+| Fill       | `populate.ts`           | Mode rules, encounters on the pacing curve, weapon ladder, supplies budget, light pools, landmarks, scenes with notes.                                                                                                                        |
+| Check      | `check.ts`, `score.ts`  | Hard fails (the editor's own map checks plus reachability in key order, the mode's markers, supplies range, spawn safety, budget). A 0–10 "hand-made feel" score with plain-language diagnostics. Below the bar, the next variation is tried. |
+| Tune       | `rules.ts`, `themes.ts` | Every weight and rule as a readable table.                                                                                                                                                                                                    |
 
 Engine limits: maps are built on one floor with height variety (raised and sunken areas, balconies, stairs), not as
 stacked floors. There are no angled walls, so "angled" variety comes from cut corners and offsets.

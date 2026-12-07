@@ -18,6 +18,7 @@ import {
   sideKeys,
   withSides,
   KEEP_ALL,
+  type Campaign,
   type CarryRules,
   type GamePlan,
   type PlanPos,
@@ -37,8 +38,8 @@ import { prefs, setPrefs, usePrefs } from './prefs';
 import { SequencePlayer } from './SequencePlayer';
 import { Session, formatTime, touchWanted, useTouchLayout } from './Session';
 import { TouchLayoutEditor } from './TouchControls';
-import { MultiplayerShell, hasMultiplayer } from './Multiplayer';
-import { titleModes, type MapType, type MpMenu } from '../project/mapTypes';
+import { MultiplayerShell, hasMultiplayer } from './Multiplayer';
+import { titleModes, type MapType, type MpMenu } from '../project/mapTypes';
 import type { MatchMode } from '../project/multiplayer';
 
 type Step =
@@ -50,7 +51,9 @@ type Step =
   | { kind: 'episode-done'; episode: number; next?: number }
   | { kind: 'the-end' }
   /** The multiplayer menus: the title screen's Co-op, Horde, Multiplayer or Join a Game (absent: every mode). */
-  | { kind: 'multiplayer'; menu?: MpMenu };
+  | { kind: 'multiplayer'; menu?: MpMenu }
+  /** Campaign Select (spec 1 §6.2): a game with several campaigns, a card for each. */
+  | { kind: 'campaigns' };
 
 interface Totals {
   kills: number;
@@ -103,6 +106,16 @@ interface Saved extends Partial<Resume> {
 }
 
 const saveKey = (projectId: string) => `sfm.save.${projectId}`;
+
+/** What the saved game plays (targetKey), or null: with several campaigns, Continue goes on in the one it was saved in. */
+function savedTargetKey(projectId: string): string | null {
+  try {
+    const raw = JSON.parse(localStorage.getItem(saveKey(projectId)) ?? 'null') as { target?: unknown } | null;
+    return typeof raw?.target === 'string' ? raw.target : null;
+  } catch {
+    return null;
+  }
+}
 
 /** A key pressed on a focused button, link or field is that control's (Enter on "Continue" must not start a new game). */
 const onControl = (e: KeyboardEvent) => e.target instanceof Element && !!e.target.closest('button, a[href], input, select, textarea, [role="button"]');
@@ -173,13 +186,36 @@ export interface ShellProps {
 
 export function GameShell({ bundle, target, startLevel = null, intros = true, onExit, notReady, getPackage, multiplayer }: ShellProps) {
   const project = bundle.project;
-  const basePlan = useMemo(() => makePlan(project, target), [project, target]);
+  const targetPlan = useMemo(() => makePlan(project, target), [project, target]);
+  // Campaign Select (spec 1 §6.2): the campaign the player picked, when the game has several (absent: what it plays).
+  const [picked, setPicked] = useState<{ target: PlayTarget; plan: GamePlan } | null>(null);
+  const basePlan = picked?.plan ?? targetPlan;
+  const active = picked?.target ?? target;
   // With what a story "go to" added to it (an episode in no campaign, a map in no episode), for the game being played.
   const [sides, setSides] = useState<{ base: GamePlan; plan: GamePlan } | null>(null);
   const plan = sides && sides.base === basePlan ? sides.plan : basePlan;
   const usePlan = (next: GamePlan) => setSides(next === basePlan ? null : { base: basePlan, plan: next });
   const test = !!startLevel;
   const inEditor = !!onExit;
+  // The campaigns players can pick from: each with maps to play, when the game plays a campaign (not a playtest).
+  const choices = useMemo(
+    () =>
+      test || multiplayer || target.kind !== 'campaign'
+        ? []
+        : project.campaigns
+            .map((campaign) => ({ campaign, plan: makePlan(project, { kind: 'campaign', id: campaign.id }) }))
+            .filter((x) => x.plan.episodes.length > 0),
+    [project, target, test, multiplayer],
+  );
+  const chooser = choices.length > 1;
+  /** Play this campaign from now on (Campaign Select, or Continue in the campaign the game was saved in). */
+  const pick = (id: string): GamePlan => {
+    if (basePlan.campaign?.id === id) return basePlan;
+    const next = choices.find((x) => x.campaign.id === id)?.plan ?? makePlan(project, { kind: 'campaign', id });
+    setPicked({ target: { kind: 'campaign', id }, plan: next });
+    setSides(null);
+    return next;
+  };
   const startPos = useMemo<PlanPos>(() => {
     if (startLevel)
       for (let e = 0; e < plan.episodes.length; e++) {
@@ -232,20 +268,22 @@ export function GameShell({ bundle, target, startLevel = null, intros = true, on
   const episodeIntro = (e: number, p: GamePlan = plan): Step[] => {
     const ep = p.episodes[e]?.episode;
     const out: Step[] = [];
-    if (ep && plan.titleCards) out.push({ kind: 'card', episode: e });
+    if (ep && p.titleCards) out.push({ kind: 'card', episode: e });
     const intro = seq(ep?.intro);
     if (intro) out.push({ kind: 'sequence', id: intro });
     return out;
   };
 
   /** Start a new game at an episode (from the title screen); Continue gives the map's place and what the player brought into it. */
-  const newGame = (episode = 0, from: PlanPos | null = null, resume: Resume | null = null) => {
+  const newGame = (episode = 0, from: PlanPos | null = null, resume: Resume | null = null, base: GamePlan = basePlan) => {
     const pos = from ?? { episode, level: 0 };
     // Continue where a "go to" had led (an episode outside the campaign): that place again.
-    const p = withSides(project, basePlan, resume?.side);
-    usePlan(p);
+    const p = withSides(project, base, resume?.side);
+    // `base`: a campaign just picked (pick), which is basePlan from the next render on.
+    if (base === basePlan) usePlan(p);
+    else setSides(p === base ? null : { base, plan: p });
     const out: Step[] = [];
-    const intro = seq(plan.campaign?.intro);
+    const intro = seq(base.campaign?.intro);
     if (intro && !from && episode === 0) out.push({ kind: 'sequence', id: intro });
     if (pos.level === 0) out.push(...episodeIntro(pos.episode, p));
     out.push({ kind: 'play' });
@@ -263,7 +301,7 @@ export function GameShell({ bundle, target, startLevel = null, intros = true, on
     if (inEditor || step.kind !== 'play') return;
     const side = sideKeys(plan);
     writeSave(project.id, {
-      target: targetKey(target),
+      target: targetKey(active),
       pos: run.pos,
       difficulty,
       carry: run.carry,
@@ -272,7 +310,7 @@ export function GameShell({ bundle, target, startLevel = null, intros = true, on
       ...(side.length ? { side } : {}),
       ...(run.checkpoint ? { checkpoint: run.checkpoint } : {}),
     });
-  }, [inEditor, step.kind, run.pos, run.carry, run.keep, run.checkpoint, difficulty, project.id, target, journal, plan]);
+  }, [inEditor, step.kind, run.pos, run.carry, run.keep, run.checkpoint, difficulty, project.id, active, journal, plan]);
 
   /** The map at run.pos is finished; `to`: where a story "go to" action sends the player (absent: on, in order). */
   const mapDone = (carry: PlayerCarry, stats: LevelStats, to: GotoTarget | null = null) => {
@@ -297,7 +335,7 @@ export function GameShell({ bundle, target, startLevel = null, intros = true, on
       out.push({ kind: 'play' });
       const keep = other ? plan.carryEpisodes : plan.carryMaps;
       const side = sideKeys(place.plan);
-      if (!inEditor) writeSave(project.id, { target: targetKey(target), pos: dest, difficulty, carry, keep, journal, ...(side.length ? { side } : {}) });
+      if (!inEditor) writeSave(project.id, { target: targetKey(active), pos: dest, difficulty, carry, keep, journal, ...(side.length ? { side } : {}) });
       usePlan(place.plan);
       setRun((r) => ({ pos: dest, carry, keep, n: r.n + 1 }));
       setSteps(out);
@@ -391,7 +429,10 @@ export function GameShell({ bundle, target, startLevel = null, intros = true, on
     return { name: l.name, problem: notReady ? notReady(l) : null };
   })();
 
-  if (step.kind === 'title')
+  if (step.kind === 'title') {
+    // Several campaigns: the game is saved in one of them, maybe not the one played now; Continue goes on in that one.
+    const savedKey = chooser && !inEditor ? savedTargetKey(project.id) : null;
+    const savedIn = savedKey ? choices.find((x) => targetKey({ kind: 'campaign', id: x.campaign.id }) === savedKey) : undefined;
     return (
       <TitleScreen
         bundle={bundle}
@@ -400,11 +441,27 @@ export function GameShell({ bundle, target, startLevel = null, intros = true, on
         setDifficulty={setDifficulty}
         inEditor={inEditor}
         onExit={onExit}
-        onStart={newGame}
+        onStart={(episode, from, resume) => newGame(episode, from, resume, from && savedIn ? pick(savedIn.campaign.id) : basePlan)}
+        onCampaigns={chooser ? () => setSteps([{ kind: 'campaigns' }]) : undefined}
+        savePlan={savedIn?.plan}
         // The title screen's menus (spec 1 §6.1): Campaign, Co-op, Horde, Multiplayer and Join a Game, each only when it can be played.
         offered={titleModes(project, basePlan.episodes.reduce((n, e) => n + e.levels.length, 0))}
         onMultiplayer={hasMultiplayer(project) ? (menu: MpMenu) => setSteps([{ kind: 'multiplayer', menu }]) : undefined}
-        saveTarget={targetKey(target)}
+        saveTarget={savedKey && savedIn ? savedKey : targetKey(active)}
+      />
+    );
+  }
+  if (step.kind === 'campaigns')
+    return (
+      <CampaignSelect
+        bundle={bundle}
+        plan={basePlan}
+        choices={choices}
+        difficulty={difficulty}
+        setDifficulty={setDifficulty}
+        onPick={(id) => id !== basePlan.campaign?.id && setDifficulty(pick(id).difficulty.default)}
+        onStart={(episode) => newGame(episode)}
+        onBack={() => setSteps([{ kind: 'title' }])}
       />
     );
   if (step.kind === 'multiplayer')
@@ -599,6 +656,8 @@ function TitleScreen({
   offered,
   onMultiplayer,
   saveTarget,
+  onCampaigns,
+  savePlan,
 }: {
   bundle: GameBundle;
   plan: GamePlan;
@@ -607,6 +666,10 @@ function TitleScreen({
   inEditor: boolean;
   onExit?: () => void;
   onStart: (episode?: number, from?: PlanPos | null, resume?: Resume | null) => void;
+  /** Several campaigns: Campaign opens Campaign Select (the game's own title here; episodes and difficulty are picked there). */
+  onCampaigns?: () => void;
+  /** The plan the save was made in, when it is another campaign than `plan`'s. */
+  savePlan?: GamePlan;
   /** What the title screen offers: the campaign and each multiplayer mode the game has maps for. */
   offered: Record<MapType, boolean>;
   onMultiplayer?: (menu: MpMenu) => void;
@@ -616,17 +679,17 @@ function TitleScreen({
   const project = bundle.project;
   const c = plan.campaign;
   const firstEp = plan.episodes[0]?.episode;
-  const title = c?.name || project.settings.title || project.name;
-  const description = c?.description || project.settings.export.description || '';
+  const title = (onCampaigns ? '' : c?.name) || project.settings.title || project.name;
+  const description = (onCampaigns ? '' : c?.description) || project.settings.export.description || '';
   // A campaign with no title music of its own plays the game's.
   useMenuMusic(bundle, c?.titleMusic ?? project.settings.titleMusic ?? null);
   const [options, setOptions] = useState(false);
   const [layoutOpen, setLayoutOpen] = useState(false);
   const [episode, setEpisode] = useState(0);
   const saved = inEditor ? null : readSave(project.id, saveTarget);
-  const savedLevel = saved ? withSides(project, plan, saved.side).episodes[saved.pos.episode]?.levels[saved.pos.level] : null;
+  const savedLevel = saved ? withSides(project, savePlan ?? plan, saved.side).episodes[saved.pos.episode]?.levels[saved.pos.level] : null;
   const savedName = savedLevel ? project.levels.find((l) => l.id === savedLevel)?.name : null;
-  const many = plan.episodes.length > 1 && plan.episodes.every((e) => e.episode);
+  const many = !onCampaigns && plan.episodes.length > 1 && plan.episodes.every((e) => e.episode);
   // Any multiplayer mode on the title screen (then the campaign's button says "Campaign", and Join a Game shows).
   const multi = !!onMultiplayer && (offered.coop || offered.horde || offered.deathmatch || offered.team);
   const touchAllowed = project.settings.touch.mode !== 'off' && project.settings.touch.playerCanChange;
@@ -649,12 +712,13 @@ function TitleScreen({
       // Not for a held Enter (repeating) from the screen before.
       if (e.code === 'Enter' && !options && !e.repeat && offered.campaign) {
         e.preventDefault();
-        onStart(episode);
+        if (onCampaigns) onCampaigns();
+        else onStart(episode);
       }
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [episode, onStart, options, layoutOpen, offered.campaign]);
+  }, [episode, onStart, onCampaigns, options, layoutOpen, offered.campaign]);
 
   return (
     <div className="play-view shell title-screen" data-testid="title-screen">
@@ -682,7 +746,9 @@ function TitleScreen({
                 ))}
               </div>
             )}
-            {plan.difficulty.choose && <DifficultyPicker plan={plan} bundle={bundle} difficulty={difficulty} setDifficulty={setDifficulty} prefix="title" />}
+            {plan.difficulty.choose && !onCampaigns && (
+              <DifficultyPicker plan={plan} bundle={bundle} difficulty={difficulty} setDifficulty={setDifficulty} prefix="title" />
+            )}
             <div className="title-actions">
               {saved && savedName && (
                 <button
@@ -703,7 +769,7 @@ function TitleScreen({
                 </button>
               )}
               {offered.campaign && (
-                <button className={`btn${saved ? '' : ' btn-primary'}`} data-testid="title-new" onClick={() => onStart(episode)}>
+                <button className={`btn${saved ? '' : ' btn-primary'}`} data-testid="title-new" onClick={() => (onCampaigns ? onCampaigns() : onStart(episode))}>
                   <Play size={15} /> {saved ? 'New game' : multi ? 'Campaign' : 'Start'}
                 </button>
               )}
@@ -762,6 +828,106 @@ function TitleScreen({
       {layoutOpen && (
         <TouchLayoutEditor layout={layout} onChange={(l) => setPrefs({ layout: l })} onClose={() => setLayoutOpen(false)} title="Your on-screen controls" />
       )}
+    </div>
+  );
+}
+
+/** Campaign Select (spec 1 §6.2): a card for each campaign (cover, name, description, episodes); Play starts the one picked. */
+function CampaignSelect({
+  bundle,
+  plan,
+  choices,
+  difficulty,
+  setDifficulty,
+  onPick,
+  onStart,
+  onBack,
+}: {
+  bundle: GameBundle;
+  /** The picked campaign's plan. */
+  plan: GamePlan;
+  choices: { campaign: Campaign; plan: GamePlan }[];
+  difficulty: Difficulty;
+  setDifficulty: (d: Difficulty) => void;
+  onPick: (id: string) => void;
+  onStart: (episode: number) => void;
+  onBack: () => void;
+}) {
+  const project = bundle.project;
+  const c = plan.campaign;
+  useMenuMusic(bundle, c?.titleMusic ?? project.settings.titleMusic ?? null);
+  const [episode, setEpisode] = useState(0);
+  const many = plan.episodes.length > 1 && plan.episodes.every((e) => e.episode);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.code === 'Escape' && !e.defaultPrevented) {
+        e.preventDefault();
+        onBack();
+        return;
+      }
+      if (onControl(e)) return;
+      if (e.code === 'Enter' && !e.repeat) {
+        e.preventDefault();
+        onStart(episode);
+      }
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [episode, onStart, onBack]);
+  return (
+    <div className="play-view shell title-screen" data-testid="campaign-select">
+      <Backdrop bundle={bundle} id={c?.titleImage ?? c?.cover ?? null} />
+      <div className="title-panel">
+        <h1 className="title-name">Choose a campaign</h1>
+        <div className="title-episodes">
+          {choices.map((x, i) => {
+            const n = x.plan.episodes.length;
+            return (
+              <button
+                key={x.campaign.id}
+                className={`title-episode${x.campaign.id === c?.id ? ' on' : ''}`}
+                aria-pressed={x.campaign.id === c?.id}
+                data-testid={`campaign-card-${i}`}
+                onClick={() => {
+                  if (x.campaign.id !== c?.id) setEpisode(0);
+                  onPick(x.campaign.id);
+                }}
+              >
+                {pictureUrl(bundle, x.campaign.cover) && (
+                  <img src={pictureUrl(bundle, x.campaign.cover)!} alt="" className={isPixelArt(bundle, x.campaign.cover) ? 'pixel' : ''} />
+                )}
+                <span>
+                  <strong>{x.campaign.name}</strong>
+                  {x.campaign.description && <small>{x.campaign.description}</small>}
+                  <small>{n === 1 ? '1 episode' : `${n} episodes`}</small>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        {many && (
+          <div className="title-episodes">
+            <span className="shell-label">Episode</span>
+            {plan.episodes.map((e, i) => (
+              <button key={i} className={`title-episode${episode === i ? ' on' : ''}`} data-testid={`campaign-episode-${i}`} onClick={() => setEpisode(i)}>
+                <span>
+                  <strong>{e.name}</strong>
+                  {e.episode?.description && <small>{e.episode.description}</small>}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+        {plan.difficulty.choose && <DifficultyPicker plan={plan} bundle={bundle} difficulty={difficulty} setDifficulty={setDifficulty} prefix="campaign" />}
+        <div className="title-actions">
+          <button className="btn btn-primary" data-testid="campaign-play" onClick={() => onStart(episode)}>
+            <Play size={15} /> Play {c?.name ?? ''}
+          </button>
+          <button className="btn" data-testid="campaign-back" onClick={onBack}>
+            <Undo2 size={15} /> Back
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

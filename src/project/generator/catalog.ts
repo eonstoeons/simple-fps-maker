@@ -110,7 +110,16 @@ function foeOf(c: Creature): Foe {
 function classicFoe(id: ClassicEnemyId): Foe {
   const s = CLASSIC_ENEMY_DEFAULTS[id];
   const tier = id === 'boss' ? 'boss' : s.health < 80 ? 'common' : s.health < 250 ? 'tough' : 'heavy';
-  return { type: `enemy_${id}`, id, health: s.health, damage: s.damage, height: CLASSIC_HEIGHTS[`enemy_${id}`] ?? 7, ranged: !!CLASSIC_RANGED[id], flies: false, tier };
+  return {
+    type: `enemy_${id}`,
+    id,
+    health: s.health,
+    damage: s.damage,
+    height: CLASSIC_HEIGHTS[`enemy_${id}`] ?? 7,
+    ranged: !!CLASSIC_RANGED[id],
+    flies: false,
+    tier,
+  };
 }
 
 const kits = new Map<string, ThemeKit>();
@@ -181,7 +190,8 @@ export function unknownIds(): string[] {
     for (const id of [...t.scene, ...t.landmarks, ...t.lamps]) if (!isProp(id)) out.push(`${t.id}: prop ${id}`);
     for (const id of Object.values(t.doors)) if (!getTexture(id)) out.push(`${t.id}: door ${id}`);
     if (!getTexture(t.outdoorWall)) out.push(`${t.id}: wall ${t.outdoorWall}`);
-    for (const id of [...(t.creatures.extra ?? []), ...(t.creatures.boss ?? [])]) if (!CREATURE_LIST.some((c) => c.id === id)) out.push(`${t.id}: creature ${id}`);
+    for (const id of [...(t.creatures.extra ?? []), ...(t.creatures.boss ?? [])])
+      if (!CREATURE_LIST.some((c) => c.id === id)) out.push(`${t.id}: creature ${id}`);
   }
   return out;
 }

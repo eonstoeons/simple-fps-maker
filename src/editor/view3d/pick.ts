@@ -264,20 +264,30 @@ export function pickFace(level: Level, space: Space, ray: Ray, maxT = 400): Face
   // Its storey and height: the open space in front of it, where the ray came from.
   const s = onMap(front) ? spanAt(space, front.x, front.y, hit.z) : -1;
   const open = s >= 0 && hit.z >= space.bottom[s] - 1e-6 && hit.z < space.top[s];
+  const band = bandAt(level, hit.z);
+  const storey = open ? space.floorOf[s] : band;
+  // Nothing built in the wall's cell on this storey (nor on the storey of the space in front): the edge of the
+  // level too (as mesh.ts draws it), say under a wall on the floor above with nothing below it.
+  const emptyOn = (f: number) => {
+    const fl = level.floors[f];
+    const k = fl?.cells[cell.y * fl.width + cell.x]?.kind;
+    return k !== 'wall' && k !== 'floor';
+  };
+  const edge = !!hit.edge || !onMap(cell) || (emptyOn(band) && emptyOn(storey));
   return {
     face: 'wall',
-    floor: open ? space.floorOf[s] : bandAt(level, hit.z),
+    floor: storey,
     x: hit.x,
     y: hit.y,
     z: hit.z,
-    cell: hit.edge ? cell : inside(cell.x, cell.y),
+    cell: edge ? cell : inside(cell.x, cell.y),
     front: onMap(front) ? front : null,
     toward,
     bottom: open ? space.bottom[s] : Math.floor(hit.z),
     top: open ? ((hit.edge ? edgeTop(space, s) : null) ?? (Number.isFinite(space.top[s]) ? space.top[s] : space.bottom[s] + 8)) : Math.floor(hit.z) + 8,
     roof: false,
     t: hit.t,
-    edge: !!hit.edge,
+    edge,
   };
 }
 

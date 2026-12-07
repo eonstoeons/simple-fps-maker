@@ -109,7 +109,8 @@ export function peelCell(
   }
   const beside = openBeside(floor, at, front);
   const empty = (l: Level) => editFloor(l, id, (fl) => paintCells(fl, [at], { mode: 'erase' }));
-  if (view === '3d' && c.kind === 'wall' && (!beside || isOuterWall(floor, at))) return { kind: 'wall', text: OUTER_WALL_TEXT, label: 'Erase wall', edit: empty };
+  if (view === '3d' && c.kind === 'wall' && (!beside || isOuterWall(floor, at)))
+    return { kind: 'wall', text: OUTER_WALL_TEXT, label: 'Erase wall', edit: empty };
   if (c.kind === 'wall')
     return {
       kind: 'wall',

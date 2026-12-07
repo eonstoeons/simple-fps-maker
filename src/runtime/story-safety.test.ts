@@ -832,7 +832,8 @@ describe('The manual on how long a tune is', () => {
     expect(Math.min(...all)).toBeGreaterThanOrEqual(20);
     expect(Math.max(...all)).toBeLessThanOrEqual(60);
     const manual = readFileSync(new URL('../../MANUAL.md', import.meta.url), 'utf8');
-    expect(manual).toContain('A tune is a loop of about 6 seconds to just over 3 minutes');
+    // TDY (GEN-18): the manual words the range as 'about N seconds to M minutes' (192 s is about 3 minutes), as critic-story also reads it.
+    expect(manual).toContain('A tune is a loop of about 6 seconds to 3 minutes');
     expect(manual).toContain('the built-in tunes are 20 to 60 seconds');
   }, 120_000); // thousands of tunes composed: slow on a busy machine
 });

@@ -138,7 +138,7 @@ export function codeFrom(n: number): string {
   let v = n >>> 0;
   for (let k = 0; k < 8; k++) {
     s += CODE_LETTERS[v % CODE_LETTERS.length];
-    v = Math.floor(v / CODE_LETTERS.length) ^ Math.imul(k + 1, 0x9e3779b1) >>> 7;
+    v = Math.floor(v / CODE_LETTERS.length) ^ (Math.imul(k + 1, 0x9e3779b1) >>> 7);
   }
   return `${s.slice(0, 4)}-${s.slice(4)}`;
 }
@@ -176,11 +176,34 @@ export function normalizeOptions(raw: Partial<GenOptions>): GenOptions {
 
 /** The settings that change the map, in a fixed order (so the seed never depends on key order). */
 function canonical(o: GenOptions): string {
-  return [o.theme, o.mode, o.setting, o.size, o.complexity, o.difficulty, o.weapons, o.mixIn ?? '-', o.boss, o.monsters, o.weather, o.mood, o.maze, o.layout, o.personality, (o.sketch ?? []).join('/')].join('|');
+  return [
+    o.theme,
+    o.mode,
+    o.setting,
+    o.size,
+    o.complexity,
+    o.difficulty,
+    o.weapons,
+    o.mixIn ?? '-',
+    o.boss,
+    o.monsters,
+    o.weather,
+    o.mood,
+    o.maze,
+    o.layout,
+    o.personality,
+    (o.sketch ?? []).join('/'),
+  ].join('|');
 }
 
 /** Which theme and setting a run of options really uses (Random resolved from the code). */
-export function resolve(o: GenOptions): { theme: ThemeProfile; setting: SettingId; layout: Exclude<LayoutId, 'auto'>; personality: Personality; personalityId: string } {
+export function resolve(o: GenOptions): {
+  theme: ThemeProfile;
+  setting: SettingId;
+  layout: Exclude<LayoutId, 'auto'>;
+  personality: Personality;
+  personalityId: string;
+} {
   const rng = new Rng(hashString(`resolve|${o.code}|${o.mode}|${o.theme}|${o.setting}`));
   const themes = allThemes();
   const theme = themeById(o.theme) ?? themes[rng.int(0, Math.min(themes.length, 13) - 1)];
@@ -247,17 +270,32 @@ function areaLooks(plan: Plan, zl: ZoneLook[], lookOf: number[], rng: Rng, dark:
     const kit = z.kit;
     const role = a.role;
     const arch = a.archetype ? ROOM_ARCHETYPES[a.archetype] : undefined;
-    const base = kit.theme.light.base + (RULES.light[role] ?? 0) + (arch?.light ?? 0) + (a.main ? RULES.light.mainBoost : 0) + (a.depth % 2 === 0 ? 5 : -5) + dark;
+    const base =
+      kit.theme.light.base + (RULES.light[role] ?? 0) + (arch?.light ?? 0) + (a.main ? RULES.light.mainBoost : 0) + (a.depth % 2 === 0 ? 5 : -5) + dark;
     const light = clamp(Math.round(base), a.main ? 22 : 14, 95);
     if (a.kind === 'yard') {
-      out.push({ preset: z.outdoor.preset, wall: z.outdoor.wall, floor: z.outdoor.floor, ceiling: SKY, light: clamp(light + 20, 30, 100), ceilingHeight: RULES.ceilings.yard });
+      out.push({
+        preset: z.outdoor.preset,
+        wall: z.outdoor.wall,
+        floor: z.outdoor.floor,
+        ceiling: SKY,
+        light: clamp(light + 20, 30, 100),
+        ceilingHeight: RULES.ceilings.yard,
+      });
       continue;
     }
     if (a.kind === 'cave') {
       out.push({ preset: z.cave.preset, wall: z.cave.wall, floor: z.cave.floor, ceiling: z.cave.ceiling, light: clamp(light - 8, 14, 80), ceilingHeight: 12 });
       continue;
     }
-    const list = role === 'boss' ? kit.presets.boss : role === 'hub' || a.big || role === 'mid' ? kit.presets.halls : role === 'side' || role === 'key' ? kit.presets.small : kit.presets.rooms;
+    const list =
+      role === 'boss'
+        ? kit.presets.boss
+        : role === 'hub' || a.big || role === 'mid'
+          ? kit.presets.halls
+          : role === 'side' || role === 'key'
+            ? kit.presets.small
+            : kit.presets.rooms;
     // No two linked rooms alike.
     const near = new Set(plan.links.filter((l) => l.a === a.id || l.b === a.id).map((l) => used.get(l.a === a.id ? l.b : l.a)));
     const choices = list.filter((p) => !near.has(p.id));
@@ -265,7 +303,14 @@ function areaLooks(plan: Plan, zl: ZoneLook[], lookOf: number[], rng: Rng, dark:
     used.set(a.id, preset.id);
     const special = role === 'hub' || role === 'boss' || role === 'exit' || role === 'key';
     const byJob = arch?.height === 'tall' ? RULES.ceilings.big : arch?.height === 'low' ? RULES.ceilings.small : RULES.ceilings.room;
-    const tall = role === 'boss' ? RULES.ceilings.hall + 4 : a.big || role === 'hub' || role === 'mid' ? Math.max(RULES.ceilings.big, byJob) : role === 'side' ? Math.min(byJob, RULES.ceilings.room) : byJob;
+    const tall =
+      role === 'boss'
+        ? RULES.ceilings.hall + 4
+        : a.big || role === 'hub' || role === 'mid'
+          ? Math.max(RULES.ceilings.big, byJob)
+          : role === 'side'
+            ? Math.min(byJob, RULES.ceilings.room)
+            : byJob;
     out.push({
       preset: preset.id,
       wall: special ? z.accent : z.wall,
@@ -333,7 +378,10 @@ export function buildOnce(o: GenOptions, ctx: GenContext, attempt: number): Omit
   const versus = o.mode !== 'campaign' && o.mode !== 'coop';
   const cx = RULES.complexity[o.complexity - 1];
 
-  const plan = planMap({ mode: o.mode, setting, size: o.size, complexity: o.complexity, maze: o.maze, layout, personality, sketch: o.sketch ?? undefined }, rng.fork('plan'));
+  const plan = planMap(
+    { mode: o.mode, setting, size: o.size, complexity: o.complexity, maze: o.maze, layout, personality, sketch: o.sketch ?? undefined },
+    rng.fork('plan'),
+  );
   placeRects(plan, rng.fork('rects'), personality.roomShare);
   assignHeights(plan, cx.heights, rng.fork('heights'), o.complexity >= 2 ? 2 : 0);
   assignArchetypes(plan, rng.fork('jobs'), personality, theme.id);
@@ -348,12 +396,22 @@ export function buildOnce(o: GenOptions, ctx: GenContext, attempt: number): Omit
     zl.push(zoneLook(mixKit, lr, mixKit.theme.light.base + dark));
     const mixIdx = zl.length - 1;
     for (const a of plan.areas)
-      if ((plan.zones > 1 && a.zone === plan.zones - 1) || (plan.zones === 1 && (a.role === 'side' || a.role === 'boss') && a.id !== plan.start)) lookOf[a.id] = mixIdx;
+      if ((plan.zones > 1 && a.zone === plan.zones - 1) || (plan.zones === 1 && (a.role === 'side' || a.role === 'boss') && a.id !== plan.start))
+        lookOf[a.id] = mixIdx;
   }
   const looks = areaLooks(plan, zl, lookOf, lr, dark);
 
   let level = createLevel(`${theme.name} ${o.code}`, plan.W, plan.H);
-  const built = buildGeometry(level.floors[0], { plan, zoneLooks: zl, looks, complexity: o.complexity, versus, rng: rng.fork('geometry'), lookOf, personality });
+  const built = buildGeometry(level.floors[0], {
+    plan,
+    zoneLooks: zl,
+    looks,
+    complexity: o.complexity,
+    versus,
+    rng: rng.fork('geometry'),
+    lookOf,
+    personality,
+  });
 
   const arms = o.weapons === 'theme' ? kit.arms : o.weapons === 'any' ? allArms() : gameArms(ctx);
   const placed = populate({
@@ -376,7 +434,14 @@ export function buildOnce(o: GenOptions, ctx: GenContext, attempt: number): Omit
   const env = environmentFor(theme, o, rng.fork('environment'));
   level = { ...level, floors: [floor], environment: env, story: { ...level.story, events: placed.events } };
   const types = MODE_TYPES[o.mode];
-  level = setMapTypes(level, { campaign: false, coop: false, deathmatch: false, team: false, horde: false, ...Object.fromEntries(types.map((t) => [t, true])) });
+  level = setMapTypes(level, {
+    campaign: false,
+    coop: false,
+    deathmatch: false,
+    team: false,
+    horde: false,
+    ...Object.fromEntries(types.map((t) => [t, true])),
+  });
   level = { ...level, description: '' };
   const docs: StoryDocument[] = placed.notes.map((n, k) => ({
     id: `doc_gen${k}`,
@@ -404,7 +469,20 @@ export function buildOnce(o: GenOptions, ctx: GenContext, attempt: number): Omit
   const ids = stableIds(level, docs, seedText);
   level = ids.level;
 
-  const music = o.music ? pickMusic({ theme, mix: mix ?? null, mode: o.mode, setting, weather: env.weather ?? 'none', sky: env.sky, mood: o.musicMood, chaos: o.chaos, code: o.code, avoid: [] }) : null;
+  const music = o.music
+    ? pickMusic({
+        theme,
+        mix: mix ?? null,
+        mode: o.mode,
+        setting,
+        weather: env.weather ?? 'none',
+        sky: env.sky,
+        mood: o.musicMood,
+        chaos: o.chaos,
+        code: o.code,
+        avoid: [],
+      })
+    : null;
   const check = checkMap(level, o.mode, placed.stats, ids.docs);
   if (planProblems.length) check.failures.unshift(...planProblems.map((p) => `plan: ${p.message}`));
   check.ok = check.failures.length === 0;
@@ -432,11 +510,24 @@ export function buildOnce(o: GenOptions, ctx: GenContext, attempt: number): Omit
     music: music ? `${music.name} (${music.mood})` : null,
   };
   level = { ...level, description: summary.line };
-  return { level, documents: ids.docs, music, summary, check, score, options: o, resolved: { theme: theme.id, setting, layout, personality: personalityId }, placed, plan };
+  return {
+    level,
+    documents: ids.docs,
+    music,
+    summary,
+    check,
+    score,
+    options: o,
+    resolved: { theme: theme.id, setting, layout, personality: personalityId },
+    placed,
+    plan,
+  };
 }
 
 function settingWord(s: SettingId): string {
-  return { indoor: 'complex', town: 'town', wilderness: 'wilderness', caves: 'caves', fortress: 'fortress', ruins: 'ruins', arena: 'arena', mixed: 'outpost' }[s];
+  return { indoor: 'complex', town: 'town', wilderness: 'wilderness', caves: 'caves', fortress: 'fortress', ruins: 'ruins', arena: 'arena', mixed: 'outpost' }[
+    s
+  ];
 }
 
 function allArms() {

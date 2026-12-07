@@ -12,7 +12,7 @@ import { EMPTY_CELL } from '../defaults';
 import type { ThemeKit } from './catalog';
 import type { Area, Link, Plan } from './plan';
 import { RULES } from './rules';
-import type { Personality } from './archetypes';
+import { ROOM_ARCHETYPES, type Personality, type Shape } from './archetypes';
 
 export interface ZoneLook {
   kit: ThemeKit;
@@ -216,9 +216,7 @@ const cellOf = (f: Floor, x: number, y: number) => f.cells[y * f.width + x];
 /** A mutable copy of a floor's cells, for bulk work; `done` gives the floor back. */
 class Cells {
   cells: Cell[];
-  constructor(
-    readonly f: Floor,
-  ) {
+  constructor(readonly f: Floor) {
     this.cells = f.cells.slice();
   }
   get W() {
@@ -337,13 +335,21 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
   for (const a of plan.areas) {
     if (a.kind !== 'room') continue;
     const look = looks[a.id];
-    f = createRoom(f, a.rect, { wall: look.wall, floor: look.floor, ceiling: look.ceiling, light: look.light, floorHeight: a.floorHeight, ceilingHeight: a.floorHeight + look.ceilingHeight });
+    f = createRoom(f, a.rect, {
+      wall: look.wall,
+      floor: look.floor,
+      ceiling: look.ceiling,
+      light: look.light,
+      floorHeight: a.floorHeight,
+      ceilingHeight: a.floorHeight + look.ceilingHeight,
+    });
     for (let y = a.rect.y + 1; y < a.rect.y + a.rect.h - 1; y++) for (let x = a.rect.x + 1; x < a.rect.x + a.rect.w - 1; x++) owner[y * W + x] = a.id;
   }
   g = new Cells(f);
   const caveNoise = noiseField(rng.fork('caves'), W, floor.height, 5);
   const caveFloor = (a: Area, x: number, y: number) => a.floorHeight + Math.round(caveNoise[y * W + x]);
-  const caveCeil = (x: number, y: number, fh: number) => fh + Math.round(RULES.ceilings.cave[0] + (caveNoise[((y * 7) % floor.height) * W + x] * 0.5 + 0.5) * (RULES.ceilings.cave[1] - RULES.ceilings.cave[0]));
+  const caveCeil = (x: number, y: number, fh: number) =>
+    fh + Math.round(RULES.ceilings.cave[0] + (caveNoise[((y * 7) % floor.height) * W + x] * 0.5 + 0.5) * (RULES.ceilings.cave[1] - RULES.ceilings.cave[0]));
   const carveCave = (a: Area, x: number, y: number) => {
     const c = g.at(x, y);
     if (!c || c.kind === 'floor') return;
@@ -551,8 +557,17 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
     const lookA = cave(a) ?? cave(b)!;
     // The slope runs only over the part dug now, from the floor where it leaves one area to the floor where it meets the other.
     const owned = (p: CellPos) => cg.at(p.x, p.y)?.kind === 'floor' && owner[p.y * W + p.x] >= 0;
-    const kFirst = Math.max(0, path.findIndex((p) => !owned(p)));
-    const kLast = len - 1 - Math.max(0, [...path].reverse().findIndex((p) => !owned(p)));
+    const kFirst = Math.max(
+      0,
+      path.findIndex((p) => !owned(p)),
+    );
+    const kLast =
+      len -
+      1 -
+      Math.max(
+        0,
+        [...path].reverse().findIndex((p) => !owned(p)),
+      );
     const hOf = (k: number, fallback: number) => {
       const c = k >= 0 && k < len ? cg.at(path[k].x, path[k].y) : null;
       return c && c.kind === 'floor' ? c.floorHeight : fallback;
@@ -613,17 +628,20 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
     const nearOpening = (x: number, y: number) => N8.some(([dx, dy]) => openings.some((o) => o.at.x === x + dx && o.at.y === y + dy));
     if (!rng.chance(Math.min(1, cx.shapes * i.personality.shapes)) && a.role !== 'hub' && a.role !== 'boss') continue;
     const edits = new Map<number, Cell>();
+    // The room's job decides which shapes it gets (an atrium a balcony, a hall pillars, a ruin a sunken floor…).
+    const arch = a.archetype ? ROOM_ARCHETYPES[a.archetype] : undefined;
+    const likes = (sh: Shape) => !arch || arch.shapes.includes(sh);
     // Pillars in big rooms.
-    if (iw >= 8 && ih >= 8 && rng.chance(0.6)) {
+    if (likes('pillars') && iw >= 8 && ih >= 8 && rng.chance(arch?.shapes[0] === 'pillars' ? 0.9 : 0.6)) {
       const step = rng.pick([3, 4]);
       for (let y = y0 + 2; y <= y1 - 2; y += step)
         for (let x = x0 + 2; x <= x1 - 2; x += step)
           if (free(x, y) && !nearOpening(x, y) && N4.every(([dx, dy]) => !lane[(y + dy) * W + x + dx]))
             edits.set(y * W + x, { ...EMPTY_CELL, kind: 'wall', wall: z.kit.trim !== z.kit.step ? z.accent : z.accent });
       shapes++;
-    } else if (iw >= 5 && ih >= 5) {
+    } else if ((likes('dais') || likes('pit')) && iw >= 5 && ih >= 5) {
       // A raised dais or a sunken pit in the middle, in another floor texture: a height change at the texture's edge.
-      const up = rng.chance(0.55) || a.role === 'boss';
+      const up = (likes('dais') && (!likes('pit') || rng.chance(0.55))) || a.role === 'boss';
       const d = up ? 2 : -2;
       for (let y = y0 + 1; y <= y1 - 1; y++)
         for (let x = x0 + 1; x <= x1 - 1; x++) {
@@ -634,7 +652,7 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
       shapes++;
     }
     // A cut corner (an L-shaped room), where no lane or opening is.
-    if (iw >= 7 && ih >= 7 && rng.chance(0.4)) {
+    if (likes('cut') && iw >= 7 && ih >= 7 && rng.chance(arch?.shapes[0] === 'cut' ? 0.7 : 0.4)) {
       const cw = Math.floor(iw / 3);
       const ch = Math.floor(ih / 3);
       const corners = [
@@ -652,9 +670,19 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
       }
     }
     // A balcony along a wall with no opening, reached by stairs at one end (tall rooms only).
-    if ((balconies.size < cx.balconies || a.role === 'boss') && cx.balconies > 0 && look.ceilingHeight >= 16 && iw >= 6 && ih >= 6) {
+    if (
+      (likes('balcony') || a.role === 'boss') &&
+      (balconies.size < cx.balconies || a.role === 'boss') &&
+      cx.balconies > 0 &&
+      look.ceilingHeight >= 16 &&
+      iw >= 6 &&
+      ih >= 6
+    ) {
       const sides = (['n', 's', 'w', 'e'] as const).filter((s) => {
-        const cells2 = s === 'n' || s === 's' ? Array.from({ length: iw }, (_, k) => ({ x: x0 + k, y: s === 'n' ? y0 : y1 })) : Array.from({ length: ih }, (_, k) => ({ x: s === 'w' ? x0 : x1, y: y0 + k }));
+        const cells2 =
+          s === 'n' || s === 's'
+            ? Array.from({ length: iw }, (_, k) => ({ x: x0 + k, y: s === 'n' ? y0 : y1 }))
+            : Array.from({ length: ih }, (_, k) => ({ x: s === 'w' ? x0 : x1, y: y0 + k }));
         return cells2.every((p) => !lane[p.y * W + p.x] && !nearOpening(p.x, p.y) && !edits.has(p.y * W + p.x));
       });
       if (sides.length) {
@@ -692,8 +720,7 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
     for (const pl of a.plots) {
       const bx = plan.ax[pl.c];
       const by = plan.ay[pl.r];
-      for (let y = plan.margin + pl.r * plan.P; y < plan.margin + (pl.r + 1) * plan.P; y++)
-        for (let x = bx; x < bx + BAND; x++) lane[y * W + x] = 1;
+      for (let y = plan.margin + pl.r * plan.P; y < plan.margin + (pl.r + 1) * plan.P; y++) for (let x = bx; x < bx + BAND; x++) lane[y * W + x] = 1;
       for (let x = plan.margin + pl.c * plan.P; x < plan.margin + (pl.c + 1) * plan.P; x++) for (let y = by; y < by + BAND; y++) lane[y * W + x] = 1;
     }
   }
@@ -749,7 +776,8 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
     if (r <= 0) return false;
     const x = Math.floor(t.x);
     const y = Math.floor(t.y);
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (lane[(y + dy) * W + x + dx] || openings.some((o) => o.at.x === x + dx && o.at.y === y + dy)) return true;
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) if (lane[(y + dy) * W + x + dx] || openings.some((o) => o.at.x === x + dx && o.at.y === y + dy)) return true;
     const c = cellOf(f, x, y);
     return !c || c.kind !== 'floor' || c.stairs !== undefined;
   };
@@ -782,7 +810,8 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
         if (((x - ccx) / rx) ** 2 + ((y - ccy) / ry) ** 2 > 1) continue;
         const i2 = y * W + x;
         const c = cellOf(f, x, y);
-        if (!c || c.kind !== 'floor' || c.door || lane[i2] || owner[i2] !== a.id || f.things.some((t) => Math.floor(t.x) === x && Math.floor(t.y) === y)) continue;
+        if (!c || c.kind !== 'floor' || c.door || lane[i2] || owner[i2] !== a.id || f.things.some((t) => Math.floor(t.x) === x && Math.floor(t.y) === y))
+          continue;
         // Every neighbour must be open ground of the same area (no water against walls or doorways).
         if (N8.some(([dx, dy]) => owner[(y + dy) * W + x + dx] !== a.id || cellOf(f, x + dx, y + dy)?.kind !== 'floor')) continue;
         const depth = 2;
@@ -835,7 +864,16 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
           const top = Math.min(ca.ceilingHeight, cb.ceilingHeight, sill + 3);
           if (top - sill < 2) continue;
           windows.push({ x, y });
-          return updateCells(fl, [y * W + x], (cell) => ({ ...cell, kind: 'floor', floor: ca.floor, ceiling: ca.ceiling, floorHeight: sill, ceilingHeight: top, door: null, window: true }));
+          return updateCells(fl, [y * W + x], (cell) => ({
+            ...cell,
+            kind: 'floor',
+            floor: ca.floor,
+            ceiling: ca.ceiling,
+            floorHeight: sill,
+            ceilingHeight: top,
+            door: null,
+            window: true,
+          }));
         }
       }
     return fl;

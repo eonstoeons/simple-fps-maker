@@ -100,7 +100,7 @@ function plotKind(setting: SettingId, c: number, r: number, cols: number, rows: 
     case 'mixed':
     default:
       // Buildings in two blocks (left top, right bottom), outdoors between them.
-      return (c < cols / 2) === (r < rows / 2) ? (rng.chance(0.75) ? 'room' : 'yard') : rng.chance(0.2) ? 'room' : 'yard';
+      return c < cols / 2 === r < rows / 2 ? (rng.chance(0.75) ? 'room' : 'yard') : rng.chance(0.2) ? 'room' : 'yard';
   }
 }
 
@@ -251,7 +251,8 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
   const arena = o.setting === 'arena';
   const sketch = (o.sketch ?? []).map((row) => row.toUpperCase().slice(0, 12)).slice(0, 12);
   const sketched = sketch.some((row) => [...row].some((ch) => ch in SKETCH_KINDS));
-  const P = Math.max(9, (arena || o.maze ? s.plot - 2 : s.plot) + o.personality.plot);
+  // At least 12: a room round a corridor band needs the band, a cell either side and its walls, inside the plot's margin.
+  const P = Math.max(12, (arena || o.maze ? s.plot - 2 : s.plot) + o.personality.plot);
   const side = arena ? Math.round(s.map * 0.75) : s.map;
   const margin = 2;
   const cols = sketched ? Math.max(...sketch.map((row) => row.length)) : Math.max(2, Math.floor((side - margin * 2) / P));
@@ -261,8 +262,11 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
   const mirrored = o.mode === 'team';
 
   // Corridor axes: near each plot's middle, a little off it.
-  const ax = Array.from({ length: cols }, (_, c) => margin + c * P + Math.floor(P / 2) + rng.int(-1, 1));
-  const ay = Array.from({ length: rows }, (_, r) => margin + r * P + Math.floor(P / 2) + rng.int(-1, 1));
+  const axis = () => Math.max(4, Math.min(P - 7, Math.floor(P / 2) - 1 + rng.int(-1, 1)));
+  const ax = Array.from({ length: cols }, (_, c) => margin + c * P + axis());
+  const ay = Array.from({ length: rows }, (_, r) => margin + r * P + axis());
+  // Team maps with a middle column: its corridors run along the mirror line, so the mirrored half joins them up.
+  if (mirrored && cols % 2 === 1) ax[(cols - 1) / 2] = W % 2 === 0 ? W / 2 - 2 : (W - 1) / 2 - 1;
 
   // Which plots are used: grown from the middle, more of them as complexity rises.
   const kinds = new Map<string, AreaKind>();
@@ -293,6 +297,26 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
   const { used, snake, tips } = sketched
     ? { used: new Set(sketch.flatMap((row, r) => [...row].map((ch, c) => (ch in SKETCH_KINDS ? key({ c, r }) : '')).filter(Boolean))), snake: null, tips: null }
     : layoutPlots(layout, cols, rows, want, centre, nbrs, rng, mirrored, half);
+  // Versus maps: no dead ends. A plot with one neighbour gets a plot added that closes a loop, else it goes.
+  if (versus && !sketched)
+    for (let round = 0; round < 24; round++) {
+      const at = (k: string) => ({ c: Number(k.split(',')[0]), r: Number(k.split(',')[1]) });
+      const deg = (p: Plot) => nbrs(p).filter((n) => used.has(key(n))).length;
+      const leaves = [...used].map(at).filter((p) => deg(p) < 2);
+      if (!leaves.length) break;
+      const p = leaves[0];
+      const mirror = (q: Plot) => ({ c: cols - 1 - q.c, r: q.r });
+      const closer = nbrs(p)
+        .filter((n) => !used.has(key(n)) && nbrs(n).some((m) => used.has(key(m)) && key(m) !== key(p)))
+        .sort((a, b) => a.c - b.c || a.r - b.r)[0];
+      if (closer) {
+        used.add(key(closer));
+        if (mirrored) used.add(key(mirror(closer)));
+      } else if (used.size > 4) {
+        used.delete(key(p));
+        if (mirrored) used.delete(key(mirror(p)));
+      } else break;
+    }
 
   // Areas: one per used plot; a big hall can take two plots side by side.
   const areas: Area[] = [];
@@ -444,7 +468,11 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
     linked.add(lk(a, b));
     links.push({ a, b, kind, width: kind === 'gate' || kind === 'shortcut' ? 1 : width(a, b), ...(k ? { key: k } : {}) });
   };
-  const loopShare = versus ? 1 : o.maze ? 0 : Math.max(0, Math.min(1, RULES.complexity[o.complexity - 1].loops * (layout === 'line' ? 0.4 : 1) + o.personality.loops));
+  const loopShare = versus
+    ? 1
+    : o.maze
+      ? 0
+      : Math.max(0, Math.min(1, RULES.complexity[o.complexity - 1].loops * (layout === 'line' ? 0.4 : 1) + o.personality.loops));
   // A line: its plots joined in order first (the folded way), so the tree below only adds what the line misses.
   if (snake)
     for (let i = 1; i < snake.length; i++) {
@@ -500,8 +528,7 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
   for (let z = 1; z < zones; z++) {
     // Prefer the start zone's hub side (hub and spokes), else the zone just before.
     const pairs: [number, number][] = [];
-    for (const a of reached)
-      if (a.zone === z) for (const b of adj.get(a.id)!) if (areas[b].zone < z) pairs.push([b, a.id]);
+    for (const a of reached) if (a.zone === z) for (const b of adj.get(a.id)!) if (areas[b].zone < z) pairs.push([b, a.id]);
     pairs.sort((p, q) => areas[q[0]].zone - areas[p[0]].zone || (fromStart.get(p[0]) ?? 0) - (fromStart.get(q[0]) ?? 0) || p[0] - q[0] || p[1] - q[1]);
     const [from, to] = pairs[0];
     const color = KEY_COLORS[z - 1];
@@ -532,12 +559,18 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
     const pool = last.length ? last : reached.filter((a) => a.id !== start);
     const far = bfs(start);
     const drawnExit = sketched ? sketchAt('E') : undefined;
-    exit = drawnExit !== undefined && drawnExit !== start ? drawnExit : ([...pool].sort((p, q) => (far.get(q.id) ?? 0) - (far.get(p.id) ?? 0) || q.id - p.id)[0]?.id ?? null);
+    exit =
+      drawnExit !== undefined && drawnExit !== start
+        ? drawnExit
+        : ([...pool].sort((p, q) => (far.get(q.id) ?? 0) - (far.get(p.id) ?? 0) || q.id - p.id)[0]?.id ?? null);
     if (exit !== null) {
       areas[exit].role = 'exit';
       const bossPool = pool.filter((a) => a.id !== exit && a.kind !== 'yard' && adj.get(exit!)!.has(a.id));
       const drawnBoss = sketched ? sketchAt('B') : undefined;
-      const bossArea = drawnBoss !== undefined && drawnBoss !== exit && drawnBoss !== start ? areas[drawnBoss] : [...bossPool].sort((p, q) => Number(q.big) - Number(p.big) || q.depth - p.depth || p.id - q.id)[0];
+      const bossArea =
+        drawnBoss !== undefined && drawnBoss !== exit && drawnBoss !== start
+          ? areas[drawnBoss]
+          : [...bossPool].sort((p, q) => Number(q.big) - Number(p.big) || q.depth - p.depth || p.id - q.id)[0];
       if (bossArea) {
         boss = bossArea.id;
         bossArea.role = 'boss';

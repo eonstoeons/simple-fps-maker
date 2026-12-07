@@ -13030,6 +13030,2134 @@ def trim_stairs_wood():
     return c.render(dither=0.35, grain=0.25, seed=271904)
 
 
+# ===========================================================================
+# Floor and ceiling library (the owner's list of 2026-12-06), part A: floors
+# made of concrete, stone, tile and wood. Only new ids; older PNGs stay the same.
+# ===========================================================================
+
+PAL.update({
+    "conc_polish": ramp("383a3a 50534f 686b66 80837d 989a93 aeafa7 bebfb6", 9),
+    "travertine":  ramp("5e523e 7a6c54 96886c ae9f84 c2b498 d0c4a8", 8),
+    "porcelain":   ramp("3e4042 56595b 6e7174 868a8c 9c9fa0 aeb0b0", 8),
+    "quarry":      ramp("3e1a10 5a2616 76341e 924428 a8562f ba6a3e", 8),
+    "slip_yellow": ramp("6a5222 8a6c30 a88a42 c2a458 d2b86c", 6),
+    "turquoise":   ramp("0e3a3a 145250 1e6c68 2c8a82 44a49a 62bab0", 7),
+    "tz_matrix":   ramp("6a665c 868276 a29d90 b8b3a5 c8c3b4 d2cdbe", 8),
+    "tz_red":      ramp("4a1e18 6a2c22 8a4030 a4553e", 4),
+    "tz_green":    ramp("1e3226 2c4634 3e5e46 52765a", 4),
+    "tz_black":    ramp("141416 202024 2e2e33 3e3e44", 4),
+    "pine":        ramp("4a3418 684a24 886834 a6844a bc9c5e cfb274 dcc488", 9),
+    "floor_paint": ramp("2a3438 3a4850 4c5e68 5e727c 70868e 849a9e", 8),
+    "teak":        ramp("3a2a16 54401f 6e5629 886c36 a08244 b49854", 8),
+    "caulk":       ramp("0e0e10 18181c 222228 2e2e34", 4),
+    "laminate":    ramp("4a3a2c 62503e 7a6650 927c62 a69072 b6a080", 8),
+    "tatami":      ramp("4a4a26 62623a 7a7a4c 92905c a8a46e b8b47e", 8),
+    "tatami_edge": ramp("101418 1a2028 262e38 343e4a", 4),
+    "bamboo_fl":   ramp("5a4420 7a5e2e 98783e b4924e c8a860 d6ba74", 8),
+})
+
+
+def fc_planks(c, r, seed, h=8, k=26, turb=8.0, tone=0.07, base=0.55):
+    """Floorboards laid across: rows h px deep, two butt joints per row, grain along each board.
+    Returns (board id, gap mask, butt-joint mask, row, y inside the row)."""
+    rows = S // h
+    row, ly = YY // h, YY % h
+    gap = ly == h - 1
+    p1 = r.integers(0, S, rows)
+    p2 = (p1 + r.integers(22, 42, rows)) % S
+    seg = (((XX - p1[row]) % S) < ((p2[row] - p1[row]) % S)).astype(int)
+    sid = row * 2 + seg
+    t = r.normal(0, tone, rows * 2)
+    ph = r.uniform(0, 2 * np.pi, rows * 2)
+    g = wood_grain(seed, YY, k, turb, ph[sid])
+    c.shade = base + t[sid] + (g - 0.5) * 0.14 + (fbm(8, 3, seed + 1, aspect=(0.25, 4)) - 0.5) * 0.12
+    c.shade[ly == 0] += 0.07
+    c.shade[ly == h - 2] -= 0.07
+    butt = ((XX == p1[row]) | (XX == p2[row])) & ~gap
+    c.shade[butt] = 0.14
+    c.shade[shift(butt, 0, 1) & ~gap] += 0.07
+    c.shade[gap] = 0.12
+    return sid, gap, butt, row, ly
+
+
+def fc_sheen(c, amount=0.1, power=6, phase=0.6):
+    """A soft diagonal reflection band (tiles: it repeats every 64 px)."""
+    c.shade += np.clip(np.sin(2 * np.pi * (XX + YY) / S + phase), 0, 1) ** power * amount
+
+
+@tex("floor_concrete_polished", "Polished Concrete", "floor", "urban industrial scifi",
+     "concrete polished smooth glossy sealed ground grey showroom warehouse clean new", "fc_floors")
+def floor_concrete_polished():
+    """Ground and sealed concrete: cloudy trowel mottling, cut aggregate flecks and a soft sheen."""
+    r = rng(300100)
+    c = Canvas("conc_polish")
+    c.shade = 0.56 + (fbm(2, 5, 300101) - 0.5) * 0.14 + (fbm(16, 2, 300102) - 0.5) * 0.04
+    agg = fbm(22, 2, 300103) > 0.72
+    c.shade[agg] += (white(300104)[agg] - 0.5) * 0.3
+    fc_sheen(c, 0.09)
+    scratches(c, r, 8, 0.05, 4, 12)
+    return c.render(dither=0.3, grain=0.12, seed=300105)
+
+
+@tex("floor_concrete_rough", "Rough Concrete", "floor", "industrial urban military postapoc",
+     "concrete rough broom finish pitted aggregate grey cement unfinished basement garage", "fc_floors")
+def floor_concrete_rough():
+    """Unfinished concrete: broom-dragged ridges, pits and stones of the aggregate showing."""
+    r = rng(300200)
+    c = Canvas("concrete")
+    c.shade = 0.5 + (fbm(4, 3, 300201) - 0.5) * 0.2 + (fbm(16, 2, 300202, aspect=(0.25, 4)) - 0.5) * 0.18
+    specks(c, 300203, 0.09, 0.2)
+    pebbles(c, r, 26, 0.7, 1.4, "gravel")
+    grime(c, 300204, 0.6, 0.25)
+    return c.render(dither=0.45, grain=0.3, seed=300205)
+
+
+@tex("floor_concrete_damp", "Damp Basement Concrete", "floor", "urban horror industrial",
+     "concrete basement damp wet water damaged stained efflorescence cellar leak puddle", "fc_floors")
+def floor_concrete_damp():
+    """A cellar slab: dark wet patches ringed with white salts, a seeping crack and a shallow puddle."""
+    r = rng(300300)
+    c = Canvas("concrete")
+    plain_noise(c, 300301, 0.5, 0.18, 0.07)
+    f = fbm(3, 4, 300302)
+    c.shade -= np.clip(f - 0.45, 0, 1) * 0.6
+    salt = (np.abs(f - 0.5) < 0.012) & (white(300303) < 0.7)
+    c.paint(salt, "efflor")
+    c.shade[salt] = (0.5 + (white(300304) - 0.5) * 0.2)[salt]
+    m = crack(r, 6, 40, 60, -0.35, 0.35, 0.05)
+    draw_crack(c, m, 0.3, 0.05)
+    c.shade[dilate(m) & ~m] -= 0.08
+    puddles(c, 300305, 0.035)
+    specks(c, 300306, 0.04, 0.12)
+    return c.render(dither=0.4, grain=0.25, seed=300307)
+
+
+@tex("floor_concrete_rebar", "Broken Concrete and Rebar", "floor", "industrial military postapoc horror urban",
+     "concrete broken damaged hole rebar reinforced spalled rubble collapsed exposed", "fc_floors")
+def floor_concrete_rebar():
+    """A slab smashed through: a ragged hole into the dark, the rusty rebar grid across it, rubble and cracks."""
+    r = rng(300400)
+    c = Canvas("concrete")
+    plain_noise(c, 300401, 0.52, 0.2, 0.08)
+    hole = ragged(r, 32, 32, 14, 11, n=22, jag=0.45)
+    lip = dilate(dilate(hole)) & ~hole
+    c.paint(hole, "void_dark")
+    c.shade[hole] = (0.12 + fbm(6, 2, 300402) * 0.15)[hole]
+    c.shade += emboss(~hole, 0.0, 0.0, cast=0.25) * hole
+    bars = hole & (((XX % 10) == 3) | ((YY % 10) == 7))
+    c.paint(bars, "rebar")
+    c.shade[bars] = (0.5 + (white(300403) - 0.5) * 0.2)[bars]
+    c.shade[bars & ((XX % 10) == 3) & ((YY % 10) == 7)] += 0.15
+    c.shade[lip] -= 0.12
+    for _ in range(6):
+        a = r.uniform(0, 2 * math.pi)
+        m = crack(r, 32 + math.cos(a) * 14, 32 + math.sin(a) * 11, int(r.integers(8, 18)), a, 0.4, 0.06)
+        draw_crack(c, m & ~hole, 0.28, 0.05)
+    pebbles(c, r, 12, 1.0, 2.6, "concrete")
+    specks(c, 300404, 0.05, 0.15)
+    return c.render(dither=0.4, grain=0.3, seed=300405)
+
+
+@tex("floor_stone_large", "Large Stone Tiles", "floor", "urban medieval ancient fantasy",
+     "stone tiles large square limestone honed slab lobby hall pale", "fc_floors")
+def floor_stone_large():
+    """Big honed limestone squares with hairline joints, fossil flecks and slab-to-slab tone changes."""
+    r = rng(300500)
+    c = Canvas("limestone")
+    tid, ux, uy = grid_layout(32, 32)
+    face = (ux > 0) & (uy > 0)
+    t = r.normal(0, 0.05, int(tid.max()) + 1)
+    c.shade = np.where(face, 0.62 + t[tid] + (fbm(6, 3, 300501) - 0.5) * 0.12, 0.28)
+    c.shade[face & ((ux == 1) | (uy == 1))] += 0.05
+    c.shade[face & ((ux == 31) | (uy == 31))] -= 0.06
+    specks(c, 300502, 0.025, 0.14, face)
+    c.shade[face & (fbm(16, 2, 300503) > 0.78)] += 0.06
+    c.shade += np.clip(fbm(2, 3, 300504) - 0.55, 0, 1) * 0.12 * face
+    return c.render(dither=0.35, grain=0.2, seed=300505)
+
+
+@tex("floor_stone_small", "Small Stone Tiles", "floor", "urban medieval ancient fantasy",
+     "stone tiles small square travertine tumbled warm beige pitted kitchen courtyard", "fc_floors")
+def floor_stone_small():
+    """Small tumbled travertine squares: rounded chipped edges, pitted faces, warm tones changing tile to tile."""
+    r = rng(300600)
+    c = Canvas("travertine")
+    tid, ux, uy = grid_layout(16, 16)
+    face, ed = block_faces(ux, uy, 16, 16, mortar=1)
+    fc = dress_stone(c, r, 300601, tid, int(tid.max()) + 1, face, ed, base=0.6, bevel=2.0, tone=0.09,
+                     rough=0.2, chip=0.8, k=0.9, joint=0.32)
+    specks(c, 300602, 0.05, 0.22, fc)
+    c.paint(~face, "mortar_sand")
+    return c.render(dither=0.35, grain=0.25, seed=300603)
+
+
+@tex("floor_tile_black", "Black Ceramic Tiles", "floor", "urban horror",
+     "tile ceramic black glossy glazed bathroom kitchen grout dark", "fc_floors")
+def floor_tile_black():
+    """Glossy black ceramic squares in pale grout, a bright reflection on each and a few chipped corners."""
+    r = rng(300700)
+    c = Canvas("tile_black")
+    tid, ux, uy = grid_layout(16, 16)
+    face = glaze_tiles(c, tid, ux, uy, 16, 16, 300701, grout=1, tone=0.04, base=0.45, sheen=0.16)
+    c.paint(~face, "grout")
+    c.shade[~face] = (0.6 + (fbm(16, 2, 300702) - 0.5) * 0.2)[~face]
+    for _ in range(4):
+        x, y = int(r.integers(0, 4)) * 16 + 14, int(r.integers(0, 4)) * 16 + 14
+        chip = disc(x, y, 1.6) & face
+        c.paint(chip, "grout")
+        c.shade[chip] = 0.45
+    return c.render(dither=0.3, grain=0.15, seed=300703)
+
+
+@tex("floor_tile_grey", "Large Grey Porcelain Tiles", "floor", "urban scifi industrial",
+     "tile porcelain grey large square rectangular modern matte office lobby", "fc_floors")
+def floor_tile_grey():
+    """Large grey porcelain squares laid half-offset, matte and faintly speckled, thin dark joints."""
+    c = Canvas("porcelain")
+    tid, ux, uy = grid_layout(32, 32, stagger=16)
+    face = glaze_tiles(c, tid, ux, uy, 32, 32, 300801, grout=1, tone=0.04, base=0.58, sheen=0.04)
+    c.paint(~face, "grout_dirty")
+    specks(c, 300802, 0.06, 0.08, face)
+    c.shade += (fbm(5, 3, 300803) - 0.5) * 0.08 * face
+    return c.render(dither=0.3, grain=0.2, seed=300804)
+
+
+@tex("floor_tile_quarry", "Terracotta Quarry Tiles", "floor", "urban medieval ancient",
+     "tile terracotta quarry red clay kitchen farmhouse unglazed warm", "fc_floors")
+def floor_tile_quarry():
+    """Unglazed terracotta squares that vary in colour, wide dark joints, worn smooth on the walkway."""
+    r = rng(300900)
+    c = Canvas("quarry")
+    tid, ux, uy = grid_layout(16, 16)
+    face = (ux < 14) & (uy < 14)
+    t = r.normal(0, 0.08, int(tid.max()) + 1)
+    ed = np.minimum(np.minimum(ux, uy), np.minimum(13 - ux, 13 - uy))
+    c.shade = np.where(face, 0.55 + t[tid] + np.minimum(ed, 2) * 0.03 + (fbm(8, 3, 300901) - 0.5) * 0.12, 0.3)
+    c.paint(~face, "grout_dirty")
+    specks(c, 300902, 0.04, 0.15, face)
+    c.shade[face & (fbm(2, 3, 300903) > 0.55)] += 0.06
+    return c.render(dither=0.4, grain=0.25, seed=300904)
+
+
+@tex("floor_tile_mosaic", "Small Bathroom Mosaic", "floor", "urban horror",
+     "tile mosaic small white black bathroom shower penny grout pattern", "fc_floors")
+def floor_tile_mosaic():
+    """Small square bathroom mosaic: white chips in grey grout with little black rosettes, grime in the joints."""
+    r = rng(301000)
+    c = Canvas("tile_white")
+    gx, gy, lx, ly = XX // 4, YY // 4, XX % 4, YY % 4
+    face = (lx < 3) & (ly < 3)
+    black = (np.isin(gx % 8, (3, 4)) & np.isin(gy % 8, (3, 4))) | ((gx % 8 == 0) & (gy % 8 == 0))
+    tone = r.normal(0, 0.04, 256)[gy * 16 + gx]
+    c.shade = np.where(face, 0.66 + tone, 0.5)
+    c.shade[face & ((lx == 0) | (ly == 0))] += 0.06
+    c.paint(face & black, "tile_black")
+    c.shade[face & black] = (0.42 + tone)[face & black]
+    c.paint(~face, "grout_dirty")
+    c.shade[~face] = (0.55 + (fbm(16, 2, 301001) - 0.5) * 0.2)[~face]
+    grime(c, 301002, 0.6, 0.3)
+    return c.render(dither=0.25, grain=0.15, seed=301003)
+
+
+@tex("floor_tile_encaustic", "Victorian Encaustic Tiles", "floor", "urban horror",
+     "tile encaustic victorian patterned decorative antique geometric terracotta navy cream hallway", "fc_floors")
+def floor_tile_encaustic():
+    """Terracotta diamonds with navy centres on cream, black circles where four tiles meet, worn and crazed."""
+    r = rng(301100)
+    c = Canvas("glaze_cream")
+    tid, ux, uy = grid_layout(16, 16)
+    dia = np.abs(ux - 7.5) + np.abs(uy - 7.5)
+    dc = np.hypot(np.minimum(ux + 0.5, 15.5 - ux), np.minimum(uy + 0.5, 15.5 - uy))
+    c.shade = 0.62 + (fbm(8, 2, 301101) - 0.5) * 0.08
+    for m, name, sh in ((dia < 6.0, "quarry", 0.58), (dia < 2.8, "glaze_navy", 0.55), (dc < 4.2, "tile_black", 0.42)):
+        c.paint(m, name)
+        c.shade[m] = sh
+    grout = (ux == 15) | (uy == 15)
+    c.paint(grout, "grout")
+    c.shade[grout] = 0.4
+    c.shade += np.clip(fbm(3, 4, 301102) - 0.55, 0, 1) * 0.35
+    for _ in range(4):
+        m = crack(r, r.uniform(0, 64), r.uniform(0, 64), int(r.integers(6, 14)), r.uniform(0, math.pi), 0.4, 0.05)
+        draw_crack(c, m & ~grout, 0.2, 0.03)
+    c.shade += (white(301103) - 0.5) * 0.04
+    return c.render(dither=0.3, grain=0.15, seed=301104)
+
+
+@tex("floor_tile_persian", "Persian Star Tiles", "floor", "ancient fantasy urban",
+     "tile persian star cross pattern cobalt turquoise glazed islamic palace decorative", "fc_floors")
+def floor_tile_persian():
+    """Star-and-cross tiles: cobalt eight-pointed stars with white centres, turquoise crosses between, dark outlines."""
+    r = rng(301200)
+    c = Canvas("turquoise")
+    tid, ux, uy = grid_layout(16, 16)
+    dx, dy = np.abs(ux - 7.5), np.abs(uy - 7.5)
+    star = (np.maximum(dx, dy) < 5.0) | (dx + dy < 7.4)
+    c.shade = 0.55 + (fbm(8, 2, 301201) - 0.5) * 0.1
+    c.paint(star, "glaze_lapis")
+    c.shade[star] = (0.5 + (fbm(8, 2, 301202) - 0.5) * 0.08)[star]
+    ctr = dx + dy < 2.6
+    c.paint(ctr, "tile_white")
+    c.shade[ctr] = 0.7
+    edge = star & ~erode(star)
+    c.paint(edge, "tile_dark")
+    c.shade[edge] = 0.25
+    fc_sheen(c, 0.06, 4)
+    c.shade += np.clip(fbm(3, 3, 301203) - 0.6, 0, 1) * 0.3
+    return c.render(dither=0.3, grain=0.15, seed=301204)
+
+
+@tex("floor_tile_medieval", "Medieval Inlaid Tiles", "floor", "medieval fantasy horror",
+     "tile medieval inlaid encaustic patterned red clay yellow slip abbey church castle worn", "fc_floors")
+def floor_tile_medieval():
+    """Red clay tiles inlaid with yellow slip rings, quatrefoils and corner arcs, worn through where people walked."""
+    r = rng(301300)
+    c = Canvas("quarry")
+    tid, ux, uy = grid_layout(16, 16)
+    face = (ux < 15) & (uy < 15)
+    t = r.normal(0, 0.06, int(tid.max()) + 1)
+    c.shade = np.where(face, 0.48 + t[tid] + (fbm(8, 3, 301301) - 0.5) * 0.1, 0.25)
+    dx, dy = ux - 7, uy - 7
+    d = np.hypot(dx, dy)
+    alt = ((XX // 16 + YY // 16) % 2) == 0
+    ring = np.abs(d - 5) < 0.8
+    lobes = np.zeros((S, S), bool)
+    for ax, ay in ((0, -3), (3, 0), (0, 3), (-3, 0)):
+        lobes |= np.hypot(dx - ax, dy - ay) < 1.8
+    arcs = np.abs(np.hypot(np.minimum(ux, 14 - ux), np.minimum(uy, 14 - uy)) - 5) < 0.8
+    slip = face & np.where(alt, ring | lobes, arcs | (d < 1.5))
+    slip &= fbm(4, 4, 301302) + (white(301303) - 0.5) * 0.2 > 0.38
+    c.paint(slip, "slip_yellow")
+    c.shade[slip] = (0.55 + (white(301304) - 0.5) * 0.15)[slip]
+    c.paint(~face, "mortar_dark")
+    return c.render(dither=0.35, grain=0.25, seed=301305)
+
+
+@tex("floor_tile_cracked", "Cracked Broken Tiles", "floor", "urban horror postapoc",
+     "tile white cracked broken missing damaged adhesive abandoned bathroom hospital", "fc_floors")
+def floor_tile_cracked():
+    """White tiles cracked across, three lifted out to the grey adhesive bed and its comb ridges, grime in the joints."""
+    r = rng(301400)
+    c = Canvas("tile_white")
+    tid, ux, uy = grid_layout(16, 16)
+    face = glaze_tiles(c, tid, ux, uy, 16, 16, 301401, grout=1, tone=0.03, base=0.66, sheen=0.05)
+    c.paint(~face, "grout_dirty")
+    gone = np.isin(tid, r.choice(np.unique(tid), 3, replace=False))
+    c.paint(gone, "adhesive")
+    c.shade[gone] = (0.45 + (((XX + YY) % 3) == 0) * 0.12 + (white(301402) - 0.5) * 0.1)[gone]
+    c.shade += emboss(~gone, 0, 0, cast=0.25) * gone
+    for _ in range(7):
+        m = crack(r, r.uniform(0, 64), r.uniform(0, 64), int(r.integers(8, 20)), r.uniform(0, math.pi), 0.35, 0.08)
+        draw_crack(c, m & face & ~gone, 0.35, 0.06)
+    pebbles(c, r, 6, 0.8, 1.5, "tile_white")
+    grime(c, 301403, 0.55, 0.3)
+    return c.render(dither=0.3, grain=0.2, seed=301404)
+
+
+@tex("floor_granite", "Polished Granite", "floor", "urban scifi military",
+     "granite polished stone speckled pink grey black slab lobby bank luxury", "fc_floors")
+def floor_granite():
+    """Polished granite slabs: pink-grey with black and white crystals, hairline joints and a mirror sheen."""
+    r = rng(301500)
+    c = Canvas("granite")
+    tid, ux, uy = grid_layout(32, 32)
+    face = (ux > 0) & (uy > 0)
+    t = r.normal(0, 0.03, int(tid.max()) + 1)
+    c.shade = 0.55 + t[tid] + (fbm(8, 2, 301501) - 0.5) * 0.12
+    dk = ((fbm(32, 1, 301502) > 0.74) | (white(301503) < 0.07)) & face
+    lt = ((fbm(32, 1, 301504) > 0.78) | (white(301509) < 0.04)) & ~dk & face
+    c.paint(dk, "granite_dk")
+    c.shade[dk] = (0.5 + (white(301505) - 0.5) * 0.3)[dk]
+    c.paint(lt, "granite_lt")
+    c.shade[lt] = 0.6
+    c.shade[~face] = 0.12
+    fc_sheen(c, 0.12, 8, 1.0)
+    return c.render(dither=0.2, grain=0.15, seed=301506)
+
+
+@tex("floor_terrazzo", "Terrazzo", "floor", "urban scifi",
+     "terrazzo chips speckled cream brass divider strips polished school airport lobby retro", "fc_floors")
+def floor_terrazzo():
+    """Cream terrazzo full of red, green and black chips, brass divider strips and a polished sheen."""
+    r = rng(301600)
+    c = Canvas("tz_matrix")
+    c.shade = 0.62 + (fbm(4, 3, 301601) - 0.5) * 0.08
+    cid, d1, d2 = voronoi(12, 12, 301602, jitter=0.9)
+    n = int(cid.max()) + 1
+    rad = r.uniform(0.9, 2.0, n)
+    keep = r.random(n) < 0.6
+    kind = r.integers(0, 4, n)
+    chip = keep[cid] & (d1 < rad[cid])
+    for k, name in enumerate(("tz_red", "tz_green", "tz_black", "granite_lt")):
+        m = chip & (kind[cid] == k)
+        c.paint(m, name)
+        c.shade[m] = (0.55 + (white(301603 + k) - 0.5) * 0.3)[m]
+    strip = (XX % 32 == 0) | (YY % 32 == 0)
+    c.paint(strip, "brass")
+    c.shade[strip] = 0.62
+    specks(c, 301607, 0.03, 0.08, ~chip & ~strip)
+    fc_sheen(c, 0.1, 6)
+    return c.render(dither=0.25, grain=0.12, seed=301608)
+
+
+@tex("floor_wood_dark", "Dark Walnut Floorboards", "floor", "urban horror medieval",
+     "wood dark walnut mahogany planks floorboards polished hardwood mansion study", "fc_floors")
+def floor_wood_dark():
+    """Narrow dark walnut boards, deep polish catching a long reflection, fine grain and light scratches."""
+    r = rng(301700)
+    c = Canvas("walnut")
+    sid, gap, butt, row, ly = fc_planks(c, r, 301701, h=8, k=30, turb=7.0, tone=0.06, base=0.5)
+    fc_sheen(c, 0.12, 6)
+    scratches(c, r, 10, 0.06, 3, 10, mask=~gap)
+    c.paint(gap, "wood_gap")
+    return c.render(dither=0.3, grain=0.15, seed=301702)
+
+
+@tex("floor_wood_light", "Pine Floorboards", "floor", "urban medieval hunting",
+     "wood light pine oak planks wide floorboards knots nails farmhouse cabin japanese pale", "fc_floors")
+def floor_wood_light():
+    """Wide pale pine boards with knots, square nail heads at the joists and a matt worn finish."""
+    r = rng(301800)
+    c = Canvas("pine")
+    sid, gap, butt, row, ly = fc_planks(c, r, 301801, h=16, k=18, turb=9.0, tone=0.06, base=0.56)
+    for _ in range(7):
+        kx, ky = r.uniform(0, 64), int(r.integers(0, 4)) * 16 + r.uniform(4, 11)
+        knot(c, kx, ky, ~gap, 1.2, 1.8, 0.3)
+    nails = ((XX % 32 == 6) | (XX % 32 == 7)) & ((ly == 3) | (ly == 11)) & ~gap
+    c.paint(nails, "iron_black")
+    c.shade[nails] = 0.45
+    c.paint(gap, "wood_gap")
+    c.shade += np.clip(fbm(2, 3, 301802) - 0.5, 0, 1) * 0.12 * ~gap
+    return c.render(dither=0.35, grain=0.2, seed=301803)
+
+
+@tex("floor_wood_painted", "Painted Floorboards", "floor", "urban horror hunting",
+     "wood painted floorboards grey blue chipped worn old house porch farmhouse", "fc_floors")
+def floor_wood_painted():
+    """Floorboards under grey-blue paint, worn and chipped back to bare wood along the walkway and the joints."""
+    r = rng(301900)
+    c = Canvas("oak")
+    sid, gap, butt, row, ly = fc_planks(c, r, 301901, h=8, k=26, turb=8.0, tone=0.05, base=0.5)
+    wood = c.shade.copy()
+    paint = ~gap & ~(fbm(4, 4, 301902) + (white(301903) - 0.5) * 0.25 > 0.66)
+    paint &= ~((ly == 0) & (white(301904) < 0.5))
+    c.paint(paint, "floor_paint")
+    c.shade[paint] = (0.58 + (wood - 0.55) * 0.25 + (fbm(8, 2, 301905) - 0.5) * 0.06)[paint]
+    c.shade += emboss(paint, 0.06, 0.0, cast=0.12) * ~paint * ~gap
+    c.paint(gap, "wood_gap")
+    c.shade[gap] = 0.1
+    return c.render(dither=0.35, grain=0.2, seed=301906)
+
+
+@tex("floor_wood_rotten", "Rotten Floorboards", "floor", "horror urban postapoc hunting",
+     "wood rotten broken water damaged floorboards hole mold abandoned house decay", "fc_floors")
+def floor_wood_rotten():
+    """Water-ruined boards: black rot stains, mould, a board broken through to the dark and split ends."""
+    r = rng(302000)
+    c = Canvas("oak")
+    sid, gap, butt, row, ly = fc_planks(c, r, 302001, h=8, k=26, turb=8.0, tone=0.08, base=0.46)
+    rot = blob_mask(302002, 0.3, 3, 4, jag=0.2) & ~gap
+    c.paint(rot, "rot_wood")
+    c.shade[rot] = (c.shade - 0.06)[rot]
+    c.shade[tide_ring(rot)] -= 0.1
+    hole = (row == 3) & (np.abs(wrapd(XX + 0.5, 30)) < 9 + (white(302003) - 0.5) * 3) & ~gap
+    hole |= ragged(r, 30, 28, 7, 3, 12, 0.4)
+    c.paint(hole, "void_dark")
+    c.shade[hole] = 0.08
+    c.shade += emboss(~hole, 0.0, 0.0, cast=0.3) * hole
+    c.shade[dilate(hole) & ~hole] += 0.08
+    mold = (fbm(16, 2, 302004) > 0.7) & rot
+    c.paint(mold, "mold_black")
+    c.shade[mold] = 0.35
+    c.paint(gap & ~hole, "wood_gap")
+    return c.render(dither=0.4, grain=0.3, seed=302005)
+
+
+@tex("floor_barn", "Barn Floor", "floor", "hunting medieval horror",
+     "wood barn stable rough boards straw hay farm countryside rural old farmhouse", "fc_floors")
+def floor_barn():
+    """Rough grey barn boards half buried under loose straw and hay, dust in the gaps."""
+    r = rng(302100)
+    c = Canvas("barn")
+    sid, gap, butt, row, ly = fc_planks(c, r, 302101, h=16, k=14, turb=12.0, tone=0.07, base=0.5)
+    c.paint(gap, "wood_gap")
+    m = mat(c, "straw")
+    heap = fbm(3, 3, 302103) > 0.45
+    for _ in range(260):
+        x, y = r.uniform(0, 64), r.uniform(0, 64)
+        if not heap[int(y), int(x)]:
+            continue
+        a, L = 0.35 + r.normal(0, 0.5), int(r.integers(5, 12))
+        ys, xs = line_pts(x, y, x + math.cos(a) * L, y + math.sin(a) * L)
+        c.shade[(ys + 1) % S, xs] -= 0.1
+        c.mat[ys, xs] = m
+        c.shade[ys, xs] = r.uniform(0.3, 0.6)
+    return c.render(dither=0.35, grain=0.25, seed=302102)
+
+
+@tex("floor_ship_deck", "Ship Deck", "floor", "military hunting ancient",
+     "wood deck ship teak planks caulked seams boat sailing pirate decking yacht", "fc_floors")
+def floor_ship_deck():
+    """Teak deck planks with black caulked seams, wooden plugs over the bolts and salt-bleached grain."""
+    r = rng(302200)
+    c = Canvas("teak")
+    sid, gap, butt, row, ly = fc_planks(c, r, 302201, h=8, k=22, turb=7.0, tone=0.05, base=0.55)
+    c.shade[butt] = 0.47
+    c.paint(gap, "caulk")
+    c.shade[gap] = 0.12
+    plug = ((np.abs(wrapd(XX + 0.5, 12)) < 1.1) | (np.abs(wrapd(XX + 0.5, 44)) < 1.1)) & (ly >= 2) & (ly <= 4)
+    c.shade[plug] += 0.1
+    c.shade += np.clip(fbm(3, 3, 302202) - 0.45, 0, 1) * 0.25 * ~gap
+    return c.render(dither=0.35, grain=0.2, seed=302203)
+
+
+@tex("floor_laminate", "Laminate Flooring", "floor", "urban",
+     "laminate vinyl plank wood effect cheap apartment engineered modern floating bevel", "fc_floors")
+def floor_laminate():
+    """Cheap wood-look laminate: long printed boards that repeat their pattern, bevelled edges and a plastic sheen."""
+    r = rng(302300)
+    c = Canvas("laminate")
+    row, ly = YY // 8, YY % 8
+    off = (row * 21) % S
+    xs = (XX + off) % 32
+    pr = fbm(8, 3, 302301, aspect=(0.25, 4))[:8, :32]
+    c.shade = 0.55 + (pr[ly, xs] - 0.5) * 0.22 + (fbm(8, 2, 302302, aspect=(0.25, 4)) - 0.5) * 0.04
+    c.shade += ((row % 3) - 1) * 0.04
+    joint = (ly == 7) | (xs == 0)
+    c.shade[joint] = 0.25
+    c.shade[(ly == 0) & ~joint] += 0.06
+    fc_sheen(c, 0.1, 5)
+    return c.render(dither=0.25, grain=0.1, seed=302303)
+
+
+@tex("floor_tatami", "Tatami Mats", "floor", "ancient fantasy",
+     "tatami mat japanese woven rush straw dojo traditional edge binding", "fc_floors")
+def floor_tatami():
+    """Woven rush tatami mats laid half-offset, each edged with a dark cloth binding along its long sides."""
+    r = rng(302400)
+    c = Canvas("tatami")
+    mx = XX % 32
+    row = YY // 64
+    weave = ((XX % 2) == 0) * 0.06 + (fbm(16, 2, 302401, aspect=(4, 0.25)) - 0.5) * 0.12
+    c.shade = 0.55 + weave + (fbm(3, 3, 302402) - 0.5) * 0.1
+    c.shade += np.where((XX // 32) % 2 == 0, 0.03, -0.03)
+    edge = (mx < 3) | (mx > 28)
+    c.paint(edge, "tatami_edge")
+    c.shade[edge] = (0.45 + ((YY % 4) == 0) * 0.08)[edge]
+    c.shade[(mx == 3) | (mx == 28)] -= 0.1
+    seam = (((YY + (XX // 32) % 2 * 32) % 64) == 0) & ~edge
+    c.shade[seam] = 0.2
+    _ = row, r
+    return c.render(dither=0.3, grain=0.2, seed=302403)
+
+
+@tex("floor_bamboo", "Bamboo Flooring", "floor", "ancient fantasy nature urban",
+     "bamboo strips flooring nodes pale golden asian modern eco", "fc_floors")
+def floor_bamboo():
+    """Pressed bamboo strips: long golden slats with the dark growth nodes staggered across them."""
+    r = rng(302500)
+    c = Canvas("bamboo_fl")
+    lx = XX % 8
+    sid = XX // 8
+    t = r.normal(0, 0.05, 8)
+    c.shade = 0.55 + t[sid] + (fbm(16, 2, 302501, aspect=(4, 0.25)) - 0.5) * 0.12
+    c.shade[lx == 0] = 0.25
+    c.shade[lx == 1] += 0.06
+    node_y = r.integers(0, 64, 8)
+    node = (np.abs(wrapd(YY + 0.5, node_y[sid] + 0.5)) < 1.0) & (lx > 0)
+    c.shade[node] -= 0.18
+    c.shade[shift(node, 1, 0) & ~node & (lx > 0)] += 0.08
+    fc_sheen(c, 0.08, 6)
+    return c.render(dither=0.3, grain=0.15, seed=302502)
+
+
+# ===========================================================================
+# Floor and ceiling library, part B: metal, carpet, industrial, medical,
+# outdoor, fantasy and sci-fi floors.
+# ===========================================================================
+
+PAL.update({
+    "tread_alu":   ramp("3c4246 565c62 72787e 8e9498 a8adb0 bcc0c2 cacdce", 9),
+    "carpet_beige": ramp("4a4034 625646 7a6e5a 92846e a69880 b4a68e", 8),
+    "carpet_blue": ramp("141e34 1e2c48 2a3c5e 384c72 485e86", 6),
+    "carpet_teal": ramp("1a2a28 26403a 34564e 446a60 567c70", 6),
+    "epoxy":       ramp("26302e 34403e 44524e 566660 6a7a72 7e8e84", 8),
+    "vct_cream":   ramp("6e6856 8a8470 a49e88 b8b29c c6c0aa", 6),
+    "vct_blue":    ramp("2e3a48 3e4c5c 506072 627488 74869a", 6),
+    "or_green":    ramp("2e4238 3e564a 506a5c 64806e 789280 8aa290", 8),
+    "hpl_grey":    ramp("3a3c3e 505356 686b6e 7e8184 92959a a2a5a8", 8),
+    "alien_metal": ramp("12201c 1c3028 2a4434 3e5a3c 5a6e3e 7a7e44 98864e", 9),
+    "wet_black":   ramp("08090c 0e1014 161a20 20252c 2c323a", 5),
+    "slush":       ramp("3a3c3e 54585a 6e7274 888c8c a0a4a2", 6),
+})
+
+
+def fc_cells(points):
+    """Nearest of a fixed list of points on the torus: (cell id, distance d1, distance to the second d2)."""
+    x, y = XX + 0.5, YY + 0.5
+    d = np.stack([np.hypot(wrapd(x, px), wrapd(y, py)) for px, py in points])
+    order = np.argsort(d, 0)
+    ds = np.take_along_axis(d, order[:2], 0)
+    return order[0], ds[0], ds[1]
+
+
+def fc_hex_points(cols=4, rows=4):
+    return [((i + 0.5 * (j % 2)) * S / cols, (j + 0.5) * S / rows) for j in range(rows) for i in range(cols)]
+
+
+@tex("floor_metal_rusted", "Rusted Steel Floor", "floor", "industrial horror postapoc military",
+     "metal steel rusted corroded rust floor plates pitted abandoned ship factory", "fc_floors")
+def floor_metal_rusted():
+    """Steel floor plates eaten by rust: orange blooms, pitting, a hole rusted through and bolts at the corners."""
+    r = rng(302600)
+    c = Canvas("steel_plate")
+    pid, lx, ly, face = panel_grid(c, 32, 32, 0.12, 0.08, 302601, 0.04)
+    c.shade += (fbm(8, 3, 302602) - 0.5) * 0.12
+    rust = ((fbm(4, 4, 302603) + (white(302604) - 0.5) * 0.15) > 0.48) & face
+    c.paint(rust, "rust")
+    c.shade[rust] = (0.45 + (fbm(16, 2, 302605) - 0.5) * 0.3)[rust]
+    deep = rust & (fbm(16, 2, 302606) > 0.7)
+    c.paint(deep, "rust_orange")
+    c.shade[deep] = 0.55
+    specks(c, 302607, 0.05, 0.2, rust)
+    bolts = face & np.isin(lx, (3, 4)) & np.isin(ly, (3, 4)) | face & np.isin(lx, (27, 28)) & np.isin(ly, (27, 28))
+    c.shade[bolts] += 0.2
+    hole = ragged(r, 44, 20, 3.5, 2.5, 10, 0.4)
+    c.paint(hole, "void_dark")
+    c.shade[hole] = 0.06
+    c.paint(dilate(hole) & ~hole, "rust_orange")
+    return c.render(dither=0.4, grain=0.3, seed=302608)
+
+
+@tex("floor_perforated", "Perforated Steel Panels", "floor", "industrial scifi military",
+     "metal perforated panels holes steel galvanised floor walkway vent screen", "fc_floors")
+def floor_perforated():
+    """Galvanised floor panels punched with rows of round holes, dark below, screwed down at the corners."""
+    c = Canvas("galv")
+    pid, lx, ly, face = panel_grid(c, 32, 32, 0.1, 0.1, 302701, 0.03)
+    c.shade += (fbm(6, 3, 302702) - 0.5) * 0.1
+    holes = face & (np.hypot((lx % 4) - 1.5, (ly % 4) - 1.5) < 1.1) & (lx > 3) & (lx < 29) & (ly > 3) & (ly < 29)
+    c.paint(holes, "void_dark")
+    c.shade[holes] = 0.1
+    c.shade[shift(holes, 1, 1) & ~holes & face] += 0.1
+    screws = face & np.isin(lx, (2,)) & np.isin(ly, (2,)) | face & np.isin(lx, (30,)) & np.isin(ly, (30,))
+    c.shade[screws] = 0.85
+    return c.render(dither=0.3, grain=0.2, seed=302703)
+
+
+@tex("floor_tread_alu", "Aluminium Tread Plate", "floor", "industrial military scifi urban",
+     "metal aluminium tread plate bars anti slip bright truck ramp workshop", "fc_floors")
+def floor_tread_alu():
+    """Bright aluminium tread plate: groups of raised bars turned alternately, brushed and scuffed."""
+    r = rng(302800)
+    c = Canvas("tread_alu")
+    c.shade = 0.52 + (fbm(4, 3, 302801) - 0.5) * 0.1 + (fbm(16, 2, 302802, aspect=(4, 0.25)) - 0.5) * 0.08
+    cx, cy = XX % 8, YY % 8
+    horiz = ((XX // 8 + YY // 8) % 2) == 0
+    a, b = np.where(horiz, cx, cy), np.where(horiz, cy, cx)
+    bar = (b % 2 == 1) & (b <= 5) & (a >= 1) & (a <= 6)
+    c.shade[bar] += 0.22
+    c.shade[shift(bar, 1, 1) & ~bar] -= 0.15
+    fc_sheen(c, 0.08, 4)
+    scratches(c, r, 10, 0.08)
+    return c.render(dither=0.3, grain=0.2, seed=302803)
+
+
+@tex("floor_carpet_plain", "Beige Carpet", "floor", "urban horror",
+     "carpet beige plain residential bedroom living room house soft wall to wall", "fc_floors")
+def floor_carpet_plain():
+    """Plain beige wall-to-wall carpet: soft pile, faint vacuum stripes and a flattened path."""
+    r = rng(302900)
+    c = Canvas("carpet_beige")
+    c.shade = 0.55 + (white(302901) - 0.5) * 0.16 + (fbm(16, 2, 302902) - 0.5) * 0.08 + (fbm(3, 3, 302903) - 0.5) * 0.08
+    c.shade += ((XX // 8) % 2) * 0.025
+    c.shade += np.clip(fbm(2, 3, 302904) - 0.55, 0, 1) * 0.2
+    st = ragged(r, 46, 18, 3, 2, 12, 0.3)
+    c.shade[st] -= 0.1
+    return c.render(dither=0.3, grain=0.25, seed=302905)
+
+
+@tex("floor_carpet_blue", "Blue Commercial Carpet", "floor", "urban",
+     "carpet blue commercial loop pile flecked office hotel hospital corridor hard wearing", "fc_floors")
+def floor_carpet_blue():
+    """Hard-wearing blue loop-pile carpet with light flecks, worn grey down the middle of the corridor."""
+    c = Canvas("carpet_blue")
+    loops = (((XX + (YY // 2) % 2) % 2) == 0) * 0.08
+    c.shade = 0.5 + loops + (white(303001) - 0.5) * 0.12 + (fbm(8, 2, 303002) - 0.5) * 0.06
+    fleck = white(303003) < 0.05
+    c.paint(fleck, "carpet_teal")
+    c.shade[fleck] = 0.7
+    c.shade += np.exp(-(wrapd(YY + 0.5, 32) / 12.0) ** 2) * 0.08
+    grime(c, 303004, 0.62, 0.2)
+    return c.render(dither=0.25, grain=0.2, seed=303005)
+
+
+@tex("floor_carpet_bloody", "Bloodstained Carpet", "floor", "horror urban",
+     "carpet bloodstained blood soaked stain drag trail murder crime scene horror beige", "fc_floors")
+def floor_carpet_bloody():
+    """Beige carpet soaked with a dark blood pool and a smeared drag trail, the pile matted around them."""
+    r = rng(303100)
+    c = Canvas("carpet_beige")
+    c.shade = 0.52 + (white(303101) - 0.5) * 0.16 + (fbm(16, 2, 303102) - 0.5) * 0.08
+    m = blood_splat(c, r, 20, 24, 6, 303103, drips=0, fresh=False, droplets=12)
+    trail = np.zeros((S, S), bool)
+    for t in np.linspace(0, 1, 40):
+        x = 24 + t * 38
+        y = 28 + math.sin(t * 3.0) * 6 + t * 18
+        trail |= disc(x, y, 2.6 - t * 1.2) & (white(303104 + int(t * 7)) < 0.85 - t * 0.3)
+    c.paint(trail, "blood_dry")
+    c.shade[trail] = (0.42 + (white(303112) - 0.5) * 0.2)[trail]
+    soak = dilate(dilate(m | trail)) & ~(m | trail)
+    c.shade[soak] -= 0.1
+    return c.render(dither=0.3, grain=0.25, seed=303113)
+
+
+@tex("floor_carpet_burned", "Burned Carpet", "floor", "horror urban postapoc military",
+     "carpet burned charred fire damaged melted scorched ash boards", "fc_floors")
+def floor_carpet_burned():
+    """Green carpet burned through: charred black patches with melted edges, ash, and floorboards showing in the middle."""
+    r = rng(303200)
+    c = Canvas("carpet_teal")
+    c.shade = 0.5 + (white(303201) - 0.5) * 0.14 + (fbm(8, 2, 303202) - 0.5) * 0.08
+    burn = blob_mask(303203, 0.2, 2, 4, jag=0.3)
+    scorch(c, 32, 32, 40, 40, 303204, 0.25, None)
+    c.paint(burn, "char")
+    c.shade[burn] = (0.35 + (fbm(16, 2, 303205) - 0.5) * 0.25)[burn]
+    edge = dilate(burn) & ~burn
+    c.paint(edge, "soot")
+    c.shade[edge] = 0.3
+    core = erode(erode(erode(burn)))
+    c.paint(core, "oak_dark")
+    c.shade[core] = (0.28 + ((YY % 8) == 7) * -0.15 + (fbm(8, 2, 303206, aspect=(0.25, 4)) - 0.5) * 0.2)[core]
+    ash = (white(303207) < 0.06) & burn
+    c.paint(ash, "ash")
+    c.shade[ash] = 0.65
+    return c.render(dither=0.35, grain=0.3, seed=303208)
+
+
+@tex("floor_carpet_moldy", "Moldy Wet Carpet", "floor", "horror urban postapoc",
+     "carpet moldy mold wet water damaged rotten stained mildew abandoned flood", "fc_floors")
+def floor_carpet_moldy():
+    """Flood-ruined carpet: brown water rings, dark sodden patches and fuzzy black-green mould colonies."""
+    r = rng(303300)
+    c = Canvas("carpet_worn")
+    c.shade = 0.52 + (white(303301) - 0.5) * 0.14 + (fbm(16, 2, 303302) - 0.5) * 0.06
+    f = fbm(3, 4, 303303)
+    c.shade -= np.clip(f - 0.45, 0, 1) * 0.5
+    for lev in (0.45, 0.6):
+        c.shade[np.abs(f - lev) < 0.01] -= 0.12
+    wet = f > 0.45
+    mold = wet & (fbm(16, 2, 303304) + (white(303305) - 0.5) * 0.2 > 0.66)
+    c.paint(mold, "mold_black")
+    c.shade[mold] = (0.35 + (white(303306) - 0.5) * 0.3)[mold]
+    fuzz = dilate(mold) & ~mold & (white(303307) < 0.6)
+    c.paint(fuzz, "mold_green")
+    c.shade[fuzz] = 0.45
+    _ = r
+    return c.render(dither=0.3, grain=0.3, seed=303308)
+
+
+@tex("floor_epoxy", "Epoxy Resin Floor", "floor", "industrial scifi urban",
+     "epoxy resin coated seamless glossy flake chemical resistant lab workshop garage factory", "fc_floors")
+def floor_epoxy():
+    """Seamless glossy epoxy coat in blue-grey with scattered colour flakes and the reflection of a light."""
+    c = Canvas("epoxy")
+    c.shade = 0.55 + (fbm(3, 3, 303401) - 0.5) * 0.06
+    fl = white(303402)
+    for name, lo, hi in (("tz_black", 0.0, 0.03), ("granite_lt", 0.03, 0.06), ("vct_cream", 0.06, 0.075)):
+        m = (fl >= lo) & (fl < hi)
+        c.paint(m, name)
+        c.shade[m] = 0.55
+    fc_sheen(c, 0.16, 10)
+    c.shade += np.exp(-(wrapd(XX + 0.5, 20) / 2.0) ** 2) * 0.06
+    return c.render(dither=0.2, grain=0.1, seed=303403)
+
+
+@tex("floor_drain_channel", "Drainage Channel", "floor", "industrial urban military",
+     "drain drainage channel gutter grate slot concrete trench wet factory kitchen car wash", "fc_floors")
+def floor_drain_channel():
+    """Concrete falling to a steel slot drain that runs across the floor, the grating dark below, wet streaks running in."""
+    r = rng(303500)
+    c = Canvas("concrete")
+    plain_noise(c, 303501, 0.52, 0.16, 0.07)
+    dy = np.abs(wrapd(YY + 0.5, 32))
+    c.shade -= np.clip(1 - dy / 30, 0, 1) * 0.08
+    frame = dy < 6
+    c.paint(frame, "steel")
+    c.shade[frame] = 0.55
+    slot = dy < 4.5
+    bars = slot & ((XX % 3) == 0)
+    c.paint(slot & ~bars, "void_dark")
+    c.shade[slot & ~bars] = 0.1
+    c.shade[bars] = (0.5 - (YY - 28) * 0.01)[bars]
+    c.shade[(YY == 26) | (YY == 37)] += 0.15
+    wet = (fbm(16, 2, 303502, aspect=(0.25, 4)) > 0.6) & (dy < 16) & ~frame
+    c.paint(wet, "concrete_wet")
+    specks(c, 303503, 0.04, 0.12, ~frame)
+    _ = r
+    return c.render(dither=0.35, grain=0.25, seed=303504)
+
+
+@tex("floor_vct", "Vinyl Composition Tiles", "floor", "urban horror",
+     "vinyl vct tiles commercial linoleum school office hospital waxed cream blue checker", "fc_floors")
+def floor_vct():
+    """Waxed vinyl floor tiles: speckled cream with a blue tile in a checked pattern, streaky marbling and a dull shine."""
+    r = rng(303600)
+    c = Canvas("vct_cream")
+    tid, ux, uy = grid_layout(16, 16)
+    blue = ((XX // 16) % 2 == 0) & ((YY // 16) % 2 == 0)
+    dirn = np.where(((XX // 16) + (YY // 16)) % 2 == 0, fbm(16, 2, 303601, aspect=(4, 0.25)), fbm(16, 2, 303602, aspect=(0.25, 4)))
+    c.shade = 0.58 + (dirn - 0.5) * 0.16 + r.normal(0, 0.03, int(tid.max()) + 1)[tid]
+    c.paint(blue, "vct_blue")
+    c.shade[(ux == 0) | (uy == 0)] -= 0.12
+    specks(c, 303603, 0.05, 0.12)
+    fc_sheen(c, 0.07, 4)
+    scuffs(c, r, 14, 0, 64, 0.15)
+    return c.render(dither=0.3, grain=0.2, seed=303604)
+
+
+@tex("floor_operating", "Operating Theatre Floor", "floor", "urban horror scifi",
+     "operating room theatre surgical floor green conductive seamless hospital examination sterile", "fc_floors")
+def floor_operating():
+    """Seamless pale green conductive flooring with fine speckle, copper strips set in a grid and a scrubbed sheen."""
+    c = Canvas("or_green")
+    c.shade = 0.6 + (fbm(4, 3, 303701) - 0.5) * 0.08 + (white(303702) - 0.5) * 0.08
+    specks(c, 303703, 0.04, 0.12)
+    strip = (XX % 32 == 0) | (YY % 32 == 0)
+    c.paint(strip, "copper")
+    c.shade[strip] = 0.55
+    fc_sheen(c, 0.1, 6)
+    return c.render(dither=0.25, grain=0.15, seed=303704)
+
+
+@tex("floor_morgue", "Morgue Drain Floor", "floor", "horror urban",
+     "morgue autopsy tiles drain floor stained grey white small tiles mortuary slaughterhouse", "fc_floors")
+def floor_morgue():
+    """Small grey-white tiles falling to a round drain grate, rust-brown stains running toward it."""
+    r = rng(303800)
+    c = Canvas("tile_white")
+    tid, ux, uy = grid_layout(8, 8)
+    face = glaze_tiles(c, tid, ux, uy, 8, 8, 303801, grout=1, tone=0.03, base=0.6, sheen=0.03)
+    c.paint(~face, "grout_dirty")
+    d = np.hypot(wrapd(XX + 0.5, 32), wrapd(YY + 0.5, 32))
+    c.shade -= np.clip(1 - d / 32, 0, 1) * 0.1
+    st = (fbm(3, 4, 303802) * np.clip(1.4 - d / 28, 0, 1)) > 0.45
+    c.paint(st & face, "rust_stain")
+    c.shade[st & face] -= 0.05
+    drain = d < 6
+    c.paint(drain, "steel")
+    c.shade[drain] = 0.5
+    slots = drain & (d < 5) & (((XX + YY) % 3) == 0)
+    c.shade[slots] = 0.08
+    c.shade[np.abs(d - 6) < 0.6] = 0.3
+    _ = r
+    return c.render(dither=0.3, grain=0.2, seed=303803)
+
+
+@tex("floor_lab_contaminated", "Contaminated Lab Floor", "floor", "scifi horror industrial",
+     "lab laboratory contaminated spill chemical toxic green stain corroded etched hazardous", "fc_floors")
+def floor_lab_contaminated():
+    """White lab tiles fouled by a green chemical spill: etched and stained round the edges, splashes and a scorch."""
+    r = rng(303900)
+    c = Canvas("lab_white")
+    tid, ux, uy = grid_layout(32, 32)
+    c.shade = np.where((ux > 0) & (uy > 0), 0.66 + (fbm(6, 2, 303901) - 0.5) * 0.06, 0.4)
+    spill = blob_mask(303902, 0.13, 2, 4, jag=0.2)
+    for _ in range(14):
+        spill |= disc(r.uniform(0, 64), r.uniform(0, 64), r.uniform(0.6, 1.6)) & (white(303903) < 1)
+    etch = dilate(dilate(spill)) & ~spill
+    c.paint(etch, "contam")
+    c.shade[etch] = 0.35
+    c.paint(spill, "acid")
+    c.shade[spill] = (0.45 + (fbm(8, 2, 303904) - 0.5) * 0.3)[spill]
+    c.shade[spill & (white(303905) < 0.04)] += 0.3
+    scorch(c, 12, 50, 9, 6, 303906, 0.35, None)
+    return c.render(dither=0.3, grain=0.2, seed=303907)
+
+
+@tex("floor_biohazard", "Biohazard Floor Marking", "floor", "scifi horror industrial military",
+     "biohazard symbol marking painted floor quarantine containment warning yellow black lab", "fc_floors")
+def floor_biohazard():
+    """A yellow biohazard roundel painted on grey epoxy: the black three-part symbol in a black ring, worn by traffic."""
+    c = Canvas("epoxy")
+    c.shade = 0.5 + (fbm(3, 3, 304001) - 0.5) * 0.08
+    d = np.hypot(wrapd(XX + 0.5, 32), wrapd(YY + 0.5, 32))
+    disk = d < 24
+    sym = np.zeros((S, S), bool)
+    for k in range(3):
+        a = -math.pi / 2 + k * 2 * math.pi / 3
+        outer = np.hypot(wrapd(XX + 0.5, 32 + math.cos(a) * 8.5), wrapd(YY + 0.5, 32 + math.sin(a) * 8.5)) < 8.5
+        inner = np.hypot(wrapd(XX + 0.5, 32 + math.cos(a) * 11), wrapd(YY + 0.5, 32 + math.sin(a) * 11)) < 5.5
+        sym |= outer & ~inner
+    sym |= (np.abs(d - 8.5) < 1.6)
+    sym &= ~(d < 3.0)
+    ring = (d >= 24) & (d < 26.5)
+    yellow = stencil(c, disk & ~sym, "hz_yellow", 304002, 0.62, 0.9)
+    black = stencil(c, (sym & disk) | ring, "hz_black", 304003, 0.35, 0.9)
+    _ = yellow, black
+    fc_sheen(c, 0.06, 6)
+    return c.render(dither=0.3, grain=0.2, seed=304004)
+
+
+@tex("floor_cleanroom", "Cleanroom Floor", "floor", "scifi industrial",
+     "cleanroom raised floor perforated white panels sterile high tech lab air return", "fc_floors")
+def floor_cleanroom():
+    """White raised floor panels for a cleanroom: alternate panels finely perforated for the air return, grey frames."""
+    c = Canvas("lab_white")
+    lx, ly = XX % 16, YY % 16
+    face = (lx > 0) & (ly > 0)
+    c.shade = np.where(face, 0.68 + (fbm(8, 2, 304101) - 0.5) * 0.04, 0.35)
+    c.shade[face & ((lx == 1) | (ly == 1))] += 0.04
+    perf = face & (((XX // 16) + (YY // 16)) % 2 == 0) & (lx % 2 == 0) & (ly % 2 == 0) & (lx > 2) & (lx < 15) & (ly > 2) & (ly < 15)
+    c.shade[perf] = 0.3
+    fc_sheen(c, 0.05, 6)
+    return c.render(dither=0.2, grain=0.1, seed=304102)
+
+
+@tex("floor_raised_access", "Raised Access Floor", "floor", "scifi industrial urban military",
+     "raised access floor server room data centre panels lifted cables computer grey vent tile", "fc_floors")
+def floor_raised_access():
+    """Grey laminate access panels on pedestals: one vent tile, one lifted to show the cables in the void below."""
+    r = rng(304200)
+    c = Canvas("hpl_grey")
+    pid, lx, ly, face = panel_grid(c, 32, 32, 0.15, 0.06, 304201, 0.02)
+    c.shade += (white(304202) - 0.5) * 0.08 * face
+    vent = face & (pid == 0) & (lx > 3) & (lx < 29) & (ly > 3) & (ly < 29) & ((lx % 3) == 0)
+    c.shade[vent] = 0.2
+    lifted = (pid == 3) & face
+    c.paint(lifted, "void_dark")
+    c.shade[lifted] = 0.1
+    for k, name in enumerate(("cable", "cable_red", "cable_yel", "cable")):
+        y0 = 36 + k * 6
+        cab = lifted & (np.abs(YY - y0 - np.sin((XX + k * 7) / 5.0) * 1.5) < 1.2)
+        c.paint(cab, name)
+        c.shade[cab] = 0.5
+    c.shade += emboss(~lifted, 0, 0, cast=0.3) * lifted
+    _ = r
+    return c.render(dither=0.25, grain=0.15, seed=304203)
+
+
+@tex("floor_asphalt_cracked", "Cracked Asphalt", "floor", "urban postapoc military",
+     "asphalt cracked broken pothole road weeds abandoned street tarmac alligator", "fc_floors")
+def floor_asphalt_cracked():
+    """Old asphalt broken into alligator cracks, a pothole holding rainwater and weeds pushing up the gaps."""
+    r = rng(304300)
+    c = Canvas("asphalt")
+    c.shade = 0.52 + (white(304301) - 0.5) * 0.3 + (fbm(4, 3, 304302) - 0.5) * 0.15
+    c.shade[white(304303) < 0.05] += 0.18
+    cr, cid = mud_cracks(c, 6, 304304, "tar", 0.9, 0.05)
+    c.shade[cr] = 0.15
+    hole = ragged(r, 40, 40, 8, 6, 16, 0.35)
+    c.paint(hole, "puddle")
+    c.shade[hole] = (0.35 + (fbm(6, 2, 304305) - 0.5) * 0.2)[hole]
+    c.shade[hole & ((XX + YY * 2) % 12 < 2)] += 0.12
+    c.shade[dilate(hole) & ~hole] -= 0.15
+    weeds = dilate(cr) & (fbm(4, 3, 304306) > 0.62) & ~hole
+    blades(c, r, 120, "grass", 2, 4, 0.6, 0.35, 0.4, mask=weeds, seed=304307)
+    return c.render(dither=0.4, grain=0.3, seed=304308)
+
+
+@tex("floor_asphalt_wet", "Wet Asphalt", "floor", "urban horror postapoc",
+     "asphalt wet rain puddles reflection night street road pavement glistening", "fc_floors")
+def floor_asphalt_wet():
+    """Rain-soaked asphalt at night: near-black, glistening grit and puddles mirroring a pale sky."""
+    c = Canvas("wet_black")
+    c.shade = 0.45 + (white(304401) - 0.5) * 0.3 + (fbm(4, 3, 304402) - 0.5) * 0.12
+    glint = white(304403) < 0.04
+    c.shade[glint] += 0.4
+    pud = keep_big(blob_mask(304404, 0.16, 3, 4, jag=0.1), 1)
+    c.paint(pud, "sky_refl")
+    c.shade[pud] = (0.3 + (fbm(4, 2, 304405) - 0.5) * 0.25 + np.clip(np.sin((XX + YY) / 5.0), 0, 1) * 0.08)[pud]
+    c.shade[tide_ring(pud)] = 0.15
+    return c.render(dither=0.35, grain=0.25, seed=304406)
+
+
+@tex("floor_snow_packed", "Packed Snow and Slush", "floor", "nature military urban postapoc",
+     "snow packed compacted tyre tracks ruts slush grey trampled winter road", "fc_floors")
+def floor_snow_packed():
+    """Trampled, compacted snow: two tyre ruts of grey slush and boot prints pressed into the crust."""
+    r = rng(304500)
+    c = Canvas("snow")
+    c.shade = 0.62 + (fbm(4, 4, 304501) - 0.5) * 0.15 + (white(304502) - 0.5) * 0.06
+    rut = (np.abs(wrapd(XX + 0.5, 16)) < 5) | (np.abs(wrapd(XX + 0.5, 46)) < 5)
+    slush = rut & (fbm(16, 2, 304503, aspect=(4, 0.25)) > 0.35)
+    c.paint(slush, "slush")
+    c.shade[slush] = (0.45 + (fbm(16, 2, 304504, aspect=(4, 0.25)) - 0.5) * 0.3)[slush]
+    tread = rut & ((YY % 4) == 0)
+    c.shade[tread] -= 0.08
+    for k in range(6):
+        x, y = 30 + (k % 2) * 4, k * 11 + 3
+        bp = ragged(r, x, y, 1.6, 3.2, 10, 0.2)
+        c.shade[bp] -= 0.15
+    return c.render(dither=0.3, grain=0.2, seed=304505)
+
+
+@tex("floor_pine_needles", "Pine Needle Floor", "floor", "nature hunting medieval",
+     "pine needles forest floor conifer cones brown soil woodland", "fc_floors")
+def floor_pine_needles():
+    """A deep litter of rust-brown pine needles over dark soil, a few cones and twigs."""
+    r = rng(304600)
+    c = Canvas("dirt")
+    c.shade = 0.18 + (fbm(4, 3, 304601) - 0.5) * 0.12
+    m = mat(c, "needles")
+    for _ in range(420):
+        x, y = r.uniform(0, 64), r.uniform(0, 64)
+        a, L = r.uniform(0, math.pi), int(r.integers(4, 8))
+        ys, xs = line_pts(x, y, x + math.cos(a) * L, y + math.sin(a) * L)
+        c.shade[(ys + 1) % S, (xs + 1) % S] -= 0.06
+        c.mat[ys, xs] = m
+        c.shade[ys, xs] = r.uniform(0.4, 0.85)
+    for _ in range(4):
+        cx, cy = r.uniform(0, 64), r.uniform(0, 64)
+        cone = np.hypot(wrapd(XX + 0.5, cx), wrapd(YY + 0.5, cy) * 0.6) < 3
+        c.paint(cone, "bark")
+        c.shade[cone] = (0.45 + ((XX + YY) % 2) * 0.15)[cone]
+        c.shade[shift(cone, 1, 1) & ~cone] -= 0.15
+    return c.render(dither=0.35, grain=0.3, seed=304602)
+
+
+@tex("floor_overgrown", "Overgrown Flagstones", "floor", "nature medieval ancient fantasy postapoc",
+     "overgrown ruins flagstones grass moss weeds abandoned reclaimed nature cobble", "fc_floors")
+def floor_overgrown():
+    """Old flagstones being swallowed: moss over the edges, grass and weeds thick in every joint."""
+    r = rng(304700)
+    c = Canvas("stone")
+    bid, ux, uy, bw, bh, n = course_layout(r, (16, 16, 16, 16), (16, 24, 32))
+    face, ed = block_faces(ux, uy, bw, bh, mortar=2)
+    dress_stone(c, r, 304701, bid, n, face, ed, base=0.55, tone=0.08, chip=0.7)
+    joint = ~face
+    c.paint(joint, "dirt")
+    moss = (fbm(4, 4, 304702) + np.clip(2 - ed, 0, 2) * 0.12 > 0.58)
+    c.paint(moss & face, "moss")
+    c.shade[moss & face] = (0.45 + (fbm(16, 2, 304703) - 0.5) * 0.3)[moss & face]
+    blades(c, r, 500, "grass", 2, 5, 0.5, 0.35, 0.45, mask=dilate(joint), seed=304704)
+    return c.render(dither=0.35, grain=0.25, seed=304705)
+
+
+@tex("floor_runes", "Rune-Carved Stone", "floor", "fantasy medieval horror",
+     "runes carved engraved glowing magic stone floor enchanted arcane sigils fantasy", "fc_floors")
+def floor_runes():
+    """Dark stone flags cut with rows of angular runes that glow a cold blue from inside the grooves."""
+    r = rng(304800)
+    c = Canvas("rune_stone")
+    tid, ux, uy = grid_layout(32, 32)
+    face, ed = block_faces(ux, uy, 32, 32, mortar=1)
+    dress_stone(c, r, 304801, tid, int(tid.max()) + 1, face, ed, base=0.45, tone=0.05, chip=0.4)
+    pen = Pen()
+    for ty in (0, 32):
+        for tx in (0, 32):
+            for k in range(3):
+                x0, y0 = tx + 5 + k * 8, ty + 10
+                for seg in range(3):
+                    a = r.choice([0, math.pi / 2, math.pi / 4, -math.pi / 4])
+                    L = r.uniform(3, 6)
+                    xs, ys = x0 + r.uniform(0, 4), y0 + r.uniform(0, 10)
+                    pen.line([(xs, ys), (xs + math.cos(a) * L, ys + math.sin(a) * L)])
+    rune = pen.mask() & face
+    c.paint(rune, "rune_glow")
+    c.shade[rune] = 0.75
+    halo = dilate(rune) & ~rune & face
+    c.shade[halo] += 0.08
+    return c.render(dither=0.3, grain=0.2, seed=304802)
+
+
+@tex("floor_crystal", "Crystal Floor", "floor", "fantasy scifi",
+     "crystal enchanted faceted violet glowing gem cave magic floor shards", "fc_floors")
+def floor_crystal():
+    """A floor of fused violet crystal: sharp facets, bright edges and cyan light deep inside."""
+    r = rng(304900)
+    c = Canvas("crystal_violet")
+    cid, d1, d2 = voronoi(5, 5, 304901, jitter=0.9)
+    n = int(cid.max()) + 1
+    gx, gy = r.normal(0, 1, n), r.normal(0, 1, n)
+    c.shade = 0.5 + (gx[cid] * (XX % 64) / 64 + gy[cid] * (YY % 64) / 64) * 0.0 + gx[cid] * 0.08 + gy[cid] * 0.05
+    c.shade += (d1 / 14.0) * 0.15
+    edge = (d2 - d1) < 1.0
+    c.shade[edge] = 0.85
+    glow = (fbm(4, 3, 304902) > 0.6) & ~edge
+    c.paint(glow, "crystal_cyan")
+    c.shade[glow] = (0.5 + (d1 / 14.0) * 0.3)[glow]
+    c.shade[white(304903) < 0.01] = 0.95
+    return c.render(dither=0.3, grain=0.15, seed=304904)
+
+
+@tex("floor_bones", "Bone-Strewn Floor", "floor", "horror fantasy prehistoric",
+     "bones skulls ribs strewn floor ossuary lair dungeon cave remains charnel", "fc_floors")
+def floor_bones():
+    """Packed earth littered with old bones: long bones, ribs, a skull or two, all yellowed and gnawed."""
+    r = rng(305000)
+    c = Canvas("dirt")
+    c.shade = 0.35 + (fbm(4, 3, 305001) - 0.5) * 0.15 + (white(305002) - 0.5) * 0.08
+    pen = Pen()
+    for _ in range(14):
+        x, y = r.uniform(0, 64), r.uniform(0, 64)
+        a, L = r.uniform(0, math.pi), r.uniform(6, 13)
+        x1, y1 = x + math.cos(a) * L, y + math.sin(a) * L
+        pen.line([(x, y), (x1, y1)], width=2)
+        for ex, ey in ((x, y), (x1, y1)):
+            pen.ellipse(ex - 1.6, ey - 1.6, ex + 1.6, ey + 1.6)
+    for _ in range(3):
+        x, y = r.uniform(0, 64), r.uniform(0, 64)
+        pen.ellipse(x - 4, y - 3.5, x + 4, y + 4)
+    bone = pen.mask()
+    c.paint(bone, "bone")
+    c.shade[bone] = (0.6 + (fbm(8, 2, 305003) - 0.5) * 0.25)[bone]
+    c.shade += emboss(bone, 0.12, 0.08, 0.25, 1) * ~bone
+    c.shade[bone & ~shift(bone, -1, 0)] += 0.1
+    sk = np.zeros((S, S), bool)
+    for _ in range(3):
+        x, y = r.uniform(0, 64), r.uniform(0, 64)
+        sk |= disc(x - 1.6, y, 1.0) | disc(x + 1.6, y, 1.0)
+    c.shade[sk & bone] = 0.15
+    return c.render(dither=0.35, grain=0.25, seed=305004)
+
+
+@tex("floor_dragon_lair", "Dragon Lair Floor", "floor", "fantasy medieval",
+     "dragon lair scorched stone claw marks gouges gold coins treasure burned basalt cave", "fc_floors")
+def floor_dragon_lair():
+    """Fire-blackened rock torn by deep claw gouges, scattered with gold coins and the odd gem."""
+    r = rng(305100)
+    c = Canvas("basalt")
+    c.shade = 0.38 + (fbm(4, 4, 305101) - 0.5) * 0.2 + (white(305102) - 0.5) * 0.06
+    scorch(c, 20, 40, 26, 22, 305103, 0.25, None)
+    for k in range(4):
+        x0 = 6 + k * 5
+        gouge = np.abs(YY - (8 + (XX - x0) * 0.55)) < 1.0
+        gouge &= (XX >= x0) & (XX < x0 + 26)
+        c.shade[gouge] = 0.08
+        c.shade[shift(gouge, 1, 0) & ~gouge] += 0.15
+    for _ in range(22):
+        x, y = r.uniform(0, 64), r.uniform(28, 64)
+        coin = np.hypot(wrapd(XX + 0.5, x), wrapd(YY + 0.5, y) * 1.4) < 1.6
+        c.paint(coin, "glaze_gold")
+        c.shade[coin] = r.uniform(0.5, 0.85)
+        c.shade[shift(coin, 1, 1) & ~coin] -= 0.15
+    gem = disc(48, 50, 1.4)
+    c.paint(gem, "sg_red")
+    c.shade[gem] = 0.8
+    return c.render(dither=0.35, grain=0.25, seed=305104)
+
+
+@tex("floor_dwarven", "Dwarven Stone Floor", "floor", "fantasy medieval",
+     "dwarven dwarf stone geometric carved granite gold inlay hall forge underground", "fc_floors")
+def floor_dwarven():
+    """Dark granite squares cut with deep angular key patterns, the grooves inlaid with dull gold."""
+    r = rng(305200)
+    c = Canvas("granite_dk")
+    tid, ux, uy = grid_layout(32, 32)
+    face, ed = block_faces(ux, uy, 32, 32, mortar=2)
+    dress_stone(c, r, 305201, tid, int(tid.max()) + 1, face, ed, base=0.5, tone=0.04, chip=0.2, rough=0.15)
+    ring = face & (np.maximum(np.abs(ux - 14.5), np.abs(uy - 14.5)) // 1 == 10)
+    inner = face & (np.maximum(np.abs(ux - 14.5), np.abs(uy - 14.5)) // 1 == 5)
+    spokes = face & ((ux == uy) | (ux == 29 - uy)) & (np.maximum(np.abs(ux - 14.5), np.abs(uy - 14.5)) < 10) & (np.maximum(np.abs(ux - 14.5), np.abs(uy - 14.5)) > 5)
+    inlay = ring | inner | spokes
+    c.paint(inlay, "brass")
+    c.shade[inlay] = (0.5 + (white(305202) - 0.5) * 0.2)[inlay]
+    c.shade[shift(inlay, 1, 1) & ~inlay & face] -= 0.1
+    return c.render(dither=0.3, grain=0.2, seed=305203)
+
+
+@tex("floor_cathedral", "Cathedral Marble Lozenges", "floor", "medieval fantasy horror urban",
+     "cathedral church marble black white diamond lozenge checker gothic nave floor", "fc_floors")
+def floor_cathedral():
+    """Black and white marble lozenges laid on the diagonal, veined and worn, the way a great church nave is paved."""
+    c = Canvas("marble_w")
+    u, v = (XX + YY) % 32, (XX - YY) % 32
+    black = (((XX + YY) // 32) + ((XX - YY) // 32)) % 2 == 0
+    vein, halo = marble(305301, 2, 1, 4.0, 0.5)
+    c.shade = 0.62 + halo * -0.08 + (fbm(6, 2, 305302) - 0.5) * 0.06
+    c.shade[vein] -= 0.15
+    c.paint(black, "marble_dk")
+    joint = (u == 0) | (v == 0)
+    c.shade[joint] = 0.3
+    c.shade += np.clip(fbm(2, 3, 305303) - 0.55, 0, 1) * 0.15
+    return c.render(dither=0.3, grain=0.15, seed=305304)
+
+
+@tex("floor_tomb", "Tomb Slabs", "floor", "horror medieval fantasy ancient",
+     "tomb grave slabs crypt inscription carved cross memorial church floor burial", "fc_floors")
+def floor_tomb():
+    """Worn grave slabs set in the floor, each cut with a cross and lines of eroded lettering."""
+    r = rng(305400)
+    c = Canvas("limestone")
+    sx, sy = XX % 32, YY % 64
+    face = (sx > 1) & (sx < 31) & (sy > 1) & (sy < 63)
+    c.shade = np.where(face, 0.55 + (fbm(6, 3, 305401) - 0.5) * 0.12, 0.25)
+    c.shade[face & ((sx == 2) | (sy == 2))] += 0.06
+    cross = face & (((np.abs(sx - 16) < 1.5) & (sy > 6) & (sy < 26)) | ((np.abs(sy - 12) < 1.5) & (sx > 10) & (sx < 22)))
+    c.shade[cross] -= 0.2
+    letters = face & (sy > 32) & (sy < 54) & ((sy - 32) % 6 < 2) & (sx > 6) & (sx < 26) & (white(305402) < 0.55)
+    c.shade[letters] -= 0.16
+    c.shade -= np.clip(fbm(3, 4, 305403) - 0.55, 0, 1) * 0.3
+    specks(c, 305404, 0.04, 0.12, face)
+    lich = (fbm(16, 2, 305405) > 0.75) & face
+    c.paint(lich, "lichen")
+    _ = r
+    return c.render(dither=0.35, grain=0.25, seed=305406)
+
+
+@tex("floor_glass", "Glass Floor Panels", "floor", "scifi urban",
+     "glass transparent floor panels steel frame reinforced void below reflection sci-fi", "fc_floors")
+def floor_glass():
+    """Thick glass panels in a steel frame over a deep dark drop, reflections on the glass and faint lights far below."""
+    r = rng(305500)
+    c = Canvas("void_dark")
+    c.shade = 0.12 + (fbm(3, 3, 305501) - 0.5) * 0.06
+    far = white(305502) < 0.006
+    c.paint(far, "glow_amber")
+    c.shade[far] = 0.6
+    lx, ly = XX % 32, YY % 32
+    frame = (lx < 2) | (ly < 2)
+    pane = ~frame
+    c.paint(pane & ~far, "glass")
+    c.shade[pane & ~far] = (0.12 + np.clip(np.sin(2 * np.pi * (XX + YY * 0.5 + 8) / 32), 0, 1) ** 6 * 0.35)[pane & ~far]
+    c.paint(frame, "steel")
+    c.shade[frame] = np.where((lx == 0) | (ly == 0), 0.65, 0.45)[frame]
+    bolt = np.isin(lx, (3,)) & np.isin(ly, (3,))
+    c.shade[bolt] = 0.6
+    _ = r
+    return c.render(dither=0.25, grain=0.1, seed=305503)
+
+
+@tex("floor_scifi_hex", "Hexagonal Sci-Fi Floor", "floor", "scifi",
+     "sci-fi hexagonal hex tiles floor glowing seams futuristic panels cyan dark", "fc_floors")
+def floor_scifi_hex():
+    """Dark hexagonal floor plates with chamfered edges and cyan light glowing up through the seams."""
+    c = Canvas("scifi_dark")
+    cid, d1, d2 = fc_cells(fc_hex_points(4, 4))
+    e = d2 - d1
+    seam = e < 1.2
+    c.shade = 0.45 + np.clip(e / 6, 0, 1) * 0.1 + (fbm(8, 2, 305601) - 0.5) * 0.06
+    c.shade[(e >= 1.2) & (e < 2.2)] += 0.12
+    c.paint(seam, "glow_cyan")
+    c.shade[seam] = 0.75
+    dot = d1 < 1.4
+    c.shade[dot] = 0.25
+    return c.render(dither=0.25, grain=0.12, seed=305602)
+
+
+@tex("floor_scifi_white", "White Sci-Fi Floor", "floor", "scifi",
+     "sci-fi white futuristic floor panels clean glossy station lab blue lights modular", "fc_floors")
+def floor_scifi_white():
+    """Clean white composite floor panels with grey seams, an inset strip and little blue status lights."""
+    c = Canvas("white_panel")
+    pid, lx, ly, face = panel_grid(c, 32, 16, 0.25, 0.06, 305701, 0.02)
+    c.shade += 0.1
+    strip = (np.abs(ly - 8) < 1) & (lx > 4) & (lx < 28)
+    c.shade[strip] -= 0.15
+    led = strip & np.isin(lx, (6, 26))
+    c.paint(led, "glow_blue")
+    c.shade[led] = 0.8
+    fc_sheen(c, 0.08, 6)
+    return c.render(dither=0.2, grain=0.1, seed=305702)
+
+
+@tex("floor_alien_metal", "Alien Metal Floor", "floor", "scifi horror",
+     "alien metal iridescent organic curved plates glyphs bronze green otherworldly ship", "fc_floors")
+def floor_alien_metal():
+    """Iridescent green-bronze plates that curve into one another like scales, cut with glowing glyph grooves."""
+    r = rng(305800)
+    c = Canvas("alien_metal")
+    cid, d1, d2 = voronoi(4, 4, 305801, jitter=0.7, warp=6.0)
+    e = d2 - d1
+    c.shade = 0.35 + np.clip(e / 10, 0, 1) * 0.35 + (fbm(4, 3, 305802) - 0.5) * 0.15
+    c.shade[e < 1.2] = 0.08
+    pen = Pen()
+    for _ in range(6):
+        x, y = r.uniform(0, 64), r.uniform(0, 64)
+        pen.ellipse(x - 2.5, y - 2.5, x + 2.5, y + 2.5)
+        pen.line([(x, y), (x + r.uniform(-6, 6), y + r.uniform(-6, 6))])
+    g = pen.mask() & ~erode(pen.mask()) & (e > 2)
+    c.paint(g, "alien_glow")
+    c.shade[g] = 0.7
+    return c.render(dither=0.3, grain=0.15, seed=305803)
+
+
+@tex("floor_neon", "Neon-Lit Wet Tiles", "floor", "scifi urban horror",
+     "cyberpunk neon wet black tiles reflection pink cyan city night street club", "fc_floors")
+def floor_neon():
+    """Wet black tiles mirroring pink and cyan neon signs overhead, the light smeared into long streaks."""
+    c = Canvas("wet_black")
+    tid, ux, uy = grid_layout(16, 16)
+    face = (ux > 0) & (uy > 0)
+    c.shade = np.where(face, 0.4 + (fbm(8, 2, 305901) - 0.5) * 0.15, 0.12)
+    pink = face & (np.abs(wrapd(XX + 0.5, 18)) < 3) & (fbm(16, 2, 305902, aspect=(4, 0.25)) > 0.35)
+    cyan = face & (np.abs(wrapd(XX + 0.5, 46)) < 2.5) & (fbm(16, 2, 305903, aspect=(4, 0.25)) > 0.4)
+    c.paint(pink, "neon_pink")
+    c.shade[pink] = (0.45 + (fbm(16, 2, 305904, aspect=(4, 0.25)) - 0.5) * 0.4)[pink]
+    c.paint(cyan, "glow_cyan")
+    c.shade[cyan] = (0.4 + (fbm(16, 2, 305905, aspect=(4, 0.25)) - 0.5) * 0.4)[cyan]
+    c.shade[(white(305906) < 0.03) & face] += 0.3
+    return c.render(dither=0.3, grain=0.2, seed=305907)
+
+
+@tex("floor_cryo", "Frozen Grating", "floor", "scifi horror military",
+     "cryo cryogenic frozen ice frost grating steel cold freezer floor", "fc_floors")
+def floor_cryo():
+    """Steel bar grating crusted with frost and ice, blue cold rising from the dark below."""
+    c = Canvas("steel")
+    bars = ((XX % 6) < 2) | ((YY % 16) < 2)
+    c.shade = np.where(bars, 0.55 + (fbm(8, 2, 306001) - 0.5) * 0.1, 0.15)
+    c.shade[bars & (((XX % 6) == 0) | ((YY % 16) == 0))] += 0.12
+    gap = ~bars
+    c.paint(gap, "cryo_ice")
+    c.shade[gap] = (0.08 + fbm(4, 3, 306002) * 0.15)[gap]
+    frost = (fbm(4, 4, 306003) + (white(306004) - 0.5) * 0.3) > 0.58
+    c.paint(frost & bars, "frost")
+    c.shade[frost & bars] = (0.7 + (white(306005) - 0.5) * 0.2)[frost & bars]
+    ice = blob_mask(306006, 0.08, 3, 4)
+    c.paint(ice, "ice")
+    c.shade[ice] = (0.55 + (fbm(8, 2, 306007) - 0.5) * 0.2)[ice]
+    return c.render(dither=0.3, grain=0.2, seed=306008)
+
+
+# ===========================================================================
+# Floor and ceiling library, part C: ceilings, plus the wall and stair steps
+# the style sets (cyberpunk, alien, prehistoric, post-apocalyptic, luxury) lacked.
+# ===========================================================================
+
+PAL.update({
+    "tin":         ramp("3a3c3a 54575a 70747a 8c9096 a6aab0 bcc0c4", 8),
+    "acoustic_bk": ramp("0e0e10 16161a 1e1e22 28282e 34343a", 5),
+    "red_oxide":   ramp("2a0e0a 421610 5a2016 72301e 8a4028", 6),
+    "pink_insul":  ramp("5a3a3a 7a5050 9a6a66 b8847c cc9a90", 6),
+    "beadboard":   ramp("5e6466 7c8486 9aa2a2 b4bcba c6ccc8", 6),
+    "hepa":        ramp("5a5e60 74787a 8e9294 a6aaac b8bcbc", 6),
+    "station":     ramp("4a4e54 666c72 848a90 a0a6aa b8bcbe c8ccce", 8),
+    "chitin":      ramp("1a1410 2a2018 3e3022 54422e 6a563c", 6),
+})
+
+
+def fc_beams(c, period, width, name, base=0.5, axis=0):
+    """Beams every `period` px, `width` wide, lit along one edge; axis 0 runs them across (horizontal)."""
+    coord = YY if axis == 0 else XX
+    lb = coord % period
+    beam = lb < width
+    c.paint(beam, name)
+    c.shade[beam] = (base + np.where(lb < 1, 0.15, 0) - np.where(lb == width - 1, 0.15, 0) + (fbm(8, 2, 9001 + period, aspect=(4, 0.25) if axis else (0.25, 4)) - 0.5) * 0.1)[beam]
+    c.shade += emboss(beam, 0, 0, cast=0.25, cast_len=2) * ~beam
+    return beam, lb
+
+
+@tex("ceil_plaster", "Smooth Plaster Ceiling", "ceiling", "urban horror",
+     "plaster smooth white painted drywall ceiling clean apartment house flat", "fc_ceilings")
+def ceil_plaster():
+    """A plain white painted ceiling: faint trowel sweeps, the odd hairline crack and a little shadow."""
+    r = rng(310100)
+    c = Canvas("ceil_white")
+    c.shade = 0.62 + (fbm(2, 4, 310101) - 0.5) * 0.08 + (fbm(8, 2, 310102, aspect=(1, 0.3)) - 0.5) * 0.04
+    m = crack(r, 10, 50, 22, -0.4, 0.4, 0.0)
+    c.shade[m] -= 0.1
+    return c.render(dither=0.25, grain=0.12, seed=310103)
+
+
+@tex("ceil_mold", "Moldy Ceiling", "ceiling", "horror urban postapoc",
+     "ceiling mold mould damp water stain peeling paint black mildew abandoned house rot", "fc_ceilings")
+def ceil_mold():
+    """Damp plaster ceiling: a brown water ring, black mould spreading out of it, paint peeling in flakes."""
+    c = Canvas("ceil_white")
+    c.shade = 0.6 + (fbm(3, 4, 310201) - 0.5) * 0.1
+    f = fbm(2, 4, 310202)
+    stain = f > 0.6
+    c.paint(stain, "ceil_stain")
+    c.shade[stain] = (0.55 - (f - 0.6) * 0.5)[stain]
+    c.shade[np.abs(f - 0.6) < 0.01] -= 0.15
+    mold = (f > 0.5) & (white(310204) < (f - 0.5) * 5) & (fbm(16, 2, 310203) > 0.35)
+    c.paint(mold, "mold_black")
+    c.shade[mold] = (0.35 + (white(310205) - 0.5) * 0.3)[mold]
+    peel(c, 310206, 0.84, "plaster_dmg", 0.4, mask=~stain)
+    return c.render(dither=0.3, grain=0.25, seed=310207)
+
+
+@tex("ceil_soot", "Fire-Damaged Ceiling", "ceiling", "horror urban postapoc military",
+     "ceiling burned fire damage soot smoke charred joists scorched plaster", "fc_ceilings")
+def ceil_soot():
+    """A ceiling after a fire: plaster blackened with soot, burnt through to charred joists in places."""
+    r = rng(310300)
+    c = Canvas("plaster_grim")
+    c.shade = 0.5 + (fbm(3, 4, 310301) - 0.5) * 0.12
+    c.shade -= np.clip(fbm(2, 4, 310302) - 0.35, 0, 1) * 0.8
+    hole = blob_mask(310303, 0.3, 2, 3, jag=0.2)
+    j = (XX % 16) < 7
+    c.paint(hole, "void_dark")
+    c.shade[hole] = 0.08
+    joist = hole & j
+    c.paint(joist, "char")
+    c.shade[joist] = (0.45 + ((XX % 16) == 0) * 0.2 - ((XX % 16) == 6) * 0.2 + (white(310304) - 0.5) * 0.3)[joist]
+    c.shade[(dilate(hole) & ~hole)] -= 0.1
+    _ = r
+    return c.render(dither=0.35, grain=0.3, seed=310305)
+
+
+@tex("ceil_blood", "Blood-Spattered Ceiling", "ceiling", "horror",
+     "ceiling blood splatter spray arterial tiles gore massacre horror drips", "fc_ceilings")
+def ceil_blood():
+    """Ceiling tiles spattered overhead: an arc of flung blood drops, a smear and runs gathering at the grid."""
+    r = rng(310400)
+    c = Canvas("ceil_tile")
+    lx, ly = XX % 32, YY % 32
+    face = (lx > 0) & (ly > 0)
+    c.shade = np.where(face, 0.6 + (white(310401) - 0.5) * 0.08, 0.35)
+    c.paint(~face, "tbar")
+    m = np.zeros((S, S), bool)
+    for t in np.linspace(0, 1, 44):
+        a = 0.3 + t * 2.2
+        x, y = 30 + math.cos(a) * 22, 34 + math.sin(a) * 14
+        m |= disc(x + r.normal(0, 1.8), y + r.normal(0, 1.8), r.uniform(0.8, 2.4) * (1.2 - t * 0.6))
+    m |= ragged(r, 44, 20, 5, 3, 14, 0.4)
+    c.paint(m, "blood")
+    c.shade[m] = (0.45 + (white(310402) - 0.5) * 0.2)[m]
+    c.shade[tide_ring(m)] -= 0.1
+    return c.render(dither=0.3, grain=0.2, seed=310403)
+
+
+@tex("ceil_tiles_black", "Black Acoustic Tiles", "ceiling", "urban scifi horror",
+     "ceiling black acoustic tiles fissured drop ceiling theatre studio club dark grid", "fc_ceilings")
+def ceil_tiles_black():
+    """Black fissured acoustic tiles in a dark grid, the kind over a theatre, studio or club."""
+    c = Canvas("acoustic_bk")
+    lx, ly = XX % 32, YY % 32
+    face = (lx > 0) & (ly > 0)
+    c.shade = np.where(face, 0.55 + (white(310501) - 0.5) * 0.15, 0.85)
+    fis = face & (fbm(16, 2, 310502, aspect=(2, 0.5)) > 0.68)
+    c.shade[fis] -= 0.2
+    c.paint(~face, "tbar")
+    c.shade[~face] = 0.25
+    return c.render(dither=0.25, grain=0.2, seed=310503)
+
+
+@tex("ceil_tin", "Pressed Tin Ceiling", "ceiling", "urban horror hunting",
+     "ceiling pressed tin metal embossed panels decorative saloon diner restaurant victorian", "fc_ceilings")
+def ceil_tin():
+    """Pressed tin panels: a raised square with a domed boss in each, beaded borders and patches of tarnish."""
+    c = Canvas("tin")
+    lx, ly = XX % 16, YY % 16
+    h = np.zeros((S, S))
+    sq = (np.maximum(np.abs(lx - 7.5), np.abs(ly - 7.5)) < 5.5)
+    h += sq * 1.0
+    d = np.hypot(lx - 7.5, ly - 7.5)
+    h += np.clip(1 - d / 3.0, 0, 1) * 1.5
+    bead = ((lx == 0) | (ly == 0)) & (((XX + YY) % 2) == 0)
+    h += bead * 0.8
+    c.shade = 0.55 + relief(h, 0.35) + h * 0.03
+    c.shade -= np.clip(fbm(3, 4, 310601) - 0.55, 0, 1) * 0.5
+    return c.render(dither=0.3, grain=0.15, seed=310602)
+
+
+@tex("ceil_grid_exposed", "Bare Ceiling Grid", "ceiling", "urban horror postapoc industrial",
+     "ceiling exposed grid tiles missing t-bar suspended frame ducts wires abandoned office", "fc_ceilings")
+def ceil_grid_exposed():
+    """A drop-ceiling grid with every tile gone: the bare T-bars against the dark, a duct and loose cables above."""
+    r = rng(310700)
+    c = Canvas("void_dark")
+    c.shade = 0.12 + (fbm(3, 3, 310701) - 0.5) * 0.08
+    duct = np.abs(wrapd(XX + 0.5, 40)) < 6
+    c.paint(duct, "galv_dull")
+    c.shade[duct] = (0.25 + cyl(wrapd(XX + 0.5, 40) / 6) * 0.25)[duct]
+    for k, y0 in enumerate((14, 50)):
+        cab = np.abs(YY - y0 - np.sin(XX / 7.0 + k) * 3) < 0.8
+        c.paint(cab, "cable")
+        c.shade[cab] = 0.35
+    bar = ((XX % 32) < 2) | ((YY % 32) < 2)
+    c.paint(bar, "tbar")
+    c.shade[bar] = np.where(((XX % 32) == 0) | ((YY % 32) == 0), 0.7, 0.5)[bar]
+    tile = (np.abs(wrapd(XX + 0.5, 18)) < 6) & (YY % 32 > 2) & (YY % 32 < 12) & (YY < 32)
+    c.paint(tile, "ceil_tile")
+    c.shade[tile] = (0.4 + (white(310702) - 0.5) * 0.1)[tile]
+    _ = r
+    return c.render(dither=0.3, grain=0.2, seed=310703)
+
+
+@tex("ceil_steel_beams", "Steel Beam Ceiling", "ceiling", "industrial military urban",
+     "ceiling steel beams i-beam girders red oxide corrugated metal deck warehouse structure", "fc_ceilings")
+def ceil_steel_beams():
+    """Red-oxide steel I-beams crossing under a galvanised corrugated deck, rivets along the flanges."""
+    c = Canvas("galv_dull")
+    rib = (XX % 8)
+    c.shade = 0.45 + cyl((rib - 3.5) / 4.0) * 0.3 + (fbm(6, 2, 310801) - 0.5) * 0.08
+    beam, lb = fc_beams(c, 32, 8, "red_oxide", 0.5)
+    web = beam & (lb >= 3) & (lb <= 4)
+    c.shade[web] -= 0.12
+    riv = beam & np.isin(lb, (1, 6)) & ((XX % 8) == 4)
+    c.shade[riv] += 0.25
+    return c.render(dither=0.3, grain=0.2, seed=310802)
+
+
+@tex("ceil_waffle", "Concrete Waffle Slab", "ceiling", "urban industrial military scifi",
+     "ceiling concrete waffle slab coffers grid structural brutalist parking modern", "fc_ceilings")
+def ceil_waffle():
+    """A cast concrete waffle slab: a grid of deep square pockets between thick ribs, board marks and stains."""
+    c = Canvas("ceil_conc")
+    lx, ly = XX % 16, YY % 16
+    pocket = (lx > 2) & (lx < 14) & (ly > 2) & (ly < 14)
+    dd = np.minimum(np.minimum(lx - 2, 14 - lx), np.minimum(ly - 2, 14 - ly))
+    c.shade = 0.58 + (fbm(6, 3, 310901) - 0.5) * 0.1
+    c.shade[pocket] = (0.38 + np.clip(dd, 0, 4) * 0.02)[pocket]
+    c.shade[pocket & ((lx == 3) | (ly == 3))] -= 0.12
+    c.shade[pocket & ((lx == 13) | (ly == 13))] += 0.06
+    grime(c, 310902, 0.6, 0.25)
+    return c.render(dither=0.3, grain=0.25, seed=310903)
+
+
+@tex("ceil_cable_tray", "Cable Tray Ceiling", "ceiling", "industrial scifi military",
+     "ceiling cable tray wiring conduits exposed electrical wires server room utility", "fc_ceilings")
+def ceil_cable_tray():
+    """Ladder cable trays heaped with black, red and yellow cables, conduits beside them, under a dark slab."""
+    r = rng(311000)
+    c = Canvas("ceil_conc")
+    c.shade = 0.3 + (fbm(4, 3, 311001) - 0.5) * 0.08
+    for x0 in (8, 40):
+        tray = (XX >= x0) & (XX < x0 + 16)
+        rail = tray & ((XX == x0) | (XX == x0 + 15))
+        rung = tray & ((YY % 8) == 0)
+        names = ("cable", "cable_red", "cable", "cable_yel", "cable")
+        for k in range(1, 15):
+            m = tray & (XX == x0 + k) & ~rung
+            c.paint(m, names[k % 5])
+            c.shade[m] = (0.4 + cyl(((XX - x0 - k) * 0 + ((k % 2) - 0.5))) * 0.0 + 0.2 * ((k % 2) == 0) + (fbm(16, 2, 311002 + k) - 0.5) * 0.1)[m]
+        c.paint(rail | rung, "cable_tray")
+        c.shade[rail | rung] = 0.6
+    pipe = np.abs(wrapd(XX + 0.5, 31)) < 2.5
+    c.paint(pipe, "conduit_wall")
+    c.shade[pipe] = cyl(wrapd(XX + 0.5, 31) / 2.5)[pipe]
+    _ = r
+    return c.render(dither=0.3, grain=0.2, seed=311003)
+
+
+@tex("ceil_timber_dark", "Timber and Plaster Ceiling", "ceiling", "medieval horror hunting",
+     "ceiling dark timber beams white plaster tudor medieval inn cottage old house", "fc_ceilings")
+def ceil_timber_dark():
+    """Heavy blackened oak beams with rough white lime plaster between them, adze marks and old cracks."""
+    r = rng(311100)
+    c = Canvas("plaster")
+    c.shade = 0.62 + (fbm(4, 4, 311101) - 0.5) * 0.12
+    beam, lb = fc_beams(c, 16, 6, "oak_dark", 0.4)
+    adze = beam & (fbm(16, 2, 311102, aspect=(0.25, 4)) > 0.65)
+    c.shade[adze] -= 0.1
+    for _ in range(3):
+        m = crack(r, r.uniform(0, 64), r.uniform(0, 64), 8, r.uniform(0, 3), 0.4, 0)
+        c.shade[m & ~beam] -= 0.15
+    return c.render(dither=0.3, grain=0.25, seed=311103)
+
+
+@tex("ceil_logs", "Log Ceiling", "ceiling", "hunting medieval nature",
+     "ceiling logs round poles cabin rustic timber chinking hut lodge", "fc_ceilings")
+def ceil_logs():
+    """Round peeled logs laid side by side overhead, dark chinking between, bark left in strips."""
+    c = Canvas("log")
+    lx = XX % 16
+    t = (lx - 7.5) / 8.0
+    c.shade = cyl(t) * 0.7 + 0.1 + (fbm(8, 2, 311201, aspect=(4, 0.25)) - 0.5) * 0.12
+    gap = (lx == 0) | (lx == 15)
+    c.paint(gap, "chinking")
+    c.shade[gap] = 0.3
+    bark = ~gap & (fbm(8, 3, 311202, aspect=(4, 0.25)) > 0.68)
+    c.paint(bark, "bark")
+    return c.render(dither=0.3, grain=0.2, seed=311203)
+
+
+@tex("ceil_attic", "Attic Rafters", "ceiling", "horror urban hunting",
+     "ceiling attic rafters roof insulation boards loft exposed roof structure dusty", "fc_ceilings")
+def ceil_attic():
+    """Looking up into a loft: rafters with pink insulation stuffed between them and the roof boards above."""
+    c = Canvas("pink_insul")
+    c.shade = 0.5 + (fbm(8, 4, 311301) - 0.5) * 0.3
+    torn = fbm(3, 3, 311302) > 0.66
+    c.paint(torn, "lath")
+    c.shade[torn] = (0.35 + ((YY % 8) == 0) * -0.15 + (fbm(16, 2, 311303, aspect=(0.25, 4)) - 0.5) * 0.15)[torn]
+    beam, lb = fc_beams(c, 16, 4, "wood", 0.5, axis=1)
+    c.shade -= np.clip(fbm(2, 3, 311304) - 0.5, 0, 1) * 0.2
+    return c.render(dither=0.35, grain=0.25, seed=311305)
+
+
+@tex("ceil_wood_rotten", "Rotten Wood Ceiling", "ceiling", "horror postapoc hunting",
+     "ceiling wood rotten broken boards collapsed holes damaged sagging water stained", "fc_ceilings")
+def ceil_wood_rotten():
+    """Sagging boards gone soft with rot: water stains, broken ends hanging and holes into the black above."""
+    r = rng(311400)
+    c = Canvas("ceil_plank")
+    sid, gap, butt, row, ly = fc_planks(c, r, 311401, h=8, k=24, turb=9.0, tone=0.08, base=0.45)
+    rot = blob_mask(311402, 0.35, 3, 4, jag=0.2)
+    c.paint(rot & ~gap, "rot_wood")
+    hole = (blob_mask(311403, 0.12, 3, 4) & (row % 2 == 1)) | ragged(r, 20, 44, 6, 3, 12, 0.4)
+    c.paint(hole, "void_dark")
+    c.shade[hole] = 0.06
+    c.shade[dilate(hole) & ~hole] += 0.1
+    c.paint(gap & ~hole, "wood_gap")
+    return c.render(dither=0.35, grain=0.3, seed=311404)
+
+
+@tex("ceil_japanese", "Japanese Batten Ceiling", "ceiling", "ancient fantasy",
+     "ceiling japanese wooden battens boards traditional pale cedar sao-buchi dojo temple", "fc_ceilings")
+def ceil_japanese():
+    """Pale cedar boards overlapped across the room, crossed by thin dark battens at even spacing."""
+    r = rng(311500)
+    c = Canvas("pine")
+    g = wood_grain(311501, YY, 20, 10.0)
+    c.shade = 0.6 + (g - 0.5) * 0.12 + (fbm(4, 3, 311502) - 0.5) * 0.06
+    lap = (YY % 16) == 0
+    c.shade[lap] -= 0.15
+    bat = (XX % 8) < 2
+    c.paint(bat, "timber_dk")
+    c.shade[bat] = np.where((XX % 8) == 0, 0.5, 0.35)[bat]
+    _ = r
+    return c.render(dither=0.25, grain=0.15, seed=311503)
+
+
+@tex("ceil_carved_wood", "Carved Wooden Ceiling", "ceiling", "medieval fantasy horror",
+     "ceiling carved wood panels rosette dark oak decorative wooden panel library manor", "fc_ceilings")
+def ceil_carved_wood():
+    """Dark oak panels in moulded frames, each carved with a four-petalled rosette."""
+    c = Canvas("oak_dark")
+    lx, ly = XX % 32, YY % 32
+    h = np.zeros((S, S))
+    frame = (np.minimum(np.minimum(lx, ly), np.minimum(31 - lx, 31 - ly)))
+    h += np.clip(frame, 0, 4) * 0.3
+    d = np.hypot(lx - 15.5, ly - 15.5)
+    ang = np.arctan2(ly - 15.5, lx - 15.5)
+    petal = d < 7 + 2.5 * np.cos(4 * ang)
+    h += petal * 0.9 + (d < 2.5) * 0.6
+    g = wood_grain(311601, XX, 20, 8.0)
+    c.shade = 0.42 + (g - 0.5) * 0.1 + relief(h, 0.45) + h * 0.04
+    return c.render(dither=0.3, grain=0.2, seed=311602)
+
+
+@tex("ceil_beadboard", "Painted Beadboard Ceiling", "ceiling", "urban hunting horror",
+     "ceiling beadboard painted wood tongue groove white pale blue porch cottage", "fc_ceilings")
+def ceil_beadboard():
+    """Narrow tongue-and-groove boards painted pale blue-white, a bead down each one, paint worn at the joints."""
+    c = Canvas("beadboard")
+    lx = XX % 8
+    c.shade = 0.6 + (fbm(4, 3, 311701) - 0.5) * 0.06
+    c.shade[lx == 0] = 0.3
+    c.shade[lx == 1] += 0.08
+    c.shade[lx == 4] -= 0.12
+    c.shade[lx == 5] += 0.06
+    butt = ((YY == 20) & (XX < 32)) | ((YY == 52) & (XX >= 32))
+    c.shade[butt] = 0.35
+    c.shade -= np.clip(fbm(3, 3, 311702) - 0.6, 0, 1) * 0.3
+    return c.render(dither=0.25, grain=0.15, seed=311703)
+
+
+@tex("ceil_fresco", "Painted Fresco Ceiling", "ceiling", "ancient medieval fantasy urban",
+     "ceiling fresco painted sky clouds mural ornate palace church renaissance border", "fc_ceilings")
+def ceil_fresco():
+    """A painted sky of soft clouds framed by an ochre border with a red line, crazed and faded with age."""
+    r = rng(311800)
+    c = Canvas("fresco_blue")
+    c.shade = 0.6 + (fbm(2, 3, 311801) - 0.5) * 0.15
+    cl = fbm(3, 5, 311802) > 0.58
+    c.paint(cl, "cloud")
+    c.shade[cl] = (0.6 + (fbm(3, 5, 311802) - 0.58) * 1.2)[cl]
+    e = np.minimum(np.minimum(XX, YY), np.minimum(63 - XX, 63 - YY))
+    border = e < 5
+    c.paint(border, "fresco_ochre")
+    c.shade[border] = 0.6
+    line = (e == 3)
+    c.paint(line, "fresco_red")
+    for _ in range(5):
+        m = crack(r, r.uniform(0, 64), r.uniform(0, 64), 12, r.uniform(0, 3), 0.4, 0.05)
+        c.shade[m] -= 0.12
+    c.shade += np.clip(fbm(3, 3, 311803) - 0.6, 0, 1) * 0.3
+    return c.render(dither=0.3, grain=0.2, seed=311804)
+
+
+@tex("ceil_ornate", "Ornate Plaster Ceiling", "ceiling", "urban medieval fantasy horror",
+     "ceiling ornate plaster gilded gold rosette medallion moulding luxury palace royal ballroom", "fc_ceilings")
+def ceil_ornate():
+    """White plaster with gilded mouldings: a square frame, an egg-and-dart band and a gold rosette in the middle."""
+    c = Canvas("ceil_white")
+    e = np.minimum(np.minimum(XX, YY), np.minimum(63 - XX, 63 - YY))
+    h = np.zeros((S, S))
+    h += ((e >= 2) & (e < 5)) * 1.0 + ((e >= 6) & (e < 8) & (((XX + YY) % 3) == 0)) * 0.7
+    d = np.hypot(XX - 31.5, YY - 31.5)
+    ang = np.arctan2(YY - 31.5, XX - 31.5)
+    ros = d < 9 + 2 * np.cos(8 * ang)
+    h += ros * 1.0 + (d < 3) * 0.8
+    c.shade = 0.62 + relief(h, 0.35) + (fbm(4, 3, 311901) - 0.5) * 0.05
+    gold = ((e >= 2) & (e < 5)) | (ros & (d > 5))
+    c.paint(gold, "glaze_gold")
+    c.shade[gold] = (0.55 + relief(h, 0.5))[gold]
+    return c.render(dither=0.25, grain=0.15, seed=311902)
+
+
+@tex("ceil_mosaic", "Gold Mosaic Ceiling", "ceiling", "ancient medieval fantasy",
+     "ceiling mosaic gold tesserae byzantine church dome glittering ancient ornate blue band", "fc_ceilings")
+def ceil_mosaic():
+    """Glittering gold tesserae, each set at a slightly different angle, crossed by a band of blue and white."""
+    r = rng(312000)
+    c = Canvas("glaze_gold")
+    gx, gy = XX // 3, YY // 3
+    tone = r.normal(0, 0.1, 22 * 22)[(gy % 22) * 22 + gx % 22]
+    face = ((XX % 3) < 2) & ((YY % 3) < 2)
+    c.shade = np.where(face, 0.58 + tone, 0.25)
+    band = (np.abs(wrapd(YY + 0.5, 32)) < 5)
+    c.paint(band & face, "glaze_lapis")
+    diam = band & (np.abs(wrapd(XX + 0.5, 8)) + np.abs(wrapd(YY + 0.5, 32)) < 3.5) & face
+    c.paint(diam, "tile_white")
+    c.shade[white(312001) < 0.04] += 0.25
+    return c.render(dither=0.2, grain=0.15, seed=312002)
+
+
+@tex("ceil_runes", "Rune-Carved Vault", "ceiling", "fantasy medieval horror",
+     "ceiling runes carved glowing stone vault magic enchanted arcane dungeon", "fc_ceilings")
+def ceil_runes():
+    """Dark vault stones with a band of runes carved across them, glowing a cold blue."""
+    r = rng(312100)
+    c = Canvas("rune_stone")
+    bid, ux, uy, bw, bh, n = course_layout(r, (16, 16, 16, 16), (16, 24, 32))
+    face, ed = block_faces(ux, uy, bw, bh, mortar=1)
+    dress_stone(c, r, 312101, bid, n, face, ed, base=0.42, tone=0.05, chip=0.5)
+    pen = Pen()
+    for k in range(8):
+        x0, y0 = k * 8 + 1, 26
+        for _ in range(2):
+            a = r.choice([0, math.pi / 2, math.pi / 4, -math.pi / 4])
+            xs, ys = x0 + r.uniform(0, 4), y0 + r.uniform(0, 8)
+            pen.line([(xs, ys), (xs + math.cos(a) * 5, ys + math.sin(a) * 5)])
+    rune = pen.mask() & face
+    c.paint(rune, "rune_glow")
+    c.shade[rune] = 0.75
+    return c.render(dither=0.3, grain=0.2, seed=312102)
+
+
+@tex("ceil_crystal", "Crystal Cavern Ceiling", "ceiling", "fantasy nature scifi",
+     "ceiling crystal cavern cave glowing crystals clusters gems underground magic", "fc_ceilings")
+def ceil_crystal():
+    """Dark cave rock overhead, split by clusters of glowing violet and cyan crystals."""
+    r = rng(312200)
+    c = Canvas("cave_rock")
+    c.shade = 0.3 + (fbm(4, 4, 312201) - 0.5) * 0.25
+    cid, d1, d2 = voronoi(6, 6, 312202, jitter=0.9)
+    c.shade += relief(np.clip((d2 - d1) / 6, 0, 1), 0.6)
+    pen = Pen()
+    for _ in range(6):
+        cx, cy = r.uniform(0, 64), r.uniform(0, 64)
+        for _ in range(4):
+            a, L = r.uniform(0, 2 * math.pi), r.uniform(4, 9)
+            w = r.uniform(1.2, 2.2)
+            px, py = math.cos(a + 1.57) * w, math.sin(a + 1.57) * w
+            pen.poly([(cx + px, cy + py), (cx - px, cy - py), (cx + math.cos(a) * L, cy + math.sin(a) * L)])
+    cr = pen.mask()
+    viol = cr & (fbm(4, 2, 312203) > 0.5)
+    c.paint(viol, "crystal_violet")
+    c.paint(cr & ~viol, "crystal_cyan")
+    c.shade[cr] = (0.5 + relief(cr.astype(float), 1.5) + (white(312204) - 0.5) * 0.15)[cr]
+    c.shade += emboss(cr, 0, 0, cast=0.2) * ~cr
+    return c.render(dither=0.3, grain=0.2, seed=312205)
+
+
+@tex("ceil_dwarven", "Dwarven Stone Ceiling", "ceiling", "fantasy medieval",
+     "ceiling dwarven dwarf stone ribbed angular gold inlay hall underground carved granite", "fc_ceilings")
+def ceil_dwarven():
+    """Dark granite cut into stepped angular ribs, the edges picked out with lines of dull gold."""
+    c = Canvas("granite_dk")
+    lx = XX % 32
+    v = np.abs(lx - 15.5)
+    step = (v // 4).astype(int)
+    c.shade = 0.7 - step * 0.12 + (fbm(6, 3, 312301) - 0.5) * 0.08
+    edge = (v % 4) < 1
+    c.shade[edge] -= 0.15
+    c.shade[(YY % 32) == 0] = 0.1
+    gold = (np.abs(v - 10) < 0.6) & ((YY % 32) != 0)
+    c.paint(gold, "brass")
+    c.shade[gold] = 0.6
+    return c.render(dither=0.3, grain=0.2, seed=312302)
+
+
+@tex("ceil_inscriptions", "Inscribed Stone Ceiling", "ceiling", "ancient fantasy medieval",
+     "ceiling inscriptions ancient carved hieroglyphs glyphs sandstone tomb temple writing", "fc_ceilings")
+def ceil_inscriptions():
+    """Sandstone slabs carved with bands of ancient glyphs between ruled lines, worn and dusty."""
+    r = rng(312400)
+    c = Canvas("sandstone")
+    c.shade = 0.58 + (fbm(4, 4, 312401) - 0.5) * 0.12
+    ruled = (YY % 16) == 0
+    c.shade[ruled] -= 0.2
+    pen = Pen()
+    for row in range(4):
+        for k in range(8):
+            glyph(pen, int(r.integers(0, 12)), k * 8 + 1, row * 16 + 4, 6)
+    g = pen.mask()
+    c.shade[g] -= 0.18
+    c.shade[shift(g, 1, 1) & ~g] += 0.08
+    c.shade[(XX % 64) == 0] -= 0.15
+    specks(c, 312402, 0.04, 0.12)
+    return c.render(dither=0.3, grain=0.2, seed=312403)
+
+
+@tex("ceil_scifi_hex", "Hexagonal Sci-Fi Ceiling", "ceiling", "scifi",
+     "ceiling sci-fi hexagonal hex panels futuristic grey lit panels spaceship", "fc_ceilings")
+def ceil_scifi_hex():
+    """Pale grey hexagonal ceiling panels with dark seams, every few lit from behind."""
+    c = Canvas("scifi_light")
+    cid, d1, d2 = fc_cells(fc_hex_points(4, 4))
+    e = d2 - d1
+    c.shade = 0.55 + np.clip(e / 6, 0, 1) * 0.1
+    c.shade[e < 1.2] = 0.15
+    lit = (np.isin(cid, (1, 6, 11, 12))) & (e >= 2.5)
+    c.paint(lit, "glow_white")
+    c.shade[lit] = 0.8
+    return c.render(dither=0.25, grain=0.1, seed=312501)
+
+
+@tex("ceil_machinery", "Exposed Machinery Ceiling", "ceiling", "scifi industrial horror",
+     "ceiling machinery mechanical exposed pistons gears cables pipes sci-fi engine", "fc_ceilings")
+def ceil_machinery():
+    """Machinery overhead: a geared drum, pistons in their cylinders, pipes and bundled cables."""
+    c = Canvas("scifi_dark")
+    c.shade = 0.3 + (fbm(4, 3, 312601) - 0.5) * 0.1
+    d = np.hypot(wrapd(XX + 0.5, 20), wrapd(YY + 0.5, 20))
+    ang = np.arctan2(wrapd(YY + 0.5, 20), wrapd(XX + 0.5, 20))
+    gear = d < 11 + (np.cos(ang * 10) > 0) * 2
+    c.paint(gear, "steel")
+    c.shade[gear] = (0.45 + relief(gear.astype(float), 1.2) - (d < 4) * 0.2)[gear]
+    for x0 in (40, 50):
+        cylm = (np.abs(XX - x0) < 3) & (YY > 4) & (YY < 30)
+        rod = (np.abs(XX - x0) < 1) & (YY >= 30) & (YY < 44)
+        c.paint(cylm, "steel")
+        c.shade[cylm] = cyl((XX - x0) / 3.0)[cylm]
+        c.paint(rod, "chrome")
+        c.shade[rod] = 0.7
+    for y0, name in ((50, "pipe_red"), (58, "pipe_yellow")):
+        p = np.abs(wrapd(YY + 0.5, y0)) < 2.5
+        c.paint(p, name)
+        c.shade[p] = cyl(wrapd(YY + 0.5, y0) / 2.5)[p]
+    return c.render(dither=0.3, grain=0.2, seed=312602)
+
+
+@tex("ceil_light_strips", "Light Strip Ceiling", "ceiling", "scifi urban",
+     "ceiling light strips led linear futuristic glowing white lines panels modern corridor", "fc_ceilings")
+def ceil_light_strips():
+    """Dark grey panels crossed by long white light strips set in recessed channels."""
+    c = Canvas("scifi_dark")
+    c.shade = 0.45 + (fbm(6, 2, 312701) - 0.5) * 0.05
+    c.shade[(XX % 32) == 0] = 0.2
+    lx = YY % 16
+    chan = (lx >= 6) & (lx <= 9)
+    c.shade[chan] = 0.2
+    strip = (lx >= 7) & (lx <= 8)
+    c.paint(strip, "glow_white")
+    c.shade[strip] = 0.85
+    c.shade[(lx == 5) | (lx == 10)] += 0.08
+    return c.render(dither=0.2, grain=0.1, seed=312702)
+
+
+@tex("ceil_neon", "Neon Tube Ceiling", "ceiling", "scifi urban horror",
+     "ceiling neon tubes cyberpunk pink cyan cables dark club bar city", "fc_ceilings")
+def ceil_neon():
+    """A dark ceiling strung with sagging cables and bent pink and cyan neon tubes."""
+    c = Canvas("scifi_dark")
+    c.shade = 0.25 + (fbm(4, 3, 312801) - 0.5) * 0.1
+    for k, y0 in enumerate((10, 40)):
+        cab = np.abs(YY - y0 - 4 * np.sin(2 * np.pi * XX / 64 + k)) < 0.8
+        c.paint(cab, "cable")
+        c.shade[cab] = 0.3
+    pink = np.abs(wrapd(YY + 0.5, 22) - 3 * np.sign(np.sin(2 * np.pi * XX / 32))) < 1.0
+    cyan = np.abs(wrapd(XX + 0.5, 48)) < 1.0
+    for m, name in ((pink, "neon_pink"), (cyan, "glow_cyan")):
+        c.paint(m, name)
+        c.shade[m] = 0.9
+        halo = dilate(dilate(m)) & ~m
+        c.shade[halo] += 0.15
+    return c.render(dither=0.25, grain=0.15, seed=312802)
+
+
+@tex("ceil_cleanroom", "Cleanroom Filter Ceiling", "ceiling", "scifi industrial",
+     "ceiling cleanroom hepa filter grid sterile white high tech lab laminar air", "fc_ceilings")
+def ceil_cleanroom():
+    """A white grid of filter units, fine mesh faces breathing clean air down, one light panel in each row."""
+    c = Canvas("hepa")
+    lx, ly = XX % 32, YY % 32
+    frame = (lx < 2) | (ly < 2)
+    c.shade = np.where(frame, 0.75, 0.5 + (((XX % 2) == 0) | ((YY % 2) == 0)) * 0.14)
+    c.paint(frame, "lab_white")
+    lightp = (~frame) & ((XX // 32) == 0) & ((YY // 32) == 1)
+    c.paint(lightp, "glow_white")
+    c.shade[lightp] = 0.8
+    return c.render(dither=0.2, grain=0.1, seed=312901)
+
+
+@tex("ceil_conduit", "Energy Conduit Ceiling", "ceiling", "scifi",
+     "ceiling energy conduit glowing pipes power plasma sci-fi reactor cables", "fc_ceilings")
+def ceil_conduit():
+    """Dark panels with thick conduits running across, glowing with energy through ribbed windows."""
+    c = Canvas("scifi_dark")
+    pid, lx, ly, face = panel_grid(c, 32, 32, 0.1, 0.06, 313001, 0.03)
+    c.shade -= 0.1
+    for y0 in (16, 48):
+        t = wrapd(YY + 0.5, y0) / 4.0
+        p = np.abs(t) < 1
+        c.paint(p, "steel")
+        c.shade[p] = cyl(t)[p]
+        win = (np.abs(t) < 0.5) & ((XX % 8) < 5)
+        c.paint(win, "energy")
+        c.shade[win] = 0.85
+    return c.render(dither=0.25, grain=0.15, seed=313002)
+
+
+@tex("ceil_station", "Space Station Ceiling", "ceiling", "scifi military",
+     "ceiling space station white panels ribs handholds vents modular orbital", "fc_ceilings")
+def ceil_station():
+    """Off-white curved panels between structural ribs, with handrails, a vent grille and stencilled labels."""
+    c = Canvas("station")
+    c.shade = 0.6 + (fbm(6, 2, 313101) - 0.5) * 0.05
+    rib, lb = fc_beams(c, 32, 4, "steel", 0.45)
+    rail = (np.abs(wrapd(XX + 0.5, 16)) < 1) & (lb > 8) & (lb < 28)
+    c.paint(rail, "safety_orange")
+    c.shade[rail] = 0.6
+    vent = (np.abs(wrapd(XX + 0.5, 46)) < 6) & (lb > 12) & (lb < 22)
+    c.shade[vent & ((YY % 2) == 0)] = 0.25
+    lab = (np.abs(wrapd(XX + 0.5, 34)) < 4) & (lb == 10)
+    c.shade[lab] = 0.3
+    return c.render(dither=0.2, grain=0.1, seed=313102)
+
+
+@tex("ceil_alien_metal", "Alien Architecture Ceiling", "ceiling", "scifi horror",
+     "ceiling alien architecture metal ribs bronze green glyphs otherworldly structure", "fc_ceilings")
+def ceil_alien_metal():
+    """Iridescent bronze-green ribs that branch and rejoin overhead, glyphs glowing in the hollows."""
+    r = rng(313200)
+    c = Canvas("alien_metal")
+    cid, d1, d2 = voronoi(3, 3, 313201, jitter=0.8, warp=8.0)
+    e = d2 - d1
+    rib = e < 4
+    c.shade = np.where(rib, 0.55 + cyl(e / 4 - 0.5) * 0.3 - 0.2, 0.2 + (fbm(6, 2, 313202) - 0.5) * 0.1)
+    pen = Pen()
+    for _ in range(5):
+        x, y = r.uniform(0, 64), r.uniform(0, 64)
+        pen.ellipse(x - 2, y - 2, x + 2, y + 2)
+    g = pen.mask() & ~erode(pen.mask()) & ~rib
+    c.paint(g, "alien_glow")
+    c.shade[g] = 0.7
+    return c.render(dither=0.3, grain=0.15, seed=313203)
+
+
+@tex("ceil_roots", "Root-Choked Ceiling", "ceiling", "nature horror fantasy prehistoric",
+     "ceiling roots hanging earth soil overgrown cave burrow tunnel organic", "fc_ceilings")
+def ceil_roots():
+    """Dark earth overhead, threaded with tangled roots that hang and knot together."""
+    r = rng(313300)
+    c = Canvas("earth")
+    c.shade = 0.2 + (fbm(4, 4, 313301) - 0.5) * 0.15
+    pen = Pen()
+    for _ in range(12):
+        x, y = r.uniform(0, 64), r.uniform(0, 64)
+        pts = [(x, y)]
+        a = r.uniform(0, 2 * math.pi)
+        for _ in range(6):
+            a += r.normal(0, 0.5)
+            x, y = x + math.cos(a) * 4, y + math.sin(a) * 4
+            pts.append((x, y))
+        pen.line(pts, width=int(r.integers(1, 3)))
+    root = pen.mask()
+    c.paint(root, "root")
+    c.shade[root] = (0.65 + (white(313302) - 0.5) * 0.2)[root]
+    c.shade += emboss(root, 0.1, 0.05, 0.2) * ~root
+    return c.render(dither=0.3, grain=0.25, seed=313303)
+
+
+@tex("ceil_webs", "Cobwebbed Beams", "ceiling", "horror medieval fantasy",
+     "ceiling cobwebs spider webs beams dusty abandoned haunted dark wood", "fc_ceilings")
+def ceil_webs():
+    """Dark beams under old boards, every corner between them sagging with thick grey cobwebs."""
+    c = Canvas("ceil_plank")
+    c.shade = 0.3 + (fbm(8, 2, 313401, aspect=(4, 0.25)) - 0.5) * 0.1
+    beam, lb = fc_beams(c, 32, 6, "oak_dark", 0.35, axis=1)
+    web = np.zeros((S, S), bool)
+    lx = XX % 32
+    for k in range(1, 6):
+        web |= (np.abs(np.hypot(lx - 6, (YY % 32)) - k * 4) < 0.5) & (lx > 6) & (lx < 30)
+    for a in np.linspace(0.1, 1.4, 5):
+        web |= (np.abs((YY % 32) - np.tan(a) * (lx - 6)) < 0.6) & (lx > 6) & (lx < 28)
+    web &= (white(313402) < 0.8) & ~beam
+    c.paint(web, "ash")
+    c.shade[web] = 0.7
+    return c.render(dither=0.3, grain=0.2, seed=313403)
+
+
+@tex("ceil_infested", "Infested Ceiling", "ceiling", "scifi horror",
+     "ceiling alien infestation resin hive pods eggs metal panels overgrown organic", "fc_ceilings")
+def ceil_infested():
+    """Metal ceiling panels half swallowed by ridged alien resin, glowing egg pods clustered in it."""
+    r = rng(313500)
+    c = Canvas("ind_panel")
+    pid, lx, ly, face = panel_grid(c, 32, 32, 0.12, 0.08, 313501, 0.03)
+    res = fbm(3, 4, 313502) > 0.45
+    c.paint(res, "membrane")
+    c.shade[res] = (0.35 + np.sin(fbm(8, 3, 313503) * 20) * 0.1)[res]
+    for _ in range(5):
+        x, y = r.uniform(0, 64), r.uniform(0, 64)
+        if not res[int(y), int(x)]:
+            continue
+        pod = np.hypot(wrapd(XX + 0.5, x), wrapd(YY + 0.5, y) * 0.8) < 3
+        c.paint(pod, "alien_glow")
+        c.shade[pod] = (0.7 - np.hypot(wrapd(XX + 0.5, x), wrapd(YY + 0.5, y)) * 0.08)[pod]
+    return c.render(dither=0.3, grain=0.2, seed=313504)
+
+
+@tex("ceil_contaminated", "Contaminated Lab Ceiling", "ceiling", "scifi horror industrial",
+     "ceiling lab contaminated ooze dripping green stains toxic panels laboratory", "fc_ceilings")
+def ceil_contaminated():
+    """White lab ceiling panels stained and dripping with green ooze that seeps from the joints."""
+    r = rng(313600)
+    c = Canvas("lab_white")
+    pid, lx, ly, face = panel_grid(c, 32, 32, 0.3, 0.05, 313601, 0.02)
+    c.shade += 0.1
+    seep = np.zeros((S, S))
+    for _ in range(10):
+        streak(seep, r, r.uniform(0, 64), r.choice([0, 32]), int(r.integers(6, 20)), 1, 1.0, 0.05)
+    ooze = (seep > 0.3) | (blob_mask(313602, 0.08, 3, 4) & ~face)
+    c.paint(ooze, "toxic_mud")
+    c.shade[ooze] = 0.5
+    stain = dilate(dilate(ooze)) & ~ooze
+    c.paint(stain, "contam")
+    return c.render(dither=0.25, grain=0.15, seed=313603)
+
+
+@tex("ceil_occult", "Occult Markings Ceiling", "ceiling", "horror fantasy",
+     "ceiling occult supernatural markings symbols circle blood scrawled ritual cult", "fc_ceilings")
+def ceil_occult():
+    """Stained plaster daubed overhead with a dark red ritual circle, a pentagram and scrawled signs."""
+    r = rng(313700)
+    c = Canvas("plaster_grim")
+    c.shade = 0.55 + (fbm(3, 4, 313701) - 0.5) * 0.15
+    d = np.hypot(wrapd(XX + 0.5, 32), wrapd(YY + 0.5, 32))
+    pen = Pen()
+    pts = [(32 + math.cos(-math.pi / 2 + k * 4 * math.pi / 5) * 17, 32 + math.sin(-math.pi / 2 + k * 4 * math.pi / 5) * 17) for k in range(6)]
+    pen.line(pts, width=1)
+    for k in range(6):
+        a = k * math.pi / 3 + 0.3
+        glyph(pen, int(r.integers(0, 12)), 32 + math.cos(a) * 26 - 3, 32 + math.sin(a) * 26 - 3, 6)
+    m = pen.mask() | (np.abs(d - 19) < 0.9)
+    m &= white(313702) < 0.9
+    c.paint(m, "ink_red")
+    c.shade[m] = 0.4
+    return c.render(dither=0.3, grain=0.25, seed=313703)
+
+
+@tex("ceil_bullet", "Shot-Up Concrete Ceiling", "ceiling", "military urban postapoc horror",
+     "ceiling bullet holes damage explosion blast scorched concrete firefight battle", "fc_ceilings")
+def ceil_bullet():
+    """A concrete soffit chewed by gunfire and a blast: scattered bullet strikes, a scorched crater and cracks."""
+    r = rng(313800)
+    c = Canvas("ceil_conc")
+    plain_noise(c, 313801, 0.55, 0.15, 0.06)
+    scorch(c, 44, 40, 14, 12, 313802, 0.45, "soot")
+    crater = ragged(r, 44, 40, 5, 4, 14, 0.4)
+    c.shade[crater] = 0.2
+    for _ in range(5):
+        a = r.uniform(0, 2 * math.pi)
+        m = crack(r, 44 + math.cos(a) * 5, 40 + math.sin(a) * 4, int(r.integers(6, 14)), a, 0.3, 0.05)
+        draw_crack(c, m & ~crater, 0.25, 0.05)
+    for _ in range(9):
+        bullet_hole(c, r, r.uniform(0, 64), r.uniform(0, 30), None, r.uniform(0.7, 1.0))
+    return c.render(dither=0.35, grain=0.25, seed=313803)
+
+
+@tex("wall_neon", "Neon Panel Wall", "wall", "scifi urban horror",
+     "wall neon cyberpunk tubes pink cyan dark panels cables city club signage", "fc_sets")
+def wall_neon():
+    """Dark ribbed metal panels with pink and cyan neon tubes bent along them, cables and grime."""
+    c = Canvas("scifi_dark")
+    pid, lx, ly, face = panel_grid(c, 32, 64, 0.1, 0.06, 314001, 0.03)
+    c.shade -= 0.12
+    c.shade += ((XX % 4) == 0) * 0.05
+    pink = ((np.abs(YY - 16) < 1) | ((np.abs(XX % 32 - 6) < 1) & (YY > 16) & (YY < 40))) & (XX % 32 < 26) & (XX % 32 >= 6)
+    cyan = (np.abs(YY - 46) < 1) & ((XX % 32) > 8)
+    for m, name in ((pink, "neon_pink"), (cyan, "glow_cyan")):
+        c.paint(m, name)
+        c.shade[m] = 0.9
+        c.shade[dilate(dilate(m)) & ~m] += 0.12
+    cab = np.abs(XX - 60 - np.sin(YY / 9.0) * 1.5) < 1
+    c.paint(cab, "cable")
+    c.shade[cab] = 0.35
+    grime(c, 314002, 0.6, 0.2)
+    return c.render(dither=0.25, grain=0.15, seed=314003)
+
+
+@tex("trim_neon", "Neon-Edged Step", "trim", "scifi urban",
+     "stairs step neon edge cyberpunk pink light strip dark riser", "fc_sets")
+def trim_neon():
+    """A black stair riser with a pink neon strip under the nosing and a scuffed metal tread edge."""
+    r = rng(314100)
+    c = Canvas("scifi_dark")
+    c.shade = 0.3 + (fbm(6, 2, 314101) - 0.5) * 0.08
+    nose = YY < 8
+    c.paint(nose, "steel")
+    c.shade[nose] = (0.7 - YY * 0.04)[nose]
+    strip = (YY >= 9) & (YY <= 10)
+    c.paint(strip, "neon_pink")
+    c.shade[strip] = 0.9
+    c.shade[(YY >= 11) & (YY <= 14)] += 0.1
+    scratches(c, r, 8, 0.1, mask=nose)
+    return c.render(dither=0.25, grain=0.15, seed=314102)
+
+
+@tex("trim_alien", "Chitin Step", "trim", "scifi horror",
+     "stairs step alien chitin organic ridged bone hive riser", "fc_sets")
+def trim_alien():
+    """A step grown rather than built: a ridged chitin lip over a riser of ribbed, glistening resin."""
+    c = Canvas("alien_flesh")
+    c.shade = 0.35 + cyl(((YY - 10) % 6 - 2.5) / 3.0) * 0.3 + (fbm(4, 2, 314201) - 0.5) * 0.1
+    lip = YY < 10
+    c.paint(lip, "alien_bone")
+    c.shade[lip] = (cyl(((XX % 8) - 3.5) / 4.0) * 0.6 + 0.2 - np.clip(YY - 6, 0, 4) * 0.08 + (fbm(8, 2, 314202) - 0.5) * 0.08)[lip]
+    c.shade[lip & ((XX % 8) == 0)] = 0.1
+    c.shade[YY == 10] = 0.08
+    return c.render(dither=0.3, grain=0.2, seed=314204)
+
+
+@tex("trim_rock", "Rough Rock Step", "trim", "prehistoric nature ancient fantasy",
+     "stairs step rock rough cut stone natural cave cliff path primitive", "fc_sets")
+def trim_rock():
+    """A step hacked out of bare rock: an uneven worn edge over a fractured face with grit in the cracks."""
+    r = rng(314300)
+    c = Canvas("rock")
+    c.shade = 0.45 + (fbm(4, 4, 314301) - 0.5) * 0.25
+    edge = YY < 8 + (fbm(4, 2, 314302)[0] * 4).astype(int)[XX]
+    c.shade[edge] += 0.15
+    c.shade[~edge & shift(edge, 1, 0)] = 0.12
+    for _ in range(4):
+        m = crack(r, r.uniform(0, 64), r.uniform(14, 60), int(r.integers(8, 16)), r.uniform(1, 2), 0.4, 0.05)
+        draw_crack(c, m, 0.3, 0.05)
+    return c.render(dither=0.35, grain=0.25, seed=314303)
+
+
+@tex("trim_broken", "Broken Concrete Step", "trim", "postapoc urban military horror",
+     "stairs step broken concrete rebar chipped damaged ruined", "fc_sets")
+def trim_broken():
+    """A concrete step with its nosing broken away, bent rebar sticking out of the break."""
+    r = rng(314400)
+    c = Canvas("concrete")
+    plain_noise(c, 314401, 0.5, 0.15, 0.06)
+    nose = YY < 8
+    c.shade[nose] += 0.12
+    brk = ragged(r, 34, 4, 14, 8, 16, 0.4) & (YY < 14)
+    c.shade[brk] = (0.3 + (white(314402) - 0.5) * 0.2)[brk]
+    bars = brk & (((XX % 9) == 2)) & (YY > 1)
+    c.paint(bars, "rebar")
+    c.shade[bars] = 0.55
+    c.shade[YY == 8] -= 0.15
+    specks(c, 314403, 0.05, 0.12)
+    return c.render(dither=0.35, grain=0.25, seed=314404)
+
+
+@tex("trim_marble", "Marble Step", "trim", "urban ancient medieval fantasy",
+     "stairs step marble polished white luxury grand staircase palace hotel", "fc_sets")
+def trim_marble():
+    """A polished white marble step: a rounded bullnose catching the light over a veined riser."""
+    c = Canvas("marble_w")
+    vein, halo = marble(314501, 1, 2, 4.0, 0.45)
+    c.shade = 0.62 - halo * 0.08
+    c.shade[vein] -= 0.15
+    nose = YY < 8
+    prof = np.array((0.6, 0.78, 0.85, 0.8, 0.72, 0.62, 0.5, 0.35))
+    c.shade[nose] = prof[np.clip(YY, 0, 7)][nose]
+    c.shade[YY == 8] = 0.2
+    fc_sheen(c, 0.08, 6)
+    return c.render(dither=0.25, grain=0.1, seed=314502)
+
+
 # ==== registration of the expansion library (keep this block last) ====
 
 TEXTURES += [(t[0], t[1], t[2], t[3]) for t in LIB]

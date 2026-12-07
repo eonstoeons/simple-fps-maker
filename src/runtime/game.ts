@@ -205,8 +205,8 @@ const NET_STEP_SLACK = 0.4;
 /** Online: seconds of late states (or shots) that may come at once; where everyone was, every so often, for so many times (guests' late hits). */
 const NET_LAG = 0.35;
 const NET_FIRE_SLACK = 0.35;
-const NET_TRAIL_EVERY = 0.1;
-const NET_TRAIL = 9;
+const NET_TRAIL_EVERY = 0.05;
+const NET_TRAIL = 18;
 const NET_HOLD = 3;
 const NET_HELD_MAX = 40;
 const NET_ROCKETS_MAX = 12;
@@ -429,9 +429,14 @@ interface NetTrust {
   powers: Map<'damage' | 'berserk' | 'speed', number>;
   /** Its latest shots (by number): the weapon, and how many pellets hit. */
   fired: Map<number, { w: WeaponId; hits: number }>;
-  /** Seconds of firing it has in hand (fills with time, each shot takes its weapon's rate), and when that was worked out. */
-  credit: number;
-  creditAt: number;
+  /**
+   * Its latest shot (which weapon, when) and the latest of each weapon, each with the seconds by which shots may still
+   * come early (late ones that arrive together; it fills again while it waits longer than it must).
+   */
+  shot: { w: WeaponId | null; at: number; early: number };
+  shotOf: Map<WeaponId, { at: number; early: number }>;
+  /** Where its latest state said it was. */
+  said: { x: number; y: number };
 }
 
 interface Teleporter {
@@ -4521,10 +4526,11 @@ export class Game {
     const type: ThingType = quarrel ? 'ammo_bolts' : 'ammo_arrows';
     const stuck = quarrel ? 'fx_quarrel_stuck' : 'fx_arrow_stuck';
     const sprite = this.renderer.hasLayer(stuck) ? stuck : thingInfo(type).sprite;
-    const z = this.space.bottom[s];
+    // It falls to the floor below it: on a lift, where the lift is now (and rides it from then on).
+    const z = this.floorBelow(x, y, r.z);
     const id = `shaft-${++this.shafts}`;
     if (this.net?.role === 'host') this.net.event({ k: 'addpk', id, type, x, y, z, amount: 1, s: sprite });
-    this.pickups.push({ id, type, x, y, z, sprite, light: this.lightAt(x, y, z), taken: false, amount: 1, dropped: true });
+    this.pickups.push({ id, type, x, y, z, sprite, light: this.lightAt(x, y, z), taken: false, amount: 1, dropped: true, lift: this.liftUnder(x, y, z) });
   }
 
   /** A rocket or grenade goes off. `boost`: the shooter's damage boost when it was fired (a guest's too, online). */
@@ -5548,12 +5554,12 @@ export class Game {
       const pl = s.prop?.def.light;
       if (pl) {
         const lp = this.propLightAt(s, s.prop!);
-        add(lp.x, lp.y, lp.z, pl.radius, hexToRgb(pl.color), 0.9 * this.flicker(s));
+        add(lp.x, lp.y, this.inOwnRoom(s, lp.z), pl.radius, hexToRgb(pl.color), 0.9 * this.flicker(s));
         continue;
       }
       const g = GLOWS.get(s.texture);
       if (!g) continue;
-      add(s.x, s.y, s.z * UNIT + s.size * 0.8, g.radius * Math.max(0.5, s.size), g.rgb, g.strength * 0.6);
+      add(s.x, s.y, this.inOwnRoom(s, s.z * UNIT + s.size * 0.8), g.radius * Math.max(0.5, s.size), g.rgb, g.strength * 0.6);
     }
     for (const r of this.rockets) {
       if (r.kind === 'plasma') add(r.x, r.y, r.z * UNIT, 2.2, [0.35, 0.9, 1], 0.8);
@@ -5571,6 +5577,20 @@ export class Game {
     return out.slice(0, 16).map(({ pos, radius, color }) => ({ pos, radius, color, reach: reach.at(pos[0], pos[2], pos[1], radius) }));
   }
   private lightReach: LightReach | null = null;
+
+  /**
+   * A lamp's light height (world units) kept inside the open space it stands in: a lamp taller
+   * than its room shines from just under the ceiling, not from the storey above or the roof.
+   */
+  private inOwnRoom(s: Sprite, z: number): number {
+    const span = spanAt(this.space, Math.floor(s.x), Math.floor(s.y), s.z + 0.05);
+    if (span < 0) return z;
+    const bottom = this.space.bottom[span];
+    const top = this.space.top[span];
+    const lo = Number.isFinite(bottom) ? bottom * UNIT + 0.05 : -Infinity;
+    const hi = Number.isFinite(top) ? top * UNIT - 0.05 : Infinity;
+    return Math.max(lo, Math.min(hi, z));
+  }
   /** Where the frame being drawn is seen from (the player's eyes or a cutscene camera): map x, y and facing. */
   private readonly view = { x: 0, y: 0, yaw: 0 };
 
@@ -6950,8 +6970,9 @@ export class Game {
         ammo: kit.ammo,
         powers: new Map(),
         fired: new Map(),
-        credit: 0,
-        creditAt: this.time,
+        shot: { w: null, at: this.time, early: NET_FIRE_SLACK },
+        shotOf: new Map(),
+        said: { x: f.p.x, y: f.p.y },
       };
       this.netTrust.set(f, t);
     }
@@ -6977,6 +6998,7 @@ export class Game {
   private moveTrust(f: Fighter, x: number, y: number, z: number, dead: boolean): void {
     const fresh = !this.netTrust.has(f);
     const t = this.trustOf(f);
+    t.said = { x, y };
     const fast = this.guestHas(t, 'speed') ? Math.max(1, this.settings.powerups.speed.amount) : 1;
     const speed = this.settings.player.runSpeed * fast * NET_SPEED_SLACK;
     t.room = Math.min(speed * NET_LAG + NET_STEP_SLACK, t.room + (this.time - t.at) * speed);
@@ -7000,17 +7022,17 @@ export class Game {
       t.dead = false;
       t.revived = false;
       t.powers.clear();
+      const kit = this.guestKit(f.slot, true);
       if (!(this.mode === 'coop' && this.match?.settings.coop.keepWeapons)) {
-        const kit = this.guestKit(f.slot, true);
         t.owned = new Set(kit.owned);
         t.ammo = kit.ammo;
-      }
+      } else for (const a of AMMO_TYPES) t.ammo[a] = Math.max(t.ammo[a], kit.ammo[a]);
       return snap();
     }
     if (fresh && this.nearStart(x, y)) return snap();
     for (const p of this.teleporters) {
       const to = p.to ? this.dests.get(p.to) : undefined;
-      if (to && Math.hypot(p.x - t.x, p.y - t.y) <= 1 && Math.hypot(to.x - x, to.y - y) <= 1.5) return snap();
+      if (to && Math.hypot(p.x - t.x, p.y - t.y) <= 1.5 && Math.hypot(to.x - x, to.y - y) <= 1.5) return snap();
     }
     this.walkTrust(t, x, y, z);
   }
@@ -7058,21 +7080,25 @@ export class Game {
 
   /**
    * Host: a guest fires shot number `s` (null: a flying shot, each one its own) with weapon `w`: one it has, with
-   * ammunition the host counted, no sooner than that weapon fires (NET_FIRE_SLACK seconds of late shots may come at
-   * once). A shot already counted is fine again (its other pellets, or a hit that waited).
+   * ammunition the host counted, no sooner after that weapon's last shot than it fires, and no sooner after a shot of
+   * another weapon than a switch takes (NET_FIRE_SLACK seconds early at most: late shots that come together). A shot
+   * already counted is fine again (its other pellets, or a hit that waited).
    */
   private guestFired(f: Fighter, t: NetTrust, w: WeaponId, s: number | null): boolean {
-    const was = s === null ? undefined : t.fired.get(s);
-    if (was) return was.w === w;
+    const known = s === null ? undefined : t.fired.get(s);
+    if (known) return known.w === w;
     if (f.dead || t.dead || !t.owned.has(w)) return false;
     const def = this.defs[w];
     const a = WEAPON_AMMO[w];
     const uses = !!a && def.magazine > 0;
     if (uses && t.ammo[a] < 1) return false;
-    t.credit = Math.min(def.rate + NET_FIRE_SLACK, t.credit + (this.time - t.creditAt));
-    t.creditAt = this.time;
-    if (t.credit < def.rate * 0.97) return false;
-    t.credit -= def.rate;
+    const early = (was: { at: number; early: number }, wait: number) => Math.min(NET_FIRE_SLACK, was.early + (this.time - was.at) - wait);
+    const any = t.shot.w === null ? NET_FIRE_SLACK : early(t.shot, t.shot.w === w ? def.rate : 2 * SWITCH_TIME);
+    const was = t.shotOf.get(w);
+    const same = was ? early(was, def.rate) : NET_FIRE_SLACK;
+    if (Math.min(any, same) < -0.03 * def.rate) return false;
+    t.shot = { w, at: this.time, early: any };
+    t.shotOf.set(w, { at: this.time, early: same });
     if (uses) t.ammo[a] -= 1;
     if (s !== null) {
       t.fired.set(s, { w, hits: 0 });
@@ -7086,41 +7112,49 @@ export class Game {
    * up). Shot `s` of weapon `w`, one it has (see guestFired); no more pellets than the weapon fires, each no harder than
    * it hits; the target in range and in sight of where the host believes the guest is, now or a moment ago (lag).
    */
-  private guestHit(f: Fighter, w: string, s: number, a: number, target: object, x: number, y: number, z: number, h: number): number {
+  private guestHit(f: Fighter, w: string, s: number, a: number, target: object, x: number, y: number, z: number, h: number, r: number): number {
     if (!(a > 0)) return 0;
     const t = this.trustOf(f);
-    // The weapon it names, if it has it; else the strongest it has stands in (a hit is never more than that one does).
+    // The weapon it names, if it has it; else the strongest it has that reaches stands in (never more than that one does).
     const named = WEAPON_IDS.includes(w as WeaponId) ? this.defs[w as WeaponId] : null;
     const shotOf = (d: WeaponDef) => this.guestHitMost(t, d) * d.pellets;
+    const far = Math.hypot(x - t.x, y - t.y) - 3;
     const def =
       named && t.owned.has(named.id) && !named.projectile
         ? named
-        : [...t.owned].map((x) => this.defs[x]).filter((d) => !d.projectile).sort((p, q) => shotOf(q) - shotOf(p))[0];
+        : [...t.owned]
+            .map((id) => this.defs[id])
+            .filter((d) => !d.projectile && d.range >= far)
+            .sort((p, q) => shotOf(q) - shotOf(p))[0];
     if (!def || !this.guestFired(f, t, def.id, s)) return 0;
     const shot = t.fired.get(s)!;
     if (shot.hits >= def.pellets) return 0;
-    if (!this.sawIt(f, t, target, x, y, z, h, def.range)) {
-      const claim = f.goal ?? f.p;
-      return Math.hypot(claim.x - t.x, claim.y - t.y) > 0.5 ? -1 : 0;
-    }
+    if (!this.sawIt(f, t, target, x, y, z, h, r, def.range)) return Math.hypot(t.said.x - t.x, t.said.y - t.y) > 0.5 ? -1 : 0;
     shot.hits++;
     return Math.max(1, Math.round(Math.min(a, this.guestHitMost(t, def))));
   }
 
-  /** Host: could this guest have seen the target (at x, y, z, h tall, or where it was a moment ago) within `range`, from where the host believes it is or was? */
-  private sawIt(f: Fighter, t: NetTrust, target: object, x: number, y: number, z: number, h: number, range: number): boolean {
-    const was = this.trail.get(f) ?? [];
-    const from = [t, ...was.filter((_, i) => i % 2 === 1)];
+  /**
+   * Host: could this guest have seen the target (at x, y, z, `h` tall and `r` wide, or where it was a moment ago)
+   * within `range`, from where the host believes it is or was?
+   */
+  private sawIt(f: Fighter, t: NetTrust, target: object, x: number, y: number, z: number, h: number, r: number, range: number): boolean {
+    const from = [t];
+    for (const a of this.trail.get(f) ?? []) if (from.every((b) => Math.hypot(a.x - b.x, a.y - b.y) > 0.25 || Math.abs(a.z - b.z) > 1)) from.push(a);
     const to = [{ x, y, z }, ...(this.trail.get(target) ?? [])];
     for (const a of from)
       for (const b of to)
-        if (Math.hypot(b.x - a.x, b.y - a.y) <= range + 1 && this.inSight({ x: a.x, y: a.y, z: a.z + EYE_HEIGHT }, b.x, b.y, b.z, h)) return true;
+        if (Math.hypot(b.x - a.x, b.y - a.y) <= range + 1 && this.inSight({ x: a.x, y: a.y, z: a.z + EYE_HEIGHT }, b.x, b.y, b.z, h, r)) return true;
     return false;
   }
 
-  /** Can an eye at `eye` see any of something standing at (x, y, z), `h` tall (its middle or near its top)? */
-  private inSight(eye: { x: number; y: number; z: number }, x: number, y: number, z: number, h: number): boolean {
-    for (const tz of [z + h * 0.5, z + Math.max(0.2, h - 0.3)]) if (this.lineClear(eye.x, eye.y, eye.z, x, y, tz)) return true;
+  /** Can an eye at `eye` see any of something standing at (x, y, z), `h` tall and `r` wide (its middle or near its top, in the middle or at either side)? */
+  private inSight(eye: { x: number; y: number; z: number }, x: number, y: number, z: number, h: number, r: number): boolean {
+    const d = Math.hypot(x - eye.x, y - eye.y) || 1;
+    const sx = (-(y - eye.y) / d) * r * 0.9;
+    const sy = ((x - eye.x) / d) * r * 0.9;
+    for (const tz of [z + h * 0.5, z + Math.max(0.2, h - 0.3)])
+      for (const k of [0, -1, 1]) if (this.lineClear(eye.x, eye.y, eye.z, x + sx * k, y + sy * k, tz)) return true;
     return false;
   }
 
@@ -7396,6 +7430,8 @@ export class Game {
       return;
     }
     this.netTimer = 1 / 15;
+    // A guest dead for a moment with no word of how: its death counts all the same.
+    for (const [f, t] of this.netTrust) if (t.dead && !f.left && this.time - t.deadAt > 0.5) this.countDeath(f);
     const e: NetEnemy[] = [];
     this.enemies.forEach((en) => {
       if (!((en.awake && en.mode !== 'dead') || en.modeTime < 1.5)) return;
@@ -7480,9 +7516,9 @@ export class Game {
     f.goal = goal;
     if (wasDead !== f.dead) f.deadTime = 0;
     if (this.runsWorld && f.kind === 'remote') {
-      // Host: a guest's death counts once its own state shows it dead; coming back starts a new life.
-      if (f.dead) this.countDeath(f);
-      else this.deathCounted.delete(f);
+      // Host: a guest's death counts once the host believes it dead (with its word of how, if that came: else see tickNet); coming back starts a new life.
+      if (f.dead && this.deathNews.has(f)) this.countDeath(f);
+      else if (!f.dead) this.deathCounted.delete(f);
     }
     if (st.n !== f.shots) {
       if (!first) {
@@ -7597,7 +7633,7 @@ export class Game {
               ? { ...(t === this.me ? this.player : t.p), h: PLAYER_HEIGHT, r: PLAYER_RADIUS }
               : null;
         if (!at) return;
-        const a = this.guestHit(f, ev.w, ev.s, ev.a, (e ?? b ?? t)!, at.x, at.y, at.z, at.h);
+        const a = this.guestHit(f, ev.w, ev.s, ev.a, (e ?? b ?? t)!, at.x, at.y, at.z, at.h, at.r);
         if (a < 0) return this.holdEvent(f, ev, heldAt);
         if (!a) return;
         if (e) this.hurtEnemy(e, a, f);
@@ -7622,7 +7658,9 @@ export class Game {
           const boost =
             Number.isFinite(ev.b) && this.guestHas(t, 'damage') ? Math.min(Math.max(1, ev.b!), Math.max(1, this.settings.powerups.damage.amount)) : 1;
           // From where the host believes its eyes are, the way it aimed, at the weapon's own speed.
-          this.rockets.push(this.makeShot(def, f.slot, { x: t.x, y: t.y, z: t.z + EYE_HEIGHT }, { x: ev.vx / sp, y: ev.vy / sp, z: ev.vz / sp }, ev.p ?? 1, boost));
+          this.rockets.push(
+            this.makeShot(def, f.slot, { x: t.x, y: t.y, z: t.z + EYE_HEIGHT }, { x: ev.vx / sp, y: ev.vy / sp, z: ev.vz / sp }, ev.p ?? 1, boost),
+          );
         }
         this.noise = true;
         return;
@@ -8055,198 +8093,4 @@ export class Game {
     if (typeof save.air === 'number') this.air = Math.max(0, Math.min(AIR_TIME, save.air));
     // Already in the water where the save was made: no splash as if just jumping in.
     if (this.hasWater) {
-      const wet = waterIn(this.space, p.x, p.y, p.z);
-      this.wetNow = wet;
-      this.swimNow = !!wet?.deep && p.z <= wet.swimTop + 0.05 && p.vz <= LEAP_VZ;
-      this.underNow = this.dead ? null : underWater(this.space, p.x, p.y, p.eyeZ);
-      this.setMuffled(!!this.underNow);
-    }
-    for (const s of save.stations ?? []) {
-      const w = this.wallItems.find((q) => q.id === s.id && q.kind === 'medic');
-      if (!w) continue;
-      w.charge = s.charge;
-      w.tex = s.charge > 0 ? 'wall_medic_on' : 'wall_medic_off';
-    }
-    const gone = new Set(save.usables);
-    for (const u of this.usables) u.gone = gone.has(u.id);
-    for (const id of save.read) this.readThings.add(id);
-    for (const id of save.collected) this.collected.add(id);
-    this.flags.clear();
-    for (const f of save.flags ?? this.startFlags) this.flags.add(f);
-    this.storyRunner.load(save.story);
-    this.storyStarted = true;
-    // The music an event had changed to when the game was saved.
-    if (save.music !== undefined && save.music !== (this.level.environment.music ?? null)) void this.setMusicAsset(save.music);
-    this.updateBlockers();
-    this.syncLifts();
-    this.updateBodies();
-    this.syncPlayerBody();
-    this.nav.source = -2;
-    this.navTimer = 0;
-    this.refreshHud();
-    return true;
-  }
-
-  /** What the automap shows now. */
-  automap(): AutomapView {
-    const p = this.player;
-    const f = bandAt(this.level, p.z + 1);
-    const on = (z: number) => bandAt(this.level, z + 1) === f;
-    return {
-      floor: f,
-      x: p.x,
-      y: p.y,
-      yaw: p.yaw,
-      seen: this.seen[f],
-      revealed: this.mapRevealed,
-      doors: this.doors.filter((d) => d.floor === f).map((d) => ({ x: d.x, y: d.y, open: d.open, key: d.key, axis: d.axis })),
-      exits: this.exits.filter((x) => on(x.z)).map((x) => ({ x: x.x, y: x.y })),
-      teleporters: this.teleporters.filter((t) => on(t.z)).map((t) => ({ x: t.x, y: t.y })),
-      lifts: this.lifts.filter((l) => l.floor === f).flatMap((l) => l.cells.map((c) => ({ x: c.x, y: c.y }))),
-    };
-  }
-
-  // ------------------------------------------------------------ reading
-
-  state(): GameState {
-    const p = this.player;
-    const f = bandAt(this.level, p.z + 1);
-    return {
-      x: p.x,
-      y: p.y,
-      z: p.z,
-      floor: f,
-      floorName: this.level.floors[f].name,
-      yaw: ((((p.yaw * 180) / Math.PI) % 360) + 360) % 360,
-      pitch: p.pitch,
-      onGround: p.onGround,
-      paused: this.paused,
-      rain: this.rain,
-      rainDrops: this.rain ? this.rainPos.reduce((n, v, i) => (i % 4 === 3 && v > 0 ? n + 1 : n), 0) : 0,
-      preset: this.renderer.preset,
-      quads: this.renderer.quads,
-      doors: this.doors.map((d) => ({ x: d.x, y: d.y, floor: d.floor, open: d.open })),
-      frames: this.frames,
-      eyeZ: p.eyeZ,
-      vz: p.vz,
-      allowJump: this.allowJump,
-      health: this.health,
-      armor: this.armor,
-      dead: this.dead,
-      weapon: this.weapon,
-      owned: WEAPON_IDS.filter((w) => this.owned.has(w)),
-      ammo: this.defs[this.weapon].magazine ? this.mags[this.weapon] : null,
-      reserve: { ...this.reserve },
-      reloading: this.reloadLeft > 0,
-      switching: this.switchTo !== null || this.lowered > 0,
-      shots: this.shots,
-      lastHit: this.lastHit,
-      puffs: this.effects.filter((e) => SURFACE_IMPACTS.has(e.kind)).length,
-      explosions: this.effects.filter((e) => e.kind === 'boom').length,
-      blood: this.effects.filter((e) => e.kind === 'blood' || e.kind === 'ichor' || e.kind === 'oil').length,
-      fx: { kinds: countKinds(this.effects), ...this.fx.info(), weather: this.weather.info() },
-      rockets: this.rockets.length,
-      fireballs: this.fireballs.length,
-      pickups: this.pickups.map((pk) => ({ type: pk.type, x: pk.x, y: pk.y, z: Math.round(this.floatZ(pk.x, pk.y, pk.z) * 10) / 10, taken: pk.taken })),
-      enemies: this.enemies.map((e) => ({
-        id: e.id,
-        type: e.def.id,
-        x: e.x,
-        y: e.y,
-        z: e.z,
-        health: e.health,
-        mode: e.mode,
-        awake: e.awake,
-        sees: e.seesPlayer,
-        frame: this.drawnLooks.get(e.id) ?? enemyFrame(e, p.x, p.y, this.time).frame,
-        flip: this.drawnLooks.has(e.id) ? this.drawnFlips.has(e.id) : enemyFrame(e, p.x, p.y, this.time).flip,
-        loaded:
-          this.drawnLooks.has(e.id) ||
-          this.renderer.hasLayer(`enemy/${e.def.id}/${enemyFrame(e, p.x, p.y, this.time).frame}${(this.sheetOf(e).tiles ?? 1) > 1 ? '#0,0' : ''}`),
-        counts: countsAsFoe(e.def),
-      })),
-      props: this.decorations.flatMap((d) => {
-        if (!d.prop) return [];
-        const v = this.propView(d, d.prop);
-        return [
-          {
-            id: d.id ?? '',
-            art: d.texture,
-            mount: d.prop.def.mount,
-            texture: v.tex,
-            flip: v.flip,
-            loaded: this.renderer.hasLayer(v.tex) || (d.prop.def.tiles > 1 && this.renderer.hasLayer(`${v.tex}#0,0`)),
-            onWall: !!d.prop.wall,
-            light: d.prop.def.light ? Math.round(this.flicker(d) * 100) / 100 : 0,
-          },
-        ];
-      }),
-      voices: [...this.creatureVoices],
-      switches: this.switches.map((s) => ({ type: s.type, x: s.x, y: s.y, on: s.type === 'button' ? s.pressed > 0 : s.on })),
-      keys: [...this.keys],
-      difficulty: this.difficulty,
-      kills: this.kills,
-      finished: this.finished,
-      stats: this.stats(),
-      audio: {
-        on: !!this.audio,
-        custom: this.sounds ? [...this.sounds.custom.keys()] : [],
-        last: this.sounds?.last ?? null,
-        played: this.sounds?.played ?? 0,
-        recent: this.sounds ? [...this.sounds.recent] : [],
-        music: this.musicState,
-        musicOn: this.musicOn,
-        musicLayer: this.music?.tune ? this.musicLevel : -1,
-        layersReady: this.music?.tune?.layers.length === 2,
-        stings: [...this.stingsPlayed],
-      },
-      viewFrame: this.viewFrame,
-      lifts: this.lifts.map((l) => ({ floor: l.floor, x: l.cells[0].x, y: l.cells[0].y, pos: l.pos, low: l.low, high: l.high, moving: l.pos !== l.target })),
-      barrels: this.barrels.map((b) => ({ id: b.id, x: b.x, y: b.y, gone: b.gone, health: b.health })),
-      teleporters: this.teleporters.map((t) => ({ id: t.id, x: t.x, y: t.y, to: t.to })),
-      powers: [...this.powers].map(([id, left]) => ({ id, left: left === Infinity ? null : Math.round(left * 10) / 10 })),
-      secrets: { found: this.secretsFound.size, total: this.secretCount },
-      hazard: this.hazardNow,
-      water: {
-        in: !!this.wetNow,
-        deep: !!this.wetNow?.deep,
-        swimming: this.swimNow,
-        under: !!this.underNow,
-        breath: Math.round(this.air * 10) / 10,
-        color: (this.underNow ?? this.wetNow)?.water.color ?? null,
-        muffled: this.muffled,
-      },
-      maxAmmo: Object.fromEntries(AMMO_TYPES.map((a) => [a, this.maxAmmo(a)])) as Record<AmmoType, number>,
-      mapRevealed: this.mapRevealed,
-      torch: this.settings.flashlight.enabled ? { on: this.torch.on, battery: this.torch.battery, charging: this.charging !== null } : null,
-      draw: this.drawing ? this.drawn : 0,
-      aim: { t: this.aimT, zoom: this.zoomNow() },
-      shotsFlying: this.rockets.map((r) => ({ kind: r.kind ?? 'rocket', x: r.x, y: r.y, z: r.z })),
-      lastShotNote: this.lastShotNote,
-      stations: this.wallItems
-        .filter((w) => w.kind === 'charger' || w.kind === 'medic')
-        .map((w) => ({ id: w.id, kind: w.kind as 'charger' | 'medic', charge: w.kind === 'medic' ? (w.charge ?? 0) : null })),
-      story: {
-        fired: [...this.storyRunner.fired],
-        read: [...this.readThings],
-        collected: [...this.collected],
-        cutscene: this.storyRunner.cutscene?.name ?? null,
-        dialogue: this.talk.view() ?? this.remoteTalk,
-        flags: [...this.flags].sort(),
-        hidden: [...this.hiddenThings.keys()],
-        darkness: this.ambient ?? this.level.environment.ambientLight,
-        walls: this.wallItems.length,
-        usables: this.usables.filter((u) => !u.gone).length,
-        posts: this.posts.length,
-      },
-    };
-  }
-
-  /** Is the player's span reachable for enemies (tests)? Works straight after the start: the map is made first if it is not yet. */
-  navDistance(x: number, y: number, z: number): number {
-    this.updateNav(0);
-    const s = spanAt(this.space, Math.floor(x), Math.floor(y), z + 0.01);
-    const d = s >= 0 ? this.nav.dist[s] : FAR;
-    return d === FAR ? -1 : d;
-  }
-}
+      const wet = water

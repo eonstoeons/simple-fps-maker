@@ -385,6 +385,22 @@ export const ROOM_PRESETS: readonly RoomPreset[] = [
     centre: { floor: 'floor_pebbles', water: clear(2) },
   },
 
+  {
+    id: 'ruined_building',
+    name: 'Post-apocalyptic building',
+    group: 'Modern',
+    description: 'A burnt-out shell: cracked floor, rebar walls and a scorched ceiling; scavenged junk round a fire barrel.',
+    wall: 'wall_concrete_rebar',
+    floor: 'floor_concrete_cracked',
+    ceiling: 'ceil_soot',
+    light: 45,
+    lightFx: 'fire',
+    corners: ['ceiling_debris', 'belongings', 'hanging_wires'],
+    edge: ['table_overturned', 'mattress_dirty', 'shopping_cart', 'supply_crates'],
+    gap: 2,
+    middle: 'emit_firebarrel',
+  },
+
   // ---- Industrial
   {
     id: 'storage',
@@ -680,6 +696,21 @@ export const ROOM_PRESETS: readonly RoomPreset[] = [
     middle: 'helicopter',
   },
 
+  {
+    id: 'military_facility',
+    name: 'Military facility',
+    group: 'Military',
+    description: 'Olive walls, a painted floor and cable trays overhead; lockers, a comms station and a map board, a star stencilled on the floor.',
+    wall: 'wall_olive',
+    floor: 'floor_painted',
+    ceiling: 'ceil_cable_tray',
+    light: 70,
+    corners: ['sign_military_zone', 'supply_crates', 'dome_camera'],
+    edge: ['lockers', 'comms_station', 'cabinet_steel', 'map_board'],
+    gap: 2,
+    middle: 'star_stencil_floor',
+  },
+
   // ---- Medical and horror
   {
     id: 'ward',
@@ -886,6 +917,37 @@ export const ROOM_PRESETS: readonly RoomPreset[] = [
     gap: 2,
   },
 
+  {
+    id: 'abandoned_hospital',
+    name: 'Abandoned hospital',
+    group: 'Medical and horror',
+    description: 'Mouldy walls, cracked tiles and a bare ceiling grid; rusting beds, a broken chair and loose wires. The lights flicker.',
+    wall: 'wall_mold',
+    floor: 'floor_tile_cracked',
+    ceiling: 'ceil_grid_exposed',
+    light: 40,
+    lightFx: 'flicker',
+    corners: ['medical_waste_bin', 'deco_iv_stand', 'hanging_wires'],
+    edge: ['deco_hospital_bed', 'chair_broken', 'deco_hospital_bed', 'mattress_dirty'],
+    gap: 2,
+    middle: 'deco_gurney',
+  },
+
+  {
+    id: 'abandoned_house',
+    name: 'Abandoned house',
+    group: 'Medical and horror',
+    description: 'Peeling wallpaper, rotten floorboards and a mouldy ceiling; a rotting armchair, an overturned table and a dead television.',
+    wall: 'wall_wallpaper',
+    floor: 'floor_wood_rotten',
+    ceiling: 'ceil_mold',
+    light: 35,
+    corners: ['clock_broken', 'curtain_torn', 'cobweb_hanging'],
+    edge: ['armchair_rotting', 'table_overturned', 'tv_broken', 'mattress_dirty'],
+    gap: 2,
+    middle: 'chair_broken',
+  },
+
   // ---- Sci-fi
   {
     id: 'lab',
@@ -1057,6 +1119,52 @@ export const ROOM_PRESETS: readonly RoomPreset[] = [
     corners: ['deco_alien_pod', 'alien_artifact'],
     edge: ['deco_rock', 'alien_machine', 'bioluminescent_pods', 'deco_energy_pylon'],
     gap: 3,
+  },
+
+  {
+    id: 'space_station',
+    name: 'Space station',
+    group: 'Sci-fi',
+    description: 'White panels, a clean composite floor and a ribbed ceiling with handrails; consoles, racks and a hologram table.',
+    wall: 'wall_white_panel',
+    floor: 'floor_scifi_white',
+    ceiling: 'ceil_station',
+    light: 80,
+    corners: ['scifi_terminal', 'life_support', 'scifi_airlock_sign'],
+    edge: ['space_rack', 'nav_console', 'android_charger', 'repair_station'],
+    gap: 2,
+    middle: 'holo_table',
+  },
+
+  {
+    id: 'alien_facility',
+    name: 'Alien facility',
+    group: 'Sci-fi',
+    description: 'Built by something else: alien walls, iridescent metal floor plates and branching ribs overhead; strange machines hum.',
+    wall: 'wall_alien',
+    floor: 'floor_alien_metal',
+    ceiling: 'ceil_alien_metal',
+    light: 50,
+    lightFx: 'pulse',
+    corners: ['alien_artifact', 'biomech_pillar'],
+    edge: ['alien_machine', 'tesla_device', 'quantum_core'],
+    gap: 3,
+    middle: 'alien_artifact',
+  },
+
+  {
+    id: 'cyberpunk',
+    name: 'Cyberpunk interior',
+    group: 'Sci-fi',
+    description: 'Neon tubes on dark panels, wet black tiles and cables overhead; a bar counter, stools, a vending machine and a hologram.',
+    wall: 'wall_neon',
+    floor: 'floor_neon',
+    ceiling: 'ceil_neon',
+    light: 55,
+    corners: ['vending_machine', 'neon_sign', 'pa_speaker'],
+    edge: ['stool_bar', 'counter', 'scifi_terminal', 'atm'],
+    gap: 2,
+    middle: 'holo_table',
   },
 
   // ---- Fantasy and medieval

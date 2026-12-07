@@ -245,10 +245,10 @@ W('blowgun', 'Blowgun', 'handxbow', 'blow', TW, 0.5, ['prehistoric', 'survival',
 
 W('wooden_slingshot', 'Wooden slingshot', 'shortbow', 'throw', TW, 0.22, ['survival', 'urban', 'prehistoric'], ['slingshot', 'catapult', 'wood', 'rubber', 'stones'],
   (14, 1.6, 1, 0, 30), ('throw-rock', 1.35), pack=TH, moves='slingshot', ammo='rocks', hold=dict(side='L', back=(1, -0.15, 0)),
-  hold2=dict(side='R', parent='pouch', at=(0.0, 0.014, 0.0), up=(0, 0, 1), back=(-1, 0, 0)))
+  hold2=dict(side='R', parent='pouch', at=(0.0, -0.012, 0.0), up=(0, 0, 1), back=(1, 0, 0)))
 W('hunting_slingshot', 'Hunting slingshot', 'shortbow', 'throw', TW, 0.24, ['survival', 'urban'], ['slingshot', 'metal', 'wrist brace', 'hunting', 'stones'],
   (18, 1.7, 1, 0, 34), ('throw-rock', 1.45), pack=TH, moves='slingshot', ammo='rocks', hold=dict(side='L', back=(1, -0.15, 0)),
-  hold2=dict(side='R', parent='pouch', at=(0.0, 0.014, 0.0), up=(0, 0, 1), back=(-1, 0, 0)))
+  hold2=dict(side='R', parent='pouch', at=(0.0, -0.012, 0.0), up=(0, 0, 1), back=(1, 0, 0)))
 W('shepherds_sling', "Shepherd's sling", 'shortbow', 'throw', TW, 0.22, ['prehistoric', 'ancient'], ['sling', 'leather', 'cord', 'stones', 'bronze age'],
   (22, 1.1, 1, 0, 36), ('throw-rock', 0.85), pack=TH, moves='sling', ammo='rocks')
 W('throwing_harpoon', 'Throwing harpoon', 'longbow', 'throw', TW, 0.5, ['survival', 'prehistoric', 'ancient'], ['harpoon', 'barbed', 'rope', 'fishing', 'thrown'],
@@ -2039,13 +2039,13 @@ if IN_BLENDER:
         ],
         # The harpoon gun: swung up and to the left, a fresh harpoon slid into the barrel, then home.
         'harpoon': [
-            dict(off=(0.04, 0.06, -0.06), rot=(22, 0, 40), set=[('show', 'harpoon'), ('move', 'harpoon', (0, 0.22, 0), (0, 0, 0))],
+            dict(off=(0.03, 0.04, -0.05), rot=(12, 0, 14), set=[('show', 'harpoon'), ('move', 'harpoon', (0, 0.22, 0), (0, 0, 0))],
                  holds=[M.hold('rifle', 'R', elbow=(0.24, -0.08, -0.45)),
-                        dict(side='L', parent='harpoon', hug=0, at=(0, 0.5, 0.075), up=(0, 1, 0), back=(-1, 0, 0.3), elbow=(-0.16, 0.12, -0.46),
+                        dict(side='L', parent='harpoon', hug=0, at=(0, 0.5, 0.075), up=(0, 1, 0), back=(-1, 0, 0.3), elbow=(-0.2, 0.22, -0.45),
                              view_elbow=True, thumb='fist', cup=0.2)]),
-            dict(off=(0.04, 0.06, -0.06), rot=(22, 0, 40), set=[('show', 'harpoon'), ('move', 'harpoon', (0, 0.04, 0), (0, 0, 0))],
+            dict(off=(0.03, 0.04, -0.05), rot=(12, 0, 14), set=[('show', 'harpoon'), ('move', 'harpoon', (0, 0.04, 0), (0, 0, 0))],
                  holds=[M.hold('rifle', 'R', elbow=(0.24, -0.08, -0.45)),
-                        dict(side='L', parent='harpoon', hug=0, at=(0, 0.5, 0.075), up=(0, 1, 0), back=(-1, 0, 0.3), elbow=(-0.16, 0.12, -0.46),
+                        dict(side='L', parent='harpoon', hug=0, at=(0, 0.5, 0.075), up=(0, 1, 0), back=(-1, 0, 0.3), elbow=(-0.2, 0.22, -0.45),
                              view_elbow=True, thumb='fist', cup=0.2)]),
         ],
     }
@@ -2354,13 +2354,13 @@ if IN_BLENDER:
     RUBBER_TAN = lambda: mat('arm_rubber_tan', (0.55, 0.38, 0.18), 0.0, 0.55)
     RUBBER_GREEN = lambda: mat('arm_rubber_green', (0.12, 0.4, 0.1), 0.0, 0.45)
     ROPE = lambda: mat('arm_rope', (0.5, 0.42, 0.28), 0.0, 0.9)
-    SLING_DRAW = {'idle': 0.05, 'draw1': 0.13, 'draw2': 0.22, 'fire1': -0.02, 'aim': 0.22, 'aimfire': -0.02}
+    SLING_DRAW = {'idle': 0.04, 'draw1': 0.09, 'draw2': 0.15, 'fire1': -0.02, 'aim': 0.15, 'aimfire': -0.02}
 
     def bands_and_pouch(root, tips, colour, pouch_m, stone=True):
         """Two bands from the fork's tips back to a pouch (drawn back as far as this frame wants)."""
         d = SLING_DRAW.get(CUR['frame'], 0.03)
         z = tips[0][2]
-        p = Vector((0.0, d, z - 0.07 * max(d, 0) / 0.22))  # local +Y is towards the eye: drawn back to just below it
+        p = Vector((0.0, d, z - 0.08 * max(d, 0) / 0.15))  # local +Y is towards the eye: drawn back to just below it
         pouch = empty('pouch', root, tuple(p))
         box(pouch, (0.034, 0.012, 0.022), (0, -0.004, 0), m=pouch_m(), bev=0.004, name='pouch_leather')
         for s, tip in zip((-1, 1), tips):
@@ -2495,8 +2495,8 @@ if IN_BLENDER:
         'aimfire': ub((0.06, 0.46, -0.02), (-0.3, 0.9, 0.3), (0.3, 0.0, 0.95), (0.28, 0.18, -0.34)),
     }
     FRAME_OPTS['slingshot'] = {
-        'fire1': dict(hide=['thrown'], left=dict(parent=None, at=(0.0, 0.24, 0.08), open=OPEN_HAND)),
-        'aimfire': dict(hide=['thrown'], left=dict(parent=None, at=(0.0, 0.24, 0.08), open=OPEN_HAND)),
+        'fire1': dict(hide=['thrown'], left=dict(parent=None, at=(0.0, 0.17, 0.03), open=OPEN_HAND)),
+        'aimfire': dict(hide=['thrown'], left=dict(parent=None, at=(0.0, 0.17, 0.03), open=OPEN_HAND)),
     }
     FRAME_OPTS['sling'] = {
         'idle': dict(second=dict(side='L', parent='pouch', hug=0, at=(0, 0, -0.02), up=(1, 0, 0), back=(0, 0, -1), thumb='fist', cup=0.35)),

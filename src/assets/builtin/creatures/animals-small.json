@@ -1,0 +1,324 @@
+{
+ "pack": "animals-small",
+ "creatures": {
+  "rabbit": {
+   "name": "Rabbit",
+   "group": "animals",
+   "family": "Small mammals",
+   "tags": [
+    "rabbit",
+    "field",
+    "forest",
+    "small",
+    "game"
+   ],
+   "packs": [
+    "survival",
+    "urban"
+   ],
+   "sheet": {
+    "file": "rabbit.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.3903,
+    "height": 0.2364,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4",
+     "graze0_r0",
+     "graze0_r1",
+     "graze0_r2",
+     "graze0_r3",
+     "graze0_r4",
+     "graze1_r0",
+     "graze1_r1",
+     "graze1_r2",
+     "graze1_r3",
+     "graze1_r4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   "def": {
+    "radius": 0.12,
+    "height": 1.8,
+    "stride": 0.107,
+    "painChance": 0.8,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.2
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.22
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.76,
+      "cooldown": 0.6
+     }
+    ]
+   },
+   "stats": {
+    "health": 6,
+    "damage": 1,
+    "speed": 4.4,
+    "aggression": 5,
+    "sight": 16
+   },
+   "temper": "skittish",
+   "moves": "walk",
+   "voice": {
+    "preset": "rodent",
+    "pitch": 1.2
+   },
+   "boss": false,
+   "notes": "Grey-brown wild rabbit with a white scut. Nibbles grass; bolts in hops."
+  },
+  "porcupine": {
+   "name": "Porcupine",
+   "group": "animals",
+   "family": "Small mammals",
+   "tags": [
+    "forest",
+    "small",
+    "spines"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "porcupine.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.5198,
+    "height": 0.2533,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4",
+     "graze0_r0",
+     "graze0_r1",
+     "graze0_r2",
+     "graze0_r3",
+     "graze0_r4",
+     "graze1_r0",
+     "graze1_r1",
+     "graze1_r2",
+     "graze1_r3",
+     "graze1_r4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   "def": {
+    "radius": 0.15,
+    "height": 1.9,
+    "stride": 0.031,
+    "painChance": 0.5,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.2
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.22
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.79,
+      "cooldown": 0.6
+     }
+    ]
+   },
+   "stats": {
+    "health": 25,
+    "damage": 8,
+    "speed": 1.8,
+    "aggression": 20,
+    "sight": 8
+   },
+   "temper": "defensive",
+   "moves": "walk",
+   "voice": {
+    "preset": "rodent",
+    "pitch": 0.9
+   },
+   "boss": false,
+   "notes": "Dark porcupine bristling with long white-tipped quills. Backs into attackers."
+  }
+ }
+}

@@ -787,13 +787,20 @@ Built in 0.8.0, behind **Advanced mode** (`settings.multiplayer.enabled`).
   events (hurt, give, item taken or back, enemy, show, hide, light, switch, station charge,
   barrel, key, message, sound, music, story sequence, document, finish, over). Nothing that
   arrives is trusted: `guestEvent`/`guestState`/`hostEvent` in protocol.ts check shapes and
-  numbers and pass only what that side may send. The host keeps its own idea of where each
-  guest is (`netTrust`: it moves no faster than a run, or by a real teleporter, or back to
-  a start), and refuses what a guest takes, uses, reaches or hits far from there (an event
-  waits a few seconds for the guest to get there). A guest's hit is capped by the weapon
-  it holds and the power-ups it took, by that weapon's fire rate and range, and needs a
-  clear line from there; its rockets need a launcher it has, at that weapon's rate, a
-  dozen in the air at most. A guest's death counts once a life, when its state shows it dead.
+  numbers and pass only what that side may send. The host owns the facts about each guest
+  (`netTrust`): where it is (moved by its states round walls, no faster than a run or a
+  speed power-up the host saw it take, jumping only by a real teleporter pad, or to a start
+  once a death the host counted is over), whether it is dead, and what it has to shoot
+  with (its start kit, or what it carried from the last map, plus pickups the host gave
+  it; ammunition counted). Guests are drawn and hit there, and what a guest takes, uses,
+  reads, heals at or exits by must be in reach and sight of it (an event waits a few
+  seconds for the guest to get there). A hit names its weapon and shot number: a weapon
+  it has, no more pellets than it fires, each no harder than it hits (with power-ups the
+  host saw), no sooner than it fires again or a switch takes, with ammunition, and the
+  target in range and sight of where the guest is or was a moment ago (the host keeps
+  everyone's places for the last ~0.9 s, so lag is fair). Its rockets are the host's own:
+  from its eyes, the way it aimed, at the weapon's speed, boosted only with a damage
+  power-up, a dozen in the air at most. A guest's death counts once a life.
   Signalling is by hand: the invite and reply codes are minified SDP
   (ICE user name and password, DTLS fingerprint, UDP candidates), base64url. With
   "Over the internet" on, browsers use Google's public STUN server; no TURN relay, so some

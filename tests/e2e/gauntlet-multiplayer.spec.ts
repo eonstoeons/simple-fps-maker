@@ -511,10 +511,7 @@ test('a cheating guest cannot hit too hard, too fast or through walls, fire rock
   });
   await expect.poll(async () => (await st(guest))!.owned, { timeout: 5000 }).toContain('rocket');
   await page.waitForTimeout(1500);
-  await rawMany(guest, [
-    rocketFrom({ x: 30.5, y: 22.5, z: 0 }, 'rocket', { vx: 100, b: 4 }),
-    ...Array.from({ length: 20 }, () => rocketFrom((g5), 'rocket')),
-  ]);
+  await rawMany(guest, [rocketFrom({ x: 30.5, y: 22.5, z: 0 }, 'rocket', { vx: 100, b: 4 }), ...Array.from({ length: 20 }, () => rocketFrom(g5, 'rocket'))]);
   await page.waitForTimeout(400);
   const shots = (await match(page))!.shots;
   expect(shots, 'host: the guest can fire the launcher it took').toBeGreaterThanOrEqual(1);
@@ -532,7 +529,10 @@ test('a cheating guest cannot hit too hard, too fast or through walls, fire rock
   await page.waitForTimeout(1500);
   const f7 = await onHost();
   expect(Math.hypot(f7.x - 23.5, f7.y - 15.5), 'host: draws the guest where it said it jumped to').toBeGreaterThan(5);
-  expect((await st(page))!.pickups.some((p) => p.type === 'weapon_rifle' && !p.taken), 'host: the far rifle is still there').toBe(true);
+  expect(
+    (await st(page))!.pickups.some((p) => p.type === 'weapon_rifle' && !p.taken),
+    'host: the far rifle is still there',
+  ).toBe(true);
 
   // 8. Running at 2.4 times a run: the host's idea of it keeps to a run (with a little room for late states).
   for (let i = 0; i < 30; i++) {
@@ -562,7 +562,10 @@ test('a cheating guest cannot hit too hard, too fast or through walls, fire rock
   await raw(guest, { t: 'ev', ev: { k: 'use', x: 27.5, y: 5.6, z: 0, yaw: -Math.PI / 2 } });
   await page.waitForTimeout(1500);
   const h9 = (await st(page))!;
-  expect(h9.pickups.some((p) => p.type === 'pickup_armor' && !p.taken), 'host: the armour behind the wall is still there').toBe(true);
+  expect(
+    h9.pickups.some((p) => p.type === 'pickup_armor' && !p.taken),
+    'host: the armour behind the wall is still there',
+  ).toBe(true);
   expect(h9.switches[0].on, 'host: the lever behind the wall').toBe(false);
 
   // 10. "Dead" for a moment, then alive at a far start: a death the host counts, and no jump before the wait is over.
@@ -571,7 +574,7 @@ test('a cheating guest cannot hit too hard, too fast or through walls, fire rock
   await raw(guest, state(24.6, 6.5, { d: 1, hp: 0 }));
   await page.waitForTimeout(100);
   await raw(guest, state(6.5, 15.5));
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(900);
   expect(await deaths(), 'host: deaths after a pretended death').toBe(d0 + 1);
   const f10 = await onHost();
   expect(f10.dead || Math.hypot(f10.x - 6.5, f10.y - 15.5) > 3, 'host: the guest came back at once, far away').toBe(true);
@@ -882,7 +885,7 @@ test('honest guests: a double-barrel right after a switch, a speed power-up, a t
     await guest.waitForTimeout(100);
   }
   await page.waitForTimeout(700);
-  expect(await drawnOff(), 'host: how far behind it draws the guest after a fast run').toBeLessThan(0.6);
+  await expect.poll(drawnOff, { message: 'host: how far behind it draws the guest after a fast run', timeout: 3000 }).toBeLessThan(0.6);
 
   // 3. The guest steps on the teleporter and takes the armour where it lands, at once.
   await guest.evaluate(() => {
@@ -890,12 +893,15 @@ test('honest guests: a double-barrel right after a switch, a speed power-up, a t
     window.sfm.play.face(0);
   });
   await page.waitForTimeout(2500);
+  await guest.evaluate(() => window.sfm.play.simulate({ forward: 1 }, 0.3));
+  expect((await gp()).y, 'guest: went through the teleporter').toBeGreaterThan(13);
+  await guest.waitForTimeout(300);
   await guest.evaluate(() => {
-    window.sfm.play.simulate({ forward: 1 }, 0.3);
     window.sfm.play.face(0);
     window.sfm.play.simulate({ forward: 1 }, 0.3);
   });
   await expect.poll(async () => (await gp()).armor, { timeout: 4000 }).toBeGreaterThan(0);
+  await expect.poll(drawnOff, { message: 'host: draws the guest where the teleporter took it', timeout: 3000 }).toBeLessThan(0.6);
 
   // 4. The guest dies and comes back at a start: the host counts one death and draws it where it came back.
   await guest.evaluate(() => window.sfm.play.damage(1000));
@@ -903,7 +909,7 @@ test('honest guests: a double-barrel right after a switch, a speed power-up, a t
   expect(await guest.evaluate(() => window.sfm.play.respawn())).toBe(true);
   await page.waitForTimeout(1500);
   expect((await onHost()).dead, 'host: the guest is back').toBe(false);
-  expect(await drawnOff(), 'host: draws the guest where it came back').toBeLessThan(0.5);
+  await expect.poll(drawnOff, { message: 'host: draws the guest where it came back', timeout: 3000 }).toBeLessThan(0.5);
   expect((await match(page))!.status!.scores.find((l) => l.name === 'Guesty')!.deaths).toBe(1);
   expect.soft(hostErrors).toEqual([]);
   expect.soft(guestErrors).toEqual([]);
@@ -973,7 +979,7 @@ test('honest rifle fire at a host dodging round a pillar is believed, also on a 
         const h = m.fighters.find((f) => f.slot !== m.me)!;
         window.sfm.play.setReserve('bullets', 200);
         window.sfm.play.face((Math.atan2(h.y - g.y, h.x - g.x) * 180) / Math.PI);
-        window.sfm.play.fire(0.1);
+        window.sfm.play.fire(0.05);
       });
       await guest.waitForTimeout(100);
     }

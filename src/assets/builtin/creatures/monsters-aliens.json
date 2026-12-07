@@ -1370,6 +1370,478 @@
    },
    "boss": false,
    "notes": "A pack of hand-sized teal alien crawlers with spiny backs and glowing green eyes, moving as one."
+  },
+  "alien_sniper": {
+   "name": "Alien sniper",
+   "group": "aliens",
+   "family": "Alien soldiers",
+   "tags": [
+    "alien",
+    "sniper",
+    "rifle",
+    "scope",
+    "ranged",
+    "camouflage"
+   ],
+   "packs": [
+    "scifi"
+   ],
+   "sheet": {
+    "file": "alien_sniper.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.3,
+    "height": 0.9,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.27,
+    "height": 7.2,
+    "stride": 0.42,
+    "painChance": 0.4,
+    "keepAway": 4,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.9
+       },
+       {
+        "frame": "attack1",
+        "time": 0.12,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.5
+       }
+      ],
+      "minRange": 4,
+      "maxRange": 100,
+      "cooldown": 3.0,
+      "missile": "bolt"
+     }
+    ]
+   },
+   "stats": {
+    "health": 60,
+    "damage": 30,
+    "speed": 2.0,
+    "aggression": 45,
+    "sight": 36
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "alien",
+    "pitch": 1.1
+   },
+   "boss": false,
+   "notes": "A lean grey-green alien under a ragged camouflage cape, a glowing lens over one eye, with a long scoped rifle. Stays far back and fires one slow, hard-hitting bolt at a time."
+  },
+  "alien_commander": {
+   "name": "Alien commander",
+   "group": "aliens",
+   "family": "Alien soldiers",
+   "tags": [
+    "alien",
+    "commander",
+    "officer",
+    "cape",
+    "energy blade",
+    "rifle"
+   ],
+   "packs": [
+    "scifi"
+   ],
+   "sheet": {
+    "file": "alien_commander.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.25,
+    "height": 0.95,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.28,
+    "height": 7.6,
+    "stride": 0.42,
+    "painChance": 0.25,
+    "keepAway": 4,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.4
+       },
+       {
+        "frame": "attack1",
+        "time": 0.1,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.12
+       },
+       {
+        "frame": "attack1",
+        "time": 0.1,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.12
+       },
+       {
+        "frame": "attack1",
+        "time": 0.1,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.3
+       }
+      ],
+      "minRange": 1.5,
+      "maxRange": 100,
+      "cooldown": 2.2,
+      "missile": "bolt"
+     },
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack2",
+        "time": 0.3
+       },
+       {
+        "frame": "attack3",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack3",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.07,
+      "cooldown": 1.0
+     }
+    ]
+   },
+   "stats": {
+    "health": 220,
+    "damage": 18,
+    "speed": 2.3,
+    "aggression": 75,
+    "sight": 28
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "alien",
+    "pitch": 0.85
+   },
+   "boss": false,
+   "notes": "An alien officer in gold-bronze shell armour with a red cape, a tall glowing crest and three cyan eyes. Fires bursts of three bolts and cuts with an energy blade on its left arm."
+  },
+  "alien_sentinel": {
+   "name": "Alien sentinel",
+   "group": "aliens",
+   "family": "Alien soldiers",
+   "tags": [
+    "alien",
+    "sentinel",
+    "guard",
+    "shield",
+    "armored",
+    "heavy"
+   ],
+   "packs": [
+    "scifi"
+   ],
+   "sheet": {
+    "file": "alien_sentinel.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.3,
+    "height": 1.0,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.32,
+    "height": 8.0,
+    "stride": 0.4,
+    "painChance": 0.1,
+    "keepAway": 4,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.5
+       },
+       {
+        "frame": "attack1",
+        "time": 0.12,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.2
+       },
+       {
+        "frame": "attack1",
+        "time": 0.12,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.35
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 100,
+      "cooldown": 2.4,
+      "missile": "bolt"
+     }
+    ]
+   },
+   "stats": {
+    "health": 320,
+    "damage": 12,
+    "speed": 1.5,
+    "aggression": 55,
+    "sight": 24
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "alien-brute",
+    "pitch": 1.1
+   },
+   "boss": false,
+   "notes": "A heavy alien guard in blood-red shell armour with horn plates on its head, carrying a tall shell shield with a glowing orange seam. Slow and hard to put down; fires pairs of orange bolts."
   }
  }
 }

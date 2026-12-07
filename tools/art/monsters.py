@@ -3621,7 +3621,7 @@ def build_alien_trooper(rig):
 def frames_alien_trooper():
     stance = {'spine': (8, 0, 0), 'head': (-4, 0, 0), 'shR': (-40, 0, -10), 'elR': (-50, 0, 0), 'gun': (40, 0, 0), 'shL': (-10, 0, 14), 'elL': (-30, 0, 0)}
     walks = [add(upper(stance), w) for w in walk(swing=24, knee=34, arm=14)]
-    aim = add(stance, {'shR': (-85, 0, 6), 'elR': (-5, 0, 0), 'gun': (0, 0, 0), 'shL': (-70, 0, -30), 'elL': (-40, 0, 0), 'spine': (0, -10, 0), 'head': (0, 8, 0)})
+    aim = {**stance, 'shR': (-88, 0, 6), 'elR': (-4, 0, 0), 'gun': (2, 0, 0), 'shL': (-70, 0, -24), 'elL': (-40, 0, 0), 'spine': (4, -10, 0), 'head': (-4, 8, 0)}
     shot = add(aim, {'show': ('flash',)})
     pain = add(stance, {'spine': (-20, 0, 0), 'head': (-25, 0, 0), 'shL': (20, 0, 30)})
     return humanoid_set(stance, walks, [aim, shot], pain, death_fall(side=-1, extra={'gun': (40, 0, 0)}))
@@ -5875,8 +5875,8 @@ creature('robot_repair_drone', 'robots', 'Repair drone', 'Drones', b, f, 0.24, 0
 
 # --------------------------------------------------------------------- undead executioner
 def build_undead_executioner(rig):
-    skin = mt('skin', (0.33, 0.32, 0.29), rough=0.7)
-    dark = mt('skin_dark', (0.16, 0.15, 0.13), rough=0.8)
+    skin = mt('skin', (0.24, 0.24, 0.21), rough=0.7)
+    dark = mt('skin_dark', (0.12, 0.115, 0.1), rough=0.8)
     hide = mt('hood', (0.045, 0.035, 0.03), rough=0.7)
     leather = mt('leather', (0.17, 0.1, 0.05), rough=0.7)
     stitch = mt('stitch', (0.05, 0.025, 0.02), rough=0.9)
@@ -5912,8 +5912,9 @@ def build_undead_executioner(rig):
 
 
 def frames_undead_executioner():
-    stance = {'spine': (14, 0, 0), 'neck': (-8, 0, 0), 'head': (-8, 0, 0), 'shR': (-18, 0, -12), 'elR': (-50, 0, 0), 'shL': (0, 0, 16), 'elL': (-24, 0, 0),
-              'hipR': (-6, 0, -8), 'hipL': (-2, 0, 8), 'knR': (14, 0, 0), 'knL': (10, 0, 0)}
+    # (the axe is turned on its haft so its broad blade shows from the front: edge-on it is only a stick in the picture)
+    stance = {'spine': (14, 0, 0), 'neck': (-8, 0, 0), 'head': (-8, 0, 0), 'shR': (-18, 0, -12), 'elR': (-50, 0, 0), 'wpn': (0, 70, 0), 'shL': (0, 0, 16),
+              'elL': (-24, 0, 0), 'hipR': (-6, 0, -8), 'hipL': (-2, 0, 8), 'knR': (14, 0, 0), 'knL': (10, 0, 0)}
     up = {k: v for k, v in stance.items() if not k.startswith(('hip', 'kn'))}
     walks = [add(up, w, {'shR': (-w.get('shR', (0, 0, 0))[0], 0, 0)}) for w in walk(swing=16, knee=30, arm=12, lean=0)]
     # two-handed: the axe goes up behind the head, comes down in front, and bites into the floor
@@ -5923,10 +5924,10 @@ def frames_undead_executioner():
     follow = add(stance, {'shR': (-20, 0, 18), 'elR': (40, 0, 0), 'shL': (-24, 0, -24), 'elL': (14, 0, 0), 'spine': (34, 0, 0), 'knR': (24, 0, 0),
                           'knL': (20, 0, 0), '@root': (0, 0, -0.05)})
     pain = add(stance, {'spine': (-20, 0, 0), 'head': (-24, 0, 0), 'shL': (16, 0, 30)})
-    return humanoid_set(stance, walks, [wind, chop, follow], pain, death_kneel(extra={'wpn': (40, 0, 0)}))
+    return humanoid_set(stance, walks, [wind, chop, follow], pain, death_kneel(extra={'wpn': (40, 70, 0)}))
 
 
-creature('undead_executioner', 'undead', 'Undead executioner', 'Zombies', build_undead_executioner, frames_undead_executioner, 1.02, 1.6,
+creature('undead_executioner', 'undead', 'Undead executioner', 'Zombies', build_undead_executioner, frames_undead_executioner, 1.02, 1.75,
          tags=['zombie', 'executioner', 'hood', 'axe', 'big', 'brute'], packs=['horror', 'fantasy', 'ancient'], radius=0.4, hit=8.0, stride=0.4, pain=0.12,
          attacks=[melee(0.4, 0.65, [('attack0', 0.7), ('attack1', 0.16, True), ('attack2', 0.5)], 1.6)], stats=st(420, 45, 1.3, 75, 16),
          voice={'preset': 'zombie', 'pitch': 0.7}, extra={'pool_scale': 1.4},
@@ -5973,21 +5974,21 @@ def build_fantasy_gargoyle(rig):
 def frames_fantasy_gargoyle():
     hover = {'hipR': (-30, 0, -6), 'hipL': (-20, 0, 6), 'knR': (40, 0, 0), 'knL': (36, 0, 0), 'spine': (22, 0, 0), 'head': (-22, 0, 0),
              'shR': (-20, 0, -24), 'shL': (-20, 0, 24), 'elR': (-50, 0, 0), 'elL': (-50, 0, 0), 'tail0': (-10, 0, 0), 'tail1': (-20, 0, 0)}
-    a0 = add(hover, flap(0), {'shR': (-150, 0, -20), 'shL': (-150, 0, 20), 'elR': (30, 0, 0), 'elL': (30, 0, 0), 'spine': (-12, 0, 0), 'jaw': (25, 0, 0)})
+    a0 = add(hover, flap(0, up=26, tip=(10, 0)), {'shR': (-150, 0, -20), 'shL': (-150, 0, 20), 'elR': (30, 0, 0), 'elL': (30, 0, 0), 'spine': (-12, 0, 0), 'jaw': (25, 0, 0)})
     a1 = add(hover, flap(2), {'shR': (-60, 0, 20), 'shL': (-60, 0, -20), 'elR': (40, 0, 0), 'elL': (40, 0, 0), 'spine': (20, 0, 0), '@root': (0, -0.08, -0.05),
                               'jaw': (30, 0, 0)})
     a2 = add(hover, flap(1), {'shR': (-20, 0, 30), 'shL': (-20, 0, -30), 'spine': (26, 0, 0)})
     a3 = add(hover, flap(3), {'shR': (-110, 0, -10), 'elR': (10, 0, 0), 'spine': (6, 16, 0), 'jaw': (20, 0, 0)})
     a4 = add(hover, flap(1), {'shR': (-40, 0, 30), 'elR': (40, 0, 0), 'spine': (20, -16, 0)})
-    pain = add(hover, flap(0, up=70), {'spine': (-20, 0, 0), 'head': (-25, 0, 0), 'shR': (20, 0, -40), 'shL': (20, 0, 40)})
+    pain = add(hover, flap(0, up=30, tip=(12, 0)), {'spine': (-20, 0, 0), 'head': (-25, 0, 0), 'shR': (20, 0, -40), 'shL': (20, 0, 40)})
     fold = {'wingL': (0, 30, 60), 'wingR': (0, -30, -60), 'wingtipL': (0, 60, 0), 'wingtipR': (0, -60, 0)}
     deaths = death_fall(side=1)
-    deaths[0] = add(hover, flap(0, up=80), {'spine': (-20, 0, 0), 'head': (-35, 0, 0), 'shR': (-140, 0, -20), 'shL': (-140, 0, 20), 'show': ('rubble',)})
+    deaths[0] = add(hover, flap(0, up=34, tip=(12, 0)), {'spine': (-20, 0, 0), 'head': (-35, 0, 0), 'shR': (-140, 0, -20), 'shL': (-140, 0, 20), 'show': ('rubble',)})
     deaths[1] = add(deaths[1], {'wingL': (0, -40, 0), 'wingR': (0, 40, 0), 'show': ('rubble',)})
     for k in (2, 3, 4):  # down, wings folded, a cloud of stone dust as it cracks apart
         deaths[k] = add({kk: v for kk, v in deaths[k].items() if not kk.startswith('wing')}, fold)
     deaths[2] = add(deaths[2], {'show': ('dust',)})
-    return fly_frames({}, hover, [a0, a1, a2, a3, a4], pain, deaths, flap_kw={}, extra=lambda k: {'tail1': (0, 0, 10 * (1 if k < 2 else -1))})
+    return fly_frames({}, hover, [a0, a1, a2, a3, a4], pain, deaths, flap_kw={'up': 38, 'tip': (14, -20)}, extra=lambda k: {'tail1': (0, 0, 10 * (1 if k < 2 else -1))})
 
 
 creature('fantasy_gargoyle', 'fantasy', 'Gargoyle', 'Gargoyles', build_fantasy_gargoyle, frames_fantasy_gargoyle, 0.72, 1.5, pool=None, blood='none',
@@ -6215,12 +6216,11 @@ def frames_alien_soldier(kind):
             stance = add(stance, {'shL': (-16, 0, -6), 'elL': (-10, 0, 0)})  # the shield carried in front
         heavy = kind == 'sentinel'
         walks = [add(upper(stance), w) for w in walk(swing=16 if heavy else 24, knee=26 if heavy else 34, arm=6 if heavy else 14)]
-        if kind == 'sentinel':
-            aim = add(stance, {'shR': (-85, 0, 6), 'elR': (-5, 0, 0), 'spine': (0, -10, 0), 'head': (0, 8, 0)})
-        else:
-            aim = add(stance, {'shR': (-85, 0, 6), 'elR': (-5, 0, 0), 'shL': (-70, 0, -30), 'elL': (-40, 0, 0), 'spine': (0, -10, 0), 'head': (0, 8, 0)})
+        aim = {**stance, 'shR': (-88, 0, 6), 'elR': (-4, 0, 0), 'gun': (2, 0, 0), 'spine': (4, -10, 0), 'head': (-4, 8, 0)}  # the rifle level, pointing ahead
+        if kind != 'sentinel':  # (the sentinel keeps its shield in front)
+            aim.update({'shL': (-70, 0, -24), 'elL': (-40, 0, 0)})
         if kind == 'sniper':
-            aim = add(aim, {'head': (8, 4, 0), 'spine': (4, 0, 0)})  # head down to the scope
+            aim.update({'head': (6, 10, 0), 'spine': (8, -10, 0)})  # head down to the scope
         shot = add(aim, {'show': ('flash',)})
         attacks = [aim, shot]
         if kind == 'commander':
@@ -6231,7 +6231,7 @@ def frames_alien_soldier(kind):
     return frames
 
 
-creature('alien_sniper', 'aliens', 'Alien sniper', 'Alien soldiers', make_alien_soldier('sniper'), frames_alien_soldier('sniper'), 0.9, 1.3, pool=GREEN,
+creature('alien_sniper', 'aliens', 'Alien sniper', 'Alien soldiers', make_alien_soldier('sniper'), frames_alien_soldier('sniper'), 0.9, 1.42, pool=GREEN,
          blood='ichor', tags=['alien', 'sniper', 'rifle', 'scope', 'ranged', 'camouflage'], packs=['scifi'], radius=0.27, hit=7.2, stride=0.42, pain=0.4, keep=4,
          attacks=[shoot('fireball', [('attack0', 0.9), ('attack1', 0.12, True), ('attack0', 0.5)], lo=4, cooldown=3.0, missile='bolt')],
          stats=st(60, 30, 2.0, 45, 36), voice={'preset': 'alien', 'pitch': 1.1},

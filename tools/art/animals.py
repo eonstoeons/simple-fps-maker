@@ -189,7 +189,7 @@ species('tiger', 'animals-cats', 'Tiger', 'Big cats', TIGER_BODY,
         notes='Orange with black stripes and a white belly. Stalks and pounces.')
 
 LEOPARD_BODY = merged(CAT, m=0.78, L=1.6, D=0.43, W=0.74, coat=tawny_cat(base='#d2a052', belly='#f0e4c8', muzzle='#f0e4c8',
-                                                                         pattern=dict(kind='rosettes', color='#20160e', scale=11.0, size=0.34, hole=0.17)),
+                                                                         pattern=dict(kind='rosettes', color='#20160e', scale=8.5, size=0.38, hole=0.15)),
                       tail=dict(len=1.05, r=0.042))
 species('leopard', 'animals-cats', 'Leopard', 'Big cats', LEOPARD_BODY,
         tags=['cat', 'savanna', 'jungle', 'predator', 'spots'], packs=SURV, temper='hostile',
@@ -206,7 +206,7 @@ species('jaguar', 'animals-cats', 'Jaguar', 'Big cats', JAGUAR_BODY,
         notes='Stocky, big-headed cat with large rosettes. Swims; pounces from cover.')
 
 CHEETAH_BODY = merged(CAT, m=0.95, L=1.5, D=0.38, W=0.62, belly=0.62, coat=tawny_cat(base='#d8a85e', belly='#f1e6cc', muzzle='#f1e6cc',
-                                                                                     pattern=dict(kind='spots', color='#1a120c', scale=16.0, size=0.28)),
+                                                                                     pattern=dict(kind='spots', color='#1a120c', scale=12.5, size=0.3)),
                       head=dict(skull=(0.12, 0.12, 0.115), muzzle=(0.09, 0.12, 0.09), eye_r=0.02,
                                 ears=dict(kind='round', size=(0.06, 0.07), at=(0.66, 0.2, 0.68), tilt=26, back=-8)),
                       neck=dict(len=0.32, angle=28, r0=0.17, r1=0.12),
@@ -630,7 +630,7 @@ species('elk', 'animals-deer', 'Elk', 'Deer family', ELK_BODY,
 
 MOOSE_BODY = merged(DEER, m=2.35, L=1.25, D=0.5, W=0.66, rump=0.92, rumpD=0.85, belly=0.9,
                     coat=dict(base='#3a2a1e', belly='#2a1e16', muzzle='#4a3828', nose='#2a1e16', eye='#140c08', legs='#8a7a66', points='#8a7a66', hoof='#2a2420',
-                              horn='#c8b490', horn_tip='#e6dac0', rump='#3a2a1e', mane='#2a1e16'),
+                              horn='#a8916c', horn_tip='#d6c8a8', rump='#3a2a1e', mane='#2a1e16'),
                     neck=dict(len=0.38, angle=30, r0=0.2, r1=0.13, dewlap=0.16, hump=0.12),
                     head=dict(skull=(0.1, 0.12, 0.11), muzzle=(0.36, 0.13, 0.15), taper=1.0, drop=16, pitch=70, nose='soft',
                               ears=dict(kind='point', size=(0.14, 0.07), at=(0.7, 0.4, 0.75), tilt=60, back=-10)),
@@ -1671,7 +1671,7 @@ if IN_BLENDER:
         except AttributeError:
             pass
     mat, box, cyl, ball, empty = M.mat, M.box, M.cyl, M.ball, M.empty
-    PX = 256
+    PX = int(os.environ.get('SFM_ANIMAL_PX', 128))  # render pixels per 64-pixel tile (2x2 per sprite pixel is plenty)
     ANGLES = (0, 45, 90, 135, 180)
 
     # ----------------------------------------------------------------- materials
@@ -2262,8 +2262,8 @@ if IN_BLENDER:
         'elk': dict(r=0.028, beam=[(0.04, 0.0, 0.0), (0.12, 0.08, 0.16), (0.2, 0.18, 0.34), (0.22, 0.26, 0.52), (0.18, 0.28, 0.68)],
                     tines=[(0, (0.1, -1.0, 0.4), 0.17), (1, (0.0, -1.0, 0.5), 0.16), (2, (0.1, -0.7, 0.9), 0.2), (3, (0.0, -0.5, 1.0), 0.18),
                            (4, (-0.2, -0.3, 1.0), 0.12)]),
-        'moose': dict(r=0.026, beam=[(0.04, 0.0, 0.0), (0.13, 0.02, 0.03), (0.22, 0.04, 0.07)],
-                      palms=[(2, (0.13, 0.11, 0.025), (0, -25, 0))],
+        'moose': dict(r=0.026, beam=[(0.04, 0.0, 0.0), (0.12, 0.02, 0.05), (0.2, 0.04, 0.11)],
+                      palms=[(2, (0.15, 0.13, 0.024), (12, -48, 0))],
                       tines=[(2, (0.3, -0.4, 1.0), 0.1), (2, (0.7, 0.1, 1.0), 0.1), (2, (1.0, 0.5, 0.6), 0.09), (2, (0.6, -0.9, 0.3), 0.08)]),
         'reindeer': dict(r=0.018, beam=[(0.03, 0.0, 0.0), (0.08, 0.08, 0.12), (0.12, 0.12, 0.3), (0.12, 0.04, 0.46), (0.09, -0.06, 0.52)],
                          tines=[(0, (0.0, -1.0, 0.3), 0.14), (2, (0.1, -0.8, 0.6), 0.12), (3, (0.2, -0.5, 0.9), 0.1), (4, (0.0, -0.3, 1.0), 0.08)],
@@ -3572,7 +3572,7 @@ if IN_BLENDER:
         rig = Rig()
         build(rig, sid, S)
         pool = empty('pool')
-        cyl(pool, 0.36, 0.004, (0, 0, 0.002), m=mat(f'pool_{sid}', lin(S.get('blood', '#3a0806')), 0.0, 0.45), seg=24, name='pool_disc', axis='Z')
+        cyl(pool, 0.36, 0.004, (0, 0, 0.002), m=mat(f'pool_{sid}', lin(S.get('blood', '#3a0806')), 0.0, 0.95), seg=24, name='pool_disc', axis='Z')
         frames = frames_fn(rig, S)
         rig.apply(frames['idle'])
         snap_exact(rig)
@@ -3640,6 +3640,7 @@ if IN_BLENDER:
     def blender_main():
         want = M.ONLY or []
         ids = []
+        named = {w for w in want if w in SPECIES}  # asked for by name: always rendered
         for w in want:
             if w == 'all':
                 ids += ORDER
@@ -3650,7 +3651,7 @@ if IN_BLENDER:
         meta_path = os.path.join(OUT, 'animals.json')
         for sid in dict.fromkeys(ids):
             t0 = __import__('time').time()
-            if os.environ.get('SFM_ANIMAL_RESUME') and os.path.exists(meta_path):
+            if os.environ.get('SFM_ANIMAL_RESUME') and sid not in named and os.path.exists(meta_path):
                 # pick up after a crash: skip animals whose frames are all there already
                 with open(meta_path) as f:
                     done = json.load(f).get(sid)
@@ -4033,15 +4034,17 @@ def sheets_main(only):
         for k, n in enumerate(info['frames']):
             dr.text(((k % COLS) * cell * z + 3, 24 + (k // COLS) * cell * z + 2), n, fill=(200, 210, 220))
         rv.save(os.path.join(REVIEW, f'review_{sid}.png'))
-    # Pack files: every species of the pack that has been rendered.
-    for pack in sorted({SPECIES[s]['pack'] for s in ORDER if s in meta}):
-        sids = [s for s in ORDER if s in meta and SPECIES[s]['pack'] == pack]
+    # Pack files: every species of the pack whose sheet has been built.
+    def built(s):
+        return s in meta and os.path.exists(os.path.join(CREATURES, SPECIES[s]['pack'], f'{s}.png'))
+    for pack in sorted({SPECIES[s]['pack'] for s in ORDER if built(s)}):
+        sids = [s for s in ORDER if built(s) and SPECIES[s]['pack'] == pack]
         out = {'pack': pack, 'creatures': {s: creature_entry(s, meta[s]) for s in sids}}
         with open(os.path.join(CREATURES, f'{pack}.json'), 'w', newline='\n') as f:
             f.write(json.dumps(out, indent=1) + '\n')
     # A line-up per pack: each animal standing side on, at its size in the world, next to a person.
     for pack, sids in packs.items():
-        all_s = [s for s in ORDER if s in meta and SPECIES[s]['pack'] == pack]
+        all_s = [s for s in ORDER if built(s) and SPECIES[s]['pack'] == pack]
         ppu = 96  # pixels per map unit in the line-up
         soldier = Image.open(os.path.join(ROOT, 'src', 'assets', 'builtin', 'enemies', 'soldier.png')).convert('RGBA').crop((0, 0, 64, 64))
         items = [('person', soldier, 1.0)]

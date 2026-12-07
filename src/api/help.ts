@@ -1764,9 +1764,9 @@ export const HELP: Record<string, HelpEntry> = {
   'play.gpu': {
     group: 'Play-testing (sfm.play)',
     about:
-      "How the running game's pictures sit on the graphics card: the layer limit, the layers in each texture array, the bigger pictures (and their size) and any shrunk to fit, big prop views drawn as one smaller picture to fit (merged), any left out, and whether the card is being reset.",
+      "How the running game's pictures sit on the graphics card: the layer limit, the layers in each texture array, the bigger pictures (and their size) and any shrunk to fit, big prop views drawn as one smaller picture to fit (merged), any left out, whether the card is being reset (lost), and whether the picture could not be made again after a reset (failed).",
     args: [],
-    returns: '{ limit, arrays, big, bigSize, shrunk, merged, dropped, lost }',
+    returns: '{ limit, arrays, big, bigSize, shrunk, merged, dropped, lost, failed }',
     example: 'sfm.play.gpu()',
   },
 

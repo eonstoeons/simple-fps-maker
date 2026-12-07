@@ -121,6 +121,14 @@ function same(before: Picture, after: Picture, what: string): void {
   expect(Math.max(...diffs), `${what}: the most different part of the screen`).toBeLessThan(12);
 }
 
+/** The grid cells at the bottom middle of the screen, where the weapon in hand is drawn. */
+const WEAPON_CELLS = [13, 14, 15, 16].flatMap((x) => [12, 13, 14, 15].map((y) => y * 24 + x));
+
+/** The weapon in hand is drawn as before. */
+function weaponSame(before: Picture, after: Picture, what: string): void {
+  expect(Math.max(...WEAPON_CELLS.map((k) => Math.abs(before.grid[k] - after.grid[k]))), `${what}: the weapon in hand`).toBeLessThan(12);
+}
+
 test('after the graphics card resets (context lost, then given back) the whole game picture comes back', async ({ page }) => {
   const errors = collectErrors(page);
   await room(page);
@@ -140,9 +148,7 @@ test('after the graphics card resets (context lost, then given back) the whole g
   same(before, after, 'after the reset');
   expect(after.centre, 'the wall ahead is drawn').toBeGreaterThan(8);
   expect(after.yellow, 'the lamp sprite is drawn').toBeGreaterThan(before.yellow * 0.8);
-  // The weapon in hand: the grid cells at the bottom middle (where it is drawn) match.
-  const weapon = [13, 14, 15, 16].flatMap((x) => [12, 13, 14, 15].map((y) => y * 24 + x));
-  expect(Math.max(...weapon.map((k) => Math.abs(before.grid[k] - after.grid[k]))), 'the weapon is drawn').toBeLessThan(12);
+  weaponSame(before, after, 'after the reset');
   expect(await page.evaluate(() => window.sfm.play.gpu().lost)).toBe(false);
   await expect(page.getByTestId('play-gpu-reset')).toHaveCount(0);
   // And again (a second reset works as well as the first).
@@ -151,7 +157,7 @@ test('after the graphics card resets (context lost, then given back) the whole g
   expect(errors).toEqual([]);
 });
 
-test('a graphics card reset during a cutscene, and on the death screen, gives the same picture back', async ({ page }) => {
+test('a graphics card reset during a cutscene, and on the death screen, gives the same picture back, weapon and all', async ({ page }) => {
   const errors = collectErrors(page);
   await room(page);
   const cut = await page.evaluate(() =>
@@ -161,8 +167,16 @@ test('a graphics card reset during a cutscene, and on the death screen, gives th
     ] as never),
   );
   await play(page);
+  // The player's own view first, the weapon settled in hand, to compare with after the cutscene and after dying.
+  await page.evaluate(() => {
+    window.sfm.play.addSprite(7.5, 4.5);
+    window.sfm.play.simulate({}, 1);
+    window.sfm.play.teleport(4.5, 4.5);
+    window.sfm.play.face(0);
+  });
+  const normal = await picture(page);
+  expect(normal.yellow).toBeGreaterThan(50);
   await page.evaluate((id) => {
-    window.sfm.play.addSprite(7.5, 7.5);
     window.sfm.play.playCutscene(id);
     window.sfm.play.simulate({}, 0.5);
   }, cut);
@@ -171,9 +185,18 @@ test('a graphics card reset during a cutscene, and on the death screen, gives th
   await resetGpu(page);
   same(inCutscene, await picture(page), 'in a cutscene');
   expect(await page.evaluate(() => window.sfm.play.state()!.story.cutscene)).toBeTruthy();
-  // The death screen.
+  // Once the cutscene is over: the player's view as before it, the weapon in hand and the sprite there.
   await page.evaluate(() => {
     window.sfm.play.skipCutscene();
+    window.sfm.play.teleport(4.5, 4.5);
+    window.sfm.play.face(0);
+  });
+  const back = await picture(page);
+  same(normal, back, 'after the cutscene');
+  weaponSame(normal, back, 'after the cutscene');
+  expect(back.yellow, 'the lamp sprite after the cutscene').toBeGreaterThan(normal.yellow * 0.8);
+  // The death screen.
+  await page.evaluate(() => {
     window.sfm.play.damage(1000);
     window.sfm.play.simulate({}, 0.5);
   });
@@ -182,7 +205,92 @@ test('a graphics card reset during a cutscene, and on the death screen, gives th
   expect(dead.mean).toBeGreaterThan(4);
   await resetGpu(page);
   same(dead, await picture(page), 'on the death screen');
+  // Playing again after dying: the weapon is in hand.
+  await page.evaluate(() => {
+    window.sfm.play.restart();
+    window.sfm.play.simulate({}, 1);
+    window.sfm.play.teleport(4.5, 4.5);
+    window.sfm.play.face(0);
+  });
+  weaponSame(normal, await picture(page), 'after dying and starting again');
   expect(errors).toEqual([]);
+});
+
+/** A graphics card reset after which the card cannot build shaders any more (the browser gives the context back broken). */
+async function resetGpuBroken(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const w = window as unknown as { __gl: { ctx: WebGL2RenderingContext[] } };
+    const gl = w.__gl.ctx.at(-1)!;
+    const ext = gl.getExtension('WEBGL_lose_context')!;
+    const c = gl.canvas as HTMLCanvasElement;
+    const restored = new Promise((r) => c.addEventListener('webglcontextrestored', r, { once: true }));
+    ext.loseContext();
+    await new Promise((r) => setTimeout(r, 100));
+    (gl as unknown as { getShaderParameter: () => boolean }).getShaderParameter = () => false;
+    ext.restoreContext();
+    await Promise.race([restored, new Promise((r) => setTimeout(r, 3000))]);
+    await new Promise((r) => setTimeout(r, 200));
+  });
+}
+
+/** The card works again (undo resetGpuBroken). */
+async function mendGpu(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const w = window as unknown as { __gl: { ctx: WebGL2RenderingContext[] } };
+    delete (w.__gl.ctx.at(-1) as unknown as { getShaderParameter?: unknown }).getShaderParameter;
+  });
+}
+
+test('if the graphics card comes back unable to draw, the player is told, and can try again or reload keeping the game', async ({ page }) => {
+  const errors = collectErrors(page);
+  await room(page);
+  await page.evaluate(() => window.sfm.save());
+  await play(page);
+  await page.evaluate(() => {
+    window.sfm.play.addSprite(7.5, 4.5);
+    window.sfm.play.simulate({}, 1);
+    window.sfm.play.teleport(4.5, 4.5);
+    window.sfm.play.face(0);
+  });
+  const before = await picture(page);
+  await resetGpuBroken(page);
+  // Never a silent black screen: what happened and what to do, over the game.
+  const failed = page.getByTestId('play-gpu-failed');
+  await expect(failed).toBeVisible();
+  await expect(failed).toContainText('The graphics card stopped working');
+  await expect(failed).toContainText('reload the page');
+  await expect(page.getByTestId('play-gpu-reset')).toHaveCount(0);
+  expect(await page.evaluate(() => window.sfm.play.gpu())).toMatchObject({ lost: true, failed: true });
+  // Trying again while the card is still broken: still told.
+  await page.getByTestId('play-gpu-retry').click();
+  await expect(failed).toBeVisible();
+  // The card works again: trying again brings the whole picture back.
+  await mendGpu(page);
+  await page.getByTestId('play-gpu-retry').click();
+  await expect(failed).toHaveCount(0);
+  const after = await picture(page);
+  same(before, after, 'after trying again');
+  weaponSame(before, after, 'after trying again');
+  expect(await page.evaluate(() => window.sfm.play.gpu())).toMatchObject({ lost: false, failed: false });
+
+  // Broken again, somewhere else: reloading keeps where the player was, for the quick load after the reload.
+  await page.evaluate(() => {
+    window.sfm.play.teleport(9.5, 9.5);
+    window.sfm.play.face(90);
+  });
+  await resetGpuBroken(page);
+  await expect(failed).toBeVisible();
+  await Promise.all([page.waitForEvent('load'), page.getByTestId('play-gpu-reload').click()]);
+  await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
+  await play(page);
+  await expect(page.getByText('Your game from before the reload is kept')).toBeVisible();
+  expect(await page.evaluate(() => window.sfm.play.state()!.x)).toBeCloseTo(4.5, 0);
+  await page.getByTestId('play-pause').click();
+  await page.getByTestId('play-quickload').click();
+  const p = await page.evaluate(() => window.sfm.play.state()!);
+  expect([p.x, p.y]).toEqual([9.5, 9.5]);
+  // Only the renderer's own report of the failure is in the console.
+  expect(errors.filter((e) => !/could not be made again/.test(e))).toEqual([]);
 });
 
 /** The size of the off-screen picture and of the screen in the last frame drawn. */
@@ -393,47 +501,160 @@ test("a lamp's light does not shine through a wall into the next room", async ({
   expect(lamp.a).toBeGreaterThan(dark.a + 0.03);
 });
 
-test('a lamp downstairs does not light the room upstairs through the floor between them', async ({ page }) => {
+test('a lamp downstairs does not light the room upstairs through the floor between them, however thin', async ({ page }) => {
   await page.addInitScript(INSTRUMENT);
   await page.goto('/');
   await expect(page.getByTestId('home')).toBeVisible();
-  // The same dark room on two storeys, one above the other.
-  await page.evaluate(async () => {
+  // Three dark rooms side by side, 8, 9 and 10 steps high, each under a room on the floor above (at 10): a floor 2 steps
+  // thick, 1 step thick, and none (the ceiling below is the floor above).
+  const HEIGHTS = [8, 9, 10];
+  await page.evaluate(async (heights) => {
     localStorage.setItem('sfm.play.touch', 'off');
     const sfm = window.sfm;
     await sfm.newProject('Storeys', 'empty');
     sfm.setEnvironment({ ambientLight: 0 });
-    sfm.createRoom(2, 2, 10, 10);
-    sfm.selectRoom(6, 6);
-    sfm.setLight(10);
+    heights.forEach((h, i) => {
+      sfm.createRoom(2 + i * 12, 2, 10, 10, { roomHeight: h });
+      sfm.selectRoom(6 + i * 12, 6);
+      sfm.setLight(10);
+    });
     sfm.placePlayerStart(4, 4, 0);
     sfm.addFloor();
-    sfm.createRoom(2, 2, 10, 10);
-    sfm.selectRoom(6, 6);
-    sfm.setLight(10);
+    heights.forEach((_, i) => {
+      sfm.createRoom(2 + i * 12, 2, 10, 10);
+      sfm.selectRoom(6 + i * 12, 6);
+      sfm.setLight(10);
+    });
     sfm.switchFloor(0);
-  });
-  // Upstairs, looking down at the floor right above where the lamp goes; and downstairs, at the lamp.
+  }, HEIGHTS);
+  // Upstairs, looking down at the floor right above where the lamp goes; and downstairs, towards the lamp.
   const look = async () => {
     await play(page);
-    const s = await page.evaluate(() => {
-      window.sfm.play.teleport(6.5, 8.5, 1);
-      window.sfm.play.face(270, -0.9);
-      const up = window.sfm.play.sample().brightness;
-      window.sfm.play.teleport(6.5, 8.5, 0);
-      window.sfm.play.face(270, -0.5);
-      return { up, down: window.sfm.play.sample().brightness };
-    });
+    const s = await page.evaluate(
+      (n) =>
+        Array.from({ length: n }, (_, i) => {
+          window.sfm.play.teleport(6.5 + i * 12, 8.5, 1);
+          window.sfm.play.face(270, -0.9);
+          const up = window.sfm.play.sample().brightness;
+          window.sfm.play.teleport(6.5 + i * 12, 8.5, 0);
+          window.sfm.play.face(270, -0.5);
+          return { up, down: window.sfm.play.sample().brightness };
+        }),
+      HEIGHTS.length,
+    );
     await page.evaluate(() => window.sfm.play.stop());
     await expect(page.getByTestId('play-view')).toHaveCount(0);
     return s;
   };
   const dark = await look();
-  await page.evaluate(() => window.sfm.placeThing(6, 6, 'decoration', { props: { art: 'deco_work_light' } }));
+  await page.evaluate((n) => {
+    for (let i = 0; i < n; i++) window.sfm.placeThing(6 + i * 12, 6, 'decoration', { props: { art: 'deco_work_light' } });
+  }, HEIGHTS.length);
   const lamp = await look();
-  // Downstairs is lit by the lamp; upstairs stays as dark.
-  expect(lamp.down).toBeGreaterThan(dark.down + 0.03);
-  expect(lamp.up).toBeLessThan(dark.up * 1.2 + 0.01);
+  HEIGHTS.forEach((h, i) => {
+    // Downstairs is lit by the lamp; upstairs stays as dark.
+    expect(lamp[i].down, `a room ${h} high`).toBeGreaterThan(dark[i].down + 0.03);
+    expect(lamp[i].up, `above a room ${h} high`).toBeLessThan(dark[i].up * 1.2 + 0.01);
+  });
+});
+
+/**
+ * Lamps of sizes 1 to 4 (a Work light reaches 5 cells a size: 20 at size 4) in a room one wall high (a lamp of size 2 and
+ * more is taller than it) and in a hall 40 steps high, with or without a storey above: each lights its own room, and
+ * neither the room behind the wall beside it nor the room above.
+ */
+test('lamps of every size light their own room, and not the room behind the wall or the one above', async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.addInitScript(INSTRUMENT);
+  await page.goto('/');
+  await expect(page.getByTestId('home')).toBeVisible();
+  const SIZES = [1, 2, 3.5, 4];
+  // For each size and room height: room A (with the lamp, by its east wall) and room B behind that wall, 7 x 7 cells each.
+  // On the second map a storey is built above every room A: on the floor at 10 above a low room, at 40 above a hall.
+  const setups = SIZES.flatMap((size) => [8, 40].map((height) => ({ size, height })));
+  const results: { storey: boolean; size: number; height: number; dark: Record<string, number>; lamp: Record<string, number> }[] = [];
+  for (const storey of [false, true]) {
+    const layout = await page.evaluate(
+      async ({ setups, storey }) => {
+        localStorage.setItem('sfm.play.touch', 'off');
+        const sfm = window.sfm;
+        await sfm.newProject(storey ? 'Lamps with storeys' : 'Lamps', 'empty');
+        sfm.setEnvironment({ ambientLight: 0 });
+        const at = setups.map((_, i) => ({ ox: 1 + (i % 3) * 15, oy: 1 + Math.floor(i / 3) * 8 }));
+        setups.forEach((s, i) => {
+          const { ox, oy } = at[i];
+          sfm.createRoom(ox, oy, 7, 7, { roomHeight: s.height });
+          sfm.createRoom(ox + 6, oy, 7, 7, { roomHeight: s.height });
+          for (const x of [ox + 3, ox + 9]) {
+            sfm.selectRoom(x, oy + 3);
+            sfm.setLight(10);
+          }
+        });
+        sfm.placePlayerStart(at[0].ox + 2, at[0].oy + 2, 0);
+        // Floors at 10, 20, 30 and 40: a room above each low room A on the first, above each hall A on the last.
+        const floors: number[] = [];
+        if (storey) {
+          for (let f = 1; f <= 4; f++) sfm.addFloor();
+          setups.forEach((s, i) => {
+            const f = s.height === 8 ? 1 : 4;
+            sfm.switchFloor(f);
+            sfm.createRoom(at[i].ox, at[i].oy, 7, 7);
+            sfm.selectRoom(at[i].ox + 3, at[i].oy + 3);
+            sfm.setLight(10);
+            floors[i] = f;
+          });
+          sfm.switchFloor(0);
+        }
+        return { at, floors };
+      },
+      { setups, storey },
+    );
+    // From inside room A, looking away from the lamp at its floor; from room B, at the wall the lamp is behind; from above, down.
+    const look = async () => {
+      await play(page);
+      const s = await page.evaluate(
+        ({ at, floors }) =>
+          at.map(({ ox, oy }, i) => {
+            const out: Record<string, number> = {};
+            window.sfm.play.teleport(ox + 3.5, oy + 3.5);
+            window.sfm.play.face(180, -0.6);
+            out.own = window.sfm.play.sample().brightness;
+            window.sfm.play.teleport(ox + 9.5, oy + 3.5);
+            window.sfm.play.face(180, 0);
+            out.behind = window.sfm.play.sample().brightness;
+            if (floors[i] !== undefined) {
+              window.sfm.play.teleport(ox + 3.5, oy + 3.5, floors[i]);
+              window.sfm.play.face(0, -0.9);
+              out.above = window.sfm.play.sample().brightness;
+            }
+            return out;
+          }),
+        layout,
+      );
+      await page.evaluate(() => window.sfm.play.stop());
+      await expect(page.getByTestId('play-view')).toHaveCount(0);
+      return s;
+    };
+    const dark = await look();
+    await page.evaluate(
+      ({ setups, at }) =>
+        setups.forEach((s, i) => window.sfm.placeThing(at[i].ox + 5, at[i].oy + 3, 'decoration', { props: { art: 'deco_work_light', size: s.size } })),
+      { setups, at: layout.at },
+    );
+    const lamp = await look();
+    setups.forEach((s, i) => results.push({ storey, ...s, dark: dark[i], lamp: lamp[i] }));
+  }
+  console.log(
+    results
+      .map((r) => `${r.storey ? 'storey' : 'no storey'} size ${r.size} height ${r.height}: ${JSON.stringify(r.dark)} -> ${JSON.stringify(r.lamp)}`)
+      .join('\n'),
+  );
+  for (const r of results) {
+    const what = `size ${r.size} in a room ${r.height} high${r.storey ? ' under a storey' : ''}`;
+    expect(r.lamp.own, `${what}: its own room is lit`).toBeGreaterThan(r.dark.own + 0.03);
+    expect(r.lamp.behind, `${what}: the room behind the wall stays dark`).toBeLessThan(r.dark.behind * 1.2 + 0.01);
+    if (r.storey) expect(r.lamp.above, `${what}: the room above stays dark`).toBeLessThan(r.dark.above * 1.2 + 0.01);
+  }
 });
 
 /** Is the missing-picture checkerboard (magenta and black) in the middle of the screen? Counts its magenta pixels. */

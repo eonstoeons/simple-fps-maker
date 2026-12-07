@@ -1,0 +1,164 @@
+{
+ "pack": "animals-primates",
+ "creatures": {
+  "lemur": {
+   "name": "Lemur",
+   "group": "animals",
+   "family": "Primates",
+   "tags": [
+    "monkey",
+    "forest",
+    "island",
+    "small"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "lemur.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.5025,
+    "height": 0.2613,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4",
+     "graze0_r0",
+     "graze0_r1",
+     "graze0_r2",
+     "graze0_r3",
+     "graze0_r4",
+     "graze1_r0",
+     "graze1_r1",
+     "graze1_r2",
+     "graze1_r3",
+     "graze1_r4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   "def": {
+    "radius": 0.15,
+    "height": 2.0,
+    "stride": 0.065,
+    "painChance": 0.6,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.2
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.22
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.79,
+      "cooldown": 0.6
+     }
+    ]
+   },
+   "stats": {
+    "health": 15,
+    "damage": 3,
+    "speed": 4.0,
+    "aggression": 10,
+    "sight": 16
+   },
+   "temper": "skittish",
+   "moves": "walk",
+   "voice": {
+    "preset": "monkey",
+    "pitch": 1.3
+   },
+   "boss": false,
+   "notes": "Grey lemur with a white face, black eye rings and a long black-and-white ringed tail held high."
+  }
+ }
+}

@@ -1,0 +1,822 @@
+{
+ "pack": "props-surfaces",
+ "props": {
+  "vent_grille_floor": {
+   "name": "Floor vent grille",
+   "group": "Floor details",
+   "tags": [
+    "vent",
+    "grille",
+    "floor",
+    "air",
+    "duct",
+    "slats",
+    "steel",
+    "register",
+    "heating"
+   ],
+   "packs": [
+    "urban",
+    "industrial",
+    "scifi",
+    "horror"
+   ],
+   "file": "vent_grille_floor.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 0.6,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "hatch_floor": {
+   "name": "Floor hatch",
+   "group": "Floor details",
+   "tags": [
+    "hatch",
+    "trapdoor",
+    "access",
+    "panel",
+    "floor",
+    "steel",
+    "hinge",
+    "handle",
+    "maintenance",
+    "hazard"
+   ],
+   "packs": [
+    "industrial",
+    "military",
+    "scifi",
+    "urban"
+   ],
+   "file": "hatch_floor.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "trapdoor_wood": {
+   "name": "Wooden trapdoor",
+   "group": "Floor details",
+   "tags": [
+    "trapdoor",
+    "hatch",
+    "wooden",
+    "planks",
+    "iron",
+    "straps",
+    "ring",
+    "cellar",
+    "medieval",
+    "floor"
+   ],
+   "packs": [
+    "medieval",
+    "horror",
+    "fantasy",
+    "hunting"
+   ],
+   "file": "trapdoor_wood.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "exit_arrow_floor": {
+   "name": "Exit arrow (floor)",
+   "group": "Floor details",
+   "tags": [
+    "exit",
+    "arrow",
+    "floor",
+    "marking",
+    "green",
+    "glow",
+    "escape",
+    "route",
+    "emergency",
+    "photoluminescent"
+   ],
+   "packs": [
+    "urban",
+    "industrial",
+    "scifi",
+    "military",
+    "horror"
+   ],
+   "file": "exit_arrow_floor.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "biohazard_floor": {
+   "name": "Biohazard symbol (floor)",
+   "group": "Floor details",
+   "tags": [
+    "biohazard",
+    "symbol",
+    "floor",
+    "marking",
+    "quarantine",
+    "lab",
+    "containment",
+    "warning",
+    "painted",
+    "yellow"
+   ],
+   "packs": [
+    "scifi",
+    "horror",
+    "industrial",
+    "military"
+   ],
+   "file": "biohazard_floor.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "radiation_floor": {
+   "name": "Radiation symbol (floor)",
+   "group": "Floor details",
+   "tags": [
+    "radiation",
+    "trefoil",
+    "symbol",
+    "floor",
+    "marking",
+    "nuclear",
+    "reactor",
+    "warning",
+    "painted",
+    "yellow"
+   ],
+   "packs": [
+    "scifi",
+    "industrial",
+    "military",
+    "postapoc"
+   ],
+   "file": "radiation_floor.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "medical_cross_floor": {
+   "name": "Medical cross (floor)",
+   "group": "Floor details",
+   "tags": [
+    "medical",
+    "cross",
+    "red",
+    "floor",
+    "marking",
+    "hospital",
+    "first",
+    "aid",
+    "clinic",
+    "helipad",
+    "painted"
+   ],
+   "packs": [
+    "urban",
+    "military",
+    "horror"
+   ],
+   "file": "medical_cross_floor.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 0.8,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "red_line_floor": {
+   "name": "Red warning line (floor)",
+   "group": "Floor details",
+   "tags": [
+    "red",
+    "line",
+    "warning",
+    "stop",
+    "floor",
+    "marking",
+    "painted",
+    "do",
+    "not",
+    "cross",
+    "boundary"
+   ],
+   "packs": [
+    "industrial",
+    "military",
+    "scifi",
+    "urban"
+   ],
+   "file": "red_line_floor.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "restricted_floor": {
+   "name": "Restricted area border (floor)",
+   "group": "Floor details",
+   "tags": [
+    "restricted",
+    "area",
+    "marking",
+    "red",
+    "white",
+    "hatched",
+    "border",
+    "floor",
+    "keep",
+    "out",
+    "zone",
+    "warehouse"
+   ],
+   "packs": [
+    "industrial",
+    "military",
+    "scifi",
+    "urban"
+   ],
+   "file": "restricted_floor.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "landing_pad": {
+   "name": "Landing pad marker",
+   "group": "Floor details",
+   "tags": [
+    "landing",
+    "pad",
+    "helipad",
+    "h",
+    "marker",
+    "circle",
+    "helicopter",
+    "roof",
+    "floor",
+    "marking"
+   ],
+   "packs": [
+    "military",
+    "urban",
+    "scifi"
+   ],
+   "file": "landing_pad.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 3,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "star_stencil_floor": {
+   "name": "Military star stencil (floor)",
+   "group": "Floor details",
+   "tags": [
+    "military",
+    "star",
+    "stencil",
+    "white",
+    "floor",
+    "marking",
+    "army",
+    "insignia",
+    "hangar",
+    "vehicle",
+    "bay"
+   ],
+   "packs": [
+    "military"
+   ],
+   "file": "star_stencil_floor.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "missing_tiles": {
+   "name": "Missing tiles (floor)",
+   "group": "Floor details",
+   "tags": [
+    "missing",
+    "tiles",
+    "broken",
+    "floor",
+    "damage",
+    "adhesive",
+    "screed",
+    "gap",
+    "shards",
+    "abandoned"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "postapoc"
+   ],
+   "file": "missing_tiles.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "cables_floor": {
+   "name": "Cables across the floor",
+   "group": "Floor details",
+   "tags": [
+    "cables",
+    "wires",
+    "floor",
+    "exposed",
+    "power",
+    "leads",
+    "tangled",
+    "industrial",
+    "server",
+    "stage"
+   ],
+   "packs": [
+    "industrial",
+    "scifi",
+    "urban",
+    "military",
+    "horror"
+   ],
+   "file": "cables_floor.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "roots_floor": {
+   "name": "Creeping roots (floor)",
+   "group": "Floor details",
+   "tags": [
+    "roots",
+    "creeping",
+    "floor",
+    "overgrown",
+    "tree",
+    "ruins",
+    "jungle",
+    "cave",
+    "organic",
+    "vines"
+   ],
+   "packs": [
+    "nature",
+    "fantasy",
+    "ancient",
+    "horror",
+    "prehistoric"
+   ],
+   "file": "roots_floor.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "floor",
+   "size": 1,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "sprinkler": {
+   "name": "Fire sprinkler",
+   "group": "Ceiling details",
+   "tags": [
+    "sprinkler",
+    "fire",
+    "suppression",
+    "ceiling",
+    "head",
+    "pipe",
+    "brass",
+    "office",
+    "warehouse"
+   ],
+   "packs": [
+    "urban",
+    "industrial",
+    "scifi",
+    "military"
+   ],
+   "file": "sprinkler.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "ceiling",
+   "size": 0.3,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "smoke_detector": {
+   "name": "Smoke detector",
+   "group": "Ceiling details",
+   "tags": [
+    "smoke",
+    "detector",
+    "alarm",
+    "ceiling",
+    "white",
+    "disc",
+    "red",
+    "led",
+    "fire",
+    "safety"
+   ],
+   "packs": [
+    "urban",
+    "industrial",
+    "scifi",
+    "horror"
+   ],
+   "file": "smoke_detector.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "ceiling",
+   "size": 0.35,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "dome_camera": {
+   "name": "Ceiling security camera",
+   "group": "Ceiling details",
+   "tags": [
+    "security",
+    "camera",
+    "ceiling",
+    "cctv",
+    "drop",
+    "arm",
+    "surveillance",
+    "lens",
+    "red",
+    "light"
+   ],
+   "packs": [
+    "urban",
+    "industrial",
+    "scifi",
+    "military",
+    "horror"
+   ],
+   "file": "dome_camera.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "ceiling",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "pa_speaker": {
+   "name": "PA horn speaker",
+   "group": "Ceiling details",
+   "tags": [
+    "speaker",
+    "horn",
+    "pa",
+    "public",
+    "address",
+    "loudspeaker",
+    "ceiling",
+    "intercom",
+    "alarm",
+    "tannoy"
+   ],
+   "packs": [
+    "urban",
+    "industrial",
+    "military",
+    "scifi",
+    "horror"
+   ],
+   "file": "pa_speaker.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "ceiling",
+   "size": 0.5,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "hanging_wires": {
+   "name": "Hanging wires",
+   "group": "Ceiling details",
+   "tags": [
+    "wires",
+    "hanging",
+    "cables",
+    "dangling",
+    "loose",
+    "exposed",
+    "wiring",
+    "ceiling",
+    "broken",
+    "electrical"
+   ],
+   "packs": [
+    "horror",
+    "industrial",
+    "postapoc",
+    "scifi",
+    "urban"
+   ],
+   "file": "hanging_wires.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "ceiling",
+   "size": 1,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "hanging_chains": {
+   "name": "Hanging chains",
+   "group": "Ceiling details",
+   "tags": [
+    "chains",
+    "hanging",
+    "ceiling",
+    "iron",
+    "links",
+    "dungeon",
+    "torture",
+    "industrial",
+    "horror"
+   ],
+   "packs": [
+    "horror",
+    "medieval",
+    "industrial",
+    "fantasy"
+   ],
+   "file": "hanging_chains.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "ceiling",
+   "size": 1,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "cobweb_hanging": {
+   "name": "Hanging cobwebs",
+   "group": "Ceiling details",
+   "tags": [
+    "cobwebs",
+    "spider",
+    "webs",
+    "hanging",
+    "ceiling",
+    "dusty",
+    "strands",
+    "abandoned",
+    "haunted"
+   ],
+   "packs": [
+    "horror",
+    "medieval",
+    "fantasy"
+   ],
+   "file": "cobweb_hanging.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "ceiling",
+   "size": 1,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "exit_sign_hanging": {
+   "name": "Hanging exit sign",
+   "group": "Ceiling details",
+   "tags": [
+    "exit",
+    "sign",
+    "hanging",
+    "ceiling",
+    "green",
+    "lit",
+    "emergency",
+    "escape",
+    "box"
+   ],
+   "packs": [
+    "urban",
+    "industrial",
+    "scifi",
+    "military",
+    "horror"
+   ],
+   "file": "exit_sign_hanging.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "ceiling",
+   "size": 0.8,
+   "solid": false,
+   "light": {
+    "color": "#7dff9a",
+    "radius": 2,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "hanging_debris": {
+   "name": "Hanging ceiling debris",
+   "group": "Ceiling details",
+   "tags": [
+    "debris",
+    "hanging",
+    "ceiling",
+    "broken",
+    "tile",
+    "insulation",
+    "dangling",
+    "collapsed",
+    "damaged"
+   ],
+   "packs": [
+    "horror",
+    "postapoc",
+    "urban",
+    "industrial"
+   ],
+   "file": "hanging_debris.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "ceiling",
+   "size": 1,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "ceiling_fan": {
+   "name": "Ceiling fan",
+   "group": "Ceiling details",
+   "tags": [
+    "ceiling",
+    "fan",
+    "blades",
+    "motor",
+    "rod",
+    "tropical",
+    "office",
+    "bar",
+    "slow",
+    "spinning"
+   ],
+   "packs": [
+    "urban",
+    "horror",
+    "hunting"
+   ],
+   "file": "ceiling_fan.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "ceiling",
+   "size": 1,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  },
+  "track_spotlights": {
+   "name": "Track spotlights",
+   "group": "Ceiling details",
+   "tags": [
+    "spotlights",
+    "track",
+    "lighting",
+    "ceiling",
+    "rail",
+    "gallery",
+    "shop",
+    "spot",
+    "lamps"
+   ],
+   "packs": [
+    "urban",
+    "scifi"
+   ],
+   "file": "track_spotlights.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "ceiling",
+   "size": 0.8,
+   "solid": false,
+   "light": {
+    "color": "#fff0c8",
+    "radius": 3,
+    "flicker": false
+   },
+   "notes": ""
+  },
+  "beacon_ceiling": {
+   "name": "Red warning beacon (ceiling)",
+   "group": "Ceiling details",
+   "tags": [
+    "warning",
+    "beacon",
+    "red",
+    "light",
+    "rotating",
+    "alarm",
+    "ceiling",
+    "emergency",
+    "lockdown",
+    "siren"
+   ],
+   "packs": [
+    "industrial",
+    "military",
+    "scifi",
+    "horror"
+   ],
+   "file": "beacon_ceiling.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "ceiling",
+   "size": 0.4,
+   "solid": false,
+   "light": {
+    "color": "#ff4030",
+    "radius": 3,
+    "flicker": true
+   },
+   "notes": ""
+  },
+  "hanging_roots": {
+   "name": "Hanging roots",
+   "group": "Ceiling details",
+   "tags": [
+    "roots",
+    "hanging",
+    "ceiling",
+    "cave",
+    "tunnel",
+    "burrow",
+    "earth",
+    "dangling",
+    "organic"
+   ],
+   "packs": [
+    "nature",
+    "horror",
+    "fantasy",
+    "prehistoric",
+    "ancient"
+   ],
+   "file": "hanging_roots.png",
+   "views": 1,
+   "tiles": 1,
+   "mount": "ceiling",
+   "size": 1,
+   "solid": false,
+   "light": null,
+   "notes": ""
+  }
+ }
+}

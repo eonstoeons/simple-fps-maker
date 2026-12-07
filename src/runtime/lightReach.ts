@@ -11,12 +11,15 @@
 import { SPAN_ROOF, columnIndex, spanAt, type Space } from '../project/space';
 import { UNIT } from './mesh';
 
-/** Cells across a lamp's window. A lamp that reaches further than MAX_REACH cells is not limited (it lights as before). */
-export const REACH_SIZE = 40;
+/**
+ * Cells across a lamp's window. The biggest lamp (a Work light at size 4) reaches 20 cells; a light
+ * that would reach further than MAX_REACH is stopped by walls and floors as far as that, and goes no further.
+ */
+export const REACH_SIZE = 64;
 const HALF = REACH_SIZE / 2 - 1;
-const MAX_REACH = HALF - 1;
+export const MAX_REACH = HALF - 1;
 /** Kept windows; more than this and the cache starts again (moving lights make a new one for each cell they pass). */
-const CACHE = 512;
+const CACHE = 256;
 const FAR = 1e6;
 
 export interface ReachTile {
@@ -38,12 +41,12 @@ export class LightReach {
 
   /**
    * The window for a light at map (x, y) and height h (world units) shining `radius` map units.
-   * Null when it cannot be worked out (inside solid rock, or a very big light): it then lights
-   * everything in reach.
+   * Null when it cannot be worked out (inside solid rock with no open space beside it): it then
+   * lights everything in reach.
    */
   at(x: number, y: number, h: number, radius: number): ReachTile | null {
-    const R = Math.ceil(radius);
-    if (!(R >= 0 && R <= MAX_REACH) || !Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(h)) return null;
+    const R = Math.min(Math.ceil(radius), MAX_REACH);
+    if (!(R >= 0) || !Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(h)) return null;
     const cx = Math.floor(x);
     const cy = Math.floor(y);
     const z = h / UNIT;
@@ -54,7 +57,7 @@ export class LightReach {
     const had = this.cache.get(key);
     if (had !== undefined) return had;
     if (this.cache.size >= CACHE) this.cache.clear();
-    const tile = this.spread(x, y, cx - HALF, cy - HALF, radius, seeds);
+    const tile = this.spread(x, y, cx - HALF, cy - HALF, Math.min(radius, MAX_REACH), seeds);
     this.cache.set(key, tile);
     return tile;
   }

@@ -1,0 +1,291 @@
+{
+ "pack": "animals-threats",
+ "creatures": {
+  "giant_worm": {
+   "name": "Giant worm",
+   "group": "animals",
+   "family": "Animal threats",
+   "tags": [
+    "worm",
+    "giant",
+    "burrow",
+    "monster",
+    "desert"
+   ],
+   "packs": [
+    "horror",
+    "scifi",
+    "fantasy",
+    "survival"
+   ],
+   "sheet": {
+    "file": "giant_worm.png",
+    "cols": 8,
+    "tiles": 2,
+    "size": 2.6782,
+    "height": 1.0667,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.7,
+    "height": 8.1,
+    "stride": 0.11,
+    "painChance": 0.15,
+    "keepAway": 0,
+    "blood": "ichor",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.2
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.22
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.34,
+      "cooldown": 0.6
+     }
+    ]
+   },
+   "stats": {
+    "health": 400,
+    "damage": 40,
+    "speed": 2.6,
+    "aggression": 90,
+    "sight": 10
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "eldritch",
+    "pitch": 0.75
+   },
+   "boss": false,
+   "notes": "A ringed, fleshy worm longer than a bus. Rears up and lunges with a three-lipped maw full of hooked teeth."
+  },
+  "giant_leech": {
+   "name": "Giant leech",
+   "group": "animals",
+   "family": "Animal threats",
+   "tags": [
+    "leech",
+    "swamp",
+    "giant",
+    "monster",
+    "bloodsucker"
+   ],
+   "packs": [
+    "horror",
+    "fantasy",
+    "survival"
+   ],
+   "sheet": {
+    "file": "giant_leech.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.8499,
+    "height": 0.2444,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.35,
+    "height": 1.9,
+    "stride": 0.118,
+    "painChance": 0.4,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.2
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.22
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.99,
+      "cooldown": 0.6
+     }
+    ],
+    "swims": true
+   },
+   "stats": {
+    "health": 60,
+    "damage": 10,
+    "speed": 2.2,
+    "aggression": 90,
+    "sight": 8
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "sludge",
+    "pitch": 1.2
+   },
+   "boss": false,
+   "notes": "A flat, olive-black leech as long as a man with yellow side stripes. Rears and latches on with its toothed sucker."
+  }
+ }
+}

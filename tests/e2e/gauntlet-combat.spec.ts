@@ -4,6 +4,8 @@
  * weapons, shots through ceilings, flying shots over low enemies, rockets that vanished…).
  */
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { collectErrors } from './helpers';
 
 // The online test: two browsers on one computer use plain local addresses (not mDNS names), so they find each other without a network.
@@ -213,6 +215,66 @@ test.describe('weapons', () => {
     expect(r.weapon).toBe('pistol');
     expect(r.pistol).toBeGreaterThan(0);
     expect(r.pistol).toBeLessThanOrEqual(0.4);
+  });
+
+  test('Shots / s: Game settings and the manual give the rate the game really fires at, reloads included (rocket launcher, crossbow)', async ({ page }) => {
+    const errors = collectErrors(page);
+    // The rocket launcher with its own numbers (2 shots a second, 1 s reload); the crossbow as it comes (1 a second, 1.8 s reload).
+    await arena(page, 'Real rate', { weapons: { rocket: { shotsPerSecond: 2, reload: 1 } }, player: { startAmmo: { rockets: 30, bolts: 40 } } });
+    const set = await page.evaluate(() => window.sfm.gameSettings().weapons);
+    // What the words say: with Magazine 1, one shot every 1 ÷ Shots/s + Reload seconds.
+    const rule = 'once every 1 ÷ Shots/s + Reload seconds';
+    const byTheWords = (w: 'rocket' | 'crossbow') => 1 / (1 / set[w].shotsPerSecond + set[w].reload);
+
+    await page.getByTestId('open-game-settings').click();
+    await page.getByTestId('game-settings-tabs').getByText('Weapons', { exact: true }).click();
+    const tip = (await page.getByTestId('gs-weapons').locator('thead th', { hasText: 'Shots / s' }).getAttribute('data-tip')) ?? '';
+    const shown = async (w: string) => Number(/≈ ([\d.]+)\/s with reloads/.exec((await page.getByTestId(`gs-weapon-${w}-real-rate`).textContent()) ?? '')?.[1]);
+    const label = { rocket: await shown('rocket'), crossbow: await shown('crossbow'), shortbow: await shown('shortbow') };
+    // Weapons that hold more than one round show no second rate (the Repeating crossbow 8, the Fantasy crossbow 3, the pistol 12).
+    const more = await Promise.all(['repeater', 'fantasyxbow', 'pistol'].map((w) => page.getByTestId(`gs-weapon-${w}-real-rate`).count()));
+    await page.getByTestId('game-settings-done').click();
+    const manual = readFileSync(resolve('MANUAL.md'), 'utf8');
+
+    // The real game: hold fire and time six shots of each.
+    await play(page);
+    const real = await page.evaluate(() => {
+      const p = window.sfm.play;
+      const out: Record<string, number> = {};
+      for (const w of ['rocket', 'crossbow'] as const) {
+        p.give(w);
+        p.simulate({ weapon: w }, 0.6);
+        const times: number[] = [];
+        let shots = p.state()!.shots;
+        for (let t = 1; t <= 60 * 18 && times.length < 6; t++) {
+          const s = p.fire(1 / 60);
+          if (s.shots > shots) {
+            times.push(t / 60);
+            shots = s.shots;
+          }
+        }
+        out[w] = times.length < 6 ? 0 : 5 / (times[5] - times[0]);
+        p.simulate({}, 0.5);
+      }
+      return out;
+    });
+
+    expect(tip).toContain(`with Magazine 1 a weapon fires ${rule}`);
+    expect(tip).not.toContain('crossbows');
+    expect(tip).not.toContain('trigger');
+    expect(manual).toContain(`So a weapon with **Magazine** 1 fires ${rule}`);
+    expect(manual).not.toContain('(the rocket launcher, bows and crossbows)');
+    expect(more).toEqual([0, 0, 0]);
+    // Rocket launcher 1 ÷ 2 + 1 = 1.5 s a shot (0.67 a second); crossbow 1 ÷ 1 + 1.8 = 2.8 s (0.36 a second).
+    for (const w of ['rocket', 'crossbow'] as const) {
+      expect(Math.abs(label[w] - byTheWords(w))).toBeLessThanOrEqual(0.006);
+      expect(Math.abs(real[w] / byTheWords(w) - 1)).toBeLessThan(0.03);
+    }
+    expect(label.rocket).toBe(0.67);
+    expect(label.crossbow).toBe(0.36);
+    // A bow also takes its draw: 1 ÷ 1.6 + 0.3 + 0.5 s.
+    expect(label.shortbow).toBe(0.7);
+    expect(errors).toEqual([]);
   });
 
   test('restarting while drawing a bow does not shoot an arrow by itself', async ({ page }) => {
@@ -562,6 +624,79 @@ test.describe('flying shots', () => {
     });
     expect(r.highest).toBeGreaterThan(8);
     expect(r.explosions).toBeGreaterThan(r.before);
+  });
+
+  test('an arrow or bolt that lands on a raised lift lies on it, rides it down, and can be picked up there', async ({ page }) => {
+    const errors = collectErrors(page);
+    await page.goto('/');
+    await expect(page.getByTestId('home')).toBeVisible();
+    // A ledge (x 3…8, height 8) with a lift at (8, 6), up at 8 to begin with; a button at (3, 6) sends it down to 0.
+    await page.evaluate(async () => {
+      const sfm = window.sfm;
+      await sfm.newProject('Shafts on a lift', 'empty');
+      sfm.createRoom(2, 2, 14, 10, { roomHeight: 24 });
+      const ledge: { x: number; y: number }[] = [];
+      for (let y = 3; y <= 10; y++) for (let x = 3; x <= 8; x++) ledge.push({ x, y });
+      sfm.select(ledge);
+      sfm.setHeights({ floorHeight: 8 });
+      sfm.setLift([{ x: 8, y: 6 }], { to: 0, wait: 3 });
+      sfm.select([3, 4, 5, 7, 8, 9, 10].map((y) => ({ x: 8, y })));
+      sfm.setHeights({ floorHeight: 0 });
+      const button = sfm.placeThing(3, 6, 'button', { angle: 180 })!;
+      if (!sfm.linkSwitch(button, 8, 6)) throw new Error(JSON.stringify(sfm.lastError()));
+      sfm.placePlayerStart(4, 6, 0);
+      sfm.placeThing(13, 9, 'exit');
+      // Every arrow and bolt can be picked up again; they fly straight.
+      const straight = { recover: 100, spread: 0, drop: 0 };
+      sfm.setGameSettings({
+        weapons: { crossbow: { archery: straight }, shortbow: { archery: straight } },
+        player: { startAmmo: { bolts: 10, arrows: 10 } },
+      } as never);
+    });
+    await expect(page.getByTestId('editor')).toBeVisible();
+    await play(page);
+    const r = await page.evaluate(() => {
+      const p = window.sfm.play;
+      const shafts = () => p.state()!.pickups.filter((pk) => pk.type === 'ammo_bolts' || pk.type === 'ammo_arrows');
+      // From the ledge, 2 cells west of the lift, shoot down onto its middle: a bolt, then an arrow.
+      p.give('crossbow');
+      p.give('shortbow');
+      p.teleport(6.5, 6.5);
+      p.simulate({ weapon: 'crossbow' }, 0.6);
+      p.face(0, -0.29);
+      p.fire(1 / 60);
+      p.simulate({}, 0.5);
+      p.simulate({ weapon: 'shortbow' }, 0.6);
+      p.face(0, -0.29);
+      p.drawAndRelease(0.6);
+      p.simulate({}, 0.5);
+      const landed = shafts();
+      // The button sends the lift down; the player waits beside it at the bottom, then steps on.
+      p.teleport(3.5, 6.5);
+      p.face(180);
+      p.use(0.05);
+      p.teleport(10.5, 6.5);
+      const down = p.simulate({}, 1);
+      const lowered = shafts();
+      const before = { bolts: down.reserve.bolts, arrows: down.reserve.arrows };
+      p.face(180);
+      const after = p.simulate({ forward: 1 }, 0.6);
+      return { landed, liftAt: down.lifts[0].pos, lowered, before, after: { x: after.x, bolts: after.reserve.bolts, arrows: after.reserve.arrows } };
+    });
+    // Both landed on the lift (in its cell), at its height then, 8; it went down to 0 and they went with it.
+    expect(r.landed.map((pk) => pk.type).sort()).toEqual(['ammo_arrows', 'ammo_bolts']);
+    for (const pk of r.landed) {
+      expect(Math.floor(pk.x)).toBe(8);
+      expect(Math.floor(pk.y)).toBe(6);
+      expect(pk.z).toBe(8);
+    }
+    expect(r.liftAt).toBe(0);
+    expect(r.lowered.map((pk) => pk.z)).toEqual([0, 0]);
+    // Stepping onto the lift picks them up.
+    expect(r.after.x).toBeLessThan(9);
+    expect(r.after.bolts).toBe(r.before.bolts + 1);
+    expect(r.after.arrows).toBe(r.before.arrows + 1);
+    expect(errors).toEqual([]);
   });
 });
 

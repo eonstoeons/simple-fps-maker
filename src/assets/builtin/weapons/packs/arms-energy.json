@@ -367,6 +367,503 @@
     "pitch": 1.0
    },
    "notes": ""
+  },
+  "poison_launcher": {
+   "name": "Poison launcher",
+   "base": "grenade",
+   "group": "Odd and experimental",
+   "packs": [
+    "scifi",
+    "horror"
+   ],
+   "tags": [
+    "launcher",
+    "poison",
+    "gas",
+    "toxic",
+    "canisters"
+   ],
+   "stats": {
+    "damage": 70,
+    "shotsPerSecond": 1.2,
+    "magazine": 6,
+    "reload": 2.2,
+    "range": 40
+   },
+   "frames": {
+    "idle": {
+     "file": "poison_launcher_idle.png",
+     "x": 269,
+     "y": 190,
+     "w": 371,
+     "h": 210,
+     "muzzle": [
+      289,
+      219
+     ]
+    },
+    "fire1": {
+     "file": "poison_launcher_fire1.png",
+     "x": 251,
+     "y": 166,
+     "w": 389,
+     "h": 234,
+     "muzzle": [
+      290,
+      203
+     ]
+    },
+    "fire2": {
+     "file": "poison_launcher_fire2.png",
+     "x": 268,
+     "y": 144,
+     "w": 372,
+     "h": 256,
+     "muzzle": [
+      290,
+      175
+     ]
+    },
+    "aim": {
+     "file": "poison_launcher_aim.png",
+     "x": 169,
+     "y": 200,
+     "w": 302,
+     "h": 200,
+     "muzzle": [
+      320,
+      240
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "poison_launcher_aimfire.png",
+     "x": 151,
+     "y": 180,
+     "w": 338,
+     "h": 220,
+     "muzzle": [
+      320,
+      222
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "reload1": {
+     "file": "poison_launcher_reload1.png",
+     "x": 80,
+     "y": 135,
+     "w": 560,
+     "h": 265,
+     "muzzle": [
+      266,
+      164
+     ]
+    },
+    "reload2": {
+     "file": "poison_launcher_reload2.png",
+     "x": 113,
+     "y": 135,
+     "w": 527,
+     "h": 265,
+     "muzzle": [
+      266,
+      164
+     ]
+    },
+    "reload3": {
+     "file": "poison_launcher_reload3.png",
+     "x": 189,
+     "y": 162,
+     "w": 451,
+     "h": 238,
+     "muzzle": [
+      270,
+      192
+     ]
+    }
+   },
+   "pickup": "poison_launcher",
+   "sound": {
+    "preset": "bio",
+    "pitch": 0.8
+   },
+   "notes": ""
+  },
+  "gravity_gun": {
+   "name": "Gravity gun",
+   "base": "plasma",
+   "group": "Odd and experimental",
+   "packs": [
+    "scifi"
+   ],
+   "tags": [
+    "gravity",
+    "experimental",
+    "rings",
+    "singularity",
+    "blue"
+   ],
+   "stats": {
+    "damage": 34,
+    "shotsPerSecond": 1.4,
+    "magazine": 20,
+    "reload": 2.2,
+    "range": 40
+   },
+   "frames": {
+    "idle": {
+     "file": "gravity_gun_idle.png",
+     "x": 265,
+     "y": 218,
+     "w": 289,
+     "h": 182,
+     "muzzle": [
+      324,
+      258
+     ]
+    },
+    "fire1": {
+     "file": "gravity_gun_fire1.png",
+     "x": 260,
+     "y": 206,
+     "w": 296,
+     "h": 194,
+     "muzzle": [
+      324,
+      249
+     ]
+    },
+    "fire2": {
+     "file": "gravity_gun_fire2.png",
+     "x": 251,
+     "y": 197,
+     "w": 308,
+     "h": 203,
+     "muzzle": [
+      323,
+      239
+     ]
+    },
+    "aim": {
+     "file": "gravity_gun_aim.png",
+     "x": 168,
+     "y": 187,
+     "w": 304,
+     "h": 213,
+     "muzzle": [
+      320,
+      253
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "gravity_gun_aimfire.png",
+     "x": 176,
+     "y": 183,
+     "w": 288,
+     "h": 217,
+     "muzzle": [
+      320,
+      246
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "reload1": {
+     "file": "gravity_gun_reload1.png",
+     "x": 0,
+     "y": 152,
+     "w": 545,
+     "h": 248,
+     "muzzle": [
+      211,
+      265
+     ]
+    },
+    "reload2": {
+     "file": "gravity_gun_reload2.png",
+     "x": 0,
+     "y": 183,
+     "w": 545,
+     "h": 217,
+     "muzzle": [
+      211,
+      265
+     ]
+    }
+   },
+   "pickup": "gravity_gun",
+   "sound": {
+    "preset": "particle",
+    "pitch": 0.7
+   },
+   "notes": ""
+  },
+  "tether_gun": {
+   "name": "Tether gun",
+   "base": "crossbow",
+   "group": "Odd and experimental",
+   "packs": [
+    "scifi",
+    "urban"
+   ],
+   "tags": [
+    "tether",
+    "grapple",
+    "cable",
+    "line launcher",
+    "orange"
+   ],
+   "stats": {
+    "damage": 60,
+    "shotsPerSecond": 0.9,
+    "magazine": 1,
+    "reload": 1.4,
+    "range": 30
+   },
+   "frames": {
+    "idle": {
+     "file": "tether_gun_idle.png",
+     "x": 271,
+     "y": 201,
+     "w": 210,
+     "h": 199,
+     "muzzle": [
+      307,
+      222
+     ]
+    },
+    "fire1": {
+     "file": "tether_gun_fire1.png",
+     "x": 251,
+     "y": 158,
+     "w": 237,
+     "h": 242,
+     "muzzle": [
+      306,
+      211
+     ]
+    },
+    "fire2": {
+     "file": "tether_gun_fire2.png",
+     "x": 252,
+     "y": 165,
+     "w": 233,
+     "h": 235,
+     "muzzle": [
+      307,
+      217
+     ]
+    },
+    "aim": {
+     "file": "tether_gun_aim.png",
+     "x": 180,
+     "y": 180,
+     "w": 236,
+     "h": 220,
+     "muzzle": [
+      320,
+      240
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "tether_gun_aimfire.png",
+     "x": 174,
+     "y": 175,
+     "w": 245,
+     "h": 225,
+     "muzzle": [
+      320,
+      232
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "reload1": {
+     "file": "tether_gun_reload1.png",
+     "x": 122,
+     "y": 71,
+     "w": 342,
+     "h": 329,
+     "muzzle": [
+      266,
+      132
+     ]
+    },
+    "reload2": {
+     "file": "tether_gun_reload2.png",
+     "x": 116,
+     "y": 71,
+     "w": 348,
+     "h": 329,
+     "muzzle": [
+      266,
+      132
+     ]
+    },
+    "reload3": {
+     "file": "tether_gun_reload3.png",
+     "x": 73,
+     "y": 126,
+     "w": 396,
+     "h": 274,
+     "muzzle": [
+      251,
+      191
+     ]
+    }
+   },
+   "pickup": "tether_gun",
+   "sound": {
+    "preset": "harpoon",
+    "pitch": 1.2
+   },
+   "notes": ""
+  },
+  "nail_gun": {
+   "name": "Nail gun",
+   "base": "smg",
+   "group": "Odd and experimental",
+   "packs": [
+    "urban",
+    "horror",
+    "survival"
+   ],
+   "tags": [
+    "nail gun",
+    "tool",
+    "nails",
+    "improvised",
+    "yellow"
+   ],
+   "stats": {
+    "damage": 9,
+    "shotsPerSecond": 10,
+    "magazine": 50,
+    "reload": 1.6,
+    "range": 26
+   },
+   "frames": {
+    "idle": {
+     "file": "nail_gun_idle.png",
+     "x": 286,
+     "y": 166,
+     "w": 195,
+     "h": 234,
+     "muzzle": [
+      315,
+      234
+     ]
+    },
+    "fire1": {
+     "file": "nail_gun_fire1.png",
+     "x": 286,
+     "y": 158,
+     "w": 202,
+     "h": 242,
+     "muzzle": [
+      314,
+      225
+     ]
+    },
+    "fire2": {
+     "file": "nail_gun_fire2.png",
+     "x": 286,
+     "y": 162,
+     "w": 199,
+     "h": 238,
+     "muzzle": [
+      314,
+      230
+     ]
+    },
+    "aim": {
+     "file": "nail_gun_aim.png",
+     "x": 223,
+     "y": 180,
+     "w": 194,
+     "h": 220,
+     "muzzle": [
+      320,
+      283
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "aimfire": {
+     "file": "nail_gun_aimfire.png",
+     "x": 212,
+     "y": 175,
+     "w": 216,
+     "h": 225,
+     "muzzle": [
+      320,
+      275
+     ],
+     "aim": [
+      320,
+      200
+     ]
+    },
+    "reload1": {
+     "file": "nail_gun_reload1.png",
+     "x": 134,
+     "y": 25,
+     "w": 330,
+     "h": 375,
+     "muzzle": [
+      270,
+      140
+     ]
+    },
+    "reload2": {
+     "file": "nail_gun_reload2.png",
+     "x": 126,
+     "y": 25,
+     "w": 338,
+     "h": 375,
+     "muzzle": [
+      270,
+      140
+     ]
+    },
+    "reload3": {
+     "file": "nail_gun_reload3.png",
+     "x": 49,
+     "y": 79,
+     "w": 445,
+     "h": 321,
+     "muzzle": [
+      260,
+      204
+     ]
+    }
+   },
+   "pickup": "nail_gun",
+   "sound": {
+    "preset": "nailgun",
+    "pitch": 1.0
+   },
+   "notes": ""
   }
  }
 }

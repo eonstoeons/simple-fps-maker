@@ -1,0 +1,423 @@
+{
+ "pack": "animals-marine",
+ "creatures": {
+  "whale": {
+   "name": "Whale",
+   "group": "animals",
+   "family": "Marine mammals",
+   "tags": [
+    "whale",
+    "ocean",
+    "giant"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "whale.png",
+    "cols": 8,
+    "tiles": 3,
+    "size": 5.4756,
+    "height": 0.958,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 1.1,
+    "height": 7.3,
+    "stride": 0.472,
+    "painChance": 0.1,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.34
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.84,
+      "cooldown": 1.0
+     }
+    ],
+    "swims": true
+   },
+   "stats": {
+    "health": 1400,
+    "damage": 50,
+    "speed": 2.6,
+    "aggression": 30,
+    "sight": 18
+   },
+   "temper": "passive",
+   "moves": "swim",
+   "voice": {
+    "preset": "whale",
+    "pitch": 0.7
+   },
+   "boss": false,
+   "notes": "Dark grey whale with a huge square head and a narrow lower jaw (a sperm-whale type). Drawn about two thirds of real size so it fits a map. Rams."
+  },
+  "sea_lion": {
+   "name": "Sea lion",
+   "group": "animals",
+   "family": "Marine mammals",
+   "tags": [
+    "seal",
+    "coast",
+    "ocean"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "sea_lion.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.0951,
+    "height": 0.6104,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.32,
+    "height": 4.6,
+    "stride": 0.112,
+    "painChance": 0.4,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.2
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.22
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.96,
+      "cooldown": 0.6
+     }
+    ],
+    "swims": true
+   },
+   "stats": {
+    "health": 110,
+    "damage": 14,
+    "speed": 2.6,
+    "aggression": 40,
+    "sight": 14
+   },
+   "temper": "defensive",
+   "moves": "walk",
+   "voice": {
+    "preset": "seal",
+    "pitch": 0.95
+   },
+   "boss": false,
+   "notes": "Brown sea lion propped up on its long front flippers, with small ear flaps. Barks and lunges."
+  },
+  "walrus": {
+   "name": "Walrus",
+   "group": "animals",
+   "family": "Marine mammals",
+   "tags": [
+    "seal",
+    "arctic",
+    "ice",
+    "tusks"
+   ],
+   "packs": [
+    "survival"
+   ],
+   "sheet": {
+    "file": "walrus.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.5431,
+    "height": 0.5615,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.6,
+    "height": 4.3,
+    "stride": 0.147,
+    "painChance": 0.2,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.2
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.22
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.24,
+      "cooldown": 0.6
+     }
+    ],
+    "swims": true
+   },
+   "stats": {
+    "health": 400,
+    "damage": 30,
+    "speed": 1.8,
+    "aggression": 45,
+    "sight": 10
+   },
+   "temper": "defensive",
+   "moves": "walk",
+   "voice": {
+    "preset": "seal",
+    "pitch": 0.7
+   },
+   "boss": false,
+   "notes": "Huge pinkish-brown walrus with long ivory tusks and a bristly whisker pad. Hooks down with its tusks."
+  }
+ }
+}

@@ -3115,6 +3115,629 @@
    },
    "boss": false,
    "notes": "A hooded cultist in a short blood-red tunic with a bow and quiver; keeps its distance and shoots (an energy bolt until there is an arrow missile)."
+  },
+  "fantasy_gargoyle": {
+   "name": "Gargoyle",
+   "group": "fantasy",
+   "family": "Gargoyles",
+   "tags": [
+    "gargoyle",
+    "stone",
+    "winged",
+    "flying",
+    "statue",
+    "horns"
+   ],
+   "packs": [
+    "fantasy",
+    "horror",
+    "ancient"
+   ],
+   "sheet": {
+    "file": "fantasy_gargoyle.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.5,
+    "height": 0.72,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "attack4",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.32,
+    "height": 5.8,
+    "stride": 0.4,
+    "painChance": 0.15,
+    "keepAway": 3,
+    "blood": "none",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack3",
+        "time": 0.3
+       },
+       {
+        "frame": "attack4",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "idle_r0",
+        "time": 0.2
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.01,
+      "cooldown": 0.8
+     },
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.45
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.06,
+      "cooldown": 2.4
+     }
+    ]
+   },
+   "stats": {
+    "health": 220,
+    "damage": 18,
+    "speed": 2.8,
+    "aggression": 70,
+    "sight": 20
+   },
+   "temper": "hostile",
+   "moves": "fly",
+   "fly": {
+    "height": 5
+   },
+   "voice": {
+    "preset": "golem",
+    "pitch": 1.5
+   },
+   "boss": false,
+   "notes": "A grey stone gargoyle come to life: hunched, cracked and mossy, with pointed ears, swept-back horns, glowing orange eyes, stone bat wings and a bladed tail. Swoops down to claw; cracks apart into rubble when destroyed."
+  },
+  "fantasy_dwarf": {
+   "name": "Dwarf warrior",
+   "group": "fantasy",
+   "family": "Dwarves",
+   "tags": [
+    "dwarf",
+    "warrior",
+    "axe",
+    "shield",
+    "beard",
+    "helmet"
+   ],
+   "packs": [
+    "fantasy",
+    "ancient"
+   ],
+   "sheet": {
+    "file": "fantasy_dwarf.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 0.95,
+    "height": 0.62,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.28,
+    "height": 5.0,
+    "stride": 0.3,
+    "painChance": 0.25,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.36
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.02,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 160,
+    "damage": 20,
+    "speed": 1.9,
+    "aggression": 70,
+    "sight": 16
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "soldier",
+    "pitch": 0.75
+   },
+   "boss": false,
+   "notes": "A short, broad warrior in mail and a dark blue tunic, with a long red beard in two braids under a round iron helm with a nose guard and a gold crest, a double-bladed axe and a round shield. Tough; chops up close."
+  },
+  "fantasy_dark_elf": {
+   "name": "Dark elf",
+   "group": "fantasy",
+   "family": "Elves",
+   "tags": [
+    "elf",
+    "dark elf",
+    "archer",
+    "bow",
+    "ranged"
+   ],
+   "packs": [
+    "fantasy"
+   ],
+   "sheet": {
+    "file": "fantasy_dark_elf.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.1,
+    "height": 0.86,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.26,
+    "height": 6.8,
+    "stride": 0.38,
+    "painChance": 0.45,
+    "keepAway": 5,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.5
+       },
+       {
+        "frame": "attack1",
+        "time": 0.12,
+        "act": true
+       },
+       {
+        "frame": "attack1",
+        "time": 0.25
+       }
+      ],
+      "minRange": 2,
+      "maxRange": 100,
+      "cooldown": 1.8,
+      "missile": "bolt"
+     }
+    ]
+   },
+   "stats": {
+    "health": 60,
+    "damage": 14,
+    "speed": 2.8,
+    "aggression": 65,
+    "sight": 28
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "human",
+    "pitch": 1.25
+   },
+   "boss": false,
+   "notes": "A tall, slender elf with slate-blue skin, a long silver-white braid, swept-back pointed ears and glowing violet eyes, in black leathers with teal trim, silver shoulder guards and a dark cloak. Keeps its distance and shoots fast (an energy bolt until there is an arrow missile)."
+  },
+  "fantasy_forest_spirit": {
+   "name": "Forest spirit",
+   "group": "fantasy",
+   "family": "Spirits",
+   "tags": [
+    "spirit",
+    "forest",
+    "nature",
+    "tree",
+    "magic",
+    "roots"
+   ],
+   "packs": [
+    "fantasy",
+    "survival"
+   ],
+   "sheet": {
+    "file": "fantasy_forest_spirit.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.25,
+    "height": 0.95,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.3,
+    "height": 7.6,
+    "stride": 0.35,
+    "painChance": 0.3,
+    "keepAway": 3,
+    "blood": "none",
+    "attacks": [
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.45
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack1",
+        "time": 0.25
+       }
+      ],
+      "minRange": 1.5,
+      "maxRange": 100,
+      "cooldown": 2.0,
+      "missile": "bolt"
+     },
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack2",
+        "time": 0.3
+       },
+       {
+        "frame": "attack3",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "idle_r0",
+        "time": 0.25
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.04,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 140,
+    "damage": 14,
+    "speed": 2.0,
+    "aggression": 55,
+    "sight": 22
+   },
+   "temper": "hostile",
+   "moves": "fly",
+   "fly": {
+    "height": 1
+   },
+   "voice": {
+    "preset": "spirit",
+    "pitch": 0.9
+   },
+   "boss": false,
+   "notes": "A drifting figure of bark and twisted roots with a glowing green heart, green eyes in a wooden face and a crown of leafy twigs. Throws green bolts and lashes with twig claws; crumbles into drifting spores when destroyed."
   }
  }
 }

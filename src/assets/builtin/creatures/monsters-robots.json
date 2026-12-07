@@ -2489,6 +2489,526 @@
    },
    "boss": false,
    "notes": "A yellow utility drone with a green lens, a gripper and a welding torch on folding arms. Not built to fight, but it will weld you."
+  },
+  "robot_miner": {
+   "name": "Mining robot",
+   "group": "robots",
+   "family": "Industrial robots",
+   "tags": [
+    "robot",
+    "mining",
+    "drill",
+    "industrial",
+    "machine",
+    "headlamp"
+   ],
+   "packs": [
+    "scifi",
+    "urban",
+    "survival"
+   ],
+   "sheet": {
+    "file": "robot_miner.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.45,
+    "height": 1.05,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.42,
+    "height": 8.0,
+    "stride": 0.42,
+    "painChance": 0.12,
+    "keepAway": 5,
+    "blood": "oil",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.5
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.2,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.26,
+      "cooldown": 1.4
+     }
+    ]
+   },
+   "stats": {
+    "health": 320,
+    "damage": 24,
+    "speed": 1.4,
+    "aggression": 70,
+    "sight": 18
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "mech",
+    "pitch": 1.2
+   },
+   "boss": false,
+   "notes": "A squat, scuffed yellow mining robot with a cab for a head, a headlamp and a roll bar, a big spinning drill for a right arm and a three-pronged scoop for a left hand. Slow; drills into anything in front of it. Blows up when destroyed."
+  },
+  "robot_broken": {
+   "name": "Malfunctioning robot",
+   "group": "robots",
+   "family": "Androids",
+   "tags": [
+    "robot",
+    "malfunctioning",
+    "broken",
+    "service",
+    "sparks",
+    "electric"
+   ],
+   "packs": [
+    "scifi",
+    "urban",
+    "horror"
+   ],
+   "sheet": {
+    "file": "robot_broken.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.15,
+    "height": 0.84,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.28,
+    "height": 6.6,
+    "stride": 0.36,
+    "painChance": 0.5,
+    "keepAway": 3,
+    "blood": "oil",
+    "attacks": [
+     {
+      "kind": "fireball",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.5
+       },
+       {
+        "frame": "attack1",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.3
+       }
+      ],
+      "minRange": 1.5,
+      "maxRange": 100,
+      "cooldown": 2.2,
+      "missile": "bolt"
+     },
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack2",
+        "time": 0.3
+       },
+       {
+        "frame": "attack3",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "idle_r0",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 0.97,
+      "cooldown": 0.9
+     }
+    ]
+   },
+   "stats": {
+    "health": 80,
+    "damage": 12,
+    "speed": 1.8,
+    "aggression": 80,
+    "sight": 18
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "android",
+    "pitch": 0.8
+   },
+   "boss": false,
+   "notes": "A white service robot gone wrong: head cocked to one side, one eye flickering red, a cracked visor, a chest panel torn open over its wiring and a left arm ripped off at the elbow, spitting sparks. Lurches about, throws electric bolts and flails with a welding arc."
+  },
+  "robot_platform": {
+   "name": "Combat platform",
+   "group": "robots",
+   "family": "Drones",
+   "tags": [
+    "drone",
+    "flying",
+    "hover",
+    "platform",
+    "gun",
+    "rockets",
+    "machine"
+   ],
+   "packs": [
+    "scifi",
+    "military"
+   ],
+   "sheet": {
+    "file": "robot_platform.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.35,
+    "height": 0.45,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "attack3",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.45,
+    "height": 3.6,
+    "stride": 0.35,
+    "painChance": 0.15,
+    "keepAway": 5,
+    "blood": "oil",
+    "attacks": [
+     {
+      "kind": "burst",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.45
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.11
+       },
+       {
+        "frame": "attack1",
+        "time": 0.07,
+        "act": true
+       },
+       {
+        "frame": "attack0",
+        "time": 0.3
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 100,
+      "cooldown": 1.8
+     },
+     {
+      "kind": "volley",
+      "steps": [
+       {
+        "frame": "attack2",
+        "time": 0.55
+       },
+       {
+        "frame": "attack3",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       },
+       {
+        "frame": "attack3",
+        "time": 0.14,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.3
+       }
+      ],
+      "minRange": 2,
+      "maxRange": 100,
+      "cooldown": 3.6
+     }
+    ]
+   },
+   "stats": {
+    "health": 260,
+    "damage": 8,
+    "speed": 1.6,
+    "aggression": 65,
+    "sight": 26
+   },
+   "temper": "hostile",
+   "moves": "fly",
+   "fly": {
+    "height": 5
+   },
+   "voice": {
+    "preset": "mech",
+    "pitch": 1.4
+   },
+   "boss": false,
+   "notes": "A flat six-sided gunmetal hover platform with hazard-striped edges, a sensor dome with three red lights, four glowing lift jets, a twin gun underneath and a rocket pod on each side. Floats slowly, sprays bullets and fires pairs of rockets."
   }
  }
 }

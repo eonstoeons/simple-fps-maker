@@ -6,7 +6,7 @@
   "covers": [
    "creature:trex"
   ],
-  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
  },
  {
   "name": "Velociraptor",
@@ -15,7 +15,7 @@
   "covers": [
    "creature:velociraptor"
   ],
-  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
  },
  {
   "name": "Deinonychus",
@@ -42,7 +42,7 @@
   "covers": [
    "creature:allosaurus"
   ],
-  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
  },
  {
   "name": "Spinosaurus",
@@ -87,7 +87,7 @@
   "covers": [
    "creature:giganotosaurus"
   ],
-  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
  },
  {
   "name": "Albertosaurus",
@@ -96,7 +96,7 @@
   "covers": [
    "creature:albertosaurus"
   ],
-  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+  "notes": "dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
  },
  {
   "name": "Acrocanthosaurus",
@@ -177,7 +177,7 @@
   "covers": [
    "creature:giganotosaurus"
   ],
-  "notes": "Mapusaurus is a near twin of Giganotosaurus (same family, size and build); the Giganotosaurus stands in. dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+  "notes": "Mapusaurus is a near twin of Giganotosaurus (same family, size and build); the Giganotosaurus stands in. dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 2 (review sheets, 2026-12-06)."
  },
  {
   "name": "Other theropods",
@@ -200,7 +200,7 @@
    "creature:gallimimus",
    "creature:therizinosaurus"
   ],
-  "notes": "The whole theropod set. dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 1 (review sheets, 2026-12-06)."
+  "notes": "The whole theropod set. dinos-theropods pack; made by tools/art/dinos.py; checked on review pass 1, 2 (review sheets, 2026-12-06)."
  },
  {
   "name": "Triceratops",

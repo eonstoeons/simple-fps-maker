@@ -89,9 +89,37 @@ describe('where a lamp light reaches', () => {
     }
   });
 
-  it('a very big light is not limited, and the same light is worked out once', () => {
+  it('a big lamp (a Work light at size 4 reaches 20 cells) is stopped by walls like a small one, and so is a bigger light', () => {
     const r = new LightReach(buildSpace(twoRooms(false)));
-    expect(r.at(7.5, 5.5, eye, 40)).toBeNull();
+    for (const radius of [20, 40]) {
+      const t = r.at(7.5, 5.5, eye, radius)!;
+      expect(t, `radius ${radius}`).not.toBeNull();
+      expect(lit(t, 3, 3, eye), `radius ${radius}`).toBe(true);
+      expect(lit(t, 10, 5, eye), `radius ${radius}`).toBe(false);
+      expect(lit(t, 15, 9, eye), `radius ${radius}`).toBe(false);
+    }
+  });
+
+  it('a big lamp in a hall 40 steps high lights neither the hall next door nor the storey above', () => {
+    // Two halls 40 steps high side by side; on the floor at elevation 40 (touching their ceilings), a room above the first.
+    let l = createLevel('t', 24, 16);
+    l = editFloor(l, l.floors[0].id, (f) =>
+      createRoom(createRoom(f, { x: 2, y: 2, w: 8, h: 8 }, { ...ROOM, ceilingHeight: 40 }), { x: 9, y: 2, w: 8, h: 8 }, { ...ROOM, ceilingHeight: 40 }),
+    );
+    for (let i = 0; i < 4; i++) l = addFloor(l, 'top').level;
+    expect(l.floors[4].elevation).toBe(40);
+    l = editFloor(l, l.floors[4].id, (f) => createRoom(f, { x: 2, y: 2, w: 8, h: 8 }, ROOM));
+    const t = new LightReach(buildSpace(l)).at(5.5, 5.5, 3.2, 20)!;
+    expect(t).not.toBeNull();
+    expect(lit(t, 4, 4, 1)).toBe(true);
+    expect(lit(t, 4, 4, 4.9)).toBe(true);
+    expect(lit(t, 12, 5, 1)).toBe(false);
+    expect(lit(t, 12, 5, 3)).toBe(false);
+    expect(lit(t, 5, 5, (40 + 4) * UNIT)).toBe(false);
+  });
+
+  it('the same light is worked out once', () => {
+    const r = new LightReach(buildSpace(twoRooms(false)));
     expect(r.at(7.5, 5.5, eye, 6)).toBe(r.at(7.6, 5.4, eye, 6));
   });
 });

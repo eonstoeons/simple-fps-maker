@@ -3743,8 +3743,12 @@ def i_shield(kind):
     def item(ctx, *cols):
         c = list(cols)
         col = lambda i, d: c[i] if len(c) > i and c[i] else d
-        root = empty('shield', ctx.j['elL'], (0.09 + 0.3 * wideness(ctx), 0.0, -0.15))
-        ctx.part('shield', root)
+        stand = empty('shield', ctx.j['elL'], (0.09 + 0.3 * wideness(ctx), 0.0, -0.15))
+        ctx.part('shield', stand)
+        # The forearm lies across the body when guarding: turn the shield so its top is up (its point or long side down)
+        # and drop it a little, so it covers the body rather than the face. Round shields need no turn.
+        round_kind = kind in ('round', 'viking', 'hoplon', 'buckler', 'parma', 'ringed', 'wicker_round')
+        root = stand if round_kind else empty('shield_face', stand, (0.0, 0.1, 0.0), (90, 0, 0))
         f = lambda cc: cmat(cc, 'metal') if is_metal(cc) else (cmat(cc, 'plastic') if kind in ('riot', 'ballistic') else wearm(cc))
         if kind in ('round', 'viking', 'hoplon', 'buckler', 'parma', 'ringed', 'wicker_round'):
             r = {'round': 0.36, 'viking': 0.42, 'hoplon': 0.45, 'buckler': 0.17, 'parma': 0.26, 'ringed': 0.36, 'wicker_round': 0.36}[kind]

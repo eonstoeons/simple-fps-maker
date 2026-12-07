@@ -131,6 +131,27 @@ export function useTouchLayout(bundle: GameBundle, test: boolean): TouchLayout {
   return (test || t.playerCanChange) && p.layout ? p.layout : (t.layout ?? defaultTouchLayout());
 }
 
+/** A game kept over a page reload (after the graphics card failed), for that map's next game: F9 loads it. */
+const KEPT_SAVE = 'sfm.play.keptSave';
+function keepSave(save: QuickSave | null): void {
+  try {
+    if (save) sessionStorage.setItem(KEPT_SAVE, JSON.stringify(save));
+  } catch {
+    // Storage full or blocked: the page reloads all the same.
+  }
+}
+function takeKeptSave(levelId: string): QuickSave | null {
+  try {
+    const raw = sessionStorage.getItem(KEPT_SAVE);
+    const save = raw ? (JSON.parse(raw) as QuickSave) : null;
+    if (!save || save.level !== levelId) return null;
+    sessionStorage.removeItem(KEPT_SAVE);
+    return save;
+  } catch {
+    return null;
+  }
+}
+
 export interface SessionProps {
   bundle: GameBundle;
   level: Level;
@@ -198,8 +219,8 @@ export function Session(props: SessionProps) {
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [error, setError] = useState('');
   const [paused, setPaused] = useState(false);
-  /** The graphics card was reset and the picture is being made again. */
-  const [gpuReset, setGpuReset] = useState(false);
+  /** The graphics card was reset: the picture is being made again, or that failed (the player is told what to do). */
+  const [gpuReset, setGpuReset] = useState<'restoring' | 'failed' | null>(null);
   const [hud, setHud] = useState<Hud>(EMPTY_HUD);
   /** The message on screen; pickups show lower down, by the health. */
   const [message, setMessage] = useState<{ text: string; pickup: boolean } | null>(null);
@@ -318,6 +339,15 @@ export function Session(props: SessionProps) {
     pause(false);
     say.current('Game loaded.');
   };
+  /** After a graphics card failure: try to make the picture again. */
+  const retryGpu = () => {
+    if (gameRef.current?.renderer.restore()) setGpuReset(null);
+  };
+  /** After a graphics card failure: keep where the player is (or their quick save) for F9 after the reload, and reload. */
+  const reloadKeepingGame = () => {
+    keepSave(gameRef.current?.snapshot() ?? quick.current);
+    location.reload();
+  };
   const quickRef = useRef({ quickSave, quickLoad });
   quickRef.current = { quickSave, quickLoad };
   const nextProblem = props.next?.problem ?? null;
@@ -373,11 +403,17 @@ export function Session(props: SessionProps) {
     let resetTimer: ReturnType<typeof setTimeout> | undefined;
     const onGpuLost = () => {
       clearTimeout(resetTimer);
-      resetTimer = setTimeout(() => setGpuReset(true), 400);
+      resetTimer = setTimeout(() => setGpuReset('restoring'), 400);
     };
     const onGpuBack = () => {
       clearTimeout(resetTimer);
-      setGpuReset(false);
+      // The renderer makes the picture again in its own handler, after this one: then see whether it could.
+      setTimeout(() => {
+        const failed = !!game?.renderer.failed;
+        setGpuReset(failed ? 'failed' : null);
+        // The mouse is let go, for the buttons that say what to do.
+        if (failed && document.pointerLockElement) document.exitPointerLock();
+      }, 0);
     };
     canvas.addEventListener('webglcontextlost', onGpuLost);
     canvas.addEventListener('webglcontextrestored', onGpuBack);
@@ -532,6 +568,15 @@ export function Session(props: SessionProps) {
         g.enableAudio();
         g.start();
         setStatus('ready');
+        // Where the player was when the graphics card failed and they reloaded the page: F9 brings them back.
+        const kept = takeKeptSave(level.id);
+        if (kept) {
+          quick.current = kept;
+          setHasQuick(true);
+          say.current(
+            touch ? 'Your game from before the reload is kept: Load brings you back.' : 'Your game from before the reload is kept: F9 brings you back.',
+          );
+        }
       })
       .catch((e: Error) => {
         setError(e.message);
@@ -545,7 +590,7 @@ export function Session(props: SessionProps) {
       canvas.removeEventListener('webglcontextlost', onGpuLost);
       canvas.removeEventListener('webglcontextrestored', onGpuBack);
       clearTimeout(resetTimer);
-      setGpuReset(false);
+      setGpuReset(null);
       if (game) matchRef.current?.detach?.(game);
       game?.stop();
       if (getActiveGame() === game) setActiveGame(null);
@@ -912,9 +957,23 @@ export function Session(props: SessionProps) {
           <span className="play-loading-note">Building the level…</span>
         </div>
       )}
-      {gpuReset && status === 'ready' && (
+      {gpuReset === 'restoring' && status === 'ready' && (
         <div className="play-center play-loading" data-testid="play-gpu-reset" role="status">
           <span className="play-loading-note">The graphics card was reset; restoring…</span>
+        </div>
+      )}
+      {gpuReset === 'failed' && status === 'ready' && (
+        <div className="play-center play-error play-gpu-failed" data-testid="play-gpu-failed" role="alert">
+          <span>The graphics card stopped working</span>
+          <p>The game could not be drawn again. Your game is paused and kept: try again, or reload the page and then load it with {touch ? 'Load' : 'F9'}.</p>
+          <div className="play-gpu-failed-buttons">
+            <button className="btn" data-testid="play-gpu-retry" onClick={retryGpu}>
+              Try again
+            </button>
+            <button className="btn btn-primary" data-testid="play-gpu-reload" onClick={reloadKeepingGame}>
+              Reload the page
+            </button>
+          </div>
         </div>
       )}
       {status === 'error' && (

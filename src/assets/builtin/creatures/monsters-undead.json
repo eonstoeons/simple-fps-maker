@@ -4011,6 +4011,149 @@
    },
    "boss": false,
    "notes": "The ghost of a knight: the same great helm and long sword, but all pale, faintly glowing blue-white with mist trailing off it."
+  },
+  "undead_executioner": {
+   "name": "Undead executioner",
+   "group": "undead",
+   "family": "Zombies",
+   "tags": [
+    "zombie",
+    "executioner",
+    "hood",
+    "axe",
+    "big",
+    "brute"
+   ],
+   "packs": [
+    "horror",
+    "fantasy",
+    "ancient"
+   ],
+   "sheet": {
+    "file": "undead_executioner.png",
+    "cols": 8,
+    "tiles": 1,
+    "size": 1.6,
+    "height": 1.02,
+    "frames": [
+     "idle_r0",
+     "idle_r1",
+     "idle_r2",
+     "idle_r3",
+     "idle_r4",
+     "walk0_r0",
+     "walk0_r1",
+     "walk0_r2",
+     "walk0_r3",
+     "walk0_r4",
+     "walk1_r0",
+     "walk1_r1",
+     "walk1_r2",
+     "walk1_r3",
+     "walk1_r4",
+     "walk2_r0",
+     "walk2_r1",
+     "walk2_r2",
+     "walk2_r3",
+     "walk2_r4",
+     "walk3_r0",
+     "walk3_r1",
+     "walk3_r2",
+     "walk3_r3",
+     "walk3_r4",
+     "attack0",
+     "attack1",
+     "attack2",
+     "pain",
+     "death0",
+     "death1",
+     "death2",
+     "death3",
+     "death4"
+    ],
+    "ground": [
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     1.5,
+     3.89,
+     5.81,
+     5.81
+    ]
+   },
+   "def": {
+    "radius": 0.4,
+    "height": 8.0,
+    "stride": 0.4,
+    "painChance": 0.12,
+    "keepAway": 0,
+    "blood": "blood",
+    "attacks": [
+     {
+      "kind": "melee",
+      "steps": [
+       {
+        "frame": "attack0",
+        "time": 0.7
+       },
+       {
+        "frame": "attack1",
+        "time": 0.16,
+        "act": true
+       },
+       {
+        "frame": "attack2",
+        "time": 0.5
+       }
+      ],
+      "minRange": 0,
+      "maxRange": 1.29,
+      "cooldown": 1.6
+     }
+    ]
+   },
+   "stats": {
+    "health": 420,
+    "damage": 45,
+    "speed": 1.3,
+    "aggression": 75,
+    "sight": 16
+   },
+   "temper": "hostile",
+   "moves": "walk",
+   "voice": {
+    "preset": "zombie",
+    "pitch": 0.7
+   },
+   "boss": false,
+   "notes": "A huge dead executioner: grey bloated skin stitched shut down the belly, a black hood with two red eye holes, a leather apron, broken shackles on both wrists and a giant axe. Slow; its two-handed overhead chop hits very hard."
   }
  }
 }

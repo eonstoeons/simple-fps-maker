@@ -2084,7 +2084,7 @@ const api = {
     /** How the running game's pictures sit on the graphics card: layers in each texture array, the bigger pictures, any left out. */
     gpu() {
       const r = needGame().renderer;
-      return { ...structuredClone(r.textureStats), lost: r.lost };
+      return { ...structuredClone(r.textureStats), lost: r.lost, failed: r.failed };
     },
     /**
      * Stop game time from running by itself (true), so that only simulate() and fire()

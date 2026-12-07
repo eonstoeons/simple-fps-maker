@@ -70,10 +70,10 @@
     },
     "aim": {
      "file": "throwing_rock_aim.png",
-     "x": 226,
-     "y": 104,
-     "w": 270,
-     "h": 296,
+     "x": 229,
+     "y": 141,
+     "w": 327,
+     "h": 259,
      "muzzle": [
       320,
       201
@@ -376,9 +376,9 @@
    "frames": {
     "idle": {
      "file": "throwing_star_idle.png",
-     "x": 446,
+     "x": 443,
      "y": 255,
-     "w": 194,
+     "w": 197,
      "h": 145,
      "muzzle": [
       493,
@@ -387,10 +387,10 @@
     },
     "draw1": {
      "file": "throwing_star_draw1.png",
-     "x": 532,
-     "y": 164,
-     "w": 108,
-     "h": 178,
+     "x": 542,
+     "y": 179,
+     "w": 98,
+     "h": 221,
      "muzzle": [
       613,
       261
@@ -398,10 +398,10 @@
     },
     "fire1": {
      "file": "throwing_star_fire1.png",
-     "x": 293,
-     "y": 170,
-     "w": 209,
-     "h": 230,
+     "x": 296,
+     "y": 225,
+     "w": 163,
+     "h": 175,
      "muzzle": [
       329,
       280
@@ -409,10 +409,10 @@
     },
     "aim": {
      "file": "throwing_star_aim.png",
-     "x": 159,
-     "y": 135,
-     "w": 324,
-     "h": 265,
+     "x": 206,
+     "y": 147,
+     "w": 251,
+     "h": 253,
      "muzzle": [
       320,
       201
@@ -425,9 +425,9 @@
     "aimfire": {
      "file": "throwing_star_aimfire.png",
      "x": 277,
-     "y": 225,
-     "w": 154,
-     "h": 175,
+     "y": 188,
+     "w": 179,
+     "h": 212,
      "muzzle": [
       314,
       270
@@ -484,10 +484,10 @@
    "frames": {
     "idle": {
      "file": "throwing_darts_idle.png",
-     "x": 460,
-     "y": 252,
-     "w": 180,
-     "h": 148,
+     "x": 436,
+     "y": 303,
+     "w": 204,
+     "h": 97,
      "muzzle": [
       461,
       310
@@ -495,9 +495,9 @@
     },
     "draw1": {
      "file": "throwing_darts_draw1.png",
-     "x": 558,
+     "x": 502,
      "y": 167,
-     "w": 82,
+     "w": 138,
      "h": 233,
      "muzzle": [
       558,
@@ -506,10 +506,10 @@
     },
     "fire1": {
      "file": "throwing_darts_fire1.png",
-     "x": 347,
-     "y": 100,
-     "w": 289,
-     "h": 300,
+     "x": 326,
+     "y": 190,
+     "w": 199,
+     "h": 210,
      "muzzle": [
       352,
       253
@@ -517,10 +517,10 @@
     },
     "aim": {
      "file": "throwing_darts_aim.png",
-     "x": 318,
-     "y": 0,
-     "w": 322,
-     "h": 344,
+     "x": 297,
+     "y": 74,
+     "w": 343,
+     "h": 326,
      "muzzle": [
       320,
       201
@@ -532,10 +532,10 @@
     },
     "aimfire": {
      "file": "throwing_darts_aimfire.png",
-     "x": 325,
-     "y": 89,
-     "w": 262,
-     "h": 311,
+     "x": 300,
+     "y": 181,
+     "w": 185,
+     "h": 219,
      "muzzle": [
       330,
       244
@@ -727,9 +727,9 @@
     "idle": {
      "file": "wooden_slingshot_idle.png",
      "x": 119,
-     "y": 175,
-     "w": 262,
-     "h": 225,
+     "y": 178,
+     "w": 453,
+     "h": 222,
      "muzzle": [
       244,
       221
@@ -738,9 +738,9 @@
     "draw1": {
      "file": "wooden_slingshot_draw1.png",
      "x": 117,
-     "y": 158,
-     "w": 381,
-     "h": 242,
+     "y": 123,
+     "w": 523,
+     "h": 277,
      "muzzle": [
       271,
       171
@@ -749,9 +749,9 @@
     "draw2": {
      "file": "wooden_slingshot_draw2.png",
      "x": 141,
-     "y": 147,
-     "w": 486,
-     "h": 253,
+     "y": 121,
+     "w": 499,
+     "h": 279,
      "muzzle": [
       295,
       159
@@ -760,9 +760,9 @@
     "fire1": {
      "file": "wooden_slingshot_fire1.png",
      "x": 141,
-     "y": 134,
+     "y": 0,
      "w": 499,
-     "h": 266,
+     "h": 400,
      "muzzle": [
       295,
       159
@@ -772,7 +772,7 @@
      "file": "wooden_slingshot_aim.png",
      "x": 208,
      "y": 191,
-     "w": 347,
+     "w": 432,
      "h": 209,
      "muzzle": [
       320,
@@ -786,9 +786,9 @@
     "aimfire": {
      "file": "wooden_slingshot_aimfire.png",
      "x": 208,
-     "y": 157,
-     "w": 412,
-     "h": 243,
+     "y": 81,
+     "w": 335,
+     "h": 319,
      "muzzle": [
       320,
       201
@@ -843,9 +843,9 @@
     "idle": {
      "file": "hunting_slingshot_idle.png",
      "x": 118,
-     "y": 167,
-     "w": 268,
-     "h": 233,
+     "y": 161,
+     "w": 300,
+     "h": 239,
      "muzzle": [
       245,
       213
@@ -854,9 +854,9 @@
     "draw1": {
      "file": "hunting_slingshot_draw1.png",
      "x": 116,
-     "y": 155,
-     "w": 387,
-     "h": 245,
+     "y": 107,
+     "w": 444,
+     "h": 293,
      "muzzle": [
       271,
       164
@@ -865,9 +865,9 @@
     "draw2": {
      "file": "hunting_slingshot_draw2.png",
      "x": 140,
-     "y": 145,
-     "w": 494,
-     "h": 255,
+     "y": 102,
+     "w": 500,
+     "h": 298,
      "muzzle": [
       295,
       153
@@ -876,9 +876,9 @@
     "fire1": {
      "file": "hunting_slingshot_fire1.png",
      "x": 140,
-     "y": 134,
+     "y": 0,
      "w": 500,
-     "h": 266,
+     "h": 400,
      "muzzle": [
       295,
       153
@@ -888,7 +888,7 @@
      "file": "hunting_slingshot_aim.png",
      "x": 211,
      "y": 195,
-     "w": 343,
+     "w": 277,
      "h": 205,
      "muzzle": [
       320,
@@ -902,9 +902,9 @@
     "aimfire": {
      "file": "hunting_slingshot_aimfire.png",
      "x": 211,
-     "y": 161,
-     "w": 402,
-     "h": 239,
+     "y": 96,
+     "w": 298,
+     "h": 304,
      "muzzle": [
       320,
       201
@@ -1268,9 +1268,9 @@
     "reload2": {
      "file": "harpoon_gun_reload2.png",
      "x": 0,
-     "y": 102,
+     "y": 101,
      "w": 610,
-     "h": 298,
+     "h": 299,
      "muzzle": [
       14,
       122

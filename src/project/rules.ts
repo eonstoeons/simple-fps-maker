@@ -377,6 +377,22 @@ export const DEFAULT_WEAPONS: Record<WeaponId, WeaponSettings> = {
 };
 for (const w of Object.keys(DEFAULT_WEAPONS) as WeaponId[]) DEFAULT_WEAPONS[w].aim = defaultWeaponAim(w);
 
+/** A weapon that holds one round at a time (Magazine 1, or a bow, which always holds one arrow): it reloads after every shot. */
+export const holdsOneRound = (w: WeaponId, ws: WeaponSettings): boolean => !isMelee(w) && ((ws.archery?.draw ?? 0) > 0 || ws.magazine <= 1);
+
+/**
+ * How many shots a second a weapon really fires with the trigger held, reloads included (a bow drawn fully
+ * each time). It fires Shots / s while its magazine has rounds; after the last one, the reload takes its
+ * Reload time on top. So with Magazine 1 it fires once every 1 ÷ Shots/s + Reload seconds, and a bow also
+ * takes its draw time. Knives and axes never reload.
+ */
+export function shotsWithReloads(w: WeaponId, ws: WeaponSettings): number {
+  if (isMelee(w)) return ws.shotsPerSecond;
+  const draw = ws.archery?.draw ?? 0;
+  const rounds = draw > 0 ? 1 : Math.max(1, ws.magazine);
+  return rounds / (rounds / ws.shotsPerSecond + ws.reload + rounds * draw);
+}
+
 /** The nine classic enemies' built-in numbers: every project's Game settings start with these. */
 export const CLASSIC_ENEMY_DEFAULTS: Record<ClassicEnemyId, EnemySettings> = {
   soldier: { health: 30, damage: 7, speed: 2.0, aggression: 60, sight: 16 },

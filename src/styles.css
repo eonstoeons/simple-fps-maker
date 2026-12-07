@@ -2151,6 +2151,16 @@ kbd {
   text-transform: none;
   color: var(--text);
 }
+/* The graphics card stopped working: over the whole game (HUD and menus too), with what to do. */
+.play-gpu-failed {
+  z-index: 50;
+  background: rgba(0, 0, 0, 0.88);
+  justify-items: center;
+}
+.play-gpu-failed-buttons {
+  display: flex;
+  gap: 10px;
+}
 .play-hud-top {
   position: absolute;
   left: 16px;
@@ -5722,6 +5732,14 @@ body.sfm-player {
 .gs-more {
   margin-left: 8px;
   font-size: 12px;
+}
+/* Under Shots / s of a weapon that reloads after every shot: how often it really fires. */
+.gs-real-rate {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--text-3);
+  cursor: help;
 }
 .gs-table tr.gs-archery td {
   text-align: left;

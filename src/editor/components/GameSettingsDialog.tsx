@@ -21,8 +21,10 @@ import {
   WEAPON_AMMO,
   WEAPON_IDS,
   enemySettingsOf,
+  holdsOneRound,
   isArchery,
   isMelee,
+  shotsWithReloads,
   withEnemySettings,
 } from '../../project/rules';
 import { CREATURE_GROUPS } from '../../assets/creatures';
@@ -50,6 +52,17 @@ type Tab =
 /** Tabs that "just the basics" (Settings) leaves out. */
 // Aiming is not here: it is on for new games, so beginners can see it and turn it off.
 const ADVANCED_TABS: readonly Tab[] = ['sounds', 'looks', 'touch', 'multiplayer'];
+
+/** A number for people: at most two decimals. */
+const short = (n: number): string => String(Math.round(n * 100) / 100);
+
+/** How a weapon that reloads after every shot gets its real rate, in its own numbers. */
+function realRateTip(ws: WeaponSettings): string {
+  const draw = ws.archery?.draw ?? 0;
+  const gap = 1 / ws.shotsPerSecond;
+  const parts = `${short(gap)} s between shots (1 ÷ ${short(ws.shotsPerSecond)}), then ${short(ws.reload)} s to reload`;
+  return `One shot every ${short(gap + ws.reload + draw)} s: ${parts}${draw > 0 ? ` and ${short(draw)} s to draw it fully` : ''}.`;
+}
 
 /** A number box that keeps its text while typing and saves on Enter or leaving it. */
 export function NumBox({
@@ -483,7 +496,7 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
                 </th>
                 <th
                   className="gs-num"
-                  data-tip="How many times a second it fires while the trigger is held, between reloads. Weapons that hold one round (rocket launcher, bows, crossbows) also reload after every shot, so they fire less often than this."
+                  data-tip="Shots a second while the magazine has rounds. A reload takes its Reload time on top, so with Magazine 1 a weapon fires once every 1 ÷ Shots/s + Reload seconds, and a bow also needs the time to draw it fully. For those, the real rate is shown under the number."
                 >
                   Shots / s
                 </th>
@@ -569,6 +582,11 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
                           testId={`gs-weapon-${w}-rate`}
                           onChange={(v) => set({ shotsPerSecond: v }, 'fire rate')}
                         />
+                        {holdsOneRound(w, ws) && (
+                          <small className="gs-real-rate" data-testid={`gs-weapon-${w}-real-rate`} data-tip={realRateTip(ws)}>
+                            ≈ {short(shotsWithReloads(w, ws))}/s with reloads
+                          </small>
+                        )}
                       </td>
                       <td>
                         <NumBox

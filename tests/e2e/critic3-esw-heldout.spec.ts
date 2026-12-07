@@ -186,3 +186,85 @@ test('held-out ENM-10/18/19: Easy at an enemy count of 0 keeps every enemy the s
   }
   expect(errors).toEqual([]);
 });
+
+// ENM-2 family (windows): a tall enemy the player can see and shoot through a window must see the player and fight
+// back, as it does in an open room. (It looks from its eyes to the player's eyes only: above a window's top.)
+for (const type of ['enemy_boss', 'enemy_trex'] as const)
+  test(`held-out ENM-2: a ${type.slice(6)} shot at through a large window sees the player and fights back`, async ({ page }) => {
+    const errors = collectErrors(page);
+    await home(page);
+    await page.evaluate(async (type) => {
+      const sfm = window.sfm;
+      await sfm.newProject('Window', 'empty');
+      sfm.createRoom(4, 2, 9, 14, { roomHeight: 24 }); // inside x 5..11
+      sfm.createRoom(12, 2, 12, 14, { roomHeight: 24 }); // inside x 13..22: a wall at x 12 between them
+      sfm.placeWindow(12, 8, 'large');
+      sfm.placePlayerStart(9, 8, 0);
+      sfm.placeThing(17, 8, type, { angle: 180 });
+    }, type);
+    await play(page);
+    const r = await page.evaluate(() => {
+      const p = window.sfm.play;
+      p.give('minigun');
+      p.setReserve('bullets', 400);
+      let s = p.simulate({ weapon: 'minigun' }, 1);
+      const h0 = s.enemies[0].health;
+      let saw = false;
+      let attacked = false;
+      for (let i = 0; i < 60 && s.enemies[0].mode !== 'dead'; i++) {
+        const e = s.enemies[0];
+        const d = Math.hypot(e.x - s.x, e.y - s.y);
+        p.face((Math.atan2(e.y - s.y, e.x - s.x) * 180) / Math.PI, Math.atan2((5 - s.eyeZ) / 8, d));
+        p.setCondition(100);
+        s = p.fire(0.25);
+        saw ||= s.enemies[0].sees;
+        attacked ||= s.enemies[0].mode === 'attack';
+      }
+      return { hurt: s.enemies[0].health < h0, saw, attacked };
+    });
+    expect(r.hurt, 'the player can shoot it through the window').toBe(true);
+    expect(r.saw, 'it sees the player shooting it through the window').toBe(true);
+    expect(r.attacked, 'and fights back').toBe(true);
+    expect(errors).toEqual([]);
+  });
+
+// WLD-18 family: a lift that goes when stepped on, kept from rising by a big creature pinned at its edge against a wall,
+// with the player standing on it: its start sound must not replay over and over (wait 0 and 1).
+for (const wait of [0, 1])
+  test(`held-out WLD-18: a stepped-on lift a boss keeps down plays its start sound at most twice in 10 s (wait ${wait})`, async ({ page }) => {
+    const errors = collectErrors(page);
+    await home(page);
+    await page.evaluate(async (wait) => {
+      const sfm = window.sfm;
+      await sfm.newProject('Touch lift', 'empty');
+      sfm.createRoom(2, 2, 12, 10, { roomHeight: 24 }); // inside x 3..12, y 3..10
+      sfm.setLift([{ x: 8, y: 6 }], { to: 8, wait, touch: true });
+      sfm.paint([4, 5, 6, 7, 8].map((y) => ({ x: 10, y })), 'wall');
+      sfm.placePlayerStart(4, 6, 0);
+      sfm.placeThing(11, 9, 'exit');
+      sfm.placeThing(5, 9, 'enemy_boss', { angle: 0, props: { ambush: true } });
+    }, wait);
+    await play(page);
+    const r = await page.evaluate(() => {
+      const p = window.sfm.play;
+      // The boss beside the lift, its body over the lift's edge, a wall behind it: the lift cannot rise.
+      p.moveEnemy(p.state()!.enemies[0].id, 9.379, 6.5);
+      p.teleport(8.5, 6.5);
+      p.face(180);
+      let played = p.state()!.audio.played;
+      let sounds = 0;
+      let top = 0;
+      for (let i = 0; i < 100; i++) {
+        p.setCondition(100);
+        const s = p.simulate({}, 0.1);
+        const n = s.audio.played - played;
+        played = s.audio.played;
+        if (n > 0) sounds += s.audio.recent.slice(-Math.min(n, s.audio.recent.length)).filter((id) => id === 'lift').length;
+        top = Math.max(top, s.lifts[0].pos);
+      }
+      return { sounds, top };
+    });
+    expect(r.top, 'the lift could not rise').toBe(0);
+    expect(r.sounds, 'its start sound in 10 s').toBeLessThanOrEqual(2);
+    expect(errors).toEqual([]);
+  });

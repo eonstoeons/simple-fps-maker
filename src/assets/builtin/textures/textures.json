@@ -6860,5 +6860,2476 @@
       "old",
       "house"
     ]
+  },
+  {
+    "id": "floor_concrete_polished",
+    "name": "Polished Concrete",
+    "category": "floor",
+    "avg": "#8a8d87",
+    "packs": [
+      "urban",
+      "industrial",
+      "scifi"
+    ],
+    "tags": [
+      "concrete",
+      "polished",
+      "smooth",
+      "glossy",
+      "sealed",
+      "ground",
+      "grey",
+      "showroom",
+      "warehouse",
+      "clean",
+      "new"
+    ]
+  },
+  {
+    "id": "floor_concrete_rough",
+    "name": "Rough Concrete",
+    "category": "floor",
+    "avg": "#716e67",
+    "packs": [
+      "industrial",
+      "urban",
+      "military",
+      "postapoc"
+    ],
+    "tags": [
+      "concrete",
+      "rough",
+      "broom",
+      "finish",
+      "pitted",
+      "aggregate",
+      "grey",
+      "cement",
+      "unfinished",
+      "basement",
+      "garage"
+    ]
+  },
+  {
+    "id": "floor_concrete_damp",
+    "name": "Damp Basement Concrete",
+    "category": "floor",
+    "avg": "#6a6862",
+    "packs": [
+      "urban",
+      "horror",
+      "industrial"
+    ],
+    "tags": [
+      "concrete",
+      "basement",
+      "damp",
+      "wet",
+      "water",
+      "damaged",
+      "stained",
+      "efflorescence",
+      "cellar",
+      "leak",
+      "puddle"
+    ]
+  },
+  {
+    "id": "floor_concrete_rebar",
+    "name": "Broken Concrete and Rebar",
+    "category": "floor",
+    "avg": "#69655e",
+    "packs": [
+      "industrial",
+      "military",
+      "postapoc",
+      "horror",
+      "urban"
+    ],
+    "tags": [
+      "concrete",
+      "broken",
+      "damaged",
+      "hole",
+      "rebar",
+      "reinforced",
+      "spalled",
+      "rubble",
+      "collapsed",
+      "exposed"
+    ]
+  },
+  {
+    "id": "floor_stone_large",
+    "name": "Large Stone Tiles",
+    "category": "floor",
+    "avg": "#9f947b",
+    "packs": [
+      "urban",
+      "medieval",
+      "ancient",
+      "fantasy"
+    ],
+    "tags": [
+      "stone",
+      "tiles",
+      "large",
+      "square",
+      "limestone",
+      "honed",
+      "slab",
+      "lobby",
+      "hall",
+      "pale"
+    ]
+  },
+  {
+    "id": "floor_stone_small",
+    "name": "Small Stone Tiles",
+    "category": "floor",
+    "avg": "#9e927c",
+    "packs": [
+      "urban",
+      "medieval",
+      "ancient",
+      "fantasy"
+    ],
+    "tags": [
+      "stone",
+      "tiles",
+      "small",
+      "square",
+      "travertine",
+      "tumbled",
+      "warm",
+      "beige",
+      "pitted",
+      "kitchen",
+      "courtyard"
+    ]
+  },
+  {
+    "id": "floor_tile_black",
+    "name": "Black Ceramic Tiles",
+    "category": "floor",
+    "avg": "#323436",
+    "packs": [
+      "urban",
+      "horror"
+    ],
+    "tags": [
+      "tile",
+      "ceramic",
+      "black",
+      "glossy",
+      "glazed",
+      "bathroom",
+      "kitchen",
+      "grout",
+      "dark"
+    ]
+  },
+  {
+    "id": "floor_tile_grey",
+    "name": "Large Grey Porcelain Tiles",
+    "category": "floor",
+    "avg": "#808385",
+    "packs": [
+      "urban",
+      "scifi",
+      "industrial"
+    ],
+    "tags": [
+      "tile",
+      "porcelain",
+      "grey",
+      "large",
+      "square",
+      "rectangular",
+      "modern",
+      "matte",
+      "office",
+      "lobby"
+    ]
+  },
+  {
+    "id": "floor_tile_quarry",
+    "name": "Terracotta Quarry Tiles",
+    "category": "floor",
+    "avg": "#77412b",
+    "packs": [
+      "urban",
+      "medieval",
+      "ancient"
+    ],
+    "tags": [
+      "tile",
+      "terracotta",
+      "quarry",
+      "red",
+      "clay",
+      "kitchen",
+      "farmhouse",
+      "unglazed",
+      "warm"
+    ]
+  },
+  {
+    "id": "floor_tile_mosaic",
+    "name": "Small Bathroom Mosaic",
+    "category": "floor",
+    "avg": "#79766b",
+    "packs": [
+      "urban",
+      "horror"
+    ],
+    "tags": [
+      "tile",
+      "mosaic",
+      "small",
+      "white",
+      "black",
+      "bathroom",
+      "shower",
+      "penny",
+      "grout",
+      "pattern"
+    ]
+  },
+  {
+    "id": "floor_tile_encaustic",
+    "name": "Victorian Encaustic Tiles",
+    "category": "floor",
+    "avg": "#8d7d6c",
+    "packs": [
+      "urban",
+      "horror"
+    ],
+    "tags": [
+      "tile",
+      "encaustic",
+      "victorian",
+      "patterned",
+      "decorative",
+      "antique",
+      "geometric",
+      "terracotta",
+      "navy",
+      "cream",
+      "hallway"
+    ]
+  },
+  {
+    "id": "floor_tile_persian",
+    "name": "Persian Star Tiles",
+    "category": "floor",
+    "avg": "#376c7c",
+    "packs": [
+      "ancient",
+      "fantasy",
+      "urban"
+    ],
+    "tags": [
+      "tile",
+      "persian",
+      "star",
+      "cross",
+      "pattern",
+      "cobalt",
+      "turquoise",
+      "glazed",
+      "islamic",
+      "palace",
+      "decorative"
+    ]
+  },
+  {
+    "id": "floor_tile_medieval",
+    "name": "Medieval Inlaid Tiles",
+    "category": "floor",
+    "avg": "#7a4a2e",
+    "packs": [
+      "medieval",
+      "fantasy",
+      "horror"
+    ],
+    "tags": [
+      "tile",
+      "medieval",
+      "inlaid",
+      "encaustic",
+      "patterned",
+      "red",
+      "clay",
+      "yellow",
+      "slip",
+      "abbey",
+      "church",
+      "castle",
+      "worn"
+    ]
+  },
+  {
+    "id": "floor_tile_cracked",
+    "name": "Cracked Broken Tiles",
+    "category": "floor",
+    "avg": "#959285",
+    "packs": [
+      "urban",
+      "horror",
+      "postapoc"
+    ],
+    "tags": [
+      "tile",
+      "white",
+      "cracked",
+      "broken",
+      "missing",
+      "damaged",
+      "adhesive",
+      "abandoned",
+      "bathroom",
+      "hospital"
+    ]
+  },
+  {
+    "id": "floor_granite",
+    "name": "Polished Granite",
+    "category": "floor",
+    "avg": "#6c605e",
+    "packs": [
+      "urban",
+      "scifi",
+      "military"
+    ],
+    "tags": [
+      "granite",
+      "polished",
+      "stone",
+      "speckled",
+      "pink",
+      "grey",
+      "black",
+      "slab",
+      "lobby",
+      "bank",
+      "luxury"
+    ]
+  },
+  {
+    "id": "floor_terrazzo",
+    "name": "Terrazzo",
+    "category": "floor",
+    "avg": "#aba695",
+    "packs": [
+      "urban",
+      "scifi"
+    ],
+    "tags": [
+      "terrazzo",
+      "chips",
+      "speckled",
+      "cream",
+      "brass",
+      "divider",
+      "strips",
+      "polished",
+      "school",
+      "airport",
+      "lobby",
+      "retro"
+    ]
+  },
+  {
+    "id": "floor_wood_dark",
+    "name": "Dark Walnut Floorboards",
+    "category": "floor",
+    "avg": "#3c2518",
+    "packs": [
+      "urban",
+      "horror",
+      "medieval"
+    ],
+    "tags": [
+      "wood",
+      "dark",
+      "walnut",
+      "mahogany",
+      "planks",
+      "floorboards",
+      "polished",
+      "hardwood",
+      "mansion",
+      "study"
+    ]
+  },
+  {
+    "id": "floor_wood_light",
+    "name": "Pine Floorboards",
+    "category": "floor",
+    "avg": "#9d8151",
+    "packs": [
+      "urban",
+      "medieval",
+      "hunting"
+    ],
+    "tags": [
+      "wood",
+      "light",
+      "pine",
+      "oak",
+      "planks",
+      "wide",
+      "floorboards",
+      "knots",
+      "nails",
+      "farmhouse",
+      "cabin",
+      "japanese",
+      "pale"
+    ]
+  },
+  {
+    "id": "floor_wood_painted",
+    "name": "Painted Floorboards",
+    "category": "floor",
+    "avg": "#575d5c",
+    "packs": [
+      "urban",
+      "horror",
+      "hunting"
+    ],
+    "tags": [
+      "wood",
+      "painted",
+      "floorboards",
+      "grey",
+      "blue",
+      "chipped",
+      "worn",
+      "old",
+      "house",
+      "porch",
+      "farmhouse"
+    ]
+  },
+  {
+    "id": "floor_wood_rotten",
+    "name": "Rotten Floorboards",
+    "category": "floor",
+    "avg": "#503b25",
+    "packs": [
+      "horror",
+      "urban",
+      "postapoc",
+      "hunting"
+    ],
+    "tags": [
+      "wood",
+      "rotten",
+      "broken",
+      "water",
+      "damaged",
+      "floorboards",
+      "hole",
+      "mold",
+      "abandoned",
+      "house",
+      "decay"
+    ]
+  },
+  {
+    "id": "floor_barn",
+    "name": "Barn Floor",
+    "category": "floor",
+    "avg": "#5f533e",
+    "packs": [
+      "hunting",
+      "medieval",
+      "horror"
+    ],
+    "tags": [
+      "wood",
+      "barn",
+      "stable",
+      "rough",
+      "boards",
+      "straw",
+      "hay",
+      "farm",
+      "countryside",
+      "rural",
+      "old",
+      "farmhouse"
+    ]
+  },
+  {
+    "id": "floor_ship_deck",
+    "name": "Ship Deck",
+    "category": "floor",
+    "avg": "#715b33",
+    "packs": [
+      "military",
+      "hunting",
+      "ancient"
+    ],
+    "tags": [
+      "wood",
+      "deck",
+      "ship",
+      "teak",
+      "planks",
+      "caulked",
+      "seams",
+      "boat",
+      "sailing",
+      "pirate",
+      "decking",
+      "yacht"
+    ]
+  },
+  {
+    "id": "floor_laminate",
+    "name": "Laminate Flooring",
+    "category": "floor",
+    "avg": "#89765f",
+    "packs": [
+      "urban"
+    ],
+    "tags": [
+      "laminate",
+      "vinyl",
+      "plank",
+      "wood",
+      "effect",
+      "cheap",
+      "apartment",
+      "engineered",
+      "modern",
+      "floating",
+      "bevel"
+    ]
+  },
+  {
+    "id": "floor_tatami",
+    "name": "Tatami Mats",
+    "category": "floor",
+    "avg": "#797955",
+    "packs": [
+      "ancient",
+      "fantasy"
+    ],
+    "tags": [
+      "tatami",
+      "mat",
+      "japanese",
+      "woven",
+      "rush",
+      "straw",
+      "dojo",
+      "traditional",
+      "edge",
+      "binding"
+    ]
+  },
+  {
+    "id": "floor_bamboo",
+    "name": "Bamboo Flooring",
+    "category": "floor",
+    "avg": "#a2844c",
+    "packs": [
+      "ancient",
+      "fantasy",
+      "nature",
+      "urban"
+    ],
+    "tags": [
+      "bamboo",
+      "strips",
+      "flooring",
+      "nodes",
+      "pale",
+      "golden",
+      "asian",
+      "modern",
+      "eco"
+    ]
+  },
+  {
+    "id": "floor_metal_rusted",
+    "name": "Rusted Steel Floor",
+    "category": "floor",
+    "avg": "#5a4a42",
+    "packs": [
+      "industrial",
+      "horror",
+      "postapoc",
+      "military"
+    ],
+    "tags": [
+      "metal",
+      "steel",
+      "rusted",
+      "corroded",
+      "rust",
+      "floor",
+      "plates",
+      "pitted",
+      "abandoned",
+      "ship",
+      "factory"
+    ]
+  },
+  {
+    "id": "floor_perforated",
+    "name": "Perforated Steel Panels",
+    "category": "floor",
+    "avg": "#696f74",
+    "packs": [
+      "industrial",
+      "scifi",
+      "military"
+    ],
+    "tags": [
+      "metal",
+      "perforated",
+      "panels",
+      "holes",
+      "steel",
+      "galvanised",
+      "floor",
+      "walkway",
+      "vent",
+      "screen"
+    ]
+  },
+  {
+    "id": "floor_tread_alu",
+    "name": "Aluminium Tread Plate",
+    "category": "floor",
+    "avg": "#969b9e",
+    "packs": [
+      "industrial",
+      "military",
+      "scifi",
+      "urban"
+    ],
+    "tags": [
+      "metal",
+      "aluminium",
+      "tread",
+      "plate",
+      "bars",
+      "anti",
+      "slip",
+      "bright",
+      "truck",
+      "ramp",
+      "workshop"
+    ]
+  },
+  {
+    "id": "floor_carpet_plain",
+    "name": "Beige Carpet",
+    "category": "floor",
+    "avg": "#8e816d",
+    "packs": [
+      "urban",
+      "horror"
+    ],
+    "tags": [
+      "carpet",
+      "beige",
+      "plain",
+      "residential",
+      "bedroom",
+      "living",
+      "room",
+      "house",
+      "soft",
+      "wall",
+      "to",
+      "wall"
+    ]
+  },
+  {
+    "id": "floor_carpet_blue",
+    "name": "Blue Commercial Carpet",
+    "category": "floor",
+    "avg": "#31415f",
+    "packs": [
+      "urban"
+    ],
+    "tags": [
+      "carpet",
+      "blue",
+      "commercial",
+      "loop",
+      "pile",
+      "flecked",
+      "office",
+      "hotel",
+      "hospital",
+      "corridor",
+      "hard",
+      "wearing"
+    ]
+  },
+  {
+    "id": "floor_carpet_bloody",
+    "name": "Bloodstained Carpet",
+    "category": "floor",
+    "avg": "#817462",
+    "packs": [
+      "horror",
+      "urban"
+    ],
+    "tags": [
+      "carpet",
+      "bloodstained",
+      "blood",
+      "soaked",
+      "stain",
+      "drag",
+      "trail",
+      "murder",
+      "crime",
+      "scene",
+      "horror",
+      "beige"
+    ]
+  },
+  {
+    "id": "floor_carpet_burned",
+    "name": "Burned Carpet",
+    "category": "floor",
+    "avg": "#293934",
+    "packs": [
+      "horror",
+      "urban",
+      "postapoc",
+      "military"
+    ],
+    "tags": [
+      "carpet",
+      "burned",
+      "charred",
+      "fire",
+      "damaged",
+      "melted",
+      "scorched",
+      "ash",
+      "boards"
+    ]
+  },
+  {
+    "id": "floor_carpet_moldy",
+    "name": "Moldy Wet Carpet",
+    "category": "floor",
+    "avg": "#524239",
+    "packs": [
+      "horror",
+      "urban",
+      "postapoc"
+    ],
+    "tags": [
+      "carpet",
+      "moldy",
+      "mold",
+      "wet",
+      "water",
+      "damaged",
+      "rotten",
+      "stained",
+      "mildew",
+      "abandoned",
+      "flood"
+    ]
+  },
+  {
+    "id": "floor_epoxy",
+    "name": "Epoxy Resin Floor",
+    "category": "floor",
+    "avg": "#596560",
+    "packs": [
+      "industrial",
+      "scifi",
+      "urban"
+    ],
+    "tags": [
+      "epoxy",
+      "resin",
+      "coated",
+      "seamless",
+      "glossy",
+      "flake",
+      "chemical",
+      "resistant",
+      "lab",
+      "workshop",
+      "garage",
+      "factory"
+    ]
+  },
+  {
+    "id": "floor_drain_channel",
+    "name": "Drainage Channel",
+    "category": "floor",
+    "avg": "#65635f",
+    "packs": [
+      "industrial",
+      "urban",
+      "military"
+    ],
+    "tags": [
+      "drain",
+      "drainage",
+      "channel",
+      "gutter",
+      "grate",
+      "slot",
+      "concrete",
+      "trench",
+      "wet",
+      "factory",
+      "kitchen",
+      "car",
+      "wash"
+    ]
+  },
+  {
+    "id": "floor_vct",
+    "name": "Vinyl Composition Tiles",
+    "category": "floor",
+    "avg": "#94948a",
+    "packs": [
+      "urban",
+      "horror"
+    ],
+    "tags": [
+      "vinyl",
+      "vct",
+      "tiles",
+      "commercial",
+      "linoleum",
+      "school",
+      "office",
+      "hospital",
+      "waxed",
+      "cream",
+      "blue",
+      "checker"
+    ]
+  },
+  {
+    "id": "floor_operating",
+    "name": "Operating Theatre Floor",
+    "category": "floor",
+    "avg": "#687b6a",
+    "packs": [
+      "urban",
+      "horror",
+      "scifi"
+    ],
+    "tags": [
+      "operating",
+      "room",
+      "theatre",
+      "surgical",
+      "floor",
+      "green",
+      "conductive",
+      "seamless",
+      "hospital",
+      "examination",
+      "sterile"
+    ]
+  },
+  {
+    "id": "floor_morgue",
+    "name": "Morgue Drain Floor",
+    "category": "floor",
+    "avg": "#857e71",
+    "packs": [
+      "horror",
+      "urban"
+    ],
+    "tags": [
+      "morgue",
+      "autopsy",
+      "tiles",
+      "drain",
+      "floor",
+      "stained",
+      "grey",
+      "white",
+      "small",
+      "tiles",
+      "mortuary",
+      "slaughterhouse"
+    ]
+  },
+  {
+    "id": "floor_lab_contaminated",
+    "name": "Contaminated Lab Floor",
+    "category": "floor",
+    "avg": "#899580",
+    "packs": [
+      "scifi",
+      "horror",
+      "industrial"
+    ],
+    "tags": [
+      "lab",
+      "laboratory",
+      "contaminated",
+      "spill",
+      "chemical",
+      "toxic",
+      "green",
+      "stain",
+      "corroded",
+      "etched",
+      "hazardous"
+    ]
+  },
+  {
+    "id": "floor_biohazard",
+    "name": "Biohazard Floor Marking",
+    "category": "floor",
+    "avg": "#6d6843",
+    "packs": [
+      "scifi",
+      "horror",
+      "industrial",
+      "military"
+    ],
+    "tags": [
+      "biohazard",
+      "symbol",
+      "marking",
+      "painted",
+      "floor",
+      "quarantine",
+      "containment",
+      "warning",
+      "yellow",
+      "black",
+      "lab"
+    ]
+  },
+  {
+    "id": "floor_cleanroom",
+    "name": "Cleanroom Floor",
+    "category": "floor",
+    "avg": "#b6bbbe",
+    "packs": [
+      "scifi",
+      "industrial"
+    ],
+    "tags": [
+      "cleanroom",
+      "raised",
+      "floor",
+      "perforated",
+      "white",
+      "panels",
+      "sterile",
+      "high",
+      "tech",
+      "lab",
+      "air",
+      "return"
+    ]
+  },
+  {
+    "id": "floor_raised_access",
+    "name": "Raised Access Floor",
+    "category": "floor",
+    "avg": "#606162",
+    "packs": [
+      "scifi",
+      "industrial",
+      "urban",
+      "military"
+    ],
+    "tags": [
+      "raised",
+      "access",
+      "floor",
+      "server",
+      "room",
+      "data",
+      "centre",
+      "panels",
+      "lifted",
+      "cables",
+      "computer",
+      "grey",
+      "vent",
+      "tile"
+    ]
+  },
+  {
+    "id": "floor_asphalt_cracked",
+    "name": "Cracked Asphalt",
+    "category": "floor",
+    "avg": "#292c2e",
+    "packs": [
+      "urban",
+      "postapoc",
+      "military"
+    ],
+    "tags": [
+      "asphalt",
+      "cracked",
+      "broken",
+      "pothole",
+      "road",
+      "weeds",
+      "abandoned",
+      "street",
+      "tarmac",
+      "alligator"
+    ]
+  },
+  {
+    "id": "floor_asphalt_wet",
+    "name": "Wet Asphalt",
+    "category": "floor",
+    "avg": "#1a2129",
+    "packs": [
+      "urban",
+      "horror",
+      "postapoc"
+    ],
+    "tags": [
+      "asphalt",
+      "wet",
+      "rain",
+      "puddles",
+      "reflection",
+      "night",
+      "street",
+      "road",
+      "pavement",
+      "glistening"
+    ]
+  },
+  {
+    "id": "floor_snow_packed",
+    "name": "Packed Snow and Slush",
+    "category": "floor",
+    "avg": "#a2aab2",
+    "packs": [
+      "nature",
+      "military",
+      "urban",
+      "postapoc"
+    ],
+    "tags": [
+      "snow",
+      "packed",
+      "compacted",
+      "tyre",
+      "tracks",
+      "ruts",
+      "slush",
+      "grey",
+      "trampled",
+      "winter",
+      "road"
+    ]
+  },
+  {
+    "id": "floor_pine_needles",
+    "name": "Pine Needle Floor",
+    "category": "floor",
+    "avg": "#483622",
+    "packs": [
+      "nature",
+      "hunting",
+      "medieval"
+    ],
+    "tags": [
+      "pine",
+      "needles",
+      "forest",
+      "floor",
+      "conifer",
+      "cones",
+      "brown",
+      "soil",
+      "woodland"
+    ]
+  },
+  {
+    "id": "floor_overgrown",
+    "name": "Overgrown Flagstones",
+    "category": "floor",
+    "avg": "#595f4b",
+    "packs": [
+      "nature",
+      "medieval",
+      "ancient",
+      "fantasy",
+      "postapoc"
+    ],
+    "tags": [
+      "overgrown",
+      "ruins",
+      "flagstones",
+      "grass",
+      "moss",
+      "weeds",
+      "abandoned",
+      "reclaimed",
+      "nature",
+      "cobble"
+    ]
+  },
+  {
+    "id": "floor_runes",
+    "name": "Rune-Carved Stone",
+    "category": "floor",
+    "avg": "#2e353d",
+    "packs": [
+      "fantasy",
+      "medieval",
+      "horror"
+    ],
+    "tags": [
+      "runes",
+      "carved",
+      "engraved",
+      "glowing",
+      "magic",
+      "stone",
+      "floor",
+      "enchanted",
+      "arcane",
+      "sigils",
+      "fantasy"
+    ]
+  },
+  {
+    "id": "floor_crystal",
+    "name": "Crystal Floor",
+    "category": "floor",
+    "avg": "#7f6bbc",
+    "packs": [
+      "fantasy",
+      "scifi"
+    ],
+    "tags": [
+      "crystal",
+      "enchanted",
+      "faceted",
+      "violet",
+      "glowing",
+      "gem",
+      "cave",
+      "magic",
+      "floor",
+      "shards"
+    ]
+  },
+  {
+    "id": "floor_bones",
+    "name": "Bone-Strewn Floor",
+    "category": "floor",
+    "avg": "#494034",
+    "packs": [
+      "horror",
+      "fantasy",
+      "prehistoric"
+    ],
+    "tags": [
+      "bones",
+      "skulls",
+      "ribs",
+      "strewn",
+      "floor",
+      "ossuary",
+      "lair",
+      "dungeon",
+      "cave",
+      "remains",
+      "charnel"
+    ]
+  },
+  {
+    "id": "floor_dragon_lair",
+    "name": "Dragon Lair Floor",
+    "category": "floor",
+    "avg": "#282728",
+    "packs": [
+      "fantasy",
+      "medieval"
+    ],
+    "tags": [
+      "dragon",
+      "lair",
+      "scorched",
+      "stone",
+      "claw",
+      "marks",
+      "gouges",
+      "gold",
+      "coins",
+      "treasure",
+      "burned",
+      "basalt",
+      "cave"
+    ]
+  },
+  {
+    "id": "floor_dwarven",
+    "name": "Dwarven Stone Floor",
+    "category": "floor",
+    "avg": "#2f2a23",
+    "packs": [
+      "fantasy",
+      "medieval"
+    ],
+    "tags": [
+      "dwarven",
+      "dwarf",
+      "stone",
+      "geometric",
+      "carved",
+      "granite",
+      "gold",
+      "inlay",
+      "hall",
+      "forge",
+      "underground"
+    ]
+  },
+  {
+    "id": "floor_cathedral",
+    "name": "Cathedral Marble Lozenges",
+    "category": "floor",
+    "avg": "#777d76",
+    "packs": [
+      "medieval",
+      "fantasy",
+      "horror",
+      "urban"
+    ],
+    "tags": [
+      "cathedral",
+      "church",
+      "marble",
+      "black",
+      "white",
+      "diamond",
+      "lozenge",
+      "checker",
+      "gothic",
+      "nave",
+      "floor"
+    ]
+  },
+  {
+    "id": "floor_tomb",
+    "name": "Tomb Slabs",
+    "category": "floor",
+    "avg": "#8f836c",
+    "packs": [
+      "horror",
+      "medieval",
+      "fantasy",
+      "ancient"
+    ],
+    "tags": [
+      "tomb",
+      "grave",
+      "slabs",
+      "crypt",
+      "inscription",
+      "carved",
+      "cross",
+      "memorial",
+      "church",
+      "floor",
+      "burial"
+    ]
+  },
+  {
+    "id": "floor_glass",
+    "name": "Glass Floor Panels",
+    "category": "floor",
+    "avg": "#283135",
+    "packs": [
+      "scifi",
+      "urban"
+    ],
+    "tags": [
+      "glass",
+      "transparent",
+      "floor",
+      "panels",
+      "steel",
+      "frame",
+      "reinforced",
+      "void",
+      "below",
+      "reflection",
+      "sci-fi"
+    ]
+  },
+  {
+    "id": "floor_scifi_hex",
+    "name": "Hexagonal Sci-Fi Floor",
+    "category": "floor",
+    "avg": "#32474e",
+    "packs": [
+      "scifi"
+    ],
+    "tags": [
+      "sci-fi",
+      "hexagonal",
+      "hex",
+      "tiles",
+      "floor",
+      "glowing",
+      "seams",
+      "futuristic",
+      "panels",
+      "cyan",
+      "dark"
+    ]
+  },
+  {
+    "id": "floor_scifi_white",
+    "name": "White Sci-Fi Floor",
+    "category": "floor",
+    "avg": "#bbc2c6",
+    "packs": [
+      "scifi"
+    ],
+    "tags": [
+      "sci-fi",
+      "white",
+      "futuristic",
+      "floor",
+      "panels",
+      "clean",
+      "glossy",
+      "station",
+      "lab",
+      "blue",
+      "lights",
+      "modular"
+    ]
+  },
+  {
+    "id": "floor_alien_metal",
+    "name": "Alien Metal Floor",
+    "category": "floor",
+    "avg": "#40563a",
+    "packs": [
+      "scifi",
+      "horror"
+    ],
+    "tags": [
+      "alien",
+      "metal",
+      "iridescent",
+      "organic",
+      "curved",
+      "plates",
+      "glyphs",
+      "bronze",
+      "green",
+      "otherworldly",
+      "ship"
+    ]
+  },
+  {
+    "id": "floor_neon",
+    "name": "Neon-Lit Wet Tiles",
+    "category": "floor",
+    "avg": "#1d1c24",
+    "packs": [
+      "scifi",
+      "urban",
+      "horror"
+    ],
+    "tags": [
+      "cyberpunk",
+      "neon",
+      "wet",
+      "black",
+      "tiles",
+      "reflection",
+      "pink",
+      "cyan",
+      "city",
+      "night",
+      "street",
+      "club"
+    ]
+  },
+  {
+    "id": "floor_cryo",
+    "name": "Frozen Grating",
+    "category": "floor",
+    "avg": "#6d8b9b",
+    "packs": [
+      "scifi",
+      "horror",
+      "military"
+    ],
+    "tags": [
+      "cryo",
+      "cryogenic",
+      "frozen",
+      "ice",
+      "frost",
+      "grating",
+      "steel",
+      "cold",
+      "freezer",
+      "floor"
+    ]
+  },
+  {
+    "id": "ceil_plaster",
+    "name": "Smooth Plaster Ceiling",
+    "category": "ceiling",
+    "avg": "#b5b2a8",
+    "packs": [
+      "urban",
+      "horror"
+    ],
+    "tags": [
+      "plaster",
+      "smooth",
+      "white",
+      "painted",
+      "drywall",
+      "ceiling",
+      "clean",
+      "apartment",
+      "house",
+      "flat"
+    ]
+  },
+  {
+    "id": "ceil_mold",
+    "name": "Moldy Ceiling",
+    "category": "ceiling",
+    "avg": "#8c8b81",
+    "packs": [
+      "horror",
+      "urban",
+      "postapoc"
+    ],
+    "tags": [
+      "ceiling",
+      "mold",
+      "mould",
+      "damp",
+      "water",
+      "stain",
+      "peeling",
+      "paint",
+      "black",
+      "mildew",
+      "abandoned",
+      "house",
+      "rot"
+    ]
+  },
+  {
+    "id": "ceil_soot",
+    "name": "Fire-Damaged Ceiling",
+    "category": "ceiling",
+    "avg": "#38332b",
+    "packs": [
+      "horror",
+      "urban",
+      "postapoc",
+      "military"
+    ],
+    "tags": [
+      "ceiling",
+      "burned",
+      "fire",
+      "damage",
+      "soot",
+      "smoke",
+      "charred",
+      "joists",
+      "scorched",
+      "plaster"
+    ]
+  },
+  {
+    "id": "ceil_blood",
+    "name": "Blood-Spattered Ceiling",
+    "category": "ceiling",
+    "avg": "#8c8579",
+    "packs": [
+      "horror"
+    ],
+    "tags": [
+      "ceiling",
+      "blood",
+      "splatter",
+      "spray",
+      "arterial",
+      "tiles",
+      "gore",
+      "massacre",
+      "horror",
+      "drips"
+    ]
+  },
+  {
+    "id": "ceil_tiles_black",
+    "name": "Black Acoustic Tiles",
+    "category": "ceiling",
+    "avg": "#222226",
+    "packs": [
+      "urban",
+      "scifi",
+      "horror"
+    ],
+    "tags": [
+      "ceiling",
+      "black",
+      "acoustic",
+      "tiles",
+      "fissured",
+      "drop",
+      "ceiling",
+      "theatre",
+      "studio",
+      "club",
+      "dark",
+      "grid"
+    ]
+  },
+  {
+    "id": "ceil_tin",
+    "name": "Pressed Tin Ceiling",
+    "category": "ceiling",
+    "avg": "#878b90",
+    "packs": [
+      "urban",
+      "horror",
+      "hunting"
+    ],
+    "tags": [
+      "ceiling",
+      "pressed",
+      "tin",
+      "metal",
+      "embossed",
+      "panels",
+      "decorative",
+      "saloon",
+      "diner",
+      "restaurant",
+      "victorian"
+    ]
+  },
+  {
+    "id": "ceil_grid_exposed",
+    "name": "Bare Ceiling Grid",
+    "category": "ceiling",
+    "avg": "#2d2e2e",
+    "packs": [
+      "urban",
+      "horror",
+      "postapoc",
+      "industrial"
+    ],
+    "tags": [
+      "ceiling",
+      "exposed",
+      "grid",
+      "tiles",
+      "missing",
+      "t-bar",
+      "suspended",
+      "frame",
+      "ducts",
+      "wires",
+      "abandoned",
+      "office"
+    ]
+  },
+  {
+    "id": "ceil_steel_beams",
+    "name": "Steel Beam Ceiling",
+    "category": "ceiling",
+    "avg": "#6a6261",
+    "packs": [
+      "industrial",
+      "military",
+      "urban"
+    ],
+    "tags": [
+      "ceiling",
+      "steel",
+      "beams",
+      "i-beam",
+      "girders",
+      "red",
+      "oxide",
+      "corrugated",
+      "metal",
+      "deck",
+      "warehouse",
+      "structure"
+    ]
+  },
+  {
+    "id": "ceil_waffle",
+    "name": "Concrete Waffle Slab",
+    "category": "ceiling",
+    "avg": "#393935",
+    "packs": [
+      "urban",
+      "industrial",
+      "military",
+      "scifi"
+    ],
+    "tags": [
+      "ceiling",
+      "concrete",
+      "waffle",
+      "slab",
+      "coffers",
+      "grid",
+      "structural",
+      "brutalist",
+      "parking",
+      "modern"
+    ]
+  },
+  {
+    "id": "ceil_cable_tray",
+    "name": "Cable Tray Ceiling",
+    "category": "ceiling",
+    "avg": "#3f3933",
+    "packs": [
+      "industrial",
+      "scifi",
+      "military"
+    ],
+    "tags": [
+      "ceiling",
+      "cable",
+      "tray",
+      "wiring",
+      "conduits",
+      "exposed",
+      "electrical",
+      "wires",
+      "server",
+      "room",
+      "utility"
+    ]
+  },
+  {
+    "id": "ceil_timber_dark",
+    "name": "Timber and Plaster Ceiling",
+    "category": "ceiling",
+    "avg": "#827665",
+    "packs": [
+      "medieval",
+      "horror",
+      "hunting"
+    ],
+    "tags": [
+      "ceiling",
+      "dark",
+      "timber",
+      "beams",
+      "white",
+      "plaster",
+      "tudor",
+      "medieval",
+      "inn",
+      "cottage",
+      "old",
+      "house"
+    ]
+  },
+  {
+    "id": "ceil_logs",
+    "name": "Log Ceiling",
+    "category": "ceiling",
+    "avg": "#62432a",
+    "packs": [
+      "hunting",
+      "medieval",
+      "nature"
+    ],
+    "tags": [
+      "ceiling",
+      "logs",
+      "round",
+      "poles",
+      "cabin",
+      "rustic",
+      "timber",
+      "chinking",
+      "hut",
+      "lodge"
+    ]
+  },
+  {
+    "id": "ceil_attic",
+    "name": "Attic Rafters",
+    "category": "ceiling",
+    "avg": "#6b4b41",
+    "packs": [
+      "horror",
+      "urban",
+      "hunting"
+    ],
+    "tags": [
+      "ceiling",
+      "attic",
+      "rafters",
+      "roof",
+      "insulation",
+      "boards",
+      "loft",
+      "exposed",
+      "roof",
+      "structure",
+      "dusty"
+    ]
+  },
+  {
+    "id": "ceil_wood_rotten",
+    "name": "Rotten Wood Ceiling",
+    "category": "ceiling",
+    "avg": "#3d2c1d",
+    "packs": [
+      "horror",
+      "postapoc",
+      "hunting"
+    ],
+    "tags": [
+      "ceiling",
+      "wood",
+      "rotten",
+      "broken",
+      "boards",
+      "collapsed",
+      "holes",
+      "damaged",
+      "sagging",
+      "water",
+      "stained"
+    ]
+  },
+  {
+    "id": "ceil_japanese",
+    "name": "Japanese Batten Ceiling",
+    "category": "ceiling",
+    "avg": "#8b7247",
+    "packs": [
+      "ancient",
+      "fantasy"
+    ],
+    "tags": [
+      "ceiling",
+      "japanese",
+      "wooden",
+      "battens",
+      "boards",
+      "traditional",
+      "pale",
+      "cedar",
+      "sao-buchi",
+      "dojo",
+      "temple"
+    ]
+  },
+  {
+    "id": "ceil_carved_wood",
+    "name": "Carved Wooden Ceiling",
+    "category": "ceiling",
+    "avg": "#4b3320",
+    "packs": [
+      "medieval",
+      "fantasy",
+      "horror"
+    ],
+    "tags": [
+      "ceiling",
+      "carved",
+      "wood",
+      "panels",
+      "rosette",
+      "dark",
+      "oak",
+      "decorative",
+      "wooden",
+      "panel",
+      "library",
+      "manor"
+    ]
+  },
+  {
+    "id": "ceil_beadboard",
+    "name": "Painted Beadboard Ceiling",
+    "category": "ceiling",
+    "avg": "#9ea5a5",
+    "packs": [
+      "urban",
+      "hunting",
+      "horror"
+    ],
+    "tags": [
+      "ceiling",
+      "beadboard",
+      "painted",
+      "wood",
+      "tongue",
+      "groove",
+      "white",
+      "pale",
+      "blue",
+      "porch",
+      "cottage"
+    ]
+  },
+  {
+    "id": "ceil_fresco",
+    "name": "Painted Fresco Ceiling",
+    "category": "ceiling",
+    "avg": "#98a29c",
+    "packs": [
+      "ancient",
+      "medieval",
+      "fantasy",
+      "urban"
+    ],
+    "tags": [
+      "ceiling",
+      "fresco",
+      "painted",
+      "sky",
+      "clouds",
+      "mural",
+      "ornate",
+      "palace",
+      "church",
+      "renaissance",
+      "border"
+    ]
+  },
+  {
+    "id": "ceil_ornate",
+    "name": "Ornate Plaster Ceiling",
+    "category": "ceiling",
+    "avg": "#b2a88e",
+    "packs": [
+      "urban",
+      "medieval",
+      "fantasy",
+      "horror"
+    ],
+    "tags": [
+      "ceiling",
+      "ornate",
+      "plaster",
+      "gilded",
+      "gold",
+      "rosette",
+      "medallion",
+      "moulding",
+      "luxury",
+      "palace",
+      "royal",
+      "ballroom"
+    ]
+  },
+  {
+    "id": "ceil_mosaic",
+    "name": "Gold Mosaic Ceiling",
+    "category": "ceiling",
+    "avg": "#927535",
+    "packs": [
+      "ancient",
+      "medieval",
+      "fantasy"
+    ],
+    "tags": [
+      "ceiling",
+      "mosaic",
+      "gold",
+      "tesserae",
+      "byzantine",
+      "church",
+      "dome",
+      "glittering",
+      "ancient",
+      "ornate",
+      "blue",
+      "band"
+    ]
+  },
+  {
+    "id": "ceil_runes",
+    "name": "Rune-Carved Vault",
+    "category": "ceiling",
+    "avg": "#2b2f38",
+    "packs": [
+      "fantasy",
+      "medieval",
+      "horror"
+    ],
+    "tags": [
+      "ceiling",
+      "runes",
+      "carved",
+      "glowing",
+      "stone",
+      "vault",
+      "magic",
+      "enchanted",
+      "arcane",
+      "dungeon"
+    ]
+  },
+  {
+    "id": "ceil_crystal",
+    "name": "Crystal Cavern Ceiling",
+    "category": "ceiling",
+    "avg": "#292a29",
+    "packs": [
+      "fantasy",
+      "nature",
+      "scifi"
+    ],
+    "tags": [
+      "ceiling",
+      "crystal",
+      "cavern",
+      "cave",
+      "glowing",
+      "crystals",
+      "clusters",
+      "gems",
+      "underground",
+      "magic"
+    ]
+  },
+  {
+    "id": "ceil_dwarven",
+    "name": "Dwarven Stone Ceiling",
+    "category": "ceiling",
+    "avg": "#2d2922",
+    "packs": [
+      "fantasy",
+      "medieval"
+    ],
+    "tags": [
+      "ceiling",
+      "dwarven",
+      "dwarf",
+      "stone",
+      "ribbed",
+      "angular",
+      "gold",
+      "inlay",
+      "hall",
+      "underground",
+      "carved",
+      "granite"
+    ]
+  },
+  {
+    "id": "ceil_inscriptions",
+    "name": "Inscribed Stone Ceiling",
+    "category": "ceiling",
+    "avg": "#a77346",
+    "packs": [
+      "ancient",
+      "fantasy",
+      "medieval"
+    ],
+    "tags": [
+      "ceiling",
+      "inscriptions",
+      "ancient",
+      "carved",
+      "hieroglyphs",
+      "glyphs",
+      "sandstone",
+      "tomb",
+      "temple",
+      "writing"
+    ]
+  },
+  {
+    "id": "ceil_scifi_hex",
+    "name": "Hexagonal Sci-Fi Ceiling",
+    "category": "ceiling",
+    "avg": "#8d969d",
+    "packs": [
+      "scifi"
+    ],
+    "tags": [
+      "ceiling",
+      "sci-fi",
+      "hexagonal",
+      "hex",
+      "panels",
+      "futuristic",
+      "grey",
+      "lit",
+      "panels",
+      "spaceship"
+    ]
+  },
+  {
+    "id": "ceil_machinery",
+    "name": "Exposed Machinery Ceiling",
+    "category": "ceiling",
+    "avg": "#343435",
+    "packs": [
+      "scifi",
+      "industrial",
+      "horror"
+    ],
+    "tags": [
+      "ceiling",
+      "machinery",
+      "mechanical",
+      "exposed",
+      "pistons",
+      "gears",
+      "cables",
+      "pipes",
+      "sci-fi",
+      "engine"
+    ]
+  },
+  {
+    "id": "ceil_light_strips",
+    "name": "Light Strip Ceiling",
+    "category": "ceiling",
+    "avg": "#363c42",
+    "packs": [
+      "scifi",
+      "urban"
+    ],
+    "tags": [
+      "ceiling",
+      "light",
+      "strips",
+      "led",
+      "linear",
+      "futuristic",
+      "glowing",
+      "white",
+      "lines",
+      "panels",
+      "modern",
+      "corridor"
+    ]
+  },
+  {
+    "id": "ceil_neon",
+    "name": "Neon Tube Ceiling",
+    "category": "ceiling",
+    "avg": "#21272d",
+    "packs": [
+      "scifi",
+      "urban",
+      "horror"
+    ],
+    "tags": [
+      "ceiling",
+      "neon",
+      "tubes",
+      "cyberpunk",
+      "pink",
+      "cyan",
+      "cables",
+      "dark",
+      "club",
+      "bar",
+      "city"
+    ]
+  },
+  {
+    "id": "ceil_cleanroom",
+    "name": "Cleanroom Filter Ceiling",
+    "category": "ceiling",
+    "avg": "#aaafb0",
+    "packs": [
+      "scifi",
+      "industrial"
+    ],
+    "tags": [
+      "ceiling",
+      "cleanroom",
+      "hepa",
+      "filter",
+      "grid",
+      "sterile",
+      "white",
+      "high",
+      "tech",
+      "lab",
+      "laminar",
+      "air"
+    ]
+  },
+  {
+    "id": "ceil_conduit",
+    "name": "Energy Conduit Ceiling",
+    "category": "ceiling",
+    "avg": "#2f3b44",
+    "packs": [
+      "scifi"
+    ],
+    "tags": [
+      "ceiling",
+      "energy",
+      "conduit",
+      "glowing",
+      "pipes",
+      "power",
+      "plasma",
+      "sci-fi",
+      "reactor",
+      "cables"
+    ]
+  },
+  {
+    "id": "ceil_station",
+    "name": "Space Station Ceiling",
+    "category": "ceiling",
+    "avg": "#919598",
+    "packs": [
+      "scifi",
+      "military"
+    ],
+    "tags": [
+      "ceiling",
+      "space",
+      "station",
+      "white",
+      "panels",
+      "ribs",
+      "handholds",
+      "vents",
+      "modular",
+      "orbital"
+    ]
+  },
+  {
+    "id": "ceil_alien_metal",
+    "name": "Alien Architecture Ceiling",
+    "category": "ceiling",
+    "avg": "#2f4332",
+    "packs": [
+      "scifi",
+      "horror"
+    ],
+    "tags": [
+      "ceiling",
+      "alien",
+      "architecture",
+      "metal",
+      "ribs",
+      "bronze",
+      "green",
+      "glyphs",
+      "otherworldly",
+      "structure"
+    ]
+  },
+  {
+    "id": "ceil_roots",
+    "name": "Root-Choked Ceiling",
+    "category": "ceiling",
+    "avg": "#3e2f22",
+    "packs": [
+      "nature",
+      "horror",
+      "fantasy",
+      "prehistoric"
+    ],
+    "tags": [
+      "ceiling",
+      "roots",
+      "hanging",
+      "earth",
+      "soil",
+      "overgrown",
+      "cave",
+      "burrow",
+      "tunnel",
+      "organic"
+    ]
+  },
+  {
+    "id": "ceil_webs",
+    "name": "Cobwebbed Beams",
+    "category": "ceiling",
+    "avg": "#473627",
+    "packs": [
+      "horror",
+      "medieval",
+      "fantasy"
+    ],
+    "tags": [
+      "ceiling",
+      "cobwebs",
+      "spider",
+      "webs",
+      "beams",
+      "dusty",
+      "abandoned",
+      "haunted",
+      "dark",
+      "wood"
+    ]
+  },
+  {
+    "id": "ceil_infested",
+    "name": "Infested Ceiling",
+    "category": "ceiling",
+    "avg": "#5f5133",
+    "packs": [
+      "scifi",
+      "horror"
+    ],
+    "tags": [
+      "ceiling",
+      "alien",
+      "infestation",
+      "resin",
+      "hive",
+      "pods",
+      "eggs",
+      "metal",
+      "panels",
+      "overgrown",
+      "organic"
+    ]
+  },
+  {
+    "id": "ceil_contaminated",
+    "name": "Contaminated Lab Ceiling",
+    "category": "ceiling",
+    "avg": "#a3aca7",
+    "packs": [
+      "scifi",
+      "horror",
+      "industrial"
+    ],
+    "tags": [
+      "ceiling",
+      "lab",
+      "contaminated",
+      "ooze",
+      "dripping",
+      "green",
+      "stains",
+      "toxic",
+      "panels",
+      "laboratory"
+    ]
+  },
+  {
+    "id": "ceil_occult",
+    "name": "Occult Markings Ceiling",
+    "category": "ceiling",
+    "avg": "#6d604f",
+    "packs": [
+      "horror",
+      "fantasy"
+    ],
+    "tags": [
+      "ceiling",
+      "occult",
+      "supernatural",
+      "markings",
+      "symbols",
+      "circle",
+      "blood",
+      "scrawled",
+      "ritual",
+      "cult"
+    ]
+  },
+  {
+    "id": "ceil_bullet",
+    "name": "Shot-Up Concrete Ceiling",
+    "category": "ceiling",
+    "avg": "#3b3a36",
+    "packs": [
+      "military",
+      "urban",
+      "postapoc",
+      "horror"
+    ],
+    "tags": [
+      "ceiling",
+      "bullet",
+      "holes",
+      "damage",
+      "explosion",
+      "blast",
+      "scorched",
+      "concrete",
+      "firefight",
+      "battle"
+    ]
+  },
+  {
+    "id": "wall_neon",
+    "name": "Neon Panel Wall",
+    "category": "wall",
+    "avg": "#252930",
+    "packs": [
+      "scifi",
+      "urban",
+      "horror"
+    ],
+    "tags": [
+      "wall",
+      "neon",
+      "cyberpunk",
+      "tubes",
+      "pink",
+      "cyan",
+      "dark",
+      "panels",
+      "cables",
+      "city",
+      "club",
+      "signage"
+    ]
+  },
+  {
+    "id": "trim_neon",
+    "name": "Neon-Edged Step",
+    "category": "trim",
+    "avg": "#2a2e36",
+    "packs": [
+      "scifi",
+      "urban"
+    ],
+    "tags": [
+      "stairs",
+      "step",
+      "neon",
+      "edge",
+      "cyberpunk",
+      "pink",
+      "light",
+      "strip",
+      "dark",
+      "riser"
+    ]
+  },
+  {
+    "id": "trim_alien",
+    "name": "Chitin Step",
+    "category": "trim",
+    "avg": "#623848",
+    "packs": [
+      "scifi",
+      "horror"
+    ],
+    "tags": [
+      "stairs",
+      "step",
+      "alien",
+      "chitin",
+      "organic",
+      "ridged",
+      "bone",
+      "hive",
+      "riser"
+    ]
+  },
+  {
+    "id": "trim_rock",
+    "name": "Rough Rock Step",
+    "category": "trim",
+    "avg": "#4f453c",
+    "packs": [
+      "prehistoric",
+      "nature",
+      "ancient",
+      "fantasy"
+    ],
+    "tags": [
+      "stairs",
+      "step",
+      "rock",
+      "rough",
+      "cut",
+      "stone",
+      "natural",
+      "cave",
+      "cliff",
+      "path",
+      "primitive"
+    ]
+  },
+  {
+    "id": "trim_broken",
+    "name": "Broken Concrete Step",
+    "category": "trim",
+    "avg": "#76726c",
+    "packs": [
+      "postapoc",
+      "urban",
+      "military",
+      "horror"
+    ],
+    "tags": [
+      "stairs",
+      "step",
+      "broken",
+      "concrete",
+      "rebar",
+      "chipped",
+      "damaged",
+      "ruined"
+    ]
+  },
+  {
+    "id": "trim_marble",
+    "name": "Marble Step",
+    "category": "trim",
+    "avg": "#bdbbb2",
+    "packs": [
+      "urban",
+      "ancient",
+      "medieval",
+      "fantasy"
+    ],
+    "tags": [
+      "stairs",
+      "step",
+      "marble",
+      "polished",
+      "white",
+      "luxury",
+      "grand",
+      "staircase",
+      "palace",
+      "hotel"
+    ]
   }
 ]

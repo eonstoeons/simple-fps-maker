@@ -718,6 +718,8 @@ export class Renderer {
   private waterSource: MeshBuilder | null = null;
   /** The graphics card was reset and the browser has not given the picture back yet: nothing is drawn. */
   lost = false;
+  /** The card came back, but the picture could not be made again (see restore): still `lost`. */
+  failed = false;
   private disposed = false;
   /** How the world's pictures were placed (sfm.play.gpu): layers in each array, bigger pictures and their size, props shrunk to fit, any left out. */
   readonly textureStats = { limit: 0, arrays: [] as number[], big: 0, bigSize: 0, shrunk: 0, merged: 0, dropped: 0 };
@@ -751,6 +753,17 @@ export class Renderer {
   /** The browser gave the context back: make every shader, texture and buffer again from what was kept. */
   private onRestored = (): void => {
     if (this.disposed) return;
+    // A card that has just come back can fail once: try twice.
+    if (!this.restore()) this.restore();
+  };
+
+  /**
+   * Make every shader, texture and buffer again from what was kept, after the graphics card was
+   * reset. False (and `failed`) if the card cannot: the game then waits, and the player is told
+   * (play/Session.tsx), who can try again (this) or reload the page.
+   */
+  restore(): boolean {
+    if (this.disposed || this.gl.isContextLost()) return false;
     try {
       this.build();
       // The context is back: the uploads below do nothing while `lost` (see `gone`).
@@ -759,12 +772,16 @@ export class Renderer {
       this.uploadOverlays();
       if (this.staticSource) this.setStaticMesh(this.staticSource);
       if (this.waterSource) this.setWaterMesh(this.waterSource);
+      this.failed = false;
+      return true;
     } catch (err) {
       // Better a waiting game than a half-drawn one.
       this.lost = true;
+      this.failed = true;
       console.error('Simple FPS Maker: the game picture could not be made again after the graphics card was reset.', err);
+      return false;
     }
-  };
+  }
 
   /** Nothing can be drawn now (the graphics card was reset, or the game was closed). */
   private get gone(): boolean {

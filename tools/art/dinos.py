@@ -1600,7 +1600,8 @@ def x_fur(rig, S, C, h, f0, f1, n, length, col='fur', low=-0.55, seed=5, r=0.06)
 def feathers(rig, P, C, h, body, chest, necks, head, tails):
     """Feather tufts along the back and neck, vanes of feathers along the tail, a small crest."""
     f1, f2 = C['feather'], C['feather2']
-    pts = [(0, y * h, 0.26 * h) for y in (-0.6, -0.48, -0.36, -0.24, -0.12, 0.0, 0.12, 0.24)]
+    top = 0.17 * P.get('bd', 1.0) * h  # just inside the skin along the back (see THERO_GIRTH)
+    pts = [(0, y * h, top) for y in (-0.6, -0.48, -0.36, -0.24, -0.12, 0.0, 0.12, 0.24)]
     fringe(body, pts, (0, 0.95, 0.22), 0.07 * h, 0.03 * h, f1, name='backtuft', jitter=0.15, seed=2)
     for i, nk in enumerate(necks):
         fringe(nk, [(0, -0.04 * h, 0.09 * h), (0, -0.14 * h, 0.08 * h)], (0, 0.7, 0.5), 0.09 * h, 0.035 * h, f1, name=f'necktuft{i}', seed=3 + i)

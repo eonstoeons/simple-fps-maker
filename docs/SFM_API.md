@@ -2220,7 +2220,7 @@ sfm.setTool('select')
 
 #### `play.start(timeoutMs?)`
 
-Play the current map, as the Play button does. Resolves once the game is running.
+Play the current map, as the Play button does, but straight into the map. Resolves once the game is running.
 
 | Argument | Type | Default | Means |
 | --- | --- | --- | --- |
@@ -2228,7 +2228,7 @@ Play the current map, as the Play button does. Resolves once the game is running
 
 Returns: Promise<boolean>: false if it cannot start (the map is not ready, or it took too long); sfm.lastError() says why.
 
-At the map's end the game goes on as players get it: through the campaign the map is in (else its episode), with episode endings, cards and intros, else every map in order. To play this map only, sfm.play.startGame('map:<id>').
+At the map's end the game goes on as players get it: through the campaign the map is in (else its episode), with episode endings, cards and intros, else every map in order. On the first map of an episode the Play button shows the episode's title card and intro first; sfm.play.start() does not (sfm.play.startGame() plays the whole game from its title screen). To play this map only, sfm.play.startGame('map:<id>').
 
 ```js
 await sfm.play.start(); sfm.play.holdTime(true)

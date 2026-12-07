@@ -134,6 +134,8 @@ export interface ShellProps {
   target: PlayTarget;
   /** A playtest from the editor: start on this map with no title screen. */
   startLevel?: string | null;
+  /** With startLevel on the first map of an episode: its title card and intro first (false: straight into the map). */
+  intros?: boolean;
   /** In the editor: leave the game. Absent in exported games (they go back to their title screen). */
   onExit?: () => void;
   /** Why a map cannot be played yet (the editor's checks), or null. */
@@ -142,7 +144,7 @@ export interface ShellProps {
   getPackage?: () => Promise<Uint8Array>;
 }
 
-export function GameShell({ bundle, target, startLevel = null, onExit, notReady, getPackage }: ShellProps) {
+export function GameShell({ bundle, target, startLevel = null, intros = true, onExit, notReady, getPackage }: ShellProps) {
   const project = bundle.project;
   const plan = useMemo(() => makePlan(project, target), [project, target]);
   const test = !!startLevel;
@@ -157,7 +159,25 @@ export function GameShell({ bundle, target, startLevel = null, onExit, notReady,
   }, [plan, startLevel]);
   const [difficulty, setDifficulty] = useState<Difficulty>(plan.difficulty.default);
   const [run, setRun] = useState<Run>({ pos: startPos, carry: null, keep: null, n: 0 });
-  const [steps, setSteps] = useState<Step[]>(() => (test ? [{ kind: 'play' }] : [{ kind: 'title' }]));
+  const [steps, setSteps] = useState<Step[]>(() => {
+    if (!test) return [{ kind: 'title' }];
+    // Play from the editor on the first map of an episode: what players see before it first (the campaign's intro on
+    // its first map, the episode's title card and intro), each skippable as in the game. Further in, and "Play this map
+    // only", straight into the map.
+    const out: Step[] = [];
+    const first = intros && target.kind !== 'map' && startPos.level === 0 && plan.episodes[startPos.episode]?.levels[0] === startLevel;
+    if (first) {
+      const has = (id: string | null | undefined) => (id && project.story.sequences.some((q) => q.id === id) ? id : null);
+      const opening = startPos.episode === 0 ? has(plan.campaign?.intro) : null;
+      if (opening) out.push({ kind: 'sequence', id: opening });
+      const ep = plan.episodes[startPos.episode]?.episode;
+      if (ep && plan.titleCards) out.push({ kind: 'card', episode: startPos.episode });
+      const intro = has(ep?.intro);
+      if (intro) out.push({ kind: 'sequence', id: intro });
+    }
+    out.push({ kind: 'play' });
+    return out;
+  });
   const [episodeTotals, setEpisodeTotals] = useState<Totals>(ZERO);
   const [gameTotals, setGameTotals] = useState<Totals>(ZERO);
   const [journal, setJournal] = useState<string[]>([]);

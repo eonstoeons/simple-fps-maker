@@ -9928,3 +9928,23 @@ p.music-style-note {
   flex: 1;
   min-width: 0;
 }
+
+/* Story tab: which map it shows, and what the shared items are used on. */
+.story-context {
+  display: grid;
+  gap: 4px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line, rgba(255, 255, 255, 0.08));
+}
+.story-context .field-label svg {
+  vertical-align: -2px;
+}
+.story-filter {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0;
+}
+.story-item-name small.story-used {
+  opacity: 0.75;
+  font-style: italic;
+}

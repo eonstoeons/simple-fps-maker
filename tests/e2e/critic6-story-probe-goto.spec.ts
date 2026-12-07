@@ -5,7 +5,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { collectErrors, openTab } from './helpers';
 
 const SHOTS = '.agents/critic6-story/shots';
@@ -192,4 +191,30 @@ test('P3: a cutscene made by clicking (camera + caption + go to) displays the ro
   const way = await through(page);
   note('P3 after', { doneText, way, pos: await page.evaluate(() => window.sfm.shell.position()), expected: ids.tower });
   note('P3 errors', errors);
+});
+
+test('P4: Play on the last map of the last episode: does the Playtest ever show that episode\'s ending and the campaign\'s ending?', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  const ids = await saga(page, 'Last ending');
+  await page.evaluate((t) => window.sfm.switchMap(t), ids.tower);
+  await page.getByTestId('play-button').click();
+  await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0)).toBeGreaterThan(2);
+  const first = await through(page);
+  await page.evaluate(() => {
+    window.sfm.play.holdTime(true);
+    window.sfm.play.teleport(20.5, 8.5);
+    window.sfm.play.simulate({}, 0.3);
+  });
+  await expect(page.getByTestId('play-done')).toBeVisible({ timeout: 15_000 });
+  const done = {
+    title: await page.getByTestId('play-done').locator('h2').textContent(),
+    buttons: await page.getByTestId('play-done').locator('button').allTextContents(),
+  };
+  await page.screenshot({ path: `${SHOTS}/p4-last-map-playtest.png` });
+  // Enter = the main button.
+  await page.getByTestId('play-from-start').click().catch(() => {});
+  await page.waitForTimeout(800);
+  const after = await screenNow(page).catch(() => 'n/a');
+  note('p4', { before: first, done, afterMain: after, errors });
 });

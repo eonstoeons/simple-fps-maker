@@ -181,8 +181,9 @@ test('the editor: a choice goes to another episode from its "goes to" drop-down,
   // The checker has nothing to say about where the answers go.
   expect(await page.evaluate(() => window.sfm.problems().filter((p) => /^goto-|cutscene-never/.test(p.id)))).toEqual([]);
 
-  // The owner presses Play on Crossroads and answers.
+  // The owner presses Play on Crossroads (the first map of episode 1: its title card first) and answers.
   await page.getByTestId('play-button').click();
+  expect(await throughToPlay(page)).toEqual(['card: Episode One']);
   await answer(page, 'Go to the docks');
   await nextMap(page, 'Docks');
   expect(await throughToPlay(page)).toEqual(DOCKS_WAY);
@@ -197,6 +198,7 @@ test('Play: "Go to the lab" goes on to episode 2; "Play this map only" ends the 
   const errors = collectErrors(page);
   const ids = await branches(page, 'Lab by Play');
   await page.getByTestId('play-button').click();
+  expect(await throughToPlay(page)).toEqual(['card: Episode One']);
   await answer(page, 'Go to the lab');
   await nextMap(page, 'Lab');
   expect(await throughToPlay(page)).toEqual(LAB_WAY);

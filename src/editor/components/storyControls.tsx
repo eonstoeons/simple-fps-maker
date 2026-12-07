@@ -1,11 +1,41 @@
 /** Small controls shared by the story, episode and export editors. */
 import { MousePointerClick } from 'lucide-react';
 import { useEffect, useRef, useState, type RefObject } from 'react';
+import type { StoryScope } from '../../project/dialogue';
 import type { SignStyle } from '../../project/story';
 import { GAME_SOUNDS } from '../../project/media';
 import { drawSign } from '../../runtime/signs';
 import { store, useEditor, type PickKind, type PickResult } from '../store';
-import { escPutsBack, useBoxText } from './controls';
+import { Field, escPutsBack, useBoxText } from './controls';
+
+/** `item` playing in every episode (no scope), or in one only. */
+export function withScope<T extends { scope?: StoryScope }>(item: T, scope: StoryScope | undefined): T {
+  const out = { ...item };
+  if (scope) out.scope = scope;
+  else delete out.scope;
+  return out;
+}
+
+/**
+ * "Plays in": a dialogue, document or story sequence in every episode (shared by all), or in one episode only (in the
+ * others it does not start). Shown once the project has episodes.
+ */
+export function ScopeField({ scope, onChange, testId }: { scope: StoryScope | undefined; onChange: (scope: StoryScope | undefined) => void; testId: string }) {
+  const episodes = useEditor((s) => s.project?.episodes);
+  if (!episodes?.length && !scope) return null;
+  return (
+    <Field label="Plays in" stacked hint="One episode only: in the other episodes it does not start (the map check says where it is still used).">
+      <select className="select" value={scope?.episode ?? ''} data-testid={testId} onChange={(e) => onChange(e.target.value ? { episode: e.target.value } : undefined)}>
+        <option value="">Every episode (shared)</option>
+        {(episodes ?? []).map((e) => (
+          <option key={e.id} value={e.id}>
+            Only in {e.name}
+          </option>
+        ))}
+      </select>
+    </Field>
+  );
+}
 
 /** Text that is saved when you leave the box (or press Enter in a one-line box), so typing is one undo step. */
 export function CommitText({

@@ -762,8 +762,8 @@ export function Session(props: SessionProps) {
         e.preventDefault();
         const died = !!g?.dead;
         if (!e.repeat && !matchRef.current) (e.code === 'F5' ? quickRef.current.quickSave : quickRef.current.quickLoad)();
-        // Loaded from the death screen, whose mouse was let go: back to mouse-look.
-        if (died && !matchRef.current) relockRef.current();
+        // Loaded from the death screen, which let go of the mouse: back to mouse-look.
+        if (died) afterDeathRef.current();
         return;
       }
       if (e.code === 'Escape' || e.code === 'Enter' || e.code === 'KeyP') {
@@ -772,7 +772,7 @@ export function Session(props: SessionProps) {
         if (e.repeat) return;
         if (g?.dead && e.code === 'Enter' && !matchRef.current) {
           doneRef.current.restart();
-          relockRef.current();
+          afterDeathRef.current();
         }
         // Not while a story screen, document or artifact is open (it takes its own keys): the menu would open out of sight
         // behind it, and the game be paused when it closes.
@@ -910,6 +910,7 @@ export function Session(props: SessionProps) {
       const g = gameRef.current;
       // The mouse was taken just as the map ended or the player died (the browser answers a request later): give it back
       // for the score screen's or the death screen's buttons.
+      if (locked() && g?.dead && !matchRef.current) freedAtDeath.current = true;
       if (locked() && (g?.finished || (g?.dead && !matchRef.current))) document.exitPointerLock();
       if (!document.pointerLockElement && g && !pausedRef.current && !g.dead && !g.finished && !touch && !heldRef.current) pause(true);
     };
@@ -970,13 +971,26 @@ export function Session(props: SessionProps) {
   useEffect(blurControl, []);
   // Died: the mouse is let go, so the death screen's buttons (Restart, Load your save) can be clicked. It stays free until
   // the player picks one (a click, F9 or Enter), which goes back to mouse-look.
+  const freedAtDeath = useRef(false);
   useEffect(() => {
-    if (deathScreen && document.pointerLockElement) document.exitPointerLock();
+    if (!deathScreen) freedAtDeath.current = false;
+    else if (document.pointerLockElement) {
+      freedAtDeath.current = true;
+      document.exitPointerLock();
+    }
   }, [deathScreen]);
-  /** One of the death screen's choices, then back to mouse-look (the click or key is the browser's go-ahead for it). */
+  /** A choice made on the death screen: back to mouse-look if the player was in it when they died (the click or key is
+   * the browser's go-ahead). Not if they were not, nor while still dead (F9 with nothing saved). */
+  const afterDeath = () => {
+    if (!freedAtDeath.current || gameRef.current?.dead) return;
+    freedAtDeath.current = false;
+    relock();
+  };
+  const afterDeathRef = useRef(afterDeath);
+  afterDeathRef.current = afterDeath;
   const fromDeath = (choice: () => void) => {
     choice();
-    relock();
+    afterDeath();
   };
 
   const relockRef = useRef(relock);

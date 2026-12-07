@@ -5,7 +5,17 @@
  */
 import { ArrowDown, ArrowUp, Copy, Download, Flag, Layers, Play, Plus, Trash2, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { newCampaign, newEpisode, type Campaign, type CarryRules, type Episode, type PlayTarget } from '../../project/campaign';
+import {
+  copyEpisode,
+  episodeUsers,
+  newCampaign,
+  newEpisode,
+  withoutEpisode,
+  type Campaign,
+  type CarryRules,
+  type Episode,
+  type PlayTarget,
+} from '../../project/campaign';
 import { makeId } from '../../project/ids';
 import { DIFFICULTIES } from '../../project/rules';
 import type { Difficulty } from '../../project/types';
@@ -177,20 +187,38 @@ export function CampaignsPanel() {
               note={`${e.levels.length} map${e.levels.length === 1 ? '' : 's'}`}
               onOpen={() => store.openDialog({ kind: 'episode', id: e.id })}
               onPlay={() => play({ kind: 'episode', id: e.id })}
+              // A copy gets copies of the maps (and of the story only for this episode): changing one never changes the other.
               onCopy={() =>
-                store.editEpisodes('Copy episode', (list) => [
-                  ...list,
-                  {
-                    ...structuredClone(e),
-                    id: makeId('eps'),
-                    name: uniqueName(
-                      e.name,
-                      list.map((x) => x.name),
-                    ),
-                  },
-                ])
+                store.edit(
+                  'Copy episode',
+                  (p) =>
+                    copyEpisode(
+                      p,
+                      e.id,
+                      uniqueName(
+                        e.name,
+                        p.episodes.map((x) => x.name),
+                      ),
+                    )?.project ?? p,
+                )
               }
-              onDelete={() => store.editEpisodes('Delete episode', (list) => list.filter((x) => x.id !== e.id))}
+              onDelete={() => {
+                const users = episodeUsers(project, e.id);
+                const del = () => store.edit('Delete episode', (p) => withoutEpisode(p, e.id));
+                if (!users.length) del();
+                else
+                  store.openDialog({
+                    kind: 'confirm',
+                    title: `Delete ${e.name}?`,
+                    message: `It is used by ${users.join(', ')}. Deleting it takes it out of them, and story that goes to it goes on to the next map instead. Its maps stay.`,
+                    confirmLabel: 'Delete episode',
+                    danger: true,
+                    onConfirm: () => {
+                      store.closeDialog();
+                      del();
+                    },
+                  });
+              }}
             />
           ))}
         </ul>

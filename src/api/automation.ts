@@ -26,7 +26,8 @@ import { dataUrlBytes } from '../studio/bytes';
 import { commands, floorAbove } from '../editor/commands';
 import type { GameState } from '../editor/components/PlayView';
 import { getActiveGame, getShell, requestDifficulty } from '../player/active';
-import { newCampaign, newEpisode, parseTarget, type Campaign, type Episode, type PlayTarget } from '../project/campaign';
+import { copyEpisode, newCampaign, newEpisode, parseTarget, withoutEpisode, type Campaign, type Episode, type PlayTarget } from '../project/campaign';
+import { eventForMap } from '../project/story-maps';
 import {
   DOC_KINDS,
   DOC_STYLES,
@@ -2170,6 +2171,70 @@ const api = {
       store.editCampaigns('New campaign', (list) => [...list, c]);
       return c.id;
     },
+    /** Copy an episode: copies of its maps (and of its own story items), so changing one never changes the other. Returns the copy's id. */
+    copyEpisode(id: string, name?: string): string {
+      const p = needProject();
+      if (!p.episodes.some((e) => e.id === id)) bad(`story.copyEpisode: "${id}" is not an episode.${didYouMean(String(id), p.episodes.map((e) => e.id))}`);
+      if (name !== undefined) textOf(name, 'story.copyEpisode: name', 80);
+      const made = copyEpisode(p, id, name?.trim() || `${p.episodes.find((e) => e.id === id)!.name} (copy)`);
+      if (!made) return bad(`story.copyEpisode: "${id}" cannot be copied.`);
+      store.edit('Copy episode', () => made.project);
+      return made.episode.id;
+    },
+    /**
+     * Delete an episode: out of its campaigns; "go to" actions that led there lead nowhere (they go on to the next map,
+     * and the checker says so); its own story items are shared again. Its maps stay.
+     */
+    deleteEpisode(id: string): void {
+      const p = needProject();
+      if (!p.episodes.some((e) => e.id === id)) bad(`story.deleteEpisode: "${id}" is not an episode.${didYouMean(String(id), p.episodes.map((e) => e.id))}`);
+      store.edit('Delete episode', (q) => withoutEpisode(q, id));
+    },
+    /** Where a dialogue, document or story sequence plays: one episode only (elsewhere it does not start), or null for every episode. */
+    setScope(id: string, episode: string | null): void {
+      const p = needProject();
+      const st = p.story;
+      if (![...st.dialogues, ...st.documents, ...st.sequences].some((x) => x.id === id))
+        bad(
+          `story.setScope: "${id}" is not a dialogue, document or story sequence.${didYouMean(String(id), [...st.dialogues, ...st.documents, ...st.sequences].map((x) => x.id))}`,
+        );
+      if (episode !== null && !p.episodes.some((e) => e.id === episode))
+        bad(`story.setScope: "${episode}" is not an episode.${didYouMean(String(episode), p.episodes.map((e) => e.id))} null: every episode.`);
+      const scope = <T extends { id: string; scope?: { episode: string } }>(list: T[]): T[] =>
+        list.map((x) => {
+          if (x.id !== id) return x;
+          const out = { ...x };
+          if (episode) out.scope = { episode };
+          else delete out.scope;
+          return out;
+        });
+      store.editStory('Set where it plays', (s) => ({ ...s, dialogues: scope(s.dialogues), documents: scope(s.documents), sequences: scope(s.sequences) }));
+    },
+    /**
+     * Move (or with copy, copy) an event of the current map to another map. Places stay on the same cells of the floor
+     * with the same number; objects and cutscenes the other map does not have are left empty, and `lost` says which.
+     */
+    moveEvent(eventId: string, levelId: string, copy = false): { id: string; lost: string[] } {
+      const p = needProject();
+      const from = needLevel();
+      const ev = from.story.events.find((e) => e.id === eventId);
+      if (!ev) bad(`story.moveEvent: "${eventId}" is not an event of this map.${didYouMean(String(eventId), from.story.events.map((e) => e.id))}`);
+      const to = p.levels.find((l) => l.id === levelId);
+      if (!to || to.id === from.id)
+        bad(`story.moveEvent: "${levelId}" is not another map of this project.${didYouMean(String(levelId), p.levels.filter((l) => l.id !== from.id).map((l) => l.id))}`);
+      const { event, lost } = eventForMap(ev!, from, to!, copy);
+      store.edit(copy ? 'Copy event to map' : 'Move event to map', (q) => ({
+        ...q,
+        levels: q.levels.map((l) =>
+          l.id === to!.id
+            ? { ...l, story: { ...l.story, events: [...l.story.events, event] } }
+            : l.id === from.id && !copy
+              ? { ...l, story: { ...l.story, events: l.story.events.filter((e) => e.id !== eventId) } }
+              : l,
+        ),
+      }));
+      return { id: event.id, lost };
+    },
     /**
      * What a dialogue choice does when it is picked (its actions, replaced): event actions, e.g.
      * [{ do: 'goto', episode: docks }] to leave for another episode, or [] for none.
@@ -2215,11 +2280,12 @@ const api = {
   play: {
     /**
      * Start playing the current map, as the Play button does (at its exit the game goes on through the campaign or
-     * episode the map is in, else every map in order). Resolves once the game is running (false if it cannot start).
+     * episode the map is in, else every map in order), but straight into the map: no episode title card or intro
+     * first. Resolves once the game is running (false if it cannot start).
      */
     async start(timeoutMs = 10_000): Promise<boolean> {
       needLevel();
-      if (!store.getState().play && !startPlaying(undefined, false)) return false;
+      if (!store.getState().play && !startPlaying(undefined, false, false)) return false;
       const until = Date.now() + timeoutMs;
       while (Date.now() < until) {
         const g = getActiveGame();
@@ -3341,9 +3407,9 @@ const gameSeconds = (v: unknown, call: string) => num(v, `${call}: seconds`, [0,
  * Start the playtest (store.startPlay). When the map is not ready the owner is shown why; a call
  * gets the same reasons in lastError() instead, and no notice is left open in front of the owner.
  */
-function startPlaying(target: PlayTarget | undefined, fromTitle: boolean): boolean {
+function startPlaying(target: PlayTarget | undefined, fromTitle: boolean, intros = true): boolean {
   const before = store.getState().dialog;
-  if (store.startPlay(target, fromTitle)) return true;
+  if (store.startPlay(target, fromTitle, intros)) return true;
   const d = store.getState().dialog;
   if (d && d !== before && d.kind === 'notice') {
     store.closeDialog();

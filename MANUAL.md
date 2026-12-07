@@ -536,7 +536,7 @@ A campaign sets:
 - **Screens:** each episode's title card, the score after each map, and what comes next;
 - **Pictures and music:** the title screen picture and music, music between maps, and the opening and ending stories.
 
-The ▶ button beside an episode or campaign plays it from its title screen. **Play** in the toolbar starts on the map you are editing and goes on as players get it: through the campaign the map is in (or else its episode), with the episode's ending, the next title card and intro. The small button beside it (or **Shift+F5**) plays that map only. Export plays your first campaign, unless you choose otherwise.
+The ▶ button beside an episode or campaign plays it from its title screen. **Play** in the toolbar starts on the map you are editing and goes on as players get it: through the campaign the map is in (or else its episode), with the episode's ending, the next title card and intro. On the first map of an episode, the episode's title card and intro come first (and on the campaign's first map, the campaign's intro), so you see what players see; **Begin** or **Skip** goes past them. Further into an episode, Play starts straight on the map. The small button beside it (or **Shift+F5**) plays that map only: no title card or intro, and the game ends at its exit. Export plays your first campaign, unless you choose otherwise.
 
 A map in two episodes of one campaign is played twice, and both episodes share its story: the map checker points it out. To give the second episode its own story, copy the map.
 

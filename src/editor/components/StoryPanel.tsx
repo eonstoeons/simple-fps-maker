@@ -3,13 +3,58 @@
  * to place, then this map's introduction, ending and cutscenes, and the
  * project's speakers, story sequences and documents.
  */
-import { BookOpen, Clapperboard, Copy, Film, MessagesSquare, Plus, Radio, Trash2, UserRound, Zap } from 'lucide-react';
+import { BookOpen, Clapperboard, Copy, Ellipsis, Film, MapPin, MessagesSquare, Plus, Radio, Trash2, UserRound, Zap } from 'lucide-react';
 import { newDialogue, newLine, newSpeaker } from '../../project/dialogue';
-import type { ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { makeId } from '../../project/ids';
-import { TRIGGERS, newCutscene, newDocument, newEvent, newSequence } from '../../project/story';
+import { TRIGGERS, newCutscene, newDocument, newEvent, newSequence, type GameEvent } from '../../project/story';
+import { eventForMap, storyUse } from '../../project/story-maps';
+import type { Level, Project } from '../../project/types';
 import { store, useEditor } from '../store';
+import { ContextMenu, type MenuItem } from './ContextMenu';
+import { Segmented } from './controls';
 import { SequencePick } from './storyControls';
+
+/** Where a map is in the game: "The Signal › map 1 of 2" (in each episode it is in, with its campaign), or not in one yet. */
+function mapPlace(project: Project, id: string): string {
+  const places = project.episodes.flatMap((e) => {
+    const i = e.levels.indexOf(id);
+    if (i < 0) return [];
+    const camp = project.campaigns.find((c) => c.episodes.includes(e.id));
+    return [`${camp ? `${camp.name} › ` : ''}${e.name} › map ${i + 1} of ${e.levels.length}`];
+  });
+  return places.length ? places.join('; ') : 'in no episode yet';
+}
+
+/** "Used on: Reception, Lab" (or nowhere yet) under a dialogue, document, speaker or story sequence. */
+const usedOn = (maps: readonly Level[] | undefined) => (maps?.length ? `Used on: ${maps.map((l) => l.name).join(', ')}` : 'Not used on a map yet');
+
+/** Move or copy an event to another map; when it refers to things that map does not have, say so first. */
+function sendEvent(from: Level, ev: GameEvent, to: Level, copy: boolean): void {
+  const { event, lost } = eventForMap(ev, from, to, copy);
+  const go = () =>
+    store.edit(copy ? 'Copy event to map' : 'Move event to map', (p) => ({
+      ...p,
+      levels: p.levels.map((l) =>
+        l.id === to.id
+          ? { ...l, story: { ...l.story, events: [...l.story.events, event] } }
+          : l.id === from.id && !copy
+            ? { ...l, story: { ...l.story, events: l.story.events.filter((e) => e.id !== ev.id) } }
+            : l,
+      ),
+    }));
+  if (!lost.length) return void go();
+  store.openDialog({
+    kind: 'confirm',
+    title: `${copy ? 'Copy' : 'Move'} “${ev.name}” to ${to.name}?`,
+    message: `It refers to things that are not on ${to.name}: ${lost.join('; ')}. On ${to.name} those parts are left empty: pick them again there.`,
+    confirmLabel: copy ? 'Copy it' : 'Move it',
+    onConfirm: () => {
+      store.closeDialog();
+      go();
+    },
+  });
+}
 
 function uniqueName(base: string, taken: string[]): string {
   if (!taken.includes(base)) return base;
@@ -27,10 +72,11 @@ function StoryList({
   onCopy,
   onDelete,
   newLabel,
+  more,
 }: {
   title: string;
   icon: ReactNode;
-  items: { id: string; name: string; note?: string }[];
+  items: { id: string; name: string; note?: string; used?: string }[];
   empty: string;
   testId: string;
   onOpen: (id: string) => void;
@@ -38,7 +84,10 @@ function StoryList({
   onCopy: (id: string) => void;
   onDelete: (id: string) => void;
   newLabel: string;
+  /** More things to do with an item (a menu under its ⋯ button). */
+  more?: (id: string) => MenuItem[];
 }) {
+  const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
   return (
     <section className="story-list" data-testid={testId}>
       <h3 className="sub-head">
@@ -51,7 +100,25 @@ function StoryList({
             <button className="story-item-name" data-testid={`${testId}-open-${it.id}`} onClick={() => onOpen(it.id)}>
               <span>{it.name}</span>
               {it.note && <small>{it.note}</small>}
+              {it.used && (
+                <small className="story-used" data-testid={`${testId}-used-${it.id}`}>
+                  {it.used}
+                </small>
+              )}
             </button>
+            {more && (
+              <button
+                className="icon-btn"
+                aria-label={`More for ${it.name}`}
+                data-testid={`${testId}-more-${it.id}`}
+                onClick={(e) => {
+                  const r = e.currentTarget.getBoundingClientRect();
+                  setMenu({ x: r.left, y: r.bottom + 2, items: more(it.id) });
+                }}
+              >
+                <Ellipsis size={13} />
+              </button>
+            )}
             <button className="icon-btn" aria-label={`Copy ${it.name}`} data-tip="Make a copy" onClick={() => onCopy(it.id)}>
               <Copy size={13} />
             </button>
@@ -64,6 +131,7 @@ function StoryList({
       <button className="btn btn-small" data-testid={`${testId}-new`} onClick={onNew}>
         <Plus size={13} /> {newLabel}
       </button>
+      {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} />}
     </section>
   );
 }
@@ -72,11 +140,35 @@ function StoryList({
 export function StoryPanel({ objects }: { objects?: ReactNode }) {
   const project = useEditor((s) => s.project);
   const level = useEditor((s) => s.project?.levels.find((l) => l.id === s.levelId));
+  /** The project's dialogues, documents, speakers and story sequences: all of them, or those this map uses (and unused ones). */
+  const [shown, setShown] = useState<'all' | 'map'>('all');
+  const use = useMemo(() => (project ? storyUse(project.levels, project.story) : new Map<string, Level[]>()), [project]);
   if (!project || !level) return null;
   const ls = level.story;
   const story = project.story;
+  const others = project.levels.filter((l) => l.id !== level.id);
+  /** Is a project item shown under the filter? With "This map": used here, or used nowhere yet. */
+  const here = (id: string) => shown === 'all' || !use.get(id)?.length || use.get(id)!.some((l) => l.id === level.id);
+  const withUse = <T extends { id: string }>(list: T[]) => list.filter((x) => here(x.id)).map((x) => ({ ...x, used: usedOn(use.get(x.id)) }));
   return (
     <div className="story-panel">
+      <section className="story-context" data-testid="story-context">
+        <label className="field stacked">
+          <span className="field-label">
+            <MapPin size={13} /> Story for
+          </span>
+          <select className="select" value={level.id} data-testid="story-map-pick" onChange={(e) => store.switchLevel(e.target.value)}>
+            {project.levels.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="panel-note" data-testid="story-where">
+          {level.name} ({mapPlace(project, level.id)}). Its events, cutscenes, objectives, intro and ending belong to this map only.
+        </p>
+      </section>
       <StoryList
         title="Events on this map"
         icon={<Zap size={14} />}
@@ -88,6 +180,15 @@ export function StoryPanel({ objects }: { objects?: ReactNode }) {
           note: `${TRIGGERS.find((t) => t.id === e.trigger.kind)?.name ?? ''} · ${e.actions.length} thing${e.actions.length === 1 ? '' : 's'} to do`,
         }))}
         newLabel="New event"
+        more={(id) => {
+          const ev = ls.events.find((e) => e.id === id);
+          if (!ev || !others.length) return [{ label: 'There is no other map yet', disabled: true }];
+          return [
+            ...others.map((to) => ({ label: `Move to map: ${to.name}`, action: () => sendEvent(level, ev, to, false) })),
+            { separator: true as const },
+            ...others.map((to) => ({ label: `Copy to map: ${to.name}`, action: () => sendEvent(level, ev, to, true) })),
+          ];
+        }}
         onOpen={(id) => store.openDialog({ kind: 'story-event', id })}
         onNew={() => {
           const ev = newEvent(
@@ -120,16 +221,30 @@ export function StoryPanel({ objects }: { objects?: ReactNode }) {
         onDelete={(id) => store.editLevelStory('Delete event', (s) => ({ ...s, events: s.events.filter((e) => e.id !== id) }))}
       />
 
+      <section className="story-filter" data-testid="story-filter-row">
+        <span className="field-label">Dialogues, documents, speakers and story (shared by every map)</span>
+        <Segmented<'all' | 'map'>
+          value={shown}
+          testId="story-filter"
+          options={[
+            { value: 'all', label: 'All' },
+            { value: 'map', label: 'This map' },
+          ]}
+          onChange={setShown}
+        />
+      </section>
       <StoryList
         title="Dialogues (all maps)"
         icon={<MessagesSquare size={14} />}
         testId="story-dialogues"
         empty="Conversations: lines with speakers and voices, and choices for the player. Start one from an event, a cutscene, or a Person to talk to."
-        items={story.dialogues.map((d) => ({
-          id: d.id,
-          name: d.name,
-          note: `${d.lines.length} line${d.lines.length === 1 ? '' : 's'}${d.lines.some((l) => l.choices.length) ? ' · choices' : ''}${d.pause ? '' : ' · over the action'}`,
-        }))}
+        items={withUse(
+          story.dialogues.map((d) => ({
+            id: d.id,
+            name: d.name,
+            note: `${d.lines.length} line${d.lines.length === 1 ? '' : 's'}${d.lines.some((l) => l.choices.length) ? ' · choices' : ''}${d.pause ? '' : ' · over the action'}`,
+          })),
+        )}
         newLabel="New dialogue"
         onOpen={(id) => store.openDialog({ kind: 'story-dialogue', id })}
         onNew={() => {
@@ -241,11 +356,13 @@ export function StoryPanel({ objects }: { objects?: ReactNode }) {
         icon={<UserRound size={14} />}
         testId="story-speakers"
         empty="Who talks in dialogues: a name, a portrait or an intercom look, and a voice."
-        items={story.speakers.map((sp) => ({
-          id: sp.id,
-          name: sp.name,
-          note: `${sp.style === 'radio' ? 'Intercom or radio' : 'Dialogue box'}${sp.speak ? ' · spoken' : ' · text only'}`,
-        }))}
+        items={withUse(
+          story.speakers.map((sp) => ({
+            id: sp.id,
+            name: sp.name,
+            note: `${sp.style === 'radio' ? 'Intercom or radio' : 'Dialogue box'}${sp.speak ? ' · spoken' : ' · text only'}`,
+          })),
+        )}
         newLabel="New speaker"
         onOpen={(id) => store.openDialog({ kind: 'story-speaker', id })}
         onNew={() => {
@@ -304,7 +421,7 @@ export function StoryPanel({ objects }: { objects?: ReactNode }) {
         icon={<Film size={14} />}
         testId="story-seqs"
         empty="Slides with pictures, text, music and narration: for the opening, between maps, the ending, or from an event."
-        items={story.sequences.map((q) => ({ id: q.id, name: q.name, note: `${q.slides.length} slide${q.slides.length === 1 ? '' : 's'}` }))}
+        items={withUse(story.sequences.map((q) => ({ id: q.id, name: q.name, note: `${q.slides.length} slide${q.slides.length === 1 ? '' : 's'}` })))}
         newLabel="New story sequence"
         onOpen={(id) => store.openDialog({ kind: 'story-seq', id })}
         onNew={() => {
@@ -343,7 +460,7 @@ export function StoryPanel({ objects }: { objects?: ReactNode }) {
         icon={<BookOpen size={14} />}
         testId="story-docs"
         empty="Notes, journals, letters, reports and computer files. Put a Document or a computer on the map and choose which one it shows."
-        items={story.documents.map((d) => ({ id: d.id, name: d.name, note: d.title || undefined }))}
+        items={withUse(story.documents.map((d) => ({ id: d.id, name: d.name, note: d.title || undefined })))}
         newLabel="New document"
         onOpen={(id) => store.openDialog({ kind: 'story-doc', id })}
         onNew={() => {

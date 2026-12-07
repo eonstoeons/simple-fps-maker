@@ -1036,7 +1036,7 @@ test('NEW BUG: a choice that goes to an episode left out of the campaign goes to
   expect(errors).toEqual([]);
 });
 
-test('NEW BUG: a choice that gives a key and goes to the next map: the key is lost', async ({ page }) => {
+test('NEW BUG: a choice that gives a red key and a shotgun and goes to the next map: both are lost', async ({ page }) => {
   test.setTimeout(120_000);
   const errors = collectErrors(page);
   const ids = await saga(page, 'Gift and go');
@@ -1055,10 +1055,11 @@ test('NEW BUG: a choice that gives a key and goes to the next map: the key is lo
   await page.getByTestId('play-next').click();
   await through(page);
   const st = await page.evaluate(() => window.sfm.play.state()!);
-  expect({ at: window_level(st), shotgun: st.owned.includes('shotgun') }, 'in Yard (same episode, everything is carried between its maps)').toEqual({
-    at: 'yard',
-    shotgun: true,
-  });
+  await page.screenshot({ path: `${SHOTS}/newbug-give-and-go-lost.png` });
+  expect(
+    { at: window_level(st), shotgun: st.owned.includes('shotgun'), red: st.keys.includes('red') },
+    'in Yard (same episode, everything is carried between its maps)',
+  ).toEqual({ at: 'yard', shotgun: true, red: true });
   expect(errors).toEqual([]);
   function window_level(s: { x: number; y: number }) {
     return Math.hypot(s.x - 12.5, s.y - 6.5) < 3 ? 'yard' : `${s.x},${s.y}`;
@@ -1077,6 +1078,7 @@ test('NEW BUG: a choice whose episode was deleted shows "The end" in the editor,
   await openTab(page, 'story');
   await page.getByTestId(`story-dialogues-open-${talk}`).click();
   const shown = await page.getByTestId('dlg-line-0-choice-0-goto').evaluate((s: HTMLSelectElement) => s.options[s.selectedIndex]?.text ?? '');
+  await page.getByTestId('dlg-line-0-choice-0-goto').screenshot({ path: `${SHOTS}/newbug-deleted-episode-shows-the-end.png` });
   await page.getByTestId('story-dialogue-done').click();
   await page.getByTestId('play-button').click();
   await expect(page.getByTestId('dialogue-choice-0')).toBeVisible({ timeout: 15_000 });

@@ -47,9 +47,11 @@ import {
   PickButton,
   PicturePick,
   PlainSelect,
+  ScopeField,
   SequencePick,
   SoundPick,
   thingLabel,
+  withScope,
 } from './storyControls';
 import { flagName } from '../../project/dialogue';
 
@@ -154,6 +156,7 @@ export function DocumentDialog({ id }: { id: string }) {
           <Field label="Name (for you)" stacked>
             <CommitText value={doc.name} maxLength={80} testId="doc-name" onCommit={(v) => set('Rename document', { name: v || 'Document' })} />
           </Field>
+          <ScopeField scope={doc.scope} testId="doc-scope" onChange={(scope) => edit('Set where it plays', (d) => withScope(d, scope))} />
           <Field label="Kind" stacked hint="Changes its picture in the game and its paper style.">
             <PlainSelect<DocKind>
               value={doc.kind}
@@ -289,6 +292,7 @@ export function SequenceDialog({ id }: { id: string }) {
           <Field label="Name (for you)" stacked>
             <CommitText value={seq.name} maxLength={80} testId="seq-name" onCommit={(v) => set('Rename story sequence', { name: v || 'Story' })} />
           </Field>
+          <ScopeField scope={seq.scope} testId="seq-scope" onChange={(scope) => edit('Set where it plays', (q) => withScope(q, scope))} />
           <Field label="Goes on" stacked hint="How the player moves to the next slide.">
             <Segmented<StorySequence['advance']>
               value={seq.advance}
@@ -805,7 +809,8 @@ export function CutsceneDialog({ id }: { id: string }) {
   const setStep = (i: number, label: string, next: CutsceneStep) => edit(label, (c) => ({ ...c, steps: c.steps.map((s, j) => (j === i ? next : s)) }));
   const tryIt = () => {
     store.closeDialog();
-    if (!store.startPlay()) return;
+    // Straight into the map (no episode title card or intro first): the cutscene plays at once.
+    if (!store.startPlay(undefined, false, false)) return;
     const until = Date.now() + 10_000;
     const wait = () => {
       const g = getActiveGame();

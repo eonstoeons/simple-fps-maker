@@ -26,6 +26,7 @@ export function PlayView() {
       bundle={play.bundle}
       target={play.target}
       startLevel={play.fromTitle ? null : play.level.id}
+      intros={play.intros}
       onExit={() => store.stopPlay()}
       notReady={notReady}
       getPackage={async () => (await store.packageBytes()).bytes}

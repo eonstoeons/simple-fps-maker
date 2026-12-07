@@ -2176,6 +2176,9 @@ test('the Level Exit tool under Player Start puts exits on open floor, the map c
 
   // Play map A, walk onto its exit with the keyboard, "Map complete", Next: map B of episode 2.
   await page.getByTestId('play-button').click();
+  // Map A is the first map of episode One: its title card comes first, as players see it.
+  await expect(page.getByTestId('episode-card-title')).toHaveText('Episode One');
+  await page.getByTestId('episode-card-go').click();
   await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0), { timeout: 30_000 }).toBeGreaterThan(5);
   await walkToExit(page, 0);
   await expect(page.getByTestId('play-done')).toContainText('Map complete');

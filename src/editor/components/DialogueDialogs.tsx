@@ -33,7 +33,7 @@ import { store, useEditor } from '../store';
 import { Field, Segmented, Toggle } from './controls';
 import { Modal } from './Dialogs';
 import { ActionFields, GotoOptions, ListButtons, gotoKey, gotoOf, move, useCloseWhenGone, usePreview, useThingName } from './StoryDialogs';
-import { CommitNumber, CommitText, PickButton, PicturePick, PlainSelect, SoundPick } from './storyControls';
+import { CommitNumber, CommitText, PickButton, PicturePick, PlainSelect, ScopeField, SoundPick, withScope } from './storyControls';
 export { DialoguePick } from './storyControls';
 
 const close = () => store.closeDialog();
@@ -630,6 +630,7 @@ export function DialogueDialog({ id }: { id: string }) {
               onCommit={(v) => edit('Rename dialogue', (x) => ({ ...x, name: v.trim() || 'Dialogue' }))}
             />
           </Field>
+          <ScopeField scope={d.scope} testId="dialogue-scope" onChange={(scope) => edit('Set where it plays', (x) => withScope(x, scope))} />
           <Field label="While it plays" stacked>
             <Segmented<string>
               value={d.pause ? 'pause' : 'over'}

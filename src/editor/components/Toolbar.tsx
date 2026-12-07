@@ -81,7 +81,7 @@ export function Toolbar() {
           className="tb-btn play"
           data-tip={
             inGame
-              ? 'Play this map in the game; at its exit the game goes on as players get it (the next map, or the episode ending and the next episode). Esc pauses; the pause menu goes back to the editor.'
+              ? "Play this map in the game. On an episode's first map, the episode's title card and intro come first (Begin or Skip goes past them). At its exit the game goes on as players get it (the next map, or the episode ending and the next episode). Esc pauses; the pause menu goes back to the editor."
               : 'Play this map in the game. Esc pauses; the pause menu goes back to the editor.'
           }
           data-key="F5"
@@ -94,7 +94,7 @@ export function Toolbar() {
         {inGame && levelId && (
           <button
             className="tb-btn icon"
-            data-tip="Play this map only (the game ends at its exit)"
+            data-tip="Play this map only: no title card or intro first, and the game ends at its exit"
             data-key="Shift+F5"
             data-testid="play-map-only"
             onClick={() => store.startPlay({ kind: 'map', id: levelId })}

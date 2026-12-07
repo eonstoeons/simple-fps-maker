@@ -107,6 +107,8 @@ export interface PlayState {
   bundle: GameBundle;
   target: PlayTarget;
   fromTitle: boolean;
+  /** On the first map of an episode: its title card and intro (and the campaign's intro) first, as players see them. */
+  intros: boolean;
 }
 
 /** What "pick on the map" gave: a cell (and the exact point), an area, or an object. */
@@ -2976,10 +2978,11 @@ export class EditorStore {
   /**
    * Play the current map in the real game. What follows it is what players get: the campaign (or else the episode)
    * the map is in, with episode endings and intros, or else every map in order. `{ kind: 'map', id }` plays this map
-   * only. `fromTitle`: start at the target's title screen, as players will see it. Errors (like no player start) are
+   * only. `fromTitle`: start at the target's title screen, as players will see it. `intros`: on the first map of an
+   * episode, its title card and intro come first (false: straight into the map). Errors (like no player start) are
    * shown instead.
    */
-  startPlay(target?: PlayTarget, fromTitle = false): boolean {
+  startPlay(target?: PlayTarget, fromTitle = false, intros = true): boolean {
     const level = this.level;
     const project = this.state.project;
     if (!level || !project || this.state.play) return false;
@@ -3000,7 +3003,7 @@ export class EditorStore {
     }
     void this.flushAutosave();
     this.previewSound(null);
-    this.set({ play: { level, bundle: this.bundle(project), target, fromTitle } });
+    this.set({ play: { level, bundle: this.bundle(project), target, fromTitle, intros } });
     this.log(
       'info',
       fromTitle

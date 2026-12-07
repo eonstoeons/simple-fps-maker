@@ -18,6 +18,7 @@ import { MAX_STEP_UP, OPEN, PLAYER_HEIGHT, SKY, type Cell, type CellPos, type Fl
 import type { CutsceneStep, EventAction, Story } from './story';
 import { mapsInTwoEpisodes } from './campaign';
 import { canTalk } from './conversation';
+import { storyUse } from './story-maps';
 import type { Project } from './types';
 
 export type Severity = 'error' | 'warning' | 'info';
@@ -1247,6 +1248,27 @@ export function validateGame(level: Level, project: Pick<Project, 'episodes' | '
       hint: 'Open it (Story tab) and pick where its "Go to another episode or map" leads.',
     });
   });
+  // Dialogues, documents and story sequences this map uses that play in one other episode only: here they do not start.
+  const here = project.episodes.filter((e) => e.levels.includes(level.id));
+  const st = project.story;
+  const kinds: [string, { id: string; name: string; scope?: { episode: string } }[]][] = [
+    ['dialogue', st.dialogues],
+    ['document', st.documents],
+    ['story sequence', st.sequences],
+  ];
+  const used = storyUse([level], st);
+  for (const [kind, list] of kinds)
+    for (const x of list) {
+      if (!x.scope || !used.has(x.id) || here.some((e) => e.id === x.scope!.episode)) continue;
+      const only = project.episodes.find((e) => e.id === x.scope!.episode);
+      out.push({
+        id: `story-other-episode:${x.id}`,
+        levelId: level.id,
+        severity: 'warning',
+        message: `The ${kind} "${x.name}" plays only in ${only ? `the episode "${only.name}"` : 'another episode'}, and "${level.name}" is ${here.length ? `in ${andList(here.map((e) => `"${e.name}"`))}` : 'in no episode'}: here it does not start.`,
+        hint: `Open it (Story tab) and set "Plays in" to every episode${here.length === 1 ? ` or to "${here[0].name}"` : ''}, or use another one here.`,
+      });
+    }
   return out;
 }
 

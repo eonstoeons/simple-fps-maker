@@ -1533,6 +1533,39 @@ export const HELP: Record<string, HelpEntry> = {
     returns: 'string: its id.',
     example: "const ep = sfm.story.addEpisode('Episode 1', sfm.getProject().levels.map((l) => l.id), { description: 'The start.' })",
   },
+  'story.copyEpisode': {
+    group: 'Story (sfm.story)',
+    about: 'Copy an episode, as its Copy button does: copies of its maps and of its own story items, so changing one never changes the other.',
+    args: [arg('id', 'string', 'The episode.'), opt('name', 'string', "The copy's name.", "'<name> (copy)'")],
+    returns: "string: the copy's id.",
+    example: "const two = sfm.story.copyEpisode(ep, 'Episode 2')",
+  },
+  'story.deleteEpisode': {
+    group: 'Story (sfm.story)',
+    about: 'Delete an episode. It leaves its campaigns; "go to" actions that led there lead nowhere (the game goes on to the next map; the checker says so); its own story items are shared again. Its maps stay.',
+    args: [arg('id', 'string', 'The episode.')],
+    returns: 'void',
+    example: 'sfm.story.deleteEpisode(ep)',
+  },
+  'story.setScope': {
+    group: 'Story (sfm.story)',
+    about: 'Where a dialogue, document or story sequence plays: one episode only (in the others it does not start, and the checker warns where it is still used), or every episode.',
+    args: [arg('id', 'string', 'The dialogue, document or story sequence.'), arg('episode', 'string | null', 'The episode; null for every episode.')],
+    returns: 'void',
+    example: 'sfm.story.setScope(talk, ep2)',
+  },
+  'story.moveEvent': {
+    group: 'Story (sfm.story)',
+    about: "Move an event of the current map to another map (or copy it), as the event's ⋯ menu in the Story tab does.",
+    args: [
+      arg('eventId', 'string', 'An event of the current map.'),
+      arg('levelId', 'string', 'Another map.'),
+      opt('copy', 'boolean', 'Copy it instead (the event stays here too).', 'false'),
+    ],
+    returns:
+      '{ id, lost }: the event on the other map, and what it referred to that the other map does not have (left empty there), in plain words.',
+    example: "sfm.story.moveEvent(ev, lab, true).lost // ['the object it shows (shotgun)']",
+  },
   'story.addCampaign': {
     group: 'Story (sfm.story)',
     about: 'A campaign: episodes played in order, with its own title screen.',
@@ -1603,12 +1636,12 @@ export const HELP: Record<string, HelpEntry> = {
   // ------------------------------------------------------------ play
   'play.start': {
     group: 'Play-testing (sfm.play)',
-    about: 'Play the current map, as the Play button does. Resolves once the game is running.',
+    about: 'Play the current map, as the Play button does, but straight into the map. Resolves once the game is running.',
     args: [opt('timeoutMs', 'number', 'How long to wait.', '10000')],
     returns: 'Promise<boolean>: false if it cannot start (the map is not ready, or it took too long); sfm.lastError() says why.',
     example: 'await sfm.play.start(); sfm.play.holdTime(true)',
     notes:
-      "At the map's end the game goes on as players get it: through the campaign the map is in (else its episode), with episode endings, cards and intros, else every map in order. To play this map only, sfm.play.startGame('map:<id>').",
+      "At the map's end the game goes on as players get it: through the campaign the map is in (else its episode), with episode endings, cards and intros, else every map in order. On the first map of an episode the Play button shows the episode's title card and intro first; sfm.play.start() does not (sfm.play.startGame() plays the whole game from its title screen). To play this map only, sfm.play.startGame('map:<id>').",
     fails: 'false',
   },
   'play.startGame': {

@@ -106,9 +106,12 @@ test('part 5: MISSION 01, both floors, doors, a window and the stairs', async ({
   await brush(page, 'walls', 'wall_concrete');
   await tool(page, 'stairs');
   const opts = page.getByTestId('tool-options');
-  await opts.getByRole('radio', { name: 'To floor above' }).click();
+  // Build B (2026-12-07 04:07) made stairs simple: no "To floor above" any more; the stairs fit themselves to the floor
+  // above when it has floor where the drag ends (Direction "Auto", the default). Step height and width are folded
+  // under "Optional…".
+  await page.getByTestId('opt-stairs-more').click();
   await opts.getByRole('radio', { name: 'Tall' }).click();
-  await opts.getByRole('radio', { name: '2' }).click();
+  await opts.getByRole('radio', { name: '2', exact: true }).click();
   await dragCells(page, STAIRS.from, STAIRS.to);
   const steps: string[] = [];
   for (let y = STAIRS.from[1] - 1; y <= STAIRS.to[1] + 1; y++) {

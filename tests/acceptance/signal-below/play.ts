@@ -34,7 +34,7 @@ export async function readState(page: Page) {
       finished: s.finished,
       frames: s.frames,
       doors: s.doors,
-      enemies: s.enemies.map((e) => ({ id: e.id, type: e.type, x: e.x, y: e.y, z: e.z, health: e.health, awake: e.awake, sees: e.sees, mode: e.mode })),
+      enemies: s.enemies.map((e) => ({ id: e.id, type: e.type, x: e.x, y: e.y, z: e.z, health: e.health, awake: e.awake, sees: e.sees, mode: e.mode, counts: e.counts })),
       pickups: s.pickups.filter((p) => p.taken).length,
       audio: { recent: s.audio.recent, music: s.audio.music, last: s.audio.last },
       story: { fired: s.story.fired, read: s.story.read, cutscene: s.story.cutscene, dialogue: s.story.dialogue, flags: s.story.flags, hidden: s.story.hidden },
@@ -162,9 +162,11 @@ export class Pilot {
     public grid: FloorGrid[],
   ) {}
 
+  /** The run log's prefix (the spec's number). */
+  tagName = '05';
   say(line: string) {
     this.log.push(line);
-    note(`05: ${line}`);
+    note(`${this.tagName}: ${line}`);
   }
 
   state = async (): Promise<S> => {
@@ -463,8 +465,13 @@ export class Pilot {
     return false;
   }
 
+  /** A creature that fights (friendly people, who can talk, do not count as foes: phase B's researcher). */
+  foe(e: S['enemies'][number]) {
+    return e.counts !== false;
+  }
+
   threat(s: S) {
-    return s.enemies.some((e) => e.health > 0 && Math.abs(e.z - s.z) < 5 && (e.sees || Math.hypot(e.x - s.x, e.y - s.y) < 2.2) && Math.hypot(e.x - s.x, e.y - s.y) < 14);
+    return s.enemies.some((e) => this.foe(e) && e.health > 0 && Math.abs(e.z - s.z) < 5 && (e.sees || Math.hypot(e.x - s.x, e.y - s.y) < 2.2) && Math.hypot(e.x - s.x, e.y - s.y) < 14);
   }
 
   async trigger(): Promise<void> {
@@ -524,7 +531,7 @@ export class Pilot {
         continue;
       }
       const near = (e: S['enemies'][number]) => Math.hypot(e.x - s.x, e.y - s.y);
-      const foes = s.enemies.filter((e) => e.health > 0 && Math.abs(e.z - s.z) < 5 && near(e) < 16 && (e.sees || near(e) < 2.2)).sort((a, b) => near(a) - near(b));
+      const foes = s.enemies.filter((e) => this.foe(e) && e.health > 0 && Math.abs(e.z - s.z) < 5 && near(e) < 16 && (e.sees || near(e) < 2.2)).sort((a, b) => near(a) - near(b));
       const e = foes[0];
       if (!e) {
         await release();

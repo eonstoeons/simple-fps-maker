@@ -15,7 +15,14 @@ import { buildTemplateLevel } from './templates';
 import type { Level, Project, Thing } from './types';
 import { validateGame } from './validate';
 
-const thing = (id: string, type: string, x: number, y: number, props: Thing['props'] = {}): Thing => ({ id, type: type as Thing['type'], x, y, angle: 0, props });
+const thing = (id: string, type: string, x: number, y: number, props: Thing['props'] = {}): Thing => ({
+  id,
+  type: type as Thing['type'],
+  x,
+  y,
+  angle: 0,
+  props,
+});
 
 /** Reception and Lab in "The Signal", Docks in "Below", one campaign. */
 function game() {
@@ -48,7 +55,7 @@ describe('an event moved or copied to another map', () => {
     expect(ev.trigger.area!.floor).toBe(reception.floors[0].id);
   });
 
-  it("says what the other map does not have (an object, a cutscene) and leaves those parts empty there", () => {
+  it('says what the other map does not have (an object, a cutscene) and leaves those parts empty there', () => {
     const { reception, lab } = game();
     reception.floors[0].things.push(thing('thg-gun', 'weapon_shotgun', 5.5, 5.5, { name: 'Old shotgun' }));
     const cut = newCutscene('Arrival');
@@ -61,7 +68,11 @@ describe('an event moved or copied to another map', () => {
       { do: 'message', text: 'Got it.' },
     ];
     const { event, lost } = eventForMap(ev, reception, lab, false);
-    expect(lost).toEqual(['the object it waits for (Old shotgun)', 'the object it shows (Old shotgun)', 'the cutscene “Arrival” (a cutscene belongs to one map)']);
+    expect(lost).toEqual([
+      'the object it waits for (Old shotgun)',
+      'the object it shows (Old shotgun)',
+      'the cutscene “Arrival” (a cutscene belongs to one map)',
+    ]);
     expect(event.trigger.thing).toBeUndefined();
     expect(event.actions).toEqual([
       { do: 'show', thing: '' },
@@ -153,7 +164,7 @@ describe('story only for one episode', () => {
   it('old projects (no scope anywhere) read back as they were', () => {
     const { p } = game();
     p.story.dialogues.push(newDialogue('Shared', { lines: [newLine({ text: 'Hi.' })] }));
-    const back = normalizeProject(JSON.parse(serializeProject(p)));
+    const back = normalizeProject(JSON.parse(serializeProject(p))).project;
     expect(back.story.dialogues[0].scope).toBeUndefined();
     expect('scope' in back.story.dialogues[0]).toBe(false);
     expect(scopedStory(back.story, null)).toBe(back.story);

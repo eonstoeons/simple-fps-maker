@@ -19,8 +19,9 @@ import {
   type HudSettings,
   type HudStyle,
 } from '../../project/hud';
-import { GOALS, newObjective, type GoalKind, type Objective } from '../../project/story';
-import { thingInfo } from '../../project/things';
+import { TARGET_GROUPS, matchesSearch, objectiveTargets } from '../../project/objective-targets';
+import { GOALS, newObjective, type GoalKind, type Objective, type Story } from '../../project/story';
+import { useState } from 'react';
 import type { GameSettings, Level } from '../../project/types';
 import { store, useEditor } from '../store';
 import { Segmented, Toggle } from './controls';
@@ -171,24 +172,67 @@ export function HudTab({ settings }: { settings: GameSettings }) {
   );
 }
 
-/** The things on a map an objective can be about, with plain names. */
-function thingChoices(level: Level): { id: string; label: string }[] {
-  const out: { id: string; label: string }[] = [];
-  for (const f of level.floors)
-    for (const t of f.things) {
-      const own = typeof t.props.name === 'string' && t.props.name ? t.props.name : typeof t.props.title === 'string' && t.props.title ? t.props.title : '';
-      const kind = thingInfo(t.type)?.name ?? t.type;
-      out.push({
-        id: t.id,
-        label: `${own ? `${own} (${kind.toLowerCase()})` : kind}${level.floors.length > 1 ? ` · ${f.name}` : ''} · ${Math.floor(t.x)},${Math.floor(t.y)}`,
-      });
-    }
-  return out.sort((a, b) => a.label.localeCompare(b.label));
+/**
+ * The object an objective is about: only objects that suit its goal (enemies to defeat, documents to read…), in
+ * groups, documents by their title, with a search once the list is long. The one chosen stays listed.
+ */
+function ObjectPick({
+  level,
+  story,
+  goal,
+  value,
+  none,
+  testId,
+  onChange,
+}: {
+  level: Level;
+  story: Story | undefined;
+  goal: GoalKind;
+  value: string | null;
+  none: string;
+  testId: string;
+  onChange: (id: string | null) => void;
+}) {
+  const [query, setQuery] = useState('');
+  const all = objectiveTargets(level, story, goal, value);
+  const shown = all.filter((t) => t.id === value || matchesSearch(t.label, query));
+  const groups = [...TARGET_GROUPS, { id: null, name: 'Chosen before (does not suit this goal)' }];
+  return (
+    <>
+      {all.length > 8 && (
+        <input
+          className="obj-search"
+          type="search"
+          value={query}
+          placeholder={`Search ${all.length} objects`}
+          aria-label="Search the objects"
+          data-testid={`${testId}-search`}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      )}
+      <select value={value ?? ''} data-testid={testId} onChange={(e) => onChange(e.target.value || null)}>
+        <option value="">{shown.length || !query ? none : 'Nothing matches the search'}</option>
+        {groups.map((g) => {
+          const list = shown.filter((t) => t.group === g.id);
+          return list.length ? (
+            <optgroup key={g.id ?? 'other'} label={g.name}>
+              {list.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.label}
+                </option>
+              ))}
+            </optgroup>
+          ) : null;
+        })}
+      </select>
+    </>
+  );
 }
 
 /** The objectives of the map open in the editor. */
 export function ObjectivesEditor() {
   const level = useEditor((s) => s.project?.levels.find((l) => l.id === s.levelId) ?? null);
+  const story = useEditor((s) => s.project?.story);
   if (!level) return null;
   const list = level.story.objectives ?? [];
   const chain = level.story.chain !== false;
@@ -201,7 +245,6 @@ export function ObjectivesEditor() {
       n.splice(i + d, 0, o);
       return n;
     });
-  const things = thingChoices(level);
   return (
     <section data-testid="gs-objectives">
       <h4 className="gs-sub">Objectives on this map ({level.name})</h4>
@@ -258,18 +301,15 @@ export function ObjectivesEditor() {
                   ))}
                 </select>
                 {(need === 'thing' || o.marker) && need !== 'flag' && need !== 'event' && (
-                  <select
-                    value={o.thing ?? ''}
-                    data-testid={`gs-objective-thing-${i}`}
-                    onChange={(e) => patch(o.id, 'Choose an objective object', { thing: e.target.value || null })}
-                  >
-                    <option value="">{need === 'thing' ? 'Choose an object…' : 'No object (no marker)'}</option>
-                    {things.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.label}
-                      </option>
-                    ))}
-                  </select>
+                  <ObjectPick
+                    level={level}
+                    story={story}
+                    goal={o.goal}
+                    value={o.thing ?? null}
+                    none={need === 'thing' ? 'Choose an object…' : 'No object (no marker)'}
+                    testId={`gs-objective-thing-${i}`}
+                    onChange={(thing) => patch(o.id, 'Choose an objective object', { thing })}
+                  />
                 )}
                 {need === 'flag' && (
                   <input

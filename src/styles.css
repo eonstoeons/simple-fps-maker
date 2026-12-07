@@ -9948,3 +9948,8 @@ p.music-style-note {
   opacity: 0.75;
   font-style: italic;
 }
+
+/* Game settings → HUD: the search over an objective's objects. */
+.obj-line input.obj-search {
+  width: 14em;
+}

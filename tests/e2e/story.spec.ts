@@ -185,9 +185,13 @@ test('episodes and a campaign made in the editor play from the title screen to t
     sfm.switchMap(sfm.getProject()!.levels[0].id);
   });
   await openTab(page, 'campaigns');
-  // The first episode gets every map.
+  // The first episode starts with the map being edited only; Add puts the second map after it.
   await page.getByTestId('episode-new').click();
   await expect(page.getByTestId('episode-dialog')).toBeVisible();
+  await expect(page.getByTestId('episode-maps').locator('.ordered-name')).toHaveCount(1);
+  await expect(page.getByTestId('episode-maps-item-0')).not.toContainText('Second Map');
+  await page.getByTestId('episode-maps-add-choice').selectOption({ label: 'Second Map' });
+  await page.getByTestId('episode-maps-add').click();
   await expect(page.getByTestId('episode-maps-item-1')).toContainText('Second Map');
   await page.getByTestId('episode-name').fill('The Facility');
   await page.getByTestId('episode-name').blur();

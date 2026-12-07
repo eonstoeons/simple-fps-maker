@@ -2174,7 +2174,13 @@ const api = {
     /** Copy an episode: copies of its maps (and of its own story items), so changing one never changes the other. Returns the copy's id. */
     copyEpisode(id: string, name?: string): string {
       const p = needProject();
-      if (!p.episodes.some((e) => e.id === id)) bad(`story.copyEpisode: "${id}" is not an episode.${didYouMean(String(id), p.episodes.map((e) => e.id))}`);
+      if (!p.episodes.some((e) => e.id === id))
+        bad(
+          `story.copyEpisode: "${id}" is not an episode.${didYouMean(
+            String(id),
+            p.episodes.map((e) => e.id),
+          )}`,
+        );
       if (name !== undefined) textOf(name, 'story.copyEpisode: name', 80);
       const made = copyEpisode(p, id, name?.trim() || `${p.episodes.find((e) => e.id === id)!.name} (copy)`);
       if (!made) return bad(`story.copyEpisode: "${id}" cannot be copied.`);
@@ -2187,7 +2193,13 @@ const api = {
      */
     deleteEpisode(id: string): void {
       const p = needProject();
-      if (!p.episodes.some((e) => e.id === id)) bad(`story.deleteEpisode: "${id}" is not an episode.${didYouMean(String(id), p.episodes.map((e) => e.id))}`);
+      if (!p.episodes.some((e) => e.id === id))
+        bad(
+          `story.deleteEpisode: "${id}" is not an episode.${didYouMean(
+            String(id),
+            p.episodes.map((e) => e.id),
+          )}`,
+        );
       store.edit('Delete episode', (q) => withoutEpisode(q, id));
     },
     /** Where a dialogue, document or story sequence plays: one episode only (elsewhere it does not start), or null for every episode. */
@@ -2196,10 +2208,18 @@ const api = {
       const st = p.story;
       if (![...st.dialogues, ...st.documents, ...st.sequences].some((x) => x.id === id))
         bad(
-          `story.setScope: "${id}" is not a dialogue, document or story sequence.${didYouMean(String(id), [...st.dialogues, ...st.documents, ...st.sequences].map((x) => x.id))}`,
+          `story.setScope: "${id}" is not a dialogue, document or story sequence.${didYouMean(
+            String(id),
+            [...st.dialogues, ...st.documents, ...st.sequences].map((x) => x.id),
+          )}`,
         );
       if (episode !== null && !p.episodes.some((e) => e.id === episode))
-        bad(`story.setScope: "${episode}" is not an episode.${didYouMean(String(episode), p.episodes.map((e) => e.id))} null: every episode.`);
+        bad(
+          `story.setScope: "${episode}" is not an episode.${didYouMean(
+            String(episode),
+            p.episodes.map((e) => e.id),
+          )} null: every episode.`,
+        );
       const scope = <T extends { id: string; scope?: { episode: string } }>(list: T[]): T[] =>
         list.map((x) => {
           if (x.id !== id) return x;
@@ -2218,10 +2238,21 @@ const api = {
       const p = needProject();
       const from = needLevel();
       const ev = from.story.events.find((e) => e.id === eventId);
-      if (!ev) bad(`story.moveEvent: "${eventId}" is not an event of this map.${didYouMean(String(eventId), from.story.events.map((e) => e.id))}`);
+      if (!ev)
+        bad(
+          `story.moveEvent: "${eventId}" is not an event of this map.${didYouMean(
+            String(eventId),
+            from.story.events.map((e) => e.id),
+          )}`,
+        );
       const to = p.levels.find((l) => l.id === levelId);
       if (!to || to.id === from.id)
-        bad(`story.moveEvent: "${levelId}" is not another map of this project.${didYouMean(String(levelId), p.levels.filter((l) => l.id !== from.id).map((l) => l.id))}`);
+        bad(
+          `story.moveEvent: "${levelId}" is not another map of this project.${didYouMean(
+            String(levelId),
+            p.levels.filter((l) => l.id !== from.id).map((l) => l.id),
+          )}`,
+        );
       const { event, lost } = eventForMap(ev!, from, to!, copy);
       store.edit(copy ? 'Copy event to map' : 'Move event to map', (q) => ({
         ...q,

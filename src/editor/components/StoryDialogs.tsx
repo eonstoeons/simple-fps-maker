@@ -11,6 +11,8 @@ import {
   ACTIONS,
   DOC_KINDS,
   DOC_STYLES,
+  EPISODE_ACTIONS,
+  EPISODE_TRIGGERS,
   GIVE_ITEMS,
   STEPS,
   TRIGGERS,
@@ -641,14 +643,26 @@ export function ActionFields({
   }
 }
 
-export function EventDialog({ id }: { id: string }) {
-  const ev = useEditor((s) => s.project?.levels.find((l) => l.id === s.levelId)?.story.events.find((e) => e.id === id));
+/** What an episode's event (on every map of it) can wait for and do: nothing in one map's places or objects. */
+const EPISODE_TRIGGER_LIST = TRIGGERS.filter((t) => EPISODE_TRIGGERS.includes(t.id));
+const EPISODE_ACTION_LIST = ACTIONS.filter((a) => (EPISODE_ACTIONS as readonly string[]).includes(a.id));
+
+export function EventDialog({ id, episode }: { id: string; episode?: string }) {
+  const ev = useEditor((s) =>
+    episode
+      ? s.project?.episodes.find((e) => e.id === episode)?.story?.events.find((e) => e.id === id)
+      : s.project?.levels.find((l) => l.id === s.levelId)?.story.events.find((e) => e.id === id),
+  );
   const thingName = useThingName();
   const [adding, setAdding] = useState<ActionKind>('message');
   useCloseWhenGone(!ev);
   if (!ev) return null;
   const edit = (label: string, fn: (e: GameEvent) => GameEvent) =>
-    store.editLevelStory(label, (ls) => ({ ...ls, events: ls.events.map((e) => (e.id === id ? fn(e) : e)) }));
+    episode
+      ? store.editEpisodes(label, (list) =>
+          list.map((x) => (x.id === episode && x.story ? { ...x, story: { ...x.story, events: x.story.events.map((e) => (e.id === id ? fn(e) : e)) } } : x)),
+        )
+      : store.editLevelStory(label, (ls) => ({ ...ls, events: ls.events.map((e) => (e.id === id ? fn(e) : e)) }));
   const t = ev.trigger;
   const need = TRIGGERS.find((x) => x.id === t.kind)?.needs;
   const setTrigger = (label: string, patch: Partial<GameEvent['trigger']>) => edit(label, (e) => ({ ...e, trigger: { ...e.trigger, ...patch } }));
@@ -680,9 +694,15 @@ export function EventDialog({ id }: { id: string }) {
           </Field>
         </div>
         <h3 className="sub-head">When…</h3>
+        {episode && (
+          <p className="panel-note" data-testid="event-episode-note">
+            This event belongs to the episode: it runs on each of its maps. It waits for nothing in one map (a place, a door, an object) and does nothing to one
+            map's things (make those events on the map).
+          </p>
+        )}
         <PlainSelect<TriggerKind>
           value={t.kind}
-          options={TRIGGERS}
+          options={episode ? EPISODE_TRIGGER_LIST : TRIGGERS}
           testId="event-trigger"
           onChange={(kind) =>
             edit('Change event trigger', (e) => ({ ...e, trigger: { kind, seconds: kind === 'time' ? (e.trigger.seconds ?? 10) : undefined } }))
@@ -782,7 +802,7 @@ export function EventDialog({ id }: { id: string }) {
           </div>
         ))}
         <div className="pick-row">
-          <PlainSelect<ActionKind> value={adding} options={ACTIONS} testId="event-add-kind" onChange={setAdding} />
+          <PlainSelect<ActionKind> value={adding} options={episode ? EPISODE_ACTION_LIST : ACTIONS} testId="event-add-kind" onChange={setAdding} />
           <button
             className="btn btn-small"
             data-testid="event-add-action"

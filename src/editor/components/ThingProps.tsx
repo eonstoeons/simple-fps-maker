@@ -225,7 +225,12 @@ function PickupProps({ thing }: { thing: Thing }) {
         {info.key && <p className="panel-note">Doors that need the {info.key} key open once the player has it. Set a door's key in its cell properties.</p>}
         {powerOfThing(thing.type) && <PowerNote thing={thing} />}
       </section>
-      {!info.key && (
+      {info.key ? (
+        // A key is on every difficulty and in every mode (doors need it), but an event can bring it in (a reward).
+        <section className="prop-section">
+          <HiddenToggle thing={thing} />
+        </section>
+      ) : (
         <section className="prop-section">
           <AppearsOn thing={thing} />
           <AppearsInModes thing={thing} />

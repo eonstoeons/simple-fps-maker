@@ -3075,7 +3075,7 @@ export class EditorStore {
       case 'story-speaker':
         return has(story?.speakers, d.id);
       case 'story-event':
-        return has(local?.events, d.id);
+        return d.episode ? has(this.state.project?.episodes.find((e) => e.id === d.episode)?.story?.events, d.id) : has(local?.events, d.id);
       case 'story-cutscene':
         return has(local?.cutscenes, d.id);
       default:

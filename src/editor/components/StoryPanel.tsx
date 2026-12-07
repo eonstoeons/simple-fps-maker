@@ -9,6 +9,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { makeId } from '../../project/ids';
 import { TRIGGERS, newCutscene, newDocument, newEvent, newSequence, type GameEvent } from '../../project/story';
 import { eventForMap, storyUse } from '../../project/story-maps';
+import type { Episode } from '../../project/campaign';
 import type { Level, Project } from '../../project/types';
 import { store, useEditor } from '../store';
 import { ContextMenu, type MenuItem } from './ContextMenu';
@@ -137,13 +138,113 @@ function StoryList({
 }
 
 /** The Story tab: events and dialogues first, then `objects` (the story objects to place), then the rest. */
+/** An episode's own events: they run on each map of the episode, as the map's own do. */
+function EpisodeEvents({ episode }: { episode: Episode }) {
+  const events = episode.story?.events ?? [];
+  const set = (label: string, fn: (list: GameEvent[]) => GameEvent[]) =>
+    store.editEpisodes(label, (list) => list.map((x) => (x.id === episode.id ? { ...x, story: { ...x.story, events: fn(x.story?.events ?? []) } } : x)));
+  return (
+    <StoryList
+      title={`Events on every map of ${episode.name}`}
+      icon={<Zap size={14} />}
+      testId="story-episode-events"
+      empty="An episode's events run on each of its maps: a message when any of them starts, a radio call after a while, a flag that carries the story on…"
+      items={events.map((e) => ({
+        id: e.id,
+        name: e.name,
+        note: `${TRIGGERS.find((t) => t.id === e.trigger.kind)?.name ?? ''} · ${e.actions.length} thing${e.actions.length === 1 ? '' : 's'} to do`,
+      }))}
+      newLabel="New episode event"
+      onOpen={(id) => store.openDialog({ kind: 'story-event', id, episode: episode.id })}
+      onNew={() => {
+        const ev = newEvent(
+          uniqueName(
+            'Episode event',
+            events.map((e) => e.name),
+          ),
+          'start',
+        );
+        if (set('New episode event', (l) => [...l, ev])) store.openDialog({ kind: 'story-event', id: ev.id, episode: episode.id });
+      }}
+      onCopy={(id) => {
+        const src = events.find((e) => e.id === id);
+        if (src)
+          set('Copy episode event', (l) => [
+            ...l,
+            {
+              ...structuredClone(src),
+              id: makeId('evt'),
+              name: uniqueName(
+                src.name,
+                l.map((e) => e.name),
+              ),
+            },
+          ]);
+      }}
+      onDelete={(id) => set('Delete episode event', (l) => l.filter((e) => e.id !== id))}
+    />
+  );
+}
+
 export function StoryPanel({ objects }: { objects?: ReactNode }) {
   const project = useEditor((s) => s.project);
   const level = useEditor((s) => s.project?.levels.find((l) => l.id === s.levelId));
   /** The project's dialogues, documents, speakers and story sequences: all of them, or those this map uses (and unused ones). */
   const [shown, setShown] = useState<'all' | 'map'>('all');
+  /** An episode picked in "Story for" (its own events) instead of the map. */
+  const [episodeId, setEpisodeId] = useState<string | null>(null);
   const use = useMemo(() => (project ? storyUse(project.levels, project.story) : new Map<string, Level[]>()), [project]);
   if (!project || !level) return null;
+  const episode = episodeId ? (project.episodes.find((e) => e.id === episodeId) ?? null) : null;
+  const picker = (
+    <section className="story-context" data-testid="story-context">
+      <label className="field stacked">
+        <span className="field-label">
+          <MapPin size={13} /> Story for
+        </span>
+        <select
+          className="select"
+          value={episode ? `episode:${episode.id}` : level.id}
+          data-testid="story-map-pick"
+          onChange={(e) => {
+            const v = e.target.value;
+            if (v.startsWith('episode:')) return setEpisodeId(v.slice(8));
+            setEpisodeId(null);
+            if (v !== level.id) store.switchLevel(v);
+          }}
+        >
+          <optgroup label="Maps">
+            {project.levels.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+              </option>
+            ))}
+          </optgroup>
+          {project.episodes.length > 0 && (
+            <optgroup label="Episodes (events on each of their maps)">
+              {project.episodes.map((e) => (
+                <option key={e.id} value={`episode:${e.id}`}>
+                  Episode: {e.name}
+                </option>
+              ))}
+            </optgroup>
+          )}
+        </select>
+      </label>
+      <p className="panel-note" data-testid="story-where">
+        {episode
+          ? `The episode ${episode.name} (${episode.levels.length} map${episode.levels.length === 1 ? '' : 's'}). Its events run on each of its maps, as each map's own do.`
+          : `${level.name} (${mapPlace(project, level.id)}). Its events, cutscenes, objectives, intro and ending belong to this map only.`}
+      </p>
+    </section>
+  );
+  if (episode)
+    return (
+      <div className="story-panel">
+        {picker}
+        <EpisodeEvents episode={episode} />
+      </div>
+    );
   const ls = level.story;
   const story = project.story;
   const others = project.levels.filter((l) => l.id !== level.id);
@@ -152,23 +253,7 @@ export function StoryPanel({ objects }: { objects?: ReactNode }) {
   const withUse = <T extends { id: string }>(list: T[]) => list.filter((x) => here(x.id)).map((x) => ({ ...x, used: usedOn(use.get(x.id)) }));
   return (
     <div className="story-panel">
-      <section className="story-context" data-testid="story-context">
-        <label className="field stacked">
-          <span className="field-label">
-            <MapPin size={13} /> Story for
-          </span>
-          <select className="select" value={level.id} data-testid="story-map-pick" onChange={(e) => store.switchLevel(e.target.value)}>
-            {project.levels.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <p className="panel-note" data-testid="story-where">
-          {level.name} ({mapPlace(project, level.id)}). Its events, cutscenes, objectives, intro and ending belong to this map only.
-        </p>
-      </section>
+      {picker}
       <StoryList
         title="Events on this map"
         icon={<Zap size={14} />}

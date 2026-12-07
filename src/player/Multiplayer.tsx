@@ -9,7 +9,7 @@
 import { Bot, Check, Copy, Globe, Link2, LogOut, Play, Plus, Radio, Swords, Trash2, Undo2, UserPlus, Users, Wifi } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { gotoPos, levelAt, type GamePlan } from '../project/campaign';
-import type { GotoTarget } from '../project/story';
+import { scopedStory, type GotoTarget } from '../project/story';
 import {
   BOT_NAMES,
   BOT_SKILLS,
@@ -386,7 +386,13 @@ export function MultiplayerShell({
 
   if (screen.kind === 'play') {
     const info = screen.info;
-    const level = levelOf(info.levelId);
+    // The episode the map is in (the first with it: every computer works it out the same way from the game it plays), as
+    // in a game alone: its story items only for it with the shared ones, and its own events on the map.
+    const ep = active.project.episodes.find((e) => e.levels.includes(info.levelId)) ?? null;
+    const story = scopedStory(active.project.story, ep?.id ?? null);
+    const map = levelOf(info.levelId);
+    const epEvents = ep?.story?.events;
+    const level = map && epEvents?.length ? { ...map, story: { ...map.story, events: [...map.story.events, ...epEvents] } } : map;
     const setup: MatchSetup = {
       mode: info.mode,
       role: screen.online === 'guest' ? 'guest' : 'host',
@@ -436,6 +442,7 @@ export function MultiplayerShell({
         key={`${screen.n}-${info.round}`}
         bundle={active}
         level={level}
+        story={story}
         carry={null}
         keep={null}
         difficulty={info.difficulty}

@@ -25,7 +25,12 @@ export function ScopeField({ scope, onChange, testId }: { scope: StoryScope | un
   if (!episodes?.length && !scope) return null;
   return (
     <Field label="Plays in" stacked hint="One episode only: in the other episodes it does not start (the map check says where it is still used).">
-      <select className="select" value={scope?.episode ?? ''} data-testid={testId} onChange={(e) => onChange(e.target.value ? { episode: e.target.value } : undefined)}>
+      <select
+        className="select"
+        value={scope?.episode ?? ''}
+        data-testid={testId}
+        onChange={(e) => onChange(e.target.value ? { episode: e.target.value } : undefined)}
+      >
         <option value="">Every episode (shared)</option>
         {(episodes ?? []).map((e) => (
           <option key={e.id} value={e.id}>

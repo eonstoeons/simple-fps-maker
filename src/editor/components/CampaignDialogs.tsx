@@ -165,6 +165,7 @@ function Row({
 
 export function CampaignsPanel() {
   const project = useEditor((s) => s.project);
+  const levelId = useEditor((s) => s.levelId);
   if (!project) return null;
   const { episodes, campaigns, levels } = project;
   return (
@@ -231,7 +232,8 @@ export function CampaignsPanel() {
                 `Episode ${episodes.length + 1}`,
                 episodes.map((x) => x.name),
               ),
-              episodes.length === 0 ? levels.map((l) => l.id) : [],
+              // The map being edited, when it is in no episode yet (add more in the window that opens).
+              levelId && levels.some((l) => l.id === levelId) && !episodes.some((x) => x.levels.includes(levelId)) ? [levelId] : [],
             );
             if (store.editEpisodes('New episode', (list) => [...list, ep])) store.openDialog({ kind: 'episode', id: ep.id });
           }}

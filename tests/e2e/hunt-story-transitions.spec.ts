@@ -79,6 +79,9 @@ test('STY-30: a Playtest of the last map of episode 1 goes on to episode 2 (its 
   }, A);
   // The owner presses Play on map A (the last and only map of episode 1) and walks to the exit.
   await page.getByTestId('play-button').click();
+  // STY-45: Play on an episode's first map shows the episode's title card first.
+  await expect(page.getByTestId('episode-card-title')).toHaveText('Episode One');
+  await page.getByTestId('episode-card-go').click();
   await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0)).toBeGreaterThan(2);
   await page.evaluate(() => {
     window.sfm.play.holdTime(true);

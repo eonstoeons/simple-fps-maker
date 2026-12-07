@@ -126,7 +126,8 @@ export type DialogState =
   /** Story editors: a document, a story sequence (slides), and the current map's events and cutscenes. */
   | { kind: 'story-doc'; id: string }
   | { kind: 'story-seq'; id: string }
-  | { kind: 'story-event'; id: string }
+  /** `episode`: an event of that episode (it runs on each of its maps) instead of the current map's. */
+  | { kind: 'story-event'; id: string; episode?: string }
   | { kind: 'story-cutscene'; id: string }
   | { kind: 'story-dialogue'; id: string }
   | { kind: 'story-speaker'; id: string }

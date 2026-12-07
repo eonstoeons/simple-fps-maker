@@ -228,7 +228,7 @@ Select something to change it in the **Properties** panel:
 
 ![Properties of a selected enemy](docs/manual/images/properties.jpg)
 
-An enemy can have its own health, damage and speed, wait in ambush, appear only on some difficulties, or start **hidden** (an event shows it later; see [Events](#12-events)). Turn on **Boss** to give any enemy a health bar at the top of the screen, with a name you choose.
+An enemy can have its own health, damage and speed, wait in ambush, appear only on some difficulties, or start **hidden** (an event shows it later; see [Events](#12-events)). Weapons, pickups and keys can be hidden too: a keycard that appears as a reward, for example. Turn on **Boss** to give any enemy a health bar at the top of the screen, with a name you choose.
 
 ### Bows and crossbows
 
@@ -377,6 +377,8 @@ To play the whole game the way players will (title screen, story, every map in o
 
 The **Story** tab has six things to place on the map, and lists everything else to do with the story below them.
 
+At its top, **Story for** says which map it shows and where that map is in your game ("Reception (Story Run › The Signal › map 1 of 2)"); pick another map there to switch to it. A map's events, cutscenes, objectives, introduction and ending belong to that map only, and a new one goes on the map shown. Dialogues, documents, speakers and story sequences are shared by every map: under each, **Used on** says which maps use it, and **This map** lists only those this map uses (and those not used anywhere yet); **All** lists them all.
+
 ![The Story tab](docs/manual/images/story-tab.jpg)
 
 | Thing | What it is |
@@ -462,6 +464,8 @@ Use a sequence as a map's introduction or ending (**This map: before and after**
 
 Events make things happen while the game is played: **when** something happens, **do** these things. They belong to the map; find them under **Events on this map** in the Story tab.
 
+The **⋯** button beside an event moves it to another map (**Move to map**) or puts a copy there (**Copy to map**). An area or a door stays on the same cells of the floor with the same number. If the event refers to something the other map does not have (an object it shows, a cutscene it plays), it says so first; those parts are left empty there, to pick again.
+
 ![The event editor](docs/manual/images/event-editor.jpg)
 
 **When…**
@@ -487,6 +491,10 @@ Events make things happen while the game is played: **when** something happens, 
 - **go to another episode or map** (see [Going to another episode](#going-to-another-episode-or-map)).
 
 **How often:** only the first time, or every time.
+
+**Events on every map of an episode:** pick **Episode: <name>** in **Story for** at the top of the Story tab. Its events run on each of the episode's maps, as each map's own do: a message when any of them starts, a radio call after a while, a flag. They can't wait for a place, a door or an object, or open, show or hide one map's things: make those on the map.
+
+**Objectives** (Game settings → HUD) list only what an objective can be about, in groups: enemies to defeat, documents to read (by their title), keys and pickups to take, people, switches and artifacts to get to. On a big map, a search box finds one by name.
 
 ### Picking on the map
 
@@ -520,7 +528,7 @@ Players can skip a cutscene (unless you turn that off); skipping still does its 
 
 ![The Episodes & campaigns tab](docs/manual/images/campaigns-tab.jpg)
 
-- An **episode** is some of your maps in order, with a name, description, cover picture, title card picture, and an opening and ending story. A map can be in more than one episode.
+- An **episode** is some of your maps in order, with a name, description, cover picture, title card picture, and an opening and ending story. A map can be in more than one episode. **New episode** starts with the map you are editing (unless it is in an episode already); add the others in its window.
 - A **campaign** is episodes in order, played as one game with a title screen.
 
 Without any, the game plays every map in order, starting with the start map.
@@ -539,6 +547,10 @@ A campaign sets:
 The ▶ button beside an episode or campaign plays it from its title screen. **Play** in the toolbar starts on the map you are editing and goes on as players get it: through the campaign the map is in (or else its episode), with the episode's ending, the next title card and intro. On the first map of an episode, the episode's title card and intro come first (and on the campaign's first map, the campaign's intro), so you see what players see; **Begin** or **Skip** goes past them. Further into an episode, Play starts straight on the map. The small button beside it (or **Shift+F5**) plays that map only: no title card or intro, and the game ends at its exit. Export plays your first campaign, unless you choose otherwise.
 
 A map in two episodes of one campaign is played twice, and both episodes share its story: the map checker points it out. To give the second episode its own story, copy the map.
+
+**Copy** beside an episode makes copies of its maps too, so changing the copy never changes the original. **Delete** asks first when a campaign or a "go to" uses the episode; its maps stay, and a "go to" that led there goes on to the next map instead (the map checker points it out).
+
+A dialogue, document or story sequence plays in every episode unless you choose otherwise: **Plays in** (in its window, once there are episodes) can make it **Only in** one episode. In the others it does not start (a person with that conversation has nothing to say), and the map checker says where it is still used.
 
 ### Going to another episode or map
 

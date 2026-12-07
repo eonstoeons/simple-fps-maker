@@ -5,7 +5,8 @@ Format: Part 16 of the brief. Severities are the brief's; tests/BUGS.md maps the
 (USABILITY counts as LOW there unless it blocks a beginner).
 
 **Phase A** (this log, 2026-12-07): the asset inventory, the project and campaign, all of Mission 01, and its playtest.
-Phase B (another tester): Missions 02 and 03, the whole campaign play-through, the export.
+**Phase B** (2026-12-07, build B): reruns of Mission 01's playtests, then Missions 02 and 03 built and played; see
+"Phase B entries" at the end. Phase C: the whole campaign play-through and the export.
 
 ## How it was tested
 
@@ -22,6 +23,7 @@ Phase B (another tester): Missions 02 and 03, the whole campaign play-through, t
 | build | made | from | served at |
 |---|---|---|---|
 | A | 2026-12-07 01:32 (local time) | the working tree at that moment (git f36f727 plus uncommitted builder changes, incl. STY-30's "Play this map only" and STY-31's "Go to another episode or map" action) | `.agents/acceptance/dist`, http://localhost:5267 |
+| B | 2026-12-07 04:07:46 (local time) | the working tree at that moment (git ded5f58 plus 6 uncommitted files): STY-30/31 (campaign Play, "Go to another episode or map"), STY-44 ("What they say"), EDT-38 (Level Exit tool), the simpler Stairs tool, ACC-5/6/7 fixes; story phase 2 (STY-34/35/43) still being built | `.agents/acceptance/dist`, http://localhost:5267 (index-QZuDDBki.js) |
 
 ## Result marks
 
@@ -278,3 +280,43 @@ things seen while building and playing, not logged as bugs:
   played yet.
 - **Campaign Play with unfinished maps** refuses with a clear list ("Not ready to play yet … There is no player
   start"); MISSION 01's own Play still works. Good.
+
+---
+
+## Phase B entries
+
+Phase B ran on **build B** (04:07:46). Times are local (EST); the run log `.agents/acceptance/acceptance-run.log`
+stamps UTC (local + 5 h). Same rules as phase A: everything built through the visible editor, read-only `window.sfm`
+checks only (named in each entry), nothing in `src/` changed.
+
+### T-9 · 04:13 · Mission 01 · playtest rerun on build B (`05-m01-playtest.spec.ts`) · build B
+- **Action:** the phase A playtest unchanged: import the backup of 04 → Play → the whole mission with the real keys and
+  mouse (run 04:09:53–04:13:22). Read-only `play.state` checks.
+- **Results:** 39 checks: **37 passed, 0 failed, 2 not tested** (keycard "kept or used up": kept, there is no setting;
+  "coming back after a death": no death happened in this run, see T-10). Highlights:
+  - **Quick save with F5: passed** ("Game saved. F9 loads it."). In phase A this failed (ACC-6).
+  - Stairs walked from the ground floor to Floor 2 (z 0 → 10): passed. Every keycard check, event, document,
+    combat, the ending cutscene: passed.
+  - End screen: "Next map: M02 CONTAINMENT", still with "is not ready to play yet: There is no player start", because the
+    run used the phase A backup (M02 empty). Mission 02 is built in T-12…T-14.
+  - Seen again: the HUD keys text read `""` while a key was held (the yellow key; `play.state` lists it). Not new;
+    phase C should look at the key icons in a screenshot.
+- **Result:** tested manually (UI automation); passed. Results: `.agents/acceptance/playtest-m01.json`.
+
+### T-10 · 04:15 · Mission 01 · dying and coming back, rerun on build B (`05b-m01-death.spec.ts`) · build B
+- **Action:** as T-7 (run 04:14:38–04:15:38).
+- **Results:**
+  - F5 at the start: **passed** ("Game saved. F9 loads it.").
+  - Pause menu → Quick save: passed (Load enabled).
+  - Died at 25.4, 34.5 after 19 s; the death screen shows "Load your save"; **mouse captured: false** (in phase A:
+    true, ACC-7).
+  - **F9 on the death screen: passed** (alive at the saved spot 19.5, 44.5).
+  - Not exercised: clicking "Load your save" itself (F9 had already loaded). Console errors: none.
+- **Result:** tested manually; passed. ACC-6 retest passed; ACC-7 retest passed as far as the mouse is concerned
+  (`play.state` says the pointer is free); the click on the button is still to be seen (phase C).
+
+### T-11 · 04:20 · Mission 01 · `02-m01-floors.spec.ts` brought up to date with the new Stairs tool · build B
+- **Action:** the brief says "To floor above" is gone. The spec now picks the Stairs tool, opens **Optional…**, picks
+  Tall and width 2, and drags (Direction left on "Auto").
+- **Result:** **not tested** as a rerun (it would overwrite phase A's backup 02, which 03 and 04 build on). The same
+  tool path is used and checked in T-12 (two staircases) and T-15.

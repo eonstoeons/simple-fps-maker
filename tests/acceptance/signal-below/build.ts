@@ -7,7 +7,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { cell, clickCell, commit, dragCells, note, openTab, pickFloor, setToggle, shot } from './helpers';
 
 export type Spot = [number, number];
-export type Rect = { name: string; from: Spot; to: Spot; style?: string; wall?: string; floor?: string; ceiling?: string };
+export type Rect = { name: string; from: Spot; to: Spot; style?: string; wall?: string; floor?: string; ceiling?: string; height?: number };
 export type DoorSpec = { at: Spot; key?: 'Red' | 'Blue' | 'Yellow'; tex?: string; remote?: boolean; what: string };
 
 /** Log lines start with this (the spec's number), so the run log says which spec wrote them. */
@@ -90,7 +90,17 @@ export async function room(page: Page, r: Rect): Promise<void> {
   if (r.ceiling) await brush(page, 'ceilings', r.ceiling);
   await page.locator('[data-tool="room"]').click();
   await page.getByTestId('opt-room-style').selectOption(r.style ?? '');
+  // "Room height" in the tool's options (8 when the editor opens): typed, then Enter; put back to 8 after.
+  const tall = page.getByTestId('tool-options').locator('.opt', { hasText: 'Room height' }).locator('input');
+  if (r.height) {
+    await tall.fill(String(r.height));
+    await tall.press('Enter');
+  }
   await dragCells(page, r.from, r.to);
+  if (r.height) {
+    await tall.fill('8');
+    await tall.press('Enter');
+  }
   const mid = await cell(page, Math.floor((r.from[0] + r.to[0]) / 2), Math.floor((r.from[1] + r.to[1]) / 2));
   say(`room ${r.name} ${JSON.stringify(r.from)}-${JSON.stringify(r.to)} style ${r.style ?? 'plain'} → middle cell ${mid?.kind} floor ${mid?.floor} ceiling ${mid?.ceiling} h ${mid?.floorHeight}/${mid?.ceilingHeight}`);
   expect(mid?.kind, `room ${r.name}`).toBe('floor');
@@ -189,8 +199,10 @@ export async function boss(page: Page, type: string, spot: Spot, name: string, h
   await h.fill(String(health));
   await h.press('Enter');
   const t = (await at(page, spot)).find((x) => x.type === type);
-  say(`boss ${type} at ${spot}: props ${JSON.stringify(t?.props)} (its library health was ${base})`);
-  expect(t?.props.boss).toBe(true);
+  // A library boss (the Living reactor) is a boss by its kind: the switch reads "Always" and nothing is stored.
+  const always = (await page.getByRole('checkbox', { name: 'Always' }).count()) > 0;
+  say(`boss ${type} at ${spot}: props ${JSON.stringify(t?.props)} (its library health was ${base}; Boss switch ${always ? '"Always"' : 'Yes'})`);
+  if (!always) expect(t?.props.boss).toBe(true);
   expect(t?.props.name).toBe(name);
 }
 

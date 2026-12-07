@@ -1542,14 +1542,16 @@ export const HELP: Record<string, HelpEntry> = {
   },
   'story.deleteEpisode': {
     group: 'Story (sfm.story)',
-    about: 'Delete an episode. It leaves its campaigns; "go to" actions that led there lead nowhere (the game goes on to the next map; the checker says so); its own story items are shared again. Its maps stay.',
+    about:
+      'Delete an episode. It leaves its campaigns; "go to" actions that led there lead nowhere (the game goes on to the next map; the checker says so); its own story items are shared again. Its maps stay.',
     args: [arg('id', 'string', 'The episode.')],
     returns: 'void',
     example: 'sfm.story.deleteEpisode(ep)',
   },
   'story.setScope': {
     group: 'Story (sfm.story)',
-    about: 'Where a dialogue, document or story sequence plays: one episode only (in the others it does not start, and the checker warns where it is still used), or every episode.',
+    about:
+      'Where a dialogue, document or story sequence plays: one episode only (in the others it does not start, and the checker warns where it is still used), or every episode.',
     args: [arg('id', 'string', 'The dialogue, document or story sequence.'), arg('episode', 'string | null', 'The episode; null for every episode.')],
     returns: 'void',
     example: 'sfm.story.setScope(talk, ep2)',
@@ -1562,8 +1564,7 @@ export const HELP: Record<string, HelpEntry> = {
       arg('levelId', 'string', 'Another map.'),
       opt('copy', 'boolean', 'Copy it instead (the event stays here too).', 'false'),
     ],
-    returns:
-      '{ id, lost }: the event on the other map, and what it referred to that the other map does not have (left empty there), in plain words.',
+    returns: '{ id, lost }: the event on the other map, and what it referred to that the other map does not have (left empty there), in plain words.',
     example: "sfm.story.moveEvent(ev, lab, true).lost // ['the object it shows (shotgun)']",
   },
   'story.addCampaign': {

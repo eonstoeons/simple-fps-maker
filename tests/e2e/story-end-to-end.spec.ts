@@ -211,8 +211,11 @@ async function build(page: Page): Promise<void> {
   await page.getByTestId('episode-new').click();
   await type(page, 'episode-name', 'Below');
   for (const map of ['Docks', 'Roof']) {
-    await page.getByTestId('episode-maps-add-choice').selectOption({ label: map });
-    await page.getByTestId('episode-maps-add').click();
+    const maps = page.getByTestId('episode-maps');
+    if (!(await maps.locator('li').filter({ hasText: map }).count())) {
+      await page.getByTestId('episode-maps-add-choice').selectOption({ label: map });
+      await page.getByTestId('episode-maps-add').click();
+    }
   }
   await expect(page.getByTestId('episode-maps').locator('.ordered-name')).toHaveText(['Docks', 'Roof']);
   await page.getByTestId('episode-intro').selectOption({ label: 'Below intro' });

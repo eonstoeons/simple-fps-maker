@@ -6,6 +6,7 @@
  */
 import { canTalk } from './conversation';
 import { makeId } from './ids';
+import { creatureOf, thingInfo } from './things';
 import type { CutsceneStep, EventAction, GameEvent, Story } from './story';
 import type { Level } from './types';
 
@@ -19,10 +20,9 @@ export interface EventForMap {
 function thingName(level: Level, id: string): string {
   for (const f of level.floors) {
     const t = f.things.find((x) => x.id === id);
-    if (t) {
-      const name = typeof t.props.name === 'string' && t.props.name.trim() ? t.props.name.trim() : t.type.replace(/^enemy_/, '').replace(/_/g, ' ');
-      return name;
-    }
+    if (!t) continue;
+    if (typeof t.props.name === 'string' && t.props.name.trim()) return t.props.name.trim();
+    return creatureOf(t.type)?.name ?? thingInfo(t.type)?.name ?? t.type.replace(/^enemy_/, '').replace(/_/g, ' ');
   }
   return 'an object';
 }

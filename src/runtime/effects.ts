@@ -159,7 +159,7 @@ const TAG_SURFACES: [Surface, readonly string[]][] = [
   ['soft', ['cloth', 'fabric', 'canvas', 'carpet', 'tapestry', 'leather', 'padded', 'cushion', 'rubber', 'wallpaper', 'tent', 'curtains', 'curtain', 'drapes', 'hologram', 'holographic', 'tar']],
   ['wood', ['boarded']],
   ['stone', ['slit', 'loophole', 'prison']],
-  ['glass', ['glass', 'window', 'skylight']],
+  ['glass', ['glass', 'window', 'skylight', 'crystal']],
   ['acid', ['acid', 'slime', 'toxic', 'contaminated']],
   ['lava', ['lava', 'magma']],
   // Not 'water' alone: many textures are only water-stained.
@@ -172,9 +172,9 @@ const TAG_SURFACES: [Surface, readonly string[]][] = [
   // prettier-ignore
   ['wood', ['wood', 'planks', 'plank', 'logs', 'barn', 'clapboard', 'beam', 'lath', 'crate', 'bark', 'walnut', 'timber', 'wattle', 'boards', 'bamboo', 'pallet', 'tatami', 'reed', 'veneer', 'lattice', 'shutters']],
   // prettier-ignore
-  ['metal', ['metal', 'steel', 'iron', 'copper', 'bronze', 'aluminium', 'zinc', 'grate', 'mesh', 'rivet', 'rivets', 'machine', 'pipe', 'boiler', 'deck', 'bulkhead', 'vent', 'duct', 'catwalk', 'shutter', 'hangar', 'airlock', 'computer', 'console', 'screen', 'electric', 'reactor', 'morgue', 'panel', 'panels', 'lab', 'scifi', 'sci-fi', 'composite', 'hazard', 'energy', 'conduit', 'circuits', 'hatch', 'pressure', 'ship', 'garage', 'blast', 'glitch', 'grid', 'hull', 'brass', 'racking', 'trusses', 'subway', 'train', 'bars', 'grille', 'wrought', 'sign', 'warning', 'hex', 'insulated', 'shelves', 'supermarket']],
+  ['metal', ['metal', 'steel', 'iron', 'copper', 'bronze', 'aluminium', 'zinc', 'grate', 'mesh', 'rivet', 'rivets', 'machine', 'pipe', 'boiler', 'deck', 'bulkhead', 'vent', 'duct', 'catwalk', 'shutter', 'hangar', 'airlock', 'computer', 'console', 'screen', 'electric', 'reactor', 'morgue', 'panel', 'panels', 'lab', 'scifi', 'sci-fi', 'composite', 'hazard', 'energy', 'conduit', 'circuits', 'hatch', 'pressure', 'ship', 'garage', 'blast', 'glitch', 'grid', 'hull', 'brass', 'racking', 'trusses', 'subway', 'train', 'bars', 'grille', 'wrought', 'sign', 'warning', 'hex', 'insulated', 'shelves', 'supermarket', 'cable', 'tray']],
   // prettier-ignore
-  ['stone', ['concrete', 'stone', 'stones', 'brick', 'marble', 'granite', 'rock', 'rocks', 'plaster', 'tile', 'block', 'masonry', 'cinder', 'slate', 'limestone', 'sandstone', 'drywall', 'cobblestones', 'pebbles', 'mosaic', 'tesserae', 'flagstones', 'slabs', 'cyclopean', 'boulders', 'mudbrick', 'adobe', 'crypt', 'bones', 'skulls', 'temple', 'dungeon', 'cathedral', 'vault', 'coffered', 'collapsed', 'rebar', 'debris', 'render', 'castle', 'basalt', 'coral', 'reef', 'asphalt', 'tarmac', 'road', 'ward']],
+  ['stone', ['concrete', 'stone', 'stones', 'brick', 'marble', 'granite', 'rock', 'rocks', 'plaster', 'tile', 'block', 'masonry', 'cinder', 'slate', 'limestone', 'sandstone', 'drywall', 'cobblestones', 'pebbles', 'mosaic', 'tesserae', 'flagstones', 'slabs', 'cyclopean', 'boulders', 'mudbrick', 'adobe', 'crypt', 'bones', 'skulls', 'temple', 'dungeon', 'cathedral', 'vault', 'coffered', 'collapsed', 'rebar', 'debris', 'render', 'castle', 'basalt', 'coral', 'reef', 'asphalt', 'tarmac', 'road', 'ward', 'operating', 'neon', 'mold', 'fresco', 'occult']],
   // Last: doors and boards that nothing above names are wooden.
   ['wood', ['door', 'chalkboard', 'blackboard']],
   // Camouflage netting (camo-painted steel is metal, above), plain linoleum.

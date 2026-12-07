@@ -129,7 +129,7 @@ function OneDialog({ d }: { d: DialogState }) {
     case 'story-seq':
       return <SequenceDialog key={d.id} id={d.id} />;
     case 'story-event':
-      return <EventDialog key={d.id} id={d.id} />;
+      return <EventDialog key={d.id} id={d.id} episode={d.episode} />;
     case 'story-cutscene':
       return <CutsceneDialog key={d.id} id={d.id} />;
     case 'story-dialogue':

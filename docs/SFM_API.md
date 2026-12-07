@@ -2138,6 +2138,66 @@ Returns: string: its id.
 const ep = sfm.story.addEpisode('Episode 1', sfm.getProject().levels.map((l) => l.id), { description: 'The start.' })
 ```
 
+#### `story.copyEpisode(id, name?)`
+
+Copy an episode, as its Copy button does: copies of its maps and of its own story items, so changing one never changes the other.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `id` | `string` | required | The episode. |
+| `name` | `string` | `'<name> (copy)'` | The copy's name. |
+
+Returns: string: the copy's id.
+
+```js
+const two = sfm.story.copyEpisode(ep, 'Episode 2')
+```
+
+#### `story.deleteEpisode(id)`
+
+Delete an episode. It leaves its campaigns; "go to" actions that led there lead nowhere (the game goes on to the next map; the checker says so); its own story items are shared again. Its maps stay.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `id` | `string` | required | The episode. |
+
+Returns: void
+
+```js
+sfm.story.deleteEpisode(ep)
+```
+
+#### `story.setScope(id, episode)`
+
+Where a dialogue, document or story sequence plays: one episode only (in the others it does not start, and the checker warns where it is still used), or every episode.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `id` | `string` | required | The dialogue, document or story sequence. |
+| `episode` | `string \| null` | required | The episode; null for every episode. |
+
+Returns: void
+
+```js
+sfm.story.setScope(talk, ep2)
+```
+
+#### `story.moveEvent(eventId, levelId, copy?)`
+
+Move an event of the current map to another map (or copy it), as the event's ⋯ menu in the Story tab does.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `eventId` | `string` | required | An event of the current map. |
+| `levelId` | `string` | required | Another map. |
+| `copy` | `boolean` | `false` | Copy it instead (the event stays here too). |
+
+Returns: { id, lost }: the event on the other map, and what it referred to that the other map does not have (left empty there), in plain words.
+
+```js
+sfm.story.moveEvent(ev, lab, true).lost // ['the object it shows (shotgun)']
+```
+
 #### `story.addCampaign(name, episodes, patch?)`
 
 A campaign: episodes played in order, with its own title screen.

@@ -19,9 +19,13 @@ import { fitSquare, loadEnemyImages, loadImage } from '../../runtime/textures';
 import { buildWaterMesh, waterImages } from '../../runtime/water';
 import { textureCache } from '../map/textureCache';
 import { renderCamera, sameCells, type ViewCamera } from './camera';
+import type { Pillar } from './pick';
 
 /** A picture standing on the floor, turned to face the camera. */
-interface Stand {
+export interface Stand {
+  /** The object it shows, and its floor (Build mode points at it). */
+  id: string;
+  floor: number;
   x: number;
   y: number;
   /** Bottom, world units. */
@@ -32,8 +36,16 @@ interface Stand {
   outdoor: number;
 }
 
+/** Build mode's ghost: what an object would show, where it would stand. */
+export interface Ghost {
+  stands: Stand[];
+  plates: Plate[];
+}
+
 /** A flat picture: on the floor (a pad) or on a wall (a switch). Corners [x, height, y] in world units. */
-interface Plate {
+export interface Plate {
+  id: string;
+  floor: number;
   corners: [number, number, number, number, number][];
   tex: string;
   light: number;
@@ -149,6 +161,9 @@ export class Preview {
   /** Kept and filled again on each build: a big map's mesh is large. */
   private readonly solid = new MeshBuilder(8192);
   private texKey = '';
+  /** Build mode: the object picked up (not drawn where it was), and the kind of object the ghost shows (its pictures are loaded). */
+  hidden: string | null = null;
+  ghostKind: Pick<Thing, 'type' | 'props'> | null = null;
   /** The highest ceiling (height steps): over it, the fog thins so the whole map shows from above. */
   private top = 0;
   /** Called when a picture the map needs has loaded: build again. */
@@ -244,8 +259,10 @@ export class Preview {
     const plates: Plate[] = [];
     const named = new Set<string>();
     level.floors.forEach((floor, f) => {
-      for (const t of floor.things) this.placeThing(level, space, f, t, stands, plates, named);
+      for (const t of floor.things) if (t.id !== this.hidden) this.placeThing(level, space, f, t, stands, plates, named);
     });
+    // Build mode's ghost: its pictures too (worked out at the map's corner; only the names are kept).
+    if (this.ghostKind) this.placeThing(level, space, 0, { id: 'ghost', x: 0.5, y: 0.5, angle: 0, ...this.ghostKind }, [], [], named, { z: 0 });
 
     // The pictures: the textures the map paints first (their layers then stay put when things change), water, markers, what things show.
     const painted = new Set<string>(Object.values(DEFAULT_TEXTURES));
@@ -309,19 +326,32 @@ export class Preview {
     return s >= 0 && (!Number.isFinite(space.top[s]) || (space.flags[s] & SPAN_ROOF) !== 0) ? 1 : 0;
   }
 
-  /** One placed thing: a standing picture, a pad on the floor or a plate on a wall (and the pictures it names). */
-  private placeThing(level: Level, space: Space, f: number, t: Thing, stands: Stand[], plates: Plate[], named: Set<string>): void {
+  /**
+   * One placed thing: a standing picture, a pad on the floor or a plate on a wall (and the pictures it names).
+   * `at`: Build mode's ghost, standing at that height (height steps), wherever it is.
+   */
+  private placeThing(
+    level: Level,
+    space: Space,
+    f: number,
+    t: Thing,
+    stands: Stand[],
+    plates: Plate[],
+    named: Set<string>,
+    at?: { z: number },
+  ): void {
     if (isMarker(t.type) || t.type === 'teleport_dest') return;
     const floor = level.floors[f];
-    const cell = floor.cells[Math.floor(t.y) * floor.width + Math.floor(t.x)];
-    if (!cell) return;
-    const z = standHeight(space, f, t.x, t.y);
-    const light = Math.max(0.45, cell.kind === 'floor' ? cell.light / 100 : 1);
-    const outdoor = this.outdoorAt(space, t.x, t.y, z + 1);
+    const cell = at ? null : floor?.cells[Math.floor(t.y) * floor.width + Math.floor(t.x)];
+    if (!at && !cell) return;
+    const z = at ? at.z : standHeight(space, f, t.x, t.y);
+    const light = at ? 1.3 : Math.max(0.45, cell?.kind === 'floor' ? cell.light / 100 : 1);
+    const outdoor = at ? 1 : this.outdoorAt(space, t.x, t.y, z + 1);
     const info = thingInfo(t.type);
+    const id = t.id;
     const stand = (tex: string, size: number, y0 = z * UNIT, lit = light) => {
       named.add(tex);
-      stands.push({ x: t.x, y: t.y, y0, size, tex, light: lit, outdoor });
+      stands.push({ id, floor: f, x: t.x, y: t.y, y0, size, tex, light: lit, outdoor });
     };
     const flat = (tex: string, r: number, angle: number, lit: number) => {
       named.add(tex);
@@ -329,6 +359,8 @@ export class Preview {
       const ca = Math.cos(angle) * r;
       const sa = Math.sin(angle) * r;
       plates.push({
+        id,
+        floor: f,
         corners: [
           [t.x - ca + sa, h, t.y - sa - ca, 0, 0],
           [t.x + ca + sa, h, t.y + sa - ca, 1, 0],
@@ -366,6 +398,8 @@ export class Preview {
       const tex = info.sprite || 'v3d/thing';
       named.add(tex);
       plates.push({
+        id,
+        floor: f,
         corners: [
           [cx - ux * r, b + 2 * r, cy - uy * r, 0, 0],
           [cx + ux * r, b + 2 * r, cy + uy * r, 1, 0],
@@ -476,16 +510,56 @@ export class Preview {
   }
 
   /** Draw the picture from this camera. */
-  render(cam: ViewCamera): void {
+  /** The map's space model (Build mode points into it), or null before the first build. */
+  get spaceNow(): Space | null {
+    return this.space;
+  }
+
+  /** What Build mode can point at: each object drawn, as an upright cylinder round it. */
+  pillars(): { id: string; floor: number; pillar: Pillar }[] {
+    const out: { id: string; floor: number; pillar: Pillar }[] = [];
+    for (const s of this.stands) out.push({ id: s.id, floor: s.floor, pillar: { x: s.x, y: s.y, r: Math.max(0.2, s.size * 0.35), y0: s.y0, y1: s.y0 + s.size } });
+    for (const p of this.plates) {
+      const xs = p.corners.map((c) => c[0]);
+      const hs = p.corners.map((c) => c[1]);
+      const zs = p.corners.map((c) => c[2]);
+      const x0 = Math.min(...xs);
+      const x1 = Math.max(...xs);
+      const z0 = Math.min(...zs);
+      const z1 = Math.max(...zs);
+      const h0 = Math.min(...hs);
+      out.push({
+        id: p.id,
+        floor: p.floor,
+        pillar: { x: (x0 + x1) / 2, y: (z0 + z1) / 2, r: Math.max(0.25, (x1 - x0) / 2, (z1 - z0) / 2), y0: h0 - 0.05, y1: Math.max(Math.max(...hs), h0 + 0.15) },
+      });
+    }
+    return out;
+  }
+
+  /** Build mode's ghost: how an object would look standing at (t.x, t.y), `z` height steps up. */
+  ghost(t: Pick<Thing, 'type' | 'props' | 'x' | 'y' | 'angle'>, f: number, z: number): Ghost | null {
+    const level = this.level;
+    const space = this.space;
+    if (!level || !space) return null;
+    const stands: Stand[] = [];
+    const plates: Plate[] = [];
+    this.placeThing(level, space, f, { id: 'ghost', ...t }, stands, plates, new Set(), { z });
+    const out = { stands: stands.filter((s) => this.renderer.hasLayer(s.tex)), plates: plates.filter((p) => this.renderer.hasLayer(p.tex)) };
+    return out.stands.length || out.plates.length ? out : null;
+  }
+
+  render(cam: ViewCamera, ghost: Ghost | null = null): void {
     const level = this.level;
     if (!level) return;
     const dyn = this.dyn;
     dyn.reset();
-    for (const p of this.plates) dyn.quad(p.corners, this.layerOf(p.tex), p.light, p.outdoor);
+    const plates = ghost ? [...this.plates, ...ghost.plates] : this.plates;
+    for (const p of plates) dyn.quad(p.corners, this.layerOf(p.tex), p.light, p.outdoor);
     // Things face the camera, as in the game.
     const rx = -Math.sin(cam.yaw);
     const rz = Math.cos(cam.yaw);
-    for (const s of this.stands) {
+    for (const s of ghost ? [...this.stands, ...ghost.stands] : this.stands) {
       const h = s.size / 2;
       dyn.quad(
         [

@@ -50,6 +50,7 @@ import {
   renameFloor,
   resizeMap,
   setFloorElevation,
+  setMapPlayerStart,
 } from '../project/maps';
 import { normalizeProject, projectFingerprint, projectTooBig, serializeProject } from '../project/normalize';
 import { alike, layOver, putIn, takeOut } from './merge';
@@ -3012,10 +3013,22 @@ export class EditorStore {
    * episode, its title card and intro come first (false: straight into the map). Errors (like no player start) are
    * shown instead.
    */
-  startPlay(target?: PlayTarget, fromTitle = false, intros = true): boolean {
-    const level = this.level;
-    const project = this.state.project;
+  /**
+   * Playtest. `from`: start there instead of at the player start (the 3D view's Play from here): the
+   * game gets a copy of the project with the start moved; the project itself is not changed.
+   */
+  startPlay(target?: PlayTarget, fromTitle = false, intros = true, from?: { floorId: string; x: number; y: number; angle: number }): boolean {
+    let level = this.level;
+    let project = this.state.project;
     if (!level || !project || this.state.play) return false;
+    if (from) {
+      const id = level.id;
+      project = replaceLevel(project, id, (l) => {
+        const moved = setMapPlayerStart(l, from.floorId, { x: Math.floor(from.x), y: Math.floor(from.y) }, from.angle);
+        return { ...moved, floors: moved.floors.map((f) => ({ ...f, things: f.things.map((t) => (t.type === 'player_start' ? { ...t, x: from.x, y: from.y } : t)) })) };
+      });
+      level = project.levels.find((l) => l.id === id)!;
+    }
     target ??= playTargetFor(project, level.id);
     const plan = makePlan(project, target);
     const ids = fromTitle ? [...new Set(plan.episodes.flatMap((e) => e.levels))] : [level.id];

@@ -2342,6 +2342,22 @@ Returns: { x, y, z, yaw, pitch }: where it is now (kept over the map and out of 
 sfm.view.setCamera({ x: 10.5, y: 6.5, z: 5, yaw: 90, pitch: -10 })
 ```
 
+#### `view.screenPoint(x, y, z?)`
+
+Where a map spot shows in the 3D view, in page coordinates (for clicking it), or null when it is off the picture, behind the camera or the 3D view is off.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `x` | `number` | required | Cell column (3.5 is the middle of column 3). |
+| `y` | `number` | required | Cell row. |
+| `z` | `number` | `the ground floor under it` | Height in height steps (a floor's height for a spot on it). |
+
+Returns: { x, y } | null
+
+```js
+sfm.view.screenPoint(10.5, 6.5, 0)
+```
+
 #### `view.reset()`
 
 Reset view: put the 3D view's camera high over the middle of what is built (the map's middle on an empty map), looking down on it, as the Reset view button and the R key over the 3D view do.

@@ -33,19 +33,20 @@ import {
   type TriggerKind,
 } from '../../project/story';
 import { thingInfo } from '../../project/things';
+import { eventWords } from '../../project/story-words';
+import type { Level, Project } from '../../project/types';
 import { findPlayerStart } from '../../project/maps';
 import { makeId } from '../../project/ids';
 import { DocumentReader } from '../../player/DocumentReader';
 import { SequencePlayer, canSpeak, deviceVoices } from '../../player/SequencePlayer';
 import { getActiveGame } from '../../player/active';
 import { store, useEditor, type PickResult } from '../store';
+import type { DialogState } from '../types';
 import { Field, Segmented, Toggle } from './controls';
 import { Modal } from './Dialogs';
 import {
   CommitNumber,
   CommitText,
-  DialoguePick,
-  DocumentPick,
   PickButton,
   PicturePick,
   PlainSelect,
@@ -56,8 +57,11 @@ import {
   withScope,
 } from './storyControls';
 import { flagName } from '../../project/dialogue';
+import { CutsceneWords, DialogueWords, DocumentWords, SequenceWords } from './StoryWords';
 
 const close = () => store.closeDialog();
+/** Done in a window opened from another one (an event's "Edit lines"): back to that one. */
+const closeTo = (back?: DialogState) => (back ? store.openDialog(back) : store.closeDialog());
 
 export function move<T>(list: T[], i: number, d: number): T[] {
   const j = i + d;
@@ -122,7 +126,7 @@ export function useCloseWhenGone(gone: boolean): void {
 
 // ---------------------------------------------------------------- documents
 
-export function DocumentDialog({ id }: { id: string }) {
+export function DocumentDialog({ id, back }: { id: string; back?: DialogState }) {
   const doc = useEditor((s) => s.project?.story.documents.find((d) => d.id === id));
   const preview = usePreview();
   useCloseWhenGone(!doc);
@@ -136,7 +140,7 @@ export function DocumentDialog({ id }: { id: string }) {
     <Modal
       title={`Document: ${doc.name}`}
       wide
-      onClose={close}
+      onClose={() => closeTo(back)}
       testId="story-doc-dialog"
       footer={
         <>
@@ -147,7 +151,7 @@ export function DocumentDialog({ id }: { id: string }) {
           >
             <Eye size={14} /> See it as players will
           </button>
-          <button className="btn btn-primary" data-testid="story-doc-done" onClick={close}>
+          <button className="btn btn-primary" data-testid="story-doc-done" onClick={() => closeTo(back)}>
             Done
           </button>
         </>
@@ -256,7 +260,7 @@ export function DocumentDialog({ id }: { id: string }) {
 
 // ---------------------------------------------------------------- story sequences
 
-export function SequenceDialog({ id }: { id: string }) {
+export function SequenceDialog({ id, back }: { id: string; back?: DialogState }) {
   const seq = useEditor((s) => s.project?.story.sequences.find((q) => q.id === id));
   const preview = usePreview();
   const [voices] = useState(() => deviceVoices());
@@ -272,7 +276,7 @@ export function SequenceDialog({ id }: { id: string }) {
     <Modal
       title={`Story sequence: ${seq.name}`}
       wide
-      onClose={close}
+      onClose={() => closeTo(back)}
       testId="story-seq-dialog"
       footer={
         <>
@@ -283,7 +287,7 @@ export function SequenceDialog({ id }: { id: string }) {
           >
             <Play size={14} /> Play it
           </button>
-          <button className="btn btn-primary" data-testid="story-seq-done" onClick={close}>
+          <button className="btn btn-primary" data-testid="story-seq-done" onClick={() => closeTo(back)}>
             Done
           </button>
         </>
@@ -482,7 +486,6 @@ export function ActionFields({
   testPrefix: string;
 }) {
   const thingName = useThingName();
-  const cutscenes = useEditor((s) => s.project?.levels.find((l) => l.id === s.levelId)?.story.cutscenes ?? []);
   switch (a.do) {
     case 'message':
       return (
@@ -495,27 +498,11 @@ export function ActionFields({
         />
       );
     case 'sequence':
-      return (
-        <SequencePick
-          value={a.id || null}
-          testId={`${testPrefix}-seq`}
-          none="Choose…"
-          onChange={(v) => onChange({ ...a, id: v ?? '' }, 'Choose story sequence')}
-        />
-      );
+      return <SequenceWords id={a.id} testPrefix={testPrefix} onLink={(id, label) => onChange({ ...a, id }, label)} />;
     case 'document':
-      return (
-        <DocumentPick value={a.id || null} testId={`${testPrefix}-doc`} none="Choose…" onChange={(v) => onChange({ ...a, id: v ?? '' }, 'Choose document')} />
-      );
+      return <DocumentWords id={a.id} testPrefix={testPrefix} onLink={(id, label) => onChange({ ...a, id }, label)} />;
     case 'cutscene':
-      return (
-        <PlainSelect
-          value={a.id}
-          testId={`${testPrefix}-cut`}
-          options={[{ id: '', name: 'Choose…' }, ...cutscenes.map((c) => ({ id: c.id, name: c.name }))]}
-          onChange={(v) => onChange({ ...a, id: v }, 'Choose cutscene')}
-        />
-      );
+      return <CutsceneWords id={a.id} testPrefix={testPrefix} onLink={(id, label) => onChange({ ...a, id }, label)} />;
     case 'door':
       return (
         <span className="pick-row">
@@ -585,14 +572,7 @@ export function ActionFields({
     case 'give':
       return <PlainSelect value={a.item} options={GIVE_ITEMS} testId={`${testPrefix}-give`} onChange={(v) => onChange({ ...a, item: v }, 'Choose item')} />;
     case 'dialogue':
-      return (
-        <DialoguePick
-          value={a.id || null}
-          testId={`${testPrefix}-dialogue`}
-          none="Choose…"
-          onChange={(v) => onChange({ ...a, id: v ?? '' }, 'Choose dialogue')}
-        />
-      );
+      return <DialogueWords id={a.id} testPrefix={testPrefix} onLink={(id, label) => onChange({ ...a, id }, label)} />;
     case 'flag':
       return (
         <span className="pick-row">
@@ -645,7 +625,7 @@ export function ActionFields({
 }
 
 /** The darkness slider of a new action: added when the slider is let go (not on every step of a drag). */
-function DraftDarkness({ onAdd }: { onAdd: (level: number) => void }) {
+function DraftDarkness({ onAdd, testId = 'event-draft-light' }: { onAdd: (level: number) => void; testId?: string }) {
   const [level, setLevel] = useState(50);
   const ref = useRef<HTMLInputElement>(null);
   const add = useRef(onAdd);
@@ -667,12 +647,40 @@ function DraftDarkness({ onAdd }: { onAdd: (level: number) => void }) {
         max={100}
         value={level}
         aria-label="How dark"
-        data-testid="event-draft-light"
+        data-testid={testId}
         onChange={(e) => setLevel(Number(e.target.value))}
       />
       <span className="pick-value">{level === 0 ? '0% dark (the map as built)' : `${level}% dark`}</span>
     </span>
   );
+}
+
+/** What the event does, in words, as saved: "When an enemy is defeated → show "…" (saved)"; amber when it does nothing yet. */
+function EventSummary({ ev, project, level }: { ev: GameEvent; project: Project; level?: Level }) {
+  const w = eventWords(ev, project, level);
+  if (w.empty)
+    return (
+      <p className="event-summary empty" data-testid="event-summary">
+        Does nothing yet: choose what happens below and fill it in.
+      </p>
+    );
+  return (
+    <p className="event-summary" data-testid="event-summary">
+      {w.text} <span className="event-saved">(saved)</span>
+    </p>
+  );
+}
+
+/** Kinds of action that are complete as they are made (nothing has to be typed or picked): Add is the way to add one. */
+const READY_AS_IS: ReadonlySet<StepKind> = new Set<StepKind>(['end', 'give', 'sound', 'music', 'light', 'wait', 'fade']);
+
+/** An action (or a cutscene step) turned into another kind: its words kept when both kinds have words. */
+function changeKind(a: CutsceneStep, kind: StepKind, steps?: readonly CutsceneStep[]): CutsceneStep {
+  if (a.do === kind) return a;
+  const next = steps ? newStep(kind, steps) : blankStep(kind);
+  const words = a.do === 'message' || a.do === 'text' ? a.text : null;
+  if (words !== null && (next.do === 'message' || next.do === 'text')) return { ...next, text: words };
+  return next;
 }
 
 /** What an episode's event (on every map of it) can wait for and do: nothing in one map's places or objects. */
@@ -686,6 +694,9 @@ export function EventDialog({ id, episode }: { id: string; episode?: string }) {
       : s.project?.levels.find((l) => l.id === s.levelId)?.story.events.find((e) => e.id === id),
   );
   const thingName = useThingName();
+  const project = useEditor((s) => s.project);
+  const level = useEditor((s) => s.project?.levels.find((l) => l.id === s.levelId));
+  const episodeName = useEditor((s) => (episode ? s.project?.episodes.find((e) => e.id === episode)?.name : undefined));
   const [adding, setAdding] = useState<ActionKind>('message');
   // The chosen action's boxes show at once (the owner looked for the message box before pressing Add): filling one in adds the action.
   const [draft, setDraft] = useState(0);
@@ -724,6 +735,17 @@ export function EventDialog({ id, episode }: { id: string; episode?: string }) {
       }
     >
       <div className="story-form">
+        <p className="event-where" data-testid="event-where">
+          {episode ? (
+            <>
+              <MapPin size={13} /> Episode: <b>{episodeName}</b>. It runs on every map of it.
+            </>
+          ) : (
+            <>
+              <MapPin size={13} /> On map: <b>{level?.name}</b>. It runs only on this map.
+            </>
+          )}
+        </p>
         <div className="story-grid">
           <Field label="Name (for you)" stacked>
             <CommitText value={ev.name} maxLength={80} testId="event-name" onCommit={(v) => edit('Rename event', (e) => ({ ...e, name: v || 'Event' }))} />
@@ -825,11 +847,15 @@ export function EventDialog({ id, episode }: { id: string; episode?: string }) {
           </div>
         )}
         <h3 className="sub-head">…do this</h3>
-        {ev.actions.length === 0 && <p className="panel-note">Nothing yet. Choose what happens below and fill it in.</p>}
         {ev.actions.map((a, i) => (
           <div className="story-card compact" key={i} data-testid={`event-action-${i}`}>
             <div className="story-card-head">
-              <strong>{ACTIONS.find((x) => x.id === a.do)?.name}</strong>
+              <PlainSelect<ActionKind>
+                value={a.do}
+                options={episode ? EPISODE_ACTION_LIST : ACTIONS}
+                testId={`event-action-${i}-kind`}
+                onChange={(k) => edit('Change action', (e) => ({ ...e, actions: e.actions.map((x, j) => (j === i ? (changeKind(x, k) as EventAction) : x)) }))}
+              />
               <ListButtons
                 i={i}
                 n={ev.actions.length}
@@ -845,7 +871,11 @@ export function EventDialog({ id, episode }: { id: string; episode?: string }) {
             />
           </div>
         ))}
-        <div className="pick-row">
+        {project && <EventSummary ev={ev} project={project} level={episode ? undefined : level} />}
+        <div className="pick-row event-add-row">
+          <span className="field-label" data-testid="event-add-label">
+            {ev.actions.length ? 'Add another:' : 'Add what happens:'}
+          </span>
           <PlainSelect<ActionKind>
             value={adding}
             options={episode ? EPISODE_ACTION_LIST : ACTIONS}
@@ -856,7 +886,7 @@ export function EventDialog({ id, episode }: { id: string; episode?: string }) {
             }}
           />
           <button
-            className="btn btn-small"
+            className={`btn btn-small${READY_AS_IS.has(adding) ? ' btn-primary' : ''}`}
             data-testid="event-add-action"
             onClick={() => {
               edit('Add action', (e) => ({ ...e, actions: [...e.actions, blankStep(adding) as EventAction] }));
@@ -868,7 +898,7 @@ export function EventDialog({ id, episode }: { id: string; episode?: string }) {
         </div>
         <div className="event-draft" key={`draft-${adding}-${draft}`} data-testid="event-draft">
           <div className="event-draft-fields">
-            {adding === 'light' ? (
+            {adding === 'end' ? null : adding === 'light' ? (
               <DraftDarkness
                 onAdd={(level) => {
                   edit('Add action', (e) => ({ ...e, actions: [...e.actions, { do: 'light', level }] }));
@@ -886,7 +916,13 @@ export function EventDialog({ id, episode }: { id: string; episode?: string }) {
               />
             )}
           </div>
-          <p className="panel-note tiny">Fill this in and it is added to the list above (or press Add).</p>
+          <p className="panel-note tiny" data-testid="event-draft-note">
+            {adding === 'end'
+              ? `“${ACTIONS.find((x) => x.id === adding)?.name}” needs nothing else: press Add.`
+              : READY_AS_IS.has(adding)
+                ? 'Change it and it is added to the list above, or press Add to use it as it is.'
+                : 'Fill this in and it is added to the list above (or press Add).'}
+          </p>
         </div>
       </div>
     </Modal>
@@ -895,10 +931,150 @@ export function EventDialog({ id, episode }: { id: string; episode?: string }) {
 
 // ---------------------------------------------------------------- cutscenes
 
-export function CutsceneDialog({ id }: { id: string }) {
-  const cut = useEditor((s) => s.project?.levels.find((l) => l.id === s.levelId)?.story.cutscenes.find((c) => c.id === id));
+/** The fields of one cutscene step (in the list, and the new step's draft). */
+function StepFields({ s, onChange: change, testPrefix }: { s: CutsceneStep; onChange: (next: CutsceneStep, label: string) => void; testPrefix: string }) {
   const thingName = useThingName();
+  const onChange = (label: string, next: CutsceneStep) => change(next, label);
+  return (
+    <>
+    {s.do === 'camera' && (
+      <div className="pick-row wrap">
+        <span className="pick-value">{s.floor ? `At ${s.x.toFixed(1)}, ${s.y.toFixed(1)}${floorName(s.floor)}` : 'No place picked'}</span>
+        <PickButton
+          kind="cell"
+          prompt="Click where the camera stands."
+          label="Pick the place"
+          testId={`${testPrefix}-place`}
+          onPick={(p) => onChange('Pick camera place', { ...s, floor: p.floorId, x: Math.round(p.fx * 4) / 4, y: Math.round(p.fy * 4) / 4 })}
+        />
+        <label className="mini-field">
+          Looks
+          <select
+            className="select"
+            value={Math.round(s.angle / 45) * 45}
+            onChange={(e) => onChange('Turn camera', { ...s, angle: Number(e.target.value) })}
+          >
+            {[
+              [0, 'East'],
+              [45, 'South-east'],
+              [90, 'South'],
+              [135, 'South-west'],
+              [180, 'West'],
+              [225, 'North-west'],
+              [270, 'North'],
+              [315, 'North-east'],
+            ].map(([a, n]) => (
+              <option key={a} value={a}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="mini-field">
+          Up/down
+          <CommitNumber value={s.pitch} min={-60} max={60} step={5} suffix="°" onCommit={(v) => onChange('Tilt camera', { ...s, pitch: v })} />
+        </label>
+        <label className="mini-field">
+          Over
+          <CommitNumber
+            value={s.seconds}
+            min={0}
+            max={60}
+            step={0.5}
+            suffix="s"
+            onCommit={(v) => onChange('Change camera time', { ...s, seconds: v })}
+          />
+        </label>
+      </div>
+    )}
+    {s.do === 'wait' && (
+      <CommitNumber value={s.seconds} min={0} max={60} step={0.5} suffix="seconds" onCommit={(v) => onChange('Change wait', { ...s, seconds: v })} />
+    )}
+    {s.do === 'fade' && (
+      <div className="pick-row">
+        <Segmented<string>
+          value={s.out ? 'out' : 'in'}
+          options={[
+            { value: 'out', label: 'To black' },
+            { value: 'in', label: 'Back from black' },
+          ]}
+          onChange={(v) => onChange('Change fade', { ...s, out: v === 'out' })}
+        />
+        <CommitNumber
+          value={s.seconds}
+          min={0}
+          max={20}
+          step={0.25}
+          suffix="s"
+          onCommit={(v) => onChange('Change fade time', { ...s, seconds: v })}
+        />
+      </div>
+    )}
+    {s.do === 'text' && (
+      <div className="pick-row wrap">
+        <CommitText
+          value={s.text}
+          maxLength={300}
+          placeholder="Caption across the bottom"
+          testId={`${testPrefix}-text`}
+          onCommit={(v) => onChange('Change caption', { ...s, text: v })}
+        />
+        <CommitNumber
+          value={s.seconds}
+          min={0.5}
+          max={60}
+          step={0.5}
+          suffix="s"
+          onCommit={(v) => onChange('Change caption time', { ...s, seconds: v })}
+        />
+      </div>
+    )}
+    {s.do === 'walk' && (
+      <div className="pick-row wrap">
+        <span className="pick-value">{s.thing ? thingName(s.thing) : 'No enemy picked'}</span>
+        <PickButton
+          kind="thing"
+          prompt="Click the enemy that walks."
+          label="Pick the enemy"
+          onPick={(p) => p.thing && onChange('Pick enemy', { ...s, thing: p.thing.id })}
+        />
+        <span className="pick-value">
+          <MapPin size={12} /> to {s.x.toFixed(1)}, {s.y.toFixed(1)}
+        </span>
+        <PickButton
+          kind="cell"
+          prompt="Click where the enemy walks to."
+          label="Pick where"
+          onPick={(p) => onChange('Pick walk target', { ...s, x: p.x + 0.5, y: p.y + 0.5 })}
+        />
+      </div>
+    )}
+    {s.do !== 'camera' && s.do !== 'wait' && s.do !== 'fade' && s.do !== 'text' && s.do !== 'walk' && (
+      <ActionFields a={s} testPrefix={testPrefix} onChange={(next, label) => onChange(label, next as CutsceneStep)} />
+    )}
+    </>
+  );
+}
+
+/** A new cutscene step of a kind: a camera starts where the last one is, else where the player begins, looking their way. */
+function newStep(kind: StepKind, steps: readonly CutsceneStep[]): CutsceneStep {
+  const step = blankStep(kind);
+  if (step.do === 'camera') {
+    // The shot shows the map from the first moment (0.5, 0.5 is outside it), ready to adjust.
+    const last = steps.filter((x): x is Extract<CutsceneStep, { do: 'camera' }> => x.do === 'camera').at(-1);
+    const start = store.level ? findPlayerStart(store.level) : null;
+    const floor = store.floor;
+    if (last) Object.assign(step, { floor: last.floor, x: last.x, y: last.y, angle: last.angle, pitch: last.pitch });
+    else if (start) Object.assign(step, { floor: start.floor.id, x: start.thing.x, y: start.thing.y, angle: start.thing.angle });
+    else if (floor) Object.assign(step, { floor: floor.id, x: floor.width / 2, y: floor.height / 2 });
+  }
+  return step;
+}
+
+export function CutsceneDialog({ id, back }: { id: string; back?: DialogState }) {
+  const cut = useEditor((s) => s.project?.levels.find((l) => l.id === s.levelId)?.story.cutscenes.find((c) => c.id === id));
   const [adding, setAdding] = useState<StepKind>('camera');
+  const [draft, setDraft] = useState(0);
   useCloseWhenGone(!cut);
   if (!cut) return null;
   const edit = (label: string, fn: (c: Cutscene) => Cutscene) =>
@@ -921,14 +1097,14 @@ export function CutsceneDialog({ id }: { id: string }) {
     <Modal
       title={`Cutscene: ${cut.name}`}
       wide
-      onClose={close}
+      onClose={() => closeTo(back)}
       testId="story-cutscene-dialog"
       footer={
         <>
           <button className="btn" data-testid="cutscene-try" onClick={tryIt}>
             <Play size={14} /> Try it in the game
           </button>
-          <button className="btn btn-primary" data-testid="story-cutscene-done" onClick={close}>
+          <button className="btn btn-primary" data-testid="story-cutscene-done" onClick={() => closeTo(back)}>
             Done
           </button>
         </>
@@ -960,9 +1136,15 @@ export function CutsceneDialog({ id }: { id: string }) {
         {cut.steps.map((s, i) => (
           <div className="story-card compact" key={i} data-testid={`cutscene-step-${i}`}>
             <div className="story-card-head">
-              <strong>
-                {i + 1}. {name(s)}
-              </strong>
+              <span className="step-kind">
+                <strong>{i + 1}.</strong>
+                <PlainSelect<StepKind>
+                  value={s.do}
+                  options={STEPS.some((x) => x.id === s.do) ? STEPS : [...STEPS, { id: s.do, name: name(s) }]}
+                  testId={`cutscene-step-${i}-kind`}
+                  onChange={(k) => setStep(i, 'Change step', changeKind(s, k, cut.steps))}
+                />
+              </span>
               <ListButtons
                 i={i}
                 n={cut.steps.length}
@@ -972,145 +1154,57 @@ export function CutsceneDialog({ id }: { id: string }) {
                 onDelete={() => edit('Delete step', (c) => ({ ...c, steps: c.steps.filter((_, j) => j !== i) }))}
               />
             </div>
-            {s.do === 'camera' && (
-              <div className="pick-row wrap">
-                <span className="pick-value">{s.floor ? `At ${s.x.toFixed(1)}, ${s.y.toFixed(1)}${floorName(s.floor)}` : 'No place picked'}</span>
-                <PickButton
-                  kind="cell"
-                  prompt="Click where the camera stands."
-                  label="Pick the place"
-                  testId={`cutscene-step-${i}-place`}
-                  onPick={(p) => setStep(i, 'Pick camera place', { ...s, floor: p.floorId, x: Math.round(p.fx * 4) / 4, y: Math.round(p.fy * 4) / 4 })}
-                />
-                <label className="mini-field">
-                  Looks
-                  <select
-                    className="select"
-                    value={Math.round(s.angle / 45) * 45}
-                    onChange={(e) => setStep(i, 'Turn camera', { ...s, angle: Number(e.target.value) })}
-                  >
-                    {[
-                      [0, 'East'],
-                      [45, 'South-east'],
-                      [90, 'South'],
-                      [135, 'South-west'],
-                      [180, 'West'],
-                      [225, 'North-west'],
-                      [270, 'North'],
-                      [315, 'North-east'],
-                    ].map(([a, n]) => (
-                      <option key={a} value={a}>
-                        {n}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="mini-field">
-                  Up/down
-                  <CommitNumber value={s.pitch} min={-60} max={60} step={5} suffix="°" onCommit={(v) => setStep(i, 'Tilt camera', { ...s, pitch: v })} />
-                </label>
-                <label className="mini-field">
-                  Over
-                  <CommitNumber
-                    value={s.seconds}
-                    min={0}
-                    max={60}
-                    step={0.5}
-                    suffix="s"
-                    onCommit={(v) => setStep(i, 'Change camera time', { ...s, seconds: v })}
-                  />
-                </label>
-              </div>
-            )}
-            {s.do === 'wait' && (
-              <CommitNumber value={s.seconds} min={0} max={60} step={0.5} suffix="seconds" onCommit={(v) => setStep(i, 'Change wait', { ...s, seconds: v })} />
-            )}
-            {s.do === 'fade' && (
-              <div className="pick-row">
-                <Segmented<string>
-                  value={s.out ? 'out' : 'in'}
-                  options={[
-                    { value: 'out', label: 'To black' },
-                    { value: 'in', label: 'Back from black' },
-                  ]}
-                  onChange={(v) => setStep(i, 'Change fade', { ...s, out: v === 'out' })}
-                />
-                <CommitNumber
-                  value={s.seconds}
-                  min={0}
-                  max={20}
-                  step={0.25}
-                  suffix="s"
-                  onCommit={(v) => setStep(i, 'Change fade time', { ...s, seconds: v })}
-                />
-              </div>
-            )}
-            {s.do === 'text' && (
-              <div className="pick-row wrap">
-                <CommitText
-                  value={s.text}
-                  maxLength={300}
-                  placeholder="Caption across the bottom"
-                  testId={`cutscene-step-${i}-text`}
-                  onCommit={(v) => setStep(i, 'Change caption', { ...s, text: v })}
-                />
-                <CommitNumber
-                  value={s.seconds}
-                  min={0.5}
-                  max={60}
-                  step={0.5}
-                  suffix="s"
-                  onCommit={(v) => setStep(i, 'Change caption time', { ...s, seconds: v })}
-                />
-              </div>
-            )}
-            {s.do === 'walk' && (
-              <div className="pick-row wrap">
-                <span className="pick-value">{s.thing ? thingName(s.thing) : 'No enemy picked'}</span>
-                <PickButton
-                  kind="thing"
-                  prompt="Click the enemy that walks."
-                  label="Pick the enemy"
-                  onPick={(p) => p.thing && setStep(i, 'Pick enemy', { ...s, thing: p.thing.id })}
-                />
-                <span className="pick-value">
-                  <MapPin size={12} /> to {s.x.toFixed(1)}, {s.y.toFixed(1)}
-                </span>
-                <PickButton
-                  kind="cell"
-                  prompt="Click where the enemy walks to."
-                  label="Pick where"
-                  onPick={(p) => setStep(i, 'Pick walk target', { ...s, x: p.x + 0.5, y: p.y + 0.5 })}
-                />
-              </div>
-            )}
-            {s.do !== 'camera' && s.do !== 'wait' && s.do !== 'fade' && s.do !== 'text' && s.do !== 'walk' && (
-              <ActionFields a={s} testPrefix={`cutscene-step-${i}`} onChange={(next, label) => setStep(i, label, next as CutsceneStep)} />
-            )}
+            <StepFields s={s} testPrefix={`cutscene-step-${i}`} onChange={(next, label) => setStep(i, label, next)} />
           </div>
         ))}
-        <div className="pick-row">
-          <PlainSelect<StepKind> value={adding} options={STEPS} testId="cutscene-add-kind" onChange={setAdding} />
+        <div className="pick-row event-add-row">
+          <span className="field-label">{cut.steps.length ? 'Add another step:' : 'Add the first step:'}</span>
+          <PlainSelect<StepKind>
+            value={adding}
+            options={STEPS}
+            testId="cutscene-add-kind"
+            onChange={(k) => {
+              setAdding(k);
+              setDraft((n) => n + 1);
+            }}
+          />
           <button
-            className="btn btn-small"
+            className={`btn btn-small${READY_AS_IS.has(adding) ? ' btn-primary' : ''}`}
             data-testid="cutscene-add-step"
             onClick={() => {
-              const step = blankStep(adding);
-              if (step.do === 'camera') {
-                // Start where the last camera step is, else where the player begins, looking their way: the shot shows
-                // the map from the first moment (0.5, 0.5 is outside it), ready to adjust.
-                const last = cut.steps.filter((x): x is Extract<CutsceneStep, { do: 'camera' }> => x.do === 'camera').at(-1);
-                const start = store.level ? findPlayerStart(store.level) : null;
-                const floor = store.floor;
-                if (last) Object.assign(step, { floor: last.floor, x: last.x, y: last.y, angle: last.angle, pitch: last.pitch });
-                else if (start) Object.assign(step, { floor: start.floor.id, x: start.thing.x, y: start.thing.y, angle: start.thing.angle });
-                else if (floor) Object.assign(step, { floor: floor.id, x: floor.width / 2, y: floor.height / 2 });
-              }
-              edit('Add step', (c) => ({ ...c, steps: [...c.steps, step] }));
+              edit('Add step', (c) => ({ ...c, steps: [...c.steps, newStep(adding, c.steps)] }));
+              setDraft((n) => n + 1);
             }}
           >
             <Plus size={13} /> Add
           </button>
+        </div>
+        <div className="event-draft" key={`draft-${adding}-${draft}`} data-testid="cutscene-draft">
+          <div className="event-draft-fields">
+            {adding === 'light' ? (
+              <DraftDarkness
+                testId="cutscene-draft-light"
+                onAdd={(level) => {
+                  edit('Add step', (c) => ({ ...c, steps: [...c.steps, { do: 'light', level }] }));
+                  setDraft((n) => n + 1);
+                }}
+              />
+            ) : (
+              <StepFields
+                s={newStep(adding, cut.steps)}
+                testPrefix="cutscene-draft"
+                onChange={(next) => {
+                  edit('Add step', (c) => ({ ...c, steps: [...c.steps, next] }));
+                  setDraft((n) => n + 1);
+                }}
+              />
+            )}
+          </div>
+          <p className="panel-note tiny">
+            {READY_AS_IS.has(adding)
+              ? 'Change it and it is added to the list above, or press Add to use it as it is.'
+              : 'Fill this in and it is added to the list above (or press Add).'}
+          </p>
         </div>
       </div>
     </Modal>

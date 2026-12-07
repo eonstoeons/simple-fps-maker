@@ -88,7 +88,9 @@ import type { Actions, Controls, QuickSave } from '../runtime/game';
 import { gpuLimits, type Preset } from '../runtime/renderer';
 import { store } from '../editor/store';
 import { cameraFor, resetCamera, view3d } from '../editor/view3d/state';
-import { cameraForApi, clampCamera, type ViewMode } from '../editor/view3d/camera';
+import { cameraForApi, clampCamera, groundAt, type ViewMode } from '../editor/view3d/camera';
+import { project as projectPoint } from '../editor/view3d/pick';
+import { UNIT } from '../runtime/mesh';
 import { levelProblems } from '../editor/problems';
 import { fixFor, fixProblem } from '../editor/fixes';
 import { TEMPLATES, type TemplateId } from '../project/templates';
@@ -2340,6 +2342,15 @@ const api = {
     reset(): { x: number; y: number; z: number; yaw: number; pitch: number } {
       return cameraForApi(resetCamera(needLevel()));
     },
+    screenPoint(x: number, y: number, z?: number): { x: number; y: number } | null {
+      const level = needLevel();
+      const canvas = view3d.canvas;
+      if (!canvas || !view3d.live) return null;
+      const r = canvas.getBoundingClientRect();
+      const p = projectPoint(cameraFor(level), [x, (z ?? groundAt(level, x, y)) * UNIT, y], r.width, r.height);
+      if (!p || p.x < 0 || p.y < 0 || p.x > r.width || p.y > r.height) return null;
+      return { x: Math.round((r.left + p.x) * 10) / 10, y: Math.round((r.top + p.y) * 10) / 10 };
+    },
     sample(): { brightness: number; coverage: number; center: [number, number, number]; builds: number; frames: number; buildMs: number } | null {
       const live = view3d.live;
       return live ? { ...live.sample(), builds: live.builds, frames: live.frames, buildMs: live.buildMs } : null;
@@ -3555,6 +3566,7 @@ const READS_ONLY = new Set([
   'view.mode',
   'view.camera',
   'view.sample',
+  'view.screenPoint',
 ]);
 
 /** Calls that only tell about earlier calls: they keep lastError() as it is. */

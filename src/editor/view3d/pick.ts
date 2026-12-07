@@ -1,0 +1,258 @@
+/**
+ * Build mode's maths: the ray under the pointer, what it meets (a floor, a wall, an object), and
+ * snapping a spot and a turn. Pure, so it is tested on its own (pick.test.ts).
+ *
+ * World units are the renderer's: x east, y up (a height step is UNIT), z south (the map's y).
+ * Map spots are (x, y) in cells, heights in height steps.
+ */
+import { SPAN_ROOF, type Space } from '../../project/space';
+import { UNIT } from '../../runtime/mesh';
+import type { ViewCamera } from './camera';
+
+export type Vec3 = [number, number, number];
+
+export interface Ray {
+  /** Where it starts (world units). */
+  o: Vec3;
+  /** Which way it goes (world units, length 1). */
+  d: Vec3;
+}
+
+/** The renderer's field of view, up and down, for a picture this wide for its height (renderer.ts: 90° across on wide screens). */
+export function fovY(aspect: number): number {
+  return Math.min((100 * Math.PI) / 180, 2 * Math.atan(Math.tan(Math.PI / 4) / aspect));
+}
+
+/** The camera's eye (world units) and the three ways it faces: forward, right, up. */
+export function basis(c: ViewCamera): { eye: Vec3; fwd: Vec3; right: Vec3; up: Vec3 } {
+  const cp = Math.cos(c.pitch);
+  const fwd: Vec3 = [Math.cos(c.yaw) * cp, Math.sin(c.pitch), Math.sin(c.yaw) * cp];
+  // As the renderer's lookDir: right = normalize(up × back), up = back × right.
+  let rx = -fwd[2];
+  let rz = fwd[0];
+  const rl = Math.hypot(rx, rz) || 1;
+  rx /= rl;
+  rz /= rl;
+  const right: Vec3 = [rx, 0, rz];
+  const up: Vec3 = [-fwd[1] * rz, fwd[0] * rz - fwd[2] * rx, fwd[1] * rx];
+  return { eye: [c.x, c.z * UNIT, c.y], fwd, right, up };
+}
+
+/** The ray through a point of the picture (px, py from its top left, w × h its size). */
+export function screenRay(c: ViewCamera, px: number, py: number, w: number, h: number): Ray {
+  const { eye, fwd, right, up } = basis(c);
+  const ty = Math.tan(fovY(w / h) / 2);
+  const tx = ty * (w / h);
+  const nx = ((px / w) * 2 - 1) * tx;
+  const ny = (1 - (py / h) * 2) * ty;
+  const d: Vec3 = [fwd[0] + right[0] * nx + up[0] * ny, fwd[1] + right[1] * nx + up[1] * ny, fwd[2] + right[2] * nx + up[2] * ny];
+  const l = Math.hypot(d[0], d[1], d[2]);
+  return { o: eye, d: [d[0] / l, d[1] / l, d[2] / l] };
+}
+
+/** Where a world point shows in the picture, or null behind the camera. */
+export function project(c: ViewCamera, p: Vec3, w: number, h: number): { x: number; y: number; depth: number } | null {
+  const { eye, fwd, right, up } = basis(c);
+  const v = [p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]];
+  const z = v[0] * fwd[0] + v[1] * fwd[1] + v[2] * fwd[2];
+  if (z < 0.04) return null;
+  const ty = Math.tan(fovY(w / h) / 2);
+  const tx = ty * (w / h);
+  const nx = (v[0] * right[0] + v[1] * right[1] + v[2] * right[2]) / (z * tx);
+  const ny = (v[0] * up[0] + v[1] * up[1] + v[2] * up[2]) / (z * ty);
+  return { x: ((nx + 1) / 2) * w, y: ((1 - ny) / 2) * h, depth: z };
+}
+
+export const at = (r: Ray, t: number): Vec3 => [r.o[0] + r.d[0] * t, r.o[1] + r.d[1] * t, r.o[2] + r.d[2] * t];
+
+// ---------------------------------------------------------------- what the ray meets
+
+export interface SurfaceHit {
+  /** A floor (or a roof) from above, a wall from the side, or a ceiling from below. */
+  kind: 'floor' | 'wall' | 'ceiling';
+  t: number;
+  /** The spot, in cells. */
+  x: number;
+  y: number;
+  /** Its height, in height steps. */
+  z: number;
+  /** The span of open space it is in or on (-1 for a wall). */
+  span: number;
+  /** A floor that is the top of a building (outdoor air above), not a floor inside it. */
+  roof: boolean;
+}
+
+/**
+ * The first floor, wall or ceiling the ray meets, walking the map cell by cell. A column with nothing
+ * built on any floor lets it through (there is nothing there to see); off the map too.
+ */
+export function pickSurface(space: Space, ray: Ray, maxT = 400): SurfaceHit | null {
+  const { o, d } = ray;
+  const W = space.width;
+  const H = space.height;
+  // Into the map's square, if it ever gets there.
+  let t0 = 0;
+  let t1 = maxT;
+  for (const [p, v, max] of [
+    [o[0], d[0], W],
+    [o[2], d[2], H],
+  ] as const) {
+    if (Math.abs(v) < 1e-12) {
+      if (p < 0 || p >= max) return null;
+      continue;
+    }
+    let a = (0 - p) / v;
+    let b = (max - p) / v;
+    if (a > b) [a, b] = [b, a];
+    t0 = Math.max(t0, a);
+    t1 = Math.min(t1, b);
+  }
+  if (t0 > t1) return null;
+  const start = at(ray, t0 + 1e-9);
+  let cx = Math.min(W - 1, Math.max(0, Math.floor(start[0])));
+  let cy = Math.min(H - 1, Math.max(0, Math.floor(start[2])));
+  const sx = d[0] > 0 ? 1 : -1;
+  const sy = d[2] > 0 ? 1 : -1;
+  const dtx = Math.abs(d[0]) < 1e-12 ? Infinity : Math.abs(1 / d[0]);
+  const dty = Math.abs(d[2]) < 1e-12 ? Infinity : Math.abs(1 / d[2]);
+  let nextX = Math.abs(d[0]) < 1e-12 ? Infinity : ((sx > 0 ? cx + 1 : cx) - o[0]) / d[0];
+  let nextY = Math.abs(d[2]) < 1e-12 ? Infinity : ((sy > 0 ? cy + 1 : cy) - o[2]) / d[2];
+  let ta = t0;
+  const startInside = t0 <= 0;
+  for (let guard = 0; guard < W + H + 4; guard++) {
+    const tb = Math.min(nextX, nextY, t1);
+    const hit = inColumn(space, ray, cy * W + cx, ta, tb, startInside && ta === t0);
+    if (hit) return hit;
+    if (tb >= t1) return null;
+    if (nextX < nextY) {
+      cx += sx;
+      nextX += dtx;
+    } else {
+      cy += sy;
+      nextY += dty;
+    }
+    if (cx < 0 || cy < 0 || cx >= W || cy >= H) return null;
+    ta = tb;
+  }
+  return null;
+}
+
+/** Along one column, from ta to tb: does the ray meet something? `fromInside`: it starts here (the camera may be in a wall: look past it). */
+function inColumn(space: Space, ray: Ray, col: number, ta: number, tb: number, fromInside: boolean): SurfaceHit | null {
+  const n = space.count[col];
+  if (!n) return null;
+  const s0 = space.first[col];
+  const za = (ray.o[1] + ray.d[1] * ta) / UNIT;
+  let s = -1;
+  for (let i = s0; i < s0 + n; i++)
+    if (space.bottom[i] <= za && za < space.top[i]) {
+      s = i;
+      break;
+    }
+  const hit = (kind: SurfaceHit['kind'], t: number, span: number): SurfaceHit => {
+    const p = at(ray, t);
+    return { kind, t, x: p[0], y: p[2], z: p[1] / UNIT, span, roof: span >= 0 && (space.flags[span] & SPAN_ROOF) !== 0 };
+  };
+  if (s < 0) return fromInside ? null : hit('wall', ta, -1);
+  const zb = (ray.o[1] + ray.d[1] * tb) / UNIT;
+  if (ray.d[1] < 0 && zb < space.bottom[s]) return hit('floor', Math.max(ta, (space.bottom[s] * UNIT - ray.o[1]) / ray.d[1]), s);
+  if (ray.d[1] > 0 && Number.isFinite(space.top[s]) && zb > space.top[s]) return hit('ceiling', Math.max(ta, (space.top[s] * UNIT - ray.o[1]) / ray.d[1]), s);
+  return null;
+}
+
+/** An object to point at: an upright cylinder (world units) round where it stands. */
+export interface Pillar {
+  x: number;
+  /** The map's y (world z). */
+  y: number;
+  r: number;
+  /** Bottom and top, world height. */
+  y0: number;
+  y1: number;
+}
+
+/** Where the ray first meets an upright cylinder, or null. */
+export function rayPillar(ray: Ray, p: Pillar): number | null {
+  const { o, d } = ray;
+  const ox = o[0] - p.x;
+  const oz = o[2] - p.y;
+  const a = d[0] * d[0] + d[2] * d[2];
+  let tIn = 0;
+  let tOut = Infinity;
+  if (a < 1e-12) {
+    if (ox * ox + oz * oz > p.r * p.r) return null;
+  } else {
+    const b = ox * d[0] + oz * d[2];
+    const c = ox * ox + oz * oz - p.r * p.r;
+    const disc = b * b - a * c;
+    if (disc < 0) return null;
+    const q = Math.sqrt(disc);
+    tIn = (-b - q) / a;
+    tOut = (-b + q) / a;
+  }
+  // And between its bottom and top.
+  if (Math.abs(d[1]) < 1e-12) {
+    if (o[1] < p.y0 || o[1] > p.y1) return null;
+  } else {
+    let a0 = (p.y0 - o[1]) / d[1];
+    let a1 = (p.y1 - o[1]) / d[1];
+    if (a0 > a1) [a0, a1] = [a1, a0];
+    tIn = Math.max(tIn, a0);
+    tOut = Math.min(tOut, a1);
+  }
+  if (tOut < Math.max(tIn, 0)) return null;
+  return Math.max(tIn, 0);
+}
+
+/** The nearest pillar the ray meets: its index and distance. */
+export function pickPillar(ray: Ray, pillars: readonly Pillar[]): { index: number; t: number } | null {
+  let best: { index: number; t: number } | null = null;
+  pillars.forEach((p, index) => {
+    const t = rayPillar(ray, p);
+    if (t !== null && (!best || t < best.t)) best = { index, t };
+  });
+  return best;
+}
+
+// ---------------------------------------------------------------- snapping
+
+/** A spot for an object: on the grid, the middle of its cell; free, where it is (to a hundredth of a cell). */
+export function snapSpot(x: number, y: number, snap: boolean): { x: number; y: number } {
+  if (snap) return { x: Math.floor(x) + 0.5, y: Math.floor(y) + 0.5 };
+  const r = (v: number) => Math.round(v * 100) / 100;
+  return { x: r(x), y: r(y) };
+}
+
+/** Degrees a turn key ([ or ]) turns: 45 on the grid, 5 free. */
+export const TURN_SNAP = 45;
+export const TURN_FREE = 5;
+
+const deg = (a: number) => ((Math.round(a) % 360) + 360) % 360;
+
+/** Turn by one step of the [ and ] keys (dir −1 or +1): to the next 45° on the grid, else 5°. */
+export function turnStep(angle: number, dir: 1 | -1, snap: boolean): number {
+  if (!snap) return deg(angle + dir * TURN_FREE);
+  const k = angle / TURN_SNAP;
+  const at45 = Math.abs(k - Math.round(k)) < 1e-6;
+  return deg((dir > 0 ? (at45 ? Math.round(k) + 1 : Math.ceil(k)) : at45 ? Math.round(k) - 1 : Math.floor(k)) * TURN_SNAP);
+}
+
+/**
+ * Turn with the mouse wheel. On the grid, a notch (about 100 of deltaY) is 45°, gathered in `carry`;
+ * free, it turns smoothly, a degree for each 10 of deltaY (whole degrees, as objects keep them).
+ */
+export function wheelTurn(angle: number, deltaY: number, snap: boolean, carry: number): { angle: number; carry: number } {
+  if (!snap) {
+    const total = carry + deltaY / 10;
+    const whole = Math.trunc(total);
+    return { angle: deg(angle + whole), carry: total - whole };
+  }
+  let total = carry + deltaY;
+  let a = angle;
+  while (Math.abs(total) >= 50) {
+    const dir = total > 0 ? 1 : -1;
+    a = turnStep(a, dir, true);
+    total -= dir * 100;
+  }
+  return { angle: a, carry: total };
+}

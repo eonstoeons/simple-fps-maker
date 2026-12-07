@@ -10046,6 +10046,41 @@ p.music-style-note {
   font-size: 12px;
   pointer-events: none;
 }
+/* Build mode: the flat layer over the picture (where things would go), what is in hand, the buttons that are on. */
+.view3d-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.view3d .mini-btn.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #1a1206;
+}
+.view3d.building .view3d-canvas {
+  cursor: crosshair;
+}
+.view3d-hand {
+  position: absolute;
+  left: 8px;
+  top: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 4px 10px;
+  border-radius: 6px;
+  background: rgba(16, 18, 21, 0.88);
+  border: 1px solid var(--line-2);
+  color: var(--text-1);
+  font-size: 12px;
+  font-weight: 600;
+}
+.editor.compact .view3d-hand {
+  top: auto;
+  bottom: 64px;
+}
 .view-mode {
   position: absolute;
   top: 8px;
@@ -10105,6 +10140,61 @@ p.music-style-note {
   border: 1px dashed var(--line-2);
   border-radius: 6px;
 }
-.event-draft:has(.event-draft-fields:empty) {
+.event-draft-fields:empty {
   display: none;
+}
+/* Which map (or episode) the event belongs to, at the top of its window. */
+.event-where {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+/* What the event does, in words, as saved; amber while it does nothing. */
+.event-summary {
+  margin: 8px 0;
+  padding: 6px 10px;
+  border-left: 3px solid var(--accent);
+  background: var(--bg-3);
+  border-radius: 4px;
+  font-size: 12px;
+}
+.event-summary.empty {
+  border-left-color: var(--warn);
+  color: var(--warn);
+}
+.event-saved {
+  color: var(--text-2);
+  font-style: italic;
+}
+.event-add-row .field-label {
+  font-weight: 600;
+}
+/* An action's (or a step's) kind, changeable on its card. */
+.step-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+/* The words the player will read, typed where the action is set up. */
+.inline-words {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+.inline-line {
+  margin: 0;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: var(--bg-3);
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+/* The Story tab's events: amber when one does nothing yet. */
+.story-item-name small.story-warn {
+  color: var(--warn);
+  font-style: normal;
 }

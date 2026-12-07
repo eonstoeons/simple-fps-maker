@@ -128,15 +128,15 @@ function OneDialog({ d }: { d: DialogState }) {
     case 'copy-assets':
       return <CopyAssetsDialog />;
     case 'story-doc':
-      return <DocumentDialog key={d.id} id={d.id} />;
+      return <DocumentDialog key={d.id} id={d.id} back={d.back} />;
     case 'story-seq':
-      return <SequenceDialog key={d.id} id={d.id} />;
+      return <SequenceDialog key={d.id} id={d.id} back={d.back} />;
     case 'story-event':
       return <EventDialog key={d.id} id={d.id} episode={d.episode} />;
     case 'story-cutscene':
-      return <CutsceneDialog key={d.id} id={d.id} />;
+      return <CutsceneDialog key={d.id} id={d.id} back={d.back} />;
     case 'story-dialogue':
-      return <DialogueDialog key={d.id} id={d.id} />;
+      return <DialogueDialog key={d.id} id={d.id} back={d.back} />;
     case 'story-speaker':
       return <SpeakerDialog key={d.id} id={d.id} />;
     case 'episode':

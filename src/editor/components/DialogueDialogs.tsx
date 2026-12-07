@@ -30,6 +30,7 @@ import { speakLine } from '../../player/voice';
 import { usePrefs } from '../../player/prefs';
 import { Talk, type DialogueView } from '../../runtime/talk';
 import { store, useEditor } from '../store';
+import type { DialogState } from '../types';
 import { Field, Segmented, Toggle } from './controls';
 import { Modal } from './Dialogs';
 import { ActionFields, GotoOptions, ListButtons, gotoKey, gotoOf, move, useCloseWhenGone, usePreview, useThingName } from './StoryDialogs';
@@ -588,7 +589,7 @@ function LineCard({
   );
 }
 
-export function DialogueDialog({ id }: { id: string }) {
+export function DialogueDialog({ id, back }: { id: string; back?: DialogState }) {
   const d = useEditor((s) => s.project?.story.dialogues.find((x) => x.id === id));
   const speakers = useEditor((s) => s.project?.story.speakers);
   const preview = usePreview();
@@ -602,7 +603,7 @@ export function DialogueDialog({ id }: { id: string }) {
     <Modal
       title={`Dialogue: ${d.name}`}
       wide
-      onClose={close}
+      onClose={() => (back ? store.openDialog(back) : close())}
       testId="story-dialogue-dialog"
       footer={
         <>
@@ -614,7 +615,7 @@ export function DialogueDialog({ id }: { id: string }) {
           >
             <Play size={14} /> Play it
           </button>
-          <button className="btn btn-primary" data-testid="story-dialogue-done" onClick={close}>
+          <button className="btn btn-primary" data-testid="story-dialogue-done" onClick={() => (back ? store.openDialog(back) : close())}>
             Done
           </button>
         </>

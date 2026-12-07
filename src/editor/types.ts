@@ -124,12 +124,13 @@ export type DialogState =
         'difficulty' | 'weapons' | 'enemies' | 'powerups' | 'player' | 'hands' | 'sounds' | 'looks' | 'touch' | 'multiplayer' | 'flashlight' | 'aiming' | 'hud';
     }
   /** Story editors: a document, a story sequence (slides), and the current map's events and cutscenes. */
-  | { kind: 'story-doc'; id: string }
-  | { kind: 'story-seq'; id: string }
+  /** `back`: the window it was opened from (an event's "Edit lines"): Done goes back there. */
+  | { kind: 'story-doc'; id: string; back?: DialogState }
+  | { kind: 'story-seq'; id: string; back?: DialogState }
   /** `episode`: an event of that episode (it runs on each of its maps) instead of the current map's. */
   | { kind: 'story-event'; id: string; episode?: string }
-  | { kind: 'story-cutscene'; id: string }
-  | { kind: 'story-dialogue'; id: string }
+  | { kind: 'story-cutscene'; id: string; back?: DialogState }
+  | { kind: 'story-dialogue'; id: string; back?: DialogState }
   | { kind: 'story-speaker'; id: string }
   | { kind: 'episode'; id: string }
   | { kind: 'campaign'; id: string }

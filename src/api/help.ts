@@ -1673,6 +1673,17 @@ export const HELP: Record<string, HelpEntry> = {
     returns: '{ x, y, z, yaw, pitch }: where it is now (kept over the map and out of the ground)',
     example: 'sfm.view.setCamera({ x: 10.5, y: 6.5, z: 5, yaw: 90, pitch: -10 })',
   },
+  'view.screenPoint': {
+    group: 'Editor view',
+    about: 'Where a map spot shows in the 3D view, in page coordinates (for clicking it), or null when it is off the picture, behind the camera or the 3D view is off.',
+    args: [
+      arg('x', 'number', 'Cell column (3.5 is the middle of column 3).'),
+      arg('y', 'number', 'Cell row.'),
+      opt('z', 'number', "Height in height steps (a floor's height for a spot on it).", 'the ground floor under it'),
+    ],
+    returns: '{ x, y } | null',
+    example: 'sfm.view.screenPoint(10.5, 6.5, 0)',
+  },
   'view.reset': {
     group: 'Editor view',
     about: "Reset view: put the 3D view's camera high over the middle of what is built (the map's middle on an empty map), looking down on it, as the Reset view button and the R key over the 3D view do.",

@@ -4,12 +4,19 @@
  * It shows the whole map as the game draws it, built again a moment after each change, and draws
  * only when something changed (the map, a picture, the camera): never in a loop. Turned off, or
  * while a playtest runs, it gives its graphics context back.
+ *
+ * Build mode (B over the view, or its button) places, picks up, moves, turns, copies and deletes
+ * objects right in the 3D view (build.ts); a flat layer over the picture shows where they would go.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Box, Columns2, LocateFixed, Map as MapIcon, RotateCcw } from 'lucide-react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { Box, Columns2, Grid3x3, Hammer, LocateFixed, Map as MapIcon, Move, RotateCcw } from 'lucide-react';
+import { thingInfo } from '../../project/things';
+import { UNIT } from '../../runtime/mesh';
 import { isTextEntry } from '../shortcuts';
 import { store, useEditor } from '../store';
+import type { SidebarTab } from '../types';
 import { textureCache } from '../map/textureCache';
+import { aim, cancel, checkHeld, click, copy, inHand, playFromHere, remove, setBuild, turn, type Target } from './build';
 import {
   FLY_KEYS,
   RESET_KEY,
@@ -28,13 +35,14 @@ import {
   type ViewCamera,
   type ViewMode,
 } from './camera';
-import { Preview } from './preview';
-import { cameraFor, resetCamera, view3d, view3dOwnsKey } from './state';
+import { project, screenRay, type Vec3 } from './pick';
+import { Preview, type Ghost } from './preview';
+import { BUILD_KEY, COPY_KEY, PLAY_KEY, SNAP_KEY, cameraFor, resetCamera, view3d, view3dOwnsKey } from './state';
 
 const MODES: { mode: ViewMode; label: string; tip: string; icon: ReactNode }[] = [
   { mode: 'map', label: 'Map', tip: 'Map: build on the map from above', icon: <MapIcon size={14} /> },
   { mode: 'split', label: 'Map + 3D', tip: 'Map + 3D: build on the map and see it in 3D beside it as you go', icon: <Columns2 size={14} /> },
-  { mode: '3d', label: '3D', tip: 'See the map in 3D, full size. Fly round it to look (editing in 3D is coming)', icon: <Box size={14} /> },
+  { mode: '3d', label: '3D', tip: 'See the map in 3D, full size. Fly round it, and place objects in Build mode', icon: <Box size={14} /> },
 ];
 
 /** Map, Map + 3D, 3D: three buttons over the top right of the view. */
@@ -93,11 +101,28 @@ function jumpToMapSpot(): void {
   moveCamera((c) => cameraAtCell(floor, x, y, c));
 }
 
+/** The 3D view's own state (Build mode, the camera), for React. */
+function useView3d(): number {
+  return useSyncExternalStore(view3d.subscribe, () => view3d.version);
+}
+
+/** The library tab an object is chosen in. */
+function tabFor(type: string): SidebarTab {
+  if (type === 'decoration') return 'decorations';
+  const tab = thingInfo(type as Parameters<typeof thingInfo>[0]).tab;
+  return tab ?? 'objects';
+}
+
 export function View3D() {
   const playing = useEditor((s) => !!s.play);
   const mode = useEditor((s) => s.viewMode);
+  useView3d();
+  useEditor((s) => s.brush);
+  const b = view3d.build;
+  const hand = b.on ? inHand() : null;
+  const handText = !hand ? '' : b.held?.kind === 'move' ? `Holding: ${hand.name}` : b.held?.kind === 'copy' ? `Copy of: ${hand.name}` : `Placing: ${hand.name}`;
   return (
-    <div className="view3d" data-testid="view3d">
+    <div className={`view3d${b.on ? ' building' : ''}`} data-testid="view3d">
       {playing ? (
         <div className="view3d-note" data-testid="view3d-resting">
           The 3D view rests while you play. It comes back when you return to the editor.
@@ -106,6 +131,28 @@ export function View3D() {
         <Live3D />
       )}
       <div className="view3d-bar">
+        <button
+          className={`mini-btn${b.on ? ' on' : ''}`}
+          data-testid="view3d-build"
+          aria-pressed={b.on}
+          data-tip="Build mode: click a floor to put down the object chosen in the library; click an object to pick it up and move it"
+          data-key="B"
+          onClick={() => setBuild(!b.on)}
+        >
+          <Hammer size={13} /> Build
+        </button>
+        {b.on && (
+          <button
+            className={`mini-btn${b.snap ? ' on' : ''}`}
+            data-testid="view3d-snap"
+            aria-pressed={b.snap}
+            data-tip={b.snap ? 'Snap to the grid: objects go in the middle of a cell and turn in 45° steps. Click for free placing' : 'Free: objects go exactly where you point and turn smoothly. Click to snap to the grid'}
+            data-key="G"
+            onClick={() => view3d.setSnap(!b.snap)}
+          >
+            {b.snap ? <Grid3x3 size={13} /> : <Move size={13} />} {b.snap ? 'Snap: grid' : 'Snap: free'}
+          </button>
+        )}
         <button
           className="mini-btn"
           data-testid="view3d-reset"
@@ -124,9 +171,21 @@ export function View3D() {
           <LocateFixed size={13} /> Jump to map spot
         </button>
       </div>
+      {b.on && hand && (
+        <div className="view3d-hand" data-testid="view3d-hand">
+          <span data-testid="view3d-hand-name">{handText}</span>
+          {!b.held && (
+            <button className="mini-btn" data-testid="view3d-choose" data-tip="Choose what to put down, in the library" onClick={() => store.setSidebarTab(tabFor(hand.type))}>
+              Choose…
+            </button>
+          )}
+        </div>
+      )}
       <div className="view3d-help" data-testid="view3d-help">
-        Drag to look · WASD move · E/Space up · Q down · Shift fast · R reset
-        {mode === '3d' ? ' · Editing in 3D is coming: build on the map for now.' : ''}
+        {b.on
+          ? 'Click floor: put down · Click object: pick up, click to put down · [ ] or wheel: turn · Del delete · C copy · Esc put back · G grid/free · P play from here · B stop building · WASD E/Q fly'
+          : 'Drag to look · WASD move · E/Space up · Q down · Shift fast · R reset · B build · P play from here'}
+        {mode === '3d' && !b.on ? ' · Press B or Build to place objects here.' : ''}
       </div>
     </div>
   );
@@ -136,10 +195,12 @@ export function View3D() {
 function Live3D() {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const overlayRef = useRef<HTMLCanvasElement>(null);
   const [failed, setFailed] = useState<string | null>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current!;
+    const overlay = overlayRef.current!;
     const wrap = wrapRef.current!;
     let preview: Preview;
     try {
@@ -159,7 +220,36 @@ function Live3D() {
     /** A change came while the page was hidden: build when it shows again. */
     let owed = false;
     const keys: FlyInput = {};
-    let drag: { id: number; x: number; y: number } | null = null;
+    /** A press on the view: a drag looks round; in Build mode a press that hardly moves is a click. */
+    let drag: { id: number; x: number; y: number; sx: number; sy: number; click: boolean; moved: boolean } | null = null;
+    /** The pointer over the view (CSS pixels from its top left), for Build mode. */
+    let pointer: { x: number; y: number } | null = null;
+    let target: Target | null = null;
+    let wheelCarry = 0;
+    let ghostKey = '';
+
+    /** What the pointer is on now (Build mode). */
+    const aimNow = (c: ViewCamera): Target | null => {
+      const level = store.level;
+      const space = preview.spaceNow;
+      if (!view3d.build.on || !pointer || !level || !space) return null;
+      const w = canvas.clientWidth || 1;
+      const h = canvas.clientHeight || 1;
+      return aim(level, space, screenRay(c, pointer.x, pointer.y, w, h), preview.pillars());
+    };
+
+    /** Build mode's ghost and hidden object match what is in hand (its pictures are loaded with the map's). */
+    const syncHand = (): boolean => {
+      const b = view3d.build;
+      const hand = b.on ? inHand() : null;
+      const hidden = b.held?.kind === 'move' ? b.held.id : null;
+      const key = hand ? `${hand.type}|${JSON.stringify(hand.props)}` : '';
+      if (hidden === preview.hidden && key === ghostKey) return false;
+      preview.hidden = hidden;
+      preview.ghostKind = hand ? { type: hand.type, props: hand.props } : null;
+      ghostKey = key;
+      return true;
+    };
 
     const frame = (t: number) => {
       raf = 0;
@@ -174,10 +264,125 @@ function Live3D() {
         view3d.setCamera(level.id, c);
         request();
       } else lastT = 0;
-      preview.render(c);
+      if (syncHand()) build();
+      target = aimNow(c);
+      let ghost: Ghost | null = null;
+      const hand = view3d.build.on ? inHand() : null;
+      if (target && hand && target.kind !== 'object' && target.kind !== 'none')
+        ghost = preview.ghost({ type: hand.type, props: hand.props, x: target.x, y: target.y, angle: hand.angle ?? 0 }, Math.max(0, target.floor), target.z);
+      preview.render(c, ghost);
+      drawOverlay(c, ghost);
+      wrap.dataset.aim = target?.kind ?? '';
+      wrap.dataset.ok = target ? String(target.ok) : '';
     };
     const request = () => {
       if (!raf && !disposed) raf = requestAnimationFrame(frame);
+    };
+
+    /** Over the picture: where the object would go (green, or red where it cannot), the grid, and the object pointed at. */
+    const drawOverlay = (c: ViewCamera, ghost: Ghost | null) => {
+      const g = overlay.getContext('2d');
+      if (!g) return;
+      const dpr = overlay.width / Math.max(1, canvas.clientWidth);
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, overlay.width, overlay.height);
+      const t = target;
+      if (!view3d.build.on || !t || !pointer) return;
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      const pt = (p: Vec3) => project(c, p, w, h);
+      const good = '#46d98a';
+      const bad = '#ff4d4d';
+      const line = (a: Vec3, b: Vec3) => {
+        const p = pt(a);
+        const q = pt(b);
+        if (!p || !q) return;
+        g.moveTo(p.x, p.y);
+        g.lineTo(q.x, q.y);
+      };
+      // An upright box round something (world units), as the screen shows it.
+      const box = (x: number, y: number, r: number, y0: number, y1: number) => {
+        const rx = -Math.sin(c.yaw) * r;
+        const rz = Math.cos(c.yaw) * r;
+        const ps = [pt([x - rx, y0, y - rz]), pt([x + rx, y0, y + rz]), pt([x - rx, y1, y - rz]), pt([x + rx, y1, y + rz])];
+        if (ps.some((p) => !p)) return null;
+        const xs = ps.map((p) => p!.x);
+        const ys = ps.map((p) => p!.y);
+        return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+      };
+      g.lineWidth = 2;
+      if (t.kind === 'object') {
+        const p = preview.pillars().find((q) => q.id === t.id)?.pillar;
+        const r = p && box(p.x, p.y, p.r * 1.3, p.y0, p.y1);
+        if (r) {
+          g.strokeStyle = '#ffcc33';
+          g.setLineDash([5, 4]);
+          g.strokeRect(r.x - 3, r.y - 3, r.w + 6, r.h + 6);
+          g.setLineDash([]);
+        }
+        return;
+      }
+      if (t.kind === 'none') {
+        g.strokeStyle = 'rgba(255,255,255,0.6)';
+        g.beginPath();
+        g.arc(pointer.x, pointer.y, 8, 0, Math.PI * 2);
+        g.stroke();
+        return;
+      }
+      const hz = t.z * UNIT + 0.02;
+      if (t.kind === 'floor') {
+        const cx = Math.floor(t.x);
+        const cy = Math.floor(t.y);
+        if (view3d.build.snap) {
+          // The grid round the spot, and its cell.
+          g.strokeStyle = 'rgba(255,255,255,0.3)';
+          g.lineWidth = 1;
+          g.beginPath();
+          for (let i = -3; i <= 4; i++) {
+            line([cx + i, hz, cy - 3], [cx + i, hz, cy + 4]);
+            line([cx - 3, hz, cy + i], [cx + 4, hz, cy + i]);
+          }
+          g.stroke();
+          g.lineWidth = 2.5;
+          g.strokeStyle = t.ok ? good : bad;
+          g.beginPath();
+          line([cx, hz, cy], [cx + 1, hz, cy]);
+          line([cx + 1, hz, cy], [cx + 1, hz, cy + 1]);
+          line([cx + 1, hz, cy + 1], [cx, hz, cy + 1]);
+          line([cx, hz, cy + 1], [cx, hz, cy]);
+          g.stroke();
+        } else {
+          g.strokeStyle = t.ok ? good : bad;
+          g.lineWidth = 2.5;
+          g.beginPath();
+          for (let i = 0; i <= 24; i++) {
+            const a = (i / 24) * Math.PI * 2;
+            const p = pt([t.x + Math.cos(a) * 0.3, hz, t.y + Math.sin(a) * 0.3]);
+            if (!p) continue;
+            if (i === 0) g.moveTo(p.x, p.y);
+            else g.lineTo(p.x, p.y);
+          }
+          g.stroke();
+        }
+      }
+      // Where it cannot go: the ghost turns red (or a red ring where there is no ghost to show).
+      if (!t.ok) {
+        const s = ghost?.stands[0];
+        const r = s && box(s.x, s.y, s.size / 2, s.y0, s.y0 + s.size);
+        g.strokeStyle = bad;
+        g.fillStyle = 'rgba(255, 60, 60, 0.38)';
+        if (r) {
+          g.fillRect(r.x, r.y, r.w, r.h);
+          g.strokeRect(r.x, r.y, r.w, r.h);
+        } else {
+          const p = pt([t.x, hz, t.y]) ?? pointer;
+          g.beginPath();
+          g.arc(p.x, p.y, 14, 0, Math.PI * 2);
+          g.fill();
+          g.stroke();
+        }
+      }
     };
 
     const build = () => {
@@ -196,9 +401,14 @@ function Live3D() {
     };
     const check = () => {
       if (disposed) return;
+      checkHeld(store.level);
       const next: BuiltFrom = { level: store.level, assets: store.getState().project?.assets ?? null, pictures };
       const need = rebuildNeed(built, next);
-      if (need === 'none') return;
+      if (need === 'none') {
+        // The library's choice may have changed: Build mode's ghost shows it.
+        if (view3d.build.on) request();
+        return;
+      }
       if (need === 'now') {
         if (timer) clearTimeout(timer);
         build();
@@ -208,8 +418,9 @@ function Live3D() {
       if (!timer) firstChange = now;
       lastChange = now;
       if (timer) clearTimeout(timer);
-      // Only things moved (or the sky changed): quick, so soon. The walls changed: longer on a big map, whose build is slow.
-      const wait = sameCells(built?.level ?? null, next.level) ? rebuildWait(0) : rebuildWait(preview.solidMs);
+      // Only things moved (or the sky changed): quick, so soon (at once in Build mode). The walls changed: longer on a big map.
+      const thingsOnly = sameCells(built?.level ?? null, next.level);
+      const wait = thingsOnly ? (view3d.build.on ? 0 : rebuildWait(0)) : rebuildWait(preview.solidMs);
       timer = setTimeout(build, Math.max(0, waitEnds(firstChange, lastChange, wait) - now));
     };
     const picturesChanged = () => {
@@ -225,12 +436,19 @@ function Live3D() {
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w;
         canvas.height = h;
+        overlay.width = w;
+        overlay.height = h;
       }
       request();
     };
     const ro = new ResizeObserver(fit);
     ro.observe(wrap);
     fit();
+
+    const at = (e: PointerEvent | WheelEvent) => {
+      const r = canvas.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    };
 
     // Looking: drag (a mouse, a pen or one finger). Focus from a click lasts while the pointer stays over the view
     // (then W over the map picks the Window tool again); focus from the Tab key stays.
@@ -239,7 +457,10 @@ function Live3D() {
       canvas.focus({ preventScroll: true });
       clickFocus = true;
       if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 2) return;
-      drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      // In Build mode a left press (or a finger) may be a click: it only looks round once it moves.
+      const click = view3d.build.on && (e.pointerType !== 'mouse' || e.button === 0);
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, click, moved: false };
+      pointer = at(e);
       try {
         canvas.setPointerCapture(e.pointerId);
       } catch {
@@ -248,29 +469,50 @@ function Live3D() {
       e.preventDefault();
     };
     const move = (e: PointerEvent) => {
-      if (!drag || drag.id !== e.pointerId) return;
+      pointer = at(e);
+      if (!drag || drag.id !== e.pointerId) return request();
+      if (drag.click && !drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6) return request();
+      drag.moved = true;
       const dx = e.clientX - drag.x;
       const dy = e.clientY - drag.y;
       drag.x = e.clientX;
       drag.y = e.clientY;
       if (dx || dy) moveCamera((c) => lookBy(c, dx, dy));
+      request();
     };
     const up = (e: PointerEvent) => {
-      if (drag?.id === e.pointerId) drag = null;
+      if (drag?.id !== e.pointerId) return;
+      const d = drag;
+      drag = null;
+      if (e.type === 'pointerup' && d.click && !d.moved && view3d.build.on) {
+        pointer = at(e);
+        const c = cameraNow();
+        const t = c && aimNow(c);
+        if (t) click(t);
+        request();
+      }
     };
     const enter = () => (view3d.hovered = true);
     const leave = () => {
       view3d.hovered = false;
+      if (!drag) pointer = null;
       if (clickFocus && !drag && document.activeElement === canvas) canvas.blur();
       clickFocus = false;
+      request();
     };
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
       const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+      // In Build mode, with something in hand: the wheel turns it.
+      if (view3d.build.on && view3d.build.held) {
+        wheelCarry = turn({ deltaY: dy, carry: wheelCarry });
+        return;
+      }
       moveCamera((c) => wheelStep(c, dy, e.shiftKey));
     };
     const noMenu = (e: Event) => e.preventDefault();
-    // Flying: W A S D, E or Space up, Q down, R resets; while the pointer is over the view or it has focus (never while typing or with a window open).
+    // Flying: W A S D, E or Space up, Q down, R resets; Build mode's keys; while the pointer is over the view or it
+    // has focus (never while typing or with a window open).
     const held = new Set<string>();
     const fromHeld = () => {
       for (const k of ['forward', 'back', 'left', 'right', 'up', 'down'] as const) keys[k] = false;
@@ -281,8 +523,20 @@ function Live3D() {
       if (!view3dOwnsKey(e) || isTextEntry(e.target) || store.getState().dialog || store.getState().play) return;
       e.preventDefault();
       const key = e.key.toLowerCase();
-      if (key === RESET_KEY) {
-        if (!e.repeat) resetView();
+      const once = !e.repeat;
+      const level = store.level;
+      const c = cameraNow();
+      if (key === RESET_KEY) return void (once && resetView());
+      if (key === BUILD_KEY) return void (once && setBuild(!view3d.build.on));
+      if (key === PLAY_KEY) return void (once && level && c && playFromHere(level, preview.spaceNow, c));
+      if (view3d.build.on && !Object.hasOwn(FLY_KEYS, key)) {
+        const t = c ? aimNow(c) : null;
+        if (key === SNAP_KEY && once) view3d.setSnap(!view3d.build.snap);
+        else if (key === COPY_KEY && once) copy(t);
+        else if ((key === 'delete' || key === 'backspace') && once) remove(t);
+        else if (key === '[' || key === ']') turn(key === ']' ? 1 : -1);
+        else if (key === 'escape') cancel();
+        request();
         return;
       }
       held.add(key);
@@ -366,8 +620,9 @@ function Live3D() {
   }, []);
 
   return (
-    <div className="view3d-wrap" ref={wrapRef}>
+    <div className="view3d-wrap" ref={wrapRef} data-testid="view3d-wrap">
       <canvas ref={canvasRef} className="view3d-canvas" data-testid="view3d-canvas" tabIndex={0} aria-label="3D view of the map" />
+      <canvas ref={overlayRef} className="view3d-overlay" data-testid="view3d-overlay" aria-hidden="true" />
       {failed && (
         <div className="view3d-note" data-testid="view3d-failed">
           The 3D view cannot open here: {failed}

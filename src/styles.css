@@ -2671,6 +2671,14 @@ kbd {
   color: #ff6a55;
   text-shadow: 0 4px 0 #000;
 }
+/* The buttons sit well below the crosshair (a late shot or click in the middle is not a choice), side by side. */
+.play-dead-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: max(60px, 14vh);
+}
 .play-dead p {
   margin: 0;
   color: var(--text-2);

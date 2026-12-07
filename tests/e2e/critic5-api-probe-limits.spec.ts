@@ -79,7 +79,7 @@ test('L1 API-29: at the limit is taken, one over is refused, and what is taken r
       [8, 8],
     ].map(([x, y]) => JSON.stringify(sfm.getCell(x, y)));
     const snap = JSON.stringify({
-      objectives: (level as unknown as { objectives?: unknown[] }).objectives?.length ?? story.objectives().length,
+      objectives: (level as unknown as { objectives?: unknown[] }).objectives?.length ?? (story.objectives() as unknown[]).length,
       episodes: (p as unknown as { episodes?: unknown[] }).episodes?.length,
       campaigns: (p as unknown as { campaigns?: unknown[] }).campaigns?.length,
       music: (p as unknown as { sounds?: { name: string }[] }).sounds?.map((s) => s.name.length),
@@ -211,17 +211,22 @@ test('L3 API-33: a line waiting for an enemy that is not there, or for an object
     t('setLine to a missing id', () => (sfm as unknown as { setLine: (...a: unknown[]) => unknown }).setLine(d, line, { when: { if: 'killed', thing: 'gone' } }));
     // An enemy on another map: the line plays here, where it never dies.
     const first = sfm.getProject()!.levels[0].id;
-    sfm.addMap('Other');
+    sfm.addMap('empty', 'Other');
     sfm.createRoom(2, 2, 12, 10);
     const far = sfm.placeThing(8, 8, 'enemy_zombie')!;
     sfm.switchMap(first);
     t('an enemy on another map', () => sfm.addLine(d, 'e', { when: { if: 'killed', thing: far } }));
-    // The enemy is removed afterwards with its map.
+    // The far enemy is removed afterwards, on its own map.
     const other = sfm.getProject()!.levels[1].id;
     const before = sfm.problems().length;
-    (sfm as unknown as { deleteMap?: (id: string) => unknown; removeMap?: (id: string) => unknown }).deleteMap?.(other) ??
-      (sfm as unknown as { removeMap: (id: string) => unknown }).removeMap(other);
-    out['map with its enemy deleted'] = sfm.problems().length > before ? 'named' : 'checker silent';
+    sfm.switchMap(other);
+    sfm.removeThing(far);
+    sfm.switchMap(first);
+    out['the far enemy removed on its map'] = sfm.problems().length > before ? 'named' : 'checker silent';
+    // The zombie this map's line waits for is removed.
+    const before2 = sfm.problems().length;
+    sfm.removeThing(zombie);
+    out['the zombie removed'] = sfm.problems().length > before2 ? 'named' : 'checker silent';
     return out;
   });
   log.L3 = r;

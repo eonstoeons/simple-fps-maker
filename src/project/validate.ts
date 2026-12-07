@@ -9,7 +9,7 @@ import { creatureOf, isEnemy, isSwitch, isWallThing, thingInfo } from './things'
 import { getProp } from '../assets/library';
 import { isDeep } from './water';
 import { HAZARD_TEXTURES, floorHazard } from './powers';
-import { BUILTIN_TEXTURES } from '../assets/builtin';
+import { BUILTIN_DECORATIONS, BUILTIN_TEXTURES } from '../assets/builtin';
 import { DIFFICULTIES, isFoe, storyWords } from './rules';
 import { cellAt, doorAxis, inBounds, wallSides } from './ops';
 import { SPAN_PIT, buildSpace, cellSpan, reachableSpans, spanAt, type Space } from './space';
@@ -583,13 +583,15 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
       }
       if (!isSwitch(t.type)) continue;
       const links = t.links ?? [];
-      if (!links.length && !exitSwitch) {
+      // A switch that starts an event (Story: "The player uses an object") does something too.
+      const startsEvent = (level.story?.events ?? []).some((e) => e.trigger.kind === 'use' && e.trigger.thing === t.id);
+      if (!links.length && !exitSwitch && !startsEvent) {
         add({
           id: `switch-unlinked:${t.id}`,
           floorId: floor.id,
           severity: 'info',
           message: `A ${name}${on(floor)} does not do anything yet.`,
-          hint: 'Select it and press "Pick doors and lifts on the map", or make it end the map.',
+          hint: 'Select it and press "Pick doors and lifts on the map", make it end the map, or start an event with it (Story: "The player uses an object").',
           at: p,
           cells: [i],
         });
@@ -751,8 +753,8 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
         // The ones in the way: between where the player can still go and the open floor only they keep them from. Solid
         // objects side by side count as one block (two chairs across a corridor); a block that touches no such floor (a
         // tank beside a bench in a corner) is in no one's way, however many solid objects stand next to it.
-        const near = (sp: number) => sp >= 0 && left.reach[sp] === 1;
-        const far = (sp: number) => sp >= 0 && !left.reach[sp] && !solid[sp] && progress.reach[sp] === 1;
+        const near = (sp: number) => sp >= 0 && !!left.reach[sp];
+        const far = (sp: number) => sp >= 0 && !left.reach[sp] && !solid[sp] && !!progress.reach[sp];
         const around = (b: (typeof stand)[number]) => N4.map(([dx, dy]) => cellSpan(space, b.f, Math.floor(b.t.x) + dx, Math.floor(b.t.y) + dy));
         const bySpan = new Map<number, (typeof stand)[number][]>();
         for (const b of stand) bySpan.set(b.span, [...(bySpan.get(b.span) ?? []), b]);
@@ -776,7 +778,11 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
             }
           }
           const sides = block.map((x) => around(x));
-          if (sides.some((a) => a.some(near)) && sides.some((a) => a.some(far))) edge.push(...block);
+          if (!sides.some((a) => a.some(near)) || !sides.some((a) => a.some(far))) continue;
+          // Of a block, the ones that stand between both sides themselves (a rock in front of a door, not the row it ends);
+          // else (two in a row in a narrow way) the ones at either end.
+          const own = block.filter((_, k) => sides[k].some(near) && sides[k].some(far));
+          edge.push(...(own.length ? own : block.filter((_, k) => sides[k].some(near) || sides[k].some(far))));
         }
         const shown = (edge.length ? edge : stand).slice(0, 3);
         const first = shown[0];
@@ -964,7 +970,9 @@ function standsInTheWay(t: Thing): boolean {
 
 function propName(t: Thing): string {
   const art = typeof t.props.art === 'string' ? t.props.art : '';
-  return `the ${(getProp(art)?.name ?? (art || 'object')).toLowerCase()}`;
+  // A library prop's name, a built-in decoration's ("Specimen tank", not deco_specimen_tank), else the picture's id.
+  const name = getProp(art)?.name ?? BUILTIN_DECORATIONS.find((d) => d.id === art)?.name ?? (art || 'object');
+  return `the ${name.toLowerCase()}`;
 }
 
 const HURT_WORDS = new Set(['lava', 'magma', 'acid', 'slime', 'toxic', 'poison', 'hazard', 'contaminated', 'ooze', 'sludge', 'molten']);

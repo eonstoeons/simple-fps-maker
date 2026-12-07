@@ -133,6 +133,9 @@ export function useTouchLayout(bundle: GameBundle, test: boolean): TouchLayout {
 /** After a graphics card reset, how long to wait for the browser to give the picture back before saying it did not. */
 const GPU_GIVE_UP_MS = 10_000;
 
+/** How long after a death the death screen's buttons wait before taking a click (ms). */
+const DEATH_CLICK_WAIT = 700;
+
 /** A game kept over a page reload (after the graphics card failed), for that map's next game: F9 loads it. */
 const KEPT_SAVE = 'sfm.play.keptSave';
 const TYPED_ARRAYS: Record<string, { from(a: ArrayLike<number>): unknown }> = {
@@ -433,6 +436,10 @@ export function Session(props: SessionProps) {
   const away = match && leaving && match.goto ? match.goto(leaving) : null;
   const doneRef = useRef({ goNext: doneMain, restart, shown: false });
   doneRef.current = { goNext: doneMain, restart, shown: done !== null };
+  /** The death screen's main button, which Enter (and a controller's A) presses too: the save if there is one, else Restart. */
+  const deathMain = () => (quick.current ? quickLoad() : restart());
+  const deathMainRef = useRef(deathMain);
+  deathMainRef.current = deathMain;
 
   // Create the game.
   useEffect(() => {
@@ -621,7 +628,7 @@ export function Session(props: SessionProps) {
             if (g.storyRunner.cutscene) {
               if (code === 'Enter' || code === 'Escape') g.skipCutscene();
             } else if (code === 'Enter' && !heldRef.current && !pausedRef.current && !matchRef.current) {
-              if (g.dead) doneRef.current.restart();
+              if (g.dead) deathMainRef.current();
               else if (g.finished && doneRef.current.shown) doneRef.current.goNext();
             }
           }
@@ -771,7 +778,7 @@ export function Session(props: SessionProps) {
         // A held key (repeating) is not pressed again: no pause, resume, pause… while Enter is held into a new map.
         if (e.repeat) return;
         if (g?.dead && e.code === 'Enter' && !matchRef.current) {
-          doneRef.current.restart();
+          deathMainRef.current();
           afterDeathRef.current();
         }
         // Not while a story screen, document or artifact is open (it takes its own keys): the menu would open out of sight
@@ -939,6 +946,16 @@ export function Session(props: SessionProps) {
 
   /** The death screen is up (online the game brings the player back by itself): its buttons want the mouse. */
   const deathScreen = !match && hud.dead;
+  // Its buttons take clicks only after a moment: a shot fired a moment too late is not a click on Restart.
+  const [deathReady, setDeathReady] = useState(false);
+  useEffect(() => {
+    if (!deathScreen) {
+      setDeathReady(false);
+      return;
+    }
+    const t = setTimeout(() => setDeathReady(true), DEATH_CLICK_WAIT);
+    return () => clearTimeout(t);
+  }, [deathScreen]);
   const lockMouse = () => {
     if (touch || paused || done || held || cutscene || talkHolds || deathScreen) return;
     setHint(false);
@@ -1366,17 +1383,25 @@ export function Session(props: SessionProps) {
           {!match && hud.dead && !paused && !done && (
             <div className="play-dead" data-testid="play-dead">
               <h2>You died</h2>
-              <button className="btn btn-primary" data-testid="play-dead-restart" onClick={() => fromDeath(restart)}>
-                <RotateCcw size={15} /> Restart
-              </button>
-              {hasQuick && (
-                <button className="btn" data-testid="play-dead-load" onClick={() => fromDeath(quickLoad)}>
-                  <FolderOpen size={15} /> Load your save{touch ? '' : ' (F9)'}
+              {/* Well below the crosshair, the safe choice first: a late shot or click there does not throw the run away. */}
+              <div className="play-dead-actions">
+                {hasQuick && (
+                  <button className="btn btn-primary" data-testid="play-dead-load" disabled={!deathReady} onClick={() => fromDeath(quickLoad)}>
+                    <FolderOpen size={15} /> Load your save{touch ? '' : ' (F9)'}
+                  </button>
+                )}
+                <button
+                  className={hasQuick ? 'btn' : 'btn btn-primary'}
+                  data-testid="play-dead-restart"
+                  disabled={!deathReady}
+                  onClick={() => fromDeath(restart)}
+                >
+                  <RotateCcw size={15} /> Restart{hasQuick ? ' the map' : ''}
                 </button>
-              )}
+              </div>
               {!touch && (
                 <p>
-                  or press <kbd>Enter</kbd>
+                  or press <kbd>Enter</kbd> {hasQuick ? 'to load your save' : 'to restart'}
                 </p>
               )}
             </div>

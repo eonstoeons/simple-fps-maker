@@ -139,6 +139,8 @@ test('K2 touch: a touch drag cancelled, or lost while the window goes away, free
         delete (document as unknown as Record<string, unknown>).visibilityState;
       });
     out[ending] = { during, meanwhile, after, made };
+    // The browser still thinks finger 1 is down after blur or hidden: lift it before the next case.
+    if (ending !== 'touchCancel') await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
     await page.evaluate(() => {
       window.sfm.createRoom(2, 2, 14, 12);
       window.sfm.setTool('wall');
@@ -201,8 +203,9 @@ test('K4 a number box typed in, then the window loses focus or the tab is hidden
   });
   const box = page.getByTestId('prop-floor-height').locator('input');
   await box.click();
-  await box.fill('');
+  // Asked for first; the owner starts typing while it writes the recovery copy.
   await startWaiting(page);
+  await box.fill('');
   await page.keyboard.type('3');
   out.typing = await busy(page);
   out.meanwhile = await holdOn(page);

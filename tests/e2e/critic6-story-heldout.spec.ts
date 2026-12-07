@@ -196,10 +196,21 @@ test('STY-30/36/38: maps, episodes and a campaign made by clicking; the checker 
   await addMapByClicking(page, 'Yard');
   await addMapByClicking(page, 'Tower');
 
+  // From B5 on (ACC-1) a new episode starts with the map being edited only: start on the first map and add the others
+  // (before, it took every map at once).
+  await openTab(page, 'maps');
+  await page.getByTestId('map-row').first().click();
   await openTab(page, 'campaigns');
   await page.getByTestId('episode-new').click();
   await page.getByTestId('episode-name').fill('Episode One');
   await page.getByTestId('episode-name').blur();
+  for (const map of ['Yard', 'Tower']) {
+    if (!(await page.getByTestId('episode-maps').locator('li').filter({ hasText: map }).count())) {
+      await page.getByTestId('episode-maps-add-choice').selectOption({ label: map });
+      await page.getByTestId('episode-maps-add').click();
+    }
+  }
+  await expect(page.getByTestId('episode-maps').locator('.ordered-name')).toHaveText([/./, 'Yard', 'Tower']);
   await page.getByTestId('episode-ending').selectOption({ label: 'One ends' });
   await page.getByTestId('episode-done').click();
   await page.getByTestId('episode-new').click();
@@ -212,7 +223,10 @@ test('STY-30/36/38: maps, episodes and a campaign made by clicking; the checker 
   await page.getByTestId('campaign-new').click();
   await page.getByTestId('campaign-done').click();
 
-  // The first new episode took every map, so Tower is in both: the checker says so, in words, on Tower.
+  // Episode One has every map, so Tower is in both: the checker says so, in words, on Tower.
+  await openTab(page, 'maps');
+  await page.getByTestId('map-row').filter({ hasText: 'Tower' }).first().click();
+  await openTab(page, 'campaigns');
   const camp = await page.evaluate(() => window.sfm.getProject()!.campaigns[0].id);
   const tower = await page.evaluate(() => window.sfm.getProject()!.levels.find((l) => l.name === 'Tower')!.id);
   const twice = await page.evaluate(() => window.sfm.problems().filter((p) => p.id.startsWith('map-in-two-episodes')));

@@ -1,4 +1,8 @@
-/** Critic 5 (API) probe: buildLevel with room presets: which plans block, does the checker say so, and does the game agree. */
+/**
+ * Critic 5 (API) probe: buildLevel with room presets: which plans block, does the checker say so, and does the game agree.
+ * Superseded: its 49 "silent" cases were the walker's mistake (it did not let the player wade out of a water pit);
+ * after that fix P3 in critic5-api-probe-furniture.spec.ts finds 0 silent cases. Kept for the record.
+ */
 import { expect, test } from '@playwright/test';
 import * as fs from 'node:fs';
 

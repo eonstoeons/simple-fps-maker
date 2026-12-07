@@ -670,3 +670,53 @@ for (const order of ['the key first, then Ctrl+S while it is written', 'the key 
     else expect(await page.evaluate(() => window.sfm.getCell(40, 20)?.kind)).toBe('empty');
     expect(errors.filter((e) => !/Failed to load resource/.test(e))).toEqual([]);
   });
+
+// ------------------------------------------------------------------ SAV-3: an undo from the request after its project was replaced
+
+test('16. SAV-3: a request waits; the owner opens project B and draws a room there; the request then calls undo and redo: refused, and the owner’s room in B stays', async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await home(page);
+  const b = await page.evaluate(async () => {
+    await window.sfm.newProject('Project B', 'empty');
+    await window.sfm.save();
+    const b = window.sfm.getProject()!.id;
+    await window.sfm.newProject('Project A', 'empty');
+    return b;
+  });
+  await page.evaluate(() => {
+    const w = window as unknown as { finish: (ok: boolean) => void; done: Promise<unknown> };
+    w.done = window.sfm.batch('AI: request', async (s) => {
+      s.createRoom(2, 2, 6, 6);
+      await new Promise<boolean>((r) => (w.finish = r));
+      const call = (f: () => unknown) => {
+        try {
+          return { ran: true, answer: f() ?? null, code: s.lastError()?.code ?? null };
+        } catch (e) {
+          return { ran: false, answer: String((e as Error).message).slice(0, 60), code: s.lastError()?.code ?? null };
+        }
+      };
+      return { undo: call(() => s.undo()), redo: call(() => s.redo()) };
+    });
+  });
+  await page.locator('[data-tip="Open another project"]').click();
+  await page.getByRole('button', { name: "Don't Save" }).click();
+  await expect(page.getByTestId('home')).toBeVisible();
+  await page.evaluate((b) => window.sfm.openProject(b), b);
+  await expect(page.getByTestId('editor')).toBeVisible();
+  await page.evaluate(() => window.sfm.setTool('room'));
+  await dragCells(page, [10, 10], [15, 15]); // the owner's room in B
+  const mine = await grid(page, 9, 9, 16, 16);
+  await page.evaluate(() => (window as unknown as { finish: (ok: boolean) => void }).finish(true));
+  const said = await page.evaluate(() => (window as unknown as { done: Promise<unknown> }).done);
+  await page.waitForTimeout(300);
+  const after = await grid(page, 9, 9, 16, 16);
+  const history = await page.evaluate(() => window.sfm.history());
+  await page.screenshot({ path: `${SHOTS}/h16-request-undo-after-replace.png` });
+  console.log(JSON.stringify({ said, history }));
+  expect(mine.join('').includes('w'), 'the owner drew a room in B').toBe(true);
+  expect(after, 'the owner’s room in B is as drawn').toEqual(mine);
+  expect(said, 'the request’s undo and redo are refused').toMatchObject({ undo: { ran: false, code: 'project_changed' }, redo: { ran: false, code: 'project_changed' } });
+  expect(errors).toEqual([]);
+});

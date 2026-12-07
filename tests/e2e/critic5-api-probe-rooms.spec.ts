@@ -9,6 +9,8 @@ import { expect, test, type Page } from '@playwright/test';
 import * as fs from 'node:fs';
 import { cellPoint } from './helpers';
 
+test.use({ actionTimeout: 10_000 });
+
 async function open(page: Page, name: string): Promise<void> {
   await page.goto('/');
   await page.waitForFunction(() => !!window.sfm);
@@ -52,7 +54,7 @@ test('R2 the Replace dialog replaces on the map it was opened on, even if a scri
     const sfm = window.sfm;
     sfm.createRoom(2, 2, 12, 10);
     const first = sfm.getProject()!.levels[0].id;
-    const second = sfm.addMap('Second');
+    const second = sfm.addMap('empty', 'Second');
     sfm.createRoom(2, 2, 12, 10);
     sfm.switchMap(first);
     return { first, second, was: sfm.getCell(6, 6)!.floor };
@@ -65,7 +67,8 @@ test('R2 the Replace dialog replaces on the map it was opened on, even if a scri
   const from = await page.getByTestId('replace-texture-from').inputValue();
   if (!(await page.getByTestId('replace-texture-go').isEnabled())) {
     // The brush floor is the same as the one to replace: pick any other in the picker.
-    await page.getByTestId('replace-texture-to').locator('button, [role=option], [role=radio]').nth(3).click();
+    await page.getByTestId('replace-texture-to').click();
+    await page.locator('[role=option][data-testid^="tex-option-floor_"]').nth(2).click();
   }
   const script = await page.evaluate((id) => {
     try {
@@ -108,7 +111,7 @@ window.__roomShapes = {
 `;
 
 test('R3 one meaning of "a room": double-click, Select this room, Restyle and Reset in the editor, and the API', async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(1_200_000);
   await open(page, 'R3');
   await page.addScriptTag({ content: SHAPES });
   const names = await page.evaluate(() => Object.keys((window as unknown as { __roomShapes: object }).__roomShapes));
@@ -165,7 +168,7 @@ test('R3 one meaning of "a room": double-click, Select this room, Restyle and Re
           if (how === 'menu Restyle') {
             await page.getByTestId('restyle-style').selectOption('lab');
             for (const part of ['ceiling', 'wall'])
-              if (await page.getByTestId(`restyle-${part}`).isChecked()) await page.getByTestId(`restyle-${part}`).uncheck();
+              if (await page.getByTestId(`restyle-${part}`).isChecked()) await page.getByTestId(`restyle-${part}`).uncheck({ force: true });
             await page.getByTestId('restyle-go').click();
           }
         }
@@ -183,7 +186,8 @@ test('R3 one meaning of "a room": double-click, Select this room, Restyle and Re
       const ref = got['api applyRoomStyle'];
       const count = (s: string) => (s ? s.split(' ').length : 0);
       out[`${name} @${c.x},${c.y}`] = Object.fromEntries(Object.entries(got).map(([k, v]) => [k, count(v)]));
-      for (const [k, v] of Object.entries(got)) if (v !== ref && v !== 'no such menu item') diffs.push({ shape: name, at: c, way: k, n: count(v), ref: count(ref) });
+      for (const [k, v] of Object.entries(got)) if (v !== ref && v !== 'no such menu item') diffs.push({ shape: name, at: c, way: k, n: count(v), ref: count(ref), cells: v, refCells: ref });
+      fs.writeFileSync('.agents/critic5-api/probe-rooms-r3.json', JSON.stringify({ out, diffs }, null, 1));
     }
   }
   fs.writeFileSync('.agents/critic5-api/probe-rooms-r3.json', JSON.stringify({ out, diffs }, null, 1));

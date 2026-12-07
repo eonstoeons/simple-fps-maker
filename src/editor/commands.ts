@@ -71,6 +71,7 @@ import {
 import { editFloor as editFloorOf, findPlayerStart, setMapPlayerStart } from '../project/maps';
 import { newDocument } from '../project/story';
 import { createPresetRoom, getRoomPreset } from '../project/presets';
+import { clearNewDoorways, clearedWayMessage } from '../project/door-way';
 import {
   buildStairs,
   eraseWithStairs,
@@ -262,6 +263,23 @@ function dropRefusal(floor: Floor, pos: CellPos, use: 'wall' | 'floor' | 'ceilin
   return 'Drop it on the floor of a room, or on a wall.';
 }
 
+/**
+ * An edit that may cut new doors or openings: solid furniture right in front of them moves aside (or goes, with no room
+ * beside it) in the same undo step, and a toast says so.
+ */
+function cutWay(label: string, fn: (f: Floor) => Floor): boolean {
+  let note: string | null = null;
+  const ok = store.editFloor(label, (l) => {
+    const next = fn(l);
+    if (next === l) return next;
+    const cleared = clearNewDoorways(l, next);
+    note = clearedWayMessage(cleared);
+    return cleared.floor;
+  });
+  if (ok && note) store.log('info', note, true);
+  return ok;
+}
+
 /** What changed when the Door tool clicks a door that already exists. */
 function doorChange(old: { key: KeyColor | null; texture: string }, next: { key: KeyColor | null; texture: string }): string {
   const key = next.key ? `needs the ${next.key} key` : 'no longer needs a key';
@@ -281,7 +299,7 @@ export const commands = {
     return ok;
   },
   corridor(a: CellPos, b: CellPos, o: ByHand = {}): boolean {
-    const ok = store.editFloor('Draw corridor', (l) => createCorridor(l, a, b, corridorOptions()));
+    const ok = cutWay('Draw corridor', (l) => createCorridor(l, a, b, corridorOptions()));
     if (!ok) tell(o, 'Nothing changed: that way is already open floor.');
     return ok;
   },
@@ -375,7 +393,7 @@ export const commands = {
       if (ok) tell(o, doorChange(old, want), 'success');
       return ok;
     }
-    return store.editFloor('Place door', (l) => placeDoor(l, pos, want));
+    return cutWay('Place door', (l) => placeDoor(l, pos, want));
   },
   /** Cut a window into the wall at pos (or fill a window there back in). */
   window(pos: CellPos): boolean {
@@ -926,7 +944,7 @@ export const commands = {
     if (!level) return false;
     if (door === null) return store.editFloor('Remove door', (l) => updateCells(l, selection.cells, (c) => (c.door ? { ...c, door: null } : c)));
     // Turning cells into doors goes through placeDoor so heights are set sensibly.
-    return store.editFloor('Change door', (l) => {
+    return cutWay('Change door', (l) => {
       let out = l;
       for (const p of indicesToPositions(l, selection.cells)) {
         const c = cellAt(out, p.x, p.y)!;

@@ -128,7 +128,7 @@ With nothing selected, the right panel sets the map's **sky** (Sunny, Cloudy, Du
 
 ## 4. Doors and windows
 
-**Doors:** choose the Door tool (D) and click a piece of wall between two open spaces, or the gap at the end of a corridor. The wall becomes a doorway with a door in it. In the options bar you can choose the door's look and whether it needs a key (red, blue or yellow). Click a door with the Door tool again to select it and change it.
+**Doors:** choose the Door tool (D) and click a piece of wall between two open spaces, or the gap at the end of a corridor. The wall becomes a doorway with a door in it. In the options bar you can choose the door's look and whether it needs a key (red, blue or yellow). Click a door with the Door tool again to select it and change it. Solid furniture standing right in front of a new door or opening (a room style's chair, a cave's rocks) moves aside to a free spot by a wall nearby, or is taken away if there is no room; a note says which, and **Undo** puts it back with the door.
 
 ![The Door tool](docs/manual/images/doors.jpg)
 
@@ -351,7 +351,7 @@ In-game controls (standard layout; the **alternative layout**, chosen in the pau
 - **Right mouse button** or **Q:** aim down the sights (on at first; the creator can turn it off).
 - **Arrow keys:** walk forward and back, turn left and right.
 - **Tab** (or **M**): the map. It shows the places you have seen, doors, lifts, teleporters and the exit.
-- **F5:** quick save. **F9:** load it again (also from the pause menu, and after dying). The save is for the map you are on.
+- **F5:** quick save. **F9:** load it again (also from the pause menu, and after dying). The save is for the map you are on. After dying, **Load your save** is the first button (and Enter) when there is a save; the buttons sit below the middle of the screen and take clicks only after a moment, so a late shot does not restart the map.
 
 Players can turn **head bob** off in Options (on the title screen and in the pause menu).
 
@@ -485,7 +485,7 @@ The **⋯** button beside an event moves it to another map (**Move to map**) or 
 - show a message; show a story sequence; show a document; play a cutscene; start a dialogue; turn a flag on or off;
 - open or close a door;
 - show a hidden object or enemy (it appears with a flash), or hide one;
-- play a sound; change the music; change how dark the map is;
+- play a sound; change the music; change how dark the map is (**N% dark** takes N% of the map's own light away, lit rooms too: 0% is the map as built, 100% black but for the flashlight, lamps and gunfire);
 - give the player something (health, armour, a key, a weapon, ammunition);
 - end the map;
 - **go to another episode or map** (see [Going to another episode](#going-to-another-episode-or-map)).
@@ -808,7 +808,7 @@ Drag a line by its handle, or use the arrows, to move it. **Play it** plays the 
 
 ### Flags and conditions
 
-A **flag** is a named switch for the whole game, such as `door_open` or `met_vance`. Lines and choices turn flags on or off; events can too (**Turn a flag on or off**). Flags carry on to the next map and are kept in quick saves.
+A **flag** is a named switch for the whole game, such as `door_open` or `met_vance`. Lines and choices turn flags on or off; events can too (**Turn a flag on or off**). Flags carry on to the next map and are kept in quick saves. A flag's name is kept in lower case with underscores, so `SIGNAL_FOUND`, `Signal found` and `signal_found` are the same flag wherever they are typed (objectives, conditions, events).
 
 Lines and choices can depend on a condition. A line whose condition isn't met is passed over, and a choice whose condition isn't met isn't shown:
 

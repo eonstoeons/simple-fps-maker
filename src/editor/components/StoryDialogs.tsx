@@ -44,7 +44,7 @@ import { store, useEditor, type PickResult } from '../store';
 import type { DialogState } from '../types';
 import { Field, Segmented, Toggle } from './controls';
 import { Modal } from './Dialogs';
-import { CommitNumber, CommitText, PickButton, PicturePick, PlainSelect, ScopeField, SequencePick, SoundPick, thingLabel, withScope } from './storyControls';
+import { CommitNumber, CommitText, PickButton, PicturePick, PlainSelect, ScopeField, SoundPick, thingLabel, withScope } from './storyControls';
 import { flagName } from '../../project/dialogue';
 import { CutsceneWords, DialogueWords, DocumentWords, MusicPick, SequenceWords } from './StoryWords';
 
@@ -596,12 +596,13 @@ export function ActionFields({
             <option value="">Choose…</option>
             <GotoOptions />
           </select>
-          <span className="field-label">Story in between</span>
-          <SequencePick
-            value={a.transition}
+          <span className="field-label">Story in between (if any)</span>
+          <SequenceWords
+            id={a.transition ?? ''}
+            testPrefix={`${testPrefix}-transition`}
+            pickTestId={`${testPrefix}-transition`}
             none="None"
-            testId={`${testPrefix}-transition`}
-            onChange={(v) => onChange({ ...a, transition: v }, 'Choose the story in between')}
+            onLink={(id, label) => onChange({ ...a, transition: id || null }, label === 'Choose story sequence' ? 'Choose the story in between' : label)}
           />
           <span className="panel-note">
             The map ends as at its exit. In another episode, this episode's ending plays, then the story in between, then the new episode's card and intro.

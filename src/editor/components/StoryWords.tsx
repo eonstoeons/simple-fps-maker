@@ -227,8 +227,23 @@ export function DocumentWords({
   );
 }
 
-/** "Play a story sequence": its first card's title and text typed right here, or the chosen one's. */
-export function SequenceWords({ id, onLink, testPrefix }: { id: string; onLink: Link; testPrefix: string }) {
+/**
+ * "Play a story sequence": its first card's title and text typed right here, or the chosen one's. `pickTestId` and
+ * `none`: the drop-down's test id and empty choice (a "go to"'s optional story in between: "None").
+ */
+export function SequenceWords({
+  id,
+  onLink,
+  testPrefix,
+  pickTestId,
+  none = 'Choose…',
+}: {
+  id: string;
+  onLink: Link;
+  testPrefix: string;
+  pickTestId?: string;
+  none?: string;
+}) {
   const seqs = useEditor((s) => s.project?.story.sequences ?? []);
   const [title, setTitle] = useState('');
   const q = seqs.find((x) => x.id === id);
@@ -244,7 +259,12 @@ export function SequenceWords({ id, onLink, testPrefix }: { id: string; onLink: 
         </button>
       )}
       {!q && <span className="field-label">or use one you made</span>}
-      <SequencePick value={q?.id ?? null} testId={`${testPrefix}-seq`} none="Choose…" onChange={(v) => (v || q) && onLink(v ?? '', 'Choose story sequence')} />
+      <SequencePick
+        value={q?.id ?? null}
+        testId={pickTestId ?? `${testPrefix}-seq`}
+        none={none}
+        onChange={(v) => (v || q) && onLink(v ?? '', 'Choose story sequence')}
+      />
     </span>
   );
   if (q) {

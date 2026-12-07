@@ -13,8 +13,14 @@ const NORTH = 270;
 type Cam = { x: number; y: number; z: number; yaw: number; pitch: number };
 
 async function newCourtyardHouse(page: Page): Promise<void> {
-  await page.goto('/');
-  await page.getByTestId('new-project').click();
+  // A second project: New in the toolbar (the start page would open the last project again).
+  if (await page.getByTestId('editor').isVisible()) {
+    await page.getByTestId('toolbar').getByRole('button', { name: 'New', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Save changes?' }).getByRole('button', { name: 'Save', exact: true }).click();
+  } else {
+    await page.goto('/');
+    await page.getByTestId('new-project').click();
+  }
   await page.getByTestId('project-name-input').fill('Courtyard');
   await page.getByTestId('template-courtyard-house').click();
   await page.getByTestId('create-project').click();
@@ -32,19 +38,25 @@ const savedMap = (page: Page) =>
     return JSON.parse(json) as unknown;
   });
 
-/** The last line in Activity (what the editor said). */
+/** The newest line in Activity (what the editor said last), without its time. */
 async function lastSaid(page: Page): Promise<string> {
-  await page.getByTestId('bottom-tab-activity').click();
-  return (await page.getByTestId('activity-list').locator('li').last().innerText()).trim();
+  // (Clicking the open tab again would fold the panel away.)
+  if (!(await page.getByTestId('activity-list').isVisible())) await page.getByTestId('bottom-tab-activity').click();
+  return (await page.getByTestId('activity-list').locator('li').first().locator('span').first().innerText()).trim();
 }
+
+/** Multiplayer on, so its markers can be placed. */
+const withMultiplayer = (page: Page) => page.evaluate(() => window.sfm.setGameSettings({ multiplayer: { enabled: true, internet: false } }));
 
 /** What to choose before a step: a tool, and for Place Object a card in a library tab. */
 type Choice = { tool: 'thing' | 'exit' | 'start' | 'pick'; tab?: string; card?: string };
 
 async function choose(page: Page, c: Choice): Promise<void> {
   if (c.card) {
-    await page.getByTestId(`tab-${c.tab}`).click();
-    await page.getByTestId(`thing-${c.card}`).click();
+    // (Clicking the open tab again would fold the library away.)
+    const card = page.getByTestId(`thing-${c.card}`);
+    if (!(await card.isVisible())) await page.getByTestId(`tab-${c.tab}`).click();
+    await card.click();
   }
   await page.evaluate((tool) => window.sfm.setTool(tool), c.tool);
 }
@@ -128,10 +140,10 @@ const STEPS: Step[] = [
     name: 'the Player Start',
     choose: { tool: 'start' },
     floor: 0,
-    cell: [16, 24],
+    cell: [12, 24],
     cam: GROUND,
-    spot: [16.5, 24.5, 0],
-    aim: { aim: 'floor', ok: 'true', cell: '0:16,24' },
+    spot: [12.5, 24.5, 0],
+    aim: { aim: 'floor', ok: 'true', cell: '0:12,24' },
   },
   {
     name: 'a large medkit on Floor 2',
@@ -184,6 +196,7 @@ test('the object and marker tools do the same in 3D as on the map: the same save
 
   // ---- on the map
   await newCourtyardHouse(page);
+  await withMultiplayer(page);
   await page.evaluate(() => window.sfm.setView({ zoom: 14, x: 0, y: -60 }));
   const onMap: unknown[] = [];
   const saidOnMap: string[] = [];
@@ -201,6 +214,7 @@ test('the object and marker tools do the same in 3D as on the map: the same save
 
   // ---- in 3D
   await newCourtyardHouse(page);
+  await withMultiplayer(page);
   await page.getByTestId('view-mode-3d').click();
   await expect.poll(() => page.evaluate(() => window.sfm.view.sample()?.builds ?? 0)).toBeGreaterThan(0);
   await page.getByTestId('view3d-build').click();

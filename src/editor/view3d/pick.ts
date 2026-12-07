@@ -190,7 +190,10 @@ export interface FaceHit {
 export function pickFace(level: Level, space: Space, ray: Ray, maxT = 400): FaceHit | null {
   const hit = pickSurface(space, ray, maxT);
   if (!hit) return null;
-  const inside = (x: number, y: number): CellPos => ({ x: Math.min(space.width - 1, Math.max(0, Math.floor(x))), y: Math.min(space.height - 1, Math.max(0, Math.floor(y))) });
+  const inside = (x: number, y: number): CellPos => ({
+    x: Math.min(space.width - 1, Math.max(0, Math.floor(x))),
+    y: Math.min(space.height - 1, Math.max(0, Math.floor(y))),
+  });
   if (hit.kind !== 'wall') {
     const top = Number.isFinite(space.top[hit.span]) ? space.top[hit.span] : space.bottom[hit.span] + 8;
     return {

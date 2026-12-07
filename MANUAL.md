@@ -138,9 +138,11 @@ The first time you open it, the 3D view looks down on the whole map from high up
 
 The 3D view shows every floor of the map with its textures, sky, fog and light, doors closed and lifts at rest. Enemies, objects and pickups show as their pictures; the player start is a green disc with a green pin, the level exit its exit pad with a yellow pin. While you Playtest, the 3D view rests and comes back when you stop.
 
-**Build mode: placing objects in 3D.** Press **Build** at the top of the 3D view (or **B** with the pointer over it). A small box shows what a click puts down: the object, enemy, weapon or decoration chosen in the library (**Choose…** opens its tab). Where you point, an outline shows the cell it would go in: **green** where it can go, **red** where it can't (in a wall, a window, empty space, a hole in the floor, on a roof, an enemy in a doorway), with the reason at the bottom of the screen if you click there anyway. It goes on the floor you point at, upstairs too.
+**Build mode: the map's tools in 3D.** Press **Build** at the top of the 3D view (or **B** with the pointer over it). Build mode uses the tool chosen in the toolbar, and a click does exactly what that tool does on the map, with the same messages and the same Undo step. So far these tools work in 3D: **Place Object** (objects, enemies, weapons, power-ups, decorations, checkpoints, multiplayer starts), **Player Start**, **Level Exit** and **Pick Textures**; the others say "on the map for now" (if one of them is chosen when you press Build, it picks Place Object). A small box shows the tool, and for Place Object what a click puts down (**Choose…** opens its tab in the library).
 
-- **Click a floor** to put the object down there.
+Where you point, what a click acts on is outlined and tinted: the floor's cell, or the face of a wall. **Green** where it can go, **red** where the tool would refuse (in a wall, a window, empty space, a hole in the floor, on a roof, an enemy in a doorway), **blue** for Pick Textures. It goes on the floor you point at, upstairs too.
+
+- **Click a floor** to put the object down there. A switch, a button or a sign: point at the wall itself, and it goes on that wall.
 - **Click an object** (or an enemy, or the player start) to pick it up. It follows the pointer; click again to put it down. **[** and **]**, or the **mouse wheel**, turn it. **Esc** (or **Put back**) puts it back where it was.
 - **Del** deletes the object you point at or hold (not the player start: move it instead). **C** takes a copy of it to put down somewhere else.
 - **Snap** (or **G**): **grid** puts objects in the middle of a cell and turns them in 45° steps, as the map does. **Free** puts them exactly where you point (to a hundredth of a cell) and turns them a few degrees at a time; two objects can then share a cell. Switches and signs always go in the middle of their cell, against a wall: point at the wall itself to put one on it.
@@ -711,7 +713,7 @@ Good to know:
 | W A S D, E or Space, Q, Shift (pointer over the 3D view) | Move the 3D camera: forward, left, back, right, up, down, faster. Drag to look; the wheel moves forward and back |
 | ← → ↑ ↓ (pointer over the 3D view) | Turn the 3D camera left and right, look up and down (Shift: faster). Over the map they move the view |
 | R (pointer over the 3D view) | Reset view: back high over the middle of the map |
-| B (pointer over the 3D view) | Build mode on or off: place, pick up and move objects in the 3D view |
+| B (pointer over the 3D view) | Build mode on or off: use the map tools in the 3D view, and pick up and move objects |
 | G, C, Del, [ ], Esc (Build mode, pointer over the 3D view) | Snap to the grid or free; copy; delete; turn; put back what you hold |
 | P (pointer over the 3D view) | Play from here: Playtest from where the 3D camera is |
 

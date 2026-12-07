@@ -26,8 +26,8 @@ import {
   type Paint,
 } from '../../project/ops';
 import { OPEN, type CellPos, type Floor, type Thing, type ThingType } from '../../project/types';
-import { isWallThing, thingInfo } from '../../project/things';
-import { setMapPlayerStart } from '../../project/maps';
+import { isEnemy, isWallThing, thingInfo } from '../../project/things';
+import { findPlayerStart, setMapPlayerStart } from '../../project/maps';
 import { commands, corridorOptions, handStairs, placeRefusal, roomOptions } from '../commands';
 import { eraseWithStairs, findStairs, stairsAt } from '../../project/stairs';
 import { store } from '../store';
@@ -456,7 +456,11 @@ const WRITING = new Set<ThingType>(['document', 'terminal', 'computer', 'sign', 
  * Snap off in the 3D view: as the Place Object tool does, then moved exactly to the spot (one undo step).
  * Where another object already is, both stay (the tool keeps one object to a cell, and swaps it).
  */
-export function placeExactly(p: ToolPoint, type: Exclude<ThingType, 'player_start'>, opts: { toward?: number; props?: Thing['props']; hand: boolean }): boolean {
+export function placeExactly(
+  p: ToolPoint,
+  type: Exclude<ThingType, 'player_start'>,
+  opts: { toward?: number; props?: Thing['props']; hand: boolean },
+): boolean {
   const floor = store.floor!;
   const { cell } = p;
   const x = Math.round(p.mx * 100) / 100;
@@ -466,7 +470,10 @@ export function placeExactly(p: ToolPoint, type: Exclude<ThingType, 'player_star
   if (shared && !WRITING.has(type)) {
     const refusal = placeRefusal(cellAt(floor, cell.x, cell.y), type);
     if (refusal || (type === 'decoration' && !opts.props?.art)) return commands.placeThing(cell, type, opts); // says why, as the tool does
-    const thing: Thing = { id: makeId('thg'), type, x, y, angle: normAngle(opts.toward ?? 0), props: { ...opts.props } };
+    // An enemy not turned yet faces the player start, as the tool turns it.
+    const start = opts.toward === undefined && isEnemy(type) && store.level ? findPlayerStart(store.level) : null;
+    const toward = start ? Math.round((Math.atan2(start.thing.y - y, start.thing.x - x) * 180) / Math.PI / 45) * 45 : opts.toward;
+    const thing: Thing = { id: makeId('thg'), type, x, y, angle: normAngle(toward ?? 0), props: { ...opts.props } };
     const ok = store.editFloor(label, (f) => ({ ...f, things: [...f.things, thing] }));
     if (ok) store.setSelection({ things: [thing.id] });
     return ok;

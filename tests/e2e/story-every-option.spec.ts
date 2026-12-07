@@ -287,6 +287,20 @@ test('the words the player reads are typed in the event window: a dialogue, a do
   await dlg(page).getByTestId('event-draft-caption').fill('Meanwhile, upstairs…');
   await dlg(page).getByTestId('event-draft-caption').press('Enter');
   await expect(dlg(page).getByTestId('event-action-0-steps')).toContainText('caption "Meanwhile, upstairs…"');
+  // "Edit the steps" opens it. A wait picked in its add row is added at once (the Add press that may follow adds nothing
+  // more), and a step's kind changes on its card. Done comes back to the event.
+  await dlg(page).getByTestId('event-action-0-edit').click();
+  await expect(page.getByTestId('story-cutscene-done')).toBeVisible();
+  await page.getByTestId('cutscene-add-kind').selectOption('wait');
+  await expect(page.getByTestId('cutscene-step-1')).toBeVisible();
+  await expect(page.getByTestId('cutscene-draft-note')).toContainText('is added to the list above');
+  await page.getByTestId('cutscene-add-step').click();
+  await expect(page.getByTestId('cutscene-step-2')).toHaveCount(0);
+  await page.getByTestId('cutscene-step-1-kind').selectOption('fade');
+  await expect(page.getByTestId('cutscene-step-1').getByRole('radio', { name: 'Back from black' })).toBeVisible();
+  await page.getByTestId('story-cutscene-done').click();
+  await expect(dlg(page)).toBeVisible();
+  await expect(dlg(page).getByTestId('event-action-0-steps')).toContainText('fade to black');
   await done(page);
   // An event with nothing to do is flagged in the list and by the map check.
   await newEvent(page, 'Forgotten', 'start');
@@ -443,6 +457,10 @@ test('"Go to" the next map and "End the map", and an objective an event complete
   await dlg(page).getByTestId('event-add-kind').selectOption('goto');
   await dlg(page).getByTestId('event-draft-goto').selectOption({ label: 'Go to map: Second' });
   await expect(dlg(page).getByTestId('event-summary')).toHaveText('1 second after the map starts → go to the map "Second" (saved)');
+  // The story in between, typed right there too.
+  await dlg(page).getByTestId('event-action-0-transition-title').fill('Below');
+  await type(page, 'event-action-0-transition-words', 'Down the stairs.');
+  await expect(dlg(page).getByTestId('event-action-0-transition')).toHaveValue(/.+/);
   await done(page);
 
   await playtest(page);
@@ -451,6 +469,9 @@ test('"Go to" the next map and "End the map", and an objective an event complete
   // The map ends as at an exit: the score screen's button leads on to where the event goes.
   await expect(page.getByTestId('play-next')).toHaveText('Next map: Second', { timeout: 10_000 });
   await page.getByTestId('play-next').click();
+  await expect(page.getByTestId('story-slide-title')).toHaveText('Below');
+  await expect(page.getByTestId('story-sequence')).toContainText('Down the stairs.');
+  await page.getByTestId('story-next').click();
   await expect(page.locator('.play-map')).toHaveText('Second', { timeout: 30_000 });
   await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0), { timeout: 60_000 }).toBeGreaterThan(2);
   await page.evaluate(() => window.sfm.play.holdTime(true));

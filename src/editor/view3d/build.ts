@@ -58,7 +58,12 @@ export function inHand(): Hand | null {
   if (b.held) return { type: b.held.type, props: b.held.props, angle: b.held.angle, name: thingInfo(b.held.type).name };
   const s = store.getState();
   if (s.tool === 'thing')
-    return { type: s.brush.thing, props: brushProps() ?? {}, angle: b.placeAngle, name: s.brush.thing === 'decoration' ? 'Decoration' : thingInfo(s.brush.thing).name };
+    return {
+      type: s.brush.thing,
+      props: brushProps() ?? {},
+      angle: b.placeAngle,
+      name: s.brush.thing === 'decoration' ? 'Decoration' : thingInfo(s.brush.thing).name,
+    };
   if (s.tool === 'exit') return { type: 'exit', props: {}, angle: null, name: thingInfo('exit').name };
   if (s.tool === 'start') {
     const start = store.level && findPlayerStart(store.level)?.thing;
@@ -147,7 +152,10 @@ export function aim(level: Level, space: Space, ray: Ray, pillars: readonly { id
   };
   if (tool === 'hand' && !b.held) return { ...base, why: 'The Grab tool only looks round here: pick another tool to build.' };
   if (!b.held && !TOOLS_3D.has(tool))
-    return { ...base, why: `The ${toolInfo(tool).name} tool works on the map for now. In the 3D view: Place Object, Player Start, Level Exit and Pick Textures.` };
+    return {
+      ...base,
+      why: `The ${toolInfo(tool).name} tool works on the map for now. In the 3D view: Place Object, Player Start, Level Exit and Pick Textures.`,
+    };
   // Pick Textures: any face.
   if (!b.held && tool === 'pick') {
     const floor = level.floors[hit.floor];
@@ -165,7 +173,20 @@ export function aim(level: Level, space: Space, ray: Ray, pillars: readonly { id
     const why = whyNot(level, f, cell, hand.type, hand.props);
     const sides = level.floors[f] ? wallSides(level.floors[f], cell) : [];
     const angle = b.held ? wallFacing(sides, hit.toward) : wallAngle(level, f, cell, hit.toward);
-    return { ...base, kind: 'floor', x: cell.x + 0.5, y: cell.y + 0.5, z: hit.bottom, hx: cell.x + 0.5 + dx, hy: cell.y + 0.5 + dy, cell, angle, ok: !why, why, act: !b.held };
+    return {
+      ...base,
+      kind: 'floor',
+      x: cell.x + 0.5,
+      y: cell.y + 0.5,
+      z: hit.bottom,
+      hx: cell.x + 0.5 + dx,
+      hy: cell.y + 0.5 + dy,
+      cell,
+      angle,
+      ok: !why,
+      why,
+      act: !b.held,
+    };
   }
   // The wall's own cell, as clicking it on the map (the tool refuses, in its words); not the player start (the map would put it in the wall).
   if (hit.face === 'wall')
@@ -178,7 +199,10 @@ export function aim(level: Level, space: Space, ray: Ray, pillars: readonly { id
   const spot = snapSpot(hit.x, hit.y, b.snap || isWallThing(hand.type) || (!b.held && hand.type === 'player_start'));
   const why = whyNot(level, f, cell, hand.type, hand.props);
   let angle = hand.angle;
-  if (isWallThing(hand.type)) angle = b.held ? wallFacing(level.floors[f] ? wallSides(level.floors[f], cell) : [], hand.angle ?? 0) : wallAngle(level, f, cell, towardFrom(hit.x, hit.y, cell));
+  if (isWallThing(hand.type))
+    angle = b.held
+      ? wallFacing(level.floors[f] ? wallSides(level.floors[f], cell) : [], hand.angle ?? 0)
+      : wallAngle(level, f, cell, towardFrom(hit.x, hit.y, cell));
   else if (angle === null && isEnemy(hand.type)) {
     // As on the map: a new enemy faces the player start.
     const start = findPlayerStart(level)?.thing;
@@ -196,7 +220,8 @@ function whyNot(level: Level, f: number, at: CellPos, type: ThingType, props: Th
   const refusal = placeRefusal(cell ?? null, type);
   if (refusal) return refusal;
   if (type === 'decoration' && !props.art) return 'Pick one of your sprites in the Decorations tab first.';
-  if (isWallThing(type) && !wallSides(floor, at).length) return `A ${thingInfo(type).name.toLowerCase()} goes on a wall: point at a floor cell right next to one.`;
+  if (isWallThing(type) && !wallSides(floor, at).length)
+    return `A ${thingInfo(type).name.toLowerCase()} goes on a wall: point at a floor cell right next to one.`;
   if (type === 'exit' && floor.things.some((t) => t.type === 'player_start' && Math.floor(t.x) === at.x && Math.floor(t.y) === at.y))
     return 'The player starts here, so the map would end at once. Put the Level Exit where the map should end.';
   return null;

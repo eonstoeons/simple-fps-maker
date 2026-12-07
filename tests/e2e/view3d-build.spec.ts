@@ -394,23 +394,23 @@ test('placed freely in 3D (between cells, turned a few degrees): the exported ga
   await setCamera(page, GROUND);
   // A Level Exit on the grid (the game needs one).
   await page.evaluate(() => window.sfm.setTool('exit'));
-  await clickAt(page, 18.5, 25.5, 0);
-  // Free: a zombie, a medkit and a barrel between cells, turned 19°.
+  await clickAt(page, 13.5, 24.5, 0);
+  // Free: a zombie, a medkit and a barrel between cells; the zombie turned 20°.
   await page.keyboard.press('g');
   await expect(page.getByTestId('view3d-snap')).toHaveText(/Snap: free/);
   await page.getByTestId('tab-enemies').click();
   await page.getByTestId('thing-enemy_zombie').click();
   const mid = await spot(page, 14, 22, 0);
   await page.mouse.move(mid.x, mid.y);
-  for (let i = 0; i < 3; i++) await page.keyboard.press(']');
-  await page.mouse.wheel(0, 40);
+  for (let i = 0; i < 4; i++) await page.keyboard.press(']');
   await clickAt(page, 15.3, 21.7, 0);
   await page.getByTestId('tab-objects').click();
   await page.getByTestId('thing-pickup_medkit').click();
   await clickAt(page, 12.2, 23.6, 0);
   await page.getByTestId('thing-barrel').click();
-  await clickAt(page, 16.6, 23.2, 0);
-  // The player start: picked up, turned 10°, put down between cells.
+  await clickAt(page, 15.6, 23.2, 0);
+  // The player start: picked up, turned 10° (two turns, free), put down between cells.
+  const was = (await things(page))[0].find((t) => t.type === 'player_start')!.angle;
   await setCamera(page, { x: 10.5, y: 19.5, z: 6, yaw: NORTH, pitch: -34 });
   await clickAt(page, 10.5, 15.5, 1, 'object');
   await page.keyboard.press(']');
@@ -422,8 +422,8 @@ test('placed freely in 3D (between cells, turned a few degrees): the exported ga
   const kit = byType('pickup_medkit');
   const barrel = byType('barrel');
   const start = byType('player_start');
-  expect(zombie.angle).toBe(19);
-  expect(start.angle).toBe(10);
+  expect(zombie.angle).toBe(20);
+  expect(start.angle).toBe((was + 10) % 360);
   for (const t of [zombie, kit, barrel, start]) {
     expect(t.x % 0.5, `${t.type} is off the grid`).not.toBe(0);
     expect(Math.abs(t.x * 100 - Math.round(t.x * 100))).toBeLessThan(1e-6);
@@ -461,7 +461,7 @@ test('placed freely in 3D (between cells, turned a few degrees): the exported ga
   const s = (await game.evaluate(() => window.sfm.play.state()))!;
   expect(Math.abs(s.x - start.x)).toBeLessThan(0.001);
   expect(Math.abs(s.y - start.y)).toBeLessThan(0.001);
-  expect(Math.abs(s.yaw - 10)).toBeLessThan(0.01);
+  expect(Math.abs(((s.yaw - start.angle + 540) % 360) - 180)).toBeLessThan(0.01);
   const z = s.enemies.find((e) => e.type === 'zombie')!;
   expect(Math.hypot(z.x - zombie.x, z.y - zombie.y)).toBeLessThan(0.05);
   const k = s.pickups.find((p) => p.type === 'pickup_medkit')!;

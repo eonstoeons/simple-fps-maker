@@ -244,7 +244,7 @@ export function View3D() {
       )}
       <div className="view3d-help" data-testid="view3d-help">
         {b.on
-          ? 'Click floor: put down · Click object: pick up, click to put down · [ ] or wheel: turn · Del delete · C copy · Esc put back · G grid/free · P play from here · B stop building · WASD E/Q fly · arrows look'
+          ? `${tool === 'pick' && !b.held ? 'Click a wall, floor or ceiling: pick its textures' : 'Click floor: put down'} · Click object: pick up, click to put down · [ ] or wheel: turn · Del delete · C copy · Esc put back · G grid/free · P play from here · B stop building · WASD E/Q fly · arrows look`
           : 'Drag or arrows to look · WASD move · E/Space up · Q down · Shift fast · R reset · B build · P play from here'}
         {mode === '3d' && !b.on ? ' · Press B or Build to place objects here.' : ''}
       </div>

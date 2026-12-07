@@ -5,7 +5,7 @@
  * Every change is saved at once and can be undone.
  */
 import { ArrowDown, ArrowUp, Copy, Eye, MapPin, Play, Plus, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ACTIONS,
@@ -644,6 +644,37 @@ export function ActionFields({
   }
 }
 
+/** The darkness slider of a new action: added when the slider is let go (not on every step of a drag). */
+function DraftDarkness({ onAdd }: { onAdd: (level: number) => void }) {
+  const [level, setLevel] = useState(50);
+  const ref = useRef<HTMLInputElement>(null);
+  const add = useRef(onAdd);
+  add.current = onAdd;
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    // The browser's own "change" comes once, when the slider is let go or a key moves it.
+    const done = () => add.current(Number(el.value));
+    el.addEventListener('change', done);
+    return () => el.removeEventListener('change', done);
+  }, []);
+  return (
+    <span className="pick-row" title="0% dark: the map's own light. 100% dark: black, but the flashlight, lamps and gunfire still light things.">
+      <input
+        ref={ref}
+        type="range"
+        min={0}
+        max={100}
+        value={level}
+        aria-label="How dark"
+        data-testid="event-draft-light"
+        onChange={(e) => setLevel(Number(e.target.value))}
+      />
+      <span className="pick-value">{level === 0 ? '0% dark (the map as built)' : `${level}% dark`}</span>
+    </span>
+  );
+}
+
 /** What an episode's event (on every map of it) can wait for and do: nothing in one map's places or objects. */
 const EPISODE_TRIGGER_LIST = TRIGGERS.filter((t) => EPISODE_TRIGGERS.includes(t.id));
 const EPISODE_ACTION_LIST = ACTIONS.filter((a) => (EPISODE_ACTIONS as readonly string[]).includes(a.id));
@@ -656,6 +687,8 @@ export function EventDialog({ id, episode }: { id: string; episode?: string }) {
   );
   const thingName = useThingName();
   const [adding, setAdding] = useState<ActionKind>('message');
+  // The chosen action's boxes show at once (the owner looked for the message box before pressing Add): filling one in adds the action.
+  const [draft, setDraft] = useState(0);
   useCloseWhenGone(!ev);
   if (!ev) return null;
   const edit = (label: string, fn: (e: GameEvent) => GameEvent) =>
@@ -675,7 +708,17 @@ export function EventDialog({ id, episode }: { id: string; episode?: string }) {
       onClose={close}
       testId="story-event-dialog"
       footer={
-        <button className="btn btn-primary" data-testid="story-event-done" onClick={close}>
+        <button
+          className="btn btn-primary"
+          data-testid="story-event-done"
+          // Keep the typing box focused while the button is pressed: its blur would add the typed action and grow the window
+          // under the pointer, so the click would miss. The click then lets go of the box (which keeps what was typed) and closes.
+          onPointerDown={(e) => e.preventDefault()}
+          onClick={() => {
+            if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+            close();
+          }}
+        >
           Done
         </button>
       }
@@ -782,7 +825,7 @@ export function EventDialog({ id, episode }: { id: string; episode?: string }) {
           </div>
         )}
         <h3 className="sub-head">…do this</h3>
-        {ev.actions.length === 0 && <p className="panel-note">Nothing yet. Add what happens below.</p>}
+        {ev.actions.length === 0 && <p className="panel-note">Nothing yet. Choose what happens below and fill it in.</p>}
         {ev.actions.map((a, i) => (
           <div className="story-card compact" key={i} data-testid={`event-action-${i}`}>
             <div className="story-card-head">
@@ -803,14 +846,47 @@ export function EventDialog({ id, episode }: { id: string; episode?: string }) {
           </div>
         ))}
         <div className="pick-row">
-          <PlainSelect<ActionKind> value={adding} options={episode ? EPISODE_ACTION_LIST : ACTIONS} testId="event-add-kind" onChange={setAdding} />
+          <PlainSelect<ActionKind>
+            value={adding}
+            options={episode ? EPISODE_ACTION_LIST : ACTIONS}
+            testId="event-add-kind"
+            onChange={(k) => {
+              setAdding(k);
+              setDraft((n) => n + 1);
+            }}
+          />
           <button
             className="btn btn-small"
             data-testid="event-add-action"
-            onClick={() => edit('Add action', (e) => ({ ...e, actions: [...e.actions, blankStep(adding) as EventAction] }))}
+            onClick={() => {
+              edit('Add action', (e) => ({ ...e, actions: [...e.actions, blankStep(adding) as EventAction] }));
+              setDraft((n) => n + 1);
+            }}
           >
             <Plus size={13} /> Add
           </button>
+        </div>
+        <div className="event-draft" key={`draft-${adding}-${draft}`} data-testid="event-draft">
+          <div className="event-draft-fields">
+            {adding === 'light' ? (
+              <DraftDarkness
+                onAdd={(level) => {
+                  edit('Add action', (e) => ({ ...e, actions: [...e.actions, { do: 'light', level }] }));
+                  setDraft((n) => n + 1);
+                }}
+              />
+            ) : (
+              <ActionFields
+                a={blankStep(adding)}
+                testPrefix="event-draft"
+                onChange={(next) => {
+                  edit('Add action', (e) => ({ ...e, actions: [...e.actions, next as EventAction] }));
+                  setDraft((n) => n + 1);
+                }}
+              />
+            )}
+          </div>
+          <p className="panel-note tiny">Fill this in and it is added to the list above (or press Add).</p>
         </div>
       </div>
     </Modal>

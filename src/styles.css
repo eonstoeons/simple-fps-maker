@@ -10028,6 +10028,10 @@ p.music-style-note {
   flex-direction: column;
   align-items: flex-start;
 }
+/* 3D alone on a phone: under the Map / Map + 3D / 3D buttons. */
+.editor.compact .views-3d .view3d-bar {
+  top: 104px;
+}
 .view3d-help {
   position: absolute;
   left: 8px;
@@ -10092,4 +10096,15 @@ p.music-style-note {
 .editor.compact .view-mode {
   top: 56px;
   right: 8px;
+}
+
+/* The event window's "add" row shows the chosen action's boxes at once; nothing when it has none. */
+.event-draft {
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 1px dashed var(--line-2);
+  border-radius: 6px;
+}
+.event-draft:has(.event-draft-fields:empty) {
+  display: none;
 }

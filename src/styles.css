@@ -2236,6 +2236,8 @@ kbd {
   top: 22%;
   color: var(--accent-2);
   border-color: rgba(242, 163, 58, 0.5);
+  /* An event's words with a pickup notice under them. */
+  white-space: pre-line;
 }
 .play-hint {
   bottom: 22px;

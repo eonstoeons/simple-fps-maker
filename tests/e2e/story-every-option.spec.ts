@@ -70,7 +70,7 @@ async function done(page: Page): Promise<void> {
 /** Playtest from this map (the toolbar's Play), the clock held: sfm.play.simulate moves it on. */
 async function playtest(page: Page, button = 'play-button'): Promise<void> {
   await page.getByTestId(button).click();
-  await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0), { timeout: 60_000 }).toBeGreaterThan(2);
+  await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0), { timeout: 60_000, intervals: [50] }).toBeGreaterThan(2);
   await page.evaluate(() => window.sfm.play.holdTime(true));
 }
 
@@ -329,7 +329,9 @@ test('every thing an event does to the map: doors, show and hide, darkness, soun
   await page.keyboard.press('v');
   await place(page, 'objects', 'key_red', 12, 23);
 
-  await newEvent(page, 'World', 'start');
+  // Half a second in (so the clock is held by then: a message shows for a few seconds of real time).
+  await newEvent(page, 'World', 'time');
+  await seconds(page, 0.5);
   await dlg(page).getByTestId('event-add-kind').selectOption('door');
   await dlg(page).getByTestId('event-draft-door').click();
   await clickCell(page, 28, 21);
@@ -346,7 +348,7 @@ test('every thing an event does to the map: doors, show and hide, darkness, soun
   await dlg(page).getByTestId('event-add-kind').selectOption('flag');
   await type(page, 'event-draft-flag', 'lit');
   await expect(dlg(page).getByTestId('event-summary')).toHaveText(
-    'When the map starts → open the door at 28, 21, then show the Shotgun at 12, 19, then hide the Red key at 12, 23, then play the sound "Changing weapon",' +
+    '0.5 seconds after the map starts → open the door at 28, 21, then show the Shotgun at 12, 19, then hide the Red key at 12, 23, then play the sound "Changing weapon",' +
       ' then give the player assault rifle, then turn the flag "lit" on (saved)',
   );
   await done(page);
@@ -376,8 +378,9 @@ test('every thing an event does to the map: doors, show and hide, darkness, soun
   await done(page);
 
   await playtest(page);
-  // (A message shows for a few seconds of real time: looked at first.)
-  await expect(message(page)).toHaveText('Lit.');
+  await run(page, 0.6);
+  // The rifle given in the same moment: its notice goes under the event's words, not over them.
+  await expect(message(page)).toHaveText(/^Lit\.\s+You got the assault rifle!/);
   const door = async () => (await state(page)).doors.find((d) => d.x === 28 && d.y === 21)!.open;
   await run(page, 1);
   expect(await door()).toBeGreaterThan(0.9);

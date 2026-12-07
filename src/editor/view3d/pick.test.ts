@@ -5,7 +5,7 @@ import { buildSpace } from '../../project/space';
 import type { Level } from '../../project/types';
 import { UNIT } from '../../runtime/mesh';
 import type { ViewCamera } from './camera';
-import { at, pickPillar, pickSurface, project, rayPillar, screenRay, snapSpot, turnStep, wheelTurn, type Ray } from './pick';
+import { at, pickFace, pickPillar, pickSurface, project, rayPillar, screenRay, snapSpot, turnStep, wheelTurn, type Ray } from './pick';
 
 const near = (a: number, b: number, digits = 6) => expect(a).toBeCloseTo(b, digits);
 const cam = (over: Partial<ViewCamera> = {}): ViewCamera => ({ x: 5.5, y: 5.5, z: 5, yaw: 0, pitch: 0, ...over });
@@ -127,5 +127,32 @@ describe('snapping', () => {
     expect(f.angle).toBe(93);
     near(f.carry, 0.5);
     expect(wheelTurn(1, -20, false, 0).angle).toBe(359);
+  });
+});
+
+describe('the face a tool acts on', () => {
+  const level = twoStoreys();
+  const space = buildSpace(level);
+
+  test('a wall seen from inside the room: the wall cell, the open cell in front, and the way to the wall', () => {
+    const cases: [[number, number, number], { cell: object; front: object; toward: number }][] = [
+      [[1, 0, 0.01], { cell: { x: 9, y: 4 }, front: { x: 8, y: 4 }, toward: 0 }],
+      [[-1, 0, 0.01], { cell: { x: 2, y: 4 }, front: { x: 3, y: 4 }, toward: 180 }],
+      [[0.01, 0, 1], { cell: { x: 4, y: 7 }, front: { x: 4, y: 6 }, toward: 90 }],
+      [[0.01, 0, -1], { cell: { x: 4, y: 2 }, front: { x: 4, y: 3 }, toward: 270 }],
+    ];
+    for (const [d, want] of cases) {
+      const f = pickFace(level, space, ray([4.5, 3, 4.5], d))!;
+      expect(f, JSON.stringify(d)).toMatchObject({ face: 'wall', floor: 0, ...want });
+      expect([f.bottom, f.top]).toEqual([0, 8]);
+    }
+  });
+
+  test('upstairs: the wall, the floor and the ceiling belong to Floor 2', () => {
+    expect(pickFace(level, space, ray([4.5, 15, 4.5], [1, 0, 0.01]))).toMatchObject({ face: 'wall', floor: 1, cell: { x: 9, y: 4 }, bottom: 12, top: 20 });
+    expect(pickFace(level, space, ray([4.5, 15, 4.5], [0.01, -1, 0]))).toMatchObject({ face: 'floor', floor: 1, cell: { x: 4, y: 4 } });
+    expect(pickFace(level, space, ray([4.5, 15, 4.5], [0.01, 1, 0]))).toMatchObject({ face: 'ceiling', floor: 1, cell: { x: 4, y: 4 } });
+    // The ground floor's ceiling, seen from below: Floor 1's.
+    expect(pickFace(level, space, ray([4.5, 3, 4.5], [0.01, 1, 0]))).toMatchObject({ face: 'ceiling', floor: 0 });
   });
 });

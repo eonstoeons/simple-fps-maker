@@ -16,7 +16,7 @@ import { isTextEntry } from '../shortcuts';
 import { store, useEditor } from '../store';
 import type { SidebarTab } from '../types';
 import { textureCache } from '../map/textureCache';
-import { aim, cancel, checkHeld, click, copy, inHand, playFromHere, remove, setBuild, turn, type Target } from './build';
+import { aim, cancel, checkHeld, click, copy, handText, inHand, playFromHere, remove, setBuild, turn, type Target } from './build';
 import {
   FLY_KEYS,
   RESET_KEY,
@@ -118,9 +118,9 @@ export function View3D() {
   const mode = useEditor((s) => s.viewMode);
   useView3d();
   useEditor((s) => s.brush);
+  const tool = useEditor((s) => s.tool);
   const b = view3d.build;
   const hand = b.on ? inHand() : null;
-  const handText = !hand ? '' : b.held?.kind === 'move' ? `Holding: ${hand.name}` : b.held?.kind === 'copy' ? `Copy of: ${hand.name}` : `Placing: ${hand.name}`;
   return (
     <div className={`view3d${b.on ? ' building' : ''}`} data-testid="view3d">
       {playing ? (
@@ -135,7 +135,7 @@ export function View3D() {
           className={`mini-btn${b.on ? ' on' : ''}`}
           data-testid="view3d-build"
           aria-pressed={b.on}
-          data-tip="Build mode: click a floor to put down the object chosen in the library; click an object to pick it up and move it"
+          data-tip="Build mode: the map's tools in 3D (Place Object, Player Start, Level Exit, Pick Textures so far): click where it should go; click an object to pick it up and move it"
           data-key="B"
           onClick={() => setBuild(!b.on)}
         >
@@ -175,10 +175,10 @@ export function View3D() {
           <LocateFixed size={13} /> Jump to map spot
         </button>
       </div>
-      {b.on && hand && (
+      {b.on && (
         <div className="view3d-hand" data-testid="view3d-hand">
-          <span data-testid="view3d-hand-name">{handText}</span>
-          {!b.held && (
+          <span data-testid="view3d-hand-name">{handText()}</span>
+          {!b.held && tool === 'thing' && hand && (
             <button
               className="mini-btn"
               data-testid="view3d-choose"
@@ -335,12 +335,15 @@ function Live3D() {
       drawOverlay(c, ghost);
       wrap.dataset.aim = target?.kind ?? '';
       wrap.dataset.ok = target ? String(target.ok) : '';
+      // What a click acts on, for tests and scripts: "floor:x,y", and a wall's face the way to it.
+      wrap.dataset.cell = target?.cell ? `${target.floor}:${target.cell.x},${target.cell.y}` : '';
+      wrap.dataset.face = target?.face?.toward != null ? String(target.face.toward) : '';
     };
     const request = () => {
       if (!raf && !disposed) raf = requestAnimationFrame(frame);
     };
 
-    /** Over the picture: where the object would go (green, or red where it cannot), the grid, and the object pointed at. */
+    /** Over the picture: what a click acts on (green, or red where the tool would refuse), the grid, and the object pointed at. */
     const drawOverlay = (c: ViewCamera, ghost: Ghost | null) => {
       const g = overlay.getContext('2d');
       if (!g) return;
@@ -391,12 +394,57 @@ function Live3D() {
         g.stroke();
         return;
       }
-      const hz = t.z * UNIT + 0.02;
-      if (t.kind === 'floor') {
-        const cx = Math.floor(t.x);
-        const cy = Math.floor(t.y);
-        if (view3d.build.snap) {
-          // The grid round the spot, and its cell.
+      // What a click acts on, outlined and tinted: green where it goes, red where the tool would refuse
+      // (Pick Textures: blue): the floor's cell, the wall's face, or the ceiling's cell.
+      const placing = !!inHand();
+      const tone = !t.ok ? bad : placing ? good : '#4cc9ff';
+      const tint = !t.ok ? 'rgba(255, 70, 70, 0.22)' : placing ? 'rgba(70, 217, 138, 0.2)' : 'rgba(76, 201, 255, 0.2)';
+      const shape = (pts: Vec3[], stroke: string, fill: string | null, width = 2.5) => {
+        const ps = pts.map(pt);
+        if (ps.some((q) => !q)) return;
+        g.beginPath();
+        ps.forEach((q, k) => (k ? g.lineTo(q!.x, q!.y) : g.moveTo(q!.x, q!.y)));
+        g.closePath();
+        if (fill) {
+          g.fillStyle = fill;
+          g.fill();
+        }
+        g.lineWidth = width;
+        g.strokeStyle = stroke;
+        g.stroke();
+      };
+      const cellAt = (cx: number, cy: number, z: number): Vec3[] => [
+        [cx, z, cy],
+        [cx + 1, z, cy],
+        [cx + 1, z, cy + 1],
+        [cx, z, cy + 1],
+      ];
+      const f = t.face;
+      if (f && f.toward !== null) {
+        // The wall's face: on the side of the wall cell the pointer sees.
+        const y0 = f.bottom * UNIT;
+        const y1 = f.top * UNIT;
+        const { x: wx, y: wy } = f.cell;
+        const ns = f.toward === 90 || f.toward === 270;
+        const at = f.toward === 0 ? wx : f.toward === 180 ? wx + 1 : f.toward === 90 ? wy : wy + 1;
+        const a: [number, number] = ns ? [wx, at] : [at, wy];
+        const b2: [number, number] = ns ? [wx + 1, at] : [at, wy + 1];
+        shape(
+          [
+            [a[0], y0, a[1]],
+            [b2[0], y0, b2[1]],
+            [b2[0], y1, b2[1]],
+            [a[0], y1, a[1]],
+          ],
+          tone,
+          tint,
+        );
+      }
+      const hz = t.z * UNIT + (t.kind === 'ceiling' ? -0.02 : 0.02);
+      if ((t.kind === 'floor' || t.kind === 'ceiling') && t.cell) {
+        const { x: cx, y: cy } = t.cell;
+        if (view3d.build.snap && placing && t.kind === 'floor') {
+          // The grid round the spot.
           g.strokeStyle = 'rgba(255,255,255,0.3)';
           g.lineWidth = 1;
           g.beginPath();
@@ -405,16 +453,11 @@ function Live3D() {
             line([cx - 3, hz, cy + i], [cx + 4, hz, cy + i]);
           }
           g.stroke();
-          g.lineWidth = 2.5;
-          g.strokeStyle = t.ok ? good : bad;
-          g.beginPath();
-          line([cx, hz, cy], [cx + 1, hz, cy]);
-          line([cx + 1, hz, cy], [cx + 1, hz, cy + 1]);
-          line([cx + 1, hz, cy + 1], [cx, hz, cy + 1]);
-          line([cx, hz, cy + 1], [cx, hz, cy]);
-          g.stroke();
-        } else {
-          g.strokeStyle = t.ok ? good : bad;
+        }
+        shape(cellAt(cx, cy, hz), tone, tint);
+        if (!view3d.build.snap && placing && t.kind === 'floor' && (t.x !== cx + 0.5 || t.y !== cy + 0.5)) {
+          // Placing freely: a ring where it goes.
+          g.strokeStyle = tone;
           g.lineWidth = 2.5;
           g.beginPath();
           for (let i = 0; i <= 24; i++) {

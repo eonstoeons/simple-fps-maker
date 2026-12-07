@@ -291,7 +291,8 @@ export function Session(props: SessionProps) {
   const [gpuReset, setGpuReset] = useState<'restoring' | 'failed' | null>(null);
   const [hud, setHud] = useState<Hud>(EMPTY_HUD);
   /** The message on screen; pickups show lower down, by the health. */
-  const [message, setMessage] = useState<{ text: string; pickup: boolean } | null>(null);
+  /** `when`: the game's clock when it was said. */
+  const [message, setMessage] = useState<{ text: string; pickup: boolean; when?: number } | null>(null);
   /** What the HUD works out from the game: hits, attacks, objectives, collectibles (see hudProbe.ts). */
   const [probe, setProbe] = useState<HudProbe | null>(null);
   const [flash, setFlash] = useState<{ kind: 'pickup' | 'hurt'; n: number } | null>(null);
@@ -586,21 +587,37 @@ export function Session(props: SessionProps) {
             setOverlayNow({ kind: 'outro', id: outro });
           } else afterOutroRef.current();
         };
-        // A message said in the same moment as a pickup flash is a pickup notice (the flash can come just before or just after it).
+        // A message said in the same moment as a pickup flash is a pickup notice (the flash can come just before or just after
+        // it): the same frame, by the game's clock (a test running many frames at once is many moments, not one).
         let pickupAt = -1;
         g.onMessage = (text) => {
           const at = performance.now();
-          said.current = text && pickupAt < at - 8 ? { text, at } : null;
+          const when = g.time;
+          said.current = text && pickupAt !== when ? { text, at } : null;
           queueMicrotask(() => {
-            setMessage(text ? { text, pickup: pickupAt >= at - 8 } : null);
+            const pickup = pickupAt === when;
+            // A pickup notice just after an event's own words (an event that says something and gives a weapon: the
+            // item is taken the next frame) goes under them instead of over them.
+            setMessage((m) =>
+              text && pickup && m && !m.pickup && m.when !== undefined && when - m.when < 0.1
+                ? { text: `${m.text}\n${text}`, pickup: false, when: m.when }
+                : text
+                  ? { text, pickup, when }
+                  : null,
+            );
             clearTimeout(timer);
-            timer = setTimeout(() => setMessage(null), 2600);
+            // Gone after 2.6 seconds of play: not while the game is paused (or its clock held), so it is not missed.
+            const expire = () => {
+              if (g.time - when < 2.6) timer = setTimeout(expire, 400);
+              else setMessage(null);
+            };
+            timer = setTimeout(expire, 2600);
           });
         };
         say.current = g.onMessage;
         let lastHealth = g.state().health;
         g.onFlash = (kind) => {
-          if (kind === 'pickup') pickupAt = performance.now();
+          if (kind === 'pickup') pickupAt = g.time;
           setFlash((f) => ({ kind, n: (f?.n ?? 0) + 1 }));
           if (kind === 'hurt') {
             vibrate(layoutRef.current, 40);

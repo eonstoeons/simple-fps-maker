@@ -438,7 +438,7 @@ Select a sign to change its words, colours, letters, symbol and size, or to use 
 
 ### Documents
 
-Place a **Document** and choose which document it shows, or press **Write a new one**. All your documents are listed at the bottom of the Story tab; click one to edit it.
+Place a **Document** (or a computer) and type its title and text right in its Properties, or choose one of your documents. **Edit the text** opens the whole document (more pages, a picture, a recording). All your documents are listed at the bottom of the Story tab; click one to edit it.
 
 ![The document editor](docs/manual/images/document-editor.jpg)
 
@@ -500,7 +500,9 @@ Use a sequence as a map's introduction or ending (**This map: before and after**
 
 ## 12. Events
 
-Events make things happen while the game is played: **when** something happens, **do** these things. They belong to the map; find them under **Events on this map** in the Story tab.
+Events make things happen while the game is played: **when** something happens, **do** these things. They belong to the map; find them under **Events on this map** in the Story tab, each said in words ("When the Zombie at 38, 15 is defeated → show "One down.""). One that does nothing yet is marked in amber, and the map checker warns about it (and about a message with no words).
+
+The event window says at the top which map it belongs to (**On map: …**, or **Episode: …** for an episode's events), and under its actions what it does, as saved: "When … → … (saved)". Everything is kept as soon as you change it: there is no Save button, and closing the window (Done, Esc or a click outside it) keeps it all.
 
 The **⋯** button beside an event moves it to another map (**Move to map**) or puts a copy there (**Copy to map**). An area or a door stays on the same cells of the floor with the same number. If the event refers to something the other map does not have (an object it shows, a cutscene it plays), it says so first; those parts are left empty there, to pick again.
 
@@ -515,10 +517,12 @@ The **⋯** button beside an event moves it to another map (**Move to map**) or 
 - an enemy is killed, or every enemy is dead;
 - the player picks something up, reads a document or takes an artifact;
 - a number of seconds have passed;
-- the player reaches the exit (the map ends after the event's dialogue);
+- the player reaches the exit (the map ends after the event's dialogue; a message it shows is on the score screen);
 - a flag is turned on (see [Dialogue and narration](#21-dialogue-and-narration)).
 
-**…do this** (as many as you like, in order):
+**…do this** (as many as you like, in order). Under **Add what happens**, pick what to do: its boxes show at once, and filling them in adds it to the list. One with nothing to fill in (**End the map**, a sound, darkness, give…) is added as soon as you pick it; change it on its card. To change what an action does, use the drop-down on its own card (a message can become **End the map**, say): the **Add** row only adds more.
+
+Whatever the player reads is typed right there: a message's words; for **Start a dialogue**, who speaks and what they say (each row a line; it makes the dialogue, and **Edit lines** opens it whole); for **Show a document**, its title and text; for **Play a story sequence**, its card's title and text; for **Play a cutscene**, a caption (it makes the cutscene; **Edit the steps** adds camera moves). **Done** in a window opened this way comes back to the event. **Change the music** offers the built-in tunes too.
 
 - show a message; show a story sequence; show a document; play a cutscene; start a dialogue; turn a flag on or off;
 - open or close a door;

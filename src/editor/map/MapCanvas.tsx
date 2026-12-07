@@ -7,30 +7,11 @@ import { clipboard } from '../clipboard';
 import { pasteArea } from '../../project/clip';
 import { decorationProps } from '../../assets/builtin';
 import { useEffect, useRef, useState } from 'react';
-import {
-  brushFootprint,
-  cellAt,
-  createCorridor,
-  createRoom,
-  createStairs,
-  lineCells,
-  MIN_ROOM_SIZE,
-  normRect,
-  paintCells,
-  playerStart,
-  roomArea,
-  roomWalls,
-  floodRegion,
-  thingAt,
-  updateThing,
-  indicesToPositions,
-  type Paint,
-} from '../../project/ops';
+import { brushFootprint, cellAt, roomArea, roomWalls, floodRegion, thingAt, indicesToPositions } from '../../project/ops';
 import { OPEN, type CellPos, type Floor, type ThingType } from '../../project/types';
-import { isWallThing, thingInfo } from '../../project/things';
-import { setMapPlayerStart } from '../../project/maps';
-import { commands, corridorOptions, handStairs, placeRefusal, roomOptions } from '../commands';
-import { eraseWithStairs, findStairs, stairsAt, stairsJoin } from '../../project/stairs';
+import { thingInfo } from '../../project/things';
+import { commands } from '../commands';
+import { stairsAt, stairsJoin } from '../../project/stairs';
 import { hoverStore } from '../hover';
 import { keyState } from '../keys';
 import { problemCells } from '../problems';
@@ -43,14 +24,11 @@ import { bandAt } from '../../project/space';
 import { EYE_HEIGHT } from '../../runtime/player';
 import { drawCameraMark } from '../view3d/mapMark';
 import { view3d } from '../view3d/state';
+import { inMap, rightErases, ToolInput, type ToolKeys, type ToolPoint } from './toolInput';
 
+/** Moving the view (the tools' own presses and drags are in ToolInput). */
 type Drag =
   | { kind: 'pan'; sx: number; sy: number; vx: number; vy: number }
-  /** `spared`: erasing, the cells of stairs this stroke made plain floor (they are not erased again in the same stroke). */
-  | { kind: 'paint'; last: CellPos; paint: Paint; spared?: Set<number> }
-  | { kind: 'shape'; tool: 'room' | 'corridor' | 'stairs' | 'select'; start: CellPos; cur: CellPos; add: boolean }
-  | { kind: 'thing'; id: string; moved: boolean }
-  | { kind: 'start'; at: CellPos }
   /** Two fingers on a touch screen: zoom and move the view. */
   | { kind: 'pinch'; dist: number; mx: number; my: number; zoom: number }
   /** A pinch ended with one finger still down: ignore it until it lifts. */
@@ -61,35 +39,20 @@ const LONG_PRESS_MS = 500;
 
 export const TEXTURE_DRAG_TYPE = 'application/x-sfm-texture';
 
-function paintFor(tool: string): Paint | null {
-  const { brush } = store.getState();
-  switch (tool) {
-    case 'wall':
-      return { mode: 'wall', texture: brush.wall };
-    case 'floor':
-      return { mode: 'floor', texture: brush.floor, ceiling: brush.ceiling };
-    case 'ceiling':
-      return { mode: 'ceiling', texture: brush.ceiling };
-    case 'erase':
-      return { mode: 'erase' };
-    default:
-      return null;
-  }
-}
-
-const PAINT_LABEL: Record<string, string> = {
-  wall: 'Paint walls',
-  floor: 'Paint floor',
-  ceiling: 'Paint ceiling',
-  erase: 'Erase',
-};
-
-const snap45 = (deg: number) => (Math.round(deg / 45) * 45 + 360) % 360;
+const keysOf = (e: { shiftKey: boolean; ctrlKey: boolean; altKey: boolean }): ToolKeys => ({ shift: e.shiftKey, ctrl: e.ctrlKey, alt: e.altKey });
 
 export function MapCanvas() {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drag = useRef<Drag | null>(null);
+  /** The tools' presses, strokes and drags (shared with the 3D view's Build mode). */
+  const tools = useRef<ToolInput | null>(null);
+  tools.current ??= new ToolInput((level, ghost) => {
+    preview.current = { level, ghost };
+    redraw.current();
+  });
+  /** A gesture is under way: moving the view, or a tool's. */
+  const busy = () => !!drag.current || !!tools.current?.active;
   /** End the owner's gesture whose release never came (see the hold below). Set once finishDrag is made. */
   const dropGesture = useRef<() => void>(() => store.holdPointer(false));
   const preview = useRef<{ level: Floor | null; ghost: Ghost | null }>({ level: null, ghost: null });
@@ -200,103 +163,17 @@ export function MapCanvas() {
     const my = (e.clientY - r.top - v.y) / v.zoom;
     return { mx, my, cell: { x: Math.floor(mx), y: Math.floor(my) } };
   };
+  /** The spot under the pointer, for the tools: on the floor being edited. */
+  const pointOf = (e: { clientX: number; clientY: number }): ToolPoint => ({ floorId: store.floor!.id, ...toMap(e) });
 
   function hoverGhost(): Ghost | null {
     const h = hoverStore.get();
     const s = store.getState();
-    if (!h || drag.current) return null;
+    if (!h || busy()) return null;
     if (['wall', 'floor', 'ceiling', 'erase'].includes(s.tool) && s.brush.size > 1) return { cells: brushFootprint(h, s.brush.size) };
     return null;
   }
 
-  const setPreview = (level: Floor | null, ghost: Ghost | null) => {
-    preview.current = { level, ghost };
-    redraw.current();
-  };
-
-  function updateShapePreview(d: Extract<Drag, { kind: 'shape' }>) {
-    const level = store.floor!;
-    if (d.tool === 'select') {
-      setPreview(null, { outline: normRect(d.start, d.cur) });
-      return;
-    }
-    if (!inMap(level, d.start) || !inMap(level, d.cur)) {
-      setPreview(null, { outline: d.tool === 'room' ? normRect(d.start, d.cur) : undefined, label: OUTSIDE_LABEL, labelAt: d.cur, tone: 'invalid' });
-      return;
-    }
-    if (d.tool === 'room') {
-      const r = normRect(d.start, d.cur);
-      const ok = r.w >= MIN_ROOM_SIZE && r.h >= MIN_ROOM_SIZE;
-      setPreview(ok ? createRoom(level, r, roomOptions()) : null, {
-        outline: r,
-        label: ok ? `${r.w - 2} × ${r.h - 2} room` : 'Rooms need at least 3 × 3 cells',
-        labelAt: d.cur,
-        tone: ok ? 'normal' : 'invalid',
-      });
-      return;
-    }
-    if (d.tool === 'corridor') {
-      const next = createCorridor(level, d.start, d.cur, corridorOptions());
-      const len = Math.abs(d.cur.x - d.start.x) + Math.abs(d.cur.y - d.start.y) + 1;
-      setPreview(next, { label: `Corridor · ${len} cells`, labelAt: d.cur });
-      return;
-    }
-    // Stairs drawn by hand fit themselves: they meet a room at another height or the floor above where they end.
-    const { opts, plan, label } = handStairs(d.start, d.cur);
-    if (!plan || plan.needs) {
-      setPreview(null, { outline: normRect(d.start, d.cur), label, labelAt: d.cur, tone: 'invalid' });
-      return;
-    }
-    setPreview(createStairs(level, d.start, d.cur, opts), {
-      cells: plan.cells,
-      numbers: plan.cells.map((c) => ({ x: c.x, y: c.y, text: String(c.floorHeight) })),
-      label,
-      labelAt: d.cur,
-    });
-  }
-
-  /**
-   * Paint (or erase) the cells of a stroke. Erasing, a stair cell takes the whole staircase back to
-   * plain floor first, like taking away the top thing, and those cells are spared for the rest of
-   * the stroke: erasing them again (another stroke) makes empty space.
-   */
-  function strokePaint(d: Extract<Drag, { kind: 'paint' }>, pts: CellPos[]) {
-    if (d.paint.mode !== 'erase') {
-      store.strokeFloor((l) => paintCells(l, pts, d.paint));
-      return;
-    }
-    const floor = store.floor!;
-    const level = store.level!;
-    const f = level.floors.indexOf(floor);
-    const spared = (d.spared ??= new Set());
-    const stairs: CellPos[] = [];
-    const plain: CellPos[] = [];
-    const below: CellPos[] = [];
-    for (const p of pts) {
-      if (!inMap(floor, p) || spared.has(p.y * floor.width + p.x)) continue;
-      const run = findStairs(floor, p);
-      // Over the opening that stairs from the floor below come up through: those stairs go first.
-      const under = !run && cellAt(floor, p.x, p.y)?.floor === OPEN ? stairsAt(level, f, p).find((s) => s.floor === f - 1)?.run : undefined;
-      if (run && !stairs.some((q) => run.cells.includes(q.y * floor.width + q.x))) {
-        stairs.push(p);
-        for (const i of run.cells) spared.add(i);
-      } else if (under) {
-        below.push(p);
-        for (const i of under.cells) spared.add(i);
-      } else if (!run) plain.push(p);
-    }
-    if (!stairs.length && !plain.length && !below.length) return;
-    const id = floor.id;
-    store.strokeLevel((l) =>
-      eraseWithStairs(
-        l,
-        l.floors.findIndex((x) => x.id === id),
-        stairs,
-        plain,
-        below,
-      ),
-    );
-  }
 
   // Dragging a texture or an object from a list onto the map lands on the drop: the API waits meanwhile
   // too. Letting go anywhere, or the map closing, always ends the hold, so it can never stay stuck. The
@@ -305,9 +182,9 @@ export function MapCanvas() {
   // button held ends the owner's gesture too (what was painted stays; a room not let go is not built).
   useEffect(() => {
     const on = () => store.holdPointer(true);
-    const off = () => store.holdPointer(!!drag.current);
+    const off = () => store.holdPointer(busy());
     const up = (e: PointerEvent) => {
-      if (drag.current && e.target !== canvasRef.current) dropGesture.current();
+      if (busy() && e.target !== canvasRef.current) dropGesture.current();
       else off();
     };
     const away = () => dropGesture.current();
@@ -346,11 +223,8 @@ export function MapCanvas() {
 
   /** Drop whatever the first finger had started (paint, shape, move). */
   const abandonDrag = () => {
-    const d = drag.current;
     drag.current = null;
-    if (!d) return;
-    if (d.kind === 'paint' || d.kind === 'thing' || d.kind === 'start') store.cancelStroke();
-    if (d.kind === 'shape') setPreview(null, null);
+    tools.current!.abandon();
   };
 
   const pinchInfo = () => {
@@ -441,131 +315,18 @@ export function MapCanvas() {
     }
     // Right-click erase (switched on in the bar under the map): hold the right button and drag to erase
     // cells with the brush size. Shift + right-click still opens the menu.
-    if (e.button === 2 && s.settings.rightErase && !e.shiftKey && !clipboard.pasting && !s.linking && !s.picking) {
+    if (e.button === 2 && rightErases(keysOf(e))) {
       canvas.setPointerCapture(e.pointerId);
-      const { cell } = toMap(e);
-      const d: Drag = { kind: 'paint', last: cell, paint: { mode: 'erase' } };
-      store.beginStroke('Erase');
-      strokePaint(d, brushFootprint(cell, s.brush.size));
-      drag.current = d;
+      tools.current!.press(pointOf(e), 2, keysOf(e));
       e.preventDefault();
       return;
     }
     if (e.button !== 0) return;
     canvas.setPointerCapture(e.pointerId);
-    const { mx, my, cell } = toMap(e);
+    const p = pointOf(e);
     // The 3D view's "Jump to map spot" goes here.
-    if (inMap(level, cell) && s.levelId) view3d.noteClick(s.levelId, level.id, cell);
-    if (clipboard.pasting) {
-      commands.pasteAt(cell);
-      return;
-    }
-    if (s.linking) {
-      // Picking doors for a switch: a click links or unlinks the door there.
-      commands.toggleLink(s.linking, cell);
-      return;
-    }
-    if (s.picking) {
-      // A story window asked for a place, an object or an area on the map.
-      const base = { floorId: level.id, x: cell.x, y: cell.y, fx: mx, fy: my, w: 1, h: 1, thing: null };
-      if (s.picking.kind === 'cell') {
-        if (cell.x < 0 || cell.y < 0 || cell.x >= level.width || cell.y >= level.height) return;
-        store.finishPick(base);
-      } else if (s.picking.kind === 'thing') {
-        const t = thingAt(level, mx, my);
-        if (t) store.finishPick({ ...base, thing: t });
-        else store.log('info', 'Click right on an object or enemy.', true);
-      } else {
-        const d: Drag = { kind: 'shape', tool: 'select', start: cell, cur: cell, add: false };
-        drag.current = d;
-        updateShapePreview(d);
-      }
-      return;
-    }
-    const paint = paintFor(s.tool);
-    if (paint) {
-      const d: Drag = { kind: 'paint', last: cell, paint };
-      store.beginStroke(PAINT_LABEL[s.tool]);
-      strokePaint(d, brushFootprint(cell, s.brush.size));
-      drag.current = d;
-      return;
-    }
-    switch (s.tool) {
-      case 'room':
-      case 'corridor':
-      case 'stairs': {
-        const d: Drag = { kind: 'shape', tool: s.tool, start: cell, cur: cell, add: false };
-        drag.current = d;
-        updateShapePreview(d);
-        return;
-      }
-      case 'select': {
-        const t = thingAt(level, mx, my);
-        if (t) {
-          store.setSelection({ things: [t.id] });
-          store.beginStroke('Move object');
-          drag.current = { kind: 'thing', id: t.id, moved: false };
-          return;
-        }
-        const d: Drag = { kind: 'shape', tool: 'select', start: cell, cur: cell, add: e.shiftKey || e.ctrlKey };
-        drag.current = d;
-        updateShapePreview(d);
-        return;
-      }
-      case 'fill':
-        if (!commands.fill(cell)) store.log('info', fillHint(level, cell, s.options.fillLayer), true);
-        return;
-      case 'door': {
-        const c = cellAt(level, cell.x, cell.y);
-        // On a door that is already there: give it the chosen key and texture, and show it in Properties.
-        commands.door(cell, { hand: true });
-        if (c?.door) {
-          store.setSelection({ cells: [cell.y * level.width + cell.x] });
-          store.focusProperties();
-        }
-        return;
-      }
-      case 'window':
-        commands.window(cell);
-        return;
-      case 'start':
-        if (!inMap(level, cell)) {
-          store.log('info', "That's outside the map. Click inside a room for the player start.", true);
-          return;
-        }
-        store.beginStroke('Place player start');
-        store.strokeLevel((l) => setMapPlayerStart(l, store.floor!.id, cell));
-        drag.current = { kind: 'start', at: cell };
-        return;
-      case 'exit': {
-        // On an exit already there: select it, and a drag moves it. Elsewhere: put a level exit down.
-        const t = thingAt(level, mx, my);
-        if (t?.type === 'exit') {
-          store.setSelection({ things: [t.id] });
-          store.beginStroke('Move object');
-          drag.current = { kind: 'thing', id: t.id, moved: false };
-          return;
-        }
-        commands.placeThing(cell, 'exit', { hand: true });
-        return;
-      }
-      case 'thing': {
-        const type = s.brush.thing;
-        // A switch goes on the wall nearest the click.
-        const fx = mx - cell.x - 0.5;
-        const fy = my - cell.y - 0.5;
-        const toward = Math.abs(fx) > Math.abs(fy) ? (fx > 0 ? 0 : 180) : fy > 0 ? 90 : 270;
-        commands.placeThing(cell, type, {
-          toward: isWallThing(type) ? toward : undefined,
-          props: type === 'decoration' && s.brush.art ? decorationProps(s.brush.art) : undefined,
-          hand: true,
-        });
-        return;
-      }
-      case 'pick':
-        commands.pick(cell);
-        return;
-    }
+    if (inMap(level, p.cell) && s.levelId) view3d.noteClick(s.levelId, level.id, p.cell);
+    tools.current!.press(p, 0, keysOf(e));
   };
 
   const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -575,55 +336,19 @@ export function MapCanvas() {
     const { mx, my, cell } = toMap(e);
     hoverStore.set(cell);
     // The mouse moves with no button held: its release was never reported. Moving draws nothing.
-    if (drag.current && e.pointerType === 'mouse' && e.buttons === 0) dropGesture.current();
+    if (busy() && e.pointerType === 'mouse' && e.buttons === 0) dropGesture.current();
     const d = drag.current;
-    if (!d) return;
-    switch (d.kind) {
-      case 'pan':
-        store.setView({ ...store.view, x: d.vx + e.clientX - d.sx, y: d.vy + e.clientY - d.sy });
-        return;
-      case 'paint': {
-        if (cell.x === d.last.x && cell.y === d.last.y) return;
-        const size = store.getState().brush.size;
-        strokePaint(
-          d,
-          lineCells(d.last, cell).flatMap((p) => brushFootprint(p, size)),
-        );
-        d.last = cell;
-        return;
-      }
-      case 'shape':
-        if (cell.x === d.cur.x && cell.y === d.cur.y) return;
-        d.cur = cell;
-        updateShapePreview(d);
-        return;
-      case 'thing': {
-        const x = e.altKey ? Math.round(mx * 4) / 4 : Math.floor(mx) + 0.5;
-        const y = e.altKey ? Math.round(my * 4) / 4 : Math.floor(my) + 0.5;
-        if (x < 0 || y < 0 || x >= level.width || y >= level.height) return;
-        // Only where the Place Object tool could put it: not into a wall, a window or empty space (an enemy not into a doorway).
-        if (placeRefusal(cellAt(level, Math.floor(x), Math.floor(y)), level.things.find((t) => t.id === d.id)?.type)) return;
-        d.moved = true;
-        store.strokeFloor((l) => updateThing(l, d.id, { x, y }));
-        return;
-      }
-      case 'start': {
-        const ps = playerStart(level);
-        if (!ps) return;
-        const dx = mx - ps.x;
-        const dy = my - ps.y;
-        if (dx * dx + dy * dy < 0.5 * 0.5) return;
-        const angle = snap45((Math.atan2(dy, dx) * 180) / Math.PI);
-        if (angle !== ps.angle) store.strokeFloor((l) => updateThing(l, ps.id, { angle }));
-        return;
-      }
+    if (d?.kind === 'pan') {
+      store.setView({ ...store.view, x: d.vx + e.clientX - d.sx, y: d.vy + e.clientY - d.sy });
+      return;
     }
+    if (tools.current!.active) tools.current!.move({ floorId: level.id, mx, my, cell }, keysOf(e));
   };
 
   dropGesture.current = () => {
     const d = drag.current;
-    if (d && d.kind !== 'pinch' && d.kind !== 'idle') finishDrag(null);
-    store.holdPointer(!!drag.current);
+    if ((d && d.kind !== 'pinch' && d.kind !== 'idle') || tools.current!.active) finishDrag(null);
+    store.holdPointer(busy());
   };
 
   const finishDrag = (e: React.PointerEvent<HTMLCanvasElement> | null) => {
@@ -638,57 +363,13 @@ export function MapCanvas() {
     }
     const d = drag.current;
     drag.current = null;
-    if (!d) return;
-    if (d.kind === 'pinch' || d.kind === 'idle') return;
-    if (d.kind === 'pan') {
+    if (d?.kind === 'pinch' || d?.kind === 'idle') return;
+    if (d?.kind === 'pan') {
       setCursor(toolCursor(store.getState().tool));
       return;
     }
-    if (d.kind === 'paint' || d.kind === 'thing' || d.kind === 'start') {
-      store.endStroke();
-      return;
-    }
-    setPreview(null, null);
-    if (!e) return; // cancelled
-    const floor = store.floor;
-    if (d.tool !== 'select' && floor && (!inMap(floor, d.start) || !inMap(floor, d.cur))) {
-      store.log('info', 'Nothing was built: the drag went outside the map. Start and finish inside the map.', true);
-      return;
-    }
-    if (d.tool === 'select') {
-      const level = store.floor!;
-      const r = normRect(d.start, d.cur);
-      if (store.getState().picking?.kind === 'area') {
-        const x = Math.max(0, r.x);
-        const y = Math.max(0, r.y);
-        const w = Math.min(level.width, r.x + r.w) - x;
-        const h = Math.min(level.height, r.y + r.h) - y;
-        if (w > 0 && h > 0) store.finishPick({ floorId: level.id, x, y, fx: x + w / 2, fy: y + h / 2, w, h, thing: null });
-        return;
-      }
-      // A click (no drag) on stairs selects the whole staircase.
-      if (!d.add && r.w === 1 && r.h === 1 && commands.selectStairs(d.start)) return;
-      const cells: number[] = [];
-      for (let y = Math.max(0, r.y); y < Math.min(level.height, r.y + r.h); y++)
-        for (let x = Math.max(0, r.x); x < Math.min(level.width, r.x + r.w); x++) cells.push(y * level.width + x);
-      const prev = store.getState().selection.cells;
-      if (d.add) {
-        const set = new Set(prev);
-        const allIn = cells.every((i) => set.has(i));
-        for (const i of cells) allIn ? set.delete(i) : set.add(i);
-        store.setSelection({ cells: [...set].sort((a, b) => a - b) });
-      } else store.setSelection({ cells });
-      return;
-    }
-    if (d.tool === 'room') {
-      const r = normRect(d.start, d.cur);
-      if (r.w < MIN_ROOM_SIZE || r.h < MIN_ROOM_SIZE) {
-        store.log('info', 'Rooms need at least 3 × 3 cells, walls included. Drag a bigger rectangle.', true);
-        return;
-      }
-      commands.room(r, { hand: true });
-    } else if (d.tool === 'corridor') commands.corridor(d.start, d.cur, { hand: true });
-    else commands.stairs(d.start, d.cur, { hand: true });
+    // A tool's: what a stroke painted stays; a shape is made only when it was let go (not cancelled).
+    tools.current!.release(!!e);
   };
 
   const onDoubleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -705,7 +386,7 @@ export function MapCanvas() {
   const onContextMenu = (e: React.MouseEvent<HTMLCanvasElement>) => {
     e.preventDefault();
     const level = store.floor;
-    if (!level || drag.current) return;
+    if (!level || busy()) return;
     // With right-click erase on, the right button erases; Shift + right-click opens the menu.
     if (store.getState().settings.rightErase && !e.shiftKey) return;
     const { mx, my, cell } = toMap(e);
@@ -774,25 +455,25 @@ export function MapCanvas() {
           onPointerDown={(e) => {
             onPointerDown(e);
             // Any drag the owner starts here (room, corridor, select, move, pan…) holds the API off until it ends.
-            store.holdPointer(!!drag.current);
+            store.holdPointer(busy());
           }}
           onPointerMove={onPointerMove}
           onPointerUp={(e) => {
             // Let go first: what the drag makes on release is the owner's own change, not one made while drawing.
             store.holdPointer(false);
             finishDrag(e);
-            store.holdPointer(!!drag.current);
+            store.holdPointer(busy());
           }}
           onPointerCancel={() => {
             store.holdPointer(false);
             finishDrag(null);
-            store.holdPointer(!!drag.current);
+            store.holdPointer(busy());
           }}
           onLostPointerCapture={(e) => {
             // A mouse or pen that lost the map without a release (touch gestures end on their own).
-            if (e.pointerType !== 'touch' && drag.current) dropGesture.current();
+            if (e.pointerType !== 'touch' && busy()) dropGesture.current();
           }}
-          onPointerLeave={() => !drag.current && hoverStore.set(null)}
+          onPointerLeave={() => !busy() && hoverStore.set(null)}
           onDoubleClick={onDoubleClick}
           onContextMenu={onContextMenu}
           onDragOver={onDragOver}
@@ -861,19 +542,9 @@ function dropRegion(level: Floor, cell: CellPos, use: string): number[] {
   return roomArea(level, cell);
 }
 
-const inMap = (level: Floor, p: CellPos) => p.x >= 0 && p.y >= 0 && p.x < level.width && p.y < level.height;
-const OUTSIDE_LABEL = 'Outside the map: let go inside it';
 
 function dropLabel(use: string): string {
   return use === 'wall' ? 'Paint these walls' : use === 'floor' ? 'Paint this floor' : 'Paint this ceiling';
-}
-
-function fillHint(level: Floor, cell: CellPos, layer: string): string {
-  const c = cellAt(level, cell.x, cell.y);
-  if (!c) return 'Click inside the map to fill.';
-  if (layer === 'wall') return 'Wall fill repaints walls: click on a wall.';
-  if (layer === 'ceiling') return 'Ceiling fill works on floor cells: click inside a room.';
-  return c.kind === 'wall' ? 'Floor fill works on floors and empty space, not walls.' : 'Nothing to change here.';
 }
 
 function contextItems(level: Floor, cell: CellPos, mx: number, my: number): MenuItem[] {

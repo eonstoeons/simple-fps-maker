@@ -8,7 +8,7 @@ import { SPRITE_UNITS, decorationSize, getSprite } from '../../assets/builtin';
 import { DEFAULT_TEXTURES } from '../../project/defaults';
 import { doorAxis } from '../../project/ops';
 import { SPAN_ROOF, buildSpace, spanAt, standHeight, type Space } from '../../project/space';
-import { angleDir, isMarker, thingInfo } from '../../project/things';
+import { MARKER_COLORS, angleDir, isMarker, thingInfo } from '../../project/things';
 import { OPEN, SKY, type AssetMeta, type Level, type Thing, type WaterColor } from '../../project/types';
 import { prefs } from '../../player/prefs';
 import { enemySheet } from '../../runtime/enemies';
@@ -116,19 +116,35 @@ function markerImages(): LayerImage[] {
     g.closePath();
     g.fill();
   };
+  // Facing east (+x): a pad is turned to the thing's angle.
+  const arrow = (g: CanvasRenderingContext2D, ink: string) => {
+    g.fillStyle = ink;
+    g.beginPath();
+    g.moveTo(54, 32);
+    g.lineTo(22, 14);
+    g.lineTo(30, 32);
+    g.lineTo(22, 50);
+    g.closePath();
+    g.fill();
+  };
   return [
     make('v3d/start', (g) => {
       disc(g, '#46d98a', '#0b2a18');
-      // Facing east (+x): the disc is turned to the start's angle.
-      g.fillStyle = '#0b2a18';
-      g.beginPath();
-      g.moveTo(54, 32);
-      g.lineTo(22, 14);
-      g.lineTo(30, 32);
-      g.lineTo(22, 50);
-      g.closePath();
-      g.fill();
+      arrow(g, '#0b2a18');
     }),
+    make('v3d/checkpoint', (g) => {
+      disc(g, '#4cc9ff', '#06283a');
+      arrow(g, '#06283a');
+    }),
+    make('v3d/checkpoint_pin', (g) => pin(g, '#4cc9ff')),
+    // Multiplayer starts and horde spawns: a pad and a pin in their own colour, as on the map.
+    ...Object.entries(MARKER_COLORS).flatMap(([type, color]) => [
+      make(`v3d/marker/${type}`, (g) => {
+        disc(g, color!, '#101216');
+        arrow(g, '#101216');
+      }),
+      make(`v3d/marker/${type}_pin`, (g) => pin(g, color!)),
+    ]),
     make('v3d/start_pin', (g) => pin(g, '#46d98a')),
     make('v3d/exit', (g) => disc(g, '#ffcc33', '#3a2800')),
     make('v3d/exit_pin', (g) => pin(g, '#ffcc33')),
@@ -331,7 +347,7 @@ export class Preview {
    * `at`: Build mode's ghost, standing at that height (height steps), wherever it is.
    */
   private placeThing(level: Level, space: Space, f: number, t: Thing, stands: Stand[], plates: Plate[], named: Set<string>, at?: { z: number }): void {
-    if (isMarker(t.type) || t.type === 'teleport_dest') return;
+    if (t.type === 'teleport_dest') return;
     const floor = level.floors[f];
     const cell = at ? null : floor?.cells[Math.floor(t.y) * floor.width + Math.floor(t.x)];
     if (!at && !cell) return;
@@ -366,6 +382,16 @@ export class Preview {
     if (t.type === 'player_start') {
       flat('v3d/start', 0.45, (t.angle * Math.PI) / 180, 1.6);
       stand('v3d/start_pin', 0.45, z * UNIT + 0.35, 1.6);
+      return;
+    }
+    if (isMarker(t.type)) {
+      flat(`v3d/marker/${t.type}`, 0.42, (t.angle * Math.PI) / 180, 1.5);
+      stand(`v3d/marker/${t.type}_pin`, 0.4, z * UNIT + 0.35, 1.6);
+      return;
+    }
+    if (t.type === 'checkpoint') {
+      flat('v3d/checkpoint', 0.45, (t.angle * Math.PI) / 180, 1.5);
+      stand('v3d/checkpoint_pin', 0.45, z * UNIT + 0.35, 1.6);
       return;
     }
     if (t.type === 'exit') {

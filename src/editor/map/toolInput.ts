@@ -222,7 +222,7 @@ export class ToolInput {
           return;
         }
         store.beginStroke('Place player start');
-        store.strokeLevel((l) => setMapPlayerStart(l, store.floor!.id, cell));
+        store.strokeLevel((l) => setMapPlayerStart(l, store.floor!.id, cell, p.angle));
         this.drag = { kind: 'start', at: cell };
         return;
       case 'exit': {
@@ -456,7 +456,7 @@ const WRITING = new Set<ThingType>(['document', 'terminal', 'computer', 'sign', 
  * Snap off in the 3D view: as the Place Object tool does, then moved exactly to the spot (one undo step).
  * Where another object already is, both stay (the tool keeps one object to a cell, and swaps it).
  */
-function placeExactly(p: ToolPoint, type: Exclude<ThingType, 'player_start'>, opts: { toward?: number; props?: Thing['props']; hand: true }): void {
+export function placeExactly(p: ToolPoint, type: Exclude<ThingType, 'player_start'>, opts: { toward?: number; props?: Thing['props']; hand: boolean }): boolean {
   const floor = store.floor!;
   const { cell } = p;
   const x = Math.round(p.mx * 100) / 100;
@@ -465,19 +465,18 @@ function placeExactly(p: ToolPoint, type: Exclude<ThingType, 'player_start'>, op
   const shared = floor.things.some((t) => t.type !== 'player_start' && Math.floor(t.x) === cell.x && Math.floor(t.y) === cell.y);
   if (shared && !WRITING.has(type)) {
     const refusal = placeRefusal(cellAt(floor, cell.x, cell.y), type);
-    if (refusal || (type === 'decoration' && !opts.props?.art)) {
-      commands.placeThing(cell, type, opts); // says why, as the tool does
-      return;
-    }
+    if (refusal || (type === 'decoration' && !opts.props?.art)) return commands.placeThing(cell, type, opts); // says why, as the tool does
     const thing: Thing = { id: makeId('thg'), type, x, y, angle: normAngle(opts.toward ?? 0), props: { ...opts.props } };
-    if (store.editFloor(label, (f) => ({ ...f, things: [...f.things, thing] }))) store.setSelection({ things: [thing.id] });
-    return;
+    const ok = store.editFloor(label, (f) => ({ ...f, things: [...f.things, thing] }));
+    if (ok) store.setSelection({ things: [thing.id] });
+    return ok;
   }
   const batch = store.beginBatch(label);
   try {
-    if (!commands.placeThing(cell, type, opts)) return;
+    if (!commands.placeThing(cell, type, opts)) return false;
     const placed = store.floor?.things.find((t) => t.type === type && Math.floor(t.x) === cell.x && Math.floor(t.y) === cell.y);
     if (placed) store.editFloor(label, (f) => updateThing(f, placed.id, { x, y }));
+    return true;
   } finally {
     store.endBatch(true, batch);
   }

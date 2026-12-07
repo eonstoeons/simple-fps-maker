@@ -3,7 +3,11 @@
  * ghost where they cannot go, picking up, moving, turning (grid and free), copying, deleting, Esc, undo
  * and redo of each, the map showing it, Play from here, and nothing happening while typing.
  */
+import { mkdirSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
+import { readZip } from '../../src/project/zip';
 import { cellPoint, collectErrors } from './helpers';
 
 const SHOTS = process.env.SFM_SHOTS ?? 'test-results/view3d-shots';
@@ -377,5 +381,95 @@ test('on a phone, Build mode and choosing what to place still work', async ({ pa
   await clickAt(page, 13.5, 22.5, 1, 'object');
   await page.getByTestId('view3d-delete').click();
   await expect.poll(pistols).toHaveLength(0);
+  expect(errors).toEqual([]);
+});
+
+test('placed freely in 3D (between cells, turned a few degrees): the exported game, offline, has each one exactly there', async ({ page, browser }) => {
+  test.setTimeout(240_000);
+  const errors = collectErrors(page);
+  await newCourtyardHouse(page);
+  await page.getByTestId('view-mode-3d').click();
+  await expect.poll(() => page.evaluate(() => window.sfm.view.sample()?.builds ?? 0)).toBeGreaterThan(0);
+  await page.getByTestId('view3d-build').click();
+  await setCamera(page, GROUND);
+  // A Level Exit on the grid (the game needs one).
+  await page.evaluate(() => window.sfm.setTool('exit'));
+  await clickAt(page, 18.5, 25.5, 0);
+  // Free: a zombie, a medkit and a barrel between cells, turned 19°.
+  await page.keyboard.press('g');
+  await expect(page.getByTestId('view3d-snap')).toHaveText(/Snap: free/);
+  await page.getByTestId('tab-enemies').click();
+  await page.getByTestId('thing-enemy_zombie').click();
+  const mid = await spot(page, 14, 22, 0);
+  await page.mouse.move(mid.x, mid.y);
+  for (let i = 0; i < 3; i++) await page.keyboard.press(']');
+  await page.mouse.wheel(0, 40);
+  await clickAt(page, 15.3, 21.7, 0);
+  await page.getByTestId('tab-objects').click();
+  await page.getByTestId('thing-pickup_medkit').click();
+  await clickAt(page, 12.2, 23.6, 0);
+  await page.getByTestId('thing-barrel').click();
+  await clickAt(page, 16.6, 23.2, 0);
+  // The player start: picked up, turned 10°, put down between cells.
+  await setCamera(page, { x: 10.5, y: 19.5, z: 6, yaw: NORTH, pitch: -34 });
+  await clickAt(page, 10.5, 15.5, 1, 'object');
+  await page.keyboard.press(']');
+  await page.keyboard.press(']');
+  await clickAt(page, 11.3, 17.6, 0);
+  const placed = (await things(page))[0];
+  const byType = (type: string) => placed.find((t) => t.type === type)!;
+  const zombie = byType('enemy_zombie');
+  const kit = byType('pickup_medkit');
+  const barrel = byType('barrel');
+  const start = byType('player_start');
+  expect(zombie.angle).toBe(19);
+  expect(start.angle).toBe(10);
+  for (const t of [zombie, kit, barrel, start]) {
+    expect(t.x % 0.5, `${t.type} is off the grid`).not.toBe(0);
+    expect(Math.abs(t.x * 100 - Math.round(t.x * 100))).toBeLessThan(1e-6);
+  }
+  expect(Math.hypot(zombie.x - 15.3, zombie.y - 21.7)).toBeLessThan(0.06);
+  expect(Math.hypot(start.x - 11.3, start.y - 17.6)).toBeLessThan(0.06);
+
+  // ---- export the web page
+  const out = resolve('.agents/view3d/exports');
+  mkdirSync(out, { recursive: true });
+  await page.getByTestId('export-button').click();
+  await page.getByTestId('export-platform-html').click();
+  const [download] = await Promise.all([page.waitForEvent('download', { timeout: 90_000 }), page.getByTestId('export-go').click()]);
+  const file = resolve(out, 'Free placing.html');
+  await download.saveAs(file);
+
+  // In the file: the same spots and angles.
+  const html = readFileSync(file, 'latin1');
+  const b64 = /<script[^>]*id="sfm-game"[^>]*>([^<]*)<\/script>/.exec(html)![1];
+  const zip = await readZip(new Uint8Array(Buffer.from(b64, 'base64')));
+  const project = JSON.parse(new TextDecoder().decode(zip.get('project.json')!)) as { levels: { floors: { things: Thing[] }[] }[] };
+  const saved = project.levels[0].floors[0].things;
+  for (const t of [zombie, kit, barrel, start]) expect(saved.find((s) => s.id === t.id)).toMatchObject({ x: t.x, y: t.y, angle: t.angle });
+
+  // ---- the game on its own, offline: each one exactly there, and the player where the start is, facing its way
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await ctx.setOffline(true);
+  const game = await ctx.newPage();
+  const gameErrors = collectErrors(game);
+  await game.addInitScript(() => localStorage.setItem('sfm.play.touch', 'off'));
+  await game.goto(pathToFileURL(file).href);
+  await game.getByTestId('title-new').click();
+  await expect.poll(() => game.evaluate(() => window.sfm.play.state()?.frames ?? 0), { timeout: 60_000 }).toBeGreaterThan(1);
+  await game.evaluate(() => window.sfm.play.holdTime(true));
+  const s = (await game.evaluate(() => window.sfm.play.state()))!;
+  expect(Math.abs(s.x - start.x)).toBeLessThan(0.001);
+  expect(Math.abs(s.y - start.y)).toBeLessThan(0.001);
+  expect(Math.abs(s.yaw - 10)).toBeLessThan(0.01);
+  const z = s.enemies.find((e) => e.type === 'zombie')!;
+  expect(Math.hypot(z.x - zombie.x, z.y - zombie.y)).toBeLessThan(0.05);
+  const k = s.pickups.find((p) => p.type === 'pickup_medkit')!;
+  expect([k.x, k.y]).toEqual([kit.x, kit.y]);
+  const b = s.barrels[0];
+  expect([b.x, b.y]).toEqual([barrel.x, barrel.y]);
+  await game.screenshot({ path: `${SHOTS}/build-exported-free.png` });
+  await ctx.close();
+  expect(gameErrors).toEqual([]);
   expect(errors).toEqual([]);
 });

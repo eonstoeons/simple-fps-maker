@@ -5,7 +5,8 @@
  * World units are the renderer's: x east, y up (a height step is UNIT), z south (the map's y).
  * Map spots are (x, y) in cells, heights in height steps.
  */
-import { SPAN_ROOF, type Space } from '../../project/space';
+import { SPAN_ROOF, bandAt, spanAt, type Space } from '../../project/space';
+import type { CellPos, Level } from '../../project/types';
 import { UNIT } from '../../runtime/mesh';
 import type { ViewCamera } from './camera';
 
@@ -158,6 +159,91 @@ function inColumn(space: Space, ray: Ray, col: number, ta: number, tb: number, f
   if (ray.d[1] < 0 && zb < space.bottom[s]) return hit('floor', Math.max(ta, (space.bottom[s] * UNIT - ray.o[1]) / ray.d[1]), s);
   if (ray.d[1] > 0 && Number.isFinite(space.top[s]) && zb > space.top[s]) return hit('ceiling', Math.max(ta, (space.top[s] * UNIT - ray.o[1]) / ray.d[1]), s);
   return null;
+}
+
+/**
+ * What a tool would act on under the pointer: a floor (or a roof) from above, a wall's face (or the side
+ * of a raised floor or a step), or a ceiling from below; on which storey, and in which cell.
+ */
+export interface FaceHit {
+  face: 'floor' | 'wall' | 'ceiling';
+  /** The storey it belongs to (index into the map's floors). */
+  floor: number;
+  /** The spot met: cells (with fractions) and height steps. */
+  x: number;
+  y: number;
+  z: number;
+  /** Its cell: for a wall's face, the wall's own cell. */
+  cell: CellPos;
+  /** A wall's face: the open cell in front of it (null at the map's edge), and the way from there to the wall (0 east, 90 south, 180 west, 270 north). */
+  front: CellPos | null;
+  toward: number | null;
+  /** A wall's face: how high it goes (height steps), as seen from the cell in front. */
+  bottom: number;
+  top: number;
+  /** A floor that is the top of a building (outdoor air above), not a floor inside it. */
+  roof: boolean;
+  t: number;
+}
+
+/** The face the ray meets first, with its storey and cell (see FaceHit). */
+export function pickFace(level: Level, space: Space, ray: Ray, maxT = 400): FaceHit | null {
+  const hit = pickSurface(space, ray, maxT);
+  if (!hit) return null;
+  const inside = (x: number, y: number): CellPos => ({ x: Math.min(space.width - 1, Math.max(0, Math.floor(x))), y: Math.min(space.height - 1, Math.max(0, Math.floor(y))) });
+  if (hit.kind !== 'wall') {
+    const top = Number.isFinite(space.top[hit.span]) ? space.top[hit.span] : space.bottom[hit.span] + 8;
+    return {
+      face: hit.kind,
+      floor: space.floorOf[hit.span],
+      x: hit.x,
+      y: hit.y,
+      z: hit.z,
+      cell: inside(hit.x, hit.y),
+      front: null,
+      toward: null,
+      bottom: space.bottom[hit.span],
+      top,
+      roof: hit.roof,
+      t: hit.t,
+    };
+  }
+  // A face lies on a cell's edge: the one the ray crossed (the nearer to a whole number).
+  const d = ray.d;
+  const ex = Math.abs(hit.x - Math.round(hit.x));
+  const ey = Math.abs(hit.y - Math.round(hit.y));
+  let cell: CellPos;
+  let front: CellPos;
+  let toward: number;
+  if (ex <= ey) {
+    const wx = d[0] > 0 ? Math.round(hit.x) : Math.round(hit.x) - 1;
+    cell = { x: wx, y: Math.floor(hit.y) };
+    front = { x: wx - (d[0] > 0 ? 1 : -1), y: cell.y };
+    toward = d[0] > 0 ? 0 : 180;
+  } else {
+    const wy = d[2] > 0 ? Math.round(hit.y) : Math.round(hit.y) - 1;
+    cell = { x: Math.floor(hit.x), y: wy };
+    front = { x: cell.x, y: wy - (d[2] > 0 ? 1 : -1) };
+    toward = d[2] > 0 ? 90 : 270;
+  }
+  const onMap = (c: CellPos) => c.x >= 0 && c.y >= 0 && c.x < space.width && c.y < space.height;
+  // Its storey and height: the open space in front of it, where the ray came from.
+  const s = onMap(front) ? spanAt(space, front.x, front.y, hit.z) : -1;
+  const open = s >= 0 && hit.z >= space.bottom[s] - 1e-6 && hit.z < space.top[s];
+  return {
+    face: 'wall',
+    floor: open ? space.floorOf[s] : bandAt(level, hit.z),
+    x: hit.x,
+    y: hit.y,
+    z: hit.z,
+    cell: inside(cell.x, cell.y),
+    front: onMap(front) ? front : null,
+    toward,
+    bottom: open ? space.bottom[s] : Math.floor(hit.z),
+    top: open ? (Number.isFinite(space.top[s]) ? space.top[s] : space.bottom[s] + 8) : Math.floor(hit.z) + 8,
+    roof: false,
+    t: hit.t,
+  };
 }
 
 /** An object to point at: an upright cylinder (world units) round where it stands. */

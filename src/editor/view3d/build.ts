@@ -1,32 +1,44 @@
 /**
- * Build mode: placing, picking up, moving, turning, copying and deleting objects in the 3D view.
+ * Build mode: the map's tools in the 3D view, and picking up, moving, turning, copying and deleting
+ * objects there.
  *
- * Every change goes through the editor's own commands and undo steps (one step each), on the floor
- * it happens on, so Ctrl+Z / Ctrl+Y and the map work as they do for changes made on the map.
+ * A click goes to the active tool through the same tool input as the map (map/toolInput.ts), so it
+ * makes the same change, with the same undo step, message and refusal. Moving objects is the 3D view's
+ * own (they follow the pointer); every change is one undo step, on the floor it happens on.
  */
-import { decorationProps } from '../../assets/builtin';
-import { makeId } from '../../project/ids';
 import { editFloor, findPlayerStart } from '../../project/maps';
 import { normAngle, removeThings, updateThing, wallSides } from '../../project/ops';
 import { SPAN_ROOF, spanAt, type Space } from '../../project/space';
 import { isEnemy, isWallThing, thingInfo } from '../../project/things';
-import type { Level, Thing, ThingType } from '../../project/types';
+import type { CellPos, Level, Thing, ThingType } from '../../project/types';
 import { commands, placeRefusal } from '../commands';
+import { brushProps, inMap, placeExactly, ToolInput, towardFrom, type ToolPoint } from '../map/toolInput';
 import { store } from '../store';
-import { UNIT } from '../../runtime/mesh';
+import { toolInfo } from '../tools';
+import type { ToolId } from '../types';
 import type { ViewCamera } from './camera';
-import { at, pickPillar, pickSurface, snapSpot, turnStep, wheelTurn, type Pillar, type Ray } from './pick';
+import { pickFace, pickPillar, snapSpot, turnStep, wheelTurn, type FaceHit, type Pillar, type Ray } from './pick';
 import { view3d, type Held } from './state';
 
-/** What the pointer is on, and whether the object in hand could go there. */
+/** The map tools that work in Build mode so far (the others say so; more come). */
+export const TOOLS_3D: ReadonlySet<ToolId> = new Set<ToolId>(['thing', 'exit', 'start', 'pick']);
+
+/** What the pointer is on, and what a click would do there. */
 export interface Target {
   kind: 'floor' | 'wall' | 'ceiling' | 'object' | 'none';
-  /** The spot (cells), snapped as Snap says, and its height (height steps). */
+  /** Where what is in hand would stand (cells: snapped as Snap says), and its height (height steps). */
   x: number;
   y: number;
   z: number;
-  /** The floor it is on (index), for a floor or an object. */
+  /** The spot the pointer is on, not snapped (cells). */
+  hx: number;
+  hy: number;
+  /** The storey (index), for a face or an object. */
   floor: number;
+  /** The cell a click acts on (a switch put on a wall: the floor in front of it). */
+  cell: CellPos | null;
+  /** A wall's face: its own cell, the way to it from the cell in front, and how high it goes. */
+  face: FaceHit | null;
   /** The object pointed at. */
   id: string | null;
   /** Which way what is in hand would face there (degrees: 0 east, 90 south): a switch against its wall, an enemy toward the player start. */
@@ -34,15 +46,38 @@ export interface Target {
   ok: boolean;
   /** Why not, in plain words. */
   why: string | null;
+  /** A click goes to the active tool even where it would refuse: the tool then says why, in its own words. */
+  act: boolean;
 }
 
-/** What the next click puts down: the object picked up, a copy, or the one chosen in the library. */
-export function inHand(): { type: Exclude<ThingType, 'player_start'> | 'player_start'; props: Thing['props']; angle: number | null; name: string } | null {
+type Hand = { type: ThingType; props: Thing['props']; angle: number | null; name: string };
+
+/** What a click puts down: the object picked up, a copy, or what the active tool places (null: the tool places nothing). */
+export function inHand(): Hand | null {
   const b = view3d.build;
   if (b.held) return { type: b.held.type, props: b.held.props, angle: b.held.angle, name: thingInfo(b.held.type).name };
-  const brush = store.getState().brush;
-  const props = brush.thing === 'decoration' && brush.art ? decorationProps(brush.art) : {};
-  return { type: brush.thing, props, angle: b.placeAngle, name: brush.thing === 'decoration' ? 'Decoration' : thingInfo(brush.thing).name };
+  const s = store.getState();
+  if (s.tool === 'thing')
+    return { type: s.brush.thing, props: brushProps() ?? {}, angle: b.placeAngle, name: s.brush.thing === 'decoration' ? 'Decoration' : thingInfo(s.brush.thing).name };
+  if (s.tool === 'exit') return { type: 'exit', props: {}, angle: null, name: thingInfo('exit').name };
+  if (s.tool === 'start') {
+    const start = store.level && findPlayerStart(store.level)?.thing;
+    return { type: 'player_start', props: {}, angle: b.placeAngle ?? start?.angle ?? 0, name: 'Player start' };
+  }
+  return null;
+}
+
+/** What the box over the 3D view says is in hand. */
+export function handText(): string {
+  const b = view3d.build;
+  const hand = inHand();
+  if (b.held?.kind === 'move') return `Holding: ${hand!.name}`;
+  if (b.held?.kind === 'copy') return `Copy of: ${hand!.name}`;
+  const tool = store.getState().tool;
+  if (tool === 'thing') return `Placing: ${hand!.name}`;
+  if (tool === 'hand') return 'Grab: drag to look round';
+  if (!TOOLS_3D.has(tool)) return `${toolInfo(tool).name}: on the map for now`;
+  return toolInfo(tool).name;
 }
 
 /** Where a thing is: its floor's index, and the thing. */
@@ -54,76 +89,115 @@ function findThing(level: Level, id: string): { f: number; thing: Thing } | null
   return null;
 }
 
-/** What the ray under the pointer meets, and whether what is in hand could go there. */
+/** The way the map's tool turns a switch or a sign: the side asked for if a wall is there, else the first wall (ops.placeThing). */
+function wallAngle(level: Level, f: number, cell: CellPos, toward: number): number {
+  const sides = wallSides(level.floors[f], cell);
+  return sides.includes(normAngle(toward)) ? normAngle(toward) : (sides[0] ?? normAngle(toward));
+}
+
+/** What the ray under the pointer meets, and what a click would do there. */
 export function aim(level: Level, space: Space, ray: Ray, pillars: readonly { id: string; floor: number; pillar: Pillar }[]): Target {
   const b = view3d.build;
-  const surface = pickSurface(space, ray);
-  const none: Target = { kind: 'none', x: 0, y: 0, z: 0, floor: -1, id: null, angle: 0, ok: false, why: 'Point at a floor inside the map.' };
-  if (!b.held) {
+  const tool = store.getState().tool;
+  const hit = pickFace(level, space, ray);
+  const none: Target = {
+    kind: 'none',
+    x: 0,
+    y: 0,
+    z: 0,
+    hx: 0,
+    hy: 0,
+    floor: -1,
+    cell: null,
+    face: null,
+    id: null,
+    angle: 0,
+    ok: false,
+    why: 'Point at the map.',
+    act: false,
+  };
+  if (!b.held && tool !== 'hand') {
     const p = pickPillar(
       ray,
       pillars.map((q) => q.pillar),
     );
-    if (p && (!surface || p.t <= surface.t + 0.05)) {
+    if (p && (!hit || p.t <= hit.t + 0.05)) {
       const q = pillars[p.index];
-      return { kind: 'object', x: q.pillar.x, y: q.pillar.y, z: q.pillar.y0 * 8, floor: q.floor, id: q.id, angle: 0, ok: true, why: null };
+      const at = { x: q.pillar.x, y: q.pillar.y };
+      return { ...none, kind: 'object', ...at, hx: at.x, hy: at.y, z: q.pillar.y0 * 8, floor: q.floor, id: q.id, ok: true, why: null };
     }
   }
-  if (!surface) return none;
+  if (!hit) return none;
   const hand = inHand();
-  if (surface.kind === 'wall' && hand && isWallThing(hand.type)) {
-    // A switch or a sign pointed at a wall: on the floor in front of it, against it (as clicking a wall on the map does).
-    const [px, py, pz] = at(ray, Math.max(0, surface.t - 0.02));
-    const [wx, , wz] = at(ray, surface.t + 0.02);
-    const cx = Math.floor(px);
-    const cy = Math.floor(pz);
-    const s = spanAt(space, cx, cy, py / UNIT);
-    const f = s >= 0 ? space.floorOf[s] : -1;
-    const dx = Math.floor(wx) - cx;
-    const dy = Math.floor(wz) - cy;
-    const face = dx > 0 ? 0 : dx < 0 ? 180 : dy > 0 ? 90 : 270;
-    if (f >= 0 && (dx === 0) !== (dy === 0) && (space.flags[s] & SPAN_ROOF) === 0) {
-      const why = whyNot(level, f, cx, cy, hand.type, hand.props);
-      return { kind: 'floor', x: cx + 0.5, y: cy + 0.5, z: space.bottom[s], floor: f, id: null, angle: wallFacing(level, f, cx, cy, face), ok: !why, why };
-    }
+  const base: Target = {
+    kind: hit.face,
+    x: hit.x,
+    y: hit.y,
+    z: hit.z,
+    hx: hit.x,
+    hy: hit.y,
+    floor: hit.floor,
+    cell: hit.cell,
+    face: hit.face === 'wall' ? hit : null,
+    id: null,
+    angle: normAngle(hand?.angle ?? 0),
+    ok: false,
+    why: null,
+    act: false,
+  };
+  if (tool === 'hand' && !b.held) return { ...base, why: 'The Grab tool only looks round here: pick another tool to build.' };
+  if (!b.held && !TOOLS_3D.has(tool))
+    return { ...base, why: `The ${toolInfo(tool).name} tool works on the map for now. In the 3D view: Place Object, Player Start, Level Exit and Pick Textures.` };
+  // Pick Textures: any face.
+  if (!b.held && tool === 'pick') {
+    const floor = level.floors[hit.floor];
+    const c = floor?.cells[hit.cell.y * floor.width + hit.cell.x];
+    return { ...base, ok: !!c && c.kind !== 'empty', why: c?.kind === 'empty' ? 'Nothing is built there to pick textures from.' : null, act: true };
   }
-  // A switch or a sign stays in the middle of its cell, against its wall, even when placing freely.
-  const spot = snapSpot(surface.x, surface.y, b.snap || (!!hand && isWallThing(hand.type)));
-  const base = { x: spot.x, y: spot.y, z: surface.z, floor: -1, id: null, angle: normAngle(hand?.angle ?? 0) };
-  if (surface.kind === 'wall')
-    return { ...base, x: surface.x, y: surface.y, kind: 'wall', ok: false, why: 'Objects cannot go inside a wall. Point at open floor inside a room.' };
-  if (surface.kind === 'ceiling') return { ...base, x: surface.x, y: surface.y, kind: 'ceiling', ok: false, why: 'That is a ceiling. Point at a floor.' };
-  if (surface.roof || (space.flags[surface.span] & SPAN_ROOF) !== 0)
-    return { ...base, kind: 'floor', ok: false, why: 'That is the top of a building. Objects go on a floor inside a room.' };
-  const f = space.floorOf[surface.span];
-  const floor = level.floors[f];
-  const cx = Math.floor(spot.x);
-  const cy = Math.floor(spot.y);
-  const cell = floor?.cells[cy * floor.width + cx] ?? null;
-  const why = whyNot(level, f, cx, cy, hand?.type ?? null, hand?.props ?? {}) ?? (cell ? placeRefusal(cell, hand?.type) : placeRefusal(null));
-  let angle = hand?.angle ?? null;
-  if (hand && floor && isWallThing(hand.type)) {
-    // Against the wall the camera looks toward (or the one nearest the way it was turned).
-    angle = wallFacing(level, f, cx, cy, angle ?? (Math.atan2(ray.d[2], ray.d[0]) * 180) / Math.PI);
-  } else if (hand && angle === null && isEnemy(hand.type)) {
+  if (!hand) return base;
+  // Putting something down: on a floor; a switch or a sign also on the wall pointed at (on the floor in front of it).
+  if (hit.face === 'wall' && isWallThing(hand.type) && hit.front && hit.toward !== null) {
+    const f = hit.floor;
+    const cell = hit.front;
+    // Where the map's tool would take it: the spot next to that wall in the cell in front.
+    const dx = hit.toward === 0 ? 0.49 : hit.toward === 180 ? -0.49 : 0;
+    const dy = hit.toward === 90 ? 0.49 : hit.toward === 270 ? -0.49 : 0;
+    const why = whyNot(level, f, cell, hand.type, hand.props);
+    const sides = level.floors[f] ? wallSides(level.floors[f], cell) : [];
+    const angle = b.held ? wallFacing(sides, hit.toward) : wallAngle(level, f, cell, hit.toward);
+    return { ...base, kind: 'floor', x: cell.x + 0.5, y: cell.y + 0.5, z: hit.bottom, hx: cell.x + 0.5 + dx, hy: cell.y + 0.5 + dy, cell, angle, ok: !why, why, act: !b.held };
+  }
+  // The wall's own cell, as clicking it on the map (the tool refuses, in its words); not the player start (the map would put it in the wall).
+  if (hit.face === 'wall')
+    return { ...base, why: 'Objects cannot go inside a wall. Click open floor inside a room.', act: !b.held && hand.type !== 'player_start' };
+  if (hit.face === 'ceiling') return { ...base, why: 'That is a ceiling. Point at a floor.' };
+  if (hit.roof) return { ...base, why: 'That is the top of a building. Objects go on a floor inside a room.' };
+  const f = hit.floor;
+  const cell = hit.cell;
+  // A switch or a sign (and the player start, as on the map) goes in the middle of its cell, even when placing freely.
+  const spot = snapSpot(hit.x, hit.y, b.snap || isWallThing(hand.type) || (!b.held && hand.type === 'player_start'));
+  const why = whyNot(level, f, cell, hand.type, hand.props);
+  let angle = hand.angle;
+  if (isWallThing(hand.type)) angle = b.held ? wallFacing(level.floors[f] ? wallSides(level.floors[f], cell) : [], hand.angle ?? 0) : wallAngle(level, f, cell, towardFrom(hit.x, hit.y, cell));
+  else if (angle === null && isEnemy(hand.type)) {
     // As on the map: a new enemy faces the player start.
     const start = findPlayerStart(level)?.thing;
-    if (start) angle = Math.round(Math.atan2(start.y - spot.y, start.x - spot.x) / (Math.PI / 4)) * 45;
+    if (start) angle = Math.round(Math.atan2(start.y - (cell.y + 0.5), start.x - (cell.x + 0.5)) / (Math.PI / 4)) * 45;
   }
-  return { ...base, kind: 'floor', floor: f, angle: normAngle(angle ?? 0), ok: !why, why };
+  return { ...base, x: spot.x, y: spot.y, cell, angle: normAngle(angle ?? 0), ok: !why, why, act: !b.held };
 }
 
-/** The editor's own refusals for this object in this cell, beyond the cell itself (placeRefusal). */
-function whyNot(level: Level, f: number, cx: number, cy: number, type: ThingType | null, props: Thing['props']): string | null {
+/** The editor's own refusals for this object in this cell (as the map's tools give them). */
+function whyNot(level: Level, f: number, at: CellPos, type: ThingType, props: Thing['props']): string | null {
   const floor = level.floors[f];
-  if (!floor || !type) return null;
-  const cell = floor.cells[cy * floor.width + cx];
+  if (!floor || !inMap(floor, at)) return "That's outside the map. Point inside a room.";
+  if (type === 'player_start') return null;
+  const cell = floor.cells[at.y * floor.width + at.x];
   const refusal = placeRefusal(cell ?? null, type);
   if (refusal) return refusal;
   if (type === 'decoration' && !props.art) return 'Pick one of your sprites in the Decorations tab first.';
-  if (isWallThing(type) && !wallSides(floor, { x: cx, y: cy }).length)
-    return `A ${thingInfo(type).name.toLowerCase()} goes on a wall: point at a floor cell right next to one.`;
-  if (type === 'exit' && floor.things.some((t) => t.type === 'player_start' && Math.floor(t.x) === cx && Math.floor(t.y) === cy))
+  if (isWallThing(type) && !wallSides(floor, at).length) return `A ${thingInfo(type).name.toLowerCase()} goes on a wall: point at a floor cell right next to one.`;
+  if (type === 'exit' && floor.things.some((t) => t.type === 'player_start' && Math.floor(t.x) === at.x && Math.floor(t.y) === at.y))
     return 'The player starts here, so the map would end at once. Put the Level Exit where the map should end.';
   return null;
 }
@@ -132,27 +206,41 @@ function whyNot(level: Level, f: number, cx: number, cy: number, type: ThingType
 
 const nameOf = (type: ThingType) => thingInfo(type).name.toLowerCase();
 
-/** Objects that get their own writing when placed (a new document, or a sign's words): always through the map's tool. */
-const WRITING = new Set<ThingType>(['document', 'terminal', 'computer', 'sign', 'sign_post']);
-
-/** The way a switch or sign faces: the wall beside its cell nearest the way it was turned. */
-function wallFacing(level: Level, f: number, cx: number, cy: number, angle: number): number {
-  const sides = wallSides(level.floors[f], { x: cx, y: cy });
+/** A switch or a sign moved by hand: the wall beside its cell nearest the way it was turned. */
+function wallFacing(sides: number[], angle: number): number {
   if (!sides.length) return normAngle(angle);
   const off = (a: number) => Math.abs(((a - angle + 540) % 360) - 180);
   return sides.reduce((best, a) => (off(a) < off(best) ? a : best), sides[0]);
 }
 
-/** A click in Build mode: put down what is in hand, or pick up the object pointed at, or put down the library's choice. */
+/** The 3D view's own tool input (the map has its own): its drags draw nothing yet. */
+const tools3d = new ToolInput(() => {});
+
+/** A click in Build mode: pick up the object pointed at, put down what is in hand, or use the active tool there. */
 export function click(t: Target): void {
   const b = view3d.build;
   if (t.kind === 'object' && !b.held && t.id) return pickUp(t.id);
-  if (!t.ok) {
+  const level = store.level;
+  const floor = level?.floors[t.floor];
+  if (!t.cell || !floor || (!t.ok && !t.act)) {
     if (t.why) store.log('info', t.why, true);
     return;
   }
   if (b.held?.kind === 'move') return drop(t);
-  putDown(t);
+  if (b.held?.kind === 'copy') return putCopy(t, floor.id);
+  // The active tool, as a press and a release on the map.
+  const tool = store.getState().tool;
+  const p: ToolPoint = {
+    floorId: floor.id,
+    mx: t.hx,
+    my: t.hy,
+    cell: t.cell,
+    angle: tool === 'start' || (tool === 'thing' && b.placeAngle !== null) ? t.angle : undefined,
+    exact: !b.snap && tool !== 'start',
+  };
+  tools3d.press(p, 0, { shift: false, ctrl: false, alt: false });
+  tools3d.release(true);
+  view3d.changed();
 }
 
 /** Pick an object up: it follows the pointer until a click puts it down (or Esc puts it back). */
@@ -202,41 +290,15 @@ function drop(t: Target): void {
   view3d.changed();
 }
 
-/** Put down a copy, or the object chosen in the library: as the map's Place Object tool does, then moved off the grid if Snap is off (one step). */
-function putDown(t: Target): void {
-  const level = store.level;
-  const hand = inHand();
-  if (!level || !hand || hand.type === 'player_start') return;
-  const type = hand.type;
-  const floor = level.floors[t.floor];
-  const cell = { x: Math.floor(t.x), y: Math.floor(t.y) };
-  const offGrid = t.x !== cell.x + 0.5 || t.y !== cell.y + 0.5;
-  const copy = view3d.build.held?.kind === 'copy';
-  store.switchFloor(floor.id);
-  const shared = offGrid && floor.things.some((x) => x.type !== 'player_start' && Math.floor(x.x) === cell.x && Math.floor(x.y) === cell.y);
-  if (shared && !WRITING.has(type)) {
-    // Placing freely where another object already is: both stay (the map's tool keeps one object to a cell, and swaps it).
-    const thing: Thing = { id: makeId('thg'), type, x: t.x, y: t.y, angle: t.angle, props: { ...hand.props } };
-    const ok = store.editFloor(`Place ${nameOf(type)}`, (f) => ({ ...f, things: [...f.things, thing] }));
-    if (ok) {
-      store.setSelection({ things: [thing.id] });
-      if (copy) view3d.build.held = null;
-    }
-    view3d.changed();
-    return;
-  }
-  const batch = offGrid ? store.beginBatch(`Place ${nameOf(type)}`) : null;
-  let ok = false;
-  try {
-    ok = commands.placeThing(cell, type, { toward: t.angle, props: { ...hand.props }, hand: !copy });
-    if (ok && offGrid) {
-      const placed = store.floor?.things.find((x) => x.type === type && Math.floor(x.x) === cell.x && Math.floor(x.y) === cell.y);
-      if (placed) store.editFloor(`Place ${nameOf(type)}`, (f) => updateThing(f, placed.id, { x: t.x, y: t.y }));
-    }
-  } finally {
-    if (batch) store.endBatch(true, batch);
-  }
-  if (ok && copy) view3d.build.held = null;
+/** Put down a copy (C): as a copy pasted, without a new document or Properties opening; off the grid if Snap is off. */
+function putCopy(t: Target, floorId: string): void {
+  const held = view3d.build.held;
+  if (held?.kind !== 'copy' || !t.cell) return;
+  store.switchFloor(floorId);
+  const opts = { toward: t.angle, props: { ...held.props }, hand: false };
+  const p: ToolPoint = { floorId, mx: t.x, my: t.y, cell: t.cell };
+  const ok = !view3d.build.snap && !isWallThing(held.type) ? placeExactly(p, held.type, opts) : commands.placeThing(t.cell, held.type, opts);
+  if (ok) view3d.build.held = null;
   view3d.changed();
 }
 
@@ -297,12 +359,13 @@ export function turn(dir: 1 | -1 | { deltaY: number; carry: number }): number {
   return carry;
 }
 
-/** Build mode on or off. Off, nothing is held. */
+/** Build mode on or off. Off, nothing is held. On with a tool that does not work in 3D yet: Place Object. */
 export function setBuild(on: boolean): void {
   const b = view3d.build;
   if (b.on === on) return;
   b.on = on;
   b.held = null;
+  if (on && !TOOLS_3D.has(store.getState().tool)) store.setTool('thing');
   view3d.changed();
 }
 

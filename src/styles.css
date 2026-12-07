@@ -10023,6 +10023,11 @@ p.music-style-note {
   display: flex;
   gap: 6px;
 }
+/* On a phone, one above the other: clear of the Properties button at the top right. */
+.editor.compact .view3d-bar {
+  flex-direction: column;
+  align-items: flex-start;
+}
 .view3d-help {
   position: absolute;
   left: 8px;
@@ -10052,6 +10057,10 @@ p.music-style-note {
 }
 .views-3d .view-mode {
   right: 8px;
+}
+/* Map + 3D: over the map's top right corner, clear of the 3D view's own buttons. */
+.views-split .view-mode {
+  right: calc(50% + 24px);
 }
 .vm-btn {
   display: inline-flex;

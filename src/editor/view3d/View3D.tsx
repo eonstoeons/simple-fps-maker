@@ -6,14 +6,14 @@
  * while a playtest runs, it gives its graphics context back.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Box, Columns2, LocateFixed, Map as MapIcon } from 'lucide-react';
+import { Box, Columns2, LocateFixed, Map as MapIcon, RotateCcw } from 'lucide-react';
 import { isTextEntry } from '../shortcuts';
 import { store, useEditor } from '../store';
 import { textureCache } from '../map/textureCache';
 import {
   FLY_KEYS,
+  RESET_KEY,
   anyHeld,
-  boundsOf,
   cameraAtCell,
   clampCamera,
   flyStep,
@@ -21,7 +21,6 @@ import {
   rebuildNeed,
   rebuildWait,
   sameCells,
-  startCamera,
   waitEnds,
   wheelStep,
   type BuiltFrom,
@@ -30,7 +29,7 @@ import {
   type ViewMode,
 } from './camera';
 import { Preview } from './preview';
-import { view3d, view3dOwnsKey } from './state';
+import { cameraFor, resetCamera, view3d, view3dOwnsKey } from './state';
 
 const MODES: { mode: ViewMode; label: string; tip: string; icon: ReactNode }[] = [
   { mode: 'map', label: 'Map', tip: 'Map: build on the map from above', icon: <MapIcon size={14} /> },
@@ -61,22 +60,22 @@ export function ViewModeSwitch() {
   );
 }
 
-/** The camera of the map being edited (made at its player start the first time). */
+/** The camera of the map being edited: over the whole map the first time, and back there if it is ever off the map. */
 function cameraNow(): ViewCamera | null {
   const level = store.level;
-  if (!level) return null;
-  let c = view3d.camera(level.id);
-  if (!c) {
-    c = startCamera(level);
-    view3d.setCamera(level.id, c);
-  }
-  return c;
+  return level ? cameraFor(level) : null;
+}
+
+/** Reset view: back over the middle of the map, high up, looking down on it. */
+function resetView(): void {
+  const level = store.level;
+  if (level) resetCamera(level);
 }
 
 function moveCamera(f: (c: ViewCamera) => ViewCamera): void {
   const level = store.level;
   const c = cameraNow();
-  if (level && c) view3d.setCamera(level.id, clampCamera(f(c), boundsOf(level)));
+  if (level && c) view3d.setCamera(level.id, clampCamera(f(c), level));
 }
 
 /** "Jump to map spot": the camera stands on the map cell last clicked, on the floor being edited, at eye height. */
@@ -107,12 +106,26 @@ export function View3D() {
         <Live3D />
       )}
       <div className="view3d-bar">
-        <button className="mini-btn" data-testid="view3d-jump" data-tip="Put the 3D camera on the map spot you last clicked, at eye height" onClick={jumpToMapSpot}>
+        <button
+          className="mini-btn"
+          data-testid="view3d-reset"
+          data-tip="Back over the middle of the map, high up, looking down on it"
+          data-key="R"
+          onClick={resetView}
+        >
+          <RotateCcw size={13} /> Reset view
+        </button>
+        <button
+          className="mini-btn"
+          data-testid="view3d-jump"
+          data-tip="Put the 3D camera on the map spot you last clicked, at eye height"
+          onClick={jumpToMapSpot}
+        >
           <LocateFixed size={13} /> Jump to map spot
         </button>
       </div>
       <div className="view3d-help" data-testid="view3d-help">
-        Drag to look · W A S D fly · Q / E down, up · Shift faster · wheel forward, back
+        Drag to look · WASD move · E/Space up · Q down · Shift fast · R reset
         {mode === '3d' ? ' · Editing in 3D is coming: build on the map for now.' : ''}
       </div>
     </div>
@@ -157,7 +170,7 @@ function Live3D() {
       if (anyHeld(keys)) {
         const dt = lastT ? Math.min(0.1, (t - lastT) / 1000) : 1 / 60;
         lastT = t;
-        c = clampCamera(flyStep(c, keys, dt), boundsOf(level));
+        c = clampCamera(flyStep(c, keys, dt), level);
         view3d.setCamera(level.id, c);
         request();
       } else lastT = 0;
@@ -227,7 +240,11 @@ function Live3D() {
       clickFocus = true;
       if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 2) return;
       drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
-      canvas.setPointerCapture(e.pointerId);
+      try {
+        canvas.setPointerCapture(e.pointerId);
+      } catch {
+        // The pointer is already gone (a very quick tap): looking still works while it is over the view.
+      }
       e.preventDefault();
     };
     const move = (e: PointerEvent) => {
@@ -253,21 +270,32 @@ function Live3D() {
       moveCamera((c) => wheelStep(c, dy, e.shiftKey));
     };
     const noMenu = (e: Event) => e.preventDefault();
-    // Flying: W A S D, Q and E, while the pointer is over the view or it has focus (never while typing or with a window open).
+    // Flying: W A S D, E or Space up, Q down, R resets; while the pointer is over the view or it has focus (never while typing or with a window open).
+    const held = new Set<string>();
+    const fromHeld = () => {
+      for (const k of ['forward', 'back', 'left', 'right', 'up', 'down'] as const) keys[k] = false;
+      for (const key of held) keys[FLY_KEYS[key]] = true;
+    };
     const keyDown = (e: KeyboardEvent) => {
       if (e.key === 'Shift') keys.fast = true;
       if (!view3dOwnsKey(e) || isTextEntry(e.target) || store.getState().dialog || store.getState().play) return;
-      keys[FLY_KEYS[e.key.toLowerCase()]] = true;
-      keys.fast = e.shiftKey;
       e.preventDefault();
+      const key = e.key.toLowerCase();
+      if (key === RESET_KEY) {
+        if (!e.repeat) resetView();
+        return;
+      }
+      held.add(key);
+      fromHeld();
+      keys.fast = e.shiftKey;
       request();
     };
     const keyUp = (e: KeyboardEvent) => {
       if (e.key === 'Shift') keys.fast = false;
-      const k = FLY_KEYS[e.key.toLowerCase()];
-      if (k) keys[k] = false;
+      if (held.delete(e.key.toLowerCase())) fromHeld();
     };
     const letGo = () => {
+      held.clear();
       for (const k of Object.keys(keys) as (keyof FlyInput)[]) keys[k] = false;
       drag = null;
     };

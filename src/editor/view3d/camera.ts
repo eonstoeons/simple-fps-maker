@@ -5,7 +5,6 @@
  * Units are the map's: x and y in cells (x east, y south), z the eye's height in height steps
  * (8 steps are one wall, as floor heights are). yaw: 0 looks east, π/2 south. pitch: up is +.
  */
-import { findPlayerStart } from '../../project/maps';
 import type { Floor, Level } from '../../project/types';
 import { EYE_HEIGHT } from '../../runtime/player';
 import { UNIT } from '../../runtime/mesh';
@@ -53,33 +52,97 @@ export interface FlyInput {
   fast?: boolean;
 }
 
-/** The keys that fly the camera (while the pointer is over the 3D view, or it has focus). */
-export const FLY_KEYS: Readonly<Record<string, keyof FlyInput>> = { w: 'forward', s: 'back', a: 'left', d: 'right', e: 'up', q: 'down' };
+/** The keys that fly the camera (while the pointer is over the 3D view, or it has focus): W A S D, E or Space up, Q down. */
+export const FLY_KEYS: Readonly<Record<string, keyof FlyInput>> = { w: 'forward', s: 'back', a: 'left', d: 'right', e: 'up', ' ': 'up', q: 'down' };
+/** The key for Reset view (over the 3D view). */
+export const RESET_KEY = 'r';
 
 export const anyHeld = (k: FlyInput): boolean => !!(k.forward || k.back || k.left || k.right || k.up || k.down);
 
-/** Where the camera may go: a little round the map, from below the lowest floor to well over the top. */
+/** Cells the camera may go past the map's edge. */
+export const EDGE = 4;
+/** Height steps the eye always keeps over the ground. */
+export const CLEARANCE = 1;
+
+/** Where the camera may go: over the map (and EDGE cells round it), from the lowest floor up to well over the top. */
 export interface Bounds {
   w: number;
   h: number;
+  /** The lowest floor's 0 (height steps). */
   low: number;
   high: number;
 }
 
 export function boundsOf(level: Level): Bounds {
   const els = level.floors.map((f) => f.elevation);
-  return { w: level.width, h: level.height, low: Math.min(0, ...els) - 40, high: Math.max(0, ...els) + 400 };
+  const low = els.length ? Math.min(...els) : 0;
+  return { w: level.width, h: level.height, low, high: Math.max(low, ...els) + 1600 };
 }
 
-export function clampCamera(c: ViewCamera, b: Bounds): ViewCamera {
-  const m = 16;
-  return {
-    x: clamp(c.x, -m, b.w + m),
-    y: clamp(c.y, -m, b.h + m),
-    z: clamp(c.z, b.low, b.high),
-    yaw: wrap(c.yaw),
-    pitch: clamp(c.pitch, -PITCH_LIMIT, PITCH_LIMIT),
-  };
+/** The lowest floor's surface at a spot: its floor where it has floor, else its 0 (also round the map). The camera never goes under it. */
+export function groundAt(level: Level, x: number, y: number): number {
+  let lowest: Floor | undefined;
+  for (const f of level.floors) if (!lowest || f.elevation < lowest.elevation) lowest = f;
+  if (!lowest) return 0;
+  const cx = Math.floor(x);
+  const cy = Math.floor(y);
+  if (cx < 0 || cy < 0 || cx >= lowest.width || cy >= lowest.height) return lowest.elevation;
+  const c = lowest.cells[cy * lowest.width + cx];
+  return lowest.elevation + (c?.kind === 'floor' ? c.floorHeight : 0);
+}
+
+/** Keep the camera over the map (EDGE cells round it at most), over the ground and under the top; the way it looks within limits. */
+export function clampCamera(c: ViewCamera, level: Level): ViewCamera {
+  const b = boundsOf(level);
+  const x = clamp(Number.isFinite(c.x) ? c.x : b.w / 2, -EDGE, b.w + EDGE);
+  const y = clamp(Number.isFinite(c.y) ? c.y : b.h / 2, -EDGE, b.h + EDGE);
+  const z = clamp(Number.isFinite(c.z) ? c.z : b.high, groundAt(level, x, y) + CLEARANCE, b.high);
+  return { x, y, z, yaw: wrap(Number.isFinite(c.yaw) ? c.yaw : 0), pitch: clamp(Number.isFinite(c.pitch) ? c.pitch : 0, -PITCH_LIMIT, PITCH_LIMIT) };
+}
+
+/** The camera is off the map's area (the map was made smaller, say), or lost: it goes back to the overview. */
+export function outsideMap(c: ViewCamera, level: Level): boolean {
+  const ok = (v: number, max: number) => Number.isFinite(v) && v >= -EDGE && v <= max + EDGE;
+  return !ok(c.x, level.width) || !ok(c.y, level.height) || !Number.isFinite(c.z);
+}
+
+/** The camera to show: the overview the first time or when it is off the map, else kept out of the ground. */
+export function settleCamera(c: ViewCamera | null, level: Level): ViewCamera {
+  return !c || outsideMap(c, level) ? overviewCamera(level) : clampCamera(c, level);
+}
+
+/**
+ * Reset view (and the first look at a map): high over the middle of what is built (the map's
+ * middle on an empty map), looking down at it at an angle from the south, far enough back to see it all.
+ */
+export function overviewCamera(level: Level): ViewCamera {
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const f of level.floors)
+    for (let i = 0; i < f.cells.length; i++) {
+      if (f.cells[i].kind === 'empty') continue;
+      const x = i % f.width;
+      const y = (i - x) / f.width;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+    }
+  if (x0 > x1) {
+    x0 = 0;
+    y0 = 0;
+    x1 = level.width - 1;
+    y1 = level.height - 1;
+  }
+  const cx = (x0 + x1 + 1) / 2;
+  const cy = (y0 + y1 + 1) / 2;
+  const pitch = -0.75;
+  // Far enough back to see it all; a very big map shows its middle.
+  const dist = clamp(0.75 * Math.max(x1 - x0 + 1, y1 - y0 + 1), 10, 120);
+  const back = dist * Math.cos(pitch);
+  return clampCamera({ x: cx, y: cy + back, z: groundAt(level, cx, cy) + (dist * Math.sin(-pitch)) / UNIT, yaw: (3 * Math.PI) / 2, pitch }, level);
 }
 
 /** Move the camera for `dt` seconds of held keys: forward and back the way it looks, sideways level, Q and E straight down and up. */
@@ -93,7 +156,7 @@ export function flyStep(c: ViewCamera, k: FlyInput, dt: number): ViewCamera {
     ...c,
     x: c.x + (Math.cos(c.yaw) * cp * f - Math.sin(c.yaw) * s) * speed,
     y: c.y + (Math.sin(c.yaw) * cp * f + Math.cos(c.yaw) * s) * speed,
-    z: c.z + (Math.sin(c.pitch) * f + u) * speed / UNIT,
+    z: c.z + ((Math.sin(c.pitch) * f + u) * speed) / UNIT,
   };
 }
 
@@ -117,17 +180,6 @@ export function eyeOver(floor: Floor, x: number, y: number): number {
 /** The camera standing at a map cell of a floor, at eye height, keeping the way it looks. */
 export function cameraAtCell(floor: Floor, x: number, y: number, look: Pick<ViewCamera, 'yaw' | 'pitch'>): ViewCamera {
   return { x: x + 0.5, y: y + 0.5, z: eyeOver(floor, x, y), yaw: look.yaw, pitch: look.pitch };
-}
-
-/** Where the camera starts on a map: at the player start, looking the way the player will; else over the middle of the map, looking down. */
-export function startCamera(level: Level): ViewCamera {
-  const s = findPlayerStart(level);
-  if (s) {
-    const { floor, thing } = s;
-    return { x: thing.x, y: thing.y, z: eyeOver(floor, thing.x, thing.y), yaw: wrap((thing.angle * Math.PI) / 180), pitch: 0 };
-  }
-  const f = level.floors[0];
-  return { x: level.width / 2, y: level.height / 2 + Math.min(12, level.height / 2), z: (f?.elevation ?? 0) + 24, yaw: (3 * Math.PI) / 2, pitch: -0.6 };
 }
 
 /** The renderer's camera (world units: x, up, south). */

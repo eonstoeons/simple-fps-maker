@@ -149,6 +149,8 @@ export class Preview {
   /** Kept and filled again on each build: a big map's mesh is large. */
   private readonly solid = new MeshBuilder(8192);
   private texKey = '';
+  /** The highest ceiling (height steps): over it, the fog thins so the whole map shows from above. */
+  private top = 0;
   /** Called when a picture the map needs has loaded: build again. */
   onPictures: () => void = () => {};
   builds = 0;
@@ -182,10 +184,14 @@ export class Preview {
     const s = getSprite(id);
     if (!s?.url) return null;
     if (extra.has(id)) return extra.get(id) ?? null;
-    loadExtra(id, async () => {
-      const img = await loadImage(s.url);
-      return img ? { id, source: img, rect: s.box } : null;
-    }, this.onPictures);
+    loadExtra(
+      id,
+      async () => {
+        const img = await loadImage(s.url);
+        return img ? { id, source: img, rect: s.box } : null;
+      },
+      this.onPictures,
+    );
     return undefined;
   }
 
@@ -206,6 +212,13 @@ export class Preview {
         this.onPictures,
       );
     return extra.get(tex) ? { tex, size: sheet.size, ground: sheet.ground[0] ?? 0 } : null;
+  }
+
+  /** The map's fog, thinner the higher the camera is over the highest ceiling (from above, the fog would hide the map). */
+  private fogThinned(env: Level['environment'], z: number): Level['environment'] {
+    const over = z - this.top;
+    if (over <= 0 || !env.fogDensity) return env;
+    return { ...env, fogDensity: env.fogDensity * Math.max(0.15, 1 - over / 160) };
   }
 
   /**
@@ -237,12 +250,15 @@ export class Preview {
     // The pictures: the textures the map paints first (their layers then stay put when things change), water, markers, what things show.
     const painted = new Set<string>(Object.values(DEFAULT_TEXTURES));
     const wet = new Set<WaterColor>();
+    let top = -Infinity;
     for (const floor of level.floors)
       for (const c of floor.cells) {
+        if (c.kind !== 'empty' && floor.elevation + c.ceilingHeight > top) top = floor.elevation + c.ceilingHeight;
         painted.add(c.wall).add(c.floor).add(c.ceiling);
         if (c.door) painted.add(c.door.texture);
         if (c.kind === 'floor' && c.water) wet.add(c.water.color);
       }
+    this.top = Number.isFinite(top) ? top : 0;
     painted.delete(OPEN);
     painted.delete(SKY);
     const images: LayerImage[] = [];
@@ -485,7 +501,7 @@ export class Preview {
     }
     this.renderer.render({
       camera: renderCamera(cam),
-      env: level.environment,
+      env: this.fogThinned(level.environment, cam.z),
       time: 0,
       rain: null,
       rainCount: 0,

@@ -1654,7 +1654,7 @@ export const HELP: Record<string, HelpEntry> = {
     args: [],
     returns: '{ x, y, z, yaw, pitch } | null (no map open)',
     example: 'sfm.view.camera().yaw',
-    notes: 'yaw 0 looks east (+x), 90 south (+y); pitch is up (+) or down (−). It starts at the player start, at eye height.',
+    notes: 'yaw 0 looks east (+x), 90 south (+y); pitch is up (+) or down (−). The first time, it is high over the middle of the map, looking down (as sfm.view.reset() puts it).',
   },
   'view.setCamera': {
     group: 'Editor view',
@@ -1662,16 +1662,23 @@ export const HELP: Record<string, HelpEntry> = {
     args: [
       arg('camera', '{ … }', 'Any of x, y, z, yaw, pitch.', {
         fields: [
-          opt('x', 'number', 'Cell column (a little off the map is allowed).'),
+          opt('x', 'number', 'Cell column (up to 4 cells off the map is allowed).'),
           opt('y', 'number', 'Cell row.'),
-          opt('z', 'number', "Eye height in height steps: a floor's height plus 5 stands there."),
+          opt('z', 'number', "Eye height in height steps: a floor's height plus 5 stands there. Never under the lowest floor (1 step over it at least)."),
           opt('yaw', 'number', 'Degrees: 0 east, 90 south, 180 west, 270 north.'),
           opt('pitch', 'number', 'Degrees, up (+) or down (−), at most 85 either way.'),
         ],
       }),
     ],
-    returns: '{ x, y, z, yaw, pitch }: where it is now',
+    returns: '{ x, y, z, yaw, pitch }: where it is now (kept over the map and out of the ground)',
     example: 'sfm.view.setCamera({ x: 10.5, y: 6.5, z: 5, yaw: 90, pitch: -10 })',
+  },
+  'view.reset': {
+    group: 'Editor view',
+    about: "Reset view: put the 3D view's camera high over the middle of what is built (the map's middle on an empty map), looking down on it, as the Reset view button and the R key over the 3D view do.",
+    args: [],
+    returns: '{ x, y, z, yaw, pitch }: where it is now',
+    example: 'sfm.view.reset()',
   },
   'view.sample': {
     group: 'Editor view',

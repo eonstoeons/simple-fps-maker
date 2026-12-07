@@ -2317,7 +2317,7 @@ The 3D view's camera on the map being edited: x and y in cells, z the eye's heig
 
 Returns: { x, y, z, yaw, pitch } | null (no map open)
 
-yaw 0 looks east (+x), 90 south (+y); pitch is up (+) or down (−). It starts at the player start, at eye height.
+yaw 0 looks east (+x), 90 south (+y); pitch is up (+) or down (−). The first time, it is high over the middle of the map, looking down (as sfm.view.reset() puts it).
 
 ```js
 sfm.view.camera().yaw
@@ -2330,23 +2330,33 @@ Move or turn the 3D view's camera. Anything left out stays as it is.
 | Argument | Type | Default | Means |
 | --- | --- | --- | --- |
 | `camera` | `{ … }` | required | Any of x, y, z, yaw, pitch. |
-| `camera.x` | `number` | optional | Cell column (a little off the map is allowed). |
+| `camera.x` | `number` | optional | Cell column (up to 4 cells off the map is allowed). |
 | `camera.y` | `number` | optional | Cell row. |
-| `camera.z` | `number` | optional | Eye height in height steps: a floor's height plus 5 stands there. |
+| `camera.z` | `number` | optional | Eye height in height steps: a floor's height plus 5 stands there. Never under the lowest floor (1 step over it at least). |
 | `camera.yaw` | `number` | optional | Degrees: 0 east, 90 south, 180 west, 270 north. |
 | `camera.pitch` | `number` | optional | Degrees, up (+) or down (−), at most 85 either way. |
 
-Returns: { x, y, z, yaw, pitch }: where it is now
+Returns: { x, y, z, yaw, pitch }: where it is now (kept over the map and out of the ground)
 
 ```js
 sfm.view.setCamera({ x: 10.5, y: 6.5, z: 5, yaw: 90, pitch: -10 })
 ```
 
+#### `view.reset()`
+
+Reset view: put the 3D view's camera high over the middle of what is built (the map's middle on an empty map), looking down on it, as the Reset view button and the R key over the 3D view do.
+
+Returns: { x, y, z, yaw, pitch }: where it is now
+
+```js
+sfm.view.reset()
+```
+
 #### `view.sample()`
 
-Read the 3D view's last picture: average brightness, how much of it is not black, the colour at its centre, and how many times it was built and drawn.
+Read the 3D view's last picture: average brightness, how much of it is not black, the colour at its centre, how many times it was built and drawn, and how long the last build took (ms).
 
-Returns: { brightness, coverage, center: [r, g, b], builds, frames } | null (the 3D view is off)
+Returns: { brightness, coverage, center: [r, g, b], builds, frames, buildMs } | null (the 3D view is off)
 
 The picture is built again about 200 ms after the map changes (longer on a big map), and drawn only when something changed.
 

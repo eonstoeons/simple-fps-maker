@@ -87,8 +87,8 @@ import { voiceLog } from '../player/voice';
 import type { Actions, Controls, QuickSave } from '../runtime/game';
 import { gpuLimits, type Preset } from '../runtime/renderer';
 import { store } from '../editor/store';
-import { view3d } from '../editor/view3d/state';
-import { boundsOf, cameraForApi, clampCamera, startCamera, type ViewMode } from '../editor/view3d/camera';
+import { cameraFor, resetCamera, view3d } from '../editor/view3d/state';
+import { cameraForApi, clampCamera, type ViewMode } from '../editor/view3d/camera';
 import { levelProblems } from '../editor/problems';
 import { fixFor, fixProblem } from '../editor/fixes';
 import { TEMPLATES, type TemplateId } from '../project/templates';
@@ -2324,18 +2324,21 @@ const api = {
     },
     camera(): { x: number; y: number; z: number; yaw: number; pitch: number } | null {
       const level = store.level;
-      return level ? cameraForApi(view3d.camera(level.id) ?? startCamera(level)) : null;
+      return level ? cameraForApi(cameraFor(level)) : null;
     },
     setCamera(cam: { x?: number; y?: number; z?: number; yaw?: number; pitch?: number }): { x: number; y: number; z: number; yaw: number; pitch: number } {
       const level = needLevel();
-      const now = view3d.camera(level.id) ?? startCamera(level);
+      const now = cameraFor(level);
       const rad = (deg: number | undefined, had: number) => (deg === undefined ? had : (deg * Math.PI) / 180);
       const next = clampCamera(
         { x: cam.x ?? now.x, y: cam.y ?? now.y, z: cam.z ?? now.z, yaw: rad(cam.yaw, now.yaw), pitch: rad(cam.pitch, now.pitch) },
-        boundsOf(level),
+        level,
       );
       view3d.setCamera(level.id, next);
       return cameraForApi(next);
+    },
+    reset(): { x: number; y: number; z: number; yaw: number; pitch: number } {
+      return cameraForApi(resetCamera(needLevel()));
     },
     sample(): { brightness: number; coverage: number; center: [number, number, number]; builds: number; frames: number; buildMs: number } | null {
       const live = view3d.live;

@@ -3,8 +3,8 @@
  * sfm.view), the last map cell clicked ("Jump to map spot"), whether it takes the flying keys,
  * and the live picture while it is open (sfm.view.sample). Nothing here touches the graphics card.
  */
-import type { CellPos } from '../../project/types';
-import { FLY_KEYS, type ViewCamera } from './camera';
+import type { CellPos, Level } from '../../project/types';
+import { FLY_KEYS, RESET_KEY, overviewCamera, settleCamera, type ViewCamera } from './camera';
 
 /** The picture while the 3D view is open. */
 export interface LivePreview {
@@ -50,9 +50,25 @@ export const view3d = {
   },
 };
 
-/** The 3D view takes this key (it flies its camera): the pointer is over it or it has focus, and no Ctrl, Alt or Cmd. */
+/** A map's camera: the overview the first time, back to it when it is off the map, and never in the ground. */
+export function cameraFor(level: Level): ViewCamera {
+  const had = view3d.camera(level.id);
+  const c = settleCamera(had, level);
+  if (!had || had.x !== c.x || had.y !== c.y || had.z !== c.z || had.yaw !== c.yaw || had.pitch !== c.pitch) view3d.setCamera(level.id, c);
+  return c;
+}
+
+/** Reset view: high over the middle of the map, looking down on it. */
+export function resetCamera(level: Level): ViewCamera {
+  const c = overviewCamera(level);
+  view3d.setCamera(level.id, c);
+  return c;
+}
+
+/** The 3D view takes this key (it flies its camera, or R resets it): the pointer is over it or it has focus, and no Ctrl, Alt or Cmd. */
 export function view3dOwnsKey(e: KeyboardEvent): boolean {
   if (e.ctrlKey || e.metaKey || e.altKey || !view3d.live) return false;
-  if (!Object.hasOwn(FLY_KEYS, e.key.toLowerCase())) return false;
+  const key = e.key.toLowerCase();
+  if (!Object.hasOwn(FLY_KEYS, key) && key !== RESET_KEY) return false;
   return view3d.hovered || (!!view3d.canvas && document.activeElement === view3d.canvas);
 }

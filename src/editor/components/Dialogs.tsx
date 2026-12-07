@@ -583,7 +583,8 @@ const SHORTCUTS: [string, string][] = [
   ['?', 'This list of keys'],
   ['Shift+G / Shift+H / Shift+C', 'Grid / heights / ceiling view'],
   ['3', 'Switch the view: Map, Map + 3D, 3D'],
-  ['W A S D, Q / E, Shift (pointer over the 3D view)', 'Fly the 3D camera: forward, left, back, right, down / up, faster. Drag to look; the wheel moves forward and back'],
+  ['W A S D, E or Space, Q, Shift (pointer over the 3D view)', 'Move the 3D camera: forward, left, back, right, up, down, faster. Drag to look; the wheel moves forward and back'],
+  ['R (pointer over the 3D view)', 'Reset view: back high over the middle of the map'],
   ['Right-click', 'Menu for the cell under the mouse'],
   ['Double-click', 'Select a whole room (Select tool)'],
 ];

@@ -124,6 +124,20 @@ Each cell has a floor height and a ceiling height (in steps; a standard wall is 
 
 With nothing selected, the right panel sets the map's **sky** (Sunny, Cloudy, Dusk, Night), **rain**, **music**, **fog** and **darkness**. Ceilings painted with *Open Sky* show the sky.
 
+### Seeing the map in 3D
+
+Three buttons at the top right of the map choose what you see:
+
+- **Map:** the flat map, as always.
+- **Map + 3D:** the map, with a live 3D view of it beside it (under it on a phone). The 3D view keeps up as you build: a moment after you paint, raise a floor or place something, it shows the change. A small light-blue mark on the map shows where the 3D camera is and which way it looks.
+- **3D:** the 3D view on its own, full size.
+
+The **3** key switches between them (not while you type in a text box). Your choice is kept on this computer for next time; it is not part of the project.
+
+The first time you open it, the 3D view looks down on the whole map from high up. **Drag** to look round. With the pointer over the 3D view, **W A S D** move forward, left, back and right, **E** or **Space** goes up, **Q** goes down, **Shift** goes faster, and the **mouse wheel** moves forward and back. (With the pointer over the map, those keys pick tools as usual.) The camera can't get lost: it stays over the map and never goes under the floor. **Reset view** (or **R** over the 3D view) puts it back high over the middle of the map. Click a spot on the map, then press **Jump to map spot** to stand there at eye height. On a phone, drag with one finger to look; flying round with a finger is not there yet.
+
+The 3D view shows every floor of the map with its textures, sky, fog and light, doors closed and lifts at rest. Enemies, objects and pickups show as their pictures; the player start is a green disc with a green pin, the level exit its exit pad with a yellow pin. While you Playtest, the 3D view rests and comes back when you stop. Building in the 3D view itself (placing and moving things, painting walls) is coming; for now, build on the map.
+
 ---
 
 ## 4. Doors and windows
@@ -664,6 +678,9 @@ Good to know:
 | Shift+Page Up / Page Down | Show the floor above / below |
 | Page Up / Page Down | Move what is selected up or down a floor |
 | [ and ] | Smaller / bigger brush |
+| 3 | Switch the view: Map, Map + 3D, 3D |
+| W A S D, E or Space, Q, Shift (pointer over the 3D view) | Move the 3D camera: forward, left, back, right, up, down, faster. Drag to look; the wheel moves forward and back |
+| R (pointer over the 3D view) | Reset view: back high over the middle of the map |
 
 **Game**
 

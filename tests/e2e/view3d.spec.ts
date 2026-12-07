@@ -21,8 +21,17 @@ async function newCourtyardHouse(page: Page): Promise<void> {
 }
 
 const mode = (page: Page) => page.evaluate(() => window.sfm.view.mode());
+type Cam = { x: number; y: number; z: number; yaw: number; pitch: number };
+
+/** Hold a key down for a while (the pointer stays where it is). */
+async function hold(page: Page, key: string, ms: number): Promise<void> {
+  await page.keyboard.down(key);
+  await page.waitForTimeout(ms);
+  await page.keyboard.up(key);
+}
+
 const sample = (page: Page) => page.evaluate(() => window.sfm.view.sample() as Sample | null);
-const camera = (page: Page) => page.evaluate(() => window.sfm.view.camera());
+const camera = async (page: Page) => (await page.evaluate(() => window.sfm.view.camera()))!;
 
 /** Wait until the 3D view has built the map and drawn it. */
 async function ready(page: Page): Promise<Sample> {
@@ -121,7 +130,8 @@ test('the 3D picture shows the map and follows its edits within a second; it is 
   // ---- raise a floor on the map (select the cells, Page Up): the picture changes within a second
   await page.evaluate(() => window.sfm.view.setMode('split'));
   await ready(page);
-  await page.evaluate(() => window.sfm.view.setCamera({ x: 30, y: 19.5, z: 5, yaw: 0, pitch: -40 }));
+  // Low down (2 steps) looking east along the floor: raised 3 steps, the floor ahead fills the middle of the picture.
+  await page.evaluate(() => window.sfm.view.setCamera({ x: 30, y: 19.5, z: 2, yaw: 0, pitch: 0 }));
   await page.waitForTimeout(300);
   const flat = (await sample(page))!;
   const cells: { x: number; y: number }[] = [];
@@ -146,7 +156,7 @@ test('Jump to map spot, flying with the keys over the 3D view, dragging to look,
   // Nothing clicked yet: a plain note in Activity.
   await page.getByTestId('view3d-jump').click();
 
-  // Click a step of the stairs in the west room (6 steps up) with the Select tool, then jump there: eye height above it.
+  // Click a step of the stairs in the west room (8 steps up) with the Select tool, then jump there: eye height above it.
   await page.evaluate(() => {
     window.sfm.setTool('select');
     window.sfm.setView({ zoom: 8, x: 8, y: 8 });
@@ -157,7 +167,7 @@ test('Jump to map spot, flying with the keys over the 3D view, dragging to look,
   await page.mouse.click(p.x, p.y);
   await page.getByTestId('view3d-jump').click();
   const there = await camera(page);
-  expect(there).toMatchObject({ x: 12.5, y: 28.5, z: 11 });
+  expect(there).toMatchObject({ x: 12.5, y: 28.5, z: 13 });
   await page.screenshot({ path: `${SHOTS}/jump.png` });
 
   // ---- W over the 3D view flies forward and does not pick the Window tool
@@ -169,11 +179,27 @@ test('Jump to map spot, flying with the keys over the 3D view, dragging to look,
   const flown = await camera(page);
   expect(Math.hypot(flown.x - there.x, flown.y - there.y)).toBeGreaterThan(0.3);
   await expect(page.locator('.tool-btn[data-tool="select"]')).toHaveAttribute('aria-pressed', 'true');
-  // E goes up.
-  await page.keyboard.down('e');
-  await page.waitForTimeout(200);
-  await page.keyboard.up('e');
-  expect((await camera(page)).z).toBeGreaterThan(flown.z);
+
+  // ---- each key moves the camera its way. Looking east from the middle of the west room, 20 steps up:
+  // W east, S west, A north (left), D south (right), E and Space up, Q down; none of them picks a tool.
+  const moves: [string, (a: Cam, b: Cam) => boolean][] = [
+    ['w', (a, b) => b.x > a.x + 0.3 && Math.abs(b.y - a.y) < 0.01],
+    ['s', (a, b) => b.x < a.x - 0.3 && Math.abs(b.y - a.y) < 0.01],
+    ['a', (a, b) => b.y < a.y - 0.3 && Math.abs(b.x - a.x) < 0.01],
+    ['d', (a, b) => b.y > a.y + 0.3 && Math.abs(b.x - a.x) < 0.01],
+    ['e', (a, b) => b.z > a.z + 2 && b.x === a.x && b.y === a.y],
+    ['Space', (a, b) => b.z > a.z + 2 && b.x === a.x && b.y === a.y],
+    ['q', (a, b) => b.z < a.z - 2 && b.x === a.x && b.y === a.y],
+  ];
+  for (const [key, ok] of moves) {
+    await page.evaluate(() => window.sfm.view.setCamera({ x: 14, y: 19.5, z: 20, yaw: 0, pitch: 0 }));
+    const a = await camera(page);
+    await hold(page, key, 250);
+    const b = await camera(page);
+    expect(ok(a, b), `${key}: ${JSON.stringify(a)} → ${JSON.stringify(b)}`).toBe(true);
+  }
+  await expect(page.locator('.tool-btn[data-tool="select"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('view3d-help')).toContainText('Drag to look · WASD move · E/Space up · Q down · Shift fast · R reset');
 
   // ---- the wheel moves forward and back
   const beforeWheel = await camera(page);
@@ -219,6 +245,64 @@ test('Jump to map spot, flying with the keys over the 3D view, dragging to look,
   expect(px[0]).toBeLessThan(120);
   expect(px[1]).toBeGreaterThan(150);
   expect(px[2]).toBeGreaterThan(150);
+  expect(errors).toEqual([]);
+});
+
+test('never lost: the camera stays over the map and above the lowest floor; Reset view (button and R) puts it back over the map, as the first look does', async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await newCourtyardHouse(page);
+  await page.getByTestId('view-mode-3d').click();
+  await ready(page);
+
+  // ---- the first look is the overview: over the map, high up, looking down
+  const first = await camera(page);
+  expect(first.pitch).toBeLessThan(-20);
+  expect(first.z).toBeGreaterThan(60);
+  expect(first.x).toBeGreaterThan(0);
+  expect(first.x).toBeLessThan(48);
+  expect(first.y).toBeLessThanOrEqual(52);
+  expect(await page.evaluate(() => window.sfm.view.reset())).toEqual(first);
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${SHOTS}/reset-view.png` });
+
+  const view = page.getByTestId('view3d-canvas');
+  await view.hover();
+  // ---- Q (fast) for a long time: it stops a step over the floor, never under it
+  await page.evaluate(() => window.sfm.view.setCamera({ x: 14, y: 19.5, z: 30, yaw: 0, pitch: 0 }));
+  await page.keyboard.down('Shift');
+  await hold(page, 'q', 1500);
+  await page.keyboard.up('Shift');
+  expect((await camera(page)).z).toBe(1);
+  // Looking straight down and flying forward: the same.
+  await page.evaluate(() => window.sfm.view.setCamera({ z: 10, pitch: -85 }));
+  await hold(page, 'w', 800);
+  expect((await camera(page)).z).toBe(1);
+  // On the stairs (8 steps up), it stays over the step.
+  expect(await page.evaluate(() => window.sfm.view.setCamera({ x: 12.5, y: 28.5, z: -50 }))).toMatchObject({ z: 9 });
+
+  // ---- flying west for a long time: it stops 4 cells past the edge
+  await page.evaluate(() => window.sfm.view.setCamera({ x: 10, y: 19.5, z: 20, yaw: 180, pitch: 0 }));
+  await page.keyboard.down('Shift');
+  await hold(page, 'w', 1500);
+  await page.keyboard.up('Shift');
+  expect((await camera(page)).x).toBe(-4);
+  // A script cannot put it off the map either.
+  expect(await page.evaluate(() => window.sfm.view.setCamera({ x: -500, y: 900, z: -900 }))).toMatchObject({ x: -4, y: 52, z: 1 });
+
+  // ---- Reset view: the button, and R over the 3D view (where R is not the Room tool)
+  await page.getByTestId('view3d-reset').click();
+  expect(await camera(page)).toEqual(first);
+  await page.evaluate(() => window.sfm.view.setCamera({ x: 3, y: 3, z: 3, yaw: 45, pitch: 10 }));
+  await view.hover();
+  await page.keyboard.press('r');
+  expect(await camera(page)).toEqual(first);
+  await expect(page.locator('.tool-btn[data-tool="room"]')).toHaveAttribute('aria-pressed', 'true'); // the tool it had
+  await page.evaluate(() => window.sfm.setTool('select'));
+  await view.hover();
+  await page.keyboard.press('r');
+  await expect(page.locator('.tool-btn[data-tool="select"]')).toHaveAttribute('aria-pressed', 'true');
   expect(errors).toEqual([]);
 });
 

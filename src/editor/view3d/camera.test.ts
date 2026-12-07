@@ -3,20 +3,26 @@ import { DEFAULT_TEXTURES, createLevel } from '../../project/defaults';
 import { createRoom, setPlayerStart } from '../../project/ops';
 import type { Level } from '../../project/types';
 import {
+  EDGE,
+  FLY_KEYS,
   FLY_SPEED,
   PITCH_LIMIT,
+  RESET_KEY,
   boundsOf,
   cameraAtCell,
   cameraForApi,
   clampCamera,
   flyStep,
+  groundAt,
   lookBy,
   nextViewMode,
+  outsideMap,
+  overviewCamera,
   rebuildNeed,
   rebuildWait,
   renderCamera,
   sameCells,
-  startCamera,
+  settleCamera,
   waitEnds,
   wheelStep,
   type ViewCamera,
@@ -51,6 +57,13 @@ describe('flying', () => {
     expect(flyStep(at(), { forward: true, back: true }, 1)).toEqual(at());
   });
 
+  test('the keys: W A S D move, E and Space go up, Q goes down, R resets', () => {
+    expect(FLY_KEYS).toEqual({ w: 'forward', s: 'back', a: 'left', d: 'right', e: 'up', ' ': 'up', q: 'down' });
+    expect(RESET_KEY).toBe('r');
+    expect(flyStep(at(), { up: true }, 1).z).toBeGreaterThan(5);
+    expect(flyStep(at({ z: 50 }), { down: true }, 1).z).toBeLessThan(50);
+  });
+
   test('looking down, W also goes down', () => {
     const c = flyStep(at({ pitch: -0.5 }), { forward: true }, 1);
     expect(c.z).toBeLessThan(5);
@@ -74,14 +87,67 @@ describe('looking', () => {
     // Turning left past east comes round to just under a full turn.
     expect(lookBy(at(), -10, 0).yaw).toBeGreaterThan(Math.PI);
   });
+});
 
-  test('the camera stays near the map', () => {
-    const b = { w: 20, h: 10, low: -40, high: 100 };
-    const c = clampCamera(at({ x: -500, y: 900, z: 9999, pitch: 3 }), b);
-    expect(c.x).toBe(-16);
-    expect(c.y).toBe(26);
-    expect(c.z).toBe(100);
+describe('never lost', () => {
+  /** A 20 × 10 map with a room whose floor is 3 steps up, and a second floor 12 steps up. */
+  function twoFloors(): Level {
+    const level = createLevel('Two', 20, 10);
+    const ground = createRoom(level.floors[0], { x: 2, y: 2, w: 8, h: 6 }, { ...DEFAULT_TEXTURES, floorHeight: 3, ceilingHeight: 12 });
+    return { ...level, floors: [ground, { ...ground, id: 'up', elevation: 12 }] };
+  }
+
+  test('the ground is the lowest floor: its floor where it has floor, else its 0, also round the map', () => {
+    const level = twoFloors();
+    expect(groundAt(level, 4.5, 4.5)).toBe(3);
+    expect(groundAt(level, 15.5, 5.5)).toBe(0);
+    expect(groundAt(level, -3, 50)).toBe(0);
+  });
+
+  test('the camera cannot go under the lowest floor or off the map: it is kept there', () => {
+    const level = twoFloors();
+    let c = clampCamera(at({ x: -500, y: 900, z: -9999, pitch: 3 }), level);
+    expect(c.x).toBe(-EDGE);
+    expect(c.y).toBe(10 + EDGE);
+    expect(c.z).toBe(1);
     expect(c.pitch).toBe(PITCH_LIMIT);
+    // Over the raised room: at least a step over its floor.
+    expect(clampCamera(at({ x: 4.5, y: 4.5, z: 0 }), level).z).toBe(4);
+    // Flying down for a long time stops on the ground.
+    c = at({ x: 4.5, y: 4.5, z: 40 });
+    for (let i = 0; i < 100; i++) c = clampCamera(flyStep(c, { down: true, fast: true }, 0.1), level);
+    expect(c.z).toBe(4);
+    // Flying away for a long time stops at the edge.
+    c = at({ x: 4.5, y: 4.5, z: 40, yaw: Math.PI });
+    for (let i = 0; i < 100; i++) c = clampCamera(flyStep(c, { forward: true, fast: true }, 0.1), level);
+    expect(c.x).toBe(-EDGE);
+    // Not a number (a bad script): somewhere on the map.
+    c = clampCamera({ x: NaN, y: 5, z: Infinity, yaw: NaN, pitch: 0 }, level);
+    expect(Number.isFinite(c.x) && Number.isFinite(c.z) && Number.isFinite(c.yaw)).toBe(true);
+  });
+
+  test('Reset view: high over the middle of what is built, looking down at it, over the map', () => {
+    const level = twoFloors();
+    const c = overviewCamera(level);
+    // The room is x 2..9, y 2..7: its middle is 6, 5; the camera is south of it, looking north and down.
+    near(c.x, 6);
+    expect(c.y).toBeGreaterThan(5);
+    expect(c.y).toBeLessThanOrEqual(10 + EDGE);
+    near(c.yaw, (3 * Math.PI) / 2);
+    expect(c.pitch).toBeLessThan(-0.5);
+    expect(c.z).toBeGreaterThan(40);
+    expect(outsideMap(c, level)).toBe(false);
+    // An empty map: its middle.
+    near(overviewCamera(createLevel('E', 30, 20)).x, 15);
+  });
+
+  test('the first time, or off the map (the map was made smaller): Reset view; else kept out of the ground', () => {
+    const level = twoFloors();
+    expect(settleCamera(null, level)).toEqual(overviewCamera(level));
+    expect(outsideMap(at({ x: 60 }), level)).toBe(true);
+    expect(settleCamera(at({ x: 60 }), level)).toEqual(overviewCamera(level));
+    expect(settleCamera(at({ x: 4.5, y: 4.5, z: 2 }), level)).toEqual(at({ x: 4.5, y: 4.5, z: 4 }));
+    expect(settleCamera(at(), level)).toEqual(at());
   });
 });
 
@@ -92,23 +158,6 @@ describe('where the camera stands', () => {
     floor = setPlayerStart(floor, { x: 4, y: 4 }, 90);
     return { ...level, floors: [floor] };
   }
-
-  test('it starts at the player start, at eye height, facing the same way', () => {
-    const level = roomLevel();
-    const c = startCamera(level);
-    near(c.x, 4.5);
-    near(c.y, 4.5);
-    expect(c.z).toBe(level.floors[0].cells[4 * 24 + 4].floorHeight + 5);
-    near(c.yaw, Math.PI / 2);
-    expect(c.pitch).toBe(0);
-  });
-
-  test('without a player start it looks down over the map', () => {
-    const level = createLevel('Empty', 30, 20);
-    const c = startCamera(level);
-    expect(c.pitch).toBeLessThan(0);
-    expect(c.x).toBe(15);
-  });
 
   test('"Jump to map spot" stands on that cell at eye height, keeping the way it looks', () => {
     const level = roomLevel();

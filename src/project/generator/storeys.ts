@@ -19,9 +19,11 @@
 import type { Rng } from '../../music/rng';
 import { createFloor, EMPTY_CELL } from '../defaults';
 import { bodyReaches, solidRadius } from '../presets';
-import { buildSpace, canStepSpans, cellSpan, columnIndex, reachableSpans, SPAN_ROOF, type Space } from '../space';
+import { buildSpace, canStepSpans, cellSpan, columnIndex, reachableSpans, spanAt, SPAN_PIT, SPAN_ROOF, type Space } from '../space';
 import { buildStairs, deadEndStairs } from '../stairs';
-import { FLOOR_SPACING, OPEN, PLAYER_HEIGHT, SKY, type Cell, type CellPos, type Floor, type Level } from '../types';
+import { FLOOR_SPACING, HEIGHT_STEPS_PER_WALL, OPEN, PLAYER_HEIGHT, SKY, type Cell, type CellPos, type Floor, type Level, type Thing } from '../types';
+import { decorationSize } from '../../assets/builtin';
+import { getProp } from '../../assets/library';
 import type { AreaLook, Built } from './geometry';
 import type { Area, Plan } from './plan';
 import type { GenMode, SizeId } from './rules';
@@ -106,6 +108,12 @@ export const STOREY_SWITCH = {
 /** The chance that a map gets any storey, by size (complexity 3; each step of complexity adds 0.1). */
 const CHANCE: Record<SizeId, number> = { small: 0.3, medium: 0.55, large: 0.8, huge: 0.9 };
 /**
+ * S2 (with stacking: the owner's priority, most medium and large maps of buildings with a building of two floors or
+ * more): likelier, and the stairs may cross the rooms' walking lanes away from their doorways (the checks keep every
+ * place reachable as before).
+ */
+const CHANCE_S2: Record<SizeId, number> = { small: 0.3, medium: 0.85, large: 0.92, huge: 0.95 };
+/**
  * V5 (owner spec 4: a mix of single-floor, multi-floor, underground and indoor/outdoor missions): how often a setting
  * gets floors above, against buildings. Caves and the wilds mostly stay on one floor (their height is the sunken and
  * raised ground they already have).
@@ -115,12 +123,16 @@ const SETTING_SHARE: Record<SettingId, number> = { indoor: 1, fortress: 1, town:
 const MOST: Record<SizeId, number> = { small: 1, medium: 2, large: 3, huge: 4 };
 /** Rooms more likely to get a storey first (a key room's key can go upstairs; the start room last). */
 const ROLE_ORDER: Record<string, number> = { key: 0, hub: 1, exit: 1, side: 2, path: 2, mid: 2, base: 3, boss: 3, start: 4 };
-/** S1: the owner's floor-count mix for buildings with a floor above: [floors, share]. */
+/**
+ * S1: the floor-count mix for a building with a whole floor above: [floors, share]. The owner's mix for buildings with
+ * floors above is 35 / 30 / 15 / 5 (two, three, four, more); galleries are always two, and a floor that does not fit is
+ * left out, so these lean taller to come out near it over a map's buildings (measured over 100 campaign maps).
+ */
 const HEIGHT_MIX: readonly [number, number][] = [
-  [2, 35],
-  [3, 30],
-  [4, 15],
-  [5, 5],
+  [2, 25],
+  [3, 35],
+  [4, 20],
+  [5, 8],
 ];
 /** S1: the most floors a building gets, by map size and by setting (caves and the wilds stay low). */
 const MOST_FLOORS: Record<SizeId, number> = { small: 3, medium: 4, large: 5, huge: 5 };
@@ -191,7 +203,8 @@ export function buildStoreys(i: StoreyInput): StoreyResult {
     tr?.push('not this map (switch, mode, mirrored or complexity)');
     return none;
   }
-  if (!rng.chance(Math.min(0.97, CHANCE[i.size] + 0.1 * (i.complexity - 3)) * SETTING_SHARE[i.setting ?? 'indoor'])) {
+  const chance = (STOREY_SWITCH.stack ? CHANCE_S2 : CHANCE)[i.size];
+  if (!rng.chance(Math.min(0.97, chance + 0.1 * (i.complexity - 3)) * SETTING_SHARE[i.setting ?? 'indoor'])) {
     tr?.push('chance said no');
     return none;
   }
@@ -201,6 +214,12 @@ export function buildStoreys(i: StoreyInput): StoreyResult {
   const startCell = cellOfArea(built, plan.start, built.floor);
   if (startCell < 0) return none;
   const shell = { ...i.level, width: W, height: H };
+  // S2: the cells round every doorway (the stairs keep off them; with stacking off, off every walking lane instead).
+  let doors: Set<number> | null = null;
+  if (STOREY_SWITCH.stack) {
+    doors = new Set<number>();
+    for (const o of built.openings) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) doors.add((o.at.y + dy) * W + o.at.x + dx);
+  }
 
   // Rooms that can take one, likeliest first (ties broken by the seed).
   const rooms = plan.areas
@@ -212,7 +231,15 @@ export function buildStoreys(i: StoreyInput): StoreyResult {
     const kinds = new Map<string, number>();
     for (const a of plan.areas) {
       const why =
-        a.kind !== 'room' ? a.kind : a.floorHeight !== 0 ? 'raised' : built.balconies.has(a.id) ? 'balcony' : built.looks[a.id]?.ceiling === SKY ? 'sky' : 'room';
+        a.kind !== 'room'
+          ? a.kind
+          : a.floorHeight !== 0
+            ? 'raised'
+            : built.balconies.has(a.id)
+              ? 'balcony'
+              : built.looks[a.id]?.ceiling === SKY
+                ? 'sky'
+                : 'room';
       kinds.set(why, (kinds.get(why) ?? 0) + 1);
     }
     tr.push(`want ${want}; areas ${[...kinds].map(([k, n]) => `${k} ${n}`).join(', ')}`);
@@ -232,7 +259,7 @@ export function buildStoreys(i: StoreyInput): StoreyResult {
   const roofChance = Math.min(0.8, ROOF_CHANCE[i.size] + (i.complexity >= 5 ? 0.1 : 0));
   for (const a of rooms) {
     if (parts.filter((p) => p.floor === 1).length >= want) break;
-    const designs = designsFor(a, stack[0], built, rng).slice(0, 2);
+    const designs = designsFor(a, stack[0], built, rng, doors).slice(0, 2);
     if (tr) {
       const r = insideOf(a);
       tr.push(
@@ -346,7 +373,7 @@ function cellOfArea(built: Built, id: number, f: Floor): number {
 }
 
 /** Where in room `a` a storey can go: up to four designs that fit, in the seed's order. */
-function designsFor(a: Area, ground: Floor, built: Built, rng: Rng): Design[] {
+function designsFor(a: Area, ground: Floor, built: Built, rng: Rng, doors: Set<number> | null): Design[] {
   const r = insideOf(a);
   const iw = r.x1 - r.x0 + 1;
   const ih = r.y1 - r.y0 + 1;
@@ -376,7 +403,7 @@ function designsFor(a: Area, ground: Floor, built: Built, rng: Rng): Design[] {
       c.stairs === undefined &&
       !c.secret &&
       c.floor !== OPEN &&
-      !built.lane[k]
+      (doors ? !doors.has(k) : !built.lane[k])
     );
   };
   for (let side = 0; side < 4; side++) {
@@ -429,7 +456,17 @@ function whyNoDesign(a: Area, ground: Floor, built: Built): string {
       if (p.x < r.x0 || p.x > r.x1 || p.y < r.y0 || p.y > r.y1) return false;
       const k = p.y * W + p.x;
       const c = ground.cells[k];
-      return built.owner[k] === a.id && c.kind === 'floor' && c.floorHeight === 0 && !c.door && !c.window && !c.lift && !c.water && c.stairs === undefined && (lanes || !built.lane[k]);
+      return (
+        built.owner[k] === a.id &&
+        c.kind === 'floor' &&
+        c.floorHeight === 0 &&
+        !c.door &&
+        !c.window &&
+        !c.lift &&
+        !c.water &&
+        c.stairs === undefined &&
+        (lanes || !built.lane[k])
+      );
     };
     for (let side = 0; side < 4; side++) {
       const [lo, hi] = alongRange(r, side);
@@ -528,9 +565,14 @@ function makeStorey(shell: Level, ground0: Floor, upper0: Floor, a: Area, d: Des
         uCells[k] = wall;
       } else {
         // A gallery's open part: the room as tall as the gallery's top, and an opening in the floor above it (so the
-        // gallery's edge looks out over the room, not onto empty space).
+        // gallery's edge looks out over the room, not onto empty space). A pillar or cut corner of the room (a wall
+        // below) goes on up instead: an opening over it would have nothing underneath (the map check's open pit).
         const g = gCells[k];
-        if (g.kind === 'floor' && g.ceilingHeight < FLOOR_SPACING + GALLERY_ROOM) gCells[k] = { ...g, ceilingHeight: FLOOR_SPACING + GALLERY_ROOM };
+        if (g.kind !== 'floor') {
+          uCells[k] = wall;
+          continue;
+        }
+        if (g.ceilingHeight < FLOOR_SPACING + GALLERY_ROOM) gCells[k] = { ...g, ceilingHeight: FLOOR_SPACING + GALLERY_ROOM };
         uCells[k] = hole;
       }
     }
@@ -1029,6 +1071,18 @@ function verify(
     if (!fwd1[s]) return `the floor above at (${x}, ${y}) cannot be reached`;
     if (!back[s]) return `there is no way back down from (${x}, ${y})`;
   }
+  // (b2) No opening in a floor above has nothing under it (the map check's open pit).
+  for (let f = 1; f < after.length; f++) {
+    const fl = after[f];
+    for (let k = 0; k < W * H; k++) {
+      const c = fl.cells[k];
+      if (c.kind !== 'floor' || c.floor !== OPEN) continue;
+      const x = k % W;
+      const y = (k - x) / W;
+      const s = spanAt(s1, x, y, fl.elevation + c.floorHeight);
+      if (s >= 0 && s1.flags[s] & SPAN_PIT) return `the opening at (${x}, ${y}) has nothing under it`;
+    }
+  }
   // (c) Its stairs lead somewhere at both ends.
   for (const e of deadEndStairs({ ...shell, floors: after }, s1))
     if (e.floor === stairFloor && stairs.has(e.at.y * W + e.at.x)) return `its stairs lead nowhere at the ${e.end}`;
@@ -1107,6 +1161,57 @@ export function storeyHint(hint: AreaHint, level: Level, plan: Plan, parts: read
     }
   }
   return { ...hint, owners, areas, keep };
+}
+
+/**
+ * VQA (tall props through a floor above): a standing decoration on the ground under a floor above is no taller than the
+ * room under it, so neither its picture nor its body (the game's: as tall as its size, 8 height steps a unit) reaches
+ * through that floor, where a player upstairs would meet an unseen blocker. Made smaller where it can be, taken away
+ * where it would be tiny. Only cells under a floor above are touched (a map without storeys: the same floor).
+ */
+export function fitUnderStoreys(ground: Floor, upper: readonly Floor[]): Floor {
+  if (!upper.length) return ground;
+  const W = ground.width;
+  const H = ground.height;
+  /** The lowest thing built above a ground cell (a floor or a wall on a floor above), or Infinity. */
+  const ceilingAt = (k: number): number => {
+    for (const f of upper) {
+      const c = f.cells[k];
+      if (!c || c.kind === 'empty') continue;
+      if (c.kind === 'wall') return f.elevation;
+      if (c.floor !== OPEN) return f.elevation + c.floorHeight;
+    }
+    return Infinity;
+  };
+  let changed = false;
+  const things: Thing[] = [];
+  for (const t of ground.things) {
+    const art = t.type === 'decoration' && typeof t.props.art === 'string' ? t.props.art : '';
+    const prop = art ? getProp(art) : undefined;
+    if (!art || (prop && prop.mount !== 'stand')) {
+      things.push(t);
+      continue;
+    }
+    const tx = Math.floor(t.x);
+    const ty = Math.floor(t.y);
+    const own = ground.cells[ty * W + tx];
+    const z = ground.elevation + (own?.kind === 'floor' ? own.floorHeight : 0);
+    const size = typeof t.props.size === 'number' ? Math.max(0.1, Math.min(prop ? 8 : 4, t.props.size)) : decorationSize(art);
+    // Its own cell, and every cell its body reaches (a solid one).
+    const r = solidRadius(t);
+    let room = ceilingAt(ty * W + tx) - z;
+    for (let y = ty - 1; y <= ty + 1; y++)
+      for (let x = tx - 1; x <= tx + 1; x++)
+        if (x >= 0 && y >= 0 && x < W && y < H && (x !== tx || y !== ty) && bodyReaches(t.x, t.y, r, { x, y })) room = Math.min(room, ceilingAt(y * W + x) - z);
+    if (size * HEIGHT_STEPS_PER_WALL <= room) {
+      things.push(t);
+      continue;
+    }
+    changed = true;
+    const fit = Math.floor((room / HEIGHT_STEPS_PER_WALL) * 100) / 100;
+    if (fit >= 0.5) things.push({ ...t, props: { ...t.props, size: fit } });
+  }
+  return changed ? { ...ground, things } : ground;
 }
 
 /** The floor levels a map's storeys add, in the summary's 8-step units. */

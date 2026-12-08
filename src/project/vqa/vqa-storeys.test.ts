@@ -21,6 +21,8 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { generateMap, type GenOptions } from '../generator';
 import { STOREY_SWITCH } from '../generator/storeys';
+import { UPSTAIRS } from '../generator/populate';
+import { FAR, type Nav } from '../../runtime/nav';
 import { headlessGame } from '../playable/headless';
 import { buildSpace, canStepSpans, cellSpan, columnIndex, spanAt, SPAN_ROOF, type Space } from '../space';
 import { isFoe } from '../rules';
@@ -31,7 +33,7 @@ import { buildPackage, readPackage } from '../package';
 import { validateLevel } from '../validate';
 import { textureExists } from '../../assets/builtin';
 import type { Story } from '../story';
-import { PLAYER_HEIGHT, type Level } from '../types';
+import { PLAYER_HEIGHT, type Difficulty, type Level } from '../types';
 import { measureMap } from './vqa-lib.test';
 import { floorsOptions, islands, startOf, stepsFrom, teleportEdges, traverse, twoStorey } from './vqa-floors.test';
 import { editFloor } from '../maps';
@@ -94,7 +96,7 @@ function around(level: Level, space: Space, s: number, stairs: Set<number>): str
 }
 
 /** Shortest walk (spans) from a to b by the game's own step rule; null when none within `max` spans. */
-function spanPath(space: Space, a: number, b: number, max = 400): number[] | null {
+function spanPath(space: Space, a: number, b: number, max = 400, allowed?: Set<number>): number[] | null {
   const prev = new Map<number, number>([[a, -1]]);
   const q = [a];
   for (let h = 0; h < q.length && q.length < 20000; h++) {
@@ -107,7 +109,7 @@ function spanPath(space: Space, a: number, b: number, max = 400): number[] | nul
       const nc = columnIndex(space, x + dx, y + dy);
       if (nc < 0) continue;
       for (let t = space.first[nc]; t < space.first[nc] + space.count[nc]; t++)
-        if (!prev.has(t) && canStepSpans(space, s, t)) {
+        if (!prev.has(t) && (!allowed || allowed.has(t)) && canStepSpans(space, s, t)) {
           prev.set(t, s);
           q.push(t);
         }
@@ -211,7 +213,9 @@ export function walkStairs(level: Level, space: Space): StairWalk[] {
         return 'none: truly stuck';
       };
       const walk = (from: number, to: number, others: number[] = []): string | null => {
-        const path = spanPath(space, from, to);
+        // Along the flight itself (as a player uses stairs), not dropping off its side; any way only if there is none.
+        const along = new Set([...stairSpans, ...feet, ...tops]);
+        const path = spanPath(space, from, to, 400, along) ?? spanPath(space, from, to);
         if (!path) return `no way by the step rule from (${cx(from)}) to (${cx(to)})`;
         const c0 = space.column[from];
         g.teleport((c0 % space.width) + 0.5, Math.floor(c0 / space.width) + 0.5, space.floorOf[from]);
@@ -402,6 +406,70 @@ export function upstairs(level: Level, space: Space) {
   };
 }
 
+/**
+ * DENS S7: the enemies standing on floors above, woken with the player at the start (kept alive, standing still) for
+ * `seconds`: does the game's own distance map give each a way to the player, does it come (half its distance, or sees
+ * and fights), does it come down a storey; and does each stand on a cell of a storey part (GenResult.storeys).
+ */
+export function upstairsEnemies(level: Level, story: Story | undefined, d: Difficulty, parts: { floor: number; cells: number[] }[], seconds = 30) {
+  const upIds = new Map<string, number>();
+  const offPart: string[] = [];
+  level.floors.forEach((fl, f) => {
+    if (f === 0) return;
+    const ok = new Set(parts.filter((q) => q.floor === f).flatMap((q) => q.cells));
+    for (const t of fl.things)
+      if (isFoe(t)) {
+        upIds.set(t.id, f);
+        if (!ok.has(Math.floor(t.y) * fl.width + Math.floor(t.x))) offPart.push(`${t.type} f${f} (${t.x}, ${t.y})`);
+      }
+  });
+  if (!upIds.size) return null;
+  const g = headlessGame(level, { story, difficulty: d });
+  type E = { id: string; x: number; y: number; z: number; span: number; mode: string; seesPlayer: boolean; def: { id?: string; radius: number; moves?: string; swims?: boolean } };
+  const I = g as unknown as { enemies: E[]; nav: Nav; flyNav?: Nav; dryNav?: Nav };
+  g.setCondition(200, 100);
+  g.wakeAll();
+  g.simulate({}, 0.05);
+  const navOf = (e: E) => (e.def.moves === 'fly' && I.flyNav ? I.flyNav : !e.def.swims && I.dryNav ? I.dryNav : I.nav);
+  const ws = I.enemies
+    .filter((e) => upIds.has(e.id) && e.mode !== 'dead')
+    .map((e) => ({ e, z0: e.z, d0: navOf(e).dist[e.span], minD: navOf(e).dist[e.span], saw: false, down: false }));
+  for (let t = 0; t < seconds; t += 0.25) {
+    g.setCondition(200, 100);
+    g.simulate({}, 0.25);
+    for (const w of ws) {
+      if (w.e.mode === 'dead') continue;
+      const dd = navOf(w.e).dist[w.e.span];
+      if (dd < w.minD) w.minD = dd;
+      if (w.e.seesPlayer || w.e.mode === 'attack') w.saw = true;
+      if (w.z0 - w.e.z >= 4) w.down = true;
+    }
+  }
+  try {
+    g.stop();
+  } catch {
+    /* headless */
+  }
+  const way = ws.filter((w) => w.d0 < FAR);
+  const came = way.filter((w) => w.saw || w.minD <= Math.max(4, w.d0 / 2));
+  const kinds = new Map<string, number>();
+  for (const w of ws) {
+    const k = `${w.e.def.id ?? '?'} r${w.e.def.radius} ${w.e.def.moves ?? 'walk'}`;
+    kinds.set(k, (kinds.get(k) ?? 0) + 1);
+  }
+  return {
+    enemies: ws.length,
+    withWay: way.length,
+    came: came.length,
+    cameDown: ws.filter((w) => w.down).length,
+    noWay: ws.filter((w) => w.d0 >= FAR).map((w) => `${w.e.def.id} at (${w.e.x.toFixed(1)}, ${w.e.y.toFixed(1)}, z ${w.e.z})`).slice(0, 6),
+    notCome: way.filter((w) => !came.includes(w)).map((w) => `${w.e.def.id} at (${w.e.x.toFixed(1)}, ${w.e.y.toFixed(1)}, z ${w.e.z}) from ${w.d0}, best ${w.minD}`).slice(0, 6),
+    maxRadius: Math.max(...ws.map((w) => w.e.def.radius)),
+    kinds: Object.fromEntries(kinds),
+    offPart,
+  };
+}
+
 /** Save and load, and what an exported game carries: the same map and the same space after each. */
 export async function persistence(level: Level) {
   const fp = levelsFingerprint([level]);
@@ -505,6 +573,17 @@ it.skipIf(!ON || !N)(
         const r = generateMap(o);
         const genMs = Math.round(performance.now() - g0);
         const level = r.level;
+        let upSame: boolean | null = null;
+        if (process.env.VQA_UPCMP === '1') {
+          const was = UPSTAIRS.on;
+          UPSTAIRS.on = !was;
+          try {
+            const r2 = generateMap(o);
+            upSame = r2.level.floors.length === 1 && level.floors.length === 1 ? levelsFingerprint([r2.level]) === levelsFingerprint([level]) : null;
+          } finally {
+            UPSTAIRS.on = was;
+          }
+        }
         const floorsUsed = level.floors.filter((fl) => fl.cells.some((c) => c.kind === 'floor')).length;
         line = {
           i,
@@ -514,6 +593,9 @@ it.skipIf(!ON || !N)(
           genMs,
           floors: level.floors.length,
           floorsUsed,
+          upstairsOn: UPSTAIRS.on,
+          stackOn: STOREY_SWITCH.stack,
+          upSame,
           elevations: level.floors.map((fl) => fl.elevation),
           storeyNotes: (r as unknown as { summary?: { storeyNotes?: string[] } }).summary?.storeyNotes,
           parts: ((r as unknown as { storeys?: { floor: number; kind: string; z: number; cells: number[]; flight?: number[] }[] }).storeys ?? []).map((q) => ({
@@ -530,6 +612,8 @@ it.skipIf(!ON || !N)(
           line.reach = floorReach(level, space);
           line.stairs = walkStairs(level, space);
           line.upstairs = upstairs(level, space);
+          const parts = (r as unknown as { storeys?: { floor: number; cells: number[] }[] }).storeys ?? [];
+          line.upEnemies = upstairsEnemies(level, story, o.difficulty!, parts);
           const m = measureMap(level, story, o.difficulty!);
           const perFloor = level.floors.map((fl) => ({ foes: fl.things.filter((t) => isFoe(t)).length, pickups: fl.things.filter((t) => isPickup(t.type)).length }));
           line.things = {

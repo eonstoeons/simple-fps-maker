@@ -5,7 +5,7 @@ You draw rooms, corridors, stairs and doors on a grid, stack up to 64 floors, pa
 floors and ceilings, and press Play to walk around what you built. It works on a computer
 and on a phone.
 
-**Status: Alpha prototype, version 0.9.0** (editor, 64 floors, playtesting, four skies,
+**Status: Alpha, version 1.0 alpha (1.0.0-alpha)** (editor, 64 floors, playtesting, four skies,
 rain, phone layout, 28 weapons (13 guns and close-combat weapons, 7 bows, 8 crossbows), nine enemies including a boss, ammunition, keys and locked doors, switches,
 windows, level exit, four difficulty levels, a pixel art maker, 120 textures and 56 props, your own
 sounds, music, sprite sheets and adjusted textures; story sequences, notes, computers,

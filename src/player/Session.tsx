@@ -56,6 +56,7 @@ import { DocumentReader } from './DocumentReader';
 import { DocVoice } from './DocVoice';
 import { BobOption, KeyboardOptions, PadOptions, PresetOptions, SoundOptions, TextOptions, TouchOptions } from './Options';
 import { Gamepads } from './gamepad';
+import { padGameOn, setPadMenus } from './padNav';
 import {
   actionOfKey,
   bindingsOf,
@@ -332,6 +333,8 @@ export function Session(props: SessionProps) {
   const pads = useRef<Gamepads | null>(null);
   pads.current ??= new Gamepads();
   const [pad, setPad] = useState<string | null>(null);
+  // While this game is on screen the controller plays it; the menus get it back for the pause menu (setPadMenus).
+  useEffect(() => padGameOn(), []);
   /** The quick save (F5) of this map, kept while it is being played. */
   const quick = useRef<QuickSave | null>(null);
   const [hasQuick, setHasQuick] = useState(false);
@@ -717,6 +720,8 @@ export function Session(props: SessionProps) {
           if (c && c.clientHeight) hp.aspect = c.clientWidth / c.clientHeight;
           hp.frame(() => g.state(), dt);
           const r = pads.current!.poll(pausedRef.current || heldRef.current ? null : g, dt);
+          // The pause menu's buttons are the controller's menus (padNav.ts): D-pad to choose, A to press, B to go back.
+          setPadMenus(pausedRef.current && !heldRef.current && !g.dead && !(g.finished && doneRef.current.shown));
           if (r.connected !== padName) {
             const was = padName;
             padName = r.connected;

@@ -42,6 +42,15 @@ describe.skipIf(!LABEL)(`DEVQA same maps (${LABEL})`, () => {
       if (sw) for (const k of Object.keys(sw)) if (typeof sw[k] === 'boolean') sw[k] = false;
       console.log(`[DQA] storeys off: ${JSON.stringify(sw ?? null)}`);
     }
+    // DQA_OFF=generator/populate:PLACE_SAFETY,...: other builders' { on } switches off for this run (module under
+    // src/project, then the export), to tell one stage's changes from another's. A missing module or export is reported.
+    for (const pair of (process.env.DQA_OFF ?? '').split(',').filter(Boolean)) {
+      const [mod, name] = pair.split(':');
+      const m = (await import(/* @vite-ignore */ `./${mod}`).catch(() => null)) as Record<string, { on?: unknown }> | null;
+      const sw = m?.[name];
+      if (sw && typeof sw.on === 'boolean') sw.on = false;
+      console.log(`[DQA] ${pair} off: ${JSON.stringify(sw ?? 'not found')}`);
+    }
     fs.mkdirSync(path.dirname(OUT), { recursive: true });
     fs.writeFileSync(OUT, '');
     let n = 0;

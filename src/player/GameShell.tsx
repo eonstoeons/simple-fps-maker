@@ -43,6 +43,7 @@ import { MultiplayerShell, hasMultiplayer } from './Multiplayer';
 import { EndlessRun } from './EndlessRun';
 import { endlessOf } from '../project/endlessSettings';
 import { titleModes, type MapType, type MpMenu } from '../project/mapTypes';
+import { startPadNav } from './padNav';
 import type { MatchMode } from '../project/multiplayer';
 
 type Step =
@@ -409,6 +410,8 @@ export function GameShell({
     setSteps(out);
   };
 
+  // A game controller works the menus as well as the game (padNav.ts): plugged in and a button pressed, it is detected.
+  useEffect(() => startPadNav(), []);
   // Hooks for the automation API.
   useEffect(() => {
     setDifficultyHook((d) => {

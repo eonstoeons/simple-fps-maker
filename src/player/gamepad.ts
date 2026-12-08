@@ -84,6 +84,34 @@ const MENU_KEYS: readonly (readonly [number, string])[] = [
   [B.right, 'ArrowRight'],
 ];
 
+/** The controller in use (its slot and name), shared by the game and the menus (padNav.ts) so both read the same one. */
+let inUse: { index: number; id: string } | null = null;
+
+/** A button pressed, or (on the standard layout) a stick pushed well off the middle, on this controller now. */
+export function padActive(p: Gamepad): boolean {
+  if (p.buttons.some((b) => !!b && (b.pressed || b.value > TRIGGER))) return true;
+  // Only the standard layout's sticks: other devices can rest an axis at -1 (a pedal, a trigger) and would always look used.
+  return p.mapping === 'standard' && [0, 1, 2, 3].some((i) => Math.abs(p.axes[i] ?? 0) > 0.5);
+}
+
+/**
+ * The controller in use among those connected. Windows can list more than one (a second controller, a wheel, a headset,
+ * a virtual device that never sends anything), so not simply the first: the one last pressed, else the one in use
+ * before, else one with the standard layout, else the first.
+ */
+export function pickPad(list: readonly (Gamepad | null)[]): Gamepad | null {
+  const on = list.filter((p): p is Gamepad => !!p && p.connected);
+  if (!on.length) {
+    inUse = null;
+    return null;
+  }
+  const before = inUse && on.find((p) => p.index === inUse!.index && p.id === inUse!.id);
+  const pressed = before && padActive(before) ? before : on.find(padActive);
+  const p = pressed ?? before ?? on.find((q) => q.mapping === 'standard') ?? on[0];
+  inUse = { index: p.index, id: p.id };
+  return p;
+}
+
 /** Remove the dead zone round the middle of a stick and rescale the rest to 0..1. */
 export function stick(x: number, y: number, deadZone: number): { x: number; y: number; m: number } {
   const dz = deadZone / 100;
@@ -111,10 +139,9 @@ export class Gamepads {
     private source: () => readonly (Gamepad | null)[] = () => (typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : []),
   ) {}
 
-  /** The first connected controller. */
+  /** The controller in use (pickPad: the one last pressed when more than one is listed). */
   private pad(): Gamepad | null {
-    for (const p of this.source()) if (p && p.connected) return p;
-    return null;
+    return pickPad(this.source());
   }
 
   /**

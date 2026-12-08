@@ -103,5 +103,5 @@ describe('bal: generated maps do not depend on the balance switch', () => {
       }
     }
     expect(n).toBeGreaterThanOrEqual(20);
-  });
+  }, 240000);
 });

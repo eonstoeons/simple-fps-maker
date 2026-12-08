@@ -6,6 +6,7 @@ import type { ProjectSummary } from '../../project/storage';
 import { GENRES } from '../../project/genres';
 import { ContextMenu, type MenuItem } from './ContextMenu';
 import { LogoMark } from './icons';
+import { APP_VERSION_LABEL } from '../../project/package';
 
 function ago(t: number): string {
   const s = Math.round((Date.now() - t) / 1000);
@@ -124,6 +125,9 @@ export function HomeScreen() {
           <LogoMark size={44} />
           <div>
             <h1>Simple FPS Maker - Retro</h1>
+            <span className="home-version" data-testid="app-version">
+              {APP_VERSION_LABEL}
+            </span>
             <p>Build retro first-person shooters by painting maps. No code.</p>
           </div>
         </div>

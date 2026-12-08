@@ -30,7 +30,7 @@ import { scoreLevel, type Score } from './score';
 import { pickMusic, type MusicPick } from './music';
 import { START_REPAIR, fairStartsOn } from './spawns';
 import { HORDE_PASS, hordeLayout, pickStyle } from './horde';
-import { buildStoreys, storeyHint, storeyLevels, type StoreyPart } from './storeys';
+import { buildStoreys, fitUnderStoreys, storeyHint, storeyLevels, type StoreyPart } from './storeys';
 import { COVER_PASS, coverPass } from './versus';
 import { arenaSetup } from './arena/setup';
 import { gatherSupplies } from './arena/supplies';
@@ -713,7 +713,8 @@ export function buildOnce(
         }
       : null,
   });
-  let floor = placed.floor;
+  // VERT (VQA: tall props through a floor above): standing props under a floor above no taller than the room under it.
+  let floor = built.upper?.length ? fitUnderStoreys(placed.floor, built.upper) : placed.floor;
   // MPH: cover on deathmatch, team and horde maps (versus.ts): the longest sight lines broken where most of them cross.
   if (versus && COVER_PASS.on) floor = coverPass(floor, built, plan, rng.fork('cover')).floor;
   if (plan.mirrored) floor = capFeatures(mirrorTeam(floor), built.zoneLooks, rng.fork('features-mirrored'));

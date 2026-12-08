@@ -59,7 +59,8 @@ export function checkAndFixMap(): string {
   }
   const r = repairMap(level, { mode, story: p.story, jump: p.settings.allowJump });
   if (!r.done.length && r.result.ok && !r.result.finishable) {
-    const said = "Nothing the fixer can repair, but the checker couldn't prove this map can be finished (too many switches and story steps to follow). Play it through to be sure.";
+    const said =
+      "Nothing the fixer can repair, but the checker couldn't prove this map can be finished (too many switches and story steps to follow). Play it through to be sure.";
     store.log('warning', said, true);
     return said;
   }
@@ -73,11 +74,12 @@ export function checkAndFixMap(): string {
   if (!store.edit('Check and fix map', (proj) => replaceLevel(proj, level.id, () => r.level))) return '';
   for (const d of r.done) store.log('success', d);
   const left = r.result.failures;
-  const said = !left.length && !r.result.finishable
-    ? `Fixed ${r.done.length} thing${r.done.length === 1 ? '' : 's'} (see Activity), but the checker couldn't prove the map can be finished now: play it through to be sure. Ctrl+Z undoes it.`
-    : left.length
-    ? `Fixed ${r.done.length} thing${r.done.length === 1 ? '' : 's'}; still to fix by hand: ${left[0].message} Ctrl+Z undoes the fixes.`
-    : `Fixed ${r.done.length} thing${r.done.length === 1 ? '' : 's'} (see Activity): the map can be finished now. Ctrl+Z undoes it.`;
+  const said =
+    !left.length && !r.result.finishable
+      ? `Fixed ${r.done.length} thing${r.done.length === 1 ? '' : 's'} (see Activity), but the checker couldn't prove the map can be finished now: play it through to be sure. Ctrl+Z undoes it.`
+      : left.length
+        ? `Fixed ${r.done.length} thing${r.done.length === 1 ? '' : 's'}; still to fix by hand: ${left[0].message} Ctrl+Z undoes the fixes.`
+        : `Fixed ${r.done.length} thing${r.done.length === 1 ? '' : 's'} (see Activity): the map can be finished now. Ctrl+Z undoes it.`;
   store.log(left.length ? 'warning' : 'success', said, true);
   return said;
 }
@@ -117,7 +119,9 @@ export function fixPlayProblem(prob: Problem): string | null {
   const code = prob.id.slice(5).split(':')[0];
   const floor = level.floors.find((f) => f.id === prob.floorId);
   const fi = floor ? level.floors.indexOf(floor) : -1;
-  const f = [...r.failures, ...r.warnings].find((x) => x.code === code && (!prob.at || (x.at && x.at.floor === fi && x.at.x === prob.at.x && x.at.y === prob.at.y)));
+  const f = [...r.failures, ...r.warnings].find(
+    (x) => x.code === code && (!prob.at || (x.at && x.at.floor === fi && x.at.x === prob.at.x && x.at.y === prob.at.y)),
+  );
   if (!f) {
     store.log('info', 'That problem is not there any more.', true);
     return null;

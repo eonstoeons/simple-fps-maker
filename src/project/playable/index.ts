@@ -77,7 +77,17 @@ export interface PlayableOptions {
 }
 
 /** Codes that fail only a generated map (strict); on a hand-made map they are warnings. */
-const STRICT_ONLY = new Set(['needs-secret', 'too-complex', 'door-to-nowhere', 'switch-does-nothing', 'item-unreachable', 'door-never-opens', 'key-unreachable', 'enemy-in-wall', 'team-unfair']);
+const STRICT_ONLY = new Set([
+  'needs-secret',
+  'too-complex',
+  'door-to-nowhere',
+  'switch-does-nothing',
+  'item-unreachable',
+  'door-never-opens',
+  'key-unreachable',
+  'enemy-in-wall',
+  'team-unfair',
+]);
 
 const KEY_WORD: Record<string, string> = { red: 'red', blue: 'blue', yellow: 'yellow' };
 
@@ -98,8 +108,7 @@ const nameOf = (t: Thing): string => {
 /** Which things matter to the check (so difficulties with the same ones are checked once). */
 function signature(level: Level, d: Difficulty): string {
   const parts: string[] = [];
-  for (const f of level.floors)
-    for (const t of f.things) if (t.props[d] !== false) parts.push(t.id);
+  for (const f of level.floors) for (const t of f.things) if (t.props[d] !== false) parts.push(t.id);
   return parts.join(',');
 }
 
@@ -134,7 +143,8 @@ export function checkPlayable(level0: Level, opts: PlayableOptions = {}): Playab
     // 'Every enemy defeated' can happen only if every enemy that counts can be got at (else solved without it).
     if ((mode === 'campaign' || mode === 'coop') && model.events.some((e) => e.allKilled) && !allFoesReachable(level, model, opts.story))
       model = buildModel(nav, opts.story, { noAllKilled: true });
-    const found = mode === 'campaign' || mode === 'coop' ? checkCampaign(level, space, model, mode, opts) : { ...checkVersus(level, model, mode), finishable: true };
+    const found =
+      mode === 'campaign' || mode === 'coop' ? checkCampaign(level, space, model, mode, opts) : { ...checkVersus(level, model, mode), finishable: true };
     if (!found.finishable) finishable = false;
     stats.nodes = Math.max(stats.nodes, nav.n);
     stats.states = Math.max(stats.states, found.states);
@@ -200,15 +210,27 @@ function surelyStuck(m: Model, best: { doors: number[] }): Raw[] {
   if (!dr) return [{ code: 'no-way', message: "The exit can't be reached from the start, whatever the player does.", blocks: true }];
   const w = { floor: dr.floor, x: dr.x, y: dr.y };
   if (dr.key)
-    return [{ code: 'door-locked', message: `The ${KEY_WORD[dr.key]} door at ${xy(w)} is in the way to the exit, and the player can never get the ${KEY_WORD[dr.key]} key before it.`, at: w, blocks: true }];
+    return [
+      {
+        code: 'door-locked',
+        message: `The ${KEY_WORD[dr.key]} door at ${xy(w)} is in the way to the exit, and the player can never get the ${KEY_WORD[dr.key]} key before it.`,
+        at: w,
+        blocks: true,
+      },
+    ];
   if (dr.remote) {
     const sw = [...dr.levers, ...dr.buttons].map((k) => m.switches[k]);
-    const says = sw.length
-      ? `its switch at ${xy(at(sw[0].floor, sw[0].thing))} can't be reached first`
-      : 'no switch or button is linked to it';
+    const says = sw.length ? `its switch at ${xy(at(sw[0].floor, sw[0].thing))} can't be reached first` : 'no switch or button is linked to it';
     return [{ code: 'door-never-opens', message: `The switch-only door at ${xy(w)} is in the way to the exit, and ${says}.`, at: w, blocks: true }];
   }
-  return [{ code: 'no-way', message: `The exit can't be reached: the way on is shut at the door at ${xy(w)}, and nothing the player can reach opens it.`, at: w, blocks: true }];
+  return [
+    {
+      code: 'no-way',
+      message: `The exit can't be reached: the way on is shut at the door at ${xy(w)}, and nothing the player can reach opens it.`,
+      at: w,
+      blocks: true,
+    },
+  ];
 }
 
 /** The check could not finish its search: never approved (a generated map with this fails), never guessed. */
@@ -237,7 +259,12 @@ function checkCampaign(level: Level, space: Space, m: Model, mode: PlayMode, opt
   if (!starts.length) return { list: [{ code: 'no-start', message: 'The map has no player start.' }], states: 0, finishable: false };
   const s0 = starts[0];
   const start = nodeAt(nav, s0.f, s0.t.x, s0.t.y);
-  if (start < 0) return { list: [{ code: 'start-blocked', message: `The player start at ${xy(at(s0.f, s0.t))} is inside a wall or a solid object.`, at: at(s0.f, s0.t) }], states: 0, finishable: false };
+  if (start < 0)
+    return {
+      list: [{ code: 'start-blocked', message: `The player start at ${xy(at(s0.f, s0.t))} is inside a wall or a solid object.`, at: at(s0.f, s0.t) }],
+      states: 0,
+      finishable: false,
+    };
   const hasGoal = m.exits.length || m.switches.some((s) => s.exit) || m.events.some((e) => e.finishes);
   if (!hasGoal) out.push({ code: 'no-exit', message: 'The map has no exit (place an Exit, or a switch that finishes the map).' });
   const solved = solve(m, start, 'exit');
@@ -262,12 +289,17 @@ function checkCampaign(level: Level, space: Space, m: Model, mode: PlayMode, opt
       }
       if (!solved.good.get(solved.c0)?.[n]) {
         const s2 = solve(m, n, 'exit');
-        if (!s2.finishable) out.push({ code: 'start-cut-off', message: `A player starting at the co-op start ${xy(at(c.f, c.t))} cannot finish the map.`, at: at(c.f, c.t) });
+        if (!s2.finishable)
+          out.push({ code: 'start-cut-off', message: `A player starting at the co-op start ${xy(at(c.f, c.t))} cannot finish the map.`, at: at(c.f, c.t) });
       }
     }
   out.push(...checkThings(level, m, solved, mode, opts));
   // Stranded: no way to the goal from the start, or from a co-op start.
-  return { list: out, states: solved.reach.size, finishable: !!hasGoal && !!solved.finishable && !out.some((f) => f.code === 'start-cut-off' || f.code === 'start-blocked') };
+  return {
+    list: out,
+    states: solved.reach.size,
+    finishable: !!hasGoal && !!solved.finishable && !out.some((f) => f.code === 'start-cut-off' || f.code === 'start-blocked'),
+  };
 }
 
 /** Why the start cannot finish: the first locked door, missing key, unreachable switch, blocking object or ledge. */
@@ -324,14 +356,42 @@ function whyNotFinishable(level: Level, space: Space, m: Model, s: Solved): Raw[
         continue;
       }
       if (key && !key.touch.length) {
-        out.push({ code: 'key-in-wall', message: `The ${color} key at ${xy(at(key.floor, key.thing))} is inside a wall or a solid object, so the ${color} door at ${xy(d)} can never open.`, at: at(key.floor, key.thing), things: [key.thing.id] });
+        out.push({
+          code: 'key-in-wall',
+          message: `The ${color} key at ${xy(at(key.floor, key.thing))} is inside a wall or a solid object, so the ${color} door at ${xy(d)} can never open.`,
+          at: at(key.floor, key.thing),
+          things: [key.thing.id],
+        });
       } else if (key && key.touch.some((a) => behind[a])) {
-        out.push({ code: 'key-behind-own-door', message: `The ${color} key at ${xy(at(key.floor, key.thing))} is behind the ${color} door at ${xy(d)} that it opens.`, at: at(key.floor, key.thing), cells: [d], things: [key.thing.id] });
+        out.push({
+          code: 'key-behind-own-door',
+          message: `The ${color} key at ${xy(at(key.floor, key.thing))} is behind the ${color} door at ${xy(d)} that it opens.`,
+          at: at(key.floor, key.thing),
+          cells: [d],
+          things: [key.thing.id],
+        });
       } else if (key && key.touch.some((a) => allOpen[a])) {
-        out.push({ code: 'key-behind-locked-door', message: `The ${color} key at ${xy(at(key.floor, key.thing))} is behind another locked door, so the ${color} door at ${xy(d)} can never open.`, at: at(key.floor, key.thing), cells: [d], things: [key.thing.id] });
+        out.push({
+          code: 'key-behind-locked-door',
+          message: `The ${color} key at ${xy(at(key.floor, key.thing))} is behind another locked door, so the ${color} door at ${xy(d)} can never open.`,
+          at: at(key.floor, key.thing),
+          cells: [d],
+          things: [key.thing.id],
+        });
       } else if (key) {
-        out.push({ code: 'key-unreachable', message: `The ${color} key at ${xy(at(key.floor, key.thing))} can't be reached, so the ${color} door at ${xy(d)} can never open.`, at: at(key.floor, key.thing), cells: [d], things: [key.thing.id] });
-      } else out.push({ code: 'door-locked', message: `The ${color} door at ${xy(d)} never opens (the ${color} key is only given by a story event that never happens).`, at: d });
+        out.push({
+          code: 'key-unreachable',
+          message: `The ${color} key at ${xy(at(key.floor, key.thing))} can't be reached, so the ${color} door at ${xy(d)} can never open.`,
+          at: at(key.floor, key.thing),
+          cells: [d],
+          things: [key.thing.id],
+        });
+      } else
+        out.push({
+          code: 'door-locked',
+          message: `The ${color} door at ${xy(d)} never opens (the ${color} key is only given by a story event that never happens).`,
+          at: d,
+        });
       continue;
     }
     if (dr.remote || dr.closedBy.length) {
@@ -344,9 +404,20 @@ function whyNotFinishable(level: Level, space: Space, m: Model, s: Solved): Raw[
       if (sw) {
         const behind = reachIn(m, s, s.c0, [s.start], [k]);
         const swAt = at(sw.floor, sw.thing);
-        if (!sw.touch.length) out.push({ code: 'switch-in-wall', message: `The switch for the door at ${xy(d)} (at ${xy(swAt)}) can't be pressed: it is not on a wall the player can stand by.`, at: swAt, cells: [d] });
+        if (!sw.touch.length)
+          out.push({
+            code: 'switch-in-wall',
+            message: `The switch for the door at ${xy(d)} (at ${xy(swAt)}) can't be pressed: it is not on a wall the player can stand by.`,
+            at: swAt,
+            cells: [d],
+          });
         else if (sw.touch.some((a) => behind[a]))
-          out.push({ code: 'switch-behind-door', message: `The switch for the door at ${xy(d)} is on the other side of that door (at ${xy(swAt)}), so the door can't be opened from the way the player comes.`, at: swAt, cells: [d] });
+          out.push({
+            code: 'switch-behind-door',
+            message: `The switch for the door at ${xy(d)} is on the other side of that door (at ${xy(swAt)}), so the door can't be opened from the way the player comes.`,
+            at: swAt,
+            cells: [d],
+          });
         else out.push({ code: 'switch-unreachable', message: `The switch for the door at ${xy(d)} (at ${xy(swAt)}) can't be reached.`, at: swAt, cells: [d] });
       } else out.push({ code: 'door-never-opens', message: `The door at ${xy(d)} is opened only by a story event that never happens.`, at: d });
       continue;
@@ -399,7 +470,11 @@ function whyNotFinishable(level: Level, space: Space, m: Model, s: Solved): Raw[
       if (t.type !== 'teleporter' || t.props[nav.difficulty] === false) continue;
       if (typeof t.props.to === 'string' && dests.has(t.props.to)) continue;
       if (!nodesTouching(nav, f, t.x, t.y, 0.6, 2, 2).some((a) => ever[a])) continue;
-      out.push({ code: 'no-way', message: `There is no way on to the exit: the teleporter at ${xy(at(f, t))} leads nowhere (it has no destination).`, at: at(f, t) });
+      out.push({
+        code: 'no-way',
+        message: `There is no way on to the exit: the teleporter at ${xy(at(f, t))} leads nowhere (it has no destination).`,
+        at: at(f, t),
+      });
       return out;
     }
   // The shape of the map: the nearest edge of where the player gets to, towards an exit.
@@ -442,12 +517,28 @@ function whyNotFinishable(level: Level, space: Space, m: Model, s: Solved): Raw[
   }
   const cellOf = (w: Where) => level.floors[w.floor]?.cells[w.y * level.floors[w.floor].width + w.x];
   if (best && cellOf(best.b)?.window)
-    out.push({ code: 'no-way', message: `There is no way on towards the exit: the only opening that way is the window at ${xy(best.b)}, and windows can't be climbed through.`, at: best.b, cells: [best.a, best.b] });
+    out.push({
+      code: 'no-way',
+      message: `There is no way on towards the exit: the only opening that way is the window at ${xy(best.b)}, and windows can't be climbed through.`,
+      at: best.b,
+      cells: [best.a, best.b],
+    });
   else if (best && best.up > 2)
-    out.push({ code: 'ledge-too-high', message: `There is no way on towards the exit: the ledge at ${xy(best.b)} is ${Math.round(best.up)} steps up, and the player can climb at most ${nav.jump ? '3 with a jump' : '2'}.`, at: best.b, cells: [best.a, best.b] });
+    out.push({
+      code: 'ledge-too-high',
+      message: `There is no way on towards the exit: the ledge at ${xy(best.b)} is ${Math.round(best.up)} steps up, and the player can climb at most ${nav.jump ? '3 with a jump' : '2'}.`,
+      at: best.b,
+      cells: [best.a, best.b],
+    });
   else if (best && best.low)
-    out.push({ code: 'gap-too-low', message: `There is no way on towards the exit: the opening at ${xy(best.b)} is too low to walk through.`, at: best.b, cells: [best.a, best.b] });
-  else out.push({ code: 'no-way', message: `There is no way from the start to the exit${target ? ` at ${xy(target)}` : ''}.`, ...(target ? { at: target } : {}) });
+    out.push({
+      code: 'gap-too-low',
+      message: `There is no way on towards the exit: the opening at ${xy(best.b)} is too low to walk through.`,
+      at: best.b,
+      cells: [best.a, best.b],
+    });
+  else
+    out.push({ code: 'no-way', message: `There is no way from the start to the exit${target ? ` at ${xy(target)}` : ''}.`, ...(target ? { at: target } : {}) });
   return out;
 }
 
@@ -485,7 +576,13 @@ function objectsInTheWay(m: Model, ever: Uint8Array, fr: { nav: Nav; s: Solved }
     const y = Math.floor(b.y);
     let toMore = 0;
     let toGot = got.has(key(b.floor, x, y)) ? 1 : 0;
-    for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    for (const [dx, dy] of [
+      [0, 0],
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
       if (more.has(key(b.floor, x + dx, y + dy))) toMore++;
       if (got.has(key(b.floor, x + dx, y + dy))) toGot++;
     }
@@ -561,7 +658,14 @@ function hazardOnlyWay(m: Model, start: number, s: Solved): Raw[] {
       const w = nodeCell(nav, b);
       const fl = nav.level.floors[w.floor];
       const kind = fl.cells[w.y * fl.width + w.x]?.hazard;
-      return [{ code: 'hazard-path', message: `The only way to the exit crosses ${kind} at ${xy(w)}: the player has to walk through floor that hurts.`, at: w, warn: true }];
+      return [
+        {
+          code: 'hazard-path',
+          message: `The only way to the exit crosses ${kind} at ${xy(w)}: the player has to walk through floor that hurts.`,
+          at: w,
+          warn: true,
+        },
+      ];
     }
   }
   return [];
@@ -596,10 +700,10 @@ function describeTraps(m: Model, s: Solved, goal: 'exit' | 'back'): Raw[] {
         const message = ev
           ? `Walking into ${xy(wb)} sets off the story event "${ev.name}", and after it there is ${end}.`
           : tele
-          ? `The teleporter at ${xy(wa)} sends the player to ${xy(wb)}, where there is ${end}.`
-          : drop > 2
-            ? `Dropping down at ${xy(wb)} (${Math.round(drop)} steps) leaves the player stuck: there is ${end}.`
-            : `Going into ${xy(wb)} leaves the player stuck: there is ${end}.`;
+            ? `The teleporter at ${xy(wa)} sends the player to ${xy(wb)}, where there is ${end}.`
+            : drop > 2
+              ? `Dropping down at ${xy(wb)} (${Math.round(drop)} steps) leaves the player stuck: there is ${end}.`
+              : `Going into ${xy(wb)} leaves the player stuck: there is ${end}.`;
         out.push({ code: 'trap', message, at: wb, cells });
         break;
       }
@@ -610,7 +714,11 @@ function describeTraps(m: Model, s: Solved, goal: 'exit' | 'back'): Raw[] {
     // Stuck only after doing something (a lever pulled the wrong way, a key picked up that shuts a door).
     const t = s.traps[0];
     const w = where(nav, t.node);
-    out.push({ code: 'trap', message: `After a switch or event the player can be stuck near ${xy(w)}, with ${goal === 'exit' ? 'no way to the exit' : 'no way back'}.`, at: w });
+    out.push({
+      code: 'trap',
+      message: `After a switch or event the player can be stuck near ${xy(w)}, with ${goal === 'exit' ? 'no way to the exit' : 'no way back'}.`,
+      at: w,
+    });
   }
   return out;
 }
@@ -644,7 +752,8 @@ function checkThings(level: Level, m: Model, s: Solved, mode: PlayMode, opts: Pl
   // Keys.
   for (const k of m.keys) {
     const w = at(k.floor, k.thing);
-    if (!k.touch.length) out.push({ code: 'key-in-wall', message: `The ${k.color} key at ${xy(w)} is inside a wall or a solid object.`, at: w, things: [k.thing.id] });
+    if (!k.touch.length)
+      out.push({ code: 'key-in-wall', message: `The ${k.color} key at ${xy(w)} is inside a wall or a solid object.`, at: w, things: [k.thing.id] });
     else if (!got(k.touch) && !(k.thing.props.hidden === true && !k.showBy.length))
       out.push({ code: 'key-unreachable', message: `The ${k.color} key at ${xy(w)} can't be reached.`, at: w, things: [k.thing.id] });
   }
@@ -656,9 +765,19 @@ function checkThings(level: Level, m: Model, s: Solved, mode: PlayMode, opts: Pl
       return false;
     });
     if (dr.key && !dr.remote && !m.keys.some((k) => k.color === dr.key) && !m.events.some((e) => e.gives.includes(dr.key!)))
-      out.push({ code: 'door-no-key', message: `The ${dr.key} door at ${xy(w)} needs the ${dr.key} key, but the map has no ${dr.key} key.`, at: w, ...(near ? {} : { warn: true }) });
+      out.push({
+        code: 'door-no-key',
+        message: `The ${dr.key} door at ${xy(w)} needs the ${dr.key} key, but the map has no ${dr.key} key.`,
+        at: w,
+        ...(near ? {} : { warn: true }),
+      });
     else if (dr.remote && !dr.levers.length && !dr.buttons.length && !dr.openedBy.length)
-      out.push({ code: 'door-never-opens', message: `The door at ${xy(w)} only opens with a switch, but no switch is linked to it.`, at: w, ...(near ? {} : { warn: true }) });
+      out.push({
+        code: 'door-never-opens',
+        message: `The door at ${xy(w)} only opens with a switch, but no switch is linked to it.`,
+        at: w,
+        ...(near ? {} : { warn: true }),
+      });
   }
   // Switches.
   for (const sw of m.switches) {
@@ -666,15 +785,38 @@ function checkThings(level: Level, m: Model, s: Solved, mode: PlayMode, opts: Pl
     const word = sw.button ? 'button' : 'switch';
     const usedByStory = (level.story?.events ?? []).some((e) => e.trigger.kind === 'use' && (!e.trigger.thing || e.trigger.thing === sw.thing.id));
     if (!sw.doors.length && !sw.lifts && !sw.exit && !usedByStory)
-      out.push({ code: 'switch-does-nothing', message: `The ${word} at ${xy(w)} is not linked to a door or a lift, so it does nothing.`, at: w, things: [sw.thing.id] });
-    else if (!sw.touch.length) out.push({ code: 'switch-in-wall', message: `The ${word} at ${xy(w)} can't be pressed: the player can't stand in front of it.`, at: w, things: [sw.thing.id] });
+      out.push({
+        code: 'switch-does-nothing',
+        message: `The ${word} at ${xy(w)} is not linked to a door or a lift, so it does nothing.`,
+        at: w,
+        things: [sw.thing.id],
+      });
+    else if (!sw.touch.length)
+      out.push({
+        code: 'switch-in-wall',
+        message: `The ${word} at ${xy(w)} can't be pressed: the player can't stand in front of it.`,
+        at: w,
+        things: [sw.thing.id],
+      });
     else if (!got(sw.touch) && (sw.doors.length || sw.exit) && sw.thing.props.hidden !== true)
-      out.push({ code: 'switch-unreachable', message: `The ${word} at ${xy(w)} can't be reached.`, at: w, things: [sw.thing.id], ...(sw.exit ? {} : { warn: !opts.strict }) });
+      out.push({
+        code: 'switch-unreachable',
+        message: `The ${word} at ${xy(w)} can't be reached.`,
+        at: w,
+        things: [sw.thing.id],
+        ...(sw.exit ? {} : { warn: !opts.strict }),
+      });
   }
   // Exits that can't be reached (another one can: the map can be finished, but this one is a dead marker).
   if (s.finishable)
     for (const x of m.exits)
-      if (!got(x.touch) && x.thing.props.hidden !== true) out.push({ code: 'exit-unreachable', message: `The exit at ${xy(at(x.floor, x.thing))} can't be reached (another exit can).`, at: at(x.floor, x.thing), warn: !opts.strict });
+      if (!got(x.touch) && x.thing.props.hidden !== true)
+        out.push({
+          code: 'exit-unreachable',
+          message: `The exit at ${xy(at(x.floor, x.thing))} can't be reached (another exit can).`,
+          at: at(x.floor, x.thing),
+          warn: !opts.strict,
+        });
   // Doors onto empty sealed closets.
   out.push(...uselessDoors(level, m, s));
   // Objectives.
@@ -760,7 +902,12 @@ function uselessDoors(level: Level, m: Model, s: Solved): Raw[] {
       });
       if (otherDoor || comp.some((a) => thingNodes[a]) || nav.tele.some((t) => comp.includes(t.from))) continue;
       const w = { floor: dr.floor, x: dr.x, y: dr.y };
-      out.push({ code: 'door-to-nowhere', message: `The door at ${xy(w)} opens onto an empty sealed room with nothing in it.`, at: w, cells: comp.slice(0, 30).map((a) => where(nav, a)) });
+      out.push({
+        code: 'door-to-nowhere',
+        message: `The door at ${xy(w)} opens onto an empty sealed room with nothing in it.`,
+        at: w,
+        cells: comp.slice(0, 30).map((a) => where(nav, a)),
+      });
       break;
     }
   }
@@ -778,7 +925,11 @@ function checkObjectives(level: Level, m: Model, s: Solved, story?: Story): Raw[
   const got = (touch: number[]) => touch.some((a) => s.ever[a]);
   for (const o of level.story?.objectives ?? []) {
     if (o.optional) continue;
-    const say = (why: string, w?: Where): Raw => ({ code: 'objective-impossible', message: `The objective “${o.text}” can't be done: ${why}.`, ...(w ? { at: w } : {}) });
+    const say = (why: string, w?: Where): Raw => ({
+      code: 'objective-impossible',
+      message: `The objective “${o.text}” can't be done: ${why}.`,
+      ...(w ? { at: w } : {}),
+    });
     if (o.goal === 'take' || o.goal === 'kill' || o.goal === 'reach' || o.goal === 'read') {
       const h = o.thing ? things.get(o.thing) : undefined;
       if (!h || h.t.props[nav.difficulty] === false) {
@@ -787,7 +938,11 @@ function checkObjectives(level: Level, m: Model, s: Solved, story?: Story): Raw[
       }
       const w = at(h.f, h.t);
       const touch =
-        o.goal === 'kill' ? shootFrom(nav, h.f, h.t) : o.goal === 'reach' ? nodesTouching(nav, h.f, h.t.x, h.t.y, 2, 4, 8) : nodesTouching(nav, h.f, h.t.x, h.t.y, 1.2, 3, 6);
+        o.goal === 'kill'
+          ? shootFrom(nav, h.f, h.t)
+          : o.goal === 'reach'
+            ? nodesTouching(nav, h.f, h.t.x, h.t.y, 2, 4, 8)
+            : nodesTouching(nav, h.f, h.t.x, h.t.y, 1.2, 3, 6);
       if (!got(touch) && h.t.props.hidden !== true) out.push(say(`the ${nameOf(h.t)} at ${xy(w)} can't be reached`, w));
     } else if (o.goal === 'kill_all') {
       level.floors.forEach((fl, f) => {
@@ -798,10 +953,13 @@ function checkObjectives(level: Level, m: Model, s: Solved, story?: Story): Raw[
       });
     } else if (o.goal === 'flag') {
       // Something on the map must turn the flag on: a story event, a cutscene or a conversation.
-      const people: EventAction[] = level.floors.flatMap((fl) => fl.things.flatMap((t) => (typeof t.props.dialogue === 'string' ? [{ do: 'dialogue' as const, id: t.props.dialogue }] : [])));
+      const people: EventAction[] = level.floors.flatMap((fl) =>
+        fl.things.flatMap((t) => (typeof t.props.dialogue === 'string' ? [{ do: 'dialogue' as const, id: t.props.dialogue }] : [])),
+      );
       const all: EventAction[] = [...(level.story?.events ?? []).flatMap((e) => e.actions), ...people];
       const want = o.flag ? flagName(o.flag) : '';
-      if (!want || !deepActions(all, level, story).some((a) => a.do === 'flag' && a.on && flagName(a.flag) === want)) out.push(say('nothing on the map turns on the flag it waits for'));
+      if (!want || !deepActions(all, level, story).some((a) => a.do === 'flag' && a.on && flagName(a.flag) === want))
+        out.push(say('nothing on the map turns on the flag it waits for'));
     } else if (o.goal === 'event') {
       if (!o.event || !(level.story?.events ?? []).some((e) => e.id === o.event)) out.push(say('the event it waits for is not on the map'));
     } else if (o.goal === 'exit') {
@@ -834,7 +992,8 @@ function checkVersus(level: Level, m: Model, mode: PlayMode): { list: Raw[]; sta
     }
   });
   for (const st of starts)
-    if (st.n < 0) out.push({ code: 'spawn-blocked', message: `The ${nameOf(st.t)} at ${xy(at(st.f, st.t))} is inside a wall or a solid object.`, at: at(st.f, st.t) });
+    if (st.n < 0)
+      out.push({ code: 'spawn-blocked', message: `The ${nameOf(st.t)} at ${xy(at(st.f, st.t))} is inside a wall or a solid object.`, at: at(st.f, st.t) });
   const open = starts.filter((x) => x.n >= 0);
   if (!open.length) {
     out.push({ code: 'no-start', message: `The map has no ${mode === 'team' ? 'team' : mode === 'horde' ? 'player' : 'deathmatch'} start in the open.` });
@@ -847,7 +1006,8 @@ function checkVersus(level: Level, m: Model, mode: PlayMode): { list: Raw[]; sta
   for (const st of open.slice(1)) {
     const w = at(st.f, st.t);
     if (!s.ever[st.n]) out.push({ code: 'start-cut-off', message: `The ${nameOf(st.t)} at ${xy(w)} can't be reached from the other starts.`, at: w });
-    else if (!s.good.get(s.c0)?.[st.n]) out.push({ code: 'start-cut-off', message: `A player starting at the ${nameOf(st.t)} at ${xy(w)} can't get to the rest of the map.`, at: w });
+    else if (!s.good.get(s.c0)?.[st.n])
+      out.push({ code: 'start-cut-off', message: `A player starting at the ${nameOf(st.t)} at ${xy(w)} can't get to the rest of the map.`, at: w });
   }
   out.push(...describeTraps(m, s, 'back'));
   for (const en of entries) {
@@ -900,7 +1060,11 @@ function teamFairness(m: Model, s: Solved, starts: { f: number; t: Thing; n: num
     if (a < 0 || b < 0) return;
     const hi = Math.max(a, b);
     if (hi > 8 && Math.abs(a - b) / hi > 0.2)
-      out.push({ code: 'team-unfair', message: `${a < b ? 'Red' : 'Blue'} team has a much shorter way to ${what} (${Math.min(a, b)} steps against ${hi}).`, ...(w ? { at: w } : {}) });
+      out.push({
+        code: 'team-unfair',
+        message: `${a < b ? 'Red' : 'Blue'} team has a much shorter way to ${what} (${Math.min(a, b)} steps against ${hi}).`,
+        ...(w ? { at: w } : {}),
+      });
   };
   if (mid >= 0) cmp('the middle', dr[mid], db[mid]);
   // Strong items by kind: each side's nearest one of that kind (a mirrored map has one on each side).
@@ -929,10 +1093,15 @@ function teamMarkers(m: Model, dr: Int32Array, db: Int32Array, dist: (from: numb
   const nav = m.nav;
   const out: Raw[] = [];
   const marks = (type: string) =>
-    nav.level.floors.flatMap((fl, f) => fl.things.filter((t) => t.type === type && t.props[nav.difficulty] !== false).map((t) => ({ f, t, w: at(f, t), touch: nodesTouching(nav, f, t.x, t.y, 0.5, 4, 4) })));
+    nav.level.floors.flatMap((fl, f) =>
+      fl.things
+        .filter((t) => t.type === type && t.props[nav.difficulty] !== false)
+        .map((t) => ({ f, t, w: at(f, t), touch: nodesTouching(nav, f, t.x, t.y, 0.5, 4, 4) })),
+    );
   type Mark = ReturnType<typeof marks>[number];
   const near = (d: Int32Array, mk: Mark) => mk.touch.reduce((b, a) => (d[a] >= 0 && (b < 0 || d[a] < b) ? d[a] : b), -1);
-  const name = (mk: Mark) => `the ${mk.t.type === 'mp_hill' ? 'hill' : mk.t.type === 'mp_point' ? 'control point' : mk.t.type === 'flag_red' ? 'red flag' : 'blue flag'} at ${xy(mk.w)}`;
+  const name = (mk: Mark) =>
+    `the ${mk.t.type === 'mp_hill' ? 'hill' : mk.t.type === 'mp_point' ? 'control point' : mk.t.type === 'flag_red' ? 'red flag' : 'blue flag'} at ${xy(mk.w)}`;
   const advice = (message: string, w: Where) => out.push({ code: 'objective-unfair', message, at: w, warn: true });
   const both = (mk: Mark): boolean => {
     if (!mk.touch.length) {
@@ -942,7 +1111,11 @@ function teamMarkers(m: Model, dr: Int32Array, db: Int32Array, dist: (from: numb
     const r = near(dr, mk);
     const b = near(db, mk);
     if (r < 0 || b < 0) {
-      out.push({ code: 'marker-unreachable', message: `${cap(name(mk))} can't be walked to from the ${r < 0 && b < 0 ? 'red or the blue' : r < 0 ? 'red' : 'blue'} starts.`, at: mk.w });
+      out.push({
+        code: 'marker-unreachable',
+        message: `${cap(name(mk))} can't be walked to from the ${r < 0 && b < 0 ? 'red or the blue' : r < 0 ? 'red' : 'blue'} starts.`,
+        at: mk.w,
+      });
       return false;
     }
     return true;
@@ -951,7 +1124,8 @@ function teamMarkers(m: Model, dr: Int32Array, db: Int32Array, dist: (from: numb
   if (hill && both(hill)) {
     const r = near(dr, hill);
     const b = near(db, hill);
-    if (Math.abs(r - b) > 2) advice(`${cap(name(hill))} is nearer the ${r < b ? 'red' : 'blue'} starts (${Math.min(r, b)} steps against ${Math.max(r, b)}).`, hill.w);
+    if (Math.abs(r - b) > 2)
+      advice(`${cap(name(hill))} is nearer the ${r < b ? 'red' : 'blue'} starts (${Math.min(r, b)} steps against ${Math.max(r, b)}).`, hill.w);
     if (Math.min(r, b) <= 3) advice(`${cap(name(hill))} is right by a start (${Math.min(r, b)} steps).`, hill.w);
   }
   const points = marks('mp_point');
@@ -962,7 +1136,8 @@ function teamMarkers(m: Model, dr: Int32Array, db: Int32Array, dist: (from: numb
   if (fine.length === used.length && used.length) {
     const r = Math.min(...used.map((p) => near(dr, p)));
     const b = Math.min(...used.map((p) => near(db, p)));
-    if (Math.abs(r - b) > 3) advice(`The nearest control point is nearer for the ${r < b ? 'red' : 'blue'} team (${Math.min(r, b)} steps against ${Math.max(r, b)}).`, used[0].w);
+    if (Math.abs(r - b) > 3)
+      advice(`The nearest control point is nearer for the ${r < b ? 'red' : 'blue'} team (${Math.min(r, b)} steps against ${Math.max(r, b)}).`, used[0].w);
     for (let i = 0; i < used.length; i++)
       for (let j = i + 1; j < used.length; j++)
         if (used[i].f === used[j].f && Math.hypot(used[i].t.x - used[j].t.x, used[i].t.y - used[j].t.y) < 5)
@@ -972,18 +1147,32 @@ function teamMarkers(m: Model, dr: Int32Array, db: Int32Array, dist: (from: numb
   const fb = marks('flag_blue')[0];
   if (!!fr !== !!fb) {
     const one = (fr ?? fb)!;
-    out.push({ code: 'flag-single', message: `${cap(name(one))} has no ${fr ? 'blue' : 'red'} flag to go with it: the game ignores it and places both flags itself.`, at: one.w });
+    out.push({
+      code: 'flag-single',
+      message: `${cap(name(one))} has no ${fr ? 'blue' : 'red'} flag to go with it: the game ignores it and places both flags itself.`,
+      at: one.w,
+    });
   } else if (fr && fb && both(fr) && both(fb)) {
     // Each carrier can run home with the enemy flag (both ways: a drop may only go one way).
     const fromBlue = dist(fb.touch);
     const fromRed = dist(fr.touch);
-    if (!fr.touch.some((a) => fromBlue[a] >= 0)) out.push({ code: 'flag-route', message: `A red player holding the blue flag can't get from ${xy(fb.w)} back to the red flag at ${xy(fr.w)}.`, at: fb.w });
-    if (!fb.touch.some((a) => fromRed[a] >= 0)) out.push({ code: 'flag-route', message: `A blue player holding the red flag can't get from ${xy(fr.w)} back to the blue flag at ${xy(fb.w)}.`, at: fr.w });
+    if (!fr.touch.some((a) => fromBlue[a] >= 0))
+      out.push({ code: 'flag-route', message: `A red player holding the blue flag can't get from ${xy(fb.w)} back to the red flag at ${xy(fr.w)}.`, at: fb.w });
+    if (!fb.touch.some((a) => fromRed[a] >= 0))
+      out.push({
+        code: 'flag-route',
+        message: `A blue player holding the red flag can't get from ${xy(fr.w)} back to the blue flag at ${xy(fb.w)}.`,
+        at: fr.w,
+      });
     const own = [near(dr, fr), near(db, fb)];
     if (own[0] > 6) advice(`The red flag is ${own[0]} steps from the nearest red start.`, fr.w);
     if (own[1] > 6) advice(`The blue flag is ${own[1]} steps from the nearest blue start.`, fb.w);
     const run = [near(dr, fb), near(db, fr)];
-    if (Math.abs(run[0] - run[1]) > 3) advice(`The run to the enemy flag is shorter for the ${run[0] < run[1] ? 'red' : 'blue'} team (${Math.min(...run)} steps against ${Math.max(...run)}).`, run[0] < run[1] ? fb.w : fr.w);
+    if (Math.abs(run[0] - run[1]) > 3)
+      advice(
+        `The run to the enemy flag is shorter for the ${run[0] < run[1] ? 'red' : 'blue'} team (${Math.min(...run)} steps against ${Math.max(...run)}).`,
+        run[0] < run[1] ? fb.w : fr.w,
+      );
   }
   return out;
 }

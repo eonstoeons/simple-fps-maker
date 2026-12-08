@@ -858,11 +858,14 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
     const off = new Map<number, number>([[root, 0]]);
     let diving = true;
     const joined = (x: number, y: number) => linked.has(lk(x, y));
+    /** Side ways out of a room (links to rooms further off the way on). */
+    const sides = (b: number) => links.filter((l) => (l.a === b || l.b === b) && (off.get(l.a === b ? l.b : l.a) ?? 0) > (off.get(b) ?? 0)).length;
     while (stack.length) {
       const x = stack[stack.length - 1];
       const along = [...adj.get(x)!].filter((y) => !seen.has(y) && areas[y].zone === z && joined(x, y)).sort((p, q) => p - q);
       const all = along.length ? along : [...adj.get(x)!].filter((y) => !seen.has(y) && areas[y].zone === z).sort((p, q) => p - q);
-      const next = shallow && !diving && (off.get(x) ?? 0) >= 2 ? [] : all;
+      // (A room gets one side way at most, and a side way is a short line; the rest of the rooms join below.)
+      const next = shallow && !diving && ((off.get(x) ?? 0) >= 2 || sides(x) >= 1) ? [] : all;
       if (!next.length) {
         stack.pop();
         diving = false;
@@ -874,10 +877,13 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
       link(x, y, 'open');
       stack.push(y);
     }
+    // (Joined where it adds the fewest choices: the end of a one-room branch first, then a room of the way on with no
+    // side way yet; a junction with two side ways is the last resort.)
+    const cost = (b: number) => ((off.get(b) ?? 0) === 1 && !sides(b) ? 0 : (off.get(b) ?? 0) === 0 && !sides(b) ? 1 : 2 + (off.get(b) ?? 0));
     for (let grew = true; shallow && grew; ) {
       grew = false;
       for (const a of members.filter((id) => !seen.has(id)).sort((p, q) => p - q)) {
-        const by = [...adj.get(a)!].filter((b) => seen.has(b) && areas[b].zone === z).sort((p, q) => (off.get(p) ?? 0) - (off.get(q) ?? 0) || p - q)[0];
+        const by = [...adj.get(a)!].filter((b) => seen.has(b) && areas[b].zone === z).sort((p, q) => cost(p) - cost(q) || p - q)[0];
         if (by === undefined) continue;
         seen.add(a);
         off.set(a, (off.get(by) ?? 0) + 1);
@@ -886,14 +892,21 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
       }
     }
     // Loops: outdoor ground next to outdoor ground is always open; other edges by the complexity's share.
+    // Straightforward: a few small loops a zone for flavour (two, three on Large), never a waffle of open ground.
+    const plain = o.route === 'straightforward' && !versus;
+    const cap = plain ? (o.size === 'large' || o.size === 'huge' ? 3 : 2) : Infinity;
+    let made = 0;
     const extra: [number, number][] = [];
+    const yards: [number, number][] = [];
     for (const a of members)
       for (const b of adj.get(a)!)
         if (a < b && areas[b].zone === z && !linked.has(lk(a, b))) {
-          if (areas[a].kind === 'yard' && areas[b].kind === 'yard') link(a, b, 'open');
+          if (areas[a].kind === 'yard' && areas[b].kind === 'yard') yards.push([a, b]);
           else extra.push([a, b]);
         }
-    for (const [a, b] of extra) if (rng.chance(loopShare)) link(a, b, 'open');
+    for (const [a, b] of yards) if (made < cap) (link(a, b, 'open'), made++);
+    for (const [a, b] of extra) if (made < cap && rng.chance(loopShare)) (link(a, b, 'open'), made++);
+    if (plain) extra.push(...yards.filter(([a, b]) => !linked.has(lk(a, b))));
     // A zone of four or more areas (three in a place) gets at least one loop (two ways round).
     if (!versus && members.length >= (o.dense ? 3 : 4) && links.filter((l) => areas[l.a].zone === z && areas[l.b].zone === z).length < members.length && extra.length) {
       const [a, b] = extra.find(([p, q]) => !linked.has(lk(p, q))) ?? extra[0];
@@ -934,7 +947,22 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
           q.push(y);
         }
       }
-    const rank = (id: number) => (near.size < 2 ? 0 : near.get(id) === 1 ? 0 : near.get(id) === 0 ? 1 : (near.get(id) ?? 99));
+    // Walked from the start (earlier gates open, this one shut): a room next to the door's room that is reached only
+    // past it shows the door first; one on the way to it would hand over the key before the door is seen.
+    const walked = new Map<number, number>([[start, 0]]);
+    for (const q = [start]; q.length; ) {
+      const x = q.shift()!;
+      for (let li = 0; li < links.length - 1; li++) {
+        const l = links[li];
+        const y = l.a === x ? l.b : l.b === x ? l.a : -1;
+        if (y < 0 || walked.has(y) || (l.kind !== 'open' && l.kind !== 'gate')) continue;
+        walked.set(y, walked.get(x)! + 1);
+        q.push(y);
+      }
+    }
+    const past = (id: number) => (walked.get(id) ?? 0) > (walked.get(from) ?? 0);
+    const rank = (id: number) =>
+      near.size < 2 ? 0 : near.get(id) === 1 && past(id) ? 0 : near.get(id) === 0 ? 1 : near.get(id) === 1 ? 3 : (near.get(id) ?? 97) + 2;
     const keyArea = [...pool].sort((p, q) => rank(p.id) - rank(q.id) || Number(deg(p.id) > 1) - Number(deg(q.id) > 1) || q.depth - p.depth || p.id - q.id)[0];
     keys.push({ key: color, area: keyArea.id, gate: links.length - 1 });
     if (keyArea.id !== start) keyArea.role = 'key';

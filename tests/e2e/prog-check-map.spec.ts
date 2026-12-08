@@ -25,8 +25,20 @@ async function keyBehindItsDoor(page: Page): Promise<void> {
   if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click();
 }
 
-const playIds = (page: Page) => page.evaluate(() => window.sfm.problems().filter((p) => p.id.startsWith('play-')).map((p) => p.id.split(':')[0]));
-const keyAt = (page: Page) => page.evaluate(() => window.sfm.getProject()!.levels[0].floors[0].things.filter((t) => t.type === 'key_red').map((t) => [Math.floor(t.x), Math.floor(t.y)]));
+const playIds = (page: Page) =>
+  page.evaluate(() =>
+    window.sfm
+      .problems()
+      .filter((p) => p.id.startsWith('play-'))
+      .map((p) => p.id.split(':')[0]),
+  );
+const keyAt = (page: Page) =>
+  page.evaluate(() =>
+    window.sfm
+      .getProject()!
+      .levels[0].floors[0].things.filter((t) => t.type === 'key_red')
+      .map((t) => [Math.floor(t.x), Math.floor(t.y)]),
+  );
 
 test('Problems names a key behind its own door; Check map changes nothing; Check and fix map moves the key (one undo step)', async ({ page }) => {
   const errors = collectErrors(page);

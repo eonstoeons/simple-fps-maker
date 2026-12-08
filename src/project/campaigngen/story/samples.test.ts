@@ -7,7 +7,7 @@ import { planCampaign, writeAll } from '../bible';
 import { isConfirmed } from '../continuity';
 import type { CampaignSettings, MissionStory } from '../types';
 import { STORY_DIRECTOR } from './index';
-import { reviewCampaign, spokenLines } from './quality';
+import { reviewCampaign, rolesOf, spokenLines } from './quality';
 import { formatMoment } from './text';
 import type { StoryPlanX } from './types';
 
@@ -114,7 +114,7 @@ describe.skipIf(!process.env.STORY_SAMPLES)('story samples', () => {
     mkdirSync(dir, { recursive: true });
     const all = SAMPLES.map(([, over]) => write(over));
     SAMPLES.forEach(([name, over], i) => {
-      const others = new Set(all.filter((_w, j) => j !== i).flatMap((w) => [...spokenLines(w.stories)]));
+      const others = new Set(all.filter((_w, j) => j !== i).flatMap((w) => [...spokenLines(w.stories, rolesOf(w.bible.plan as StoryPlanX))]));
       writeFileSync(`${dir}/${name}.md`, render(name, over, all[i], others));
     });
   }, 300000);

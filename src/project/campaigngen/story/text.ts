@@ -1,7 +1,7 @@
 /**
  * Small text tools for the writer: filling slots, choosing the least-used phrase, era filters, plain-word helpers.
  */
-import type { Rng } from '../../../music/rng';
+import { hashString, type Rng } from '../../../music/rng';
 import type { Era } from './types';
 
 export type Ctx = Record<string, string>;
@@ -13,13 +13,25 @@ const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
  * A sentence that starts with a filled slot is capitalised.
  */
 export function fill(template: string, ctx: Ctx): string {
-  const out = template.replace(/\{([A-Za-z][A-Za-z0-9]*)\}/g, (m, key: string) => {
+  const out = choose(template, ctx).replace(/\{([A-Za-z][A-Za-z0-9]*)\}/g, (m, key: string) => {
     const lower = key[0].toLowerCase() + key.slice(1);
     const v = ctx[key] ?? ctx[lower];
     if (v === undefined) return m;
     return key[0] === key[0].toUpperCase() && key[0] !== key[0].toLowerCase() ? cap(v) : v;
   });
   return tidy(out);
+}
+
+/**
+ * "[a|b|c]" in a template: one of the wordings, chosen by the campaign (ctx._v, its seed), so two campaigns that use the
+ * same line say it their own way, and one campaign always says it the same way.
+ */
+export function choose(template: string, ctx: Ctx): string {
+  if (!template.includes('|')) return template;
+  return template.replace(/\[([^[\]]*\|[^[\]]*)\]/g, (_m, body: string, at: number) => {
+    const opts = body.split('|');
+    return opts[hashString(`${ctx._v ?? ''}|${template}|${at}`) % opts.length];
+  });
 }
 
 /** Capitalise sentence starts, fix doubled spaces and "a" before vowels made by slots. */

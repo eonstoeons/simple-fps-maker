@@ -86,7 +86,9 @@ describe('PROG: can this map be finished?', () => {
     f = updateCells(f, pit, (c) => ({ ...c, kind: 'floor', floorHeight: -8, ceilingHeight: 8 }));
     const r = check(f);
     expect(r.failures.map((x) => x.code)).toEqual(['trap']);
-    expect(r.failures[0].message).toMatch(/^Dropping down at \(1[456], 6\) \(8 steps\) leaves the player stuck: there is no way back and no way to the exit\.$/);
+    expect(r.failures[0].message).toMatch(
+      /^Dropping down at \(1[456], 6\) \(8 steps\) leaves the player stuck: there is no way back and no way to the exit\.$/,
+    );
     // Stairs out of the pit: fine.
     const steps = updateCells(f, [idx(f, 14, 8), idx(f, 15, 8), idx(f, 16, 8)], (c) => c);
     const stair = updateCells(steps, [idx(f, 17, 6), idx(f, 17, 7), idx(f, 17, 8)], (c) => ({ ...c, kind: 'floor', floorHeight: -6, ceilingHeight: 8 }));
@@ -135,8 +137,10 @@ describe('PROG: can this map be finished?', () => {
   });
 
   it('a ledge too high on the only way', () => {
-    const f = updateCells(base(), [22, 23, 24, 25, 26, 27, 28, 29, 30].flatMap((x) => [3, 4, 5, 6, 7, 8, 9].map((y) => idx(base(), x, y))), (c) =>
-      c.kind === 'floor' ? { ...c, floorHeight: 4, ceilingHeight: 14 } : c,
+    const f = updateCells(
+      base(),
+      [22, 23, 24, 25, 26, 27, 28, 29, 30].flatMap((x) => [3, 4, 5, 6, 7, 8, 9].map((y) => idx(base(), x, y))),
+      (c) => (c.kind === 'floor' ? { ...c, floorHeight: 4, ceilingHeight: 14 } : c),
     );
     expect(codes(f)).toContain('ledge-too-high');
   });
@@ -144,10 +148,16 @@ describe('PROG: can this map be finished?', () => {
   it('objectives: one about something missing cannot be done', () => {
     const f = base();
     const r = check(f, 'campaign', true, {
-      story: { intro: null, outro: null, events: [], cutscenes: [], objectives: [{ id: 'o1', text: 'Find the codes', goal: 'take', thing: 'gone', flag: null, event: null, optional: false, marker: true }] },
+      story: {
+        intro: null,
+        outro: null,
+        events: [],
+        cutscenes: [],
+        objectives: [{ id: 'o1', text: 'Find the codes', goal: 'take', thing: 'gone', flag: null, event: null, optional: false, marker: true }],
+      },
     });
     expect(r.failures.map((x) => x.code)).toEqual(['objective-impossible']);
-    expect(r.failures[0].message).toBe('The objective “Find the codes” can\'t be done: the object it is about is not on the map.');
+    expect(r.failures[0].message).toBe("The objective “Find the codes” can't be done: the object it is about is not on the map.");
   });
 
   // Story events that change the way through (DEVQA: they must never be taken as avoidable or as sure to happen).

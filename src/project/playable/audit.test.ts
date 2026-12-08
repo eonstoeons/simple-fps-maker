@@ -40,121 +40,134 @@ interface Row {
   attempt?: number;
 }
 
-it.skipIf(!N)(`audit ${N} maps (${KIND})`, () => {
-  if (!existsSync('.agents/prog')) mkdirSync('.agents/prog', { recursive: true });
-  const file = `.agents/prog/${NAME}.jsonl`;
-  writeFileSync(file, '');
-  const rng = new Rng(20261208 + SEED * 7919);
-  const themes = allThemes().map((t) => t.id);
-  const sizes = ['small', 'small', 'medium', 'medium', 'large', 'huge'] as const;
-  const diffs: Difficulty[] = ['easy', 'medium', 'hard', 'insane'];
-  let made = 0;
-  const write = (r: Row) => {
-    appendFileSync(file, JSON.stringify(r) + '\n');
-    made++;
-  };
-  const check = (source: string, opts: unknown, mode: PlayMode, level: Level, project: Project | null, gen: GenResult | null, ms: number) => {
-    const t = performance.now();
-    const story = project ? project.story : gen ? { sequences: gen.sequences ?? [], documents: gen.documents, speakers: gen.speakers ?? [], dialogues: gen.dialogues ?? [] } : undefined;
-    const res = checkPlayable(level, { mode, story, strict: true });
-    write({
-      source,
-      opts,
-      mode,
-      genOk: gen ? gen.ok : true,
-      genFailures: gen ? gen.check.failures.slice(0, 4) : [],
-      ok: res.ok,
-      failures: res.failures.map((f) => ({ code: f.code, message: f.message })),
-      warnings: res.warnings.slice(0, 6).map((f) => ({ code: f.code, message: f.message })),
-      ms: Math.round(ms),
-      checkMs: Math.round(performance.now() - t),
-      ...(gen ? { attempt: gen.attempt } : {}),
+it.skipIf(!N)(
+  `audit ${N} maps (${KIND})`,
+  () => {
+    if (!existsSync('.agents/prog')) mkdirSync('.agents/prog', { recursive: true });
+    const file = `.agents/prog/${NAME}.jsonl`;
+    writeFileSync(file, '');
+    const rng = new Rng(20261208 + SEED * 7919);
+    const themes = allThemes().map((t) => t.id);
+    const sizes = ['small', 'small', 'medium', 'medium', 'large', 'huge'] as const;
+    const diffs: Difficulty[] = ['easy', 'medium', 'hard', 'insane'];
+    let made = 0;
+    const write = (r: Row) => {
+      appendFileSync(file, JSON.stringify(r) + '\n');
+      made++;
+    };
+    const check = (source: string, opts: unknown, mode: PlayMode, level: Level, project: Project | null, gen: GenResult | null, ms: number) => {
+      const t = performance.now();
+      const story = project
+        ? project.story
+        : gen
+          ? { sequences: gen.sequences ?? [], documents: gen.documents, speakers: gen.speakers ?? [], dialogues: gen.dialogues ?? [] }
+          : undefined;
+      const res = checkPlayable(level, { mode, story, strict: true });
+      write({
+        source,
+        opts,
+        mode,
+        genOk: gen ? gen.ok : true,
+        genFailures: gen ? gen.check.failures.slice(0, 4) : [],
+        ok: res.ok,
+        failures: res.failures.map((f) => ({ code: f.code, message: f.message })),
+        warnings: res.warnings.slice(0, 6).map((f) => ({ code: f.code, message: f.message })),
+        ms: Math.round(ms),
+        checkMs: Math.round(performance.now() - t),
+        ...(gen ? { attempt: gen.attempt } : {}),
+      });
+    };
+    const randomOpts = (): Partial<GenOptions> => ({
+      theme: rng.chance(0.1) ? 'random' : rng.pick(themes),
+      mode: rng.pick(GEN_MODES),
+      setting: rng.chance(0.3) ? 'random' : rng.pick(SETTING_IDS),
+      size: rng.pick(sizes),
+      complexity: rng.int(1, 5),
+      difficulty: rng.pick(diffs),
+      weapons: rng.pick(['theme', 'game', 'any'] as const),
+      mixIn: rng.chance(0.2) ? rng.pick(themes) : null,
+      boss: rng.chance(0.3),
+      monsters: rng.chance(0.3),
+      hybrid: rng.chance(0.15),
+      maze: rng.chance(0.1),
+      code: codeFrom(rng.u32()),
     });
-  };
-  const randomOpts = (): Partial<GenOptions> => ({
-    theme: rng.chance(0.1) ? 'random' : rng.pick(themes),
-    mode: rng.pick(GEN_MODES),
-    setting: rng.chance(0.3) ? 'random' : rng.pick(SETTING_IDS),
-    size: rng.pick(sizes),
-    complexity: rng.int(1, 5),
-    difficulty: rng.pick(diffs),
-    weapons: rng.pick(['theme', 'game', 'any'] as const),
-    mixIn: rng.chance(0.2) ? rng.pick(themes) : null,
-    boss: rng.chance(0.3),
-    monsters: rng.chance(0.3),
-    hybrid: rng.chance(0.15),
-    maze: rng.chance(0.1),
-    code: codeFrom(rng.u32()),
-  });
-  const kinds = KIND === 'all' ? ['gen', 'gen', 'gen', 'run', 'endless', 'camp', 'boomer'] : [KIND];
-  // grid: every theme × mode × size × complexity in turn (the rest random), so no combination is left out.
-  const grid = KIND === 'grid' ? themes.flatMap((theme) => GEN_MODES.flatMap((mode) => SIZE_IDS.flatMap((size) => [1, 2, 3, 4, 5].map((complexity) => ({ theme, mode, size, complexity }))))) : [];
-  let k = 0;
-  while (made < N) {
-    if (KIND === 'grid') {
-      const o = { ...randomOpts(), ...grid[(Number(process.env.SFM_PROG_GRID_FROM ?? 0) + k++) % grid.length] };
-      const t = performance.now();
-      const r = generateMap(o);
-      check('grid', o, r.options.mode, r.level, null, r, performance.now() - t);
-      continue;
-    }
-    const kind = kinds[k++ % kinds.length];
-    if (kind === 'gen') {
-      const o = randomOpts();
-      const t = performance.now();
-      const r = generateMap(o);
-      check('generateMap', o, r.options.mode, r.level, null, r, performance.now() - t);
-    } else if (kind === 'run') {
-      const o = { ...randomOpts(), mode: rng.chance(0.3) ? ('coop' as const) : ('campaign' as const), size: rng.pick(['small', 'medium'] as const) };
-      const t = performance.now();
-      const maps = generateRun(o, { count: 3, varyThemes: rng.chance(0.5), sameMusic: true });
-      const ms = (performance.now() - t) / maps.length;
-      maps.forEach((r, i) => check(`generateRun#${i}`, r.options, r.options.mode, r.level, null, r, ms));
-    } else if (kind === 'endless') {
-      const p = createProject('Audit');
-      const start = codeFrom(rng.u32());
-      for (let n = 0; n < 4 && made < N; n++) {
+    const kinds = KIND === 'all' ? ['gen', 'gen', 'gen', 'run', 'endless', 'camp', 'boomer'] : [KIND];
+    // grid: every theme × mode × size × complexity in turn (the rest random), so no combination is left out.
+    const grid =
+      KIND === 'grid'
+        ? themes.flatMap((theme) =>
+            GEN_MODES.flatMap((mode) => SIZE_IDS.flatMap((size) => [1, 2, 3, 4, 5].map((complexity) => ({ theme, mode, size, complexity })))),
+          )
+        : [];
+    let k = 0;
+    while (made < N) {
+      if (KIND === 'grid') {
+        const o = { ...randomOpts(), ...grid[(Number(process.env.SFM_PROG_GRID_FROM ?? 0) + k++) % grid.length] };
         const t = performance.now();
-        const r = endlessMap(p, start, n);
-        check(`endless#${n}`, { start, n, ...r.options, brief: undefined }, 'campaign', r.level, null, r, performance.now() - t);
+        const r = generateMap(o);
+        check('grid', o, r.options.mode, r.level, null, r, performance.now() - t);
+        continue;
       }
-    } else if (kind === 'endrun') {
-      // Endless, as a player plays it: one start code, maps 0, 1, 2… in a row (200 by default).
-      const p = createProject('Audit');
-      const start = codeFrom(rng.u32());
-      const run = Number(process.env.SFM_PROG_RUN ?? 200);
-      for (let n = 0; n < run && made < N; n++) {
+      const kind = kinds[k++ % kinds.length];
+      if (kind === 'gen') {
+        const o = randomOpts();
         const t = performance.now();
-        const r = endlessMap(p, start, n);
-        check(`endless-run#${n}`, { start, n, ...r.options, brief: undefined }, 'campaign', r.level, null, r, performance.now() - t);
+        const r = generateMap(o);
+        check('generateMap', o, r.options.mode, r.level, null, r, performance.now() - t);
+      } else if (kind === 'run') {
+        const o = { ...randomOpts(), mode: rng.chance(0.3) ? ('coop' as const) : ('campaign' as const), size: rng.pick(['small', 'medium'] as const) };
+        const t = performance.now();
+        const maps = generateRun(o, { count: 3, varyThemes: rng.chance(0.5), sameMusic: true });
+        const ms = (performance.now() - t) / maps.length;
+        maps.forEach((r, i) => check(`generateRun#${i}`, r.options, r.options.mode, r.level, null, r, ms));
+      } else if (kind === 'endless') {
+        const p = createProject('Audit');
+        const start = codeFrom(rng.u32());
+        for (let n = 0; n < 4 && made < N; n++) {
+          const t = performance.now();
+          const r = endlessMap(p, start, n);
+          check(`endless#${n}`, { start, n, ...r.options, brief: undefined }, 'campaign', r.level, null, r, performance.now() - t);
+        }
+      } else if (kind === 'endrun') {
+        // Endless, as a player plays it: one start code, maps 0, 1, 2… in a row (200 by default).
+        const p = createProject('Audit');
+        const start = codeFrom(rng.u32());
+        const run = Number(process.env.SFM_PROG_RUN ?? 200);
+        for (let n = 0; n < run && made < N; n++) {
+          const t = performance.now();
+          const r = endlessMap(p, start, n);
+          check(`endless-run#${n}`, { start, n, ...r.options, brief: undefined }, 'campaign', r.level, null, r, performance.now() - t);
+        }
+      } else if (kind === 'camp') {
+        const settings = {
+          length: rng.int(2, 3),
+          genre: rng.pick([...GENRE_IDS, 'random' as const]),
+          seed: codeFrom(rng.u32()),
+          mapSize: rng.pick(['small', 'medium'] as const),
+          difficulty: rng.pick(diffs),
+        };
+        const t = performance.now();
+        const { bible } = planCampaign(settings, STUB_STORY);
+        const built = buildCampaign(createProject('Audit'), bible, { story: STUB_STORY });
+        const ms = (performance.now() - t) / Math.max(1, built.record.built.length);
+        for (const b of built.record.built) {
+          const level = built.project.levels.find((l) => l.id === b.levelId)!;
+          check(`campaign:${b.missionId}`, settings, 'campaign', level, built.project, null, ms);
+        }
+      } else if (kind === 'boomer') {
+        const s = {
+          theme: rng.chance(0.2) ? 'everything' : 'random',
+          seed: codeFrom(rng.u32()),
+          size: rng.pick(['small', 'medium', 'large'] as const),
+          difficulty: rng.pick(diffs),
+          intensity: rng.pick(['calm', 'normal', 'intense'] as const),
+        };
+        const t = performance.now();
+        const r = generateBoomer(s);
+        check('boomer', s, 'campaign', r.level, null, null, performance.now() - t);
       }
-    } else if (kind === 'camp') {
-      const settings = {
-        length: rng.int(2, 3),
-        genre: rng.pick([...GENRE_IDS, 'random' as const]),
-        seed: codeFrom(rng.u32()),
-        mapSize: rng.pick(['small', 'medium'] as const),
-        difficulty: rng.pick(diffs),
-      };
-      const t = performance.now();
-      const { bible } = planCampaign(settings, STUB_STORY);
-      const built = buildCampaign(createProject('Audit'), bible, { story: STUB_STORY });
-      const ms = (performance.now() - t) / Math.max(1, built.record.built.length);
-      for (const b of built.record.built) {
-        const level = built.project.levels.find((l) => l.id === b.levelId)!;
-        check(`campaign:${b.missionId}`, settings, 'campaign', level, built.project, null, ms);
-      }
-    } else if (kind === 'boomer') {
-      const s = {
-        theme: rng.chance(0.2) ? 'everything' : 'random',
-        seed: codeFrom(rng.u32()),
-        size: rng.pick(['small', 'medium', 'large'] as const),
-        difficulty: rng.pick(diffs),
-        intensity: rng.pick(['calm', 'normal', 'intense'] as const),
-      };
-      const t = performance.now();
-      const r = generateBoomer(s);
-      check('boomer', s, 'campaign', r.level, null, null, performance.now() - t);
     }
-  }
-}, 3_600_000);
+  },
+  3_600_000,
+);

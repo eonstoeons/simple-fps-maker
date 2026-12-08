@@ -125,7 +125,8 @@ function freeIn(level: Level, cells: Iterable<string>, f?: number): Where[] {
   return out;
 }
 
-const near = (to: { x: number; y: number }) => (p: Where, q: Where) => Math.hypot(p.x - to.x, p.y - to.y) - Math.hypot(q.x - to.x, q.y - to.y) || p.y - q.y || p.x - q.x;
+const near = (to: { x: number; y: number }) => (p: Where, q: Where) =>
+  Math.hypot(p.x - to.x, p.y - to.y) - Math.hypot(q.x - to.x, q.y - to.y) || p.y - q.y || p.x - q.x;
 
 function withFloor(level: Level, f: number, fn: (fl: Floor) => Floor): Level {
   return { ...level, floors: level.floors.map((fl, i) => (i === f ? fn(fl) : fl)) };
@@ -185,7 +186,10 @@ function fixOne(level: Level, fd: Finding, c: Ctx): Fix {
       const color = fl.cells[w.y * fl.width + w.x]?.door?.key as KeyColor | undefined;
       const sp = color ? keySpot(c, w.floor) : null;
       if (!color || !sp) return null;
-      return { level: withFloor(level, w.floor, (f) => placeThing(f, `key_${color}`, sp, 0, newId('key'))), said: `Put a ${color} key at ${xy(sp)} for the ${color} door at ${xy(w)}.` };
+      return {
+        level: withFloor(level, w.floor, (f) => placeThing(f, `key_${color}`, sp, 0, newId('key'))),
+        said: `Put a ${color} key at ${xy(sp)} for the ${color} door at ${xy(w)}.`,
+      };
     }
     case 'key-behind-own-door':
     case 'key-behind-locked-door':
@@ -195,7 +199,10 @@ function fixOne(level: Level, fd: Finding, c: Ctx): Fix {
       const k = thingAtWhere(level, w, (t) => !!thingInfo(t.type)?.key) ?? level.floors[w.floor].things.find((t) => fd.things?.includes(t.id));
       const sp = k ? keySpot(c, w.floor) : null;
       if (!k || !sp) return null;
-      return { level: moveThing(level, w.floor, k.id, sp), said: `Moved the ${nameOf(k)} from ${xy(w)} to ${xy(sp)}, where the player gets to it before its door.` };
+      return {
+        level: moveThing(level, w.floor, k.id, sp),
+        said: `Moved the ${nameOf(k)} from ${xy(w)} to ${xy(sp)}, where the player gets to it before its door.`,
+      };
     }
     case 'key-hidden': {
       if (!w) return null;
@@ -229,7 +236,12 @@ function fixOne(level: Level, fd: Finding, c: Ctx): Fix {
       const only = sw && (sw.links ?? []).every((l) => l.x === d.x && l.y === d.y);
       const put = addSwitch(level, c, d, only ? sw : undefined);
       if (!put) return null;
-      return { level: put.level, said: only ? `Moved the switch for the door at ${xy(d)} from ${xy(w)} to ${xy(put.at)}, on the side the player comes from.` : `Put another switch for the door at ${xy(d)} at ${xy(put.at)}, on the side the player comes from.` };
+      return {
+        level: put.level,
+        said: only
+          ? `Moved the switch for the door at ${xy(d)} from ${xy(w)} to ${xy(put.at)}, on the side the player comes from.`
+          : `Put another switch for the door at ${xy(d)} at ${xy(put.at)}, on the side the player comes from.`,
+      };
     }
     case 'blocked-by-object':
     case 'item-unreachable': {
@@ -238,7 +250,10 @@ function fixOne(level: Level, fd: Finding, c: Ctx): Fix {
       if (ids.size) {
         const gone = level.floors.flatMap((fl) => fl.things.filter((t) => ids.has(t.id)));
         const out = { ...level, floors: level.floors.map((fl) => ({ ...fl, things: fl.things.filter((t) => !ids.has(t.id)) })) };
-        return { level: out, said: `Took away ${gone.map((t) => `the ${nameOf(t)} at ${xy({ x: Math.floor(t.x), y: Math.floor(t.y) })}`).join(', ')}: ${gone.length === 1 ? 'it was' : 'they were'} in the way.` };
+        return {
+          level: out,
+          said: `Took away ${gone.map((t) => `the ${nameOf(t)} at ${xy({ x: Math.floor(t.x), y: Math.floor(t.y) })}`).join(', ')}: ${gone.length === 1 ? 'it was' : 'they were'} in the way.`,
+        };
       }
       if (fd.code !== 'item-unreachable' || !w) return null;
       // Nothing in the way: the item is somewhere the player never gets to; move it to the nearest place they do.
@@ -263,9 +278,17 @@ function fixOne(level: Level, fd: Finding, c: Ctx): Fix {
     }
     case 'door-to-nowhere': {
       if (!w || !fd.cells?.length) return null;
-      const sp = freeIn(level, fd.cells.map((x) => key(x.floor, x.x, x.y))).sort(near(w)).pop();
+      const sp = freeIn(
+        level,
+        fd.cells.map((x) => key(x.floor, x.x, x.y)),
+      )
+        .sort(near(w))
+        .pop();
       if (!sp) return null;
-      return { level: withFloor(level, sp.floor, (f) => placeThing(f, 'pickup_health', sp, 0, newId('health'))), said: `Put a health pack at ${xy(sp)} in the empty room behind the door at ${xy(w)}, so it is worth opening.` };
+      return {
+        level: withFloor(level, sp.floor, (f) => placeThing(f, 'pickup_health', sp, 0, newId('health'))),
+        said: `Put a health pack at ${xy(sp)} in the empty room behind the door at ${xy(w)}, so it is worth opening.`,
+      };
     }
     case 'start-cut-off':
     case 'spawn-blocked':
@@ -287,18 +310,28 @@ function fixOne(level: Level, fd: Finding, c: Ctx): Fix {
         const ex = thingAtWhere(level, w, (t) => t.type === 'exit');
         if (ex) return { level: moveThing(level, w.floor, ex.id, sp), said: `Moved the exit from ${xy(w)} to ${xy(sp)}, where the player can reach it.` };
       }
-      return { level: withFloor(level, sp.floor, (f) => placeThing(f, 'exit', sp, 0, newId('exit'))), said: `Put a level exit at ${xy(sp)}, the farthest spot the player can reach.` };
+      return {
+        level: withFloor(level, sp.floor, (f) => placeThing(f, 'exit', sp, 0, newId('exit'))),
+        said: `Put a level exit at ${xy(sp)}, the farthest spot the player can reach.`,
+      };
     }
     case 'switch-does-nothing': {
       if (!w) return null;
       const sw = thingAtWhere(level, w, (t) => t.type === 'switch' || t.type === 'button');
       if (!sw) return null;
-      return { level: withFloor(level, w.floor, (f) => ({ ...f, things: f.things.filter((t) => t.id !== sw.id) })), said: `Took away the ${nameOf(sw)} at ${xy(w)}: it was not linked to anything.` };
+      return {
+        level: withFloor(level, w.floor, (f) => ({ ...f, things: f.things.filter((t) => t.id !== sw.id) })),
+        said: `Took away the ${nameOf(sw)} at ${xy(w)}: it was not linked to anything.`,
+      };
     }
     case 'needs-secret': {
       if (!w) return null;
       return {
-        level: withFloor(level, w.floor, (f) => updateCells(f, [w.y * f.width + w.x], (c) => (c.kind === 'floor' && c.door ? { ...c, secret: false, door: { ...c.door, texture: 'door_metal' } } : { ...c, secret: false }))),
+        level: withFloor(level, w.floor, (f) =>
+          updateCells(f, [w.y * f.width + w.x], (c) =>
+            c.kind === 'floor' && c.door ? { ...c, secret: false, door: { ...c.door, texture: 'door_metal' } } : { ...c, secret: false },
+          ),
+        ),
         said: `Made the secret door at ${xy(w)} an ordinary door: it was the only way on.`,
       };
     }

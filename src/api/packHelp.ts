@@ -71,7 +71,8 @@ export const PACK_HELP: Record<string, HelpEntry> = {
   },
   packs: {
     group: G,
-    about: 'The game packs in the project (made with Generate game pack), newest last. ok and problems are as of now: a map deleted since makes ok false and is named ("Campaign map 2 of 2 was deleted from the project.").',
+    about:
+      'The game packs in the project (made with Generate game pack), newest last. ok and problems are as of now: a map deleted since makes ok false and is named ("Campaign map 2 of 2 was deleted from the project.").',
     args: [],
     returns: `${PACK_REPORT}[]`,
     example: 'sfm.packs().map((p) => p.summary)',

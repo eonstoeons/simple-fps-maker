@@ -128,7 +128,8 @@ export function deepActions(actions: readonly (EventAction | CutsceneStep)[], le
       seen.add(`d${a.id}`);
       const d = story?.dialogues.find((x) => x.id === a.id);
       // A line or a choice turns flags on as well as doing its actions.
-      const sets = (list: readonly { flag: string; on: boolean }[] | undefined): EventAction[] => (list ?? []).map((x) => ({ do: 'flag', flag: x.flag, on: x.on }));
+      const sets = (list: readonly { flag: string; on: boolean }[] | undefined): EventAction[] =>
+        (list ?? []).map((x) => ({ do: 'flag', flag: x.flag, on: x.on }));
       if (d) for (const l of d.lines) todo.push(...sets(l.set), ...l.actions, ...l.choices.flatMap((c) => [...sets(c.set), ...(c.actions ?? [])]));
     }
     if (a.do === 'cutscene' && !seen.has(`c${a.id}`)) {
@@ -179,7 +180,21 @@ export function buildModel(nav: Nav, story?: Story, o: { noAllKilled?: boolean }
       const k = doors.length;
       const id = `${f}:${x}:${y}`;
       doorIndex.set(id, k);
-      doors.push({ id, floor: f, x, y, nodes, key: c.door.key, remote: !!c.door.remote, secret: !!c.secret, levers: [], buttons: [], openedBy: [], closedBy: [], holdBit: -1 });
+      doors.push({
+        id,
+        floor: f,
+        x,
+        y,
+        nodes,
+        key: c.door.key,
+        remote: !!c.door.remote,
+        secret: !!c.secret,
+        levers: [],
+        buttons: [],
+        openedBy: [],
+        closedBy: [],
+        holdBit: -1,
+      });
       for (const a of nodes) doorOfNode[a] = k;
     });
   });
@@ -193,7 +208,18 @@ export function buildModel(nav: Nav, story?: Story, o: { noAllKilled?: boolean }
       byThing.set(t.id, { f, t });
       const info = thingInfo(t.type);
       if (t.type === 'switch' || t.type === 'button') {
-        const sw: SwitchM = { thing: t, floor: f, button: t.type === 'button', touch: touchOf(nav, f, t), doors: [], lifts: 0, exit: t.props.exit === true, bit: -1, showBy: [], hideBy: [] };
+        const sw: SwitchM = {
+          thing: t,
+          floor: f,
+          button: t.type === 'button',
+          touch: touchOf(nav, f, t),
+          doors: [],
+          lifts: 0,
+          exit: t.props.exit === true,
+          bit: -1,
+          showBy: [],
+          hideBy: [],
+        };
         for (const l of t.links ?? []) {
           const k = doorIndex.get(`${f}:${l.x}:${l.y}`);
           if (k !== undefined && !sw.doors.includes(k)) sw.doors.push(k);
@@ -266,7 +292,14 @@ export function buildModel(nav: Nav, story?: Story, o: { noAllKilled?: boolean }
     }
   };
   const cands: { m: EventM; base: boolean }[] = [];
-  const addEvent = (id: string, name: string, touch: number[] | 'anywhere' | null, acts: EventAction[], atStart: boolean, trigger: GameEvent['trigger'] | null) => {
+  const addEvent = (
+    id: string,
+    name: string,
+    touch: number[] | 'anywhere' | null,
+    acts: EventAction[],
+    atStart: boolean,
+    trigger: GameEvent['trigger'] | null,
+  ) => {
     const m: EventM = {
       id,
       name,
@@ -316,12 +349,19 @@ export function buildModel(nav: Nav, story?: Story, o: { noAllKilled?: boolean }
   level.floors.forEach((floor, f) => {
     for (const t of floor.things) {
       if (!appearsOn(t, d) || !canTalk(t) || typeof t.props.dialogue !== 'string') continue;
-      addEvent(`talk:${t.id}`, `talking to ${typeof t.props.name === 'string' ? t.props.name : 'someone'}`, touchOf(nav, f, t), deepActions([{ do: 'dialogue', id: t.props.dialogue }], level, story), false, null);
+      addEvent(
+        `talk:${t.id}`,
+        `talking to ${typeof t.props.name === 'string' ? t.props.name : 'someone'}`,
+        touchOf(nav, f, t),
+        deepActions([{ do: 'dialogue', id: t.props.dialogue }], level, story),
+        false,
+        null,
+      );
     }
   });
   // The events that matter, and those that turn on a flag such an event waits for (and so on).
   const keep = new Set(cands.filter((x) => x.base).map((x) => x.m));
-  for (let grew = true; grew; ) {
+  for (let grew = true; grew;) {
     grew = false;
     const wanted = new Set([...keep].map((m) => m.needFlag).filter((f): f is string => !!f));
     const shown = new Set([...keep].map((m) => m.needShown).filter((f): f is string => !!f));
@@ -399,10 +439,12 @@ export function doorState(m: Model, c: number, k: number): 'open' | 'closed' | '
   const dr = m.doors[k];
   // Held open by a story event (the last one to open or shut it wins).
   if (dr.holdBit >= 0 ? (c & (1 << dr.holdBit)) !== 0 : dr.openedBy.some((e) => fired(m, c, e))) return 'open';
-  if (dr.levers.some((s) => {
-    const b = m.switches[s].bit;
-    return b < 0 ? visible(m, c, m.switches[s]) : (c & (1 << b)) !== 0;
-  }))
+  if (
+    dr.levers.some((s) => {
+      const b = m.switches[s].bit;
+      return b < 0 ? visible(m, c, m.switches[s]) : (c & (1 << b)) !== 0;
+    })
+  )
     return 'open';
   if (dr.remote) return dr.buttons.length ? 'button' : 'closed';
   if (!dr.key || hasKey(c, dr.key)) return 'open';
@@ -604,13 +646,21 @@ function backward(inn: Reverse, g: StateGraph, good: Uint8Array, seeds: number[]
 export function optimisticReach(m: Model, start: number): { ever: Uint8Array; goal: boolean; doors: number[] } {
   const nav = m.nav;
   const free = <T extends { hideBy: number[] }>(x: T): T => ({ ...x, hideBy: [] });
-  const base: Model = { ...m, keys: m.keys.map(free), switches: m.switches.map(free), exits: m.exits.map(free), doors: m.doors.map((d) => ({ ...d, closedBy: [] })) };
+  const base: Model = {
+    ...m,
+    keys: m.keys.map(free),
+    switches: m.switches.map(free),
+    exits: m.exits.map(free),
+    doors: m.doors.map((d) => ({ ...d, closedBy: [] })),
+  };
   // Levers past the search's budget have no bit (the full search counts them as pulled): here only once reached.
   const pulled = new Set<number>();
   const unbudgeted = (s: SwitchM) => s.bit < 0 && !s.button && !s.exit && s.doors.length > 0;
   const modelNow = (): Model => ({
     ...base,
-    switches: base.switches.map((s, i) => (unbudgeted(s) && !pulled.has(i) ? { ...s, thing: { ...s.thing, props: { ...s.thing.props, hidden: true } }, showBy: [] } : s)),
+    switches: base.switches.map((s, i) =>
+      unbudgeted(s) && !pulled.has(i) ? { ...s, thing: { ...s.thing, props: { ...s.thing.props, hidden: true } }, showBy: [] } : s,
+    ),
   });
   let mo = modelNow();
   const inn = reverseOf(nav);

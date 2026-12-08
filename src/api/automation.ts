@@ -94,6 +94,7 @@ import { NOT_CAMPAIGN, withEpisodeMaps } from '../editor/episodeMaps';
 import { MATCH_MODES, TEAM_GOALS, type MatchMode } from '../project/multiplayer';
 import { playFromTitle, testMultiplayer, testProblem } from '../editor/playModes';
 import { deletePreset, exportChecks, exportedProject, findPreset, gameHtmlFor, presetsOf, savePreset } from '../editor/releases';
+import { isPackExport, stuckMaps, stuckMessage } from '../editor/exportPlayable';
 import { readImportSource } from '../editor/importSource';
 import type { ImportPick, ImportPreview, ImportSource } from '../project/importing';
 import { exportSummary, presetProblems, selectsNothing, trimProject, type ExportPreset, type ExportSelection, type ExportSummary } from '../project/release';
@@ -881,6 +882,7 @@ const api = {
     includes: { campaigns: string[]; episodes: string[]; maps: string[] };
     plays: string;
     problems: { severity: 'error' | 'warning'; message: string }[];
+    stuck: { mapId: string; map: string; mode: string; reason: string }[];
   } | null {
     const p = needProject();
     const x = preset === undefined ? undefined : findPreset(p, preset);
@@ -891,13 +893,17 @@ const api = {
       includes: { campaigns: part.campaigns.map((c) => c.name), episodes: part.episodes.map((e) => e.name), maps: part.levels.map((l) => l.name) },
       plays: part.settings.export.play,
       problems: exportChecks(p, part, target, 'html', x),
+      // CMP (DQA-19): maps a player could not finish (a pack's preset: strict, and they are errors above too).
+      stuck: stuckMaps(p, part, isPackExport(p, x)),
     };
   },
   /**
    * Export the game as one web page (.html), as Export does: everything, or what a saved preset includes. For a
    * script to write to disk. Null when the checks find a problem that stops the export (lastError lists them).
    */
-  async exportGame(opts: { preset?: string } = {}): Promise<{ name: string; base64: string; bytes: number; summary: ExportSummary } | null> {
+  async exportGame(
+    opts: { preset?: string } = {},
+  ): Promise<{ name: string; base64: string; bytes: number; summary: ExportSummary; stuck: { mapId: string; map: string; mode: string; reason: string }[] } | null> {
     const p = needProject();
     const x = opts.preset === undefined ? undefined : findPreset(p, opts.preset);
     if (opts.preset !== undefined && !x) return failNull('no_such_preset', `There is no export preset "${opts.preset}".`, presetHint(p));
@@ -905,10 +911,14 @@ const api = {
     const errors = exportChecks(p, part, target, 'html', x).filter((e) => e.severity === 'error');
     if (errors.length)
       return failNull('not_ready', `The game cannot be exported yet: ${errors.map((e) => e.message).join(' ')}`, 'Fix those first (sfm.exportSummary() lists the checks).');
+    // CMP (DQA-19): the creator's own export is never refused for maps a player would be stuck on; they are listed
+    // in the answer (and the log). A game pack's preset refused them above.
+    const stuck = isPackExport(p, x) ? [] : stuckMaps(p, part, false);
+    if (stuck.length) store.log('warning', `Exported with maps that cannot be finished yet: ${stuck.map(stuckMessage).join(' ')}`);
     const { html, title } = await gameHtmlFor(p, x ?? null);
     let bin = '';
     for (let i = 0; i < html.length; i += 0x8000) bin += String.fromCharCode(...html.subarray(i, i + 0x8000));
-    return { name: `${safeFileName(title)}.html`, base64: btoa(bin), bytes: html.length, summary: exportSummary(part) };
+    return { name: `${safeFileName(title)}.html`, base64: btoa(bin), bytes: html.length, summary: exportSummary(part), stuck };
   },
   // --- map types and game modes (spec 1 §10): what each map is for, and which modes the game offers
   /** What a map is for (the current map when left out): { campaign, coop, deathmatch, team, horde }. */

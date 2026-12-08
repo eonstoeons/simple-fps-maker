@@ -164,7 +164,11 @@ export const packCalls = {
     const { options } = packOptionsOf(opts);
     const o = normalizePackOptions(options);
     if (!o.campaign.enabled && o.horde + o.deathmatch + o.team === 0)
-      return failNull('nothing_to_make', 'Nothing to make: the campaign is off and there are no horde, deathmatch or team maps.', 'Turn the campaign on or ask for at least one map, e.g. { horde: 1 }.');
+      return failNull(
+        'nothing_to_make',
+        'Nothing to make: the campaign is off and there are no horde, deathmatch or team maps.',
+        'Turn the campaign on or ask for at least one map, e.g. { horde: 1 }.',
+      );
     let r: ReturnType<typeof makePack>;
     try {
       r = makePack(p, options, { ctx: contextOf(p), createdAt: Date.now(), now: () => performance.now() });

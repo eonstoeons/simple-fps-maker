@@ -4,8 +4,25 @@ import { forbiddenInText } from '../names';
 import { GENRE_IDS, type CampaignSettings, type GenreChoice, type MissionStory } from '../types';
 import { STORY_DIRECTOR } from './index';
 import { checkText } from '../../originality/check';
-import { clichesIn, coherence, earlyMentions, grammarSlips, originalityOf, repetition, reviewCampaign, sharedShare, spokenLines, storyText } from './quality';
+import {
+  clichesIn,
+  coherence,
+  earlyMentions,
+  grammarSlips,
+  originalityOf,
+  repetition,
+  reviewCampaign,
+  rolesOf,
+  sharedShare,
+  spokenLines,
+  storyText,
+} from './quality';
 import type { StoryPlanX } from './types';
+import { LINES } from './lines';
+import { phrasesOf } from '../state';
+
+/** The most of a campaign's spoken sentences (names and job titles masked) that another sample may also say. */
+const SHARED_LIMIT = 0.1;
 
 const base: CampaignSettings = {
   length: 10,
@@ -144,6 +161,7 @@ describe('Storytelling Director', () => {
   it('reads coherently in the five sample campaigns (voices, choices, endings, time, echoes, writers)', () => {
     const found: string[] = [];
     const written: MissionStory[][] = [];
+    const roles: string[][] = [];
     for (const over of [
       { genre: 'zombie', length: 5, seed: 'ASHFALL' },
       { genre: 'horror', horrorKind: 'cosmic', length: 12, seed: 'LANTERN' },
@@ -153,20 +171,21 @@ describe('Storytelling Director', () => {
     ] as Partial<CampaignSettings>[]) {
       const { bible, plan, stories } = campaign(over);
       written.push(stories);
+      roles.push(rolesOf(plan));
       const all = stories.map(storyText).join('\n');
       for (const x of [...coherence(plan, stories, bible), ...grammarSlips(all), ...earlyMentions(plan, stories)]) found.push(`${over.seed}: ${x}`);
     }
     expect(found).toEqual([]);
-    // Nobody in one campaign says another campaign's line word for word (names aside): under 10% of lines overall.
+    // Nobody in one campaign says another campaign's sentences word for word (names and job titles aside).
     let shared = 0;
     let total = 0;
     written.forEach((st, i) => {
-      const others = new Set(written.filter((_x, j) => j !== i).flatMap((x) => [...spokenLines(x)]));
-      shared += sharedShare(st, others).shared.length;
-      total += spokenLines(st).size;
+      const others = new Set(written.filter((_x, j) => j !== i).flatMap((x, j) => [...spokenLines(x, roles[j >= i ? j + 1 : j])]));
+      shared += sharedShare(st, others, roles[i]).shared.length;
+      total += spokenLines(st, roles[i]).size;
     });
-    console.log(`spoken lines shared across the five samples: ${shared}/${total}`);
-    expect(shared / total).toBeLessThan(0.1);
+    console.log(`spoken sentences shared across the five samples: ${shared}/${total}`);
+    expect(shared / total).toBeLessThan(SHARED_LIMIT);
   }, 120000);
 
   it('ends on callbacks to early setups', () => {
@@ -214,5 +233,21 @@ describe('Storytelling Director', () => {
     expect(coherence(plan, stories, bible)).toEqual([]);
     expect(findings.filter((f) => f.class === 'contradiction').map((f) => `${f.mission + 1}: ${f.message}`)).toEqual([]);
     expect(plan.craft.quality!.weakest).toBeTruthy();
+  });
+});
+
+describe('handler lines the repeat check can see', () => {
+  it('every briefing, quiet and dread line of six words or more has a sentence the repeat count can track', () => {
+    const blind: string[] = [];
+    for (const purpose of ['open', 'brief', 'quiet', 'dread'] as const)
+      for (const pool of Object.values(LINES[purpose]))
+        for (const line of pool) {
+          // Slots change from mission to mission, so a sentence opening with one cannot be counted: mark them first.
+          const marked = line.replace(/^@\w+\s*/, '').replace(/\{[A-Za-z]+\}/g, 'SLOT');
+          const fixed = phrasesOf(marked).filter((p) => !p.includes('slot'));
+          // A line made only of short sentences ("Okay. Okay.") has nothing to count: the chooser handles those itself.
+          if (phrasesOf(marked).length && marked.split(/\s+/).length >= 6 && !fixed.length) blind.push(`${purpose}: ${line}`);
+        }
+    expect(blind).toEqual([]);
   });
 });

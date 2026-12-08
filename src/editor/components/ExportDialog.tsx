@@ -17,6 +17,7 @@ import { buildLinuxSh, buildMacZip, buildWindowsExe, safeFileName } from '../../
 import { encodePng, makeCanvas, ctx2d } from '../art';
 import { downloadBytes, formatBytes, store, useEditor } from '../store';
 import { exportChecks, exportedProject, gameHtmlFor, iconPng } from '../releases';
+import { isPackExport, stuckMaps, stuckMessage } from '../exportPlayable';
 import { ExportInclude, ExportSummaryTable, type IncludeChoice } from './ExportInclude';
 import { Field, Segmented, Toggle } from './controls';
 import { Modal } from './Dialogs';
@@ -93,6 +94,9 @@ export function ExportDialog() {
   const preset = (ex.presets ?? []).find((x) => x.id === choice);
   const problems = exportChecks(project, part, target, platform, preset);
   const errors = problems.filter((p) => p.severity === 'error');
+  // Maps a player would be stuck on: a game pack's preset refuses them (errors above); the creator's own export lists
+  // them as a warning and still exports with one click. Checked once per map version (exportPlayable.ts).
+  const stuck = isPackExport(project, preset) ? [] : stuckMaps(project, part, false);
   const title = project.settings.title || project.name;
   const info = PLATFORMS.find((p) => p.id === platform)!;
 
@@ -361,6 +365,21 @@ export function ExportDialog() {
           ))}
         </ul>
         {errors.length > 0 && <p className="panel-note warn">Fix the problems marked in red to export.</p>}
+        {stuck.length > 0 && (
+          <div className="panel-note warn" data-testid="export-stuck">
+            <p>
+              <AlertTriangle size={14} /> {stuck.length === 1 ? "This map can't" : "These maps can't"} be finished yet, so players would get stuck (the game
+              still exports):
+            </p>
+            <ul>
+              {stuck.map((x) => (
+                <li key={x.mapId} data-testid="export-stuck-map">
+                  {stuckMessage(x)}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         {size !== null && (
           <p className="muted" data-testid="export-size">
             The game file will be about {formatBytes(size)}

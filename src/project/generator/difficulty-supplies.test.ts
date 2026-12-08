@@ -100,8 +100,8 @@ describe('generated supplies follow the difficulty', () => {
     const CASES = [
       [{ mode: 'deathmatch', difficulty: 'easy', theme: 'military', code: 'K7QM-29XA', monsters: true }, '1417417c', 107],
       [{ mode: 'deathmatch', difficulty: 'insane', theme: 'horror', code: 'AAAA-AAAA' }, 'df2a7be7', 90],
-      [{ mode: 'team', difficulty: 'easy', theme: 'urban', code: 'BCDE-2345' }, '50bb20cf', 113],
-      [{ mode: 'team', difficulty: 'hard', theme: 'military', code: 'ZZZZ-9999', monsters: true }, 'd3c2b2c6', 101],
+      [{ mode: 'team', difficulty: 'easy', theme: 'urban', code: 'BCDE-2345' }, '442e8f68', 113],
+      [{ mode: 'team', difficulty: 'hard', theme: 'military', code: 'ZZZZ-9999', monsters: true }, 'ab675134', 99],
     ] as const;
     const fnv = (s: string) => {
       let h = 0x811c9dc5;

@@ -236,4 +236,39 @@ test('a game pack: made and checked in the window, saved and reopened, one map o
   expect(gameErrors).toEqual([]);
   expect(requests).toEqual([]);
   await close();
+
+  // DQA-19: export checks every map it ships. Wall in campaign map 1's exit by hand: the pack's preset refuses it,
+  // naming the map; an ordinary export still ships with one click and lists it (window and API).
+  const first = await page.evaluate((e) => {
+    window.sfm.switchMap(e!.level!);
+    const cells: { x: number; y: number }[] = [];
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) if (dx || dy) cells.push({ x: Math.floor(e!.x) + dx, y: Math.floor(e!.y) + dy });
+    window.sfm.paint(cells, 'wall');
+    return window.sfm.getProject()!.levels.find((l) => l.id === e!.level)!.name;
+  }, exit);
+  const api = await page.evaluate(async (preset) => {
+    const pack = !!(await window.sfm.exportGame({ preset }));
+    const packErr = window.sfm.lastError();
+    const plain = await window.sfm.exportGame({});
+    return { pack, packErr, plain: plain ? plain.stuck : null, summary: window.sfm.exportSummary()!.stuck };
+  }, 'Dead Harbour: full game');
+  console.log('stuck:', JSON.stringify(api.plain), api.packErr?.message);
+  expect(api.pack).toBe(false);
+  expect(api.packErr?.message).toContain(`"${first}" cannot be finished`);
+  expect(api.plain?.map((x) => x.map)).toEqual([first]);
+  expect(api.summary.map((x) => x.map)).toEqual([first]);
+
+  await page.getByTestId('export-button').click();
+  await expect(page.getByTestId('export-dialog')).toBeVisible();
+  await expect(page.getByTestId('export-stuck-map')).toHaveCount(1);
+  await expect(page.getByTestId('export-stuck-map')).toContainText(first);
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('export-go').click()]);
+  expect(download.suggestedFilename()).toMatch(/\.html$/);
+  await page.screenshot({ path: `${SHOTS}/pack-8-export-stuck.png` });
+  // The pack's own preset: refused in the window too, with the map named.
+  await page.getByTestId('export-include-choice').selectOption({ label: 'Preset: Dead Harbour: full game' });
+  await expect(page.getByTestId('export-problems')).toContainText(`"${first}" cannot be finished`);
+  await expect(page.getByTestId('export-go')).toBeDisabled();
+  await expect(page.getByTestId('export-stuck')).toHaveCount(0);
+  expect(errors).toEqual([]);
 });

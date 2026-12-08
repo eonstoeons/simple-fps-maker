@@ -467,6 +467,8 @@ export function grammarSlips(text: string): string[] {
     ),
     // A sentence spliced into the middle of another: "at its root lay It centres on".
     ...(text.match(/\b(?:lay|at|of|in|to|from|with) (?:It|They|We) [a-z]+\b/g) ?? []),
+    // A choice of wordings that was never made: "[a|b]" left in the text.
+    ...(text.match(/\[[^\]\n]*\|[^\]\n]*\]/g) ?? []),
   ].filter((m) => !/^(had had|that that)$/i.test(m));
 }
 
@@ -621,16 +623,32 @@ export function maskedLine(t: string): string {
     .trim();
 }
 
-/** Every spoken line of five words or more, names masked: what another campaign must not say word for word. */
-export function spokenLines(stories: readonly MissionStory[]): Set<string> {
+/** The cast's job titles as said in lines (without "the", "former" and the like): masked too, like names. */
+export function rolesOf(plan: StoryPlanX): string[] {
+  return plan.craft.cast.map((c) => c.title.replace(/^(the|former|retired|old) /, '')).filter(Boolean);
+}
+
+/**
+ * Every spoken sentence of six words or more, names and the cast's job titles masked: what another campaign must not
+ * say word for word. Sentences, not whole lines, so a shared line with something new glued on still counts as shared.
+ */
+export function spokenLines(stories: readonly MissionStory[], roles: readonly string[] = []): Set<string> {
+  const rs = [...roles].filter(Boolean).sort((a, b) => b.length - a.length);
   const out = new Set<string>();
-  for (const st of stories) for (const sc of st.scenes) for (const l of sc.lines) if (l.text.split(/\s+/).length >= 5) out.add(maskedLine(l.text));
+  for (const st of stories)
+    for (const sc of st.scenes)
+      for (const l of sc.lines) {
+        let t = l.text;
+        for (const r of rs) t = t.split(r).join('ROLE');
+        t = maskedLine(t).replace(/(an?|the) ROLE/g, 'ROLE');
+        for (const s of t.split(/(?<=[.?!])\s+/)) if (s.trim().split(' ').length >= 6) out.add(s.trim());
+      }
   return out;
 }
 
-/** The share of this campaign's spoken lines that another campaign also says, word for word (names aside). */
-export function sharedShare(stories: readonly MissionStory[], others: ReadonlySet<string>): { share: number; shared: string[] } {
-  const mine = [...spokenLines(stories)];
+/** The share of this campaign's spoken sentences that another campaign also says, word for word (names and jobs aside). */
+export function sharedShare(stories: readonly MissionStory[], others: ReadonlySet<string>, roles: readonly string[] = []): { share: number; shared: string[] } {
+  const mine = [...spokenLines(stories, roles)];
   const shared = mine.filter((l) => others.has(l));
   return { share: mine.length ? shared.length / mine.length : 0, shared };
 }
@@ -646,7 +664,7 @@ export function reviewCampaign(plan: StoryPlanX, stories: readonly MissionStory[
   const slips = grammarSlips(all);
   const early = earlyMentions(plan, stories);
   const coh = coherence(plan, stories, bible);
-  const same = others ? sharedShare(stories, others) : undefined;
+  const same = others ? sharedShare(stories, others, rolesOf(plan)) : undefined;
   const silent = stories.filter((s) => !s.scenes.length).length;
   const noDocs = stories.filter((s) => !s.documents.length).length;
   const extra: QualityCategory[] = [

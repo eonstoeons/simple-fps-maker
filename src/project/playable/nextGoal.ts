@@ -69,7 +69,8 @@ export function nextGoal(level: Level, now: PlayerNow, story?: Story): NextGoal 
   for (const s of m.switches) if (s.bit >= 0 && opened.has(s.thing.id)) c |= 1 << s.bit;
   // A switch-only door standing open with no lever holding it: a story event opened it.
   m.events.forEach((e) => {
-    if (e.bit >= 0 && e.opens.some((k) => m.doors[k].remote && !m.doors[k].levers.some((l) => opened.has(m.switches[l].thing.id)) && opened.has(m.doors[k].id))) c |= 1 << e.bit;
+    if (e.bit >= 0 && e.opens.some((k) => m.doors[k].remote && !m.doors[k].levers.some((l) => opened.has(m.switches[l].thing.id)) && opened.has(m.doors[k].id)))
+      c |= 1 << e.bit;
   });
   // The map solved once from its start (asked about once a second while playing, so this is the quick way); a state
   // that solve never met (co-op, a story step it can't see) is solved again from here.

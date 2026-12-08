@@ -6,9 +6,12 @@ import { mapTypesOf, titleModes } from '../mapTypes';
 import { makePlan } from '../campaign';
 import { included } from '../release';
 import { addCoopStarts, coopStartCount } from './coop';
-import { generatePack, generatePackAsync, packMaps, planStandalone, startPackBuild } from './generate';
+import { planCampaign } from '../campaigngen/bible';
+import { placeKindById } from '../generator/places';
+import { campaignSettingsFor, generatePack, generatePackAsync, packMaps, planStandalone, startPackBuild } from './generate';
 import { DEFAULT_PACK_OPTIONS, normalizePackOptions, normalizePacks } from './save';
-import { checkPack } from './validate';
+import { checkPack, packMissing } from './validate';
+import { isPackExport, playChecksRun, stuckMaps, stuckMessage } from '../../editor/exportPlayable';
 import type { PackOptions } from './types';
 
 const SMALL: Partial<PackOptions> = {
@@ -155,13 +158,85 @@ describe('generate a game pack', () => {
     expect(c.summary).toMatch(/problems? to fix/);
   });
 
-  it('forgets maps that were deleted, on reopen', () => {
-    const gone = pack.horde[0].levelId;
-    const less = { ...p, levels: p.levels.filter((l) => l.id !== gone) };
+  it('remembers maps that were deleted and says so, also after reopening (DQA-18, DQA-21)', () => {
+    const gone = new Set([pack.horde[0].levelId, pack.campaign!.levels[1]]);
+    // As the editor deletes a map: from the maps and from its episode.
+    const less = {
+      ...p,
+      levels: p.levels.filter((l) => !gone.has(l.id)),
+      episodes: p.episodes.map((e) => ({ ...e, levels: e.levels.filter((x) => !gone.has(x)) })),
+    };
     const back = parseProjectJson(serializeProject(less)).project;
-    expect(back.packs![0].horde).toEqual([]);
-    expect(back.packs![0].music[gone]).toBeUndefined();
-    expect(back.packs![0].deathmatch).toEqual(pack.deathmatch);
+    expect(back.packs![0].horde).toEqual(pack.horde);
+    expect(back.packs![0].campaign!.levels).toEqual(pack.campaign!.levels);
+    expect(packMissing(back, back.packs![0])).toEqual(['Campaign map 2 of 2 was deleted from the project.', 'Horde map 1 was deleted from the project.']);
+    const c = checkPack(back, back.packs![0]);
+    expect(c.ok).toBe(false);
+    expect(c.problems).toContain('Campaign map 2 of 2: It was deleted from the project.');
+    expect(c.problems).toContain('The title screen would not offer horde: its maps were deleted from the project.');
+    expect(c.problems.join(' ')).not.toMatch(/lvl_|Game settings/);
+  });
+
+  it('the same choices again make a second pack with its own campaign; the first stays whole (DQA-17)', () => {
+    const two = generatePack(p, SMALL);
+    expect(two.pack.validation.ok).toBe(true);
+    expect(two.pack.campaign!.campaignId).not.toBe(pack.campaign!.campaignId);
+    expect(two.pack.campaign!.planId).not.toBe(pack.campaign!.planId);
+    expect(checkPack(two.project, pack).ok).toBe(true);
+    const names = two.project.settings.export.presets!.map((x) => x.name);
+    expect(new Set(names).size).toBe(names.length);
+    expect(names).toContain('Dead Harbour: full game (2)');
+  });
+});
+
+describe('export checks every map it ships (DQA-19)', () => {
+  const r = generatePack(createProjectFromTemplate('Pack', 'empty'), { ...SMALL, seed: 'PACK-EX', horde: 1, deathmatch: 0, team: 0 });
+  const p = r.project;
+  const full = p.settings.export.presets!.find((x) => x.name === 'Dead Harbour: full game')!;
+  const noExit = (q: typeof p, id: string) => ({
+    ...q,
+    levels: q.levels.map((l) => (l.id === id ? { ...l, floors: l.floors.map((f) => ({ ...f, things: f.things.filter((t) => t.type !== 'exit') })) } : l)),
+  });
+
+  it('a whole pack has no stuck map; its presets are pack exports, others are not', () => {
+    expect(stuckMaps(p, p, true)).toEqual([]);
+    expect(stuckMaps(p, p, false)).toEqual([]);
+    expect(isPackExport(p, full)).toBe(true);
+    expect(isPackExport(p, { ...full, id: 'pre_other' })).toBe(false);
+    expect(isPackExport(p, undefined)).toBe(false);
+  });
+
+  it('names a map that cannot be finished and why, and checks each map version once', () => {
+    const id = r.pack.campaign!.levels[0];
+    const q = noExit(p, id);
+    const stuck = stuckMaps(q, q, false);
+    expect(stuck.map((x) => [x.mapId, x.mode])).toEqual([[id, 'campaign']]);
+    const msg = stuckMessage(stuck[0]);
+    expect(msg.startsWith(`"${q.levels.find((l) => l.id === id)!.name}" cannot be finished (campaign): `), msg).toBe(true);
+    expect(msg.endsWith('.')).toBe(true);
+    // Again, nothing changed: answered from the cache.
+    const n0 = playChecksRun();
+    expect(stuckMaps(q, q, false)).toEqual(stuck);
+    expect(playChecksRun()).toBe(n0);
+    // One other map changed: only it is checked again (campaign, and co-op as it is marked for it).
+    const other = r.pack.campaign!.levels[1];
+    const q2 = { ...q, levels: q.levels.map((l) => (l.id === other ? { ...l } : l)) };
+    stuckMaps(q2, q2, false);
+    expect(playChecksRun() - n0).toBeGreaterThan(0);
+    expect(playChecksRun() - n0).toBeLessThanOrEqual(2);
+  });
+});
+
+describe('one theme for everything', () => {
+  it('reinterprets only places of that theme (no horror monastery in a western pack)', () => {
+    for (const seed of ['W1', 'W2', 'W3', 'W4', 'W5', 'W6']) {
+      const o = normalizePackOptions({ seed, theme: 'western', themeMode: 'one', horde: 3, deathmatch: 3, team: 3 });
+      const b = planCampaign(campaignSettingsFor(o)).bible;
+      for (const x of planStandalone(o, b)) {
+        expect(x.theme).toBe('western');
+        if (x.place) expect(placeKindById(x.place.kind)?.theme ?? x.place.theme, `${seed}: ${x.place.name}`).toBe('western');
+      }
+    }
   });
 });
 

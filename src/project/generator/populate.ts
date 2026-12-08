@@ -708,8 +708,18 @@ export function populate(i: PopulateInput): Placed {
   for (const o of built.openings) {
     if (o.door === 'key' || o.door === 'remote') pool(o.at, 2);
     if (o.door !== 'remote') continue;
+    // On the far side: nearer the later zone's area than the door is (from the near side it would open the way round
+    // its gate before the key is found).
+    const sl = plan.links[o.link];
+    const lateArea = sl ? (areas[sl.a].zone >= areas[sl.b].zone ? sl.a : sl.b) : o.area;
+    const lc = centreOf(lateArea);
+    const toLate = (p: CellPos) => Math.hypot(p.x + 0.5 - lc.x, p.y + 0.5 - lc.y);
     const near = o.corridor.filter(
-      (p) => Math.abs(p.x - o.at.x) + Math.abs(p.y - o.at.y) >= 1 && Math.abs(p.x - o.at.x) + Math.abs(p.y - o.at.y) <= 3 && wallSides(f, p).length,
+      (p) =>
+        Math.abs(p.x - o.at.x) + Math.abs(p.y - o.at.y) >= 1 &&
+        Math.abs(p.x - o.at.x) + Math.abs(p.y - o.at.y) <= 3 &&
+        wallSides(f, p).length &&
+        toLate(p) < toLate(o.at),
     );
     const sp = near.find((p) => plain(cell(p.x, p.y)) && !thingAt(p.x, p.y));
     let wired = false;
@@ -721,11 +731,13 @@ export function populate(i: PopulateInput): Placed {
         wired = true;
       }
     }
-    // No switch could go in (PROG root cause 1: a door that never opens): the shortcut becomes a plain door instead.
+    // No switch could go in (PROG root cause 1: a door that never opens): the shortcut is walled up. (Not a plain door:
+    // that would be a way round its zone's locked door, and the key would guard nothing.)
     if (!wired) {
       const k = o.at.y * W + o.at.x;
       const c = f.cells[k];
-      if (c?.door?.remote) f = { ...f, cells: f.cells.map((x, j) => (j === k ? { ...c, door: { key: null, texture: c.door!.texture } } : x)) };
+      const by = N4.map(([dx, dy]) => cell(o.at.x + dx, o.at.y + dy)).find((x) => x?.kind === 'wall');
+      if (c?.door?.remote) f = { ...f, cells: f.cells.map((x, j) => (j === k ? { ...EMPTY_CELL, kind: 'wall', wall: by?.wall ?? c.wall } : x)) };
     }
   }
 
@@ -1150,8 +1162,12 @@ export function populate(i: PopulateInput): Placed {
         x: c.x + (rng.chance(0.5) ? -1 : 1) * a.rect.w * rng.range(0.15, 0.3),
         y: c.y + (rng.chance(0.5) ? -1 : 1) * a.rect.h * rng.range(0.15, 0.3),
       };
-      const p = byDist(spots(a.id), toward)[0];
-      if (p && big.length && deco(rng.pick(big), p)) {
+      // (The nearest spot where it keeps clear of the ways through: a big piece is turned away from a doorway or lane.)
+      // (Versus maps keep their one try: their layouts are pinned.)
+      const first = byDist(spots(a.id), toward);
+      const art = big.length && first.length ? rng.pick(big) : null;
+      const p = art ? first.slice(0, versus ? 1 : 12).find((q) => deco(art, q)) : undefined;
+      if (p) {
         stats.landmarks++;
         pool(p, 2, 10);
         landmarkAt.push({ area: a.id, at: p });

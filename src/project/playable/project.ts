@@ -57,7 +57,9 @@ function sum(maps: MapCheck[]): ProjectCheck {
   const problems = maps.filter((m) => !m.ok).map((m) => `${m.name} (${m.mode}): ${m.failures[0]?.message ?? 'it cannot be finished.'}`);
   const unproven = maps
     .filter((m) => m.ok && !m.finishable)
-    .map((m) => `${m.name} (${m.mode}): the checker couldn't prove it can be finished (too many switches and story steps to follow). Play it through to be sure.`);
+    .map(
+      (m) => `${m.name} (${m.mode}): the checker couldn't prove it can be finished (too many switches and story steps to follow). Play it through to be sure.`,
+    );
   return { ok: problems.length === 0, maps, problems, unproven };
 }
 

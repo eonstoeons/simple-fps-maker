@@ -812,7 +812,32 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
         const side = t.horizontal ? [cg.at(p.x, p.y - 1), cg.at(p.x, p.y + 1)] : [cg.at(p.x - 1, p.y), cg.at(p.x + 1, p.y)];
         return side.every((c) => c && c.kind === 'wall');
       });
-      if (ok) openings.push({ link: li, at: ok, area: b.zone > a.zone ? b.id : a.id, corridor: cells, door: l.kind === 'gate' ? 'key' : 'remote' });
+      // None (a short or wide tunnel, QA2-2: keys with no door): the tunnel is narrowed to one cell for the door, at
+      // the straight stretch nearest its middle, walling the rest of the tunnel across (never an area's own floor).
+      const narrowed = (): CellPos | null => {
+        const byMid = cells.map((_p, k) => k).sort((i, j) => Math.abs(i - cells.length / 2) - Math.abs(j - cells.length / 2) || i - j);
+        for (const k of byMid) {
+          const p = cells[k];
+          const along = t.horizontal ? [cg.at(p.x - 1, p.y), cg.at(p.x + 1, p.y)] : [cg.at(p.x, p.y - 1), cg.at(p.x, p.y + 1)];
+          if (!along.every((c) => c && c.kind === 'floor') || owner[p.y * W + p.x] >= 0) continue;
+          const span: CellPos[] = [];
+          let fits = true;
+          for (const dir of [-1, 1])
+            for (let d = 1; d <= 6 && fits; d++) {
+              const q = t.horizontal ? { x: p.x, y: p.y + d * dir } : { x: p.x + d * dir, y: p.y };
+              const c = cg.at(q.x, q.y);
+              if (!c || c.kind !== 'floor') break;
+              if (owner[q.y * W + q.x] >= 0) fits = false;
+              else span.push(q);
+            }
+          if (!fits) continue;
+          for (const q of span) cg.set(q.x, q.y, { ...EMPTY_CELL, kind: 'wall', wall: lookA.wall });
+          return p;
+        }
+        return null;
+      };
+      const at = ok ?? narrowed();
+      if (at) openings.push({ link: li, at, area: b.zone > a.zone ? b.id : a.id, corridor: cells, door: l.kind === 'gate' ? 'key' : 'remote' });
       else openings.push({ link: li, at: cells[Math.floor(cells.length / 2)] ?? path[0], area: b.id, corridor: cells, door: 'none' });
     } else openings.push({ link: li, at: path[Math.floor(len / 2)], area: b.id, corridor: cells, door: 'none' });
     return cg.done();

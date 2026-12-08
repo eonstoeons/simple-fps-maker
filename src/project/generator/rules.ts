@@ -73,7 +73,7 @@ export const RULES = {
     },
     {
       name: 'Epic',
-      hint: 'Large mixed areas, three or more levels, lifts, many secrets, optional areas; three keys with Complex layouts.',
+      hint: 'Large mixed areas, three or more levels, many secrets, optional areas; three keys with Complex layouts.',
       keys: 3,
       loops: 0.5,
       heights: [-8, 0, 8, 16],

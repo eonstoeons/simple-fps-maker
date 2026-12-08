@@ -15,7 +15,10 @@ import { DEFAULT_CONTEXT, buildOnce, generateMap, normalizeOptions, type GenOpti
 import type { SizeId } from '../rules';
 import { arenaSetup } from './setup';
 import { generateArena } from './index';
-import { deadEnds, entryWatch, fewestRoutes, levels, routes, startsInSight, teamFairness } from './measure';
+import { walkDistance } from '../horde';
+import { deadEnds, entryWatch, fewestRoutes, flatSight, levels, routes, startsInSight, teamFairness } from './measure';
+import { FLOOR, type Board } from './board';
+import { gatherSupplies } from './supplies';
 import type { ArenaMode } from './layouts';
 
 const THEMES = allThemes()
@@ -30,6 +33,29 @@ function setupFor(mode: ArenaMode, theme: string, size: SizeId, code: string) {
   return arenaSetup({ mode, size, theme: t, kit: themeKit(t), setting: 'arena', code, rng, dark: 0 });
 }
 
+/** A gate chamber's cells that some arena cell (not a gate or a passage) sees, top-down (rays every half degree). */
+function chamberSeen(b: Board, chamber: number): number {
+  const gateish = new Set(b.regions.filter((r) => r.gate || r.label.includes('gate passage')).map((r) => r.id));
+  let seen = 0;
+  for (const c of b.cellsOf(chamber)) {
+    let hit = false;
+    for (let a = 0; a < 720 && !hit; a++) {
+      const dx = Math.cos((a * Math.PI) / 360) * 0.25;
+      const dy = Math.sin((a * Math.PI) / 360) * 0.25;
+      for (let x = c.x + 0.5, y = c.y + 0.5; ; x += dx, y += dy) {
+        const i = b.i(Math.floor(x), Math.floor(y));
+        if (x < 0 || y < 0 || x >= b.W || y >= b.H || b.k[i] !== FLOOR) break;
+        if (!gateish.has(b.reg[i])) {
+          hit = true;
+          break;
+        }
+      }
+    }
+    if (hit) seen++;
+  }
+  return seen;
+}
+
 describe('arena layouts (many codes, every theme and size)', () => {
   for (const mode of MODES)
     it(`${mode}: playable, no dead ends, 3+ routes, 2+ levels${mode === 'horde' ? ', gates for the biggest enemy' : ''}`, () => {
@@ -37,6 +63,7 @@ describe('arena layouts (many codes, every theme and size)', () => {
       let n = 0;
       let routeSum = 0;
       let levelSum = 0;
+      const forms = new Map<string, number>();
       for (const theme of THEMES)
         for (const size of SIZES)
           for (let k = 0; k < 2; k++) {
@@ -45,6 +72,8 @@ describe('arena layouts (many codes, every theme and size)', () => {
             const b = a.layout.board;
             const tag = `${mode}/${theme}/${size}/${code} ${a.layout.shape}`;
             n++;
+            const form = a.layout.shape.split('/')[1].replace(/^(rect|round|octagon|cross)$/, 'hub');
+            forms.set(form, (forms.get(form) ?? 0) + 1);
             const from = b.middle!;
             const stranded = b.stranded(from);
             if (stranded.length) bad.push(`${tag}: ${stranded.length} cells cut off`);
@@ -74,13 +103,22 @@ describe('arena layouts (many codes, every theme and size)', () => {
                 if (e.clear < tallest + 1) bad.push(`${tag}: ${e.side} gate too low (${e.clear}) for ${tallest}`);
                 const c = built.floor.cells[e.y * a.plan.W + e.x];
                 if (c.kind !== 'floor') bad.push(`${tag}: ${e.side} gate's entry is not floor`);
+                // Nothing in the arena sees into a gate's chamber (the way out turns twice).
+                const seen = chamberSeen(b, e.region);
+                if (seen) bad.push(`${tag}: ${seen} cells of the ${e.side} gate's chamber seen from the arena`);
               }
+              if (a.layout.supply.length < 3) bad.push(`${tag}: ${a.layout.supply.length} supply points`);
             }
           }
-      console.log(`${mode}: ${n} layouts, mean routes ${(routeSum / n).toFixed(2)}, mean levels ${(levelSum / n).toFixed(2)}`);
+      console.log(`${mode}: ${n} layouts, mean routes ${(routeSum / n).toFixed(2)}, mean levels ${(levelSum / n).toFixed(2)}, forms ${[...forms].map(([f, k]) => `${f} ${k}`).join(', ')}`);
+      // Several forms per mode, none most of the maps.
+      if (forms.size < 3 || Math.max(...forms.values()) > n * 0.6) bad.push(`forms: ${[...forms].map(([f, k]) => `${f} ${k}`).join(', ')}`);
       expect(bad).toEqual([]);
     });
 });
+
+/** Weapons lying on the map to pick up. */
+const weaponsIn = (f: { things: { type: string }[] }) => f.things.filter((t) => t.type.startsWith('weapon_')).length;
 
 /** QA2's own fingerprint and similarity (its tool, so the number is the critic's), when its folder is there. */
 type Qa2 = { analyze: (m: unknown) => { signature: unknown }; similarity: (a: unknown, b: unknown) => { total: number } };
@@ -122,6 +160,7 @@ describe('arena maps through the whole generator', () => {
       const bad: string[] = [];
       const sims: number[] = [];
       const seen: number[] = [];
+      const sigs: unknown[] = [];
       for (const [k, theme] of THEMES.entries()) {
         const size: SizeId = SIZES[k % 3];
         const code = `AR${k}${mode[0].toUpperCase()}-${theme.slice(0, 3).toUpperCase()}`;
@@ -150,11 +189,34 @@ describe('arena maps through the whole generator', () => {
           if (w.entries < 2 || w.entries > 7) bad.push(`${tag}: ${w.entries} entries`);
           if (w.most > Math.ceil(w.entries / 2)) bad.push(`${tag}: one spot sees ${w.most} of ${w.entries} entries`);
           if (count('exit')) bad.push(`${tag}: has an exit`);
+          // No entry is seen (top-down) from anywhere more than 14 steps' walk from it.
+          for (const e of f.things.filter((t) => t.type === 'horde_spawn')) {
+            const walk = walkDistance(f, Math.floor(e.x), Math.floor(e.y));
+            let far = 0;
+            for (let y = 0; y < f.height; y++)
+              for (let x = 0; x < f.width; x++) {
+                const d = walk[y * f.width + x];
+                if (d > 14 && d < 1e8 && flatSight(f, { x: x + 0.5, y: y + 0.5 }, e)) far++;
+              }
+            if (far) bad.push(`${tag}: entry (${e.x},${e.y}) seen from ${far} cells far from it`);
+          }
+          // Health and ammunition in a few piles (the supply points), not over the whole floor.
+          const supplies = f.things.filter((t) => /^(pickup_health|pickup_medkit|ammo_)/.test(t.type) && !t.id.startsWith('thg_fallback'));
+          const pile = supplies.map((_, k) => k);
+          const root = (k: number): number => (pile[k] === k ? k : (pile[k] = root(pile[k])));
+          for (let p = 0; p < supplies.length; p++)
+            for (let q = p + 1; q < supplies.length; q++) if (Math.hypot(supplies[p].x - supplies[q].x, supplies[p].y - supplies[q].y) <= 2.5) pile[root(p)] = root(q);
+          const piles = new Set(supplies.map((_, k) => root(k))).size;
+          if (piles > 8) bad.push(`${tag}: ${supplies.length} health and ammunition in ${piles} piles`);
+          const g = weaponsIn(f);
+          if (g < 2) bad.push(`${tag}: ${g} weapons to pick up`);
         }
         // Unlike the campaign map the same code makes (QA2's fingerprint).
         if (lib) {
           const camp = generateMap({ ...opts, mode: 'campaign' });
-          const sim = lib.similarity(lib.analyze(dump(r)).signature, lib.analyze(dump(camp)).signature).total;
+          const sig = lib.analyze(dump(r)).signature;
+          sigs.push(sig);
+          const sim = lib.similarity(sig, lib.analyze(dump(camp)).signature).total;
           sims.push(sim);
           // Before: 0.82 to 0.96 (horde maps were the campaign map). Now: under 0.7 on average (below), none 0.85 or more.
           if (sim >= 0.85) bad.push(`${tag}: ${sim} like the campaign map`);
@@ -163,6 +225,13 @@ describe('arena maps through the whole generator', () => {
       const mean = (a: number[]) => (a.length ? (a.reduce((s, v) => s + v, 0) / a.length).toFixed(2) : '-');
       console.log(`${mode}: similarity to campaign mean ${mean(sims)} max ${sims.length ? Math.max(...sims).toFixed(2) : '-'}; sight ${mean(seen)}`);
       if (sims.length && Number(mean(sims)) >= 0.7) bad.push(`similarity to the campaign maps ${mean(sims)} on average`);
+      // Unlike each other: two arenas of one mode (QA2's measure; before the forms: team 0.86 on average, horde up to 0.97).
+      if (lib) {
+        const pairs: number[] = [];
+        for (let p = 0; p < sigs.length; p++) for (let q = p + 1; q < sigs.length; q++) pairs.push(lib.similarity(sigs[p], sigs[q]).total);
+        console.log(`${mode}: arenas alike mean ${mean(pairs)} max ${Math.max(...pairs).toFixed(2)}`);
+        if (Number(mean(pairs)) >= 0.75) bad.push(`arenas of one mode ${mean(pairs)} alike on average`);
+      }
       if (mode === 'deathmatch' && Number(mean(seen)) >= 0.06) bad.push(`${mean(seen)} of start pairs in sight on average`);
       expect(bad).toEqual([]);
     }, 240_000);
@@ -176,6 +245,30 @@ describe('arena maps through the whole generator', () => {
     const h = generateArena({ mode: 'horde', theme: 'scifi', code: 'PACK-0002', size: 'medium', place: 'lab', music: false });
     expect(h.ok).toBe(true);
     expect(h.level.modes?.horde).toBe(true);
+  });
+
+  it('horde supplies are gathered at the supply points, none added or lost; sci-fi horde maps have weapons (QA2-3)', () => {
+    const lv = createLevel('t', 30, 30);
+    const f0 = lv.floors[0];
+    const cells = f0.cells.map((c, i) => (i % 30 > 0 && i % 30 < 29 && i > 30 && i < 870 ? { ...c, kind: 'floor' as const } : c));
+    const things = Array.from({ length: 24 }, (_, k) => ({ id: `s${k}`, type: k % 3 ? 'pickup_health' : 'ammo_shells', x: 2.5 + (k % 6) * 4, y: 2.5 + Math.floor(k / 6) * 6, angle: 0, props: {} }));
+    const f = gatherSupplies({ ...f0, cells, things } as typeof f0, [
+      { x: 5, y: 5 },
+      { x: 24, y: 24 },
+      { x: 5, y: 24 },
+    ]);
+    expect(f.things.length).toBe(24);
+    expect(f.things.filter((t) => t.type === 'ammo_shells').length).toBe(8);
+    for (const t of f.things) expect(Math.min(Math.hypot(t.x - 5.5, t.y - 5.5), Math.hypot(t.x - 24.5, t.y - 24.5), Math.hypot(t.x - 5.5, t.y - 24.5))).toBeLessThanOrEqual(5.1);
+    expect(new Set(f.things.map((t) => `${t.x},${t.y}`)).size).toBe(24);
+    for (const [code, size] of [
+      ['QA2H-301W', 'medium'],
+      ['QA2H-302W', 'small'],
+    ] as const) {
+      const r = generateMap({ theme: 'scifi', mode: 'horde', size, complexity: 3, code, music: false });
+      // Before: one (the strong weapons went to gates, where nothing can lie).
+      expect(weaponsIn(r.level.floors[0])).toBeGreaterThanOrEqual(3);
+    }
   });
 
   it('the same options and code give the same arena; buildOnce agrees with generateMap', () => {

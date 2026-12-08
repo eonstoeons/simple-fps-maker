@@ -23,7 +23,13 @@ function mapOf(p: Project, mapId: unknown, call: string): Level {
   if (typeof mapId !== 'string') bad(`sfm.${call}: the map id must be text from sfm.maps(), not ${shown(mapId)}.`);
   return (
     p.levels.find((l) => l.id === mapId) ??
-    bad(`sfm.${call}: there is no map "${mapId}".${didYouMean(mapId as string, p.levels.map((l) => l.id))}`, 'sfm.maps() lists them.')
+    bad(
+      `sfm.${call}: there is no map "${mapId}".${didYouMean(
+        mapId as string,
+        p.levels.map((l) => l.id),
+      )}`,
+      'sfm.maps() lists them.',
+    )
   );
 }
 
@@ -67,7 +73,16 @@ export const playableCalls = {
     const p = store.getState().project;
     if (!p) return noProject();
     if (campaignId !== undefined && !p.campaigns.some((c) => c.id === campaignId))
-      bad(`sfm.checkCampaign: there is no campaign "${shown(campaignId)}".${typeof campaignId === 'string' ? didYouMean(campaignId, p.campaigns.map((c) => c.id)) : ''}`);
+      bad(
+        `sfm.checkCampaign: there is no campaign "${shown(campaignId)}".${
+          typeof campaignId === 'string'
+            ? didYouMean(
+                campaignId,
+                p.campaigns.map((c) => c.id),
+              )
+            : ''
+        }`,
+      );
     const r = campaignCheck(p, campaignId);
     return {
       ok: r.ok,

@@ -32,6 +32,7 @@ import { START_REPAIR, fairStartsOn } from './spawns';
 import { HORDE_PASS, hordeLayout, pickStyle } from './horde';
 import { COVER_PASS, coverPass } from './versus';
 import { arenaSetup } from './arena/setup';
+import { gatherSupplies } from './arena/supplies';
 import { checkGenerated } from '../playable/gate';
 
 export type { GenMode, SizeId, SettingId };
@@ -374,8 +375,10 @@ function areaLooks(plan: Plan, zl: ZoneLook[], lookOf: number[], rng: Rng, dark:
     const kit = z.kit;
     const role = a.role;
     const arch = a.archetype ? ROOM_ARCHETYPES[a.archetype] : undefined;
-    const base =
-      kit.theme.light.base + (RULES.light[role] ?? 0) + (arch?.light ?? 0) + (a.main ? RULES.light.mainBoost + guide : 0) + (a.depth % 2 === 0 ? 5 : -5) + dark;
+    // Straightforward (guide): the way on lit brighter and side ways dimmer (a key room stays a lit goal), with less of
+    // the light/dark alternation, so the way on is the brighter way at a junction.
+    const lean = a.main ? RULES.light.mainBoost + guide : guide && role !== 'key' && role !== 'exit' ? -guide : 0;
+    const base = kit.theme.light.base + (RULES.light[role] ?? 0) + (arch?.light ?? 0) + lean + (a.depth % 2 === 0 ? 1 : -1) * (guide ? 2 : 5) + dark;
     const light = clamp(Math.round(base), a.main ? 22 : 14, 95);
     if (a.kind === 'yard') {
       out.push({
@@ -553,6 +556,20 @@ export function buildOnce(
   );
   // (A Small place has smaller side rooms: Small and Large stay far apart in size, QA2-1.)
   if (!arena) placeRects(plan, srng.fork('rects'), personality.roomShare, campaignLike && !!place, campaignLike && place && o.size === 'small' ? 0.3 : 0);
+  // Owner spec 7.2: no identical rooms side by side. A room joined to one of the same size and shape is made a cell
+  // narrower (or shorter), from its far side.
+  if (!arena && campaignLike)
+    for (let round = 0; round < 3; round++)
+      for (const l of plan.links) {
+        const a = plan.areas[l.a];
+        const b = plan.areas[l.b];
+        if (a.kind !== 'room' || b.kind !== 'room') continue;
+        const same = (a.rect.w === b.rect.w && a.rect.h === b.rect.h) || (a.rect.w === b.rect.h && a.rect.h === b.rect.w);
+        if (!same) continue;
+        const r = (b.id > a.id ? b : a).rect;
+        if (r.w >= r.h && r.w >= 6) r.w -= 1;
+        else if (r.h >= 6) r.h -= 1;
+      }
   if (!arena) assignHeights(plan, cx.heights, srng.fork('heights'), campaignLike && place ? 4 : o.complexity >= 2 ? 2 : 0, campaignLike && !!place);
   if (!arena) assignArchetypes(plan, srng.fork('jobs'), personality, theme.id, [...(brief?.spaces ?? []), ...(place?.spaces ?? [])]);
   const planProblems = validatePlan(plan, o.mode);
@@ -570,7 +587,7 @@ export function buildOnce(
         lookOf[a.id] = mixIdx;
   }
   // (Straightforward: the main way is lit brighter still, so the way on reads at a glance.)
-  const looks = areaLooks(plan, zl, lookOf, lr, dark, campaignLike && o.route === 'straightforward' ? 6 : 0);
+  const looks = areaLooks(plan, zl, lookOf, lr, dark, campaignLike && o.route === 'straightforward' ? 9 : 0);
 
   // A map of a place has a name (the brief's title, else a made-up one for the place); others the theme and code.
   // The made-up name passes the originality check, else it is made again from the next seed stream (seedFor).
@@ -649,6 +666,8 @@ export function buildOnce(
   // MPH: horde maps: entries, sides and supplies by the survival style (horde.ts).
   const hordeStyle = o.mode === 'horde' ? pickStyle(o.hordeStyle, rng.fork('horde-style')) : o.mode === 'deathmatch' && o.hybrid ? 'arena' : null;
   if (hordeStyle && HORDE_PASS.on) floor = hordeLayout(level, floor, plan, o.size, hordeStyle, rng.fork('horde')).floor;
+  // ARENA: horde health and ammunition gathered at the arena's few supply points (the amounts kept).
+  if (arena && o.mode === 'horde') floor = gatherSupplies(floor, arena.layout.supply);
 
   const env0 = environmentFor(theme, o, rng.fork('environment'));
   const env = tune ? { ...env0, fogDensity: Math.max(0, Math.min(100, env0.fogDensity + tune.fog)) } : env0;
@@ -778,6 +797,11 @@ export function buildOnce(
   const REACH = /^(cannot reach the |locked-no-key: |exit-unreachable: |unreachable: )/;
   if (gate.ok) check.failures = check.failures.filter((x) => !REACH.test(x));
   for (const f of gate.failures) check.failures.push(`playable: ${f.message}`);
+  // A key must open something (QA2-2): a key with no door of its colour is a fake goal.
+  for (const fl of level.floors)
+    for (const t of fl.things)
+      if (t.type.startsWith('key_') && !level.floors.some((g) => g.cells.some((c) => c.door?.key === t.type.slice(4))))
+        check.failures.push(`the ${t.type.slice(4)} key opens no door`);
   check.ok = check.failures.length === 0;
   const score = scoreLevel(level, o.mode, o.difficulty);
   // Floor levels: whole storeys (8 steps) the areas and balconies stand on.

@@ -97,17 +97,21 @@ export function arenaBuild(layout: Layout, kit: ThemeKit, setting: SettingId, rn
   // Links: region pairs a player walks between, and where.
   const raw = b.links();
   const links: Link[] = raw.map((l) => ({ a: l.a, b: l.b, kind: 'open', width: Math.min(4, Math.max(1, l.cells.length)) }));
-  // Graph distance from the start, and the way from the start to the middle (the "main" areas).
+  // Graph distance from the start, and the way from the start to the middle (the "main" areas). Gates and the loop
+  // (where nothing is put) take the distance of the place they open onto, so the "far" rooms that get the strong
+  // weapons are rooms that can hold them, not gates (QA2-3: one weapon on a sci-fi horde map).
+  const unused = (r: number) => !!(regions[r].gate || regions[r].pass || regions[r].label.includes('gate passage'));
   const depth = regions.map(() => -1);
   const prev = regions.map(() => -1);
   depth[layout.start] = 0;
-  const q = [layout.start];
-  while (q.length) {
-    const a = q.shift()!;
-    for (const l of links) {
-      const o = l.a === a ? l.b : l.b === a ? l.a : -1;
-      if (o >= 0 && depth[o] < 0) {
-        depth[o] = depth[a] + 1;
+  for (const into of [false, true]) {
+    const q = into ? regions.map((r) => r.id).filter((r) => depth[r] >= 0) : [layout.start];
+    while (q.length) {
+      const a = q.shift()!;
+      for (const l of links) {
+        const o = l.a === a ? l.b : l.b === a ? l.a : -1;
+        if (o < 0 || depth[o] >= 0 || (!into && unused(o))) continue;
+        depth[o] = depth[a] + (unused(o) ? 0 : 1);
         prev[o] = a;
         q.push(o);
       }
@@ -201,7 +205,7 @@ export function arenaBuild(layout: Layout, kit: ThemeKit, setting: SettingId, rn
     const cells: Cell[] = floor.cells.slice();
     const owner = new Int16Array(W * H).fill(-1);
     const lane = new Uint8Array(W * H);
-    const gateRegs = new Set(regions.filter((r) => r.gate || r.pass || r.label.includes('gate passage')).map((r) => r.id));
+    const gateRegs = new Set(regions.map((r) => r.id).filter(unused));
     for (let y = 0; y < H; y++)
       for (let x = 0; x < W; x++) {
         const i = y * W + x;

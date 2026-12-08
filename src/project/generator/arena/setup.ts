@@ -13,6 +13,7 @@ import type { SettingId, ThemeProfile } from '../themes';
 import { pickStyle } from '../horde';
 import { RULES, type SizeId } from '../rules';
 import { arenaBuild } from './build';
+import { gridArena } from './grid';
 import { hubArena, teamArena, type ArenaMode, type Layout } from './layouts';
 import { styleFor, type ArenaStyle } from './styles';
 
@@ -70,7 +71,9 @@ export function arenaSetup(i: ArenaSetupInput): ArenaSetup {
   const hordeStyle = i.mode === 'horde' ? pickStyle(i.hordeStyle, i.rng.fork('horde-style')) : null;
   const gates = i.mode === 'horde' || (i.mode === 'deathmatch' && i.hybrid) ? Math.min(6, ENTRIES[i.size] + (hordeStyle === 'barricade' ? 1 : 0) + 1) : 0;
   const input = { mode: i.mode, size: i.size, style, rng: rng.fork('layout'), gates, bigGate: hordeStyle === 'boss', ceil: enemyCeiling(kit) };
-  const layout = i.mode === 'team' ? teamArena(input) : hubArena(input);
+  // The form, from the style (so from the theme and the place) and the code.
+  const form = rng.fork('form').pick(style.forms);
+  const layout = form !== 'hub' ? gridArena(input, form) : i.mode === 'team' ? teamArena(input) : hubArena(input);
   // Furniture within the map's thing budget (team maps already carry two of everything, mirrored: none there).
   const made = arenaBuild(layout, kit, i.setting, rng.fork('build'), i.dark, i.mode === 'team', Math.round(RULES.sizes[i.size].props * (i.mode === 'team' ? 0 : 0.3)));
   const piece = style.piece.charAt(0).toUpperCase() + style.piece.slice(1);

@@ -144,8 +144,8 @@ function pickWords(world: World, lex: Lex, genre: string, rng: Rng, places: stri
     // Something to eat or drink, for lines that hand it over (not every comfort is a thing you can share).
     treat: p(
       lex.comforts
-        .filter((c) => /coffee|tea|peach|shortbread|chocolate|cider|bread|wine|beer|mango|pasty|dumpling|cobbler|pizza|trail mix|orange|mint/.test(c))
-        .concat(lex.comforts.some((c) => /coffee|tea|bread|wine|beer|cider|mint/.test(c)) ? [] : ['something hot to drink']),
+        .filter((c) => /coffee|\btea\b|peach|shortbread|chocolate|cider|bread|wine|beer|mango|pasty|dumpling|cobbler|pizza|trail mix|orange|mint/.test(c))
+        .concat(lex.comforts.some((c) => /coffee|\btea\b|bread|wine|beer|cider|mint/.test(c)) ? [] : ['something hot to drink']),
     ),
     weather: p(lex.weather),
     dawn: lex.dawn,
@@ -413,7 +413,7 @@ export function planStory(
     });
 
   // Text context for the plan (people and words).
-  const ctxBase: Ctx = { ...words, call, relation, kin: witness.name.split(' ')[0], span: spanAt(revealAt) };
+  const ctxBase: Ctx = { ...words, _v: seed, call, relation, kin: witness.name.split(' ')[0], span: spanAt(revealAt) };
   for (const c of cast) {
     ctxBase[c.craft.role] ??= c.craft.short;
     ctxBase[`${c.craft.role}Full`] ??= c.name;
@@ -973,7 +973,10 @@ export function planStory(
           limit: hostile!.weaknesses || 'it cannot hold ground it cannot feed',
           contradiction: hostile!.internalConflict || fill(antagChar.temper.contradiction, ctxBase),
           vulnerability: hostile!.weaknesses || 'its people are tired of it',
-          justification: fill('Every one of us lost someone to {disaster}. We are only the ones who stopped waiting for {authority}.', ctxBase),
+          justification: fill(
+            '[Every one of us lost someone to {disaster}|All of us buried someone after {disaster}|Nobody here came through {disaster} whole]. [We are only the ones who stopped waiting for {authority}|We just stopped waiting for {authority} to come|We are what is left when {authority} does not come].',
+            ctxBase,
+          ),
           appearances: [],
         }
       : culprit && culprit.craft.role !== 'handler'

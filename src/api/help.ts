@@ -388,7 +388,7 @@ export const HELP: Record<string, HelpEntry> = {
     about: "What an export holds, as the Export window's summary shows it: everything, or what a preset includes; with the checks.",
     args: [opt('preset', 'string', 'A preset name or id (left out: everything).')],
     returns:
-      '{ summary: { campaigns, episodes, campaignMaps, coopMaps, hordeMaps, deathmatchMaps, teamMaps, uniqueMaps, assets }, includes: { campaigns, episodes, maps } (names), plays, problems: { severity, message }[] } | null. uniqueMaps counts each map once, whatever its types.',
+      '{ summary: { campaigns, episodes, campaignMaps, coopMaps, hordeMaps, deathmatchMaps, teamMaps, uniqueMaps, assets }, includes: { campaigns, episodes, maps } (names), plays, problems: { severity, message }[], stuck: { mapId, map, mode, reason }[] } | null. uniqueMaps counts each map once, whatever its types. stuck: the maps a player could not finish (the playability check; strict for the preset of a game pack).',
     example: "sfm.exportSummary('itch demo').summary.uniqueMaps   // 1",
     fails: 'null',
   },
@@ -404,7 +404,8 @@ export const HELP: Record<string, HelpEntry> = {
         fields: [opt('preset', 'string', 'A preset name or id (left out: everything).')],
       },
     ],
-    returns: 'Promise<{ name, base64, bytes, summary } | null>: null when a check stops the export (sfm.lastError() lists the problems).',
+    returns:
+      "Promise<{ name, base64, bytes, summary, stuck: { mapId, map, mode, reason }[] } | null>: null when a check stops the export (sfm.lastError() lists the problems). stuck: maps a player could not finish (the playability check); they do not stop an ordinary export, but a game pack's preset refuses them.",
     example: "const f = await sfm.exportGame({ preset: 'itch demo' })   // in Node: fs.writeFileSync(f.name, Buffer.from(f.base64, 'base64'))",
     notes: 'The page works offline on its own. Only the web page: the other systems (Windows, macOS, Linux, Android) are in the Export window.',
     fails: 'null',

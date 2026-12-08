@@ -26,12 +26,12 @@ const SAID = new Set(['no-start', 'start-blocked', 'no-exit', 'exit-unreachable'
 
 const HINTS: Record<string, string> = {
   'key-behind-own-door': 'Move the key to somewhere the player gets to before this door ("Check and fix map" can do it).',
-  'key-behind-locked-door': 'Move the key to before the locked door, or give the player that door\'s key first.',
+  'key-behind-locked-door': "Move the key to before the locked door, or give the player that door's key first.",
   'key-unreachable': 'Move the key to somewhere the player can walk to.',
   'key-hidden': 'Turn off Hidden on the key, or have a story event show it.',
   'key-in-wall': 'Move the key onto open floor.',
   'door-no-key': 'Place a key of that colour before the door, or take the lock off the door.',
-  'door-locked': 'Give the player a way to get this door\'s key before they need it.',
+  'door-locked': "Give the player a way to get this door's key before they need it.",
   'door-never-opens': 'Place a switch or button (Objects) and link it to this door, or untick "Opens only with a switch".',
   'switch-behind-door': 'Move the switch to the side of the door the player comes from.',
   'switch-unreachable': 'Move the switch to somewhere the player can walk to.',
@@ -70,7 +70,14 @@ export function playableProblems(
     r = checkPlayable(level, { mode, story, jump });
   } catch {
     // Never silent: say the deep check did not run (the other checks still did).
-    return [{ id: 'play-error', levelId: level.id, severity: 'info', message: "The check for whether this map can be finished couldn't run on it. Play it through to be sure." }];
+    return [
+      {
+        id: 'play-error',
+        levelId: level.id,
+        severity: 'info',
+        message: "The check for whether this map can be finished couldn't run on it. Play it through to be sure.",
+      },
+    ];
   }
   const placed = new Set(taken.filter((p) => p.at).map((p) => `${p.floorId ?? ''}:${p.at!.x}:${p.at!.y}`));
   const out: PlayProblem[] = [];
@@ -79,7 +86,9 @@ export function playableProblems(
     const floor = f.at ? level.floors[f.at.floor] : undefined;
     if (f.at && placed.has(`${floor?.id ?? ''}:${f.at.x}:${f.at.y}`)) return;
     const cells = floor
-      ? [f.at!, ...(f.cells ?? [])].filter((w) => w.floor === f.at!.floor && w.x >= 0 && w.y >= 0 && w.x < floor.width && w.y < floor.height).map((w) => w.y * floor.width + w.x)
+      ? [f.at!, ...(f.cells ?? [])]
+          .filter((w) => w.floor === f.at!.floor && w.x >= 0 && w.y >= 0 && w.x < floor.width && w.y < floor.height)
+          .map((w) => w.y * floor.width + w.x)
       : undefined;
     out.push({
       id: `play-${f.code}:${floor?.id ?? ''}:${f.at?.x ?? ''}:${f.at?.y ?? ''}`,
@@ -91,6 +100,8 @@ export function playableProblems(
     });
   };
   for (const f of r.failures) add(f, 'error');
+  // One thing said per place: advice where a failure already is (the same key, door or switch) is left out.
+  for (const p of out) if (p.at) placed.add(`${p.floorId ?? ''}:${p.at.x}:${p.at.y}`);
   // "Too many switches and story steps to be sure" is a note on a hand-made map: the author plays it to check.
   for (const f of r.warnings) add(f, f.code === 'too-complex' ? 'info' : 'warning');
   return out;

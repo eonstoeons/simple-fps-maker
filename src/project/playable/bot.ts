@@ -1,31 +1,37 @@
 /**
  * PROG: the second, independent check: a bot that plays a map in the real game (headless.ts: the game's own Game class,
  * every rule its own) from the start to the exit, as a player would: it walks with the game's movement and
- * collision, picks up keys by walking onto them, opens doors and presses switches with Use, takes drops, stairs,
- * lifts and teleporters the way the game moves the player, and finishes when the game says the map is complete.
+ * collision, picks up keys by walking onto them, opens doors and presses switches and buttons with Use, takes drops,
+ * stairs, walkways, lifts and teleporters the way the game moves the player, jumps when the game allows it, and
+ * finishes when the game says the map is complete.
  *
- * What it knows (testing instrumentation): the map's cells and placed things, and the game's state (where it is, its
- * keys, which doors are open). It plans on its own simple grid of cells (not the playability solver's model), so where
- * the two disagree one of them is wrong. It never moves itself by hand (no teleport nudges): when the game's own
- * walking cannot follow its plan it is stuck, and says where.
+ * What it knows (testing instrumentation): the map's geometry as the game builds it (space.ts: every walkable surface
+ * of every column, walkways over rooms and storeys included), the placed things, and the game's state (where it is,
+ * its keys, which doors are open, which exits are out). It plans on that geometry with the game's own step rules, not
+ * on the playability solver's model (nav.ts, solve.ts), so where the two disagree one of them is wrong. It never moves
+ * itself by hand (no teleport nudges). When the game's walking cannot follow a step of its plan, or a door does not
+ * open from where it stands, it remembers that step and plans round it; with no way left it says where it got stuck.
  *
  * Dialogues: it reads every line (Next) and answers a question with its first answer (the next time it is asked, the
  * second). When it has no way on, it walks into the places that set off story events and talks to people, then
  * plans again.
  *
  * Honest limits: hostile enemies are left out (it plays the level, not the fights; friendly people stay, they are in
- * the way like the game makes them); health is kept topped up (floors that hurt do not end the run). Turning is set
- * directly (aim), not by mouse.
+ * the way like the game makes them), so "every enemy defeated" happens at once and an event for one enemy's death
+ * never does; health is kept topped up (floors that hurt do not end the run). Turning is set directly (aim), not by
+ * mouse.
  */
 import { headlessGame } from './headless';
 import { angleDir, thingInfo } from '../things';
 import { canTalk } from '../conversation';
 import { defaultSettings } from '../defaults';
 import { DEFAULT_MULTIPLAYER } from '../multiplayer';
+import { buildSpace, canStepSpans, cellSpan, columnIndex, spanAt } from '../space';
+import { JUMP_HEIGHT } from '../../runtime/player';
 import type { MatchSetup } from '../../runtime/match';
 import type { Game } from '../../runtime/game';
 import type { Story } from '../story';
-import type { Cell, Difficulty, GameSettings, KeyColor, Level, Thing } from '../types';
+import { MAX_STEP_UP, PLAYER_HEIGHT, type Difficulty, type GameSettings, type KeyColor, type Level, type Thing } from '../types';
 
 export interface BotResult {
   finished: boolean;
@@ -43,6 +49,8 @@ export interface BotResult {
   stuckAt?: { x: number; y: number };
   /** Distinct cells visited. */
   explored: number;
+  /** Steps of its plan the game did not let it take (it went round them): "(x, y) to (x, y)". */
+  detours: string[];
 }
 
 export interface BotOptions {
@@ -53,6 +61,8 @@ export interface BotOptions {
   maxSeconds?: number;
   /** Play it as a one-player offline co-op game (shared keys, co-op starts) instead of alone. */
   coop?: boolean;
+  /** What it decides, step by step (for tests that need to see why). */
+  trace?: (line: string) => void;
 }
 
 const STEP = 0.05;
@@ -64,8 +74,20 @@ const N4 = [
 ] as const;
 
 type G = Game & { player: { x: number; y: number; z: number; yaw: number } };
+/** The game's exit pads as they are now (a hidden exit is not there until something shows it). */
+type Exits = { exits: { x: number; y: number; z: number }[] };
 
-/** Play a single-floor campaign map from the start to the exit. */
+interface DoorAt {
+  f: number;
+  x: number;
+  y: number;
+  key: KeyColor | null;
+  remote: boolean;
+  /** Buttons linked to it (pressed on the way: it opens for a while). */
+  buttons: { t: Thing; f: number }[];
+}
+
+/** Play a campaign map from the start to the exit. */
 export function playBot(level0: Level, o: BotOptions = {}): BotResult {
   // Hostile enemies out; friendly people, props and everything else as placed.
   const level: Level = {
@@ -84,33 +106,72 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
       }
     : undefined;
   const game = headlessGame(level, { story: o.story, settings, difficulty: o.difficulty ?? 'medium', ...(match ? { match } : {}) }) as G;
-  const f = level.floors[0];
-  const W = f.width;
-  const H = f.height;
-  const cellOf = (x: number, y: number): Cell | null => (x < 0 || y < 0 || x >= W || y >= H ? null : f.cells[y * W + x]);
+  const space = buildSpace(level);
+  const W = space.width;
   const d = o.difficulty ?? 'medium';
-  const here = (t: Thing) => t.props[d] !== false && t.props.hidden !== true;
-  const things = f.things.filter(here);
-  // Cells a solid thing stands in (the bot plans round them; the game's collision has the last word).
-  const solidCell = new Uint8Array(W * H);
-  for (const t of things) {
-    const solid = (t.type === 'decoration' && t.props.solid === true) || t.type === 'barrel' || t.type === 'computer' || t.type === 'npc' || canTalk(t);
-    if (solid) solidCell[Math.floor(t.y) * W + Math.floor(t.x)] = 1;
+  const jump = settings.allowJump === true;
+  const placed = level.floors.flatMap((fl, f) => fl.things.filter((t) => t.props[d] !== false).map((t) => ({ t, f })));
+  const here = placed.filter(({ t }) => t.props.hidden !== true);
+  const spanOf = (f: number, x: number, y: number) => cellSpan(space, f, Math.floor(x), Math.floor(y));
+  const colXY = (c: number) => ({ x: c % W, y: (c - (c % W)) / W });
+  // Spans a solid thing stands on (the bot plans round them; the game's collision has the last word).
+  const solid = new Set<number>();
+  for (const { t, f } of here) {
+    if ((t.type === 'decoration' && t.props.solid === true) || t.type === 'barrel' || t.type === 'computer' || t.type === 'npc' || canTalk(t)) {
+      const s = spanOf(f, t.x, t.y);
+      if (s >= 0) solid.add(s);
+    }
   }
-  const exits = things.filter((t) => t.type === 'exit' || ((t.type === 'switch' || t.type === 'button') && t.props.exit === true));
-  const keyThings = things.filter((t) => thingInfo(t.type)?.key);
-  const switches = things.filter((t) => (t.type === 'switch' || t.type === 'button') && (t.links ?? []).length);
+  // Doors, by the span of their cell.
+  const doors = new Map<number, DoorAt>();
+  level.floors.forEach((fl, f) => {
+    for (let y = 0; y < fl.height; y++)
+      for (let x = 0; x < fl.width; x++) {
+        const c = fl.cells[y * fl.width + x];
+        if (c.kind !== 'floor' || !c.door) continue;
+        const s = cellSpan(space, f, x, y);
+        if (s >= 0) doors.set(s, { f, x, y, key: c.door.key ?? null, remote: !!c.door.remote, buttons: [] });
+      }
+  });
+  const switches = here.filter(({ t }) => (t.type === 'switch' || t.type === 'button') && (t.links ?? []).length);
+  for (const sw of switches)
+    if (sw.t.type === 'button')
+      for (const l of sw.t.links ?? []) {
+        const dr = doors.get(cellSpan(space, sw.f, l.x, l.y));
+        if (dr) dr.buttons.push(sw);
+      }
+  // Teleporters: the pad's span leads to its destination's.
+  const dests = new Map(placed.filter(({ t }) => t.type === 'teleport_dest').map((q) => [q.t.id, q]));
+  const teleports = new Map<number, number>();
+  for (const { t, f } of here) {
+    if (t.type !== 'teleporter' || typeof t.props.to !== 'string') continue;
+    const to = dests.get(t.props.to);
+    const a = spanOf(f, t.x, t.y);
+    const b = to ? spanOf(to.f, to.t.x, to.t.y) : -1;
+    if (a >= 0 && b >= 0) teleports.set(a, b);
+  }
+  const keyThings = here.filter(({ t }) => thingInfo(t.type)?.key);
+  const exitSwitches = here.filter(({ t }) => (t.type === 'switch' || t.type === 'button') && t.props.exit === true);
   const used = new Set<string>();
-  const res: BotResult = { finished: false, reason: '', seconds: 0, keys: [], doorsOpened: 0, switchesUsed: 0, walked: 0, nudges: 0, explored: 0 };
+  const res: BotResult = { finished: false, reason: '', seconds: 0, keys: [], doorsOpened: 0, switchesUsed: 0, walked: 0, nudges: 0, explored: 0, detours: [] };
   const visited = new Set<number>();
   const maxT = o.maxSeconds ?? 900;
   let t = 0;
   // A dialogue that holds the game: read on, or answer (the first answer, then the next one if asked again).
   let asked = 0;
+  const say = (line: string) => o.trace?.(`${t.toFixed(1)}s (${Math.floor(game.player.x)}, ${Math.floor(game.player.y)}, ${game.player.z.toFixed(1)}): ${line}`);
+  let lineAt = 0;
   const answer = () => {
+    // A line that does not hold the game goes on by itself after a moment on screen (DialogueBox's reading time).
+    if (game.talk.active && !game.talk.holds && t - lineAt > 2.5) {
+      game.talk.next();
+      lineAt = t;
+    }
     for (let i = 0; i < 80 && game.talk.holds; i++) {
-      if (game.talk.choose(asked % 2) || game.talk.choose(0)) asked++;
-      else game.talk.next();
+      if (game.talk.choose(asked % 2) || game.talk.choose(0)) {
+        say(`answered a question (answer ${asked % 2 ? 2 : 1})`);
+        asked++;
+      } else game.talk.next();
     }
   };
   const tick = (input: Parameters<Game['simulate']>[0], s = STEP) => {
@@ -122,50 +183,79 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
   const st = () => game.state();
   const pos = () => ({ x: game.player.x, y: game.player.y });
   const cellNow = () => ({ x: Math.floor(game.player.x), y: Math.floor(game.player.y) });
-  const doorOpen = (x: number, y: number) => (st().doors.find((q) => q.x === x && q.y === y && q.floor === 0)?.open ?? 1) >= 0.95;
+  const spanNow = () => spanAt(space, Math.floor(game.player.x), Math.floor(game.player.y), game.player.z + 0.01);
+  const doorOpen = (dr: DoorAt) => (st().doors.find((q) => q.x === dr.x && q.y === dr.y && q.floor === dr.f)?.open ?? 1) >= 0.95;
   const face = (x: number, y: number) => {
     game.player.yaw = Math.atan2(y - game.player.y, x - game.player.x);
   };
+  const where = (s: number) => {
+    const c = colXY(space.column[s]);
+    return `(${c.x}, ${c.y})`;
+  };
+  // Steps the game did not let it take: never planned again.
+  const failed = new Set<string>();
+  const edge = (a: number, b: number) => `${a}>${b}`;
+  const fail = (a: number, b: number, why: string) => {
+    failed.add(edge(a, b));
+    res.detours.push(`${where(a)} to ${where(b)}`);
+    say(`could not go from ${where(a)} to ${where(b)} (${why}): planning round it`);
+  };
 
-  // Plan: cells from here to one of `goals`, by the bot's own rules (keys it holds, doors as it can open them).
+  /** Can it step from span a into span b of a neighbouring column? The game's step rules, and a jump when allowed. */
+  const canGo = (a: number, b: number) => {
+    if (canStepSpans(space, a, b)) return true;
+    if (!jump) return false;
+    const up = space.bottom[b] - space.bottom[a];
+    return up > MAX_STEP_UP && up < JUMP_HEIGHT && Math.min(space.top[a], space.top[b]) - space.bottom[b] >= PLAYER_HEIGHT;
+  };
+
+  // Plan: spans from here to one of `goals`, by the bot's own rules (keys it holds, doors as it can open them).
   const plan = (goals: Set<number>): number[] | null => {
     const held = new Set(st().keys);
-    const from = cellNow();
-    const start = from.y * W + from.x;
-    const prev = new Int32Array(W * H).fill(-2);
-    prev[start] = -1;
+    const start = spanNow();
+    if (start < 0) return null;
+    const prev = new Map<number, number>([[start, -1]]);
     const q = [start];
     for (let h = 0; h < q.length; h++) {
-      const i = q[h];
-      if (goals.has(i)) {
+      const a = q[h];
+      if (goals.has(a)) {
         const out: number[] = [];
-        for (let k = i; k !== -1; k = prev[k]) out.unshift(k);
+        for (let k = a; k !== -1; k = prev.get(k)!) out.unshift(k);
         return out;
       }
-      const x = i % W;
-      const y = (i - x) / W;
-      const a = cellOf(x, y)!;
-      for (const [dx, dy] of N4) {
-        const nx = x + dx;
-        const ny = y + dy;
-        const j = ny * W + nx;
-        const b = cellOf(nx, ny);
-        if (!b || prev[j] !== -2 || b.kind !== 'floor' || b.window) continue;
-        if (b.floorHeight - a.floorHeight > 2) continue;
-        if (Math.min(a.ceilingHeight, b.ceilingHeight) - Math.max(a.floorHeight, b.floorHeight) < 6) continue;
-        if (solidCell[j] && !goals.has(j)) continue;
-        if (b.door) {
-          if (b.door.remote && !doorOpen(nx, ny) && !switches.some((s) => used.has(s.id) && s.type === 'switch' && (s.links ?? []).some((l) => l.x === nx && l.y === ny))) continue;
-          if (!b.door.remote && b.door.key && !held.has(b.door.key)) continue;
+      const next: number[] = [];
+      // On a teleporter pad the game moves the player at once: its destination is the only way on.
+      const tp = teleports.get(a);
+      if (tp !== undefined && a !== start) next.push(tp);
+      else {
+        const { x, y } = colXY(space.column[a]);
+        for (const [dx, dy] of N4) {
+          const c = columnIndex(space, x + dx, y + dy);
+          if (c < 0) continue;
+          for (let b = space.first[c]; b < space.first[c] + space.count[c]; b++) if (canGo(a, b)) next.push(b);
         }
-        prev[j] = i;
-        q.push(j);
+      }
+      for (const b of next) {
+        if (prev.has(b) || failed.has(edge(a, b))) continue;
+        if (solid.has(b) && !goals.has(b)) continue;
+        const dr = doors.get(b);
+        if (dr && !doorOpen(dr)) {
+          if (dr.remote && !dr.buttons.length) continue;
+          if (!dr.remote && dr.key && !held.has(dr.key)) continue;
+        }
+        prev.set(b, a);
+        q.push(b);
       }
     }
     return null;
   };
 
-  /** Walk to a point (map units); false when the game's walking cannot get there. */
+  /**
+   * Walk to a point (map units); false when the game's walking cannot get there. Jumps when stalled, if allowed. A
+   * teleporter on the way ends the walk (teleported: true): the caller plans again from where it came out.
+   */
+  let teleported = false;
+  let last = pos();
   const walkTo = (x: number, y: number, near = 0.2): boolean => {
     let best = Infinity;
     let since = 0;
@@ -173,6 +263,12 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
     while (t < maxT) {
       if (st().finished) return true;
       const p = pos();
+      if (Math.hypot(p.x - last.x, p.y - last.y) > 1.5) {
+        last = p;
+        teleported = true;
+        return true;
+      }
+      last = p;
       const dist = Math.hypot(x - p.x, y - p.y);
       if (dist < near) return true;
       if (dist < best - 0.02) {
@@ -180,10 +276,11 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
         since = 0;
       } else since += STEP;
       if (since > 1.2) {
-        // Wiggle: a step to each side, then try again; three times and it is stuck.
-        if (++tries > 3) return false;
+        // Wiggle (and jump, if the game allows it): a step to each side, then try again; four times and it is stuck.
+        if (++tries > 4) return false;
         face(x, y);
-        tick({ strafe: tries % 2 ? 1 : -1 }, 0.25);
+        if (jump && tries % 2) tick({ forward: 1, jump: true }, 0.4);
+        else tick({ strafe: tries % 4 < 2 ? 1 : -1 }, 0.25);
         since = 0;
         best = Infinity;
         continue;
@@ -200,30 +297,83 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
     return false;
   };
 
-  /** Follow a planned path of cells, opening doors on the way. */
-  const follow = (path: number[], last?: { x: number; y: number }): 'ok' | 'stuck' | 'replan' => {
+  /** Press a button linked to a door, the nearest it can plan a way to; false if none. */
+  const pressButton = (dr: DoorAt): boolean => {
+    let best: { path: number[]; b: { t: Thing; f: number } } | null = null;
+    for (const b of dr.buttons) {
+      const s = spanOf(b.f, b.t.x, b.t.y);
+      const p = s >= 0 ? plan(new Set([s])) : null;
+      if (p && (!best || p.length < best.path.length)) best = { path: p, b };
+    }
+    if (!best) return false;
+    if (follow(best.path, { x: best.b.t.x, y: best.b.t.y }, true) !== 'ok') return false;
+    const { dx, dy } = angleDir(best.b.t.angle);
+    game.player.yaw = Math.atan2(dy, dx);
+    tick({ use: true });
+    tick({}, 0.2);
+    res.switchesUsed++;
+    say(`pressed the button at (${Math.floor(best.b.t.x)}, ${Math.floor(best.b.t.y)}) for the door at (${dr.x}, ${dr.y})`);
+    return true;
+  };
+
+  /** Follow a planned path of spans, opening doors, riding lifts and taking teleporters on the way. */
+  const follow = (path: number[], to?: { x: number; y: number }, noButtons = false): 'ok' | 'stuck' | 'replan' => {
+    // Already where the target is: still walk up to the target itself.
+    if (path.length === 1 && to && !walkTo(to.x, to.y, 0.15)) {
+      res.stuckAt = cellNow();
+      return 'stuck';
+    }
     for (let k = 1; k < path.length; k++) {
       if (st().finished) return 'ok';
-      const i = path[k];
-      const x = i % W;
-      const y = (i - x) / W;
-      const c = cellOf(x, y)!;
-      if (c.door && !doorOpen(x, y)) {
+      const a = path[k - 1];
+      const b = path[k];
+      const { x, y } = colXY(space.column[b]);
+      // A teleporter: it is standing on the pad; the game moves it (or not).
+      if (teleports.get(a) === b && !N4.some(([dx, dy]) => columnIndex(space, x + dx, y + dy) === space.column[a])) {
+        const from = pos();
+        for (let w = 0; w < 2 && Math.hypot(game.player.x - from.x, game.player.y - from.y) < 1; w += STEP) tick({});
+        if (spanNow() !== b) {
+          fail(a, b, 'the teleporter did not take it there');
+          return 'replan';
+        }
+        return 'replan';
+      }
+      // A lift up: stand on it, press Use, wait for the top.
+      if (!Number.isNaN(space.liftTop[a]) && space.bottom[b] - game.player.z > MAX_STEP_UP) {
+        tick({ use: true });
+        for (let w = 0; w < 15 && space.bottom[b] - game.player.z > MAX_STEP_UP; w += STEP) tick({});
+      }
+      const dr = doors.get(b);
+      if (dr && !doorOpen(dr)) {
+        if (dr.remote) {
+          if (noButtons || !pressButton(dr)) {
+            fail(a, b, 'a switch-only door it cannot open');
+            return 'replan';
+          }
+          return 'replan';
+        }
         // Stand in front of it, face it, Use, wait for it to open.
         face(x + 0.5, y + 0.5);
         tick({ use: true });
-        let w = 0;
-        while (!doorOpen(x, y) && w < 2.5) {
-          tick({});
-          w += STEP;
+        for (let w = 0; !doorOpen(dr) && w < 2.5; w += STEP) tick({});
+        if (!doorOpen(dr)) {
+          fail(a, b, 'the door did not open from there');
+          return 'replan';
         }
-        if (!doorOpen(x, y)) return 'replan';
         res.doorsOpened++;
       }
-      const end = k === path.length - 1 && last;
-      if (!walkTo(end ? last.x : x + 0.5, end ? last.y : y + 0.5, end ? 0.15 : 0.3)) {
+      const end = k === path.length - 1 && to;
+      teleported = false;
+      if (!walkTo(end ? to.x : x + 0.5, end ? to.y : y + 0.5, end ? 0.15 : 0.3)) {
         res.stuckAt = cellNow();
+        fail(a, b, "the game's walking could not get there");
         return 'stuck';
+      }
+      if (teleported) return 'replan';
+      // Somewhere other than planned (a drop, a slide): plan again from where it is (once a step has settled).
+      if (spanNow() !== b && !end) {
+        tick({}, 0.3);
+        if (spanNow() !== b) return 'replan';
       }
       // A door shut while it got here: plan again from where it is.
       if (k % 12 === 0) return 'replan';
@@ -231,39 +381,57 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
     return 'ok';
   };
 
-  const cells = (list: Thing[]) => new Set(list.map((q) => Math.floor(q.y) * W + Math.floor(q.x)));
+  const spansOf = (list: { t: Thing; f: number }[]) => new Set(list.map(({ t, f }) => spanOf(f, t.x, t.y)).filter((s) => s >= 0));
+  // The exits out now (the game's own list: a hidden one counts once something shows it), and exit switches.
+  const exitsNow = (): { t: Thing; f: number }[] => {
+    const pads = (game as unknown as Exits).exits.map((e) => {
+      const s = spanAt(space, Math.floor(e.x), Math.floor(e.y), e.z + 0.01);
+      const f = s >= 0 ? space.floorOf[s] : 0;
+      return { t: { id: `exit@${e.x},${e.y}`, type: 'exit', x: e.x, y: e.y, angle: 0, props: {} } as Thing, f };
+    });
+    return [...pads, ...exitSwitches];
+  };
   // Story spots: the places that set off an event when walked into, and people to talk to (each tried once).
-  const floorId = f.id;
   const spots: { id: string; goals: Set<number>; person?: Thing }[] = [
     ...(level.story?.events ?? []).flatMap((e) => {
       const a = e.trigger.kind === 'enter' ? e.trigger.area : undefined;
-      if (!a || a.floor !== floorId) return [];
+      const f = a ? level.floors.findIndex((fl) => fl.id === a.floor) : -1;
+      if (!a || f < 0) return [];
       const goals = new Set<number>();
-      for (let y = a.y; y < a.y + a.h; y++) for (let x = a.x; x < a.x + a.w; x++) if (cellOf(x, y)?.kind === 'floor') goals.add(y * W + x);
+      for (let y = a.y; y < a.y + a.h; y++)
+        for (let x = a.x; x < a.x + a.w; x++) {
+          const s = cellSpan(space, f, x, y);
+          if (s >= 0) goals.add(s);
+        }
       return [{ id: e.id, goals }];
     }),
-    ...things
-      .filter((q) => canTalk(q) && typeof q.props.dialogue === 'string' && q.props.dialogue)
-      .map((q) => {
-        const cx = Math.floor(q.x);
-        const cy = Math.floor(q.y);
-        return { id: q.id, person: q, goals: new Set(N4.map(([dx, dy]) => (cy + dy) * W + cx + dx).filter((j) => cellOf(j % W, Math.floor(j / W))?.kind === 'floor')) };
+    ...here
+      .filter(({ t }) => canTalk(t) && typeof t.props.dialogue === 'string' && t.props.dialogue)
+      .map(({ t, f }) => {
+        const cx = Math.floor(t.x);
+        const cy = Math.floor(t.y);
+        const goals = new Set(N4.map(([dx, dy]) => cellSpan(space, f, cx + dx, cy + dy)).filter((s) => s >= 0));
+        return { id: t.id, person: t, goals };
       }),
   ];
   const triedSpots = new Set<string>();
+  let waits = 0;
+  let again = false;
+  let atExit = 0;
   let rounds = 0;
-  while (t < maxT && rounds++ < 400) {
+  while (t < maxT && rounds++ < 600) {
     if (st().finished) break;
     // The exit if it can plan a way there; else the nearest key it lacks or switch it has not used.
-    let path = plan(cells(exits));
-    let target: Thing | null = path ? (exits.find((e) => Math.floor(e.y) * W + Math.floor(e.x) === path![path!.length - 1]) ?? null) : null;
+    const exits = exitsNow();
+    let path = plan(spansOf(exits));
+    let target: Thing | null = path ? (exits.find(({ t: e, f }) => spanOf(f, e.x, e.y) === path![path!.length - 1])?.t ?? null) : null;
     if (!path) {
       const held = new Set(st().keys);
-      const wants = [...keyThings.filter((q) => !held.has(thingInfo(q.type)!.key!)), ...switches.filter((s) => !used.has(s.id))];
+      const wants = [...keyThings.filter(({ t: k }) => !held.has(thingInfo(k.type)!.key!)), ...switches.filter(({ t: s }) => !used.has(s.id) && s.type === 'switch')];
       let best: { path: number[]; t: Thing } | null = null;
       for (const w of wants) {
-        const p = plan(cells([w]));
-        if (p && (!best || p.length < best.path.length)) best = { path: p, t: w };
+        const p = plan(spansOf([w]));
+        if (p && (!best || p.length < best.path.length)) best = { path: p, t: w.t };
       }
       if (!best) {
         // No way on that it knows of: a story spot it has not tried yet (an event to set off, someone to talk to).
@@ -275,10 +443,8 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
         }
         if (near) {
           triedSpots.add(near.spot.id);
-          if (follow(near.path) === 'stuck') {
-            res.reason = `The game's walking could not follow the way at (${res.stuckAt!.x}, ${res.stuckAt!.y}).`;
-            break;
-          }
+          say(`no way on: trying the story spot ${near.spot.id}`);
+          if (follow(near.path) === 'stuck') continue;
           const who = near.spot.person;
           if (who) {
             face(who.x, who.y);
@@ -287,18 +453,44 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
           tick({}, 0.5);
           continue;
         }
-        res.reason = 'It could not find a way to the exit, a key it lacks, a switch it has not used, or a story event to set off.';
+        say(
+          `no way on and no story spot left (talking: ${game.talk.active}; doors: ${st()
+            .doors.map((q) => `${q.x},${q.y}=${q.open.toFixed(2)}`)
+            .join(' ')})`,
+        );
+        // Someone is still talking (a question may be queued behind it): listen, then plan again.
+        if (game.talk.active && waits++ < 8) {
+          for (let w = 0; w < 30 && game.talk.active; w += 0.25) tick({}, 0.25);
+          continue;
+        }
+        // Once more round the story spots (events that happen every time, people who say more later).
+        if (!again) {
+          again = true;
+          triedSpots.clear();
+          continue;
+        }
+        const s = res.stuckAt;
+        res.reason = s
+          ? `The game's walking could not follow the way at (${s.x}, ${s.y}), and it found no other way to the exit, a key, a switch or a story event.`
+          : 'It could not find a way to the exit, a key it lacks, a switch it has not used, or a story event to set off.';
         break;
       }
       path = best.path;
       target = best.t;
     }
     const out = follow(path, target ? { x: target.x, y: target.y } : undefined);
-    if (out === 'stuck') {
-      res.reason = `The game's walking could not follow the way at (${res.stuckAt!.x}, ${res.stuckAt!.y}).`;
-      break;
+    say(`went for the ${target?.type ?? 'nothing'}${target ? ` at (${target.x}, ${target.y})` : ''} (${path.length} steps): ${out}`);
+    if (out !== 'ok' || st().finished || !target) continue;
+    if (target.type === 'exit') {
+      // At the exit: give the game a moment (a step down still settling), then say so if the map did not end.
+      for (let w = 0; w < 2 && !st().finished; w += STEP) tick({});
+      if (!st().finished && ++atExit >= 3) {
+        res.reason = `It stood at the exit at (${Math.floor(target.x)}, ${Math.floor(target.y)}) but the map did not end.`;
+        res.stuckAt = { x: Math.floor(target.x), y: Math.floor(target.y) };
+        break;
+      }
+      continue;
     }
-    if (out === 'replan' || st().finished || !target) continue;
     // At the target: a switch is pressed (facing its wall); a key was picked up by walking onto it.
     if (target.type === 'switch' || target.type === 'button') {
       const { dx, dy } = angleDir(target.angle);

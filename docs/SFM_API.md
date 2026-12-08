@@ -730,7 +730,7 @@ What an export holds, as the Export window's summary shows it: everything, or wh
 | --- | --- | --- | --- |
 | `preset` | `string` | optional | A preset name or id (left out: everything). |
 
-Returns: { summary: { campaigns, episodes, campaignMaps, coopMaps, hordeMaps, deathmatchMaps, teamMaps, uniqueMaps, assets }, includes: { campaigns, episodes, maps } (names), plays, problems: { severity, message }[] } | null. uniqueMaps counts each map once, whatever its types.
+Returns: { summary: { campaigns, episodes, campaignMaps, coopMaps, hordeMaps, deathmatchMaps, teamMaps, uniqueMaps, assets }, includes: { campaigns, episodes, maps } (names), plays, problems: { severity, message }[], stuck: { mapId, map, mode, reason }[] } | null. uniqueMaps counts each map once, whatever its types. stuck: the maps a player could not finish (the playability check; strict for the preset of a game pack).
 
 ```js
 sfm.exportSummary('itch demo').summary.uniqueMaps   // 1
@@ -745,7 +745,7 @@ Export the game as one web page (.html), as Export does: everything, or what a s
 | `opts` | `{ … }` | `{}` | Options. |
 | `opts.preset` | `string` | optional | A preset name or id (left out: everything). |
 
-Returns: Promise<{ name, base64, bytes, summary } | null>: null when a check stops the export (sfm.lastError() lists the problems).
+Returns: Promise<{ name, base64, bytes, summary, stuck: { mapId, map, mode, reason }[] } | null>: null when a check stops the export (sfm.lastError() lists the problems). stuck: maps a player could not finish (the playability check); they do not stop an ordinary export, but a game pack's preset refuses them.
 
 The page works offline on its own. Only the web page: the other systems (Windows, macOS, Linux, Android) are in the Export window.
 
@@ -3746,7 +3746,7 @@ Generate a whole game: a campaign with episodes, horde, deathmatch and team maps
 
 Returns: { packId, title, campaignId, episodeIds, campaignMapIds, hordeMapIds, deathmatchMapIds, teamMapIds, music: { mapId: musicAssetId }, presets: { id, name }[], theme, modes, ok, summary, problems, leftOut } (null when it cannot or a check fails: sfm.lastError() says why)
 
-Every map is checked (finishable, starts and entries in reach, music there) and the pack as a whole (campaign order, title-screen menus, the full export). Horde and arena maps are standalone maps with their own types. A new project's blank Map 1 makes way. It can take a few seconds per map.
+Every map is checked (finishable, starts and entries in reach, music there) and the pack as a whole (campaign order, title-screen menus, the full export). Horde and arena maps are standalone maps with their own types. A new project's blank Map 1 makes way. Nothing is added when a check fails, when a campaign map cannot be made to pass, or when nothing is chosen (campaign off and no other maps). The same choices again make a new pack with its own campaign. It can take a few seconds per map.
 
 ```js
 sfm.generatePack({ title: 'Dead Harbour', theme: 'zombie', themeMode: 'matching', campaign: { count: 5, story: true }, horde: { count: 2 }, arena: { count: 2, team: true } })
@@ -3754,7 +3754,7 @@ sfm.generatePack({ title: 'Dead Harbour', theme: 'zombie', themeMode: 'matching'
 
 #### `packs()`
 
-The game packs in the project (made with Generate game pack), newest last.
+The game packs in the project (made with Generate game pack), newest last. ok and problems are as of now: a map deleted since makes ok false and is named ("Campaign map 2 of 2 was deleted from the project.").
 
 Returns: { packId, title, campaignId, episodeIds, campaignMapIds, hordeMapIds, deathmatchMapIds, teamMapIds, music: { mapId: musicAssetId }, presets: { id, name }[], theme, modes, ok, summary, problems, leftOut }[]
 

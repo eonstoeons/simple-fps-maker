@@ -73,43 +73,49 @@ describe('PROG bot: hand-made controls', () => {
 const N = Number(process.env.SFM_PROG_BOT ?? 0);
 const SEED = Number(process.env.SFM_PROG_SEED ?? 1);
 
-it.skipIf(!N)(`bot plays ${N} generated campaign and co-op maps`, () => {
-  if (!existsSync('.agents/prog')) mkdirSync('.agents/prog', { recursive: true });
-  const file = `.agents/prog/bot-${process.env.SFM_PROG_OUT ?? SEED}.jsonl`;
-  writeFileSync(file, '');
-  const rng = new Rng(777 + SEED * 104729);
-  const themes = allThemes().map((t) => t.id);
-  for (let k = 0; k < N; k++) {
-    const o = {
-      theme: rng.pick(themes),
-      mode: rng.chance(0.2) ? ('coop' as const) : ('campaign' as const),
-      setting: rng.chance(0.3) ? ('random' as const) : rng.pick(SETTING_IDS),
-      size: rng.pick(['small', 'small', 'medium', 'medium', 'large'] as const),
-      complexity: rng.int(1, 5),
-      difficulty: rng.pick(['easy', 'medium', 'hard', 'insane'] as Difficulty[]),
-      boss: rng.chance(0.3),
-      maze: rng.chance(0.1),
-      code: codeFrom(rng.u32()),
-    };
-    const r = generateMap(o);
-    const check = checkPlayable(r.level, { mode: o.mode, story: storyOf(r), strict: true });
-    const t = performance.now();
-    const bot = playBot(r.level, { story: storyOf(r), difficulty: o.difficulty });
-    appendFileSync(
-      file,
-      JSON.stringify({
-        opts: o,
-        genOk: r.ok,
-        solverOk: check.ok,
-        finishable: !check.failures.some((f) => !['door-to-nowhere', 'door-never-opens', 'item-unreachable', 'switch-does-nothing', 'team-unfair'].includes(f.code)),
-        failures: check.failures.map((f) => f.code),
-        bot: bot.finished,
-        reason: bot.reason,
-        seconds: bot.seconds,
-        walked: bot.walked,
-        explored: bot.explored,
-        ms: Math.round(performance.now() - t),
-      }) + '\n',
-    );
-  }
-}, 3_600_000);
+it.skipIf(!N)(
+  `bot plays ${N} generated campaign and co-op maps`,
+  () => {
+    if (!existsSync('.agents/prog')) mkdirSync('.agents/prog', { recursive: true });
+    const file = `.agents/prog/bot-${process.env.SFM_PROG_OUT ?? SEED}.jsonl`;
+    writeFileSync(file, '');
+    const rng = new Rng(777 + SEED * 104729);
+    const themes = allThemes().map((t) => t.id);
+    for (let k = 0; k < N; k++) {
+      const o = {
+        theme: rng.pick(themes),
+        mode: rng.chance(0.2) ? ('coop' as const) : ('campaign' as const),
+        setting: rng.chance(0.3) ? ('random' as const) : rng.pick(SETTING_IDS),
+        size: rng.pick(['small', 'small', 'medium', 'medium', 'large'] as const),
+        complexity: rng.int(1, 5),
+        difficulty: rng.pick(['easy', 'medium', 'hard', 'insane'] as Difficulty[]),
+        boss: rng.chance(0.3),
+        maze: rng.chance(0.1),
+        code: codeFrom(rng.u32()),
+      };
+      const r = generateMap(o);
+      const check = checkPlayable(r.level, { mode: o.mode, story: storyOf(r), strict: true });
+      const t = performance.now();
+      const bot = playBot(r.level, { story: storyOf(r), difficulty: o.difficulty });
+      appendFileSync(
+        file,
+        JSON.stringify({
+          opts: o,
+          genOk: r.ok,
+          solverOk: check.ok,
+          finishable: !check.failures.some(
+            (f) => !['door-to-nowhere', 'door-never-opens', 'item-unreachable', 'switch-does-nothing', 'team-unfair'].includes(f.code),
+          ),
+          failures: check.failures.map((f) => f.code),
+          bot: bot.finished,
+          reason: bot.reason,
+          seconds: bot.seconds,
+          walked: bot.walked,
+          explored: bot.explored,
+          ms: Math.round(performance.now() - t),
+        }) + '\n',
+      );
+    }
+  },
+  3_600_000,
+);

@@ -36,20 +36,24 @@ export interface Layout {
   balconies: Map<number, P[]>;
   /** What was drawn, in short words (for the summary and the tests). */
   shape: string;
+  /** Horde: where health and ammunition are gathered (a few supply points spread round the arena). */
+  supply: P[];
 }
 
-const DM_SIZE: Record<SizeId, number> = { small: 42, medium: 52, large: 64, huge: 78 };
-const HORDE_SIZE: Record<SizeId, number> = { small: 50, medium: 60, large: 72, huge: 86 };
-const TEAM_SIZE: Record<SizeId, [number, number]> = { small: [62, 38], medium: [74, 44], large: [88, 52], huge: [104, 62] };
+export const DM_SIZE: Record<SizeId, number> = { small: 42, medium: 52, large: 64, huge: 78 };
+export const HORDE_SIZE: Record<SizeId, number> = { small: 50, medium: 60, large: 72, huge: 86 };
+export const TEAM_SIZE: Record<SizeId, [number, number]> = { small: [62, 38], medium: [74, 44], large: [88, 52], huge: [104, 62] };
 const BELT: Record<SizeId, number> = { small: 6, medium: 8, large: 10, huge: 12 };
+/** Horde supply points by size. */
+export const SUPPLY: Record<SizeId, number> = { small: 3, medium: 4, large: 5, huge: 5 };
 
-type Side = Gate['side'];
+export type Side = Gate['side'];
 
 /**
  * Gap cells joining region a to region b straight across (a one-cell wall between them), in runs. The floors either
  * side may differ by up to two steps (the doorway then holds a stair); along one run they stay the same.
  */
-function crossings(b: Board, ra: number, rb: number): P[][] {
+export function crossings(b: Board, ra: number, rb: number): P[][] {
   const runs: P[][] = [];
   // The two heights across the gap ("lo,hi"), or null when it is no crossing.
   const across = (x: number, y: number, dx: number, dy: number): string | null => {
@@ -90,9 +94,19 @@ function crossings(b: Board, ra: number, rb: number): P[][] {
   return runs;
 }
 
-/** A doorway `width` wide between two regions through the wall between them (true when one was cut). */
-function connect(b: Board, ra: number, rb: number, width: number, rng: Rng): boolean {
-  const runs = crossings(b, ra, rb).filter((r) => r.length >= Math.min(2, width));
+/** A doorway `width` wide between two regions through the wall between them (true when one was cut); `keep`: where it may go. */
+export function connect(b: Board, ra: number, rb: number, width: number, rng: Rng, keep?: (p: P) => boolean): boolean {
+  const all = crossings(b, ra, rb);
+  // Only the stretches of each run where a doorway may go.
+  const parts = keep
+    ? all.flatMap((r) => {
+        const out: P[][] = [[]];
+        for (const p of r) if (keep(p)) out[out.length - 1].push(p);
+        else if (out[out.length - 1].length) out.push([]);
+        return out.filter((x) => x.length);
+      })
+    : all;
+  const runs = parts.filter((r) => r.length >= Math.min(2, width));
   if (!runs.length) return false;
   const run = rng.pick(runs);
   const w = Math.min(width, run.length);
@@ -105,7 +119,7 @@ function connect(b: Board, ra: number, rb: number, width: number, rng: Rng): boo
 }
 
 /** Distinct regions a region joins (walking both ways). */
-function neighbours(b: Board): Map<number, Set<number>> {
+export function neighbours(b: Board): Map<number, Set<number>> {
   const out = new Map<number, Set<number>>();
   for (const r of b.regions) out.set(r.id, new Set());
   for (const l of b.links()) {
@@ -116,7 +130,7 @@ function neighbours(b: Board): Map<number, Set<number>> {
 }
 
 /** Every region gets a second way in (no dead ends): another doorway to a region beside it. */
-function noDeadEnds(b: Board, rng: Rng): void {
+export function noDeadEnds(b: Board, rng: Rng): void {
   for (let pass = 0; pass < 3; pass++) {
     const nb = neighbours(b);
     let changed = false;
@@ -131,7 +145,7 @@ function noDeadEnds(b: Board, rng: Rng): void {
 }
 
 /** Cells within `r` of a doorway or a stair (kept clear of cover). */
-function busy(b: Board, r: number): Uint8Array {
+export function busy(b: Board, r: number): Uint8Array {
   const out = new Uint8Array(b.n);
   const mark = (x: number, y: number) => {
     for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (b.inside(x + dx, y + dy)) out[b.i(x + dx, y + dy)] = 1;
@@ -145,7 +159,7 @@ function busy(b: Board, r: number): Uint8Array {
  * Solid cover pieces in a region: on a jittered lattice, only on its level ground, away from doorways and stairs, and
  * never cutting the region (or the map) in two. `count`: how many to try for.
  */
-function cover(b: Board, reg: number, count: number, rng: Rng, keepOut: (x: number, y: number) => boolean, from: P): number {
+export function cover(b: Board, reg: number, count: number, rng: Rng, keepOut: (x: number, y: number) => boolean, from: P): number {
   if (count <= 0) return 0;
   const cells = b.cellsOf(reg);
   // The region's main level: its most common floor height (not a sunken bowl or a raised stand).
@@ -207,7 +221,7 @@ function cover(b: Board, reg: number, count: number, rng: Rng, keepOut: (x: numb
  * along the wall from one end of open ground to the other (starts end up by the walls, far from everything). Never
  * cutting the region in two or leaving anything stranded.
  */
-function buttresses(b: Board, reg: number, rng: Rng, from: P): void {
+export function buttresses(b: Board, reg: number, rng: Rng, from: P): void {
   const cells = b.cellsOf(reg);
   if (!cells.length) return;
   const near = busy(b, 2);
@@ -246,7 +260,7 @@ function buttresses(b: Board, reg: number, rng: Rng, from: P): void {
 }
 
 /** A raised platform (a tower or a dais) in a region, with stairs down on the sides asked for. Returns its cells. */
-function platform(b: Board, reg: number, x: number, y: number, w: number, h: number, height: number, sides: Side[], sw: number, base = 0): P[] {
+export function platform(b: Board, reg: number, x: number, y: number, w: number, h: number, height: number, sides: Side[], sw: number, base = 0): P[] {
   b.raise(x, y, w, h, base + height, reg);
   const run = height / CLIMB - 1;
   for (const s of sides) {
@@ -267,7 +281,7 @@ function platform(b: Board, reg: number, x: number, y: number, w: number, h: num
 }
 
 /** A sunken bowl in a region (a skate-park pit), with a ramp of one step on each side. */
-function bowl(b: Board, reg: number, x: number, y: number, w: number, h: number, depth: number): void {
+export function bowl(b: Board, reg: number, x: number, y: number, w: number, h: number, depth: number): void {
   for (let yy = y; yy < y + h; yy++)
     for (let xx = x; xx < x + w; xx++)
       if (b.isFloor(xx, yy)) {
@@ -283,7 +297,7 @@ function bowl(b: Board, reg: number, x: number, y: number, w: number, h: number,
 }
 
 /** A raised walkway two cells deep along one wall of a rectangular region, with stairs down at both ends. */
-function gallery(b: Board, reg: number, x0: number, y0: number, x1: number, y1: number, side: Side): P[] {
+export function gallery(b: Board, reg: number, x0: number, y0: number, x1: number, y1: number, side: Side): P[] {
   const run = STOREY / CLIMB - 1;
   const cells: P[] = [];
   if (side === 'north' || side === 'south') {
@@ -308,8 +322,13 @@ function gallery(b: Board, reg: number, x0: number, y0: number, x1: number, y1: 
   return cells;
 }
 
-/** A horde gate on one edge: a chamber, and two passages round a wall into the arena. Its regions' ids. */
-function gate(b: Board, side: Side, at: number, depth: number, ceil: number, sky: boolean): void {
+/**
+ * A horde gate on one edge: a chamber seven cells wide, and either side of it a passage that leaves it at the edge end
+ * (through a two-cell gap in its side wall) and runs inward to the arena. No straight line runs from the chamber into
+ * the arena (the way out turns twice), so nothing in the arena sees an entry. Takes 15 cells of the edge (at - 7 to
+ * at + 7). Returns the chamber's and the passages' regions.
+ */
+export function gate(b: Board, side: Side, at: number, depth: number, ceil: number, sky: boolean): number[] {
   // Drawn as if on the north edge, then turned: local (u along the edge, v inwards).
   const put = (u: number, v: number): P => {
     switch (side) {
@@ -328,19 +347,117 @@ function gate(b: Board, side: Side, at: number, depth: number, ceil: number, sky
   const pa = b.region({ role: 'path', kind, label: `${side} gate passage`, ceil });
   const pb = b.region({ role: 'path', kind, label: `${side} gate passage`, ceil });
   for (let v = 1; v <= depth; v++)
-    for (let u = at - 5; u <= at + 5; u++) {
+    for (let u = at - 3; u <= at + 3; u++) {
       const p = put(u, v);
       b.carve(p.x, p.y, ch, 0, MAT.gate);
     }
-  for (let v = depth + 1; v <= depth + 3; v++)
-    for (let k = 0; k < 3; k++) {
-      const p = put(at - 5 + k, v);
-      b.carve(p.x, p.y, pa, 0, MAT.gate);
-      const q = put(at + 3 + k, v);
-      b.carve(q.x, q.y, pb, 0, MAT.gate);
+  for (const [pr, dir] of [
+    [pa, -1],
+    [pb, 1],
+  ] as const) {
+    for (let v = 1; v <= depth + 3; v++)
+      for (let k = 5; k <= 7; k++) {
+        const p = put(at + dir * k, v);
+        b.carve(p.x, p.y, pr, 0, MAT.gate);
+      }
+    for (let v = 1; v <= 2; v++) {
+      const p = put(at + dir * 4, v);
+      b.carve(p.x, p.y, pr, 0, MAT.gate);
     }
+  }
   const e = put(at, 1 + Math.floor(depth / 2));
   b.gates.push({ x: e.x, y: e.y, side, region: ch, width: 3, clear: sky ? 99 : ceil });
+  return [ch, pa, pb];
+}
+
+/** How many gates an edge of `len` cells holds (15 cells each, a few apart at least, clear of the corners). */
+export const gateRoom = (len: number, margin: number) => Math.max(1, 1 + Math.floor((len - 2 * margin - 19) / 19));
+
+/**
+ * Which edges get the gates: spread (one an edge, then seconds) or paired (two an edge on fewer edges, the rest of the
+ * map quiet), within what each edge holds. Two gates: opposite edges.
+ */
+export function gateEdges(n: number, room: (s: Side) => number, rng: Rng): Side[] {
+  const sides: Side[] = ['north', 'east', 'south', 'west'];
+  const spin = rng.int(0, 3);
+  const order = sides.map((_, k) => sides[(k + spin) % 4]);
+  const paired = n >= 3 && rng.chance(0.5);
+  const first = n === 2 ? [order[0], order[2]] : paired ? order.slice(0, Math.ceil(n / 2)) : order.slice(0, Math.min(4, n));
+  const out: Side[] = [];
+  for (const list of [first, order])
+    for (let k = 0; out.length < n && k < 4 * n; k++) {
+      const s = list[k % list.length];
+      if (out.filter((x) => x === s).length < room(s)) out.push(s);
+    }
+  return out;
+}
+
+/** Where along an edge (between lo and hi) its k gates go: one anywhere in the middle half, more spread to the ends. */
+export function gateSpots(k: number, lo: number, hi: number, rng: Rng): number[] {
+  if (k === 1) return [Math.round(lo + (hi - lo) * (0.25 + 0.5 * rng.next()))];
+  return Array.from({ length: k }, (_, j) => Math.max(lo, Math.min(hi, Math.round(lo + ((hi - lo) * j) / (k - 1)) + rng.int(-2, 2) * (j === 0 ? 0 : j === k - 1 ? 0 : 1))));
+}
+
+/**
+ * A lookout on open ground: a raised stand a storey up with stairs, part of the ground it stands on (at the ground's
+ * own level), never cutting anything off. Its top, or nothing.
+ */
+export function lookout(b: Board, r: number, rng: Rng, horiz: boolean): P[] {
+  const cells = b.cellsOf(r);
+  const near = busy(b, 2);
+  // The ground's own level (its most common height: not a doorway's stair).
+  const tally = new Map<number, number>();
+  for (const c of cells) tally.set(b.h[b.i(c.x, c.y)], (tally.get(b.h[b.i(c.x, c.y)]) ?? 0) + 1);
+  const g = [...tally].sort((p, q) => q[1] - p[1] || p[0] - q[0])[0][0];
+  const fits = (x: number, y: number, w: number, h: number) => {
+    for (let yy = y - 1; yy <= y + h; yy++) for (let xx = x - 1; xx <= x + w; xx++) if (!b.isFloor(xx, yy) || b.reg[b.i(xx, yy)] !== r || b.h[b.i(xx, yy)] !== g || near[b.i(xx, yy)]) return false;
+    return true;
+  };
+  const [w, h] = horiz ? [4, 3] : [3, 4];
+  const run = STOREY / CLIMB - 1;
+  const cand = cells.filter((p) => fits(p.x - (horiz ? run : 0), p.y - (horiz ? 0 : run), w + (horiz ? 2 * run : 0), h + (horiz ? 0 : 2 * run)));
+  if (!cand.length) return [];
+  const p = cand[rng.int(0, cand.length - 1)];
+  const top = platform(b, r, p.x, p.y, w, h, STOREY, horiz ? ['west', 'east'] : ['north', 'south'], 2, g);
+  if (b.middle && b.stranded(b.middle).length) {
+    // Undo: never leave anything cut off.
+    for (let yy = p.y - run; yy < p.y + h + run; yy++)
+      for (let xx = p.x - run; xx < p.x + w + run; xx++)
+        if (b.isFloor(xx, yy) && b.reg[b.i(xx, yy)] === r) {
+          b.h[b.i(xx, yy)] = g;
+          b.st[b.i(xx, yy)] = 0;
+          b.mat[b.i(xx, yy)] = MAT.main;
+        }
+    return [];
+  }
+  return top;
+}
+
+/**
+ * Horde supply points: `n` spots on level ground in different regions, spread round the map's middle (never all on
+ * one side), away from the gates. Not in gates, passages or the middle's raised core.
+ */
+export function supplyPoints(b: Board, n: number, skip: Set<number>, rng: Rng): P[] {
+  const cx = b.W / 2;
+  const cy = b.H / 2;
+  const near = busy(b, 1);
+  const cand: { reg: number; p: P; a: number }[] = [];
+  for (const r of b.regions) {
+    if (skip.has(r.id) || r.gate || r.pass) continue;
+    const cells = b.cellsOf(r.id);
+    if (cells.length < 20) continue;
+    const mx = cells.reduce((t, p) => t + p.x, 0) / cells.length;
+    const my = cells.reduce((t, p) => t + p.y, 0) / cells.length;
+    const level = cells.filter((p) => !b.st[b.i(p.x, p.y)] && !near[b.i(p.x, p.y)] && b.gates.every((g) => Math.hypot(g.x - p.x, g.y - p.y) >= 12));
+    if (!level.length) continue;
+    const p = level.sort((u, v) => Math.hypot(u.x - mx, u.y - my) - Math.hypot(v.x - mx, v.y - my) || u.y - v.y || u.x - v.x)[0];
+    cand.push({ reg: r.id, p, a: Math.atan2(p.y - cy, p.x - cx) });
+  }
+  if (!cand.length) return [];
+  cand.sort((u, v) => u.a - v.a || u.reg - v.reg);
+  const k = Math.min(n, cand.length);
+  const off = rng.next() * (cand.length / k);
+  return Array.from({ length: k }, (_, j) => cand[Math.floor(off + (j * cand.length) / k) % cand.length].p);
 }
 
 /** Hub arenas: deathmatch and horde. */
@@ -359,16 +476,7 @@ export function hubArena(i: LayoutInput): Layout {
   const cd = i.bigGate ? 5 : 3;
   const G = cd + 4;
   const sides: Side[] = ['north', 'east', 'south', 'west'];
-  const spin = rng.int(0, 3);
-  const order = sides.map((_, k) => sides[(k + spin) % 4]);
-  const gateSides: Side[] = [];
-  if (gated) {
-    const n = Math.max(2, Math.min(6, i.gates));
-    // Two: opposite edges; three: three edges; four and more: every edge, then a second on the longest ones.
-    const first = n === 2 ? [order[0], order[2]] : order.slice(0, Math.min(4, n));
-    gateSides.push(...first);
-    for (let k = 0; gateSides.length < n; k++) gateSides.push(first[k % first.length]);
-  }
+  const gateSides: Side[] = gated ? gateEdges(Math.max(2, Math.min(6, i.gates)), (s) => gateRoom(s === 'north' || s === 'south' ? W : H, G), rng) : [];
   const m = (s: Side) => (gateSides.includes(s) ? G : 1);
   const mN = m('north');
   const mS = m('south');
@@ -404,6 +512,16 @@ export function hubArena(i: LayoutInput): Layout {
   // Belt depths, a little different on each side (the middle sits off-centre).
   const bd = BELT[i.size];
   const d = { north: bd + rng.int(-2, 2), south: bd + rng.int(-2, 2), west: bd + rng.int(-2, 2), east: bd + rng.int(-2, 2) };
+  // Often the middle leans towards a corner: deep rooms on two sides, shallow ones on the others.
+  if (rng.chance(0.5)) {
+    const ns = rng.chance(0.5) ? 'north' : 'south';
+    const we = rng.chance(0.5) ? 'west' : 'east';
+    const more = Math.round(bd * 0.6);
+    d[ns] += more;
+    d[we] += more;
+    d[ns === 'north' ? 'south' : 'north'] -= Math.round(more / 2);
+    d[we === 'west' ? 'east' : 'west'] -= Math.round(more / 2);
+  }
   for (const s of sides) d[s] = Math.max(5, d[s]);
   const shrink = () => {
     for (const s of sides) d[s] = Math.max(5, d[s] - 1);
@@ -505,12 +623,9 @@ export function hubArena(i: LayoutInput): Layout {
     for (const s of gateSides) per.set(s, (per.get(s) ?? 0) + 1);
     for (const [s, k] of per) {
       const horiz = s === 'north' || s === 'south';
-      const lo = (horiz ? mW : mN) + 7;
-      const hi = (horiz ? W - mE : H - mS) - 8;
-      for (let j = 0; j < k; j++) {
-        const at = Math.round(lo + ((hi - lo) * (j + 1)) / (k + 1)) + rng.int(-2, 2);
-        gate(b, s, at, cd, i.ceil, style.ringSky);
-      }
+      const lo = (horiz ? mW : mN) + 9;
+      const hi = (horiz ? W - mE : H - mS) - 10;
+      for (const at of gateSpots(k, lo, hi, rng)) gate(b, s, at, cd, i.ceil, style.ringSky);
     }
   }
 
@@ -592,9 +707,9 @@ export function hubArena(i: LayoutInput): Layout {
       for (const run of crossings(b, r, hub)) {
         let k = rng.int(0, 2);
         while (k < run.length) {
-          const open = rng.int(3, 5);
+          const open = rng.int(2, 3);
           b.doorway(run.slice(k, k + open), hub);
-          k += open + rng.int(3, 6);
+          k += open + rng.int(4, 7);
         }
       }
   }
@@ -605,35 +720,7 @@ export function hubArena(i: LayoutInput): Layout {
     if (roomsOn(s)) continue;
     for (const r of sideRooms[s]) {
       if (!rng.chance(0.7)) continue;
-      const cells = b.cellsOf(r);
-      const near = busy(b, 2);
-      // The ground's own level (its most common height: not a doorway's stair).
-      const tally = new Map<number, number>();
-      for (const c of cells) tally.set(b.h[b.i(c.x, c.y)], (tally.get(b.h[b.i(c.x, c.y)]) ?? 0) + 1);
-      const g = [...tally].sort((p, q) => q[1] - p[1] || p[0] - q[0])[0][0];
-      const fits = (x: number, y: number, w: number, h: number) => {
-        for (let yy = y - 1; yy <= y + h; yy++) for (let xx = x - 1; xx <= x + w; xx++) if (!b.isFloor(xx, yy) || b.reg[b.i(xx, yy)] !== r || b.h[b.i(xx, yy)] !== g || near[b.i(xx, yy)]) return false;
-        return true;
-      };
-      const horiz = s === 'north' || s === 'south';
-      const [w, h] = horiz ? [4, 3] : [3, 4];
-      const run = STOREY / CLIMB - 1;
-      const cand = cells.filter((p) => fits(p.x - (horiz ? run : 0), p.y - (horiz ? 0 : run), w + (horiz ? 2 * run : 0), h + (horiz ? 0 : 2 * run)));
-      if (!cand.length) continue;
-      const p = cand[rng.int(0, cand.length - 1)];
-      const top = platform(b, r, p.x, p.y, w, h, STOREY, horiz ? ['west', 'east'] : ['north', 'south'], 2, g);
-      if (b.stranded(b.middle).length) {
-        // Undo: never leave anything cut off.
-        for (let yy = p.y - run; yy < p.y + h + run; yy++)
-          for (let xx = p.x - run; xx < p.x + w + run; xx++)
-            if (b.isFloor(xx, yy) && b.reg[b.i(xx, yy)] === r) {
-              b.h[b.i(xx, yy)] = g;
-              b.st[b.i(xx, yy)] = 0;
-              b.mat[b.i(xx, yy)] = MAT.main;
-            }
-        continue;
-      }
-      addBalcony(r, top);
+      addBalcony(r, lookout(b, r, rng, s === 'north' || s === 'south'));
     }
   }
 
@@ -661,8 +748,9 @@ export function hubArena(i: LayoutInput): Layout {
       ? [...startPool].sort((p, q) => far(q) - far(p) || p - q)[0]
       : rng.pick(startPool);
   if (start !== hub) b.regions[start].role = 'start';
+  const supply = horde ? supplyPoints(b, SUPPLY[i.size], new Set([start]), rng) : [];
   b.close();
-  return { board: b, start, hub, balconies, shape: `${style.id}/${shape}/${belt}/${core}${ring ? '/loop' : ''}${galleries.length ? `/gallery${galleries.length}` : ''}` };
+  return { board: b, start, hub, balconies, supply, shape: `${style.id}/${shape}/${belt}/${core}${ring ? '/loop' : ''}${galleries.length ? `/gallery${galleries.length}` : ''}` };
 }
 
 /** Which edge of the map a region mostly lies towards (for the belt's side). */
@@ -775,8 +863,8 @@ export function teamArena(i: LayoutInput): Layout {
   b.middle = { x: M - 1, y: cy };
   b.power.push(b.middle);
   // The base's perch along its back wall, stairs at both ends.
-  const perch = gallery(b, base, 1, by0, 1 + bw, by1, 'west');
-  if (perch.length) balconies.set(base, perch);
+  // (Not a balcony: a strong weapon there would lie beside the team's starts; MPH-14.)
+  gallery(b, base, 1, by0, 1 + bw, by1, 'west');
   balconies.set(mid, top);
   // Doorways.
   // Doorways three wide at most: each team's base stays its own room, never one space with the middle.
@@ -791,8 +879,11 @@ export function teamArena(i: LayoutInput): Layout {
   }
   connect(b, base, north, 3, rng);
   connect(b, base, south, 3, rng);
-  connect(b, north, mid, 3, rng);
-  connect(b, south, mid, 3, rng);
+  // Flank to middle off the centre line: with its mirror beside it, a doorway there would open the middle and the flank
+  // into one space.
+  const offCentre = (p: P) => p.x <= M - 4;
+  connect(b, north, mid, 3, rng, offCentre);
+  connect(b, south, mid, 3, rng, offCentre);
   for (const r of blocks) for (const j of r.joins) connect(b, r.id, j, 3, rng);
   noDeadEnds(b, rng);
   // An open field gets a raised stand in it (a second level to fight over), off the line from the base to the middle.
@@ -806,5 +897,5 @@ export function teamArena(i: LayoutInput): Layout {
   cover(b, mid, Math.round((style.cover * b.cellsOf(mid).length) / 140), rng, (x) => x >= M - tw - 3, b.base);
   b.mirror();
   b.close();
-  return { board: b, start: base, hub: mid, balconies, shape: `${style.id}/team/${fieldKind}/fw${fw}${mw ? `/mw${mw}` : ''}` };
+  return { board: b, start: base, hub: mid, balconies, supply: [], shape: `${style.id}/team/${fieldKind}/fw${fw}${mw ? `/mw${mw}` : ''}` };
 }

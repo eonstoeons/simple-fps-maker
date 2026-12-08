@@ -45,6 +45,11 @@ export interface StoreyPart {
   keep: number[];
   /** Feet height of its floor above the map's ground level (height steps). */
   z: number;
+  /**
+   * The flight of stairs that reaches it (none for a floor reached by a bridge): cells (y * width + x) on the floor
+   * below it, along the flight's wall side, from the cell at its foot over its five steps to the landing on this part.
+   */
+  flight?: number[];
 }
 
 export interface StoreyInput {
@@ -82,15 +87,17 @@ const N4: readonly [number, number][] = [
 ];
 
 /**
- * VERT: storeys are built (V2's switch: off until the stage's checks pass, so a push mid-stage changes no map; a test
- * may turn it on for itself, or a test run with SFM_STOREYS=1 for the whole run; never set in the app or an export).
+ * VERT: storeys are built (V2: on since its checks passed; a test may turn it off for itself, or a test run with
+ * SFM_STOREYS=0 for the whole run; never set in the app or an export). The parts below are still off until theirs pass.
  */
 export const STOREY_SWITCH = {
-  on: typeof process !== 'undefined' && process.env?.SFM_STOREYS === '1',
+  on: !(typeof process !== 'undefined' && process.env?.SFM_STOREYS === '0'),
   /** V4's roofs (off until their stage's checks pass; SFM_ROOFS=1 for a test run). */
   roofs: typeof process !== 'undefined' && process.env?.SFM_ROOFS === '1',
   /** V4's bridges (as roofs; SFM_BRIDGES=1). */
   bridges: typeof process !== 'undefined' && process.env?.SFM_BRIDGES === '1',
+  /** S1: buildings of 3 floors and more (as roofs; SFM_STACK=1). */
+  stack: typeof process !== 'undefined' && process.env?.SFM_STACK === '1',
 };
 
 /** The chance that a map gets any storey, by size (complexity 3; each step of complexity adds 0.1). */
@@ -105,6 +112,16 @@ const SETTING_SHARE: Record<SettingId, number> = { indoor: 1, fortress: 1, town:
 const MOST: Record<SizeId, number> = { small: 1, medium: 2, large: 3, huge: 4 };
 /** Rooms more likely to get a storey first (a key room's key can go upstairs; the start room last). */
 const ROLE_ORDER: Record<string, number> = { key: 0, hub: 1, exit: 1, side: 2, path: 2, mid: 2, base: 3, boss: 3, start: 4 };
+/** S1: the owner's floor-count mix for buildings with a floor above: [floors, share]. */
+const HEIGHT_MIX: readonly [number, number][] = [
+  [2, 35],
+  [3, 30],
+  [4, 15],
+  [5, 5],
+];
+/** S1: the most floors a building gets, by map size and by setting (caves and the wilds stay low). */
+const MOST_FLOORS: Record<SizeId, number> = { small: 3, medium: 4, large: 5, huge: 5 };
+const SETTING_FLOORS: Record<SettingId, number> = { indoor: 5, fortress: 5, town: 4, mixed: 4, ruins: 3, wilderness: 2, caves: 2, arena: 1 };
 /** The chance that a floor above gets a roof on top (maps with outdoor parts only), by size. */
 const ROOF_CHANCE: Record<SizeId, number> = { small: 0, medium: 0.25, large: 0.4, huge: 0.5 };
 /** The chance that a map with a floor above gets a bridge from it to a new floor above another room, by size. */
@@ -182,11 +199,11 @@ export function buildStoreys(i: StoreyInput): StoreyResult {
     .sort((p, q) => (ROLE_ORDER[p.a.role] ?? 2) - (ROLE_ORDER[q.a.role] ?? 2) || p.r - q.r)
     .map((p) => p.a);
 
-  let ground = built.floor;
-  let upper = createFloor(W, H, FLOOR_SPACING, 'Upper floor');
+  // The stack: the ground, then one floor per storey level, each made when a building first reaches it (so no floor
+  // is ever empty), at FLOOR_SPACING steps.
+  const stack: Floor[] = [built.floor];
   const parts: StoreyPart[] = [];
   const notes: string[] = [];
-  let roof: Floor | null = null;
   const lane = built.lane.slice();
   // (The stack as it stands, built once for every storey tried on it.)
   let base: Base | null = null;
@@ -196,33 +213,43 @@ export function buildStoreys(i: StoreyInput): StoreyResult {
   const roofChance = Math.min(0.8, ROOF_CHANCE[i.size] + (i.complexity >= 5 ? 0.1 : 0));
   for (const a of rooms) {
     if (parts.filter((p) => p.floor === 1).length >= want) break;
-    const designs = designsFor(a, ground, built, rng).slice(0, 2);
+    const designs = designsFor(a, stack[0], built, rng).slice(0, 2);
     if (!designs.length) continue;
     for (const d of designs) {
-      const made = makeStorey(shell, ground, upper, a, d, built, rng);
+      const made = makeStorey(shell, stack[0], stack[1] ?? createFloor(W, H, FLOOR_SPACING, floorName(1)), a, d, built, rng);
       if (!made) continue;
-      base ??= baseOf(shell, [ground], startCell);
-      const v = verify(shell, base, roof ? [made.ground, made.upper, roof] : [made.ground, made.upper], 1, ownOf([a], W), made.stairs, 0, built, startCell);
+      base ??= baseOf(shell, [stack[0]], startCell);
+      const after = [made.ground, made.upper, ...stack.slice(2)];
+      const v = verify(shell, base, after, 1, ownOf([a], W), made.stairs, 0, built, startCell);
       if (typeof v === 'string') {
         notes.push(`A ${d.kind === 'gallery' ? 'gallery' : 'floor above'} over room ${a.id} was left out: ${v}.`);
         continue;
       }
-      ground = made.ground;
-      upper = made.upper;
+      stack.splice(0, stack.length, ...after);
       base = v;
       parts.push(made.part);
       for (const k of made.foot) lane[k] = 1;
-      // A roof on top (V4: maps with outdoor parts only).
-      if (outdoor && d.kind === 'upper' && rng.chance(roofChance)) {
-        const rm = makeRoof(shell, ground, upper, roof ?? createFloor(W, H, 2 * FLOOR_SPACING, 'Roof'), a, d, made.part, built, rng, outdoor);
-        const v2 = rm ? verify(shell, base, [ground, rm.upper, rm.roof], 2, ownOf([a], W), rm.stairs, 1, built, startCell) : 'no room for its stairs';
-        if (typeof v2 === 'string' || !rm) notes.push(`A roof over room ${a.id} was left out: ${typeof v2 === 'string' ? v2 : 'no room'}.`);
-        else {
-          upper = rm.upper;
-          roof = rm.roof;
-          base = v2;
-          parts[parts.length - 1] = rm.below;
-          parts.push(rm.part);
+      // More storeys on top, one flight each (S1: the building's height, drawn per building), the top one open to the
+      // sky now and then (V4: maps with outdoor parts). The first that fails ends the building, with a note.
+      if (d.kind === 'upper') {
+        const sky = outdoor && rng.chance(roofChance) ? outdoor : null;
+        const height = Math.max(STOREY_SWITCH.stack ? buildingHeight(i, rng) : 2, sky ? 3 : 2);
+        let prev = d;
+        let pi = parts.length - 1;
+        for (let k = 2; k < height; k++) {
+          const floors = stack.length > k ? stack : [...stack, createFloor(W, H, k * FLOOR_SPACING, floorName(k))];
+          const lm = makeLevel(shell, floors, k, a, prev, parts[pi], built, rng, k === height - 1 ? sky : null);
+          const vl = lm ? verify(shell, base, lm.floors, k, ownOf([a], W), lm.stairs, k - 1, built, startCell) : 'no room for its stairs';
+          if (typeof vl === 'string' || !lm) {
+            notes.push(`Storey ${k + 1} over room ${a.id} was left out: ${typeof vl === 'string' ? vl : 'no room'}.`);
+            break;
+          }
+          stack.splice(0, stack.length, ...lm.floors);
+          base = vl;
+          parts[pi] = lm.below;
+          parts.push(lm.part);
+          pi = parts.length - 1;
+          prev = lm.design;
         }
       }
       break;
@@ -244,15 +271,14 @@ export function buildStoreys(i: StoreyInput): StoreyResult {
     }
     for (const [n, b] of pairs.slice(0, 4)) {
       const a = plan.areas[parts[n].area];
-      const bm = makeBridge(ground, upper, roof, a, parts[n], b, built, rng);
+      const bm = makeBridge(stack[0], stack[1], stack.slice(2), a, parts[n], b, built, rng);
       if (!bm) continue;
-      const vb = verify(shell, base, roof ? [bm.ground, bm.upper, roof] : [bm.ground, bm.upper], 1, bm.own, new Set(), 0, built, startCell);
+      const vb = verify(shell, base, [bm.ground, bm.upper, ...stack.slice(2)], 1, bm.own, new Set(), 0, built, startCell);
       if (typeof vb === 'string') {
         notes.push(`A bridge from room ${a.id} to room ${b.id} was left out: ${vb}.`);
         continue;
       }
-      ground = bm.ground;
-      upper = bm.upper;
+      stack.splice(0, 2, bm.ground, bm.upper);
       base = vb;
       parts[n] = bm.partA;
       parts.push(bm.partB, bm.walk);
@@ -260,7 +286,31 @@ export function buildStoreys(i: StoreyInput): StoreyResult {
     }
   }
   if (!parts.length || !base) return { ...none, notes };
-  return { ground, upper: roof ? [upper, roof] : [upper], parts, space: base.space, notes, lane };
+  // A floor that holds only open-air roofs is "Roof" (the first such; the editor's own names otherwise).
+  let roofNamed = false;
+  const upper = stack.slice(1).map((f, n) => {
+    const on = parts.filter((p) => p.floor === n + 1);
+    if (roofNamed || !on.length || on.some((p) => p.kind !== 'roof')) return f;
+    roofNamed = true;
+    return { ...f, name: 'Roof' };
+  });
+  return { ground: stack[0], upper, parts, space: base.space, notes, lane };
+}
+
+/** A floor level's name: the editor's own (floors[1] is "Floor 2"). */
+const floorName = (k: number) => `Floor ${k + 1}`;
+
+/**
+ * S1: how many floors a building gets, the ground counted (2 at least: it already has one above). The owner's mix for
+ * buildings that can hold it (15% one floor, 35% two, 30% three, 15% four, 5% more), given that it has two, capped by
+ * the map's size and setting. A floor that does not fit is left out when it is built.
+ */
+function buildingHeight(i: StoreyInput, rng: Rng): number {
+  const cap = Math.min(MOST_FLOORS[i.size], SETTING_FLOORS[i.setting ?? 'indoor']);
+  const mix = HEIGHT_MIX.filter(([h]) => h <= cap);
+  let t = rng.next() * mix.reduce((s, [, w]) => s + w, 0);
+  for (const [h, w] of mix) if ((t -= w) < 0) return h;
+  return 2;
 }
 
 /** A floor cell of area `id` on the ground (its first one), or -1. */
@@ -337,6 +387,16 @@ function designsFor(a: Area, ground: Floor, built: Built, rng: Rng): Design[] {
     [out[k], out[j]] = [out[j], out[k]];
   }
   for (const d of out) if (d.kind === 'upper' && Math.max(iw, ih) >= 11 && rng.chance(0.6)) d.split = 1;
+  return out;
+}
+
+/** A flight's cells along its wall side: the foot, the five steps and the landing (y * width + x). */
+function flightOf(r: Inside, d: Design, W: number): number[] {
+  const out: number[] = [];
+  for (let k = 0; k <= 6; k++) {
+    const p = runCell(r, d.side, d.foot + d.dir * k, 0);
+    out.push(p.y * W + p.x);
+  }
   return out;
 }
 
@@ -483,56 +543,70 @@ function makeStorey(shell: Level, ground0: Floor, upper0: Floor, a: Area, d: Des
   return {
     ground: g1,
     upper: { ...upper0, cells: u1 },
-    part: { floor: 1, area: a.id, over: d.kind === 'gallery' ? a.id : null, kind: d.kind === 'gallery' ? 'gallery' : 'upper', cells, keep, z: FLOOR_SPACING },
+    part: {
+      floor: 1,
+      area: a.id,
+      over: d.kind === 'gallery' ? a.id : null,
+      kind: d.kind === 'gallery' ? 'gallery' : 'upper',
+      cells,
+      keep,
+      z: FLOOR_SPACING,
+      flight: flightOf(r, d, W),
+    },
     stairs,
     foot: run.slice(0, 2),
   };
 }
 
-interface RoofMade {
-  upper: Floor;
-  roof: Floor;
-  /** The roof's walkable part. */
+interface LevelMade {
+  /** The whole stack with the new level: its flight built on the floor below it, the level on its own floor. */
+  floors: Floor[];
+  /** The new level's walkable part. */
   part: StoreyPart;
-  /** The floor above's part with the roof's stairs taken out of its cells (their foot kept clear). */
+  /** The level below's part with the new flight taken out of its cells (their foot kept clear). */
   below: StoreyPart;
-  /** The stair cells built on the floor above (indices). */
+  /** The new flight's stair cells (on the floor below the level). */
   stairs: Set<number>;
+  /** Where the new flight runs (the next flight up keeps clear of it). */
+  design: Design;
 }
 
 /**
- * A roof over a floor above (V4): the room's walls go up once more round an open-air roof, reached by a second flight
- * of stairs on the floor above, along another wall, clear of the first. Null when there is no room for the stairs.
+ * One more storey of a building (S1: 3- and 4-floor buildings; V4: the open-air roof): level `k` over level `k − 1` of
+ * room `a`, its walls carried up once more, reached by a flight of stairs on level `k − 1` along a wall, clear of the
+ * flight that arrives there (`prev`). Open to the sky when `sky` is given (a roof), else a room like the one below.
+ * `floors` must hold floors 0 to k (floor k created empty by the caller when the map has none yet). Null when there
+ * is no room for the stairs.
  */
-function makeRoof(
+function makeLevel(
   shell: Level,
-  ground: Floor,
-  upper0: Floor,
-  roof0: Floor,
+  floors: Floor[],
+  k: number,
   a: Area,
-  first: Design,
+  prev: Design,
   part: StoreyPart,
   built: Built,
   rng: Rng,
-  outdoor: { floor: string; light: number },
-): RoofMade | null {
+  sky: { floor: string; light: number } | null,
+): LevelMade | null {
   const r = insideOf(a);
-  const W = ground.width;
+  const W = floors[0].width;
+  const below = floors[k - 1];
   const look = built.looks[a.id];
   const zl = built.zoneLooks[built.lookOf[a.id]] ?? built.zoneLooks[0];
   const inRoom = (x: number, y: number) => x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1 && built.owner[y * W + x] === a.id;
-  // The first flight's stairwell, its walls and landing (and a cell round them): never part of the second.
+  // The arriving flight's stairwell, its walls and landing (and a cell round them): never part of the new one.
   const near = new Set<number>(part.keep);
-  for (let k = -1; k <= 7; k++)
+  for (let n = -1; n <= 7; n++)
     for (let q = 0; q <= 3; q++) {
-      const p = runCell(r, first.side, first.foot + first.dir * k, q);
+      const p = runCell(r, prev.side, prev.foot + prev.dir * n, q);
       near.add(p.y * W + p.x);
     }
   const plain = (p: CellPos) => {
     if (!inRoom(p.x, p.y)) return false;
-    const k = p.y * W + p.x;
-    const c = upper0.cells[k];
-    return c.kind === 'floor' && c.floor !== OPEN && c.floorHeight === 0 && c.stairs === undefined && !near.has(k);
+    const n = p.y * W + p.x;
+    const c = below.cells[n];
+    return c.kind === 'floor' && c.floor !== OPEN && c.floorHeight === 0 && c.stairs === undefined && !near.has(n);
   };
   const feet: Design[] = [];
   for (let side = 0; side < 4; side++) {
@@ -541,35 +615,47 @@ function makeRoof(
       for (let u = lo; u <= hi; u++) {
         const end = u + dir * 6;
         if (end < lo || end > hi) continue;
-        // (runFits: the wall beside the stairs is the room's wall carried up on the floor above.)
-        if (runFits(r, side, u, dir, plain, upper0, 7)) feet.push({ kind: 'upper', side, dir, foot: u, depth: 0, split: -1 });
+        // (runFits: the wall beside the stairs is the room's wall carried up on the level below.)
+        if (runFits(r, side, u, dir, plain, below, 7)) feet.push({ kind: 'upper', side, dir, foot: u, depth: 0, split: -1 });
       }
   }
   if (!feet.length) return null;
   const d = rng.pick(feet);
-  // The roof: open to the sky, walled round (walls a storey high: nobody climbs or jumps over them).
-  const deck: Cell = {
-    ...EMPTY_CELL,
-    kind: 'floor',
-    wall: look.wall,
-    floor: outdoor.floor,
-    ceiling: SKY,
-    floorHeight: 0,
-    ceilingHeight: FLOOR_SPACING,
-    light: outdoor.light,
-    door: null,
-  };
+  // The level: a room like the one below (or open to the sky, walled round a storey high: nobody climbs or jumps over).
+  const deck: Cell = sky
+    ? {
+        ...EMPTY_CELL,
+        kind: 'floor',
+        wall: look.wall,
+        floor: sky.floor,
+        ceiling: SKY,
+        floorHeight: 0,
+        ceilingHeight: FLOOR_SPACING,
+        light: sky.light,
+        door: null,
+      }
+    : {
+        ...EMPTY_CELL,
+        kind: 'floor',
+        wall: look.wall,
+        floor: look.floor,
+        ceiling: look.ceiling,
+        floorHeight: 0,
+        ceilingHeight: UPPER_ROOM,
+        light: look.light,
+        door: null,
+      };
   const wall: Cell = { ...EMPTY_CELL, kind: 'wall', wall: look.wall };
-  const rCells = roof0.cells.slice();
-  for (let y = a.rect.y; y < a.rect.y + a.rect.h; y++) for (let x = a.rect.x; x < a.rect.x + a.rect.w; x++) rCells[y * W + x] = inRoom(x, y) ? deck : wall;
-  // The second flight: 5 steps of 2 on the floor above, up to the roof, with the opening cut over them.
+  const lCells = floors[k].cells.slice();
+  for (let y = a.rect.y; y < a.rect.y + a.rect.h; y++) for (let x = a.rect.x; x < a.rect.x + a.rect.w; x++) lCells[y * W + x] = inRoom(x, y) ? deck : wall;
+  // The flight: 5 steps of 2 on the level below, up to this one, with the opening cut over them.
   const firstStep = runCell(r, d.side, d.foot + d.dir, 0);
   const second = runCell(r, d.side, d.foot + d.dir, 1);
   const last = runCell(r, d.side, d.foot + d.dir * 5, 0);
   const a0 = d.side < 2 ? (firstStep.y <= second.y ? firstStep : second) : firstStep.x <= second.x ? firstStep : second;
   const b0 = d.side < 2 ? { x: last.x, y: a0.y } : { x: a0.x, y: last.y };
-  const level0: Level = { ...shell, floors: [ground, upper0, { ...roof0, cells: rCells }] };
-  const made = buildStairs(level0, 1, a0, b0, {
+  const level0: Level = { ...shell, floors: floors.map((f, n) => (n === k ? { ...f, cells: lCells } : f)) };
+  const made = buildStairs(level0, k - 1, a0, b0, {
     width: 2,
     stepHeight: 2,
     direction: 'up',
@@ -581,31 +667,31 @@ function makeRoof(
   });
   if (made.plan.cells.length !== 10 || made.plan.endHeight !== FLOOR_SPACING) return null;
   const stairs = new Set(made.plan.cells.map((c) => c.y * W + c.x));
-  const rf = made.level.floors[2].cells.slice();
-  // Walled round on the roof but at its top, as the first flight is on the floor above.
-  for (let k = 0; k <= 4; k++) {
-    const p = runCell(r, d.side, d.foot + d.dir * k, 2);
-    if (inRoom(p.x, p.y)) rf[p.y * W + p.x] = wall;
+  const lf = made.level.floors[k].cells.slice();
+  // Walled round on this level but at its top, as the flight below it is.
+  for (let n = 0; n <= 4; n++) {
+    const p = runCell(r, d.side, d.foot + d.dir * n, 2);
+    if (inRoom(p.x, p.y)) lf[p.y * W + p.x] = wall;
   }
-  for (let k = 0; k <= 1; k++)
+  for (let n = 0; n <= 1; n++)
     for (let q = 0; q < 2; q++) {
-      const p = runCell(r, d.side, d.foot + d.dir * k, q);
-      rf[p.y * W + p.x] = wall;
+      const p = runCell(r, d.side, d.foot + d.dir * n, q);
+      lf[p.y * W + p.x] = wall;
     }
   const keep: number[] = [];
-  for (let k = 5; k <= 6; k++)
+  for (let n = 5; n <= 6; n++)
     for (let q = 0; q < 2; q++) {
-      const p = runCell(r, d.side, d.foot + d.dir * k, q);
+      const p = runCell(r, d.side, d.foot + d.dir * n, q);
       keep.push(p.y * W + p.x);
     }
   const keepSet = new Set(keep);
   const cells: number[] = [];
   for (let y = r.y0; y <= r.y1; y++)
     for (let x = r.x0; x <= r.x1; x++) {
-      const k = y * W + x;
-      if (rf[k].kind === 'floor' && rf[k].floor !== OPEN && !keepSet.has(k)) cells.push(k);
+      const n = y * W + x;
+      if (lf[n].kind === 'floor' && lf[n].floor !== OPEN && !keepSet.has(n)) cells.push(n);
     }
-  // The floor above loses the second flight's cells (and their foot) as places for things.
+  // The level below loses the flight's cells (and their foot) as places for things.
   const foot: number[] = [];
   for (let q = 0; q < 2; q++) {
     const p = runCell(r, d.side, d.foot, q);
@@ -613,11 +699,11 @@ function makeRoof(
   }
   const taken = new Set([...stairs, ...foot]);
   return {
-    upper: made.level.floors[1],
-    roof: { ...roof0, cells: rf },
-    part: { floor: 2, area: a.id, over: null, kind: 'roof', cells, keep, z: 2 * FLOOR_SPACING },
-    below: { ...part, cells: part.cells.filter((k) => !taken.has(k)), keep: [...part.keep, ...foot] },
+    floors: made.level.floors.map((f, n) => (n === k ? { ...f, cells: lf } : f)),
+    part: { floor: k, area: a.id, over: null, kind: sky ? 'roof' : 'upper', cells, keep, z: k * FLOOR_SPACING, flight: flightOf(r, d, W) },
+    below: { ...part, cells: part.cells.filter((n) => !taken.has(n)), keep: [...part.keep, ...foot] },
     stairs,
+    design: d,
   };
 }
 
@@ -650,12 +736,12 @@ interface BridgeMade {
  * its only way in, so crossing it is required to get there. Two cells wide, walled both sides, straight across whatever
  * lies between (a corridor, a yard, the rooms' shared wall), at most MAX_BRIDGE cells. Null when no crossing fits.
  */
-function makeBridge(ground0: Floor, upper0: Floor, roof: Floor | null, a: Area, partA: StoreyPart, b: Area, built: Built, rng: Rng): BridgeMade | null {
+function makeBridge(ground0: Floor, upper0: Floor, higher: readonly Floor[], a: Area, partA: StoreyPart, b: Area, built: Built, rng: Rng): BridgeMade | null {
   const W = ground0.width;
   const ra = insideOf(a);
   const rb = insideOf(b);
   const deckA = new Set(partA.cells);
-  const emptyAbove = (k: number) => upper0.cells[k].kind === 'empty' && (!roof || roof.cells[k].kind === 'empty');
+  const emptyAbove = (k: number) => upper0.cells[k].kind === 'empty' && higher.every((f) => f.cells[k].kind === 'empty');
   const groundOk = (k: number) => {
     const c = ground0.cells[k];
     return c.kind !== 'floor' || (c.floorHeight === 0 && c.stairs === undefined && !c.lift);

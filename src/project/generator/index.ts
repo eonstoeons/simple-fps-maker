@@ -30,7 +30,7 @@ import { scoreLevel, type Score } from './score';
 import { pickMusic, type MusicPick } from './music';
 import { START_REPAIR, fairStartsOn } from './spawns';
 import { HORDE_PASS, hordeLayout, pickStyle } from './horde';
-import { buildStoreys, storeyHint, storeyLevels } from './storeys';
+import { buildStoreys, storeyHint, storeyLevels, type StoreyPart } from './storeys';
 import { COVER_PASS, coverPass } from './versus';
 import { arenaSetup } from './arena/setup';
 import { gatherSupplies } from './arena/supplies';
@@ -204,6 +204,13 @@ export interface GenResult {
   repaired?: string[];
   /** CKGEN: checkpoint notes in plain words (fewer than aimed for and why, fixes made); absent: none. */
   checkpointNotes?: string[];
+  /**
+   * VERT: the floors above the ground, one entry per walkable part (its floor, the room under it, its kind, its cells,
+   * the flight of stairs that reaches it); absent: none.
+   */
+  storeys?: StoreyPart[];
+  /** VERT: storeys tried and left out, and why, in plain words; absent: none. */
+  storeyNotes?: string[];
   /** Which variation passed (0 = the first). */
   /** Campaign and co-op: the layout's signature (pass it in GenContext.avoid to keep the next maps from repeating it). */
   signature?: LayoutSignature;
@@ -658,8 +665,11 @@ export function buildOnce(
           upper: storeyMade.upper,
           storeys: storeyMade.parts,
           ...(storeyMade.space ? { space: storeyMade.space } : {}),
+          ...(storeyMade.notes.length ? { storeyNotes: storeyMade.notes } : {}),
         }
-      : built0;
+      : storeyMade?.notes.length
+        ? { ...built0, storeyNotes: storeyMade.notes }
+        : built0;
 
   // GF: the theme left to chance: a mix of weapons from any theme, from the code alone (the same on every variation).
   const mixed = o.weapons === 'theme' && (o.themeByChance || !themeById(o.theme)) ? mixedArms(allArms(), new Rng(hashString(`arms|${o.code}|${o.mode}`))) : null;
@@ -1053,7 +1063,16 @@ export function generateMap(raw: Partial<GenOptions>, ctx: GenContext = DEFAULT_
   function finish(r: ReturnType<typeof buildOnce>, attempt: number, ok: boolean): GenResult {
     const { placed: _p, plan: _pl, built: _b, ...rest } = r;
     const signature = o.mode === 'campaign' || o.mode === 'coop' ? layoutSignature(r.level.floors[0], r.plan) : undefined;
-    return { ...rest, attempt, ok, ms: Math.max(0, now() - t0), ...(signature ? { signature } : {}), ...(ok && attempt >= 100 ? { simplified: SIMPLIFIED_NOTE } : {}) };
+    return {
+      ...rest,
+      attempt,
+      ok,
+      ms: Math.max(0, now() - t0),
+      ...(signature ? { signature } : {}),
+      ...(ok && attempt >= 100 ? { simplified: SIMPLIFIED_NOTE } : {}),
+      ...(r.built.storeys?.length ? { storeys: r.built.storeys } : {}),
+      ...(r.built.storeyNotes?.length ? { storeyNotes: r.built.storeyNotes } : {}),
+    };
   }
 }
 

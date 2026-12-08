@@ -71,6 +71,8 @@ export interface Built {
   storeys?: StoreyPart[];
   /** VERT: the space of the whole stack as the storey check built it (things do not change it). */
   space?: Space;
+  /** VERT: storeys tried and left out, and why, in plain words (absent: none). */
+  storeyNotes?: string[];
 }
 
 const N4: readonly [number, number][] = [

@@ -134,7 +134,8 @@ export async function checkEmbedded(html: Buffer, source: Record<string, unknown
   expect(proj.settings.export.signingKey ?? null).toBeNull();
   const extra = Object.keys(proj).filter((k) => !(k in source));
   expect(extra, 'no keys the source project does not have (history, recovery, snapshots)').toEqual([]);
-  expect(Object.keys(proj).filter((k) => /^(versions?|versionHistory|history|recovery|backups?|snapshots?|autosaves?)$/i.test(k))).toEqual([]);
+  // `version` (the project format version, which the source has and spec 3C requires) is not history: only `versions`.
+  expect(Object.keys(proj).filter((k) => /^(versions|versionHistory|history|recovery|backups?|snapshots?|autosaves?)$/i.test(k))).toEqual([]);
   expect([...zip.keys()].filter((k) => /history|recover|autosave|snapshot/i.test(k))).toEqual([]);
   expect(essentials(proj).maps.map((m) => m.id)).toEqual(essentials(source).maps.map((m) => m.id));
 }

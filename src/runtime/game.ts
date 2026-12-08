@@ -7324,7 +7324,10 @@ export class Game {
                   : info.ammo
                     ? 'ammo'
                     : 'other';
-          out.push({ id: pk.id, x: pk.x, y: pk.y, z: pk.z, kind, ...(info.weapon ? { weapon: info.weapon } : {}) });
+          // QGN-3: a pack weapon as a bot owns it once taken (its base: see the bots' pickups), else the bot goes back to one it
+          // already has and stands on it for good.
+          const weapon = info.weapon ? (game.defs[info.weapon]?.base ?? info.weapon) : null;
+          out.push({ id: pk.id, x: pk.x, y: pk.y, z: pk.z, kind, ...(weapon ? { weapon } : {}) });
         }
         return out;
       },

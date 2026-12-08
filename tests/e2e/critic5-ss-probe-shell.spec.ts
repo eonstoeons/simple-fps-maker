@@ -141,7 +141,16 @@ for (const vp of [
           touchMap: await page.getByTestId('play-map-btn').isVisible(),
         };
         const bad: string[] = [];
+        let last = '';
         for (const [name, go] of routes) {
+          // Adapted (FXC): Esc and Android's Back skip a conversation that can be skipped (DialogueBox, as ever: "Esc skips
+          // (when allowed)"), so after 'Back at window' the skippable one has rightly ended. That is not a menu opened
+          // under it: start it again, so the routes after it (Esc) are still tried on it. Any other ending stays a failure.
+          if (!(await page.getByTestId('dialogue').count()) && kind.startsWith('skippable') && /^(Back at window|Esc)$/.test(last)) {
+            expect(await page.evaluate((id) => window.sfm.play.talk(id), ids[kind])).toBe(true);
+            await expect(page.getByTestId('dialogue-text')).toHaveAttribute('data-full', 'yes', { timeout: 8000 });
+          }
+          last = name;
           if (!(await page.getByTestId('dialogue').count())) {
             bad.push(`(the conversation ended before ${name})`);
             break;

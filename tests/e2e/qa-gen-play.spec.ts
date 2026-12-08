@@ -338,17 +338,24 @@ for (const [mode, code, n] of [
     await bots(page, mode, n);
     const fights = await page.evaluate(() => {
       const p = window.sfm.play;
+      // QGN-3: where each bot is every 10 s; one that stays in the same cell from 20 s on stands there for good.
+      const track: Record<string, string[]> = {};
       for (let t = 0; t < 90; t += 3) {
         p.setCondition(300, 200);
         p.simulate({}, 3);
+        if (t % 9 === 0) for (const f of p.match()!.fighters) if (f.kind === 'bot') (track[f.name] ??= []).push(`${Math.floor(f.x)},${Math.floor(f.y)}`);
       }
       const m = p.match()!;
-      return { scores: m.status!.scores.map((s) => ({ name: s.name, frags: s.frags, deaths: s.deaths, team: s.team })), team: m.status!.teamScores };
+      const still = Object.entries(track)
+        .filter(([, v]) => v.slice(2).every((c) => c === v[2]))
+        .map(([k, v]) => `${k} at ${v[2]}`);
+      return { scores: m.status!.scores.map((s) => ({ name: s.name, frags: s.frags, deaths: s.deaths, team: s.team })), team: m.status!.teamScores, still };
     });
     console.log(mode, 'after 90 s', JSON.stringify(fights));
     await page.screenshot({ path: `${SHOTS}/play-${mode}.png` });
     const frags = fights.scores.reduce((s, x) => s + x.frags, 0);
     expect(frags, 'the bots fight').toBeGreaterThan(0);
+    expect(fights.still, 'bots that stand in one cell for a minute').toEqual([]);
     await page.evaluate(() => window.sfm.play.stop());
     expect(errors).toEqual([]);
   });

@@ -107,7 +107,7 @@ export const ARCS: Record<ArcPath, { outcome: string; stages: [string, string[]]
   redemption: { outcome: 'makes good on the thing they did wrong, at a price', stages: [
     ['hides the wrong they did', ['[Not everything that went wrong here is somebody\'s fault|Some of what happened here was nobody\'s doing|You can\'t pin all of this on one person|Bad luck did most of it].', 'Leave it. [Some things are better as they are|Digging it up helps nobody now|What\'s buried out there can stay buried|Let the past keep its secrets].']],
     ['admits it, to one person', ['[I was there when it started|I was in the room the night it began|I saw the first of it, up close|I was one of the first to know]. [I have been pretending I wasn\'t|I\'ve let you all think otherwise|I\'ve kept quiet about it ever since].', '[You should know what I did before you trust me with anything else|Before you hand me anything else, hear what I did|There\'s something you ought to know before we go on].']],
-    ['pays for it in full', ['This one\'s mine to do. I owe it.', 'Let me do this. [Let me have done one thing properly|Let me put one thing right before the end|I want one thing on my account that I\'m proud of].']],
+    ['pays for it in full', ['[This one\'s mine to do. I owe it|Let me take this one. I owe it|Stand aside. This debt is mine].', 'Let me do this. [Let me have done one thing properly|Let me put one thing right before the end|I want one thing on my account that I\'m proud of].']],
   ] },
   corruption: { outcome: 'becomes what they swore they never would', stages: [
     ['holds a line they believe in', ['[There are things we don\'t do|Some lines you don\'t cross|We don\'t leave people behind to buy ourselves time|Some things stay off the table]. Even now. Especially now.', '[If we start choosing who to save, we stop being worth saving|The day we pick who lives is the day we lose|Choose who gets saved, and see how well you sleep].']],
@@ -116,43 +116,43 @@ export const ARCS: Record<ArcPath, { outcome: string; stages: [string, string[]]
   ] },
   growth: { outcome: 'becomes someone others lean on', stages: [
     ['follows, unsure', ['[Tell me what to do and I\'ll do it|Just say what you need and I\'ll do it|I\'m better with instructions; give me some]. Please.', '[I don\'t know how anyone decides anything|How do people decide things? I never could|Everyone else seems to know what to do].']],
-    ['makes a choice alone', ['Nobody told me to. I just did it. Was that right?', 'I decided. It was horrible. I think it was right.']],
-    ['leads', ['Everyone, listen. [Here is what we are going to do|I\'ve got a plan, and it\'s not a bad one|We do this my way, and we do it now].', 'I\'ve got this. Go. I\'ve got it.']],
+    ['makes a choice alone', ['[Nobody told me to. I just did it. Was that right?|I didn\'t wait for orders this time. Was that all right?|I went ahead on my own. Did I get it wrong?]', '[I decided. It was horrible. I think it was right|I made the call myself. It felt awful. It was right|Nobody else chose, so I did. I\'d choose it again].']],
+    ['leads', ['Everyone, listen. [Here is what we are going to do|I\'ve got a plan, and it\'s not a bad one|We do this my way, and we do it now].', '[I\'ve got this. Go. I\'ve got it|Leave it with me. Go|I can hold this. Get moving].']],
   ] },
   disillusion: { outcome: 'loses faith in what they served, and keeps their own', stages: [
-    ['trusts the institution', ['{authority} will have a plan. They always have a plan.', '[Somebody up there knows what they\'re doing|Someone with a map and a desk is sorting this out|Help is coming; it has to be|There\'s a plan; there\'s always a plan].']],
+    ['trusts the institution', ['{authority} will have a plan. [They always have a plan|They\'ve handled worse|Someone there will be on it].', '[Somebody up there knows what they\'re doing|Someone with a map and a desk is sorting this out|Help is coming; it has to be|There\'s a plan; there\'s always a plan].']],
     ['sees it fail them', ['They knew. [They knew and they let us find out like this|They knew for weeks and said nothing|They had the papers all along].', 'I gave them years. [They didn\'t even send a reply|Not one of them has written|And they can\'t even be bothered to answer].']],
-    ['serves people instead', ['[I don\'t work for them any more|I\'m done taking their orders|They can find someone else to salute]. [I work for whoever\'s in front of me|The people here are who I answer to now|Whoever\'s hungry and in front of me, that\'s my boss].', 'Forget {authority}. Who needs help? Start there.']],
+    ['serves people instead', ['[I don\'t work for them any more|I\'m done taking their orders|They can find someone else to salute]. [I work for whoever\'s in front of me|The people here are who I answer to now|Whoever\'s hungry and in front of me, that\'s my boss].', 'Forget {authority}. [Who needs help? Start there|Look around: who\'s hungry?|We start with whoever\'s nearest].']],
   ] },
   acceptance: { outcome: 'lets go of what cannot be saved', stages: [
-    ['refuses to accept a loss', ['They\'re not gone. Not until I see it.', 'Nobody says "were" about them. Not in front of me.']],
+    ['refuses to accept a loss', ['[They\'re not gone. Not until I see it|Nobody\'s gone until I\'ve seen it myself|Don\'t you dare say gone].', 'Nobody says "were" about them. Not in front of me.']],
     ['sees the truth of it', ['I went back. [There was nothing to go back to|The door was open and the rooms were empty|Nobody was there, and nobody had been for days].', 'I think I knew. [I think I knew the first night|I knew when the letters stopped coming|Part of me knew from the start].']],
-    ['carries it and goes on', ['I\'m going to keep their {motif}. That\'s allowed.', 'All right. All right. Let\'s go.']],
+    ['carries it and goes on', ['I\'m going to keep their {motif}. [That\'s allowed|Nobody\'s taking it off me|It\'s what they\'d want].', '[All right. All right. Let\'s go|Right. Enough. Up we get|Fine. I\'m ready now. Let\'s move].']],
   ] },
   forgiveness: { outcome: 'forgives someone who does not deserve it, and is lighter for it', stages: [
-    ['holds a grudge like a tool', ['I haven\'t forgotten. I\'m not going to.', 'Some debts get paid. That one will.']],
-    ['learns why it happened', ['I didn\'t know that. Nobody told me that.', 'So that\'s why. That doesn\'t make it right. It makes it different.']],
+    ['holds a grudge like a tool', ['[I haven\'t forgotten. I\'m not going to|I remember every word of it|Don\'t think I\'ve let that go].', '[Some debts get paid. That one will|That one goes on the slate|Somebody pays for that, one day].']],
+    ['learns why it happened', ['[I didn\'t know that. Nobody told me that|Why did nobody tell me?|All this time, and nobody said].', '[So that\'s why. That doesn\'t make it right. It makes it different|That explains it. It doesn\'t excuse it|Now I understand. I don\'t forgive it, but I understand].']],
     ['lets it go', ['It\'s done. [I\'m not carrying it any more|I\'m putting it down, here, today|It can stay behind when we leave].', '[Tell them I said it\'s all right|If you see them, tell them we\'re square|Pass it on: I don\'t hold it against them]. They\'ll know what I mean.']],
   ] },
   hardening: { outcome: 'survives by becoming harder than they wanted to be', stages: [
-    ['still soft', ['[If anyone gets left behind, we go back for them|Nobody gets left. Nobody|We all come back, or none of us do]. That\'s the rule. [That has to stay the rule|I don\'t care what it costs|Write it on the wall if you have to].', 'There\'s always another way. Isn\'t there?']],
-    ['learns the cost of softness', ['I waited. I should not have waited.', 'That\'s on me. That one\'s on me.']],
-    ['hard, and sad about it', ['We go now. Whoever\'s left, we go now.', '[Don\'t look at me like that|Save that face for someone who cares|You can stare all you like]. [Somebody has to be like this|You\'ll thank me when you\'re still breathing|I didn\'t used to be this, and you know it].']],
+    ['still soft', ['[If anyone gets left behind, we go back for them|Nobody gets left. Nobody|We all come back, or none of us do]. That\'s the rule. [That has to stay the rule|I don\'t care what it costs|Write it on the wall if you have to].', '[There\'s always another way. Isn\'t there?|We\'ll find a way round. We always do|Nobody has to be left. Right?]']],
+    ['learns the cost of softness', ['[I waited. I should not have waited|I held back too long|I hesitated, and it cost us].', '[That\'s on me. That one\'s on me|Put that one on my account|My fault. Mine].']],
+    ['hard, and sad about it', ['[We go now. Whoever\'s left, we go now|No more waiting. We leave with who we\'ve got|Pack up. Whoever is here goes].', '[Don\'t look at me like that|Save that face for someone who cares|You can stare all you like]. [Somebody has to be like this|You\'ll thank me when you\'re still breathing|I didn\'t used to be this, and you know it].']],
   ] },
   unchanged: { outcome: 'stays exactly who they were, for better and for worse', stages: [
-    ['is who they are', ['[I\'ve been like this a long time|I was like this before any of it|People have tried to change me before]. It\'s worked so far.', 'Don\'t try to fix me. Fix the door.']],
-    ['is tested', ['You think this changes anything? It doesn\'t.', 'I\'ve seen worse. I\'ve probably done worse.']],
-    ['is still who they are', ['Same as ever. Someone has to be.', '[I said on the first day I would not change. I have not|I told you at the start I\'d stay as I am, and I have|You met me like this and you\'ll leave me like this|Look at me: the same as the first day]. Somebody has to stay put.']],
+    ['is who they are', ['[I\'ve been like this a long time|I was like this before any of it|People have tried to change me before]. It\'s worked so far.', '[Don\'t try to fix me. Fix the door|I\'m not the thing that\'s broken|Spare me the talk; mend the gate].']],
+    ['is tested', ['[You think this changes anything? It doesn\'t|This changes nothing|Nothing\'s different. Not for me].', '[I\'ve seen worse. I\'ve probably done worse|I\'ve had worse weeks|Worse has happened to better people].']],
+    ['is still who they are', ['[Same as ever. Someone has to be|Still me. Somebody has to be|Unchanged, and glad of it].', '[I said on the first day I would not change. I have not|I told you at the start I\'d stay as I am, and I have|You met me like this and you\'ll leave me like this|Look at me: the same as the first day]. Somebody has to stay put.']],
   ] },
   sacrifice: { outcome: 'gives their life or their freedom for others, by choice', stages: [
-    ['keeps themselves safe', ['I\'m not a hero. [Heroes are people who ran out of options|Heroes don\'t last, and I mean to|I leave the brave stuff to people with less sense].', 'I look after me. It\'s a full-time job.']],
-    ['finds something worth more', ['Funny. [I\'d have said I didn\'t care about anybody|A month ago I\'d have walked away from all of you|I used to be good at not caring].', 'I\'ve got a reason now. Don\'t laugh.']],
-    ['chooses to stay', ['Somebody has to hold it. I\'m the one who\'s here.', 'Go on. I\'ll be right behind you. Go on.']],
+    ['keeps themselves safe', ['I\'m not a hero. [Heroes are people who ran out of options|Heroes don\'t last, and I mean to|I leave the brave stuff to people with less sense].', '[I look after me. It\'s a full-time job|Me first. Always has been|I\'m the only one I can count on].']],
+    ['finds something worth more', ['Funny. [I\'d have said I didn\'t care about anybody|A month ago I\'d have walked away from all of you|I used to be good at not caring].', '[I\'ve got a reason now. Don\'t laugh|Turns out I care about something. Don\'t|Something here matters to me now].']],
+    ['chooses to stay', ['[Somebody has to hold it. I\'m the one who\'s here|Someone stays. It\'s me|I\'ll hold the line. Go].', '[Go on. I\'ll be right behind you. Go on|Run. I\'m coming. I\'m coming|Go. Don\'t wait for me].']],
   ] },
   reconciliation: { outcome: 'mends a relationship that was broken before the story began', stages: [
-    ['will not speak to someone', ['I don\'t talk about them. Ask me something else.', 'We were close once. Once.']],
-    ['is forced to work with them', ['I\'m only doing this because there\'s nobody else.', 'Fine. Fine. For today.']],
-    ['chooses them', ['I should have said this years ago.', 'Whatever happens, I\'m glad it was you.']],
+    ['will not speak to someone', ['[I don\'t talk about them. Ask me something else|Not that name. Anything else|We\'re not discussing them].', '[We were close once. Once|There was a time we\'d have died for each other|We used to share everything].']],
+    ['is forced to work with them', ['[I\'m only doing this because there\'s nobody else|Don\'t read anything into this|This is necessity, nothing more].', '[Fine. Fine. For today|Today only|Just this once].']],
+    ['chooses them', ['[I should have said this years ago|I\'ve owed you this for a long time|I\'m sorry. I should have said it sooner].', '[Whatever happens, I\'m glad it was you|If it had to be anyone, I\'m glad it\'s you|Of everyone, you].']],
   ] },
 };
 
@@ -193,7 +193,7 @@ export const RELATIONS = ['twin', 'oldest friend', 'cousin', 'old partner', 'for
 // prettier-ignore
 export const ARC_SHOWN: Record<ArcPath, { deed: string[]; after: string[] }> = {
   redemption: {
-    deed: ['{name} goes back into {place} alone to undo what {name} did, and comes out without {thing}. {name} does not say what else it cost.', '{name} gives up the one thing that would have kept {name} safe, so the others can go. Nobody asked {name} to.'],
+    deed: ['{name} goes back into {place} alone to undo what {name} did, and comes out with burned hands. {name} does not say what else it cost.', '{name} gives up the one thing that would have kept {name} safe, so the others can go. Nobody asked {name} to.'],
     after: ['{name} still takes the worst jobs first, without being asked. Nobody asks why any more.', 'When people talk about what went wrong, {name} stays in the room now, and answers.'],
   },
   corruption: {

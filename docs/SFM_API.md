@@ -3514,6 +3514,7 @@ The map some options make, checked and scored, without adding it.
 | `opts.place` | `string` | `'auto'` | What the map is of: a place kind id that fits the theme ('hospital', 'mall', 'monastery'…), or 'auto' (from the code). Deathmatch, team and horde maps rebuild it as an arena (its courtyard, its hub); 'none' for a plain arena. |
 | `opts.placeName` | `string` | `none` | Deathmatch, team and horde: a proper name for the place (a campaign's own name for it), used in the map's name. |
 | `opts.route` | `'straightforward' \| 'exploring' \| 'complex'` | `'straightforward'` | Campaign and co-op: how easy the way round is. straightforward: one clear main way, 0-1 keys (2 on large maps) near it, short side rooms, no maze. exploring: more side rooms and keys, still clear. complex: every key the complexity allows, loops and backtracking. |
+| `opts.breadcrumbs` | `boolean` | `false` | Campaign and co-op: a trail of small health vials along the way on; the rest of the map stays the same. |
 | `opts.form` | `string` | `'auto'` | Campaign and co-op places: the building's outline: 'L', 'T', 'U', 'H', 'comb', 'cross', 'cloister', 'linear', 'compound', 'stepped', 'block', 'scatter', or 'auto'. |
 | `opts.hordeStyle` | `'auto' \| 'arena' \| 'laststand' \| 'barricade' \| 'stages' \| 'boss'` | `'auto'` | Horde: the survival style: entries all round (arena), hold the middle with a fallback (laststand), many close entries (barricade), entries opening in later waves (stages), a boss entry (boss). |
 
@@ -3556,6 +3557,7 @@ Several maps for the same options (codes one after another), best hand-made feel
 | `opts.place` | `string` | `'auto'` | What the map is of: a place kind id that fits the theme ('hospital', 'mall', 'monastery'…), or 'auto' (from the code). Deathmatch, team and horde maps rebuild it as an arena (its courtyard, its hub); 'none' for a plain arena. |
 | `opts.placeName` | `string` | `none` | Deathmatch, team and horde: a proper name for the place (a campaign's own name for it), used in the map's name. |
 | `opts.route` | `'straightforward' \| 'exploring' \| 'complex'` | `'straightforward'` | Campaign and co-op: how easy the way round is. straightforward: one clear main way, 0-1 keys (2 on large maps) near it, short side rooms, no maze. exploring: more side rooms and keys, still clear. complex: every key the complexity allows, loops and backtracking. |
+| `opts.breadcrumbs` | `boolean` | `false` | Campaign and co-op: a trail of small health vials along the way on; the rest of the map stays the same. |
 | `opts.form` | `string` | `'auto'` | Campaign and co-op places: the building's outline: 'L', 'T', 'U', 'H', 'comb', 'cross', 'cloister', 'linear', 'compound', 'stepped', 'block', 'scatter', or 'auto'. |
 | `opts.hordeStyle` | `'auto' \| 'arena' \| 'laststand' \| 'barricade' \| 'stages' \| 'boss'` | `'auto'` | Horde: the survival style: entries all round (arena), hold the middle with a fallback (laststand), many close entries (barricade), entries opening in later waves (stages), a boss entry (boss). |
 | `count` | `integer` | `4` | How many, 1 to 12. |
@@ -3597,6 +3599,7 @@ The plan behind a map before its rooms are built: areas (job, archetype, zone, h
 | `opts.place` | `string` | `'auto'` | What the map is of: a place kind id that fits the theme ('hospital', 'mall', 'monastery'…), or 'auto' (from the code). Deathmatch, team and horde maps rebuild it as an arena (its courtyard, its hub); 'none' for a plain arena. |
 | `opts.placeName` | `string` | `none` | Deathmatch, team and horde: a proper name for the place (a campaign's own name for it), used in the map's name. |
 | `opts.route` | `'straightforward' \| 'exploring' \| 'complex'` | `'straightforward'` | Campaign and co-op: how easy the way round is. straightforward: one clear main way, 0-1 keys (2 on large maps) near it, short side rooms, no maze. exploring: more side rooms and keys, still clear. complex: every key the complexity allows, loops and backtracking. |
+| `opts.breadcrumbs` | `boolean` | `false` | Campaign and co-op: a trail of small health vials along the way on; the rest of the map stays the same. |
 | `opts.form` | `string` | `'auto'` | Campaign and co-op places: the building's outline: 'L', 'T', 'U', 'H', 'comb', 'cross', 'cloister', 'linear', 'compound', 'stepped', 'block', 'scatter', or 'auto'. |
 | `opts.hordeStyle` | `'auto' \| 'arena' \| 'laststand' \| 'barricade' \| 'stages' \| 'boss'` | `'auto'` | Horde: the survival style: entries all round (arena), hold the middle with a fallback (laststand), many close entries (barricade), entries opening in later waves (stages), a boss entry (boss). |
 
@@ -3639,6 +3642,7 @@ Generate a whole map and add it to the project (one undo step), then open it.
 | `opts.place` | `string` | `'auto'` | What the map is of: a place kind id that fits the theme ('hospital', 'mall', 'monastery'…), or 'auto' (from the code). Deathmatch, team and horde maps rebuild it as an arena (its courtyard, its hub); 'none' for a plain arena. |
 | `opts.placeName` | `string` | `none` | Deathmatch, team and horde: a proper name for the place (a campaign's own name for it), used in the map's name. |
 | `opts.route` | `'straightforward' \| 'exploring' \| 'complex'` | `'straightforward'` | Campaign and co-op: how easy the way round is. straightforward: one clear main way, 0-1 keys (2 on large maps) near it, short side rooms, no maze. exploring: more side rooms and keys, still clear. complex: every key the complexity allows, loops and backtracking. |
+| `opts.breadcrumbs` | `boolean` | `false` | Campaign and co-op: a trail of small health vials along the way on; the rest of the map stays the same. |
 | `opts.form` | `string` | `'auto'` | Campaign and co-op places: the building's outline: 'L', 'T', 'U', 'H', 'comb', 'cross', 'cloister', 'linear', 'compound', 'stepped', 'block', 'scatter', or 'auto'. |
 | `opts.hordeStyle` | `'auto' \| 'arena' \| 'laststand' \| 'barricade' \| 'stages' \| 'boss'` | `'auto'` | Horde: the survival style: entries all round (arena), hold the middle with a fallback (laststand), many close entries (barricade), entries opening in later waves (stages), a boss entry (boss). |
 
@@ -3681,6 +3685,7 @@ Generate a run of maps as a new episode, in order, harder as it goes.
 | `opts.place` | `string` | `'auto'` | What the map is of: a place kind id that fits the theme ('hospital', 'mall', 'monastery'…), or 'auto' (from the code). Deathmatch, team and horde maps rebuild it as an arena (its courtyard, its hub); 'none' for a plain arena. |
 | `opts.placeName` | `string` | `none` | Deathmatch, team and horde: a proper name for the place (a campaign's own name for it), used in the map's name. |
 | `opts.route` | `'straightforward' \| 'exploring' \| 'complex'` | `'straightforward'` | Campaign and co-op: how easy the way round is. straightforward: one clear main way, 0-1 keys (2 on large maps) near it, short side rooms, no maze. exploring: more side rooms and keys, still clear. complex: every key the complexity allows, loops and backtracking. |
+| `opts.breadcrumbs` | `boolean` | `false` | Campaign and co-op: a trail of small health vials along the way on; the rest of the map stays the same. |
 | `opts.form` | `string` | `'auto'` | Campaign and co-op places: the building's outline: 'L', 'T', 'U', 'H', 'comb', 'cross', 'cloister', 'linear', 'compound', 'stepped', 'block', 'scatter', or 'auto'. |
 | `opts.hordeStyle` | `'auto' \| 'arena' \| 'laststand' \| 'barricade' \| 'stages' \| 'boss'` | `'auto'` | Horde: the survival style: entries all round (arena), hold the middle with a fallback (laststand), many close entries (barricade), entries opening in later waves (stages), a boss entry (boss). |
 | `opts.count` | `integer` | `4` | How many maps, 2 to 20. |

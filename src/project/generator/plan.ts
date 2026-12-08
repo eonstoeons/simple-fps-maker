@@ -845,6 +845,8 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
       const b = areaAt.get(key(snake[i]));
       if (a !== undefined && b !== undefined && a !== b && areas[a].zone === areas[b].zone && fromStart.has(a) && fromStart.has(b)) link(a, b, 'open');
     }
+  // Straightforward: the loops counted over the whole map (a zone's own guarantee included), not per zone.
+  let loopsMade = 0;
   for (let z = 0; z < zones; z++) {
     const members = reached.filter((a) => a.zone === z).map((a) => a.id);
     if (!members.length) continue;
@@ -892,10 +894,10 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
       }
     }
     // Loops: outdoor ground next to outdoor ground is always open; other edges by the complexity's share.
-    // Straightforward: a few small loops a zone for flavour (two, three on Large), never a waffle of open ground.
+    // Straightforward: a few small loops on the whole map for flavour (two, three on Large), never a waffle of open ground.
     const plain = o.route === 'straightforward' && !versus;
     const cap = plain ? (o.size === 'large' || o.size === 'huge' ? 3 : 2) : Infinity;
-    let made = 0;
+    let made = plain ? loopsMade : 0;
     const extra: [number, number][] = [];
     const yards: [number, number][] = [];
     for (const a of members)
@@ -908,10 +910,12 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
     for (const [a, b] of extra) if (made < cap && rng.chance(loopShare)) (link(a, b, 'open'), made++);
     if (plain) extra.push(...yards.filter(([a, b]) => !linked.has(lk(a, b))));
     // A zone of four or more areas (three in a place) gets at least one loop (two ways round).
-    if (!versus && members.length >= (o.dense ? 3 : 4) && links.filter((l) => areas[l.a].zone === z && areas[l.b].zone === z).length < members.length && extra.length) {
+    if (!versus && members.length >= (o.dense ? 3 : 4) && links.filter((l) => areas[l.a].zone === z && areas[l.b].zone === z).length < members.length && extra.length && made < cap) {
       const [a, b] = extra.find(([p, q]) => !linked.has(lk(p, q))) ?? extra[0];
       link(a, b, 'open');
+      made++;
     }
+    loopsMade = made;
   }
   // Versus maps: no dead ends.
   if (versus)
@@ -962,7 +966,10 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
     }
     const past = (id: number) => (walked.get(id) ?? 0) > (walked.get(from) ?? 0);
     const rank = (id: number) =>
-      near.size < 2 ? 0 : near.get(id) === 1 && past(id) ? 0 : near.get(id) === 0 ? 1 : near.get(id) === 1 ? 3 : (near.get(id) ?? 97) + 2;
+      near.size < 2
+        ? // (The door's room has no other room of its zone next to it: the key is in that room itself.)
+          o.route === 'complex' || id === from ? 0 : 1
+        : near.get(id) === 1 && past(id) ? 0 : near.get(id) === 0 ? 1 : near.get(id) === 1 ? 3 : (near.get(id) ?? 97) + 2;
     const keyArea = [...pool].sort((p, q) => rank(p.id) - rank(q.id) || Number(deg(p.id) > 1) - Number(deg(q.id) > 1) || q.depth - p.depth || p.id - q.id)[0];
     keys.push({ key: color, area: keyArea.id, gate: links.length - 1 });
     if (keyArea.id !== start) keyArea.role = 'key';
@@ -975,7 +982,7 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
         .flatMap((a) => [...adj.get(a.id)!].filter((b) => areas[b].zone < z && !linked.has(lk(a.id, b))).map((b) => [b, a.id] as [number, number]))
         .sort((p, q) => p[0] - q[0] || p[1] - q[1]);
       // (Places: a second way back where the zone has one, from another room: a building has more than one door.)
-      const second = o.dense ? back.find((p) => p[0] !== back[0][0] && p[1] !== back[0][1]) : undefined;
+      const second = o.dense && o.route !== 'straightforward' ? back.find((p) => p[0] !== back[0][0] && p[1] !== back[0][1]) : undefined;
       for (const pair of [back[0], second]) if (pair) link(pair[0], pair[1], 'shortcut');
     }
 

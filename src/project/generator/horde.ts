@@ -223,9 +223,12 @@ export function hordeLayout(level: Level, floor: Floor, plan: Plan | null, size:
   const seenFromStart = (p: { x: number; y: number }) => seenFrom(startSpots, p);
   const tiers: Spot[][] = [];
   // Gates first (with the same start rules, then without), when there are enough of them for the entries.
+  let gateTiers = 0;
   if (gateAreas.size >= Math.min(want, 3) && inGates.length >= want) {
     const ok = walk ? inGates.filter((p) => walk![p.c] >= 8 && walk![p.c] < 1e8) : inGates;
-    tiers.push(ok.filter((p) => !seenFromStart(p)), ok);
+    // (last, any gate cell: entries stay in the gates)
+    tiers.push(ok.filter((p) => !seenFromStart(p)), ok, inGates);
+    gateTiers = 3;
   }
   if (walk) {
     const longest = Math.max(1, ...open.map((p) => walk![p.c]).filter((d) => d < 1e8));
@@ -238,7 +241,19 @@ export function hordeLayout(level: Level, floor: Floor, plan: Plan | null, size:
   if (!walk) tiers.push(open);
   const weak = (got: ReturnType<typeof pickFrom>) => got.chosen.length < Math.min(want, 3) || got.watched >= got.chosen.length || got.gap > Math.PI;
   let picked: ReturnType<typeof pickFrom> | null = null;
-  for (const t of tiers) {
+  // ARENA: an arena's gate chambers are out of the whole arena's sight by construction, so entries never leave them:
+  // a weak gate pick (the gates not spread round the middle) tries one gate more, and else is kept as it is.
+  for (const t of tiers.slice(0, gateTiers)) {
+    if (t.length < want) continue;
+    let got = pickFrom(t);
+    if (weak(got) && t.length > want) {
+      const more = pickFrom(t, want + 1);
+      if (!weak(more)) got = more;
+    }
+    if (!picked || !weak(got)) picked = got;
+    if (!weak(got)) break;
+  }
+  for (const t of picked ? [] : tiers.slice(gateTiers)) {
     if (t.length < want) continue;
     const got = pickFrom(t);
     if (!picked) picked = got;
@@ -249,7 +264,7 @@ export function hordeLayout(level: Level, floor: Floor, plan: Plan | null, size:
   }
   // Every way leaves them on one side or all in view of one spot (a small open map): one entry more, kept away from the
   // start, so no one spot watches them all.
-  if (picked && weak(picked) && tiers.length && tiers[0].length > want) {
+  if (!gateTiers && picked && weak(picked) && tiers.length && tiers[0].length > want) {
     const more = pickFrom(tiers[0], want + 1);
     if (!weak(more)) picked = more;
   }

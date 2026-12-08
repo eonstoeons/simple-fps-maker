@@ -4,19 +4,7 @@ import { forbiddenInText } from '../names';
 import { GENRE_IDS, type CampaignSettings, type GenreChoice, type MissionStory } from '../types';
 import { STORY_DIRECTOR } from './index';
 import { checkText } from '../../originality/check';
-import {
-  clichesIn,
-  coherence,
-  earlyMentions,
-  grammarSlips,
-  originalityOf,
-  repetition,
-  reviewCampaign,
-  rolesOf,
-  sharedShare,
-  spokenLines,
-  storyText,
-} from './quality';
+import { clichesIn, coherence, earlyMentions, grammarSlips, originalityOf, repetition, reviewCampaign, rolesOf, spokenLines, storyText } from './quality';
 import type { StoryPlanX } from './types';
 import { LINES } from './lines';
 import { phrasesOf } from '../state';
@@ -176,14 +164,14 @@ describe('Storytelling Director', () => {
       for (const x of [...coherence(plan, stories, bible), ...grammarSlips(all), ...earlyMentions(plan, stories)]) found.push(`${over.seed}: ${x}`);
     }
     expect(found).toEqual([]);
-    // Nobody in one campaign says another campaign's sentences word for word (names and job titles aside).
-    let shared = 0;
-    let total = 0;
+    // Nobody in one campaign says another campaign's sentences word for word (names and job titles aside): of all the
+    // different sentences spoken across the five, the share that two or more of them say (as QA2's storylines tool counts).
+    const said = new Map<string, Set<number>>();
     written.forEach((st, i) => {
-      const others = new Set(written.filter((_x, j) => j !== i).flatMap((x, j) => [...spokenLines(x, roles[j >= i ? j + 1 : j])]));
-      shared += sharedShare(st, others, roles[i]).shared.length;
-      total += spokenLines(st, roles[i]).size;
+      for (const s of spokenLines(st, roles[i])) said.set(s, (said.get(s) ?? new Set<number>()).add(i));
     });
+    const shared = [...said.values()].filter((x) => x.size >= 2).length;
+    const total = said.size;
     console.log(`spoken sentences shared across the five samples: ${shared}/${total}`);
     expect(shared / total).toBeLessThan(SHARED_LIMIT);
   }, 120000);

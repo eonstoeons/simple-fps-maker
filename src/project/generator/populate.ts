@@ -55,6 +55,10 @@ export interface PopulateInput {
   wallRng?: Rng;
   /** Campaign and co-op places: the place's name and what it is, for the notes written about it (notes.ts). */
   placeInfo?: { theme: string; where: string; noun: string } | null;
+  /** LVL (owner spec 7, guidance): Straightforward campaign maps: a sign by the way on at the main route's junctions. */
+  guide?: boolean;
+  /** LVL (owner spec 7, guidance): a trail of small health vials along the way on (the Breadcrumbs option). */
+  crumbs?: boolean;
 }
 
 export interface Placed {
@@ -706,7 +710,8 @@ export function populate(i: PopulateInput): Placed {
   }
   // Light at every door that matters, and a switch for each shortcut (on its far side).
   for (const o of built.openings) {
-    if (o.door === 'key' || o.door === 'remote') pool(o.at, 2);
+    // (Straightforward: a shortcut's door is a side way: not lit up like the way on.)
+    if (o.door === 'key' || (o.door === 'remote' && !i.guide)) pool(o.at, 2);
     if (o.door !== 'remote') continue;
     // On the far side: nearer the later zone's area than the door is (from the near side it would open the way round
     // its gate before the key is found).
@@ -1057,7 +1062,7 @@ export function populate(i: PopulateInput): Placed {
   function carveSecret(n: number): boolean {
     const rngTag = secretTag;
     const cands = areas
-      .filter((a) => a.kind === 'room' && a.id !== startArea && !(designed && closetRooms.includes(a.id)))
+      .filter((a) => a.kind === 'room' && a.id !== startArea && !(designed && closetRooms.includes(a.id)) && !(i.guide && a.role === 'exit'))
       .sort((p, q) => (hash(`${p.id}:${n}:${rngTag}`) % 991) - (hash(`${q.id}:${n}:${rngTag}`) % 991));
     for (const a of cands) {
       const r = a.rect;
@@ -1140,6 +1145,8 @@ export function populate(i: PopulateInput): Placed {
         closetRooms.push(a.id);
         // Designed maps: a visible clue, light spilling round the odd panel.
         if (designed) pool({ x: sd.wall.x - sd.dx, y: sd.wall.y - sd.dy }, 1, 12);
+        // (Straightforward: the panel itself stays as dim as the closet: a side way is never lit brighter than the way on.)
+        if (i.guide) f = updateCells(f, [sd.wall.y * W + sd.wall.x], (c) => ({ ...c, light: Math.min(c.light, Math.max(10, look.light + RULES.light.secret)) }));
         return true;
       }
     }
@@ -1155,7 +1162,10 @@ export function populate(i: PopulateInput): Placed {
     const kit = built.zoneLooks[z].kit;
     const big = kit.landmarks.filter((x) => !getProp(x) || getProp(x)!.mount === 'stand');
     // In the hub and every other big room: off the middle (a third of the way to a corner), never dead centre.
-    const roomy = inZone.filter((a) => a === hub || a.big || (a.kind === 'room' && a.rect.w >= 10 && a.rect.h >= 10));
+    // (Straightforward: the rooms on the way on from 8 cells across as well: landmarks to steer by, owner spec 7.)
+    const roomy = inZone.filter(
+      (a) => a === hub || a.big || (a.kind === 'room' && ((a.rect.w >= 10 && a.rect.h >= 10) || (!!i.guide && a.main && a.rect.w >= 8 && a.rect.h >= 8))),
+    );
     for (const a of roomy) {
       const c = centreOf(a.id);
       const toward = {
@@ -1285,8 +1295,23 @@ export function populate(i: PopulateInput): Placed {
     }
   }
 
+  if (i.guide && !versus) signTheWay();
   if (tune && !versus) dressForBrief();
   if (designed) triggerAmbushes();
+  // LVL (PROG's 10,401-map run: one campaign refused for too little ammunition): the ammunition never ends below the
+  // check's minimum. What the budget could not place (no room near a fight, the last fights' share) goes in the main
+  // route's areas near their way in, the gap kept where it can be.
+  if (!versus && stats.enemyHealth > 0 && ammoKinds.length) {
+    const want = RULES.ammoRange[0] * (ammoShareFor(i.mode, i.difficulty) / RULES.ammoShare) * stats.enemyHealth * 1.05;
+    const k = ammoKinds[ammoKinds.length - 1];
+    for (const a of [...mainOrder, ...supplyAreas]) {
+      if (stats.ammoDamage >= want) break;
+      const here = byDist(spots(a.id), entryOf(a.id));
+      for (let p = takeSpot(here) ?? here.shift(); p && stats.ammoDamage < want; p = takeSpot(here) ?? here.shift())
+        if (putSupply(`ammo_${k.t}`, p)) stats.ammoDamage += k.d;
+    }
+  }
+  if (i.crumbs && !versus) dropCrumbs();
   return { floor: f, events, notes, people, stats };
 
   /**
@@ -1294,6 +1319,115 @@ export function populate(i: PopulateInput): Placed {
    * an ambush when a weapon or supply in its room is taken, a note there is read, a door into it is opened, or the
    * player reaches its middle. In horror (or a dread brief) the lights drop as well.
    */
+  /**
+   * LVL (owner spec 7, guidance): where the main route has a side way, a sign on the wall beside the way on, its arrow
+   * pointing at it; the last one before the exit says so. In the theme's own style (stencilled boards in a base, a
+   * scrawl in a ruin, carved stone in a castle); none in the wild. A few per map, not a theme park.
+   */
+  function signTheWay(): void {
+    const NONE = new Set(['wilderness']);
+    const RUIN = new Set(['horror', 'zombie', 'postapoc']);
+    const OLD = new Set(['fantasy', 'ancient']);
+    const most = i.size === 'small' ? 2 : i.size === 'medium' ? 3 : 4;
+    const sides = (a: number) => plan.links.filter((l) => (l.a === a || l.b === a) && l.kind === 'open' && !areas[l.a === a ? l.b : l.a].main).length;
+    // The walk to each goal (a zone's key, else the exit), with the keys held by then: the sign marks the shortest way
+    // there, which is the way the player should take (QA2: not the plan's way when a shorter one exists).
+    const walks = new Map<string, Int32Array>();
+    const walkTo = (goal: number, zone: number): Int32Array => {
+      const tag = `${goal}|${zone}`;
+      const had = walks.get(tag);
+      if (had) return had;
+      const held = new Set(plan.keys.slice(0, zone).map((k) => k.key));
+      const open = (k: number) => {
+        const c = f.cells[k];
+        return !!c && c.kind === 'floor' && !c.secret && (!c.door || (!c.door.remote && (!c.door.key || held.has(c.door.key))));
+      };
+      const dist = new Int32Array(W * H).fill(-1);
+      const q: number[] = [];
+      for (let k = 0; k < W * H; k++) if (built.owner[k] === goal && open(k)) (dist[k] = 0), q.push(k);
+      for (let h = 0; h < q.length; h++) {
+        const k = q[h];
+        const x = k % W;
+        const y = (k / W) | 0;
+        for (const [dx, dy] of N4) {
+          const nx = x + dx;
+          const ny = y + dy;
+          const n = ny * W + nx;
+          if (nx < 0 || ny < 0 || nx >= W || ny >= H || dist[n] >= 0 || !open(n)) continue;
+          dist[n] = dist[k] + 1;
+          q.push(n);
+        }
+      }
+      walks.set(tag, dist);
+      return dist;
+    };
+    const route = mainOrder.filter((a) => a.role !== 'exit');
+    let placed = 0;
+    for (const a of route) {
+      if (placed >= most || !sides(a.id)) continue;
+      const theme = kitOf(a.id).theme.id;
+      if (NONE.has(theme)) continue;
+      const keyHere = plan.keys[a.zone]?.area;
+      const goal = keyHere !== undefined && keyHere !== a.id ? keyHere : plan.exit;
+      if (goal === null || goal === undefined || goal === a.id) continue;
+      const dist = walkTo(goal, a.zone);
+      const inRoom = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && built.owner[y * W + x] === a.id && cell(x, y)?.kind === 'floor';
+      // The room's ways out (a doorway or a corridor's first cell next to its floor); the one nearest the goal.
+      let at: CellPos | null = null;
+      let d: readonly [number, number] | undefined;
+      let ways = 0;
+      let best = Infinity;
+      const r = a.rect;
+      for (let y = Math.max(0, r.y - 1); y <= Math.min(H - 1, r.y + r.h); y++)
+        for (let x = Math.max(0, r.x - 1); x <= Math.min(W - 1, r.x + r.w); x++) {
+          if (inRoom(x, y) || dist[y * W + x] < 0) continue;
+          const from = N4.find(([dx, dy]) => inRoom(x - dx, y - dy));
+          if (!from) continue;
+          ways++;
+          if (dist[y * W + x] < best) ((best = dist[y * W + x]), (at = { x, y }), (d = from));
+        }
+      // (Only where there is a choice: one way out needs no sign.)
+      if (!at || !d || ways < 2) continue;
+      const [dx, dy] = d;
+      const right = [-dy, dx];
+      for (const k of [1, -1, 2, -2]) {
+        const sx = at.x - dx + k * right[0];
+        const sy = at.y - dy + k * right[1];
+        if (sx < 1 || sy < 1 || sx >= W - 1 || sy >= H - 1 || built.owner[sy * W + sx] !== a.id || !plain(cell(sx, sy)) || thingAt(sx, sy)) continue;
+        const wall = cell(sx + dx, sy + dy);
+        if (!wall || wall.kind === 'floor' || wall.door) continue;
+        const last = goal === plan.exit && best <= 40;
+        const icon = k > 0 ? 'arrow_left' : 'arrow_right';
+        const words = OLD.has(theme) ? (last ? 'THE WAY OUT' : 'ONWARD') : last && !RUIN.has(theme) ? 'EXIT' : last ? 'OUT' : 'THIS WAY';
+        const template = OLD.has(theme) ? 'stone' : RUIN.has(theme) ? 'scrawl' : last ? 'exit' : theme === 'scifi' ? 'sector' : 'arrow';
+        const angle = dx === 1 ? 0 : dy === 1 ? 90 : dx === -1 ? 180 : 270;
+        if (put('sign', { x: sx, y: sy }, angle, { template, text: words, icon, size: 'medium' })) placed++;
+        break;
+      }
+    }
+  }
+
+  /**
+   * LVL (owner spec 7, the Breadcrumbs option): a trail to follow: a small health vial just inside each room on the way
+   * on, and halfway along a long corridor to it. No dice: the rest of the map is the same with it or without.
+   */
+  function dropCrumbs(): void {
+    let left = 12;
+    for (const b of mainOrder) {
+      if (b.id === startArea || left <= 0) continue;
+      const li = plan.links.findIndex((l) => {
+        const a = l.a === b.id ? l.b : l.b === b.id ? l.a : -1;
+        return a >= 0 && l.kind !== 'shortcut' && areas[a].main && areas[a].depth < b.depth;
+      });
+      const o = li >= 0 ? built.openings.find((op) => op.link === li) : undefined;
+      if (!o) continue;
+      const mid = o.corridor[Math.floor(o.corridor.length / 2)];
+      if (o.corridor.length >= 6 && mid && plain(cell(mid.x, mid.y)) && !nearSolid(mid.x, mid.y) && put('pickup_vial', mid)) left--;
+      const p = byDist(spots(b.id), o.at).find((q) => Math.hypot(q.x - o.at.x, q.y - o.at.y) <= 4);
+      if (p && left > 0 && put('pickup_vial', p)) left--;
+    }
+  }
+
   function triggerAmbushes() {
     const trng = rng.fork('triggers');
     const inside = (t: { x: number; y: number }, area: number) => {

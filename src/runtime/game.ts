@@ -87,7 +87,7 @@ import { MeshBuilder, UNIT, buildMapMesh } from './mesh';
 import { Effects, FX_LOOKS, SURFACE_IMPACTS, countKinds, impactKind, surfaceHit, type FxHost, type FxLight } from './effects';
 import { Weather, type WeatherHost } from './weather';
 import { FAR, Nav } from './nav';
-import { EYE_HEIGHT, JUMP_HEIGHT, JUMP_SPEED, Mover, PLAYER_RADIUS, type Blocker, type Body, type Moving, type PlayerState } from './player';
+import { EYE_HEIGHT, JUMP_HEIGHT, JUMP_SPEED, Mover, PHYSICS_TICK, PLAYER_RADIUS, type Blocker, type Body, type Moving, type PlayerState } from './player';
 import {
   AIR_TIME,
   DROWN_DAMAGE,
@@ -149,7 +149,7 @@ import { SWITCH_TIME, WEAPONS, type WeaponDef } from './weapons';
 import { nextGoal, type StuckRoute } from './stuckHelp';
 import { nextGoal as solverNextGoal } from '../project/playable/nextGoal';
 
-const TICK = 1 / 60;
+const TICK = PHYSICS_TICK;
 const RAIN_DROPS = 1400;
 const TURN_SPEED = 2.4; // radians per second for keyboard turning
 const PITCH_SPEED = 1.5; // radians per second for looking up and down with the keyboard

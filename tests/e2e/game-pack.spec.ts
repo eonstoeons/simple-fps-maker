@@ -250,9 +250,9 @@ test('a game pack: made and checked in the window, saved and reopened, one map o
     const pack = !!(await window.sfm.exportGame({ preset }));
     const packErr = window.sfm.lastError();
     const plain = await window.sfm.exportGame({});
-    return { pack, packErr, plain: plain ? plain.stuck : null, summary: window.sfm.exportSummary()!.stuck };
+    return { pack, packErr, plain: plain ? plain.stuck : null, plainErr: plain ? null : window.sfm.lastError(), summary: window.sfm.exportSummary()!.stuck };
   }, 'Dead Harbour: full game');
-  console.log('stuck:', JSON.stringify(api.plain), api.packErr?.message);
+  console.log('stuck:', JSON.stringify(api.plain), api.plainErr?.message ?? '', '| pack:', api.packErr?.message);
   expect(api.pack).toBe(false);
   expect(api.packErr?.message).toContain(`"${first}" cannot be finished`);
   expect(api.plain?.map((x) => x.map)).toEqual([first]);

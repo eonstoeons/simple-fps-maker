@@ -18,6 +18,8 @@ const GRAVITY = 160;
 /** How high a jump lifts the feet, in height steps (a little more than one step-up). */
 export const JUMP_HEIGHT = 3.2;
 export const JUMP_SPEED = Math.sqrt(2 * GRAVITY * JUMP_HEIGHT);
+/** The game's fixed time step, in seconds: movement, jumps and falls are worked out this often (the map check uses it too). */
+export const PHYSICS_TICK = 1 / 60;
 const EPS = 1e-4;
 
 /** What the Mover needs of anything that walks. */

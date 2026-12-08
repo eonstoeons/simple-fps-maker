@@ -410,6 +410,16 @@ export interface BuildInput {
   propCap: number;
   /** Campaign and co-op places: rooms get outlines (cut, chamfered and stepped corners), fewer random jogs in corridors. */
   outline?: boolean;
+  /**
+   * LVL (owner spec 7: the locked door is seen before its key): Straightforward and exploring campaign maps: a key door
+   * at the end of a corridor goes in the earlier room's wall, where the player sees it from the room before it.
+   */
+  doorFirst?: boolean;
+  /**
+   * LVL (owner spec 7: the way on is brighter): Straightforward campaign maps: how much brighter a corridor on the way on
+   * is, and darker a side one; doors light up only on the way on (and key doors).
+   */
+  guide?: number;
 }
 
 /** Build the map's ground floor from the plan. */
@@ -625,7 +635,8 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
     }
     const zl = zoneLooks[lookOf[(b.zone > a.zone ? b : a).id]];
     const sill = dh === 0 && n >= 4 ? 1 : 0;
-    const light = Math.max(8, zl.light + RULES.light.corridor + (a.main && b.main ? RULES.light.mainBoost : 0));
+    const lean = i.guide ? (a.main && b.main ? i.guide : -i.guide) : 0;
+    const light = Math.max(8, zl.light + RULES.light.corridor + (a.main && b.main ? RULES.light.mainBoost : 0) + lean);
     // Stairs share a number per staircase (one corridor, one staircase).
     let mark = 1;
     for (const c of fl.cells) if (c.stairs && c.stairs >= mark) mark = c.stairs + 1;
@@ -689,7 +700,7 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
     let doorArea: Area | null = null;
     let door: Opening['door'] = 'none';
     if (l.kind === 'gate') {
-      doorArea = later.kind === 'room' ? later : earlier.kind === 'room' ? earlier : null;
+      doorArea = (i.doorFirst ? [earlier, later] : [later, earlier]).find((x) => x.kind === 'room') ?? null;
       door = 'key';
     } else if (l.kind === 'shortcut') {
       doorArea = earlier.kind === 'room' ? earlier : later.kind === 'room' ? later : null;
@@ -1107,7 +1118,8 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
     const tex = o.door === 'key' ? z.kit.doors.key : z.kit.doors.plain;
     const link = plan.links[o.link];
     f = placeDoor(f, o.at, { key: o.door === 'key' ? (link?.key ?? null) : null, texture: tex, remote: o.door === 'remote' });
-    f = updateCells(f, [o.at.y * W + o.at.x], (c) => ({ ...c, wall: z.kit.trim, light: Math.min(100, c.light + RULES.light.pool) }));
+    const onWay = !i.guide || o.door === 'key' || (!!link && plan.areas[link.a]?.main && plan.areas[link.b]?.main);
+    f = updateCells(f, [o.at.y * W + o.at.x], (c) => ({ ...c, wall: z.kit.trim, light: Math.min(100, c.light + (onWay ? RULES.light.pool : 0)) }));
   }
 
   // 7. Water: shallow pools and a river in outdoor ground, pools in caverns, away from the lanes.

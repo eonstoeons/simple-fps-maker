@@ -377,6 +377,12 @@ export function GenerateDialog({ mode, episode }: { mode?: GenMode; episode?: st
                   label="Complex layouts with backtracking and more exploration"
                   testId="gen-route-complex"
                 />
+                <Toggle
+                  checked={!!o.breadcrumbs}
+                  onChange={(breadcrumbs) => set({ breadcrumbs })}
+                  label="Breadcrumbs: small health vials along the way on"
+                  testId="gen-breadcrumbs"
+                />
               </span>
             </Field>
           )}

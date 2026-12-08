@@ -67,7 +67,12 @@ test('"I\'m stuck" on generated campaign maps: always a real goal on open floor,
     const keys = await page.evaluate(
       () => window.sfm.getLevel()!.floors.flatMap((f) => f.things.filter((t) => t.type.startsWith('key_')).map((t) => t.type)).length,
     );
-    expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+    const started = await page.evaluate(() => window.sfm.play.start());
+    if (!started) {
+      const why = await page.evaluate(() => ({ err: window.sfm.lastError?.() ?? null, check: window.sfm.checkMap?.(window.sfm.getLevel()!.id) ?? null }));
+      console.log(`[DQA] ${code}: Play refused: ${JSON.stringify(why).slice(0, 1500)}`);
+    }
+    expect(started, `${code}: Play started`).toBe(true);
     await expect(page.getByTestId('play-view')).toBeVisible();
     await page.evaluate(() => window.sfm.play.holdTime(true));
 

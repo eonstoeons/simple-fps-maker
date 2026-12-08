@@ -47,7 +47,22 @@ import {
   type DocShape,
 } from './docs';
 import { LEX, OUTBREAK_WORDS } from './genres';
-import { ACCUSE, ANTAGONIST_LINES, CALLBACKS, CONFRONT, FOUND_OUT, LAST_WORDS, LINES, TRUTH_LEADS, TRUTH_TITLES, WHY, type Purpose } from './lines';
+import {
+  ACCUSE,
+  ANTAGONIST_LINES,
+  CALLBACKS,
+  CONFRONT,
+  FATE_SEEN,
+  FOUND_OUT,
+  LAST_WORDS,
+  LINES,
+  KNEW_HOW,
+  KNEW_HOW_UNSIGNED,
+  TRUTH_LEADS,
+  TRUTH_TITLES,
+  WHY,
+  type Purpose,
+} from './lines';
 import { ENDINGS } from './mysteries';
 import { ANCHORS, RELATIONS_AWAY, keptThingsFor, type AnchorGroup } from './personal';
 import { fill, fitsEra, formatMoment, lower1, para, sharesRun, stripTag, type Ctx } from './text';
@@ -63,6 +78,26 @@ interface Person {
   voice: VoiceId;
   shared: Character;
 }
+
+/** How the handler brings an old choice back up, before saying what came of it. */
+const ECHO_LEADS = [
+  'I keep coming back to it.',
+  'I still think about that day.',
+  'It comes back to me at odd hours.',
+  'I went over it again last night.',
+  'People still talk about it here.',
+  'It came up again over supper.',
+  'Somebody brought it up again today.',
+  'The new arrivals have all heard about it.',
+  'We are still living with that choice.',
+  'That choice still follows us about.',
+  'What you chose then is still with us.',
+  'Nobody here has forgotten it.',
+  'It has not gone away, you know.',
+  'Some things stay with a place.',
+  'I heard two people arguing about it.',
+  'You can still feel it in the place.',
+];
 
 /** Quiet talk, where a person may say something of their own life. Never a briefing, a confession, grief or a goodbye. */
 const MEMORY_MOMENTS: Purpose[] = ['meet', 'quiet', 'hope', 'levity', 'react', 'deflect'];
@@ -362,7 +397,7 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
       case 'notice':
         return [`# ${era === 'old' || era === 'stone' ? 'BE IT KNOWN' : 'NOTICE'}`, ...body].join('\n\n');
       default:
-        return [...body, say(OPEN_CLOSE.scrawlEnd, cx)].filter(Boolean).join('\n\n');
+        return [...body, p ? say(OPEN_CLOSE.scrawlEnd, cx) : ''].filter(Boolean).join('\n\n');
     }
   };
   /** Where someone of the cast was when they wrote: here if they are here, else where you last met them (or will). */
@@ -599,15 +634,12 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
         // The last choice is answered by the ending itself.
         if (!ch || (index === n - 1 && ch === craft.choices[craft.choices.length - 1])) continue;
         const firstTime = ch.acknowledged.indexOf(index) === 0;
-        const leads = [
-          '[I keep coming back to it|I still think about that day|It comes back to me at odd hours|I went over it again last night|I dreamt about it, if you can believe that].',
-          '[People still talk about it|It still comes up over supper|Somebody brought it up again today|You hear it mentioned in the queue for water|The new arrivals have all heard the story].',
-          '[It is still with us, what you chose|What you chose then is still with us|We are still living with that choice|That choice follows us about|You can still feel that decision in the place].',
-          '[Nobody has forgotten|Nobody here forgets|It has not gone away|It is not finished with us|Some things stay].',
-        ];
-        const lead = fill(leads[(index + ch.acknowledged.indexOf(index)) % leads.length], ctx);
+        // One opener per choice, a different one each time, none more than twice in a campaign (then the news stands alone).
+        const lead = firstTime ? '' : say(ECHO_LEADS, {}, 2);
         ch.options.forEach((o, oi) =>
-          startLines.push(line(handler.id, firstTime ? ch.echoes[oi] : `${lead} ${o.consequence}`, [], { when: { flag: o.flag, on: true } })),
+          startLines.push(
+            line(handler.id, firstTime ? ch.echoes[oi] : [lead, o.consequence].filter(Boolean).join(' '), [], { when: { flag: o.flag, on: true } }),
+          ),
         );
       }
     }
@@ -639,6 +671,12 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
         when: isLast ? 'midway' : 'midway',
         lines: [line(a.character, say(pool)), ...(answer ? [line(answer, voiced(answer, 'pushback'))] : [])],
       });
+      // Its end is seen, not only told in the ending: someone with you watches it happen.
+      const fate = craft.cast.find((c) => c.id === a.character)?.fate;
+      if (isLast && answer && fate && fate.kind !== 'lives' && fate.mission === index) {
+        const seen = say(FATE_SEEN[fate.kind === 'dies' ? 'dies' : 'gone'], { name: P(a.character)!.short });
+        if (seen) scenes.push({ character: answer, mode: 'person', when: 'midway', lines: [line(answer, seen)] });
+      }
     } else if (a.kind === 'force') (isLast ? closing : narration).push(say(pool));
   }
 
@@ -649,6 +687,8 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
   const handOverHere = handOver && canSpeak(handOver.target!, index === n - 1) ? handOver : undefined;
   let handOverDone = false;
   // People met in the map.
+  // A culprit's own arc line in the mission of their confession waits until after it (see the reveal below).
+  const heldBack = new Map<string, string>();
   for (const id of presentIds) {
     const c = craft.cast.find((x) => x.id === id);
     if (!c) continue;
@@ -677,8 +717,13 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
     for (const my of allMysteries)
       for (const cl of my.clues)
         if (cl.mission === index && cl.carrier === 'dialogue' && cl.by === id && knows(id, cl.fact, start)) lines.push(line(id, cl.text, [cl.fact]));
+    const confessesNow = allMysteries.some((m) => m.revealAt === index && m.layer === 'central' && m.revealer === id && !P(id)!.shared.reliable);
     const st = c.arc.stages.findIndex((s) => s.mission === index);
-    if (st >= 0 && !(st === 0 && meeting && lines.length > 2)) lines.push(line(id, fill(c.arc.stages[st].line, ctx)));
+    if (st >= 0 && !(st === 0 && meeting && lines.length > 2)) {
+      const said = fill(c.arc.stages[st].line, ctx);
+      if (confessesNow) heldBack.set(id, said);
+      else lines.push(line(id, said));
+    }
     // Where the arc ends, it is shown: what they do (the price, the turn), told in the mission's ending.
     if (st === 2 && (c.arc.path !== 'sacrifice' || (c.fate.kind === 'dies' && c.fate.mission === index)))
       closing.push(say(ARC_SHOWN[c.arc.path].deed, { ...lifeOf(id), name: P(id)!.short }));
@@ -700,7 +745,6 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
       }
     }
     // Someone who confesses here says goodbye after the confession, not before it.
-    const confessesNow = allMysteries.some((m) => m.revealAt === index && m.layer === 'central' && m.revealer === id && !P(id)!.shared.reliable);
     if (goingNow && !confessesNow) lines.push(line(id, voiced(id, 'farewell')));
     if (!lines.length) continue;
     scenes.push({
@@ -760,9 +804,12 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
     const culpable = my.layer === 'central' && !!plan.characters.find((c) => c.id === my.revealer && !c.reliable);
     const rv = culpable && canSpeak(my.revealer, index === n - 1) ? my.revealer : '';
     // The player finds the truth first, on paper, in the hand of someone who knew (or unsigned): nobody reads it out.
-    // Not the culprit's own hand (a confession is for their face): someone who knew, or an unsigned record.
-    const author = [...my.knownBy, my.revealer].find((id) => !!id && !(culpable && id === my.revealer) && !!P(id) && knows(id, my.truthFact, start)) ?? '';
-    const kind = kindFor(author, 'record');
+    // Not the culprit's own hand (a confession is for their face), and not someone the account names: a witness who
+    // knew, or an unsigned paper. Notes, logs and diaries: a paper someone kept, not a letter or a report.
+    const named = (id: string) => !!P(id)?.short && my.revealText.includes(P(id)!.short);
+    const author =
+      [...my.knownBy, my.revealer].find((id) => !!id && !(culpable && id === my.revealer) && !named(id) && !!P(id) && knows(id, my.truthFact, start)) ?? '';
+    const kind = kindFor(author, 'warning');
     const shape = shapeOf(kind);
     const date = docDate(author, [1, 12], [my.truthFact]);
     const found = addDoc(`truth_${my.id}`, {
@@ -774,7 +821,7 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
       purpose: 'clue',
       essential: true,
       // A diary or a letter says why it was written; a report or a log just states it.
-      text: compose(shape, author, ['letter', 'journal', 'scrawl', 'transcript'].includes(shape) ? [say(TRUTH_LEADS), my.revealText] : [my.revealText], date),
+      text: compose(shape, author, [[say(TRUTH_LEADS), say(author ? KNEW_HOW : KNEW_HOW_UNSIGNED)].filter(Boolean).join(' '), my.revealText], date),
       refs: { facts: [my.truthFact], characters: author ? [author] : [], places },
     });
     if (found) playedOut.add(my.id);
@@ -792,6 +839,7 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
           .replace(/leaves them behind/, 'leaves me behind')
           .replace(/of theirs/, 'of mine');
       if (want) lines.push(line(rv, say(WHY, { want: ((w) => w.charAt(0).toLowerCase() + w.slice(1))(mine(want)) })));
+      if (heldBack.has(rv)) lines.push(line(rv, heldBack.get(rv)!));
       const f = craft.cast.find((c) => c.id === rv)?.fate;
       if (handOver && handOver.target === rv) lines.push(line(canSpeak(handOver.speaker) ? handOver.speaker : rv, handOver.prompt));
       else if (f && f.kind !== 'lives' && f.mission === index) lines.push(line(rv, voiced(rv, 'farewell')));
@@ -840,8 +888,8 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
       // Not one closing line: the ones still standing answer each other, and the voice on the {comms} has the last word.
       const answer = presentIds.find((x) => x !== anyone && x !== handler.id && survives(x) && canSpeak(x)) ?? '';
       const voices = [anyone, answer, hOk && anyone !== handler.id && survives(handler.id) ? handler.id : ''].filter(Boolean);
-      voices.forEach((id, k) => {
-        const text = k === 0 ? say(LAST_WORDS[P(id)!.voice]) : voiced(id, 'hope');
+      voices.forEach((id) => {
+        const text = say(LAST_WORDS[P(id)!.voice], {}, 1);
         const remote = id === handler.id || !!craft.cast.find((c) => c.id === id)?.remote;
         if (text) scenes.push({ character: id, mode: remote ? 'radio' : 'person', when: 'end', lines: [line(id, text)] });
       });

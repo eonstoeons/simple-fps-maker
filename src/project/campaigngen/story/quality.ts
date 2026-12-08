@@ -589,6 +589,11 @@ export function coherence(plan: StoryPlanX, stories: readonly MissionStory[], bi
           out.push(`an ending recites an arc ("${ARCS[path].outcome.split(',')[0]}")`);
   if (last && stories.length > 1 && (!last.scenes.some((sc) => sc.when === 'midway') || !last.scenes.some((sc) => sc.when === 'end')))
     out.push('the last mission has no middle or no end scene');
+  // After the climax nobody talks about tomorrow: the last mission's closing lines do not look ahead to another day.
+  for (const sc of last?.scenes ?? [])
+    for (const l of sc.when === 'end' ? sc.lines : [])
+      if (/\btomorrow\b|\bget some sleep\b|\blie down\b|\bfor the morning\b|\bbig day\b/i.test(l.text))
+        out.push(`the last mission ends looking ahead to another day: "${l.text}"`);
   // Every mission says why it matters: its reason is in the intro.
   stories.forEach((st, i) => {
     const t = craft.missions[i] ? plan.beats[i]?.type : undefined;

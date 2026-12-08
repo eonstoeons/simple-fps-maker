@@ -136,7 +136,9 @@ export function exportChecks(project: Project, part: Project, target: PlayTarget
         const l = project.levels.find((x) => x.id === id);
         return l
           ? levelProblems(l)
-              .filter((p) => p.severity === 'error')
+              // The playability check's findings ("play-…") never stop an ordinary export (the coordinator's DQA-19
+              // rule): they are listed as stuck maps instead; a game pack's preset refuses them above.
+              .filter((p) => p.severity === 'error' && !p.id.startsWith('play-'))
               .map((p) => p.message)
           : [];
       },

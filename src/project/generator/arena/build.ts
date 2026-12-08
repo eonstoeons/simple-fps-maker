@@ -97,9 +97,9 @@ export function arenaBuild(layout: Layout, kit: ThemeKit, setting: SettingId, rn
   // Links: region pairs a player walks between, and where.
   const raw = b.links();
   const links: Link[] = raw.map((l) => ({ a: l.a, b: l.b, kind: 'open', width: Math.min(4, Math.max(1, l.cells.length)) }));
-  // Graph distance from the start, and the way from the start to the middle (the "main" areas). Gates and the loop
-  // (where nothing is put) take the distance of the place they open onto, so the "far" rooms that get the strong
-  // weapons are rooms that can hold them, not gates (QA2-3: one weapon on a sci-fi horde map).
+  // Graph distance from the start, and the way from the start to the middle (the "main" areas). Gates, their passages
+  // and the loop (where nothing is put) count as 0, so the "far" rooms that get the strong weapons are rooms that can
+  // hold them, not gates (QA2-3: one weapon on a sci-fi horde map).
   const unused = (r: number) => !!(regions[r].gate || regions[r].pass || regions[r].label.includes('gate passage'));
   const depth = regions.map(() => -1);
   const prev = regions.map(() => -1);
@@ -111,12 +111,13 @@ export function arenaBuild(layout: Layout, kit: ThemeKit, setting: SettingId, rn
       for (const l of links) {
         const o = l.a === a ? l.b : l.b === a ? l.a : -1;
         if (o < 0 || depth[o] >= 0 || (!into && unused(o))) continue;
-        depth[o] = depth[a] + (unused(o) ? 0 : 1);
+        depth[o] = depth[a] + 1;
         prev[o] = a;
         q.push(o);
       }
     }
   }
+  for (const r of regions) if (unused(r.id)) depth[r.id] = 0;
   const main = new Set<number>();
   for (let a = layout.hub; a >= 0; a = prev[a]) main.add(a);
 
@@ -128,10 +129,28 @@ export function arenaBuild(layout: Layout, kit: ThemeKit, setting: SettingId, rn
     const light = clamp(Math.round(light0), r.gate ? 12 : 22, 95);
     if (r.kind === 'yard') {
       used.set(r.id, zone.outdoor.preset);
-      return { preset: zone.outdoor.preset, wall: zone.outdoor.wall, floor: zone.outdoor.floor, ceiling: SKY, light: clamp(light + 18, 30, 100), ceilingHeight: RULES.ceilings.yard };
+      return {
+        preset: zone.outdoor.preset,
+        wall: zone.outdoor.wall,
+        floor: zone.outdoor.floor,
+        ceiling: SKY,
+        light: clamp(light + 18, 30, 100),
+        ceilingHeight: RULES.ceilings.yard,
+      };
     }
     const p = kit.presets;
-    const list = r.role === 'hub' ? p.halls : r.gate ? p.small : r.role === 'path' ? [...p.halls, ...p.rooms] : r.role === 'base' ? (kit.entry?.length ? kit.entry : p.rooms) : p.rooms;
+    const list =
+      r.role === 'hub'
+        ? p.halls
+        : r.gate
+          ? p.small
+          : r.role === 'path'
+            ? [...p.halls, ...p.rooms]
+            : r.role === 'base'
+              ? kit.entry?.length
+                ? kit.entry
+                : p.rooms
+              : p.rooms;
     const near = new Set(links.filter((l) => l.a === r.id || l.b === r.id).map((l) => used.get(l.a === r.id ? l.b : l.a)));
     const choices = list.filter((x) => !near.has(x.id));
     const preset = lr.pick(choices.length ? choices : list);
@@ -294,7 +313,8 @@ export function arenaBuild(layout: Layout, kit: ThemeKit, setting: SettingId, rn
     }
     // Keep the way clear: round every doorway, and where stairs start and end.
     const clearAround = (x: number, y: number, r: number) => {
-      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (x + dx >= 0 && y + dy >= 0 && x + dx < W && y + dy < H) lane[(y + dy) * W + x + dx] = 1;
+      for (let dy = -r; dy <= r; dy++)
+        for (let dx = -r; dx <= r; dx++) if (x + dx >= 0 && y + dy >= 0 && x + dx < W && y + dy < H) lane[(y + dy) * W + x + dx] = 1;
     };
     for (const d of b.doors) for (const p of d) clearAround(p.x, p.y, 1);
     for (let i = 0; i < b.n; i++) if (b.st[i]) clearAround(i % W, Math.floor(i / W), 1);

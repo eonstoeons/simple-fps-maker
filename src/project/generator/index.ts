@@ -19,7 +19,7 @@ import { layoutSignature, mostAlike, type LayoutSignature } from './signature';
 import { GRAMMAR, formsFor, placeKindById, placeKindsFor, placeTitle, type PlaceKind } from './places';
 import { originalName, seedFor } from '../originality';
 import { assignHeights, buildGeometry, capFeatures, mirrorFloor, placeRects, type AreaLook, type Built, type ZoneLook } from './geometry';
-import { FORM_IDS, planMap, type Plan } from './plan';
+import { FORM_IDS, planMap, type Area, type Plan } from './plan';
 import { populate, type Placed } from './populate';
 import { RULES, type GenMode, type SizeId } from './rules';
 import { LAYOUT_IDS, LAYOUTS, ROOM_ARCHETYPES, personalityOf, type LayoutId, type Personality } from './archetypes';
@@ -33,7 +33,9 @@ import { HORDE_PASS, hordeLayout, pickStyle } from './horde';
 import { COVER_PASS, coverPass } from './versus';
 import { arenaSetup } from './arena/setup';
 import { gatherSupplies } from './arena/supplies';
+import { fitBudget, thingBudget } from './arena/budget';
 import { checkGenerated } from '../playable/gate';
+import { repairMap } from '../playable/repair';
 
 export type { GenMode, SizeId, SettingId };
 export type WeaponChoice = 'theme' | 'game' | 'any';
@@ -93,6 +95,8 @@ export interface GenOptions {
    * (every key the complexity allows, long loops and backtracking).
    */
   route?: RouteId;
+  /** LVL (owner spec 7, guidance): campaign and co-op: a trail of small health vials along the way on (off by default). */
+  breadcrumbs?: boolean;
 }
 
 export const ROUTE_IDS = ['straightforward', 'exploring', 'complex'] as const;
@@ -179,6 +183,8 @@ export interface GenResult {
   resolved: { theme: string; setting: SettingId; layout: Exclude<LayoutId, 'auto'>; personality: string; place?: string; form?: string; hordeStyle?: string };
   /** Set when the map had to be made simpler than asked so it can surely be finished: SIMPLIFIED_NOTE. */
   simplified?: string;
+  /** LVL (owner spec 6.2): the targeted repairs made to this variation before it passed the gate, one sentence each. */
+  repaired?: string[];
   /** Which variation passed (0 = the first). */
   /** Campaign and co-op: the layout's signature (pass it in GenContext.avoid to keep the next maps from repeating it). */
   signature?: LayoutSignature;
@@ -556,17 +562,18 @@ export function buildOnce(
   );
   // (A Small place has smaller side rooms: Small and Large stay far apart in size, QA2-1.)
   if (!arena) placeRects(plan, srng.fork('rects'), personality.roomShare, campaignLike && !!place, campaignLike && place && o.size === 'small' ? 0.3 : 0);
-  // Owner spec 7.2: no identical rooms side by side. A room joined to one of the same size and shape is made a cell
-  // narrower (or shorter), from its far side.
+  // Owner spec 7.2: no identical rooms side by side. A room joined to one of the same size and shape, or near it (a
+  // corridor away), is made a cell narrower (or shorter), from its far side.
+  const nearRooms = (a: Area, b: Area) =>
+    Math.max(a.rect.x - (b.rect.x + b.rect.w), b.rect.x - (a.rect.x + a.rect.w), a.rect.y - (b.rect.y + b.rect.h), b.rect.y - (a.rect.y + a.rect.h)) <= 12;
   if (!arena && campaignLike)
     for (let round = 0; round < 3; round++)
-      for (const l of plan.links) {
-        const a = plan.areas[l.a];
-        const b = plan.areas[l.b];
-        if (a.kind !== 'room' || b.kind !== 'room') continue;
+      for (const [a, b] of plan.areas.flatMap((x, k) => plan.areas.slice(k + 1).map((y) => [x, y] as const))) {
+        if (a.kind !== 'room' || b.kind !== 'room' || !nearRooms(a, b)) continue;
         const same = (a.rect.w === b.rect.w && a.rect.h === b.rect.h) || (a.rect.w === b.rect.h && a.rect.h === b.rect.w);
         if (!same) continue;
         const r = (b.id > a.id ? b : a).rect;
+        if (process.env.LVL_TWIN) console.error('LVLTWIN', round, a.id, b.id, JSON.stringify(a.rect), JSON.stringify(b.rect));
         if (r.w >= r.h && r.w >= 6) r.w -= 1;
         else if (r.h >= 6) r.h -= 1;
       }
@@ -617,6 +624,8 @@ export function buildOnce(
     personality,
     propCap: Math.round(RULES.sizes[o.size].props * 0.6),
     outline: campaignLike && !!place,
+    doorFirst: campaignLike && o.route !== 'complex',
+    guide: campaignLike && o.route === 'straightforward' ? 9 : 0,
   });
 
   // GF: the theme left to chance: a mix of weapons from any theme, from the code alone (the same on every variation).
@@ -643,6 +652,8 @@ export function buildOnce(
     personality,
     tune,
     designed: campaignLike && !!place,
+    guide: campaignLike && o.route === 'straightforward',
+    crumbs: campaignLike && !!o.breadcrumbs,
     wallRng: srng.fork('secrets'),
     placeInfo:
       campaignLike && place
@@ -668,6 +679,9 @@ export function buildOnce(
   if (hordeStyle && HORDE_PASS.on) floor = hordeLayout(level, floor, plan, o.size, hordeStyle, rng.fork('horde')).floor;
   // ARENA: horde health and ammunition gathered at the arena's few supply points (the amounts kept).
   if (arena && o.mode === 'horde') floor = gatherSupplies(floor, arena.layout.supply);
+  // ARENA: an arena inside the frame-rate budget by construction (pairs of health packs become medkits, then the most
+  // crowded decorations go), so a small arena never fails "too many things".
+  if (arena) floor = fitBudget(floor, thingBudget(o.size));
 
   const env0 = environmentFor(theme, o, rng.fork('environment'));
   const env = tune ? { ...env0, fogDensity: Math.max(0, Math.min(100, env0.fogDensity + tune.fog)) } : env0;
@@ -785,12 +799,24 @@ export function buildOnce(
         avoid: [],
       })
     : null;
-  const check = checkMap(level, o.mode, placed.stats, ids.docs, o.size, o.hybrid, o.difficulty, extra);
-  if (planProblems.length) check.failures.unshift(...planProblems.map((p) => `plan: ${p.message}`));
   // LVL + PROG (owner spec Part 6): the strict playability gate. A map it cannot prove finishable fails like any other
   // check, so generateMap tries again, then simpler, then the safe fallback, and never hands it out.
   const story = { sequences, documents: ids.docs, speakers, dialogues };
-  const gate = checkGenerated(level, o.mode, story);
+  let gate = checkGenerated(level, o.mode, story);
+  // LVL (owner spec 6.1-6.2): repair before making the map again. What the gate found is fixed where it is (PROG's
+  // targeted repairs: a key moved to before its door, a switch put in for a door, a blocking prop taken away) and the
+  // map checked again, a few repairs at most; only when that fails is the next variation made. (Campaign and co-op.)
+  let repaired: string[] = [];
+  if (!gate.ok && campaignLike) {
+    const fix = repairMap(level, { mode: o.mode, story, strict: true }, 6);
+    if (fix.result.ok && fix.done.length) {
+      level = fix.level;
+      gate = fix.result;
+      repaired = fix.done;
+    }
+  }
+  const check = checkMap(level, o.mode, placed.stats, ids.docs, o.size, o.hybrid, o.difficulty, extra);
+  if (planProblems.length) check.failures.unshift(...planProblems.map((p) => `plan: ${p.message}`));
   // What the strict gate proves (every floor, keys people give, story events) the old walk-only reach check cannot
   // veto (DQA-13): its reach failures count only when the gate fails too. (Not thing-unreachable: for an enemy shut in
   // behind a wall it is still the only backstop for a kill-all objective, DQA-12.)
@@ -836,6 +862,7 @@ export function buildOnce(
     summary,
     check,
     score,
+    ...(repaired.length ? { repaired } : {}),
     options: o,
     resolved: { theme: theme.id, setting, layout, personality: personalityId, ...(place ? { place: place.id } : arena?.place ? { place: arena.place.id } : {}), ...(form ? { form } : {}), ...(hordeStyle ? { hordeStyle } : {}) },
     placed,

@@ -248,6 +248,16 @@ export class Board {
       }
   }
 
+  /** Floor cells made one stair step (height h, a staircase of their own): a step between two levels. */
+  ramp(cells: P[], h: number): void {
+    const id = ++this.stairsN;
+    for (const p of cells)
+      if (this.isFloor(p.x, p.y)) {
+        this.h[this.i(p.x, p.y)] = h;
+        this.st[this.i(p.x, p.y)] = id;
+      }
+  }
+
   /** Can a player step from cell a to its neighbour b (climb at most CLIMB, drop any height)? */
   step(a: number, b: number): boolean {
     return this.k[a] === FLOOR && this.k[b] === FLOOR && this.h[b] - this.h[a] <= CLIMB;

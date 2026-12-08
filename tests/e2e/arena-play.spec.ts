@@ -78,9 +78,7 @@ test('a generated team arena with 5 bots: both teams move and score', async ({ p
   await fresh(page);
   const r = await page.evaluate(() => window.sfm.generateMap({ mode: 'team', size: 'medium', theme: 'fantasy', code: 'ARNA-0002', music: false }));
   expect(r?.ok).toBe(true);
-  await page.evaluate(() =>
-    window.sfm.setGameSettings({ multiplayer: { team: { goal: 'kills', fragLimit: 0, timeLimit: 0, spawnProtection: 0 } } } as never),
-  );
+  await page.evaluate(() => window.sfm.setGameSettings({ multiplayer: { team: { goal: 'kills', fragLimit: 0, timeLimit: 0, spawnProtection: 0 } } } as never));
   await bots(page, 'team', 5);
   const run = await playVersus(page, 150);
   console.log('arena team', JSON.stringify({ far: run.far.map((d) => Math.round(d)), scores: run.status.teamScores, play: run.status.play }));

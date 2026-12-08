@@ -131,9 +131,19 @@ magic staffs shoot the ammunition of the gun they are built on (bullets, rockets
 - **Protected while placing** (`populate.ts`): keys and the exit go only on cells walkable from their room's way in
   past the props already standing. The 8 cells round every key, exit, switch, weapon and the start take no solid
   decoration later. No solid decoration reaches into a doorway, a secret door, a main-route lane, stairs or a lift. A
-  secret door is never carved behind a prop. A shortcut that gets no switch becomes a plain door.
+  secret door is never carved behind a prop. A shortcut that gets no switch (on its far side) is walled up, so it
+  never bypasses a locked door.
+- **Guidance** (Straightforward, `populate.ts` `signTheWay`): where the main route has a side way, a sign hangs on
+  the wall beside the way on, its arrow pointing at it (the last before the exit says so), styled for the theme:
+  boards in bases and towns, a scrawl in horror, zombie and wasteland ruins, carved stone in fantasy and ancient
+  places, none in the wild; at most 2/3/4 on Small/Medium/Large. The **Breadcrumbs** option (`breadcrumbs: true`)
+  adds small health vials just inside each room on the way on and halfway along long corridors to them, placed last
+  with no dice, so the rest of the map is the same with it or without.
 - **The gate**: every variation goes through the strict playability check (`../playable/gate.ts`, PROG) on the final
-  map, with its story. A failure counts like any other check failure: the next variation is tried, then simpler ones,
+  map, with its story. First the failure is repaired where it is (Part 6.2: PROG's targeted repairs from
+  `../playable/repair.ts`, at most 6, such as a key moved to before its door, a switch put in, a blocking prop taken
+  away; the result lists them in `repaired`) and the map checked again. A failure that stays counts like any other
+  check failure: the next variation is tried, then simpler ones,
   then a safe fallback (complexity 1, straightforward, a plain line of areas) that carries the note "Simplified this
   map to ensure it is playable." When the gate proves a map, the old walk-only reach check cannot veto it, except for
   thing-unreachable.

@@ -43,12 +43,17 @@ export function flatSight(f: Floor, a: { x: number; y: number }, b: { x: number;
 export function levels(f: Floor, min = 6): number[] {
   const t = new Map<number, number>();
   for (const c of f.cells) if (c.kind === 'floor' && !c.window && c.stairs === undefined) t.set(c.floorHeight, (t.get(c.floorHeight) ?? 0) + 1);
-  return [...t].filter(([, n]) => n >= min).map(([h]) => h).sort((a, b) => a - b);
+  return [...t]
+    .filter(([, n]) => n >= min)
+    .map(([h]) => h)
+    .sort((a, b) => a - b);
 }
 
 /** Areas of the plan with fewer than two ways in (dead ends). */
 export function deadEnds(plan: Plan): number[] {
-  return plan.areas.filter((a) => new Set(plan.links.filter((l) => l.a === a.id || l.b === a.id).map((l) => (l.a === a.id ? l.b : l.a))).size < 2).map((a) => a.id);
+  return plan.areas
+    .filter((a) => new Set(plan.links.filter((l) => l.a === a.id || l.b === a.id).map((l) => (l.a === a.id ? l.b : l.a))).size < 2)
+    .map((a) => a.id);
 }
 
 /** Separate routes (sharing no area) between two groups of areas, over the plan's links (capped at 8). */
@@ -181,7 +186,8 @@ export function teamFairness(level: Level): Fairness {
   const armour = f.things.filter((t) => t.type === 'pickup_armor' || t.type === 'pickup_helmet' || t.type === 'pickup_battery');
   const health = f.things.filter((t) => t.type === 'pickup_health' || t.type === 'pickup_medkit');
   const samples: { x: number; y: number }[] = [];
-  for (let y = 1; y < f.height - 1; y += 2) for (let x = 1; x < W - 1; x += 2) if (f.cells[y * W + x].kind === 'floor') samples.push({ x: x + 0.5, y: y + 0.5 });
+  for (let y = 1; y < f.height - 1; y += 2)
+    for (let x = 1; x < W - 1; x += 2) if (f.cells[y * W + x].kind === 'floor') samples.push({ x: x + 0.5, y: y + 0.5 });
   const side = (type: string): SideReport => {
     const starts = f.things.filter((t) => t.type === type);
     const walks = starts.map((s) => walkDistance(f, Math.floor(s.x), Math.floor(s.y)));
@@ -199,7 +205,13 @@ export function teamFairness(level: Level): Fairness {
   const red = side('start_red');
   const blue = side('start_blue');
   const unfair: string[] = [];
-  const words: Record<keyof SideReport, string> = { middle: 'the middle', strong: 'the nearest strong weapon or power-up', armour: 'armour', health: 'health', exposure: '' };
+  const words: Record<keyof SideReport, string> = {
+    middle: 'the middle',
+    strong: 'the nearest strong weapon or power-up',
+    armour: 'armour',
+    health: 'health',
+    exposure: '',
+  };
   for (const k of ['middle', 'strong', 'armour', 'health'] as const) {
     const a = red[k];
     const b = blue[k];

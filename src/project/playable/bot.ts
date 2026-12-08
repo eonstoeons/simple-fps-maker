@@ -3,7 +3,8 @@
  * every rule its own) from the start to the exit, as a player would: it walks with the game's movement and
  * collision, picks up keys by walking onto them, opens doors and presses switches and buttons with Use, takes drops,
  * stairs, walkways, lifts and teleporters the way the game moves the player, jumps when the game allows it, and
- * finishes when the game says the map is complete.
+ * finishes when the game says the map is complete. Before it uses anything it lets the game settle its height (the
+ * game eases the player down a step, and a door can only be used from a height it fits under).
  *
  * What it knows (testing instrumentation): the map's geometry as the game builds it (space.ts: every walkable surface
  * of every column, walkways over rooms and storeys included), the placed things, and the game's state (where it is,
@@ -51,6 +52,8 @@ export interface BotResult {
   explored: number;
   /** Steps of its plan the game did not let it take (it went round them): "(x, y) to (x, y)". */
   detours: string[];
+  /** Times it jumped (up a ledge too high to step, or to get unstuck). 0 when jumping is off. */
+  jumps: number;
 }
 
 export interface BotOptions {
@@ -63,6 +66,11 @@ export interface BotOptions {
   coop?: boolean;
   /** What it decides, step by step (for tests that need to see why). */
   trace?: (line: string) => void;
+  /**
+   * Jump when the game allows it (the default: the map's own setting, on for new games). Off: walking only, as the
+   * strict check assumes (a generated map is never made to need a jump).
+   */
+  jump?: boolean;
 }
 
 const STEP = 0.05;
@@ -85,6 +93,8 @@ interface DoorAt {
   remote: boolean;
   /** Buttons linked to it (pressed on the way: it opens for a while). */
   buttons: { t: Thing; f: number }[];
+  /** Levers linked to it (pulled as things to do; once pulled, the door is a way through). */
+  levers: string[];
 }
 
 /** Play a campaign map from the start to the exit. */
@@ -109,7 +119,7 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
   const space = buildSpace(level);
   const W = space.width;
   const d = o.difficulty ?? 'medium';
-  const jump = settings.allowJump === true;
+  const jump = settings.allowJump === true && o.jump !== false;
   const placed = level.floors.flatMap((fl, f) => fl.things.filter((t) => t.props[d] !== false).map((t) => ({ t, f })));
   const here = placed.filter(({ t }) => t.props.hidden !== true);
   const spanOf = (f: number, x: number, y: number) => cellSpan(space, f, Math.floor(x), Math.floor(y));
@@ -130,16 +140,16 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
         const c = fl.cells[y * fl.width + x];
         if (c.kind !== 'floor' || !c.door) continue;
         const s = cellSpan(space, f, x, y);
-        if (s >= 0) doors.set(s, { f, x, y, key: c.door.key ?? null, remote: !!c.door.remote, buttons: [] });
+        if (s >= 0) doors.set(s, { f, x, y, key: c.door.key ?? null, remote: !!c.door.remote, buttons: [], levers: [] });
       }
   });
   const switches = here.filter(({ t }) => (t.type === 'switch' || t.type === 'button') && (t.links ?? []).length);
   for (const sw of switches)
-    if (sw.t.type === 'button')
-      for (const l of sw.t.links ?? []) {
-        const dr = doors.get(cellSpan(space, sw.f, l.x, l.y));
-        if (dr) dr.buttons.push(sw);
-      }
+    for (const l of sw.t.links ?? []) {
+      const dr = doors.get(cellSpan(space, sw.f, l.x, l.y));
+      if (dr && sw.t.type === 'button') dr.buttons.push(sw);
+      else if (dr) dr.levers.push(sw.t.id);
+    }
   // Teleporters: the pad's span leads to its destination's.
   const dests = new Map(placed.filter(({ t }) => t.type === 'teleport_dest').map((q) => [q.t.id, q]));
   const teleports = new Map<number, number>();
@@ -153,7 +163,19 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
   const keyThings = here.filter(({ t }) => thingInfo(t.type)?.key);
   const exitSwitches = here.filter(({ t }) => (t.type === 'switch' || t.type === 'button') && t.props.exit === true);
   const used = new Set<string>();
-  const res: BotResult = { finished: false, reason: '', seconds: 0, keys: [], doorsOpened: 0, switchesUsed: 0, walked: 0, nudges: 0, explored: 0, detours: [] };
+  const res: BotResult = {
+    finished: false,
+    reason: '',
+    seconds: 0,
+    keys: [],
+    doorsOpened: 0,
+    switchesUsed: 0,
+    walked: 0,
+    nudges: 0,
+    explored: 0,
+    detours: [],
+    jumps: 0,
+  };
   const visited = new Set<number>();
   const maxT = o.maxSeconds ?? 900;
   let t = 0;
@@ -187,6 +209,17 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
   const doorOpen = (dr: DoorAt) => (st().doors.find((q) => q.x === dr.x && q.y === dr.y && q.floor === dr.f)?.open ?? 1) >= 0.95;
   const face = (x: number, y: number) => {
     game.player.yaw = Math.atan2(y - game.player.y, x - game.player.x);
+  };
+  // The game eases the player's height after a step or a drop: let it settle (up to a second) before using things.
+  const settle = () => {
+    for (let w = 0, z = NaN; w < 1 && Math.abs(game.player.z - z) > 0.005; w += STEP) {
+      z = game.player.z;
+      tick({});
+    }
+  };
+  // Use, again now and then (a press can miss while something is in the way), until `done` or `secs` run out.
+  const useUntil = (done: () => boolean, secs: number) => {
+    for (let w = 0; !done() && w < secs; w += STEP) tick(Math.round(w / STEP) % 10 === 0 ? { use: true } : {});
   };
   const where = (s: number) => {
     const c = colXY(space.column[s]);
@@ -240,7 +273,7 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
         if (solid.has(b) && !goals.has(b)) continue;
         const dr = doors.get(b);
         if (dr && !doorOpen(dr)) {
-          if (dr.remote && !dr.buttons.length) continue;
+          if (dr.remote && !dr.buttons.length && !dr.levers.some((id) => used.has(id))) continue;
           if (!dr.remote && dr.key && !held.has(dr.key)) continue;
         }
         prev.set(b, a);
@@ -279,8 +312,12 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
         // Wiggle (and jump, if the game allows it): a step to each side, then try again; four times and it is stuck.
         if (++tries > 4) return false;
         face(x, y);
-        if (jump && tries % 2) tick({ forward: 1, jump: true }, 0.4);
-        else tick({ strafe: tries % 4 < 2 ? 1 : -1 }, 0.25);
+        if (jump && tries % 2) {
+          res.jumps++;
+          say(`jumps towards (${Math.floor(x)}, ${Math.floor(y)})`);
+          tick({ forward: 1, jump: true }, 0.4);
+          say('landed after the jump');
+        } else tick({ strafe: tries % 4 < 2 ? 1 : -1 }, 0.25);
         since = 0;
         best = Infinity;
         continue;
@@ -307,10 +344,10 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
     }
     if (!best) return false;
     if (follow(best.path, { x: best.b.t.x, y: best.b.t.y }, true) !== 'ok') return false;
+    settle();
     const { dx, dy } = angleDir(best.b.t.angle);
     game.player.yaw = Math.atan2(dy, dx);
-    tick({ use: true });
-    tick({}, 0.2);
+    useUntil(() => doorOpen(dr), 0.3);
     res.switchesUsed++;
     say(`pressed the button at (${Math.floor(best.b.t.x)}, ${Math.floor(best.b.t.y)}) for the door at (${dr.x}, ${dr.y})`);
     return true;
@@ -346,21 +383,27 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
       const dr = doors.get(b);
       if (dr && !doorOpen(dr)) {
         if (dr.remote) {
-          if (noButtons || !pressButton(dr)) {
-            fail(a, b, 'a switch-only door it cannot open');
+          // Pulled its lever: it is on its way open. Else a button beside it.
+          for (let w = 0; dr.levers.some((id) => used.has(id)) && !doorOpen(dr) && w < 3; w += STEP) tick({});
+          if (!doorOpen(dr)) {
+            if (noButtons || !dr.buttons.length || !pressButton(dr)) {
+              fail(a, b, 'a switch-only door it cannot open');
+              return 'replan';
+            }
             return 'replan';
           }
-          return 'replan';
+        } else {
+          // Stand in front of it (settled), face it, Use, wait for it to open.
+          settle();
+          face(x + 0.5, y + 0.5);
+          useUntil(() => doorOpen(dr), 2.5);
+          say(`opened the ${dr.key ? `${dr.key} ` : ''}door at (${dr.x}, ${dr.y})${doorOpen(dr) ? '' : ' (it did not open)'}`);
+          if (!doorOpen(dr)) {
+            fail(a, b, 'the door did not open from there');
+            return 'replan';
+          }
+          res.doorsOpened++;
         }
-        // Stand in front of it, face it, Use, wait for it to open.
-        face(x + 0.5, y + 0.5);
-        tick({ use: true });
-        for (let w = 0; !doorOpen(dr) && w < 2.5; w += STEP) tick({});
-        if (!doorOpen(dr)) {
-          fail(a, b, 'the door did not open from there');
-          return 'replan';
-        }
-        res.doorsOpened++;
       }
       const end = k === path.length - 1 && to;
       teleported = false;
@@ -419,6 +462,8 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
   let again = false;
   let atExit = 0;
   let rounds = 0;
+  // The map's first moments: events at the start (and "every enemy defeated", with the enemies left out).
+  tick({}, 0.5);
   while (t < maxT && rounds++ < 600) {
     if (st().finished) break;
     // The exit if it can plan a way there; else the nearest key it lacks or switch it has not used.
@@ -463,10 +508,12 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
           for (let w = 0; w < 30 && game.talk.active; w += 0.25) tick({}, 0.25);
           continue;
         }
-        // Once more round the story spots (events that happen every time, people who say more later).
+        // Once more round the story spots (events that happen every time, people who say more later), after a wait
+        // (something may still be on its way: a door opening, an event on a timer).
         if (!again) {
           again = true;
           triedSpots.clear();
+          for (let w = 0; w < 5; w += 0.25) tick({}, 0.25);
           continue;
         }
         const s = res.stuckAt;
@@ -493,6 +540,7 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
     }
     // At the target: a switch is pressed (facing its wall); a key was picked up by walking onto it.
     if (target.type === 'switch' || target.type === 'button') {
+      settle();
       const { dx, dy } = angleDir(target.angle);
       game.player.yaw = Math.atan2(dy, dx);
       tick({ use: true });

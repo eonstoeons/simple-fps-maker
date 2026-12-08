@@ -75,9 +75,16 @@ export function arenaSetup(i: ArenaSetupInput): ArenaSetup {
   const form = rng.fork('form').pick(style.forms);
   const layout = form !== 'hub' ? gridArena(input, form) : i.mode === 'team' ? teamArena(input) : hubArena(input);
   // Furniture within the map's thing budget (team maps already carry two of everything, mirrored: none there).
-  const made = arenaBuild(layout, kit, i.setting, rng.fork('build'), i.dark, i.mode === 'team', Math.round(RULES.sizes[i.size].props * (i.mode === 'team' ? 0 : 0.3)));
+  const made = arenaBuild(
+    layout,
+    kit,
+    i.setting,
+    rng.fork('build'),
+    i.dark,
+    i.mode === 'team',
+    Math.round(RULES.sizes[i.size].props * (i.mode === 'team' ? 0 : 0.3)),
+  );
   const piece = style.piece.charAt(0).toUpperCase() + style.piece.slice(1);
   const name = place ? `${(i.placeName?.trim() || place.name).slice(0, 50)}: ${piece}` : `${style.name} ${i.code}`;
   return { ...made, name, style, place, layout };
 }
-

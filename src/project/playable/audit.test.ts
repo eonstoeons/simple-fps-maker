@@ -149,7 +149,14 @@ it.skipIf(!N)(
         };
         const t = performance.now();
         const { bible } = planCampaign(settings, STUB_STORY);
-        const built = buildCampaign(createProject('Audit'), bible, { story: STUB_STORY });
+        let built: ReturnType<typeof buildCampaign>;
+        try {
+          built = buildCampaign(createProject('Audit'), bible, { story: STUB_STORY });
+        } catch (e) {
+          // Refused (fail-closed: nothing is added, the creator is told to try another seed). Counted apart.
+          appendFileSync(`.agents/prog/${NAME}-refused.jsonl`, JSON.stringify({ source: 'campaign', settings, error: String((e as Error).message ?? e) }) + '\n');
+          continue;
+        }
         const ms = (performance.now() - t) / Math.max(1, built.record.built.length);
         for (const b of built.record.built) {
           const level = built.project.levels.find((l) => l.id === b.levelId)!;

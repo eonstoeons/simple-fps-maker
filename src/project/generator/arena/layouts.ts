@@ -101,8 +101,9 @@ export function connect(b: Board, ra: number, rb: number, width: number, rng: Rn
   const parts = keep
     ? all.flatMap((r) => {
         const out: P[][] = [[]];
-        for (const p of r) if (keep(p)) out[out.length - 1].push(p);
-        else if (out[out.length - 1].length) out.push([]);
+        for (const p of r)
+          if (keep(p)) out[out.length - 1].push(p);
+          else if (out[out.length - 1].length) out.push([]);
         return out.filter((x) => x.length);
       })
     : all;
@@ -374,15 +375,14 @@ export function gate(b: Board, side: Side, at: number, depth: number, ceil: numb
 export const gateRoom = (len: number, margin: number) => Math.max(1, 1 + Math.floor((len - 2 * margin - 19) / 19));
 
 /**
- * Which edges get the gates: spread (one an edge, then seconds) or paired (two an edge on fewer edges, the rest of the
- * map quiet), within what each edge holds. Two gates: opposite edges.
+ * Which edges get the gates: one an edge first (two gates: opposite edges; three: three edges, a different one quiet
+ * each time), then seconds, within what each edge holds. Enemies come from every side, never all from one.
  */
 export function gateEdges(n: number, room: (s: Side) => number, rng: Rng): Side[] {
   const sides: Side[] = ['north', 'east', 'south', 'west'];
   const spin = rng.int(0, 3);
   const order = sides.map((_, k) => sides[(k + spin) % 4]);
-  const paired = n >= 3 && rng.chance(0.5);
-  const first = n === 2 ? [order[0], order[2]] : paired ? order.slice(0, Math.ceil(n / 2)) : order.slice(0, Math.min(4, n));
+  const first = n === 2 ? [order[0], order[2]] : order.slice(0, Math.min(4, n));
   const out: Side[] = [];
   for (const list of [first, order])
     for (let k = 0; out.length < n && k < 4 * n; k++) {
@@ -395,7 +395,9 @@ export function gateEdges(n: number, room: (s: Side) => number, rng: Rng): Side[
 /** Where along an edge (between lo and hi) its k gates go: one anywhere in the middle half, more spread to the ends. */
 export function gateSpots(k: number, lo: number, hi: number, rng: Rng): number[] {
   if (k === 1) return [Math.round(lo + (hi - lo) * (0.25 + 0.5 * rng.next()))];
-  return Array.from({ length: k }, (_, j) => Math.max(lo, Math.min(hi, Math.round(lo + ((hi - lo) * j) / (k - 1)) + rng.int(-2, 2) * (j === 0 ? 0 : j === k - 1 ? 0 : 1))));
+  return Array.from({ length: k }, (_, j) =>
+    Math.max(lo, Math.min(hi, Math.round(lo + ((hi - lo) * j) / (k - 1)) + rng.int(-2, 2) * (j === 0 ? 0 : j === k - 1 ? 0 : 1))),
+  );
 }
 
 /**
@@ -410,7 +412,8 @@ export function lookout(b: Board, r: number, rng: Rng, horiz: boolean): P[] {
   for (const c of cells) tally.set(b.h[b.i(c.x, c.y)], (tally.get(b.h[b.i(c.x, c.y)]) ?? 0) + 1);
   const g = [...tally].sort((p, q) => q[1] - p[1] || p[0] - q[0])[0][0];
   const fits = (x: number, y: number, w: number, h: number) => {
-    for (let yy = y - 1; yy <= y + h; yy++) for (let xx = x - 1; xx <= x + w; xx++) if (!b.isFloor(xx, yy) || b.reg[b.i(xx, yy)] !== r || b.h[b.i(xx, yy)] !== g || near[b.i(xx, yy)]) return false;
+    for (let yy = y - 1; yy <= y + h; yy++)
+      for (let xx = x - 1; xx <= x + w; xx++) if (!b.isFloor(xx, yy) || b.reg[b.i(xx, yy)] !== r || b.h[b.i(xx, yy)] !== g || near[b.i(xx, yy)]) return false;
     return true;
   };
   const [w, h] = horiz ? [4, 3] : [3, 4];
@@ -498,7 +501,8 @@ export function hubArena(i: LayoutInput): Layout {
   if (ring) {
     // On deathmatch maps the loop is for running round: no one comes in there (its long straight sides would put
     // starts in sight of each other).
-    for (const s of sides) ringReg[s] = b.region({ role: 'path', kind: kindOf(style.ringSky), label: `${s} loop`, ceil: ceilFor(10), ...(horde ? {} : { pass: true }) });
+    for (const s of sides)
+      ringReg[s] = b.region({ role: 'path', kind: kindOf(style.ringSky), label: `${s} loop`, ceil: ceilFor(10), ...(horde ? {} : { pass: true }) });
     b.carveRect(mW, mN, W - mW - mE, rw, ringReg.north!, 0, MAT.path);
     b.carveRect(mW, H - mS - rw, W - mW - mE, rw, ringReg.south!, 0, MAT.path);
     b.carveRect(mW, mN + rw, rw, H - mN - mS - 2 * rw, ringReg.west!, 0, MAT.path);
@@ -728,10 +732,12 @@ export function hubArena(i: LayoutInput): Layout {
   const keepCore = (x: number, y: number) => Math.hypot(x - ccx, y - ccy) < Math.min(hw, hh) / 4 + 2;
   const hubCells = b.cellsOf(hub).length;
   cover(b, hub, Math.round((style.cover * hubCells) / 100), rng, keepCore, b.middle);
-  for (const s of sides) if (!roomsOn(s)) for (const r of sideRooms[s]) cover(b, r, Math.round((style.cover * b.cellsOf(r).length) / 100), rng, () => false, b.middle);
+  for (const s of sides)
+    if (!roomsOn(s)) for (const r of sideRooms[s]) cover(b, r, Math.round((style.cover * b.cellsOf(r).length) / 100), rng, () => false, b.middle);
   for (const s of sides) if (!roomsOn(s)) for (const r of sideRooms[s]) buttresses(b, r, rng, b.middle);
   // Big rooms get a pillar or two (no straight view from doorway to doorway).
-  for (const r of beltRegs) if (roomsOn(sideOf(b, r)) && b.cellsOf(r).length >= 70) cover(b, r, 1 + (b.cellsOf(r).length >= 120 ? 1 : 0), rng, () => false, b.middle);
+  for (const r of beltRegs)
+    if (roomsOn(sideOf(b, r)) && b.cellsOf(r).length >= 70) cover(b, r, 1 + (b.cellsOf(r).length >= 120 ? 1 : 0), rng, () => false, b.middle);
 
   // The start: a belt room on a side with doorways into the middle (two ways in at least).
   const startPool = doorSides.flatMap((s) => sideRooms[s]).filter((r) => b.cellsOf(r).length >= 12);
@@ -742,15 +748,18 @@ export function hubArena(i: LayoutInput): Layout {
     const y = c.reduce((t, p) => t + p.y, 0) / c.length;
     return Math.min(...b.gates.map((g) => Math.hypot(g.x - x, g.y - y)));
   };
-  const start = !startPool.length
-    ? (beltRegs[0] ?? hub)
-    : b.gates.length
-      ? [...startPool].sort((p, q) => far(q) - far(p) || p - q)[0]
-      : rng.pick(startPool);
+  const start = !startPool.length ? (beltRegs[0] ?? hub) : b.gates.length ? [...startPool].sort((p, q) => far(q) - far(p) || p - q)[0] : rng.pick(startPool);
   if (start !== hub) b.regions[start].role = 'start';
   const supply = horde ? supplyPoints(b, SUPPLY[i.size], new Set([start]), rng) : [];
   b.close();
-  return { board: b, start, hub, balconies, supply, shape: `${style.id}/${shape}/${belt}/${core}${ring ? '/loop' : ''}${galleries.length ? `/gallery${galleries.length}` : ''}` };
+  return {
+    board: b,
+    start,
+    hub,
+    balconies,
+    supply,
+    shape: `${style.id}/${shape}/${belt}/${core}${ring ? '/loop' : ''}${galleries.length ? `/gallery${galleries.length}` : ''}`,
+  };
 }
 
 /** Which edge of the map a region mostly lies towards (for the belt's side). */
@@ -771,7 +780,7 @@ export function teamArena(i: LayoutInput): Layout {
   const M = W / 2;
   const balconies = new Map<number, P[]>();
   const kindOf = (sky: boolean) => (sky ? ('yard' as const) : ('room' as const));
-  const fw = rng.int(3, 5);
+  const fw = rng.int(5, 6);
   const cy = Math.floor(H / 2);
   // Middle first (region 0): the contested centre, on the centre line.
   const mid = b.region({ role: 'hub', kind: kindOf(style.hubSky), label: 'the middle', side: 2, ceil: 20 });
@@ -892,8 +901,28 @@ export function teamArena(i: LayoutInput): Layout {
     const sy = rng.chance(0.5) ? inner0 + 3 : inner1 - 7;
     balconies.set(lanes[0], platform(b, lanes[0], sx, sy, 4, 4, 4, ['west', 'east'], 2));
   }
+  // The flanks zig-zag: blocks against one wall then the other (each leaves three cells to pass), so no one sees from
+  // one end of a flank to the other (on a team map played as deathmatch, its starts there neither).
+  for (const [f, top] of [
+    [north, 1],
+    [south, H - 1 - fw],
+  ] as const) {
+    const depth = fw - 3;
+    const near = busy(b, 2);
+    let side = rng.chance(0.5);
+    for (let x = bw + 3 + rng.int(0, 3); x + 1 <= M - 4; x += rng.int(7, 9)) {
+      const y = side ? top : top + fw - depth;
+      let ok = true;
+      for (let yy = y; yy < y + depth && ok; yy++)
+        for (let xx = x; xx < x + 2 && ok; xx++) if (!b.isFloor(xx, yy) || b.reg[b.i(xx, yy)] !== f || near[b.i(xx, yy)]) ok = false;
+      if (!ok) continue;
+      b.block(x, y, 2, depth);
+      side = !side;
+    }
+  }
   // Cover in the lanes and the middle (the middle's on its open floor, off the platform).
-  for (const l of lanes) cover(b, l, Math.max(1, Math.round((style.cover * b.cellsOf(l).length) / (fieldKind === 'field' ? 70 : 100))), rng, () => false, b.base);
+  for (const l of lanes)
+    cover(b, l, Math.max(1, Math.round((style.cover * b.cellsOf(l).length) / (fieldKind === 'field' ? 70 : 100))), rng, () => false, b.base);
   cover(b, mid, Math.round((style.cover * b.cellsOf(mid).length) / 140), rng, (x) => x >= M - tw - 3, b.base);
   b.mirror();
   b.close();

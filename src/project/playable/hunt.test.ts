@@ -5,6 +5,8 @@
  *   SFM_PROG_HUNT_FILE=x.jsonl   maps saved as projects by another build ({ source, opts, ok, project } per line)
  *   SFM_PROG_HUNT_DIR=dir        saved projects (dir/<any>/project.json), checked as hand-made maps
  *   SFM_PROG_HUNT_GEN=N          N maps from today's generators (campaign and co-op)
+ *   SFM_PROG_HUNT_MIX=N          N maps from the other ways a map is made: Endless runs, a run of maps, Pure Boomer
+ *                                Shooter, and missions of a planned campaign, in turn
  * SFM_PROG_HUNT_BOT=K: the bot plays the first K maps (default 30) and every map the checker says can't be finished.
  */
 import { appendFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -12,6 +14,14 @@ import { it } from 'vitest';
 import { Rng } from '../../music/rng';
 import { codeFrom, generateMap, SETTING_IDS, type GenOptions } from '../generator';
 import { allThemes } from '../generator/catalog';
+import { generateRun } from '../generator/project';
+import { endlessMap } from '../endless';
+import { createProject } from '../defaults';
+import { planCampaign } from '../campaigngen/bible';
+import { buildCampaign } from '../campaigngen/build';
+import { STUB_STORY } from '../campaigngen/storyEntry';
+import { GENRE_IDS } from '../campaigngen/types';
+import { generateBoomer } from '../boomer/generate';
 import { parseProjectJson } from '../normalize';
 import type { Difficulty, Level, Project } from '../types';
 import type { Story } from '../story';
@@ -21,11 +31,12 @@ import { playBot } from './bot';
 const FILE = process.env.SFM_PROG_HUNT_FILE;
 const DIR = process.env.SFM_PROG_HUNT_DIR;
 const GEN = Number(process.env.SFM_PROG_HUNT_GEN ?? 0);
+const MIX = Number(process.env.SFM_PROG_HUNT_MIX ?? 0);
 const BOTK = Number(process.env.SFM_PROG_HUNT_BOT ?? 30);
 const NAME = process.env.SFM_PROG_OUT ?? 'hunt';
 const DIFFS: Difficulty[] = ['easy', 'medium', 'hard', 'insane'];
 
-it.skipIf(!FILE && !DIR && !GEN)(
+it.skipIf(!FILE && !DIR && !GEN && !MIX)(
   'PROG hunt: checker and bot side by side',
   () => {
     const out = `.agents/prog/hunt-${NAME}.jsonl`;
@@ -118,6 +129,55 @@ it.skipIf(!FILE && !DIR && !GEN)(
         const r = generateMap(o);
         const story = { sequences: r.sequences ?? [], documents: r.documents, speakers: r.speakers ?? [], dialogues: r.dialogues ?? [] } as Story;
         one('generateMap', o, r.level, story, o.mode, true, { genOk: r.ok });
+      }
+    }
+    if (MIX) {
+      const rng = new Rng(777 + Number(process.env.SFM_PROG_SEED ?? 1) * 131);
+      const storyOfGen = (r: { sequences?: Story['sequences']; documents: Story['documents']; speakers?: Story['speakers']; dialogues?: Story['dialogues'] }) =>
+        ({ sequences: r.sequences ?? [], documents: r.documents, speakers: r.speakers ?? [], dialogues: r.dialogues ?? [] }) as Story;
+      for (let k = 0, made = 0; made < MIX && k < MIX * 3; k++) {
+        const kind = k % 4;
+        if (kind === 0) {
+          const start = codeFrom(rng.u32());
+          const at = rng.int(0, 40);
+          const r = endlessMap(createProject('Hunt'), start, at);
+          one(`endless#${at}`, { start, n: at }, r.level, storyOfGen(r), 'campaign', true, { genOk: r.ok });
+          made++;
+        } else if (kind === 1) {
+          const o = { theme: rng.pick(allThemes().map((t) => t.id)), mode: 'campaign' as const, size: rng.pick(['small', 'medium'] as const), code: codeFrom(rng.u32()) };
+          const maps = generateRun(o, { count: 2, varyThemes: rng.chance(0.5), sameMusic: true });
+          maps.forEach((r, i) => one(`generateRun#${i}`, r.options, r.level, storyOfGen(r), 'campaign', true, { genOk: r.ok }));
+          made += maps.length;
+        } else if (kind === 2) {
+          const s = {
+            theme: rng.chance(0.2) ? 'everything' : 'random',
+            seed: codeFrom(rng.u32()),
+            size: rng.pick(['small', 'medium', 'large'] as const),
+            difficulty: rng.pick(DIFFS),
+            intensity: rng.pick(['calm', 'normal', 'intense'] as const),
+          };
+          one('boomer', s, generateBoomer(s).level, undefined, 'campaign', true);
+          made++;
+        } else {
+          const settings = {
+            length: 2,
+            genre: rng.pick([...GENRE_IDS, 'random' as const]),
+            seed: codeFrom(rng.u32()),
+            mapSize: rng.pick(['small', 'medium'] as const),
+            difficulty: rng.pick(DIFFS),
+          };
+          let built: ReturnType<typeof buildCampaign>;
+          try {
+            built = buildCampaign(createProject('Hunt'), planCampaign(settings, STUB_STORY).bible, { story: STUB_STORY });
+          } catch {
+            continue; // refused: nothing is added (the creator is told to try another seed)
+          }
+          for (const b of built.record.built) {
+            const level = built.project.levels.find((l) => l.id === b.levelId)!;
+            one(`campaign:${b.missionId}`, settings, level, built.project.story, 'campaign', true);
+            made++;
+          }
+        }
       }
     }
   },

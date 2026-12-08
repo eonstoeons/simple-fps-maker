@@ -56,7 +56,21 @@ function measure(c: (typeof CASES)[number]) {
   const nearest = Math.min(...entries.map((e) => walk[Math.floor(e.y) * f.width + Math.floor(e.x)]));
   const starts = f.things.filter((t) => t.type === 'player_start' || t.type === 'start_coop');
   const inSight = entries.filter((e) => starts.some((t) => cellSight(f, t.x, t.y, e.x, e.y))).length;
-  return { r, entries: entries.length, watched, gap: (gap * 180) / Math.PI, turtle, boss: f.things.some((t) => t.props.boss === true), nearest, inSight };
+  // ARENA: a horde arena's entry chambers (areas with archetype 'gate'), and entries outside them.
+  const gateIds = new Set(plan.areas.filter((a) => a.archetype === 'gate').map((a) => a.id));
+  const outside = gateIds.size ? entries.filter((e) => !gateIds.has(areaAt(plan, Math.floor(e.x), Math.floor(e.y)))).length : 0;
+  return {
+    r,
+    entries: entries.length,
+    watched,
+    gap: (gap * 180) / Math.PI,
+    turtle,
+    boss: f.things.some((t) => t.props.boss === true),
+    nearest,
+    inSight,
+    gates: gateIds.size,
+    outside,
+  };
 }
 
 afterEach(() => {
@@ -101,9 +115,13 @@ describe('horde maps', () => {
       expect(m.r.ok, `${JSON.stringify(c)}: ${m.r.check.failures.join('; ')}`).toBe(true);
       expect(m.r.resolved.hordeStyle).toBe(c.hordeStyle);
       expect(m.entries, JSON.stringify(c)).toBeGreaterThanOrEqual(3);
-      // No spot sees every entry; no half of the map is left without one.
-      expect(m.watched, `${JSON.stringify(c)}: one spot sees ${m.watched}/${m.entries}`).toBeLessThan(m.entries);
-      expect(m.gap, `${JSON.stringify(c)}: empty angle ${Math.round(m.gap)}`).toBeLessThanOrEqual(180);
+      // A horde arena (3+ gate chambers, out of the arena's sight by its own build): every entry in a gate. Other maps:
+      // no spot sees every entry; no half of the map is left without one.
+      if (m.gates >= 3) expect(m.outside, `${JSON.stringify(c)}: ${m.outside} entries outside the ${m.gates} gates`).toBe(0);
+      else {
+        expect(m.watched, `${JSON.stringify(c)}: one spot sees ${m.watched}/${m.entries}`).toBeLessThan(m.entries);
+        expect(m.gap, `${JSON.stringify(c)}: empty angle ${Math.round(m.gap)}`).toBeLessThanOrEqual(180);
+      }
       expect(m.turtle, JSON.stringify(c)).toBe(0);
       // QA2: no entry beside the start or in its sight.
       // (small maps may come down to 6 cells, out of sight, rather than all entries watched from one spot)

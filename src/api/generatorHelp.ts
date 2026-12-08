@@ -46,6 +46,7 @@ const GEN_FIELDS: HelpArg[] = [
     'Campaign and co-op: how easy the way round is. straightforward: one clear main way, 0-1 keys (2 on large maps) near it, short side rooms, no maze. exploring: more side rooms and keys, still clear. complex: every key the complexity allows, loops and backtracking.',
     "'straightforward'",
   ),
+  opt('breadcrumbs', 'boolean', 'Campaign and co-op: a trail of small health vials along the way on; the rest of the map stays the same.', 'false'),
   opt('form', 'string', "Campaign and co-op places: the building's outline: 'L', 'T', 'U', 'H', 'comb', 'cross', 'cloister', 'linear', 'compound', 'stepped', 'block', 'scatter', or 'auto'.", "'auto'"),
   opt(
     'hordeStyle',

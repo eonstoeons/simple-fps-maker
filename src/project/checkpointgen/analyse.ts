@@ -42,13 +42,13 @@ import type { Story } from '../story';
 import { STOREY_SWITCH } from '../generator/storeys';
 
 /**
- * CKGEN's upper-floor checkpoints (patch 13): they follow VERT's storeys (STOREY_SWITCH.on), and this switch keeps them
- * off until their own check has passed (coordinator: every saved state compiles and stays switched off); a test may
- * turn it on for itself.
+ * CKGEN's upper-floor checkpoints (patches 13 and 14): they follow VERT's storeys (STOREY_SWITCH.on). Switched on at
+ * 15:37 on 2026-12-08, after their check passed (ck13p: tsc clean; upper.test.ts and the checkpoint suites green). Set
+ * it false to turn them off again (every spot over or under a floor banned, as before).
  */
-export const CK_UPPER = { on: false };
+export const CK_UPPER = { on: true };
 import type { Difficulty, Level, Thing } from '../types';
-import { MAX_STEP_UP, PLAYER_HEIGHT } from '../types';
+import { MAX_STEP_UP, OPEN, PLAYER_HEIGHT } from '../types';
 
 export type CheckpointMode = 'campaign' | 'coop';
 
@@ -127,6 +127,7 @@ export const BAD = {
   stacked: 1 << 14,
   startSpace: 1 << 15,
   stair: 1 << 16,
+  opening: 1 << 17,
 } as const;
 export type BadReason = keyof typeof BAD;
 
@@ -148,6 +149,7 @@ export const BAD_WORDS: Record<BadReason, string> = {
   exit: 'right next to the exit',
   stacked: 'under or over a walkway',
   stair: 'at the top of stairs or on a landing',
+  opening: 'within 2 cells of stairs or an opening in a floor',
   startSpace: 'in the start room (in plain sight of the player start, with no door, wall or step down between)',
 };
 
@@ -681,6 +683,47 @@ export function badCells(level: Level, nav: Nav, mode: CheckpointMode, startSpac
     };
     // In plain sight across open floor: no door, wall or window between, and no step down on the way (the start's
     // own open space).
+    // Upper floors (coordinator's ruling): under a solid floor only with the player's full head room on the spot and the
+    // cells round it at its level (the spawn validator's measure: the space from the feet up at least PLAYER_HEIGHT)...
+    const roomy = (x0: number, y0: number, s0: number) => {
+      if (space.top[s0] - space.bottom[s0] < PLAYER_HEIGHT) return false;
+      for (const [dx, dy] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ]) {
+        const s = cellSpan(space, f, x0 + dx, y0 + dy);
+        if (s >= 0 && Math.abs(space.bottom[s] - space.bottom[s0]) <= MAX_STEP_UP && space.top[s] - space.bottom[s] < PLAYER_HEIGHT) return false;
+      }
+      return true;
+    };
+    // ...and no hole through that floor within 2 cells (a stairwell, a gallery's edge): a column whose space at this
+    // level reaches up past the floor above.
+    const holeNear = (x0: number, y0: number, feet: number, above: number) => {
+      for (let dy = -2; dy <= 2; dy++)
+        for (let dx = -2; dx <= 2; dx++) {
+          const c = columnIndex(space, x0 + dx, y0 + dy);
+          if (c < 0) continue;
+          for (let s = space.first[c]; s < space.first[c] + space.count[c]; s++)
+            if (!(space.flags[s] & SPAN_ROOF) && Math.abs(space.bottom[s] - feet) <= MAX_STEP_UP && space.top[s] > above + 0.01) return true;
+        }
+      return false;
+    };
+    // Stairs on any floor, or an open floor (an opening down), within 2 cells: never on or next to a stair's foot or top.
+    const multi = upper && level.floors.length > 1;
+    const stairsNear = (x0: number, y0: number) => {
+      for (const other of level.floors)
+        for (let dy = -2; dy <= 2; dy++)
+          for (let dx = -2; dx <= 2; dx++) {
+            const xx = x0 + dx;
+            const yy = y0 + dy;
+            if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+            const c = other.cells[yy * W + xx];
+            if (c && c.kind === 'floor' && (c.stairs != null || c.floor === OPEN)) return true;
+          }
+      return false;
+    };
     const openFrom = (x0: number, y0: number, x1: number, y1: number) => {
       const steps = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.25);
       let h = cellAt(Math.floor(x0), Math.floor(y0))?.floorHeight ?? 0;
@@ -714,17 +757,20 @@ export function badCells(level: Level, nav: Nav, mode: CheckpointMode, startSpac
         const col = columnIndex(space, x, y);
         if (col >= 0 && space.count[col] > 1) {
           let walk = 0;
-          let above = 0;
-          // Upper floors: only a walkway above this cell's own span counts (never under a floor; over a room is fine,
-          // its enemies are counted across floors below).
+          let above = Infinity;
+          // Upper floors: over a room is fine (its enemies are counted across floors below); under a floor only under a
+          // solid one with full head room and no hole within 2 cells (coordinator's ruling). Off: never over or under.
           const own = upper ? cellSpan(space, f, x, y) : -1;
           for (let s = space.first[col]; s < space.first[col] + space.count[col]; s++)
             if (!(space.flags[s] & SPAN_ROOF) && space.top[s] - space.bottom[s] >= PLAYER_HEIGHT) {
               walk++;
-              if (own >= 0 && s !== own && space.bottom[s] > space.bottom[own]) above++;
+              if (own >= 0 && s !== own && space.bottom[s] > space.bottom[own]) above = Math.min(above, space.bottom[s]);
             }
-          if (own >= 0 ? above > 0 : walk > 1) bad[i] |= BAD.stacked;
+          if (own < 0) {
+            if (walk > 1) bad[i] |= BAD.stacked;
+          } else if (above < Infinity && (!roomy(x, y, own) || holeNear(x, y, space.bottom[own], above))) bad[i] |= BAD.stacked;
         }
+        if (multi && stairsNear(x, y)) bad[i] |= BAD.opening;
         for (let dy = -1; dy <= 1; dy++)
           for (let dx = -1; dx <= 1; dx++) {
             const d = cellAt(x + dx, y + dy);

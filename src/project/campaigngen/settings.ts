@@ -59,5 +59,7 @@ export function normalizeSettings(raw: unknown): CampaignSettings {
     mapSize: pickOf(r.mapSize, ['small', 'medium', 'large'] as const, d.mapSize),
     difficulty: pickOf(r.difficulty, ['easy', 'medium', 'hard', 'insane'] as const, d.difficulty),
     ...(r.checkpoints === 'off' || r.checkpoints === 'few' || r.checkpoints === 'many' ? { checkpoints: r.checkpoints } : {}),
+    // DENS: the enemy density (only when not normal).
+    ...(r.enemyDensity === 'sparse' || r.enemyDensity === 'increased' || r.enemyDensity === 'heavy' ? { enemyDensity: r.enemyDensity } : {}),
   };
 }

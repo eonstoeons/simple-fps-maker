@@ -13,6 +13,8 @@ import type { ThemeKit } from './catalog';
 import type { Area, Link, Plan } from './plan';
 import { RULES } from './rules';
 import { ROOM_ARCHETYPES, type Personality, type Shape } from './archetypes';
+import type { StoreyPart } from './storeys';
+import type { Space } from '../space';
 
 export interface ZoneLook {
   kit: ThemeKit;
@@ -63,6 +65,12 @@ export interface Built {
   /** Rooms of each area that got a shape (for the summary and the score). */
   shapes: number;
   lookOf: number[];
+  /** VERT: the floors above the ground (storeys.ts), bottom to top; absent or empty: none. */
+  upper?: Floor[];
+  /** VERT: the walkable parts of those floors (where things may go, what to keep clear), for populate. */
+  storeys?: StoreyPart[];
+  /** VERT: the space of the whole stack as the storey check built it (things do not change it). */
+  space?: Space;
 }
 
 const N4: readonly [number, number][] = [

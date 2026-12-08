@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { createLevel, defaultSettings } from '../project/defaults';
 import { setMapPlayerStart } from '../project/maps';
 import { DEFAULT_MULTIPLAYER, type MatchMode } from '../project/multiplayer';
-import { createRoom, placeThing, updateCells } from '../project/ops';
+import { createRoom, placeDoor, placeThing, updateCells } from '../project/ops';
 import { headlessGame } from '../project/playable/headless';
 import { floorHazard } from '../project/powers';
 import { emptyStory, type GameEvent } from '../project/story';
@@ -300,7 +300,7 @@ describe('bots: never frozen in the cell of a small solid prop (MPH open item)',
 
 // ------------------------------------------------------------------------------------------------ SPWNQA rows (tests/BUGS.md)
 
-describe('SPWNQA fixes: out of a bad patch (SPW-15), the author\'s lava at a teleporter (SPW-14), events (SPW-8), the map start (SPW-16)', () => {
+describe("SPWNQA fixes: out of a bad patch (SPW-15), the author's lava at a teleporter (SPW-14), events (SPW-8), the map start (SPW-16)", () => {
   /** The 3 x 3 cells round (cx, cy). */
   const patch = (f: Floor, cx: number, cy: number) => {
     const list: number[] = [];
@@ -313,7 +313,14 @@ describe('SPWNQA fixes: out of a bad patch (SPW-15), the author\'s lava at a tel
     const f = level.floors[0];
     return floorHazard(f.cells[Math.floor(s.y) * f.width + Math.floor(s.x)]);
   };
-  const rock = (id: string, x: number, y: number): Thing => ({ id, type: 'decoration', x, y, angle: 0, props: { art: 'deco_rock', solid: true, hidden: true } });
+  const rock = (id: string, x: number, y: number): Thing => ({
+    id,
+    type: 'decoration',
+    x,
+    y,
+    angle: 0,
+    props: { art: 'deco_rock', solid: true, hidden: true },
+  });
   const withEvents = (l: Level, events: GameEvent[]): Level => ({ ...l, story: { ...l.story, events } });
 
   it('SPW-4 / SPW-15: a start on lava (the start and every cell round it): out through the lava onto floor that does not hurt, said', () => {
@@ -365,7 +372,7 @@ describe('SPWNQA fixes: out of a bad patch (SPW-15), the author\'s lava at a tel
     expect(logOf(g, 'quickload').at(-1)!.result).toBe('moved');
   });
 
-  it('SPW-14 (ruling): a teleporter landing in a lava pool is the author\'s choice: the player lands on it, logged as kept', () => {
+  it("SPW-14 (ruling): a teleporter landing in a lava pool is the author's choice: the player lands on it, logged as kept", () => {
     const level = hall((f) => {
       f = placeThing(f, 'teleporter', { x: 4, y: 2 }, 0, 'pad', { to: 'dest' });
       f = placeThing(f, 'teleport_dest', { x: 22, y: 4 }, 0, 'dest');
@@ -396,7 +403,15 @@ describe('SPWNQA fixes: out of a bad patch (SPW-15), the author\'s lava at a tel
   it('SPW-8: a checkpoint whose own events show a solid rock on it: never left inside the rock (on reaching it, and on coming back)', () => {
     const level = withEvents(
       hall((f) => push(f, rock('rk', 8.5, 4.5))),
-      [{ id: 'drop', name: 'drop', trigger: { kind: 'checkpoint', thing: 'cp1' } as GameEvent['trigger'], actions: [{ do: 'show', thing: 'rk' }], once: false }],
+      [
+        {
+          id: 'drop',
+          name: 'drop',
+          trigger: { kind: 'checkpoint', thing: 'cp1' } as GameEvent['trigger'],
+          actions: [{ do: 'show', thing: 'rk' }],
+          once: false,
+        },
+      ],
     );
     const g = headlessGame(level, { settings: settingsFor(level), story: emptyStory() });
     const inRock = () => Math.hypot(g.state().x - 8.5, g.state().y - 4.5) < 0.6;
@@ -412,14 +427,16 @@ describe('SPWNQA fixes: out of a bad patch (SPW-15), the author\'s lava at a tel
     expect(inRock()).toBe(false);
   });
 
-  it('SPW-16: Persistent, the checkpoint buried by an event with nothing near it: the map\'s start, the world kept, the checkpoint kept, said', () => {
+  it("SPW-16: Persistent, the checkpoint buried by an event with nothing near it: the map's start, the world kept, the checkpoint kept, said", () => {
     let level = hall((f) => {
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) f = push(f, rock(`r${dx}${dy}`, 8.5 + dx, 4.5 + dy));
       return f;
     });
     const fid = level.floors[0].id;
     const show = level.floors[0].things.filter((t) => t.id.startsWith('r')).map((t) => ({ do: 'show' as const, thing: t.id }));
-    level = withEvents(level, [{ id: 'cave-in', name: 'cave-in', trigger: { kind: 'enter', area: { floor: fid, x: 20, y: 1, w: 2, h: 8 } }, actions: show, once: true }]);
+    level = withEvents(level, [
+      { id: 'cave-in', name: 'cave-in', trigger: { kind: 'enter', area: { floor: fid, x: 20, y: 1, w: 2, h: 8 } }, actions: show, once: true },
+    ]);
     const g = headlessGame(level, { settings: settingsFor(level), story: emptyStory(), checkpointRespawn: 'persistent' });
     const said: string[] = [];
     g.onMessage = (t) => said.push(t);
@@ -435,5 +452,129 @@ describe('SPWNQA fixes: out of a bad patch (SPW-15), the author\'s lava at a tel
     expect(Math.hypot(g.state().x - 2.5, g.state().y - 4.5)).toBeLessThan(0.05);
     expect(said.join(' ')).toContain('Checkpoint 1 is blocked, so you are back at the start of the map.');
     expect(logOf(g, 'persistent').some((r) => r.result === 'fallback' && r.note === 'the start of the map')).toBe(true);
+  });
+
+  /**
+   * CKRT's warning: the hall cut by a wall at x 11 with a door only a switch opens at (11, 4), between checkpoint 1 (8, 4)
+   * and checkpoint 2 (14, 4); an event opens it at the start. `shut`: where the event that shuts it goes.
+   */
+  function doorMap(shut: 'cp2' | 'cave-in' | 'never'): Level {
+    let level = hall((f) => {
+      const wall: number[] = [];
+      for (let y = 1; y <= 8; y++) if (y !== 4) wall.push(y * f.width + 11);
+      f = placeDoor(
+        updateCells(f, wall, (c) => ({ ...c, kind: 'wall' })),
+        { x: 11, y: 4 },
+        { texture: 'door_metal', key: null, remote: true },
+      );
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) f = push(f, rock(`r${dx}${dy}`, 14.5 + dx, 4.5 + dy));
+      return f;
+    });
+    const fid = level.floors[0].id;
+    const door = (open: boolean) => ({ do: 'door' as const, floor: fid, x: 11, y: 4, open });
+    const rocks = level.floors[0].things.filter((t) => t.id.startsWith('r')).map((t) => ({ do: 'show' as const, thing: t.id }));
+    const events: GameEvent[] = [{ id: 'open', name: 'open', trigger: { kind: 'start' }, actions: [door(true)], once: true }];
+    events.push({
+      id: 'cave-in',
+      name: 'cave-in',
+      trigger: { kind: 'enter', area: { floor: fid, x: 20, y: 1, w: 2, h: 8 } },
+      actions: [...rocks, ...(shut === 'cave-in' ? [door(false)] : [])],
+      once: true,
+    });
+    if (shut === 'cp2') events.push({ id: 'behind', name: 'behind', trigger: { kind: 'checkpoint', thing: 'cp2' }, actions: [door(false)], once: false });
+    return withEvents(level, events);
+  }
+  function playTo2(level: Level, persistent: boolean) {
+    const g = headlessGame(level, { settings: settingsFor(level), story: emptyStory(), ...(persistent ? { checkpointRespawn: 'persistent' as const } : {}) });
+    const said: string[] = [];
+    g.onMessage = (t) => said.push(t);
+    stand(g, 8.5, 4.5, 0.05);
+    stand(g, 14.5, 4.5, 0.05);
+    expect(g.state().checkpoint).toBe(2);
+    stand(g, 20.5, 4.5, 0.3); // the cave-in buries checkpoint 2
+    g.setCondition(0);
+    expect(g.backToCheckpoint()).toBe(true);
+    return { g, said: said.join(' ') };
+  }
+
+  it("CKRT's warning: never back at an earlier checkpoint behind a door an event has shut (Persistent and Normal)", () => {
+    // The door still open: checkpoint 1, the way back to checkpoint 2 open.
+    const open = playTo2(doorMap('never'), true);
+    expect(open.said).toContain('Checkpoint 2 is blocked, so you are back at checkpoint 1.');
+    expect(Math.hypot(open.g.state().x - 8.5, open.g.state().y - 4.5)).toBeLessThan(0.05);
+    // The cave-in also shut the door (switch only): not checkpoint 1 nor the map's start (both behind it): the map starts again.
+    const shut = playTo2(doorMap('cave-in'), true);
+    expect(shut.said).toContain('Checkpoint 2 is blocked, so the map starts again.');
+    expect(shut.said).not.toContain('back at checkpoint 1');
+    // Normal: checkpoint 2's own events shut the door behind the player, and they run again on coming back: checked
+    // again after them, so not left at checkpoint 1 shut off from checkpoint 2.
+    const level = doorMap('cp2');
+    const g = headlessGame(level, { settings: settingsFor(level), story: emptyStory() });
+    stand(g, 8.5, 4.5, 0.05);
+    stand(g, 14.5, 4.5, 0.05);
+    expect(g.state().checkpoint).toBe(2);
+    const cp = kept(g);
+    const buried = withEvents(
+      hall((f) => {
+        const wall: number[] = [];
+        for (let y = 1; y <= 8; y++) if (y !== 4) wall.push(y * f.width + 11);
+        f = placeDoor(
+          updateCells(f, wall, (c) => ({ ...c, kind: 'wall' })),
+          { x: 11, y: 4 },
+          { texture: 'door_metal', key: null, remote: true },
+        );
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) f = push(f, barrel(`b${dx}${dy}`, 14.5 + dx, 4.5 + dy));
+        return f;
+      }),
+      level.story.events,
+    );
+    const g2 = headlessGame({ ...buried, id: level.id }, { settings: settingsFor(level), story: emptyStory() });
+    const said: string[] = [];
+    g2.onMessage = (t) => said.push(t);
+    expect(g2.backToCheckpoint(cp)).toBe(true);
+    const at1 = Math.hypot(g2.state().x - 8.5, g2.state().y - 4.5) < 1.5;
+    expect({ at1, said: said.join(' ') }).toMatchObject({ at1: false, said: expect.stringContaining('Checkpoint 2 is blocked, so the map starts again.') });
+  });
+});
+
+describe('SPW-17: Persistent World Respawn, awake enemies near the checkpoint: not hurt on arrival', () => {
+  const meOf = (g: Game) => (g as unknown as { me: Fighter }).me;
+  function comeBack(d: number, mode: 'persistent' | 'normal') {
+    const level = hall((f) => {
+      f = placeThing(f, 'enemy_zombie', { x: 28, y: 2 }, 180, 'z');
+      return placeThing(f, 'enemy_soldier', { x: 28, y: 7 }, 180, 's');
+    });
+    const g = headlessGame(level, { settings: settingsFor(level), checkpointRespawn: mode });
+    stand(g, 8.5, 4.5);
+    expect(g.state().checkpoint).toBe(1);
+    stand(g, 3.5, 7.5);
+    // The enemies came after the player and stand near the checkpoint, awake, when the player dies.
+    g.moveEnemy('z', 8.5 + d, 4.5);
+    g.moveEnemy('s', 9 + d, 5.5);
+    g.wakeAll();
+    g.damage(100000);
+    const before = g.state().enemies.map((e) => [e.id, e.x, e.y, e.health]);
+    expect(g.backToCheckpoint()).toBe(true);
+    return { g, before };
+  }
+
+  for (const d of [2, 4, 6])
+    it(`enemies ${d} cells from the pad: no damage in the first 3 seconds; the enemies are left as they were`, () => {
+      const { g, before } = comeBack(d, 'persistent');
+      const h0 = g.state().health;
+      expect(g.state().enemies.map((e) => [e.id, e.x, e.y, e.health])).toEqual(before);
+      expect(g.state().enemies.every((e) => !e.awake)).toBe(true);
+      g.simulate({}, 3);
+      expect(g.state().health).toBe(h0);
+      expect(g.state().enemies.filter((e) => e.mode !== 'dead').length).toBe(2);
+    });
+
+  it('the protection ends when the player fires, and Normal Checkpoints do not have it', () => {
+    const { g } = comeBack(4, 'persistent');
+    expect(meOf(g).safeUntil ?? 0).toBeGreaterThan((g as unknown as { time: number }).time);
+    g.simulate({ fire: true }, 0.6);
+    expect(meOf(g).safeUntil).toBe(0);
+    const normal = comeBack(4, 'normal');
+    expect(meOf(normal.g).safeUntil ?? 0).toBe(0);
   });
 });

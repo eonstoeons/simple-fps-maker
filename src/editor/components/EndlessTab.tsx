@@ -1,6 +1,6 @@
 /** Game settings → Endless: an Endless button on the title screen that plays generated maps one after another. */
 import { allThemes } from '../../project/generator/catalog';
-import { RULES } from '../../project/generator/rules';
+import { ENEMY_DENSITIES, ENEMY_DENSITY, RULES } from '../../project/generator/rules';
 import { endlessOf } from '../../project/endlessSettings';
 import type { EndlessSettings, GameSettings } from '../../project/types';
 import { store } from '../store';
@@ -58,6 +58,13 @@ export function EndlessTab({ settings }: { settings: GameSettings }) {
             options={RULES.complexity.map((c, i) => ({ value: i + 1, label: `${i + 1} ${c.name}`, tip: c.hint }))}
             onChange={(complexity) => update('Endless complexity', { complexity })}
             testId="gs-endless-complexity"
+          />
+          <h4 className="gs-sub">Enemy density</h4>
+          <Segmented
+            value={e.enemyDensity ?? 'normal'}
+            options={ENEMY_DENSITIES.map((d) => ({ value: d, label: ENEMY_DENSITY[d].name, tip: ENEMY_DENSITY[d].hint }))}
+            onChange={(d) => update('Endless enemy density', { enemyDensity: d === 'normal' ? undefined : d })}
+            testId="gs-endless-enemy-density"
           />
           <h4 className="gs-sub">How fast it gets harder</h4>
           <Segmented

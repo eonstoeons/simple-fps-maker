@@ -223,7 +223,8 @@ describe('findSafeSpot: the nearest safe floor by walking, never through a door,
       const lava: number[] = [];
       for (let y = 1; y <= 6; y++) lava.push(at(f, 4, y));
       f = updateCells(f, lava, (c) => ({ ...c, hazard: 'lava' }));
-      for (let y = 1; y <= 6; y++) for (let x = 1; x <= 3; x++) f = push(f, { id: `e${x}${y}`, type: 'enemy_soldier', x: x + 0.5, y: y + 0.5, angle: 0, props: {} });
+      for (let y = 1; y <= 6; y++)
+        for (let x = 1; x <= 3; x++) f = push(f, { id: `e${x}${y}`, type: 'enemy_soldier', x: x + 0.5, y: y + 0.5, angle: 0, props: {} });
       return f;
     });
     expect(findSafeSpot(spawnWorld(moat), { floor: 0, x: 2.5, y: 3.5 }, { maxSteps: 40 })).toBeNull();

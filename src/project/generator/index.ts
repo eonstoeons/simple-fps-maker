@@ -21,7 +21,7 @@ import { originalName, seedFor } from '../originality';
 import { assignHeights, buildGeometry, capFeatures, mirrorFloor, placeRects, untwinRooms, type AreaLook, type Built, type ZoneLook } from './geometry';
 import { FORM_IDS, planMap, type Plan } from './plan';
 import { populate, type Placed } from './populate';
-import { RULES, type GenMode, type SizeId } from './rules';
+import { RULES, cleanEnemyDensity, thingBudget as densityBudget, type EnemyDensity, type GenMode, type SizeId } from './rules';
 import { LAYOUT_IDS, LAYOUTS, ROOM_ARCHETYPES, personalityOf, type LayoutId, type Personality } from './archetypes';
 import { assignArchetypes, validatePlan } from './graph';
 import { SETTING_IDS, type SettingId, type ThemeProfile } from './themes';
@@ -30,6 +30,7 @@ import { scoreLevel, type Score } from './score';
 import { pickMusic, type MusicPick } from './music';
 import { START_REPAIR, fairStartsOn } from './spawns';
 import { HORDE_PASS, hordeLayout, pickStyle } from './horde';
+import { storeyLevels } from './storeys';
 import { COVER_PASS, coverPass } from './versus';
 import { arenaSetup } from './arena/setup';
 import { gatherSupplies } from './arena/supplies';
@@ -106,6 +107,8 @@ export interface GenOptions {
    * default) | 'many'. Placed from their own random stream after the layout, so they never move a wall or an object.
    */
   checkpoints?: CheckpointDensity;
+  /** DENS: how many enemies: 'sparse' | 'normal' | 'increased' | 'heavy' (absent: normal). Counts and group sizes only; never health, damage or speed. */
+  enemyDensity?: EnemyDensity;
 }
 
 export const ROUTE_IDS = ['straightforward', 'exploring', 'complex'] as const;
@@ -255,6 +258,7 @@ export function normalizeOptions(raw: Partial<GenOptions>): GenOptions {
     sketch: Array.isArray(o.sketch) && o.sketch.some((r) => /[RSEBYC]/i.test(String(r))) ? o.sketch.map((r) => String(r).slice(0, 12)).slice(0, 12) : null,
     // CKGEN: campaign and co-op only (Normal unless asked); deathmatch, team and horde never have checkpoints.
     checkpoints: o.mode === 'campaign' || o.mode === 'coop' ? (isDensity(o.checkpoints) ? o.checkpoints : DEFAULT_DENSITY) : undefined,
+    enemyDensity: cleanEnemyDensity(o.enemyDensity),
   };
 }
 
@@ -648,6 +652,7 @@ export function buildOnce(
     difficulty: o.difficulty,
     complexity: o.complexity,
     size: o.size,
+    enemyDensity: o.enemyDensity,
     arms: o.weapons === 'theme' && !mixed ? [...arms, ...mixArms.filter((a) => !arms.some((b) => b.id === a.id))] : arms,
     startArms: loadout,
     boss: o.boss,
@@ -691,7 +696,8 @@ export function buildOnce(
 
   const env0 = environmentFor(theme, o, rng.fork('environment'));
   const env = tune ? { ...env0, fogDensity: Math.max(0, Math.min(100, env0.fogDensity + tune.fog)) } : env0;
-  level = { ...level, floors: [floor], environment: env, story: { ...level.story, events: placed.events } };
+  // VERT: the ground, then any floors above it (storeys.ts), bottom to top.
+  level = { ...level, floors: [floor, ...(built.upper ?? [])], environment: env, story: { ...level.story, events: placed.events } };
   // The map's own start weapons, when the theme's differ from the game's.
   const sameStart = loadout.length === ctx.startArms.length && loadout.every((w) => ctx.startArms.includes(w));
   if (!sameStart) level = { ...level, startWeapons: loadout as WeaponId[] };
@@ -781,7 +787,7 @@ export function buildOnce(
   };
   if (brief) {
     // The objective (shown when the map starts, with a marker on the exit) and the ending.
-    const exitThing = level.floors[0].things.find((t) => t.type === 'exit');
+    const exitThing = level.floors.flatMap((fl) => fl.things).find((t) => t.type === 'exit');
     const objectives = brief.objective
       ? [{ id: 'obj_b_main', text: brief.objective.slice(0, 200), goal: 'exit' as const, thing: exitThing?.id ?? null, flag: null, event: null, optional: false, marker: true }]
       : [];
@@ -790,7 +796,7 @@ export function buildOnce(
   // LVL (owner spec Stage 5 rule 5, guidance on by default; DQA-28): a Straightforward map with no brief still says
   // what to do, naming the goal, with its marker on the exit.
   if (campaignLike && o.route === 'straightforward' && !level.story.objectives?.length) {
-    const exitThing = level.floors[0].things.find((t) => t.type === 'exit');
+    const exitThing = level.floors.flatMap((fl) => fl.things).find((t) => t.type === 'exit');
     const colors = plan.keys.map((k) => k.key);
     const text = colors.length ? `Find the ${colors.join(' and ')} key${colors.length > 1 ? 's' : ''}, then the exit` : 'Find the exit';
     if (exitThing)
@@ -845,7 +851,6 @@ export function buildOnce(
   // to fail, the map goes out as the gate passed it, without checkpoints (fewer is always safe), and says so.
   let checkpointNotes: string[] = [];
   if (campaignLike && gate.ok && o.checkpoints && o.checkpoints !== 'off') {
-    const sz = RULES.sizes[o.size];
     const cp = placeGenerated(level, {
       mode: o.mode as 'campaign' | 'coop',
       story,
@@ -853,8 +858,9 @@ export function buildOnce(
       size: o.size,
       seed: seedText,
       difficulty: o.difficulty,
-      budget: sz.props + Math.round(sz.enemies * (o.mode === 'coop' ? RULES.coop.enemies : 1)) * 2,
-      hint: level.floors.length === 1 ? areaHint(built.owner, level.floors[0].width, plan.areas) : undefined,
+      budget: densityBudget(o.size, o.mode, o.enemyDensity),
+      // (The areas of the ground, floors[0]: CKGEN reads the hint for floor 0 only.)
+      hint: areaHint(built.owner, level.floors[0].width, plan.areas),
       // (DQA-31: the space and walking nav the gate built for this very map; CKGEN's analyse checks they are.)
       ...(gateLevel === level ? { reuse: gateReuse } : {}),
     });
@@ -905,6 +911,8 @@ export function buildOnce(
   // Floor levels: whole storeys (8 steps) the areas and balconies stand on.
   const storeys = new Set(plan.areas.map((a) => Math.round(a.floorHeight / 8)));
   for (const id of built.balconies.keys()) storeys.add(Math.round((plan.areas[id].floorHeight + 8) / 8));
+  // VERT: and the floors above the ground.
+  for (const z of storeyLevels(built.storeys ?? [])) storeys.add(z);
   const levelsUsed = storeys.size;
   const sizeName = RULES.sizes[o.size].name;
   const summary: GenSummary = {

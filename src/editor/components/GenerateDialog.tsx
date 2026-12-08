@@ -47,6 +47,7 @@ import { Field, Segmented, Slider, Stepper, Toggle } from './controls';
 import { PlainSelect } from './storyControls';
 import { BoomerSection, BoomerToggle, useBoomerMode } from './BoomerMode';
 import { CHECKPOINT_DENSITIES, DENSITY_INFO } from '../../project/checkpointgen/density';
+import { ENEMY_DENSITIES, ENEMY_DENSITY } from '../../project/generator/rules';
 import { respawnOf, withRespawn, type RespawnChoice } from '../../project/checkpointgen/respawn';
 import { CheckpointRespawnChoice } from './CheckpointPanel';
 
@@ -405,6 +406,17 @@ export function GenerateDialog({ mode, episode }: { mode?: GenMode; episode?: st
                 options={CHECKPOINT_DENSITIES.map((d) => ({ value: d, label: DENSITY_INFO[d].name, tip: DENSITY_INFO[d].hint }))}
                 onChange={(checkpoints) => set({ checkpoints })}
                 testId="gen-checkpoints"
+              />
+            </Field>
+          )}
+          {/* DENS (owner spec 2.C): how many enemies, apart from how tough they are (horde's come in waves). */}
+          {(!versus || (o.mode !== 'horde' && !!o.monsters)) && (
+            <Field label="Enemy density" hint={`${ENEMY_DENSITY[o.enemyDensity ?? 'normal'].hint} How tough they are is the difficulty's.`}>
+              <Segmented
+                value={o.enemyDensity ?? 'normal'}
+                options={ENEMY_DENSITIES.map((d) => ({ value: d, label: ENEMY_DENSITY[d].name, tip: ENEMY_DENSITY[d].hint }))}
+                onChange={(enemyDensity) => set({ enemyDensity })}
+                testId="gen-enemy-density"
               />
             </Field>
           )}

@@ -119,7 +119,12 @@ export class ProjectStore {
           files.createIndex('projectId', 'projectId');
         }
       };
-      r.onsuccess = () => resolve(new ProjectStore(r.result));
+      r.onsuccess = () => {
+        const db = r.result;
+        // RECOV: a newer page that must upgrade the database is not left waiting for ever on this one (RQA-7).
+        db.onversionchange = () => db.close();
+        resolve(new ProjectStore(db));
+      };
       r.onerror = () => reject(r.error ?? new Error('Could not open browser storage.'));
       r.onblocked = () => reject(new Error('Browser storage is busy in another tab. Close other Simple FPS Maker - Retro tabs and try again.'));
     });

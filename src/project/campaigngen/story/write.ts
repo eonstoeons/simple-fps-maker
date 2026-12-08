@@ -115,6 +115,8 @@ const ECHO_LEADS = [
 const MEMORY_MOMENTS: Purpose[] = ['meet', 'quiet', 'hope', 'levity', 'react', 'deflect'];
 /** What each person has said, by campaign (its craft), and the first mission they said it in. */
 const SAID = new WeakMap<object, Map<string, number>>();
+/** Each mission's ending text, by campaign, so the next intro can stay clear of its words. */
+const ENDS = new WeakMap<object, Map<number, string>>();
 
 /** The writer's phrase chooser: fills every candidate, scores it by how often its phrases were used, picks the least used. */
 export class Phrasing {
@@ -1065,8 +1067,14 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
   const intro: MissionStory['intro'] = [];
   const act = craft.acts[beat.chapter];
   const prevHook = index > 0 ? (craft.missions[index - 1]?.hook ?? '') : '';
-  const situations = SITUATIONS[mc.beat].filter((l) => !sharesRun(fill(l, ctx), prevHook, 4));
-  const situation = turn(situations.length ? situations : SITUATIONS[mc.beat], `s|${mc.beat}`, sameBeat);
+  // The intro does not repeat five words of the last ending (names aside), whichever wording of a line comes up.
+  const prevEnd = index > 0 ? (ENDS.get(craft)?.get(index - 1) ?? '') : '';
+  const unnamed = (t: string) => t.replace(/\b[A-Z][a-z']+\b/g, ' ');
+  const clash = (t: string) => sharesRun(t, prevHook, 4) || (!!prevEnd && sharesRun(unnamed(t), unnamed(prevEnd), 5));
+  const situations = SITUATIONS[mc.beat].filter((l) => !clash(fill(l, ctx)));
+  const picked = turn(situations.length ? situations : SITUATIONS[mc.beat], `s|${mc.beat}`, sameBeat);
+  const wordings = (pool: readonly string[]) => pool.flatMap((l) => [0, 1, 2, 3, 4, 5].map((k) => fill(l, k ? { ...ctx, _v: `${ctx._v ?? ''}|${k}` } : ctx)));
+  const situation = !clash(picked) ? picked : (wordings(SITUATIONS[mc.beat]).find((t) => !clash(t)) ?? picked);
   // Why this mission: what is lost if nobody goes.
   const reason = phr.pick(REASONS[type] ?? REASONS.recon, objCtx);
   if (index === 0) {
@@ -1085,15 +1093,17 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
       title: mc.title,
       text: para(
         prevPlace === placeName
-          ? say(
-              [
-                'You are still at {place}.',
-                'You have not left {place}. It has not finished with you.',
-                '[Still {place}. It feels bigger than it did|Still {place}. It has changed since this morning|Still at {place}, and it feels less like shelter now].',
-              ],
-              {},
-              2,
-            ) || 'Still {place}.'.replace('{place}', placeName)
+          ? [
+              say(
+                [
+                  'You are still at {place}.',
+                  'You have not left {place}. It has not finished with you.',
+                  '[Still {place}. It feels bigger than it did|Still {place}. It has changed since this morning|Still at {place}, and it feels less like shelter now].',
+                ],
+                {},
+                2,
+              ),
+            ].map((t) => (t && !clash(t) ? t : `You are still at ${placeName}.`))[0]
           : turn(TRANSITIONS[beat.transition], `t|${beat.transition}`, sameTransition),
         situation,
         reason,
@@ -1200,6 +1210,9 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
       for (const x of [keyOf(l), ...(l.when ? [] : sentKeys(l)), ...longSentences(l.text).map((y) => `*|${y}`)])
         if ((saidBefore.get(x) ?? Infinity) > index) saidBefore.set(x, index);
     }
+
+  if (!ENDS.has(craft)) ENDS.set(craft, new Map());
+  ENDS.get(craft)!.set(index, endingText);
 
   return {
     missionId: outline?.id ?? `mission_${index + 1}`,

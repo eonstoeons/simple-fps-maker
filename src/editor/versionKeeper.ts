@@ -328,8 +328,8 @@ export class VersionKeeper {
   async createManual(label?: string): Promise<VersionMeta> {
     const { project, savedProject } = this.store.getState();
     if (!project) throw new VersionError('Open a project first.');
-    this.store.settle();
-    const p = this.store.getState().project ?? project;
+    // (No store.settle() here: a backup never changes the project it keeps, nor makes it unsaved: RQA-7.)
+    const p = project;
     const made = await this.keep(p, 'manual', 'Manual Snapshot', { label: label?.trim() || undefined, unsaved: p !== savedProject, skipSameManual: true });
     if (!made) throw new VersionError(this.lastError ?? 'The backup could not be made.');
     if (made.skipped) {
@@ -455,9 +455,8 @@ export class VersionKeeper {
       meta = await (await this.need()).get(versionId);
       if (!meta) return { ok: false, message: 'This version is no longer in Version History.' };
       if (meta.projectId !== current.id) return { ok: false, message: 'This version belongs to a different project.' };
-      // 1. The current state is kept first (with unsaved changes). No version of it: no restore.
-      this.store.settle();
-      const now = this.store.getState().project ?? current;
+      // 1. The current state is kept first (with unsaved changes), as it is. No version of it: no restore.
+      const now = current;
       // (Not again when a version holds exactly this already: a run of restores must not push older work out: RQA-1.)
       const backup = await this.keep(now, 'destructive', 'Before Restoring a Version', { unsaved: now !== this.store.getState().savedProject, reuseAny: true });
       if (!backup) return { ok: false, message: `Nothing was restored: the current version could not be kept first (${this.lastError ?? 'unknown reason'}).` };

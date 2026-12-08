@@ -26,6 +26,7 @@ import { OriginalitySummary } from './OriginalityParts';
 import { Field, Segmented, Slider, Stepper } from './controls';
 import { PlainSelect } from './storyControls';
 import { CHECKPOINT_DENSITIES, DENSITY_INFO } from '../../project/checkpointgen/density';
+import { ENEMY_DENSITIES, ENEMY_DENSITY } from '../../project/generator/rules';
 import { respawnOf, withRespawn, type RespawnChoice } from '../../project/checkpointgen/respawn';
 import { CheckpointRespawnChoice } from './CheckpointPanel';
 
@@ -337,6 +338,15 @@ function Choices({
             { value: 'insane', label: 'Insane' },
           ]}
           testId="cg-difficulty"
+        />
+      </Field>
+      {/* DENS (owner spec 2.C): how many enemies on every mission's map, apart from how tough they are. */}
+      <Field label="Enemy density" hint={`${ENEMY_DENSITY[s.enemyDensity ?? 'normal'].hint} How tough they are is the difficulty's.`}>
+        <Segmented
+          value={s.enemyDensity ?? 'normal'}
+          onChange={(v) => set({ enemyDensity: v === 'normal' ? undefined : v })}
+          options={ENEMY_DENSITIES.map((d) => ({ value: d, label: ENEMY_DENSITY[d].name, tip: ENEMY_DENSITY[d].hint }))}
+          testId="cg-enemy-density"
         />
       </Field>
       <Field label="Checkpoints" hint={DENSITY_INFO[s.checkpoints ?? 'normal'].hint}>

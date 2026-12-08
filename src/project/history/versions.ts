@@ -258,7 +258,29 @@ export function newVersionId(): string {
   return uuid ? `ver_${uuid.replace(/-/g, '')}` : `${makeId('ver')}${Date.now().toString(36)}`;
 }
 
+/** `p`, or a VersionError once `ms` have passed without an answer (so nothing waits for ever on browser storage). */
+export function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const t = setTimeout(
+      () => reject(new VersionError('Version History storage did not answer in time, so this was given up. Your project was not changed.')),
+      ms,
+    );
+    p.then(
+      (v) => {
+        clearTimeout(t);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(t);
+        reject(e);
+      },
+    );
+  });
+}
+
 export class VersionStore {
+  /** The longest one change to Version History's storage may take; after it, it is given up and the next one runs. */
+  static opTimeoutMs = 60_000;
   private queue: Promise<unknown> = Promise.resolve();
 
   private constructor(
@@ -296,7 +318,9 @@ export class VersionStore {
 
   /** One change to storage at a time (in this tab), each starting from what the one before left. */
   private serial<T>(fn: () => Promise<T>): Promise<T> {
-    const run = this.queue.then(fn, fn);
+    // A change that never finishes (browser storage not answering) must not hold up every change after it (RQA-7).
+    const guarded = () => withTimeout(fn(), VersionStore.opTimeoutMs);
+    const run = this.queue.then(guarded, guarded);
     this.queue = run.catch(() => {});
     return run;
   }

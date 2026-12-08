@@ -130,6 +130,8 @@ export function missionOptions(b: Bible, index: number, brief: MissionBrief): Pa
     brief,
     // CKGEN: the campaign's checkpoints choice (Normal unless changed).
     ...(b.settings.checkpoints ? { checkpoints: b.settings.checkpoints } : {}),
+    // DENS: the campaign's enemy density (Normal unless changed).
+    ...(b.settings.enemyDensity ? { enemyDensity: b.settings.enemyDensity } : {}),
   };
 }
 

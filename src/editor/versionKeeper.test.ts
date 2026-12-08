@@ -183,6 +183,46 @@ describe('restore', () => {
   });
 });
 
+describe('RQA-7: nothing waits for ever, and a backup changes nothing', () => {
+  it('Create Backup keeps the project as it is: it does not run pending work into it or make it unsaved', async () => {
+    const { s, p } = await setup();
+    // Work waiting to be put in (as checkpoint numbering does) would change the project if a backup ran it.
+    s.settlers.add(() => s.amendDerived((q) => ({ ...q, name: 'changed by pending work' })));
+    const before = s.getState().project;
+    const made = await s.versions.createManual('mine');
+    expect(s.getState().project).toBe(before);
+    expect(s.dirty).toBe(false);
+    expect((await s.versions.load(made.id)).project.name).toBe(p.name);
+  });
+
+  it('a restore keeps the state before it as it is', async () => {
+    const { s, p } = await setup();
+    const first = (await s.versions.list(p.id))[0];
+    room(s, 2);
+    const edited = s.getState().project!;
+    s.settlers.add(() => s.amendDerived((q) => (q.name === 'pending' ? q : { ...q, name: 'pending' })));
+    const r = await s.versions.restore(first.id);
+    expect(r.ok).toBe(true);
+    const kept = (await s.versions.list(p.id)).find((v) => v.reason === 'Before Restoring a Version')!;
+    expect((await s.versions.load(kept.id)).project.name).toBe(edited.name);
+  });
+
+  it('a newer page upgrading the projects database is not blocked by an open one', async () => {
+    const db = await ProjectStore.open(`rk-up-${n}`, factory);
+    const upgraded = await new Promise<string>((resolve) => {
+      const r = factory.open(`rk-up-${n}`, 2);
+      r.onsuccess = () => {
+        r.result.close();
+        resolve('opened');
+      };
+      r.onblocked = () => resolve('blocked');
+      r.onerror = () => resolve('error');
+    });
+    expect(upgraded).toBe('opened');
+    await expect(db.list()).rejects.toThrow(); // this page's connection was let go: a plain error, not a hang
+  });
+});
+
 describe('recovery copies', () => {
   it('"Open the last saved version" keeps the unsaved changes in Version History', async () => {
     const { s, db, p } = await setup();

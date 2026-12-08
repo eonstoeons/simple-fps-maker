@@ -6,7 +6,8 @@
  */
 import { canStep } from '../validate';
 import { isEnemy } from '../things';
-import type { Cell, Difficulty, Level } from '../types';
+import { buildSpace, canStepSpans, cellSpan, type Space } from '../space';
+import type { Cell, Difficulty, Level, Thing } from '../types';
 import { RULES, ammoShareFor, suppliesFor, type GenMode } from './rules';
 
 export type ScorePart = keyof typeof RULES.score;
@@ -27,80 +28,149 @@ const N4: readonly [number, number][] = [
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const walk = (c: Cell | undefined) => !!c && c.kind === 'floor' && !c.window && c.floor !== 'open';
 
-/** Parts of the map that read as one space: same floor texture, no step too high, doors their own little parts. */
-function regions(level: Level) {
-  const f = level.floors[0];
-  const W = f.width;
-  const reg = new Int32Array(W * f.height).fill(-1);
-  const sizes: number[] = [];
-  for (let i = 0; i < f.cells.length; i++) {
-    if (reg[i] >= 0 || !walk(f.cells[i])) continue;
-    const id = sizes.length;
-    let n = 0;
-    const q = [i];
-    reg[i] = id;
-    while (q.length) {
-      const k = q.pop()!;
-      n++;
-      const a = f.cells[k];
-      const x = k % W;
-      const y = (k - x) / W;
-      for (const [dx, dy] of N4) {
-        const nx = x + dx;
-        const ny = y + dy;
-        if (nx < 0 || ny < 0 || nx >= W || ny >= f.height) continue;
-        const j = ny * W + nx;
-        const b = f.cells[j];
-        if (reg[j] >= 0 || !walk(b)) continue;
-        if (!!a.door !== !!b.door || a.door || b.floor !== a.floor || Math.abs(b.floorHeight - a.floorHeight) > 2) continue;
-        reg[j] = id;
-        q.push(j);
-      }
+/**
+ * VERT: the map's floors as one list of cells: node f * N + i is cell i of floor f (N = width * height). With one floor
+ * this is the floor's own cells, so a one-floor map scores exactly as before.
+ */
+interface Stack {
+  W: number;
+  H: number;
+  N: number;
+  /** The cell of a node. */
+  cell: (n: number) => Cell;
+  floors: number;
+  /** The space of the whole stack (only for maps with more than one floor: how its floors join). */
+  space: Space | null;
+}
+
+function stackOf(level: Level): Stack {
+  const W = level.width;
+  const H = level.height;
+  const N = W * H;
+  const fl = level.floors;
+  return { W, H, N, floors: fl.length, cell: (n: number) => fl[(n / N) | 0].cells[n % N], space: fl.length > 1 ? buildSpace(level) : null };
+}
+
+/** Nodes on other floors one walks to from node n (the same column joined, or the next column): only with a space. */
+function across(st: Stack, n: number, out: number[]): void {
+  out.length = 0;
+  const sp = st.space;
+  if (!sp) return;
+  const f = (n / st.N) | 0;
+  const i = n % st.N;
+  const x = i % st.W;
+  const y = (i - x) / st.W;
+  const s = cellSpan(sp, f, x, y);
+  if (s < 0) return;
+  for (let g = 0; g < st.floors; g++) {
+    if (g === f) continue;
+    if (cellSpan(sp, g, x, y) === s) out.push(g * st.N + i);
+    for (const [dx, dy] of N4) {
+      const nx = x + dx;
+      const ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= st.W || ny >= st.H) continue;
+      const t = cellSpan(sp, g, nx, ny);
+      if (t >= 0 && canStepSpans(sp, s, t)) out.push(g * st.N + ny * st.W + nx);
     }
-    sizes.push(n);
   }
-  // Links between parts the player can walk between.
+}
+
+/** Parts of the map that read as one space: same floor texture, no step too high, doors their own little parts. */
+function regions(level: Level, st: Stack) {
+  const { W, N } = st;
+  const reg = new Int32Array(N * st.floors).fill(-1);
+  const sizes: number[] = [];
+  for (let f = 0; f < st.floors; f++) {
+    const cells = level.floors[f].cells;
+    const base = f * N;
+    for (let i = 0; i < cells.length; i++) {
+      if (reg[base + i] >= 0 || !walk(cells[i])) continue;
+      const id = sizes.length;
+      let n = 0;
+      const q = [i];
+      reg[base + i] = id;
+      while (q.length) {
+        const k = q.pop()!;
+        n++;
+        const a = cells[k];
+        const x = k % W;
+        const y = (k - x) / W;
+        for (const [dx, dy] of N4) {
+          const nx = x + dx;
+          const ny = y + dy;
+          if (nx < 0 || ny < 0 || nx >= W || ny >= st.H) continue;
+          const j = ny * W + nx;
+          const b = cells[j];
+          if (reg[base + j] >= 0 || !walk(b)) continue;
+          if (!!a.door !== !!b.door || a.door || b.floor !== a.floor || Math.abs(b.floorHeight - a.floorHeight) > 2) continue;
+          reg[base + j] = id;
+          q.push(j);
+        }
+      }
+      sizes.push(n);
+    }
+  }
+  // Links between parts the player can walk between (on one floor, and from floor to floor).
   const edges = new Set<string>();
-  for (let i = 0; i < f.cells.length; i++) {
-    if (reg[i] < 0) continue;
-    const x = i % W;
-    const y = (i - x) / W;
-    for (const [dx, dy] of [
-      [1, 0],
-      [0, 1],
-    ]) {
-      const j = (y + dy) * W + x + dx;
-      if (x + dx >= W || y + dy >= f.height || reg[j] < 0 || reg[j] === reg[i]) continue;
-      if (!canStep(f.cells[i], f.cells[j]) && !canStep(f.cells[j], f.cells[i])) continue;
-      const a = Math.min(reg[i], reg[j]);
-      const b = Math.max(reg[i], reg[j]);
-      edges.add(`${a},${b}`);
+  const add = (p: number, q: number) => {
+    if (p < 0 || q < 0 || p === q) return;
+    edges.add(`${Math.min(p, q)},${Math.max(p, q)}`);
+  };
+  const other: number[] = [];
+  for (let f = 0; f < st.floors; f++) {
+    const cells = level.floors[f].cells;
+    const base = f * N;
+    for (let i = 0; i < cells.length; i++) {
+      if (reg[base + i] < 0) continue;
+      const x = i % W;
+      const y = (i - x) / W;
+      for (const [dx, dy] of [
+        [1, 0],
+        [0, 1],
+      ]) {
+        const j = (y + dy) * W + x + dx;
+        if (x + dx >= W || y + dy >= st.H || reg[base + j] < 0 || reg[base + j] === reg[base + i]) continue;
+        if (!canStep(cells[i], cells[j]) && !canStep(cells[j], cells[i])) continue;
+        add(reg[base + i], reg[base + j]);
+      }
+      across(st, base + i, other);
+      for (const o of other) add(reg[base + i], reg[o]);
     }
   }
   return { reg, sizes, edges: [...edges].map((e) => e.split(',').map(Number) as [number, number]) };
 }
 
-/** Walking distance (in cells) from the start to every cell; -1 where it cannot get. */
-function distances(level: Level): Int32Array {
-  const f = level.floors[0];
-  const W = f.width;
-  const d = new Int32Array(W * f.height).fill(-1);
-  const s = f.things.find((t) => t.type === 'player_start');
-  if (!s) return d;
-  const i0 = Math.floor(s.y) * W + Math.floor(s.x);
-  if (!walk(f.cells[i0]) && f.cells[i0]?.kind !== 'floor') return d;
+/** Walking distance (in cells) from the start to every cell (node); -1 where it cannot get. */
+function distances(level: Level, st: Stack): Int32Array {
+  const { W, N } = st;
+  const d = new Int32Array(N * st.floors).fill(-1);
+  const sf = level.floors.findIndex((fl) => fl.things.some((t) => t.type === 'player_start'));
+  if (sf < 0) return d;
+  const s = level.floors[sf].things.find((t) => t.type === 'player_start')!;
+  const i0 = sf * N + Math.floor(s.y) * W + Math.floor(s.x);
+  const c0 = st.cell(i0);
+  if (!walk(c0) && c0?.kind !== 'floor') return d;
   d[i0] = 0;
   const q = [i0];
+  const other: number[] = [];
   for (let h = 0; h < q.length; h++) {
     const k = q[h];
-    const x = k % W;
-    const y = (k - x) / W;
+    const base = k - (k % N);
+    const i = k % N;
+    const x = i % W;
+    const y = (i - x) / W;
     for (const [dx, dy] of N4) {
       const nx = x + dx;
       const ny = y + dy;
-      if (nx < 0 || ny < 0 || nx >= W || ny >= f.height) continue;
-      const j = ny * W + nx;
-      if (d[j] >= 0 || !canStep(f.cells[k], f.cells[j])) continue;
+      if (nx < 0 || ny < 0 || nx >= W || ny >= st.H) continue;
+      const j = base + ny * W + nx;
+      if (d[j] >= 0 || !canStep(st.cell(k), st.cell(j))) continue;
+      d[j] = d[k] + 1;
+      q.push(j);
+    }
+    across(st, k, other);
+    for (const j of other) {
+      if (d[j] >= 0) continue;
       d[j] = d[k] + 1;
       q.push(j);
     }
@@ -115,14 +185,25 @@ export function scoreLevel(level: Level, mode: GenMode = 'campaign', difficulty:
   const f = level.floors[0];
   const W = f.width;
   const versus = mode === 'deathmatch' || mode === 'team' || mode === 'horde';
-  const cells = f.cells.filter(walk);
+  // VERT: every floor counts (the ground's cells and things first; one floor scores as before).
+  const st = stackOf(level);
+  const allCells: Cell[] = level.floors.length === 1 ? f.cells : level.floors.flatMap((fl) => fl.cells);
+  const cells: Cell[] = [];
+  const elev: number[] = [];
+  for (const fl of level.floors)
+    for (const c of fl.cells)
+      if (walk(c)) {
+        cells.push(c);
+        elev.push(fl.elevation);
+      }
   const open = Math.max(1, cells.length);
-  const { reg, sizes, edges } = regions(level);
+  const { reg, sizes, edges } = regions(level, st);
   const bigIds = sizes.map((n, i) => (n >= 6 ? i : -1)).filter((i) => i >= 0);
   const big = new Set(bigIds);
-  const dist = distances(level);
-  const things = f.things;
-  const at = (t: { x: number; y: number }) => Math.floor(t.y) * W + Math.floor(t.x);
+  const dist = distances(level, st);
+  const thingFloor = new Map<Thing, number>();
+  const things = level.floors.flatMap((fl, fi) => fl.things.map((t) => (thingFloor.set(t, fi), t)));
+  const at = (t: Thing) => (thingFloor.get(t) ?? 0) * st.N + Math.floor(t.y) * W + Math.floor(t.x);
 
   // Loops: the region graph's independent cycles (edges − parts + 1), for its size.
   const V = sizes.length;
@@ -131,7 +212,7 @@ export function scoreLevel(level: Level, mode: GenMode = 'campaign', difficulty:
 
   // Height: how many storeys (4-step bands) hold a real share of the floor.
   const bands = new Map<number, number>();
-  for (const c of cells) bands.set(Math.round(c.floorHeight / 4), (bands.get(Math.round(c.floorHeight / 4)) ?? 0) + 1);
+  cells.forEach((c, k) => bands.set(Math.round((c.floorHeight + elev[k]) / 4), (bands.get(Math.round((c.floorHeight + elev[k]) / 4)) ?? 0) + 1));
   const held = [...bands.values()].filter((n) => n >= open * 0.04).length;
   const height = clamp01((held - 1) / 2);
 
@@ -153,7 +234,7 @@ export function scoreLevel(level: Level, mode: GenMode = 'campaign', difficulty:
 
   // Cohesion: a small palette, used consistently (not one texture everywhere, not a different one in every room).
   const walls = new Map<string, number>();
-  for (const c of f.cells) if (c.kind === 'wall') walls.set(c.wall, (walls.get(c.wall) ?? 0) + 1);
+  for (const c of allCells) if (c.kind === 'wall') walls.set(c.wall, (walls.get(c.wall) ?? 0) + 1);
   const floors = new Set(cells.map((c) => c.floor));
   const T = [...walls.values()].filter((n) => n >= 6).length;
   const perPart = (T + floors.size) / Math.max(1, bigIds.length);
@@ -227,8 +308,8 @@ export function scoreLevel(level: Level, mode: GenMode = 'campaign', difficulty:
         : clamp01(1 - (ratio - 1.6 * plenty) / 2);
 
   // Exploration: secrets, rewards off the main way, notes.
-  const secretCells = f.cells.filter((c) => c.kind === 'floor' && c.secret).length;
-  const secrets = secretCells ? new Set(f.cells.map((c, i) => (c.kind === 'floor' && c.secret ? reg[i] : -1)).filter((r) => r >= 0)).size : 0;
+  const secretCells = allCells.filter((c) => c.kind === 'floor' && c.secret).length;
+  const secrets = secretCells ? new Set(allCells.map((c, i) => (c.kind === 'floor' && c.secret ? reg[i] : -1)).filter((r) => r >= 0)).size : 0;
   const notes = things.filter((t) => t.type === 'document').length;
   const degree = new Map<number, number>();
   for (const [a, b] of edges) {
@@ -240,9 +321,9 @@ export function scoreLevel(level: Level, mode: GenMode = 'campaign', difficulty:
 
   // Way-finding: the exit reachable and lit; the way marked by light; something seen before it is reached.
   const exit = things.find((t) => t.type === 'exit');
-  const exitLit = exit ? f.cells[at(exit)].light >= mean : false;
-  const windows = f.cells.filter((c) => c.kind === 'floor' && c.window).length;
-  const keyLit = things.filter((t) => t.type.startsWith('key_')).every((t) => f.cells[at(t)].light >= mean - 2);
+  const exitLit = exit ? st.cell(at(exit)).light >= mean : false;
+  const windows = allCells.filter((c) => c.kind === 'floor' && c.window).length;
+  const keyLit = things.filter((t) => t.type.startsWith('key_')).every((t) => st.cell(at(t)).light >= mean - 2);
   const navigation = versus
     ? clamp01(things.filter((t) => t.type.startsWith('start_') || t.type === 'horde_spawn').length / 6) * 0.6 + (deco ? 0.4 : 0)
     : (exit && dist[at(exit)] >= 0 ? 0.4 : 0) + (exitLit ? 0.2 : 0) + (keyLit ? 0.2 : 0) + (windows || per100 >= 1.5 ? 0.2 : 0);

@@ -196,12 +196,24 @@ test('online co-op campaign: a guest-reached checkpoint is the team checkpoint, 
   const back2 = await guestDiesAndComesBack(guest);
   const hostAt = await state(page);
   seen.map2Back = { x: back2.x, y: back2.y, dead: back2.dead, checkpoint: back2.checkpoint, host: { x: hostAt.x, y: hostAt.y } };
+  // Round 3's straight walk from here to pad 1 (x 12): how near it went to pad 2 (x 18). The game takes a pad within 1.5
+  // cells with a clear line (CHECKPOINT_NEAR; the host allows another player 1.9), so a pass that near takes pad 2.
+  const seg = (ax: number, ay: number, bx: number, by: number, px: number, py: number) => {
+    const t = Math.max(0, Math.min(1, ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)));
+    return Math.hypot(ax + (bx - ax) * t - px, ay + (by - ay) * t - py);
+  };
+  seen.round3PathToPad2 = +seg(back2.x, back2.y, 12.5, 8.5, 18.5, 8.5).toFixed(2);
+  console.log('CKQA coop online (map 2 comeback):', JSON.stringify(seen));
   expect(back2.dead).toBe(false);
   expect(back2.checkpoint).toBe(0);
   expect(Math.hypot(back2.x - 10.5, back2.y - 8.5)).toBeGreaterThan(1.5);
   // The host's own wait for the guest to be up again runs in real time.
   await expect.poll(async () => !(await info(page))!.fighters.find((f) => f.name === 'Guesty')!.dead, { timeout: 30_000 }).toBe(true);
   // Map 2's own checkpoint, reached by the guest: the team's on both screens.
+  // This time the long way round, never within 3.5 cells of pad 2: along the south wall (y 12) to x 12, then north.
+  await walk(guest, back2.x, 12.5);
+  await walk(guest, 12.5, 12.5);
+  expect((await state(guest)).checkpoint).toBe(0);
   await walk(guest, 12.5, 8.5);
   await expect.poll(async () => (await state(page)).checkpoint, { timeout: 15_000 }).toBe(1);
   await expect.poll(async () => (await state(guest)).checkpoint, { timeout: 15_000 }).toBe(1);

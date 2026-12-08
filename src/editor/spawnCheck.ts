@@ -47,7 +47,9 @@ export function spawnSeverity(v: SpawnVerdict): 'error' | 'warning' {
 export function spawnProblems(level: Level, taken: readonly Problem[]): Problem[] {
   const check = spawnCheckOf(level);
   const named = new Set(
-    taken.filter((p) => p.at && p.severity !== 'info' && /^(start-in-wall|start-low|thing-in-wall|play-start-blocked|play-spawn-blocked)/.test(p.id)).map((p) => `${p.floorId}:${p.at!.x}:${p.at!.y}`),
+    taken
+      .filter((p) => p.at && p.severity !== 'info' && /^(start-in-wall|start-low|thing-in-wall|play-start-blocked|play-spawn-blocked)/.test(p.id))
+      .map((p) => `${p.floorId}:${p.at!.x}:${p.at!.y}`),
   );
   const out: Problem[] = [];
   for (const v of check.bad) {
@@ -154,7 +156,11 @@ export function fixSpawnsOf(sure: boolean, only?: readonly string[], levelId?: s
   }
   for (const v of rep.left) store.log(spawnSeverity(v), spawnAdvice(level, v), false, areaOf(level, v));
   const after = store.getState().project?.levels.find((l) => l.id === level.id);
-  if (after && after.id === store.getState().levelId) noteSpawnsMoved(after, rep.moved.map((m) => m.id));
+  if (after && after.id === store.getState().levelId)
+    noteSpawnsMoved(
+      after,
+      rep.moved.map((m) => m.id),
+    );
   const said = `Moved ${n} spawn point${n === 1 ? '' : 's'} to safe spots (amber rings; see Activity): ${moveWords(level, rep.moved[0])}${n > 1 ? ', and more' : ''}.${rep.left.length ? ` ${rep.left.length} still need moving by hand: ${rep.left[0].why}` : ''} Ctrl+Z or "Undo spawn fix" puts ${n === 1 ? 'it' : 'them'} back.`;
   // Said on screen even when a script did it (store.announce is never hushed): a spawn point is never moved silently.
   store.announce(rep.left.length ? 'warning' : 'success', said);

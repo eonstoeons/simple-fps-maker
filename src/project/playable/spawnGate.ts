@@ -158,7 +158,14 @@ function difficultyGroups(level: Level): Difficulty[] {
   const seen = new Set<string>();
   const out: Difficulty[] = [];
   for (const d of DIFFICULTIES) {
-    const sig = level.floors.map((fl) => fl.things.filter((t) => t.props[d] !== false).map((t) => t.id).join(',')).join('|');
+    const sig = level.floors
+      .map((fl) =>
+        fl.things
+          .filter((t) => t.props[d] !== false)
+          .map((t) => t.id)
+          .join(','),
+      )
+      .join('|');
     if (seen.has(sig)) continue;
     seen.add(sig);
     out.push(d);
@@ -171,7 +178,14 @@ function worldsFor(level: Level, modes: readonly PlayMode[], space?: Space): { m
   const groups = new Map<string, PlayMode[]>();
   for (const m of modes) {
     // Enemies count in the modes the game has them at the start (alone, co-op): a different world from deathmatch.
-    const sig = `${m === 'campaign' || m === 'coop'}|${level.floors.map((fl) => fl.things.filter((t) => inMode(t, m)).map((t) => t.id).join(',')).join('|')}`;
+    const sig = `${m === 'campaign' || m === 'coop'}|${level.floors
+      .map((fl) =>
+        fl.things
+          .filter((t) => inMode(t, m))
+          .map((t) => t.id)
+          .join(','),
+      )
+      .join('|')}`;
     groups.set(sig, [...(groups.get(sig) ?? []), m]);
   }
   const diffs = difficultyGroups(level);
@@ -294,7 +308,15 @@ export function repairSpawns(level: Level, o: SpawnCheckOptions & { kinds?: read
     if (taken.get(cellKey(v.floor, v.x, v.y)) === v.id) taken.delete(cellKey(v.floor, v.x, v.y));
     taken.set(to, v.id);
     next = moveThing(next, v.id, v.floor, s.floor, s.x, s.y);
-    moved.push({ id: v.id, label: v.label, kind: v.kind, from: { floor: v.floor, x: v.x, y: v.y }, to: { floor: s.floor, x: s.x, y: s.y }, steps: s.steps, why: v.why });
+    moved.push({
+      id: v.id,
+      label: v.label,
+      kind: v.kind,
+      from: { floor: v.floor, x: v.x, y: v.y },
+      to: { floor: s.floor, x: s.x, y: s.y },
+      steps: s.steps,
+      why: v.why,
+    });
   }
   if (!moved.length) return { level, moved: [], left: before.bad, after: before };
   const opts = { modes: o.modes, only: o.only, space: o.space ?? undefined };

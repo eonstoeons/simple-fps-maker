@@ -20,7 +20,7 @@ import type { Arm, Foe, ThemeKit } from './catalog';
 import { ENCOUNTERS, ROOM_ARCHETYPES, type EncounterId, type Personality, type Placement } from './archetypes';
 import { plainWall, type Built } from './geometry';
 import type { Plan } from './plan';
-import { RULES, ammoShareFor, healthRateFor, suppliesFor, type GenMode } from './rules';
+import { RULES, ammoShareFor, densityOf, enemyCapFor, healthRateFor, suppliesFor, thingBudget, type EnemyDensity, type GenMode } from './rules';
 import type { BriefCharacter, BriefDocument } from './brief';
 import { BODY_PROPS, type BriefTune } from './briefing';
 import { writeNote, type NoteKind } from './notes';
@@ -60,6 +60,8 @@ export interface PopulateInput {
   guide?: boolean;
   /** LVL (owner spec 7, guidance): a trail of small health vials along the way on (the Breadcrumbs option). */
   crumbs?: boolean;
+  /** DENS (owner spec 2.C): how many enemies, apart from the difficulty (absent: Normal, the maps as always). Counts and groups only. */
+  enemyDensity?: EnemyDensity;
 }
 
 export interface Placed {
@@ -92,6 +94,8 @@ export interface Placed {
     beats?: { area: number; beat: string }[];
     /** LVL: the quiet patches kept for checkpoints (centre cell and area), see `hushes`. */
     quiet?: { area: number; at: CellPos }[];
+    /** DENS: the things budget of a denser map (Increased, Heavy: rules.ts thingBudget); absent: the size's usual one. */
+    budget?: number;
   };
 }
 
@@ -333,7 +337,11 @@ export function populate(i: PopulateInput): Placed {
     for (const p of byDist(spots(startArea, { lane: true }), start).slice(1, 1 + RULES.coop.starts)) put('start_coop', p, face(p, firstOut?.at ?? start));
 
   // ---------------------------------------------------------------- enemies
-  const enemyCap = Math.round(RULES.sizes[i.size].enemies * (coop ? RULES.coop.enemies : 1));
+  // DENS: the density's cap (Increased and Heavy allow more); the never-near-empty floors below follow the size's own cap.
+  const dens = densityOf(i.enemyDensity);
+  const baseCap = enemyCapFor(i.size, i.mode);
+  const enemyCap = enemyCapFor(i.size, i.mode, i.enemyDensity);
+  if (enemyCap !== baseCap) stats.budget = thingBudget(i.size, i.mode, i.enemyDensity);
   const gentle = !versus && i.difficulty === 'easy';
   const foesFor = (area: number, step: number) => {
     const kit = kitOf(area);
@@ -555,10 +563,10 @@ export function populate(i: PopulateInput): Placed {
     for (const a of areas)
       if (!a.main && a.id !== startArea) beats.set(a.id, plan.keys.some((x) => x.area === a.id) || brng.chance(0.35) ? 'guard' : 'calm');
     // How many in all: about what the density would give, never a near-empty map, never over the cap.
-    const density0 = RULES.density[i.difficulty] * (coop ? RULES.coop.enemies : 1) * i.personality.enemies * (tune?.enemies ?? 1);
+    const density0 = RULES.density[i.difficulty] * (coop ? RULES.coop.enemies : 1) * i.personality.enemies * (tune?.enemies ?? 1) * dens.count;
     const open = new Map(areas.map((a) => [a.id, a.id === startArea ? 0 : spots(a.id, { lane: true }).length]));
     const old = [...open.values()].reduce((s2, n) => s2 + (density0 * n * 0.5) / 100, 0);
-    const floor0 = enemyCap * 0.4 * (RULES.density[i.difficulty] / RULES.density.medium) * (tune?.enemies ?? 1);
+    const floor0 = baseCap * 0.4 * (RULES.density[i.difficulty] / RULES.density.medium) * (tune?.enemies ?? 1) * dens.count;
     const total = Math.round(Math.min(enemyCap, Math.max(old, floor0)));
     const ws = areas.map((a) => (beats.has(a.id) ? BEAT_WEIGHT[beats.get(a.id)!] * Math.sqrt(open.get(a.id) ?? 0) : 0));
     const sum = ws.reduce((s2, w) => s2 + w, 0) || 1;
@@ -578,7 +586,7 @@ export function populate(i: PopulateInput): Placed {
     if (i.guide) {
       const room = (a: (typeof areas)[number]) => Math.floor((open.get(a.id) ?? 0) / 3) - (planned.get(a.id) ?? 0);
       // (Easy too: fewer in each fight, but never a near-empty map, so its floor here is Medium's.)
-      const floorAll = enemyCap * 0.4 * Math.max(1, RULES.density[i.difficulty] / RULES.density.medium) * (tune?.enemies ?? 1);
+      const floorAll = baseCap * 0.4 * Math.max(1, RULES.density[i.difficulty] / RULES.density.medium) * (tune?.enemies ?? 1) * dens.count;
       let short = Math.round(Math.min(enemyCap, floorAll) * 0.8) - [...planned.values()].reduce((s2, n) => s2 + n, 0);
       for (const a of areas.filter((x) => !x.main && x.id !== startArea && beats.get(x.id) === 'calm' && room(x) >= 1)) {
         if (short <= 0) break;
@@ -814,7 +822,8 @@ export function populate(i: PopulateInput): Placed {
     return out.length >= 3 || !plan.keys.some((k) => k.area === area) ? out : ps;
   };
   if (enemiesWanted) {
-    const density = (versus ? RULES.versusDensity : RULES.density)[i.difficulty] * (coop ? RULES.coop.enemies : 1) * (versus ? 0.4 : 1) * i.personality.enemies * (tune?.enemies ?? 1);
+    const density =
+      (versus ? RULES.versusDensity : RULES.density)[i.difficulty] * (coop ? RULES.coop.enemies : 1) * (versus ? 0.4 : 1) * i.personality.enemies * (tune?.enemies ?? 1) * dens.count;
     for (const a of [...areas].sort((p, q) => p.depth - q.depth || p.id - q.id)) {
       if (a.id === startArea || stats.enemies >= enemyCap || (!versus && !designed && quiet.has(a.id))) continue;
       if (plan.mirrored && a.rect.x >= half) continue;

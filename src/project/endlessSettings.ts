@@ -39,5 +39,6 @@ export function normalizeEndless(raw: unknown): EndlessSettings {
     // Only written when not the default, so older projects read back unchanged.
     ...(r.route === 'exploring' || r.route === 'complex' ? { route: r.route } : {}),
     ...(r.checkpoints === 'off' || r.checkpoints === 'few' || r.checkpoints === 'many' ? { checkpoints: r.checkpoints } : {}),
+    ...(r.enemyDensity === 'sparse' || r.enemyDensity === 'increased' || r.enemyDensity === 'heavy' ? { enemyDensity: r.enemyDensity } : {}),
   };
 }

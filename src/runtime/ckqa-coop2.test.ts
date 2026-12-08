@@ -193,9 +193,8 @@ function walkTo(c: Coop, g: Game, x: number, y: number) {
 /** Hold the zombie still and out of the fight (so only the test decides who dies). */
 function freeze(g: Game) {
   for (const e of inside(g).enemies) {
-    const q = e as unknown as { cooldown: number; attack: unknown };
+    const q = e as unknown as { cooldown: number };
     q.cooldown = 1e9;
-    q.attack = null;
   }
 }
 

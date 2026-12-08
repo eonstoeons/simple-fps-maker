@@ -692,6 +692,13 @@ const SPAWN_LOG_MAX = 200;
  */
 const KEPT_SPOT_OK: readonly SpawnReason[] = ['deep_water', 'doorway', 'window', 'lift', 'pit', 'no_floor'];
 
+/** SPWN (SPW-17): Persistent World Respawn: enemies this near the comeback (cells) lose track of the player. */
+const COMEBACK_CALM_RANGE = 8;
+/** SPWN (SPW-17): seconds before those enemies look for the player again. */
+const COMEBACK_LOOK_AGAIN = 3;
+/** SPWN (SPW-17): seconds the player cannot be hurt after coming back (firing or using something ends it sooner). */
+const COMEBACK_SAFE = 2;
+
 export interface ActiveCheckpoint {
   n: number;
   id: string;
@@ -2660,6 +2667,8 @@ export class Game {
     // Switches, doors and the exit.
     if (this.useQueued) {
       this.useQueued = false;
+      // SPWN (SPW-17): using something ends the comeback's protection (alone; multiplayer keeps its own rules).
+      if (!this.match) this.me.safeUntil = 0;
       if (!this.dead && !scene && !this.tryRevive()) this.tryUse();
     }
     for (const s of this.switches) s.pressed = Math.max(0, s.pressed - dt);
@@ -3533,8 +3542,12 @@ export class Game {
     const p = this.player;
     // SPWN: the landing checked like every spawn (enemies there are crushed as ever, so they do not count); blocked by a
     // wall or a solid object, or stuck: the nearest safe floor by walking; nowhere: the player stays. A floor that hurts
-    // there is the map author's choice (a trap, say): the player lands on it as ever, and the log says so.
-    const land = this.safeSpot('teleporter', { floor: dest.floor, x: dest.x, y: dest.y }, this.me, { maxSteps: 4, ignoreEnemies: true, keep: ['hazard'] });
+    // or deep water there is the map author's choice (a trap, a swim): the player lands in it as ever, and the log says so.
+    const land = this.safeSpot('teleporter', { floor: dest.floor, x: dest.x, y: dest.y }, this.me, {
+      maxSteps: 4,
+      ignoreEnemies: true,
+      keep: ['hazard', 'deep_water'],
+    });
     if (!land) {
       this.onMessage('This teleporter cannot be used: the place it leads to is blocked.');
       return;
@@ -5304,7 +5317,7 @@ export class Game {
   damage(amount: number): void {
     // Not a number (or not more than nothing): no damage.
     if (this.dead || !(amount > 0) || this.finished) return;
-    // NET: just came back (spawn protection, deathmatch and team).
+    // NET: just came back (spawn protection, deathmatch and team); SPWN: alone, back in Persistent World Respawn (comebackGrace).
     if (this.me?.safeUntil && this.time < this.me.safeUntil) return;
     if (this.powers.has('invuln')) return;
     const scaled = Math.max(1, Math.round((amount * this.rules.playerDamage) / 100));
@@ -7671,7 +7684,7 @@ export class Game {
       f.body.x = p.x;
       f.body.y = p.y;
       f.body.z = p.z;
-    }
+    } else this.syncPlayerBody();
   }
 
   /** SPWN: a safe place for fighter `f` at or near start `s` (placeAt). Null: nothing safe found (logged). */
@@ -7713,8 +7726,22 @@ export class Game {
     const earlier: CheckpointPad[] = this.checkpoints.filter((q) => q.n < c.n && q.id !== c.id).sort((a, b) => b.n - a.n);
     const st = withStart ? this.startPad() : null;
     if (st && st.id !== c.id) earlier.push(st);
-    if (!earlier.length) return null;
-    // Its area: open floor at its height in the cells round it.
+    for (const q of earlier) {
+      const s = land(q, q === st ? 'the start of the map' : `earlier checkpoint ${q.n}`);
+      // Only one the player can walk back to this checkpoint from, as the world is now (CKRT's warning).
+      if (!s || !this.wayBackTo(c, s)) continue;
+      return q === st ? { spot: s, pad: q, start: true } : { spot: s, pad: q };
+    }
+    return null;
+  }
+
+  /**
+   * SPWN (CKRT's warning): can the player walk from `from` back to checkpoint pad `c` (the open floor round it) with the
+   * world as it is now? Never past a door they cannot open themselves (a key they do not have, or switch only) unless
+   * it is held open now (an event or a switch that is on: a door a button opened for a while will shut again); a lift
+   * they cannot call themselves (switch only, or held by a switch) only where it is now or rests.
+   */
+  private wayBackTo(c: CheckpointPad, from: SpawnAt): boolean {
     const z0 = c.lift ? c.lift.pos : c.z;
     const area: number[] = [];
     for (let dy = -1; dy <= 1; dy++)
@@ -7724,16 +7751,16 @@ export class Game {
         for (let k = this.space.first[col]; k < this.space.first[col] + this.space.count[col]; k++)
           if (Math.abs(this.space.bottom[k] - z0) <= MAX_STEP_UP + 0.5) area.push(k);
       }
-    if (!area.length) return null;
-    const world = this.spawnWorldNow(this.me);
-    const open = (f: number, x: number, y: number) => this.doors.some((d) => d.floor === f && d.x === x && d.y === y && (d.open > 0.99 || d.target === 1));
-    for (const q of earlier) {
-      const s = land(q, q === st ? 'the start of the map' : `earlier checkpoint ${q.n}`);
-      if (!s) continue;
-      const reach = walkRegion(world, [s], { keys: this.keys, open });
-      if (area.some((k) => reach[k])) return q === st ? { spot: s, pad: q, start: true } : { spot: s, pad: q };
+    if (!area.length) return false;
+    const open = (f: number, x: number, y: number) => this.doors.some((d) => d.floor === f && d.x === x && d.y === y && d.held && d.target === 1);
+    const fixed = new Map<number, readonly number[]>();
+    for (const l of this.lifts) {
+      if (l.touch && !l.held) continue;
+      const at = l.held ? [l.target] : l.pos === l.rest ? [l.rest] : [l.rest, l.pos];
+      for (const cell of l.cells) fixed.set(cell.span, at);
     }
-    return null;
+    const reach = walkRegion(this.spawnWorldNow(this.me), [from], { keys: this.keys, open, lift: (span) => fixed.get(span) ?? null });
+    return area.some((k) => reach[k]);
   }
 
   /**
@@ -10257,6 +10284,8 @@ export class Game {
     // SPWN: the universal check (spawnSafety.ts) and, blocked, checkpointLanding: the pad's own area by walking, then an
     // earlier pad that can walk back to it (only where the player stands changes), then the map starts again.
     const p = this.player;
+    // The checkpoint itself when the player came back to an earlier one instead (checked again after its events).
+    let earlierPad: CheckpointPad | null = null;
     if (!this.safeSpot('checkpoint', { floor: bandAt(this.level, p.z + 1), x: p.x, y: p.y, z: p.z }, this.me, { maxSteps: -1 })) {
       const pad = this.checkpoints.find((c) => c.id === cp.id);
       const land = pad ? this.checkpointLanding(pad, 'checkpoint') : null;
@@ -10269,12 +10298,20 @@ export class Game {
       if (land.pad !== pad) {
         p.yaw = (land.pad.angle * Math.PI) / 180;
         this.onMessage(`Checkpoint ${cp.n} is blocked, so you are back at checkpoint ${land.pad.n}.`);
+        earlierPad = pad ?? null;
       }
     }
     // CKRT (CKP-3): back with enough to go on, when Game settings say so.
     this.respawnSafety();
     // Its events run again, as the moment it was reached comes back.
     this.storyRunner.notify('checkpoint', { thing: cp.id });
+    // SPWN: back at an earlier checkpoint, and those events shut the way to this one (a door shut behind the player):
+    // the map starts again, said plainly, rather than the player shut off from where they had got to.
+    if (earlierPad && !this.wayBackTo(earlierPad, { floor: bandAt(this.level, p.z + 1), x: p.x, y: p.y, z: p.z })) {
+      this.restart();
+      this.onMessage(`Checkpoint ${cp.n} is blocked, so the map starts again.`);
+      return true;
+    }
     this.refreshHud();
     return true;
   }
@@ -10376,6 +10413,7 @@ export class Game {
     this.reopenLockIns(died, { x: spot.x, y: spot.y, floor: pad.floor });
     this.syncPlayerBody();
     this.respawnSafety();
+    this.comebackGrace();
     // What is kept now: Continue, and Normal Checkpoints if switched back, come back to this.
     this.recordDue = null;
     if (cp) {
@@ -10389,6 +10427,33 @@ export class Game {
     this.play('teleport');
     this.refreshHud();
     return true;
+  }
+
+  /**
+   * SPWN (SPW-17): Persistent World Respawn keeps every enemy where it is, so awake ones near the comeback could hurt the
+   * player the moment they are back. Enemies within COMEBACK_CALM_RANGE cells of the player there lose track of them
+   * (the coordinator's ruling said those in sight; an awake one round a corner is as quick): they stand where they are
+   * and look again in COMEBACK_LOOK_AGAIN seconds (gunfire or being hurt wakes them sooner as ever); their health, place
+   * and number do not change. And the player cannot be hurt for COMEBACK_SAFE
+   * seconds, ending as soon as they fire or use something. Normal Checkpoints and multiplayer modes never come here.
+   */
+  private comebackGrace(): void {
+    const p = this.player;
+    for (const e of this.enemies) {
+      // In sight or not: one awake just round a corner would be on the player as soon as the protection ends.
+      if (e.mode === 'dead' || Math.hypot(e.x - p.x, e.y - p.y) > COMEBACK_CALM_RANGE) continue;
+      if (e.awake) {
+        e.awake = false;
+        e.mode = 'idle';
+        e.modeTime = 0;
+        e.attack = null;
+        e.leap = null;
+        e.walk = 0;
+      }
+      e.seesPlayer = false;
+      e.lookIn = Math.max(e.lookIn, COMEBACK_LOOK_AGAIN);
+    }
+    this.me.safeUntil = this.time + COMEBACK_SAFE;
   }
 
   /** A checkpoint no longer on the map (hidden by an event since): the place its record stood the player, facing as they did. */

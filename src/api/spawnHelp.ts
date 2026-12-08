@@ -13,7 +13,7 @@ export const SPAWN_HELP: Record<string, HelpEntry> = {
       'Check every spawn point of a map with the game\'s own collision (the "Check spawn points" button): the player start, co-op, deathmatch and team starts, checkpoints and teleporter landing spots, in every mode the map is for. It changes nothing.',
     args: [MAP],
     returns: `{ mapId, ok, checked, unsafe, ms, spawns: ${SPAWN}[] } | null: every spawn point, each with ok, the reasons it is unsafe in plain words (code: wall, ceiling, no_floor, pit, door, doorway, window, prop, enemy, player, hazard, deep_water, lift, stuck, cut_off, outside), and for an unsafe one the nearest safe spot (null: none near).`,
-    example: "const r = sfm.checkSpawns(); for (const s of r.spawns.filter((s) => !s.ok)) console.log(s.why, s.safe)",
+    example: 'const r = sfm.checkSpawns(); for (const s of r.spawns.filter((s) => !s.ok)) console.log(s.why, s.safe)',
     notes:
       "A spawn point is safe when the player's whole body fits there (the game's player size, every wall, ceiling, closed door and solid object), there is solid floor under it that does not hurt, and a real step away from it is possible. Enemies count for the starts players are on as the map begins. The same check runs on every generated map, and the Problems panel lists unsafe ones (id 'spawn-unsafe:<thing id>').",
     fails: 'null',

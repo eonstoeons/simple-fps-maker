@@ -1131,6 +1131,50 @@ Returns: { mapId, fixed: string[], left: string[], safe } | null: what was done,
 console.log(sfm.fixCheckpoints(undefined, { move: true }).fixed)
 ```
 
+#### `checkSpawns(mapId?)`
+
+Check every spawn point of a map with the game's own collision (the "Check spawn points" button): the player start, co-op, deathmatch and team starts, checkpoints and teleporter landing spots, in every mode the map is for. It changes nothing.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `mapId` | `string` | `the open map` | The map (from sfm.maps()). |
+
+Returns: { mapId, ok, checked, unsafe, ms, spawns: { id, type, kind: 'start' | 'coop' | 'dm' | 'red' | 'blue' | 'checkpoint' | 'landing', label, floor, x, y, modes, ok, reasons: { code, text }[], why, safe: { floor, x, y, steps } | null }[] } | null: every spawn point, each with ok, the reasons it is unsafe in plain words (code: wall, ceiling, no_floor, pit, door, doorway, window, prop, enemy, player, hazard, deep_water, lift, stuck, cut_off, outside), and for an unsafe one the nearest safe spot (null: none near).
+
+A spawn point is safe when the player's whole body fits there (the game's player size, every wall, ceiling, closed door and solid object), there is solid floor under it that does not hurt, and a real step away from it is possible. Enemies count for the starts players are on as the map begins. The same check runs on every generated map, and the Problems panel lists unsafe ones (id 'spawn-unsafe:<thing id>').
+
+```js
+const r = sfm.checkSpawns(); for (const s of r.spawns.filter((s) => !s.ok)) console.log(s.why, s.safe)
+```
+
+#### `fixSpawns(mapId?, opts?)`
+
+Move each unsafe spawn point of a map to its nearest safe spot (the "Fix spawn points" button), as one undo step ("Fix spawn points"). Every move is said in Activity and on screen.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `mapId` | `string` | `the open map` | The map (from sfm.maps()). |
+| `opts` | `{ … }` | `{}` | The options. |
+| `opts.only` | `string[]` | optional | Only these spawn points (thing ids from sfm.checkSpawns()). |
+
+Returns: { mapId, moved: { id, label, kind, from: { floor, x, y }, to: { floor, x, y }, steps, why }[], left: (as checkSpawns)[], said } | null: what moved where and why, and what is still unsafe (to be moved by hand). Null when nothing could be moved to a safe spot.
+
+The nearest safe spot is found by walking over open floor from the spawn point: never through a wall, a door or a window, never into a secret area or onto a floor that hurts, and a team start stays nearer its own side. A move that would not make it safe is not made. sfm.undoSpawnFix() or sfm.undo() puts them back.
+
+```js
+const r = sfm.fixSpawns(); console.log(r.moved.map((m) => `${m.label}: ${m.to.x}, ${m.to.y}`))
+```
+
+#### `undoSpawnFix()`
+
+Take the last spawn fix back (the "Undo spawn fix" button), when it is the last change.
+
+Returns: string | null: what it said; null when the last change was not a spawn fix.
+
+```js
+sfm.fixSpawns(); sfm.undoSpawnFix()
+```
+
 ### Map types and modes
 
 #### `mapTypes(mapId?)`
@@ -3049,7 +3093,7 @@ sfm.play.face(0)
 
 #### `play.teleport(x, y, floor?)`
 
-Move the player (map units: the centre of cell 3, 4 is 3.5, 4.5).
+Move the player (map units: the centre of cell 3, 4 is 3.5, 4.5). A testing tool: it puts the player exactly there, without the spawn safety check every real spawn, respawn and teleporter gets, so a test can stand anywhere on purpose.
 
 | Argument | Type | Default | Means |
 | --- | --- | --- | --- |

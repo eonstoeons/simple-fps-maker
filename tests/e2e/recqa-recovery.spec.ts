@@ -104,6 +104,8 @@ async function rawStores(page: Page, dbName = 'simple-fps-maker'): Promise<Recor
   );
 }
 
+/** A timestamped step line in the test output (where a stuck test got to). */
+const step = (s: string) => console.log(`[RECQA step ${new Date().toISOString().slice(11, 19)}] ${s}`);
 const wait = (ms: number, v: string) => new Promise<string>((r) => setTimeout(() => r(v), ms));
 
 /** Where the page's JavaScript is now (CDP pause), mapped to the source when the build has source maps. */
@@ -168,12 +170,36 @@ test.afterEach(async ({ page }, info) => {
   console.log(`[RECQA hang] after "${info.title.slice(0, 40)}" failed, the page was frozen; JS at: ${where}`);
 });
 
+/** Reload as the owner does (F5), saying first whether the app has unsaved changes (a "Leave this page?" prompt is expected only then). */
+async function reload(page: Page): Promise<void> {
+  const dirty = await Promise.race([page.evaluate(() => String(window.sfm.isDirty())), wait(5000, 'no answer')]);
+  console.log(`[RECQA reload] unsaved changes before the reload: ${dirty}`);
+  await page.reload();
+}
+
+/** The tab dies at once (its renderer crashes, as when the browser is killed); a new tab of the same browser profile is returned. */
+async function killTab(page: Page): Promise<Page> {
+  const context = page.context();
+  const cdp = await context.newCDPSession(page);
+  const crashed = page.waitForEvent('crash', { timeout: 10_000 }).catch(() => null);
+  step('crashing the tab');
+  await cdp.send('Page.crash').catch(() => undefined);
+  await crashed;
+  step('crashed; closing it');
+  await Promise.race([page.close({ runBeforeUnload: false }).catch(() => undefined), wait(10_000, 'x')]);
+  step('opening a new tab');
+  const again = await context.newPage();
+  step('new tab open');
+  return again;
+}
+
 async function start(page: Page, name: string): Promise<string[]> {
   const errors = collectErrors(page);
-  // Every JavaScript dialog is logged (then dismissed, as Playwright does by default): one left open freezes a page.
+  // Every JavaScript dialog is logged: one left open blocks the page. "Leave this page?" (beforeunload) is answered
+  // Leave, as the owner does who reloads on purpose; any other dialog is dismissed.
   page.context().on('dialog', (d) => {
     console.log(`[RECQA dialog] ${d.type()}: ${d.message().slice(0, 120)}`);
-    void d.dismiss().catch(() => undefined);
+    void (d.type() === 'beforeunload' ? d.accept() : d.dismiss()).catch(() => undefined);
   });
   await page.goto('/');
   await newProject(page, name, 'starter-room');
@@ -214,6 +240,8 @@ test.describe('RECQA backups and version history (UI)', () => {
     expect(said).toMatch(/replace/i);
     expect(said).toMatch(/backup|back up|saved first|copy of your current/i);
     await expect.poll(() => mapNames(page)).not.toContain('RQA added map');
+    // RQA-7: a restore is saved; nothing is left unsaved by it.
+    expect(await page.evaluate(() => window.sfm.isDirty()), 'the restore left the project unsaved').toBe(false);
     // Ctrl+Z right after a restore must not bring back half of anything: either nothing, or the whole pre-restore state.
     await page.keyboard.press('Escape');
     await page.getByTestId('map-canvas').click({ position: { x: 5, y: 5 } }).catch(() => {});
@@ -229,7 +257,7 @@ test.describe('RECQA backups and version history (UI)', () => {
     // A restored project is a normal project: it saves, and reopens as restored.
     await sfm(page, 'save');
     const id = await projectId(page);
-    await page.reload();
+    await reload(page);
     await openAfterLoad(page, id);
     expect(await mapNames(page)).toContain('RQA added map');
     expect(errors).toEqual([]);
@@ -240,10 +268,13 @@ test.describe('RECQA backups and version history (UI)', () => {
     await sfm(page, 'save');
     await ui.createBackup(page);
     const id = await projectId(page);
+    // RQA-7: making a backup of a saved project leaves it saved (no "unsaved changes", no "Leave site?" prompt).
+    await expect.poll(async () => ((await page.evaluate(() => window.sfm.backups.list())) ?? []).length).toBeGreaterThan(0);
+    expect(await page.evaluate(() => window.sfm.isDirty()), 'Create Backup made the saved project unsaved').toBe(false);
     let dlg = await ui.openHistory(page);
     const before = (await dlg.innerText()).replace(/\s+/g, ' ');
     expect(before).toMatch(/manual/i);
-    await page.reload();
+    await reload(page);
     await openAfterLoad(page, id);
     await page.keyboard.press('Escape');
     dlg = await ui.openHistory(page);
@@ -267,7 +298,7 @@ test.describe('RECQA backups and version history (UI)', () => {
         await page.keyboard.press('Escape');
         await expect(ui.history(page)).toBeHidden();
       }
-      await page.reload();
+      await reload(page);
       await openAfterLoad(page, id);
     });
 
@@ -346,7 +377,7 @@ test.describe('RECQA crash recovery (UI)', () => {
     const savedNames = await mapNames(page);
     await sfm(page, 'addMap', 'starter-room', 'RQA unsaved map');
     await page.waitForTimeout(4500); // past the autosave delay
-    await page.reload();
+    await reload(page);
     await openAfterLoad(page, id);
     const notice = page.getByText(INTERRUPTED);
     await expect(notice).toBeVisible();
@@ -360,7 +391,7 @@ test.describe('RECQA crash recovery (UI)', () => {
     await box.getByRole('button', { name: /ignore|not now|later/i }).first().click();
     expect(await mapNames(page)).toEqual(savedNames);
     // Ignored "for now": offered again next time.
-    await page.reload();
+    await reload(page);
     await openAfterLoad(page, id);
     await expect(page.getByText(INTERRUPTED)).toBeVisible();
     await page.getByRole('dialog').filter({ hasText: INTERRUPTED }).getByRole('button', { name: /recover/i }).first().click();
@@ -408,7 +439,7 @@ test.describe('RECQA crash recovery (UI)', () => {
         }),
       id,
     );
-    await page.reload();
+    await reload(page);
     await openAfterLoad(page, id);
     await expect(page.getByTestId('editor')).toBeVisible();
     // Whatever is shown, the damaged copy is not offered as a good recovery that would load garbage.
@@ -423,15 +454,13 @@ test.describe('RECQA crash recovery (UI)', () => {
     expect(errors.filter((e) => !/Failed to load resource/.test(e))).toEqual([]);
   });
 
-  test('C5: the tab crashes in the middle of a save: the project still opens whole (the old or the new copy, never a mix)', async ({ page, context }) => {
+  test('C5: the tab crashes in the middle of a save: the project still opens whole (the old or the new copy, never a mix)', async ({ page }) => {
     await start(page, 'RQA Kill Save');
     await sfm(page, 'save');
     const id = await projectId(page);
     for (let i = 0; i < 8; i++) await sfm(page, 'addMap', 'starter-room', `RQA big ${i}`);
-    const cdp = await context.newCDPSession(page);
     await page.evaluate(() => void window.sfm.save());
-    await cdp.send('Page.crash').catch(() => {});
-    const again = await context.newPage();
+    const again = await killTab(page);
     await again.goto('/');
     await openAfterLoad(again, id);
     const names = await again.evaluate(() => window.sfm.getProject()!.levels.map((l) => l.name));
@@ -439,10 +468,7 @@ test.describe('RECQA crash recovery (UI)', () => {
     expect([0, 8]).toContain(big.length);
   });
 
-  test('C6: the tab crashes while a game pack is being built: the project opens as before the build (nothing half-added), and opening does not hang', async ({
-    page,
-    context,
-  }) => {
+  test('C6: the tab crashes while a game pack is being built: the project opens as before the build (nothing half-added), and opening does not hang', async ({ page }) => {
     test.setTimeout(120_000);
     await start(page, 'RQA Kill Gen');
     await sfm(page, 'save');
@@ -454,9 +480,7 @@ test.describe('RECQA crash recovery (UI)', () => {
     await page.getByTestId('pack-generate').click();
     await expect(page.getByTestId('pack-progress')).toBeVisible();
     await page.waitForTimeout(1500);
-    const cdp = await context.newCDPSession(page);
-    await cdp.send('Page.crash').catch(() => {});
-    const again = await context.newPage();
+    const again = await killTab(page);
     await again.goto('/');
     await openAfterLoad(again, id);
     await again.keyboard.press('Escape');
@@ -464,7 +488,7 @@ test.describe('RECQA crash recovery (UI)', () => {
     expect(names, 'the saved project is the one from before the build').toEqual(before);
   });
 
-  test('C7: the tab crashes while an AI batch waits: what is saved is the project from before the batch; any recovery offered is whole', async ({ page, context }) => {
+  test('C7: the tab crashes while an AI batch waits: what is saved is the project from before the batch; any recovery offered is whole', async ({ page }) => {
     await start(page, 'RQA Kill AI');
     await sfm(page, 'save');
     const id = await projectId(page);
@@ -478,9 +502,7 @@ test.describe('RECQA crash recovery (UI)', () => {
       });
     });
     await page.waitForTimeout(5500);
-    const cdp = await context.newCDPSession(page);
-    await cdp.send('Page.crash').catch(() => {});
-    const again = await context.newPage();
+    const again = await killTab(page);
     await again.goto('/');
     await openAfterLoad(again, id);
     expect(await again.evaluate(() => JSON.stringify(window.sfm.getProject()!.levels))).toBe(before);
@@ -493,21 +515,27 @@ test.describe('RECQA export and portability', () => {
     // A unique map name, so the export can be searched for what must be in it.
     await sfm(page, 'addMap', 'starter-room', 'RQAKEEPTOKEN');
     await sfm(page, 'save');
+    step('K4 backup');
     await ui.createBackup(page);
     await page.keyboard.press('Escape');
     await sfm(page, 'addMap', 'starter-room', 'RQA gone after restore');
     await sfm(page, 'save');
+    step('K4 open history');
     const dlg = await ui.openHistory(page);
     await ui.restore(page, dlg, /manual/i);
+    step('K4 restore clicked');
     await expect.poll(() => mapNames(page)).not.toContain('RQA gone after restore');
     await page.keyboard.press('Escape');
+    step('K4 read stores');
     const storesBefore = JSON.stringify(await rawStores(page));
     const versionsBefore = JSON.stringify(await rawStores(page, 'simple-fps-maker-versions'));
     const projBefore = await page.evaluate(() => JSON.stringify(window.sfm.getProject()));
+    step('K4 export');
     const out = await page.evaluate(async () => {
       const r = (await window.sfm.exportGame()) as { base64: string } | null;
       return r?.base64 ?? null;
     });
+    step('K4 exported');
     expect(out, 'the export ran').not.toBeNull();
     const html = Buffer.from(out!, 'base64').toString('utf8');
     expect(html.length).toBeGreaterThan(1000);
@@ -516,6 +544,7 @@ test.describe('RECQA export and portability', () => {
     expect(html).not.toMatch(/Before Restor|Manual (backup|snapshot)|Automatic Backup|Before AI/i);
     expect(await page.evaluate(() => JSON.stringify(window.sfm.getProject()))).toBe(projBefore);
     // Exporting deletes no backup data.
+    step('K4 read stores again');
     const after = await rawStores(page);
     const countOf = (s: Record<string, { key: unknown }[]>) => Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v.length]));
     expect(countOf(after)).toEqual(countOf(JSON.parse(storesBefore)));
@@ -610,7 +639,7 @@ test.describe('RECQA storage section', () => {
     await every.press('Enter');
     await page.keyboard.press('Escape');
     const sid = await projectId(page);
-    await page.reload();
+    await reload(page);
     await openAfterLoad(page, sid);
     await ui.reach(page, /backup and storage settings/i);
     await expect(page.getByTestId('vh-every').locator('input')).toHaveValue('5');

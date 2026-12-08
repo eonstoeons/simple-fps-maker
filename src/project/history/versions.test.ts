@@ -127,6 +127,26 @@ describe('VersionStore: pictures and sounds travel with versions', () => {
 });
 
 describe('VersionStore: damage and storage failures', () => {
+  it('RQA-7: a change whose storage never answers is given up with a plain error, and the next change still runs', async () => {
+    const was = VersionStore.opTimeoutMs;
+    VersionStore.opTimeoutMs = 80;
+    try {
+      const stuck = await VersionStore.open('test-stuck', () => new Promise(() => {}), factory); // its files never come
+      const p: Project = {
+        ...createProjectFromTemplate('Stuck', 'starter-room'),
+        assets: [{ id: 'tex_x', name: 'X', kind: 'texture', mime: 'image/png', size: 3, width: 8, height: 8, file: 'tex_x.1', category: 'wall' }],
+      };
+      await expect(stuck.create({ project: p, kind: 'manual', reason: 'x' })).rejects.toThrow(/did not answer in time/);
+      const q = createProjectFromTemplate('Next', 'starter-room'); // no files to read: it goes through
+      const made = await stuck.create({ project: q, kind: 'manual', reason: 'y' });
+      expect(made.meta.restorable).toBe(true);
+      expect((await stuck.list(p.id)).length).toBe(0); // nothing half-made is listed for the stuck one
+      stuck.close();
+    } finally {
+      VersionStore.opTimeoutMs = was;
+    }
+  });
+
   it('a damaged stored version is refused on load', async () => {
     const p = createProjectFromTemplate('Damaged', 'starter-room');
     const { meta } = await v.create({ project: p, kind: 'manual', reason: 'x' });

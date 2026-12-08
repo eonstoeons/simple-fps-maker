@@ -24,14 +24,14 @@ import { playBot } from '../playable/bot';
 import { defaultSettings } from '../defaults';
 import type { Story } from '../story';
 
-const seen = vi.hoisted(() => ({ hint: undefined as AreaHint | undefined, opts: undefined as Record<string, unknown> | undefined }));
+const seen = vi.hoisted(() => ({ hint: undefined as AreaHint | undefined, opts: undefined as unknown }));
 vi.mock('./index', async (original) => {
   const m = await original<typeof import('./index')>();
   return {
     ...m,
     placeGenerated: (...a: Parameters<typeof m.placeGenerated>) => {
       seen.hint = a[1].hint;
-      seen.opts = a[1] as Record<string, unknown>;
+      seen.opts = a[1];
       return m.placeGenerated(...a);
     },
   };
@@ -369,7 +369,11 @@ it.skipIf(!process.env.SFM_CK_PLAIN)(
       const hint = seen.hint;
       const bare = { ...r.level, floors: r.level.floors.map((f) => ({ ...f, things: f.things.filter((t) => t.type !== 'checkpoint') })) };
       // As the generator placed them (its own options, captured), but with the older chokepoint weighting.
-      const gen = (seen.opts ?? {}) as Parameters<typeof placeGenerated>[1];
+      const gen = seen.opts as Parameters<typeof placeGenerated>[1] | undefined;
+      if (!gen) {
+        out.push(`${code}: the generator placed no checkpoints (none asked for)`);
+        continue;
+      }
       const before = placeGenerated(bare, { ...gen, reuse: undefined, chokepointsFirst: false });
       out.push(`${code} ${row.opts.theme} ${mode} ${row.opts.size} ${row.opts.checkpoints} (difficulty ${difficulty}):`);
       for (const [name, level] of [

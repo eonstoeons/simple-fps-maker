@@ -66,7 +66,7 @@ function lava(x0: number, x1: number, y0: number, y1: number): void {
     cells: f.cells.map((c, i) => {
       const x = i % f.width;
       const y = (i - x) / f.width;
-      return x >= x0 && x <= x1 && y >= y0 && y <= y1 ? { ...c, floor: 'lava' } : c;
+      return x >= x0 && x <= x1 && y >= y0 && y <= y1 ? { ...c, floor: 'floor_lava' } : c;
     }),
   }));
 }
@@ -167,7 +167,7 @@ describe('CKQA ED-01: generated checkpoints are ordinary objects', () => {
 describe('CKQA ED-02: "Place checkpoints for me" on any campaign map, undoable', () => {
   test('the open campaign map (the panel button) and a co-op map that is not open (sfm), each one undo step, redo puts them back', { timeout: 60_000 }, () => {
     hall();
-    const m1 = store.getState().levelId;
+    const m1 = store.getState().levelId!;
     const depth = undoDepth();
     const said = placeCheckpointsForMe('many');
     flushCheckpointOrder();
@@ -210,7 +210,7 @@ describe('CKQA ED-04: Check and Fix checkpoint problems on a hand-made map', () 
     { timeout: 60_000 },
     () => {
       hall();
-      const back = cp(20, 5, 180); // facing back the way the player came
+      const back = cp(20, 4, 270); // facing the north wall (y 2), two cells ahead
       const hot = cp(40, 5, 0); // on lava
       lava(38, 42, 4, 6);
       flushCheckpointOrder();
@@ -233,13 +233,13 @@ describe('CKQA ED-04: Check and Fix checkpoint problems on a hand-made map', () 
       flushCheckpointOrder();
       expect(store.getState().dialog).toBeNull();
       note(`ED-04 after turn-only: back angle ${byId(back)!.angle}, hot at ${byId(hot)!.x},${byId(hot)!.y}`);
-      expect(byId(back)!.angle).not.toBe(180);
+      expect(byId(back)!.angle).not.toBe(270);
       expect(Math.floor(byId(hot)!.x)).toBe(40);
       expect(undoDepth()).toBe(depth + 1);
       sfm.undo();
-      expect(byId(back)!.angle).toBe(180);
+      expect(byId(back)!.angle).toBe(270);
       sfm.redo();
-      expect(byId(back)!.angle).not.toBe(180);
+      expect(byId(back)!.angle).not.toBe(270);
       // Again, and this time "Move them": the lava one is moved off the lava (or removed), one undo step.
       expect(fixCheckpointProblems()).toBe('asked');
       const d2 = undoDepth();
@@ -247,12 +247,12 @@ describe('CKQA ED-04: Check and Fix checkpoint problems on a hand-made map', () 
       flushCheckpointOrder();
       const moved = byId(hot);
       note(`ED-04 after move: ${moved ? `${moved.x},${moved.y}` : 'removed'}; marks bad=${[...checkpointMarks.bad]} warn=${[...checkpointMarks.warn]}`);
-      if (moved) expect(under(moved)).not.toBe('lava');
+      if (moved) expect(under(moved)).not.toBe('floor_lava');
       expect(undoDepth()).toBe(d2 + 1);
       expect(checkpointMarks.bad.has(hot)).toBe(false);
       sfm.undo();
       expect(Math.floor(byId(hot)!.x)).toBe(40);
-      expect(under(byId(hot)!)).toBe('lava');
+      expect(under(byId(hot)!)).toBe('floor_lava');
       sfm.redo();
       const again = byId(hot);
       if (moved) expect(again?.x).toBe(moved.x);
@@ -266,17 +266,17 @@ describe('CKQA ED-04: Check and Fix checkpoint problems on a hand-made map', () 
 
   test('a fix with nothing to move (only facing) does not ask, and is one undo step', { timeout: 60_000 }, () => {
     hall();
-    const back = cp(25, 5, 180);
+    const back = cp(25, 4, 270);
     flushCheckpointOrder();
     const depth = undoDepth();
     const said = fixCheckpointProblems();
     note(`ED-04 facing-only fix: ${said}`);
     expect(said).not.toBe('asked');
     expect(store.getState().dialog).toBeNull();
-    expect(byId(back)!.angle).not.toBe(180);
+    expect(byId(back)!.angle).not.toBe(270);
     expect(undoDepth()).toBe(depth + 1);
     sfm.undo();
-    expect(byId(back)!.angle).toBe(180);
+    expect(byId(back)!.angle).toBe(270);
   });
 });
 

@@ -197,3 +197,45 @@ export function healthRateFor(mode: GenMode, d: Difficulty): number {
   const s = suppliesFor(mode, d);
   return s ? RULES.healthPer * s.amount * perFoe(d) : RULES.healthPer;
 }
+
+// ---------------------------------------------------------------- DENS: enemy density (owner spec 2.C)
+
+export type EnemyDensity = 'sparse' | 'normal' | 'increased' | 'heavy';
+export const ENEMY_DENSITIES: readonly EnemyDensity[] = ['sparse', 'normal', 'increased', 'heavy'];
+
+/**
+ * How many enemies a generated map gets, apart from the difficulty (owner spec 2.C). `count`: times the enemies the
+ * difficulty, the place and the brief give; `cap`: times the size's enemy cap (the frame-rate budget for things grows
+ * with it). Counts and group sizes only: never an enemy's health, damage, speed, sight or the difficulty. Normal is
+ * the maps as they always were. The supplies follow the enemies (ammunition and health per enemy stay the same).
+ */
+export const ENEMY_DENSITY: Record<EnemyDensity, { name: string; hint: string; count: number; cap: number }> = {
+  sparse: { name: 'Sparse', hint: 'Fewer enemies: smaller fights and more quiet rooms to explore.', count: 0.6, cap: 1 },
+  normal: { name: 'Normal', hint: 'The balanced amount for the difficulty.', count: 1, cap: 1 },
+  increased: { name: 'Increased', hint: 'Noticeably more fights and bigger groups, with breathers kept between them.', count: 1.4, cap: 1.25 },
+  heavy: { name: 'Heavy', hint: 'Densely packed: big fights, reinforcements and guarded side rooms. A real challenge.', count: 1.85, cap: 1.5 },
+};
+
+export function isEnemyDensity(v: unknown): v is EnemyDensity {
+  return typeof v === 'string' && (ENEMY_DENSITIES as readonly string[]).includes(v);
+}
+
+/** The density as an option keeps it: absent for Normal (and for anything that is not a density), so Normal maps' options stay as they were. */
+export function cleanEnemyDensity(v: unknown): Exclude<EnemyDensity, 'normal'> | undefined {
+  return isEnemyDensity(v) && v !== 'normal' ? v : undefined;
+}
+
+/** A density's numbers (Normal when absent or unknown). */
+export function densityOf(d: EnemyDensity | null | undefined): (typeof ENEMY_DENSITY)[EnemyDensity] {
+  return ENEMY_DENSITY[isEnemyDensity(d) ? d : 'normal'];
+}
+
+/** The most enemies a generated map of this size and mode gets (co-op more; the density's cap). */
+export function enemyCapFor(size: SizeId, mode: GenMode, d?: EnemyDensity | null): number {
+  return Math.round(RULES.sizes[size].enemies * (mode === 'coop' ? RULES.coop.enemies : 1) * densityOf(d).cap);
+}
+
+/** The frame-rate budget for things on a generated map: the size's props and two per enemy the cap allows. */
+export function thingBudget(size: SizeId, mode: GenMode, d?: EnemyDensity | null): number {
+  return RULES.sizes[size].props + enemyCapFor(size, mode, d) * 2;
+}

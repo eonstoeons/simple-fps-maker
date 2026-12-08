@@ -15,7 +15,18 @@
  * A node is a span, or a piece of a span cut by bodies. Edges are one way where the game is (drops).
  */
 import { canStepSpans, cellSpan, columnIndex, spanAt, standHeight, type Space } from '../space';
-import { JUMP_HEIGHT, Mover, PHYSICS_TICK, PLAYER_RADIUS, RUN_SPEED, type Blocker, type Body, type PlayerState } from '../../runtime/player';
+import {
+  bumpReach,
+  JUMP_HEIGHT,
+  MOVER_EPS,
+  Mover,
+  PHYSICS_TICK,
+  PLAYER_RADIUS,
+  RUN_SPEED,
+  type Blocker,
+  type Body,
+  type PlayerState,
+} from '../../runtime/player';
 import { enemyDef, UNIT } from '../../runtime/enemies';
 import { decorationSize } from '../../assets/builtin';
 import { getProp } from '../../assets/library';
@@ -118,6 +129,16 @@ const overlaps = (b: NavBody, z: number) => b.z < z + PLAYER_HEIGHT && b.z + b.h
  * wide, as far as the game lets a player and no further. Doors count as shut (no jump goes over or into a door cell:
  * walking takes care of doors), lifts as at rest, and no jump starts in water or on a lift. Straight jumps only: a
  * jump at a slant can carry a little further, so this is what a player can surely do.
+ *
+ * DQA-31: the same jump is often tried many times on one map (every cell along a balcony edge or a pit's rim), so a
+ * jump's outcome is kept and used again when it is certainly the same jump (`cache`, on unless asked; for this map's
+ * check only, never kept beyond this call). Certainly the same: the same way (dx, dy), the same take-off point along
+ * it (cell and offset) and height, and, in every column the game's movement looked at while working it out (recorded
+ * from its own probe, at the same places relative to the take-off cell), the very same spans (floor and ceiling
+ * heights) or the same edge of the map; and no door, and no solid body or its reach, in any of those columns (those
+ * jumps are always worked out afresh). The take-off point across the way only picks which columns are looked at (its
+ * offset within the cell is always the middle), so the arithmetic along the way and in height is the very same.
+ * jumpcache.test.ts proves it edge for edge on generated maps and stacked-floor fixtures.
  */
 function jumpEdges(
   level: Level,
@@ -127,6 +148,7 @@ function jumpEdges(
   spanCount: Int32Array,
   nodeOf: (s: number, x: number, y: number) => number,
   outs: number[][],
+  cache = true,
 ): void {
   const blockers: Blocker[] = [];
   level.floors.forEach((fl, f) => {
@@ -146,6 +168,48 @@ function jumpEdges(
   );
   const W = space.width;
   const step = runSpeed * PHYSICS_TICK;
+  // Columns a jump must not be kept for: a door in it, or a solid body (with the player's radius) reaching into it.
+  const busy = new Uint8Array(space.width * space.height);
+  for (const bl of blockers) busy[bl.column] = 1;
+  for (const b of solid) {
+    const r = bumpReach(PLAYER_RADIUS, b.r) + 0.05;
+    for (let y = Math.floor(b.y - r); y <= Math.floor(b.y + r); y++)
+      for (let x = Math.floor(b.x - r); x <= Math.floor(b.x + r); x++) {
+        const c = columnIndex(space, x, y);
+        if (c >= 0) busy[c] = 1;
+      }
+  }
+  // The columns the game's movement looks at while one jump is worked out (relative to the take-off cell).
+  let seen: Set<number> | null = null;
+  let sx0 = 0;
+  let sy0 = 0;
+  const probe = mover.probe.bind(mover);
+  mover.probe = (x: number, y: number, z: number, r = PLAYER_RADIUS) => {
+    if (seen)
+      for (let cy = Math.floor(y - r); cy <= Math.floor(y + r - MOVER_EPS); cy++)
+        for (let cx = Math.floor(x - r); cx <= Math.floor(x + r - MOVER_EPS); cx++) seen.add((cy - sy0 + 512) * 1024 + (cx - sx0 + 512));
+    return probe(x, y, z, r);
+  };
+  // A column, as the jump sees it: its spans, or the edge of the map; null: busy (never kept).
+  const colSig = (x: number, y: number): string | null => {
+    const c = columnIndex(space, x, y);
+    if (c < 0) return 'X';
+    if (busy[c]) return null;
+    let out = '';
+    for (let k = space.first[c]; k < space.first[c] + space.count[c]; k++) out += `${space.bottom[k]}/${space.top[k]},`;
+    return out;
+  };
+  type Outcome = { refused: true } | { refused: false; land: { dx: number; dy: number; idx: number; along: number; z: number } | null };
+  const kept = new Map<string, { cols: number[]; sig: string; out: Outcome }[]>();
+  const sigOf = (cols: number[], x0: number, y0: number): string | null => {
+    let out = '';
+    for (const k of cols) {
+      const one = colSig(x0 + ((k % 1024) - 512), y0 + (Math.floor(k / 1024) - 512));
+      if (one === null) return null;
+      out += `${one}|`;
+    }
+    return out;
+  };
   for (let s = 0; s < space.spanCount; s++) {
     if (!spanCount[s] || !Number.isNaN(space.liftTop[s]) || !Number.isNaN(space.climbTop[s])) continue;
     const b = space.bottom[s];
@@ -166,24 +230,64 @@ function jumpEdges(
       for (let t = space.first[nc]; t < space.first[nc] + space.count[nc]; t++) if (space.bottom[t] <= b + JUMP_HEIGHT + MAX_STEP_UP + 0.5) reach = true;
       if (!reach) continue;
       // Take off as far forward as the player can stand on this span: over the edge of a drop, short of a ledge.
-      for (const o of [0.5 + PLAYER_RADIUS - 0.02, 0.5 - PLAYER_RADIUS - 0.01]) {
+      for (const [oi, o] of [0.5 + PLAYER_RADIUS - 0.02, 0.5 - PLAYER_RADIUS - 0.01].entries()) {
         const px = x0 + 0.5 + dx * o;
         const py = y0 + 0.5 + dy * o;
         const pr = mover.probe(px, py, b);
         if (!pr || Math.abs(pr.floor - b) > 1e-3) continue;
+        // The same jump worked out before on this map?
+        const along0 = dx ? x0 : y0;
+        const head = `${dx},${dy}|${along0}|${b}|${oi}`;
+        let out: Outcome | null = null;
+        let hit = false;
+        if (cache)
+          for (const e of kept.get(head) ?? [])
+            if (sigOf(e.cols, x0, y0) === e.sig) {
+              out = e.out;
+              hit = true;
+              break;
+            }
         const p = { x: px, y: py, z: b, vz: 0, onGround: true, yaw: 0, pitch: 0, eyeZ: b } as PlayerState;
-        if (!mover.jump(p)) break;
-        let t = -1;
-        for (let i = 0, after = 0; i < 90 && after < 15; i++) {
-          mover.move(p, dx * step, dy * step, PHYSICS_TICK);
-          if (!p.onGround) continue;
-          // Down, and standing on the span under its middle (not still hanging over the edge it came from).
-          after++;
-          const under = spanAt(space, Math.floor(p.x), Math.floor(p.y), p.z + 0.01);
-          if (under >= 0 && Math.abs(space.bottom[under] - p.z) < 1e-3) {
-            t = under;
-            break;
+        if (!out) {
+          seen = cache ? new Set<number>() : null;
+          sx0 = x0;
+          sy0 = y0;
+          if (!mover.jump(p)) out = { refused: true };
+          else {
+            let land: { dx: number; dy: number; idx: number; along: number; z: number } | null = null;
+            for (let i = 0, after = 0; i < 90 && after < 15; i++) {
+              mover.move(p, dx * step, dy * step, PHYSICS_TICK);
+              if (!p.onGround) continue;
+              // Down, and standing on the span under its middle (not still hanging over the edge it came from).
+              after++;
+              const under = spanAt(space, Math.floor(p.x), Math.floor(p.y), p.z + 0.01);
+              if (under >= 0 && Math.abs(space.bottom[under] - p.z) < 1e-3) {
+                const uc = space.column[under];
+                const ux = uc % W;
+                land = { dx: ux - x0, dy: (uc - ux) / W - y0, idx: under - space.first[uc], along: dx ? p.x : p.y, z: p.z };
+                break;
+              }
+            }
+            out = { refused: false, land };
           }
+          // Kept only when it stayed on its line (it always should) and nothing busy was looked at.
+          const look = seen;
+          seen = null;
+          if (look && (dx ? p.y === py : p.x === px)) {
+            const cols = [...look].sort((a, c) => a - c);
+            const sig = sigOf(cols, x0, y0);
+            if (sig !== null) kept.set(head, [...(kept.get(head) ?? []).slice(-7), { cols, sig, out }]);
+          }
+        }
+        if (out.refused) break;
+        const land = out.land;
+        const lc = land ? columnIndex(space, x0 + land.dx, y0 + land.dy) : -1;
+        const t = land && lc >= 0 && land.idx < space.count[lc] ? space.first[lc] + land.idx : -1;
+        // Kept: where it came down, along its line (worked out just now: p is already there).
+        if (hit && land) {
+          p.x = dx ? land.along : px;
+          p.y = dx ? py : land.along;
+          p.z = land.z;
         }
         if (t >= 0 && t !== s && spanCount[t]) {
           const a = nodeOf(s, px, py);
@@ -196,7 +300,8 @@ function jumpEdges(
   }
 }
 
-export function buildNav(level: Level, space: Space, difficulty: Difficulty, withBodies = true, jump = false, runSpeed = RUN_SPEED): Nav {
+/** `jumpCache` false: every jump worked out afresh (only to prove the kept ones are the same: jumpcache.test.ts). */
+export function buildNav(level: Level, space: Space, difficulty: Difficulty, withBodies = true, jump = false, runSpeed = RUN_SPEED, jumpCache = true): Nav {
   const bodies = withBodies ? navBodies(level, space, difficulty) : [];
   const mover = new Mover(space, () => []);
   const S = space.spanCount;
@@ -305,7 +410,7 @@ export function buildNav(level: Level, space: Space, difficulty: Difficulty, wit
       }
     });
   }
-  if (jump) jumpEdges(level, space, bodies, runSpeed, spanCount, (s, x, y) => nodeOfSpan({ spanFirst, spanCount, samples }, s, x, y), outs);
+  if (jump) jumpEdges(level, space, bodies, runSpeed, spanCount, (s, x, y) => nodeOfSpan({ spanFirst, spanCount, samples }, s, x, y), outs, jumpCache);
   // Teleporters: from the pad's node to the destination's (one way).
   const tele: { from: number; to: number }[] = [];
   const dests = new Map<string, number>();

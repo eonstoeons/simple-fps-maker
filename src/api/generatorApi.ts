@@ -32,6 +32,7 @@ import type { EndlessSettings, Project } from '../project/types';
 import { SIZES, endlessOf, normalizeEndless } from '../project/endlessSettings';
 import { bad, didYouMean, failNull, shown } from './errors';
 import { CHECKPOINT_DENSITIES, isDensity } from '../project/checkpointgen/density';
+import { ENEMY_DENSITIES, isEnemyDensity } from '../project/generator/rules';
 import { isRespawnChoice, withRespawn, type RespawnChoice } from '../project/checkpointgen/respawn';
 
 /** What each option means, in plain words (sfm.generator.options().explain). */
@@ -70,6 +71,8 @@ export const OPTION_HELP: Record<keyof GenOptions, string> = {
   breadcrumbs: 'Campaign and co-op: a trail of small health vials along the way on (off unless true). The rest of the map stays the same.',
   checkpoints:
     "Campaign and co-op: checkpoints on the way to the exit, numbered in the order the player reaches them: 'off', 'few', 'normal' (the default) or 'many'. Never in deathmatch, team or horde. The rest of the map stays the same.",
+  enemyDensity:
+    "How many enemies: 'sparse', 'normal' (the default: the balanced amount for the difficulty), 'increased' or 'heavy'. Only how many there are and how they are grouped; never how tough they are (that is the difficulty). The walls stay the same.",
   hordeStyle:
     "Horde maps: 'arena' (entries all round an open middle), 'laststand' (hold the middle, a fallback on the quiet side), 'barricade' (many entries close in), 'stages' (more entries open in waves 3 and 6), 'boss' (a boss entry in a big open space), or 'auto'.",
 };
@@ -100,6 +103,9 @@ const options = (raw: unknown, call: string): Partial<GenOptions> => {
     bad(`${call}: route ${shown(o.route)} is not one: ${ROUTE_IDS.join(', ')}.`);
   if (o.checkpoints !== undefined && !isDensity(o.checkpoints))
     bad(`${call}: checkpoints ${shown(o.checkpoints)} is not one: ${CHECKPOINT_DENSITIES.join(', ')}.`, "Use checkpoints: 'normal' (or 'off', 'few', 'many').");
+  // DENS: the enemy density.
+  if (o.enemyDensity !== undefined && !isEnemyDensity(o.enemyDensity))
+    bad(`${call}: enemyDensity ${shown(o.enemyDensity)} is not one: ${ENEMY_DENSITIES.join(', ')}.`, "Use enemyDensity: 'normal' (or 'sparse', 'increased', 'heavy').");
   if (o.personality !== undefined && o.personality !== 'auto')
     for (const p of String(o.personality).split('+'))
       if (!(p in PERSONALITIES)) bad(`${call}: personality ${shown(p)} is not one.${didYouMean(p, Object.keys(PERSONALITIES))}`);
@@ -250,6 +256,8 @@ export const generatorCalls = {
     route?: GenOptions['route'];
     layout?: string;
     checkpoints?: GenOptions['checkpoints'];
+    /** DENS: the enemy density, kept as given (left out: Normal; never left to chance). */
+    enemyDensity?: GenOptions['enemyDensity'] | 'normal';
     checkpointRespawn?: RespawnChoice;
   }) {
     const { checkpointRespawn, ...given } = opts ?? {};
@@ -268,8 +276,10 @@ export const generatorCalls = {
       keys.push('checkpoints');
     }
     if (o.route !== undefined && !(ROUTE_IDS as readonly string[]).includes(o.route)) bad(`sfm.randomMap: route ${shown(o.route)} is not one: ${ROUTE_IDS.join(', ')}.`);
+    if (o.enemyDensity !== undefined && !isEnemyDensity(o.enemyDensity))
+      bad(`sfm.randomMap: enemyDensity ${shown(o.enemyDensity)} is not one: ${ENEMY_DENSITIES.join(', ')}.`);
     // The way round is never left to chance: straightforward unless asked for (owner spec Part 13).
-    const base = { ...locks, ...(o.mode ? { mode: o.mode } : {}), ...(o.music !== undefined ? { music: o.music } : {}), ...(o.code ? { code: o.code } : {}), ...(o.route ? { route: o.route } : {}), ...(o.checkpoints ? { checkpoints: o.checkpoints } : {}) };
+    const base = { ...locks, ...(o.mode ? { mode: o.mode } : {}), ...(o.music !== undefined ? { music: o.music } : {}), ...(o.code ? { code: o.code } : {}), ...(o.route ? { route: o.route } : {}), ...(o.checkpoints ? { checkpoints: o.checkpoints } : {}), ...(o.enemyDensity ? { enemyDensity: o.enemyDensity } : {}) };
     if (!o.code) base.code = codeFrom(crypto.getRandomValues(new Uint32Array(1))[0]);
     const r = randomOptions(base, keys, o.chaos ?? 30);
     // Fail closed: a map that did not pass is never added; the next codes are tried first (same options).
@@ -305,6 +315,9 @@ export const generatorCalls = {
     // CKGEN: checkpoints on Endless (and title-screen Random map) maps; 'normal' is the default (not stored).
     const cps = (patch as { checkpoints?: unknown }).checkpoints;
     if (cps !== undefined && !isDensity(cps)) bad(`sfm.setEndless: checkpoints must be one of ${CHECKPOINT_DENSITIES.join(', ')}, not ${shown(cps)}.`);
+    // DENS: the enemy density on Endless maps; 'normal' is the default (not stored).
+    const dens = (patch as { enemyDensity?: unknown }).enemyDensity;
+    if (dens !== undefined && !isEnemyDensity(dens)) bad(`sfm.setEndless: enemyDensity must be one of ${ENEMY_DENSITIES.join(', ')}, not ${shown(dens)}.`);
     if (patch.themes !== undefined) {
       if (!Array.isArray(patch.themes)) bad(`sfm.setEndless: themes must be a list of theme ids, not ${shown(patch.themes)}.`);
       const ids = allThemes().map((t) => t.id);
@@ -315,6 +328,7 @@ export const generatorCalls = {
       const next: Record<string, unknown> = { ...endlessOf(s), ...patch };
       if (route === 'straightforward') delete next.route;
       if (cps === 'normal') delete next.checkpoints;
+      if (dens === 'normal') delete next.enemyDensity;
       return { ...s, endless: normalizeEndless(next) };
     });
     return endlessOf(store.getState().project!.settings);

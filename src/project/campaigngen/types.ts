@@ -93,6 +93,8 @@ export interface CampaignSettings {
   difficulty: 'easy' | 'medium' | 'hard' | 'insane';
   /** CKGEN: checkpoints on every mission's map (absent: normal; only written when not normal, so older plans read back unchanged). */
   checkpoints?: 'off' | 'few' | 'many';
+  /** DENS: enemy density on every mission's map (generator GenOptions.enemyDensity; absent: normal, so older plans read back unchanged). */
+  enemyDensity?: 'sparse' | 'increased' | 'heavy';
 }
 
 // ---------------------------------------------------------------- time

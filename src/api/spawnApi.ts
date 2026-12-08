@@ -49,7 +49,15 @@ const verdictOut = (level: Level, v: SpawnVerdict) => ({
   safe: v.ok ? null : v.safe ? { ...spot(level, v.safe), steps: v.safe.steps } : null,
 });
 
-const moveOut = (level: Level, m: SpawnMove) => ({ id: m.id, label: m.label, kind: m.kind, from: spot(level, m.from), to: spot(level, m.to), steps: m.steps, why: m.why });
+const moveOut = (level: Level, m: SpawnMove) => ({
+  id: m.id,
+  label: m.label,
+  kind: m.kind,
+  from: spot(level, m.from),
+  to: spot(level, m.to),
+  steps: m.steps,
+  why: m.why,
+});
 
 export const spawnCalls = {
   /**

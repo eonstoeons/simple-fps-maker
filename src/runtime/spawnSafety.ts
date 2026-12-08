@@ -436,12 +436,18 @@ export function findSafeSpot(world: SpawnWorld, at: SpawnAt, o: SpawnSearchOptio
 
 /**
  * Spans a player can walk to from `from`, with ordinary doors opened by hand: not past a locked door they have no key
- * for, nor a door only a switch opens (unless `open` says it is open now).
+ * for, nor a door only a switch opens (unless `open` says it is open now). `lift`: where a lift's floor can be for the
+ * player now (a lift a switch holds, or one only a switch sends: not where they can call it themselves); null for a
+ * span that is not such a lift.
  */
 export function walkRegion(
   world: SpawnWorld,
   from: readonly SpawnAt[],
-  o: { keys?: ReadonlySet<KeyColor>; open?: (floor: number, x: number, y: number) => boolean } = {},
+  o: {
+    keys?: ReadonlySet<KeyColor>;
+    open?: (floor: number, x: number, y: number) => boolean;
+    lift?: (span: number) => readonly number[] | null;
+  } = {},
 ): Uint8Array {
   const { space, level } = world;
   const blocked = new Uint8Array(space.spanCount);
@@ -459,6 +465,16 @@ export function walkRegion(
   });
   const starts = from.map((a) => support(world, a).span).filter((s) => s >= 0);
   const out = new Uint8Array(space.spanCount);
+  // A step with a lift where it is now: up 2 at most, head room over both floors.
+  const step = (s: number, t: number) => {
+    const ls = o.lift?.(s) ?? null;
+    const lt = o.lift?.(t) ?? null;
+    if (!ls && !lt) return canStepSpans(space, s, t);
+    const room = Math.min(space.top[s], space.top[t]);
+    for (const a of ls ?? [space.bottom[s]])
+      for (const b of lt ?? [space.bottom[t]]) if (b - a <= MAX_STEP_UP && room - Math.max(a, b) >= PLAYER_HEIGHT) return true;
+    return false;
+  };
   if (!starts.length) return out;
   const stack = [...starts];
   for (const s of starts) out[s] = 1;
@@ -471,7 +487,7 @@ export function walkRegion(
       const nc = columnIndex(space, x + dx, y + dy);
       if (nc < 0) continue;
       for (let t = space.first[nc]; t < space.first[nc] + space.count[nc]; t++) {
-        if (out[t] || blocked[t] || !canStepSpans(space, s, t)) continue;
+        if (out[t] || blocked[t] || !step(s, t)) continue;
         out[t] = 1;
         stack.push(t);
       }

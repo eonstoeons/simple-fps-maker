@@ -703,6 +703,8 @@ export interface EndlessSettings {
   route?: 'exploring' | 'complex';
   /** CKGEN: checkpoints on each map (generator GenOptions.checkpoints); absent: normal. */
   checkpoints?: 'off' | 'few' | 'many';
+  /** DENS: enemy density on each map (generator GenOptions.enemyDensity); absent: normal. */
+  enemyDensity?: 'sparse' | 'increased' | 'heavy';
 }
 
 /** The parts of the game settings edited in the Game settings window. */

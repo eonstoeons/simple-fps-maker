@@ -68,22 +68,25 @@ export function checkMap(
 
   // Everything that matters reachable, opening doors only as the game allows (keys first, switches first).
   const space = extra.space ?? buildSpace(level);
-  const f = level.floors[0];
-  const start = f.things.find((t) => t.type === 'player_start');
+  // (VERT: things on every floor, the ground's first; the ground is floors[0].)
+  const placedOn = level.floors.flatMap((fl, fi) => fl.things.map((t) => ({ t, fi })));
+  const all = placedOn.map((p) => p.t);
+  const start = placedOn.find((p) => p.t.type === 'player_start');
   if (start) {
-    const s = cellSpan(space, 0, Math.floor(start.x), Math.floor(start.y));
+    const s = cellSpan(space, start.fi, Math.floor(start.t.x), Math.floor(start.t.y));
     if (s >= 0) {
       const { reach } = progressReach(level, space, s);
-      for (const t of f.things) {
+      for (const { t, fi } of placedOn) {
         if (!MUST_REACH.has(t.type) && !t.type.startsWith('weapon_')) continue;
-        const sp = cellSpan(space, 0, Math.floor(t.x), Math.floor(t.y));
-        if (sp < 0 || !reach[sp]) failures.push(`cannot reach the ${t.type.replace(/_/g, ' ')} at (${Math.floor(t.x)}, ${Math.floor(t.y)})`);
+        const sp = cellSpan(space, fi, Math.floor(t.x), Math.floor(t.y));
+        const on = fi ? ` on ${level.floors[fi].name}` : '';
+        if (sp < 0 || !reach[sp]) failures.push(`cannot reach the ${t.type.replace(/_/g, ' ')} at (${Math.floor(t.x)}, ${Math.floor(t.y)})${on}`);
       }
     }
   }
 
   // The mode's own markers.
-  const count = (type: string) => f.things.filter((t) => t.type === type).length;
+  const count = (type: string) => all.filter((t) => t.type === type).length;
   if ((mode === 'campaign' || mode === 'coop') && count('exit') === 0) failures.push('no exit');
   if (mode === 'coop' && count('start_coop') < 1) failures.push('no co-op starts');
   if ((mode === 'deathmatch' || (mode === 'horde' && hybrid)) && count('start_dm') < 4) failures.push(`only ${count('start_dm')} deathmatch starts`);
@@ -102,8 +105,9 @@ export function checkMap(
 
   // Frame-rate budget: things on the map.
   const size = RULES.sizes[sizeId];
-  const budget = size.props + Math.round(size.enemies * (mode === 'coop' ? RULES.coop.enemies : 1)) * 2;
-  if (f.things.length > budget) failures.push(`too many things (${f.things.length}, budget ${budget})`);
+  // (DENS: a denser map's own budget, from populate: Increased and Heavy allow more enemies, rules.ts thingBudget.)
+  const budget = stats.budget ?? size.props + Math.round(size.enemies * (mode === 'coop' ? RULES.coop.enemies : 1)) * 2;
+  if (all.length > budget) failures.push(`too many things (${all.length}, budget ${budget})`);
 
   return { ok: failures.length === 0, failures, problems: problems.filter((p) => p.severity !== 'error') };
 }

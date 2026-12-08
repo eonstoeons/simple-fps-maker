@@ -176,6 +176,7 @@ describe('SPWNQA checkpoints (Normal Checkpoints): coming back to an unsafe chec
     const lava: [number, number][] = [];
     for (let x = 11; x <= 13; x++) for (let y = 4; y <= 6; y++) lava.push([x, y]);
     const g = game(hall((f) => push(setCells(f, lava, { floor: 'floor_lava' }), cpAt('cp1', 12, 5, 1))));
+    expect(floorHazard(inner(g).level.floors[0].cells[5 * 42 + 12])).toBe('lava'); // (the fixture really is lava)
     stand(g, 12.5, 5.5, 0.05);
     expect(g.state().checkpoint).toBe(1);
     stand(g, 20.5, 5.5);
@@ -207,6 +208,7 @@ describe('SPWNQA checkpoints (Normal Checkpoints): coming back to an unsafe chec
     const lava: [number, number][] = [];
     for (let x = 11; x <= 13; x++) for (let y = 4; y <= 6; y++) lava.push([x, y]);
     const g = game(hall((f) => push(setCells(f, lava, { floor: 'floor_lava' }), cpAt('cp1', 12, 5, 1))));
+    expect(floorHazard(inner(g).level.floors[0].cells[5 * 42 + 12])).toBe('lava'); // (the fixture really is lava)
     stand(g, 12.5, 5.5, 0.05);
     stand(g, 20.5, 5.5);
     const all: string[][] = [];
@@ -324,6 +326,7 @@ describe('SPWNQA checkpoints (Persistent World Respawn): the world changed since
     const lava: [number, number][] = [];
     for (let x = 11; x <= 13; x++) for (let y = 4; y <= 6; y++) lava.push([x, y]);
     const g = game(hall((f) => push(setCells(f, lava, { floor: 'floor_lava' }), cpAt('cp1', 12, 5, 1))), 'persistent');
+    expect(floorHazard(inner(g).level.floors[0].cells[5 * 42 + 12])).toBe('lava'); // (the fixture really is lava)
     stand(g, 12.5, 5.5, 0.05);
     stand(g, 20.5, 5.5);
     const back = dieAndComeBack(g);

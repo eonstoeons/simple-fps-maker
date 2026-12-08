@@ -52,7 +52,12 @@ describe('a much easier Easy', () => {
   });
 
   it('projects saved with the old built-in Easy get the new one; an Easy the creator changed is kept', () => {
-    const old = { ...DEFAULT_DIFFICULTY_LEVELS.easy, description: 'For exploring. Enemies are weaker and slower, and supplies are generous.', enemyDamage: 60, enemyAggression: 70 };
+    const old = {
+      ...DEFAULT_DIFFICULTY_LEVELS.easy,
+      description: 'For exploring. Enemies are weaker and slower, and supplies are generous.',
+      enemyDamage: 60,
+      enemyAggression: 70,
+    };
     const up = normalizeRules({ difficulty: { levels: { easy: old } } }).difficulty.levels.easy;
     expect(up).toEqual(defaultRules().difficulty.levels.easy);
     const custom = normalizeRules({ difficulty: { levels: { easy: { ...old, enemyDamage: 50 } } } }).difficulty.levels.easy;

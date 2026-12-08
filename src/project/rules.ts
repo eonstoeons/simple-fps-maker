@@ -672,7 +672,12 @@ export function normalizeRules(raw: Record<string, unknown>): GameRules {
       (out as Record<string, number | string>)[key] = Math.round(clampNum(r[key], lim, base[key] as number));
     }
     // An Easy never changed from the old built-in one gets the new, much easier numbers (the owner's request).
-    if (k === 'easy' && out.description === OLD_EASY.description && out.enemyDamage === OLD_EASY.enemyDamage && out.enemyAggression === OLD_EASY.enemyAggression)
+    if (
+      k === 'easy' &&
+      out.description === OLD_EASY.description &&
+      out.enemyDamage === OLD_EASY.enemyDamage &&
+      out.enemyAggression === OLD_EASY.enemyAggression
+    )
       Object.assign(out, { description: base.description, enemyDamage: base.enemyDamage, enemyAggression: base.enemyAggression });
     difficulty.levels[k] = out;
   }

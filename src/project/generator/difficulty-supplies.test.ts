@@ -56,7 +56,11 @@ describe('generated supplies follow the difficulty', () => {
   }, 120000);
 
   it('Easy: a weapon near the start, no big hitters and no boss unless asked', () => {
-    const damage = new Map(allThemes().flatMap((t) => [...themeKit(t).foes, ...themeKit(t).bosses]).map((f) => [f.type, f.damage]));
+    const damage = new Map(
+      allThemes()
+        .flatMap((t) => [...themeKit(t).foes, ...themeKit(t).bosses])
+        .map((f) => [f.type, f.damage]),
+    );
     for (const theme of ['prehistoric', 'fantasy', 'horror', 'military'])
       for (const code of CODES.slice(0, 2)) {
         const r = generateMap({ mode: 'campaign', size: 'large', difficulty: 'easy', code, theme, music: false });
@@ -65,7 +69,10 @@ describe('generated supplies follow the difficulty', () => {
         const near = Math.min(...th.filter((t) => t.type.startsWith('weapon_')).map((t) => Math.hypot(t.x - start.x, t.y - start.y)));
         expect(near, `${theme} ${code}`).toBeLessThanOrEqual(6);
         const foes = th.filter((t) => t.type.startsWith('enemy_'));
-        expect(foes.some((t) => t.props.boss), `${theme} ${code}: no boss`).toBe(false);
+        expect(
+          foes.some((t) => t.props.boss),
+          `${theme} ${code}: no boss`,
+        ).toBe(false);
         for (const t of foes) expect(damage.get(t.type) ?? 0, `${theme} ${code}: ${t.type}`).toBeLessThanOrEqual(RULES.easyFoes.damage);
       }
   }, 120000);

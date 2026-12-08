@@ -41,8 +41,14 @@ describe('theme weapons', () => {
       const kit = themeKit(THEMES.find((t) => t.id === id)!);
       for (const a of kit.arms) expect(['bullets', 'shells', 'heavy', 'rockets', 'grenades', 'cells'].includes(a.ammo ?? ''), `${id}: ${a.id}`).toBe(false);
       const start = themeLoadout(kit, DEFAULT_CONTEXT.startArms);
-      expect(start.some((w) => !ammoOf(w)), `${id}: a melee weapon`).toBe(true);
-      expect(start.some((w) => ['arrows', 'bolts'].includes(ammoOf(w) ?? '')), `${id}: a bow`).toBe(true);
+      expect(
+        start.some((w) => !ammoOf(w)),
+        `${id}: a melee weapon`,
+      ).toBe(true);
+      expect(
+        start.some((w) => ['arrows', 'bolts'].includes(ammoOf(w) ?? '')),
+        `${id}: a bow`,
+      ).toBe(true);
       expect(start).not.toContain('pistol');
     }
   });

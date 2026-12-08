@@ -772,7 +772,8 @@ export function populate(i: PopulateInput): Placed {
       const l = plan.links[o.link];
       if (!l || !areas[l.a].main || !areas[l.b].main || o.corridor.length < 4) continue;
       const mid = o.corridor[Math.floor(o.corridor.length / 2)];
-      if (plain(cell(mid.x, mid.y)) && !thingAt(mid.x, mid.y) && rng.chance(Math.min(1, 0.5 * (sup?.amount ?? 1))) && spaced(mid)) putSupply('pickup_vial', mid);
+      if (plain(cell(mid.x, mid.y)) && !thingAt(mid.x, mid.y) && rng.chance(Math.min(1, 0.5 * (sup?.amount ?? 1))) && spaced(mid))
+        putSupply('pickup_vial', mid);
     }
 
   // ---------------------------------------------------------------- versus starts, horde entries

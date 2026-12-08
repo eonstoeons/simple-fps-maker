@@ -620,3 +620,11 @@ playwright.acceptance.config.ts). The brief's USABILITY counts as LOW here unles
 | id | sev | bug | status | test |
 |---|---|---|---|---|
 | HNT-1 | LOW | Esc did nothing on Play from Title's title screen in the editor (the title card and Campaign Select go back on Esc, the manual says so) and on the multiplayer menu screens (Co-op, Horde, Multiplayer, Join a Game, Test Multiplayer's setup): only their Back buttons worked; Android's Back (sent as Esc) did nothing there either. Fix: GameShell TitleScreen, in the editor only, Esc runs Back to the editor (after closing Options or the controls layout first); Multiplayer.tsx, Esc presses the screen's own Back (mp-back) where one shows, never in a lobby, and not while typing in a box | fixed, awaiting critic (its test written, not yet run: paused) | tests/e2e/hunt-firstrun.spec.ts HNT-1 |
+
+### GD: builder GENDIFF, difficulty-based supplies, a much easier Easy, theme weapons (2026-12-07)
+
+| id | sev | bug | status | test |
+|---|---|---|---|---|
+| GD-1 | HIGH | Easy was far too hard: enemies hit for 60% of Medium (a T-rex or giganotosaurus still 27–33 a hit, 3–4 hits from 100 health; on Medium, which a playtest starts on, about 2), and generated Easy maps still put big hitters, heavy enemies in the first fights and an automatic boss on Large and Huge maps | fixed, awaiting critic | src/project/difficulty-easy.test.ts, src/project/generator/difficulty-supplies.test.ts, tests/e2e/gendiff-easy.spec.ts |
+| GD-2 | MEDIUM | Generated supplies did not follow the difficulty: Easy maps had about as many pickups as Medium (fewer enemies times a bigger share), Hard and Insane as many or more; pickups stood bunched at each doorway on every difficulty | fixed, awaiting critic | src/project/generator/difficulty-supplies.test.ts |
+| GD-3 | MEDIUM | Weapons = Theme let off-theme weapons through (rifles and shotguns on prehistoric maps, pistols, rifles and rockets on sci-fi maps, a modern pistol and assault rifle in the Wild West, magic staffs with bullet and rocket ammunition in fantasy), and every generated map started the player with the game's pistol, so an ancient map began with a pistol and its bullets | fixed, awaiting critic | src/project/generator/theme-weapons.test.ts, tests/e2e/gendiff-easy.spec.ts |

@@ -116,6 +116,8 @@ test('P2: a choice made by clicking goes to Episode Two (with its ending and int
   note('P2 saved choices', await page.evaluate((t) => window.sfm.dialogues().find((d) => d.id === t)!.lines[0].choices, talk));
   note('P2 problems', await page.evaluate(() => window.sfm.problems().map((p) => `${p.id}: ${p.message}`)));
   await page.getByTestId('play-button').click();
+  // Adapted (FXC): since STY-45 (critic approved, story critic 6) the editor's Play on an episode's first map shows its card and intro first, as players see them: go through them.
+  await through(page);
   await answerByMouse(page, 0);
   await expect(page.getByTestId('play-done')).toBeVisible({ timeout: 15_000 });
   const doneText = await page.getByTestId('play-done').textContent();
@@ -128,6 +130,7 @@ test('P2: a choice made by clicking goes to Episode Two (with its ending and int
   await page.evaluate(() => window.sfm.play.stop());
   await expect(page.getByTestId('editor')).toBeVisible();
   await page.getByTestId('play-button').click();
+  await through(page);
   await answerByMouse(page, 1);
   await expect(page.getByTestId('play-done')).toBeVisible({ timeout: 15_000 });
   const doneText2 = await page.getByTestId('play-done').textContent();
@@ -178,6 +181,7 @@ test('P3: a cutscene made by clicking (camera + caption + go to) displays the ro
   note('P3 cut options', cutOptions);
   note('P3 problems after event', await page.evaluate(() => window.sfm.problems().map((p) => `${p.id}: ${p.message}`)));
   await page.getByTestId('play-button').click();
+  await through(page);
   await expect(page.getByTestId('cutscene')).toBeVisible({ timeout: 15_000 });
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${SHOTS}/p3-cutscene-first-shot.png` });

@@ -7,7 +7,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { collectErrors } from './helpers';
 
-
 test.use({ actionTimeout: 30_000 });
 const SHOTS = process.env.SFM_SHOTS ?? '.agents/qgn/shots';
 
@@ -129,9 +128,7 @@ const walkToExit = (page: Page) =>
     for (let round = 0; round < 10; round++) {
       let route = bfs(me(), (x, y) => exits.has(y * W + x));
       if (!route) {
-        const want = new Set(
-          f.things.filter((t) => t.type.startsWith('key_') && !keys.has(t.type.slice(4))).map((t) => Math.floor(t.y) * W + Math.floor(t.x)),
-        );
+        const want = new Set(f.things.filter((t) => t.type.startsWith('key_') && !keys.has(t.type.slice(4))).map((t) => Math.floor(t.y) * W + Math.floor(t.x)));
         route = bfs(me(), (x, y) => want.has(y * W + x));
       }
       if (!route) {
@@ -179,26 +176,29 @@ for (const [mode, code] of [
 
 /** Can a ray from a to b pass over the cells (no wall, no shut door, no high step in the way)? */
 const sight = (page: Page, pts: { x: number; y: number }[], near = 1e9) =>
-  page.evaluate(([pts, near]) => {
-    const f = window.sfm.getLevel()!.floors[0];
-    const W = f.width;
-    const seen: [number, number][] = [];
-    for (let a = 0; a < pts.length; a++)
-      for (let b = a + 1; b < pts.length; b++) {
-        const A = pts[a];
-        const B = pts[b];
-        const n = Math.ceil(Math.hypot(B.x - A.x, B.y - A.y) * 4);
-        let clear = true;
-        for (let k = 1; k < n && clear; k++) {
-          const x = Math.floor(A.x + ((B.x - A.x) * k) / n);
-          const y = Math.floor(A.y + ((B.y - A.y) * k) / n);
-          const c = f.cells[y * W + x];
-          if (!c || c.kind !== 'floor' || c.door || c.ceilingHeight - c.floorHeight < 6) clear = false;
+  page.evaluate(
+    ([pts, near]) => {
+      const f = window.sfm.getLevel()!.floors[0];
+      const W = f.width;
+      const seen: [number, number][] = [];
+      for (let a = 0; a < pts.length; a++)
+        for (let b = a + 1; b < pts.length; b++) {
+          const A = pts[a];
+          const B = pts[b];
+          const n = Math.ceil(Math.hypot(B.x - A.x, B.y - A.y) * 4);
+          let clear = true;
+          for (let k = 1; k < n && clear; k++) {
+            const x = Math.floor(A.x + ((B.x - A.x) * k) / n);
+            const y = Math.floor(A.y + ((B.y - A.y) * k) / n);
+            const c = f.cells[y * W + x];
+            if (!c || c.kind !== 'floor' || c.door || c.ceilingHeight - c.floorHeight < 6) clear = false;
+          }
+          if (clear && Math.hypot(B.x - A.x, B.y - A.y) <= near) seen.push([a, b]);
         }
-        if (clear && Math.hypot(B.x - A.x, B.y - A.y) <= near) seen.push([a, b]);
-      }
-    return seen;
-  }, [pts, near] as const);
+      return seen;
+    },
+    [pts, near] as const,
+  );
 
 /** Path lengths between the starts over walkable cells (keys ignored: versus maps have none). */
 const spread = (page: Page, pts: { x: number; y: number }[]) =>
@@ -261,7 +261,10 @@ test('generated horde 8HQN-RYD2 with bots: entries reachable, waves come', async
   const entries = things.filter((t) => t.type === 'horde_spawn');
   const start = things.find((t) => t.type === 'player_start')!;
   const d = await spread(page, [start, ...entries]);
-  expect(d[0].slice(1).every((v) => v > 0), `entries reachable from the start: ${d[0]}`).toBe(true);
+  expect(
+    d[0].slice(1).every((v) => v > 0),
+    `entries reachable from the start: ${d[0]}`,
+  ).toBe(true);
   await bots(page, 'horde', 2);
   const waves: { t: number; wave: number; alive: number; left: number; phase: string; still: string[] }[] = [];
   for (let t = 0; t <= 150; t += 5) {
@@ -287,7 +290,10 @@ test('generated horde 8HQN-RYD2 with bots: entries reachable, waves come', async
   console.log('horde waves', JSON.stringify(waves));
   await page.screenshot({ path: `${SHOTS}/play-horde.png` });
   expect(Math.max(...waves.map((w) => w.alive))).toBeGreaterThan(0);
-  expect(waves.flatMap((w) => w.still), 'enemies that never move').toEqual([]);
+  expect(
+    waves.flatMap((w) => w.still),
+    'enemies that never move',
+  ).toEqual([]);
   expect(Math.max(...waves.map((w) => w.wave))).toBeGreaterThanOrEqual(2);
   await page.evaluate(() => window.sfm.play.stop());
   expect(errors).toEqual([]);
@@ -311,11 +317,26 @@ for (const [mode, code, n] of [
     expect(starts.length).toBeGreaterThanOrEqual(mode === 'deathmatch' ? 8 : 4);
     const d = await spread(page, starts);
     const flat = d.flatMap((row, a) => row.filter((_, b) => b !== a));
-    expect(flat.every((v) => v > 0), 'every start reaches every other').toBe(true);
+    expect(
+      flat.every((v) => v > 0),
+      'every start reaches every other',
+    ).toBe(true);
     const seenFar = await sight(page, starts);
     // Close enough to matter at a spawn: within 12 cells.
     const seen = await sight(page, starts, 12);
-    console.log(mode, 'start path lengths min', Math.min(...flat), 'max', Math.max(...flat), 'pairs in sight', seenFar.length, 'within 12 cells', seen.length, 'of', (starts.length * (starts.length - 1)) / 2);
+    console.log(
+      mode,
+      'start path lengths min',
+      Math.min(...flat),
+      'max',
+      Math.max(...flat),
+      'pairs in sight',
+      seenFar.length,
+      'within 12 cells',
+      seen.length,
+      'of',
+      (starts.length * (starts.length - 1)) / 2,
+    );
     if (mode === 'team') {
       // Red and blue: one side mirrors the other (left-right or turned round).
       const red = starts.filter((s) => s.type === 'start_red');
@@ -326,8 +347,14 @@ for (const [mode, code, n] of [
       expect(mirrored, JSON.stringify({ red, blue, W: lv.W })).toBe(true);
       // Same weapons on each side.
       const arms = lv.things.filter((t) => t.type.startsWith('weapon_') && Math.abs(t.x - lv.W / 2) > 1);
-      const left = arms.filter((t) => t.x < lv.W / 2).map((t) => t.type).sort();
-      const right = arms.filter((t) => t.x >= lv.W / 2).map((t) => t.type).sort();
+      const left = arms
+        .filter((t) => t.x < lv.W / 2)
+        .map((t) => t.type)
+        .sort();
+      const right = arms
+        .filter((t) => t.x >= lv.W / 2)
+        .map((t) => t.type)
+        .sort();
       console.log('team weapons left', left, 'right', right);
       expect(left).toEqual(right);
     } else {

@@ -7,7 +7,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { collectErrors, openTab } from './helpers';
 
-
 test.use({ actionTimeout: 30_000 });
 const SHOTS = process.env.SFM_SHOTS ?? '.agents/qgn/shots';
 
@@ -275,7 +274,8 @@ test('weapons, music, same code, regenerate, keep and play, undo, remembered', a
   expect(themed.weapons.length).toBeGreaterThan(0);
   // Library weapons by their kind; the game's own by name (its guns have no place in an ancient map).
   for (const k of kinds)
-    if (k.kind === '?') expect(['pistol', 'shotgun', 'rifle', 'minigun', 'rocket', 'magnum', 'double', 'smg', 'sniper', 'plasma', 'grenade']).not.toContain(k.id);
+    if (k.kind === '?')
+      expect(['pistol', 'shotgun', 'rifle', 'minigun', 'rocket', 'magnum', 'double', 'smg', 'sniper', 'plasma', 'grenade']).not.toContain(k.id);
     else expect(['melee', 'bow', 'crossbow', 'thrown', 'magic'], `ancient: ${k.id} ${k.name}`).toContain(k.kind);
 
   await open(page);
@@ -428,7 +428,13 @@ test('section buttons, Surprise me with locks, Generate a run, undo of a run', a
       name: ep.name,
       names: lv.map((l) => l.name),
       types: lv.map((l) => window.sfm.mapTypes(l.id).campaign),
-      enemies: lv.map((l) => l.floors.flatMap((f) => f.things).filter((t) => /^(?!start_|player_|key_|weapon_|ammo_|pickup_|power_|exit|decoration|document|switch|horde|light|sound|barrel)/.test(t.type)).length),
+      enemies: lv.map(
+        (l) =>
+          l.floors
+            .flatMap((f) => f.things)
+            .filter((t) => /^(?!start_|player_|key_|weapon_|ammo_|pickup_|power_|exit|decoration|document|switch|horde|light|sound|barrel)/.test(t.type))
+            .length,
+      ),
       music: lv.map((l) => l.environment.music),
     };
   });

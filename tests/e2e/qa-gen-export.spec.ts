@@ -9,7 +9,6 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { collectErrors } from './helpers';
 
-
 test.use({ actionTimeout: 30_000 });
 const OUT = resolve(process.env.SFM_SHOTS ?? '.agents/qgn/shots');
 
@@ -58,7 +57,9 @@ test('generated maps: save → reopen unchanged, exported game plays them offlin
                   .map((k) => [k, sorted((v as Record<string, unknown>)[k])]),
               )
             : v;
-      return JSON.stringify(sorted({ levels: p.levels, episodes: p.episodes, docs: p.story.documents, music: p.assets.filter((a) => a.kind === 'music').map((a) => a.id) }));
+      return JSON.stringify(
+        sorted({ levels: p.levels, episodes: p.episodes, docs: p.story.documents, music: p.assets.filter((a) => a.kind === 'music').map((a) => a.id) }),
+      );
     });
   const before = await snap();
   expect(await page.evaluate(() => window.sfm.save())).toBe(true);
@@ -85,19 +86,22 @@ test('generated maps: save → reopen unchanged, exported game plays them offlin
   expect(after).toBe(before);
   expect(await page.evaluate(() => window.sfm.isDirty())).toBe(false);
   // No errors in the Problems panel for any of them.
-  const probs = await page.evaluate((ids) => {
-    const out: string[] = [];
-    for (const id of ids) {
-      window.sfm.switchMap(id);
-      out.push(
-        ...window.sfm
-          .problems()
-          .filter((p) => p.severity === 'error')
-          .map((p) => p.message),
-      );
-    }
-    return out;
-  }, [made.a!, made.b!, ...made.run!]);
+  const probs = await page.evaluate(
+    (ids) => {
+      const out: string[] = [];
+      for (const id of ids) {
+        window.sfm.switchMap(id);
+        out.push(
+          ...window.sfm
+            .problems()
+            .filter((p) => p.severity === 'error')
+            .map((p) => p.message),
+        );
+      }
+      return out;
+    },
+    [made.a!, made.b!, ...made.run!],
+  );
   expect(probs).toEqual([]);
 
   const out = await page.evaluate(() => window.sfm.exportGame({}));

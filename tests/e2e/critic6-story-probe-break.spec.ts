@@ -113,6 +113,8 @@ test('B1: goto to a deleted episode: the drop-down, the checker, the Playtest an
   await page.getByRole('button', { name: 'Delete Episode Two' }).click();
   const confirm = await page.getByRole('dialog').textContent({ timeout: 1500 }).catch(() => null);
   note('B1 delete confirm', confirm);
+  // Adapted (FXC): deleting an episode used by a campaign or a "go to" asks first now (STY-31 round, on purpose): say yes.
+  if (await page.getByRole('button', { name: 'Delete episode' }).count()) await page.getByRole('button', { name: 'Delete episode' }).click();
   note('B1 episodes after', await page.evaluate(() => window.sfm.getProject()!.episodes.map((e) => e.name)));
   note('B1 choice actions after delete', await page.evaluate((t) => window.sfm.dialogues().find((d) => d.id === t)!.lines[0].choices[0].actions, ids.talk));
   note('B1 problems', await page.evaluate(() => window.sfm.problems().map((p) => `${p.id}: ${p.message}`)));
@@ -126,6 +128,8 @@ test('B1: goto to a deleted episode: the drop-down, the checker, the Playtest an
   await page.getByTestId('dlg-line-0').screenshot({ path: `${SHOTS}/b1-deleted-episode-dropdown.png` });
   await page.getByTestId('story-dialogue-done').click();
   await page.getByTestId('play-button').click();
+  // Adapted (FXC): since STY-45 (critic approved, story critic 6) the editor's Play on an episode's first map shows its card and intro first, as players see them: go through them.
+  await through(page);
   await expect(page.getByTestId('dialogue-choice-0')).toBeVisible({ timeout: 15_000 });
   await page.getByTestId('dialogue-choice-0').click();
   await page.waitForTimeout(800);
@@ -149,6 +153,7 @@ test('B1: goto to a deleted episode: the drop-down, the checker, the Playtest an
   await page.evaluate((gate) => window.sfm.switchMap(gate), ids.gate);
   note('B1 copy choice actions', await page.evaluate(() => window.sfm.dialogues().find((d) => d.name === 'Crossroads')!.lines[0].choices[0].actions));
   await page.getByTestId('play-button').click();
+  await through(page);
   await expect(page.getByTestId('dialogue-choice-0')).toBeVisible({ timeout: 15_000 });
   await page.getByTestId('dialogue-choice-0').click();
   await page.waitForTimeout(800);
@@ -166,6 +171,7 @@ test('B2: goto an episode that is not in the campaign; goto loop to the same map
   const ids = await saga(page, 'Outside campaign', { time: 600 });
   note('B2 problems', await page.evaluate(() => window.sfm.problems().map((p) => `${p.id}: ${p.message}`)));
   await page.getByTestId('play-button').click();
+  await through(page);
   await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0)).toBeGreaterThan(2);
   await page.evaluate((t) => window.sfm.play.talk(t), ids.talk);
   await expect(page.getByTestId('dialogue-choice-2')).toBeVisible({ timeout: 15_000 });
@@ -188,6 +194,7 @@ test('B2: goto an episode that is not in the campaign; goto loop to the same map
   }, ids.gate);
   note('B2 loop problems', await page.evaluate(() => window.sfm.problems().map((p) => `${p.id}: ${p.message}`)));
   await page.getByTestId('play-button').click();
+  await through(page);
   const loops: unknown[] = [];
   for (let i = 0; i < 3; i++) {
     const dd = await doneInfo(page).catch((e) => ({ error: String(e).slice(0, 200) }));
@@ -218,6 +225,7 @@ test('B3: a skipped cutscene with a goto; a choice that gives an item and goes; 
     { tower: ids.tower, talk: ids.talk, choices: ids.choices, yard: ids.yard },
   );
   await page.getByTestId('play-button').click();
+  await through(page);
   await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0)).toBeGreaterThan(2);
   await page.evaluate(() => {
     const p = window.sfm.play;
@@ -234,6 +242,7 @@ test('B3: a skipped cutscene with a goto; a choice that gives an item and goes; 
   await page.screenshot({ path: `${SHOTS}/b3-skipped-goto.png` });
   await page.evaluate(() => window.sfm.play.stop());
   await page.getByTestId('play-button').click();
+  await through(page);
   await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0)).toBeGreaterThan(2);
   await page.evaluate((t) => window.sfm.play.talk(t), ids.talk);
   await expect(page.getByTestId('dialogue-choice-1')).toBeVisible();
@@ -252,6 +261,7 @@ test('B3: a skipped cutscene with a goto; a choice that gives an item and goes; 
   // Keyboard: 1 then 2 at once.
   await page.evaluate(() => window.sfm.play.stop());
   await page.getByTestId('play-button').click();
+  await through(page);
   await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0)).toBeGreaterThan(2);
   await page.evaluate((t) => window.sfm.play.talk(t), ids.talk);
   await expect(page.getByTestId('dialogue-choice-1')).toBeVisible();
@@ -269,6 +279,7 @@ test('B4: F5 before an area conversation, answer goto, F9 on the score screen, t
   await page.addInitScript(() => localStorage.setItem('sfm.play.touch', 'off'));
   const ids = await saga(page, 'Quick around goto', { enter: { x: 10, y: 4, w: 1, h: 10 } });
   await page.getByTestId('play-button').click();
+  await through(page);
   await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0)).toBeGreaterThan(2);
   await page.keyboard.press('F5');
   const msg = await page.getByTestId('play-message').textContent({ timeout: 3000 }).catch(() => null);

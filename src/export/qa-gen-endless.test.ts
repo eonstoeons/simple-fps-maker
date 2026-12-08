@@ -12,7 +12,13 @@ import { unusedPictures } from './builtins';
 
 function withEndless(e: Partial<EndlessSettings>): Project {
   const p = createProject('QGN endless pictures');
-  return { ...p, settings: { ...p.settings, endless: { on: true, randomMap: true, themes: [], size: 'small', complexity: 2, climb: 2, keepWeapons: true, music: false, ...e } } };
+  return {
+    ...p,
+    settings: {
+      ...p.settings,
+      endless: { on: true, randomMap: true, themes: [], size: 'small', complexity: 2, climb: 2, keepWeapons: true, music: false, ...e },
+    },
+  };
 }
 
 /** Pictures the n-th Endless map shows that the export of `p` leaves out. */

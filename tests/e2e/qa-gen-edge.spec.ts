@@ -7,7 +7,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { collectErrors, openTab } from './helpers';
 
-
 test.use({ actionTimeout: 30_000 });
 const SHOTS = process.env.SFM_SHOTS ?? '.agents/qgn/shots';
 
@@ -45,7 +44,10 @@ test('smallest and largest at complexity 5: made, checked, smooth to play', asyn
     ['huge', 'campaign'],
     ['huge', 'deathmatch'],
   ] as const) {
-    const r = await page.evaluate(([size, mode]) => window.sfm.generateMap({ size, mode, complexity: 5, theme: 'industrial', code: 'QGNX-0005' }), [size, mode] as const);
+    const r = await page.evaluate(([size, mode]) => window.sfm.generateMap({ size, mode, complexity: 5, theme: 'industrial', code: 'QGNX-0005' }), [
+      size,
+      mode,
+    ] as const);
     expect(r, size).not.toBeNull();
     expect(r!.ok).toBe(true);
     expect(await errorsOf(page)).toEqual([]);
@@ -174,7 +176,11 @@ test('a generated map in the 3D view: select and delete, stairs and daises', asy
       return !f.things.some((o) => o !== t && Math.floor(o.x) >= x - 3 && Math.floor(o.x) <= x && Math.floor(o.y) === y);
     });
     const stairs = f.cells.findIndex((c) => c.kind === 'floor' && c.stairs);
-    return { thing: t ? { id: t.id, type: t.type, x: t.x, y: t.y, h: at(Math.floor(t.x), Math.floor(t.y)).floorHeight } : null, stairs: stairs >= 0 ? { x: stairs % W, y: Math.floor(stairs / W), h: f.cells[stairs].floorHeight } : null, W };
+    return {
+      thing: t ? { id: t.id, type: t.type, x: t.x, y: t.y, h: at(Math.floor(t.x), Math.floor(t.y)).floorHeight } : null,
+      stairs: stairs >= 0 ? { x: stairs % W, y: Math.floor(stairs / W), h: f.cells[stairs].floorHeight } : null,
+      W,
+    };
   });
   console.log('3D spot', JSON.stringify(spot));
   expect(spot.thing, 'a pickup with room to stand west of it').not.toBeNull();

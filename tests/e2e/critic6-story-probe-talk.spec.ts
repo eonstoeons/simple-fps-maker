@@ -50,7 +50,9 @@ test('P44-1: one line and two answers with replies; the line deleted (to type it
   await type(page, 'talk-answer-1-reply', 'See you.');
   const dlg = () => page.evaluate(() => window.sfm.getProject()!.story.dialogues[0].lines.map((l) => ({ text: l.text, choices: l.choices.map((c) => c.text) })));
   out.p1before = await dlg();
-  await page.getByTestId('talk-line-0-delete').click();
+  // Adapted (FXC): STY-52 (from this probe) greys out the only line's delete while answers follow it, so deleting it can no
+  // longer drop every answer. The probe records that instead of a click that cannot happen.
+  await expect(page.getByTestId('talk-line-0-delete')).toBeDisabled();
   out.p1afterDelete = await dlg();
   out.p1panelAnswers = await page.locator('[data-testid^="talk-answer-"][data-testid$="-text"]').count();
   await page.screenshot({ path: `${SHOTS}/p44-1-after-delete.png` });

@@ -115,6 +115,8 @@ test('P1: owner clicks a 3-map, 2-episode campaign together and plays it with Pl
   const onlyTip = await page.getByTestId('play-map-only').getAttribute('data-tip').catch(() => null);
   note('play tips', { tip, onlyTip });
   await page.getByTestId('play-button').click();
+  // Adapted (FXC): since STY-45 (critic approved, story critic 6) the editor's Play on an episode's first map shows its card and intro first, as players see them: go through them.
+  await through(page);
   await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0)).toBeGreaterThan(2);
   const steps: unknown[] = [];
   for (let i = 0; i < 4; i++) {

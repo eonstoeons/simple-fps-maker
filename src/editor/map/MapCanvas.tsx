@@ -626,7 +626,7 @@ export function contextItems(level: Floor, cell: CellPos, mx: number, my: number
     };
     const which = inSel ? 'the selected rooms' : 'this room';
     if (notRoom)
-      items.push({ label: `A ${c.door ? 'doorway' : 'window'} isn't part of a room. Right-click inside a room to select, restyle or reset it.`, disabled: true });
+      items.push({ label: `A ${c.door ? 'doorway' : 'window'} isn't part of a room. Right-click inside a room.`, disabled: true });
     else
       items.push(
         { label: `Restyle ${which}…`, action: () => (rooms(), store.openDialog({ kind: 'restyle-rooms' })) },

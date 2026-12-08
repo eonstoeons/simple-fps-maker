@@ -11,6 +11,7 @@ import { addStarterMarkers } from '../project/starters';
 import { store } from './store';
 import { REPAIRS } from '../project/playable/repair';
 import { fixPlayProblem } from './playableFix';
+import { fixSpawnProblem } from './spawnCheck';
 
 /** The problem kinds that have a one-click fix, and what the fix does (the button's tooltip). */
 const FIXES: Record<string, string> = {
@@ -25,6 +26,8 @@ const FIXES: Record<string, string> = {
   'team-starts-one-side': "Add 2 starts for the team that has none, on the other side of the map.",
   'campaign-no-exit': 'Put a level exit at the farthest spot the player can reach.',
   'episode-not-campaign': 'Make it a Campaign map (it stays in the episode).',
+  // SPWN-ED: an unsafe spawn point (spawnCheck.ts): moved to the nearest safe spot its problem names.
+  'spawn-unsafe': 'Move it to the nearest safe spot named here. One undo step: Ctrl+Z puts it back.',
 };
 
 /** What "Fix it" would do for this problem, or null when it has no fix. */
@@ -56,6 +59,8 @@ export function fixProblem(p: Problem): string | null {
   const level = store.level;
   if (!level || p.levelId !== level.id) return null;
   if (p.id.startsWith('play-')) return fixPlayProblem(p);
+  // SPWN-ED: one unsafe spawn point, moved to the safe spot its problem names (the click is the ask; one undo step, said in Activity).
+  if (p.id.startsWith('spawn-unsafe:')) return fixSpawnProblem(p.id.slice('spawn-unsafe:'.length));
   const kind = p.id.split(':')[0];
   const fail = (why: string) => {
     store.log('info', why, true);

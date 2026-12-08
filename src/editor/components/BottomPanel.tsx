@@ -1,5 +1,5 @@
 /** Bottom panel: problems, activity log, project info and debug info, plus the status line. */
-import { ChevronDown, ChevronUp, CircleX, Info, ListChecks, LocateFixed, Route, SquarePen, TriangleAlert, Wrench } from 'lucide-react';
+import { ChevronDown, ChevronUp, CircleX, Info, ListChecks, LocateFixed, Route, ShieldCheck, SquarePen, TriangleAlert, Undo2, Wrench } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
 import { getTexture } from '../../assets/builtin';
 import { countBySeverity, type Problem } from '../../project/validate';
@@ -11,6 +11,7 @@ import { checkAndFixMap, checkOpenMap, checkWholeCampaign } from '../playableFix
 import { store, useEditor } from '../store';
 import type { BottomTab } from '../types';
 import { logCheckpointFindings } from '../checkpointActions';
+import { canUndoSpawnFix, checkSpawnPoints, fixSpawnPoints, undoSpawnFix } from '../spawnCheck';
 
 const SEV_ICON = {
   error: <CircleX size={15} />,
@@ -116,6 +117,30 @@ function PlayChecks() {
       <button className="mini-btn" data-testid="check-campaign" data-tip="Check every map of the campaign, in the order it is played." data-tip-side="above" onClick={() => checkWholeCampaign()}>
         <ListChecks size={13} /> Check whole campaign
       </button>
+      {/* SPWN-ED: every place a player can appear, checked with the game's own collision (spawnCheck.ts). */}
+      <button
+        className="mini-btn"
+        data-testid="check-spawns"
+        data-tip="Check every spawn point (player start, co-op, deathmatch and team starts, checkpoints, teleporter landings): room to stand, solid floor, head room and a way to walk off. Unsafe ones get a red ring. It changes nothing."
+        data-tip-side="above"
+        onClick={() => checkSpawnPoints()}
+      >
+        <ShieldCheck size={13} /> Check spawn points
+      </button>
+      <button
+        className="mini-btn problem-fix"
+        data-testid="fix-spawns"
+        data-tip="Move each unsafe spawn point to the nearest safe spot. You see the moves first, and it is one undo step."
+        data-tip-side="above"
+        onClick={() => fixSpawnPoints()}
+      >
+        <Wrench size={13} /> Fix spawn points
+      </button>
+      {canUndoSpawnFix() && (
+        <button className="mini-btn" data-testid="undo-spawn-fix" data-tip="Put the spawn points back where they were before the last fix." data-tip-side="above" onClick={() => undoSpawnFix()}>
+          <Undo2 size={13} /> Undo spawn fix
+        </button>
+      )}
     </div>
   );
 }

@@ -18,6 +18,7 @@ import { drawThumbnail } from './editor/map/render';
 import { captureAppHtml, embeddedGame } from './export/game';
 import { PlayerApp } from './player/PlayerApp';
 import { startCheckpointOrdering } from './editor/checkpointOrder';
+import { startSpawnWatch } from './editor/spawnWatch';
 
 // The page's own HTML, kept before React changes it: an exported game is a copy of it.
 captureAppHtml();
@@ -38,6 +39,8 @@ if (game) {
   };
   // CKGEN (Block 7): checkpoints numbered by the player's path, live, on every campaign-style map.
   startCheckpointOrdering();
+  // SPWN-ED: the open map's spawn points checked again shortly after a change that could make one unsafe.
+  startSpawnWatch();
   root.render(<App />);
   void store.init();
 }

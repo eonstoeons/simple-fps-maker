@@ -16,6 +16,10 @@ import { analyse, checkpointBeforeBoss, TARGETS, type AreaHint, type CheckpointD
 import { nodeOfSpot } from './analyse';
 import { placeCheckpoints, spotNear, spotProblems } from './place';
 import { eitherOrderSections } from './order';
+import { isFoe } from '../rules';
+import { planCampaign } from '../campaigngen/bible';
+import { buildCampaign } from '../campaigngen/build';
+import { createProjectFromTemplate } from '../templates';
 import type { Story } from '../story';
 
 const seen = vi.hoisted(() => ({ hint: undefined as AreaHint | undefined }));
@@ -105,6 +109,52 @@ it.skipIf(!process.env.SFM_CK_WHY)(
           }
         if (!why.size) why.add('(every nearby cell fails two or more rules)');
         for (const w of why) tally.set(w, (tally.get(w) ?? 0) + 1);
+      }
+      // SFM_CK_MAP: the map drawn (floor 0): # wall, D door, : a cell some rule rules out, - clean but not a spot
+      // (side room, start room, forward-only...), space a spot, route cells by their step's last digit, things on top
+      // (S start, X exit, K key, e enemy, B boss, C checkpoint, o other).
+      if (process.env.SFM_CK_MAP) {
+        const f0 = an.level.floors[0];
+        const W = f0.width;
+        const grid: string[][] = [];
+        for (let y = 0; y < f0.height; y++) {
+          const row: string[] = [];
+          for (let x = 0; x < W; x++) {
+            const c = f0.cells[y * W + x];
+            row.push(!c || c.kind !== 'floor' ? '#' : c.door ? 'D' : an.bad[0][y * W + x] ? ':' : spotProblems(an, 0, x, y).length ? '-' : ' ');
+          }
+          grid.push(row);
+        }
+        an.route.forEach((st, k) => {
+          if (st.floor === 0) grid[st.y][st.x] = String(k % 10);
+        });
+        for (const t of f0.things) {
+          const ch = isFoe(t)
+            ? t.type === 'enemy_boss' || t.props.boss === true
+              ? 'B'
+              : 'e'
+            : t.type === 'player_start' || t.type === 'start_coop'
+              ? 'S'
+              : t.type.startsWith('exit')
+                ? 'X'
+                : t.type.startsWith('key')
+                  ? 'K'
+                  : t.type === 'checkpoint'
+                    ? 'C'
+                    : 'o';
+          const y = Math.floor(t.y);
+          const x = Math.floor(t.x);
+          if (grid[y]?.[x] !== undefined) grid[y][x] = ch;
+        }
+        writeFileSync(
+          `.agents/ckgen/map-${r.options.code}.txt`,
+          [
+            `${r.options.code}: way ${an.milestones.map((m) => `${m.kind}@${m.index}`).join(' ')}`,
+            `route ${an.route.map((st, k) => `${k}:${st.x},${st.y}/${st.state}`).join(' ')}`,
+            '     ' + Array.from({ length: W }, (_, x) => (x % 10 === 0 ? String((x / 10) % 10) : ' ')).join(''),
+            ...grid.map((row, y) => String(y).padStart(4) + ' ' + row.join('')),
+          ].join('\n'),
+        );
       }
       placedLines.push(
         `${r.options.code} ${r.options.theme} ${size} ${r.options.route} hint=${hint ? 'yes' : 'no'}: had ${checkpointsOf(r.level).length}, again ${again.placed.length}/${again.target} (route ${an.route.length}, ${here} steps with a spot${at.length ? ` at ${at.join(',')}` : ''}; way ${an.milestones.map((m) => `${m.kind}@${m.index}`).join(' ')}; placed at ${again.placed.map((p) => `${p.routeIndex}:${p.x},${p.y}`).join(' ')}); ${[...again.warnings, ...again.skipped.map((x) => x.reason)].join(' | ')}; notes: ${(r.checkpointNotes ?? []).join(' | ')}`,
@@ -250,4 +300,35 @@ it.skipIf(!process.env.SFM_CK_QA2)(
     writeFileSync('.agents/ckgen/qa2.txt', out.join('\n') + '\n');
   },
   600_000,
+);
+
+/**
+ * CKQA's story campaigns (ckqa-story-campaign.test.ts: two missions, small maps, Many): each map's checkpoints as the
+ * generator made them (with its notes) and as kept after the story went in. SFM_CK_STORY=1 -> .agents/ckgen/story.txt.
+ */
+it.skipIf(!process.env.SFM_CK_STORY)(
+  "checkpoints on CKQA's story campaign maps",
+  () => {
+    const out: string[] = [];
+    for (const c of [
+      { genre: 'horror', seed: 'CKQA-ST-1' },
+      { genre: 'zombie', seed: 'CKQA-ST-2' },
+    ] as const) {
+      const plan = planCampaign({ length: 2, genre: c.genre, seed: c.seed, mapSize: 'small', checkpoints: 'many' }).bible;
+      const made: string[] = [];
+      const r = buildCampaign(createProjectFromTemplate('CKGEN story probe', 'starter-room'), plan, {
+        onMap: (k, _id, g) =>
+          made.push(
+            `  mission ${k + 1}: code ${g.options.code} ${g.options.size} ${g.options.route}: made ${checkpointsOf(g.level).length}; notes ${(g.checkpointNotes ?? []).join(' | ') || '-'}`,
+          ),
+      });
+      out.push(`${c.seed} (${c.genre}):`, ...made);
+      for (const x of r.record.built) {
+        const l = r.project.levels.find((v) => v.id === x.levelId);
+        if (l) out.push(`  kept ${l.name}: ${checkpointsOf(l).length}`);
+      }
+    }
+    writeFileSync('.agents/ckgen/story.txt', out.join('\n') + '\n');
+  },
+  600000,
 );

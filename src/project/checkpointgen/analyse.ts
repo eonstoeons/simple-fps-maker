@@ -22,7 +22,7 @@ import { buildSpace, cellSpan, columnIndex, SPAN_ROOF } from '../space';
 import { floorHazard } from '../powers';
 import { isFoe } from '../rules';
 import { deepActions } from '../playable/solve';
-import { inMode } from '../playable';
+import { inMode, type PlayableReuse } from '../playable';
 import { buildNav, nodeAt, nodeCell, seesFrom, type Nav } from '../playable/nav';
 import {
   actionsIn,
@@ -77,6 +77,11 @@ export interface AnalyseOptions {
   story?: Story;
   difficulty?: Difficulty;
   hint?: AreaHint;
+  /**
+   * What a playability check of this very map, in this mode, built (LVL and PROG, DQA-31): its space and walking nav
+   * are used instead of built again. Used only when it was built from the same map object (else built afresh).
+   */
+  reuse?: PlayableReuse;
 }
 
 /** Why a cell is no place for a checkpoint (bits of Analysis.bad). */
@@ -196,8 +201,10 @@ export const within = (a: number, b: number) => (a & ~b) === 0;
 export function analyse(level0: Level, o: AnalyseOptions = {}): Analysis {
   const mode = o.mode ?? 'campaign';
   const level = inMode(level0, mode);
-  const space = buildSpace(level);
-  const nav = buildNav(level, space, o.difficulty ?? 'medium');
+  const same = o.reuse && o.reuse.level === level ? o.reuse : undefined;
+  const space = same?.space ?? buildSpace(level);
+  const kept = same?.navs?.[o.difficulty ?? 'medium'];
+  const nav = kept && !kept.jump && kept.space === space ? kept : buildNav(level, space, o.difficulty ?? 'medium');
   const model = buildModel(nav, o.story);
   const starts: { f: number; t: Thing }[] = [];
   level.floors.forEach((fl, f) =>
@@ -447,19 +454,17 @@ function straighten(
     const dy = Math.abs(B.y - A.y);
     const sx = Math.sign(B.x - A.x);
     const sy = Math.sign(B.y - A.y);
-    let err = dx - dy;
+    let ix = 0;
+    let iy = 0;
     while (x !== B.x || y !== B.y) {
-      const e2 = 2 * err;
-      let nx = x;
-      let ny = y;
-      if (e2 > -dy) {
-        err -= dy;
-        nx += sx;
-      }
-      if (e2 < dx) {
-        err += dx;
-        ny += sy;
-      }
+      // The nav's own steps are to the four cells beside (LVL, DQA-29): along x or along y, whichever keeps nearer the
+      // straight line, so a diagonal way through a room is walked as the player walks it (a fine staircase), not as an L
+      // round its walls. As long as the shortest way (dx + dy steps), so the check below still takes it.
+      const alongX = iy >= dy || (ix < dx && (1 + 2 * ix) * dy < (1 + 2 * iy) * dx);
+      const nx = alongX ? x + sx : x;
+      const ny = alongX ? y : y + sy;
+      if (alongX) ix++;
+      else iy++;
       if (cur !== a && g.sink?.[cur]) return null;
       let next = -1;
       for (let e = nav.outStart[cur]; e < nav.outStart[cur + 1]; e++) {

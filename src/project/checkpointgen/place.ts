@@ -449,7 +449,10 @@ export function placeCheckpoints(level: Level, o: PlaceOptions = {}): PlaceResul
       // the plain minimum (coordinator: progress points win over even spacing).
       const gapHere = after[i] >= 1 ? minSteps : minGap;
       if (!s || !fits(s, i) || picks.some((p) => p.i >= 0 && Math.abs(p.i - i) < gapHere)) continue;
-      const v = -Math.abs(along(i) - ideal) / Math.max(1e-6, spacing) + 1.2 * after[i] + 0.25 * s.score + (unavoidable(s, i) ? 1.5 : 0) + rng.next() * 0.01;
+      const base = -Math.abs(along(i) - ideal) / Math.max(1e-6, spacing) + 1.2 * after[i] + 0.25 * s.score + rng.next() * 0.01;
+      // The walk round (unavoidable) only when it could make this one the best (the same pick, far fewer walks: DQA-31).
+      if (best && base + 1.5 <= best.v) continue;
+      const v = base + (unavoidable(s, i) ? 1.5 : 0);
       if (!best || v > best.v) best = { i, s, v };
     }
     return best;
@@ -481,11 +484,7 @@ export function placeCheckpoints(level: Level, o: PlaceOptions = {}): PlaceResul
     const a = marks[gapAt];
     const b = marks[gapAt + 1];
     const ideal = (along(a) + along(b)) / 2;
-    // From the start and the exit, their own margin (END_GAP and the start/exit cells) is the rule, not the spacing
-    // between checkpoints (CKORD-004, DQA-30: a short way had its only safe steps just inside that spacing).
-    const from = (m: number) => (m === 0 ? 0 : m + minSteps);
-    const upTo = (m: number) => (m === L - 1 ? L - 1 : m - minSteps);
-    const got = choose(from(a), upTo(b), ideal, Math.max(10 / L, gap / 2));
+    const got = choose(a + minSteps, b - minSteps, ideal, Math.max(10 / L, gap / 2));
     if (!got) {
       // Nowhere in the biggest gap: try every gap before giving up.
       let any: { i: number; s: Spot } | null = null;
@@ -493,7 +492,7 @@ export function placeCheckpoints(level: Level, o: PlaceOptions = {}): PlaceResul
         if (j === gapAt) continue;
         const a2 = marks[j];
         const b2 = marks[j + 1];
-        any = choose(from(a2), upTo(b2), (along(a2) + along(b2)) / 2, Math.max(10 / L, (along(b2) - along(a2)) / 2));
+        any = choose(a2 + minSteps, b2 - minSteps, (along(a2) + along(b2)) / 2, Math.max(10 / L, (along(b2) - along(a2)) / 2));
       }
       if (!any) {
         skipped.push({

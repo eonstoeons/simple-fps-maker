@@ -104,3 +104,37 @@ describe('PROG jumpBypasses reuses the strict check of the same map', () => {
     }
   });
 });
+
+describe('PROG checkPlayable reuses an earlier check of the same map (DQA-31)', () => {
+  const base = () => levelOf(withLedge(locked(), 3));
+  const withThing = (l: Level, type: 'checkpoint' | 'barrel', x: number, y: number): Level => ({
+    ...l,
+    floors: l.floors.map((f) => ({ ...f, things: [...f.things, { id: `${type}1`, type, x: x + 0.5, y: y + 0.5, angle: 0, props: {} }] })),
+  });
+  it('a checkpoint pad added: the space and walking nav are reused, and the answer is the same', () => {
+    const first = base();
+    const before: PlayableReuse = {};
+    checkPlayable(first, { strict: true, reuse: before });
+    const second = withThing(first, 'checkpoint', 6, 5);
+    const after: PlayableReuse = {};
+    const r = checkPlayable(second, { strict: true, reuse: after, from: before });
+    expect(r).toEqual(checkPlayable(second, { strict: true }));
+    expect(after.space).toBe(before.space);
+    expect(after.navs?.medium?.outTo).toBe(before.navs?.medium?.outTo);
+    expect(after.navs?.medium?.level).toBe(after.level);
+  });
+  it('a solid barrel added: the nav is built again; a floor changed: the space too', () => {
+    const first = base();
+    const before: PlayableReuse = {};
+    checkPlayable(first, { strict: true, reuse: before });
+    const barrel: PlayableReuse = {};
+    const second = withThing(first, 'barrel', 6, 5);
+    expect(checkPlayable(second, { strict: true, reuse: barrel, from: before })).toEqual(checkPlayable(second, { strict: true }));
+    expect(barrel.space).toBe(before.space);
+    expect(barrel.navs?.medium?.outTo).not.toBe(before.navs?.medium?.outTo);
+    const moved: PlayableReuse = {};
+    const third: Level = { ...first, floors: first.floors.map((f) => updateCells(f, [5 * W + 13], (c) => ({ ...c, floorHeight: 1 }))) };
+    checkPlayable(third, { strict: true, reuse: moved, from: before });
+    expect(moved.space).not.toBe(before.space);
+  });
+});

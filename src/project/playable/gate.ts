@@ -9,10 +9,22 @@
 import type { Story } from '../story';
 import type { Level } from '../types';
 import { checkPlayable, type PlayableReuse, type PlayableResult, type PlayMode } from './index';
+import { SPAWN_GATE, spawnFindings } from './spawnGate';
 
-/** The strict check for a generated map in the mode it will be played in ('coop' also covers playing it alone). */
-export function checkGenerated(level: Level, mode: PlayMode, story?: Story, reuse?: PlayableReuse): PlayableResult {
-  return checkPlayable(level, { mode, story, strict: true, ...(reuse ? { reuse } : {}) });
+/**
+ * The strict check for a generated map in the mode it will be played in ('coop' also covers playing it alone).
+ * SPWN-ED (owner spawn spec Phase 9): every spawn the mode uses (the start, co-op, deathmatch and team starts,
+ * checkpoints, teleporter landings) must also pass the shared spawn validator (spawnGate.ts), on the space this check
+ * built; an unsafe one fails the map like any other check ('spawn-unsafe', in plain words).
+ */
+export function checkGenerated(level: Level, mode: PlayMode, story?: Story, reuse?: PlayableReuse, from?: PlayableReuse): PlayableResult {
+  const own = reuse ?? {};
+  // PROG (DQA-31): `from`, what an earlier check of this map built before only things that change no way through were
+  // added (checkpoint pads), is reused where it is the very same; the check still runs in full on this map.
+  const r = checkPlayable(level, { mode, story, strict: true, reuse: own, ...(from ? { from } : {}) });
+  if (!SPAWN_GATE.on) return r;
+  const unsafe = spawnFindings(level, mode, own.space);
+  return unsafe.length ? { ...r, ok: false, failures: [...r.failures, ...unsafe] } : r;
 }
 
 export interface Gated<T> {

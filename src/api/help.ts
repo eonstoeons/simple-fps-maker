@@ -23,6 +23,7 @@ import { GENERATOR_HELP } from './generatorHelp';
 import { PACK_HELP } from './packHelp';
 import { BACKUPS_HELP } from './backupsHelp';
 import { CHECKPOINT_HELP } from './checkpointHelp';
+import { SPAWN_HELP } from './spawnHelp';
 import { EXPORT_HELP } from './exportHelp';
 
 export interface HelpArg {
@@ -2053,7 +2054,8 @@ export const HELP: Record<string, HelpEntry> = {
   },
   'play.teleport': {
     group: 'Play-testing (sfm.play)',
-    about: 'Move the player (map units: the centre of cell 3, 4 is 3.5, 4.5).',
+    about:
+      'Move the player (map units: the centre of cell 3, 4 is 3.5, 4.5). A testing tool: it puts the player exactly there, without the spawn safety check every real spawn, respawn and teleporter gets, so a test can stand anywhere on purpose.',
     args: [arg('x', 'number', 'Map x.'), arg('y', 'number', 'Map y.'), opt('floor', 'integer', "The floor's number from 0.", '0')],
     returns: 'GameState',
     example: 'sfm.play.teleport(9.5, 6.5)',
@@ -2414,6 +2416,8 @@ export const HELP: Record<string, HelpEntry> = {
   ...PACK_HELP,
   // CKGEN: checkpoints (src/api/checkpointHelp.ts).
   ...CHECKPOINT_HELP,
+  // SPWN-ED: spawn points (src/api/spawnHelp.ts).
+  ...SPAWN_HELP,
   // EXPM: several formats in one export session (src/api/exportHelp.ts).
   ...EXPORT_HELP,
 };

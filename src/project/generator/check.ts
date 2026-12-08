@@ -5,7 +5,7 @@
  * as a good one: the generator tries the next variation.
  */
 import { getTexture } from '../../assets/builtin';
-import { buildSpace, cellSpan } from '../space';
+import { buildSpace, cellSpan, type Space } from '../space';
 import { progressReach, validateLevel, type Problem } from '../validate';
 import type { Difficulty, Level } from '../types';
 import type { StoryDocument, StorySequence } from '../story';
@@ -54,7 +54,8 @@ export function checkMap(
   sizeId: SizeId = 'huge',
   hybrid = false,
   difficulty: Difficulty = 'medium',
-  extra: { dialogues?: Dialogue[]; speakers?: Speaker[]; sequences?: StorySequence[] } = {},
+  /** `space`: the space the gate built for this very map (DQA-31: not built again). */
+  extra: { dialogues?: Dialogue[]; speakers?: Speaker[]; sequences?: StorySequence[]; space?: Space } = {},
 ): CheckResult {
   const failures: string[] = [];
   const story = { sequences: extra.sequences ?? [], documents, speakers: extra.speakers ?? [], dialogues: extra.dialogues ?? [] };
@@ -66,7 +67,7 @@ export function checkMap(
   }
 
   // Everything that matters reachable, opening doors only as the game allows (keys first, switches first).
-  const space = buildSpace(level);
+  const space = extra.space ?? buildSpace(level);
   const f = level.floors[0];
   const start = f.things.find((t) => t.type === 'player_start');
   if (start) {

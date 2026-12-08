@@ -501,4 +501,32 @@ describe('SPWNQA multiplayer: starts that are unsafe or shared', () => {
     bot.body.x = 10.5;
     bot.body.y = 5.5;
     g.simulate({}, 1 / 30);
-    const moved = Math.hypot(bot.p.x - 
+    const moved = Math.hypot(bot.p.x - 10.5, bot.p.y - 5.5) > 3;
+    const bad = judgeAt(g, bot.p, bot.body);
+    record('bot teleport arrival facing a wall', { moved, at: `${bot.p.x.toFixed(2)},${bot.p.y.toFixed(2)},${bot.p.z.toFixed(2)}`, bad });
+    expect({ moved, bad }).toEqual({ moved: true, bad: [] });
+  });
+
+  it('horde: an enemy standing on the start when the player comes back: not inside it', () => {
+    seedRandom(11);
+    const level = arena([
+      ['horde_spawn', 34, 2],
+      ['horde_spawn', 34, 9],
+    ]);
+    const g = headlessGame(level, { match: setup('horde', 0) });
+    // Let the first wave come in.
+    let id: string | null = null;
+    for (let t = 0; t < 40 && !id; t += 0.5) {
+      g.setCondition(100);
+      g.simulate({}, 0.5);
+      id = g.state().enemies.find((e) => e.mode !== 'dead')?.id ?? null;
+    }
+    expect(id).not.toBeNull();
+    g.damage(100000);
+    g.moveEnemy(id!, 19.5, 5.5);
+    g.respawnLocal();
+    const bad = judgeAt(g, inner(g).player, inner(g).playerBody);
+    record('horde: enemy on the start at comeback', { at: where(g), bad });
+    expect(bad).toEqual([]);
+  });
+});

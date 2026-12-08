@@ -6,7 +6,8 @@
  * "Recover Project", the interrupted-session sentence); `ui` below is the only place that knows the app's controls.
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { SourceMapConsumer } from 'source-map-js';
 import { gunzipSync } from 'node:zlib';
 import { collectErrors, newProject, openTab } from './helpers';
 
@@ -103,6 +104,45 @@ async function rawStores(page: Page, dbName = 'simple-fps-maker'): Promise<Recor
   );
 }
 
+const wait = (ms: number, v: string) => new Promise<string>((r) => setTimeout(() => r(v), ms));
+
+/** Where the page's JavaScript is now (CDP pause), mapped to the source when the build has source maps. */
+async function stackOf(page: Page): Promise<string> {
+  const cdp = await page.context().newCDPSession(page);
+  const paused = new Promise<string>((resolve) => {
+    cdp.on('Debugger.paused', (e: { callFrames: { functionName: string; url: string; location: { lineNumber: number; columnNumber: number } }[] }) => {
+      const out = e.callFrames.slice(0, 12).map((f) => {
+        const file = f.url.replace(/^https?:\/\/[^/]+\//, '');
+        const map = `.agents/recqa/dist/${file}.map`;
+        if (file && existsSync(map)) {
+          const c = new SourceMapConsumer(JSON.parse(readFileSync(map, 'utf8')));
+          const o = c.originalPositionFor({ line: f.location.lineNumber + 1, column: f.location.columnNumber });
+          if (o.source) return `${o.name ?? f.functionName ?? '?'} ${o.source.replace(/^.*?src\//, 'src/')}:${o.line}`;
+        }
+        return `${f.functionName || '(anon)'} ${file}:${f.location.lineNumber + 1}:${f.location.columnNumber}`;
+      });
+      resolve(out.join(' <- '));
+    });
+  });
+  await Promise.race([cdp.send('Debugger.enable'), wait(5000, 'x')]);
+  await Promise.race([cdp.send('Debugger.pause'), wait(5000, 'x')]);
+  const where = await Promise.race([paused, wait(8000, 'no JavaScript running (the page is waiting, not busy)')]);
+  // Let the test end: the stuck page is crashed so closing it does not wait on it.
+  await cdp.send('Page.crash').catch(() => undefined);
+  return where;
+}
+
+/** After a reload or a fresh page: the app answers, and sfm.openProject(id) finishes, in reasonable time (else: where it is stuck). */
+async function openAfterLoad(page: Page, id: string): Promise<void> {
+  const t0 = Date.now();
+  const alive = await Promise.race([page.evaluate(() => 'alive'), wait(10_000, 'frozen')]);
+  const opened = alive === 'alive' ? await Promise.race([page.evaluate((i) => window.sfm.openProject(i).then(() => 'opened'), id), wait(20_000, 'stuck')]) : 'frozen';
+  if (opened === 'opened') return;
+  const where = await stackOf(page);
+  console.log(`[RECQA hang] ${opened} ${Date.now() - t0} ms after load; JS at: ${where}`);
+  throw new Error(`After loading, the app ${opened === 'frozen' ? 'did not answer for 10 s' : 'did not finish sfm.openProject in 20 s'}. JS at: ${where}`);
+}
+
 async function start(page: Page, name: string): Promise<string[]> {
   const errors = collectErrors(page);
   await page.goto('/');
@@ -160,7 +200,7 @@ test.describe('RECQA backups and version history (UI)', () => {
     await sfm(page, 'save');
     const id = await projectId(page);
     await page.reload();
-    await page.evaluate((i) => window.sfm.openProject(i), id);
+    await openAfterLoad(page, id);
     expect(await mapNames(page)).toContain('RQA added map');
     expect(errors).toEqual([]);
   });
@@ -174,11 +214,32 @@ test.describe('RECQA backups and version history (UI)', () => {
     const before = (await dlg.innerText()).replace(/\s+/g, ' ');
     expect(before).toMatch(/manual/i);
     await page.reload();
-    await page.evaluate((i) => window.sfm.openProject(i), id);
+    await openAfterLoad(page, id);
     await page.keyboard.press('Escape');
     dlg = await ui.openHistory(page);
     expect((await dlg.innerText()).replace(/\s+/g, ' ')).toMatch(/manual/i);
   });
+
+  // Splitting the reload freeze seen in H3/H11 (10:37 build): which step it needs.
+  for (const v of [
+    { name: 'a: backup finished before the window opens, window open at reload', waitBackup: true, window: true, close: false },
+    { name: 'b: window opened while the backup is written, closed before reload', waitBackup: false, window: true, close: true },
+    { name: 'c: no window, reload right after Create Backup', waitBackup: false, window: false, close: false },
+  ])
+    test(`H11 split ${v.name}`, async ({ page }) => {
+      await start(page, 'RQA Split');
+      await sfm(page, 'save');
+      await ui.createBackup(page);
+      const id = await projectId(page);
+      if (v.waitBackup) await expect.poll(async () => ((await page.evaluate(() => window.sfm.backups.list())) ?? []).length).toBeGreaterThan(0);
+      if (v.window) await ui.openHistory(page);
+      if (v.close) {
+        await page.keyboard.press('Escape');
+        await expect(ui.history(page)).toBeHidden();
+      }
+      await page.reload();
+      await openAfterLoad(page, id);
+    });
 
   test('B3 T1: an AI batch makes a Before AI Modification version; a failing one leaves the project exactly as it was', async ({ page }) => {
     const errors = await start(page, 'RQA AI');
@@ -342,7 +403,7 @@ test.describe('RECQA crash recovery (UI)', () => {
     await cdp.send('Page.crash').catch(() => {});
     const again = await context.newPage();
     await again.goto('/');
-    await again.evaluate((i) => window.sfm.openProject(i), id);
+    await openAfterLoad(again, id);
     const names = await again.evaluate(() => window.sfm.getProject()!.levels.map((l) => l.name));
     const big = names.filter((n) => n.startsWith('RQA big'));
     expect([0, 8]).toContain(big.length);
@@ -367,11 +428,7 @@ test.describe('RECQA crash recovery (UI)', () => {
     await cdp.send('Page.crash').catch(() => {});
     const again = await context.newPage();
     await again.goto('/');
-    const opened = await Promise.race([
-      again.evaluate((i) => window.sfm.openProject(i).then(() => 'opened'), id),
-      new Promise((r) => setTimeout(() => r('sfm.openProject did not finish in 20 s'), 20_000)),
-    ]);
-    expect(opened).toBe('opened');
+    await openAfterLoad(again, id);
     await again.keyboard.press('Escape');
     const names = await again.evaluate(() => window.sfm.getProject()!.levels.map((l) => l.name));
     expect(names, 'the saved project is the one from before the build').toEqual(before);
@@ -395,7 +452,7 @@ test.describe('RECQA crash recovery (UI)', () => {
     await cdp.send('Page.crash').catch(() => {});
     const again = await context.newPage();
     await again.goto('/');
-    await again.evaluate((i) => window.sfm.openProject(i), id);
+    await openAfterLoad(again, id);
     expect(await again.evaluate(() => JSON.stringify(window.sfm.getProject()!.levels))).toBe(before);
   });
 });
@@ -522,8 +579,9 @@ test.describe('RECQA storage section', () => {
     await every.fill('5');
     await every.press('Enter');
     await page.keyboard.press('Escape');
+    const sid = await projectId(page);
     await page.reload();
-    await page.evaluate(() => window.sfm.openProject(window.sfm.listProjects()[0].id));
+    await openAfterLoad(page, sid);
     await ui.reach(page, /backup and storage settings/i);
     await expect(page.getByTestId('vh-every').locator('input')).toHaveValue('5');
     expect(errors).toEqual([]);
@@ -541,7 +599,7 @@ test.describe('RECQA two tabs', () => {
     await ui.createBackup(page);
     const b = await context.newPage();
     await b.goto('/');
-    await b.evaluate((i) => window.sfm.openProject(i), id);
+    await openAfterLoad(b, id);
     await b.keyboard.press('Escape');
     // Tab A: unsaved work.
     await sfm(page, 'addMap', 'starter-room', 'RQA tab A unsaved');

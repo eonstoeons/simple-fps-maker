@@ -336,7 +336,8 @@ export function findSafeSpot(world: SpawnWorld, at: SpawnAt, o: SpawnSearchOptio
     const near = (l: readonly { x: number; y: number }[]) => l.reduce((m, q) => Math.min(m, Math.hypot(q.x - x, q.y - y)), Infinity);
     return near(t.own) < near(t.other);
   };
-  if (first.ok && teamOk(at.x, at.y) && (!o.accept || o.accept(at.x, at.y, first.z))) return { ...first, steps: 0, tried, moved: false };
+  // (The team rule is for spots found nearby: the spot asked for is the game's own choice.)
+  if (first.ok && (!o.accept || o.accept(at.x, at.y, first.z))) return { ...first, steps: 0, tried, moved: false };
   const maxSteps = o.maxSteps ?? 12;
   const cx = Math.floor(at.x);
   const cy = Math.floor(at.y);

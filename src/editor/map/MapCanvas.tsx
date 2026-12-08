@@ -17,6 +17,7 @@ import { stairsAt, stairsJoin } from '../../project/stairs';
 import { hoverStore } from '../hover';
 import { keyState } from '../keys';
 import { problemCells } from '../problems';
+import { onSpawnMarks } from '../spawnMarks';
 import { store, useEditor } from '../store';
 import { MapScrollbars } from './MapScrollbars';
 import { drawMap, type Ghost } from './render';
@@ -126,7 +127,8 @@ export function MapCanvas() {
     });
     ro.observe(wrap);
     store.canvasSize = { w: wrap.clientWidth, h: wrap.clientHeight };
-    const offs = [store.subscribe(request), hoverStore.subscribe(request), textures.onChange(request), clipboard.subscribe(request), view3d.subscribe(request)];
+    // SPWN-ED: the spawn check's rings (spawnMarks.ts) redraw the map when they change.
+    const offs = [store.subscribe(request), hoverStore.subscribe(request), textures.onChange(request), clipboard.subscribe(request), view3d.subscribe(request), onSpawnMarks(request)];
     request();
     return () => {
       ro.disconnect();

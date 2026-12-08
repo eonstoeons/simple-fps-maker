@@ -196,6 +196,7 @@ import { backupsApi } from './backupsApi';
 import { packCalls } from './packApi';
 import { playableCalls } from './playableApi';
 import { checkpointCalls } from './checkpointApi';
+import { spawnCalls } from './spawnApi';
 import { exportCalls } from './exportApi';
 import { describeChanges, plainChanges, type BatchRecord } from './changes';
 
@@ -3020,6 +3021,8 @@ const api = {
   ...playableCalls,
   // CKGEN: place, check, renumber and fix checkpoints (src/api/checkpointApi.ts).
   ...checkpointCalls,
+  // SPWN-ED: check and fix spawn points (src/api/spawnApi.ts).
+  ...spawnCalls,
   // EXPM: several formats in one export session (src/api/exportApi.ts).
   ...exportCalls,
 };

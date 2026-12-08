@@ -98,6 +98,11 @@ export interface BotHost {
   revive?(f: Fighter, mate: Fighter): boolean;
   /** MPH: team objectives: where this bot should be (the hill, a control point, a flag, home with a flag) and how close counts; null: none. */
   objective?(f: Fighter): { x: number; y: number; z: number; r: number } | null;
+  /**
+   * SPWN (MPH open item): would walking straight from (ax, ay) to (bx, by), feet at z, push into a solid object that
+   * stands still (a prop, a barrel)? Moving away from one it is already touching does not count.
+   */
+  solidOnWay?(ax: number, ay: number, bx: number, by: number, z: number): boolean;
 }
 
 /** A foe nearer than this is fought first; farther ones do not stop a bot going to revive a team mate. */
@@ -470,14 +475,19 @@ function chooseGoal(h: BotHost, f: Fighter, b: BotState): void {
   }
 }
 
-/** Where to walk next on the way to the goal: along the bot's own distance map. */
-/** The middle of the cell beside span `here` nearest the goal on the map (null: none beside it is on the map). */
-function stepOut(s: Space, nav: Nav, here: number): { x: number; y: number } | null {
+/**
+ * The middle of the cell beside span `here` nearest the goal on the map (null: none beside it is on the map).
+ * SPWN (MPH open item, a bot frozen in a small solid prop's cell): a cell the bot can walk to straight, without pushing
+ * into the prop, comes before one nearer the goal through it (the Mover never lets it through, so it stood there).
+ */
+function stepOut(h: BotHost, nav: Nav, here: number, from: { x: number; y: number }): { x: number; y: number } | null {
+  const s = h.space;
   const c = s.column[here];
   const x = c % s.width;
   const y = (c - x) / s.width;
   let best: { x: number; y: number } | null = null;
   let bd = FAR;
+  let bestClear = false;
   for (const [dx, dy] of [
     [1, 0],
     [-1, 0],
@@ -486,11 +496,17 @@ function stepOut(s: Space, nav: Nav, here: number): { x: number; y: number } | n
   ]) {
     const nc = columnIndex(s, x + dx, y + dy);
     if (nc < 0) continue;
-    for (let k = s.first[nc]; k < s.first[nc] + s.count[nc]; k++)
-      if (nav.dist[k] < bd && Math.abs(s.bottom[k] - s.bottom[here]) <= 2) {
+    for (let k = s.first[nc]; k < s.first[nc] + s.count[nc]; k++) {
+      if (nav.dist[k] >= FAR || Math.abs(s.bottom[k] - s.bottom[here]) > 2) continue;
+      const tx = x + dx + 0.5;
+      const ty = y + dy + 0.5;
+      const clear = !h.solidOnWay?.(from.x, from.y, tx, ty, s.bottom[here]);
+      if ((clear && !bestClear) || (clear === bestClear && nav.dist[k] < bd)) {
         bd = nav.dist[k];
-        best = { x: x + dx + 0.5, y: y + dy + 0.5 };
+        bestClear = clear;
+        best = { x: tx, y: ty };
       }
+    }
   }
   return best;
 }
@@ -541,7 +557,7 @@ function nextStep(h: BotHost, f: Fighter, b: BotState): { x: number; y: number }
   if (here === goalSpan) return { x: g.x, y: g.y };
   if (b.nav.dist[here] === FAR) {
     // MPH: standing in a cell a solid prop takes (the way round leaves those out): step into the best cell beside it.
-    const out = stepOut(h.space, b.nav, here);
+    const out = stepOut(h, b.nav, here, p);
     if (out) return out;
     if (g.id) b.skip.set(g.id, h.time + 15);
     b.goal = null;

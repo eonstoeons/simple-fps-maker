@@ -103,17 +103,77 @@ export function canMove(g: Game, p: Pos, self: Body | null): boolean {
 }
 
 /** The local player now: the static judge, then 1.5 s of real game time standing still (hurt, died). */
-export function judgeMe(g: Game, wait = 1.5): string[] {
+export function judgeMe(g: Game, wait = 1.5, walk = true): string[] {
   const I = inner(g);
   if (I.dead) return ['dead'];
   const out = judgeAt(g, I.player, I.playerBody);
   if (wait > 0) {
-    const h0 = I.health;
-    g.simulate({}, wait);
-    if (I.dead) out.push('died');
-    else if (I.health < h0) out.push('hurt');
+    // Tick by tick (the game forgets how it was hurt at the next tick): only what the place itself does counts (a floor
+    // that hurts, water); an enemy's attack is the game going on.
+    const hows = new Set<string>();
+    for (let t = 0; t < Math.round(wait * 60) && !I.dead; t++) {
+      const h = I.health;
+      g.simulate({}, 1 / 60);
+      const how = (g as unknown as { hurtHow: string }).hurtHow ?? '';
+      if (I.health < h && /lava|acid|slime|drown|swam|fell|crush/.test(how)) hows.add(how);
+    }
+    if (hows.size) out.push(`${I.dead ? 'died' : 'hurt'}:${[...hows].join('+')}`);
   }
+  if (I.dead) return out;
+  // Second opinion from the map's own cells (not the game's collision): see cellTruth.
+  for (const t of cellTruth(I.level, I.player)) if (!out.some((o) => o.startsWith(t.split(':')[0]))) out.push(t);
+  // Outcome: driven by the game's own controls (forward, four headings), the player gets somewhere.
+  if (walk && !walks(g)) out.push('cannot-walk');
   return out;
+}
+
+/** Walk forward a little in each of four headings with the game's own controls: does the player get 0.25 cells anywhere? */
+export function walks(g: Game): boolean {
+  const p = inner(g).player;
+  const yaw = p.yaw;
+  for (let k = 0; k < 4; k++) {
+    const x0 = p.x;
+    const y0 = p.y;
+    p.yaw = yaw + (k * Math.PI) / 2;
+    g.simulate({ forward: 1 }, 0.3);
+    if (Math.hypot(p.x - x0, p.y - y0) >= 0.25) return true;
+  }
+  return false;
+}
+
+/**
+ * What the map's cells alone say of standing at `p` (no game code): every cell under the body's footprint must be open
+ * floor (not wall, not empty, not a window) with room to stand (ceiling minus floor at least the player's height), the
+ * feet must be on the highest of those floors (not sunk into it, not hanging in the air), and not below the map.
+ * Lifts and closed doors are left to the game's judge (they move).
+ */
+export function cellTruth(level: Level, p: Pos): string[] {
+  const out: string[] = [];
+  if (p.z < level.floors[0].elevation - 0.5) return ['below-map'];
+  const fi = bandAt(level, p.z + 1);
+  const floor = level.floors[fi];
+  if (!floor) return ['no-floor'];
+  let top = -Infinity;
+  let lift = false;
+  for (const [dx, dy] of [
+    [-1, -1],
+    [1, -1],
+    [-1, 1],
+    [1, 1],
+  ]) {
+    const cx = Math.floor(p.x + dx * (PLAYER_RADIUS - 0.01));
+    const cy = Math.floor(p.y + dy * (PLAYER_RADIUS - 0.01));
+    const c = cx >= 0 && cy >= 0 && cx < floor.width && cy < floor.height ? floor.cells[cy * floor.width + cx] : null;
+    if (!c || c.kind !== 'floor' || c.window) {
+      out.push(`cell-not-floor:${c ? (c.window ? 'window' : c.kind) : 'outside'}`);
+      return out;
+    }
+    if (c.lift) lift = true;
+    if (!c.door && c.ceilingHeight - c.floorHeight < PLAYER_HEIGHT) out.push(`cell-too-low:${c.ceilingHeight - c.floorHeight}`);
+    top = Math.max(top, floor.elevation + c.floorHeight);
+  }
+  if (!lift && Math.abs(p.z - top) > 0.05) out.push(`cell-feet-off-floor:${(p.z - top).toFixed(2)}`);
+  return [...new Set(out)];
 }
 
 /** Every fighter in a match (bots, and the local player as its own body), alive and in it, with what is wrong. */
@@ -146,5 +206,25 @@ describe('SPWNQA oracle self-test (the judge flags each kind of bad spot, passes
     expect(judgeAt(g, { x: 30.5, y: 5.5, z: 0 }, inner(g).playerBody)).toContain('in-body');
     expect(judgeAt(g, { x: 25.5, y: 5.5, z: 0 }, inner(g).playerBody)).toContain('hazard:lava');
     expect(judgeAt(g, { x: 12.5, y: 5.5, z: 0 }, inner(g).playerBody)).toEqual([]);
+  });
+  it('known answers without the game: the cells alone say wall, too low, hazard floor, open middle (pins Mover.probe down too)', () => {
+    const level = hall((f) => setCells(setCells(setCells(f, [[20, 5]], { kind: 'wall' }), [[25, 5]], { floor: 'lava' }), [[30, 5]], { ceilingHeight: 4 }));
+    const g = headlessGame(level);
+    const I = inner(g);
+    const at = (x: number) => ({ x: x + 0.5, y: 5.5, z: 0 });
+    // The cells' own verdicts (no game code).
+    expect(cellTruth(level, at(20))).toEqual(['cell-not-floor:wall']);
+    expect(cellTruth(level, at(30))).toEqual(['cell-too-low:4']);
+    expect(cellTruth(level, at(12))).toEqual([]);
+    expect(cellTruth(level, { x: 12.5, y: 5.5, z: 3 })).toEqual(['cell-feet-off-floor:3.00']);
+    // The game's probe agrees with them.
+    expect([!!I.mover.probe(20.5, 5.5, 0), !!I.mover.probe(30.5, 5.5, 0), !!I.mover.probe(12.5, 5.5, 0), !!I.mover.probe(1.1, 5.5, 0)]).toEqual([false, false, true, false]);
+    expect(judgeAt(g, at(25), I.playerBody)).toEqual(['hazard:lava']);
+    // Outcome: the player put on lava and left there is hurt by it; in the open middle, walks.
+    g.teleport(25.5, 5.5, 0);
+    expect(judgeMe(g).some((b) => b.startsWith('hurt:') || b.startsWith('died:'))).toBe(true);
+    g.teleport(12.5, 5.5, 0);
+    g.setCondition(100);
+    expect(judgeMe(g)).toEqual([]);
   });
 });

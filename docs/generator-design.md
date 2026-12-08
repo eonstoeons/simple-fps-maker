@@ -160,9 +160,9 @@ magic staffs shoot the ammunition of the gun they are built on (bullets, rockets
   PROG's `jumpBypasses` (`../playable/bypass.ts`): one that a jump gets round fails the variation.
 - **Quiet patches for checkpoints** (DQA-29, DQA-30, campaign and co-op, `populate.ts` `hushes`): as many as Normal's
   least for the size (Small 1, Medium 2, Large 3, Huge 5), the first in the room before a boss arena (out of the boss's
-  40-cell sight), the rest spread along the way, one per main room (never the start, exit or boss room), 14 or more
-  steps apart and more than 10 steps from the start and the exit. Each sits on the line the player walks through its
-  room (way in to way on), not cramped, with no doorway, water, hazard, lift or teleporter by it; nothing is put on
+  40-cell sight), the rest spread along the way, quiet rooms first, one per main room (never the start, exit or boss
+  room), 14 or more steps apart and 14 or more steps from the start and the exit. Each sits on the line the player
+  walks through its room (way in to way on; in a key's room way in to the key, then the key to the way on), not cramped, with no doorway, water, hazard, lift or teleporter by it; nothing is put on
   its 3 by 3, no enemy stands within 6 cells or in sight within 8.5, and no holdout or room-wide trigger area covers it.
   Always, not only with checkpoints on: a map code gives the same map whatever the checkpoint choice.
 - **Fail-closed delivery**: a map that is still not ok is never shown (the Generate window says it was held back), kept,

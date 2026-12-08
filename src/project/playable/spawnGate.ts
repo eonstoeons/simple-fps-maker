@@ -327,6 +327,9 @@ export function spawnFindings(level: Level, mode: PlayMode, space?: Space): Find
   }));
 }
 
+/** The generator's spawn step and the gate's spawn check are on (tests turn them off to measure maps as made before). */
+export const SPAWN_GATE = { on: true };
+
 /** The kinds the generator moves itself: checkpoints keep the checkpoint placer's own rules (numbering, spacing). */
 export const GENERATOR_MOVES: readonly SpawnKind[] = ['start', 'coop', 'dm', 'red', 'blue', 'landing'];
 
@@ -336,5 +339,6 @@ export const GENERATOR_MOVES: readonly SpawnKind[] = ['start', 'coop', 'dm', 're
  * makes the same map).
  */
 export function repairGeneratedSpawns(level: Level, mode: PlayMode): SpawnRepair {
+  if (!SPAWN_GATE.on) return { level, moved: [], left: [], after: { ok: true, checked: 0, all: [], bad: [], ms: 0 } };
   return repairSpawns(level, { modes: [mode], kinds: GENERATOR_MOVES });
 }

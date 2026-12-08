@@ -326,7 +326,7 @@ test.describe('EXPQA integrity', () => {
     const never = <T,>() => new Promise<T>(() => undefined);
     const settled = await Promise.race([
       waitSettled(page, 120_000).catch(() => never<Awaited<ReturnType<typeof jobs>>>()),
-      expect(page.getByTestId('export-done'))
+      expect(page.getByTestId('export-done').or(page.getByTestId('export-error')).first())
         .toContainText(/\w/, { timeout: 120_000 })
         .then(() => jobs(page))
         .catch(() => never<Awaited<ReturnType<typeof jobs>>>()),

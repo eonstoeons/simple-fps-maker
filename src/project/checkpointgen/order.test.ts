@@ -267,6 +267,32 @@ describe('checkpointOrder: the rule', () => {
     expect(a['9,12']).toBe(1);
     expect(a['35,12']).toBe(4);
   });
+
+  it('a loop: one on the longer way round is called that, not a side branch (CKQA); a dead-end room stays a side branch', () => {
+    sfm.createRoom(2, 2, 40, 20, { roomHeight: 16 });
+    sfm.paint(
+      Array.from({ length: 20 * 8 }, (_, i) => ({ x: 12 + (i % 20), y: 8 + Math.floor(i / 20) })),
+      'wall',
+    );
+    sfm.placePlayerStart(5, 12, 0);
+    sfm.placeThing(38, 12, 'exit');
+    cp(20, 5);
+    cp(20, 18);
+    const r = checkpointOrder(level(), { mode: 'campaign', story: project().story });
+    const w = r.warnings.join(' ');
+    expect(r.order.filter((o) => o.place === 'branch')).toHaveLength(1);
+    expect(w).toMatch(/is on the longer way round to the exit, and the numbers follow the shorter way/);
+    expect(w).not.toMatch(/side branch/);
+    // A room with one way in, off the hall: a dead end, so still a side branch.
+    fresh();
+    hall();
+    sfm.createRoom(26, 9, 9, 10, { roomHeight: 16 });
+    sfm.paint([{ x: 30, y: 9 }], 'floor');
+    cp(30, 16);
+    const side = checkpointOrder(level(), { mode: 'campaign', story: project().story }).warnings.join(' ');
+    expect(side).toMatch(/side branch/);
+    expect(side).not.toMatch(/longer way round/);
+  });
 });
 
 describe('the editor numbers checkpoints by the path, live', () => {

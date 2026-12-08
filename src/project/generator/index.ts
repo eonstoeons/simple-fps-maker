@@ -35,6 +35,7 @@ import { arenaSetup } from './arena/setup';
 import { gatherSupplies } from './arena/supplies';
 import { clearWays, fitBudget, thingBudget } from './arena/budget';
 import { checkGenerated } from '../playable/gate';
+import { repairGeneratedSpawns } from '../playable/spawnGate';
 import { repairMap } from '../playable/repair';
 import { jumpBypasses } from '../playable/bypass';
 import type { PlayableReuse } from '../playable';
@@ -490,8 +491,13 @@ function stableIds(level: Level, docs: StoryDocument[], seed: string): { level: 
   }
   for (const d of docs) if (!d.id.startsWith('doc_b_')) remap.set(d.id, id('doc'));
   for (const e of level.story.events) remap.set(e.id, id('evt'));
-  const text = JSON.stringify({ level, docs }).replace(/"([A-Za-z0-9_-]+)"/g, (m, k: string) => (remap.has(k) ? `"${remap.get(k)}"` : m));
-  return JSON.parse(text);
+  // (DQA-31: the cells hold no ids, only textures, heights, light and key colours, and are most of the map's text: they
+  // are copied as they are, not searched for ids.)
+  const bare = { ...level, floors: level.floors.map((f) => ({ ...f, cells: [] as typeof f.cells })) };
+  const text = JSON.stringify({ level: bare, docs }).replace(/"([A-Za-z0-9_-]+)"/g, (m, k: string) => (remap.has(k) ? `"${remap.get(k)}"` : m));
+  const out = JSON.parse(text) as { level: Level; docs: StoryDocument[] };
+  out.level.floors.forEach((f, j) => (f.cells = JSON.parse(JSON.stringify(level.floors[j].cells))));
+  return out;
 }
 
 /** Build one map for one variation. Exported for tests. */
@@ -814,6 +820,9 @@ export function buildOnce(
   // LVL + PROG (owner spec Part 6): the strict playability gate. A map it cannot prove finishable fails like any other
   // check, so generateMap tries again, then simpler, then the safe fallback, and never hands it out.
   const story = { sequences, documents: ids.docs, speakers, dialogues };
+  // SPWN-ED (owner spawn spec Phase 9): unsafe starts and landing spots moved to the nearest safe spot by the shared
+  // spawn validator, then checked again; the gate below fails any spawn still unsafe. A safe map stays the same object.
+  level = repairGeneratedSpawns(level, o.mode).level;
   // (What the gate builds, its space and walking navs, the jump check below uses again for the same map: PROG.)
   let gateReuse: PlayableReuse = {};
   let gate = checkGenerated(level, o.mode, story, gateReuse);
@@ -846,12 +855,16 @@ export function buildOnce(
       difficulty: o.difficulty,
       budget: sz.props + Math.round(sz.enemies * (o.mode === 'coop' ? RULES.coop.enemies : 1)) * 2,
       hint: level.floors.length === 1 ? areaHint(built.owner, level.floors[0].width, plan.areas) : undefined,
+      // (DQA-31: the space and walking nav the gate built for this very map; CKGEN's analyse checks they are.)
+      ...(gateLevel === level ? { reuse: gateReuse } : {}),
     });
     checkpointNotes = cp.notes;
     if (!cp.ok) checkpointNotes = [...cp.notes, `Checkpoints left out: ${cp.report.failed[0]?.message ?? 'they did not pass their checks'}`];
     else if (cp.level !== level) {
       const againReuse: PlayableReuse = {};
-      const again = checkGenerated(cp.level, o.mode, story, againReuse);
+      // (DQA-31: PROG's `from`: only pads were added, so the gate's space and navs are used again where they are the
+      // very same; the check itself runs in full on the map with them.)
+      const again = checkGenerated(cp.level, o.mode, story, againReuse, gateLevel === level ? gateReuse : undefined);
       if (again.ok) {
         level = cp.level;
         gate = again;
@@ -860,7 +873,11 @@ export function buildOnce(
       } else checkpointNotes = [...cp.notes, `Checkpoints left out: the map check failed with them (${again.failures[0]?.message ?? 'unknown'})`];
     }
   }
-  const check = checkMap(level, o.mode, placed.stats, ids.docs, o.size, o.hybrid, o.difficulty, extra);
+  // (DQA-31: the gate's space, when the gate checked this very map; its cells are the same.)
+  const check = checkMap(level, o.mode, placed.stats, ids.docs, o.size, o.hybrid, o.difficulty, {
+    ...extra,
+    ...(gateLevel === level && gateReuse.space ? { space: gateReuse.space } : {}),
+  });
   if (planProblems.length) check.failures.unshift(...planProblems.map((p) => `plan: ${p.message}`));
   // What the strict gate proves (every floor, keys people give, story events) the old walk-only reach check cannot
   // veto (DQA-13): its reach failures count only when the gate fails too. (Not thing-unreachable: for an enemy shut in

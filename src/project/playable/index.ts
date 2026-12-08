@@ -16,13 +16,13 @@
  */
 import { appearsInMode } from '../multiplayer';
 import { buildSpace, type Space } from '../space';
-import { DIFFICULTIES, isFoe } from '../rules';
+import { appearsOn, DIFFICULTIES, isFoe } from '../rules';
 import { thingInfo } from '../things';
 import { flagName } from '../dialogue';
 import { triggerWords } from '../story-words';
 import type { EventAction, Story } from '../story';
 import type { Difficulty, Level, Thing } from '../types';
-import { buildNav, nodeAt, nodeCell, nodesTouching, seesFrom, type Nav, type NavBody } from './nav';
+import { buildNav, navBodies, nodeAt, nodeCell, nodesTouching, seesFrom, type Nav, type NavBody } from './nav';
 import { buildModel, deepActions, KEY_COLORS, optimisticReach, reachIn, solve, visible, type Model, type Solved } from './solve';
 
 export type PlayMode = 'campaign' | 'coop' | 'deathmatch' | 'team' | 'horde';
@@ -82,10 +82,19 @@ export interface PlayableOptions {
    * and the walking-only nav of each difficulty it checked. Pass an empty object; leave out to keep nothing.
    */
   reuse?: PlayableReuse;
+  /**
+   * What an earlier check of this map built (its `reuse`), for a check after only things that change no way through
+   * were added, moved or removed (checkpoint pads): the space when every floor's cells and heights are the very same,
+   * and each walking nav when the solid things and teleporters are the same too. Anything else is built again, and the
+   * check itself always runs in full on the map given.
+   */
+  from?: PlayableReuse;
 }
 
 /** What one check of a map built that another check of the same map, in the same mode, can use (never edit the map in between). */
 export interface PlayableReuse {
+  /** The map (as checked, in its mode) they were built from. */
+  level?: Level;
   space?: Space;
   /** Walking only (no jumps), with the solid things in, per difficulty. */
   navs?: Partial<Record<Difficulty, Nav>>;
@@ -141,8 +150,11 @@ export function inMode(level: Level, mode: PlayMode): Level {
 export function checkPlayable(level0: Level, opts: PlayableOptions = {}): PlayableResult {
   const mode = opts.mode ?? 'campaign';
   const level = inMode(level0, mode);
-  const space = buildSpace(level);
-  if (opts.reuse) opts.reuse.space = space;
+  const space = spaceFrom(opts.from, level) ?? buildSpace(level);
+  if (opts.reuse) {
+    opts.reuse.level = level;
+    opts.reuse.space = space;
+  }
   const byDiff = new Map<string, Difficulty[]>();
   for (const d of opts.difficulties ?? DIFFICULTIES) {
     const sig = signature(level, d);
@@ -154,7 +166,8 @@ export function checkPlayable(level0: Level, opts: PlayableOptions = {}): Playab
   const seen = new Map<string, Finding>();
   let finishable = true;
   for (const diffs of byDiff.values()) {
-    const nav = buildNav(level, space, diffs[0], true, !!opts.jump && !opts.strict, opts.runSpeed);
+    const jumps = !!opts.jump && !opts.strict;
+    const nav = (!jumps && navFrom(opts.from, level, space, diffs[0])) || buildNav(level, space, diffs[0], true, jumps, opts.runSpeed);
     if (opts.reuse && !nav.jump) for (const d of diffs) (opts.reuse.navs ??= {})[d] = nav;
     let model = buildModel(nav, opts.story);
     // 'Every enemy defeated' can happen only if every enemy that counts can be got at (else solved without it).
@@ -199,6 +212,38 @@ export function checkPlayable(level0: Level, opts: PlayableOptions = {}): Playab
 /** warn: advice only; blocks: it is why the exit can't be reached (a failure even on a hand-made map). */
 type Raw = Finding & { warn?: boolean; blocks?: boolean };
 
+/** The earlier check's space, when the map's shape is the very same (every floor the same but for its things). */
+function spaceFrom(from: PlayableReuse | undefined, level: Level): Space | null {
+  const old = from?.level;
+  if (!old || !from.space || old.width !== level.width || old.height !== level.height || old.floors.length !== level.floors.length) return null;
+  for (let f = 0; f < level.floors.length; f++) {
+    const a = old.floors[f] as unknown as Record<string, unknown>;
+    const b = level.floors[f] as unknown as Record<string, unknown>;
+    const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+    for (const k of keys) if (k !== 'things' && a[k] !== b[k]) return null;
+  }
+  return from.space;
+}
+
+/** The earlier check's walking nav on this space, when the solid things and teleporters are the same (with this map in it). */
+function navFrom(from: PlayableReuse | undefined, level: Level, space: Space, d: Difficulty): Nav | null {
+  const kept = from?.navs?.[d];
+  if (!kept || kept.jump || kept.space !== space) return null;
+  const bodies = navBodies(level, space, d);
+  const sig = (bs: NavBody[]) => bs.map((b) => `${b.thing.id}:${b.floor}:${b.x}:${b.y}:${b.z}:${b.r}:${b.h}:${b.kind}`).join('|');
+  if (sig(bodies) !== sig(kept.bodies)) return null;
+  const tele = (l: Level, dd: Difficulty) =>
+    l.floors
+      .flatMap((fl, f) =>
+        fl.things
+          .filter((t) => (t.type === 'teleporter' || t.type === 'teleport_dest') && appearsOn(t, dd))
+          .map((t) => `${f}:${t.id}:${t.type}:${t.x}:${t.y}:${String(t.props.to ?? '')}`),
+      )
+      .join('|');
+  if (tele(level, d) !== tele(kept.level, kept.difficulty)) return null;
+  return { ...kept, level, bodies, difficulty: d };
+}
+
 /**
  * Jumping on: the exit can be reached, but walking alone (no jumps) can't get there. Advice naming the first jump
  * needed (from where a walker gets to, onto somewhere only a jump reaches). Nothing when walking also finishes, or
@@ -230,7 +275,13 @@ function onlyWithAJump(level: Level, space: Space, jm: Model, noAllKilled: boole
       ];
     }
   }
-  return [{ code: 'needs-jump', message: "The exit can only be reached with a jump. A player who doesn't jump is stuck, and so is everyone if jumping is turned off in Game settings.", warn: true }];
+  return [
+    {
+      code: 'needs-jump',
+      message: "The exit can only be reached with a jump. A player who doesn't jump is stuck, and so is everyone if jumping is turned off in Game settings.",
+      warn: true,
+    },
+  ];
 }
 
 /**

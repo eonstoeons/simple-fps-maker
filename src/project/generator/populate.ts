@@ -749,7 +749,7 @@ export function populate(i: PopulateInput): Placed {
       for (let y = Math.max(2, a.rect.y); y < Math.min(H - 2, a.rect.y + a.rect.h); y++)
         for (let x = Math.max(2, a.rect.x); x < Math.min(W - 2, a.rect.x + a.rect.w); x++) {
           const k = y * W + x;
-          if (fromStart[k] <= 10 || fromExit[k] <= 10 || Math.hypot(x - start.x, y - start.y) <= 6 || Math.hypot(x - exitAt.x, y - exitAt.y) <= 6) continue;
+          if (fromStart[k] < 14 || fromExit[k] < 14 || Math.hypot(x - start.x, y - start.y) <= 6 || Math.hypot(x - exitAt.x, y - exitAt.y) <= 6) continue;
           if (keyAt && Math.hypot(x - keyAt.x, y - keyAt.y) < 3) continue;
           if (Math.min(...lines.map((l) => offLine(x, y, l))) > 0.9 || !fits(a, x, y) || inSight(x, y)) continue;
           can.push({ area: a.id, at: { x, y }, d: fromStart[k], boss: fromBoss ? fromBoss[k] : -1 });
@@ -1606,7 +1606,7 @@ export function populate(i: PopulateInput): Placed {
      * A sign in place `z` near the cell the walk leaves it by (`inside`, going `d`), on a wall, its arrow along the way
      * on: in a room on the wall beside the way out, in a corridor on a side wall. `theme` from area `ta`.
      */
-    const hang = (z: number, ta: number, inside: CellPos, d: readonly [number, number], last: boolean): boolean => {
+    const hang = (z: number, ta: number, inside: CellPos, d: readonly [number, number], last: boolean, edge: CellPos[] = [inside]): boolean => {
       const theme = kitOf(ta).theme.id;
       const [dx, dy] = d;
       const right = [-dy, dx];
@@ -1621,9 +1621,9 @@ export function populate(i: PopulateInput): Placed {
           const rr = [-w[1], w[0]];
           spots0.push({ p: { x: inside.x - back * dx, y: inside.y - back * dy }, w, icon: rr[0] === dx && rr[1] === dy ? 'arrow_right' : 'arrow_left' });
         }
-      // Else any wall within two cells of it: beside the way out (the arrow to its side), or a side wall (along the way on).
-      for (let yy = -2; yy <= 2; yy++)
-        for (let xx = -2; xx <= 2; xx++) {
+      // Else any wall within three cells of it: beside the way out (the arrow to its side), or a side wall (along the way on).
+      for (let yy = -3; yy <= 3; yy++)
+        for (let xx = -3; xx <= 3; xx++) {
           const p = { x: inside.x + xx, y: inside.y + yy };
           const side = xx * right[0] + yy * right[1];
           if (side) spots0.push({ p, w: d, icon: side > 0 ? 'arrow_left' : 'arrow_right' });
@@ -1632,9 +1632,11 @@ export function populate(i: PopulateInput): Placed {
             spots0.push({ p, w, icon: -w[1] === dx && w[0] === dy ? 'arrow_right' : 'arrow_left' });
           }
         }
-      for (const { p, w, icon } of spots0) {
+      // (Within 3 cells of every cell of the way out near it, `edge`, so a walk leaving by any of them passes it (DQA-28:
+      // a wide opening); else within 3 of the cell this walk leaves by.)
+      for (const { p, w, icon, all } of [...spots0.map((s) => ({ ...s, all: true })), ...spots0.map((s) => ({ ...s, all: false }))]) {
         if (p.x < 1 || p.y < 1 || p.x >= W - 1 || p.y >= H - 1 || placeOf[p.y * W + p.x] !== z || !plain(cell(p.x, p.y)) || thingAt(p.x, p.y)) continue;
-        if (Math.max(Math.abs(p.x - inside.x), Math.abs(p.y - inside.y)) > 3) continue;
+        if ((all ? edge : [inside]).some((e) => Math.max(Math.abs(p.x - e.x), Math.abs(p.y - e.y)) > 3)) continue;
         const wall = cell(p.x + w[0], p.y + w[1]);
         if (!wall || wall.kind === 'floor' || wall.door) continue;
         // (In the wild: a carved trail stone.)
@@ -1656,7 +1658,8 @@ export function populate(i: PopulateInput): Placed {
     // three) every junction is marked, by a brighter way on or a sign at it, and no two new rooms in a row go without
     // a sign (one a place at most; in the wild a trail stone).
     {
-      const legGoals: { cells: number[]; held: number }[] = [];
+      /** `opened`: the switch-only doors open by then (their switches pulled). */
+      const legGoals: { cells: number[]; held: number; door?: boolean; opened: Set<number> }[] = [];
       const areaCells = (a: number) => {
         const out: number[] = [];
         for (let k = 0; k < W * H; k++) if (built.owner[k] === a && cell(k % W, (k / W) | 0)?.kind === 'floor') out.push(k);
@@ -1666,12 +1669,58 @@ export function populate(i: PopulateInput): Placed {
         const t = f.things.find((q) => q.type === type);
         return t ? [Math.floor(t.y) * W + Math.floor(t.x)] : null;
       };
+      // Switch legs (DQA-28): with no way to the exit yet, a player (and the nav measure's bot, bot.ts) goes for the
+      // nearest of the key it lacks and the switches not yet pulled, so a shortcut's switch nearer than the next key is
+      // a goal of its own, signed like a key's leg, and its door is open from then on.
+      const switches = f.things
+        .filter((t) => t.type === 'switch' && (t.links ?? []).length)
+        .map((t) => ({ id: t.id, k: Math.floor(t.y) * W + Math.floor(t.x), doors: (t.links ?? []).map((p) => Math.floor(p.y) * W + Math.floor(p.x)) }));
+      const exitCells = thingCell('exit') ?? (plan.exit !== null ? areaCells(plan.exit) : []);
+      const opened = new Set<number>();
+      const pulled = new Set<string>();
+      let at0 = start.y * W + start.x;
+      /** Walking steps from `src` with these keys and switch-only doors open (the legs' own rules, below). */
+      const stepsFrom = (src: number, held: Set<string>) => {
+        const d = new Int32Array(W * H).fill(-1);
+        d[src] = 0;
+        const q = [src];
+        for (let h = 0; h < q.length; h++) {
+          const k = q[h];
+          const x = k % W;
+          for (const n of [x + 1 < W ? k + 1 : -1, x > 0 ? k - 1 : -1, k + W < W * H ? k + W : -1, k >= W ? k - W : -1]) {
+            if (n < 0 || d[n] >= 0) continue;
+            const c = f.cells[n];
+            if (!c || c.kind !== 'floor' || c.window || c.secret || (c.door && ((c.door.remote && !opened.has(n)) || (c.door.key && !held.has(c.door.key))))) continue;
+            if (!f.cells[k].lift && !c.lift && c.floorHeight - f.cells[k].floorHeight > MAX_STEP_UP) continue;
+            d[n] = d[k] + 1;
+            q.push(n);
+          }
+        }
+        return d;
+      };
+      const detours = (held: Set<string>, target: number[]) => {
+        if (!switches.length) return;
+        for (let tries = 0; tries < switches.length; tries++) {
+          const d = stepsFrom(at0, held);
+          if (exitCells.some((k) => d[k] >= 0)) return;
+          const far = Math.min(...target.map((k) => (d[k] >= 0 ? d[k] : Infinity)));
+          const sw = switches.filter((s) => !pulled.has(s.id) && d[s.k] >= 0 && d[s.k] < far).sort((p, q) => d[p.k] - d[q.k])[0];
+          if (!sw) return;
+          pulled.add(sw.id);
+          legGoals.push({ cells: [sw.k], held: held.size, opened: new Set(opened) });
+          for (const k of sw.doors) opened.add(k);
+          at0 = sw.k;
+        }
+      };
       plan.keys.forEach((k, z) => {
-        legGoals.push({ cells: thingCell(`key_${k.key}`) ?? areaCells(k.area), held: z });
+        const cells = thingCell(`key_${k.key}`) ?? areaCells(k.area);
+        detours(new Set(plan.keys.slice(0, z).map((q) => q.key)), cells);
+        legGoals.push({ cells, held: z, opened: new Set(opened) });
+        if (cells.length) at0 = cells[0];
         const door = built.openings.find((o) => o.link === k.gate);
-        if (door) legGoals.push({ cells: [door.at.y * W + door.at.x], held: z + 1 });
+        if (door) legGoals.push({ cells: [door.at.y * W + door.at.x], held: z + 1, door: true, opened: new Set(opened) });
       });
-      if (plan.exit !== null) legGoals.push({ cells: thingCell('exit') ?? areaCells(plan.exit), held: plan.keys.length });
+      if (plan.exit !== null) legGoals.push({ cells: exitCells, held: plan.keys.length, opened: new Set(opened) });
       const walkedCells = new Uint8Array(W * H);
       walkedCells[start.y * W + start.x] = 1;
       const waysOf = new Map<number, Set<number>>();
@@ -1679,14 +1728,19 @@ export function populate(i: PopulateInput): Placed {
         const held = new Set(plan.keys.slice(0, g.held).map((k) => k.key));
         const open = (k: number) => {
           const c = f.cells[k];
-          return !!c && c.kind === 'floor' && !c.window && !c.secret && (!c.door || (!c.door.remote && (!c.door.key || held.has(c.door.key))));
+          return !!c && c.kind === 'floor' && !c.window && !c.secret && (!c.door || ((!c.door.remote || g.opened.has(k)) && (!c.door.key || held.has(c.door.key))));
         };
         // (A step from one cell to the next: up at most a step-up, down any drop; lifts either way.)
         const step = (from: number, to: number) => !!f.cells[from].lift || !!f.cells[to].lift || f.cells[to].floorHeight - f.cells[from].floorHeight <= MAX_STEP_UP;
+        // (In N4's order. DQA-31: no arrays made per step, the walks here are hot.)
         const near4 = (k: number) => {
           const x = k % W;
-          const y = (k / W) | 0;
-          return N4.filter(([dx, dy]) => x + dx >= 0 && y + dy >= 0 && x + dx < W && y + dy < H).map(([dx, dy]) => (y + dy) * W + x + dx);
+          const out: number[] = [];
+          if (x + 1 < W) out.push(k + 1);
+          if (x > 0) out.push(k - 1);
+          if (k + W < W * H) out.push(k + W);
+          if (k >= W) out.push(k - W);
+          return out;
         };
         const dist = new Int32Array(W * H).fill(-1);
         const q = [...g.cells];
@@ -1707,7 +1761,8 @@ export function populate(i: PopulateInput): Placed {
           if (nx === undefined) break;
           trail.push((k = nx));
         }
-        for (const k of trail) walkedCells[k] = 1;
+        // (A door is opened from the cell before it: the next walk starts there, where the player stands, DQA-28.)
+        for (const k of g.door ? trail.slice(0, -1) : trail) walkedCells[k] = 1;
         const segs: { z: number; last: number }[] = [];
         trail.forEach((k, t) => {
           const z = placeOf[k];
@@ -1732,6 +1787,17 @@ export function populate(i: PopulateInput): Placed {
           }
           return new Set(ways);
         };
+        /** The cells of place `z` by the way out to `nz` within 2 of `inside` (a wide opening is left by any of them). */
+        const edgeOf = (z: number, nz: number, inside: CellPos): CellPos[] => {
+          const out: CellPos[] = [];
+          for (let y = Math.max(0, inside.y - 2); y <= Math.min(H - 1, inside.y + 2); y++)
+            for (let x = Math.max(0, inside.x - 2); x <= Math.min(W - 1, inside.x + 2); x++)
+              if (placeOf[y * W + x] === z && near4(y * W + x).some((n) => placeOf[n] === nz)) out.push({ x, y });
+          return out.length ? out : [inside];
+        };
+        /** A sign of place `z` within 3 of every cell of the way out. */
+        const signedAt = (z: number, edge: CellPos[]) =>
+          signsAt.some((s0) => s0.z === z && edge.every((e) => Math.max(Math.abs(s0.p.x - e.x), Math.abs(s0.p.y - e.y)) <= 3));
         // The area a sign takes its look from: the place's own, else the last area walked through.
         let lastArea = built.owner[from] >= 0 ? built.owner[from] : startArea;
         let run = 0;
@@ -1745,7 +1811,8 @@ export function populate(i: PopulateInput): Placed {
           const k1 = trail[sg.last + 1];
           const inside = { x: k0 % W, y: (k0 / W) | 0 };
           const d = k1 !== undefined ? ([(k1 % W) - inside.x, ((k1 / W) | 0) - inside.y] as const) : null;
-          const sign = (): boolean => !!d && hang(sg.z, lastArea, inside, d, toExit && dist[k1] <= 40);
+          const edge = k1 !== undefined ? edgeOf(sg.z, placeOf[k1], inside) : [inside];
+          const sign = (): boolean => !!d && hang(sg.z, lastArea, inside, d, toExit && dist[k1] <= 40, edge);
           // A junction: two or more ways on, besides the way in; marked by a clearly brighter way on, else a sign.
           if (!isLast && sg.z !== goalPlace && d) {
             const ways = waysOut(sg.z);
@@ -1753,7 +1820,7 @@ export function populate(i: PopulateInput): Placed {
             const next = segs[j + 1].z;
             const others = [...ways].filter((w) => w !== next);
             // (A sign the place already has for another way out does not mark this one: one within 3 of it does.)
-            const near = signsAt.some((s0) => s0.z === sg.z && Math.max(Math.abs(s0.p.x - inside.x), Math.abs(s0.p.y - inside.y)) <= 2);
+            const near = signedAt(sg.z, edge);
             if (ways.size >= 2 && !others.every((o) => lightOf(next) > lightOf(o) + 2) && !near) sign();
           }
           // No more than two new rooms in a row without a sign (one in a corridor counts for the next room).
@@ -1790,9 +1857,10 @@ export function populate(i: PopulateInput): Placed {
           const next = placeOf[k1];
           if ([...ways].every((o) => o === next || lightOf(next) > lightOf(o) + 2)) continue;
           const inside = { x: k0 % W, y: (k0 / W) | 0 };
-          if (signsAt.some((s0) => s0.z === z && Math.max(Math.abs(s0.p.x - inside.x), Math.abs(s0.p.y - inside.y)) <= 2)) continue;
+          const edge = edgeOf(z, next, inside);
+          if (signedAt(z, edge)) continue;
           const d = [(k1 % W) - inside.x, ((k1 / W) | 0) - inside.y] as const;
-          hang(z, z < CORRIDOR ? z : ([...ways].find((w) => w < CORRIDOR) ?? startArea), inside, d, toExit && dist[k1] <= 40);
+          hang(z, z < CORRIDOR ? z : ([...ways].find((w) => w < CORRIDOR) ?? startArea), inside, d, toExit && dist[k1] <= 40, edge);
         }
       }
     }

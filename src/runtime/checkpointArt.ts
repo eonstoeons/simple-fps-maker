@@ -323,12 +323,12 @@ function postHorror(g: G, n: number, lit: boolean): void {
   number(g, n, 29, 45, 14, lit ? '#fff3c8' : '#f4ecd6');
 }
 
-/** In the wild: a cairn of stones with a torch stuck in the top, the number painted on the top stone. */
+/** In the wild: a cairn of stones with a torch stuck in the top, the number on a pale painted blaze (a trail mark). */
 function postWild(g: G, n: number, lit: boolean): void {
   g.fillStyle = '#5b3a1c';
   g.fillRect(31, 10, 3, 26);
   halo(g, 32, 9, lit ? 15 : 11, lit ? '#ff9a3a' : '#d86a2a', lit ? 0.95 : 0.75);
-  g.fillStyle = lit ? '#ffd36a' : '#f08a3a';
+  g.fillStyle = lit ? '#ffd36a' : '#ffa04a';
   g.beginPath();
   g.moveTo(32.5, 1);
   g.quadraticCurveTo(38, 8, 32.5, 12);
@@ -344,7 +344,12 @@ function postWild(g: G, n: number, lit: boolean): void {
   stone(31, 50, 14, 5.5, '#aaa293');
   stone(33, 42, 11, 5, '#bab2a2');
   stone(32, 35, 8, 4, '#9c9588');
-  number(g, n, 32, 50, 13, lit ? '#fff4dc' : '#fffaf0');
+  g.fillStyle = lit ? '#fff2d0' : '#e6dcc4';
+  g.fillRect(24, 44, 16, 12);
+  g.strokeStyle = '#6a5a44';
+  g.lineWidth = 1;
+  g.strokeRect(24.5, 44.5, 15, 11);
+  number(g, n, 32, 50, 12, lit ? '#a8400c' : '#4a2e14');
 }
 
 const POSTS: Record<CheckpointStyle, (g: G, n: number, lit: boolean) => void> = {

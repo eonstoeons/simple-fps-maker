@@ -12,7 +12,8 @@
  *     where its branch leaves the route (the nearest route step by walking), but never before the progress needed to
  *     reach it (a checkpoint behind the red door comes after the red key is taken).
  *  3. Ties: nearer the route first, then floor, row and column (never placement order).
- *  4. More than BRANCH steps off the route: numbered as in 2, with an "on a side branch" warning.
+ *  4. More than BRANCH steps off the route: numbered as in 2, with an "on a side branch" warning; or, when it is on a
+ *     second way to the exit (a loop's longer way round, not a dead end), a "longer way round" warning (CKQA).
  *  5. Unreachable from the start: numbered last, with an "unreachable" warning.
  *  6. No way through (no start, no exit, the exit cut off, or too complex to follow): the numbers are left as they
  *     are, and `why` says what needs fixing. An order is never guessed.
@@ -97,6 +98,51 @@ function fromRoute(an: Analysis): { idx: Int32Array; dist: Int32Array } {
 }
 
 /**
+ * Is a place off the route on a longer way round to the exit (a loop), not on a dead-end branch? Plain walking steps
+ * (doors open, as `fromRoute` counts): from the start to it plus from it to the exit, against going there and back
+ * from where it joins the route. A dead end costs the walk there and back; a way round saves much of that.
+ */
+function wayRound(an: Analysis): (node: number, attach: number, off: number) => boolean {
+  const nav = an.nav;
+  const n = nav.n;
+  const walk = (from: number, back: boolean) => {
+    const d = new Int32Array(n).fill(-1);
+    // Walking to the exit: the edges taken backwards (drops and one-way steps count the right way round).
+    let inStart: Int32Array | null = null;
+    let inFrom: Int32Array | null = null;
+    if (back) {
+      inStart = new Int32Array(n + 1);
+      for (let e = 0; e < nav.outStart[n]; e++) inStart[nav.outTo[e] + 1]++;
+      for (let k = 0; k < n; k++) inStart[k + 1] += inStart[k];
+      inFrom = new Int32Array(nav.outStart[n]);
+      const fill = inStart.slice(0, n);
+      for (let a = 0; a < n; a++) for (let e = nav.outStart[a]; e < nav.outStart[a + 1]; e++) inFrom[fill[nav.outTo[e]]++] = a;
+    }
+    d[from] = 0;
+    const q = [from];
+    for (let h = 0; h < q.length; h++) {
+      const a = q[h];
+      const lo = back ? inStart![a] : nav.outStart[a];
+      const hi = back ? inStart![a + 1] : nav.outStart[a + 1];
+      for (let e = lo; e < hi; e++) {
+        const b = back ? inFrom![e] : nav.outTo[e];
+        if (d[b] >= 0) continue;
+        d[b] = d[a] + 1;
+        q.push(b);
+      }
+    }
+    return d;
+  };
+  let got: { s: Int32Array; e: Int32Array } | null = null;
+  return (node, attach, off) => {
+    got ??= { s: walk(an.route[0].node, false), e: walk(an.route[an.route.length - 1].node, true) };
+    const { s, e } = got;
+    if (s[node] < 0 || e[node] < 0 || s[attach] < 0 || e[attach] < 0) return false;
+    return s[node] + e[node] < s[attach] + e[attach] + 2 * off - 2 * BRANCH;
+  };
+}
+
+/**
  * The checkpoints of a map in the order the player reaches them, numbered 1..N, and the map with those numbers
  * written into props.order (positions, ids and everything else stay). See the rule at the top of this file.
  */
@@ -153,11 +199,17 @@ export function checkpointOrder(level: Level, o: OrderOptions = {}): CheckpointO
   });
   const flr = (f: number) => (level.floors.length > 1 ? ` (${level.floors[f]?.name || `floor ${f + 1}`})` : '');
   const warnings: string[] = [];
+  const round = wayRound(an);
   for (const r of order) {
-    if (r.place === 'branch')
+    if (r.place === 'branch') {
+      const node = nodeOfSpot(an.nav, r.floor, r.x, r.y);
+      // A loop's longer way round is a way to the exit too, not a branch off it (CKQA).
       warnings.push(
-        `Checkpoint ${r.n}${flr(r.floor)} at (${r.x}, ${r.y}) is on a side branch, off the way to the exit: it is numbered where its branch leaves the way through.`,
+        node >= 0 && r.routeIndex >= 0 && round(node, an.route[idx[node]].node, dist[node])
+          ? `Checkpoint ${r.n}${flr(r.floor)} at (${r.x}, ${r.y}) is on the longer way round to the exit, and the numbers follow the shorter way: it is numbered by the nearest point on the shorter way.`
+          : `Checkpoint ${r.n}${flr(r.floor)} at (${r.x}, ${r.y}) is on a side branch, off the way to the exit: it is numbered where its branch leaves the way through.`,
       );
+    }
     if (r.place === 'unreachable')
       warnings.push(`Checkpoint ${r.n}${flr(r.floor)} at (${r.x}, ${r.y}) cannot be reached from the player start, so it is numbered last.`);
     if (r.place === 'unused')

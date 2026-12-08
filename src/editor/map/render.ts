@@ -8,6 +8,7 @@ import { doorAxis } from '../../project/ops';
 import { angleDir, isMarker, MARKER_COLORS, thingInfo } from '../../project/things';
 import { storedOrder } from '../../project/checkpoints';
 import { checkpointMarks } from '../checkpointMarks';
+import { spawnMarks } from '../spawnMarks';
 import { getSprite } from '../../assets/builtin';
 import { OPEN, SKY, type Cell, type CellPos, type Floor, type Level, type Rect, type Thing, type ThingType } from '../../project/types';
 import type { Hover } from '../hover';
@@ -946,6 +947,17 @@ function drawThing(ctx: CanvasRenderingContext2D, p: DrawParams, t: Thing, selec
     ctx.lineTo(cx + Math.cos(a - 2.4) * r * 0.6, cy + Math.sin(a - 2.4) * r * 0.6);
     ctx.closePath();
     ctx.fill();
+  }
+  // SPWN-ED: a spawn point the spawn check found unsafe (a red ring), or one "Fix spawn points" just moved (amber, dashed).
+  const spawnRing = spawnMarks.bad.has(t.id) ? '#ff5c48' : spawnMarks.moved.has(t.id) ? '#f2c14a' : null;
+  if (spawnRing) {
+    ctx.strokeStyle = spawnRing;
+    ctx.lineWidth = Math.max(2, z / 12);
+    if (!spawnMarks.bad.has(t.id)) ctx.setLineDash([5, 3]);
+    ctx.beginPath();
+    ctx.arc(cx, cy, r + Math.max(5, z * 0.18), 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
   }
   if (selected) {
     ctx.strokeStyle = COLORS.accent;

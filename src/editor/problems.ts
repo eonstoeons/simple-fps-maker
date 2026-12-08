@@ -11,6 +11,8 @@ import { validateGame, validateLevel, validateStory, type Problem, type Severity
 import { modeProblems } from '../project/modeChecks';
 import { mapTypesOf } from '../project/mapTypes';
 import { playableProblems } from '../project/playable/problems';
+// SPWN-ED: unsafe spawn points (spawnCheck.ts, on the shared spawn validator).
+import { spawnProblems } from './spawnCheck';
 // The store imports this file too; the store is only read inside functions, never while the files load.
 import { store } from './store';
 
@@ -107,7 +109,9 @@ function compute(level: Level): Entry {
   const noExitSaid = modes.some((m) => m.id === 'campaign-no-exit') || (!types.campaign && !types.coop);
   const said = noExitSaid ? base.filter((m) => m.id !== 'no-exit') : base;
   const play = playProblems(level, story, !!project?.settings.allowJump, base);
-  const problems = [...said, ...play, ...validateStory(level, story), ...(project ? validateGame(level, project) : []), ...modes].sort(
+  // SPWN-ED: every spawn point checked with the game's own collision (a place already named above is not named again).
+  const spawns = spawnProblems(level, [...said, ...play]);
+  const problems = [...said, ...play, ...spawns, ...validateStory(level, story), ...(project ? validateGame(level, project) : []), ...modes].sort(
     (a, b) => ORDER[a.severity] - ORDER[b.severity],
   );
   const cells = new Map<string, Uint8Array>();

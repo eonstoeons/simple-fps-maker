@@ -38,16 +38,22 @@ function cases(): Record<string, Level> {
   const out: Record<string, Level> = {};
   const l = twoStoreys();
   // The generator's stairwell call (storeys.ts): 2 wide, steps of 2, the opening brush, exactly up to the next floor.
-  out.generator = buildStairs(l, 0, { x: 6, y: 6 }, { x: 10, y: 6 }, {
-    width: 2,
-    stepHeight: 2,
-    direction: 'up',
-    floor: OPEN,
-    ceiling: 'ceil_panels',
-    wall: 'wall_concrete',
-    step: 'trim_step',
-    targetHeight: FLOOR_SPACING,
-  }).level;
+  out.generator = buildStairs(
+    l,
+    0,
+    { x: 6, y: 6 },
+    { x: 10, y: 6 },
+    {
+      width: 2,
+      stepHeight: 2,
+      direction: 'up',
+      floor: OPEN,
+      ceiling: 'ceil_panels',
+      wall: 'wall_concrete',
+      step: 'trim_step',
+      targetHeight: FLOOR_SPACING,
+    },
+  ).level;
   // The sfm API's "next floor" stairs (automation.ts createStairs).
   out.api = buildStairs(l, 0, { x: 4, y: 9 }, { x: 5, y: 9 }, { ...S, targetHeight: FLOOR_SPACING }).level;
   // The editor's drag up to Floor 2 (handStairs on Auto): low steps 1 wide, tall steps 3 wide.

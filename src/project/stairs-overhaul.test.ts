@@ -22,7 +22,13 @@ function underFloor2(h = 4): Level {
   let l = addFloor(createLevel('t', 30, 16), 'top', 'Floor 2').level;
   l = on(l, 0, (f) => createRoom(f, { x: 0, y: 0, w: 28, h: 14 }, tex));
   l = on(l, 1, (f) => createRoom(f, { x: 0, y: 0, w: 28, h: 14 }, tex));
-  l = on(l, 0, (f) => updateCells(f, [...Array(6)].map((_, k) => 6 * 30 + 20 + k), (c) => ({ ...c, floorHeight: h, ceilingHeight: 10 })));
+  l = on(l, 0, (f) =>
+    updateCells(
+      f,
+      [...Array(6)].map((_, k) => 6 * 30 + 20 + k),
+      (c) => ({ ...c, floorHeight: h, ceilingHeight: 10 }),
+    ),
+  );
   return setMapPlayerStart(l, l.floors[0].id, { x: 2, y: 2 }, 0);
 }
 

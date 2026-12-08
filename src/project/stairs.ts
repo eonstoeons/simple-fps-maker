@@ -514,7 +514,9 @@ export function climbsUp(level: Level, f: number, plan: StairsPlan, o: StairsOpt
 export function stairsTooLow(level: Level, f: number, plan: Pick<StairsPlan, 'cells'>): CellPos[] {
   const floor = level.floors[f];
   if (!floor || !level.floors[f + 1]) return [];
-  return plan.cells.filter((c) => Math.min(c.ceilingHeight, lidOver(level, f, c.y * floor.width + c.x).at) - c.floorHeight < PLAYER_HEIGHT).map((c) => ({ x: c.x, y: c.y }));
+  return plan.cells
+    .filter((c) => Math.min(c.ceilingHeight, lidOver(level, f, c.y * floor.width + c.x).at) - c.floorHeight < PLAYER_HEIGHT)
+    .map((c) => ({ x: c.x, y: c.y }));
 }
 
 /**

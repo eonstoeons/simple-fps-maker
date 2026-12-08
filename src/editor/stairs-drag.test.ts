@@ -59,7 +59,8 @@ function rooms(upper: boolean): Level {
   return setMapPlayerStart(l, l.floors[0].id, { x: 2, y: 2 }, 0);
 }
 
-const rowsOf = (f: Floor, xs: number[]) => [...new Set(f.cells.flatMap((c, i) => (c.stairs && xs.includes(i % f.width) ? [Math.floor(i / f.width)] : [])))].sort();
+const rowsOf = (f: Floor, xs: number[]) =>
+  [...new Set(f.cells.flatMap((c, i) => (c.stairs && xs.includes(i % f.width) ? [Math.floor(i / f.width)] : [])))].sort();
 
 describe('the Stairs tool drag (S1)', () => {
   it('two lanes: the second lane goes to the side the drag leans to (straight: south, as before); the preview is what is built', () => {
@@ -85,9 +86,7 @@ describe('the Stairs tool drag (S1)', () => {
     const before = level();
     const shown = drag({ x: 4, y: 9 }, { x: 10, y: 9 });
     expect(shown.ghost?.tone).toBe('invalid');
-    expect(shown.ghost?.label).toBe(
-      'Not enough headroom under Floor 2 at 8, 9: drag them on up to Floor 2 so they come up through it, or end them lower',
-    );
+    expect(shown.ghost?.label).toBe('Not enough headroom under Floor 2 at 8, 9: drag them on up to Floor 2 so they come up through it, or end them lower');
     expect(shown.ghost?.cells?.length).toBe(7);
     expect(level()).toBe(before);
     expect(store.getState().log.at(-1)?.message).toBe(
@@ -97,7 +96,13 @@ describe('the Stairs tool drag (S1)', () => {
 
   it('stairs up to a platform under Floor 2 are built, their ceilings under its floor', () => {
     let l = rooms(true);
-    l = editFloor(l, l.floors[0].id, (f) => updateCells(f, [...Array(6)].map((_, k) => 6 * 30 + 20 + k), (c) => ({ ...c, floorHeight: 4, ceilingHeight: 10 })));
+    l = editFloor(l, l.floors[0].id, (f) =>
+      updateCells(
+        f,
+        [...Array(6)].map((_, k) => 6 * 30 + 20 + k),
+        (c) => ({ ...c, floorHeight: 4, ceilingHeight: 10 }),
+      ),
+    );
     load(l);
     const shown = drag({ x: 10, y: 6 }, { x: 22, y: 6 });
     expect(shown.ghost?.tone).not.toBe('invalid');
@@ -109,7 +114,13 @@ describe('the Stairs tool drag (S1)', () => {
 
   it('the preview carries each stair at its height with its risers, and how long and wide they are (S2)', () => {
     let l = rooms(true);
-    l = editFloor(l, l.floors[0].id, (f) => updateCells(f, [...Array(6)].map((_, k) => 6 * 30 + 20 + k), (c) => ({ ...c, floorHeight: 4, ceilingHeight: 10 })));
+    l = editFloor(l, l.floors[0].id, (f) =>
+      updateCells(
+        f,
+        [...Array(6)].map((_, k) => 6 * 30 + 20 + k),
+        (c) => ({ ...c, floorHeight: 4, ceilingHeight: 10 }),
+      ),
+    );
     load(l, { stairsWidth: 2 });
     const shown = drag({ x: 14, y: 6 }, { x: 21, y: 6 });
     expect(shown.ghost?.label).toBe('4 steps up to the higher room (height 0 → 4)');

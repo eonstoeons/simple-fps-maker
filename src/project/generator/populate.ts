@@ -125,10 +125,11 @@ const nid = () => `thg_gen${++serial}`;
  */
 export const PLACE_SAFETY = { on: true };
 /**
- * DENS (S7): enemies and supplies on the floors above (storeys.ts). Off until proven: a test turns it on, or
- * SFM_UPSTAIRS=1 for a whole run (never set in the app or an export). A map without storeys never gets that far.
+ * DENS (S7): enemies and supplies on the floors above (storeys.ts). On (2026-12-08, once the map check covered the
+ * floors above and VQA found every thing up there reachable, no keys, maps without storeys unchanged). SFM_UPSTAIRS=0
+ * turns it off for a whole run (tests and probes); a test may set it. A map without storeys never gets that far.
  */
-export const UPSTAIRS = { on: typeof process !== 'undefined' && process.env?.SFM_UPSTAIRS === '1' };
+export const UPSTAIRS = { on: !(typeof process !== 'undefined' && process.env?.SFM_UPSTAIRS === '0') };
 
 /** The pacing curve's height at t (0 start … 1 exit). */
 export function pacingAt(t: number): number {

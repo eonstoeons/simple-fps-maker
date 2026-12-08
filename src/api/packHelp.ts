@@ -59,7 +59,6 @@ export const PACK_HELP: Record<string, HelpEntry> = {
             "'full'",
           ),
           opt('selected', 'string[]', "Map ids for the 'selected' preset (default: every map of the pack)."),
-          opt('addAnyway', 'boolean', 'Add the pack even when a check fails (the problems are in the answer).', 'false'),
         ],
       },
     ],

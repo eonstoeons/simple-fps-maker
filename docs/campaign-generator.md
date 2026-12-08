@@ -126,7 +126,8 @@ Generate a game pack (owner spec Part 12) builds a whole game on top of the camp
 - `validate.ts`: each map's verdict is PROG's `checkPlayable` (strict; co-op campaign maps also in co-op), plus the
   pack's own checks (types, markers, editor errors, music). The pack as a whole: the campaign plays its maps in order,
   every title-screen mode it has is offered, and the full-game export holds every map and its music. Horde and arena
-  maps that keep failing are left out and named; a pack that fails is not added unless the creator says so.
+  maps that keep failing are left out and named; a pack that fails is never added (fail closed, spec 6.4). A campaign
+  map that cannot be made to pass (four codes, `buildMission`) stops the build with the mission's name.
 
 ## Tests
 

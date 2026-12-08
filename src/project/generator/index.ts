@@ -32,6 +32,7 @@ import { START_REPAIR, fairStartsOn } from './spawns';
 import { HORDE_PASS, hordeLayout, pickStyle } from './horde';
 import { COVER_PASS, coverPass } from './versus';
 import { arenaSetup } from './arena/setup';
+import { checkGenerated } from '../playable/gate';
 
 export type { GenMode, SizeId, SettingId };
 export type WeaponChoice = 'theme' | 'game' | 'any';
@@ -96,7 +97,7 @@ export interface GenOptions {
 export const ROUTE_IDS = ['straightforward', 'exploring', 'complex'] as const;
 export type RouteId = (typeof ROUTE_IDS)[number];
 /** Shown when a map had to be made simpler than asked so that it can surely be finished. */
-export const SIMPLIFIED_NOTE = "Simplified this map to make sure it's finishable.";
+export const SIMPLIFIED_NOTE = 'Simplified this map to ensure it is playable.';
 
 export const DEFAULT_OPTIONS: GenOptions = {
   theme: 'horror',
@@ -763,6 +764,10 @@ export function buildOnce(
     : null;
   const check = checkMap(level, o.mode, placed.stats, ids.docs, o.size, o.hybrid, o.difficulty, extra);
   if (planProblems.length) check.failures.unshift(...planProblems.map((p) => `plan: ${p.message}`));
+  // LVL + PROG (owner spec Part 6): the strict playability gate. A map it cannot prove finishable fails like any other
+  // check, so generateMap tries again, then simpler, then the safe fallback, and never hands it out.
+  const story = { sequences, documents: ids.docs, speakers, dialogues };
+  for (const f of checkGenerated(level, o.mode, story).failures) check.failures.push(`playable: ${f.message}`);
   check.ok = check.failures.length === 0;
   const score = scoreLevel(level, o.mode, o.difficulty);
   // Floor levels: whole storeys (8 steps) the areas and balconies stand on.

@@ -9,6 +9,8 @@ import { emptyLevelStory, newEvent, type GameEvent } from '../story';
 import type { Floor, Level, Thing } from '../types';
 import { checkPlayable, type PlayMode } from './index';
 import { nextGoal } from './nextGoal';
+import { repairMap } from './repair';
+import { playableProblems } from './problems';
 
 const LOOK = { wall: 'wall_concrete', floor: 'floor_concrete', ceiling: 'ceil_panels' };
 
@@ -225,15 +227,54 @@ describe('PROG: can this map be finished?', () => {
     expect(thing(sealed, 'h1').type).toBe('horde_spawn');
   });
 
-  it('the next goal (for the in-game help): the key first, then the exit through its door', () => {
+  it('the next goal (for the in-game help): the key first, then its door, then the exit', () => {
     let f = placeDoor(base(), { x: 16, y: 5 }, { texture: 'door_metal', key: 'red' });
     f = placeThing(f, 'key_red', { x: 5, y: 7 }, 0, 'kr');
     const level = levelOf(f);
     const first = nextGoal(level, { floor: 0, x: 4.5, y: 4.5, keys: [], opened: [] });
     expect(first?.goal).toMatchObject({ kind: 'key', x: 5, y: 7, label: 'the red key' });
     expect(first?.route[0]).toEqual({ floor: 0, x: 4, y: 4 });
-    const then = nextGoal(level, { floor: 0, x: 5.5, y: 7.5, keys: ['red'], opened: [] });
+    // With the key: its door first (shut), then, once it stands open, the exit through it.
+    const door = nextGoal(level, { floor: 0, x: 5.5, y: 7.5, keys: ['red'], opened: [] });
+    expect(door?.goal).toMatchObject({ kind: 'door', x: 16, y: 5, label: 'the red door' });
+    const then = nextGoal(level, { floor: 0, x: 5.5, y: 7.5, keys: ['red'], opened: ['0:16:5'] });
     expect(then?.goal).toMatchObject({ kind: 'exit', x: 28, y: 7 });
     expect(then?.route.some((p) => p.x === 16 && p.y === 5)).toBe(true);
+  });
+
+  it('Check and fix: each kind of stuck map is repaired, said in plain words, and then passes', () => {
+    const fix = (f: Floor) => repairMap(levelOf(f), { strict: true });
+    // The key behind its own door: moved to before it.
+    let f = placeDoor(base(), { x: 16, y: 5 }, { texture: 'door_metal', key: 'red' });
+    let r = fix(placeThing(f, 'key_red', { x: 26, y: 4 }, 0, 'kr'));
+    expect(r.result.failures).toEqual([]);
+    expect(r.done[0]).toMatch(/^Moved the red key from \(26, 4\) to \(\d+, \d+\), where the player gets to it before its door\.$/);
+    // A switch-only door with no switch: one is put in.
+    f = placeDoor(base(), { x: 16, y: 5 }, { texture: 'door_metal', key: null, remote: true });
+    r = fix(f);
+    expect(r.result.failures).toEqual([]);
+    expect(r.done[0]).toMatch(/^Put a switch at \(\d+, \d+\) that opens the switch-only door at \(16, 5\)\.$/);
+    // A solid object filling the corridor: taken away.
+    r = fix(placeThing(base(), 'decoration', { x: 16, y: 5 }, 0, 'box', { art: 'cargo_container', solid: true }));
+    expect(r.result.failures).toEqual([]);
+    expect(r.done).toEqual(['Took away the cargo container at (16, 5): it was in the way.']);
+    // Nothing to fix: the same map object back, nothing said.
+    const ok = levelOf(base());
+    const same = repairMap(ok, { strict: true });
+    expect(same.level).toBe(ok);
+    expect(same.done).toEqual([]);
+  });
+
+  it('in the map checker: a key behind its own door is an error with a hint; a place already named is not named twice', () => {
+    let f = placeDoor(base(), { x: 16, y: 5 }, { texture: 'door_metal', key: 'red' });
+    f = placeThing(f, 'key_red', { x: 26, y: 4 }, 0, 'kr');
+    const level = levelOf(f);
+    const list = playableProblems(level, undefined, []);
+    expect(list.map((p) => [p.id, p.severity])).toEqual([[`play-key-behind-own-door:${f.id}:26:4`, 'error']]);
+    expect(list[0].hint).toContain('Check and fix map');
+    expect(list[0].cells).toContain(4 * f.width + 26);
+    expect(playableProblems(level, undefined, [{ floorId: f.id, at: { x: 26, y: 4 } }])).toEqual([]);
+    // A Deathmatch-only map: not checked here (its own checks are in modeChecks.ts).
+    expect(playableProblems({ ...level, modes: { campaign: false, coop: false, deathmatch: true, team: false, horde: false } }, undefined, [])).toEqual([]);
   });
 });

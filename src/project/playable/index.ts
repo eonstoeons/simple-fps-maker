@@ -198,6 +198,7 @@ function checkCampaign(level: Level, space: Space, m: Model, mode: PlayMode, opt
   const solved = solve(m, start, 'exit');
   if (solved.incomplete) return { list: [tooComplex(m)], states: solved.reach.size };
   if (hasGoal && !solved.finishable) out.push(...whyNotFinishable(level, space, m, solved));
+  if (solved.finishable) out.push(...hazardOnlyWay(m, start, solved));
   if (solved.finishable) out.push(...describeTraps(m, solved, 'exit'));
   // Co-op: every co-op start can finish too.
   if (mode === 'coop')
@@ -385,6 +386,39 @@ function objectsInTheWay(m: Model, ever: Uint8Array, fr: { nav: Nav; s: Solved }
     .map((x) => x.b);
 }
 
+/** Advice: the only way to the exit crosses floor that hurts (slime, acid, lava): the player must have the health for it. */
+function hazardOnlyWay(m: Model, start: number, s: Solved): Raw[] {
+  const nav = m.nav;
+  const avoid = new Uint8Array(nav.n);
+  let any = false;
+  for (let a = 0; a < nav.n; a++) {
+    if (!s.ever[a]) continue;
+    const w = nodeCell(nav, a);
+    const fl = nav.level.floors[w.floor];
+    const h = fl.cells[w.y * fl.width + w.x]?.hazard;
+    if (h && h !== 'none') {
+      avoid[a] = 1;
+      any = true;
+    }
+  }
+  if (!any || avoid[start]) return [];
+  const dry = solve({ ...m, avoid }, start, 'exit', s.c0);
+  if (dry.finishable || dry.incomplete) return [];
+  // The hurting floor at the edge of where the player gets to without it.
+  for (let a = 0; a < nav.n; a++) {
+    if (!dry.ever[a]) continue;
+    for (let e = nav.outStart[a]; e < nav.outStart[a + 1]; e++) {
+      const b = nav.outTo[e];
+      if (!avoid[b]) continue;
+      const w = nodeCell(nav, b);
+      const fl = nav.level.floors[w.floor];
+      const kind = fl.cells[w.y * fl.width + w.x]?.hazard;
+      return [{ code: 'hazard-path', message: `The only way to the exit crosses ${kind} at ${xy(w)}: the player has to walk through floor that hurts.`, at: w, warn: true }];
+    }
+  }
+  return [];
+}
+
 function describeTraps(m: Model, s: Solved, goal: 'exit' | 'back'): Raw[] {
   if (!s.traps.length) return [];
   const nav = m.nav;
@@ -524,7 +558,8 @@ function uselessDoors(level: Level, m: Model, s: Solved): Raw[] {
   const thingNodes = new Uint8Array(nav.n);
   level.floors.forEach((fl, f) => {
     for (const t of fl.things) {
-      if (t.type === 'decoration' || t.props[nav.difficulty] === false) continue;
+      // Anything placed there on any difficulty (a room with enemies only on hard is still a room that matters).
+      if (t.type === 'decoration') continue;
       for (const a of nodesTouching(nav, f, t.x, t.y, 0.6, 3, 6)) thingNodes[a] = 1;
     }
   });
@@ -722,8 +757,78 @@ function teamFairness(m: Model, s: Solved, starts: { f: number; t: Thing; n: num
     cmp(`the nearest ${nameOf({ type, props: {} } as unknown as Thing)}`, near(dr), near(db));
   }
   void s;
+  out.push(...teamMarkers(m, dr, db, dist));
   return out;
 }
+
+/**
+ * Team goals (MPH's rules): King of the Hill (mp_hill), Domination (mp_point, 2 to 5 used) and Capture the Flag
+ * (flag_red, flag_blue). Errors: a marker in a wall, one a team can't walk to, a flag its carrier can't run home from,
+ * one flag without the other. Advice: a side much nearer than the other (the tolerances the generator keeps to).
+ */
+function teamMarkers(m: Model, dr: Int32Array, db: Int32Array, dist: (from: number[]) => Int32Array): Raw[] {
+  const nav = m.nav;
+  const out: Raw[] = [];
+  const marks = (type: string) =>
+    nav.level.floors.flatMap((fl, f) => fl.things.filter((t) => t.type === type && t.props[nav.difficulty] !== false).map((t) => ({ f, t, w: at(f, t), touch: nodesTouching(nav, f, t.x, t.y, 0.5, 4, 4) })));
+  type Mark = ReturnType<typeof marks>[number];
+  const near = (d: Int32Array, mk: Mark) => mk.touch.reduce((b, a) => (d[a] >= 0 && (b < 0 || d[a] < b) ? d[a] : b), -1);
+  const name = (mk: Mark) => `the ${mk.t.type === 'mp_hill' ? 'hill' : mk.t.type === 'mp_point' ? 'control point' : mk.t.type === 'flag_red' ? 'red flag' : 'blue flag'} at ${xy(mk.w)}`;
+  const advice = (message: string, w: Where) => out.push({ code: 'objective-unfair', message, at: w, warn: true });
+  const both = (mk: Mark): boolean => {
+    if (!mk.touch.length) {
+      out.push({ code: 'marker-blocked', message: `${cap(name(mk))} is inside a wall or a solid object.`, at: mk.w });
+      return false;
+    }
+    const r = near(dr, mk);
+    const b = near(db, mk);
+    if (r < 0 || b < 0) {
+      out.push({ code: 'marker-unreachable', message: `${cap(name(mk))} can't be walked to from the ${r < 0 && b < 0 ? 'red or the blue' : r < 0 ? 'red' : 'blue'} starts.`, at: mk.w });
+      return false;
+    }
+    return true;
+  };
+  const hill = marks('mp_hill')[0];
+  if (hill && both(hill)) {
+    const r = near(dr, hill);
+    const b = near(db, hill);
+    if (Math.abs(r - b) > 2) advice(`${cap(name(hill))} is nearer the ${r < b ? 'red' : 'blue'} starts (${Math.min(r, b)} steps against ${Math.max(r, b)}).`, hill.w);
+    if (Math.min(r, b) <= 3) advice(`${cap(name(hill))} is right by a start (${Math.min(r, b)} steps).`, hill.w);
+  }
+  const points = marks('mp_point');
+  if (points.length === 1) advice('There is only one control point: the game needs 2 or more, so it places its own 3.', points[0].w);
+  if (points.length > 5) advice(`There are ${points.length} control points: the game uses the first 5.`, points[5].w);
+  const used = points.length >= 2 ? points.slice(0, 5) : [];
+  const fine = used.filter(both);
+  if (fine.length === used.length && used.length) {
+    const r = Math.min(...used.map((p) => near(dr, p)));
+    const b = Math.min(...used.map((p) => near(db, p)));
+    if (Math.abs(r - b) > 3) advice(`The nearest control point is nearer for the ${r < b ? 'red' : 'blue'} team (${Math.min(r, b)} steps against ${Math.max(r, b)}).`, used[0].w);
+    for (let i = 0; i < used.length; i++)
+      for (let j = i + 1; j < used.length; j++)
+        if (used[i].f === used[j].f && Math.hypot(used[i].t.x - used[j].t.x, used[i].t.y - used[j].t.y) < 5)
+          advice(`${cap(name(used[i]))} and ${name(used[j])} are so close their zones overlap.`, used[j].w);
+  }
+  const fr = marks('flag_red')[0];
+  const fb = marks('flag_blue')[0];
+  if (!!fr !== !!fb) {
+    const one = (fr ?? fb)!;
+    out.push({ code: 'flag-single', message: `${cap(name(one))} has no ${fr ? 'blue' : 'red'} flag to go with it: the game ignores it and places both flags itself.`, at: one.w });
+  } else if (fr && fb && both(fr) && both(fb)) {
+    // Each carrier can run home with the enemy flag (both ways: a drop may only go one way).
+    const fromBlue = dist(fb.touch);
+    const fromRed = dist(fr.touch);
+    if (!fr.touch.some((a) => fromBlue[a] >= 0)) out.push({ code: 'flag-route', message: `A red player holding the blue flag can't get from ${xy(fb.w)} back to the red flag at ${xy(fr.w)}.`, at: fb.w });
+    if (!fb.touch.some((a) => fromRed[a] >= 0)) out.push({ code: 'flag-route', message: `A blue player holding the red flag can't get from ${xy(fr.w)} back to the blue flag at ${xy(fb.w)}.`, at: fr.w });
+    const own = [near(dr, fr), near(db, fb)];
+    if (own[0] > 6) advice(`The red flag is ${own[0]} steps from the nearest red start.`, fr.w);
+    if (own[1] > 6) advice(`The blue flag is ${own[1]} steps from the nearest blue start.`, fb.w);
+    const run = [near(dr, fb), near(db, fr)];
+    if (Math.abs(run[0] - run[1]) > 3) advice(`The run to the enemy flag is shorter for the ${run[0] < run[1] ? 'red' : 'blue'} team (${Math.min(...run)} steps against ${Math.max(...run)}).`, run[0] < run[1] ? fb.w : fr.w);
+  }
+  return out;
+}
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 export type { Nav, Model, Solved };
 export { buildNav, buildModel, solve, nodeAt };

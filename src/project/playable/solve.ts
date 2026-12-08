@@ -89,6 +89,8 @@ export interface EventM {
   forced: boolean;
   /** A 'flag' trigger: it can happen only once an event that turns this flag on has happened. */
   needFlag: string | null;
+  /** Its trigger is about a hidden thing (an enemy to kill, an item to take): it can happen only once an event shows it. */
+  needShown: string | null;
   /** Flags it turns on. */
   setsFlags: string[];
   /** An 'all_killed' trigger (it can happen only when every enemy can be got at: see checkPlayable). */
@@ -109,6 +111,8 @@ export interface Model {
   tooComplex: boolean;
   /** The project's story it was built with (dialogues), for models built again on another graph. */
   story?: Story;
+  /** Nodes to keep out of (asking "is there a way without them?", such as floors that hurt). */
+  avoid?: Uint8Array;
 }
 
 /** Every action of an event, of the cutscenes it plays and the dialogues it starts (and those they start). */
@@ -277,6 +281,7 @@ export function buildModel(nav: Nav, story?: Story, o: { noAllKilled?: boolean }
       atStart,
       forced: false,
       needFlag: trigger?.kind === 'flag' && trigger.flag ? flagKey(trigger.flag) : null,
+      needShown: trigger?.thing && byThing.get(trigger.thing)?.t.props.hidden === true ? trigger.thing : null,
       setsFlags: [],
       allKilled: trigger?.kind === 'all_killed',
     };
@@ -319,8 +324,9 @@ export function buildModel(nav: Nav, story?: Story, o: { noAllKilled?: boolean }
   for (let grew = true; grew; ) {
     grew = false;
     const wanted = new Set([...keep].map((m) => m.needFlag).filter((f): f is string => !!f));
+    const shown = new Set([...keep].map((m) => m.needShown).filter((f): f is string => !!f));
     for (const { m } of cands)
-      if (!keep.has(m) && m.setsFlags.some((f) => wanted.has(f))) {
+      if (!keep.has(m) && (m.setsFlags.some((f) => wanted.has(f)) || m.shows.some((t) => shown.has(t)))) {
         keep.add(m);
         grew = true;
       }
@@ -439,6 +445,8 @@ export function actionsIn(m: Model, c: number): Action[] {
     if (e.bit < 0 || fired(m, c, i)) return;
     // A flag trigger: only once something that turns the flag on has happened.
     if (e.needFlag && !m.events.some((x, j) => x.setsFlags.includes(e.needFlag!) && fired(m, c, j))) return;
+    // About a hidden thing: only once something has shown it.
+    if (e.needShown && !m.events.some((x, j) => x.shows.includes(e.needShown!) && fired(m, c, j))) return;
     out.push({ kind: 'event', index: i, touch: e.touch, to: afterEvent(m, c, e) });
   });
   return out;
@@ -472,7 +480,7 @@ export interface StateGraph {
 
 export function stateGraph(m: Model, c: number, inn: Reverse): StateGraph {
   const nav = m.nav;
-  const blocked = new Uint8Array(nav.n);
+  const blocked = m.avoid ? m.avoid.slice() : new Uint8Array(nav.n);
   const buttonDoors: number[] = [];
   m.doors.forEach((dr, k) => {
     const st = doorState(m, c, k);

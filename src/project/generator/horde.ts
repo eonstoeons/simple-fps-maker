@@ -241,7 +241,6 @@ export function hordeLayout(level: Level, floor: Floor, plan: Plan | null, size:
   for (const t of tiers) {
     if (t.length < want) continue;
     const got = pickFrom(t);
-    if (process.env.MPH_DEBUG) console.log('tier', t.length, got.chosen.length, got.watched, Math.round((got.gap * 180) / Math.PI), weak(got));
     if (!picked) picked = got;
     if (!weak(got)) {
       picked = got;
@@ -252,7 +251,6 @@ export function hordeLayout(level: Level, floor: Floor, plan: Plan | null, size:
   // start, so no one spot watches them all.
   if (picked && weak(picked) && tiers.length && tiers[0].length > want) {
     const more = pickFrom(tiers[0], want + 1);
-    if (process.env.MPH_DEBUG) console.log('more', more.chosen.length, more.watched, Math.round((more.gap * 180) / Math.PI), weak(more));
     if (!weak(more)) picked = more;
   }
   const chosen = picked?.chosen ?? [];

@@ -217,7 +217,10 @@ export const generatorCalls = {
     const base = { ...locks, ...(o.mode ? { mode: o.mode } : {}), ...(o.music !== undefined ? { music: o.music } : {}), ...(o.code ? { code: o.code } : {}), ...(o.route ? { route: o.route } : {}) };
     if (!o.code) base.code = codeFrom(crypto.getRandomValues(new Uint32Array(1))[0]);
     const r = randomOptions(base, keys, o.chaos ?? 30);
-    return addOne(generate(r, ctx(), now), 'Random map');
+    // Fail closed: a map that did not pass is never added; the next codes are tried first (same options).
+    let m = generate(r, ctx(), now);
+    for (let k = 1; !m.ok && k <= 6; k++) m = generate({ ...r, code: nextCode(r.code, 1000 + k) }, ctx(), now);
+    return addOne(m, 'Random map');
   },
   /** Endless mode and Random map on the title screen (Game settings → Endless). Only what is given changes; returns the settings now. */
   setEndless(patch: Partial<EndlessSettings>): EndlessSettings | null {

@@ -147,6 +147,7 @@ import { usedPackWeapons, usedPictures } from '../assets/used';
 import { getPackWeapon } from '../assets/weaponPacks';
 import { SWITCH_TIME, WEAPONS, type WeaponDef } from './weapons';
 import { nextGoal, type StuckRoute } from './stuckHelp';
+import { nextGoal as solverNextGoal } from '../project/playable/nextGoal';
 
 const TICK = 1 / 60;
 const RAIN_DROPS = 1400;
@@ -9784,6 +9785,10 @@ export class Game {
 
   /** The next goal and the way there, from where the player is now (stuckHelp.ts). */
   private stuckRoute(): StuckRoute | null {
+    // PROG: the progression solver first (it follows keys, switches, story steps and drops with no way back); the
+    // walk below when it can't tell from here.
+    const solved = this.solverRoute();
+    if (solved) return solved;
     const p = this.player;
     const keyPickups: { id: string; color: KeyColor; x: number; y: number; z: number }[] = [];
     for (const k of this.pickups) {
@@ -9808,6 +9813,24 @@ export class Game {
       exits: [...this.exits, ...this.switches.filter((s) => s.exit).map((s) => ({ x: s.x + 0.5, y: s.y + 0.5, z: s.z }))],
       teleports,
     });
+  }
+
+  /** PROG: the next goal from the progression solver (src/project/playable/nextGoal.ts), in stuckHelp's shape. */
+  private solverRoute(): StuckRoute | null {
+    const p = this.player;
+    const under = this.cellUnder(p.x, p.y, p.z);
+    if (!under) return null;
+    const opened = [...this.doors.filter((d) => d.open > 0.5 || d.target === 1).map((d) => `${d.floor}:${d.x}:${d.y}`), ...this.switches.filter((s) => s.on).map((s) => s.id)];
+    let r: ReturnType<typeof solverNextGoal> = null;
+    try {
+      r = solverNextGoal(this.level, { floor: under.f, x: p.x, y: p.y, keys: [...this.keys], opened, difficulty: this.difficulty }, this.story);
+    } catch {
+      return null;
+    }
+    if (!r) return null;
+    const x = r.goal.x + 0.5;
+    const y = r.goal.y + 0.5;
+    return { goal: { ...r.goal, x, y, z: standHeight(this.space, r.goal.floor, x, y) }, route: r.route };
   }
 
   private stuckGoal(r: StuckRoute): string {

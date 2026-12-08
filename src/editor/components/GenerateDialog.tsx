@@ -182,6 +182,11 @@ export function GenerateDialog({ mode, episode }: { mode?: GenMode; episode?: st
       const p = store.getState().project;
       if (!p) return;
       const maps = generateRun(opts(), saved.run, ctx);
+      // Fail closed (owner spec Part 6): a run with a map that did not pass is never added.
+      if (maps.some((m) => !m.ok)) {
+        store.log('error', 'A map of the run did not pass the checks, so the run was not added. Try another code or simpler choices.', true);
+        return;
+      }
       const name = `Generated run ${maps[0].options.code}`;
       const added = addRun(p, maps, name);
       if (!store.edit('Generate a run', () => added.project, added.levelIds[0])) return;
@@ -369,7 +374,7 @@ export function GenerateDialog({ mode, episode }: { mode?: GenMode; episode?: st
                 <Toggle
                   checked={o.route === 'complex'}
                   onChange={(on) => set({ route: on ? 'complex' : 'straightforward' })}
-                  label="Complex layouts with backtracking"
+                  label="Complex layouts with backtracking and more exploration"
                   testId="gen-route-complex"
                 />
               </span>
@@ -653,14 +658,21 @@ function Preview({ result, busy, onChangeMusic }: { result: GenResult | null; bu
   const notes = diagnose(result.score, result.options.mode);
   return (
     <div className="gen-preview" data-testid="gen-preview" aria-busy={!!busy}>
-      <div className="gen-pictures">
-        <img src={top} alt="The map from above" className="gen-top" data-testid="gen-top" />
-        {shot ? (
-          <img src={shot} alt="The view from the start" className="gen-shot" data-testid="gen-shot" />
-        ) : (
-          <div className="gen-shot gen-empty">From the start…</div>
-        )}
-      </div>
+      {result.ok ? (
+        <div className="gen-pictures">
+          <img src={top} alt="The map from above" className="gen-top" data-testid="gen-top" />
+          {shot ? (
+            <img src={shot} alt="The view from the start" className="gen-shot" data-testid="gen-shot" />
+          ) : (
+            <div className="gen-shot gen-empty">From the start…</div>
+          )}
+        </div>
+      ) : (
+        <div className="gen-pictures">
+          {/* LVL (owner spec Part 6): a map that did not pass is never shown. */}
+          <div className="gen-shot gen-empty">Held back</div>
+        </div>
+      )}
       <p className="gen-summary" data-testid="gen-summary">
         {s.line}
       </p>

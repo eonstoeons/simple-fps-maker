@@ -1,7 +1,7 @@
 /**
  * sfm.generatePack, sfm.packs and sfm.checkPack: game packs for scripts (owner spec Part 12, src/project/pack). A
- * pack is added in one undo step, only when every map and the pack as a whole pass their checks (addAnyway: true
- * adds it all the same). Help text: src/api/packHelp.ts.
+ * pack is added in one undo step, only when every map and the pack as a whole pass their checks (fail closed: owner
+ * spec 6.4, never a map that failed). Help text: src/api/packHelp.ts.
  */
 import { store } from '../editor/store';
 import { GENRE_IDS } from '../project/campaigngen/types';
@@ -35,12 +35,11 @@ export interface PackCallOptions extends Partial<Omit<PackOptions, 'campaign' | 
   campaign?: Partial<PackOptions['campaign']> | boolean;
   horde?: number | { count?: number; difficulty?: string; waves?: number };
   arena?: { count?: number; team?: boolean | number };
-  addAnyway?: boolean;
 }
 
 /** The call's options as the pack's own, refusing anything wrong with a plain reason. */
-export function packOptionsOf(raw: unknown): { options: Partial<PackOptions>; addAnyway: boolean } {
-  if (raw === undefined) return { options: {}, addAnyway: false };
+export function packOptionsOf(raw: unknown): { options: Partial<PackOptions> } {
+  if (raw === undefined) return { options: {} };
   if (!isObject(raw)) bad(`sfm.generatePack needs an options object like { campaign: { count: 5 }, horde: 2 }, not ${shown(raw)}.`);
   const r = raw as PackCallOptions;
   word(r.theme, THEMES, 'theme');
@@ -53,7 +52,6 @@ export function packOptionsOf(raw: unknown): { options: Partial<PackOptions>; ad
   count(r.deathmatch, PACK_MAX_EACH, 'deathmatch');
   count(r.team, PACK_MAX_EACH, 'team');
   flag(r.music, 'music');
-  flag(r.addAnyway, 'addAnyway');
   for (const k of ['title', 'name', 'description', 'seed'] as const)
     if (r[k] !== undefined && typeof r[k] !== 'string') bad(`sfm.generatePack: ${k} must be a string, not ${shown(r[k])}.`);
   if (r.cover !== undefined && r.cover !== null) {
@@ -127,7 +125,7 @@ export function packOptionsOf(raw: unknown): { options: Partial<PackOptions>; ad
     if (r.deathmatch === undefined) out.deathmatch = n;
     if (r.team === undefined && a.team !== undefined) out.team = a.team === true ? n : a.team === false ? 0 : (a.team as number);
   }
-  return { options: out, addAnyway: r.addAnyway === true };
+  return { options: out };
 }
 
 /** What scripts get back about a pack: the ids of everything in it, and how it was checked. */
@@ -160,13 +158,19 @@ export const packCalls = {
   generatePack(opts?: PackCallOptions) {
     const p = store.getState().project;
     if (!p) return noProject();
-    const { options, addAnyway } = packOptionsOf(opts);
-    const r = makePack(p, options, { ctx: contextOf(p), createdAt: Date.now(), now: () => performance.now() });
-    if (!r.pack.validation.ok && !addAnyway)
+    const { options } = packOptionsOf(opts);
+    let r: ReturnType<typeof makePack>;
+    try {
+      r = makePack(p, options, { ctx: contextOf(p), createdAt: Date.now(), now: () => performance.now() });
+    } catch (e) {
+      // A campaign map that could not be made to pass stops the build (nothing is added).
+      return failNull('failed', (e as Error).message, 'Try another seed or fewer maps.');
+    }
+    if (!r.pack.validation.ok)
       return failNull(
         'failed',
         `The pack did not pass its checks, so nothing was added: ${r.pack.validation.problems[0] ?? r.pack.validation.summary}`,
-        'Try another seed or fewer maps, or pass addAnyway: true to add it all the same.',
+        'Try another seed or fewer maps.',
       );
     const first = packMaps(r.pack)[0]?.levelId;
     if (!store.edit('Generate game pack', (now) => ({ ...r.project, updatedAt: now.updatedAt }), first))

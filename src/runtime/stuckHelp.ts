@@ -26,7 +26,8 @@ export interface StuckWorld {
 }
 
 export interface StuckGoal {
-  kind: 'key' | 'door' | 'switch' | 'exit';
+  /** 'objective': a story step the progression solver found (talk to someone, use something). */
+  kind: 'key' | 'door' | 'switch' | 'exit' | 'objective';
   /** What it is, for the screen: "the red key", "the red door", "the switch", "the exit". */
   label: string;
   floor: number;

@@ -494,17 +494,20 @@ export class Match {
       const [r, b] = this.teamScores;
       if (lim <= 0 || (r < lim && b < lim)) return;
       // MPH (PT2-1): both teams reach the score in the same moment, level (Domination: each holding as many points):
-      // nobody has won yet; the next point decides (a draw if it is still level a while later).
+      // as a tie at the time limit: sudden death (the next point decides; a draw if it stays level a while), or a draw.
       if (r === b) {
-        if (!this.sudden) {
+        if (this.sudden) return;
+        if (this.settings.team.tie === 'sudden') {
           this.sudden = true;
           this.suddenAt = this.clock;
-          this.host.announce('Both teams reached the score together: sudden death! The next point wins.');
-        }
+          const next = !this.objectives ? 'kill' : this.goal === 'flag' ? 'capture' : 'point';
+          this.host.announce(`Both teams reached the score together: sudden death! The next ${next} wins.`);
+        } else this.end(`Both teams reached the score together: a draw, ${this.objectives ? goalUnit(this.goal as Exclude<TeamGoal, 'kills'>, r) : r} each.`);
         return;
       }
       const t = r > b ? 0 : 1;
-      this.end(`${TEAM_NAMES[t]} team wins, ${this.teamScores[t]} to ${this.teamScores[1 - t]}${this.objectives ? ` (${GOAL_NAMES[this.goal]})` : ''}!`);
+      const won = this.objectives ? goalUnit(this.goal as Exclude<TeamGoal, 'kills'>, this.teamScores[t]) : String(this.teamScores[t]);
+      this.end(`${TEAM_NAMES[t]} team wins, ${won} to ${this.teamScores[1 - t]}${this.objectives ? ` (${GOAL_NAMES[this.goal]})` : ''}!`);
     }
   }
 

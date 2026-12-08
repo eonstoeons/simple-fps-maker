@@ -76,6 +76,98 @@ interface Model {
   /** Teleporter span -> destination span. */
   tele: Map<number, number>;
   fixpoints: number;
+  /** Columns near solid objects: which of their K × K sample points the player's centre can be at. */
+  fine: Map<number, Uint8Array>;
+}
+
+const K = 8;
+// The runtime's reaches (src/runtime/game.ts): picking up, ending the map at an exit, using a switch.
+const PICKUP_REACH = 0.55;
+const EXIT_REACH = 0.42;
+const USE_REACH = 1.4;
+
+/** Columns near solid objects -> a K×K bit mask of where the player's centre can be (clear of walls and bodies). */
+function fineMasks(level: Level, diff: Difficulty | null): Map<number, Uint8Array> {
+  const out = new Map<number, Uint8Array>();
+  const W = level.width;
+  const H = level.height;
+  level.floors.forEach((floor) => {
+    const isWall = (x: number, y: number) => x < 0 || y < 0 || x >= W || y >= H || floor.cells[y * W + x].kind !== 'floor';
+    const near = new Map<number, { x: number; y: number; R: number }[]>();
+    for (const t of floor.things) {
+      if (!present(t, diff)) continue;
+      let r = 0;
+      if (t.type === 'decoration') r = solidRadius(t);
+      else if (t.type === 'npc') r = 0.3;
+      else if (t.type === 'computer') r = 0.32;
+      if (r <= 0) continue;
+      const R = r + PR;
+      const reach = Math.ceil(R) + 1;
+      for (let cy = Math.floor(t.y) - reach; cy <= Math.floor(t.y) + reach; cy++)
+        for (let cx = Math.floor(t.x) - reach; cx <= Math.floor(t.x) + reach; cx++) {
+          if (isWall(cx, cy)) continue;
+          const c = cy * W + cx;
+          const list = near.get(c);
+          if (list) list.push({ x: t.x, y: t.y, R });
+          else near.set(c, [{ x: t.x, y: t.y, R }]);
+        }
+    }
+    for (const [c, bodies] of near) {
+      const cx = c % W;
+      const cy = (c - cx) / W;
+      const mask = out.get(c) ?? new Uint8Array(K * K).fill(1);
+      for (let j = 0; j < K; j++)
+        for (let i = 0; i < K; i++) {
+          const px = cx + (i + 0.5) / K;
+          const py = cy + (j + 0.5) / K;
+          let free = true;
+          for (let dy = -1; dy <= 1 && free; dy++)
+            for (let dx = -1; dx <= 1 && free; dx++) {
+              if ((dx || dy) && isWall(cx + dx, cy + dy)) {
+                const qx = Math.max(cx + dx - px, 0, px - (cx + dx + 1));
+                const qy = Math.max(cy + dy - py, 0, py - (cy + dy + 1));
+                if (Math.hypot(qx, qy) < PR - EPS) free = false;
+              }
+            }
+          for (const b of bodies) if (free && Math.hypot(px - b.x, py - b.y) < b.R - EPS) free = false;
+          if (!free) mask[j * K + i] = 0;
+        }
+      out.set(c, mask);
+    }
+  });
+  return out;
+}
+
+/**
+ * Spans from which the player can touch a thing (within `reach` of it): its own cell's span when the player's centre
+ * can get near enough there, else a neighbouring cell's at about the same height.
+ */
+function touchSpans(sp: Space, fine: Map<number, Uint8Array>, f: number, t: Thing, reach: number): number[] {
+  const x0 = Math.floor(t.x);
+  const y0 = Math.floor(t.y);
+  const own = cellSpan(sp, f, x0, y0);
+  const okIn = (cx: number, cy: number) => {
+    const c = columnIndex(sp, cx, cy);
+    if (c < 0) return false;
+    const mask = fine.get(c);
+    if (mask === undefined) return Math.max(0, Math.abs(t.x - (cx + 0.5)) - 0.5) ** 2 + Math.max(0, Math.abs(t.y - (cy + 0.5)) - 0.5) ** 2 < reach * reach;
+    for (let j = 0; j < K; j++)
+      for (let i = 0; i < K; i++) if (mask[j * K + i] && Math.hypot(cx + (i + 0.5) / K - t.x, cy + (j + 0.5) / K - t.y) <= reach) return true;
+    return false;
+  };
+  if (own >= 0 && okIn(x0, y0)) return [own];
+  const out: number[] = [];
+  const z = own >= 0 ? sp.bottom[own] : NaN;
+  for (const [dx, dy] of [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ]) {
+    const s = cellSpan(sp, f, x0 + dx, y0 + dy);
+    if (s >= 0 && (Number.isNaN(z) || Math.abs(sp.bottom[s] - z) <= 1) && okIn(x0 + dx, y0 + dy)) out.push(s);
+  }
+  return out;
 }
 
 const present = (t: Thing, d: Difficulty | null) => d === null || t.props[d] !== false;
@@ -101,7 +193,21 @@ function buildModel(level: Level, diff: Difficulty | null, unknowns: Set<string>
   const sp = buildSpace(level);
   const n = sp.spanCount;
   const W = sp.width;
-  const H = sp.height;
+  // Solid objects (standing solid props, people, computers): where the player's centre can be, sampled K × K per cell
+  // round each object (the runtime's Mover keeps the player's circle out of walls and out of every solid body).
+  const fine = opts.props ? fineMasks(level, diff) : new Map<number, Uint8Array>();
+  const FULL = new Uint8Array(K * K).fill(1);
+  const maskOf = (c: number) => fine.get(c) ?? FULL;
+  const crossOk = (c: number, nc: number, dx: number, dy: number) => {
+    if (!fine.has(c) && !fine.has(nc)) return true;
+    const a = maskOf(c);
+    const b = maskOf(nc);
+    for (let k = 0; k < K; k++) {
+      const [ai, aj, bi, bj] = dx === 1 ? [K - 1, k, 0, k] : dx === -1 ? [0, k, K - 1, k] : dy === 1 ? [k, K - 1, k, 0] : [k, 0, k, K - 1];
+      if (a[aj * K + ai] && b[bj * K + bi]) return true;
+    }
+    return false;
+  };
   // Edges.
   const tmp: number[] = [];
   for (let s = 0; s < n; s++) {
@@ -116,6 +222,7 @@ function buildModel(level: Level, diff: Difficulty | null, unknowns: Set<string>
     ]) {
       const nc = columnIndex(sp, x + dx, y + dy);
       if (nc < 0) continue;
+      if (!crossOk(c, nc, dx, dy)) continue;
       for (let t = sp.first[nc]; t < sp.first[nc] + sp.count[nc]; t++) if (canStep(sp, s, t)) tmp.push(s, t);
     }
   }
@@ -146,6 +253,7 @@ function buildModel(level: Level, diff: Difficulty | null, unknowns: Set<string>
   const keyItem = new Map<KeyColor, number>();
   const switchItem = new Map<string, number>();
   const spanOfThing = (f: number, t: Thing) => cellSpan(sp, f, Math.floor(t.x), Math.floor(t.y));
+  const touch = (f: number, t: Thing, reach: number) => touchSpans(sp, fine, f, t, reach);
   level.floors.forEach((floor, f) => {
     for (const t of floor.things) {
       if (!present(t, diff)) continue;
@@ -156,22 +264,20 @@ function buildModel(level: Level, diff: Difficulty | null, unknowns: Set<string>
           unknowns.add(`hidden ${k} key`);
           if (!opts.hidden) continue;
         }
-        const s = spanOfThing(f, t);
-        if (s < 0) continue;
+        const ss = touch(f, t, PICKUP_REACH);
         let ix = keyItem.get(k);
         if (ix === undefined) {
           ix = items.length;
           items.push({ id: `key:${k}`, key: k, spans: [], label: `${k} key`, at: { x: Math.floor(t.x), y: Math.floor(t.y) } });
           keyItem.set(k, ix);
         }
-        items[ix].spans.push(s);
+        items[ix].spans.push(...ss);
       }
       if ((t.type === 'switch' || t.type === 'button') && t.links?.length) {
         if (t.type === 'button') unknowns.add('button (timed door)');
         if (hidden) unknowns.add('hidden switch');
-        const s = spanOfThing(f, t);
         switchItem.set(`${f}:${t.id}`, items.length);
-        items.push({ id: `sw:${t.id}`, key: null, spans: s >= 0 ? [s] : [], label: `switch at (${Math.floor(t.x)}, ${Math.floor(t.y)})`, at: { x: Math.floor(t.x), y: Math.floor(t.y) } });
+        items.push({ id: `sw:${t.id}`, key: null, spans: touch(f, t, USE_REACH), label: `switch at (${Math.floor(t.x)}, ${Math.floor(t.y)})`, at: { x: Math.floor(t.x), y: Math.floor(t.y) } });
       }
     }
   });
@@ -197,40 +303,10 @@ function buildModel(level: Level, diff: Difficulty | null, unknowns: Set<string>
     });
   });
 
-  // Solid objects: a cell is blocked when the player's centre has no room left in it.
+  // Cells with no room at all for the player's centre.
   const propBlocked = new Uint8Array(n);
-  if (opts.props)
-    level.floors.forEach((floor, f) => {
-      const isWall = (x: number, y: number) => x < 0 || y < 0 || x >= W || y >= H || floor.cells[y * W + x].kind !== 'floor';
-      for (const t of floor.things) {
-        if (!present(t, diff)) continue;
-        let r = 0;
-        if (t.type === 'decoration') r = solidRadius(t);
-        else if (t.type === 'npc') r = 0.3;
-        else if (t.type === 'computer') r = 0.32;
-        if (r <= 0) continue;
-        const R = r + PR;
-        const reach = Math.ceil(R) + 1;
-        for (let cy = Math.floor(t.y) - reach; cy <= Math.floor(t.y) + reach; cy++)
-          for (let cx = Math.floor(t.x) - reach; cx <= Math.floor(t.x) + reach; cx++) {
-            if (isWall(cx, cy)) continue;
-            // Where the player's centre can be in this cell: shrunk by the radius on sides against a wall.
-            const x0 = cx + (isWall(cx - 1, cy) ? PR : 0);
-            const x1 = cx + 1 - (isWall(cx + 1, cy) ? PR : 0);
-            const y0 = cy + (isWall(cx, cy - 1) ? PR : 0);
-            const y1 = cy + 1 - (isWall(cx, cy + 1) ? PR : 0);
-            const covered = [
-              [x0, y0],
-              [x1, y0],
-              [x0, y1],
-              [x1, y1],
-            ].every(([px, py]) => Math.hypot(px - t.x, py - t.y) < R - EPS);
-            if (!covered) continue;
-            const s = cellSpan(sp, f, cx, cy);
-            if (s >= 0) propBlocked[s] = 1;
-          }
-      }
-    });
+  for (const [c, mask] of fine)
+    if (!mask.some((v) => v)) for (let k = sp.first[c]; k < sp.first[c] + sp.count[c]; k++) if (!(sp.flags[k] & 2)) propBlocked[k] = 1;
 
   // Teleporters.
   const tele = new Map<number, number>();
@@ -253,7 +329,7 @@ function buildModel(level: Level, diff: Difficulty | null, unknowns: Set<string>
       if (a.do === 'door') unknowns.add('an event opens or shuts a door');
       if (a.do === 'give' && typeof a.item === 'string' && a.item.startsWith('key')) unknowns.add('an event gives a key');
     }
-  return { sp, n, off, adj, roff, radj, items, doors, propBlocked, tele, fixpoints: 0 };
+  return { sp, n, off, adj, roff, radj, items, doors, propBlocked, tele, fixpoints: 0, fine };
 }
 
 type Inv = Uint8Array; // per item: 1 = held
@@ -378,7 +454,7 @@ function campaignOnce(level: Level, diff: Difficulty | null, unknowns: Set<strin
   if (startT.span < 0) return { v: { verdict: 'stuck', reason: `the player start ${where(startT.t)} is not on open floor`, kind: 'start-in-wall', details }, M };
   const exits = thingSpans(level, sp, diff, (t) => t.type === 'exit' || (t.type === 'switch' && t.props.exit === true), hidden);
   if (!exits.length) return { v: { verdict: 'stuck', reason: 'no exit', kind: 'no-exit', details }, M };
-  const exitSpans = exits.map((e) => e.span).filter((s) => s >= 0);
+  const exitSpans = exits.flatMap((e) => touchSpans(sp, M.fine, e.f, e.t, e.t.type === 'exit' ? EXIT_REACH : USE_REACH));
   if (!exitSpans.length) return { v: { verdict: 'stuck', reason: `the exit ${where(exits[0].t)} is not on open floor`, kind: 'exit-in-wall', details }, M };
   // Required objectives that point at a thing: get to it. Other kinds: not modelled.
   const objThings: number[] = [];
@@ -410,7 +486,7 @@ function campaignOnce(level: Level, diff: Difficulty | null, unknowns: Set<strin
   const warnings = neverOpen(M, startT.span, F);
   // Pickups the player can never get to (weapons, ammunition, health, armor, power-ups).
   for (const p of thingSpans(level, sp, diff, (t) => /^(weapon_|ammo_|pickup_|power_)/.test(t.type), false))
-    if (p.span < 0 || !F.reach[p.span]) warnings.push(`item-unreachable: ${p.t.type} at ${where(p.t)}${p.span < 0 ? ' (in a wall)' : ''}`);
+    if (p.span < 0 || !touchSpans(sp, M.fine, p.f, p.t, PICKUP_REACH).some((k) => F.reach[k])) warnings.push(`item-unreachable: ${p.t.type} at ${where(p.t)}${p.span < 0 ? ' (in a wall)' : ''}`);
   const soft = softlocks(M, startT.span, exitSpans, F);
   if (soft) return { v: { verdict: 'softlock', reason: soft.reason, kind: soft.kind, details: soft.details, warnings }, M };
   return { v: { verdict: 'finishable', reason: 'the exit can be reached', kind: 'ok', details, warnings }, M };
@@ -452,11 +528,6 @@ function diagnose(level: Level, M: Model, start: number, exitSpans: number[], F:
   const reachAll = walk(M, [start], M.propBlocked);
   const exitAll = exitSpans.some((s) => reachAll[s]);
   if (!exitAll) {
-    const reachNP = walk(M, [start], new Uint8Array(M.n));
-    if (exitSpans.some((s) => reachNP[s])) {
-      const culprit = firstBlockingProp(M, reachNP, reachAll);
-      return { verdict: 'stuck', reason: `a solid object blocks the way to the exit${culprit}`, kind: 'prop-blocks', details };
-    }
     details.push(`reached ${count(reachAll)} of ${M.n} spans with every door open; ${count(F.reach)} as the game allows`);
     return { verdict: 'stuck', reason: objOk ? 'exit unreachable (even with every door open)' : 'an objective is unreachable', kind: objOk ? 'exit-unreachable' : 'objective-unreachable', details };
   }
@@ -495,15 +566,6 @@ function neverOpen(M: Model, start: number, F: { reach: Uint8Array; inv: Inv }):
   return out;
 }
 
-function firstBlockingProp(M: Model, withoutProps: Uint8Array, withProps: Uint8Array): string {
-  for (let s = 0; s < M.n; s++)
-    if (M.propBlocked[s] && withoutProps[s] && !withProps[s]) {
-      const c = M.sp.column[s];
-      return ` at (${c % M.sp.width}, ${Math.floor(c / M.sp.width)})`;
-    }
-  return '';
-}
-
 const count = (a: Uint8Array) => a.reduce((n, v) => n + v, 0);
 
 function softlocks(M: Model, start: number, exitSpans: number[], F: { reach: Uint8Array; inv: Inv }): { kind: string; reason: string; details: string[] } | null {
@@ -537,47 +599,71 @@ function softlocks(M: Model, start: number, exitSpans: number[], F: { reach: Uin
       details: traps.slice(0, 6).map(at),
     };
   }
-  // (2) Holding only what every way there needs. Items each span needs: a fixpoint without each held item.
-  const held = M.items.map((_, j) => j).filter((j) => F.inv[j]);
-  if (!held.length) return null;
-  const need = new Uint32Array(M.n); // bit j of held index list
-  held.forEach((j, bit) => {
-    const R = fixpoint(M, [start], new Uint8Array(M.items.length), new Set([j]));
-    for (let s = 0; s < M.n; s++) if (F.reach[s] && !R.reach[s]) need[s] |= 1 << bit;
-  });
-  const classes = new Map<number, number[]>();
-  for (let s = 0; s < M.n; s++) if (F.reach[s]) classes.set(need[s], [...(classes.get(need[s]) ?? []), s]);
-  let checks = 0;
-  for (const [mask, spans] of classes) {
-    const inv = new Uint8Array(M.items.length);
-    held.forEach((j, bit) => mask & (1 << bit) && (inv[j] = 1));
-    const blocked = blockedFor(M, inv);
-    const backStart = walkBack(M, [start], blocked);
-    const backExit = walkBack(M, exitSpans, blocked);
-    const state = new Uint8Array(M.n); // 1 good, 2 bad
-    for (const s of spans) {
-      if (backStart[s] || backExit[s] || state[s]) continue;
-      if (++checks > 80) {
-        (M as Model & { softCapped?: boolean }).softCapped = true;
-        return null;
+  // (2) Exact over what the player holds: one layer per set of items held (picking an item up, or pulling a switch, is
+  // the player's choice, so a careless player who walks past one is covered). Forward: where each set can be. Backward,
+  // largest sets first: from where the exit can still be reached with that set (picking up more on the way).
+  const nI = M.items.length;
+  if (!nI) return null;
+  const pop = (m: number) => {
+    let c = 0;
+    for (let v = m; v; v &= v - 1) c++;
+    return c;
+  };
+  const invOf = (m: number) => {
+    const inv = new Uint8Array(nI);
+    for (let i = 0; i < nI; i++) if (m & (1 << i)) inv[i] = 1;
+    return inv;
+  };
+  const layers = new Map<number, { entry: number[]; fwd: Uint8Array | null; good: Uint8Array | null }>();
+  layers.set(0, { entry: [start], fwd: null, good: null });
+  const order: number[] = [];
+  const queue = [0];
+  while (queue.length) {
+    queue.sort((p, q) => pop(p) - pop(q));
+    const m = queue.shift()!;
+    order.push(m);
+    if (nI > 24 || order.length > 256) {
+      (M as Model & { softCapped?: boolean }).softCapped = true;
+      return null;
+    }
+    const L = layers.get(m)!;
+    L.fwd = walk(M, L.entry, blockedFor(M, invOf(m)));
+    for (let i = 0; i < nI; i++) {
+      if (m & (1 << i)) continue;
+      const got = M.items[i].spans.filter((k) => L.fwd![k]);
+      if (!got.length) continue;
+      const m2 = m | (1 << i);
+      let L2 = layers.get(m2);
+      if (!L2) {
+        L2 = { entry: [], fwd: null, good: null };
+        layers.set(m2, L2);
+        queue.push(m2);
       }
-      const b2 = blocked.slice();
-      b2[s] = 0;
-      const R = fixpoint(M, [s], inv);
-      if (exitSpans.some((e) => R.reach[e])) {
-        const back = walkBack(M, [s], b2);
-        for (const t of spans) if (back[t]) state[t] = 1;
-      } else {
-        const lacking = M.items.filter((_, j) => !R.inv[j]).map((i) => i.label);
-        return {
-          kind: 'softlock-missing-item',
-          reason: `soft-lock: the player can get to ${at(s)} holding only ${M.items.filter((_, j) => inv[j]).map((i) => i.label).join(', ') || 'nothing'} and can no longer reach the exit (cannot get: ${lacking.join(', ')})`,
-          details: [],
-        };
-      }
+      L2.entry.push(...got);
     }
   }
-  (M as Model & { softChecks?: number }).softChecks = checks;
+  for (const m of [...order].reverse()) {
+    const L = layers.get(m)!;
+    const blocked = blockedFor(M, invOf(m));
+    const seeds = [...exitSpans];
+    for (let i = 0; i < nI; i++) {
+      if (m & (1 << i)) continue;
+      const up = layers.get(m | (1 << i));
+      if (up?.good) for (const k of M.items[i].spans) if (up.good[k]) seeds.push(k);
+    }
+    L.good = walkBack(M, seeds, blocked);
+    for (let k = 0; k < M.n; k++)
+      if (L.fwd![k] && !L.good[k]) {
+        const held = M.items.filter((_, j) => m & (1 << j)).map((i) => i.label);
+        const lacking = M.items.filter((_, j) => !(m & (1 << j))).map((i) => i.label);
+        return {
+          kind: 'softlock-missing-item',
+          reason: `soft-lock: the player can get to ${at(k)} holding ${held.join(', ') || 'nothing'} and can no longer reach the exit (not held: ${lacking.join(', ')})`,
+          details: [`${order.length} sets of items held`],
+        };
+      }
+  }
+  (M as Model & { softChecks?: number }).softChecks = order.length;
   return null;
 }
 
@@ -729,10 +815,10 @@ export function oracle(level: Level, mode: string): OracleResult {
         const h = campaignOnce(level, d, unknowns, mode === 'coop', true, true);
         if (h.v.verdict !== 'stuck') r = { v: { ...r.v, verdict: 'unknown', reason: `needs a hidden thing shown by an event: ${r.v.reason}` }, M: r.M };
       }
-      // A stuck map that is fine without solid objects: say so in the details (the object model is coarse).
-      if (r.v.verdict === 'stuck' && r.v.kind !== 'prop-blocks') {
+      // Stuck or soft-locked only because of solid objects: say so (they are what to look at).
+      if (r.v.verdict === 'stuck' || r.v.verdict === 'softlock') {
         const np = campaignOnce(level, d, new Set(), mode === 'coop', false);
-        if (np.v.verdict !== 'stuck') r.v.details.push('(finishable when solid objects are ignored)');
+        if (RANK[np.v.verdict] < RANK[r.v.verdict]) r = { ...r, v: { ...r.v, kind: `prop-blocks/${r.v.kind}`, reason: `solid objects block the way: ${r.v.reason}` } };
       }
     }
     if (!worst || RANK[r.v.verdict] > RANK[worst.v.verdict]) worst = { ...r, d };

@@ -111,7 +111,11 @@ test('Domination with 5 bots on a generated team map: three points, taken and he
   // You stand on a point nobody of the other team is on: in a few seconds your team has it.
   const me = st.scores.find((l) => !l.bot)!;
   const target = st.objectives!.zones.find((z) => z.owner !== me.team && z.inside[1 - me.team] === 0) ?? st.objectives!.zones[0];
-  for (let k = 0; k < 12; k++) {
+  // Taken, unless the other team's bots keep coming onto it (then it is contested and stops turning).
+  const seen: string[] = [];
+  let took = false;
+  let fought = false;
+  for (let k = 0; k < 20 && !took; k++) {
     const z = await page.evaluate(
       ({ x, y, id }) => {
         const p = window.sfm.play;
@@ -122,11 +126,12 @@ test('Domination with 5 bots on a generated team map: three points, taken and he
       },
       { x: target.x, y: target.y, id: target.id },
     );
-    if (z.owner === me.team) break;
+    seen.push(`${z.owner}/${z.turn.toFixed(2)}/${z.inside.join('-')}${z.contested ? 'c' : ''}`);
+    expect(z.inside[me.team], 'you count as inside the point you stand on').toBeGreaterThan(0);
+    took = z.owner === me.team;
+    fought ||= z.contested;
   }
-  const after = (await info(page))!.status!.objectives!.zones.find((q) => q.id === target.id)!;
-  // Taken unless the other team stood on it the whole time (then it is contested).
-  expect(after.owner === me.team || after.contested).toBe(true);
+  expect(took || fought, seen.join(' ')).toBe(true);
   expect(errors).toEqual([]);
 });
 
@@ -276,7 +281,7 @@ test('Capture the Flag online: take, drop, send home and capture agree on host a
   await expect(guest.getByTestId(`match-objective-flag${guestTeam}`)).toContainText('carried by Hosty', { timeout: 10_000 });
   // 2. The host carries it to the middle and dies there: dropped where they fell.
   await page.evaluate(() => window.sfm.play.teleport(15.5, 7.5));
-  await expect.poll(async () => Math.round((await guestFlag()).x), { timeout: 10_000 }).toBe(15);
+  await expect.poll(async () => Math.floor((await guestFlag()).x), { timeout: 10_000 }).toBe(15);
   await page.evaluate(() => {
     window.sfm.play.setCondition(1, 0);
     window.sfm.play.damage(500);
@@ -295,6 +300,31 @@ test('Capture the Flag online: take, drop, send home and capture agree on host a
   await expect.poll(async () => (await info(page))!.status!.phase, { timeout: 15_000 }).toBe('over');
   const result = (await info(page))!.status!.result!;
   expect(result).toContain(`${guestTeam === 0 ? 'Red' : 'Blue'} team wins, 1 capture to 0`);
+  await expect(guest.getByTestId('match-result')).toContainText(guestTeam === 0 ? 'Red team wins' : 'Blue team wins', { timeout: 15_000 });
+  expect(errors).toEqual([]);
+  expect(guestErrors).toEqual([]);
+  await ctx.close();
+});
+
+test('Domination online: no point markers, so the host places three; the guest takes one and both see it and the end', async ({ page, browser }) => {
+  test.setTimeout(240_000);
+  const errors = collectErrors(page);
+  const { ctx, guest, guestErrors } = await online(page, browser, 'points', '4');
+  const st = (await info(page))!.status!;
+  const guestTeam = st.scores.find((l) => l.name === 'Guesty')!.team;
+  // The arena has a hill and flags but no control points: the host picked three on the floor, the same on the guest.
+  const zones = st.objectives!.zones;
+  expect(zones.map((z) => z.name)).toEqual(['Point A', 'Point B', 'Point C']);
+  await expect(guest.getByTestId('match-objective-points-0')).toContainText('Point A: nobody holds it', { timeout: 15_000 });
+  // The host keeps to a corner; the guest stands on Point A: in 4 s it is theirs on the host, and on the guest's screen.
+  await page.evaluate(() => window.sfm.play.teleport(5.5, 5.5));
+  await guest.evaluate(({ x, y }) => window.sfm.play.teleport(x, y), { x: zones[0].x, y: zones[0].y });
+  await expect.poll(async () => (await info(page))!.status!.objectives!.zones[0].owner, { timeout: 15_000 }).toBe(guestTeam);
+  await expect(guest.getByTestId('match-objective-points-0')).toContainText(guestTeam === 0 ? 'Red holds it' : 'Blue holds it', { timeout: 10_000 });
+  // One point held, four to win: the guest's team wins and both see the end.
+  await expect.poll(async () => (await info(page))!.status!.phase, { timeout: 30_000 }).toBe('over');
+  const result = (await info(page))!.status!.result!;
+  expect(result).toContain(`${guestTeam === 0 ? 'Red' : 'Blue'} team wins, 4 points to 0 (Domination)`);
   await expect(guest.getByTestId('match-result')).toContainText(guestTeam === 0 ? 'Red team wins' : 'Blue team wins', { timeout: 15_000 });
   expect(errors).toEqual([]);
   expect(guestErrors).toEqual([]);

@@ -259,6 +259,11 @@ export interface CompatFinding {
 export interface Ability {
   can: string;
   limit: string;
+  /**
+   * From when people can know it: minutes from the campaign's day 1, like a mission's start (negative: before day 1;
+   * absent: from the start). A threat's abilities are listed in this order (STORY: no rule told before it is known).
+   */
+  known?: number;
 }
 
 /** Enemy tiers and when (and why) each appears. */
@@ -274,6 +279,10 @@ export interface EnemyStep {
 export interface Threat {
   kind: 'outbreak' | 'horror' | 'force' | 'ecosystem' | 'disaster' | 'infernal' | 'machine' | 'curse' | 'rivals';
   name: string;
+  /**
+   * Where it came from, as a noun phrase with no final full stop ("a chemical release covered up years ago", "the
+   * Brannby Deep, a sealed chamber under the town"): it is spliced into sentences, never a sentence of its own.
+   */
   origin: string;
   wants: string;
   abilities: Ability[];

@@ -2,8 +2,8 @@
  * The Generate a game pack window (Maps panel → Generate game pack): a whole game from a few plain choices: a
  * campaign, horde maps, deathmatch and team maps, one look for all of them, music and what Export makes. More
  * choices are folded away. It builds a step at a time ("Making campaign map 2 of 5"), checks every map and the pack
- * as a whole, then adds it all in one undo step and says what it made. A pack that does not pass its checks is not
- * added unless the creator says so, after reading what is wrong.
+ * as a whole, then adds it all in one undo step and says what it made. A pack that does not pass its checks is
+ * never added (fail closed): the window says what is wrong; another seed or other choices make it again.
  */
 import { Dices, Package } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -82,7 +82,6 @@ export function GamePackDialog() {
     return true;
   };
 
-  const base = useRef<Project | null>(null);
   const generate = async (seed = o.seed) => {
     const p = store.getState().project;
     if (!p || busy) return;
@@ -92,7 +91,6 @@ export function GamePackDialog() {
     setAdded(false);
     setBusy('Starting…');
     try {
-      base.current = p;
       const r = await generatePackAsync(p, opts, {
         ctx: contextOf(p),
         createdAt: Date.now(),
@@ -103,7 +101,7 @@ export function GamePackDialog() {
       });
       if (!r || closed.current) return;
       setMade(r);
-      // Passed every check: in the project now. Otherwise the problems first, and the creator decides.
+      // Passed every check: in the project now. Otherwise only what is wrong (a failed map is never added).
       if (r.pack.validation.ok) add(r, p);
     } catch (e) {
       store.log('error', `Could not make the game pack: ${(e as Error).message}`, true);
@@ -122,11 +120,6 @@ export function GamePackDialog() {
       {!added && (
         <button className="btn" onClick={() => generate(codeFrom((Math.random() * 2 ** 32) >>> 0))} disabled={!!busy} data-testid="pack-retry">
           <Dices size={14} /> Try another seed
-        </button>
-      )}
-      {!added && !made.pack.validation.ok && (
-        <button className="btn" onClick={() => base.current && add(made, base.current)} disabled={!!busy} data-testid="pack-add-anyway">
-          Add it anyway
         </button>
       )}
       <button className="btn btn-primary" onClick={() => store.closeDialog()} data-testid="pack-close">

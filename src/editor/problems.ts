@@ -10,6 +10,7 @@ import type { Level, Project } from '../project/types';
 import { validateGame, validateLevel, validateStory, type Problem, type Severity } from '../project/validate';
 import { modeProblems } from '../project/modeChecks';
 import { mapTypesOf } from '../project/mapTypes';
+import { playableProblems } from '../project/playable/problems';
 // The store imports this file too; the store is only read inside functions, never while the files load.
 import { store } from './store';
 
@@ -49,6 +50,16 @@ function mapIds(levels: readonly Level[]): string {
   let key = mapIdKeys.get(levels);
   if (key === undefined) mapIdKeys.set(levels, (key = levels.map((l) => l.id).join('|')));
   return key;
+}
+
+/** PROG: can the map be finished (the deep check), per map, story and jump setting. */
+const playCache = new WeakMap<Level, { story: Story | undefined; jump: boolean; taken: Problem[]; problems: Problem[] }>();
+function playProblems(level: Level, story: Story | undefined, jump: boolean, taken: Problem[]): Problem[] {
+  const hit = playCache.get(level);
+  if (hit && hit.story === story && hit.jump === jump && hit.taken === taken) return hit.problems;
+  const problems = playableProblems(level, story, taken, jump);
+  playCache.set(level, { story, jump, taken, problems });
+  return problems;
 }
 
 /** Forget every cached result (the project's own textures changed). */
@@ -95,7 +106,8 @@ function compute(level: Level): Entry {
   const types = mapTypesOf(level);
   const noExitSaid = modes.some((m) => m.id === 'campaign-no-exit') || (!types.campaign && !types.coop);
   const said = noExitSaid ? base.filter((m) => m.id !== 'no-exit') : base;
-  const problems = [...said, ...validateStory(level, story), ...(project ? validateGame(level, project) : []), ...modes].sort(
+  const play = playProblems(level, story, !!project?.settings.allowJump, base);
+  const problems = [...said, ...play, ...validateStory(level, story), ...(project ? validateGame(level, project) : []), ...modes].sort(
     (a, b) => ORDER[a.severity] - ORDER[b.severity],
   );
   const cells = new Map<string, Uint8Array>();

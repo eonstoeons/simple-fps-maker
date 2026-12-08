@@ -1008,6 +1008,9 @@ export function populate(i: PopulateInput): Placed {
         const w = cell(sd.wall.x, sd.wall.y);
         const inside = cell(sd.wall.x - sd.dx, sd.wall.y - sd.dy);
         if (!w || w.kind !== 'wall' || !plain(inside) || built.lane[(sd.wall.y - sd.dy) * W + sd.wall.x - sd.dx]) continue;
+        // (Nothing solid standing in front of it: PROG root cause 2, a closet sealed behind a prop.)
+        // (Solid props only: enemies and pickups differ by difficulty, and the difficulty never moves a wall.)
+        if (nearSolid(sd.wall.x - sd.dx, sd.wall.y - sd.dy)) continue;
         if (plan.mirrored && sd.wall.x >= half - 2) continue;
         // A 3 × 3 closet beyond the wall, with its own wall ring, all where nothing is now.
         const cxx = sd.wall.x + sd.dx * 2;
@@ -1070,6 +1073,9 @@ export function populate(i: PopulateInput): Placed {
           put('pickup_health', { x: cxx + (sd.dx === 0 ? 1 : 0), y: cyy + (sd.dy === 0 ? 1 : 0) });
         }
         stats.secrets++;
+        // Keep the way in clear of everything placed after (landmarks, lamps, scenes use doorGrid).
+        for (const p of [sd.wall, { x: sd.wall.x - sd.dx, y: sd.wall.y - sd.dy }])
+          for (let y = p.y - 1; y <= p.y + 1; y++) for (let x = p.x - 1; x <= p.x + 1; x++) if (x >= 0 && y >= 0 && x < W && y < H) doorGrid[y * W + x] = 1;
         closets.push({ x: cxx, y: cyy });
         closetRooms.push(a.id);
         // Designed maps: a visible clue, light spilling round the odd panel.

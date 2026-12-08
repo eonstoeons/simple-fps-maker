@@ -459,7 +459,10 @@ export function buildMission(
     }
     const added = addGenerated(project, result, { name: `${index + 1}. ${title}` });
     const p = addStory(added.project, b, index, st, added.levelId);
-    const play = checkPlayable(p.levels.find((l) => l.id === added.levelId)!, { mode: 'campaign', story: p.story, strict: true });
+    const play = checkPlayable(
+      p.levels.find((l) => l.id === added.levelId)!,
+      { mode: 'campaign', story: p.story, strict: true },
+    );
     if (play.ok) return { project: p, levelId: added.levelId, result };
     why = play.failures[0]?.message ?? 'it cannot be finished';
   }

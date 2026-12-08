@@ -109,6 +109,16 @@ it.skipIf(!N)(`audit ${N} maps (${KIND})`, () => {
         const r = endlessMap(p, start, n);
         check(`endless#${n}`, { start, n, ...r.options, brief: undefined }, 'campaign', r.level, null, r, performance.now() - t);
       }
+    } else if (kind === 'endrun') {
+      // Endless, as a player plays it: one start code, maps 0, 1, 2… in a row (200 by default).
+      const p = createProject('Audit');
+      const start = codeFrom(rng.u32());
+      const run = Number(process.env.SFM_PROG_RUN ?? 200);
+      for (let n = 0; n < run && made < N; n++) {
+        const t = performance.now();
+        const r = endlessMap(p, start, n);
+        check(`endless-run#${n}`, { start, n, ...r.options, brief: undefined }, 'campaign', r.level, null, r, performance.now() - t);
+      }
     } else if (kind === 'camp') {
       const settings = {
         length: rng.int(2, 3),

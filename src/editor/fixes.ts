@@ -9,6 +9,8 @@ import type { Problem } from '../project/validate';
 import { commands } from './commands';
 import { addStarterMarkers } from '../project/starters';
 import { store } from './store';
+import { REPAIRS } from '../project/playable/repair';
+import { fixPlayProblem } from './playableFix';
 
 /** The problem kinds that have a one-click fix, and what the fix does (the button's tooltip). */
 const FIXES: Record<string, string> = {
@@ -27,6 +29,8 @@ const FIXES: Record<string, string> = {
 
 /** What "Fix it" would do for this problem, or null when it has no fix. */
 export function fixFor(p: Problem): string | null {
+  // PROG: "can this map be finished" problems (id "play-<code>:…", src/project/playable).
+  if (p.id.startsWith('play-')) return REPAIRS[p.id.slice(5).split(':')[0]] ?? null;
   return FIXES[p.id.split(':')[0]] ?? null;
 }
 
@@ -51,6 +55,7 @@ function doorKey(level: Level, p: Problem): KeyColor | null {
 export function fixProblem(p: Problem): string | null {
   const level = store.level;
   if (!level || p.levelId !== level.id) return null;
+  if (p.id.startsWith('play-')) return fixPlayProblem(p);
   const kind = p.id.split(':')[0];
   const fail = (why: string) => {
     store.log('info', why, true);

@@ -4,7 +4,7 @@ import { packOptionsOf } from './packApi';
 
 describe('sfm.generatePack options', () => {
   it('takes the short forms: name, horde { count }, arena { count, team }', () => {
-    const { options, addAnyway } = packOptionsOf({
+    const { options } = packOptionsOf({
       name: 'Dead Harbour',
       horde: { count: 3, waves: 5 },
       arena: { count: 2, team: true },
@@ -18,7 +18,6 @@ describe('sfm.generatePack options', () => {
       team: 2,
       campaign: { count: 4, enabled: true, layout: 'straightforward' },
     });
-    expect(addAnyway).toBe(false);
     expect(packOptionsOf({ arena: { count: 3, team: 1 } }).options).toMatchObject({ deathmatch: 3, team: 1 });
     expect(packOptionsOf({ campaign: false }).options.campaign?.enabled).toBe(false);
   });

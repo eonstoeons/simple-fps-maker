@@ -123,6 +123,8 @@ export function generateRun(raw: Partial<GenOptions>, run: RunOptions, ctx: GenC
     // The run's earlier maps' layouts are avoided (the last few), so no two maps of a run read as one layout.
     const avoid = out.map((m) => m.signature).filter((x): x is NonNullable<typeof x> => !!x).slice(-6);
     let r = generateMap(opts, avoid.length ? { ...ctx, avoid } : ctx);
+    // Fail closed: a map that did not pass is replaced by the next codes' (the same each time); still none, it stays !ok.
+    for (let j = 1; !r.ok && j <= 4; j++) r = generateMap({ ...opts, code: nextCode(code, 1000 + j) }, avoid.length ? { ...ctx, avoid } : ctx);
     if (k === 0) first = r.resolved.theme;
     // Music: no track twice in a row; one style across the run when asked (a made tune in that style if need be).
     if (opts.music && r.music) {

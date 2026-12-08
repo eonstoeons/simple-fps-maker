@@ -386,6 +386,15 @@ const GIVEN: Record<NameStyle, string[]> = {
 
 const ROLE_TITLES_MODERN = ['Dr.', 'Sgt.', 'Cpl.', 'Lt.', 'Capt.', 'Nurse', 'Officer', 'Deputy', 'Prof.', 'Chief'];
 
+/** Modern endings that make a surname ("Kowalski", "Morales"), not a town or a gang. */
+const SURNAME_END = /(ski|ova|ez|ani|ura|ade|ine)$/i;
+/** Famous real towns a root can spell by chance ("Nash" + "ville"): an invented world never lands in one. */
+const FAMOUS_TOWNS = new Set(
+  'nashville margate bradford ashford oxford guildford hartford stratford watford salford boston preston brighton kingston swindon durham ramsgate stockport bridgeport hollywood springfield sheffield wakefield chesterfield knoxville louisville lancaster halifax dover'.split(
+    ' ',
+  ),
+);
+
 /** A name generator for one campaign: every name it gives is new in that campaign and passes the blocklist. */
 export class Namer {
   private used = new Set<string>();
@@ -493,6 +502,15 @@ export class Namer {
 
   /** A place root: "Pellbrook", "Tullwick". */
   placeRoot(style: NameStyle, beforeNoun = false): string {
+    const st: NameStyle = style === 'wild' ? 'modern' : style;
+    return this.take(
+      () => this.rootTry(style, beforeNoun),
+      () => this.word(st, 3),
+    );
+  }
+
+  /** One try at a place root, not yet taken; '' when it doubles a part ("Wickwick"). */
+  private rootTry(style: NameStyle, beforeNoun: boolean): string {
     const SUFFIX: Record<NameStyle, string[]> = {
       modern: ['brook', 'ford', 'field', 'haven', 'wick', 'ridge', 'mouth', 'ton', 'dale', 'mere', 'gate', 'port', 'stead', 'more', 'bury'],
       // A landform stands as its own word after a two-part root ("Calford Springs"), a town ending is joined on.
@@ -512,33 +530,55 @@ export class Namer {
     };
     const st: NameStyle = style === 'wild' ? 'modern' : style;
     // Two parts at most: a first syllable and an ending that fits the genre ("Pell" + "brook", "Abb" + "creek").
-    return this.take(
-      () => {
-        const suf = this.rng.pick((beforeNoun && TOWN[style]) || SUFFIX[style]);
-        if (!suf) return this.word(st, 2);
-        if (suf.startsWith(' ')) return `${this.word(st, 2)}${suf}`;
-        return (this.rng.pick(SYL[st].a) + suf).replace(/(.)\1\1/g, '$1$1');
-      },
-      () => this.word(st, 3),
-    );
+    const suf = this.rng.pick((beforeNoun && TOWN[style]) || SUFFIX[style]);
+    if (!suf) return this.word(st, 2);
+    if (suf.startsWith(' ')) return `${this.plainWord(st, 2)}${suf}`;
+    const a = this.rng.pick(SYL[st].a);
+    if (a.toLowerCase().endsWith(suf) || suf.startsWith(a.toLowerCase())) return '';
+    const r = (a + suf).replace(/(.)\1\1/g, '$1$1');
+    return FAMOUS_TOWNS.has(r.toLowerCase()) ? '' : r;
+  }
+
+  /** A word for a place or a group ("the {word} Crew"): a modern one keeps to English endings, not a surname's. */
+  private plainWord(style: NameStyle, syllables: number): string {
+    let w = this.word(style, syllables);
+    for (let k = 0; style === 'modern' && SURNAME_END.test(w) && k < 12; k++) w = this.word(style, syllables);
+    return w;
   }
 
   /** A unique name from a template: `{root}` is replaced by a new place root. */
   from(template: string, style: NameStyle): string {
-    const make = (syl: number) =>
-      template
-        .replace(/\{root\}(?= [A-Z])/g, () => (syl > 2 ? this.word(style, syl) : this.placeRoot(style, true)))
-        .replace(/\{root\}/g, () => (syl > 2 ? this.word(style, syl) : this.placeRoot(style)))
-        .replace(/\{word\}/g, () => this.word(style, syl));
+    // A root is taken only together with its name. A name that was all root ("{root}", a town by itself) used to be
+    // turned away by its own root, 40 times, and became a three-part blend ("Stavoez"; STORY, CMP-12).
+    let roots: string[] = [];
+    const root = (beforeNoun: boolean): string => {
+      for (let k = 0; k < 30; k++) {
+        const r = this.rootTry(style, beforeNoun);
+        if (this.ok(r) && !roots.includes(r)) {
+          roots.push(r);
+          return r;
+        }
+      }
+      return this.word(style === 'wild' ? 'modern' : style, 3);
+    };
+    const make = (syl: number) => {
+      roots = [];
+      return template
+        .replace(/\{root\}(?= [A-Z])/g, () => (syl > 2 ? this.word(style, syl) : root(true)))
+        .replace(/\{root\}/g, () => (syl > 2 ? this.word(style, syl) : root(false)))
+        .replace(/\{word\}/g, () => this.plainWord(style, syl));
+    };
     // Many tries with two parts, then three.
     // All taken (a name with no {root}, like "North Gate"): the same name at a new place, "North Gate at Tullwick".
     const place: NameStyle = style === 'wild' ? 'modern' : style;
     const at = style === 'ancient' || style === 'infernal' ? 'of' : 'at';
-    return this.take(
+    const name = this.take(
       () => make(2),
       (a) => `${make(3)} ${at} ${this.word(place, a < 20 ? 2 : 3).replace(/(.)\1\1/g, '$1$1')}`,
       () => make(3),
     );
+    for (const r of roots) this.used.add(r.toLowerCase());
+    return name;
   }
 
   /** A name picked from a list (unique in the campaign), or made from it when all are taken. */

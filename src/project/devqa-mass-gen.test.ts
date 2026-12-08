@@ -12,6 +12,7 @@ import { validateLevel } from './validate';
 import { getTexture } from '../assets/builtin';
 import { oracle } from './devqa-oracle';
 
+type CheckFn = (l: unknown, o: unknown) => { ok: boolean; failures: { code: string; message: string }[] };
 const env = (k: string, d: string) => (process.env[k] ?? '').trim() || d;
 const list = (k: string, d: string) =>
   env(k, d)
@@ -40,9 +41,9 @@ describe.skipIf(!process.env.DQA_RUN)(`GENSTRESS mass generation (run ${RUN})`, 
       `${theme}: ${SIZES.join('/')} × complexity ${CX.join(',')} × ${MODES.join('/')} × ${CODES} code(s)`,
       async () => {
         // PROG's shared checker, as one more column (never used for the oracle's verdict). Loaded softly: it is being built.
-        let checkPlayable: ((l: unknown, o: unknown) => { ok: boolean; failures: { code: string; message: string }[] }) | null = null;
+        let checkPlayable: CheckFn | null = null;
         try {
-          checkPlayable = (await import('./playable')).checkPlayable as never;
+          checkPlayable = (await import('./playable')).checkPlayable as unknown as CheckFn;
         } catch (e) {
           console.log('[GENSTRESS] playable checker not loaded: ' + String(e).slice(0, 200));
         }

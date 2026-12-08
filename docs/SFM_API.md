@@ -56,6 +56,8 @@ unsaved changes: every call that changes the project, map, floor, selection or
 view does nothing until they are done; calls that only read still work),
 `project_changed` (a batch was still running when the project it began on was
 replaced: every change is refused until its function ends),
+`held` (the editor held the change back and did not make it: an AI batch is
+still working, or the map is a locked generated map; the message says which),
 `already_there`, `not_there` and `not_campaign` (a map's place in an episode; only Campaign maps go in one),
 `failed` (any other refusal; the message says why), and `bad_input` (or
 `error`) after a throw. `sfm.help('lastError')` explains each one.
@@ -1806,7 +1808,7 @@ Change game settings; the parts left out stay as they are. One undo step.
 
 | Argument | Type | Default | Means |
 | --- | --- | --- | --- |
-| `patch` | `{ … }` | required | Any of: difficulty, weapons, enemies, player, powerups, hazards, hazardEnemies, hands, barrels, multiplayer, flashlight, aim (the same shape as gameSettings()). |
+| `patch` | `{ … }` | required | Any of: difficulty, weapons, enemies, player, powerups, hazards, hazardEnemies, hands, barrels, multiplayer, flashlight, aim (the same shape as gameSettings()), and stuckHelp (true or false: help for a player who is stuck, on unless turned off). |
 
 Returns: void
 
@@ -3693,7 +3695,6 @@ Generate a whole game: a campaign with episodes, horde, deathmatch and team maps
 | `opts.music` | `boolean` | `true` | Fitting music on every map. |
 | `opts.export` | `'full' \| 'demo' \| 'selected'` | `'full'` | Export presets made: the full game and a demo always; 'selected' adds one with the maps in selected. |
 | `opts.selected` | `string[]` | optional | Map ids for the 'selected' preset (default: every map of the pack). |
-| `opts.addAnyway` | `boolean` | `false` | Add the pack even when a check fails (the problems are in the answer). |
 
 Returns: { packId, title, campaignId, episodeIds, campaignMapIds, hordeMapIds, deathmatchMapIds, teamMapIds, music: { mapId: musicAssetId }, presets: { id, name }[], theme, modes, ok, summary, problems, leftOut } (null when it cannot or a check fails: sfm.lastError() says why)
 

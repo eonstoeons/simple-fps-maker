@@ -7276,6 +7276,14 @@ body.sfm-player {
   color: var(--accent);
   border-color: rgba(242, 163, 58, 0.45);
 }
+/* PROG: Check map, Check and fix map, Check whole campaign above the list. */
+.problem-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 4px 8px;
+  border-bottom: 1px solid var(--line);
+}
 
 /* Find a command (Ctrl+K). */
 .cmd-search {

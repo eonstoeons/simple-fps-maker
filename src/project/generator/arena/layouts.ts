@@ -481,8 +481,9 @@ export function hubArena(i: LayoutInput): Layout {
     const dd = Math.max(5, Math.min(10, Math.round(small / 2.5)));
     bowl(b, hub, Math.round(ccx - dd / 2 + 0.5), Math.round(ccy - dd / 2 + 0.5), dd, dd, 4);
   } else {
-    // Pillars: four round the middle, each corner of a square, so no one stands in the open from every side.
-    const r = Math.max(3, Math.round(small / 5));
+    // Pillars: four round a low dais in the middle, each at a corner of a square, so no one stands in the open from every side.
+    coreTop = platform(b, hub, Math.round(ccx - 1.5), Math.round(ccy - 1.5), 4, 4, 4, ['north', 'south', 'west', 'east'], 2);
+    const r = Math.max(4, Math.round(small / 5));
     for (const [sx, sy] of [
       [-1, -1],
       [1, -1],
@@ -495,7 +496,8 @@ export function hubArena(i: LayoutInput): Layout {
   b.power.push(b.middle);
 
   // Doorways: which walls of the middle open into the belt, which carry a gallery instead.
-  const galleries = shape === 'rect' && belt !== 'yard' && small >= 18 ? sides.filter(() => rng.chance(style.gallery)).slice(0, 2) : [];
+  // One at most, and only with the outer loop (the side behind it is still reached three ways: both corners and the loop).
+  const galleries = ring && shape === 'rect' && small >= 18 ? sides.filter(() => rng.chance(style.gallery)).slice(0, 1) : [];
   const doorSides = sides.filter((s) => !galleries.includes(s));
   for (const s of galleries) {
     const cells = gallery(b, hub, hx0, hy0, hx1, hy1, s);
@@ -507,7 +509,8 @@ export function hubArena(i: LayoutInput): Layout {
     for (let k = 0; k < list.length; k++) {
       const r = list[k];
       if (ring) connect(b, r, ringReg[s]!, 3, rng);
-      if (k > 0 && (rng.chance(0.6) || !doorSides.includes(s))) connect(b, list[k - 1], r, 3, rng);
+      // Without the loop the belt itself is the way round: every room joins the next.
+      if (k > 0 && (!ring || rng.chance(0.6) || !doorSides.includes(s))) connect(b, list[k - 1], r, 3, rng);
       if (doorSides.includes(s)) {
         connect(b, r, hub, 3, rng);
         // Long walls get a second doorway (more ways into the middle).

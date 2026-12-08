@@ -88,7 +88,7 @@ test('a game pack: made and checked in the window, saved and reopened, one map o
   await expect(page.getByTestId('pack-more')).not.toHaveAttribute('open', '');
   await page.getByTestId('pack-title').fill('Dead Harbour');
   await page.getByTestId('pack-theme').selectOption('zombie');
-  await page.getByTestId('pack-theme-mode').getByRole('radio', { name: 'Campaign places as arenas' }).click();
+  await page.getByTestId('pack-theme-mode').getByRole('radio', { name: 'Campaign places as arenas', exact: true }).click();
   const set = async (id: string, v: number) => {
     const box = page.getByTestId(id).locator('input');
     await box.fill(String(v));
@@ -99,7 +99,7 @@ test('a game pack: made and checked in the window, saved and reopened, one map o
   await set('pack-deathmatch', 1);
   await set('pack-team', 1);
   await expect(page.getByTestId('pack-coop')).toBeChecked();
-  await expect(page.getByTestId('pack-layout').getByRole('radio', { name: 'Straightforward' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByTestId('pack-layout').getByRole('radio', { name: 'Straightforward', exact: true })).toHaveAttribute('aria-checked', 'true');
   await page.getByTestId('pack-more').locator('summary').click();
   await page.getByTestId('pack-seed').fill('E2EPACK');
   await page.screenshot({ path: `${SHOTS}/pack-1-choices.png` });

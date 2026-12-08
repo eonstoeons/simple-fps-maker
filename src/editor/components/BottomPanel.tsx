@@ -1,5 +1,5 @@
 /** Bottom panel: problems, activity log, project info and debug info, plus the status line. */
-import { ChevronDown, ChevronUp, CircleX, Info, LocateFixed, SquarePen, TriangleAlert, Wrench } from 'lucide-react';
+import { ChevronDown, ChevronUp, CircleX, Info, ListChecks, LocateFixed, Route, SquarePen, TriangleAlert, Wrench } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
 import { getTexture } from '../../assets/builtin';
 import { countBySeverity, type Problem } from '../../project/validate';
@@ -7,6 +7,7 @@ import { OPEN, SKY } from '../../project/types';
 import { hoverStore } from '../hover';
 import { fixFor, fixProblem } from '../fixes';
 import { levelProblems, projectProblems } from '../problems';
+import { checkAndFixMap, checkOpenMap, checkWholeCampaign } from '../playableFix';
 import { store, useEditor } from '../store';
 import type { BottomTab } from '../types';
 
@@ -61,6 +62,7 @@ export function BottomPanel() {
       </div>
       {open && (
         <div className="bottom-body">
+          {tab === 'problems' && level && <PlayChecks />}
           {tab === 'problems' && <ProblemsList problems={problems} />}
           {tab === 'activity' && <ActivityList />}
           {tab === 'info' && <ProjectInfo />}
@@ -86,6 +88,29 @@ function openStory(p: Problem): (() => void) | null {
   if (kind === 'cutscene-missing') return go(() => store.openDialog({ kind: 'story-cutscene', id }));
   if (kind === 'map-story-missing') return go(() => store.setSidebarTab('story'));
   return null;
+}
+
+/** PROG: can the map (or every map of the campaign) be finished, and the fixer (src/editor/playableFix.ts). */
+function PlayChecks() {
+  return (
+    <div className="problem-checks" data-testid="play-checks">
+      <button className="mini-btn" data-testid="check-map" data-tip="Check that this map can be finished on every difficulty. It changes nothing." data-tip-side="above" onClick={() => checkOpenMap()}>
+        <Route size={13} /> Check map
+      </button>
+      <button
+        className="mini-btn problem-fix"
+        data-testid="check-fix-map"
+        data-tip="Check this map and repair what stops it being finished (keys, switches, objects in the way, pits). One undo step."
+        data-tip-side="above"
+        onClick={() => checkAndFixMap()}
+      >
+        <Wrench size={13} /> Check and fix map
+      </button>
+      <button className="mini-btn" data-testid="check-campaign" data-tip="Check every map of the campaign, in the order it is played." data-tip-side="above" onClick={() => checkWholeCampaign()}>
+        <ListChecks size={13} /> Check whole campaign
+      </button>
+    </div>
+  );
 }
 
 function ProblemsList({ problems }: { problems: Problem[] }) {

@@ -82,7 +82,12 @@ describe('GENSTRESS oracle on hand-drawn maps', () => {
   });
   it('a solid prop fills a one-cell corridor', () => {
     const r = oracle(draw(['#######', '#S.P.E#', '#######']), 'campaign');
-    expect(r.kind).toBe('prop-blocks');
+    expect(r.kind).toMatch(/^prop-blocks/);
+  });
+  it('two solid props side by side close a two-cell way (neither alone would)', () => {
+    const r = oracle(draw(['########', '#S..P.E#', '#...P..#', '########']), 'campaign');
+    expect(r.kind).toMatch(/^prop-blocks/);
+    expect(oracle(draw(['########', '#S..P.E#', '#......#', '########']), 'campaign').verdict).toBe('finishable');
   });
   it('a solid prop in a wide room is walked round', () => {
     expect(oracle(draw(['#######', '#.....#', '#S.P.E#', '#.....#', '#######']), 'campaign').verdict).toBe('finishable');
@@ -100,6 +105,10 @@ describe('GENSTRESS oracle on hand-drawn maps', () => {
     l.floors[0].cells[1 * 9 + 7] = { ...l.floors[0].cells[1 * 9 + 7], floorHeight: 4 };
     const r = oracle(l, 'campaign');
     expect([r.verdict, r.kind]).toEqual(['softlock', 'softlock-missing-item']);
+  });
+  it('no false soft-lock: a dead-end room with two ways in (a key door and a switch door) is left the way one came', () => {
+    const r = oracle(draw(['#########', '#S.b.s.E#', '##B###R##', '##.....##', '#########']), 'campaign');
+    expect([r.verdict, r.reason]).toEqual(['finishable', 'the exit can be reached']);
   });
   it('versus: an island start is cut off', () => {
     const r = oracle(

@@ -287,7 +287,8 @@ export function makeWorld(s: CampaignSettings): World {
       });
     horror = makeHorror(kind, thrRng, () => namer.word(g.style, 2));
     const origin = places.find((p) => p.under) ?? places[places.length - 1];
-    threat = horrorThreat(horror, `It centres on ${origin.name}${plural(origin.what) ? '' : `, ${article(origin.what)} ${origin.what}`}.`);
+    // A noun phrase, like every threat origin: it is spliced after "at its root lay" and "it began with".
+    threat = horrorThreat(horror, `${origin.name}${plural(origin.what) ? '' : `, ${article(origin.what)} ${origin.what}`}`);
   } else {
     const seeds: ThreatSeed[] = [...(sg && secondary === 'hell' ? sg.threats : []), ...g.threats, ...(sg ? sg.threats : [])];
     const ok = seeds.filter((t) => {
@@ -330,9 +331,19 @@ export function makeWorld(s: CampaignSettings): World {
   ev(yearsBefore(hRng.int(80, 400)), `${cap(regions[0].name)} settled`, `The first people to settle ${regions[0].name} lived by ${terrain.water}.`);
   const notable = [...places].sort((a, b) => a.id.localeCompare(b.id)).slice(0, Math.min(4, places.length));
   notable.forEach((p) => ev(yearsBefore(hRng.int(2, 60)), cap(p.name), p.history, [p.id]));
-  factions.forEach((f) =>
-    ev(yearsBefore(hRng.range(0.5, 15)), cap(f.name), sentences(`${f.name} began as ${f.origin.replace(/\.$/, '')}. ${f.history}`), [], [f.id]),
-  );
+  // A faction born of the outbreak is dated by its stage, not years before it; one that forms (or whose history
+  // happens) only after day 1 says how it comes together instead (STORY: no "founded years ago" next to "in a week").
+  factions.forEach((f, k) => {
+    const yrs = hRng.range(0.5, 15);
+    const fm = outbreak ? chosen[k].formed : undefined;
+    if (!fm || !outbreak) return ev(yearsBefore(yrs), cap(f.name), sentences(`${f.name} began as ${f.origin.replace(/\.$/, '')}. ${f.history}`), [], [f.id]);
+    const ob = outbreak;
+    const day = (id: string) => ob.stages.find((x) => x.id === id)?.day ?? 0;
+    if (day(fm.told ?? fm.stage) >= ob.startDay) f.history = `${/^They\b/.test(f.history) ? 'They' : 'It'} came together ${fm.how}.`;
+    if (day(fm.stage) >= ob.startDay) return;
+    const at = -(ob.startDay - day(fm.stage)) * MINUTES_PER_DAY + (6 + Math.floor((yrs % 1) * 14)) * 60;
+    ev(at, cap(f.name), sentences(`${f.name} began as ${f.origin.replace(/\.$/, '')}. ${f.history}`), [], [f.id]);
+  });
   if (outbreak) {
     const first = places.find((p) => /hospital|lab|clinic/.test(p.kind)) ?? places[0];
     for (const st of outbreak.stages)
@@ -367,7 +378,7 @@ export function makeWorld(s: CampaignSettings): World {
   const calendar = makeCalendar(era.calendar, g.style, rng.fork('calendar'), namer);
   const visual = [...g.identity.visual, ...(sg ? sg.identity.visual.slice(0, 2) : [])];
   const audio = [...g.identity.audio, ...(sg ? sg.identity.audio.slice(0, 2) : [])];
-  const summary = `${cap(regions.map((r) => r.name).join(', '))}: ${terrain.terrain}, in ${era.name}. ${bridge ? `${bridge.text} ` : ''}The threat is ${threat.name}${/^[A-Z]/.test(threat.origin) ? '. ' : ': '}${threat.origin.replace(/\.$/, '')}.`;
+  const summary = `${cap(regions.map((r) => r.name).join(', '))}: ${terrain.terrain}, in ${era.name}. ${bridge ? `${bridge.text} ` : ''}The threat is ${threat.name}, rooted in ${threat.origin.replace(/\.$/, '')}.`;
 
   return {
     seed: s.seed,

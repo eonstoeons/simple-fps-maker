@@ -70,7 +70,7 @@ describe('King of the Hill', () => {
     for (let k = 0; k < 200 && m.phase !== 'over'; k++) m.tick(0.1);
     expect(m.phase).toBe('over');
     expect(m.teamScores[0]).toBe(10);
-    expect(m.result).toBe('Red team wins, 10 to 0 (King of the Hill)!');
+    expect(m.result).toBe('Red team wins, 10 points to 0 (King of the Hill)!');
     expect(said).toContain('Red team holds the hill.');
     // Guests get the hill as the host has it.
     const st = m.status();
@@ -249,6 +249,15 @@ describe("the playtester's cases (PT2)", () => {
     for (let k = 0; k < 1300 && m.phase !== 'over'; k++) m.tick(0.1);
     expect(m.phase).toBe('over');
     expect(m.result).toMatch(/^Still level after 2 minutes of sudden death: a draw/);
+  });
+
+  it('PT2-1: level at the score with draws on (no sudden death): a draw', () => {
+    const { m, fighters, at } = teamMatch({ goal: 'points', pointScore: 5, timeLimit: 0, tie: 'draw' }, 2);
+    m.setObjectives(points2());
+    at(fighters[0], 0, 0);
+    at(fighters[1], 30, 0);
+    for (let k = 0; k < 120 && m.phase !== 'over'; k++) m.tick(0.1);
+    expect(m.result).toBe('Both teams reached the score together: a draw, 5 points each.');
   });
 
   it('PT2-1: level at the score, then one team pulls ahead: it wins', () => {

@@ -4,7 +4,16 @@
  * of infected appear when, and why. Unexplained origins are allowed; their rules are as fixed as any other.
  */
 import type { Rng } from '../../music/rng';
-import type { EnemyStep, Outbreak, OutbreakStage, OutbreakStart, PlaceCondition, TechLevel, Threat } from './types';
+import {
+  MINUTES_PER_DAY,
+  type EnemyStep,
+  type Outbreak,
+  type OutbreakStage,
+  type OutbreakStart,
+  type PlaceCondition,
+  type TechLevel,
+  type Threat,
+} from './types';
 
 interface OriginSeed {
   origin: string;
@@ -171,15 +180,18 @@ export function outbreakEnemies(ob: Outbreak): EnemyStep[] {
 }
 
 export function outbreakThreat(ob: Outbreak, name: string): Threat {
+  // Known from the day of the stage that shows it, counted from the campaign's day 1: how it spreads and what the
+  // infected do once doctors compare notes; that they change only after weeks, at the collapse.
+  const known = (id: OutbreakStage['id']) => ((ob.stages.find((s) => s.id === id)?.day ?? 0) - ob.startDay) * MINUTES_PER_DAY;
   return {
     kind: 'outbreak',
     name,
     origin: ob.origin,
     wants: 'to spread; the infected want only to feed',
     abilities: [
-      { can: `spreads by ${ob.transmission}`, limit: `takes ${ob.incubation} to turn someone` },
-      { can: ob.behavior.replace(/\.$/, '').toLowerCase(), limit: `stopped by ${ob.weaknesses.join(', ')}` },
-      { can: ob.mutation.replace(/\.$/, '').toLowerCase(), limit: 'changes take days or weeks, never hours' },
+      { can: `spreads by ${ob.transmission}`, limit: `takes ${ob.incubation} to turn someone`, known: known('first-cases') },
+      { can: ob.behavior.replace(/\.$/, '').toLowerCase(), limit: `stopped by ${ob.weaknesses.join(', ')}`, known: known('first-cases') },
+      { can: ob.mutation.replace(/\.$/, '').toLowerCase(), limit: 'changes take days or weeks, never hours', known: known('collapse') },
     ],
     weaknesses: ob.weaknesses,
     initial: 'a fever going round, then a violent patient, then a rumour',

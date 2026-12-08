@@ -67,6 +67,26 @@ describe('World Director', () => {
   });
 });
 
+describe('outbreak factions keep to the outbreak timeline (STORY)', () => {
+  it('a faction born of the outbreak is never dated years before it, nor tells of what has not happened yet', () => {
+    const day = 24 * 60;
+    for (const outbreakStart of ['first-hours', 'spreading', 'collapse', 'years-after'] as const)
+      for (const seed of ['F1', 'F2', 'F3', 'F4', 'F5', 'F6']) {
+        const w = makeWorld({ ...base, genre: 'zombie', seed, length: 8, outbreakStart });
+        const ob = w.outbreak!;
+        const incident = -ob.startDay * day;
+        for (const f of w.factions.filter((x) => ['military', 'survivors', 'raiders'].includes(x.kind))) {
+          const ev = w.history.find((h) => h.factions.includes(f.id));
+          const where = `${outbreakStart}/${seed}/${f.kind}`;
+          if (ev) expect(ev.at, `${where}: founded before the outbreak`).toBeGreaterThanOrEqual(incident);
+          if (f.kind === 'raiders' && /in a week/.test(f.history))
+            expect(ob.startDay, where).toBeGreaterThan(ob.stages.find((x) => x.id === 'displacement')!.day);
+          if (ob.startDay === 0) expect(ev, `${where}: no founding before the first hours`).toBeUndefined();
+        }
+      }
+  });
+});
+
 describe('Campaign Director and continuity (stand-in writer)', () => {
   const cases: [number, GenreChoice, GenreChoice | null][] = [
     [1, 'zombie', null],
@@ -171,5 +191,35 @@ describe('names when the good ones run out', () => {
     const { bible } = planCampaign({ ...base, length: 100, genre: 'random', seed: 'NONUM' });
     const text = JSON.stringify({ w: bible.world, p: bible.plan.characters, s: writeAll(bible).stories });
     expect(text).not.toMatch(/\b(Place|Someone|North|South|East|West) \d+\b/);
+  });
+});
+
+describe('world text STORY splices (CMP-12)', () => {
+  it('a town that is all root is two parts, never a blend, a doubled part or a famous real town', () => {
+    const n = new Namer(new Rng(11));
+    const ends: Record<string, RegExp> = {
+      modern: /(brook|ford|field|haven|wick|ridge|mouth|ton|dale|mere|gate|port|stead|more|bury)$/,
+      frontier: /(ford|ton|ville|wick)$| (Gulch|Creek|Springs|Flat|Butte|Rock|Wells|Bend|Crossing|Gap)$/,
+      old: /(holm|mere|wald|march|dun|fell|keep|hollow|stow|garth|mor)$/,
+    };
+    for (const st of ['modern', 'frontier', 'old'] as const)
+      for (let i = 0; i < 120; i++) {
+        const x = n.from('{root}', st);
+        expect(x, `${st}: ${x}`).toMatch(ends[st]);
+        expect(x, x).not.toMatch(/^(\w{3,})\1$/i);
+        expect(['nashville', 'margate'], x).not.toContain(x.toLowerCase());
+      }
+  });
+
+  it('a threat origin is a noun phrase, so history never reads "at its root lay It …"; abilities come in the order they become known', () => {
+    for (const genre of ['horror', 'zombie', 'military', 'scifi'] as const)
+      for (const seed of ['O1', 'O2', 'O3', 'O4']) {
+        const w = makeWorld({ ...base, genre, seed, length: 8 });
+        expect(w.threat.origin, `${genre}/${seed}`).not.toMatch(/^(It|They|This)\b|\.$/);
+        const text = JSON.stringify(w.history) + w.summary;
+        expect(text, `${genre}/${seed}`).not.toMatch(/(lay|with|in) (It|They) /);
+        const known = w.threat.abilities.map((a) => a.known ?? -Infinity);
+        expect(known, `${genre}/${seed}`).toEqual([...known].sort((a, b) => a - b));
+      }
   });
 });

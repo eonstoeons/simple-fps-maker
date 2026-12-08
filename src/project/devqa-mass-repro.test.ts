@@ -8,6 +8,7 @@ import { generateMap } from './generator';
 import { oracle, oracleReach } from './devqa-oracle';
 import { floorHazard } from './powers';
 
+type CheckFn = (l: unknown, o: unknown) => { ok: boolean; failures: { code: string; message: string }[] };
 const list: Record<string, unknown>[] = JSON.parse(process.env.DQA_REPRO || '[]');
 const DIR = path.resolve(__dirname, '../../.agents/devqa/mass');
 
@@ -15,9 +16,9 @@ describe.skipIf(!list.length)('GENSTRESS repro', () => {
   it(
     `draws ${list.length} map(s)`,
     async () => {
-      let checkPlayable: ((l: unknown, o: unknown) => { ok: boolean; failures: { code: string; message: string }[] }) | null = null;
+      let checkPlayable: CheckFn | null = null;
       try {
-        checkPlayable = (await import('./playable')).checkPlayable as never;
+        checkPlayable = (await import('./playable')).checkPlayable as unknown as CheckFn;
       } catch {
         checkPlayable = null;
       }

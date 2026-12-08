@@ -41,6 +41,7 @@ import { repairMap } from '../playable/repair';
 import { jumpBypasses } from '../playable/bypass';
 import type { PlayableReuse } from '../playable';
 import { areaHint, DEFAULT_DENSITY, isDensity, placeGenerated, type CheckpointDensity } from '../checkpointgen';
+import { checkpointsOf } from '../checkpoints';
 
 export type { GenMode, SizeId, SettingId };
 export type WeaponChoice = 'theme' | 'game' | 'any';
@@ -1037,12 +1038,20 @@ export function generateMap(raw: Partial<GenOptions>, ctx: GenContext = DEFAULT_
   const avoid = (o.mode === 'campaign' || o.mode === 'coop') && ctx.avoid?.length ? ctx.avoid : null;
   const alikeOf = (r: ReturnType<typeof buildOnce>) => (avoid ? mostAlike(layoutSignature(r.level.floors[0], r.plan), avoid) : 0);
   const worth = (r: ReturnType<typeof buildOnce>) => r.score.total - (avoid ? Math.max(0, alikeOf(r) - 0.6) * 20 : 0);
+  // VERT (STACK ON, CKORD-004): a variation with floors above that ends with no checkpoint at all (its stairs took the
+  // only safe spots on the way) is not good enough while another may have them; the next is tried (none: the best kept).
+  const padsLost = (r: ReturnType<typeof buildOnce>) =>
+    (o.mode === 'campaign' || o.mode === 'coop') &&
+    !!o.checkpoints &&
+    o.checkpoints !== 'off' &&
+    !!r.built.storeys?.length &&
+    checkpointsOf(r.level).length === 0;
   // A budget of variations, by work rather than by the clock (so the same code makes the same map on any machine):
   // smaller maps are quicker to make, so they get more tries.
   const tries = RULES.tries + (o.mode !== 'campaign' && o.mode !== 'coop' ? 0 : o.size === 'small' ? 4 : o.size === 'medium' ? 2 : 0);
   for (let attempt = 0; attempt < tries; attempt++) {
     const r = buildOnce(o, ctx, attempt);
-    const good = r.check.ok && r.score.total >= RULES.bar && (!avoid || alikeOf(r) < RULES.alike);
+    const good = r.check.ok && r.score.total >= RULES.bar && (!avoid || alikeOf(r) < RULES.alike) && !padsLost(r);
     if (good) return finish(r, attempt, true);
     if (!best || (r.check.ok && !best.check.ok) || (r.check.ok === best.check.ok && worth(r) > worth(best))) best = { ...r, attempt };
   }

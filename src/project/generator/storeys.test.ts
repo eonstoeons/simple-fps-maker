@@ -1,15 +1,16 @@
 /**
  * VERT: generated buildings of several floors are real, walkable floors (storeys.ts). On seeded campaign maps, with
- * stacking (and open-air roofs) on for this file and with the defaults: every floor above the ground is reached from the
+ * stacking on (as shipped; roofs off) and with stacking off (V2 only): every floor above the ground is reached from the
  * start and leads back (the game's own space and step rules); its stairs lead somewhere; the map check finds no hole,
  * open edge, open pit or low ceiling; the game's own Mover walks every flight up and down from the cell in front of its
  * foot with the map's solid things in the way; nothing solid stands on a flight or the way to its foot (VQA-1); no ground prop reaches through a floor above; a map's
  * first variation never fails its check because of its storeys (the gallery open pit); floors are named and stacked in
- * order; versus maps stay on one floor; the same code makes the same floors.
+ * order; versus maps stay on one floor; a map with floors above keeps its checkpoints; the same code makes the same floors.
  */
 import { afterAll, describe, expect, it } from 'vitest';
 import { buildOnce, codeFrom, DEFAULT_CONTEXT, generateMap, normalizeOptions, type GenOptions, type GenResult } from './index';
 import { STOREY_SWITCH, type StoreyPart } from './storeys';
+import { checkpointsOf } from '../checkpoints';
 import { RULES } from './rules';
 import { buildSpace, canStepSpans, cellSpan, columnIndex, reachableSpans, type Space } from '../space';
 import { deadEndStairs } from '../stairs';
@@ -193,7 +194,8 @@ const was = { ...STOREY_SWITCH };
 const set = (stack: boolean) => {
   STOREY_SWITCH.on = true;
   STOREY_SWITCH.stack = stack;
-  STOREY_SWITCH.roofs = stack;
+  // (Roofs stay off, as shipped: no independent test has covered them yet.)
+  STOREY_SWITCH.roofs = false;
   STOREY_SWITCH.bridges = false;
 };
 afterAll(() => Object.assign(STOREY_SWITCH, was));
@@ -261,6 +263,11 @@ describe('VERT: buildings of several floors (storeys.ts)', () => {
       expect(on.score.total, o.code).toBeGreaterThanOrEqual(RULES.bar);
     }
   }, 60000);
+
+  it('a map with floors above still gets its checkpoints (CKORD-004: stairs must not take every safe spot)', () => {
+    for (const m of all)
+      if (m.r.storeys?.length) expect(checkpointsOf(m.r.level).length, `${m.o.code}: ${(m.r.checkpointNotes ?? []).join(' ')}`).toBeGreaterThan(0);
+  });
 
   it('the same code makes the same floors', () => {
     set(true);

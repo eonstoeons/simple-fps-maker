@@ -101,8 +101,8 @@ export const STOREY_SWITCH = {
   roofs: typeof process !== 'undefined' && process.env?.SFM_ROOFS === '1',
   /** V4's bridges (as roofs; SFM_BRIDGES=1). */
   bridges: typeof process !== 'undefined' && process.env?.SFM_BRIDGES === '1',
-  /** S1: buildings of 3 floors and more (as roofs; SFM_STACK=1). */
-  stack: typeof process !== 'undefined' && process.env?.SFM_STACK === '1',
+  /** S1: buildings of 3 floors and more (on: coordinator 2026-12-08 after VQA's 200-map run; SFM_STACK=0 turns it off). */
+  stack: !(typeof process !== 'undefined' && process.env?.SFM_STACK === '0'),
 };
 
 /** The chance that a map gets any storey, by size (complexity 3; each step of complexity adds 0.1). */

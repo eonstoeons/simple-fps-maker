@@ -12,8 +12,8 @@
  *   coopUnsafe  co-op: places a player respawning later (in a later state) could no longer finish from;
  *   bad         per cell, why a checkpoint may not stand there (spec 5.4): walls, doorways, hazards, water, lifts,
  *               secrets, teleporters, objects, cramped or narrow spots, enemies and their hidden spawns, ambush
- *               triggers, the boss's arena, next to the start or the exit, under or over a walkway, a neck less
- *               than two cells wide, the start's open space (what the start sees within 16 cells, nothing between).
+ *               triggers, the boss's arena, next to the start or the exit, under or over a walkway, the start's
+ *               open space (what the start sees within 16 cells, nothing between).
  *
  * The state a checkpoint saves follows the game (runtime/game.ts): alone, the whole game as it was when the player
  * walked onto it (keys, doors, levers, story events, enemies), restored on dying; co-op, no save: a player who dies
@@ -48,11 +48,12 @@ import { STOREY_SWITCH } from '../generator/storeys';
  */
 export const CK_UPPER = { on: true };
 /**
- * The neck rule (spec Stage 2.4 read strictly, coordinator 2026-12-08): no checkpoint in a corridor less than two cells
- * wide. Always on in the app; false only in CKGEN's measures, to count what it costs (the older rule: a one-wide
- * corridor walked straight through was allowed).
+ * The strict neck rule (patch12, spec Stage 2.4 read strictly): no checkpoint in a corridor less than two cells wide.
+ * Off in the app since about 17:05 on 2026-12-08 (coordinator's ruling: it cost generated maps their checkpoints, some
+ * all of them, so the last known good rule is back: a one-wide corridor walked straight through is allowed; a nook,
+ * corner or dead end is not). true only in CKGEN's measures (SFM_CK_NECK=strict), to count what it costs.
  */
-export const CK_NECK = { strict: true };
+export const CK_NECK = { strict: false };
 import type { Difficulty, Level, Thing } from '../types';
 import { MAX_STEP_UP, OPEN, PLAYER_HEIGHT } from '../types';
 
@@ -766,6 +767,9 @@ export function badCells(level: Level, nav: Nav, mode: CheckpointMode, startSpac
           let above = Infinity;
           // Upper floors: over a room is fine (its enemies are counted across floors below); under a floor only under a
           // solid one with full head room and no hole within 2 cells (coordinator's ruling). Off: never over or under.
+          // (On a one-floor map too, while storeys are on: an overhang or bridge is a solid floor overhead, and the
+          // ruling's head room and no-hole checks apply to it the same. DEVQA 16:55: so a one-floor map can differ
+          // with storeys on and off, e.g. DQSM-0025's pad 2; both spots pass. Kept as patch 14 had it and as checked.)
           const own = upper ? cellSpan(space, f, x, y) : -1;
           for (let s = space.first[col]; s < space.first[col] + space.count[col]; s++)
             if (!(space.flags[s] & SPAN_ROOF) && space.top[s] - space.bottom[s] >= PLAYER_HEIGHT) {
@@ -792,9 +796,8 @@ export function badCells(level: Level, nav: Nav, mode: CheckpointMode, startSpac
         // room, walked straight into from it) either three, or two facing each other (a corridor the player walks
         // straight through: a checkpoint is not solid, so it never blocks the way). A nook, a corner or a dead end will
         // not do. (Coordinator, DQA-30 and QA2-5: the old rule, all eight cells round clear, was stricter than the spec
-        // and left every corridor and room edge, where a player cannot walk round a pad, with no spot.) Spec Stage 2.4,
-        // read strictly (coordinator, 2026-12-08): never in a narrow neck, so a corridor must be two or more wide: three
-        // of the four sides open (a one-wide corridor, open only ahead and behind, will not do).
+        // and left every corridor and room edge, where a player cannot walk round a pad, with no spot.) The strict
+        // reading of Stage 2.4 (three of the four sides open: no one-wide corridor) is CK_NECK.strict, off in the app.
         const s0 = cellSpan(space, f, x, y);
         const a0 = s0 >= 0 && nav.spanCount[s0] === 1 && !nav.samples[nav.spanFirst[s0]] ? nav.spanFirst[s0] : -1;
         let sides = 0;

@@ -39,8 +39,8 @@ vi.mock('./index', async (original) => {
   };
 });
 
-// SFM_CK_LOOSENECK: the older neck rule (a one-wide corridor allowed), to count the maps the strict one costs a checkpoint.
-if (process.env.SFM_CK_LOOSENECK) CK_NECK.strict = false;
+// SFM_CK_NECK=strict: patch12's strict neck rule (no one-wide corridor; off in the app), to count the maps it costs a checkpoint.
+if (process.env.SFM_CK_NECK) CK_NECK.strict = process.env.SFM_CK_NECK === 'strict';
 
 const storyOf = (r: GenResult): Story => ({ sequences: r.sequences ?? [], documents: r.documents, speakers: r.speakers ?? [], dialogues: r.dialogues ?? [] });
 const ROUTES = ['straightforward', 'exploring', 'complex'] as const;

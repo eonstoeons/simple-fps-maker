@@ -323,10 +323,13 @@ const CHOICE_ACTIONS = LINE_ACTIONS.filter((a) => a.id !== 'goto');
 function ChoiceGoes({ d, c, onChange, testId }: { d: Dialogue; c: DialogueChoice; onChange: (patch: Partial<DialogueChoice>) => void; testId: string }) {
   const go = (c.actions ?? []).find((a): a is Extract<EventAction, { do: 'goto' }> => a.do === 'goto');
   const rest = (c.actions ?? []).filter((a) => a.do !== 'goto');
+  // A "go to" with nothing picked (its episode or map was deleted): the game does nothing there and the map check says
+  // so, so the drop-down shows it too instead of "The end" (RR-1).
+  const nowhere = !!go && !gotoKey(go) && !c.goto;
   return (
     <select
       className="select"
-      value={go && gotoKey(go) ? gotoKey(go) : (c.goto ?? 'end')}
+      value={go && gotoKey(go) ? gotoKey(go) : nowhere ? '' : (c.goto ?? 'end')}
       data-testid={testId}
       onChange={(e) => {
         const v = e.target.value;
@@ -336,6 +339,11 @@ function ChoiceGoes({ d, c, onChange, testId }: { d: Dialogue; c: DialogueChoice
         else onChange({ goto: v === 'end' ? null : v, actions: rest });
       }}
     >
+      {nowhere && (
+        <option value="" disabled>
+          Go to: choose where (nothing picked)
+        </option>
+      )}
       <option value="end">The end</option>
       {d.lines.map((l, i) => (
         <option key={l.id} value={l.id}>

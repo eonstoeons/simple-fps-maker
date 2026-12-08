@@ -206,7 +206,7 @@ Each change is one step for **Undo** and **Redo**, and the map shows it at once.
 
 The app makes its own music, so a game needs no music files. Open the **Music** window with **Music…** beside the map's Music setting (right panel, nothing selected), with **My files → Make music**, or with **Ctrl+K** and "music".
 
-- **Built-in tunes:** 38 of them, in nine styles (horror, industrial, action, military, sci-fi, retro, fantasy, survival, menu). **Listen** plays one (it takes a moment to make); **Use on this map** puts it on the map you have open.
+- **Built-in tunes:** 40 of them, in nine styles (horror, industrial, action, military, sci-fi, retro, fantasy, survival, menu). **Listen** plays one (it takes a moment to make); **Use on this map** puts it on the map you have open.
 - **Make your own:** pick a **Mood**, a **Style** and how much **Energy** it has, then **New tune**. **Another like this** makes a different tune in the same style. Name it, then **Use on this map**, **Use for the title screen** or **Keep in My files**.
 - **Hear the layers:** every tune has three: **Calm**, **Tension** and **Fight**.
 

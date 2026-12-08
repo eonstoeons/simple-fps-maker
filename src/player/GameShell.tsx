@@ -719,6 +719,12 @@ function TitleScreen({
         else setOptions(false);
         return;
       }
+      // HNT-1: Play from Title in the editor: Esc goes back to the editor, as on the title card and Campaign Select.
+      if (e.code === 'Escape' && !e.defaultPrevented && inEditor && onExit) {
+        e.preventDefault();
+        onExit();
+        return;
+      }
       if (onControl(e)) return;
       // Not for a held Enter (repeating) from the screen before.
       if (e.code === 'Enter' && !options && !e.repeat && offered.campaign) {
@@ -729,7 +735,7 @@ function TitleScreen({
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [episode, onStart, onCampaigns, options, layoutOpen, offered.campaign]);
+  }, [episode, onStart, onCampaigns, options, layoutOpen, offered.campaign, inEditor, onExit]);
 
   return (
     <div className="play-view shell title-screen" data-testid="title-screen">

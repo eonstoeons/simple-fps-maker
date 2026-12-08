@@ -248,7 +248,7 @@ sfm.setGameSettings({
 
 ### Music (version 12)
 
-The app makes music from code: 38 built-in tunes, or new ones from a mood, a
+The app makes music from code: 40 built-in tunes, or new ones from a mood, a
 style and an energy. A tune is a few hundred bytes in the project and needs no
 sound file. In the game it follows the action (calm while exploring, tense when
 enemies are awake, full in a fight), with short stings for secrets, keys,

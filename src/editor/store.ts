@@ -54,7 +54,7 @@ import {
 } from '../project/maps';
 import { numberCheckpoints } from '../project/checkpoints';
 import { normalizeProject, projectFingerprint, projectTooBig, serializeProject } from '../project/normalize';
-import { alike, layOver, putIn, takeOut } from './merge';
+import { alike, changedParts, layOver, meets, onlyErases, pathIndex, putIn, withinReach } from './merge';
 import { levelProblems } from './problems';
 import { ProjectError } from '../project/normalize';
 import { buildPackage, packageFileName } from '../project/package';
@@ -79,7 +79,7 @@ import { textureCache } from './map/textureCache';
 import { resetProblems } from './problems';
 import type { GameImage } from '../runtime/textures';
 import type { Problem } from '../project/validate';
-import { makeId } from '../project/ids';
+import { makeId, withIds } from '../project/ids';
 import { encodeLayers, sheetCanvas } from '../studio/browser';
 import { isViewMode, nextViewMode, type ViewMode } from './view3d/camera';
 import type { StudioDoc } from '../studio/doc';
@@ -267,6 +267,17 @@ export interface BatchHandle {
   /** How many changes and owner's steps its outermost batch had noted when it began. */
   partsAt: number;
   handAt: number;
+  /** Its root's tick when it began: what has a later one was done after it began (see rebase). */
+  seqAt: number;
+}
+
+/** A change an async batch made: the project before and after it, the batch that made it, and when (see BatchRoot.tick). */
+export interface BatchPart {
+  before: Project;
+  after: Project;
+  by: BatchHandle;
+  sealed?: boolean;
+  seq: number;
 }
 
 /** The outermost batch and what happened while it ran. */
@@ -280,14 +291,16 @@ export interface BatchRoot {
   /** Batches begun and not ended yet, outermost first. */
   open: BatchHandle[];
   /** While it is async: each change the batch made, and the batch that made it. */
-  parts: { before: Project; after: Project; by: BatchHandle; sealed?: boolean }[];
+  parts: BatchPart[];
   /** Undo steps of the owner's own changes made while it ran. */
   hand: HistoryEntry[];
   /**
    * For each of those (in the same order): the project the step made, and the step itself (an
    * edit's or a stroke's function), to make it again on the project without the batch's changes.
    */
-  made: { after: Project; again: ((p: Project) => Project) | null }[];
+  made: { after: Project; again: ((p: Project) => Project) | null; seq: number }[];
+  /** Counts its changes and the owner's steps, in the order they were made (their seq). */
+  tick: number;
   /** The project open when it began was replaced (see dropBatch): nothing more it does goes in. */
   gone?: boolean;
   /** Something in it still runs after its function returned (an AI request waiting). */
@@ -1660,13 +1673,16 @@ export class EditorStore {
     if (!p) return null;
     const now = Date.now();
     const name = `${p.name} (copy)`;
+    // An AI request still waiting ends as the copy opens (see dropBatch): the copy is made without what it changed so far.
+    const b = this.batch;
+    const mine = b?.async && b.outer.base?.id === p.id && b.parts.length ? this.rebase(b, b.outer.base, b.outer.seqAt, () => true).out : p;
     const copy: Project = {
-      ...p,
+      ...mine,
       id: makeId('prj'),
       name,
       createdAt: now,
       updatedAt: now,
-      settings: { ...p.settings, title: p.settings.title === p.name ? name : p.settings.title },
+      settings: { ...mine.settings, title: mine.settings.title === p.name ? name : mine.settings.title },
     };
     try {
       const db = this.requireDb();
@@ -2032,8 +2048,10 @@ export class EditorStore {
     if (!project || this.strokeBase) return false;
     // A request whose project was replaced while it waited changes nothing in the one open now (see dropBatch);
     // nor does a script while the owner is asked whether to recover unsaved changes (this version may be replaced).
-    if (this.scriptCalls > 0 && (this.dropped.size || this.state.dialog?.kind === 'recover')) return false;
-    const next = fn(project);
+    if (this.scriptCalls > 0 && (this.dropped.size || this.askingToRecover)) return false;
+    // The owner's change while an AI batch waits notes the ids it makes, to make the same again (see stepOnto).
+    const ids: string[] = [];
+    const next = this.batch?.async && this.scriptCalls === 0 ? withIds(ids, true, () => fn(project)) : fn(project);
     if (next === project) return false;
     // No change may take the project past what it can hold (every way to add maps or cells comes here).
     const tooBig = projectTooBig(project, next);
@@ -2056,7 +2074,7 @@ export class EditorStore {
         // kept apart from the batch's (it stays if the batch fails; see finishBatch).
         const entry = { project, levelId, floorId: this.state.floorId, label };
         b.hand.push(entry);
-        b.made.push({ after: next, again: fn });
+        b.made.push({ after: next, again: (p) => withIds(ids, false, () => fn(p)), seq: ++b.tick });
         this.set({ project: next, past: [...this.state.past, entry].slice(-HISTORY_LIMIT), future: [] });
         return true;
       }
@@ -2080,7 +2098,16 @@ export class EditorStore {
     const project = this.state.project;
     const b = this.batch;
     if (b) {
-      const h: BatchHandle = { label, root: b, parent: this.currentHandle(b), base: project, async: false, partsAt: b.parts.length, handAt: b.hand.length };
+      const h: BatchHandle = {
+        label,
+        root: b,
+        parent: this.currentHandle(b),
+        base: project,
+        async: false,
+        partsAt: b.parts.length,
+        handAt: b.hand.length,
+        seqAt: b.tick,
+      };
       const last = b.parts.at(-1);
       if (last) last.sealed = true;
       b.open.push(h);
@@ -2095,6 +2122,7 @@ export class EditorStore {
       parts: [],
       hand: [],
       made: [],
+      tick: 0,
       async: false,
       outerOk: false,
       finished: false,
@@ -2103,7 +2131,7 @@ export class EditorStore {
       recorded: false,
       error: null,
     } as unknown as BatchRoot;
-    const h: BatchHandle = { label, root, parent: null, base: project, async: false, partsAt: 0, handAt: 0 };
+    const h: BatchHandle = { label, root, parent: null, base: project, async: false, partsAt: 0, handAt: 0, seqAt: 0 };
     root.outer = h;
     root.open.push(h);
     this.batch = root;
@@ -2258,12 +2286,15 @@ export class EditorStore {
     const now = this.state.project;
     const base = b.outer.base;
     if (now && base && base.id === now.id) {
-      if (h.base && h.base !== base && h.base.id === now.id) b.parts.push({ before: base, after: h.base, by: b.outer, sealed: true });
-      if (h.base && h.base !== now && h.base.id === now.id) b.parts.push({ before: h.base, after: now, by: h, sealed: true });
+      if (h.base && h.base !== base && h.base.id === now.id) b.parts.push({ before: base, after: h.base, by: b.outer, sealed: true, seq: 1 });
+      if (h.base && h.base !== now && h.base.id === now.id) b.parts.push({ before: h.base, after: now, by: h, sealed: true, seq: 2 });
     }
+    b.tick = 2;
     for (const x of b.open) {
       x.partsAt = 0;
       x.handAt = 0;
+      // Begun before the change in its first part, before the one in its second, or after both.
+      x.seqAt = x.base === base ? 0 : x.base === h.base ? 1 : 2;
     }
   }
 
@@ -2279,7 +2310,7 @@ export class EditorStore {
     const by = this.currentHandle(b);
     const last = b.parts.at(-1);
     if (last && !last.sealed && last.after === before && last.by === by) last.after = after;
-    else b.parts.push({ before, after, by });
+    else b.parts.push({ before, after, by, seq: ++b.tick });
   }
 
   /**
@@ -2291,7 +2322,7 @@ export class EditorStore {
     const b = this.batch;
     if (!b) return;
     b.hand.push(entry);
-    b.made.push({ after, again });
+    b.made.push({ after, again, seq: ++b.tick });
   }
 
   /** A batch inside a batch failed: take back what it changed (and only that). */
@@ -2300,24 +2331,25 @@ export class EditorStore {
       for (let x: BatchHandle | null = by; x; x = x.parent) if (x === h) return true;
       return false;
     };
-    const since = b.parts.slice(h.partsAt);
-    const own = since.filter((part) => within(part.by));
-    const ownSet = new Set(own);
-    b.parts = b.parts.filter((part) => !ownSet.has(part));
     const now = this.state.project;
-    if (!now || !h.base || h.base.id !== now.id || h.base === now) return;
-    // Nothing else changed meanwhile: simply back to how it was. Otherwise only its own changes come out.
-    const alone = b.hand.length === h.handAt && own.length === since.length;
-    const next = alone ? h.base : own.reduceRight((p, part) => takeOut(part.before, part.after, p), now);
+    const own = (part: BatchPart) => part.seq > h.seqAt && within(part.by);
+    if (!now || !h.base || h.base.id !== now.id || !b.parts.some(own)) {
+      b.parts = b.parts.filter((part) => !own(part));
+      return;
+    }
+    // What was done after it began is done again on the project from then, without its changes (see
+    // rebase): the owner's steps made meanwhile stay as they were made, whole, where they met its changes.
+    const r = this.rebase(b, h.base, h.seqAt, own);
+    b.parts = b.parts.filter((part) => !own(part));
+    for (const part of b.parts) Object.assign(part, r.parts.get(part) ?? {});
+    // Batches begun after it go back to what is left of the project they began on.
+    for (const x of b.open) if (x.seqAt > h.seqAt) x.base = r.atTick(x.seqAt);
+    const past = this.rebasedHistory(b, r);
+    const next = this.rebaseStroke(now, r.out, r.note);
     if (next === now) return;
-    this.set({
-      project: next,
-      ...this.levelAfterHistory(
-        next,
-        { project: next, levelId: this.state.levelId ?? b.levelId, floorId: this.state.floorId, label: b.label },
-        this.state.levelId,
-      ),
-    });
+    const view = { project: next, levelId: this.state.levelId ?? b.levelId, floorId: this.state.floorId, label: b.label };
+    this.set({ project: next, past, ...this.levelAfterHistory(next, view, this.state.levelId) });
+    if (r.note.kept || r.note.erased) this.announce('warning', this.takenBackNote(h.label, r.note));
   }
 
   /** The outermost batch (and all inside it) ended: its one undo step, or taking it all back. */
@@ -2329,7 +2361,9 @@ export class EditorStore {
     const base = b.outer.base;
     if (!now || !base || base.id !== now.id) return null;
     const step = (project: Project): HistoryEntry => ({ project, levelId: b.levelId, floorId: b.floorId, label: b.label });
-    if (!b.hand.length) {
+    // A paint stroke of the owner's still going on (the mouse held down) is their work too.
+    const stroke = !keep && this.strokeBase?.project.id === now.id;
+    if (!b.hand.length && !stroke) {
       // Nothing but the batch changed the project.
       if (!keep) {
         if (base !== now) this.set({ project: base, ...this.levelAfterHistory(base, step(base), this.state.levelId) });
@@ -2341,25 +2375,20 @@ export class EditorStore {
     }
     // The owner worked meanwhile. The batch's changes come out by what was done, not by what the
     // cells hold: the owner's own steps are made again, in order, on the project from before the
-    // batch (see redoHand), so their work stays whole where it met the batch's (a room drawn over
-    // its room is the whole room), and their undo steps no longer hold anything of the batch.
+    // batch (see rebase and stepOnto), so their work stays as they made it, whole where it met the
+    // batch's (a room drawn over its room is the whole room), and their undo steps no longer hold
+    // anything of the batch.
     if (!b.parts.length) return null; // it changed nothing
-    const redone = this.redoHand(b, base);
-    const past = this.state.past.map((e) => {
-      const p = redone.before.get(e);
-      return p ? { ...e, project: p } : e;
-    });
-    const theirs = redone.out;
+    const r = this.rebase(b, base, b.outer.seqAt, () => true);
+    const past = this.rebasedHistory(b, r);
     if (!keep) {
+      const theirs = this.rebaseStroke(now, r.out, r.note);
       const view = { project: theirs, levelId: this.state.levelId ?? b.levelId, floorId: this.state.floorId, label: b.label };
       this.set({ project: theirs, past, ...this.levelAfterHistory(theirs, view, this.state.levelId) });
-      this.announce(
-        'warning',
-        `"${b.label}" did not finish, so its changes were taken back. Your own changes made meanwhile are kept.` +
-          (redone.kept ? ' Some of them were made on top of its changes, so those parts of its changes were kept with them: look them over.' : ''),
-      );
+      this.announce('warning', this.takenBackNote(b.label, r.note));
       return null;
     }
+    const theirs = r.out;
     if (alike({ ...theirs, updatedAt: 0 }, { ...now, updatedAt: 0 })) {
       this.set({ past });
       return null;
@@ -2369,30 +2398,124 @@ export class EditorStore {
     return theirs;
   }
 
+  /** What the owner is told when a batch's changes were taken back while they worked. */
+  private takenBackNote(label: string, note: { kept: boolean; erased: boolean }): string {
+    return (
+      `"${label}" did not finish, so its changes were taken back. Your own changes made meanwhile are kept.` +
+      (note.erased
+        ? ' Where you had erased some of what it made, that erasing went with it, and what was there before it is back: look that area over.'
+        : '') +
+      (note.kept ? ' Some of them were made on top of its changes, so those parts of its changes were kept with them: look them over.' : '')
+    );
+  }
+
   /**
-   * The owner's steps made while batch b waited, made again in order on `p` (the project without the
-   * batch's changes). Each is done again as the owner did it (an edit's or a stroke's own function),
-   * when doing it again on the project it was done on still makes what it made; otherwise (it reads
-   * something that changed since, such as the brush, or it was another script's batch) what it
-   * changed is laid over `p`. `before`: what each of their undo steps goes back to now. `kept`: some
-   * of what they changed was made on top of the batch's changes, and keeps those parts of them.
+   * The project without the changes of batch b that `drop` picks. From `start` (the project at its
+   * tick `from`), all that was done after then is done again, in order: the batch's other changes
+   * laid over as they were, the owner's steps as stepOnto says. Also: the project each owner's step
+   * now begins from (`before`) and makes (`made`, by its place in b.hand), what each change kept now
+   * goes from and to, and the project as it is now at a tick (`atTick`).
    */
-  private redoHand(b: BatchRoot, p: Project): { out: Project; before: Map<HistoryEntry, Project>; kept: boolean } {
+  private rebase(b: BatchRoot, start: Project, from: number, drop: (part: BatchPart) => boolean) {
+    const note = { kept: false, erased: false };
+    const items = [
+      ...b.parts.filter((part) => part.seq > from).map((part) => ({ seq: part.seq, part, hand: -1 })),
+      ...b.made.flatMap((m, hand) => (m.seq > from ? [{ seq: m.seq, part: null, hand }] : [])),
+    ].sort((x, y) => x.seq - y.seq);
     const before = new Map<HistoryEntry, Project>();
-    let kept = false;
-    const plain = (x: Project) => ({ ...x, updatedAt: 0 }); // a save in between changes only this
-    b.hand.forEach((e, i) => {
-      before.set(e, p);
-      const { after, again } = b.made[i] ?? { after: e.project, again: null };
-      let next: Project | null = null;
-      try {
-        if (again && alike(plain(again(e.project)), plain(after))) next = again(p);
-      } catch {
-        next = null;
+    const made = new Map<number, Project>();
+    const parts = new Map<BatchPart, { before: Project; after: Project }>();
+    const ticks: { seq: number; project: Project }[] = [];
+    let p = start;
+    for (const it of items) {
+      if (it.part) {
+        if (drop(it.part)) continue;
+        const q = layOver(it.part.before, it.part.after, p);
+        parts.set(it.part, { before: p, after: q });
+        p = q;
+      } else {
+        const e = b.hand[it.hand];
+        const m = b.made[it.hand];
+        if (!e || !m) continue;
+        before.set(e, p);
+        p = this.stepOnto(e.project, m.after, m.again, p, note);
+        made.set(it.hand, p);
       }
-      p = next ?? layOver(e.project, after, p, () => (kept = true));
+      ticks.push({ seq: it.seq, project: p });
+    }
+    const atTick = (seq: number) => {
+      let out = start;
+      for (const t of ticks) if (t.seq <= seq) out = t.project;
+      return out;
+    };
+    return { out: p, before, made, parts, atTick, note };
+  }
+
+  /** The owner's undo steps made while batch b waited, as they are without the changes rebase took out (in b too). */
+  private rebasedHistory(b: BatchRoot, r: { before: Map<HistoryEntry, Project>; made: Map<number, Project> }): HistoryEntry[] {
+    const moved = new Map<HistoryEntry, HistoryEntry>();
+    b.hand = b.hand.map((e) => {
+      const p = r.before.get(e);
+      if (!p || p === e.project) return e;
+      const n = { ...e, project: p };
+      moved.set(e, n);
+      return n;
     });
-    return { out: p, before, kept };
+    for (const [i, after] of r.made) if (b.made[i]) b.made[i] = { ...b.made[i], after };
+    return this.state.past.map((e) => moved.get(e) ?? e);
+  }
+
+  /**
+   * A paint stroke still going on when a batch's changes were taken back (`now`, the project with them,
+   * became `p`): it goes on from p, with what it painted so far made again on p (see stepOnto), and
+   * its undo step goes back to p.
+   */
+  private rebaseStroke(now: Project, p: Project, note: { kept: boolean; erased: boolean }): Project {
+    const s = this.strokeBase;
+    if (!s || s.project.id !== now.id) return p;
+    const fns = s.fns ?? [];
+    this.strokeBase = { ...s, project: p };
+    return this.stepOnto(s.project, now, (q) => fns.reduce((x, f) => replaceLevel(x, s.levelId, f), q), p, note);
+  }
+
+  /**
+   * One of the owner's steps, made on `from` as `to`, made on `p` instead (the project without some of
+   * a failed batch's changes). When it changed nothing the batch had changed, what it changed is laid
+   * over p, as it was. When it met the batch's changes: a step that only erased (some of what the batch
+   * made) goes with them (note.erased); another is done again on p as the owner did it (an edit's or a
+   * stroke's own function, with the same new ids) when doing it again on `from` still makes `to` and on
+   * p it changes nothing further away than it did; otherwise what it changed is laid over p, keeping
+   * the batch's changes under it (note.kept).
+   */
+  private stepOnto(
+    from: Project,
+    to: Project,
+    again: ((p: Project) => Project) | null,
+    p: Project,
+    note: { kept: boolean; erased: boolean },
+  ): Project {
+    if (p === from) return to;
+    if (to === from) return p;
+    const mine = changedParts(from, to);
+    const theirs = pathIndex(changedParts(from, p));
+    if (!mine.some((c) => meets(c.path, theirs))) return layOver(from, to, p);
+    if (onlyErases(mine)) {
+      note.erased = true;
+      return p;
+    }
+    if (again) {
+      try {
+        const plain = (x: Project) => ({ ...x, updatedAt: 0 }); // a save in between changes only this
+        if (alike(plain(again(from)), plain(to))) {
+          const next = again(p);
+          const made = changedParts(p, next);
+          if (made.length && withinReach(made, mine)) return next;
+        }
+      } catch {
+        /* laid over, below */
+      }
+    }
+    return layOver(from, to, p, () => (note.kept = true));
   }
 
   /**
@@ -2419,6 +2542,11 @@ export class EditorStore {
 
   /** Requests whose project was replaced while they still ran (see dropBatch). */
   private dropped = new Set<BatchRoot>();
+
+  /** The owner is asked whether to recover unsaved changes, maybe under a notice for work that finished late (see noticeOver). */
+  get askingToRecover(): boolean {
+    return this.state.dialog?.kind === 'recover' || this.state.dialogBehind?.kind === 'recover';
+  }
 
   /** The label of a request whose project was replaced while it still runs: the changes scripts make are refused meanwhile. */
   get replacedBatch(): string | null {

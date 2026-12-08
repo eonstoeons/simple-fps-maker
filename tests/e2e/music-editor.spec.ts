@@ -42,9 +42,12 @@ test('Music window: browse, listen, make a tune, use it on the map and the title
   await expect(dialog).toBeVisible();
   await expect(page.getByTestId('music-now-map')).toContainText('No music');
 
-  // 38 built-in tunes, grouped by style, with each style's honest note.
+  // 40 built-in tunes, grouped by style, with each style's honest note (38, then Wild Country and First Hunters came
+  // with the wildlife and dinosaur creatures; RR-2).
   const rows = dialog.locator('[data-testid^="music-tune-"]');
-  await expect(rows).toHaveCount(38);
+  await expect(rows).toHaveCount(40);
+  await expect(page.getByTestId('music-tune-wild-country')).toBeVisible();
+  await expect(page.getByTestId('music-tune-first-hunters')).toBeVisible();
   await expect(page.getByTestId('music-group-action')).toContainText('not a real band');
   await dialog.screenshot({ path: `${SHOTS}/music-library.png` });
 
@@ -52,7 +55,7 @@ test('Music window: browse, listen, make a tune, use it on the map and the title
   await page.getByTestId('music-search').fill('boss');
   const found = await rows.count();
   expect(found).toBeGreaterThan(0);
-  expect(found).toBeLessThan(38);
+  expect(found).toBeLessThan(40);
   await expect(page.getByTestId('music-tune-boss-fight')).toBeVisible();
   await expect(page.getByTestId('music-tune-hospital-ward')).toHaveCount(0);
   await page.getByTestId('music-search').fill('sci-fi synth');
@@ -62,7 +65,7 @@ test('Music window: browse, listen, make a tune, use it on the map and the title
   await expect(rows).toHaveCount(0);
   await expect(dialog).toContainText('No tune matches');
   await page.getByTestId('music-search').fill('');
-  await expect(rows).toHaveCount(38);
+  await expect(rows).toHaveCount(40);
 
   // Listen: Making… while the tune is made, then it plays; the same button stops it.
   const listen = page.getByTestId('music-listen-hospital-ward');

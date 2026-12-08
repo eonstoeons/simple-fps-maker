@@ -99,7 +99,9 @@ batches(CREATURES, CREATURE_BATCH).forEach((batch, n) => {
           const x = 8 + 8 * (i % 4);
           const y = 8 + 8 * Math.floor(i / 4);
           if (c.moves === 'swim') sfm.setWater({ x: x - 2, y: y - 2, w: 5, h: 5 }, { depth: 'deep' });
-          placed[id] = { x, y, thing: sfm.placeThing(x, y, c.type as never, { angle: 180 }) };
+          // Facing away from the player start (up and to the left of them all), so the first two seconds are calm: since
+          // 92b2c6a a hostile creature that sees the player at once leaps (z up) or, a flier, dives to bite.
+          placed[id] = { x, y, thing: sfm.placeThing(x, y, c.type as never, { angle: 45 }) };
           health[id] = { health: 1 };
         });
         // One hit kills any of them: this checks dying, not how tough they are.
@@ -151,6 +153,11 @@ batches(CREATURES, CREATURE_BATCH).forEach((batch, n) => {
       for (const [id, p] of Object.entries(known.placed)) {
         const c = known.lib[id];
         for (let i = 0; i < 4; i++) {
+          // The pistol holds 12: after a dozen shots it reloads (1.1 s), and a shot fired meanwhile is no shot at all.
+          for (let k = 0; k < 40 && sfm.play.state()!.reloading; k++) {
+            sfm.play.setCondition(100, 100);
+            sfm.play.simulate({}, 0.1);
+          }
           s = sfm.play.state()!;
           const e = byThing(s, p.thing);
           if (!e || e.mode === 'dead') break;

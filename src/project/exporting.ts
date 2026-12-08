@@ -4,7 +4,7 @@
  */
 import { makePlan, mapsInTwoEpisodes, parseTarget, targetKey, type PlayTarget } from './campaign';
 import { findPlayerStart } from './maps';
-import { titleModes } from './mapTypes';
+import { hasMapType, titleModes } from './mapTypes';
 import { MATCH_MODES } from './multiplayer';
 import type { Project } from './types';
 import { hasStoredFile } from './music';
@@ -244,8 +244,9 @@ export function exportProblems(
       );
       const endsByEvent = level.story.events.some((e) => e.actions.some((a) => a.do === 'end' || a.do === 'goto'));
       if (!last && !hasExit && !endsByEvent) warn(`"${level.name}" has no exit, so players cannot go on to the next map.`);
-      // The last map needs an exit too, or the game can never be finished (multiplayer maps can do without).
-      if (last && !hasExit && !endsByEvent && !s.multiplayer.enabled)
+      // The last map needs an exit too, or the game can never be finished. Multiplayer maps can do without, but a Campaign
+      // map cannot: multiplayer is on in every new game, so it alone no longer excuses the campaign's last map (RR-3).
+      if (last && !hasExit && !endsByEvent && (!s.multiplayer.enabled || hasMapType(level, 'campaign')))
         warn(`"${level.name}" has no exit, so players can never finish the game. Put a Level Exit on it (the tool under Player Start).`);
     }),
   );

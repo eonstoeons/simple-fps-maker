@@ -413,6 +413,21 @@ export function MultiplayerShell({
     };
   }, []);
 
+  // HNT-1: Esc (Android's Back) on a menu screen does what its Back button does. Only where that
+  // button shows (the mode menu, the setup, Join a Game): never in a lobby, where leaving would close the game for others.
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.code !== 'Escape' || e.defaultPrevented || e.repeat) return;
+      if (e.target instanceof Element && e.target.closest('input, textarea, select')) return;
+      const back = document.querySelector<HTMLButtonElement>('[data-testid=mp-screen] [data-testid=mp-back]');
+      if (!back || back.disabled) return;
+      e.preventDefault();
+      back.click();
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, []);
+
   const myHash = useRef<Promise<string> | null>(null);
   const ownHash = () => (myHash.current ??= getPackage ? getPackage().then(packageHash) : Promise.resolve(''));
 

@@ -605,8 +605,10 @@ export function contextItems(level: Floor, cell: CellPos, mx: number, my: number
     );
   if (clipboard.get()) items.push({ label: 'Paste here', shortcut: 'Ctrl+V', action: () => commands.pasteAt(cell) });
   if (inSel || s.selection.things.length || clipboard.get()) items.push({ separator: true });
-  if (c.kind === 'floor' && !inSel) items.push({ label: 'Select this room', shortcut: 'Dbl-click', action: () => commands.selectRoom(cell) });
-  if (c.kind === 'floor' && !inSel && s.selection.cells.length)
+  // FXA: a door or window cell is part of no room, so no room items that would act on nothing ("Restyle 0 rooms"): a plain reason instead.
+  const notRoom = c.kind === 'floor' && !inSel && (!!c.door || !!c.window);
+  if (c.kind === 'floor' && !inSel && !notRoom) items.push({ label: 'Select this room', shortcut: 'Dbl-click', action: () => commands.selectRoom(cell) });
+  if (c.kind === 'floor' && !inSel && !notRoom && s.selection.cells.length)
     items.push({ label: 'Add this room to the selection', shortcut: 'Shift+Dbl-click', action: () => commands.selectRoom(cell, true) });
   items.push(
     { label: `Make wall (${what})`, action: () => (target(), commands.paintSelection('wall')) },
@@ -623,10 +625,13 @@ export function contextItems(level: Floor, cell: CellPos, mx: number, my: number
       if (!inSel) commands.selectRoom(cell);
     };
     const which = inSel ? 'the selected rooms' : 'this room';
-    items.push(
-      { label: `Restyle ${which}…`, action: () => (rooms(), store.openDialog({ kind: 'restyle-rooms' })) },
-      { label: `Reset ${which} to default textures`, action: () => (rooms(), commands.resetRoomTextures()) },
-    );
+    if (notRoom)
+      items.push({ label: `A ${c.door ? 'doorway' : 'window'} isn't part of a room. Right-click inside a room to select, restyle or reset it.`, disabled: true });
+    else
+      items.push(
+        { label: `Restyle ${which}…`, action: () => (rooms(), store.openDialog({ kind: 'restyle-rooms' })) },
+        { label: `Reset ${which} to default textures`, action: () => (rooms(), commands.resetRoomTextures()) },
+      );
   }
   items.push({ separator: true });
   if (c.door) items.push({ label: 'Remove door', action: () => commands.removeDoor(cell) });

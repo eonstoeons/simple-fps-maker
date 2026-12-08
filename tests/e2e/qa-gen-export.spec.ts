@@ -35,6 +35,9 @@ test('generated maps: save → reopen unchanged, exported game plays them offlin
   await page.evaluate(async () => window.sfm.newProject('QGN Export', 'starter-room'));
   const made = await page.evaluate(() => {
     const sfm = window.sfm;
+    // The owner's own first map gets an exit, so the game goes on to the generated ones.
+    const st = sfm.getLevel()!.floors[0].things.find((t) => t.type === 'player_start')!;
+    sfm.placeThing(Math.floor(st.x) + 2, Math.floor(st.y), 'exit');
     const a = sfm.generateMap({ mode: 'campaign', code: 'ZB2P-CVB2', theme: 'scifi', size: 'small' });
     const b = sfm.generateMap({ mode: 'horde', code: '8HQN-RYD2', theme: 'zombie', size: 'small' });
     const run = sfm.generateRun({ count: 2, code: 'QGNR-0001', theme: 'fantasy', size: 'small' });
@@ -44,15 +47,43 @@ test('generated maps: save → reopen unchanged, exported game plays them offlin
   const snap = () =>
     page.evaluate(() => {
       const p = window.sfm.getProject()!;
-      return JSON.stringify({ levels: p.levels, episodes: p.episodes, docs: p.story.documents, music: p.assets.filter((a) => a.kind === 'music').map((a) => a.id) });
+      // Keys sorted: the same data whatever order an object's keys were written in.
+      const sorted = (v: unknown): unknown =>
+        Array.isArray(v)
+          ? v.map(sorted)
+          : v && typeof v === 'object'
+            ? Object.fromEntries(
+                Object.keys(v)
+                  .sort()
+                  .map((k) => [k, sorted((v as Record<string, unknown>)[k])]),
+              )
+            : v;
+      return JSON.stringify(sorted({ levels: p.levels, episodes: p.episodes, docs: p.story.documents, music: p.assets.filter((a) => a.kind === 'music').map((a) => a.id) }));
     });
   const before = await snap();
   expect(await page.evaluate(() => window.sfm.save())).toBe(true);
   await page.reload();
   await expect(page.getByTestId('editor')).toBeVisible({ timeout: 60_000 });
   const after = await snap();
-  expect(after.length).toBe(before.length);
+  if (after !== before) {
+    // Where they differ, for the report.
+    const a = JSON.parse(before);
+    const b = JSON.parse(after);
+    const diffs: string[] = [];
+    const walk = (x: unknown, y: unknown, path: string) => {
+      if (diffs.length >= 8) return;
+      if (typeof x !== typeof y || x === null || y === null || typeof x !== 'object') {
+        if (x !== y) diffs.push(`${path}: ${JSON.stringify(x)?.slice(0, 80)} → ${JSON.stringify(y)?.slice(0, 80)}`);
+        return;
+      }
+      const keys = new Set([...Object.keys(x as object), ...Object.keys(y as object)]);
+      for (const k of keys) walk((x as Record<string, unknown>)[k], (y as Record<string, unknown>)[k], `${path}.${k}`);
+    };
+    walk(a, b, '');
+    console.log('differs after reopening:', diffs.join(' | '));
+  }
   expect(after).toBe(before);
+  expect(await page.evaluate(() => window.sfm.isDirty())).toBe(false);
   // No errors in the Problems panel for any of them.
   const probs = await page.evaluate((ids) => {
     const out: string[] = [];

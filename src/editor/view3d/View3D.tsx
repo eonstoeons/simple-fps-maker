@@ -417,6 +417,7 @@ function Live3D() {
       // What a drag with a drawing tool would make, in words ("10 steps up to Floor 2 …"), as drawn by the pointer.
       wrap.dataset.preview = drawing() ? (drawn.ghost?.label ?? '') : '';
       wrap.dataset.previewOk = drawing() && drawn.ghost?.tone === 'invalid' ? '0' : '1';
+      wrap.dataset.previewDetail = drawing() ? (drawn.ghost?.detail ?? '') : '';
     };
     const request = () => {
       if (!raf && !disposed) raf = requestAnimationFrame(frame);
@@ -544,7 +545,51 @@ function Live3D() {
             if (a !== b2 && (a.kind !== b2.kind || a.floorHeight !== b2.floorHeight || a.floor !== b2.floor || a.wall !== b2.wall))
               cells.push({ x: i % floor.width, y: Math.floor(i / floor.width) });
           }
-        for (const q of cells) shape(cellAt(q.x, q.y, gz), ink, wash, 1);
+        // Stairs: each stair at its own height, with its risers (the staircase itself, not its footprint).
+        const steps = drawn.ghost?.steps;
+        if (steps?.length) {
+          const mine = new Set(steps.map((q) => `${q.x},${q.y}`));
+          const riserWash = no ? 'rgba(255, 70, 70, 0.3)' : 'rgba(70, 217, 138, 0.3)';
+          for (const q of steps)
+            for (const rz of q.risers) {
+              const [ax, ay, bx, by] =
+                rz.side === 0
+                  ? [q.x + 1, q.y, q.x + 1, q.y + 1]
+                  : rz.side === 90
+                    ? [q.x, q.y + 1, q.x + 1, q.y + 1]
+                    : rz.side === 180
+                      ? [q.x, q.y, q.x, q.y + 1]
+                      : [q.x, q.y, q.x + 1, q.y];
+              const y0 = rz.bottom * UNIT + 0.03;
+              const y1 = q.top * UNIT + 0.03;
+              shape(
+                [
+                  [ax, y0, ay],
+                  [bx, y0, by],
+                  [bx, y1, by],
+                  [ax, y1, ay],
+                ],
+                ink,
+                riserWash,
+                1,
+              );
+            }
+          for (const q of steps) shape(cellAt(q.x, q.y, q.top * UNIT + 0.03), ink, wash, 1.5);
+          // Where they start (an open square) and where they end (a filled one).
+          const last = Math.max(...steps.map((q) => q.n));
+          for (const q of steps)
+            if (q.n === 0 || q.n === last) {
+              const z = q.top * UNIT + 0.04;
+              const mark: Vec3[] = [
+                [q.x + 0.32, z, q.y + 0.32],
+                [q.x + 0.68, z, q.y + 0.32],
+                [q.x + 0.68, z, q.y + 0.68],
+                [q.x + 0.32, z, q.y + 0.68],
+              ];
+              shape(mark, '#f1ede4', q.n === last ? '#f1ede4' : null, 2);
+            }
+          for (const q of cells) if (!mine.has(`${q.x},${q.y}`)) shape(cellAt(q.x, q.y, gz), ink, wash, 1);
+        } else for (const q of cells) shape(cellAt(q.x, q.y, gz), ink, wash, 1);
         const r = drawn.ghost?.outline;
         if (r)
           shape(
@@ -562,15 +607,22 @@ function Live3D() {
         const lp = label && la ? pt([la.x + 1, gz, la.y + 1]) : null;
         if (label && lp) {
           g.font = '600 13px system-ui, sans-serif';
-          const tw = g.measureText(label).width;
+          // Stairs: a second line, how long and wide they are and where they start and end.
+          const detail = drawn.ghost?.detail ?? '';
+          const tw = Math.max(g.measureText(label).width, detail ? g.measureText(detail).width : 0);
+          const extra = detail ? 18 : 0;
           // Kept inside the view, so all of it can be read wherever the drag ends.
           const lx = Math.max(4, Math.min(lp.x + 8, w - tw - 16));
           // Moved left to fit: it goes above the end, clear of the pointer.
-          const ly = Math.max(22, Math.min(lx < lp.x + 8 ? lp.y - 26 : lp.y, h - 6));
+          const ly = Math.max(22, Math.min(lx < lp.x + 8 ? lp.y - 26 - extra : lp.y, h - 6 - extra));
           g.fillStyle = 'rgba(11, 13, 16, 0.85)';
-          g.fillRect(lx, ly - 18, tw + 12, 22);
+          g.fillRect(lx, ly - 18, tw + 12, 22 + extra);
           g.fillStyle = no ? '#ff8a8a' : '#e8f5ee';
           g.fillText(label, lx + 6, ly - 3);
+          if (detail) {
+            g.fillStyle = '#b9c0c8';
+            g.fillText(detail, lx + 6, ly + 15);
+          }
         }
       }
       // The Eraser: what a click takes away, by the pointer.

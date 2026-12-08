@@ -23,7 +23,7 @@ import { LAYOUT_IDS } from '../generator/archetypes';
 import { playBot } from '../playable/bot';
 import type { Story } from '../story';
 import type { Difficulty } from '../types';
-import { measureMap } from './vqa-lib.test';
+import { fingerprints, measureMap } from './vqa-lib.test';
 
 const ON = process.env.VQA_GEN === '1';
 const FROM = Number(process.env.VQA_FROM ?? 0);
@@ -37,6 +37,8 @@ const DIFFS = (process.env.VQA_DIFFS ? process.env.VQA_DIFFS.split(',') : ALL_DI
 const MODES = (process.env.VQA_MODES ? process.env.VQA_MODES.split(',') : ['campaign', 'coop', 'horde', 'deathmatch', 'team']) as GenOptions['mode'][];
 const SIZES = ['small', 'medium', 'large', 'huge'] as const;
 const BOT = process.env.VQA_BOT !== '0';
+// VQA_FP_ONLY=1: generate and fingerprint only (the byte-identical check), no game measure, no bot.
+const FP_ONLY = process.env.VQA_FP_ONLY === '1';
 const EXTRA = process.env.VQA_EXTRA ? (JSON.parse(process.env.VQA_EXTRA) as Partial<GenOptions>) : {};
 
 function done(): Set<number> {
@@ -94,6 +96,7 @@ it.skipIf(!ON || !N)(
         }
         const genMs = Math.round(performance.now() - g0);
         const story = { sequences: r.sequences ?? [], documents: r.documents, speakers: r.speakers ?? [], dialogues: r.dialogues ?? [] } as Story;
+        if (FP_ONLY) return { difficulty, ok: r.ok, attempt: r.attempt, genMs, summaryEnemies: r.summary.enemies, fp: fingerprints(r.level) };
         let m: ReturnType<typeof measureMap> | { error: string };
         try {
           m = measureMap(r.level, story, difficulty);
@@ -129,6 +132,7 @@ it.skipIf(!ON || !N)(
           summaryLevels: r.summary.levels,
           summaryEnemies: r.summary.enemies,
           resolved: r.resolved,
+          fp: fingerprints(r.level),
           m,
           bot,
         };

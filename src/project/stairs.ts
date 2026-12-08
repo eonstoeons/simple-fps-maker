@@ -483,6 +483,74 @@ export function stairsCrossing(floor: Floor, plan: StairsPlan): { doors: CellPos
 }
 
 /**
+ * What is built over cell i of floor f on the floor above, as a lid, in floor f's heights: a solid floor's own
+ * floor (a lift's lowest point), or the floor above's level under a wall. Infinity where nothing is built there,
+ * over an opening, or with no floor above. A room below whose ceiling goes past a solid floor's lid joins the room
+ * upstairs (space.ts): that floor then has a hole the map does not show.
+ */
+export function lidOver(level: Level, f: number, i: number): { at: number; solid: boolean } {
+  const above = level.floors[f + 1];
+  const rise = riseTo(level, f);
+  const u = above?.cells[i];
+  if (!u || rise === null || u.kind === 'empty') return { at: Infinity, solid: false };
+  if (u.kind === 'wall') return { at: rise, solid: false };
+  if (u.floor === OPEN) return { at: Infinity, solid: false };
+  return { at: rise + (u.lift ? Math.min(u.floorHeight, u.lift.to) : u.floorHeight), solid: true };
+}
+
+/**
+ * Stairs planned on floor f with options o come up into the floor above (buildStairs cuts their opening): dragged
+ * there (Direction Auto), or built to climb exactly to it (Next floor, the generator's stairwells).
+ */
+export function climbsUp(level: Level, f: number, plan: StairsPlan, o: StairsOptions): boolean {
+  const rise = riseTo(level, f);
+  return !!plan.above || (o.targetHeight !== undefined && rise !== null && plan.endHeight === rise);
+}
+
+/**
+ * Stairs that stay on their floor (they do not come up into the floor above): the stairs of `plan` that would
+ * have less than a player's headroom under what is built over them upstairs (a solid floor, or a wall's foot).
+ */
+export function stairsTooLow(level: Level, f: number, plan: Pick<StairsPlan, 'cells'>): CellPos[] {
+  const floor = level.floors[f];
+  if (!floor || !level.floors[f + 1]) return [];
+  return plan.cells.filter((c) => Math.min(c.ceilingHeight, lidOver(level, f, c.y * floor.width + c.x).at) - c.floorHeight < PLAYER_HEIGHT).map((c) => ({ x: c.x, y: c.y }));
+}
+
+/**
+ * Stairs built on floor f that stay on it, under a solid floor above: each stair's ceiling stops at that floor
+ * (the stairs raise ceilings to give headroom; past a solid floor upstairs they would join its room and leave an
+ * unseen hole in it, there in 3D and in the game, not on the map). A ceiling that already went past it before the
+ * stairs were built stays where it was. `before` is the map before the stairs, `after` with them.
+ */
+export function capUnderFloorAbove(before: Level, after: Level, f: number, cells: readonly CellPos[]): Level {
+  const floor = after.floors[f];
+  const was = before.floors[f];
+  if (!floor || !was || !after.floors[f + 1]) return after;
+  const W = floor.width;
+  const fix: { i: number; to: number }[] = [];
+  for (const p of cells) {
+    const i = p.y * W + p.x;
+    const c = floor.cells[i];
+    const lid = lidOver(after, f, i);
+    if (!c || c.kind !== 'floor' || !lid.solid || c.ceilingHeight <= lid.at) continue;
+    const old = was.cells[i];
+    const keep = old && old.kind === 'floor' ? old.ceilingHeight : -Infinity;
+    const to = Math.max(c.floorHeight, Math.min(c.ceilingHeight, Math.max(lid.at, keep)));
+    if (to !== c.ceilingHeight) fix.push({ i, to });
+  }
+  if (!fix.length) return after;
+  let out = floor;
+  for (const h of new Set(fix.map((q) => q.to)))
+    out = updateCells(
+      out,
+      fix.filter((q) => q.to === h).map((q) => q.i),
+      (c) => ({ ...c, ceilingHeight: h }),
+    );
+  return replaceFloor(after, out);
+}
+
+/**
  * Build stairs on floor f (createStairs), and when they climb to the floor above (`upTo`, see
  * stairsUpTo) cut a real opening in it where the stairs need the room: its floor over the stairs
  * becomes an opening, and walls there that leave too little headroom become openings too. The floor
@@ -495,8 +563,10 @@ export function buildStairs(level: Level, f: number, a: CellPos, b: CellPos, o: 
   const above = next.floors[f + 1];
   const rise = riseTo(level, f);
   // Up to the floor above: dragged there (Direction Auto), or built to climb exactly to it ("next floor").
-  const toAbove = plan.above || (o.targetHeight !== undefined && rise !== null && plan.endHeight === rise);
-  if (!toAbove || !plan.cells.length || !above || rise === null) return { level: next, plan };
+  const toAbove = climbsUp(level, f, plan, o);
+  // Stairs that stay on this floor: their ceilings stop under a solid floor above (no unseen hole upstairs).
+  if (!toAbove) return { level: capUnderFloorAbove(level, next, f, plan.cells), plan };
+  if (!plan.cells.length || !above || rise === null) return { level: next, plan };
   const last = plan.cells.reduce((m, c) => Math.max(m, c.stepIndex), 0);
   const floors: number[] = [];
   const walls: number[] = [];

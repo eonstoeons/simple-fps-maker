@@ -1,17 +1,91 @@
 /**
- * DENS (owner spec 2.D, 5.D, 8): what is wrong with where a map's enemies stand, measured with the game's own space
- * and stepping rule (space.ts: canStepSpans through reachableSpans) and each creature's own body radius:
- *   close: pairs nearer than max(1.4, r1 + r2 + 0.2) cells; touch: pairs whose bodies overlap
- *   badCell: on a wall, door, stairs, lift, window or a floor that hurts; inProp: overlapping a solid prop's body
- *   wall: a body reaching a wall or a ledge more than a step up or down; nearStart: within 6 cells of a start
+ * DENS (owner spec 2.D, 5.D, 8; density spec 4, 10, 14): where an enemy may stand, and what is wrong with where a
+ * map's enemies stand. One set of rules for the generator's safety pass (populate.ts) and for the tests and stress
+ * probes, measured with each creature's own body radius and the game's own space and stepping rule (space.ts:
+ * canStepSpans through reachableSpans):
+ *   close: pairs nearer than foeGap (1.4 cells, more for big bodies); touch: pairs whose bodies overlap
+ *   badCell: not floor, a hole, a door, stairs, a lift, a window, or a floor or water that hurts
+ *   inProp: overlapping a solid prop's body
+ *   wall: a body reaching a wall, a door, a window or a ledge more than a step up or down
+ *   nearStart: within START_CLOSE cells of a start, or within START_NEAR with a clear line to it
  *   cutOff: walkers (not fliers) whose walk, lifts left out, never meets the player's walk from the start
- * For tests and the stress probe; it changes nothing.
  */
 import { isFoe } from '../rules';
 import { bodyReaches, solidRadius } from '../presets';
 import { buildSpace, cellSpan, reachableSpans, type Space } from '../space';
 import { enemyDef } from '../../runtime/enemies';
-import { MAX_STEP_UP, type EnemyId, type Level, type Thing } from '../types';
+import { MAX_STEP_UP, OPEN, type Cell, type CellPos, type EnemyId, type Floor, type Level, type Thing } from '../types';
+
+/** Nearer than this to a start is always too near. */
+export const START_CLOSE = 3;
+/** Nearer than this to a start with a clear line to it is too near. */
+export const START_NEAR = 6;
+
+/** An enemy thing type's body radius (cells). */
+export const foeRadius = (type: string): number => enemyDef(type.slice(6) as EnemyId)?.radius ?? 0.4;
+/** It flies (stairs, gaps and heights do not stop it). */
+export const foeFlies = (type: string): boolean => enemyDef(type.slice(6) as EnemyId)?.moves === 'fly';
+/** The least distance between two enemies' middles: 1.4 cells, or their bodies plus a little when they are big. */
+export const foeGap = (r1: number, r2: number): number => Math.max(1.4, r1 + r2 + 0.2);
+
+/** A cell no enemy may stand on. */
+export function badFoeCell(c: Cell | undefined): boolean {
+  return (
+    !c ||
+    c.kind !== 'floor' ||
+    c.floor === OPEN ||
+    !!c.door ||
+    !!c.window ||
+    !!c.lift ||
+    c.stairs !== undefined ||
+    (!!c.hazard && c.hazard !== 'none') ||
+    !!c.water?.hazard
+  );
+}
+
+/** A body of radius r standing at (x, y) reaches a wall, a door, a window or a ledge more than a step up or down. */
+export function bodyBlocked(floor: Floor, x: number, y: number, r: number): boolean {
+  const cx = Math.floor(x);
+  const cy = Math.floor(y);
+  const c0 = floor.cells[cy * floor.width + cx];
+  if (!c0 || c0.kind !== 'floor') return true;
+  const R = Math.ceil(r);
+  for (let yy = cy - R; yy <= cy + R; yy++)
+    for (let xx = cx - R; xx <= cx + R; xx++) {
+      if ((xx === cx && yy === cy) || !bodyReaches(x, y, r, { x: xx, y: yy })) continue;
+      const n = xx >= 0 && yy >= 0 && xx < floor.width && yy < floor.height ? floor.cells[yy * floor.width + xx] : undefined;
+      if (!n || n.kind !== 'floor' || !!n.door || !!n.window || Math.abs(n.floorHeight - c0.floorHeight) > MAX_STEP_UP) return true;
+    }
+  return false;
+}
+
+/** A clear line between two cells of a floor (walls and closed doors block it). */
+export function clearLine(floor: Floor, a: CellPos, b: CellPos): boolean {
+  const n = Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y));
+  for (let k = 1; k < n; k++) {
+    const x = Math.round(a.x + ((b.x - a.x) * k) / n);
+    const y = Math.round(a.y + ((b.y - a.y) * k) / n);
+    const c = floor.cells[y * floor.width + x];
+    if (!c || c.kind !== 'floor' || c.door) return false;
+  }
+  return true;
+}
+
+/** Too near a start: within START_CLOSE cells, or within START_NEAR with a clear line to it. */
+export function nearAStart(floor: Floor, x: number, y: number, starts: readonly { x: number; y: number }[]): boolean {
+  return starts.some((s) => {
+    const d = Math.hypot(s.x - x, s.y - y);
+    return d < START_CLOSE || (d < START_NEAR && clearLine(floor, { x: Math.floor(x), y: Math.floor(y) }, { x: Math.floor(s.x), y: Math.floor(s.y) }));
+  });
+}
+
+/** Overlapping a solid prop's body. */
+export function inSolidProp(things: readonly Thing[], x: number, y: number, r: number): boolean {
+  return things.some((p) => {
+    const pr = solidRadius(p);
+    return pr > 0 && Math.hypot(p.x - x, p.y - y) < pr + r;
+  });
+}
 
 export function enemyFindings(level: Level, given?: Space) {
   const fl = level.floors;
@@ -19,9 +93,7 @@ export function enemyFindings(level: Level, given?: Space) {
   const foes: { t: Thing; f: number; r: number; fly: boolean }[] = [];
   fl.forEach((floor, f) =>
     floor.things.forEach((t) => {
-      if (!isFoe(t)) return;
-      const def = enemyDef(t.type.slice(6) as EnemyId);
-      foes.push({ t, f, r: def?.radius ?? 0.4, fly: def?.moves === 'fly' });
+      if (isFoe(t)) foes.push({ t, f, r: foeRadius(t.type), fly: foeFlies(t.type) });
     }),
   );
   let close = 0;
@@ -33,33 +105,28 @@ export function enemyFindings(level: Level, given?: Space) {
       if (p.f !== q.f) continue;
       const d = Math.hypot(p.t.x - q.t.x, p.t.y - q.t.y);
       if (d < p.r + q.r) touch++;
-      if (d < Math.max(1.4, p.r + q.r + 0.2)) close++;
+      if (d < foeGap(p.r, q.r)) close++;
     }
   let badCell = 0;
   let inProp = 0;
   let wall = 0;
   let nearStart = 0;
   const starts = fl.flatMap((floor, f) => floor.things.filter((t) => t.type === 'player_start' || t.type === 'start_coop').map((t) => ({ t, f })));
-  const props = fl.flatMap((floor, f) => floor.things.filter((t) => solidRadius(t) > 0).map((t) => ({ t, f, r: solidRadius(t) })));
   for (const e of foes) {
     const floor = fl[e.f];
-    const x = Math.floor(e.t.x);
-    const y = Math.floor(e.t.y);
-    const c = floor.cells[y * floor.width + x];
-    if (!c || c.kind !== 'floor' || c.door || c.stairs !== undefined || c.lift || c.window || (c.hazard && c.hazard !== 'none') || c.water?.hazard) badCell++;
-    if (props.some((p) => p.f === e.f && Math.hypot(p.t.x - e.t.x, p.t.y - e.t.y) < p.r + e.r)) inProp++;
-    if (starts.some((s) => s.f === e.f && Math.hypot(s.t.x - e.t.x, s.t.y - e.t.y) < 6)) nearStart++;
-    if (c && c.kind === 'floor') {
-      const R = Math.ceil(e.r);
-      let bad = false;
-      for (let yy = y - R; yy <= y + R && !bad; yy++)
-        for (let xx = x - R; xx <= x + R && !bad; xx++) {
-          if ((xx === x && yy === y) || !bodyReaches(e.t.x, e.t.y, e.r, { x: xx, y: yy })) continue;
-          const n = xx >= 0 && yy >= 0 && xx < floor.width && yy < floor.height ? floor.cells[yy * floor.width + xx] : undefined;
-          if (!n || n.kind !== 'floor' || Math.abs(n.floorHeight - c.floorHeight) > MAX_STEP_UP) bad = true;
-        }
-      if (bad) wall++;
-    }
+    const c = floor.cells[Math.floor(e.t.y) * floor.width + Math.floor(e.t.x)];
+    if (badFoeCell(c)) badCell++;
+    if (inSolidProp(floor.things, e.t.x, e.t.y, e.r)) inProp++;
+    if (
+      nearAStart(
+        floor,
+        e.t.x,
+        e.t.y,
+        starts.filter((s) => s.f === e.f).map((s) => s.t),
+      )
+    )
+      nearStart++;
+    if (c && c.kind === 'floor' && bodyBlocked(floor, e.t.x, e.t.y, e.r)) wall++;
   }
   // Walkers: their walk (lifts left out) must meet the player's walk from the start.
   const noLift = new Uint8Array(space.spanCount);

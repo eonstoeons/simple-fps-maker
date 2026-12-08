@@ -70,6 +70,13 @@ export interface AreaHint {
   owner: Int16Array;
   width: number;
   areas: { role: string; main: boolean; zone: number }[];
+  /**
+   * Every floor's cells, by floor index (owners[0] is `owner`): the area each belongs to, an index into `areas` (VERT's
+   * upper-floor parts are appended there like rooms). Not read yet: the placer's upper-floor step will use it.
+   */
+  owners?: Int16Array[];
+  /** Stair tops and landings (VERT's upper floors): no checkpoint on one or next to it. Not read yet, as `owners`. */
+  keep?: { floor: number; x: number; y: number }[];
 }
 
 export interface AnalyseOptions {

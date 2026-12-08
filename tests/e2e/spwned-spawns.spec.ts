@@ -32,6 +32,13 @@ const thingAt = (page: Page, id: string) =>
   }, id);
 
 /** Is there a ring of this colour round map point (x, y)? Samples the canvas round a circle of the ring's size. */
+/** Open a bottom panel tab (clicking the tab that is already open would fold the panel away). */
+async function showTab(page: Page, id: 'problems' | 'activity'): Promise<void> {
+  const tab = page.getByTestId(`bottom-tab-${id}`);
+  if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+}
+
 async function ringColour(page: Page, x: number, y: number): Promise<string[]> {
   const box = (await page.getByTestId('map-canvas').boundingBox())!;
   const v = await page.evaluate(() => window.sfm.getView());
@@ -75,7 +82,7 @@ test('a start Alt-dragged against a wall: flagged, explained, ringed, fixed afte
     sfm.select([]);
   });
   await expect(page.getByTestId('editor')).toBeVisible();
-  await page.getByTestId('bottom-tab-problems').click();
+  await showTab(page, 'problems');
   await expect(page.locator('[data-testid="problem-spawn-unsafe"]')).toHaveCount(0);
 
   // The owner's way: the Select tool, Alt held for fine placement, the start dragged onto the left edge of cell (5, 8).
@@ -120,13 +127,13 @@ test('a start Alt-dragged against a wall: flagged, explained, ringed, fixed afte
   expect(Number.isInteger(moved.x - 0.5)).toBe(true);
   expect(await page.evaluate(() => window.sfm.checkSpawns()!.ok)).toBe(true);
   await expect(page.locator('[data-testid="problem-spawn-unsafe"]')).toHaveCount(0);
-  await page.getByTestId('bottom-tab-activity').click();
+  await showTab(page, 'activity');
   await expect(page.getByTestId('activity-list')).toContainText('Moved the player start: from (5, 8)');
   await expect.poll(() => ringColour(page, moved.x, moved.y)).toContain('amber');
   await page.getByTestId('map-canvas').screenshot({ path: `${SHOTS}/moved-start-amber-ring.png` });
 
   // Undo spawn fix: back where the creator put it.
-  await page.getByTestId('bottom-tab-problems').click();
+  await showTab(page, 'problems');
   await page.getByTestId('undo-spawn-fix').click();
   expect((await startOf(page)).x).toBe(5);
   await expect(page.locator('[data-testid="problem-spawn-unsafe"]')).toHaveCount(1);
@@ -144,10 +151,12 @@ test('a co-op start made unsafe by a ceiling lowered over it: said at once, Fix 
     sfm.placePlayerStart(8, 8, 0);
     sfm.placeThing(17, 11, 'exit');
     const id = sfm.placeThing(14, 8, 'start_coop')!;
+    // Co-op on for this map (the empty template's map is campaign only, and a map's co-op starts are only used in co-op).
+    sfm.setMapTypes(sfm.getLevel()!.id, { campaign: true, coop: true });
     sfm.select([]);
     return id;
   });
-  await page.getByTestId('bottom-tab-problems').click();
+  await showTab(page, 'problems');
   expect(await page.evaluate(() => window.sfm.checkSpawns()!.ok)).toBe(true);
   await expect(page.locator('[data-testid="problem-spawn-unsafe"]')).toHaveCount(0);
 

@@ -648,7 +648,7 @@ export function buildOnce(
   // else on the map moves.
   const storeyMade = arena
     ? null
-    : buildStoreys({ level, built: built0, plan, mode: o.mode, size: o.size, complexity: o.complexity, rng: srng.fork('storeys') });
+    : buildStoreys({ level, built: built0, plan, mode: o.mode, size: o.size, complexity: o.complexity, setting, rng: srng.fork('storeys') });
   const built: Built =
     storeyMade && storeyMade.parts.length
       ? {

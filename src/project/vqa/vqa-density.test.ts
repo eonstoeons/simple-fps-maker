@@ -17,10 +17,11 @@ import { headlessGame } from '../playable/headless';
 import type { Story } from '../story';
 import type { Difficulty } from '../types';
 import { itemOptions } from './vqa-baseline.test';
-import { measureGame } from './vqa-lib.test';
+import { fingerprints, measureGame } from './vqa-lib.test';
 import { enemyNavRun } from './vqa-enav.test';
 
-const AMOUNTS = ['sparse', 'normal', 'increased', 'heavy'] as const;
+// 'absent': no setting at all (an old project's options); it must give exactly the Normal map.
+const AMOUNTS = ['absent', 'sparse', 'normal', 'increased', 'heavy'] as const;
 const DIFFS: Difficulty[] = ['easy', 'medium', 'hard', 'insane'];
 const STAT_KEYS = ['health', 'damage', 'speed', 'aggression', 'sight'] as const;
 
@@ -55,7 +56,7 @@ it.skipIf(!ON || !N)(
       const difficulty = DIFFS[Math.floor(i / 20) % 4];
       const base = { ...itemOptions(i), difficulty };
       const variants = AMOUNTS.map((amount) => {
-        const o = { ...base, enemyDensity: amount } as Partial<GenOptions>;
+        const o = (amount === 'absent' ? { ...base } : { ...base, enemyDensity: amount }) as Partial<GenOptions>;
         const g0 = performance.now();
         try {
           const r = generateMap(o);
@@ -77,7 +78,7 @@ it.skipIf(!ON || !N)(
           } catch {
             /* headless */
           }
-          const load = r.ok && (o.mode === 'campaign' || o.mode === 'coop') ? enemyNavRun(r.level, story, difficulty, null, ENAV_S) : null;
+          const load = r.ok && amount !== 'absent' && amount !== 'sparse' && (o.mode === 'campaign' || o.mode === 'coop') ? enemyNavRun(r.level, story, difficulty, null, ENAV_S) : null;
           return {
             amount,
             ok: r.ok,
@@ -99,6 +100,14 @@ it.skipIf(!ON || !N)(
             ambush: m.ambush,
             byType,
             overrides,
+            res: m.res,
+            outdoor: m.outdoor,
+            crowd: m.crowd,
+            mix: m.mix,
+            quiet: m.quiet,
+            floors: m.floors,
+            storeys: m.height.storeys,
+            fp: fingerprints(r.level),
             load: load && { ms: load.msPerGameSecond, movers: load.movers, stuck: load.stuck, progressed: load.progressed, reachable: load.reachable },
           };
         } catch (err) {

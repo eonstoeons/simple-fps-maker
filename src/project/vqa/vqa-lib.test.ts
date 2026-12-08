@@ -18,12 +18,34 @@
 import { it, expect } from 'vitest';
 import { headlessGame } from '../playable/headless';
 import { FAR, Nav } from '../../runtime/nav';
-import { columnIndex, reachableSpans, spanAt, SPAN_ROOF, SPAN_SKY, type Space } from '../space';
+import { canStepSpans, cellSpan, columnIndex, reachableSpans, spanAt, SPAN_ROOF, SPAN_SKY, type Space } from '../space';
 import { isBossThing, isFoe } from '../rules';
 import type { Game } from '../../runtime/game';
 import type { Body, Mover } from '../../runtime/player';
 import type { Story } from '../story';
+import { AMMO_PICKUP, WEAPON_AMMO, WEAPON_PICKUP_AMMO } from '../rules';
 import type { Difficulty, Level, Thing } from '../types';
+
+/** A short fingerprint (FNV-1a over the JSON). */
+export function fingerprint(v: unknown): string {
+  const s = JSON.stringify(v);
+  let h = 2166136261;
+  for (let k = 0; k < s.length; k++) {
+    h ^= s.charCodeAt(k);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(16);
+}
+
+/** Fingerprints of a map: all of it, its build (floors' cells and heights), all things, the enemies alone. */
+export function fingerprints(level: Level): { level: string; build: string; things: string; foes: string } {
+  return {
+    level: fingerprint(level),
+    build: fingerprint(level.floors.map((f) => [f.elevation, f.width, f.height, f.cells])),
+    things: fingerprint(level.floors.map((f) => f.things)),
+    foes: fingerprint(level.floors.map((f) => f.things.filter((t) => t.type.startsWith('enemy_')))),
+  };
+}
 
 export const GROUP_GAP = 3;
 
@@ -34,7 +56,7 @@ interface GEnemy {
   z: number;
   span: number;
   body: Body;
-  def: { radius: number; moves?: string };
+  def: { id: string; radius: number; moves?: string; attacks?: { kind: string }[] };
   mode: string;
 }
 interface GInner {
@@ -80,6 +102,90 @@ export interface MapMeasure {
   fliers: number;
   height: { range: number; storeys: number; stacked: number; stackedRoofed: number; floorsUsed: number; elevatedFoes: number; foesOverFoes: number };
   startSpan: number;
+  res: Resources;
+  /** Share of the walkable cells open to the sky. */
+  outdoor: number;
+  /** "Small rooms don't fill up": per enemy, the enemies among the cells within 4 steps of it (walls respected); per map the worst. */
+  crowd: { worst: number; worstCells: number; crowded: number };
+  /** Groups of 3+: how many, how many with 2+ enemy types, how many with both close-range and ranged attackers. */
+  mix: { big: number; twoTypes: number; twoRoles: number };
+  /** Along the shortest walk from the start to an exit (doors open): cells, cells with no enemy within 6, the longest such run, runs of 10+. */
+  quiet: { path: number; quietCells: number; longest: number; runs10: number };
+}
+
+/**
+ * Supplies as the game put them in (its own pickups on this difficulty), against the enemies' total health as the game
+ * made them. ammoDamage: every ammunition pickup's amount (AMMO_PICKUP, a weapon pickup's WEAPON_PICKUP_AMMO) times the
+ * best damage per round (damage x pellets, the game's own weapon defs) of a weapon that uses it and that the player
+ * starts with or can pick up on this map; ammunition no weapon on the map uses counts 0 (and is listed in `deadAmmo`).
+ */
+export interface Resources {
+  enemyHealth: number;
+  ammoDamage: number;
+  /** ammoDamage / enemyHealth (Infinity with no enemies). */
+  ratio: number;
+  ammoPickups: number;
+  healthPickups: number;
+  armorPickups: number;
+  weaponPickups: number;
+  deadAmmo: string[];
+  /** Pickups the player cannot reach (doors open). */
+  unreachable: number;
+  /** Pickups inside a wall (the player's body would not fit on them). */
+  inWall: number;
+}
+
+interface GPickup {
+  type: string;
+  x: number;
+  y: number;
+  z: number;
+  taken: boolean;
+}
+
+function resourcesOf(g: Game, foes: { stats?: { health: number } }[], reach: Uint8Array): Resources {
+  const G = g as unknown as { pickups: GPickup[]; defs: Record<string, { damage: number; pellets: number }>; owned: Set<string> | string[]; space: Space; mover: Mover };
+  const have = new Set<string>(G.owned ? [...G.owned] : []);
+  for (const p of G.pickups) if (p.type.startsWith('weapon_')) have.add(p.type.slice(7));
+  const per = new Map<string, number>();
+  for (const w of have) {
+    const t = (WEAPON_AMMO as Record<string, string | null>)[w];
+    const d = G.defs[w];
+    if (!t || !d) continue;
+    per.set(t, Math.max(per.get(t) ?? 0, d.damage * (d.pellets || 1)));
+  }
+  let ammoDamage = 0;
+  const dead = new Set<string>();
+  const r: Resources = { enemyHealth: 0, ammoDamage: 0, ratio: 0, ammoPickups: 0, healthPickups: 0, armorPickups: 0, weaponPickups: 0, deadAmmo: [], unreachable: 0, inWall: 0 };
+  for (const p of G.pickups) {
+    if (p.taken) continue;
+    let t: string | null = null;
+    let n = 0;
+    if (p.type.startsWith('ammo_')) {
+      t = p.type.slice(5);
+      n = (AMMO_PICKUP as Record<string, number>)[t] ?? 0;
+      r.ammoPickups++;
+    } else if (p.type.startsWith('weapon_')) {
+      const w = p.type.slice(7);
+      t = (WEAPON_AMMO as Record<string, string | null>)[w] ?? null;
+      n = (WEAPON_PICKUP_AMMO as Record<string, number>)[w] ?? 0;
+      r.weaponPickups++;
+    } else if (/health|vial|medkit|mega/.test(p.type)) r.healthPickups++;
+    else if (/armor|helmet|battery/.test(p.type)) r.armorPickups++;
+    if (t && n) {
+      const d = per.get(t) ?? 0;
+      if (!d) dead.add(t);
+      ammoDamage += n * d;
+    }
+    const s = spanAt(G.space, Math.floor(p.x), Math.floor(p.y), p.z + 0.01);
+    if (s < 0 || !reach[s]) r.unreachable++;
+    if (!G.mover.probe(p.x, p.y, p.z, 0.05)) r.inWall++;
+  }
+  r.enemyHealth = foes.reduce((s, e) => s + (e.stats?.health ?? 0), 0);
+  r.ammoDamage = Math.round(ammoDamage);
+  r.ratio = r.enemyHealth ? Math.round((ammoDamage / r.enemyHealth) * 100) / 100 : Infinity;
+  r.deadAmmo = [...dead];
+  return r;
 }
 
 const round = (v: number, d = 2) => Math.round(v * 10 ** d) / 10 ** d;
@@ -251,6 +357,7 @@ export function measureGame(level: Level, g: Game, d: Difficulty): MapMeasure {
     if (Number.isFinite(best)) gaps.push(round(best, 1));
   }
   gaps.sort((x, y) => x - y);
+  const extra = layoutMeasures(level, space, reach, startSpan, foes, groups);
   return {
     floors: level.floors.length,
     w: level.width,
@@ -274,7 +381,128 @@ export function measureGame(level: Level, g: Game, d: Difficulty): MapMeasure {
     fliers,
     height: { range, storeys, stacked, stackedRoofed, floorsUsed: floorsUsed.size, elevatedFoes, foesOverFoes },
     startSpan,
+    res: resourcesOf(g, foes as unknown as { stats?: { health: number } }[], reach),
+    ...extra,
   };
+}
+
+const N4 = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+] as const;
+const roleOf = (e: GEnemy) => {
+  const k = new Set((e.def.attacks ?? []).map((a) => (a.kind === 'melee' || a.kind === 'leap' ? 'close' : 'ranged')));
+  return k.size === 2 ? 'both' : ([...k][0] ?? 'none');
+};
+
+function layoutMeasures(level: Level, space: Space, reach: Uint8Array, startSpan: number, foes: GEnemy[], groups: number[][]) {
+  // Outdoor share.
+  let walk = 0;
+  let sky = 0;
+  for (let s = 0; s < space.spanCount; s++)
+    if (reach[s]) {
+      walk++;
+      if (space.flags[s] & (SPAN_SKY | SPAN_ROOF)) sky++;
+    }
+  const spanOfFoe = foes.map((e) => spanAt(space, Math.floor(e.x), Math.floor(e.y), e.z + 0.01));
+  const foesBySpan = new Map<number, number>();
+  for (const s of spanOfFoe) if (s >= 0) foesBySpan.set(s, (foesBySpan.get(s) ?? 0) + 1);
+  // Crowding: cells within 4 steps (either way), the enemies on them.
+  const near = (s0: number, steps: number) => {
+    const seen = new Map<number, number>([[s0, 0]]);
+    const q = [s0];
+    for (let h = 0; h < q.length; h++) {
+      const s = q[h];
+      const d = seen.get(s)!;
+      if (d >= steps) continue;
+      const c = space.column[s];
+      const x = c % space.width;
+      const y = (c - x) / space.width;
+      for (const [dx, dy] of N4) {
+        const nc = columnIndex(space, x + dx, y + dy);
+        if (nc < 0) continue;
+        for (let t = space.first[nc]; t < space.first[nc] + space.count[nc]; t++)
+          if (!seen.has(t) && (canStepSpans(space, s, t) || canStepSpans(space, t, s))) {
+            seen.set(t, d + 1);
+            q.push(t);
+          }
+      }
+    }
+    return q;
+  };
+  let worst = 0;
+  let worstCells = 0;
+  let crowded = 0;
+  for (const s of spanOfFoe) {
+    if (s < 0) continue;
+    const cells = near(s, 4);
+    const n = cells.reduce((m, t) => m + (foesBySpan.get(t) ?? 0), 0);
+    const per10 = (n * 10) / cells.length;
+    if (per10 > worst) {
+      worst = Math.round(per10 * 100) / 100;
+      worstCells = cells.length;
+    }
+    if (per10 >= 2) crowded++;
+  }
+  // Mix inside groups of 3+.
+  const big = groups.filter((gr) => gr.length >= 3);
+  const mix = {
+    big: big.length,
+    twoTypes: big.filter((gr) => new Set(gr.map((i) => foes[i].def.id)).size >= 2).length,
+    twoRoles: big.filter((gr) => {
+      const r = new Set(gr.map((i) => roleOf(foes[i])));
+      return r.has('both') || (r.has('close') && r.has('ranged'));
+    }).length,
+  };
+  // Quiet stretches along the shortest walk start -> exit.
+  const exits = new Set<number>();
+  level.floors.forEach((fl, f) => fl.things.forEach((t) => t.type === 'exit' && exits.add(cellSpan(space, f, Math.floor(t.x), Math.floor(t.y)))));
+  const quiet = { path: 0, quietCells: 0, longest: 0, runs10: 0 };
+  if (startSpan >= 0 && exits.size) {
+    const parent = new Int32Array(space.spanCount).fill(-2);
+    parent[startSpan] = -1;
+    const q = [startSpan];
+    let end = -1;
+    for (let h = 0; h < q.length && end < 0; h++) {
+      const s = q[h];
+      if (exits.has(s)) {
+        end = s;
+        break;
+      }
+      const c = space.column[s];
+      const x = c % space.width;
+      const y = (c - x) / space.width;
+      for (const [dx, dy] of N4) {
+        const nc = columnIndex(space, x + dx, y + dy);
+        if (nc < 0) continue;
+        for (let t = space.first[nc]; t < space.first[nc] + space.count[nc]; t++)
+          if (parent[t] === -2 && canStepSpans(space, s, t)) {
+            parent[t] = s;
+            q.push(t);
+          }
+      }
+    }
+    const path: number[] = [];
+    for (let s = end; s >= 0; s = parent[s]) path.push(s);
+    path.reverse();
+    quiet.path = path.length;
+    let run = 0;
+    for (const s of path) {
+      const c = space.column[s];
+      const x = (c % space.width) + 0.5;
+      const y = Math.floor(c / space.width) + 0.5;
+      const busy = foes.some((e) => Math.hypot(e.x - x, e.y - y) < 6 && Math.abs(e.z - space.bottom[s]) <= 8);
+      if (!busy) {
+        quiet.quietCells++;
+        run++;
+        if (run === 10) quiet.runs10++;
+        quiet.longest = Math.max(quiet.longest, run);
+      } else run = 0;
+    }
+  }
+  return { outdoor: walk ? Math.round((sky / walk) * 100) / 100 : 0, crowd: { worst, worstCells, crowded }, mix, quiet };
 }
 
 it('VQA lib: measures a plain generated-like map without throwing', async () => {

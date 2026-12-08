@@ -137,13 +137,13 @@ describe('SPWN-ED editor: repair is never silent and is one undo step', () => {
   });
 
   test('nowhere safe nearby: nothing is moved and it says so (move it by hand)', () => {
-    // A closet one cell wide whose ceiling is too low to stand in anywhere.
-    sfm.createRoom(22, 4, 3, 3, { roomHeight: 1 });
+    // A closet one cell across with no door: the player fits but is shut in, and there is nowhere to walk to.
+    sfm.createRoom(22, 4, 3, 3);
     sfm.placeThing(23, 5, 'start_coop');
     const coop = level().floors[0].things.find((t) => t.type === 'start_coop')!;
     const v = call<{ spawns: { id: string; ok: boolean; reasons: { code: string }[]; safe: unknown }[] }>('checkSpawns').spawns.find((s) => s.id === coop.id)!;
     expect(v.ok).toBe(false);
-    expect(v.reasons.map((r) => r.code)).toContain('ceiling');
+    expect(v.reasons.map((r) => r.code)).toEqual(['stuck']);
     expect(v.safe).toBeNull();
     // Named in Problems, by this check or by one that already names that cell.
     expect(call<Prob[]>('problems').some((p) => p.id === `spawn-unsafe:${coop.id}` || /blocked|low/.test(p.id))).toBe(true);

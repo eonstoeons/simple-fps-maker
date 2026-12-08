@@ -14,7 +14,6 @@ import {
   cellAt,
   createCorridor,
   createRoom,
-  createStairs,
   lineCells,
   MIN_ROOM_SIZE,
   normAngle,
@@ -28,7 +27,7 @@ import {
 import { type CellPos, type Floor, type Level, type Thing, type ThingType } from '../../project/types';
 import { isEnemy, isWallThing, thingInfo } from '../../project/things';
 import { editFloor, findPlayerStart, setMapPlayerStart } from '../../project/maps';
-import { commands, corridorOptions, handStairs, handStairsLevel, placeRefusal, roomOptions } from '../commands';
+import { commands, corridorOptions, handStairs, handStairsLevel, placeRefusal, roomOptions, stairsDetail, stairsSteps } from '../commands';
 import { store } from '../store';
 import { peelCell, type Peel } from './peel';
 import type { Ghost } from './render';
@@ -409,19 +408,32 @@ export class ToolInput {
     }
     // Stairs drawn by hand fit themselves: they meet a room at another height or the floor above where they end.
     const hand = handStairs(d.start, d.cur);
-    const { opts, plan, label } = hand;
-    if (!plan || plan.needs) {
-      this.show(null, { outline: normRect(d.start, d.cur), label, labelAt: d.cur, tone: 'invalid' });
+    const { plan, label } = hand;
+    const all = store.level!;
+    if (!plan || plan.needs || hand.why) {
+      // Refused (too short, or no room for a player under the floor above): red, where they would go.
+      const at = hand.why ? plan?.cells : undefined;
+      this.show(null, {
+        outline: at?.length ? undefined : normRect(d.start, d.cur),
+        cells: at,
+        steps: at?.length && plan ? stairsSteps(all, hand.on, plan) : undefined,
+        label,
+        labelAt: d.cur,
+        tone: 'invalid',
+      });
       return;
     }
     // Down to the floor below: this floor with the opening they come up through; heights as seen from here.
-    const all = store.level!;
+    // Either way the preview is exactly what letting go builds (handStairsLevel, as commands.stairs builds it).
     const f = all.floors.indexOf(level);
     const lift = hand.down ? level.elevation - all.floors[hand.on].elevation : 0;
-    this.show(hand.down ? handStairsLevel(all, hand).floors[f] : createStairs(level, d.start, d.cur, opts), {
+    this.show(handStairsLevel(all, hand).floors[f], {
       cells: plan.cells,
       numbers: plan.cells.map((c) => ({ x: c.x, y: c.y, text: String(c.floorHeight - lift) })),
+      // The 3D view draws the stairs themselves, step by step, at their heights (on the floor they are built on).
+      steps: stairsSteps(all, hand.on, plan),
       label,
+      detail: stairsDetail(plan),
       labelAt: d.cur,
     });
   }

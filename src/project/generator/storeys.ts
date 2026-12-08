@@ -21,9 +21,10 @@ import { createFloor, EMPTY_CELL } from '../defaults';
 import { buildSpace, canStepSpans, cellSpan, columnIndex, reachableSpans, SPAN_ROOF, type Space } from '../space';
 import { buildStairs, deadEndStairs } from '../stairs';
 import { FLOOR_SPACING, OPEN, PLAYER_HEIGHT, SKY, type Cell, type CellPos, type Floor, type Level } from '../types';
-import type { Built } from './geometry';
+import type { AreaLook, Built } from './geometry';
 import type { Area, Plan } from './plan';
 import type { GenMode, SizeId } from './rules';
+import type { SettingId } from './themes';
 import type { AreaHint } from '../checkpointgen/analyse';
 
 /** What a storey part is: a whole floor over a room, a mezzanine overlooking one, a roof, a bridge, a tower floor. */
@@ -54,6 +55,8 @@ export interface StoreyInput {
   mode: GenMode;
   size: SizeId;
   complexity: number;
+  /** V5: the map's setting (buildings get floors above more often than caves or the wilds). Absent: as indoors. */
+  setting?: SettingId;
   rng: Rng;
 }
 
@@ -80,16 +83,34 @@ const N4: readonly [number, number][] = [
 
 /**
  * VERT: storeys are built (V2's switch: off until the stage's checks pass, so a push mid-stage changes no map; a test
- * may turn it on for itself).
+ * may turn it on for itself, or a test run with SFM_STOREYS=1 for the whole run; never set in the app or an export).
  */
-export const STOREY_SWITCH = { on: false };
+export const STOREY_SWITCH = {
+  on: typeof process !== 'undefined' && process.env?.SFM_STOREYS === '1',
+  /** V4's roofs (off until their stage's checks pass; SFM_ROOFS=1 for a test run). */
+  roofs: typeof process !== 'undefined' && process.env?.SFM_ROOFS === '1',
+  /** V4's bridges (as roofs; SFM_BRIDGES=1). */
+  bridges: typeof process !== 'undefined' && process.env?.SFM_BRIDGES === '1',
+};
 
 /** The chance that a map gets any storey, by size (complexity 3; each step of complexity adds 0.1). */
 const CHANCE: Record<SizeId, number> = { small: 0.3, medium: 0.55, large: 0.8, huge: 0.9 };
+/**
+ * V5 (owner spec 4: a mix of single-floor, multi-floor, underground and indoor/outdoor missions): how often a setting
+ * gets floors above, against buildings. Caves and the wilds mostly stay on one floor (their height is the sunken and
+ * raised ground they already have).
+ */
+const SETTING_SHARE: Record<SettingId, number> = { indoor: 1, fortress: 1, town: 0.9, mixed: 0.9, ruins: 0.6, wilderness: 0.35, caves: 0.3, arena: 0 };
 /** The most rooms with a storey, by size. */
 const MOST: Record<SizeId, number> = { small: 1, medium: 2, large: 3, huge: 4 };
 /** Rooms more likely to get a storey first (a key room's key can go upstairs; the start room last). */
 const ROLE_ORDER: Record<string, number> = { key: 0, hub: 1, exit: 1, side: 2, path: 2, mid: 2, base: 3, boss: 3, start: 4 };
+/** The chance that a floor above gets a roof on top (maps with outdoor parts only), by size. */
+const ROOF_CHANCE: Record<SizeId, number> = { small: 0, medium: 0.25, large: 0.4, huge: 0.5 };
+/** The chance that a map with a floor above gets a bridge from it to a new floor above another room, by size. */
+const BRIDGE_CHANCE: Record<SizeId, number> = { small: 0, medium: 0.3, large: 0.5, huge: 0.6 };
+/** The longest bridge (cells between the two rooms' walls). */
+const MAX_BRIDGE = 10;
 /** Height of an upper floor's room (floor to ceiling, height steps). */
 const UPPER_ROOM = 8;
 /** A gallery's room is this tall, and the room it overlooks at least this tall. */
@@ -146,7 +167,7 @@ export function buildStoreys(i: StoreyInput): StoreyResult {
   const { plan, built, rng } = i;
   const none: StoreyResult = { ground: built.floor, upper: [], parts: [], space: null, notes: [], lane: built.lane };
   if (!STOREY_SWITCH.on || (i.mode !== 'campaign' && i.mode !== 'coop') || plan.mirrored || i.complexity < 3) return none;
-  if (!rng.chance(Math.min(0.97, CHANCE[i.size] + 0.1 * (i.complexity - 3)))) return none;
+  if (!rng.chance(Math.min(0.97, CHANCE[i.size] + 0.1 * (i.complexity - 3)) * SETTING_SHARE[i.setting ?? 'indoor'])) return none;
   const want = rng.int(1, Math.max(1, MOST[i.size] - (i.complexity < 4 ? 1 : 0)));
   const W = built.floor.width;
   const H = built.floor.height;
@@ -165,33 +186,81 @@ export function buildStoreys(i: StoreyInput): StoreyResult {
   let upper = createFloor(W, H, FLOOR_SPACING, 'Upper floor');
   const parts: StoreyPart[] = [];
   const notes: string[] = [];
-  let space: Space | null = null;
+  let roof: Floor | null = null;
   const lane = built.lane.slice();
-  // (The ground's own space, built once for every storey tried on it.)
+  // (The stack as it stands, built once for every storey tried on it.)
   let base: Base | null = null;
+  // Roofs (V4): only on maps with outdoor parts (a roof looks like the outdoors there), more on bigger maps.
+  const yard = STOREY_SWITCH.roofs ? plan.areas.find((x) => built.looks[x.id]?.ceiling === SKY) : undefined;
+  const outdoor = yard ? { floor: built.looks[yard.id].floor, light: built.looks[yard.id].light } : null;
+  const roofChance = Math.min(0.8, ROOF_CHANCE[i.size] + (i.complexity >= 5 ? 0.1 : 0));
   for (const a of rooms) {
-    if (parts.length >= want) break;
+    if (parts.filter((p) => p.floor === 1).length >= want) break;
     const designs = designsFor(a, ground, built, rng).slice(0, 2);
     if (!designs.length) continue;
     for (const d of designs) {
       const made = makeStorey(shell, ground, upper, a, d, built, rng);
       if (!made) continue;
-      if (!base || base.floor !== ground) base = groundOf(shell, ground, startCell);
-      const v = verify(shell, base, made.ground, made.upper, a, made.stairs, built, startCell);
+      base ??= baseOf(shell, [ground], startCell);
+      const v = verify(shell, base, roof ? [made.ground, made.upper, roof] : [made.ground, made.upper], 1, ownOf([a], W), made.stairs, 0, built, startCell);
       if (typeof v === 'string') {
         notes.push(`A ${d.kind === 'gallery' ? 'gallery' : 'floor above'} over room ${a.id} was left out: ${v}.`);
         continue;
       }
       ground = made.ground;
       upper = made.upper;
+      base = v;
       parts.push(made.part);
       for (const k of made.foot) lane[k] = 1;
-      space = v;
+      // A roof on top (V4: maps with outdoor parts only).
+      if (outdoor && d.kind === 'upper' && rng.chance(roofChance)) {
+        const rm = makeRoof(shell, ground, upper, roof ?? createFloor(W, H, 2 * FLOOR_SPACING, 'Roof'), a, d, made.part, built, rng, outdoor);
+        const v2 = rm ? verify(shell, base, [ground, rm.upper, rm.roof], 2, ownOf([a], W), rm.stairs, 1, built, startCell) : 'no room for its stairs';
+        if (typeof v2 === 'string' || !rm) notes.push(`A roof over room ${a.id} was left out: ${typeof v2 === 'string' ? v2 : 'no room'}.`);
+        else {
+          upper = rm.upper;
+          roof = rm.roof;
+          base = v2;
+          parts[parts.length - 1] = rm.below;
+          parts.push(rm.part);
+        }
+      }
       break;
     }
   }
-  if (!parts.length) return { ...none, notes };
-  return { ground, upper: [upper], parts, space, notes, lane };
+  // Bridges (V4): from a floor above to a new floor above a room of the same zone (no lock is ever skipped), which the
+  // bridge is the only way into.
+  if (STOREY_SWITCH.bridges && base && rng.chance(Math.min(0.8, BRIDGE_CHANCE[i.size] + (i.complexity >= 5 ? 0.1 : 0)))) {
+    const has = new Set(parts.map((p) => p.area));
+    const pairs: [number, Area][] = [];
+    parts.forEach((p, n) => {
+      if (p.floor !== 1 || p.kind !== 'upper') return;
+      const a = plan.areas[p.area];
+      for (const b of rooms) if (b.id !== a.id && !has.has(b.id) && b.zone === a.zone && b.role !== 'boss') pairs.push([n, b]);
+    });
+    for (let k = pairs.length - 1; k > 0; k--) {
+      const j = rng.int(0, k);
+      [pairs[k], pairs[j]] = [pairs[j], pairs[k]];
+    }
+    for (const [n, b] of pairs.slice(0, 4)) {
+      const a = plan.areas[parts[n].area];
+      const bm = makeBridge(ground, upper, roof, a, parts[n], b, built, rng);
+      if (!bm) continue;
+      const vb = verify(shell, base, roof ? [bm.ground, bm.upper, roof] : [bm.ground, bm.upper], 1, bm.own, new Set(), 0, built, startCell);
+      if (typeof vb === 'string') {
+        notes.push(`A bridge from room ${a.id} to room ${b.id} was left out: ${vb}.`);
+        continue;
+      }
+      ground = bm.ground;
+      upper = bm.upper;
+      base = vb;
+      parts[n] = bm.partA;
+      parts.push(bm.partB, bm.walk);
+      break;
+    }
+  }
+  if (!parts.length || !base) return { ...none, notes };
+  return { ground, upper: roof ? [upper, roof] : [upper], parts, space: base.space, notes, lane };
 }
 
 /** A floor cell of area `id` on the ground (its first one), or -1. */
@@ -420,6 +489,264 @@ function makeStorey(shell: Level, ground0: Floor, upper0: Floor, a: Area, d: Des
   };
 }
 
+interface RoofMade {
+  upper: Floor;
+  roof: Floor;
+  /** The roof's walkable part. */
+  part: StoreyPart;
+  /** The floor above's part with the roof's stairs taken out of its cells (their foot kept clear). */
+  below: StoreyPart;
+  /** The stair cells built on the floor above (indices). */
+  stairs: Set<number>;
+}
+
+/**
+ * A roof over a floor above (V4): the room's walls go up once more round an open-air roof, reached by a second flight
+ * of stairs on the floor above, along another wall, clear of the first. Null when there is no room for the stairs.
+ */
+function makeRoof(
+  shell: Level,
+  ground: Floor,
+  upper0: Floor,
+  roof0: Floor,
+  a: Area,
+  first: Design,
+  part: StoreyPart,
+  built: Built,
+  rng: Rng,
+  outdoor: { floor: string; light: number },
+): RoofMade | null {
+  const r = insideOf(a);
+  const W = ground.width;
+  const look = built.looks[a.id];
+  const zl = built.zoneLooks[built.lookOf[a.id]] ?? built.zoneLooks[0];
+  const inRoom = (x: number, y: number) => x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1 && built.owner[y * W + x] === a.id;
+  // The first flight's stairwell, its walls and landing (and a cell round them): never part of the second.
+  const near = new Set<number>(part.keep);
+  for (let k = -1; k <= 7; k++)
+    for (let q = 0; q <= 3; q++) {
+      const p = runCell(r, first.side, first.foot + first.dir * k, q);
+      near.add(p.y * W + p.x);
+    }
+  const plain = (p: CellPos) => {
+    if (!inRoom(p.x, p.y)) return false;
+    const k = p.y * W + p.x;
+    const c = upper0.cells[k];
+    return c.kind === 'floor' && c.floor !== OPEN && c.floorHeight === 0 && c.stairs === undefined && !near.has(k);
+  };
+  const feet: Design[] = [];
+  for (let side = 0; side < 4; side++) {
+    const [lo, hi] = alongRange(r, side);
+    for (const dir of [1, -1] as const)
+      for (let u = lo; u <= hi; u++) {
+        const end = u + dir * 6;
+        if (end < lo || end > hi) continue;
+        // (runFits: the wall beside the stairs is the room's wall carried up on the floor above.)
+        if (runFits(r, side, u, dir, plain, upper0, 7)) feet.push({ kind: 'upper', side, dir, foot: u, depth: 0, split: -1 });
+      }
+  }
+  if (!feet.length) return null;
+  const d = rng.pick(feet);
+  // The roof: open to the sky, walled round (walls a storey high: nobody climbs or jumps over them).
+  const deck: Cell = {
+    ...EMPTY_CELL,
+    kind: 'floor',
+    wall: look.wall,
+    floor: outdoor.floor,
+    ceiling: SKY,
+    floorHeight: 0,
+    ceilingHeight: FLOOR_SPACING,
+    light: outdoor.light,
+    door: null,
+  };
+  const wall: Cell = { ...EMPTY_CELL, kind: 'wall', wall: look.wall };
+  const rCells = roof0.cells.slice();
+  for (let y = a.rect.y; y < a.rect.y + a.rect.h; y++) for (let x = a.rect.x; x < a.rect.x + a.rect.w; x++) rCells[y * W + x] = inRoom(x, y) ? deck : wall;
+  // The second flight: 5 steps of 2 on the floor above, up to the roof, with the opening cut over them.
+  const firstStep = runCell(r, d.side, d.foot + d.dir, 0);
+  const second = runCell(r, d.side, d.foot + d.dir, 1);
+  const last = runCell(r, d.side, d.foot + d.dir * 5, 0);
+  const a0 = d.side < 2 ? (firstStep.y <= second.y ? firstStep : second) : firstStep.x <= second.x ? firstStep : second;
+  const b0 = d.side < 2 ? { x: last.x, y: a0.y } : { x: a0.x, y: last.y };
+  const level0: Level = { ...shell, floors: [ground, upper0, { ...roof0, cells: rCells }] };
+  const made = buildStairs(level0, 1, a0, b0, {
+    width: 2,
+    stepHeight: 2,
+    direction: 'up',
+    floor: OPEN,
+    ceiling: look.ceiling,
+    wall: look.wall,
+    step: zl.kit.step,
+    targetHeight: FLOOR_SPACING,
+  });
+  if (made.plan.cells.length !== 10 || made.plan.endHeight !== FLOOR_SPACING) return null;
+  const stairs = new Set(made.plan.cells.map((c) => c.y * W + c.x));
+  const rf = made.level.floors[2].cells.slice();
+  // Walled round on the roof but at its top, as the first flight is on the floor above.
+  for (let k = 0; k <= 4; k++) {
+    const p = runCell(r, d.side, d.foot + d.dir * k, 2);
+    if (inRoom(p.x, p.y)) rf[p.y * W + p.x] = wall;
+  }
+  for (let k = 0; k <= 1; k++)
+    for (let q = 0; q < 2; q++) {
+      const p = runCell(r, d.side, d.foot + d.dir * k, q);
+      rf[p.y * W + p.x] = wall;
+    }
+  const keep: number[] = [];
+  for (let k = 5; k <= 6; k++)
+    for (let q = 0; q < 2; q++) {
+      const p = runCell(r, d.side, d.foot + d.dir * k, q);
+      keep.push(p.y * W + p.x);
+    }
+  const keepSet = new Set(keep);
+  const cells: number[] = [];
+  for (let y = r.y0; y <= r.y1; y++)
+    for (let x = r.x0; x <= r.x1; x++) {
+      const k = y * W + x;
+      if (rf[k].kind === 'floor' && rf[k].floor !== OPEN && !keepSet.has(k)) cells.push(k);
+    }
+  // The floor above loses the second flight's cells (and their foot) as places for things.
+  const foot: number[] = [];
+  for (let q = 0; q < 2; q++) {
+    const p = runCell(r, d.side, d.foot, q);
+    foot.push(p.y * W + p.x);
+  }
+  const taken = new Set([...stairs, ...foot]);
+  return {
+    upper: made.level.floors[1],
+    roof: { ...roof0, cells: rf },
+    part: { floor: 2, area: a.id, over: null, kind: 'roof', cells, keep, z: 2 * FLOOR_SPACING },
+    below: { ...part, cells: part.cells.filter((k) => !taken.has(k)), keep: [...part.keep, ...foot] },
+    stairs,
+  };
+}
+
+/** Where a storey may lead: the cells of its rooms' rects (and a bridge between them), and those rooms. */
+interface Own {
+  mine: Set<number>;
+  areas: Set<number>;
+}
+
+function ownOf(areas: Area[], W: number, extra: readonly number[] = []): Own {
+  const mine = new Set<number>(extra);
+  for (const a of areas) for (let y = a.rect.y; y < a.rect.y + a.rect.h; y++) for (let x = a.rect.x; x < a.rect.x + a.rect.w; x++) mine.add(y * W + x);
+  return { mine, areas: new Set(areas.map((a) => a.id)) };
+}
+
+interface BridgeMade {
+  ground: Floor;
+  upper: Floor;
+  /** Room a's part, the bridge's ends kept clear. */
+  partA: StoreyPart;
+  /** The new floor above room b. */
+  partB: StoreyPart;
+  /** The bridge itself (kept clear: nothing stands on it). */
+  walk: StoreyPart;
+  own: Own;
+}
+
+/**
+ * V4: a bridge from room `a`'s floor above to a new floor above room `b`, which has no stairs of its own: the bridge is
+ * its only way in, so crossing it is required to get there. Two cells wide, walled both sides, straight across whatever
+ * lies between (a corridor, a yard, the rooms' shared wall), at most MAX_BRIDGE cells. Null when no crossing fits.
+ */
+function makeBridge(ground0: Floor, upper0: Floor, roof: Floor | null, a: Area, partA: StoreyPart, b: Area, built: Built, rng: Rng): BridgeMade | null {
+  const W = ground0.width;
+  const ra = insideOf(a);
+  const rb = insideOf(b);
+  const deckA = new Set(partA.cells);
+  const emptyAbove = (k: number) => upper0.cells[k].kind === 'empty' && (!roof || roof.cells[k].kind === 'empty');
+  const groundOk = (k: number) => {
+    const c = ground0.cells[k];
+    return c.kind !== 'floor' || (c.floorHeight === 0 && c.stairs === undefined && !c.lift);
+  };
+  type Way = { run: number[]; sides: number[]; endA: number[]; endB: number[] };
+  const ways: Way[] = [];
+  for (const horiz of [true, false]) {
+    const aFirst = horiz ? a.rect.x < b.rect.x : a.rect.y < b.rect.y;
+    const [p, q] = aFirst ? [a, b] : [b, a];
+    const [rp, rq] = aFirst ? [ra, rb] : [rb, ra];
+    const pEnd = horiz ? p.rect.x + p.rect.w - 1 : p.rect.y + p.rect.h - 1;
+    const qStart = horiz ? q.rect.x : q.rect.y;
+    if (qStart < pEnd || qStart - pEnd - 1 > MAX_BRIDGE) continue;
+    const lo = Math.max(horiz ? rp.y0 : rp.x0, horiz ? rq.y0 : rq.x0);
+    const hi = Math.min(horiz ? rp.y1 : rp.x1, horiz ? rq.y1 : rq.x1);
+    const at = (u: number, v: number) => (horiz ? v * W + u : u * W + v);
+    for (let c = lo; c + 1 <= hi; c++) {
+      const run: number[] = [];
+      for (let u = pEnd; u <= qStart; u++) run.push(at(u, c), at(u, c + 1));
+      const gap = run.filter((k) => {
+        const u = horiz ? k % W : Math.floor(k / W);
+        return u > pEnd && u < qStart;
+      });
+      const sides: number[] = [];
+      for (let u = pEnd + 1; u <= qStart - 1; u++) sides.push(at(u, c - 1), at(u, c + 2));
+      const endP = [at(pEnd - 1, c), at(pEnd - 1, c + 1)];
+      const endQ = [at(qStart + 1, c), at(qStart + 1, c + 1)];
+      const [endA, endB] = aFirst ? [endP, endQ] : [endQ, endP];
+      // A's end on its own floor above (not its stairwell, walls or landing); the way across clear above and flat below.
+      if (!endA.every((k) => deckA.has(k))) continue;
+      if (!endB.every((k) => built.owner[k] === b.id && ground0.cells[k].kind === 'floor')) continue;
+      if (!gap.every((k) => emptyAbove(k) && groundOk(k))) continue;
+      if (!sides.every((k) => (emptyAbove(k) || upper0.cells[k].kind === 'wall') && groundOk(k))) continue;
+      ways.push({ run, sides, endA, endB });
+    }
+  }
+  if (!ways.length) return null;
+  const w = rng.pick(ways);
+  const lookA = built.looks[a.id];
+  const lookB = built.looks[b.id];
+  const deckOf = (look: AreaLook): Cell => ({
+    ...EMPTY_CELL,
+    kind: 'floor',
+    wall: look.wall,
+    floor: look.floor,
+    ceiling: look.ceiling,
+    floorHeight: 0,
+    ceilingHeight: UPPER_ROOM,
+    light: look.light,
+    door: null,
+  });
+  const walkDeck = deckOf(lookA);
+  const deckB = deckOf(lookB);
+  const wallA: Cell = { ...EMPTY_CELL, kind: 'wall', wall: lookA.wall };
+  const wallB: Cell = { ...EMPTY_CELL, kind: 'wall', wall: lookB.wall };
+  const gCells = ground0.cells.slice();
+  const uCells = upper0.cells.slice();
+  const low = (k: number) => {
+    const g = gCells[k];
+    if (g.kind === 'floor' && g.ceiling !== SKY && g.ceilingHeight > FLOOR_SPACING) gCells[k] = { ...g, ceilingHeight: FLOOR_SPACING };
+  };
+  // Room b's floor above (walled round where nothing stands on the floor above yet), the ground under it a storey high.
+  const cellsB: number[] = [];
+  const keepB = new Set(w.endB);
+  for (let y = b.rect.y; y < b.rect.y + b.rect.h; y++)
+    for (let x = b.rect.x; x < b.rect.x + b.rect.w; x++) {
+      const k = y * W + x;
+      const inside = x >= rb.x0 && x <= rb.x1 && y >= rb.y0 && y <= rb.y1 && built.owner[k] === b.id;
+      if (inside) {
+        uCells[k] = deckB;
+        low(k);
+        if (!keepB.has(k)) cellsB.push(k);
+      } else if (uCells[k].kind === 'empty') uCells[k] = wallB;
+    }
+  // The bridge: through both rooms' walls, walled both sides, the ground under it a storey high.
+  for (const k of w.run) {
+    uCells[k] = walkDeck;
+    low(k);
+  }
+  for (const k of w.sides) uCells[k] = wallA;
+  const endA = new Set(w.endA);
+  return {
+    ground: { ...ground0, cells: gCells },
+    upper: { ...upper0, cells: uCells },
+    partA: { ...partA, cells: partA.cells.filter((k) => !endA.has(k)), keep: [...partA.keep, ...w.endA] },
+    partB: { floor: 1, area: b.id, over: null, kind: 'upper', cells: cellsB, keep: w.endB, z: FLOOR_SPACING },
+    walk: { floor: 1, area: a.id, over: null, kind: 'bridge', cells: [], keep: w.run, z: FLOOR_SPACING },
+    own: ownOf([a, b], W, [...w.run, ...w.sides]),
+  };
+}
+
 /** A wall across a long floor above, with a two-cell doorway, clear of the stairwell; null when there is no room. */
 function splitDeck(u: Cell[], r: Inside, d: Design, wall: Cell, inRoom: (x: number, y: number) => boolean, W: number, rng: Rng): Cell[] | null {
   const iw = r.x1 - r.x0 + 1;
@@ -448,82 +775,96 @@ function splitDeck(u: Cell[], r: Inside, d: Design, wall: Cell, inRoom: (x: numb
   return out;
 }
 
-/**
- * Check one storey with the game's own space. Returns the space of the whole stack when it passes, else what is wrong
- * in plain words.
- */
-/** The ground before a storey: its space and where the player can walk on it. */
+/** The stack before a storey: its floors, its space and where the player can walk in it. */
 interface Base {
-  floor: Floor;
+  floors: Floor[];
   space: Space;
   reach: Uint8Array;
 }
 
-function groundOf(shell: Level, floor: Floor, startCell: number): Base {
-  const space = buildSpace({ ...shell, floors: [floor] });
-  const sx = startCell % floor.width;
-  const st = cellSpan(space, 0, sx, (startCell - sx) / floor.width);
-  return { floor, space, reach: st < 0 ? new Uint8Array(space.spanCount) : reachableSpans(space, st) };
+function baseOf(shell: Level, floors: Floor[], startCell: number): Base {
+  const space = buildSpace({ ...shell, floors });
+  const W = floors[0].width;
+  const sx = startCell % W;
+  const st = cellSpan(space, 0, sx, (startCell - sx) / W);
+  return { floors, space, reach: st < 0 ? new Uint8Array(space.spanCount) : reachableSpans(space, st) };
 }
 
-function verify(shell: Level, base: Base, ground: Floor, upper: Floor, a: Area, stairs: Set<number>, built: Built, startCell: number): Space | string {
-  const W = ground.width;
-  const H = ground.height;
-  // (The ground as it was before this storey, against the ground and the floor above with it.)
-  const before = base.floor;
+/**
+ * Check one storey (or roof) with the game's own space: `after` is the whole stack with it, `top` the floor it is on,
+ * `stairs` the stair cells that reach it (on floor `stairFloor`). Returns the stack with it when it passes, else what
+ * is wrong in plain words.
+ */
+function verify(
+  shell: Level,
+  base: Base,
+  after: Floor[],
+  top: number,
+  own: Own,
+  stairs: Set<number>,
+  stairFloor: number,
+  built: Built,
+  startCell: number,
+): Base | string {
+  const W = after[0].width;
+  const H = after[0].height;
   const s0 = base.space;
-  const s1 = buildSpace({ ...shell, floors: [ground, upper] });
+  const s1 = buildSpace({ ...shell, floors: after });
   const sx = startCell % W;
   const sy = (startCell - sx) / W;
   const st0 = cellSpan(s0, 0, sx, sy);
   const st1 = cellSpan(s1, 0, sx, sy);
   if (st0 < 0 || st1 < 0) return 'the start has no floor';
-  // (a) The ground keeps its floors (but where the stairs now are) and good headroom (8: room for tall enemies too),
-  // and the player can walk to the same places on it.
+  // (a) The floors below keep their floors (but where the stairs now are) and good headroom (8: room for tall enemies
+  // too), and the player can walk to the same places on them.
   const fwd0 = base.reach;
   const fwd1 = reachableSpans(s1, st1);
-  for (let k = 0; k < W * H; k++) {
-    const c = before.cells[k];
-    if (c.kind !== 'floor') continue;
-    const x = k % W;
-    const y = (k - x) / W;
-    const p = cellSpan(s0, 0, x, y);
-    if (p < 0) continue;
-    const q = cellSpan(s1, 0, x, y);
-    if (q < 0) return `the ground at (${x}, ${y}) lost its floor`;
-    if (stairs.has(k)) {
-      if (!!fwd0[p] !== !!fwd1[q]) return `the stairs at (${x}, ${y}) cannot be reached`;
-      continue;
+  for (let f = 0; f < base.floors.length; f++) {
+    const where = f === 0 ? 'the ground' : 'the floor above';
+    for (let k = 0; k < W * H; k++) {
+      const c = base.floors[f].cells[k];
+      // (An opening above the ground is the space below it, checked there.)
+      if (c.kind !== 'floor' || (f > 0 && c.floor === OPEN)) continue;
+      const x = k % W;
+      const y = (k - x) / W;
+      const p = cellSpan(s0, f, x, y);
+      if (p < 0) continue;
+      const q = cellSpan(s1, f, x, y);
+      if (q < 0) return `${where} at (${x}, ${y}) lost its floor`;
+      if (f === stairFloor && stairs.has(k)) {
+        if (!!fwd0[p] !== !!fwd1[q]) return `the stairs at (${x}, ${y}) cannot be reached`;
+        continue;
+      }
+      if (s1.bottom[q] !== s0.bottom[p]) return `${where} at (${x}, ${y}) lost its floor`;
+      if (s1.top[q] < Math.min(s0.top[p], s0.bottom[p] + PLAYER_HEIGHT + 2)) return `the ceiling at (${x}, ${y}) came down too low`;
+      if (!!fwd0[p] !== !!fwd1[q]) return `it changed where the player can walk on ${where} (at ${x}, ${y})`;
     }
-    if (s1.bottom[q] !== s0.bottom[p]) return `the ground at (${x}, ${y}) lost its floor`;
-    if (s1.top[q] < Math.min(s0.top[p], s0.bottom[p] + PLAYER_HEIGHT + 2)) return `the ceiling at (${x}, ${y}) came down too low`;
-    if (!!fwd0[p] !== !!fwd1[q]) return `it changed where the player can walk on the ground (at ${x}, ${y})`;
   }
-  // (b) Every walkable cell of every storey is reached from the start and leads back to it.
+  // (b) Every walkable cell of its floor is reached from the start and leads back to it.
   const back = reachBack(s1, st1);
+  const upper = after[top];
   for (let k = 0; k < W * H; k++) {
     const c = upper.cells[k];
     if (c.kind !== 'floor' || c.floor === OPEN) continue;
     const x = k % W;
     const y = (k - x) / W;
-    const s = cellSpan(s1, 1, x, y);
+    const s = cellSpan(s1, top, x, y);
     if (s < 0 || s1.top[s] - s1.bottom[s] < PLAYER_HEIGHT) return `the floor above at (${x}, ${y}) has no room to stand`;
     if (!fwd1[s]) return `the floor above at (${x}, ${y}) cannot be reached`;
     if (!back[s]) return `there is no way back down from (${x}, ${y})`;
   }
   // (c) Its stairs lead somewhere at both ends.
-  for (const e of deadEndStairs({ ...shell, floors: [ground, upper] }, s1))
-    if (e.floor === 0 && stairs.has(e.at.y * W + e.at.x)) return `its stairs lead nowhere at the ${e.end}`;
-  // (d) From this storey, every step or drop goes onto the storey itself or into its own room (never another zone).
-  const mine = new Set<number>();
-  for (let y = a.rect.y; y < a.rect.y + a.rect.h; y++) for (let x = a.rect.x; x < a.rect.x + a.rect.w; x++) mine.add(y * W + x);
+  for (const e of deadEndStairs({ ...shell, floors: after }, s1))
+    if (e.floor === stairFloor && stairs.has(e.at.y * W + e.at.x)) return `its stairs lead nowhere at the ${e.end}`;
+  // (d) From it, every step or drop goes onto it or into its own room (never another zone).
+  const mine = own.mine;
   for (const k of mine) {
     const c = upper.cells[k];
     // (An opening is the room's own space below: only the storey's own floor is checked.)
     if (c.kind !== 'floor' || c.floor === OPEN) continue;
     const x = k % W;
     const y = (k - x) / W;
-    const s = cellSpan(s1, 1, x, y);
+    const s = cellSpan(s1, top, x, y);
     if (s < 0) continue;
     for (const [dx, dy] of N4) {
       const nc = columnIndex(s1, x + dx, y + dy);
@@ -531,12 +872,12 @@ function verify(shell: Level, base: Base, ground: Floor, upper: Floor, a: Area, 
       for (let t = s1.first[nc]; t < s1.first[nc] + s1.count[nc]; t++) {
         if (!canStepSpans(s1, s, t)) continue;
         if (s1.flags[t] & SPAN_ROOF) return `from (${x}, ${y}) the player can step out onto a roof`;
-        if (!mine.has(nc) || (s1.floorOf[t] === 0 && built.owner[nc] !== a.id && !stairs.has(nc)))
+        if (!mine.has(nc) || (s1.floorOf[t] < top && !own.areas.has(built.owner[nc]) && !stairs.has(nc)))
           return `from (${x}, ${y}) the player can drop out of the room`;
       }
     }
   }
-  return s1;
+  return { floors: after, space: s1, reach: fwd1 };
 }
 
 /** Every span from which the player can walk to span `target` (1 = can). */
@@ -592,7 +933,8 @@ export function storeyHint(hint: AreaHint, level: Level, plan: Plan, parts: read
   return { ...hint, owners, areas, keep };
 }
 
-/** The floor levels a map's storeys add (whole storeys of 8 steps, as the summary counts them). */
+/** The floor levels a map's storeys add, in the summary's 8-step units. */
 export function storeyLevels(parts: readonly StoreyPart[]): number[] {
-  return [...new Set(parts.map((p) => Math.round(p.z / 8)))];
+  // (A storey's height is not a whole number of 8-step levels: it counts as a level of its own.)
+  return [...new Set(parts.map((p) => p.z / 8))];
 }

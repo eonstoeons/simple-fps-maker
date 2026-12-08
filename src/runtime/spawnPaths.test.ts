@@ -208,7 +208,8 @@ describe('teleporter pads: the landing checked (enemies there are still crushed)
   });
 
   it('an enemy on the landing: crushed as before, the player lands on the spot', () => {
-    const level = withPad((f) => placeThing(f, 'enemy_soldier', { x: 22, y: 4 }, 0, 'e1'));
+    // (Added directly: placeThing would replace the landing marker in the same cell.)
+    const level = withPad((f) => push(f, { id: 'e1', type: 'enemy_soldier', x: 22.5, y: 4.5, angle: 0, props: {} }));
     const g = headlessGame(level, { settings: settingsFor(level) });
     const said: string[] = [];
     g.onMessage = (t) => said.push(t);
@@ -538,7 +539,7 @@ describe("SPWNQA fixes: out of a bad patch (SPW-15), the author's lava at a tele
 });
 
 describe('SPW-17: Persistent World Respawn, awake enemies near the checkpoint: not hurt on arrival', () => {
-  const meOf = (g: Game) => (g as unknown as { me: Fighter }).me;
+  const inner = (g: Game) => g as unknown as { comebackSafe: number; time: number };
   function comeBack(d: number, mode: 'persistent' | 'normal') {
     const level = hall((f) => {
       f = placeThing(f, 'enemy_zombie', { x: 28, y: 2 }, 180, 'z');
@@ -571,10 +572,20 @@ describe('SPW-17: Persistent World Respawn, awake enemies near the checkpoint: n
 
   it('the protection ends when the player fires, and Normal Checkpoints do not have it', () => {
     const { g } = comeBack(4, 'persistent');
-    expect(meOf(g).safeUntil ?? 0).toBeGreaterThan((g as unknown as { time: number }).time);
+    expect(inner(g).comebackSafe).toBeGreaterThan(inner(g).time);
     g.simulate({ fire: true }, 0.6);
-    expect(meOf(g).safeUntil).toBe(0);
+    expect(inner(g).comebackSafe).toBe(0);
     const normal = comeBack(4, 'normal');
-    expect(meOf(normal.g).safeUntil ?? 0).toBe(0);
+    expect(inner(normal.g).comebackSafe).toBe(0);
+  });
+
+  it('only enemies are held off: the map (a fall, lava, a script, a test) can still hurt the player just back (CKQA tests die at once)', () => {
+    const { g } = comeBack(4, 'persistent');
+    expect(inner(g).comebackSafe).toBeGreaterThan(inner(g).time);
+    g.damage(100000);
+    expect(g.dead).toBe(true);
+    // ...and dying again at once comes back again, as before.
+    expect(g.backToCheckpoint()).toBe(true);
+    expect(g.dead).toBe(false);
   });
 });

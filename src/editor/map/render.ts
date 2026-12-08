@@ -30,6 +30,14 @@ export interface Ghost {
   /** Numbers to draw in cells (stair heights). */
   numbers?: { x: number; y: number; text: string }[];
   tone?: 'normal' | 'invalid';
+  /** A second line under the label (stairs: how long and wide, where they start and end). */
+  detail?: string;
+  /**
+   * Stairs: each stair as the 3D view draws it, its top at `top` (height steps, from the map's ground level), and a
+   * riser on each side (0 east, 90 south, 180 west, 270 north) where the floor beside it is lower, down to `bottom`.
+   * `n`: how far along the stairs it is (0 where they start); the first and last are marked.
+   */
+  steps?: { x: number; y: number; top: number; n: number; risers: { side: number; bottom: number }[] }[];
 }
 
 export interface DrawParams {
@@ -1062,19 +1070,24 @@ function drawGhost(ctx: CanvasRenderingContext2D, p: DrawParams, g: Ghost): void
   }
   if (g.label && g.labelAt) {
     ctx.font = '600 12px "Barlow", sans-serif';
-    const w = ctx.measureText(g.label).width + 14;
+    const w = Math.max(ctx.measureText(g.label).width, g.detail ? ctx.measureText(g.detail).width : 0) + 14;
+    const bh = g.detail ? 38 : 22;
     // Right of and below the cell, or left of and above it when that would run off the map view.
     let tx = p.view.x + (g.labelAt.x + 1) * z + 8;
     let ty = p.view.y + (g.labelAt.y + 1) * z + 6;
     if (tx + w > p.width - 4) tx = Math.max(4, Math.min(p.view.x + g.labelAt.x * z - 8, p.width - 4) - w);
-    if (ty + 22 > p.height - 4) ty = Math.max(4, p.view.y + g.labelAt.y * z - 28);
+    if (ty + bh > p.height - 4) ty = Math.max(4, p.view.y + g.labelAt.y * z - bh - 6);
     ctx.fillStyle = 'rgba(10,11,13,0.92)';
-    ctx.fillRect(tx, ty, w, 22);
+    ctx.fillRect(tx, ty, w, bh);
     ctx.fillStyle = color;
-    ctx.fillRect(tx, ty, 3, 22);
+    ctx.fillRect(tx, ty, 3, bh);
     ctx.fillStyle = '#f1ede4';
     ctx.textBaseline = 'middle';
     ctx.fillText(g.label, tx + 9, ty + 11);
+    if (g.detail) {
+      ctx.fillStyle = '#b9c0c8';
+      ctx.fillText(g.detail, tx + 9, ty + 27);
+    }
     ctx.textBaseline = 'top';
   }
 }

@@ -25,6 +25,7 @@ import { HAZARDS, HAZARD_TEXTURES } from '../project/powers';
 import { patchWater, type WaterPatch } from '../project/water';
 import { copyArea, pasteArea } from '../project/clip';
 import { clipboard } from './clipboard';
+import type { Ghost } from './map/render';
 import { isEnemy, isWallThing, thingInfo } from '../project/things';
 import {
   cellAt,
@@ -77,6 +78,7 @@ import { createPresetRoom, getRoomPreset } from '../project/presets';
 import { clearNewDoorways, clearedWayMessage } from '../project/door-way';
 import {
   buildStairs,
+  climbsUp,
   eraseWithStairs,
   findStairs,
   floorStairs,
@@ -85,6 +87,7 @@ import {
   stairsCrossing,
   stairsAt,
   stairsEnd,
+  stairsTooLow,
   stairsUnderHole,
   stairsUpTo,
   turnStairs,
@@ -182,11 +185,50 @@ export function stairsOptions() {
 }
 
 /**
+ * Stairs dragged by hand from a to b on the floor being edited (see handStairsAsDragged), checked before they are
+ * built. Two or four lanes wide, the extra lane goes to the side the drag leans to (it ends a row or a column off
+ * the line it runs on); dragged straight, it goes south or east, as before. `why`: they cannot be built, in plain
+ * words (a player would not fit under the floor above); the preview shows it in red and nothing is built.
+ */
+export function handStairs(a: CellPos, b: CellPos) {
+  const alongX = Math.abs(b.x - a.x) >= Math.abs(b.y - a.y);
+  const lean = alongX ? Math.sign(b.y - a.y) : Math.sign(b.x - a.x);
+  if (s().options.stairsWidth % 2 === 0 && lean < 0) {
+    const by = alongX ? { x: 0, y: -1 } : { x: -1, y: 0 };
+    a = { x: a.x + by.x, y: a.y + by.y };
+    b = { x: b.x + by.x, y: b.y + by.y };
+  }
+  const hand: ReturnType<typeof handStairsAsDragged> & { why?: string } = handStairsAsDragged(a, b);
+  const level = store.level;
+  const on = level?.floors[hand.on];
+  const plan = hand.plan;
+  if (!level || !on || !plan || plan.needs || !plan.cells.length) return hand;
+  // Stairs that stay on their floor under a solid floor above: a player has to fit under it on every stair.
+  const low = climbsUp(level, hand.on, plan, hand.opts) ? [] : stairsTooLow(level, hand.on, plan);
+  if (low.length) {
+    const up = level.floors[hand.on + 1]?.name ?? 'the floor above';
+    const why = `Not enough headroom under ${up} at ${low[0].x}, ${low[0].y}: drag them on up to ${up} so they come up through it, or end them lower`;
+    return { ...hand, why, label: why };
+  }
+  // Walls the stairs go through become stairs: said in the preview, never a surprise.
+  const walls = plan.cells.filter((c) => cellAt(on, c.x, c.y)?.kind === 'wall');
+  if (walls.length) {
+    const at = walls
+      .slice(0, 2)
+      .map((c) => `${c.x}, ${c.y}`)
+      .join('; ');
+    const more = walls.length > 2 ? ` and ${walls.length - 2} more` : '';
+    return { ...hand, label: `${hand.label} · cuts through the wall at ${at}${more}` };
+  }
+  return hand;
+}
+
+/**
  * Stairs dragged by hand from a to b on the floor being edited: they meet a room at another height
  * where they end, and with Direction on Auto climb to the floor above when it has floor over the end.
  * What they will be (plan), what floor they reach, and a plain sentence saying so for the preview.
  */
-export function handStairs(a: CellPos, b: CellPos) {
+function handStairsAsDragged(a: CellPos, b: CellPos) {
   const level = store.level;
   const floor = store.floor;
   const f = level && floor ? level.floors.indexOf(floor) : -1;
@@ -247,6 +289,49 @@ function openingNote(before: Level, f: number, after: Level): string {
 /** What stairs dragged by hand (handStairs) make of the map. */
 export function handStairsLevel(level: Level, hand: ReturnType<typeof handStairs>): Level {
   return buildStairs(level, hand.on, hand.from, hand.to, hand.opts).level;
+}
+
+const SIDES = [
+  [1, 0, 0],
+  [0, 1, 90],
+  [-1, 0, 180],
+  [0, -1, 270],
+] as const;
+
+/**
+ * The stairs of a plan on floor `on` as the 3D preview draws them: each stair's top at its height (height steps from
+ * the map's ground level) and a riser on each side where the floor beside it (or the stair before it) is lower.
+ */
+export function stairsSteps(level: Level, on: number, plan: StairsPlan): NonNullable<Ghost['steps']> {
+  const floor = level.floors[on];
+  if (!floor) return [];
+  const planned = new Map(plan.cells.map((c) => [`${c.x},${c.y}`, c.floorHeight]));
+  const heightAt = (x: number, y: number): number | null => {
+    const h = planned.get(`${x},${y}`);
+    if (h !== undefined) return h;
+    const c = cellAt(floor, x, y);
+    return c && c.kind === 'floor' && c.floor !== OPEN ? c.floorHeight : null;
+  };
+  return plan.cells.map((c) => ({
+    x: c.x,
+    y: c.y,
+    top: floor.elevation + c.floorHeight,
+    n: c.stepIndex,
+    risers: SIDES.flatMap(([dx, dy, side]) => {
+      const h = heightAt(c.x + dx, c.y + dy);
+      return h !== null && h < c.floorHeight ? [{ side, bottom: floor.elevation + h }] : [];
+    }),
+  }));
+}
+
+/** "12 cells long, 2 wide · from 6, 16 to 6, 5": the second line of a stairs preview (bottom stair to top stair). */
+export function stairsDetail(plan: StairsPlan): string {
+  if (!plan.cells.length) return '';
+  const last = Math.max(...plan.cells.map((c) => c.stepIndex));
+  const width = plan.cells.filter((c) => c.stepIndex === 0).length;
+  const low = plan.cells.reduce((m, c) => (c.floorHeight < m.floorHeight ? c : m));
+  const high = plan.cells.reduce((m, c) => (c.floorHeight > m.floorHeight ? c : m));
+  return `${last + 1} cell${last ? 's' : ''} long, ${width} wide · from ${low.x}, ${low.y} to ${high.x}, ${high.y}`;
 }
 
 /** "8 steps up to the higher room", "10 steps up to Floor 2", or how to fix a drag that is too short. */
@@ -367,6 +452,12 @@ export const commands = {
     const floor = store.floor;
     if (!floor) return false;
     const hand = o.hand ? handStairs(a, b) : null;
+    if (hand?.why) {
+      tell(o, `Nothing was built: ${hand.why.charAt(0).toLowerCase()}${hand.why.slice(1)}.`);
+      return false;
+    }
+    // By hand the stairs may start a lane over (handStairs: the side the drag leans to).
+    if (hand && !hand.down) a = hand.from;
     const opts = hand?.opts ?? stairsOptions();
     const end = hand?.end ?? b;
     const crossed = hand?.plan ? stairsCrossing(hand.down ? store.level!.floors[hand.on] : floor, hand.plan) : null;

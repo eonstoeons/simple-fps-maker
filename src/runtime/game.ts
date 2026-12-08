@@ -1121,6 +1121,8 @@ export class Game {
   /** SPWN: the latest spawn checks (at most SPAWN_LOG_MAX), and how many each pathway made since the game began. */
   private spawnRecords: SpawnRecord[] = [];
   private spawnCounts = new Map<SpawnPathway, number>();
+  /** SPWN (SPW-17): game time until which enemies cannot hurt the player just back in Persistent World Respawn (0: none). */
+  private comebackSafe = 0;
   readonly controls: Controls = { forward: 0, strafe: 0, turn: 0, run: false, fire: false };
   /** What is aiming down the sights right now (keyboard and mouse, controller, touch): letting go of one leaves the others aiming. */
   private aimBy = new Set<string>();
@@ -2667,8 +2669,8 @@ export class Game {
     // Switches, doors and the exit.
     if (this.useQueued) {
       this.useQueued = false;
-      // SPWN (SPW-17): using something ends the comeback's protection (alone; multiplayer keeps its own rules).
-      if (!this.match) this.me.safeUntil = 0;
+      // SPWN (SPW-17): using something ends the comeback's protection.
+      this.comebackSafe = 0;
       if (!this.dead && !scene && !this.tryRevive()) this.tryUse();
     }
     for (const s of this.switches) s.pressed = Math.max(0, s.pressed - dt);
@@ -4593,6 +4595,7 @@ export class Game {
     this.flash = Math.max(this.flash, def.flash);
     this.shots++;
     if (this.me) this.me.safeUntil = 0;
+    this.comebackSafe = 0;
     this.playShot(def.id);
     if (!isMelee(def.id) && !def.quiet) this.noise = true;
     // A pack melee weapon's swing lands on its hit picture, a moment later.
@@ -5206,7 +5209,9 @@ export class Game {
     const mid = p.z + PLAYER_HEIGHT / 2;
     const d = Math.hypot(p.x - x, p.y - y, (mid - z) * UNIT);
     this.flash = Math.max(this.flash, 1.4 * Math.max(0, 1 - d / 8));
-    if (d < r && (d < 0.6 || this.lineClear(x, y, z, p.x, p.y, mid)) && (!owner || !this.match || this.match.canHurt(owner, this.me))) {
+    // SPWN (SPW-17): a blast nobody fired (a boss rocket, a barrel) does not hurt the player just back in Persistent World Respawn.
+    const sheltered = !owner && this.comebackOn();
+    if (!sheltered && d < r && (d < 0.6 || this.lineClear(x, y, z, p.x, p.y, mid)) && (!owner || !this.match || this.match.canHurt(owner, this.me))) {
       const k = 1 - d / r;
       this.hurtBy = owner ? owner.slot : -1;
       this.hurtHow = opts.how ?? 'explosion';
@@ -5317,7 +5322,7 @@ export class Game {
   damage(amount: number): void {
     // Not a number (or not more than nothing): no damage.
     if (this.dead || !(amount > 0) || this.finished) return;
-    // NET: just came back (spawn protection, deathmatch and team); SPWN: alone, back in Persistent World Respawn (comebackGrace).
+    // NET: just came back (spawn protection, deathmatch and team).
     if (this.me?.safeUntil && this.time < this.me.safeUntil) return;
     if (this.powers.has('invuln')) return;
     const scaled = Math.max(1, Math.round((amount * this.rules.playerDamage) / 100));
@@ -7149,6 +7154,8 @@ export class Game {
     if (!(amount > 0) || f.dead || f.left) return;
     if (by && this.match && by !== f && !this.match.canHurt(by, f)) return;
     if (f === this.me) {
+      // SPWN (SPW-17): just back in Persistent World Respawn: enemies cannot hurt the player yet.
+      if (!by && this.comebackOn()) return;
       this.hurtBy = by ? by.slot : -1;
       this.hurtHow = how;
       this.damage(amount);
@@ -10434,8 +10441,8 @@ export class Game {
    * player the moment they are back. Enemies within COMEBACK_CALM_RANGE cells of the player there lose track of them
    * (the coordinator's ruling said those in sight; an awake one round a corner is as quick): they stand where they are
    * and look again in COMEBACK_LOOK_AGAIN seconds (gunfire or being hurt wakes them sooner as ever); their health, place
-   * and number do not change. And the player cannot be hurt for COMEBACK_SAFE
-   * seconds, ending as soon as they fire or use something. Normal Checkpoints and multiplayer modes never come here.
+   * and number do not change. And enemies cannot hurt the player for COMEBACK_SAFE
+   * seconds (the map still can: lava, a fall, a script), ending as soon as they fire or use something. Normal Checkpoints and multiplayer modes never come here.
    */
   private comebackGrace(): void {
     const p = this.player;
@@ -10453,7 +10460,12 @@ export class Game {
       e.seesPlayer = false;
       e.lookIn = Math.max(e.lookIn, COMEBACK_LOOK_AGAIN);
     }
-    this.me.safeUntil = this.time + COMEBACK_SAFE;
+    this.comebackSafe = this.time + COMEBACK_SAFE;
+  }
+
+  /** SPWN (SPW-17): still in the comeback's protection (time going back, a loaded game, ends it). */
+  private comebackOn(): boolean {
+    return this.time < this.comebackSafe && this.comebackSafe - this.time <= COMEBACK_SAFE;
   }
 
   /** A checkpoint no longer on the map (hidden by an event since): the place its record stood the player, facing as they did. */

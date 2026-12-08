@@ -8,7 +8,7 @@
  */
 import { replaceFloor } from './maps';
 import { cellAt, updateCells, type StairsOptions } from './ops';
-import { buildStairs, removeStairs, stairCell, stairsUpTo, type StairRun } from './stairs';
+import { buildStairs, capUnderFloorAbove, removeStairs, stairCell, stairsTooLow, stairsUpTo, type StairRun } from './stairs';
 import { MAX_STEP_UP, OPEN, PLAYER_HEIGHT, type CellPos, type Level } from './types';
 
 /** A staircase as the editor changes it: one straight run climbing from its foot. */
@@ -170,7 +170,13 @@ export function changeStairs(level: Level, f: number, run: StairRun, change: Sta
   if (plan.needs || plan.cells.length !== cells.length) return refuse('The stairs would not fit there.', s, cells);
   let next = built.level;
   // The floor above is opened only for stairs that climb up into it (as a drag up to it does).
-  if (above && rise !== null && s.top + PLAYER_HEIGHT <= rise) next = replaceFloor(next, cleared.floors[f + 1]);
+  if (above && rise !== null && s.top + PLAYER_HEIGHT <= rise) {
+    next = replaceFloor(next, cleared.floors[f + 1]);
+    // Under its solid floor the stairs' ceilings stop at it (as stairs dragged there do), and a player has to fit.
+    const low = stairsTooLow(cleared, f, plan);
+    if (low.length) return refuse(`Not enough headroom under ${above.name} at ${low[0].x}, ${low[0].y}: a player would not fit there.`, s, cells);
+    next = capUnderFloorAbove(cleared, next, f, plan.cells);
+  }
   // The staircase keeps its number.
   const number = floor.cells[run.rows[0][0]].stairs ?? 0;
   const made = next.floors[f];

@@ -11,7 +11,7 @@ import { headlessGame } from '../project/playable/headless';
 import { createLevel, createProject, DEFAULT_TEXTURES } from '../project/defaults';
 import { addFloor, editFloor, setMapPlayerStart } from '../project/maps';
 import { createRoom } from '../project/ops';
-import { buildSpace, standHeight } from '../project/space';
+import { buildSpace, spanAt, standHeight } from '../project/space';
 import { findStairs, floorStairs, type StairRun } from '../project/stairs';
 import { MAX_STEP_UP, PLAYER_HEIGHT, type CellPos, type Floor, type Level, type Project } from '../project/types';
 import type { Game } from '../runtime/game';
@@ -123,14 +123,9 @@ export function geometryProblems(l: Level, f: number, run: StairRun): string[] {
       const stand = standHeight(space, f, x + 0.5, y + 0.5);
       if (Math.abs(stand - (fl.elevation + c.floorHeight)) > 1e-6)
         out.push(`stair ${x},${y} is drawn at ${fl.elevation + c.floorHeight} but walked on at ${stand}`);
-      // Headroom in the game's own space: the span the stair's floor is in.
-      const above = l.floors[f + 1];
-      let room = c.ceilingHeight - c.floorHeight;
-      if (above) {
-        const u = above.cells[i];
-        const lid = u.kind === 'floor' && u.floor !== 'open' ? above.elevation + u.floorHeight : u.kind === 'wall' ? above.elevation : Infinity;
-        room = Math.min(room, lid - (fl.elevation + c.floorHeight));
-      }
+      // Headroom in the game's own space: the span the stair's floor is in (a floor above level with it is one surface).
+      const sp = spanAt(space, x, y, fl.elevation + c.floorHeight);
+      const room = sp < 0 ? 0 : space.top[sp] - space.bottom[sp];
       if (room < PLAYER_HEIGHT) out.push(`stair ${x},${y} has ${room} headroom (needs ${PLAYER_HEIGHT})`);
     }
   }
@@ -198,41 +193,76 @@ export function standAt(l: Level, f: number, x: number, y: number): number {
   return standHeight(buildSpace(l), f, x, y);
 }
 
-/** Walk one staircase up (from the cell before its bottom to the cell after its top) and back down, on each lane. */
-export function climbRun(
-  l: Level,
-  f: number,
-  run: StairRun,
-  o: { run?: boolean; lanes?: 'all' | 'middle'; upTo?: { f: number } } = {},
-): { lane: number; up: WalkResult; down: WalkResult | null; problems: string[] }[] {
+/** The heights a walker could stand at in column (x, y): the bottom of each span there with a player's room. */
+export function surfaces(l: Level, x: number, y: number): number[] {
+  const space = buildSpace(l);
+  const c = y * space.width + x;
+  if (x < 0 || y < 0 || x >= space.width || y >= space.height) return [];
+  const out: number[] = [];
+  for (let k = space.first[c]; k < space.first[c] + space.count[c]; k++) if (space.top[k] - space.bottom[k] >= PLAYER_HEIGHT) out.push(space.bottom[k]);
+  return out;
+}
+
+export interface Climb {
+  lane: number;
+  up: WalkResult;
+  off: WalkResult | null;
+  down: WalkResult | null;
+  problems: string[];
+}
+
+/**
+ * Walk one staircase with the real game, on each lane: from the cell before its bottom stair up to its top stair,
+ * off the top onto the cell past it (when that is somewhere to stand within a step), back onto the top stair (when
+ * it can be climbed back), and down to where it started. Every stop is checked against the surface there.
+ */
+export function climbRun(l: Level, f: number, run: StairRun, o: { run?: boolean; lanes?: 'all' | 'middle' | 'ends' } = {}): Climb[] {
   const fl = l.floors[f];
   const W = fl.width;
   const ux = run.axis === 'x' ? run.climb : 0;
   const uy = run.axis === 'y' ? run.climb : 0;
   const bottom = run.rows[0];
   const top = run.rows[run.rows.length - 1];
-  const lanes = o.lanes === 'middle' ? [Math.floor(bottom.length / 2)] : bottom.map((_, k) => k);
-  const out: { lane: number; up: WalkResult; down: WalkResult | null; problems: string[] }[] = [];
+  const all = bottom.map((_, k) => k);
+  const lanes = o.lanes === 'middle' ? [Math.floor(bottom.length / 2)] : o.lanes === 'ends' ? [...new Set([0, bottom.length - 1])] : all;
+  const out: Climb[] = [];
+  const space = buildSpace(l);
   for (const k of lanes) {
     const b = mid(bottom[k], W);
     const t = mid(top[k], W);
     const from = { x: b.x - ux, y: b.y - uy };
-    const to = { x: t.x + ux, y: t.y + uy };
+    const past = { x: t.x + ux, y: t.y + uy };
     const problems: string[] = [];
     const g = gameAt(l, from.x, from.y, f);
     const z0 = g.player.z;
-    const up = walkTo(g, to.x, to.y, { run: o.run });
-    const wantTop = standAt(l, o.upTo?.f ?? f, to.x, to.y);
-    if (!up.reached) problems.push(`lane ${k}: going up stopped at (${up.x.toFixed(2)}, ${up.y.toFixed(2)}, z ${up.z.toFixed(2)})${up.stuck ? ' stuck' : ''}`);
-    else if (Math.abs(up.z - wantTop) > 0.05) problems.push(`lane ${k}: at the top the feet are at ${up.z.toFixed(2)}, the floor there is ${wantTop}`);
+    const zTop = standHeight(space, f, t.x, t.y);
+    const up = walkTo(g, t.x, t.y, { run: o.run });
+    const at = (r: WalkResult) => `(${r.x.toFixed(2)}, ${r.y.toFixed(2)}, z ${r.z.toFixed(2)})${r.stuck ? ' stuck' : ''}`;
+    if (!up.reached) problems.push(`lane ${k}: going up stopped at ${at(up)}`);
+    else if (Math.abs(up.z - zTop) > 0.05) problems.push(`lane ${k}: on the top stair the feet are at ${up.z.toFixed(2)}, the stair is at ${zTop}`);
     if (up.minZ < z0 - 0.05) problems.push(`lane ${k}: fell to ${up.minZ.toFixed(2)} on the way up (started at ${z0})`);
+    let off: WalkResult | null = null;
     let down: WalkResult | null = null;
     if (up.reached) {
+      // Off the top: the highest surface past it that is within a step up of the top stair.
+      const px = Math.floor(past.x);
+      const py = Math.floor(past.y);
+      const there = surfaces(l, px, py).filter((h) => h <= zTop + MAX_STEP_UP + 1e-6);
+      if (there.length) {
+        const want = Math.max(...there);
+        off = walkTo(g, past.x, past.y, { run: o.run });
+        if (!off.reached) problems.push(`lane ${k}: walking off the top stopped at ${at(off)}`);
+        else if (Math.abs(off.z - want) > 0.05) problems.push(`lane ${k}: off the top the feet are at ${off.z.toFixed(2)}, the floor there is ${want}`);
+        if (off.reached && want >= zTop - MAX_STEP_UP) {
+          const back = walkTo(g, t.x, t.y, { run: o.run });
+          if (!back.reached) problems.push(`lane ${k}: stepping back onto the top stair stopped at ${at(back)}`);
+        } else if (off.reached) g.teleport(t.x, t.y, f);
+      }
       down = walkTo(g, from.x, from.y, { run: o.run });
-      if (!down.reached) problems.push(`lane ${k}: going down stopped at (${down.x.toFixed(2)}, ${down.y.toFixed(2)}, z ${down.z.toFixed(2)})${down.stuck ? ' stuck' : ''}`);
+      if (!down.reached) problems.push(`lane ${k}: going down stopped at ${at(down)}`);
       else if (Math.abs(down.z - z0) > 0.05) problems.push(`lane ${k}: back at the bottom the feet are at ${down.z.toFixed(2)}, not ${z0}`);
     }
-    out.push({ lane: k, up, down, problems });
+    out.push({ lane: k, up, off, down, problems });
   }
   return out;
 }

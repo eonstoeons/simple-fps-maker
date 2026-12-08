@@ -12,7 +12,7 @@ import { hashString, Rng } from '../../music/rng';
 import { generateMap, codeFrom, type GenOptions, type GenResult } from '../generator';
 import { allThemes } from '../generator/catalog';
 import { checkpointsOf } from '../checkpoints';
-import { analyse, checkpointBeforeBoss, placeGenerated, TARGETS, type AreaHint, type CheckpointDensity } from './index';
+import { analyse, checkCheckpoints, checkpointBeforeBoss, placeGenerated, TARGETS, type AreaHint, type CheckpointDensity } from './index';
 import { nodeOfSpot } from './analyse';
 import { crossedByEveryWay, placeCheckpoints, spotNear, spotProblems } from './place';
 import { eitherOrderSections } from './order';
@@ -246,16 +246,37 @@ it.skipIf(!process.env.SFM_CK_QA2)(
           }
         }
         const off = Number.isNaN(way) ? NaN : Math.abs(((((c.thing.angle - way) % 360) + 540) % 360) - 180);
-        return { n: c.n, x: c.thing.x, y: c.thing.y, i, d: node >= 0 ? an.nearDist[node] : -1, facingOff: Math.round(off) };
+        // QA2-4: what the placer's own rules say about the start there (the start room, the start's open space).
+        const start = spotProblems(an, c.floor, Math.floor(c.thing.x), Math.floor(c.thing.y), i >= 0 ? i : undefined).filter((w) => /start/.test(w));
+        return { n: c.n, id: c.thing.id, x: c.thing.x, y: c.thing.y, i, d: node >= 0 ? an.nearDist[node] : -1, facingOff: Math.round(off), start };
       });
+      // QA2-5: the game's own record of the pads a player walking the plain way takes (PROG's bot, no fights).
+      const bot = playBot(r.level, { story: storyOf(r), maxSeconds: 900, settings: defaultSettings('', r.level.id) });
+      // QA2-8: the checker's facing findings (a wall, or back the way the player came).
+      const report = checkCheckpoints(r.level, { mode: 'campaign', story: storyOf(r), hint: seen.hint, generated: true });
+      const facing = [...report.failed, ...report.warnings].filter((f) => f.rule === 'facing');
       const marks = [0, ...rows.map((x) => x.i).filter((i) => i >= 0), an.route.length - 1].sort((a, b) => a - b);
+      const t = (k: number) => an.route[k]?.t ?? 0;
       out.push(
         `${name} ${o.code}: ${cps.length} checkpoints, route ${an.route.length}, gaps ${marks
           .slice(1)
           .map((m, k) => m - marks[k])
-          .join('/')}, beforeBoss ${checkpointBeforeBoss(an, r.level)}; milestones ${an.milestones.map((m) => `${m.kind}@${m.index}`).join(' ')}`,
+          .join('/')} steps, ${marks
+          .slice(1)
+          .map((m, k) => Math.round(t(m) - t(marks[k])))
+          .join(
+            '/',
+          )} s; beforeBoss ${checkpointBeforeBoss(an, r.level)}; walk finished ${bot.finished}, taken ${JSON.stringify(bot.checkpointsTaken)}; milestones ${an.milestones.map((m) => `${m.kind}@${m.index}`).join(' ')}`,
       );
-      for (const x of rows) out.push(`  cp${x.n} (${x.x},${x.y}) step ${x.i} off-way ${x.d} facing-off ${x.facingOff}`);
+      for (const x of rows)
+        out.push(
+          `  cp${x.n} (${x.x},${x.y}) step ${x.i} off-way ${x.d} facing-off ${x.facingOff} ${bot.checkpointsTaken.includes(x.n) ? 'TAKEN' : 'MISSED'}; start: ${x.start.join(', ') || 'clear'}; facing finding: ${
+            facing
+              .filter((f) => f.thing === x.id)
+              .map((f) => f.message)
+              .join(' ') || 'none'
+          }`,
+        );
       out.push(`  notes: ${(r.checkpointNotes ?? []).join(' | ')}`);
     }
     writeFileSync('.agents/ckgen/qa2.txt', out.join('\n') + '\n');

@@ -30,7 +30,7 @@ async function measure(page: Page, enemyDensity: string, code: string) {
   });
   // Let them come, then count the frames (the player kept alive meanwhile).
   await page.waitForTimeout(3000);
-  return page.evaluate(
+  const live = await page.evaluate(
     () =>
       new Promise<{ fps: number; worstMs: number; slow: number; enemies: number; awake: number }>((done) => {
         const keep = setInterval(() => window.sfm.play.setCondition(300, 200), 500);
@@ -55,6 +55,23 @@ async function measure(page: Page, enemyDensity: string, code: string) {
         requestAnimationFrame(tick);
       }),
   );
+  // The game's own work for 2 seconds of game time, run at once (no drawing in between): milliseconds per game second.
+  const sim = await page.evaluate(() => {
+    const p = window.sfm.play;
+    p.holdTime(true);
+    p.setCondition(300, 200);
+    const t0 = performance.now();
+    p.simulate({}, 2);
+    return Math.round((performance.now() - t0) / 2);
+  });
+  const counted = await page.evaluate(() => {
+    const l = window.sfm.getLevel()!;
+    return {
+      things: l.floors.reduce((n, f) => n + f.things.length, 0),
+      foes: l.floors.reduce((n, f) => n + f.things.filter((t) => t.type.startsWith('enemy_')).length, 0),
+    };
+  });
+  return { ...live, simMsPerGameSecond: sim, ...counted, summary: r?.summary ?? null };
 }
 
 test('frame rate with every enemy awake: Huge Insane at Normal and at Heavy', async ({ page }) => {

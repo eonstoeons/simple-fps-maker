@@ -396,7 +396,11 @@ export function drawTo(level: Level, space: Space, ray: Ray, keys: ToolKeys): vo
     return;
   }
   if (!tools3d.active || !floor) return;
-  const hit = PAINT_TOOLS.has(store.getState().tool) ? pickFace(level, space, ray, undefined, editingIn(level)) : null;
+  const tool = store.getState().tool;
+  let hit = PAINT_TOOLS.has(tool) || tool === 'stairs' ? pickFace(level, space, ray, undefined, editingIn(level)) : null;
+  // Stairs end on the floor under the pointer (a raised platform, the far end of a room), not where the pointer's line
+  // meets the plane they start on, which lies beyond anything higher; off a floor of that storey, that plane.
+  if (tool === 'stairs' && hit && hit.face !== 'floor') hit = null;
   let x: number;
   let y: number;
   if (hit && hit.floor === drawn.floor) ({ x, y } = hit);

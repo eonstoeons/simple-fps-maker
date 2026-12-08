@@ -62,6 +62,8 @@ export interface PopulateInput {
   crumbs?: boolean;
   /** DENS (owner spec 2.C): how many enemies, apart from the difficulty (absent: Normal, the maps as always). Counts and groups only. */
   enemyDensity?: EnemyDensity;
+  /** DENS (S6): where this mission sits in its campaign, 0 (the first) to 1 (the last); absent: a single map. */
+  campaignStep?: number;
 }
 
 export interface Placed {

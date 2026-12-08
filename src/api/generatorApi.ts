@@ -73,6 +73,8 @@ export const OPTION_HELP: Record<keyof GenOptions, string> = {
     "Campaign and co-op: checkpoints on the way to the exit, numbered in the order the player reaches them: 'off', 'few', 'normal' (the default) or 'many'. Never in deathmatch, team or horde. The rest of the map stays the same.",
   enemyDensity:
     "How many enemies: 'sparse', 'normal' (the default: the balanced amount for the difficulty), 'increased' or 'heavy'. Only how many there are and how they are grouped; never how tough they are (that is the difficulty). The walls stay the same.",
+  campaignStep:
+    'Campaigns only: where this mission sits in its campaign, 0 (the first) to 1 (the last). The enemy density’s extra fights grow smoothly over the campaign. Leave it out for a single map.',
   hordeStyle:
     "Horde maps: 'arena' (entries all round an open middle), 'laststand' (hold the middle, a fallback on the quiet side), 'barricade' (many entries close in), 'stages' (more entries open in waves 3 and 6), 'boss' (a boss entry in a big open space), or 'auto'.",
 };

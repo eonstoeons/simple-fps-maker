@@ -4,6 +4,8 @@ Simple FPS Maker - Retro is a browser studio for making retro first-person shoot
 without code: a map editor, the game, and exports, all in one HTML file. The
 owner is not a programmer. Keep reports short, plain and honest.
 
+**Read [CLAUDE.md](CLAUDE.md) first.** The owner's permanent rule there applies to every change: check what else depends on what you change, never knowingly break another feature, fix any regression you cause before finishing, and report only what was actually tested.
+
 ## Building a map
 
 Read [docs/MAP_SCRIPTING.md](docs/MAP_SCRIPTING.md). In short:

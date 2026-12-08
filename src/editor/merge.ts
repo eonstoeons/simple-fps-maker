@@ -175,46 +175,58 @@ export interface Changed {
   path: string;
   /** What it is in the second version (undefined: taken out). */
   to: unknown;
-  /** For a cell: its floor's path and where it is. */
+  /** For a cell, or a thing standing on a floor (or a part of one): the floor's path and where it is. */
   floor?: string;
   x?: number;
   y?: number;
+  /** It is a cell (as a whole). */
+  cell?: boolean;
 }
+
+type At = { floor: string; x: number; y: number } | null;
+const placed = (floor: string, v: unknown): At => (isObj(v) && typeof v.x === 'number' && typeof v.y === 'number' ? { floor, x: Math.floor(v.x), y: Math.floor(v.y) } : null);
 
 /**
  * Where `b` differs from `a`, by content (a part made again the same is not a change). Lists of
  * things with ids are matched by id; other lists (a floor's cells) cell by cell; when the project
- * was saved (its updatedAt) does not count.
+ * was saved (its updatedAt) does not count. `written`: a cell made again counts, even the same
+ * (what a step wrote, when b is what it made of a).
  */
-export function changedParts(a: unknown, b: unknown): Changed[] {
+export function changedParts(a: unknown, b: unknown, written = false): Changed[] {
   const out: Changed[] = [];
-  walk(a, b, '', out, null, '');
+  walk(a, b, '', out, null, '', written, null);
   return out;
 }
 
-function walk(a: unknown, b: unknown, path: string, out: Changed[], owner: Obj | null, key: string): void {
+function walk(a: unknown, b: unknown, path: string, out: Changed[], owner: Obj | null, key: string, written: boolean, at: At): void {
   if (a === b) return;
   if (Array.isArray(a) && Array.isArray(b)) {
     if (a.every((v) => idOf(v) !== null) && b.every((v) => idOf(v) !== null)) {
+      // A floor's things: each where it stands (where it went, if it moved).
+      const floor = key === 'things' && typeof owner?.width === 'number' ? path.slice(0, -'/things'.length) : null;
       const inA = new Map(a.map((v) => [idOf(v)!, v]));
       const inB = new Map(b.map((v) => [idOf(v)!, v]));
-      for (const [id, v] of inA) walk(v, inB.get(id), `${path}/${id}`, out, null, id);
-      for (const [id, v] of inB) if (!inA.has(id)) out.push({ path: `${path}/${id}`, to: v });
+      for (const [id, v] of inA) {
+        const w = inB.get(id);
+        walk(v, w, `${path}/${id}`, out, null, id, written, floor === null ? at : (placed(floor, w ?? v) ?? at));
+      }
+      for (const [id, v] of inB) if (!inA.has(id)) out.push({ path: `${path}/${id}`, to: v, ...((floor !== null && placed(floor, v)) || at || {}) });
       return;
     }
     if (a.length === b.length) {
       const w = key === 'cells' && typeof owner?.width === 'number' ? owner.width : 0;
+      const floor = path.slice(0, -'/cells'.length);
       for (let i = 0; i < a.length; i++) {
-        if (a[i] === b[i] || same(a[i], b[i])) continue;
-        out.push(w ? { path: `${path}/${i}`, to: b[i], floor: path, x: i % w, y: Math.floor(i / w) } : { path: `${path}/${i}`, to: b[i] });
+        if (a[i] === b[i] || (!written && same(a[i], b[i]))) continue;
+        out.push(w ? { path: `${path}/${i}`, to: b[i], floor, x: i % w, y: Math.floor(i / w), cell: true } : { path: `${path}/${i}`, to: b[i], ...(at ?? {}) });
       }
       return;
     }
   } else if (isObj(a) && isObj(b)) {
-    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (path || k !== 'updatedAt') walk(a[k], b[k], `${path}/${k}`, out, b, k);
+    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (path || k !== 'updatedAt') walk(a[k], b[k], `${path}/${k}`, out, b, k, written, at);
     return;
   }
-  if (!same(a, b)) out.push({ path, to: b });
+  if (!same(a, b)) out.push({ path, to: b, ...(at ?? {}) });
 }
 
 /** Paths of `parts`, and every path they lie in, to tell quickly whether another part meets one of them. */
@@ -237,13 +249,13 @@ export function meets(path: string, index: { full: Set<string>; within: Set<stri
 
 /** Every part is taken out, or a cell left empty: an erase. */
 export function onlyErases(parts: readonly Changed[]): boolean {
-  return parts.length > 0 && parts.every((c) => c.to === undefined || (c.floor !== undefined && isObj(c.to) && c.to.kind === 'empty'));
+  return parts.length > 0 && parts.every((c) => c.to === undefined || (c.cell && isObj(c.to) && c.to.kind === 'empty'));
 }
 
 /**
- * The parts `made` changed all lie where `step` changed something (in it, or for a cell, within
- * one cell of the box round the cells it changed on that floor): a step done again that reaches
- * further read something that is not there any more.
+ * The parts `made` changed all lie where `step` changed something (in it, or for a cell or a thing
+ * on a floor, within one cell of the box round what it changed on that floor): a step done again
+ * that reaches further read something that is not there any more.
  */
 export function withinReach(made: readonly Changed[], step: readonly Changed[]): boolean {
   const index = pathIndex(step);

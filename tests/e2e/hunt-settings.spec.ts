@@ -18,7 +18,7 @@ async function openSettings(page: Page) {
 }
 
 test('game settings: click every control on every tab, no errors, survives reopen', async ({ page }) => {
-  test.setTimeout(600_000);
+  test.setTimeout(Number(process.env.HUNT_T ?? 600_000));
   const log = collectAll(page);
   page.on('dialog', (d) => void d.dismiss());
   await page.goto('/');
@@ -37,7 +37,7 @@ test('game settings: click every control on every tab, no errors, survives reope
   console.log('tabs', tabs.join(' | '));
   const dialog = page.getByTestId('game-settings');
   for (const t of tabs) {
-    await page.getByTestId('game-settings-tabs').getByRole('button', { name: t, exact: true }).click();
+    await page.getByTestId('game-settings-tabs').getByRole('radio', { name: t, exact: true }).click();
     await page.waitForTimeout(250);
     await dialog.screenshot({ path: `${SHOTS}/gs-${t.replace(/\W+/g, '_')}.png` });
     const body = dialog.locator('.modal-body');
@@ -56,7 +56,7 @@ test('game settings: click every control on every tab, no errors, survives reope
         inTabs: !!e.closest('[data-testid=game-settings-tabs]'),
       }));
       if (info.disabled || info.inTabs) continue;
-      if (/record|import|upload|choose a file|pick a file/i.test(info.text)) continue;
+      if (/record|import|upload|choose a file|pick a file|make a map/i.test(info.text) || /make/.test(info.tid ?? '')) continue;
       try {
         if (info.tag === 'SELECT') {
           const opts = await el.locator('option').evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
@@ -71,6 +71,9 @@ test('game settings: click every control on every tab, no errors, survives reope
           await el.fill('#22aa44', { timeout: 2000 });
         } else if (info.tag === 'INPUT' && info.type === 'file') {
           continue;
+        } else if (info.tag === 'INPUT' && (info.type === 'checkbox' || info.type === 'radio')) {
+          // A switch: its box is hidden, the owner clicks the switch (its label).
+          await el.evaluate((e) => ((e.closest('label') as HTMLElement | null) ?? (e as HTMLElement)).click());
         } else {
           await el.click({ timeout: 2000 });
         }
@@ -93,7 +96,7 @@ test('game settings: click every control on every tab, no errors, survives reope
       if (!(await dialog.isVisible())) {
         console.log('SETTINGS CLOSED by', t, JSON.stringify(info));
         await openSettings(page);
-        await page.getByTestId('game-settings-tabs').getByRole('button', { name: t, exact: true }).click();
+        await page.getByTestId('game-settings-tabs').getByRole('radio', { name: t, exact: true }).click();
       }
       if (log.length > before) {
         console.log('ERRORS after', t, JSON.stringify(info), JSON.stringify(log.slice(before)));

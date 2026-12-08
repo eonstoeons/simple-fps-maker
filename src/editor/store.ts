@@ -2333,8 +2333,13 @@ export class EditorStore {
     };
     const now = this.state.project;
     const own = (part: BatchPart) => part.seq > h.seqAt && within(part.by);
-    if (!now || !h.base || h.base.id !== now.id || !b.parts.some(own)) {
+    if (!now || !h.base || h.base.id !== now.id || h.base === now) {
       b.parts = b.parts.filter((part) => !own(part));
+      return;
+    }
+    if (!b.async) {
+      // Nothing else could change the project while it ran: simply back to how it was.
+      this.set({ project: h.base, ...this.levelAfterHistory(h.base, { project: h.base, levelId: this.state.levelId ?? b.levelId, floorId: this.state.floorId, label: b.label }, this.state.levelId) });
       return;
     }
     // What was done after it began is done again on the project from then, without its changes (see
@@ -2496,7 +2501,7 @@ export class EditorStore {
   ): Project {
     if (p === from) return to;
     if (to === from) return p;
-    const mine = changedParts(from, to);
+    const mine = changedParts(from, to, true);
     const theirs = pathIndex(changedParts(from, p));
     if (!mine.some((c) => meets(c.path, theirs))) return layOver(from, to, p);
     if (onlyErases(mine)) {

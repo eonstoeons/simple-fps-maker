@@ -118,3 +118,44 @@ test('first run: every left tab opens, shows something, no errors', async ({ pag
   }
   console.log('LOG', JSON.stringify(log, null, 1));
 });
+
+test('HNT-1: Esc goes back from Play from Title, its Co-op menu and Test Multiplayer', async ({ page }) => {
+  const log = collectAll(page);
+  await page.goto('/');
+  await page.getByTestId('new-project').click();
+  await page.getByTestId('create-project').click();
+  await expect(page.getByTestId('editor')).toBeVisible();
+  // Play from Title: the title screen; Co-op opens its menu; Esc back to the title screen, Esc again to the editor.
+  await page.getByTestId('play-from-title').click();
+  await expect(page.getByTestId('title-screen')).toBeVisible();
+  await page.getByTestId('title-coop').click();
+  await expect(page.getByTestId('mp-screen')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('mp-screen')).toBeHidden();
+  await expect(page.getByTestId('title-screen')).toBeVisible();
+  // The title screen's Options: Esc closes them first, and the title screen stays.
+  await page.getByTestId('title-options').click();
+  await expect(page.getByTestId('title-options-panel')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('title-options-panel')).toBeHidden();
+  await expect(page.getByTestId('title-screen')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('title-screen')).toBeHidden();
+  await expect(page.locator('.play-view')).toHaveCount(0);
+  // Test Multiplayer: Esc on its setup goes back to the editor.
+  await page.getByTestId('test-multiplayer').click();
+  await expect(page.getByTestId('mp-screen')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('mp-screen')).toBeHidden();
+  await expect(page.locator('.play-view')).toHaveCount(0);
+  // Esc in a text box (Join a Game's invite code) stays: the code typed is not thrown away.
+  await page.getByTestId('play-from-title').click();
+  await page.getByTestId('title-join').click();
+  await page.getByTestId('mp-invite-input').fill('SFM1-I-abc');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('mp-invite-input')).toHaveValue('SFM1-I-abc');
+  // The Back button still works.
+  await page.getByTestId('mp-back').click();
+  await expect(page.getByTestId('title-screen')).toBeVisible();
+  expect(log).toEqual([]);
+});

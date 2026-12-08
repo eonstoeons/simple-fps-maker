@@ -17,6 +17,7 @@ import {
   type Lift,
   type Level,
   type LightFx,
+  type Project,
   type Rect,
   type ThingType,
 } from '../project/types';
@@ -672,7 +673,8 @@ export const commands = {
       return null;
     }
     const r = restyleRooms(floor, rooms, look, furnish);
-    store.editFloor(label, () => r.floor);
+    // Done again on the floor as it is then, if it is made again (an AI request failing: see store.stepOnto).
+    store.editFloor(label, (f) => (f === floor ? r.floor : restyleRooms(f, rooms, look, furnish).floor));
     return { ...r, rooms: rooms.filter((x) => x.area.length).length };
   },
   /** Paint a picked texture on the selected rooms' floors, ceilings or walls. */
@@ -736,7 +738,7 @@ export const commands = {
     if (!project || !level || from === to) return { replaced: 0, maps: 0 };
     let replaced = 0;
     let maps = 0;
-    const next = {
+    const replace = (project: Project): Project => ({
       ...project,
       levels: project.levels.map((l) => {
         if (!allMaps && l.id !== level.id) return l;
@@ -751,8 +753,10 @@ export const commands = {
         maps++;
         return { ...l, floors };
       }),
-    };
-    if (replaced) store.edit(`Replace ${surfaceName(from)}`, () => next, level.id);
+    });
+    const next = replace(project);
+    // Done again on the project as it is then, if it is made again (an AI request failing: see store.stepOnto).
+    if (replaced) store.edit(`Replace ${surfaceName(from)}`, (p) => (p === project ? next : replace(p)), level.id);
     store.log(
       'info',
       replaced

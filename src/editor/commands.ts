@@ -26,6 +26,7 @@ import { patchWater, type WaterPatch } from '../project/water';
 import { copyArea, pasteArea } from '../project/clip';
 import { clipboard } from './clipboard';
 import type { Ghost } from './map/render';
+import { buildSteps, planSteps, type StepsPlan } from '../project/stairSteps';
 import { isEnemy, isWallThing, thingInfo } from '../project/things';
 import {
   cellAt,
@@ -286,6 +287,35 @@ function openingNote(before: Level, f: number, after: Level): string {
   return Number.isFinite(x0) ? ` · opens ${up.name} above them: ${x1 - x0 + 1} × ${y1 - y0 + 1}` : '';
 }
 
+/**
+ * Steps by hand (the Stairs tool's "One step at a time", project/stairSteps.ts) from a towards b on the floor being
+ * edited: a click puts down one step, or the next step in front of the top step of a staircase; a drag adds a step
+ * a cell. `why`: refused, nothing is built.
+ */
+export function handSteps(a: CellPos, b: CellPos): StepsPlan {
+  const level = store.level!;
+  return planSteps(level, level.floors.indexOf(store.floor!), a, b, stairsOptions());
+}
+
+/** What steps by hand (handSteps) make of the map. */
+export function handStepsLevel(level: Level, s: StepsPlan): Level {
+  return buildSteps(level, level.floors.findIndex((x) => x.id === store.floor!.id), s, stairsOptions());
+}
+
+/**
+ * The step the cells are (one step of a staircase of two or more, selected with a second click on it), or null: its
+ * staircase, its row, which step it is and how many there are.
+ */
+export function selectedStep(floor: Floor, cells: readonly number[]) {
+  if (!cells.length) return null;
+  const { runs, of } = floorStairs(floor);
+  const r = of[cells[0]];
+  if (r < 0) return null;
+  const step = stepOf(floor, runs[r], cells[0]);
+  if (!step || step.of < 2 || step.row.length !== cells.length || !cells.every((i) => step.row.includes(i))) return null;
+  return { run: runs[r], ...step };
+}
+
 /** What stairs dragged by hand (handStairs) make of the map. */
 export function handStairsLevel(level: Level, hand: ReturnType<typeof handStairs>): Level {
   return buildStairs(level, hand.on, hand.from, hand.to, hand.opts).level;
@@ -485,6 +515,24 @@ export const commands = {
       if (said.length) tell(o, `${said.join(' ')} Ctrl+Z undoes it.`);
     }
     return ok;
+  },
+  /**
+   * Steps one at a time (the Stairs tool's "One step at a time"): a click puts down a step, or adds the next one in
+   * front of the top step of a staircase; a drag from there adds one a cell. One undo step; refused, it says why.
+   */
+  addSteps(a: CellPos, b: CellPos, o: ByHand = {}): boolean {
+    if (!store.floor || !store.level) return false;
+    const s = handSteps(a, b);
+    if (s.why) {
+      tell(o, `Nothing was built: ${s.why}.`);
+      return false;
+    }
+    if (!s.plan.cells.length) {
+      tell(o, `${s.label}.`);
+      return false;
+    }
+    const n = s.plan.steps;
+    return store.editLevel(n === 1 ? 'Add step' : `Add ${n} steps`, (l) => handStepsLevel(l, s));
   },
   /**
    * Remove the staircase at pos (on floor `from`, by default the one being edited: the floor below

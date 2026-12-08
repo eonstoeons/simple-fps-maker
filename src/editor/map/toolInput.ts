@@ -27,7 +27,7 @@ import {
 import { type CellPos, type Floor, type Level, type Thing, type ThingType } from '../../project/types';
 import { isEnemy, isWallThing, thingInfo } from '../../project/things';
 import { editFloor, findPlayerStart, setMapPlayerStart } from '../../project/maps';
-import { commands, corridorOptions, handStairs, handStairsLevel, placeRefusal, roomOptions, stairsDetail, stairsSteps } from '../commands';
+import { commands, corridorOptions, handStairs, handStairsLevel, handSteps, handStepsLevel, placeRefusal, roomOptions, stairsDetail, stairsSteps } from '../commands';
 import { store } from '../store';
 import { peelCell, type Peel } from './peel';
 import type { Ghost } from './render';
@@ -358,6 +358,7 @@ export class ToolInput {
       }
       commands.room(r, { hand: true });
     } else if (d.tool === 'corridor') commands.corridor(d.start, d.cur, { hand: true });
+    else if (store.getState().options.stairsMode === 'steps') commands.addSteps(d.start, d.cur, { hand: true });
     else commands.stairs(d.start, d.cur, { hand: true });
   }
 
@@ -406,6 +407,10 @@ export class ToolInput {
       this.show(next, { label: `Corridor · ${len} cells`, labelAt: d.cur });
       return;
     }
+    if (store.getState().options.stairsMode === 'steps') {
+      this.showSteps(d);
+      return;
+    }
     // Stairs drawn by hand fit themselves: they meet a room at another height or the floor above where they end.
     const hand = handStairs(d.start, d.cur);
     const { plan, label } = hand;
@@ -432,6 +437,32 @@ export class ToolInput {
       numbers: plan.cells.map((c) => ({ x: c.x, y: c.y, text: String(c.floorHeight - lift) })),
       // The 3D view draws the stairs themselves, step by step, at their heights (on the floor they are built on).
       steps: stairsSteps(all, hand.on, plan),
+      label,
+      detail: stairsDetail(plan),
+      labelAt: d.cur,
+    });
+  }
+
+  /** "One step at a time": the steps a click or drag adds, at their heights (red where they would not go, and why). */
+  private showSteps(d: Extract<ToolDrag, { kind: 'shape' }>) {
+    const all = store.level!;
+    const f = all.floors.indexOf(store.floor!);
+    const s = handSteps(d.start, d.cur);
+    const { plan, label } = s;
+    if (s.why || !plan.cells.length) {
+      this.show(null, {
+        cells: plan.cells.length ? plan.cells : [d.start],
+        steps: s.why && plan.cells.length ? stairsSteps(all, f, plan) : undefined,
+        label,
+        labelAt: d.cur,
+        tone: s.why ? 'invalid' : 'normal',
+      });
+      return;
+    }
+    this.show(handStepsLevel(all, s).floors[f], {
+      cells: plan.cells,
+      numbers: plan.cells.map((c) => ({ x: c.x, y: c.y, text: String(c.floorHeight) })),
+      steps: stairsSteps(all, f, plan),
       label,
       detail: stairsDetail(plan),
       labelAt: d.cur,

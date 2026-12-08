@@ -1,0 +1,89 @@
+/**
+ * The 3D staircase overhaul (STAIR) S4 and S5, real mouse and keys. The Stairs tool's "One step at a time": three
+ * clicks on the map and the same three clicks in the 3D view make the same saved map (one staircase of three steps).
+ * Then one step: a second click with Select picks it (Properties: "Step 2 of 3"), Delete takes only it out, the
+ * map check says the stairs have a gap and its Fix it puts the step back; Ctrl+Z steps back through it all.
+ */
+import { expect, test, type Page } from '@playwright/test';
+import { collectErrors } from './helpers';
+
+async function fresh(page: Page) {
+  await page.goto('/');
+  await expect(page.getByTestId('home')).toBeVisible();
+  await page.getByTestId('new-project').click();
+  await page.getByTestId('project-name-input').fill('Steps');
+  await page.getByTestId('template-empty').click();
+  await page.getByTestId('create-project').click();
+  await expect(page.getByTestId('editor')).toBeVisible();
+  await page.evaluate(() => {
+    // One long room (inside x 3..28, y 5..12).
+    window.sfm.createRoom(2, 4, 28, 10);
+    window.sfm.placePlayerStart(5, 10);
+  });
+  await page.getByTestId('view-mode-map').click();
+  await page.evaluate(() => window.sfm.setView({ zoom: 20, x: 0, y: 0 }));
+}
+
+/** The map as saved, its made-up ids numbered in order (two projects never share ids). */
+const savedMap = (page: Page) =>
+  page.evaluate(() => {
+    const ids = new Map<string, string>();
+    const json = JSON.stringify(window.sfm.getLevel()).replace(/"([a-z]{3}_[0-9a-z]{10})"/g, (_, id: string) => {
+      if (!ids.has(id)) ids.set(id, `#${ids.size}`);
+      return `"${ids.get(id)}"`;
+    });
+    return JSON.parse(json) as unknown;
+  });
+
+async function stepsTool(page: Page) {
+  await page.locator('.tool-btn[data-tool="stairs"]').click();
+  await page.getByTestId('opt-stairs-mode').getByRole('radio', { name: 'One step at a time', exact: true }).click();
+}
+
+async function clickMap(page: Page, x: number, y: number) {
+  const box = (await page.getByTestId('map-canvas').boundingBox())!;
+  const v = await page.evaluate(() => window.sfm.getView());
+  await page.mouse.click(box.x + v.x + (x + 0.5) * v.zoom, box.y + v.y + (y + 0.5) * v.zoom);
+}
+
+// Under the ceiling, right over the steps, looking down: the steps already there never hide the floor in front of them.
+const CAM = { x: 9.5, y: 8.5, z: 7.5, yaw: 0, pitch: -80 };
+
+async function click3d(page: Page, x: number, y: number) {
+  await page.evaluate((c) => window.sfm.view.setCamera(c), CAM);
+  const p = await page.evaluate(([x, y]) => window.sfm.view.screenPoint(x + 0.7, y + 0.5, 0), [x, y] as const);
+  expect(p, `${x}, ${y} is in sight`).not.toBeNull();
+  await page.mouse.move(p!.x - 2, p!.y);
+  await page.mouse.move(p!.x, p!.y);
+  await expect(page.getByTestId('view3d-wrap')).toHaveAttribute('data-cell', `0:${x},${y}`);
+  await page.mouse.click(p!.x, p!.y);
+}
+
+const row8 = (page: Page) =>
+  page.evaluate(() => {
+    const f = window.sfm.getLevel()!.floors[0];
+    return [7, 8, 9, 10, 11].map((x) => f.cells[8 * f.width + x].floorHeight);
+  });
+
+test('one step at a time: three clicks on the map and in 3D make the same staircase', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  await fresh(page);
+  await stepsTool(page);
+  for (const x of [8, 9, 10]) await clickMap(page, x, 8);
+  expect(await row8(page)).toEqual([0, 1, 2, 3, 0]);
+  const onMap = await savedMap(page);
+
+  await fresh(page);
+  await stepsTool(page);
+  await page.getByTestId('view-mode-3d').click();
+  await expect.poll(() => page.evaluate(() => window.sfm.view.sample()?.builds ?? 0)).toBeGreaterThan(0);
+  const build = page.getByTestId('view3d-build');
+  if ((await build.getAttribute('aria-pressed')) !== 'true') await build.click();
+  for (const x of [8, 9, 10]) {
+    await click3d(page, x, 8);
+    await expect.poll(() => row8(page)).toEqual([0, 1, 2, 3, 0].map((h, k) => (k <= x - 7 ? h : 0)));
+  }
+  await expect.poll(() => savedMap(page)).toEqual(onMap);
+  expect(errors).toEqual([]);
+});

@@ -42,6 +42,8 @@ export interface ToolOptions {
    * setting): climb exactly to the floor above, as many stairs as needed.
    */
   stairsDirection: 'auto' | 'up' | 'down' | 'next-floor';
+  /** The Stairs tool: 'drag' (the default) drags out a whole staircase; 'steps' puts down one step a click (project/stairSteps.ts). */
+  stairsMode: 'drag' | 'steps';
   fillLayer: FillLayer;
   doorKey: 'none' | 'red' | 'blue' | 'yellow';
   windowSize: 'small' | 'large';

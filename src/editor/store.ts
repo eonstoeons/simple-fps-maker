@@ -423,6 +423,7 @@ export class EditorStore {
         stairsWidth: 1,
         stairsStep: 1,
         stairsDirection: 'auto',
+        stairsMode: 'drag',
         fillLayer: 'floor',
         doorKey: 'none',
         windowSize: 'small',

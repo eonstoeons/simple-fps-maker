@@ -37,7 +37,7 @@ export function ToolOptionsBar() {
   // The Stairs tool's extras stay folded away: dragging works without them. When one is changed, the button says so.
   const [stairsMore, setStairsMore] = useState(false);
   const stairsChanges = [
-    o.stairsDirection === 'up' ? 'up' : o.stairsDirection === 'down' ? 'down' : '',
+    o.stairsMode !== 'steps' && o.stairsDirection === 'up' ? 'up' : o.stairsMode !== 'steps' && o.stairsDirection === 'down' ? 'down' : '',
     o.stairsStep === 2 ? 'tall steps' : '',
     o.stairsWidth > 1 ? `${o.stairsWidth} wide` : '',
   ].filter(Boolean);
@@ -141,6 +141,25 @@ export function ToolOptionsBar() {
     case 'stairs':
       opts = (
         <>
+          <Opt label="Build">
+            <Segmented
+              value={o.stairsMode}
+              options={[
+                {
+                  value: 'drag',
+                  label: 'Drag a staircase',
+                  tip: 'Drag from where the stairs start to where they end and let go: the whole staircase at once.',
+                },
+                {
+                  value: 'steps',
+                  label: 'One step at a time',
+                  tip: 'Click to put down a step. Click in front of the top step for the next one, one higher; or drag from the top step to add a step a cell.',
+                },
+              ]}
+              onChange={(stairsMode) => setO({ stairsMode })}
+              testId="opt-stairs-mode"
+            />
+          </Opt>
           <Opt label="Steps">
             <TexturePicker compact use="step" value={brush.step} onChange={(step) => setB({ step })} />
           </Opt>
@@ -161,22 +180,24 @@ export function ToolOptionsBar() {
           </button>
           {stairsMore && (
             <>
-              <Opt label="Direction">
-                <Segmented
-                  value={o.stairsDirection === 'next-floor' ? 'auto' : o.stairsDirection}
-                  options={[
-                    {
-                      value: 'auto',
-                      label: 'Auto',
-                      tip: 'Fit themselves: up or down to a room at another height where you let go, up to the floor above when it has floor there, or else down to the floor below (the way you drag is the way down). Otherwise one stair up per cell.',
-                    },
-                    { value: 'up', label: 'Up', tip: 'One stair up per cell (they still meet a room at another height). Never to the floor above.' },
-                    { value: 'down', label: 'Down', tip: 'One stair down per cell (they still meet a room at another height).' },
-                  ]}
-                  onChange={(stairsDirection) => setO({ stairsDirection })}
-                  testId="opt-stairs-dir"
-                />
-              </Opt>
+              {o.stairsMode !== 'steps' && (
+                <Opt label="Direction">
+                  <Segmented
+                    value={o.stairsDirection === 'next-floor' ? 'auto' : o.stairsDirection}
+                    options={[
+                      {
+                        value: 'auto',
+                        label: 'Auto',
+                        tip: 'Fit themselves: up or down to a room at another height where you let go, up to the floor above when it has floor there, or else down to the floor below (the way you drag is the way down). Otherwise one stair up per cell.',
+                      },
+                      { value: 'up', label: 'Up', tip: 'One stair up per cell (they still meet a room at another height). Never to the floor above.' },
+                      { value: 'down', label: 'Down', tip: 'One stair down per cell (they still meet a room at another height).' },
+                    ]}
+                    onChange={(stairsDirection) => setO({ stairsDirection })}
+                    testId="opt-stairs-dir"
+                  />
+                </Opt>
+              )}
               <Opt label="Step height">
                 <Segmented
                   value={o.stairsStep}

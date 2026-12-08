@@ -874,6 +874,27 @@ test('the command-line tool: --help is an answer, a bad help name is a plain mes
 const NOT_FAILURES = ['play.match', 'shell.position'];
 /** Examples that are refused in this scene, with a reason (the player is alive; no story screen shows). */
 const REFUSED_HERE = ['play.respawn', 'shell.skipStory'];
+/** Host an online co-op game on this page from its title screen, as a person does. */
+async function hostOnline(p: Page): Promise<void> {
+  await p.evaluate(() => window.sfm.play.stop());
+  expect(await p.evaluate(() => window.sfm.play.startGame('maps'))).toBe(true);
+  await p.getByTestId('title-coop').click();
+  await p.getByTestId('mp-name').fill('Hosty');
+  await p.getByTestId('mp-host-menu').click();
+  await p.getByTestId('mp-mode-coop').click();
+  await p.getByTestId('mp-mission').click();
+  await p.getByTestId('mp-start-online').click();
+  await expect(p.getByTestId('play-view')).toBeVisible();
+  await expect.poll(() => p.evaluate(() => window.sfm.play.match()?.online), { timeout: 20_000 }).toBe('host');
+}
+/** This page on its Join a Game screen. */
+async function joinScreen(p: Page, name: string): Promise<void> {
+  await p.evaluate(() => window.sfm.play.stop());
+  expect(await p.evaluate(() => window.sfm.play.startGame('maps'))).toBe(true);
+  await p.getByTestId('title-join').click();
+  await p.getByTestId('mp-name').fill(name);
+}
+
 /** Examples that start a playtest of their own (the scene stops any other first). */
 const STARTERS = ['play.start', 'play.startGame', 'play.stop', 'play.fromTitle', 'play.testMultiplayer'];
 
@@ -897,21 +918,22 @@ test('every example in sfm.help() runs in a scene that fits it', async ({ page, 
     });
     return peer;
   };
-  await page.exposeFunction('examplePeer', async (op: 'join' | 'host', code?: string): Promise<string | null> => {
+  // What the people at the two computers do with the mouse, for the examples' scenes ('here': this page).
+  await page.exposeFunction('examplePeer', async (op: 'host here' | 'join here' | 'host' | 'join', code?: string): Promise<string | null> => {
+    if (op === 'host here') return hostOnline(page).then(() => null);
+    if (op === 'join here') return joinScreen(page, 'Examples').then(() => null);
     const other = await otherComputer();
-    await other.evaluate(() => window.sfm.play.stop());
-    if (op === 'host') return other.evaluate(async () => ((await window.sfm.play.start()) ? window.sfm.play.invite() : null));
+    if (op === 'host') return hostOnline(other).then(() => other.evaluate(() => window.sfm.play.invite()));
     // On its Join a Game screen, it pastes the invite and gives back its reply.
-    expect(await other.evaluate(() => window.sfm.play.startGame('maps'))).toBe(true);
-    await other.getByTestId('title-join').click();
-    await other.getByTestId('mp-name').fill('Guesty');
+    await joinScreen(other, 'Guesty');
     return other.evaluate((c) => window.sfm.play.join(c), code!);
   });
   await page.goto('/');
   await page.waitForFunction(() => !!window.sfm);
   const results = await page.evaluate(async (STARTERS) => {
     const sfm = window.sfm;
-    const peer = (window as unknown as { examplePeer: (op: 'join' | 'host', code?: string) => Promise<string | null> }).examplePeer;
+    const peer = (window as unknown as { examplePeer: (op: 'host here' | 'join here' | 'host' | 'join', code?: string) => Promise<string | null> })
+      .examplePeer;
     // ---- another project to import from: a map, an episode and a campaign of its own.
     await sfm.newProject('Hospital Pack', 'empty');
     const other = sfm.getProject()!.id;
@@ -1009,6 +1031,16 @@ test('every example in sfm.help() runs in a scene that fits it', async ({ page, 
       importProject: { campaignId: campaignOther },
     };
     const demo = () => sfm.exportPreset.save('itch demo', { campaigns: [camp], maps: [fixtureMap] });
+    /** Host an online game here, invite the other computer, and take its reply (also in vars.reply). */
+    const replyFromOther = async () => {
+      await peer('host here');
+      const invite = await sfm.play.invite();
+      if (!invite) throw new Error(`no invite: ${sfm.lastError()?.message}`);
+      const reply = await peer('join', invite);
+      if (!reply) throw new Error('no reply from the other computer');
+      vars.reply = reply;
+      return reply;
+    };
     /** A bot match on this map (co-op, one bot), running. */
     const botMatch = async () => {
       sfm.play.stop();
@@ -1034,16 +1066,18 @@ test('every example in sfm.help() runs in a scene that fits it', async ({ page, 
       // Looking at the spot from a few cells west of it.
       'view.screenPoint': () => sfm.view.setCamera({ x: 5.5, y: 6.5, z: 5, yaw: 0, pitch: -10 }),
       'play.testMultiplayer': () => sfm.setMapTypes(fixtureMap, { horde: true }),
-      // This computer hosts; the other one joins with the invite and sends its reply back.
-      'play.acceptReply': async () => {
-        const invite = await sfm.play.invite();
-        vars.reply = invite && (await peer('join', invite));
+      // This computer hosts an online game (each play example has a game of its own); the other one joins with the
+      // invite and sends its reply back; then the host lets them in.
+      'play.invite': () => peer('host here'),
+      'play.acceptReply': () => replyFromOther(),
+      'play.kick': async () => {
+        if (!(await sfm.play.acceptReply(await replyFromOther()))) throw new Error(`no guest: ${sfm.lastError()?.message}`);
+        // In the game (slot 1) once it has loaded the map.
+        for (let i = 0; i < 200 && !sfm.play.players().some((p) => p.slot === 1); i++) await new Promise((r) => setTimeout(r, 100));
       },
       // This computer, on its Join a Game screen; the other one hosts.
       'play.join': async () => {
-        sfm.play.stop();
-        if (!(await sfm.play.startGame('maps'))) throw new Error(`no title screen: ${sfm.lastError()?.message}`);
-        (document.querySelector('[data-testid="title-join"]') as HTMLElement).click();
+        await peer('join here');
         vars.code = await peer('host');
       },
       'play.hurtFighter': botMatch,

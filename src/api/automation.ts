@@ -15,6 +15,7 @@
  * - The editor's mouse hints never pop up during a call.
  * - sfm.batch(label, fn) makes everything fn does one undo step.
  */
+import { flushSync } from 'react-dom';
 import { BUILTIN_TEXTURES, decorationProps, textureExists } from '../assets/builtin';
 import { CREATURE_GROUPS, MOVES, TEMPERS } from '../assets/creatures';
 import { PROP_MOUNTS } from '../assets/props';
@@ -2648,7 +2649,9 @@ const api = {
       return fail('timeout', `The multiplayer setup did not show within ${timeoutMs} ms.`, 'Try again with a longer timeout.');
     },
     stop(): void {
-      store.stopPlay();
+      // QGN-4: the game and its screens go now, not at the next frame: a start straight after (play.start, startGame,
+      // fromTitle, testMultiplayer) saw the old game or kept its screens (the title screen never showed).
+      flushSync(() => store.stopPlay());
     },
     playCutscene(id: string): boolean {
       const g = needGame();

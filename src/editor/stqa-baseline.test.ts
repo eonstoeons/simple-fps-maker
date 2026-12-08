@@ -21,6 +21,7 @@ import {
   climbRun,
   click,
   drag,
+  feetAt,
   floorIdx,
   gameAt,
   geometryProblems,
@@ -30,6 +31,7 @@ import {
   makeLevel,
   project,
   standAt,
+  surfaces,
   theStairs,
   walkTo,
 } from './stqa-lib.test';
@@ -125,8 +127,13 @@ describe('STQA baseline: long and wide stairs up to a raised floor (meet)', () =
     for (let i = 0; i < 6; i++) {
       g.simulate({ jump: true, forward: 1 }, 0.4);
       g.simulate({}, 0.6);
-      const want = standAt(level(), 0, g.player.x, g.player.y);
-      expect(g.player.z, `jump ${i} at x ${g.player.x.toFixed(2)}`).toBeCloseTo(want, 3);
+      // Resting on a real surface under its footprint (near a stair's edge that is the higher stair), never floating or sunk.
+      const want = feetAt(g, g.player.x, g.player.y, g.player.z);
+      expect(g.player.onGround, `jump ${i} landed`).toBe(true);
+      expect(g.player.z, `jump ${i} at x ${g.player.x.toFixed(2)}`).toBeCloseTo(want!, 3);
+      const cellH = standAt(level(), 0, g.player.x, g.player.y);
+      expect(g.player.z - cellH, `jump ${i}: feet within a step of the stair under the centre`).toBeLessThanOrEqual(2);
+      expect(g.player.z).toBeGreaterThanOrEqual(cellH);
     }
     expect(g.player.z).toBeGreaterThan(base);
     expect(run).not.toBeNull();
@@ -161,20 +168,58 @@ describe('STQA baseline: stairs between two floors', () => {
       }
     });
 
-  test('Direction Up (not Auto) climbing under Floor 2: headroom stays, or no stairs', () => {
+  test('Direction Up (not Auto) climbing under Floor 2: refused with a reason (STAIR-2), or built with headroom', () => {
     loadLevel(twoFloors());
     const had = new Set(validateLevel(level(), () => true).map((p) => p.id));
     store.setOptions({ stairsDirection: 'up', stairsWidth: 1, stairsStep: 1 });
-    drag({ x: 5, y: 7 }, { x: 16, y: 7 });
+    const out = drag({ x: 5, y: 7 }, { x: 16, y: 7 });
     const l = level();
     const run = theStairs(l, 0, { x: 16, y: 7 });
-    if (run) {
+    const ghost = out.shown.at(-1)?.ghost as { label?: string; tone?: string } | null;
+    console.log('STQA up-under-floor2', JSON.stringify({ changed: out.changed, ghost, log: store.getState().log.at(-1)?.message }));
+    if (!out.changed) {
+      expect(ghost?.tone, 'the preview is red').toBe('invalid');
+      expect(`${ghost?.label} ${store.getState().log.at(-1)?.message ?? ''}`).toMatch(/headroom/i);
+      expect(store.getState().past.length).toBe(0);
+    } else if (run) {
       const geo = geometryProblems(l, 0, run);
       const probs = validateLevel(l, () => true).filter((p) => !had.has(p.id));
-      // Stairs that poke into the floor above must at least be reported.
       expect(geo.length === 0 || probs.length > 0, `geometry: ${geo.join('; ')} | new problems: ${probs.map((p) => p.message).join(' | ')}`).toBe(true);
-      const climbs = climbRun(l, 0, run);
-      console.log('STQA up-under-floor2', JSON.stringify({ geo, probs: probs.map((p) => p.message), climb: climbs.flatMap((c) => c.problems) }));
+    }
+  });
+
+  test('STAIR-1: stairs up to a platform under Floor 2 stay under it (no hidden hole upstairs), sound and climbable', () => {
+    let l = twoFloors();
+    // A platform 4 high at x 20..29 on the ground floor, its ceiling up to Floor 2's floor (a player's room on it).
+    const raised: number[] = [];
+    for (let y = 2; y <= 13; y++) for (let x = 20; x <= 29; x++) raised.push(y * 32 + x);
+    l = editFloor(l, l.floors[0].id, (f) => updateCells(f, raised, (c) => ({ ...c, floorHeight: 4, ceilingHeight: 10 })));
+    loadLevel(l);
+    store.setOptions({ stairsDirection: 'auto', stairsWidth: 2, stairsStep: 1 });
+    drag({ x: 12, y: 7 }, { x: 22, y: 7 });
+    const after = level();
+    const run = theStairs(after, 0, { x: 19, y: 7 })!;
+    expect(run, 'stairs built').not.toBeNull();
+    expect(run.top).toBe(4);
+    expect(after.floors[1].cells.some((c) => c.floor === 'open'), 'no opening in Floor 2').toBe(false);
+    // Floor 2's floor is still a floor (a surface at 10) over every stair.
+    for (const i of run.cells) expect(surfaces(after, i % 32, Math.floor(i / 32)), `Floor 2 over ${i % 32},${Math.floor(i / 32)}`).toContain(10);
+    expect(geometryProblems(after, 0, run)).toEqual([]);
+    expect(climbRun(after, 0, run).flatMap((c) => c.problems)).toEqual([]);
+  });
+
+  test('STAIR-3: 2 wide, the extra lane goes to the side the drag leans to; both lanes climbable', () => {
+    for (const [lean, lanes] of [
+      [1, [7, 8]],
+      [-1, [6, 7]],
+    ] as const) {
+      loadLevel(platformLevel(8));
+      store.setOptions({ stairsDirection: 'auto', stairsWidth: 2, stairsStep: 1 });
+      drag({ x: 12, y: 7 }, { x: 26, y: 7 + lean });
+      const run = theStairs(level(), 0, { x: 26, y: 7 })!;
+      expect(run, `lean ${lean}`).not.toBeNull();
+      expect([...new Set(run.rows[0].map((i) => Math.floor(i / 40)))].sort(), `lean ${lean}`).toEqual([...lanes]);
+      expect(climbRun(level(), 0, run).flatMap((c) => c.problems)).toEqual([]);
     }
   });
 
@@ -220,6 +265,15 @@ describe('STQA baseline: preview, cancel, undo and redo', () => {
     const preview = out.shown.filter((s) => s.floor).at(-1)?.floor;
     expect(out.changed).toBe(true);
     expect(preview?.cells).toEqual(level().floors[0].cells);
+    // Climbed with the real game: from the start of the drag up through the opening onto Floor 2.
+    const run = theStairs(level(), 0, { x: 15, y: 7 })!;
+    expect(run, 'stairs built').not.toBeNull();
+    expect(geometryProblems(level(), 0, run)).toEqual([]);
+    expect(climbRun(level(), 0, run).flatMap((c) => c.problems)).toEqual([]);
+    const top = run.rows[run.rows.length - 1][0] % 32;
+    const g = gameAt(level(), 3.5, 7.5);
+    const r = walkTo(g, top + 1.5, 7.5);
+    expect(r.reached && r.z === 10, `onto Floor 2 past the top: ${JSON.stringify(r)}`).toBe(true);
   });
 
   test('build, undo, redo: one step each, exactly back and forth (both floors)', () => {
@@ -418,7 +472,10 @@ describe('STQA baseline: adversarial drags', () => {
     loadLevel(twoRooms());
     store.setOptions({ stairsDirection: 'auto', stairsWidth: 1, stairsStep: 1 });
     const before = level();
-    drag({ x: 10, y: 7 }, { x: 19, y: 7 });
+    const out = drag({ x: 10, y: 7 }, { x: 19, y: 7 });
+    const label = (out.shown.at(-1)?.ghost as { label?: string } | null)?.label ?? '';
+    // STAIR-4: the preview says the wall is cut.
+    if (out.changed && [14, 15].some((x) => hAt(before.floors[0], x, 7) === 'wall')) expect(label).toMatch(/cuts through the wall at 1[45], 7/);
     const l = level();
     const walls = [14, 15].map((x) => hAt(l.floors[0], x, 7));
     console.log('STQA through-wall', JSON.stringify({ row: Array.from({ length: 14 }, (_, k) => hAt(l.floors[0], 8 + k, 7)), walls, log: store.getState().log.at(-1)?.message }));

@@ -16,6 +16,7 @@ import { cellAt, doorAxis, inBounds, wallSides } from './ops';
 import { SPAN_PIT, buildSpace, canStepSpans, cellSpan, columnIndex, reachableSpans, spanAt, type Space } from './space';
 import { solidRadius } from './presets';
 import { deadEndStairs } from './stairs';
+import { stepProblemId, stepProblems } from './stairSteps';
 import { MAX_STEP_UP, OPEN, PLAYER_HEIGHT, SKY, type Cell, type CellPos, type Floor, type KeyColor, type Level, type Thing } from './types';
 import { storyActions, type CutsceneStep, type EventAction, type GameEvent, type Story } from './story';
 import { mapsInTwoEpisodes, parseTarget, storyHolders } from './campaign';
@@ -559,6 +560,23 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
       hint: 'Build a room (or a floor above) where they end and start, drag the stairs into one, or right-click them and choose Remove stairs.',
       at: d.at,
       cells: [d.at.y * floor.width + d.at.x],
+    });
+  }
+
+  // STAIR S5: one step of hand-built stairs taken out, or raised or lowered too far. Fix it puts it back (one undo step).
+  for (const p of stepProblems(level)) {
+    const floor = level.floors[p.floor];
+    add({
+      id: stepProblemId(p),
+      floorId: floor.id,
+      severity: 'warning',
+      message:
+        p.kind === 'gap'
+          ? `Stairs${on(floor)} have a gap: step ${p.n} of ${p.of} is down at height ${p.height}, so they cannot be climbed past it.`
+          : `Step ${p.n} of ${p.of} of stairs${on(floor)} is at height ${p.height}: too far from the steps beside it to climb.`,
+      hint: `Fix it puts the step back at height ${p.to} (one undo step). Or click the stairs twice with Select to pick the step, and use Raise or Lower.`,
+      at: p.at,
+      cells: p.row,
     });
   }
 

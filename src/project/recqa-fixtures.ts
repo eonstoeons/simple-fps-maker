@@ -89,14 +89,16 @@ export function makeFixture(tier: Tier, i: number, pool: Pool): Fixture {
   } else if (tier === 'medium') {
     const n = 4 + (i % 3);
     const ids: string[] = [];
-    for (let k = 0; k < n; k++) ids.push(add(k % 2 ? pool.small[(i + k) % pool.small.length] : pool.medium[(i + k) % pool.medium.length], `${name} map ${k + 1}`));
+    for (let k = 0; k < n; k++)
+      ids.push(add(k % 2 ? pool.small[(i + k) % pool.small.length] : pool.medium[(i + k) % pool.medium.length], `${name} map ${k + 1}`));
     p = { ...p, episodes: [...p.episodes, newEpisode(`${name} episode`, ids)] };
     for (let k = 0; k < 3; k++) addFile(8_000 + ((r() * 16_000) | 0));
   } else {
     const n = 16 + (i % 9);
     const eps: string[][] = [[], [], [], []];
     for (let k = 0; k < n; k++) {
-      const src = k % 5 === 0 ? pool.large[(i + k) % pool.large.length] : k % 2 ? pool.medium[(i + k) % pool.medium.length] : pool.small[(i + k) % pool.small.length];
+      const src =
+        k % 5 === 0 ? pool.large[(i + k) % pool.large.length] : k % 2 ? pool.medium[(i + k) % pool.medium.length] : pool.small[(i + k) % pool.small.length];
       eps[k % 4].push(add(src, `${name} map ${k + 1}`));
     }
     add(pool.horde, `${name} horde`);

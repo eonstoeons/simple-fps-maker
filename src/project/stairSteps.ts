@@ -13,7 +13,7 @@
 import { replaceFloor } from './maps';
 import { cellAt, clampHeight, inBounds, updateCells, type StairsOptions, type StairsPlan } from './ops';
 import { findStairs, lidOver, type StairRun } from './stairs';
-import { HEIGHT_STEPS_PER_WALL, MAX_HEIGHT, OPEN, PLAYER_HEIGHT, type Cell, type CellPos, type Floor, type Level } from './types';
+import { HEIGHT_STEPS_PER_WALL, MAX_HEIGHT, MAX_STEP_UP, OPEN, PLAYER_HEIGHT, type Cell, type CellPos, type Floor, type Level } from './types';
 
 export interface StepsPlan {
   /** The new steps (stepIndex from 0, the first new one), as stairs plans give them: for the preview and the build. */
@@ -329,4 +329,187 @@ export function buildSteps(level: Level, f: number, s: StepsPlan, o: StairsOptio
     next = replaceFloor(next, up);
   }
   return next;
+}
+
+// ---------------------------------------------------------------- one step of a staircase (STAIR S5)
+
+/** The steps of a staircase, bottom to top: its rows, and a top step level with the floor past it. */
+export function stepRows(floor: Floor, run: StairRun): number[][] {
+  const top = topOf(floor, run);
+  return run.rows[run.rows.length - 1].includes(top[0]) ? run.rows : [...run.rows, top];
+}
+
+/** The step of a staircase cell i is on: its row, which step it is (1 from the bottom) and how many there are. */
+export function stepOf(floor: Floor, run: StairRun, i: number): { row: number[]; n: number; of: number } | null {
+  const rows = stepRows(floor, run);
+  const k = rows.findIndex((r) => r.includes(i));
+  return k < 0 ? null : { row: rows[k], n: k + 1, of: rows.length };
+}
+
+/**
+ * A step raised or lowered by `by` (Properties: Raise, Lower). Its ceiling keeps a player's room above it where
+ * nothing is over it; under the floor above, a step a player would not fit on is refused. Returns the map, or why not.
+ */
+export function moveStep(level: Level, f: number, row: readonly number[], by: number): Level | string {
+  const floor = level.floors[f];
+  const above = level.floors[f + 1];
+  const W = floor.width;
+  const h = floor.cells[row[0]].floorHeight + by;
+  if (h > MAX_HEIGHT || h < -MAX_HEIGHT) return 'a step cannot go that far';
+  const ceil = new Map<number, number>();
+  for (const i of row) {
+    const c = floor.cells[i];
+    const lid = lidOver(level, f, i);
+    if (lid.solid && h !== lid.at && h + PLAYER_HEIGHT > Math.max(lid.at, c.ceilingHeight))
+      return `a player would not fit on it under ${above!.name} at ${i % W}, ${Math.floor(i / W)}`;
+    ceil.set(
+      i,
+      lid.solid && h < lid.at
+        ? Math.max(c.ceilingHeight, Math.min(h + HEIGHT_STEPS_PER_WALL, lid.at))
+        : clampHeight(Math.max(c.ceilingHeight, h + HEIGHT_STEPS_PER_WALL)),
+    );
+  }
+  const cells = floor.cells.slice();
+  for (const i of row) cells[i] = { ...cells[i], floorHeight: h, ceilingHeight: ceil.get(i)! };
+  return replaceFloor(level, { ...floor, cells });
+}
+
+/**
+ * One step taken out (Properties: Delete step; Delete with the step selected): it becomes floor at the height the
+ * stairs start from. The top or bottom step: the stairs are one step shorter. A step in between leaves a gap the map
+ * check reports, with a fix that puts it back (the cells keep the staircase's number, so the check knows them).
+ */
+export function deleteStep(level: Level, f: number, run: StairRun, row: readonly number[]): Level {
+  const floor = level.floors[f];
+  const rows = stepRows(floor, run);
+  const k = rows.findIndex((r) => r.includes(row[0]));
+  const end = k === 0 || k === rows.length - 1;
+  const cells = floor.cells.slice();
+  for (const i of row) {
+    const { stairs, ...c } = cells[i];
+    cells[i] = { ...c, ...(end || !stairs ? {} : { stairs }), floorHeight: run.base, ceilingHeight: run.ceiling };
+  }
+  return replaceFloor(level, { ...floor, cells });
+}
+
+export interface StepProblem {
+  floor: number;
+  /** The step's middle cell (the problem's place), its row, which step it is, of how many. */
+  at: CellPos;
+  row: number[];
+  n: number;
+  of: number;
+  /** Its height now, and the height it needs (the map check's fix puts it there). */
+  height: number;
+  to: number;
+  /** 'gap': lower than the step before it (taken out); 'high': too high to climb onto, or past. */
+  kind: 'gap' | 'high';
+}
+
+/**
+ * Steps that break their staircase (the map check, STAIR S5): one step of hand-built stairs (cells sharing a stair
+ * number, Cell.stairs, in straight rows) that a player cannot climb onto or past, where that step alone at another
+ * height mends them: a step taken out (a gap) or raised or lowered too far. Unnumbered stairs, and numbered cells
+ * that are not straight rows of even height (crossings, odd shapes), are left alone: no guesses.
+ */
+export function stepProblems(level: Level): StepProblem[] {
+  const out: StepProblem[] = [];
+  level.floors.forEach((floor, f) => {
+    const W = floor.width;
+    const groups = new Map<number, number[]>();
+    floor.cells.forEach((c, i) => {
+      if (c.kind === 'floor' && c.stairs) groups.set(c.stairs, [...(groups.get(c.stairs) ?? []), i]);
+    });
+    for (const cells of groups.values()) {
+      const rows = straightRows(floor, cells);
+      if (!rows || rows.rows.length < 2) continue;
+      const H = rows.rows.map((r) => floor.cells[r[0]].floorHeight);
+      // The floor before the bottom step (along the stairs), when there is plain floor there.
+      const b0 = rows.rows[0].map((i) => i - rows.step);
+      const bc = b0.every((j) => j >= 0 && j < floor.cells.length && Math.abs((j % W) - ((j + rows.step) % W)) <= 1) ? b0.map((j) => floor.cells[j]) : [];
+      const B = bc.length && bc.every((c) => c.kind === 'floor' && !c.stairs && c.floorHeight === bc[0].floorHeight) ? bc[0].floorHeight : null;
+      const dir = Math.sign(H[H.length - 1] - (B ?? H[0]));
+      if (!dir) continue;
+      const bad = (x: number, y: number) => Math.sign(y - x) === -dir || Math.abs(y - x) > MAX_STEP_UP;
+      const diffs = H.slice(1)
+        .map((h, k) => Math.abs(h - H[k]))
+        .filter((d) => d > 0 && d <= MAX_STEP_UP);
+      const rise = diffs.length ? diffs.sort((p, q) => p - q)[Math.floor(diffs.length / 2)] : 1;
+      const fits = (k: number): number | null => {
+        const prev = k > 0 ? H[k - 1] : B;
+        if (prev === null) return null;
+        if (k === H.length - 1) return prev + dir * rise;
+        const d = H[k + 1] - prev;
+        if (Math.sign(d) !== dir || Math.abs(d) < 2 || Math.abs(d) > 2 * MAX_STEP_UP) return null;
+        return prev + dir * Math.ceil(Math.abs(d) / 2);
+      };
+      const seen = new Set<number>();
+      for (let k = 0; k < H.length; k++) {
+        const prev = k > 0 ? H[k - 1] : B;
+        if (prev === null || !bad(prev, H[k])) continue;
+        // The step that, alone at another height, mends it: this one, or the one before.
+        for (const j of [k, k - 1]) {
+          if (j < 0 || seen.has(j)) continue;
+          const to = fits(j);
+          if (to === null) continue;
+          const after = H.map((h, q) => (q === j ? to : h));
+          const prevOk = (q: number) => {
+            const p = q > 0 ? after[q - 1] : B;
+            return p === null || !bad(p, after[q]);
+          };
+          if (!after.every((_, q) => prevOk(q))) continue;
+          seen.add(j);
+          const row = rows.rows[j];
+          const mid = row[Math.floor(row.length / 2)];
+          out.push({
+            floor: f,
+            at: { x: mid % W, y: Math.floor(mid / W) },
+            row,
+            n: j + 1,
+            of: H.length,
+            height: H[j],
+            to,
+            kind: Math.sign(to - H[j]) === dir ? 'gap' : 'high',
+          });
+          break;
+        }
+      }
+    }
+  });
+  return out;
+}
+
+/** The map check's id for a step problem ("stairs-step:<floor>:<x>,<y>"). */
+export const stepProblemId = (p: StepProblem) => `stairs-step:${p.floor}:${p.at.x},${p.at.y}`;
+
+/** Cells in straight rows across one axis, each row one height, the rows side by side: bottom to top as the cells lie. */
+function straightRows(floor: Floor, cells: number[]): { rows: number[][]; step: number } | null {
+  const W = floor.width;
+  for (const axis of ['x', 'y'] as const) {
+    const key = (i: number) => (axis === 'x' ? i % W : Math.floor(i / W));
+    const lane = (i: number) => (axis === 'x' ? Math.floor(i / W) : i % W);
+    const by = new Map<number, number[]>();
+    for (const i of cells) by.set(key(i), [...(by.get(key(i)) ?? []), i]);
+    const ks = [...by.keys()].sort((p, q) => p - q);
+    if (ks[ks.length - 1] - ks[0] !== ks.length - 1) continue;
+    const rows = ks.map((k) => by.get(k)!.sort((p, q) => lane(p) - lane(q)));
+    const lanes = rows[0].map(lane).join();
+    if (!rows.every((r) => r.map(lane).join() === lanes && r.every((i) => floor.cells[i].floorHeight === floor.cells[r[0]].floorHeight))) continue;
+    // One row across x: as likely the stairs' lanes along y (looked at next).
+    if (rows.length < 2 && axis === 'x') continue;
+    const lo = lanes.split(',').map(Number);
+    if (lo[lo.length - 1] - lo[0] !== lo.length - 1) continue;
+    // Bottom to top: the end nearer the floor they start from first (the lower end).
+    const first = floor.cells[rows[0][0]].floorHeight;
+    const last = floor.cells[rows[rows.length - 1][0]].floorHeight;
+    const step = axis === 'x' ? 1 : W;
+    return last >= first ? { rows, step } : { rows: rows.reverse(), step: -step };
+  }
+  return null;
+}
+
+/** The map check's fix (one undo step, never by itself): the step put back at the height it needs. */
+export function putStepBack(level: Level, p: StepProblem): Level {
+  const r = moveStep(level, p.floor, p.row, p.to - p.height);
+  return typeof r === 'string' ? level : r;
 }

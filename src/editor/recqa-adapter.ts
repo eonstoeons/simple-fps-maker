@@ -180,8 +180,11 @@ export async function bindRecovery(s: EditorStore, db: ProjectStore, opts: { fac
       const o = (out ?? {}) as Bag;
       if (o.same === true) return 'No differences: every part of the two versions is the same.';
       if (Array.isArray(o.sections))
-        return (o.sections as Bag[]).map((sec) => [String(sec.title ?? ''), ...((sec.lines as unknown[]) ?? []).map((l) => `- ${String(l)}`)].join(NL)).join(NL);
-      for (const f of ['text', 'summary', 'lines', 'items']) if (f in o) return Array.isArray(o[f]) ? (o[f] as unknown[]).map((x) => (typeof x === 'string' ? x : JSON.stringify(x))).join(NL) : String(o[f]);
+        return (o.sections as Bag[])
+          .map((sec) => [String(sec.title ?? ''), ...((sec.lines as unknown[]) ?? []).map((l) => `- ${String(l)}`)].join(NL))
+          .join(NL);
+      for (const f of ['text', 'summary', 'lines', 'items'])
+        if (f in o) return Array.isArray(o[f]) ? (o[f] as unknown[]).map((x) => (typeof x === 'string' ? x : JSON.stringify(x))).join(NL) : String(o[f]);
       return JSON.stringify(out);
     },
     async duplicate(id: string) {

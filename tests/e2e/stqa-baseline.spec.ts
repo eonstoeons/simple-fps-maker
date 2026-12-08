@@ -148,3 +148,58 @@ test('STQA-B2 on the map: one click selects the staircase, Delete removes it and
   await page.evaluate(() => window.sfm.play.stop());
   expect(errors).toEqual([]);
 });
+
+test('STQA-B3 (STAIR-6): a 3D drag that ends on a raised floor ends where the pointer is, as the same drag on the map; walked up in Playtest', async ({ page }) => {
+  test.setTimeout(150_000);
+  const errors = collectErrors(page);
+  const raise = () =>
+    page.evaluate(() => {
+      const cells = [];
+      for (let x = 5; x <= 16; x++) for (let y = 5; y <= 8; y++) cells.push({ x, y });
+      window.sfm.select(cells);
+      window.sfm.setHeights({ floorHeight: 6, ceilingHeight: 14 });
+      window.sfm.select([]);
+    });
+  await setup(page);
+  await raise();
+  await page.getByTestId('view-mode-map').click();
+  await stairsTool(page, 1);
+  await dragCells(page, [7, 16], [7, 7]);
+  const onMap = await cells(page);
+  const col = await page.evaluate(() => {
+    const g = window.sfm.getLevel()!.floors[0];
+    const out: number[] = [];
+    for (let y = 16; y >= 5; y--) out.push(g.cells[y * g.width + 7].floorHeight);
+    return out;
+  });
+  console.log('STQA-B3 map column x=7, y 16..5:', JSON.stringify(col));
+  expect(col.at(-1), 'the platform is still 6 high').toBe(6);
+
+  await setup(page);
+  await raise();
+  await stairsTool(page, 1);
+  await open3d(page);
+  await page.evaluate((c) => window.sfm.view.setCamera(c), LOOK);
+  const a = await screen(page, 7.5, 16.5, 0);
+  const b = await screen(page, 7.5, 7.5, 6);
+  // Pointing at the platform: the cell is the platform's (7, 7), not one past it on the starting floor's plane.
+  await page.mouse.move(b.x - 2, b.y);
+  await page.mouse.move(b.x, b.y);
+  await expect.poll(() => page.evaluate(() => (document.querySelector('[data-testid="view3d-wrap"]') as HTMLElement).dataset.cell)).toBe('0:7,7');
+  await page.mouse.move(a.x - 2, a.y);
+  await page.mouse.move(a.x, a.y);
+  await expect.poll(() => page.evaluate(() => (document.querySelector('[data-testid="view3d-wrap"]') as HTMLElement).dataset.cell)).toBe('0:7,16');
+  await page.mouse.down();
+  await page.mouse.move(b.x, b.y, { steps: 14 });
+  const said = await page.evaluate(() => (document.querySelector('[data-testid="view3d-wrap"]') as HTMLElement).dataset.preview ?? '');
+  console.log('STQA-B3 3D preview:', said);
+  await page.mouse.up();
+  await expect.poll(() => cells(page)).toBe(onMap);
+
+  await page.getByTestId('play-button').click();
+  await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0), { timeout: 30_000 }).toBeGreaterThan(5);
+  const up = await walk(page, [7.5, 16.5], 0, 270, 4);
+  expect(up.z, `walked up onto the platform: ${JSON.stringify(up)}`).toBe(6);
+  await page.evaluate(() => window.sfm.play.stop());
+  expect(errors).toEqual([]);
+});

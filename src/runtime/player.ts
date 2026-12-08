@@ -20,13 +20,7 @@ export const JUMP_HEIGHT = 3.2;
 export const JUMP_SPEED = Math.sqrt(2 * GRAVITY * JUMP_HEIGHT);
 /** The game's fixed time step, in seconds: movement, jumps and falls are worked out this often (the map check uses it too). */
 export const PHYSICS_TICK = 1 / 60;
-/** How close counts as touching. The probe covers columns floor(x - r) .. floor(x + r - MOVER_EPS) (nav.ts records the same cover). */
-export const MOVER_EPS = 1e-4;
-const EPS = MOVER_EPS;
-/** How near (centre to centre) a walker of radius r comes to a solid body of radius bodyR before it bumps into it. */
-export function bumpReach(r: number, bodyR: number): number {
-  return r + bodyR;
-}
+const EPS = 1e-4;
 
 /** What the Mover needs of anything that walks. */
 export interface Moving {
@@ -81,12 +75,6 @@ export interface Body {
   full?: number;
 }
 
-/**
- * Moves walkers through the level. It reads the world only through probe() (the spans, the lifts' heights now and
- * the blockers) and the bodies only through bumps(). The map check's jump cache (nav.ts, jumpEdges) relies on that: it
- * keys a jump on exactly what probe() read. A new read of the world in jump, move, tryAxis or fall must be added to
- * that key too (jumpcache.test.ts catches a missed one).
- */
 export class Mover {
   /** Where each lift's floor is now, by span (NaN for spans without a lift). Set by the game. */
   liftNow: Float64Array | null = null;
@@ -209,7 +197,7 @@ export class Mover {
     for (const b of this.bodies()) {
       if (b === self || !b.solid) continue;
       if (b.z >= z + PLAYER_HEIGHT || b.z + b.h <= z) continue;
-      const min = bumpReach(b.fighter && self?.full ? Math.max(r, self.full) : r, b.r);
+      const min = (b.fighter && self?.full ? Math.max(r, self.full) : r) + b.r;
       const d = Math.hypot(x - b.x, y - b.y);
       if (d < min && d < Math.hypot(fromX - b.x, fromY - b.y) - 1e-6) return true;
     }

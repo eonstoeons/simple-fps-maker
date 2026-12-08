@@ -29,7 +29,7 @@ import { MapTypesSection } from './MapTypesSection';
 import { AppearsInModes, AppearsOn, Compass, DeleteButton, FriendlyToggle, HiddenToggle, Position, ThingBody } from './ThingProps';
 import { LibThumb } from './Sidebar';
 import { elevationRange, findPlayerStart } from '../../project/maps';
-import { commands } from '../commands';
+import { commands, selectedStep } from '../commands';
 import { deleteHere } from '../view3d/build';
 import { floorStairs, stairsJoin, type StairRun } from '../../project/stairs';
 import { store, useEditor } from '../store';
@@ -97,10 +97,12 @@ export function PropertiesPanel() {
     else body = <ThingBody thing={thing} />;
   } else if (cells.length) {
     const stairs = selectedStairs(level, selection.cells);
-    title = stairs ? 'Stairs' : cells.length === 1 ? 'Cell' : `${cells.length} Cells`;
+    const step = stairs ? null : selectedStep(level, selection.cells);
+    title = stairs ? 'Stairs' : step ? 'Step' : cells.length === 1 ? 'Cell' : `${cells.length} Cells`;
     body = (
       <>
         {stairs && <StairsProps map={map} floor={level} run={stairs} />}
+        {step && <StepProps floor={level} step={step} />}
         <CellProps cells={cells} level={level} />
       </>
     );
@@ -174,6 +176,72 @@ function StairsProps({ map, floor, run }: { map: Level; floor: Floor; run: Stair
         </div>
       </section>
       <StairsEdit map={map} floor={floor} run={run} />
+    </div>
+  );
+}
+
+/** One step of a staircase (a second click on the stairs): "Step 3 of 8", Raise, Lower, Delete step, Add step after, Whole staircase. */
+function StepProps({ floor, step }: { floor: Floor; step: NonNullable<ReturnType<typeof selectedStep>> }) {
+  const h = floor.cells[step.row[0]].floorHeight;
+  const top = step.n === step.of;
+  const W = floor.width;
+  // In front of the top step, along the stairs (where the next step goes).
+  const ahead = (() => {
+    const i = step.row[0];
+    const u = step.run.axis === 'x' ? step.run.climb : step.run.climb * W;
+    return { x: (i + u) % W, y: Math.floor((i + u) / W) };
+  })();
+  const pickAll = () => store.setSelection({ cells: step.run.cells });
+  return (
+    <div className="prop-sections">
+      <section className="prop-section" data-testid="step-props">
+        <p className="prop-summary" data-testid="step-summary">
+          Step {step.n} of {step.of}, height {h}
+        </p>
+        <div className="prop-row-buttons">
+          <button className="btn btn-small" data-testid="step-raise" data-tip="One height step up. Ctrl+Z puts it back." onClick={() => commands.moveStep(1)}>
+            Raise
+          </button>
+          <button
+            className="btn btn-small"
+            data-testid="step-lower"
+            data-tip="One height step down. Ctrl+Z puts it back."
+            onClick={() => commands.moveStep(-1)}
+          >
+            Lower
+          </button>
+          <button
+            className="btn btn-small"
+            data-testid="step-delete"
+            data-tip={
+              step.n === 1 || top
+                ? 'Take this step out: the stairs are one step shorter. Ctrl+Z puts it back.'
+                : 'Take this step out: it leaves a gap in the stairs (the map check offers to put it back). Ctrl+Z puts it back.'
+            }
+            onClick={() => commands.deleteStep()}
+          >
+            Delete step
+          </button>
+          <button
+            className="btn btn-small"
+            data-testid="step-add-after"
+            disabled={!top}
+            data-tip={top ? 'The next step, one higher, in front of this one.' : 'Steps go on from the top step: select it to add the next one.'}
+            onClick={() => {
+              // Added: the new top step is selected (Add step after again goes on from it).
+              if (!commands.addSteps(ahead, ahead, { hand: true })) return;
+              store.setSelection({ cells: [] });
+              commands.selectStairs(ahead);
+              commands.selectStairs(ahead);
+            }}
+          >
+            Add step after
+          </button>
+          <button className="btn btn-small" data-testid="step-whole" data-tip="Select the whole staircase again." onClick={pickAll}>
+            Whole staircase
+          </button>
+        </div>
+      </section>
     </div>
   );
 }

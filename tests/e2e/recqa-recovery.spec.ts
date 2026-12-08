@@ -36,7 +36,11 @@ const ui = {
     }
     throw new Error(`No control named ${name} within two clicks of the editor`);
   },
-  history: (page: Page): Locator => page.getByRole('dialog').filter({ hasText: /version history/i }).last(),
+  history: (page: Page): Locator =>
+    page
+      .getByRole('dialog')
+      .filter({ hasText: /version history/i })
+      .last(),
   /** The row of a version whose text matches `text` (innermost element holding it and a Restore button). */
   row: (dlg: Locator, text: RegExp): Locator =>
     dlg
@@ -55,18 +59,28 @@ const ui = {
   },
   /** Restore the row matching `text`, through the confirmation. Returns the confirmation's text. */
   async restore(page: Page, dlg: Locator, text: RegExp): Promise<string> {
-    await ui.row(dlg, text).getByRole('button', { name: /restore/i }).first().click();
+    await ui
+      .row(dlg, text)
+      .getByRole('button', { name: /restore/i })
+      .first()
+      .click();
     // The app asks inside the Version History window (its confirmation panel).
     const confirm = page.getByTestId('vh-confirm').or(page.getByRole('alertdialog')).last();
     await expect(confirm).toBeVisible();
     const said = (await confirm.innerText()).replace(/\s+/g, ' ');
-    await confirm.getByRole('button', { name: /^(restore( this version)?|yes.*|continue)$/i }).last().click();
+    await confirm
+      .getByRole('button', { name: /^(restore( this version)?|yes.*|continue)$/i })
+      .last()
+      .click();
     return said;
   },
 };
 
 async function sfm<T>(page: Page, fn: string, ...args: unknown[]): Promise<T> {
-  return page.evaluate(([f, a]) => (window.sfm as unknown as Record<string, (...x: unknown[]) => unknown>)[f as string](...(a as unknown[])) as T, [fn, args] as const);
+  return page.evaluate(([f, a]) => (window.sfm as unknown as Record<string, (...x: unknown[]) => unknown>)[f as string](...(a as unknown[])) as T, [
+    fn,
+    args,
+  ] as const);
 }
 const mapNames = (page: Page) => page.evaluate(() => window.sfm.getProject()!.levels.map((l) => l.name));
 const projectId = (page: Page) => page.evaluate(() => window.sfm.getProject()!.id);
@@ -146,7 +160,8 @@ async function stackOf(page: Page): Promise<string> {
 async function openAfterLoad(page: Page, id: string): Promise<void> {
   const t0 = Date.now();
   const alive = await Promise.race([page.evaluate(() => 'alive'), wait(10_000, 'frozen')]);
-  const opened = alive === 'alive' ? await Promise.race([page.evaluate((i) => window.sfm.openProject(i).then(() => 'opened'), id), wait(20_000, 'stuck')]) : 'frozen';
+  const opened =
+    alive === 'alive' ? await Promise.race([page.evaluate((i) => window.sfm.openProject(i).then(() => 'opened'), id), wait(20_000, 'stuck')]) : 'frozen';
   if (opened === 'opened') {
     // The work an open starts in the background (its version, checks) must not freeze the page afterwards either.
     await page.waitForTimeout(3000);
@@ -244,7 +259,10 @@ test.describe('RECQA backups and version history (UI)', () => {
     expect(await page.evaluate(() => window.sfm.isDirty()), 'the restore left the project unsaved').toBe(false);
     // Ctrl+Z right after a restore must not bring back half of anything: either nothing, or the whole pre-restore state.
     await page.keyboard.press('Escape');
-    await page.getByTestId('map-canvas').click({ position: { x: 5, y: 5 } }).catch(() => {});
+    await page
+      .getByTestId('map-canvas')
+      .click({ position: { x: 5, y: 5 } })
+      .catch(() => {});
     await page.keyboard.press('Control+z');
     const afterUndo = await mapNames(page);
     expect(afterUndo.includes('RQA added map') ? afterUndo.length : afterUndo.length + 1).toBe(2);
@@ -345,7 +363,13 @@ test.describe('RECQA backups and version history (UI)', () => {
     await page.keyboard.press('Escape');
     const n0 = (await dlg.innerText().catch(() => '')).length;
     void n0;
-    const r = await page.evaluate(() => (window.sfm as unknown as { generatePack: (o: unknown) => unknown }).generatePack({ title: 'RQA Pack', seed: 'RQAP', campaign: { count: 1, story: false } }));
+    const r = await page.evaluate(() =>
+      (window.sfm as unknown as { generatePack: (o: unknown) => unknown }).generatePack({
+        title: 'RQA Pack',
+        seed: 'RQAP',
+        campaign: { count: 1, story: false },
+      }),
+    );
     expect(r).toBeTruthy();
     dlg = await ui.openHistory(page);
     expect((await dlg.innerText()).replace(/\s+/g, ' ')).toMatch(/before (campaign|game pack|pack|generat)/i);
@@ -388,13 +412,21 @@ test.describe('RECQA crash recovery (UI)', () => {
     await expect(box.getByRole('button', { name: /ignore|not now|later/i }).first()).toBeVisible();
     // Never automatically overwritten: until the owner chooses, the saved project is what is open.
     expect(await mapNames(page)).toEqual(savedNames);
-    await box.getByRole('button', { name: /ignore|not now|later/i }).first().click();
+    await box
+      .getByRole('button', { name: /ignore|not now|later/i })
+      .first()
+      .click();
     expect(await mapNames(page)).toEqual(savedNames);
     // Ignored "for now": offered again next time.
     await reload(page);
     await openAfterLoad(page, id);
     await expect(page.getByText(INTERRUPTED)).toBeVisible();
-    await page.getByRole('dialog').filter({ hasText: INTERRUPTED }).getByRole('button', { name: /recover/i }).first().click();
+    await page
+      .getByRole('dialog')
+      .filter({ hasText: INTERRUPTED })
+      .getByRole('button', { name: /recover/i })
+      .first()
+      .click();
     await expect.poll(() => mapNames(page)).toContain('RQA unsaved map');
     expect(errors).toEqual([]);
   });
@@ -422,7 +454,8 @@ test.describe('RECQA crash recovery (UI)', () => {
                 if (JSON.stringify(cur.key).includes(pid) || JSON.stringify(cur.value).slice(0, 4000).includes(pid)) {
                   const v = cur.value as Record<string, unknown>;
                   const bad = { ...v };
-                  for (const k of Object.keys(bad)) if (k !== 'id' && k !== 'key' && k !== 'projectId' && typeof bad[k] === 'object') bad[k] = { levels: 'garbage', x: [1, 2, 3] };
+                  for (const k of Object.keys(bad))
+                    if (k !== 'id' && k !== 'key' && k !== 'projectId' && typeof bad[k] === 'object') bad[k] = { levels: 'garbage', x: [1, 2, 3] };
                   for (const k of Object.keys(bad)) if (typeof bad[k] === 'string' && (bad[k] as string).length > 200) bad[k] = '{"levels": [ broken';
                   cur.update(bad);
                 }
@@ -443,8 +476,16 @@ test.describe('RECQA crash recovery (UI)', () => {
     await openAfterLoad(page, id);
     await expect(page.getByTestId('editor')).toBeVisible();
     // Whatever is shown, the damaged copy is not offered as a good recovery that would load garbage.
-    const recover = page.getByRole('dialog').filter({ hasText: INTERRUPTED }).getByRole('button', { name: /recover/i });
-    if (await recover.first().isVisible().catch(() => false)) {
+    const recover = page
+      .getByRole('dialog')
+      .filter({ hasText: INTERRUPTED })
+      .getByRole('button', { name: /recover/i });
+    if (
+      await recover
+        .first()
+        .isVisible()
+        .catch(() => false)
+    ) {
       await recover.first().click();
       // If it was offered, recovering must not replace the project with damaged data.
       const levels = await page.evaluate(() => window.sfm.getProject()!.levels.length);
@@ -468,7 +509,9 @@ test.describe('RECQA crash recovery (UI)', () => {
     expect([0, 8]).toContain(big.length);
   });
 
-  test('C6: the tab crashes while a game pack is being built: the project opens as before the build (nothing half-added), and opening does not hang', async ({ page }) => {
+  test('C6: the tab crashes while a game pack is being built: the project opens as before the build (nothing half-added), and opening does not hang', async ({
+    page,
+  }) => {
     test.setTimeout(120_000);
     await start(page, 'RQA Kill Gen');
     await sfm(page, 'save');
@@ -510,7 +553,9 @@ test.describe('RECQA crash recovery (UI)', () => {
 });
 
 test.describe('RECQA export and portability', () => {
-  test('K4: a restored project exports as standalone HTML with the restored content and none of the version history; exporting changes nothing', async ({ page }) => {
+  test('K4: a restored project exports as standalone HTML with the restored content and none of the version history; exporting changes nothing', async ({
+    page,
+  }) => {
     await start(page, 'RQA Export');
     // A unique map name, so the export can be searched for what must be in it.
     await sfm(page, 'addMap', 'starter-room', 'RQAKEEPTOKEN');
@@ -555,7 +600,9 @@ test.describe('RECQA export and portability', () => {
 });
 
 test.describe('RECQA compatibility in the browser', () => {
-  test('K1: browser storage from before Version History (833de2f) opens: every project, its pictures, and the unsaved work left behind is offered', async ({ page }) => {
+  test('K1: browser storage from before Version History (833de2f) opens: every project, its pictures, and the unsaved work left behind is offered', async ({
+    page,
+  }) => {
     const errors = collectErrors(page);
     const dump = JSON.parse(gunzipSync(readFileSync('tests/fixtures/recqa/pre-recovery-idb.json.gz')).toString('utf8')) as {
       dbName: string;
@@ -599,7 +646,8 @@ test.describe('RECQA compatibility in the browser', () => {
       dump,
     );
     await page.goto('/');
-    for (const name of ['Old Release Test', 'Old Generated Campaign', 'Old Legacy Rich', 'Old Small']) await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
+    for (const name of ['Old Release Test', 'Old Generated Campaign', 'Old Legacy Rich', 'Old Small'])
+      await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
     // The representative project: its six maps and its seven pictures and sounds, nothing repaired.
     await page.evaluate((id) => window.sfm.openProject(id), dump.ids.rep);
     expect(await mapNames(page)).toEqual(['Gate (second save)', 'Yard', 'Tower', 'The Pit', 'Arena One', 'Arena Two']);
@@ -608,7 +656,12 @@ test.describe('RECQA compatibility in the browser', () => {
     // The generated campaign: its unsaved change, left by a tab that closed, is offered (not applied).
     await page.keyboard.press('Escape');
     await page.evaluate((id) => window.sfm.openProject(id), dump.ids.gen);
-    await expect(page.getByRole('dialog').filter({ hasText: /recover|interrupted|unsaved/i }).first()).toBeVisible();
+    await expect(
+      page
+        .getByRole('dialog')
+        .filter({ hasText: /recover|interrupted|unsaved/i })
+        .first(),
+    ).toBeVisible();
     expect(await mapNames(page)).not.toContain('Edited but not saved');
     expect(await page.evaluate(() => window.sfm.getProject()!.settings.checkpointRespawn)).toBe('persistent');
     expect(errors.filter((e) => !/Failed to load resource/.test(e))).toEqual([]);
@@ -648,7 +701,7 @@ test.describe('RECQA storage section', () => {
 });
 
 test.describe('RECQA two tabs', () => {
-  test('A6: two tabs on one project: a backup made in one is listed in the other; a restore in one never silently drops the other tab\'s unsaved work', async ({
+  test("A6: two tabs on one project: a backup made in one is listed in the other; a restore in one never silently drops the other tab's unsaved work", async ({
     page,
     context,
   }) => {
@@ -671,12 +724,22 @@ test.describe('RECQA two tabs', () => {
     await page.keyboard.press('Escape');
     const saved = await page.evaluate(() => window.sfm.save());
     expect(saved, 'tab A is asked which version to keep, not silently saved over the restore').toBe(false);
-    await expect(page.getByRole('dialog').filter({ hasText: /another tab|other (tab|window|copy)/i }).first()).toBeVisible();
+    await expect(
+      page
+        .getByRole('dialog')
+        .filter({ hasText: /another tab|other (tab|window|copy)/i })
+        .first(),
+    ).toBeVisible();
     expect(await mapNames(page)).toContain('RQA tab A unsaved');
     // Both tabs see the same history: tab A lists the version tab B made before restoring.
     await page.keyboard.press('Escape');
     const a = await ui.openHistory(page);
-    await expect(a.getByTestId('vh-item').filter({ hasText: /before restor/i }).first()).toBeVisible();
+    await expect(
+      a
+        .getByTestId('vh-item')
+        .filter({ hasText: /before restor/i })
+        .first(),
+    ).toBeVisible();
   });
 });
 
@@ -730,7 +793,9 @@ test.describe('RECQA keyboard', () => {
       await page.keyboard.press('Tab');
       const f = await page.evaluate(() => {
         const a = document.activeElement as HTMLElement | null;
-        return a ? { inside: !!a.closest('[role="dialog"]'), tag: a.tagName, text: (a.innerText || a.getAttribute('aria-label') || '').trim().slice(0, 40) } : null;
+        return a
+          ? { inside: !!a.closest('[role="dialog"]'), tag: a.tagName, text: (a.innerText || a.getAttribute('aria-label') || '').trim().slice(0, 40) }
+          : null;
       });
       expect(f?.inside, `Tab ${k} stays in the window (${JSON.stringify(f)})`).toBe(true);
       if (f?.tag === 'BUTTON') seen.push(f.text);

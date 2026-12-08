@@ -52,7 +52,15 @@ function pool(): Pool {
 }
 
 const canon = (v: unknown): unknown =>
-  Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon((v as Record<string, unknown>)[k])])) : v;
+  Array.isArray(v)
+    ? v.map(canon)
+    : v && typeof v === 'object'
+      ? Object.fromEntries(
+          Object.keys(v)
+            .sort()
+            .map((k) => [k, canon((v as Record<string, unknown>)[k])]),
+        )
+      : v;
 /** Canonical content (as the app reads it, keys sorted, save time left out). */
 const strip = (p: Project) => {
   const { project } = normalizeProject(JSON.parse(JSON.stringify(p)));
@@ -102,7 +110,14 @@ test.runIf(process.env.RECQA_STRESS === '1')(
       // Version History goes in this fixture's own database too (bound before a project opens: opening keeps a version).
       const bind = (st: EditorStore) => (MODE === 'full' ? bindRecovery(st, db, { factory, name: dbName }) : Promise.resolve(null));
       const { project, files } = makeFixture(TIER, i, pl);
-      const row: Record<string, unknown> = { i, id: project.id, maps: project.levels.length, files: files.size, fileBytes: [...files.values()].reduce((n, b) => n + b.length, 0), json: JSON.stringify(project).length };
+      const row: Record<string, unknown> = {
+        i,
+        id: project.id,
+        maps: project.levels.length,
+        files: files.size,
+        fileBytes: [...files.values()].reduce((n, b) => n + b.length, 0),
+        json: JSON.stringify(project).length,
+      };
       const errs: string[] = [];
       try {
         await db.putFiles(project.id, files);
@@ -169,7 +184,10 @@ test.runIf(process.env.RECQA_STRESS === '1')(
           row.editWithHistoryMedianMs = median(editsAfter);
           // A risky edit (checked, and a version kept before it): how long the editor waits for it.
           const [, tRisky] = await ms(() =>
-            s.editFloor('Place checkpoint', (f) => ({ ...f, things: [...f.things, { id: `thg_rqa_cp_${i}`, type: 'checkpoint', x: 2.5, y: 2.5, angle: 0, props: {} }] })),
+            s.editFloor('Place checkpoint', (f) => ({
+              ...f,
+              things: [...f.things, { id: `thg_rqa_cp_${i}`, type: 'checkpoint', x: 2.5, y: 2.5, angle: 0, props: {} }],
+            })),
           );
           row.riskyEditMs = tRisky;
           // The part of an automatic version that runs on the editor's thread (the rest is in the background).

@@ -95,7 +95,15 @@ const room = (r: Rq, x: number) => r.s.editFloor('Draw room', (f) => createRoom(
 const cells = (p: Project) => p.levels[0].floors[0].cells.filter((c) => c.kind !== 'empty').length;
 /** Canonical content of a project (as the app reads it, keys sorted, save time left out): equal = the same project. */
 const canon = (v: unknown): unknown =>
-  Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon((v as Record<string, unknown>)[k])])) : v;
+  Array.isArray(v)
+    ? v.map(canon)
+    : v && typeof v === 'object'
+      ? Object.fromEntries(
+          Object.keys(v)
+            .sort()
+            .map((k) => [k, canon((v as Record<string, unknown>)[k])]),
+        )
+      : v;
 const strip = (p: Project) => {
   const { project } = normalizeProject(JSON.parse(JSON.stringify(p)));
   const { updatedAt: _u, ...rest } = project;
@@ -199,7 +207,10 @@ describe('RECQA backups', () => {
     const stored = strip((await r.db.load(open.id)).project);
     const before = (await r.list()).length;
     let failing = true;
-    undoFault = failWrites(() => failing, (s) => !OLD_STORES.has(s) || s === 'backup');
+    undoFault = failWrites(
+      () => failing,
+      (s) => !OLD_STORES.has(s) || s === 'backup',
+    );
     const v = await r.manual().catch(() => null);
     failing = false;
     expect(v).toBeNull();
@@ -217,7 +228,10 @@ describe('RECQA backups', () => {
     const good = (await r.manual())!;
     room(r, 9);
     let failing = true;
-    undoFault = failWrites(() => failing, (s) => !OLD_STORES.has(s));
+    undoFault = failWrites(
+      () => failing,
+      (s) => !OLD_STORES.has(s),
+    );
     await r.manual().catch(() => null);
     failing = false;
     const again = (await r.list()).find((x) => x.id === good.id);
@@ -425,7 +439,7 @@ describe('RECQA version history', () => {
     expect(cells(back.project)).toBe(cells(r.p0) + 50);
   });
 
-  test('H14 one project\'s versions never show in, or restore into, another project', async () => {
+  test("H14 one project's versions never show in, or restore into, another project", async () => {
     const r = await setup();
     room(r, 2);
     const v = (await r.manual())!;
@@ -570,7 +584,10 @@ describe('RECQA adversarial data loss', () => {
     const open = st(r).project!;
     const past = st(r).past.length;
     let failing = false;
-    undoFault = failWrites(() => failing, (name) => name === 'data' || name === 'meta');
+    undoFault = failWrites(
+      () => failing,
+      (name) => name === 'data' || name === 'meta',
+    );
     const keeper = (r.s as unknown as { versions: { restore(id: string): Promise<{ ok: boolean; message: string }> } }).versions;
     // Fail only once the version from before has been kept: the save of the restored project is what fails.
     const run = keeper.restore(v.id);
@@ -656,12 +673,17 @@ describe('RECQA adversarial data loss', () => {
     room(r, 16);
     const owners = strip(st(r).project!);
     // A second AI request that throws everything away.
-    aiBatch('AI: start over', () => r.s.edit('AI wipe', (p) => ({ ...p, levels: p.levels.map((l) => ({ ...l, floors: l.floors.map((f) => ({ ...f, cells: f.cells.map(() => ({ kind: 'empty' }) as never) })) })) })));
+    aiBatch('AI: start over', () =>
+      r.s.edit('AI wipe', (p) => ({
+        ...p,
+        levels: p.levels.map((l) => ({ ...l, floors: l.floors.map((f) => ({ ...f, cells: f.cells.map(() => ({ kind: 'empty' }) as never) })) })),
+      })),
+    );
     await (r.s as unknown as { versions: { settled(): Promise<void> } }).versions.settled();
     expect(cells(st(r).project!), 'the second request really wiped the map').toBe(0);
     const list = await r.list();
     const held = await Promise.all(list.map(async (x) => strip((await r.payload(x.id)) as Project)));
-    expect(held, 'the owner\'s hand-drawn rooms are in some version').toContain(owners);
+    expect(held, "the owner's hand-drawn rooms are in some version").toContain(owners);
   });
 
   test('A14 placing checkpoints one by one never pushes the "Before ... Generation" version out of Version History', async () => {
@@ -682,7 +704,10 @@ describe('RECQA adversarial data loss', () => {
     // The checkpoints really went in (else there was nothing to push anything out).
     expect(st(r).project!.levels[0].floors[0].things.filter((t) => t.id.startsWith('thg_rqa_cp_')).length).toBe(14);
     const after = await r.list();
-    expect(after.some((x) => x.id === gen[0].id), 'the version from before generating is still there').toBe(true);
+    expect(
+      after.some((x) => x.id === gen[0].id),
+      'the version from before generating is still there',
+    ).toBe(true);
     expect(after.length, 'no flood of versions for small edits').toBeLessThan(12);
   });
 });
@@ -725,7 +750,11 @@ describe('RECQA storage and retention', () => {
   test('S3 A4 storage full during periodic backups: no crash, the owner is told once, editing and saving go on', async () => {
     const r = await setup();
     let failing = true;
-    undoFault = failWrites(() => failing, (s) => !OLD_STORES.has(s), 'throw');
+    undoFault = failWrites(
+      () => failing,
+      (s) => !OLD_STORES.has(s),
+      'throw',
+    );
     for (let i = 0; i < 5; i++) {
       room(r, 2 + i * 6);
       await r.periodic().catch((e) => {

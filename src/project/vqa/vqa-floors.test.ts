@@ -337,7 +337,7 @@ export function traverse(level: Level, story: Story | undefined, difficulty: Dif
 // ---- self-tests: the harness must find a connected upper floor, and must flag a disconnected one ----
 
 const tex = { wall: 'wall_concrete', floor: 'floor_concrete', ceiling: 'ceil_panels' };
-function twoStorey(connected: boolean): Level {
+export function twoStorey(connected: boolean): Level {
   let level = createLevel('vqa2', 16, 16);
   level = addFloor(level, 'top').level;
   const [f0, f1] = level.floors;
@@ -355,7 +355,7 @@ function twoStorey(connected: boolean): Level {
 }
 
 /** A tall hall with a platform at 16 steps (x 13..18) reachable only by a 2x2 lift at x 11..12 that rises to `to`. */
-function liftHall(to: number): Level {
+export function liftHall(to: number): Level {
   let level = createLevel('vqal', 20, 12);
   let f = createRoom(level.floors[0], { x: 0, y: 0, w: 20, h: 12 }, { ...tex, ceilingHeight: 26 });
   const idx = (x0: number, x1: number, y0: number, y1: number) => {

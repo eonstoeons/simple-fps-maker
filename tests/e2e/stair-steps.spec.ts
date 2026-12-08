@@ -87,3 +87,57 @@ test('one step at a time: three clicks on the map and in 3D make the same stairc
   await expect.poll(() => savedMap(page)).toEqual(onMap);
   expect(errors).toEqual([]);
 });
+
+/** Three steps (1, 2, 3 at x 8..10, y 8) put down with "One step at a time" on the map, then the Select tool. */
+async function threeSteps(page: Page) {
+  await fresh(page);
+  await stepsTool(page);
+  for (const x of [8, 9, 10]) await clickMap(page, x, 8);
+  await page.locator('.tool-btn[data-tool="select"]').click();
+}
+
+test('one step: a second click selects it (Step 2 of 3), Delete takes only it out, the same on the map and in 3D; the map check puts it back', async ({
+  page,
+}) => {
+  test.setTimeout(150_000);
+  const errors = collectErrors(page);
+  await threeSteps(page);
+  await clickMap(page, 9, 8);
+  await clickMap(page, 9, 8);
+  await expect(page.getByTestId('step-summary')).toHaveText('Step 2 of 3, height 2');
+  await page.keyboard.press('Delete');
+  await expect.poll(() => row8(page)).toEqual([0, 1, 0, 3, 0]);
+  const onMap = await savedMap(page);
+
+  await threeSteps(page);
+  await page.getByTestId('view-mode-3d').click();
+  await expect.poll(() => page.evaluate(() => window.sfm.view.sample()?.builds ?? 0)).toBeGreaterThan(0);
+  const build = page.getByTestId('view3d-build');
+  if ((await build.getAttribute('aria-pressed')) !== 'true') await build.click();
+  // The step's top, at its height (2).
+  await page.evaluate((c) => window.sfm.view.setCamera(c), CAM);
+  const p = (await page.evaluate(() => window.sfm.view.screenPoint(9.5, 8.5, 2)))!;
+  await page.mouse.move(p.x - 2, p.y);
+  await page.mouse.move(p.x, p.y);
+  await expect(page.getByTestId('view3d-wrap')).toHaveAttribute('data-cell', '0:9,8');
+  await page.mouse.click(p.x, p.y);
+  await page.mouse.click(p.x, p.y);
+  await expect(page.getByTestId('step-summary')).toHaveText('Step 2 of 3, height 2');
+  await page.keyboard.press('Delete');
+  await expect.poll(() => row8(page)).toEqual([0, 1, 0, 3, 0]);
+  await expect.poll(() => savedMap(page)).toEqual(onMap);
+
+  // The map check: a gap, and Fix it puts the step back (one undo step).
+  await page.getByTestId('view-mode-map').click();
+  // (A click on the tab already open would fold it away.)
+  const tab = page.getByTestId('bottom-tab-problems');
+  if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click();
+  const gap = page.getByTestId('problem-stairs-step');
+  await expect(gap).toContainText('Stairs have a gap: step 2 of 3 is down at height 0');
+  await gap.getByTestId('fix-stairs-step').click();
+  await expect.poll(() => row8(page)).toEqual([0, 1, 2, 3, 0]);
+  await expect(page.getByTestId('problem-stairs-step')).toHaveCount(0);
+  await page.keyboard.press('Control+z');
+  await expect.poll(() => row8(page)).toEqual([0, 1, 0, 3, 0]);
+  expect(errors).toEqual([]);
+});

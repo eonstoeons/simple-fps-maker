@@ -48,6 +48,8 @@ export function fingerprints(level: Level): { level: string; build: string; thin
 }
 
 export const GROUP_GAP = 3;
+/** The game's walking width for big creatures (game.ts WALK_RADIUS). */
+const WALK_RADIUS = 0.45;
 
 interface GEnemy {
   id: string;
@@ -97,7 +99,7 @@ export interface MapMeasure {
   gaps: number[];
   near6: number;
   near10: number;
-  bad: { inWall: number; inBody: number; onDoor: number; onStep: number; unreachable: number; cannotWalkToStart: number; atStart: number };
+  bad: { inWall: number; inBody: number; inProp: number; onDoor: number; onStairs: number; onStep: number; unreachable: number; cannotWalkToStart: number; atStart: number };
   badList: EnemyBad[];
   fliers: number;
   height: { range: number; storeys: number; stacked: number; stackedRoofed: number; floorsUsed: number; elevatedFoes: number; foesOverFoes: number };
@@ -294,7 +296,7 @@ export function measureGame(level: Level, g: Game, d: Difficulty): MapMeasure {
   const nav = new Nav(space, 'walk');
   nav.build(startSpan, () => false, 1 << 20);
   const badList: EnemyBad[] = [];
-  const bad = { inWall: 0, inBody: 0, onDoor: 0, onStep: 0, unreachable: 0, cannotWalkToStart: 0, atStart: 0 };
+  const bad = { inWall: 0, inBody: 0, inProp: 0, onDoor: 0, onStairs: 0, onStep: 0, unreachable: 0, cannotWalkToStart: 0, atStart: 0 };
   let fliers = 0;
   let elevatedFoes = 0;
   let foesOverFoes = 0;
@@ -303,11 +305,14 @@ export function measureGame(level: Level, g: Game, d: Difficulty): MapMeasure {
     const why: string[] = [];
     const flies = e.def.moves === 'fly';
     if (flies) fliers++;
-    if (!flies && !I.mover.probe(e.x, e.y, e.z, e.body.r)) why.push('in-wall');
+    // The game walks big creatures as if WALK_RADIUS (0.45) wide (game.ts moveEnemy / moveCreature): judge with that.
+    if (!flies && !I.mover.probe(e.x, e.y, e.z, Math.min(e.body.r, WALK_RADIUS))) why.push('in-wall');
+    const foeBodies = new Set(I.enemies.map((q) => q.body));
     for (const b of I.bodies) {
       if (b === e.body || !b.solid || b.fighter) continue;
-      if (Math.hypot(b.x - e.x, b.y - e.y) < b.r + e.body.r - 0.02 && b.z < e.z + e.body.h && b.z + b.h > e.z) {
-        why.push('in-body');
+      // Overlapping by more than 0.1 of a cell (full sizes, as shots and bodies meet them).
+      if (Math.hypot(b.x - e.x, b.y - e.y) < b.r + e.body.r - 0.1 && b.z < e.z + e.body.h && b.z + b.h > e.z) {
+        why.push(foeBodies.has(b) ? 'in-enemy' : 'in-prop');
         break;
       }
     }
@@ -315,7 +320,8 @@ export function measureGame(level: Level, g: Game, d: Difficulty): MapMeasure {
     const cy = Math.floor(e.y);
     const cell = level.floors[ref.f]?.cells[cy * level.width + cx];
     if (cell?.door) why.push('on-door');
-    if (onRiser(level, ref.f, cx, cy)) why.push('on-step');
+    if (cell && cell.kind === 'floor' && cell.stairs !== undefined) why.push('on-stairs');
+    else if (onRiser(level, ref.f, cx, cy)) why.push('on-step');
     const s = spanAt(space, cx, cy, e.z + 0.01);
     if (s < 0 || !reach[s]) why.push('unreachable');
     else if (!flies && nav.dist[s] === FAR) why.push('cannot-walk-to-start');
@@ -325,7 +331,17 @@ export function measureGame(level: Level, g: Game, d: Difficulty): MapMeasure {
     if (colRoofed.has(col)) foesOverFoes++;
     for (const w of why) {
       const k = (
-        { 'in-wall': 'inWall', 'in-body': 'inBody', 'on-door': 'onDoor', 'on-step': 'onStep', unreachable: 'unreachable', 'cannot-walk-to-start': 'cannotWalkToStart', 'at-start': 'atStart' } as const
+        {
+          'in-wall': 'inWall',
+          'in-enemy': 'inBody',
+          'in-prop': 'inProp',
+          'on-door': 'onDoor',
+          'on-stairs': 'onStairs',
+          'on-step': 'onStep',
+          unreachable: 'unreachable',
+          'cannot-walk-to-start': 'cannotWalkToStart',
+          'at-start': 'atStart',
+        } as const
       )[w as 'in-wall'];
       if (k) bad[k]++;
     }

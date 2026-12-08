@@ -26,7 +26,7 @@ import { patchWater, type WaterPatch } from '../project/water';
 import { copyArea, pasteArea } from '../project/clip';
 import { clipboard } from './clipboard';
 import type { Ghost } from './map/render';
-import { buildSteps, planSteps, type StepsPlan } from '../project/stairSteps';
+import { buildSteps, deleteStep, moveStep, planSteps, putStepBack, stepOf, stepProblemId, stepProblems, type StepsPlan } from '../project/stairSteps';
 import { isEnemy, isWallThing, thingInfo } from '../project/things';
 import {
   cellAt,
@@ -299,7 +299,12 @@ export function handSteps(a: CellPos, b: CellPos): StepsPlan {
 
 /** What steps by hand (handSteps) make of the map. */
 export function handStepsLevel(level: Level, s: StepsPlan): Level {
-  return buildSteps(level, level.floors.findIndex((x) => x.id === store.floor!.id), s, stairsOptions());
+  return buildSteps(
+    level,
+    level.floors.findIndex((x) => x.id === store.floor!.id),
+    s,
+    stairsOptions(),
+  );
 }
 
 /**
@@ -563,8 +568,54 @@ export const commands = {
     const run = floor && findStairs(floor, pos);
     if (!run) return false;
     const had = store.getState().selection.cells;
+    // A second click on stairs already selected (all of them, or another step of them): just that step (STAIR S5).
+    // The same step again: all of them again.
+    const step = !add && had.length ? stepOf(floor, run, pos.y * floor.width + pos.x) : null;
+    if (step && step.of > 1) {
+      const mine = new Set(run.cells);
+      const same = had.length === step.row.length && step.row.every((i) => had.includes(i));
+      if (!same && had.every((i) => mine.has(i))) {
+        store.setSelection({ cells: [...step.row].sort((p, q) => p - q) });
+        return true;
+      }
+    }
     store.setSelection({ cells: add ? [...new Set([...had, ...run.cells])] : run.cells });
     return true;
+  },
+  /** The selected step (selectedStep) one height step up (by 1) or down (by -1). One undo step; refused, it says why. */
+  moveStep(by: number): boolean {
+    const floor = store.floor;
+    const level = store.level;
+    const step = floor && selectedStep(floor, s().selection.cells);
+    if (!floor || !level || !step) return false;
+    const f = level.floors.indexOf(floor);
+    const next = moveStep(level, f, step.row, by);
+    if (typeof next === 'string') {
+      store.log('info', `The step did not move: ${next}.`, true);
+      return false;
+    }
+    return store.editLevel(by > 0 ? 'Raise step' : 'Lower step', (l) => {
+      const r = moveStep(l, f, step.row, by);
+      return typeof r === 'string' ? l : r;
+    });
+  },
+  /** Take the selected step out (Properties: Delete step; Delete with one step selected). One undo step. */
+  deleteStep(): boolean {
+    const floor = store.floor;
+    const level = store.level;
+    const step = floor && selectedStep(floor, s().selection.cells);
+    if (!floor || !level || !step) return false;
+    const f = level.floors.indexOf(floor);
+    return store.editLevel('Delete step', (l) => deleteStep(l, f, step.run, step.row));
+  },
+  /** The map check's fix for a step that breaks its stairs (problem id "stairs-step:…"): put back at the height it needs. */
+  putStepBack(id: string): string | null {
+    const level = store.level;
+    if (!level) return null;
+    const p = stepProblems(level).find((q) => stepProblemId(q) === id);
+    if (!p) return null;
+    const ok = store.editLevel('Put step back', (l) => putStepBack(l, p));
+    return ok ? `Step ${p.n} is back at height ${p.to}. Ctrl+Z takes it back.` : null;
   },
   /**
    * Put a door in a cell. By hand, clicking a door that is already there gives
@@ -995,6 +1046,8 @@ export const commands = {
     const level = store.floor;
     const { selection } = s();
     if (!level) return false;
+    // One step selected (a second click on stairs): only that step goes (STAIR S5).
+    if (!plain && !selection.things.length && selectedStep(level, selection.cells)) return commands.deleteStep();
     if (!plain && selection.cells.length && !selection.things.length) {
       const { runs, of } = floorStairs(level);
       if (selection.cells.every((i) => of[i] >= 0)) {

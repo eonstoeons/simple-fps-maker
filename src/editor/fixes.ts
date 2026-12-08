@@ -28,6 +28,8 @@ const FIXES: Record<string, string> = {
   'episode-not-campaign': 'Make it a Campaign map (it stays in the episode).',
   // SPWN-ED: an unsafe spawn point (spawnCheck.ts): moved to the nearest safe spot its problem names.
   'spawn-unsafe': 'Move it to the nearest safe spot named here. One undo step: Ctrl+Z puts it back.',
+  // STAIR: a step that breaks hand-built stairs, put back at the height its problem names (never by itself).
+  'stairs-step': 'Put the step back at the height named here. One undo step: Ctrl+Z takes it back.',
 };
 
 /** What "Fix it" would do for this problem, or null when it has no fix. */
@@ -121,6 +123,13 @@ export function fixProblem(p: Problem): string | null {
           : `Added ${n} Deathmatch start${n === 1 ? '' : 's'}, spread out around the map.`;
       store.log('success', `${done} Ctrl+Z undoes it.`, true);
       return done;
+    }
+    case 'stairs-step': {
+      if (p.floorId) store.switchFloor(p.floorId);
+      const said = commands.putStepBack(p.id);
+      if (!said) return fail('That step is not out of place any more.');
+      store.log('success', said, true);
+      return said;
     }
     case 'episode-not-campaign': {
       if (!store.setMapTypes(level.id, { campaign: true })) return fail('It is a Campaign map already.');

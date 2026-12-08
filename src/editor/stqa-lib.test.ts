@@ -11,7 +11,7 @@ import { headlessGame } from '../project/playable/headless';
 import { createLevel, createProject, DEFAULT_TEXTURES } from '../project/defaults';
 import { addFloor, editFloor, setMapPlayerStart } from '../project/maps';
 import { createRoom } from '../project/ops';
-import { buildSpace, spanAt, standHeight } from '../project/space';
+import { buildSpace, canStepSpans, columnIndex, spanAt, standHeight } from '../project/space';
 import { findStairs, floorStairs, type StairRun } from '../project/stairs';
 import { MAX_STEP_UP, PLAYER_HEIGHT, type CellPos, type Floor, type Level, type Project } from '../project/types';
 import type { Game } from '../runtime/game';
@@ -188,6 +188,15 @@ export function gameAt(l: Level, x: number, y: number, f = 0): Game {
 /** The middle of a cell. */
 export const mid = (i: number, W: number) => ({ x: (i % W) + 0.5, y: Math.floor(i / W) + 0.5 });
 
+/**
+ * Where a player's feet rest at (x, y) after landing from a jump at height z: the Mover stands on the highest floor
+ * under its whole footprint (radius 0.24) that is not above z + a step, so near a stair's edge that is the higher stair.
+ */
+export function feetAt(g: Game, x: number, y: number, z: number): number | null {
+  const pr = (g as unknown as { mover: { probe(x: number, y: number, z: number): { floor: number } | null } }).mover?.probe(x, y, z);
+  return pr ? pr.floor : null;
+}
+
 /** Stand height (absolute) of the walkable surface of a cell on floor f, as the game sees it. */
 export function standAt(l: Level, f: number, x: number, y: number): number {
   return standHeight(buildSpace(l), f, x, y);
@@ -244,10 +253,14 @@ export function climbRun(l: Level, f: number, run: StairRun, o: { run?: boolean;
     let off: WalkResult | null = null;
     let down: WalkResult | null = null;
     if (up.reached) {
-      // Off the top: the highest surface past it that is within a step up of the top stair.
+      // Off the top: onto the highest surface past it the game lets a player step to from the top stair (the space
+      // model's own rule, canStepSpans: within a step up, any drop, a player's room through the gap). None: a dead end.
       const px = Math.floor(past.x);
       const py = Math.floor(past.y);
-      const there = surfaces(l, px, py).filter((h) => h <= zTop + MAX_STEP_UP + 1e-6);
+      const sTop = spanAt(space, Math.floor(t.x), Math.floor(t.y), zTop);
+      const col = columnIndex(space, px, py);
+      const there: number[] = [];
+      if (sTop >= 0 && col >= 0) for (let q = space.first[col]; q < space.first[col] + space.count[col]; q++) if (canStepSpans(space, sTop, q)) there.push(space.bottom[q]);
       if (there.length) {
         const want = Math.max(...there);
         off = walkTo(g, past.x, past.y, { run: o.run });

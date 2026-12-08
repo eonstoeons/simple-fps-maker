@@ -12,7 +12,7 @@ import { SPAN_ROOF, spanAt, type Space } from '../../project/space';
 import { UNIT } from '../../runtime/mesh';
 import { isEnemy, isWallThing, thingInfo } from '../../project/things';
 import type { CellPos, Floor, Level, Thing, ThingType } from '../../project/types';
-import { commands, placeRefusal } from '../commands';
+import { commands, placeRefusal, selectedStep } from '../commands';
 import type { Ghost as MapGhost } from '../map/render';
 import { brushProps, exitAt, inMap, placeExactly, START_ON_EXIT, ToolInput, towardFrom, type ToolKeys, type ToolPoint } from '../map/toolInput';
 import { EDGE_TEXT, peelCeiling, peelCell } from '../map/peel';
@@ -417,12 +417,14 @@ export function drawTo(level: Level, space: Space, ray: Ray, keys: ToolKeys): vo
 /** Let go (`done` false: the drag was dropped; what was painted stays, a room not let go is not built). */
 export function endDrawing(done: boolean): void {
   if (moving) {
-    const by = moving.by;
+    const { by, from } = moving;
     moving = null;
     drawn.level = null;
     drawn.ghost = null;
     // Let go where they fit: moved, one undo step (where they do not, editStairs says why and nothing changes).
     if (done && (by.x || by.y)) editStairs({ move: by });
+    // A click on them (not moved): the step clicked, as a second click on stairs on the map (STAIR S5).
+    else if (done && commands.selectStairs(from)) noteSelection();
     view3d.refresh?.();
     view3d.changed();
     return;
@@ -571,6 +573,8 @@ export function deleteSelection(): boolean {
     store.log('info', 'Nothing is selected. Click something with the Select tool, then press Delete (or click it with the Eraser).', true);
     return false;
   }
+  // One step of a staircase selected (a second click on it): only that step goes, as on the map (STAIR S5).
+  if (!sel.things.length && selectedStep(floor, sel.cells)) return commands.deleteStep();
   const f = level.floors.indexOf(floor);
   const notes: string[] = [];
   const things = floor.things.filter((t) => sel.things.includes(t.id));

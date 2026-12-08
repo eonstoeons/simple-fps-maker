@@ -144,10 +144,35 @@ export const TRANSITIONS: Record<TransitionKind, string[]> = {
   consequence: ['What happened at {prevPlace} has a price, and it is paid at {place}.', 'Because of {prevPlace}, {place} is next.', 'Nobody planned on {place}. {prevPlace} planned it for you.'],
 };
 
+/** Why this mission, by its type: what is lost if nobody goes. Told in the intro, after the situation. */
+// prettier-ignore
+export const REASONS: Record<MissionType, string[]> = {
+  recon: ['Nobody knows what is at {place} now, and {handler} will not send anyone else in blind.', 'If {threat} has reached {place}, everyone needs to know before nightfall.'],
+  rescue: ['{Target} has been asking for help, and nobody else is close enough.', 'Leave {target} there and nobody will ever go back for them.'],
+  investigation: ['Whatever happened at {place} happened there first. The answer is there or nowhere.', 'The {record} at {place} is the one record nobody has read since.'],
+  evacuation: ['The people at {place} have hours, not days.', 'Nobody at {place} will leave unless someone comes and shows them the way.'],
+  defense: ['If {place} falls, there is nothing between {threat} and everyone else.', 'Everyone you have met so far is sleeping behind {place}.'],
+  assault: ['{Place} is the one way through, and it has to be cleared before anyone else can use it.', 'While {place} is lost, nobody can get through to the others.'],
+  infiltration: ['Without {target}, the people waiting on you go without.', 'Whoever has {target} decides who lasts. Better it is you.'],
+  exploration: ['The only way on is through {place}, and nobody has mapped it since {disaster}.', 'Somewhere in {place} is the way on. Nobody else is going to find it.'],
+  recovery: ['Everyone is short of {target}, and the last of it is at {place}.', 'Without {target}, everything else you have done comes undone.'],
+  escort: ['{Target} cannot make the road alone.', '{Target} is the only one who knows the way, and the only one who cannot defend it.'],
+  survival: ['There is no way out until it lets up. All you can do is last.', 'Nobody can reach you until morning. Until then, it is only you.'],
+  sabotage: ['Left standing, {landmark} keeps {threat} coming. Wreck it and everyone gets time.', 'Whoever holds {landmark} holds the road. Better that nobody does.'],
+  pursuit: ['{Target} knows something nobody else does, and is getting further away.', 'Lose {target} now and the trail goes cold for good.'],
+  containment: ['As long as {seal} stays open, {threat} keeps coming out of it.', 'Close {seal} and everything after this gets easier. Leave it, and nothing does.'],
+  escape: ['Staying at {place} is the only plan that certainly fails.', 'There is nothing left at {place} worth dying for.'],
+  'abandoned-site': ['People do not leave a place like {place} all at once without a reason. You need the reason.', 'Whatever emptied {place} could empty the next place too.'],
+  settlement: ['Whoever lives at {place} now decides whether anyone else gets through.', 'You need friends at {place}, or at least not enemies.'],
+  'missing-person': ['{Target} was last seen near {place}, and somebody owes it to them to look.', 'Nobody else is looking for {target}. That is reason enough.'],
+  siege: ['Everyone inside {place} is running out of everything at once.', 'Break the ring around {place} or watch it close.'],
+  final: ['Everything you found points to {landmark}. It ends there or it does not end.', 'All of it comes back to {landmark}. So do you.'],
+};
+
 /** The situation at the start, by beat. */
 // prettier-ignore
 export const SITUATIONS: Record<Beat, string[]> = {
-  arrival: ['{opening} {place} is where it started, or where people think it did.', '{opening} Nobody has been inside {place} since {disaster}. You are the first.', '{opening} You have been sent to {place} to find out what everyone else is too busy to ask.'],
+  arrival: ['{opening} {place} is where it started, or where people think it did.', '{opening} Nobody from outside has come to {place} since {disaster}. You are the first stranger they have seen.', '{opening} You have been sent to {place} to find out what everyone else is too busy to ask.'],
   introduce: ['Someone at {place} has been holding out alone.', 'There is a survivor at {place}, and survivors know things.', 'There is someone at {place} who says they will only talk to you.'],
   investigate: ['There are papers at {place} that somebody did not have time to burn.', '{place} was abandoned in a hurry. Hurry leaves things behind.', 'If anyone wrote down what happened, it was at {place}.'],
   escalate: ['{threat} are coming in greater numbers now, and they are coming to {place}.', 'It is getting worse. {place} is where worse arrives next.', '{place} has gone quiet. Quiet is never good any more.'],
@@ -310,7 +335,7 @@ export const TITLES: Record<Beat, string[]> = {
 
 /** Choice dilemmas: a speaker asks, two answers, each with what it means later. {target} and {other} are people or things. */
 // prettier-ignore
-export const DILEMMAS: { prompt: string; a: [string, string, string]; b: [string, string, string]; echoA: string; echoB: string }[] = [
+export const DILEMMAS: { prompt: string; a: [string, string, string]; b: [string, string, string]; echoA: string; echoB: string; culprit?: boolean }[] = [
   { prompt: 'There\'s room for the supplies or for the wounded. Not both. Your call.',
     a: ['Take the wounded.', 'Then we go hungry. All right. All right.', 'The wounded were carried out; the stores were left behind.'],
     b: ['Take the supplies.', 'Then we leave them. I\'ll tell them. No — you tell them.', 'The supplies came out; the wounded did not.'],
@@ -327,11 +352,11 @@ export const DILEMMAS: { prompt: string; a: [string, string, string]; b: [string
     a: ['Hold it open.', 'Open it is. Come on, come on, come on...', '{seal} was held open for the stragglers.'],
     b: ['Seal it.', 'Sealing. Don\'t listen. Don\'t listen to the knocking.', '{seal} was sealed with people still outside.'],
     echoA: 'Some of the ones who got through when you held {seal} have been asking to meet you. I told them you were busy. You\'re always busy.', echoB: 'I still hear it sometimes, from {seal}. The knocking. I know it stopped. I still hear it.' },
-  { prompt: 'It is your decision what happens to {target} now. We can hand {target} over to {authority} and let them decide, or open the back door and look the other way.',
+  { culprit: true, prompt: 'It is your decision what happens to {target} now. We can hand {target} over to {authority} and let them decide, or open the back door and look the other way.',
     a: ['Hand them over.', 'Then that is that. I will walk them over myself.', '{target} was handed to {authority}, and you watched it done.'],
     b: ['Open the door.', 'Quickly, then. Before anyone else wakes up.', '{target} went out the back door, and nobody followed.'],
     echoA: 'I saw {target} once more, through a window at {authority}. They did not see me. I was glad.', echoB: 'Nobody has heard from {target}. Some days I think that was mercy. Some days I think it was cowardice. Mine.' },
-  { prompt: 'You heard it from {target} yourself. Now {target} is asking for a head start. We can hand {target} over to {authority}, or let {target} go.',
+  { culprit: true, prompt: 'You heard it from {target} yourself. Now {target} is asking for a head start. We can hand {target} over to {authority}, or let {target} go.',
     a: ['Hand them over.', 'That\'s the law, then. What\'s left of it.', '{target} was handed to {authority}.'],
     b: ['Let them go.', 'Go on, then. Run. And don\'t let me see you again.', '{target} was let go.'],
     echoA: '{authority} has {target} now. I hear things about how they\'re treated. I try not to hear them.', echoB: 'Someone saw {target} on the road, heading away. Alive. I don\'t know how I feel about that.' },
@@ -339,4 +364,30 @@ export const DILEMMAS: { prompt: string; a: [string, string, string]; b: [string
     a: ['Leave it standing.', 'Standing, then. Somebody might need a roof.', '{place} was left standing.'],
     b: ['Burn it.', 'Then nothing follows. Nothing. Nobody.', '{place} was burned.'],
     echoA: 'Somebody\'s been living at {place}, since you left it standing. They light a lamp at night. It\'s a nice thing to see.', echoB: 'You can see the smoke from {place} still, if you know where to look. Nothing followed us. You were right about that.' },
+  // Choices about the culprit, once the truth is out (marked culprit: asked of the person you heard it from).
+  { culprit: true, prompt: '{target} could tell everyone what happened, in front of them all, or leave quietly tonight. {target} has asked me to let you decide.',
+    a: ['Everyone hears it.', 'Then I will gather them. All of them. It will be a long night.', '{target} told everyone, standing on a chair so the back could hear.'],
+    b: ['Let them leave quietly.', 'Quietly, then. Some things do not get better for being shouted.', '{target} left before morning, with one bag and no goodbyes.'],
+    echoA: 'People still argue about what {target} told them that night. At least they argue with the truth now.', echoB: 'Some people think {target} just ran. I let them think it. I am not sure that was kind.' },
+  // Everyday choices with a cost either way.
+  { prompt: 'There is enough {cargo} for us, or for the people at {place} as well, if we go short. Not both, and not for long.',
+    a: ['Share it.', 'Short it is. I will tell people to tighten their belts.', 'The {cargo} was shared with the people at {place}.'],
+    b: ['Keep it for us.', 'Ours, then. I will not be the one who tells them.', 'The {cargo} was kept, and the people at {place} went without.'],
+    echoA: 'The people at {place} sent a message. Two words: thank you. I have read it about forty times.', echoB: 'Nobody from {place} comes by any more. I do not blame them. I would not either.' },
+  { prompt: 'If we ring the {alarm}, everyone near {place} gets a warning, and so does {threat}. If we stay quiet, we get through and they do not get warned.',
+    a: ['Ring it.', 'Ringing. Now we run, and we run fast.', 'The {alarm} was rung, and half the district heard it.'],
+    b: ['Stay quiet.', 'Quiet. All right. Quiet. I hate this.', 'Nobody rang the {alarm}. You got through, and nobody else was warned.'],
+    echoA: 'People who heard the {alarm} that night keep turning up. Some of them brought {threat} with them. Most of them did not.', echoB: 'There is a family who came through yesterday. They asked why nobody warned them. I did not answer.' },
+  { prompt: 'The {record} names everyone who was at {place} that night. We can keep it, and the truth with it, or burn it, and keep a few people safe.',
+    a: ['Keep it.', 'Kept. Somebody will hate us for it, and somebody will thank us.', 'The {record} was kept, names and all.'],
+    b: ['Burn it.', 'Burning. There. Now it is only what people remember.', 'The {record} was burned, and the names with it.'],
+    echoA: 'Somebody found their own name in the {record}. They have not spoken to anyone since. But they know.', echoB: 'People keep asking what was in the {record}. I tell them I never read it. That is almost true.' },
+  { prompt: '{target} knows a quicker way, through ground nobody else will touch. Or we take the long road everyone knows. Your call.',
+    a: ['Follow {target}.', 'Right behind {target}, then. Mind your feet.', 'You went the quick way, behind {target}.'],
+    b: ['Take the long road.', 'The long road. {target} will sulk. Let them.', 'You took the long road, and {target} came along, sulking.'],
+    echoA: '{target} still talks about the quick way as if it was their idea. It was. Let them have it.', echoB: '{target} has stopped offering shortcuts. I think that was the last one.' },
+  { prompt: 'Some of {enemyGroup} want to come over to us. They could be telling the truth. They could be the knife in the night.',
+    a: ['Let them in.', 'In they come. I will be sleeping with one eye open.', 'Three of {enemyGroup} came over, and were let in.'],
+    b: ['Turn them away.', 'Away, then. I hope they find somewhere. I do not mean that.', 'The ones from {enemyGroup} were turned away at the gate.'],
+    echoA: 'The ones from {enemyGroup} pull their weight. One of them made {treat} last night. I am almost won over.', echoB: 'We found one of the ones we turned away, on the road. Too late. I keep thinking about it.' },
 ];

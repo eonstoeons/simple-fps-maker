@@ -35,6 +35,7 @@ export const REPAIRS: Record<string, string> = {
   'switch-behind-door': 'Move the switch to the side of the door the player comes from.',
   'switch-unreachable': 'Move the switch to where the player can walk to it.',
   'switch-in-wall': 'Move the switch to a wall beside open floor the player gets to.',
+  'needs-secret': 'Make this secret door an ordinary door: it is the only way on.',
   'blocked-by-object': 'Take away the solid objects in the way.',
   'item-unreachable': 'Take away what is in the way, or move it to where the player gets to.',
   trap: 'Put a teleporter in that place that takes the player back out.',
@@ -277,6 +278,13 @@ function fixOne(level: Level, fd: Finding, c: Ctx): Fix {
       const sw = thingAtWhere(level, w, (t) => t.type === 'switch' || t.type === 'button');
       if (!sw) return null;
       return { level: withFloor(level, w.floor, (f) => ({ ...f, things: f.things.filter((t) => t.id !== sw.id) })), said: `Took away the ${nameOf(sw)} at ${xy(w)}: it was not linked to anything.` };
+    }
+    case 'needs-secret': {
+      if (!w) return null;
+      return {
+        level: withFloor(level, w.floor, (f) => updateCells(f, [w.y * f.width + w.x], (c) => (c.kind === 'floor' && c.door ? { ...c, secret: false, door: { ...c.door, texture: 'door_metal' } } : { ...c, secret: false }))),
+        said: `Made the secret door at ${xy(w)} an ordinary door: it was the only way on.`,
+      };
     }
     default:
       return null;

@@ -7,7 +7,7 @@ import { planCampaign, writeAll } from '../bible';
 import { isConfirmed } from '../continuity';
 import type { CampaignSettings, MissionStory } from '../types';
 import { STORY_DIRECTOR } from './index';
-import { reviewCampaign } from './quality';
+import { reviewCampaign, spokenLines } from './quality';
 import { formatMoment } from './text';
 import type { StoryPlanX } from './types';
 
@@ -36,13 +36,19 @@ const SAMPLES: [string, Partial<CampaignSettings>][] = [
   ['random-30', { genre: 'random', genre2: 'random', length: 30, seed: 'EVERYTHING' }],
 ];
 
-function render(name: string, over: Partial<CampaignSettings>): string {
+type Written = { bible: ReturnType<typeof planCampaign>['bible']; stories: MissionStory[]; findings: ReturnType<typeof writeAll>['findings'] };
+function write(over: Partial<CampaignSettings>): Written {
   const { bible } = planCampaign({ ...base, ...over }, STORY_DIRECTOR);
-  const { stories, findings } = writeAll(bible, STORY_DIRECTOR);
+  return { bible, ...writeAll(bible, STORY_DIRECTOR) };
+}
+
+/** One sample as markdown; `others` is every line the other samples speak, for the own-words score. */
+function render(name: string, over: Partial<CampaignSettings>, w: Written, others: Set<string>): string {
+  const { bible, stories, findings } = w;
   const plan = bible.plan as StoryPlanX;
   const c = plan.craft;
   const who = (id: string) => plan.characters.find((x) => x.id === id)?.name ?? (id || 'Narrator');
-  const q = reviewCampaign(plan, stories, bible);
+  const q = reviewCampaign(plan, stories, bible, others);
   const out: string[] = [];
   out.push(`# ${plan.title}`, '', `*Sample ${name}: ${c.genre}${c.blend ? ` + ${c.blend.themes[1]}` : ''}, ${c.length} missions, seed ${over.seed}.*`, '');
   out.push(
@@ -106,6 +112,10 @@ describe.skipIf(!process.env.STORY_SAMPLES)('story samples', () => {
   it('writes the sample campaigns', () => {
     const dir = `${process.cwd()}/.agents/story/samples`;
     mkdirSync(dir, { recursive: true });
-    for (const [name, over] of SAMPLES) writeFileSync(`${dir}/${name}.md`, render(name, over));
+    const all = SAMPLES.map(([, over]) => write(over));
+    SAMPLES.forEach(([name, over], i) => {
+      const others = new Set(all.filter((_w, j) => j !== i).flatMap((w) => [...spokenLines(w.stories)]));
+      writeFileSync(`${dir}/${name}.md`, render(name, over, all[i], others));
+    });
   }, 300000);
 });

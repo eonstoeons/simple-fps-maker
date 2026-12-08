@@ -66,7 +66,7 @@ export const TEMPERAMENTS: Temperament[] = [
     arcs: ['growth', 'hardening', 'acceptance'], habits: ['trails off', 'asks two questions at once', 'says sorry a lot'], words: ['um', 'I think', 'is that bad?'] },
   { id: 'cynic', self: "Everything has a price. Even this conversation. I'll put it on your tab.", voice: 'wry', roles: ['rival', 'companion', 'witness'], personality: ['sharp', 'self-interested', 'honest about it'],
     want: 'a way out with enough to start again somewhere else', fear: 'mattering to someone, because then you can be used', contradiction: 'swears they look after only themselves, and keeps looking after people',
-    habit: 'prices everything aloud', history: 'Ran {comfort} and worse across {barrier} before it was against the rules, and after.',
+    habit: 'prices everything aloud', history: 'Ran {treat} and worse across {barrier} before it was against the rules, and after.',
     secret: { text: 'has a family on the other side of {barrier} they send everything to', clue: 'Every trade they make is for something small enough to post.', admit: 'It all goes over the wall. Every bit. Somebody over there thinks I am a much better person than I am.' },
     arcs: ['redemption', 'growth', 'unchanged'], habits: ['bargains', 'mocks speeches', 'keeps promises and denies it'], words: ['what\'s it worth', 'sweetheart', 'fair\'s fair'] },
   { id: 'believer', self: "I'll pray for you. You don't have to want it. It isn't really for you.", voice: 'warm', roles: ['authority', 'antagonist', 'oldhand', 'handler'], personality: ['devout', 'gentle', 'certain'],
@@ -125,7 +125,7 @@ export const ARCS: Record<ArcPath, { outcome: string; stages: [string, string[]]
     ['serves people instead', ['I don\'t work for them any more. I work for whoever\'s in front of me.', 'Forget {authority}. Who needs help? Start there.']],
   ] },
   acceptance: { outcome: 'lets go of what cannot be saved', stages: [
-    ['refuses to accept a loss', ['They\'re not gone. Not until I see it.', 'Don\'t say that. Don\'t say "were".']],
+    ['refuses to accept a loss', ['They\'re not gone. Not until I see it.', 'Nobody says "were" about them. Not in front of me.']],
     ['sees the truth of it', ['I went back. There was nothing to go back to.', 'I think I knew. I think I knew the first night.']],
     ['carries it and goes on', ['I\'m going to keep their {motif}. That\'s allowed.', 'All right. All right. Let\'s go.']],
   ] },
@@ -142,7 +142,7 @@ export const ARCS: Record<ArcPath, { outcome: string; stages: [string, string[]]
   unchanged: { outcome: 'stays exactly who they were, for better and for worse', stages: [
     ['is who they are', ['I\'ve been like this a long time. It\'s worked so far.', 'Don\'t try to fix me. Fix the door.']],
     ['is tested', ['You think this changes anything? It doesn\'t.', 'I\'ve seen worse. I\'ve probably done worse.']],
-    ['is still who they are', ['Same as ever. Someone has to be.', 'Told you. Didn\'t I tell you?']],
+    ['is still who they are', ['Same as ever. Someone has to be.', 'I said on the first day I would not change. I have not. Somebody has to stay put.']],
   ] },
   sacrifice: { outcome: 'gives their life or their freedom for others, by choice', stages: [
     ['keeps themselves safe', ['I\'m not a hero. Heroes are people who ran out of options.', 'I look after me. It\'s a full-time job.']],
@@ -184,3 +184,52 @@ export const STAKES: { text: string; kin: boolean; payoff: string }[] = [
 
 /** Kin to the player: words that fit anyone, whatever their name. */
 export const RELATIONS = ['twin', 'oldest friend', 'cousin', 'old partner', 'former apprentice', 'childhood friend'];
+
+/**
+ * An arc shown, not told: `deed` is what the person does in the mission where the arc ends (the price, the turn, the
+ * choice), `after` is how they are at the very end. Slots: {name}, {job}, {thing}, {relation}, {place}, {authority},
+ * {dead}, {treat}.
+ */
+// prettier-ignore
+export const ARC_SHOWN: Record<ArcPath, { deed: string[]; after: string[] }> = {
+  redemption: {
+    deed: ['{name} goes back into {place} alone to undo what {name} did, and comes out without {thing}. {name} does not say what else it cost.', '{name} gives up the one thing that would have kept {name} safe, so the others can go. Nobody asked {name} to.'],
+    after: ['{name} still takes the worst jobs first, without being asked. Nobody asks why any more.', 'When people talk about what went wrong, {name} stays in the room now, and answers.'],
+  },
+  corruption: {
+    deed: ['{name} shares out {treat} meant for everyone, to the ones who are useful, and keeps the rest.', '{name} keeps the gate shut on the people outside and does not look back at them.'],
+    after: ['{name} decides who eats now. Nobody remembers agreeing to it.', 'People step aside when {name} comes in, and {name} has stopped noticing.'],
+  },
+  growth: {
+    deed: ['When it goes wrong, it is {name} who calls out where to go, and everyone goes.', '{name} makes the call nobody else will make, out loud, and it holds.'],
+    after: ['People bring their questions to {name} now, and {name} answers every one, even the daft ones.', '{name} keeps a list of everyone who still needs something, and works down it every morning.'],
+  },
+  disillusion: {
+    deed: ['{name} tears up the orders from {authority} and starts handing out what is in the stores.', '{name} stops answering {authority} and starts answering the door instead.'],
+    after: ['{name} has not worn the badge since. It is in a drawer somewhere, face down.', '{name} works for whoever knocks now, and keeps no record of it.'],
+  },
+  acceptance: {
+    deed: ['{name} sits a long time with {thing}, then puts it down, and gets up.', '{name} stops setting a place for {dead}, and says nothing about it.'],
+    after: ['{name} talks about the ones who are gone now, out loud, and laughs at the right bits.', '{name} kept {thing}. It is all {name} kept, and it is enough.'],
+  },
+  forgiveness: {
+    deed: ['{name} sits down beside the one person {name} swore never to speak to again, and passes them a cup.', '{name} tears a page out of the notebook, the one with the name on it, and lets the wind take it.'],
+    after: ['{name} has stopped keeping score. You can tell: {name} sleeps now.', '{name} shares a table with someone {name} once would not share a road with.'],
+  },
+  hardening: {
+    deed: ['{name} gives the order to go before the last of them are in. Nobody argues. {name} does not look back.', '{name} shuts the door on the ones still outside, and holds it shut.'],
+    after: ['{name} gives the orders now, and does not look up from the map while giving them.', '{name} still checks the locks twice a night, and never says why.'],
+  },
+  unchanged: {
+    deed: ['{name} does exactly what {name} said on the first day, and nothing else.', 'Everyone else is shaken. {name} is already sorting through the wreckage like a {job} on an ordinary shift.'],
+    after: ['{name} is the same as on the first day: first up, last to sleep, a {job} to the bone.', '{name} has not changed a hair, and some days that is what holds the place together.'],
+  },
+  sacrifice: {
+    deed: ['{name} stays behind to hold {place} so the rest can get out. Nobody sees the end of it.', '{name} goes back for the others, alone, and the door closes behind {name}.'],
+    after: ['There is a space at the table where {name} sat. Nobody takes it.', 'People say {name}\'s name when they shut the gate at night.'],
+  },
+  reconciliation: {
+    deed: ['{name} goes back for the one person {name} would not speak to, and they come out together.', '{name} says the thing that should have been said years ago, out loud, in front of everyone.'],
+    after: ['{name} and the one {name} would not speak to are hardly ever apart now.', '{name} writes every week to the one {name} fell out with, and gets an answer.'],
+  },
+};

@@ -6,7 +6,7 @@
  */
 import { Copy, Dices, LoaderCircle, Lock, Pencil, Play, RefreshCw, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { useState } from 'react';
-import { boomerIntoProject, editableCopy, generateBoomer, pickNovelSeed, type BoomerResult } from '../../project/boomer/generate';
+import { boomerIntoProject, editableCopy, generateBoomer, heldBackNote, pickNovelSeed, type BoomerResult } from '../../project/boomer/generate';
 import { isLockedMap } from '../../project/boomer/record';
 import { BOOMER_DEFAULTS, cleanSeed, normalizeBoomerSettings, type BoomerSettings } from '../../project/boomer/settings';
 import { THEME_CHOICES } from '../../project/boomer/themes';
@@ -156,6 +156,11 @@ function makeMap(
   const r = s.seedText.trim()
     ? generateBoomer({ ...settings, seed: cleanSeed(s.seedText) }, ctx, history)
     : pickNovelSeed(settings, crypto.getRandomValues(new Uint32Array(1))[0], ctx, history).result;
+  // Never a map that was not proved playable: say why, change nothing.
+  if (!r.ok) {
+    store.log('warning', heldBackNote(r), true);
+    return null;
+  }
   const added = boomerIntoProject(p, r, { name: o.name, replaceId: o.replaceId, episode: o.episode });
   if (!store.edit(o.label, () => added.project, added.levelId)) return null;
   store.switchLevel(added.levelId);
@@ -256,6 +261,10 @@ export function BoomerBanner() {
   const regenerate = () =>
     later('Regenerate', () => {
       const r = generateBoomer(g.settings, contextOf(store.getState().project), store.getState().project?.generationHistory ?? []);
+      if (!r.ok) {
+        store.log('warning', heldBackNote(r), true);
+        return;
+      }
       const same = boomerIntoProject(store.getState().project!, r, { replaceId: level.id });
       const now = same.project.levels.find((l) => l.id === level.id)!;
       if (now.generated?.seal === g.seal) {

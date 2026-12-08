@@ -11,6 +11,9 @@ import { Rng, hashString } from '../../music/rng';
 import { duplicateMap } from '../maps';
 import { isMadeMusic } from '../music';
 import { normalizeProject } from '../normalize';
+import { checkGenerated } from '../playable/gate';
+import { modesOf } from '../playable/project';
+import { repairMap } from '../playable/repair';
 import { WEAPON_AMMO } from '../rules';
 import type { Level, Project, WeaponId } from '../types';
 import { DEFAULT_CONTEXT, codeFrom, generateMap, type GenContext, type GenOptions, type GenResult } from '../generator';
@@ -127,8 +130,37 @@ export interface BoomerResult {
   notes: string[];
   /** Its entry for the project's history. */
   entry: GenerationHistoryEntry;
-  /** Which variation was used (0 = the first). */
+  /** Which variation was used (0 = the first; 100 and up: the simpler fallback). */
   variation: number;
+  /**
+   * Passed every fatal check, PROG's strict playability gate included (owner spec Part 6). A map that is not ok is
+   * never put in a project (boomerIntoProject refuses it; the editor says why).
+   */
+  ok: boolean;
+  /** Made by the simpler fallback layout (the preferred ones could not be proved playable). */
+  fallback: boolean;
+}
+
+/** Why a map was held back, in plain words (empty when it is ok). */
+export function heldBackNote(r: BoomerResult): string {
+  if (r.ok) return '';
+  const p = r.review.passes.find((x) => !x.ok && x.notes.length && (x.n === 3 || x.n === 2 || x.n === 8 || x.n === 1));
+  const why = p?.notes[0].replace(/^cannot be finished properly: /, '');
+  return `This map was held back because it can't be finished properly${why ? `: ${why}` : ''}. Try another seed or other settings.`;
+}
+
+/** The simpler fallback (owner spec 6.3): one storey, few or no keys, one clear way forward, no maze, no boss. */
+function simpleOptions(s: BoomerSettings, w: ResolvedWorld, variation: number): Partial<GenOptions> {
+  return {
+    ...optionsFor(s, w, variation),
+    complexity: 1,
+    maze: false,
+    mixIn: null,
+    route: 'straightforward',
+    form: 'linear',
+    layout: 'line',
+    boss: false,
+  };
 }
 
 /** Weapons that fit a world: the base kit's, the start weapons, a partner kit's. */
@@ -150,6 +182,8 @@ function tierLookup(w: ResolvedWorld): (id: string) => number {
 
 const MAX_VARIATIONS = 3;
 const MAX_REPAIRS = 3;
+/** Fallback tries (simpler layouts), after the variations. Bounded: never an endless loop. */
+const MAX_FALLBACKS = 4;
 
 /** Make a Pure Boomer Shooter map. `history`: the project's (only to report how alike it is to maps made before). */
 export function generateBoomer(raw: Partial<BoomerSettings>, ctx: GenContext = DEFAULT_CONTEXT, history: readonly GenerationHistoryEntry[] = []): BoomerResult {
@@ -159,16 +193,27 @@ export function generateBoomer(raw: Partial<BoomerSettings>, ctx: GenContext = D
   // How good, leaving out Originality (9): which variation is kept must not depend on the project's history, so a
   // seed always makes the same map.
   const good = (r: BoomerResult) => r.review.passes.filter((p) => p.ok && p.n !== 9).length;
+  const keep = (r: BoomerResult) => {
+    if (!best || r.review.fatal.length < best.review.fatal.length || (r.review.fatal.length === best.review.fatal.length && good(r) > good(best))) best = r;
+  };
   for (let v = 0; v < MAX_VARIATIONS; v++) {
     const r = buildVariation(s, w, ctx, v, history);
-    if (!r.review.fatal.length) return r;
-    if (!best || r.review.fatal.length < best.review.fatal.length || (r.review.fatal.length === best.review.fatal.length && good(r) > good(best))) best = r;
+    if (r.ok) return r;
+    keep(r);
+  }
+  // None proved playable: the simpler fallback, still from the same seed (every other try without the added secret
+  // closets, in case one of them is what fails).
+  for (let k = 0; k < MAX_FALLBACKS; k++) {
+    const r = buildVariation(s, w, ctx, 100 + k, history);
+    if (r.ok) return r;
+    keep(r);
   }
   return best!;
 }
 
 function buildVariation(s: BoomerSettings, w: ResolvedWorld, ctx: GenContext, v: number, history: readonly GenerationHistoryEntry[]): BoomerResult {
-  const gen = generateMap(optionsFor(s, w, v), ctx);
+  const simple = v >= 100;
+  const gen = generateMap(simple ? simpleOptions(s, w, v) : optionsFor(s, w, v), ctx);
   const rng = new Rng(hashString(`pbs|passes|${s.seed}|${s.theme}|${v}`));
   const notes: string[] = [];
   // No story notes: this mode is all play.
@@ -192,10 +237,10 @@ function buildVariation(s: BoomerSettings, w: ResolvedWorld, ctx: GenContext, v:
   const eco = economyPass(level, w.theme, { size: w.size, difficulty: s.difficulty, intensity: w.intensity, budget }, rng.fork('economy'));
   level = eco.level;
   notes.push(...eco.added);
-  // Secrets: one on Medium maps, two on Large, if the generator made fewer.
+  // Secrets: one on Medium maps, two on Large, if the generator made fewer (none added on odd fallback tries).
   const sec = secretPass(
     level,
-    { small: 0, medium: 1, large: 2 }[w.size],
+    simple && v % 2 === 1 ? 0 : { small: 0, medium: 1, large: 2 }[w.size],
     ['pickup_armor', 'power_mega', 'power_backpack', 'pickup_medkit'],
     rng.fork('secrets'),
   );
@@ -236,6 +281,17 @@ function buildVariation(s: BoomerSettings, w: ResolvedWorld, ctx: GenContext, v:
       .slice(0, 80),
     shape: mapShape(l),
   });
+  // PROG's strict gate on the map as it is now (after every pass), once per version of it, in every mode it can be
+  // played in (co-op, when it has co-op starts, covers playing it alone too). Gated on ok, not just finishable.
+  let gated: { level: Level; result: { ok: boolean; failures: string[] } } | null = null;
+  const gate = () => {
+    if (gated?.level !== level) {
+      const modes = modesOf(level).filter((m) => m === 'campaign' || m === 'coop');
+      const results = (modes.length ? modes : (['campaign'] as const)).map((m) => checkGenerated(level, m));
+      gated = { level, result: { ok: results.every((r) => r.ok), failures: results.flatMap((r) => r.failures.map((f) => f.message)) } };
+    }
+    return gated.result;
+  };
   const run = () =>
     reviewMap({
       level,
@@ -248,8 +304,18 @@ function buildVariation(s: BoomerSettings, w: ResolvedWorld, ctx: GenContext, v:
       healthRatio,
       alike: mostAlike(entryOf(level), history),
       boss: w.boss,
+      playable: gate(),
     });
   let review = run();
+  // Not proved playable: PROG's targeted repairs first (a key moved, a door's lock put right…), then check again.
+  if (review.fatal.includes('playable')) {
+    const fixed = repairMap(level, { mode: modesOf(level).includes('coop') ? 'coop' : 'campaign', strict: true }, 6);
+    if (fixed.result.ok && fixed.level !== level) {
+      level = fixed.level;
+      notes.push(...fixed.done.map((x) => `playability repair: ${x}`));
+      review = run();
+    }
+  }
   // Repairs in place (bounded): what cannot be reached goes, and decorations over the budget go.
   for (let k = 0; k < MAX_REPAIRS && review.fatal.length; k++) {
     const tech = review.passes.find((p) => p.n === 8)!;
@@ -270,7 +336,18 @@ function buildVariation(s: BoomerSettings, w: ResolvedWorld, ctx: GenContext, v:
   const summary = `${sizeName} ${w.theme.name.toLowerCase()}: ${(place?.name ?? w.place).toLowerCase()}, ${foes()} creatures, ${secrets()} secret${secrets() === 1 ? '' : 's'}`;
   const record: GeneratedMap = { kind: 'boomer', locked: true, settings: s, world, summary, version: GENERATOR_VERSION, seal: '' };
   level = { ...level, description: summary, generated: record };
-  return { settings: s, world: w, gen: { ...gen, level, documents: [] }, level, review, notes, entry: entryOf(level), variation: v };
+  return {
+    settings: s,
+    world: w,
+    gen: { ...gen, level, documents: [] },
+    level,
+    review,
+    notes,
+    entry: entryOf(level),
+    variation: v,
+    ok: !review.fatal.length,
+    fallback: simple,
+  };
 }
 
 /**
@@ -285,14 +362,21 @@ export function pickNovelSeed(
   tries = 3,
 ): { result: BoomerResult; alike: number; tried: number } {
   let best: { result: BoomerResult; alike: number } | null = null;
-  for (let k = 0; k < tries; k++) {
+  let held: BoomerResult | null = null;
+  let k = 0;
+  // A seed whose map is held back (not proved playable) is skipped: a few more tries then (bounded).
+  for (; k < tries + 3 && !(k >= tries && best); k++) {
     const seed = codeFrom(hashString(`${start}#${k}`) ^ start);
     const result = generateBoomer({ ...raw, seed }, ctx, history);
+    if (!result.ok) {
+      held ??= result;
+      continue;
+    }
     const alike = mostAlike(result.entry, history);
     if (!best || alike < best.alike) best = { result, alike };
     if (alike < 0.7 || !history.length) return { ...best, tried: k + 1 };
   }
-  return { ...best!, tried: tries };
+  return best ? { ...best, tried: k } : { result: held!, alike: mostAlike(held!.entry, history), tried: k };
 }
 
 /**
@@ -305,6 +389,8 @@ export function boomerIntoProject(
   r: BoomerResult,
   o: { name?: string; replaceId?: string; episode?: string | null } = {},
 ): { project: Project; levelId: string } {
+  // Never a map that was not proved playable (owner spec Part 6): the editor shows why instead.
+  if (!r.ok) throw new Error(heldBackNote(r));
   const old = o.replaceId ? project.levels.find((l) => l.id === o.replaceId) : undefined;
   const name = (o.name?.trim() || old?.name || r.world.theme.name).slice(0, 80);
   const added = addGenerated(project, { ...r.gen, level: r.level }, { name, episode: old ? null : o.episode });

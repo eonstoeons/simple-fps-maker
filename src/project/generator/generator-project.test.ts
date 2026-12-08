@@ -65,5 +65,6 @@ describe('generator: projects, runs and the randomizer', () => {
     }
     // The same code: the same choices.
     expect(randomOptions({ code: 'SAME-0001' }, [], 50)).toEqual(randomOptions({ code: 'SAME-0001' }, [], 50));
-  });
+    // (24 maps, each through the strict playability gate: about 5 s on a quiet machine.)
+  }, 30000);
 });

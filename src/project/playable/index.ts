@@ -14,6 +14,7 @@
  * place you can get into but not back out of; every horde entry leads into the play area.
  * Messages are plain words with where to look.
  */
+import { appearsInMode } from '../multiplayer';
 import { buildSpace, type Space } from '../space';
 import { DIFFICULTIES, isFoe } from '../rules';
 import { thingInfo } from '../things';
@@ -49,6 +50,8 @@ export interface Finding {
 export interface PlayableResult {
   ok: boolean;
   mode: PlayMode;
+  /** The exit (or the mode's goal) can be got to on every difficulty checked: false means a player would be stranded. */
+  finishable: boolean;
   failures: Finding[];
   warnings: Finding[];
   /** What was checked, for reports. */
@@ -73,7 +76,7 @@ export interface PlayableOptions {
 }
 
 /** Codes that fail only a generated map (strict); on a hand-made map they are warnings. */
-const STRICT_ONLY = new Set(['too-complex', 'door-to-nowhere', 'switch-does-nothing', 'item-unreachable', 'door-never-opens', 'key-unreachable', 'enemy-in-wall', 'team-unfair']);
+const STRICT_ONLY = new Set(['needs-secret', 'too-complex', 'door-to-nowhere', 'switch-does-nothing', 'item-unreachable', 'door-never-opens', 'key-unreachable', 'enemy-in-wall', 'team-unfair']);
 
 const KEY_WORD: Record<string, string> = { red: 'red', blue: 'blue', yellow: 'yellow' };
 
@@ -98,9 +101,20 @@ function signature(level: Level, d: Difficulty): string {
   return parts.join(',');
 }
 
+/**
+ * The map as the game plays it in this mode: an object whose "Appears in" leaves out this mode is not there (the game
+ * leaves it out too, game.ts appearsInMode). The same map when nothing is left out.
+ */
+export function inMode(level: Level, mode: PlayMode): Level {
+  const m = mode === 'campaign' ? 'single' : mode;
+  if (level.floors.every((f) => f.things.every((t) => appearsInMode(t, m)))) return level;
+  return { ...level, floors: level.floors.map((f) => ({ ...f, things: f.things.filter((t) => appearsInMode(t, m)) })) };
+}
+
 /** Check one map. */
-export function checkPlayable(level: Level, opts: PlayableOptions = {}): PlayableResult {
+export function checkPlayable(level0: Level, opts: PlayableOptions = {}): PlayableResult {
   const mode = opts.mode ?? 'campaign';
+  const level = inMode(level0, mode);
   const space = buildSpace(level);
   const byDiff = new Map<string, Difficulty[]>();
   for (const d of opts.difficulties ?? DIFFICULTIES) {
@@ -111,13 +125,15 @@ export function checkPlayable(level: Level, opts: PlayableOptions = {}): Playabl
   const warnings: Finding[] = [];
   const stats = { nodes: 0, states: 0, keys: 0, doors: 0, switches: 0, bodies: 0, difficulties: byDiff.size };
   const seen = new Map<string, Finding>();
+  let finishable = true;
   for (const diffs of byDiff.values()) {
     const nav = buildNav(level, space, diffs[0], true, !!opts.jump && !opts.strict);
     let model = buildModel(nav, opts.story);
     // 'Every enemy defeated' can happen only if every enemy that counts can be got at (else solved without it).
     if ((mode === 'campaign' || mode === 'coop') && model.events.some((e) => e.allKilled) && !allFoesReachable(level, model, opts.story))
       model = buildModel(nav, opts.story, { noAllKilled: true });
-    const found = mode === 'campaign' || mode === 'coop' ? checkCampaign(level, space, model, mode, opts) : checkVersus(level, model, mode);
+    const found = mode === 'campaign' || mode === 'coop' ? checkCampaign(level, space, model, mode, opts) : { ...checkVersus(level, model, mode), finishable: true };
+    if (!found.finishable) finishable = false;
     stats.nodes = Math.max(stats.nodes, nav.n);
     stats.states = Math.max(stats.states, found.states);
     stats.keys = model.keys.length;
@@ -139,7 +155,7 @@ export function checkPlayable(level: Level, opts: PlayableOptions = {}): Playabl
   // A finding on every difficulty needs no list of them.
   for (const f of [...failures, ...warnings]) if (f.difficulties && f.difficulties.length === (opts.difficulties ?? DIFFICULTIES).length) delete f.difficulties;
   for (const f of [...failures, ...warnings]) if (f.difficulties) f.message += ` (on ${f.difficulties.map((d) => d).join(', ')})`;
-  return { ok: failures.length === 0, mode, failures, warnings, stats };
+  return { ok: failures.length === 0, mode, finishable, failures, warnings, stats };
 }
 
 type Raw = Finding & { warn?: boolean };
@@ -178,7 +194,7 @@ const strip = (f: Raw): Finding => {
 
 // ------------------------------------------------------------------ campaign and co-op
 
-function checkCampaign(level: Level, space: Space, m: Model, mode: PlayMode, opts: PlayableOptions): { list: Raw[]; states: number } {
+function checkCampaign(level: Level, space: Space, m: Model, mode: PlayMode, opts: PlayableOptions): { list: Raw[]; states: number; finishable: boolean } {
   const nav = m.nav;
   const out: Raw[] = [];
   const starts: { f: number; t: Thing }[] = [];
@@ -189,16 +205,17 @@ function checkCampaign(level: Level, space: Space, m: Model, mode: PlayMode, opt
       if (t.type === 'start_coop' && t.props[nav.difficulty] !== false) coop.push({ f, t });
     }
   });
-  if (!starts.length) return { list: [{ code: 'no-start', message: 'The map has no player start.' }], states: 0 };
+  if (!starts.length) return { list: [{ code: 'no-start', message: 'The map has no player start.' }], states: 0, finishable: false };
   const s0 = starts[0];
   const start = nodeAt(nav, s0.f, s0.t.x, s0.t.y);
-  if (start < 0) return { list: [{ code: 'start-blocked', message: `The player start at ${xy(at(s0.f, s0.t))} is inside a wall or a solid object.`, at: at(s0.f, s0.t) }], states: 0 };
+  if (start < 0) return { list: [{ code: 'start-blocked', message: `The player start at ${xy(at(s0.f, s0.t))} is inside a wall or a solid object.`, at: at(s0.f, s0.t) }], states: 0, finishable: false };
   const hasGoal = m.exits.length || m.switches.some((s) => s.exit) || m.events.some((e) => e.finishes);
   if (!hasGoal) out.push({ code: 'no-exit', message: 'The map has no exit (place an Exit, or a switch that finishes the map).' });
   const solved = solve(m, start, 'exit');
-  if (solved.incomplete) return { list: [tooComplex(m)], states: solved.reach.size };
+  if (solved.incomplete) return { list: [tooComplex(m)], states: solved.reach.size, finishable: false };
   if (hasGoal && !solved.finishable) out.push(...whyNotFinishable(level, space, m, solved));
   if (solved.finishable) out.push(...hazardOnlyWay(m, start, solved));
+  if (solved.finishable) out.push(...secretOnlyWay(m, start, solved));
   if (solved.finishable) out.push(...describeTraps(m, solved, 'exit'));
   // Co-op: every co-op start can finish too.
   if (mode === 'coop')
@@ -214,7 +231,8 @@ function checkCampaign(level: Level, space: Space, m: Model, mode: PlayMode, opt
       }
     }
   out.push(...checkThings(level, m, solved, mode, opts));
-  return { list: out, states: solved.reach.size };
+  // Stranded: no way to the goal from the start, or from a co-op start.
+  return { list: out, states: solved.reach.size, finishable: !!hasGoal && !!solved.finishable && !out.some((f) => f.code === 'start-cut-off' || f.code === 'start-blocked') };
 }
 
 /** Why the start cannot finish: the first locked door, missing key, unreachable switch, blocking object or ledge. */
@@ -384,6 +402,41 @@ function objectsInTheWay(m: Model, ever: Uint8Array, fr: { nav: Nav; s: Solved }
     .sort((p, q) => q.n - p.n)
     .slice(0, 3)
     .map((x) => x.b);
+}
+
+/**
+ * The only way to the exit goes through a secret door (a door made to look like the wall): the solver finds it, a
+ * player may never. A failure on a generated map, advice on a hand-made one.
+ */
+function secretOnlyWay(m: Model, start: number, s: Solved): Raw[] {
+  const nav = m.nav;
+  const avoid = new Uint8Array(nav.n);
+  let any = false;
+  for (const dr of m.doors)
+    if (dr.secret && dr.nodes.some((a) => s.ever[a]))
+      for (const a of dr.nodes) {
+        avoid[a] = 1;
+        any = true;
+      }
+  if (!any || avoid[start]) return [];
+  const dry = solve({ ...m, avoid }, start, 'exit', s.c0);
+  if (dry.finishable || dry.incomplete) return [];
+  for (let a = 0; a < nav.n; a++) {
+    if (!dry.ever[a]) continue;
+    for (let e = nav.outStart[a]; e < nav.outStart[a + 1]; e++) {
+      const b = nav.outTo[e];
+      if (!avoid[b]) continue;
+      const w = nodeCell(nav, b);
+      return [
+        {
+          code: 'needs-secret',
+          message: `The only way on goes through the secret door at ${xy(w)} (it looks like the wall): players may never find it.`,
+          at: w,
+        },
+      ];
+    }
+  }
+  return [];
 }
 
 /** Advice: the only way to the exit crosses floor that hurts (slime, acid, lava): the player must have the health for it. */

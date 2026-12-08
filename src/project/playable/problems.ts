@@ -49,6 +49,7 @@ const HINTS: Record<string, string> = {
   'spawn-blocked': 'Move it onto open floor.',
   'entry-blocked': 'Move it onto open floor.',
   'entry-cut-off': 'Move it to where it leads into the play area.',
+  'needs-secret': 'Make it an ordinary door (untick "Secret"), or give the player another way on ("Check and fix map" can do it).',
   'hazard-path': 'Give the player a way round it, or keep the stretch short (and put health or a suit before it).',
   'team-unfair': 'Make the two sides alike (Mirror map), or move the item to the middle.',
 };

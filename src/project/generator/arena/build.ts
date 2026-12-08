@@ -200,7 +200,7 @@ export function arenaBuild(layout: Layout, kit: ThemeKit, setting: SettingId, rn
     const cells: Cell[] = floor.cells.slice();
     const owner = new Int16Array(W * H).fill(-1);
     const lane = new Uint8Array(W * H);
-    const gateRegs = new Set(regions.filter((r) => r.gate || r.label.includes('gate passage')).map((r) => r.id));
+    const gateRegs = new Set(regions.filter((r) => r.gate || r.pass || r.label.includes('gate passage')).map((r) => r.id));
     for (let y = 0; y < H; y++)
       for (let x = 0; x < W; x++) {
         const i = y * W + x;

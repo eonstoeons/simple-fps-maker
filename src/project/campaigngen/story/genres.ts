@@ -129,7 +129,7 @@ export const LEX: Record<string, Lex> = {
     jobs: ['night porter', 'ward nurse', 'cleaner', 'electrician', 'records clerk', 'kitchen hand', 'security guard', 'visiting chaplain'],
     places: ['the admissions hall', 'Ward Nine', 'the hydrotherapy baths', 'the chapel', 'the laundry', 'the records basement', 'the boiler house', 'the gatehouse'],
     weather: ['rain on the skylights', 'a still, damp cold', 'wind that sounds like breath in the vents'],
-    dawn: 'before the day staff', night: 'after lights-out',
+    dawn: 'the morning round', night: 'after lights-out',
   },
   military: {
     era: 'modern',
@@ -151,7 +151,7 @@ export const LEX: Record<string, Lex> = {
     alarm: ['the stand-to whistle', 'the air-raid siren', 'the flare'],
     light: ['a red-filtered torch', 'a weapon light'],
     motifs: ['a dented tin mug', 'a photograph folded into quarters', 'a lucky coin with a hole drilled through it', 'a regimental cap badge with one star missing', 'a pocket chess set'],
-    comforts: ['sweet tea from a ration sachet', 'cigarettes traded for socks', 'the last bar of chocolate', 'a letter from home'],
+    comforts: ['sweet tea from a ration sachet', 'a cigarette traded for socks', 'the last bar of chocolate', 'a letter from home'],
     textures: [
       'The cook swears the stew is beef. Nobody has asked twice.',
       'Somebody painted a name on every sandbag of the east wall. Half of those names are on the casualty list now.',

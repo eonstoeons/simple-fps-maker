@@ -31,7 +31,7 @@ export function tidy(s: string): string {
       .replace(/\b(the|a|an) (?=(the|a|an|my|your|our|his|her|their|its)\b)/gi, '')
       .replace(/\b(the|a|an|to|of|in|at|on|before|after|and) \1\b/gi, '$1')
       .replace(/\bDear the /g, 'To the ')
-      .replace(/(^|[.!?] +|\n)([a-z])/g, (_m, a: string, b: string) => a + b.toUpperCase())
+      .replace(/(^|[.!?] +|\n)( *)([a-z])/g, (_m, a: string, sp: string, b: string) => a + sp + b.toUpperCase())
       .replace(/\b([Aa]) ([aeio])(?!ne\b|nce\b)/g, (_m, a: string, v: string) => `${a}n ${v}`)
       .replace(/ ([,.!?;:])/g, '$1')
       .trim()

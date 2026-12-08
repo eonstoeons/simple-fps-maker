@@ -4,7 +4,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { generateMap } from './generator';
+import { DEFAULT_CONTEXT, buildOnce, generateMap, normalizeOptions } from './generator';
+import { solidRadius } from './presets';
 import { oracle, oracleReach } from './devqa-oracle';
 import { floorHazard } from './powers';
 
@@ -23,7 +24,12 @@ describe.skipIf(!list.length)('GENSTRESS repro', () => {
         checkPlayable = null;
       }
       for (const options of list) {
-        const g = generateMap({ ...options, music: false } as never);
+        // "attempt": that one variation as it was built (buildOnce), before the generator's checks chose another.
+        const { attempt, focus, ...opts } = options as Record<string, unknown> & { attempt?: number; focus?: [number, number] };
+        const g =
+          typeof attempt === 'number'
+            ? { ...buildOnce(normalizeOptions({ ...opts, music: false } as never), DEFAULT_CONTEXT, attempt), ok: true, attempt }
+            : generateMap({ ...opts, music: false } as never);
         const o = oracle(g.level, String(options.mode));
         const f = g.level.floors[0];
         const W = f.width;
@@ -80,6 +86,14 @@ describe.skipIf(!list.length)('GENSTRESS repro', () => {
           `details: ${o.details.join(' | ')}`,
           `unknowns: ${o.unknowns.join(', ')}`,
           `oracle warnings: ${o.warnings.join(' | ')}`,
+          `solid objects near ${JSON.stringify(focus ?? null)}: ${
+            focus
+              ? f.things
+                  .filter((t) => solidRadius(t) > 0 && Math.abs(t.x - focus[0] - 0.5) <= 4 && Math.abs(t.y - focus[1] - 0.5) <= 4)
+                  .map((t) => `${String(t.props.art)} at (${t.x}, ${t.y}) r=${solidRadius(t).toFixed(2)}`)
+                  .join('; ')
+              : '-'
+          }`,
           `PROG: ${checkPlayable ? JSON.stringify(checkPlayable(g.level, { mode: options.mode, strict: true }).failures.map((x) => x.message)) : 'not loaded'}`,
           `reached from the start holding: ${held.join(', ') || 'nothing'}`,
           'legend: # wall, . reached floor, , floor NOT reached, ~ water, ^ hurting floor, = window, R/B/Y key doors, W switch door, D door, Q secret door,',
@@ -89,7 +103,10 @@ describe.skipIf(!list.length)('GENSTRESS repro', () => {
           '',
           ...heights,
         ].join('\n');
-        fs.writeFileSync(path.join(DIR, `repro-${String(options.code)}-${String(options.mode)}.txt`), text);
+        fs.writeFileSync(
+          path.join(DIR, `repro-${String(options.code)}-${String(options.mode)}${typeof attempt === 'number' ? `-try${attempt}` : ''}.txt`),
+          text,
+        );
       }
       expect(true).toBe(true);
     },

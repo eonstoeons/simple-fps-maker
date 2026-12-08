@@ -37,6 +37,8 @@ export interface Region {
   gate?: boolean;
   /** Raised ground (a gallery, a tower top): strong items and lookouts. */
   high?: boolean;
+  /** A way through only (a deathmatch loop): nothing is put there, no start, no item, no cover. */
+  pass?: boolean;
 }
 
 export interface Gate {

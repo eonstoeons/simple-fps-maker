@@ -906,10 +906,56 @@ Fix a problem as the "Fix it" button in the Problems panel does, as one undo ste
 
 Returns: { problem, did } | null: the id and what was done, or null when it has no one-click fix or cannot be fixed here; sfm.lastError() says why (no_such_problem, no_fix, cannot_fix).
 
-Fixes: 'no-start' puts a player start in the first room, 'no-exit' an exit at the farthest spot the player can reach, 'locked-no-key' a key before the door, 'door-frame' removes a door not set in a wall. It may switch to the floor it fixed.
+Fixes: 'no-start' puts a player start in the first room, 'no-exit' an exit at the farthest spot the player can reach, 'locked-no-key' a key before the door, 'door-frame' removes a door not set in a wall. Problems with ids starting 'play-' (can the map be finished) are fixed as sfm.fixMap does, one at a time. It may switch to the floor it fixed.
 
 ```js
 for (const p of sfm.problems()) if (p.fix) console.log(sfm.fixProblem(p.id)?.did)
+```
+
+#### `checkMap(mapId?)`
+
+Can this map be finished? The deep check of keys, switches, doors, story events, solid objects and drops with no way back, on every difficulty.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `mapId` | `string` | `the open map` | The map to check (from sfm.maps()). |
+
+Returns: { mapId, name, ok, modes: { mode, ok, failures: { code, message, at? }[], warnings: { code, message, at? }[] }[] } | null: ok false when it can't be finished (failures say why and where); warnings are advice.
+
+Checked in each mode the map is for (Campaign or Co-op, Deathmatch, Team, Horde). Jumping counts when the game allows it. Codes include key-behind-own-door, door-never-opens, switch-behind-door, blocked-by-object, trap (a place with no way out), door-to-nowhere, too-complex (it can't prove it: play it through).
+
+```js
+const r = sfm.checkMap(); if (!r.ok) console.log(r.modes[0].failures.map((f) => f.message))
+```
+
+#### `fixMap(mapId?)`
+
+Check the map and repair what stops it being finished, as one undo step (the "Check and fix map" button).
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `mapId` | `string` | `the open map` | The map to fix (from sfm.maps()). |
+
+Returns: { mapId, ok, fixed: string[], left: string[] } | null: what was done, one sentence each, and what is left to fix by hand.
+
+Repairs: moves a key to before its door, puts in a switch for a door that has none (or moves one that is behind its door), takes away a solid object in the way, adds a teleporter out of a pit with no way back, puts a health pack in an empty sealed room, moves a start or item to where the player gets to. The map is not changed when there is nothing to fix. Ctrl+Z undoes it.
+
+```js
+console.log(sfm.fixMap().fixed)
+```
+
+#### `checkCampaign(campaignId?)`
+
+Check every map of a campaign, in order, as it is played: which can't be finished.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `campaignId` | `string` | `the first campaign, else every episode, else the start map` | The campaign's id (what sfm.story.addCampaign returned, or sfm.getProject().campaigns). |
+
+Returns: { ok, maps: { mapId, name, mode, ok, failures }[], problems: string[] } | null: problems has one sentence for each map that can't be finished.
+
+```js
+const r = sfm.checkCampaign(); if (!r.ok) console.log(r.problems)
 ```
 
 ### Map types and modes

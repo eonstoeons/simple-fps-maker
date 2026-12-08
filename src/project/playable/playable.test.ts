@@ -277,4 +277,29 @@ describe('PROG: can this map be finished?', () => {
     // A Deathmatch-only map: not checked here (its own checks are in modeChecks.ts).
     expect(playableProblems({ ...level, modes: { campaign: false, coop: false, deathmatch: true, team: false, horde: false } }, undefined, [])).toEqual([]);
   });
+
+  it('a secret door on the only way on: a failure on a generated map, advice on a hand-made one; the fixer makes it a door', () => {
+    let f = placeDoor(base(), { x: 16, y: 5 }, { texture: 'wall_concrete', key: null });
+    f = updateCells(f, [idx(f, 16, 5)], (c) => ({ ...c, secret: true }));
+    const level = levelOf(f);
+    const strict = checkPlayable(level, { strict: true });
+    expect(strict.failures.map((x) => x.code)).toEqual(['needs-secret']);
+    expect(strict.failures[0].message).toContain('(16, 5)');
+    expect(strict.finishable).toBe(true);
+    expect(checkPlayable(level).warnings.map((x) => x.code)).toContain('needs-secret');
+    const fixed = repairMap(level, { strict: true });
+    expect(fixed.result.ok).toBe(true);
+    expect(fixed.done.join(' ')).toContain('secret door at (16, 5)');
+  });
+
+  it('"Appears in": a key only in co-op is no key when playing alone', () => {
+    let f = placeDoor(base(), { x: 16, y: 5 }, { texture: 'door_metal', key: 'red' });
+    f = placeThing(f, 'key_red', { x: 6, y: 7 }, 0, 'kr');
+    f = { ...f, things: f.things.map((t) => (t.id === 'kr' ? { ...t, props: { ...t.props, modes: 'coop' } } : t)) };
+    const level = levelOf(f);
+    const alone = checkPlayable(level, { mode: 'campaign' });
+    expect(alone.finishable).toBe(false);
+    expect(alone.failures.map((x) => x.code)).toContain('door-no-key');
+    expect(checkPlayable(level, { mode: 'coop' }).ok).toBe(true);
+  });
 });

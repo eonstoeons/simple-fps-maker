@@ -331,15 +331,15 @@ export function makeWorld(s: CampaignSettings): World {
   ev(yearsBefore(hRng.int(80, 400)), `${cap(regions[0].name)} settled`, `The first people to settle ${regions[0].name} lived by ${terrain.water}.`);
   const notable = [...places].sort((a, b) => a.id.localeCompare(b.id)).slice(0, Math.min(4, places.length));
   notable.forEach((p) => ev(yearsBefore(hRng.int(2, 60)), cap(p.name), p.history, [p.id]));
-  // A faction born of the outbreak is dated by its stage, not years before it; one that forms (or whose history
-  // happens) only after day 1 says how it comes together instead (STORY: no "founded years ago" next to "in a week").
+  // A faction born of the outbreak is dated by its stage, not years before it; when what it did happens only after
+  // day 1 its early sentence stands in (STORY: no "founded years ago" next to "in a week").
   factions.forEach((f, k) => {
     const yrs = hRng.range(0.5, 15);
     const fm = outbreak ? chosen[k].formed : undefined;
     if (!fm || !outbreak) return ev(yearsBefore(yrs), cap(f.name), sentences(`${f.name} began as ${f.origin.replace(/\.$/, '')}. ${f.history}`), [], [f.id]);
     const ob = outbreak;
     const day = (id: string) => ob.stages.find((x) => x.id === id)?.day ?? 0;
-    if (day(fm.told ?? fm.stage) >= ob.startDay) f.history = `${/^They\b/.test(f.history) ? 'They' : 'It'} came together ${fm.how}.`;
+    if (day(fm.told ?? fm.stage) >= ob.startDay) f.history = fm.early;
     if (day(fm.stage) >= ob.startDay) return;
     const at = -(ob.startDay - day(fm.stage)) * MINUTES_PER_DAY + (6 + Math.floor((yrs % 1) * 14)) * 60;
     ev(at, cap(f.name), sentences(`${f.name} began as ${f.origin.replace(/\.$/, '')}. ${f.history}`), [], [f.id]);

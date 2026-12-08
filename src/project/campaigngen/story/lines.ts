@@ -54,7 +54,7 @@ export const LINES: Record<Purpose, Record<VoiceId, string[]>> = {
     terse: ['Read it twice. Then tell me what you think it means. I know what I think.', 'That\'s not nothing. Hold on to it.', 'Keep that. Don\'t show it around.'],
     warm: ['Oh. Oh, that\'s... Keep it safe, will you? I need to think about that one.', 'Poor soul. Whoever wrote that was frightened, and still sat down to write it.', 'Read me that bit again. Slowly. No, I heard it. I just wanted to hear it again.'],
     wry: ['Well, that\'s not ominous at all.', 'Lovely. More questions. Just what we were short of.', 'Bet you wish you hadn\'t picked that up. I wish you hadn\'t picked that up.'],
-    formal: ['Note the date on that. Then note what else happened that day.', 'I would keep that. It may matter more than it appears to.', 'That is not consistent with what we were told. Nothing is consistent with what we were told.'],
+    formal: ['Write down where you found that. Where matters as much as what.', 'I would keep that. It may matter more than it appears to.', 'That is not consistent with what we were told. Nothing is consistent with what we were told.'],
     nervous: ['Wait, what does that mean? Does that mean what I think? Don\'t answer that.', 'Can you — can you bring that back? I want to look at it. I don\'t want to look at it.', 'I knew someone with writing like that. Never mind. It\'s nothing. It\'s probably nothing.'],
     weathered: ['Huh. Somebody knew more than they let on. Usually somebody does.', 'Put that in your pocket and don\'t take it out till you need it.', 'Old trick, that. Write it plain and hope the right person finds it.'],
   },
@@ -75,18 +75,18 @@ export const LINES: Record<Purpose, Record<VoiceId, string[]>> = {
     weathered: ['Another name for the list. Never gets shorter, that list.', '{dead} was young. They\'re always young.', 'You don\'t get over it. You get used to carrying it.'],
   },
   levity: {
-    terse: ['If you find {comfort} out there, it\'s mine.', 'You look terrible. Good. Means you\'re awake.', 'I\'ve stopped counting days. The days have not stopped counting.'],
-    warm: ['I made {comfort}. Well. I made something next to {comfort}.', 'You\'ve got something on your face. No, the other side. No — never mind, it suits you.', 'Somebody\'s been singing in the store room. Badly. It\'s the best thing I\'ve heard all week.'],
-    wry: ['I\'ve worked out the secret to survival: be less delicious than the person next to you.', 'Morale is up. Morale is a tin of {comfort} we found. Long live morale.', 'If we live through this, I\'m writing a very angry letter.'],
+    terse: ['If you find {treat} out there, it\'s mine.', 'You look terrible. Good. Means you\'re awake.', 'I\'ve stopped counting days. The days have not stopped counting.'],
+    warm: ['There\'s {treat} going spare. Well. Something next to {treat}.', 'You\'ve got something on your face. No, the other side. No — never mind, it suits you.', 'Somebody\'s been singing in the store room. Badly. It\'s the best thing I\'ve heard all week.'],
+    wry: ['I\'ve worked out the secret to survival: be less delicious than the person next to you.', 'Morale is up. Morale is {treat}, found at the back of a cupboard. Long live morale.', 'If we live through this, I\'m writing a very angry letter.'],
     formal: ['I have checked the stores. We are rich in string and poor in everything else.', 'Someone has written a rude word on {record}. I have not corrected the spelling. It seemed petty.', 'I am told there will be {comfort} tonight. I have not verified this. I am choosing hope.'],
-    nervous: ['I found a cat. Is that allowed? It\'s allowed. I\'ve named it. I shouldn\'t have named it.', 'I tried to make {comfort}. Something happened. Don\'t go in the kitchen.', 'Do you ever just — no. Never mind. Sorry. It was a joke. It was a bad joke.'],
-    weathered: ['My grandmother said trouble keeps better than bread. She was right about bread.', 'Sit down. Have {comfort}. The world will still be ending in ten minutes.', 'I\'ve outlived three doctors who told me to stop drinking. I\'m not stopping now.'],
+    nervous: ['I found a cat. Is that allowed? It\'s allowed. I\'ve named it. I shouldn\'t have named it.', 'I tried to share out {treat}. Something happened. Don\'t go in the kitchen.', 'Do you ever just — no. Never mind. Sorry. It was a joke. It was a bad joke.'],
+    weathered: ['My grandmother said trouble keeps better than bread. She was right about bread.', 'Sit down. There\'s {treat}. The world will still be ending in ten minutes.', 'I\'ve outlived three doctors who told me to stop drinking. I\'m not stopping now.'],
   },
   meet: {
     terse: ['{name}. {Title}. You\'re late.', 'You\'re the one. Right. {name}. Stay behind me.', '{name}. Don\'t thank me. Don\'t need it.'],
     warm: ['Oh — hello! Sorry. I\'m {name}. I\'m the {title}. Are you hurt? You look hurt.', 'You must be the one {handler} keeps talking about. I\'m {name}. Come in out of the {weather}.', 'I\'m {name}. Don\'t mind the mess. Don\'t mind me. Mind the door.'],
     wry: ['{name}. {Title}, apparently, since nobody else wanted the job.', 'Oh good, a hero. I\'m {name}. We\'ve been running a bit low on heroes.', '{name}. Charmed, terrified, in that order.'],
-    formal: ['{name}, {title}. I have been expecting someone from {authority}. You will do.', 'My name is {name}. I am the {title}. I can tell you exactly what happened here.', '{name}, {title}. I would shake your hand, but I am told we no longer do that.'],
+    formal: ['{name}, {title}. I have been expecting someone from {authority}. You will do.', 'My name is {name}. I am the {title}. I can tell you exactly what happened here.', '{name}, {title}. I would shake your hand, but mine are not steady today.'],
     nervous: ['Sorry — you scared me. I\'m {name}. The {title}. One of them. The only one left. Sorry.', 'Are you — you\'re not one of them, are you? No. Sorry. I\'m {name}.', 'Hi. {name}. I\'ve been hiding in here since — I don\'t know since when. What day is it?'],
     weathered: ['{name}. Been the {title} here longer than you\'ve been alive, I\'d guess.', 'Took your time. I\'m {name}. Sit. Not there. There.', 'They call me {name}. Called me other things, once.'],
   },
@@ -124,7 +124,7 @@ export const LINES: Record<Purpose, Record<VoiceId, string[]>> = {
   },
   end: {
     terse: ['Done. Next.', 'Good work. Don\'t let it go to your head.', 'That\'s that. Rest if you can.'],
-    warm: ['You did it. You\'re back. Both of those, at once.', 'Sit down before you fall down. There\'s {comfort}.', 'I was holding my breath the whole time. I can breathe now.'],
+    warm: ['You did it. You\'re back. Both of those, at once.', 'Sit down before you fall down. There\'s {treat}.', 'I was holding my breath the whole time. I can breathe now.'],
     wry: ['Look at you, still alive. Very stylish.', 'Another day, another miracle. They\'re getting cheaper.', 'Well, that was a terrible idea that worked.'],
     formal: ['Objective complete. Entered in the log, {night}.', 'I have recorded it. It reads better than it was.', 'Done, and on record. Thank you.'],
     nervous: ['You\'re okay? You\'re okay. Oh, thank — okay.', 'I didn\'t think — I mean I did think — you did it!', 'I made a note of everything. I don\'t know why. It felt important.'],
@@ -160,11 +160,52 @@ export const ANTAGONIST_LINES: Record<'person' | 'group' | 'force', { first: str
   },
 };
 
+/** Said before the truth, to the person it is about: the accusation that makes them confess. */
+// prettier-ignore
+export const ACCUSE: string[] = [
+  'Here is what I think happened. Tell me where I am wrong.',
+  'I have put it together, and I hate how it fits.',
+  'No more stories. This is what you did.',
+  'Everything we found points one way. Listen.',
+  'I am going to say it out loud once, so we all hear it.',
+  'Sit down. You know what this is about.',
+];
+
+/** Said by the handler when the answer comes in from elsewhere, before the truth itself. */
+export const FOUND_OUT: string[] = [
+  'I have it now. All of it.',
+  'Listen. I finally understand what happened.',
+  'It took until now, but here it is.',
+  'I wish I did not know this. Here it is anyway.',
+];
+
+/** The truth on paper, when nobody is left to say it: how the page begins. */
+// prettier-ignore
+export const TRUTH_LEADS: string[] = [
+  'This is the true account. I have written it three times and burned two.',
+  'If you are reading this, I could not say it to your face.',
+  'I am writing it down so it cannot be taken back.',
+  'Nobody asked me. I am telling it anyway.',
+  'For whoever finds this, the part they left out.',
+];
+export const TRUTH_TITLES = ['The true account', 'What really happened', 'Last entry', 'For whoever finds this', 'The page they left out'];
+
+/** The last words of the last mission, by voice: said when it is over, at {place}. */
+// prettier-ignore
+export const LAST_WORDS: Record<VoiceId, string[]> = {
+  terse: ['It\'s done. {Place} is quiet. Let\'s not be here when it stops being quiet.', 'That\'s the last of it. Count heads. Then we go.'],
+  warm: ['Come here. No, really, come here. We\'re still here, both of us.', 'Is everyone... are we all? Oh. Oh, thank goodness.'],
+  wry: ['So that was the end of the world. Smaller than I expected.', 'Somebody write this down. Nobody will believe the middle part.'],
+  formal: ['Let the record show it ended at {place}. I will write the rest when my hands are steady.', 'It is finished. I am not sure what we are, now, but it is finished.'],
+  nervous: ['Is it over? It\'s over. Say it\'s over. Okay. Okay.', 'I can\'t stop shaking. That\'s fine. That\'s allowed now, isn\'t it?'],
+  weathered: ['Seen a lot of endings. This one we earned.', 'Sit a minute. The road out will still be there. It always is.'],
+};
+
 /** Lines that bring a planted detail back. {motif} is the detail, {who} the person tied to it. */
 // prettier-ignore
 export const CALLBACKS: string[] = [
   'You still have {motif}? Good. Keep it. I don\'t know why I said that. Keep it anyway.',
-  '{motif}. I\'d know it anywhere. Where did you find it?',
+  '{motif}. I\'d know it anywhere. Hold on to it.',
   'Funny, the things that last. {motif}, of all things.',
   'That\'s {who}\'s. That\'s {motif}. They never went anywhere without it.',
   'Put {motif} where I can see it. It helps. Don\'t ask me why it helps.',

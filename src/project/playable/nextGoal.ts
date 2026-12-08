@@ -9,6 +9,7 @@
 import { buildSpace } from '../space';
 import type { Story } from '../story';
 import type { Difficulty, Level } from '../types';
+import { inMode } from './index';
 import { buildNav, nodeAt, nodeCell, nodesTouching, type Nav } from './nav';
 import { actionsIn, buildModel, canEnter, goalNodes, KEY_COLORS, solve, stateGraph, type Model, type Solved } from './solve';
 
@@ -27,6 +28,8 @@ export interface PlayerNow {
   /** Door cells as "floorIndex:x:y" standing open now, and ids of switches (levers) that are on. */
   opened: string[];
   difficulty?: Difficulty;
+  /** Played alone (the default) or in co-op: objects whose "Appears in" leaves the mode out are not there. */
+  mode?: 'campaign' | 'coop';
 }
 
 interface Cached {
@@ -37,20 +40,21 @@ interface Cached {
 }
 const cache = new WeakMap<Level, Map<string, Cached>>();
 
-function modelFor(level: Level, d: Difficulty, story?: Story): Cached {
-  let byD = cache.get(level);
-  if (!byD) cache.set(level, (byD = new Map()));
-  let got = byD.get(d);
+function modelFor(level0: Level, d: Difficulty, mode: 'campaign' | 'coop', story?: Story): Cached {
+  let byD = cache.get(level0);
+  if (!byD) cache.set(level0, (byD = new Map()));
+  let got = byD.get(`${d}:${mode}`);
   if (!got) {
+    const level = inMode(level0, mode);
     const nav = buildNav(level, buildSpace(level), d);
     got = { nav, model: buildModel(nav, story) };
-    byD.set(d, got);
+    byD.set(`${d}:${mode}`, got);
   }
   return got;
 }
 
 export function nextGoal(level: Level, now: PlayerNow, story?: Story): NextGoal | null {
-  const got = modelFor(level, now.difficulty ?? 'medium', story);
+  const got = modelFor(level, now.difficulty ?? 'medium', now.mode ?? 'campaign', story);
   const { nav, model: m } = got;
   let node = nodeAt(nav, now.floor, now.x, now.y);
   if (node < 0) node = nodesTouching(nav, now.floor, now.x, now.y, 0.6, 3, 3)[0] ?? -1;

@@ -9,7 +9,8 @@ import { checkShape, checkText } from '../../originality/check';
 import { shapeOf } from '../../originality/structure';
 import type { Bible, MissionStory } from '../types';
 import { sharesRun } from './text';
-import { BEATS } from './beats';
+import { BEATS, REASONS } from './beats';
+import { ARCS } from './cast';
 import type { QualityCategory, QualityReport, StoryPlanX } from './types';
 
 /** Stock phrases and machine-sounding words: none may appear in the library or the writing. */
@@ -461,9 +462,11 @@ export function grammarSlips(text: string): string[] {
   return [
     ...new Set(
       text.match(
-        /\b(the|a|an) (the|a|an|my|your|our|his|her|their)\b|\b(?<!(?:call|calls|called|make|makes|made|name|named|keep|kept|consider|considered|leave|left|find|found) )it the\b|\b(\w+) \3\b/gi,
+        /\b(the|a|an) (the|a|an|my|your|our|his|her|their)\b|\b(?<!(?:call|calls|called|make|makes|made|name|named|keep|kept|consider|considered|leave|left|find|found) )it the\b|\b(\w+) \3\b|\b(?:at|since|before|after|until) (?:before|after|since|until)\b/gi,
       ) ?? [],
     ),
+    // A sentence spliced into the middle of another: "at its root lay It centres on".
+    ...(text.match(/\b(?:lay|at|of|in|to|from|with) (?:It|They|We) [a-z]+\b/g) ?? []),
   ].filter((m) => !/^(had had|that that)$/i.test(m));
 }
 
@@ -535,6 +538,64 @@ export function coherence(plan: StoryPlanX, stories: readonly MissionStory[], bi
       for (const name of new Set(was)) if (was.filter((x) => x === name).length > 1) out.push(`mission ${i + 1}: two fates for ${name} in one ending`);
     }
   });
+  // Time of day: a diary's first line against the hour it was written; spoken "this afternoon" against the hour it is said.
+  stories.forEach((st, i) => {
+    for (const d of st.documents) {
+      const h = Math.floor((((d.date % 1440) + 1440) % 1440) / 60);
+      const first = d.text.split('\n').find((x) => x.trim()) ?? '';
+      if (/, early\.$|Up before anyone|First light\.$|Before breakfast/.test(first) && (h >= 11 || h < 3)) out.push(`${d.title}: "${first}" at ${h}:00`);
+      if (/\bLate\.$|Couldn't sleep|Small hours|asleep\.$|before I sleep/.test(first) && h >= 6 && h < 20) out.push(`${d.title}: "${first}" at ${h}:00`);
+      if (/Not much light left|After supper|Evening\.$/.test(first) && h >= 4 && h < 15) out.push(`${d.title}: "${first}" at ${h}:00`);
+      // Durations in documents: what the calendar allows on the day it was written.
+      const since = (d.date - (craft.began ?? 0)) / 1440;
+      if (since < 10 && /\b(for|after) weeks\b|\bweeks ago\b/i.test(d.text)) out.push(`${d.title}: "weeks" only ${Math.max(0, Math.round(since))} day(s) in`);
+      if (since < 45 && /\b(for|after) months\b|\bmonths ago\b/i.test(d.text))
+        out.push(`${d.title}: "months" only ${Math.max(0, Math.round(since))} day(s) in`);
+    }
+    const hour = Math.floor(((((craft.missions[i]?.start ?? 0) % 1440) + 1440) % 1440) / 60);
+    for (const sc of st.scenes.filter((x) => x.when === 'start'))
+      for (const l of sc.lines) if (/\bthis afternoon\b/.test(l.text) && hour < 12) out.push(`mission ${i + 1}: "this afternoon" said at ${hour}:00`);
+    // Lines that answer something nobody said, or point at something never found.
+    for (const sc of st.scenes) {
+      const t = sc.lines[0]?.text ?? '';
+      if (/^(Told you|Don't say that|Like I said|As I said|See\?|I said so)\b/.test(t))
+        out.push(`mission ${i + 1}: "${t.slice(0, 40)}" opens a scene, answering nobody`);
+      for (const l of sc.lines)
+        if (/Where did you find (it|that)\?/.test(l.text)) out.push(`mission ${i + 1}: "${l.text.slice(0, 40)}" asks about something never found`);
+    }
+    // Narration and papers start their sentences with a capital.
+    for (const t of [...st.intro.map((x) => x.text), st.ending.text, ...st.documents.map((d) => d.text)]) {
+      const m = /(?:^|\n|[.!?] )([a-z][a-z']*)/.exec(t);
+      if (m && !/^(e\.g|i\.e)$/.test(m[1])) out.push(`mission ${i + 1}: a sentence starts in lower case ("${m[1]}")`);
+    }
+  });
+  // Shown, not told: the truth is played in its mission (a scene or a paper), the antagonist's end is in the ending, no arc
+  // is summed up in its own words, and the last mission has a middle and an end, not only opening lines.
+  for (const m of craft.mysteries) {
+    const st = m.revealAt >= 0 && m.layer !== 'character' ? stories[m.revealAt] : undefined;
+    if (st && !st.scenes.some((sc) => sc.lines.some((l) => l.text.includes(m.revealText))) && !st.documents.some((d) => d.text.includes(m.revealText)))
+      out.push(`mission ${m.revealAt + 1}: the answer to "${m.question}" is only narrated, never shown`);
+  }
+  const last = stories[stories.length - 1];
+  const ant = craft.antagonist.character ? craft.cast.find((c) => c.id === craft.antagonist.character) : undefined;
+  if (last && ant && ![last.ending.text, ...(last.endingVariants ?? []).map((v) => v.text)].every((t) => t.includes(ant.short)))
+    out.push(`the ending never says what became of ${ant.short}`);
+  for (const st of stories)
+    for (const t of [st.ending.text, ...(st.endingVariants ?? []).map((v) => v.text)])
+      for (const path of Object.keys(ARCS) as (keyof typeof ARCS)[])
+        if (t.includes(ARCS[path].outcome.split(',')[0].split(' ').slice(1).join(' ')))
+          out.push(`an ending recites an arc ("${ARCS[path].outcome.split(',')[0]}")`);
+  if (last && stories.length > 1 && (!last.scenes.some((sc) => sc.when === 'midway') || !last.scenes.some((sc) => sc.when === 'end')))
+    out.push('the last mission has no middle or no end scene');
+  // Every mission says why it matters: its reason is in the intro.
+  stories.forEach((st, i) => {
+    const t = craft.missions[i] ? plan.beats[i]?.type : undefined;
+    const pool = t ? (REASONS[t] ?? []) : [];
+    const heads = pool.map((r) => r.split(/[{.]/)[0].trim()).filter((h) => h.length >= 6);
+    const intro = st.intro.map((x) => x.text).join(' ');
+    if (heads.length && !heads.some((h) => intro.includes(h)) && !pool.some((r) => sharesRun(intro, r.replace(/\{[A-Za-z]+\}/g, ' '), 4)))
+      out.push(`mission ${i + 1}: no reason given for going`);
+  });
   // Choices: about someone met before, never a stranger.
   for (const ch of craft.choices) {
     if (/\bthe stranger\b/.test(ch.prompt)) out.push(`choice ${ch.id} is about a stranger`);
@@ -552,8 +613,30 @@ export function coherence(plan: StoryPlanX, stories: readonly MissionStory[], bi
   return [...new Set(out)];
 }
 
+/** A spoken line with its names masked (any capitalised run becomes X), so the same words in another campaign compare equal. */
+export function maskedLine(t: string): string {
+  return t
+    .replace(/(?:the )?[A-Z][a-z]+(?:[ -][A-Z][a-z]+)*/g, 'X')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Every spoken line of five words or more, names masked: what another campaign must not say word for word. */
+export function spokenLines(stories: readonly MissionStory[]): Set<string> {
+  const out = new Set<string>();
+  for (const st of stories) for (const sc of st.scenes) for (const l of sc.lines) if (l.text.split(/\s+/).length >= 5) out.add(maskedLine(l.text));
+  return out;
+}
+
+/** The share of this campaign's spoken lines that another campaign also says, word for word (names aside). */
+export function sharedShare(stories: readonly MissionStory[], others: ReadonlySet<string>): { share: number; shared: string[] } {
+  const mine = [...spokenLines(stories)];
+  const shared = mine.filter((l) => others.has(l));
+  return { share: mine.length ? shared.length / mine.length : 0, shared };
+}
+
 /** The report for a written campaign: the plan's categories plus the writing's own. */
-export function reviewCampaign(plan: StoryPlanX, stories: readonly MissionStory[], bible?: Bible): QualityReport {
+export function reviewCampaign(plan: StoryPlanX, stories: readonly MissionStory[], bible?: Bible, others?: ReadonlySet<string>): QualityReport {
   const base = plan.craft.quality ?? reviewPlan(plan, 0);
   const rep = repetition(stories);
   const all = stories.map(storyText).join('\n');
@@ -563,6 +646,7 @@ export function reviewCampaign(plan: StoryPlanX, stories: readonly MissionStory[
   const slips = grammarSlips(all);
   const early = earlyMentions(plan, stories);
   const coh = coherence(plan, stories, bible);
+  const same = others ? sharedShare(stories, others) : undefined;
   const silent = stories.filter((s) => !s.scenes.length).length;
   const noDocs = stories.filter((s) => !s.documents.length).length;
   const extra: QualityCategory[] = [
@@ -590,6 +674,17 @@ export function reviewCampaign(plan: StoryPlanX, stories: readonly MissionStory[
       score: clamp10(10 - coh.length * 1.5),
       notes: coh.slice(0, 8),
     },
+    ...(same
+      ? [
+          {
+            id: 'own-words',
+            name: 'Spoken lines no other campaign says word for word',
+            // Under 5% shared is a 10; every point above it costs half a point.
+            score: clamp10(10 - Math.max(0, same.share * 100 - 5) / 2),
+            notes: [`${Math.round(same.share * 1000) / 10}% of spoken lines also said elsewhere`, ...same.shared.slice(0, 4).map((l) => `"${l}"`)],
+          },
+        ]
+      : []),
     {
       id: 'presence',
       name: 'Every mission has voices and papers',

@@ -258,7 +258,11 @@ function buildModel(level: Level, diff: Difficulty | null, unknowns: Set<string>
     for (const t of floor.things) {
       if (!present(t, diff)) continue;
       const hidden = t.props.hidden === true;
-      const k = t.type.startsWith('key_') ? (t.type.slice(4) as KeyColor) : t.type === 'artifact' && t.props.collect !== false ? (t.props.key as KeyColor) : null;
+      const k = t.type.startsWith('key_')
+        ? (t.type.slice(4) as KeyColor)
+        : t.type === 'artifact' && t.props.collect !== false
+          ? (t.props.key as KeyColor)
+          : null;
       if (k && KEYS.includes(k)) {
         if (hidden) {
           unknowns.add(`hidden ${k} key`);
@@ -277,7 +281,13 @@ function buildModel(level: Level, diff: Difficulty | null, unknowns: Set<string>
         if (t.type === 'button') unknowns.add('button (timed door)');
         if (hidden) unknowns.add('hidden switch');
         switchItem.set(`${f}:${t.id}`, items.length);
-        items.push({ id: `sw:${t.id}`, key: null, spans: touch(f, t, USE_REACH), label: `switch at (${Math.floor(t.x)}, ${Math.floor(t.y)})`, at: { x: Math.floor(t.x), y: Math.floor(t.y) } });
+        items.push({
+          id: `sw:${t.id}`,
+          key: null,
+          spans: touch(f, t, USE_REACH),
+          label: `switch at (${Math.floor(t.x)}, ${Math.floor(t.y)})`,
+          at: { x: Math.floor(t.x), y: Math.floor(t.y) },
+        });
       }
     }
   });
@@ -427,8 +437,7 @@ function thingSpans(level: Level, sp: Space, diff: Difficulty | null, test: (t: 
   const out: { t: Thing; f: number; span: number }[] = [];
   level.floors.forEach((floor, f) => {
     for (const t of floor.things)
-      if (test(t) && present(t, diff) && (hiddenToo || t.props.hidden !== true))
-        out.push({ t, f, span: cellSpan(sp, f, Math.floor(t.x), Math.floor(t.y)) });
+      if (test(t) && present(t, diff) && (hiddenToo || t.props.hidden !== true)) out.push({ t, f, span: cellSpan(sp, f, Math.floor(t.x), Math.floor(t.y)) });
   });
   return out;
 }
@@ -451,7 +460,8 @@ function campaignOnce(level: Level, diff: Difficulty | null, unknowns: Set<strin
   const details: string[] = [];
   const startT = thingSpans(level, sp, diff, (t) => t.type === 'player_start')[0];
   if (!startT) return { v: { verdict: 'stuck', reason: 'no player start', kind: 'no-start', details }, M };
-  if (startT.span < 0) return { v: { verdict: 'stuck', reason: `the player start ${where(startT.t)} is not on open floor`, kind: 'start-in-wall', details }, M };
+  if (startT.span < 0)
+    return { v: { verdict: 'stuck', reason: `the player start ${where(startT.t)} is not on open floor`, kind: 'start-in-wall', details }, M };
   const exits = thingSpans(level, sp, diff, (t) => t.type === 'exit' || (t.type === 'switch' && t.props.exit === true), hidden);
   if (!exits.length) return { v: { verdict: 'stuck', reason: 'no exit', kind: 'no-exit', details }, M };
   const exitSpans = exits.flatMap((e) => touchSpans(sp, M.fine, e.f, e.t, e.t.type === 'exit' ? EXIT_REACH : USE_REACH));
@@ -486,7 +496,8 @@ function campaignOnce(level: Level, diff: Difficulty | null, unknowns: Set<strin
   const warnings = neverOpen(M, startT.span, F);
   // Pickups the player can never get to (weapons, ammunition, health, armor, power-ups).
   for (const p of thingSpans(level, sp, diff, (t) => /^(weapon_|ammo_|pickup_|power_)/.test(t.type), false))
-    if (p.span < 0 || !touchSpans(sp, M.fine, p.f, p.t, PICKUP_REACH).some((k) => F.reach[k])) warnings.push(`item-unreachable: ${p.t.type} at ${where(p.t)}${p.span < 0 ? ' (in a wall)' : ''}`);
+    if (p.span < 0 || !touchSpans(sp, M.fine, p.f, p.t, PICKUP_REACH).some((k) => F.reach[k]))
+      warnings.push(`item-unreachable: ${p.t.type} at ${where(p.t)}${p.span < 0 ? ' (in a wall)' : ''}`);
   const soft = softlocks(M, startT.span, exitSpans, F);
   if (soft) return { v: { verdict: 'softlock', reason: soft.reason, kind: soft.kind, details: soft.details, warnings }, M };
   return { v: { verdict: 'finishable', reason: 'the exit can be reached', kind: 'ok', details, warnings }, M };
@@ -506,9 +517,15 @@ function whyShut(M: Model, start: number, d: DoorInfo, F: { reach: Uint8Array; i
   if (!d.remote && (!d.key || hasKey(M, F.inv, d.key))) return null;
   // A switch can open it.
   if (d.openers.length) {
-    if (!d.openers.some((o) => M.items[o].spans.some((s) => reachAll[s]))) return { kind: 'switch-unreachable', reason: `the switch for the door at ${at} is unreachable` };
-    const r = walk(M, [start], shutOnly(M, (x) => x === d));
-    if (!d.openers.some((o) => M.items[o].spans.some((s) => r[s]))) return { kind: 'switch-behind-own-door', reason: `the switch for the door at ${at} is behind that door` };
+    if (!d.openers.some((o) => M.items[o].spans.some((s) => reachAll[s])))
+      return { kind: 'switch-unreachable', reason: `the switch for the door at ${at} is unreachable` };
+    const r = walk(
+      M,
+      [start],
+      shutOnly(M, (x) => x === d),
+    );
+    if (!d.openers.some((o) => M.items[o].spans.some((s) => r[s])))
+      return { kind: 'switch-behind-own-door', reason: `the switch for the door at ${at} is behind that door` };
     if (d.remote || !d.key) return { kind: 'switch-locked-away', reason: `the switch for the door at ${at} is behind another locked door` };
   }
   if (d.remote) return { kind: 'switch-missing', reason: `switch-only door at ${at} has no switch` };
@@ -516,9 +533,15 @@ function whyShut(M: Model, start: number, d: DoorInfo, F: { reach: Uint8Array; i
   const ix = M.items.findIndex((i) => i.key === k);
   if (ix < 0) return { kind: 'key-missing', reason: `${k} key missing (${k} door at ${at})` };
   const it = M.items[ix];
-  if (!it.spans.some((s) => reachAll[s])) return { kind: 'key-unreachable', reason: `${k} key unreachable (key at (${it.at.x}, ${it.at.y}), cut off even with every door open)` };
-  const r = walk(M, [start], shutOnly(M, (x) => x.key === k && !x.openers.length));
-  if (!it.spans.some((s) => r[s])) return { kind: 'key-behind-own-door', reason: `${k} key behind the ${k} door (key at (${it.at.x}, ${it.at.y}), door at ${at})` };
+  if (!it.spans.some((s) => reachAll[s]))
+    return { kind: 'key-unreachable', reason: `${k} key unreachable (key at (${it.at.x}, ${it.at.y}), cut off even with every door open)` };
+  const r = walk(
+    M,
+    [start],
+    shutOnly(M, (x) => x.key === k && !x.openers.length),
+  );
+  if (!it.spans.some((s) => r[s]))
+    return { kind: 'key-behind-own-door', reason: `${k} key behind the ${k} door (key at (${it.at.x}, ${it.at.y}), door at ${at})` };
   const lacking = M.items.filter((_, j) => !F.inv[j] && j !== ix).map((i) => i.label);
   return { kind: 'key-locked-away', reason: `${k} key locked away (key at (${it.at.x}, ${it.at.y}); also not to be had: ${lacking.join(', ') || 'nothing'})` };
 }
@@ -529,7 +552,12 @@ function diagnose(level: Level, M: Model, start: number, exitSpans: number[], F:
   const exitAll = exitSpans.some((s) => reachAll[s]);
   if (!exitAll) {
     details.push(`reached ${count(reachAll)} of ${M.n} spans with every door open; ${count(F.reach)} as the game allows`);
-    return { verdict: 'stuck', reason: objOk ? 'exit unreachable (even with every door open)' : 'an objective is unreachable', kind: objOk ? 'exit-unreachable' : 'objective-unreachable', details };
+    return {
+      verdict: 'stuck',
+      reason: objOk ? 'exit unreachable (even with every door open)' : 'an objective is unreachable',
+      kind: objOk ? 'exit-unreachable' : 'objective-unreachable',
+      details,
+    };
   }
   // The exit is behind locked doors: the shut doors that matter (the exit is cut off with that door alone shut), and why.
   const problems: { kind: string; reason: string }[] = [];
@@ -541,7 +569,14 @@ function diagnose(level: Level, M: Model, start: number, exitSpans: number[], F:
     if (!problems.some((p) => p.reason === why.reason)) problems.push(why);
   }
   if (!problems.length) {
-    details.push(`held: ${M.items.filter((_, j) => F.inv[j]).map((i) => i.label).join(', ') || 'nothing'}`);
+    details.push(
+      `held: ${
+        M.items
+          .filter((_, j) => F.inv[j])
+          .map((i) => i.label)
+          .join(', ') || 'nothing'
+      }`,
+    );
     return { verdict: 'stuck', reason: 'exit behind locked doors (no single missing key or switch found)', kind: 'locked-other', details };
   }
   details.push(...problems.slice(1).map((p) => p.reason));
@@ -568,7 +603,12 @@ function neverOpen(M: Model, start: number, F: { reach: Uint8Array; inv: Inv }):
 
 const count = (a: Uint8Array) => a.reduce((n, v) => n + v, 0);
 
-function softlocks(M: Model, start: number, exitSpans: number[], F: { reach: Uint8Array; inv: Inv }): { kind: string; reason: string; details: string[] } | null {
+function softlocks(
+  M: Model,
+  start: number,
+  exitSpans: number[],
+  F: { reach: Uint8Array; inv: Inv },
+): { kind: string; reason: string; details: string[] } | null {
   const sp = M.sp;
   const at = (s: number) => {
     const c = sp.column[s];
@@ -677,7 +717,12 @@ function versusOnce(level: Level, diff: Difficulty | null, unknowns: Set<string>
   const starts = thingSpans(level, sp, diff, isStart);
   if (!starts.length) return { v: { verdict: 'stuck', reason: 'no starts', kind: 'no-start', details }, M, arenaShare: 0 };
   const bad = starts.find((s) => s.span < 0);
-  if (bad) return { v: { verdict: 'stuck', reason: `a ${bad.t.type.replace(/_/g, ' ')} ${where(bad.t)} is not on open floor`, kind: 'start-in-wall', details }, M, arenaShare: 0 };
+  if (bad)
+    return {
+      v: { verdict: 'stuck', reason: `a ${bad.t.type.replace(/_/g, ' ')} ${where(bad.t)} is not on open floor`, kind: 'start-in-wall', details },
+      M,
+      arenaShare: 0,
+    };
   const F = fixpoint(
     M,
     starts.map((s) => s.span),
@@ -709,10 +754,23 @@ function versusOnce(level: Level, diff: Difficulty | null, unknowns: Set<string>
   const fromMain = walk(M, mainSpans, blocked);
   for (const s of starts)
     if (!toMain[s.span])
-      return { v: { verdict: 'stuck', reason: `a ${s.t.type.replace(/_/g, ' ')} ${where(s.t)} cannot get to the main area`, kind: `${s.t.type}-cut-off`, details }, M, arenaShare: inMain / Math.max(1, floorSpans) };
+      return {
+        v: { verdict: 'stuck', reason: `a ${s.t.type.replace(/_/g, ' ')} ${where(s.t)} cannot get to the main area`, kind: `${s.t.type}-cut-off`, details },
+        M,
+        arenaShare: inMain / Math.max(1, floorSpans),
+      };
   for (const g of thingSpans(level, sp, diff, isGoal))
     if (g.span < 0 || !fromMain[g.span])
-      return { v: { verdict: 'stuck', reason: `the ${g.t.type.replace(/_/g, ' ')} ${where(g.t)} cannot be reached from the main area`, kind: `${g.t.type}-unreachable`, details }, M, arenaShare: inMain / Math.max(1, floorSpans) };
+      return {
+        v: {
+          verdict: 'stuck',
+          reason: `the ${g.t.type.replace(/_/g, ' ')} ${where(g.t)} cannot be reached from the main area`,
+          kind: `${g.t.type}-unreachable`,
+          details,
+        },
+        M,
+        arenaShare: inMain / Math.max(1, floorSpans),
+      };
   return { v: { verdict: 'finishable', reason: 'every start reaches the main area', kind: 'ok', details }, M, arenaShare: inMain / Math.max(1, floorSpans) };
 }
 
@@ -818,7 +876,8 @@ export function oracle(level: Level, mode: string): OracleResult {
       // Stuck or soft-locked only because of solid objects: say so (they are what to look at).
       if (r.v.verdict === 'stuck' || r.v.verdict === 'softlock') {
         const np = campaignOnce(level, d, new Set(), mode === 'coop', false);
-        if (RANK[np.v.verdict] < RANK[r.v.verdict]) r = { ...r, v: { ...r.v, kind: `prop-blocks/${r.v.kind}`, reason: `solid objects block the way: ${r.v.reason}` } };
+        if (RANK[np.v.verdict] < RANK[r.v.verdict])
+          r = { ...r, v: { ...r.v, kind: `prop-blocks/${r.v.kind}`, reason: `solid objects block the way: ${r.v.reason}` } };
       }
     }
     if (!worst || RANK[r.v.verdict] > RANK[worst.v.verdict]) worst = { ...r, d };

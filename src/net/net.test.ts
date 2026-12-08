@@ -272,10 +272,13 @@ describe('the match', () => {
     m.tick(1 / 60);
     expect(m.phase).toBe('break');
     expect(fs[1].dead).toBe(false);
-    // Wave 2: 4 × 1.5 = 6 enemies and a boss.
+    // Wave 2: the horde director's plan (MPH: it shapes each wave's size and pace, so not simply 4 × 1.5), and a boss.
     for (let i = 0; i < 30 * 60; i++) m.tick(1 / 60);
     expect(m.wave).toBe(2);
-    expect(w.spawned).toBe(4 + 6 + 1);
+    const plan = (m as unknown as { plan: { count: number; boss: boolean } }).plan;
+    expect(plan.boss).toBe(true);
+    for (let i = 0; i < 60 * 60 && w.spawned < 4 + plan.count + 1; i++) m.tick(1 / 60);
+    expect(w.spawned).toBe(4 + plan.count + 1);
     w.kill(99);
     m.tick(1 / 60);
     expect(m.phase).toBe('over');

@@ -71,7 +71,13 @@ export const OPTION_HELP: Record<keyof GenOptions, string> = {
 
 const options = (raw: unknown, call: string): Partial<GenOptions> => {
   if (raw === undefined) return {};
-  const o = raw as Partial<GenOptions>;
+  let o = raw as Partial<GenOptions>;
+  // The owner spec's layout: 'straightforward' | 'exploring' | 'complex' is the way round (route); an explicit route wins.
+  const said = (o as { layout?: unknown }).layout;
+  if ((ROUTE_IDS as readonly unknown[]).includes(said)) {
+    const { layout: _spoken, ...rest } = o;
+    o = { ...rest, route: o.route ?? (said as GenOptions['route']) };
+  }
   const themes = allThemes().map((t) => t.id);
   if (o.theme !== undefined && o.theme !== 'random' && !themes.includes(o.theme))
     bad(`${call}: there is no theme ${shown(o.theme)}.${didYouMean(String(o.theme), themes)} sfm.generator.themes() lists them.`);
@@ -203,8 +209,10 @@ export const generatorCalls = {
     return first ? { episodeId, mapIds: ids, summaries: maps.map((m) => m.summary) } : null;
   },
   /** A random map (always right for the mode), with any options locked to the values given. */
-  randomMap(opts?: { mode?: GenOptions['mode']; locks?: Partial<GenOptions>; chaos?: number; code?: string; music?: boolean; route?: GenOptions['route'] }) {
-    const o = opts ?? {};
+  randomMap(opts?: { mode?: GenOptions['mode']; locks?: Partial<GenOptions>; chaos?: number; code?: string; music?: boolean; route?: GenOptions['route']; layout?: string }) {
+    const given = opts ?? {};
+    // layout: 'straightforward' | 'exploring' | 'complex' (the owner spec's word) is the route.
+    const o = given.route === undefined && (ROUTE_IDS as readonly unknown[]).includes(given.layout) ? { ...given, route: given.layout as GenOptions['route'] } : given;
     const locks = options(o.locks ?? {}, 'sfm.randomMap: locks');
     for (const k of Object.keys(locks))
       if (!(LOCK_KEYS as readonly string[]).includes(k))
@@ -232,6 +240,14 @@ export const generatorCalls = {
     if (patch.size !== undefined && !SIZES.includes(patch.size)) bad(`sfm.setEndless: size must be one of ${SIZES.join(', ')}, not ${shown(patch.size)}.`);
     if (patch.complexity !== undefined && !(Number.isInteger(patch.complexity) && patch.complexity >= 1 && patch.complexity <= 5))
       bad(`sfm.setEndless: complexity must be a whole number from 1 to 5, not ${shown(patch.complexity)}.`);
+    // layout: 'straightforward' | 'exploring' | 'complex' (the owner spec's word) is the route.
+    const said = (patch as { layout?: unknown }).layout;
+    if (said !== undefined && !(ROUTE_IDS as readonly unknown[]).includes(said))
+      bad(`sfm.setEndless: layout must be one of ${ROUTE_IDS.join(', ')}, not ${shown(said)}.`);
+    if (said !== undefined) {
+      const { layout: _spoken, ...rest } = patch as Partial<EndlessSettings> & { layout?: unknown };
+      patch = { ...rest, ...((patch as { route?: unknown }).route === undefined ? { route: said as EndlessSettings['route'] } : {}) };
+    }
     const route = (patch as { route?: unknown }).route;
     if (route !== undefined && !(ROUTE_IDS as readonly unknown[]).includes(route))
       bad(`sfm.setEndless: route must be one of ${ROUTE_IDS.join(', ')}, not ${shown(route)}.`);

@@ -286,8 +286,9 @@ describe("the playtester's cases (PT2)", () => {
     for (const order of [0, 1]) {
       const st = makeObjectives('flag', { flags: [{ x: 0, y: 0, z: 0 }, { x: 50, y: 0, z: 0 }] });
       tickObjectives(st, [person(1, 1, 0.5, 0)], 0.1);
+      tickObjectives(st, [person(1, 1, 20, 0)], 0.1);
       tickObjectives(st, [person(1, 1, 20, 0, false)], 0.1);
-      expect(st.flags[0].state).toBe('dropped');
+      expect(st.flags[0]).toMatchObject({ state: 'dropped', x: 20 });
       const both = [person(0, 0, 20.5, 0), person(3, 1, 19.5, 0)];
       tickObjectives(st, order ? both.reverse() : both, 0.1);
       expect(st.flags[0].state).toBe('home');

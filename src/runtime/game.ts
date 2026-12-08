@@ -9823,7 +9823,7 @@ export class Game {
     const opened = [...this.doors.filter((d) => d.open > 0.5 || d.target === 1).map((d) => `${d.floor}:${d.x}:${d.y}`), ...this.switches.filter((s) => s.on).map((s) => s.id)];
     let r: ReturnType<typeof solverNextGoal> = null;
     try {
-      r = solverNextGoal(this.level, { floor: under.f, x: p.x, y: p.y, keys: [...this.keys], opened, difficulty: this.difficulty }, this.story);
+      r = solverNextGoal(this.level, { floor: under.f, x: p.x, y: p.y, keys: [...this.keys], opened, difficulty: this.difficulty, mode: this.mode === 'coop' ? 'coop' : 'campaign' }, this.story);
     } catch {
       return null;
     }

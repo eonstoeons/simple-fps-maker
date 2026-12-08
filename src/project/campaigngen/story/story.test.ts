@@ -4,7 +4,7 @@ import { forbiddenInText } from '../names';
 import { GENRE_IDS, type CampaignSettings, type GenreChoice, type MissionStory } from '../types';
 import { STORY_DIRECTOR } from './index';
 import { checkText } from '../../originality/check';
-import { clichesIn, coherence, earlyMentions, grammarSlips, originalityOf, repetition, reviewCampaign, storyText } from './quality';
+import { clichesIn, coherence, earlyMentions, grammarSlips, originalityOf, repetition, reviewCampaign, sharedShare, spokenLines, storyText } from './quality';
 import type { StoryPlanX } from './types';
 
 const base: CampaignSettings = {
@@ -143,6 +143,7 @@ describe('Storytelling Director', () => {
 
   it('reads coherently in the five sample campaigns (voices, choices, endings, time, echoes, writers)', () => {
     const found: string[] = [];
+    const written: MissionStory[][] = [];
     for (const over of [
       { genre: 'zombie', length: 5, seed: 'ASHFALL' },
       { genre: 'horror', horrorKind: 'cosmic', length: 12, seed: 'LANTERN' },
@@ -151,10 +152,21 @@ describe('Storytelling Director', () => {
       { genre: 'random', genre2: 'random', length: 30, seed: 'EVERYTHING' },
     ] as Partial<CampaignSettings>[]) {
       const { bible, plan, stories } = campaign(over);
+      written.push(stories);
       const all = stories.map(storyText).join('\n');
       for (const x of [...coherence(plan, stories, bible), ...grammarSlips(all), ...earlyMentions(plan, stories)]) found.push(`${over.seed}: ${x}`);
     }
     expect(found).toEqual([]);
+    // Nobody in one campaign says another campaign's line word for word (names aside): under 10% of lines overall.
+    let shared = 0;
+    let total = 0;
+    written.forEach((st, i) => {
+      const others = new Set(written.filter((_x, j) => j !== i).flatMap((x) => [...spokenLines(x)]));
+      shared += sharedShare(st, others).shared.length;
+      total += spokenLines(st).size;
+    });
+    console.log(`spoken lines shared across the five samples: ${shared}/${total}`);
+    expect(shared / total).toBeLessThan(0.1);
   }, 120000);
 
   it('ends on callbacks to early setups', () => {

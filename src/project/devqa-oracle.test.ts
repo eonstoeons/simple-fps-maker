@@ -39,7 +39,9 @@ function draw(rows: string[]): Level {
       if (ch === 'P') put('decoration', x, y, { art: '', size: 2, solid: true });
     }),
   );
-  rows.forEach((row, y) => [...row].forEach((ch, x) => ch === 's' && things.push({ id: `t${n++}`, type: 'switch', x: x + 0.5, y: y + 0.5, angle: 0, props: {}, links: remotes })));
+  rows.forEach((row, y) =>
+    [...row].forEach((ch, x) => ch === 's' && things.push({ id: `t${n++}`, type: 'switch', x: x + 0.5, y: y + 0.5, angle: 0, props: {}, links: remotes })),
+  );
   level.floors[0] = { ...f, cells, things };
   return level;
 }

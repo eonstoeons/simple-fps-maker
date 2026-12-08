@@ -17,6 +17,8 @@ import { headlessGame } from './headless';
 import { angleDir, thingInfo } from '../things';
 import { canTalk } from '../conversation';
 import { defaultSettings } from '../defaults';
+import { DEFAULT_MULTIPLAYER } from '../multiplayer';
+import type { MatchSetup } from '../../runtime/match';
 import type { Game } from '../../runtime/game';
 import type { Story } from '../story';
 import type { Cell, Difficulty, GameSettings, KeyColor, Level, Thing } from '../types';
@@ -45,6 +47,8 @@ export interface BotOptions {
   difficulty?: Difficulty;
   /** Game seconds before it gives up (default 900). */
   maxSeconds?: number;
+  /** Play it as a one-player offline co-op game (shared keys, co-op starts) instead of alone. */
+  coop?: boolean;
 }
 
 const STEP = 0.05;
@@ -65,7 +69,17 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
     floors: level0.floors.map((f) => ({ ...f, things: f.things.filter((t) => !thingInfo(t.type)?.enemy || canTalk(t)) })),
   };
   const settings = o.settings ?? defaultSettings('', level.id);
-  const game = headlessGame(level, { story: o.story, settings, difficulty: o.difficulty ?? 'medium' }) as G;
+  const match: MatchSetup | undefined = o.coop
+    ? {
+        mode: 'coop',
+        role: 'host',
+        online: false,
+        localSlot: 0,
+        roster: [{ slot: 0, name: 'Bot', color: 0, team: -1, bot: false }],
+        settings: { ...structuredClone(DEFAULT_MULTIPLAYER), enabled: true },
+      }
+    : undefined;
+  const game = headlessGame(level, { story: o.story, settings, difficulty: o.difficulty ?? 'medium', ...(match ? { match } : {}) }) as G;
   const f = level.floors[0];
   const W = f.width;
   const H = f.height;

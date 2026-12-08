@@ -320,7 +320,9 @@ test('Domination online: no point markers, so the host places three; the guest t
   await page.evaluate(() => window.sfm.play.teleport(5.5, 5.5));
   await guest.evaluate(({ x, y }) => window.sfm.play.teleport(x, y), { x: zones[0].x, y: zones[0].y });
   await expect.poll(async () => (await info(page))!.status!.objectives!.zones[0].owner, { timeout: 15_000 }).toBe(guestTeam);
-  await expect(guest.getByTestId('match-objective-points-0')).toContainText(guestTeam === 0 ? 'Red holds it' : 'Blue holds it', { timeout: 10_000 });
+  await expect(guest.getByTestId('match-objective-points-0')).toContainText(guestTeam === 0 ? 'Point A: Red has it' : 'Point A: Blue has it', {
+    timeout: 10_000,
+  });
   // One point held, four to win: the guest's team wins and both see the end.
   await expect.poll(async () => (await info(page))!.status!.phase, { timeout: 30_000 }).toBe('over');
   const result = (await info(page))!.status!.result!;

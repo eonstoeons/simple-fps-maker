@@ -3,12 +3,15 @@
  * checked by the review passes and by the editor's own map checks, the same seed twice, different seeds compared,
  * and every id in the theme tables looked up in the library.
  */
-import { describe, expect, test } from 'vitest';
+import { writeFileSync } from 'node:fs';
+import { afterAll, describe, expect, test } from 'vitest';
+import { checkGenerated } from '../playable/gate';
+import { modesOf } from '../playable/project';
 import { getTexture } from '../../assets/builtin';
 import { themeById } from '../generator/catalog';
 import { placeKindById } from '../generator/places';
 import { POWER_IDS } from '../powers';
-import { boomerIntoProject, generateBoomer, pickNovelSeed, resolveWorld, type BoomerResult } from './generate';
+import { boomerIntoProject, generateBoomer, heldBackNote, pickNovelSeed, resolveWorld, type BoomerResult } from './generate';
 import { similarity } from './history';
 import { foeInfo, reachOf, themeCast, themePowers } from './passes';
 import { computeSeal } from './record';
@@ -39,7 +42,29 @@ function expectPlayable(r: BoomerResult, label: string) {
   expect(f.things.some((t) => t.type === 'exit')).toBe(true);
   expect(f.things.filter((t) => t.type.startsWith('enemy_')).length).toBeGreaterThan(4);
   expect(f.things.some((t) => t.type === 'document')).toBe(false);
+  // PROG's strict playability gate (owner spec Part 6), on the map exactly as it lands in a project (and is locked).
+  expect(r.ok, label).toBe(true);
+  const put = boomerIntoProject(createProjectFromTemplate('PBS gate', 'empty'), r);
+  const final = put.project.levels.find((l) => l.id === put.levelId)!;
+  for (const mode of modesOf(final).length ? modesOf(final) : (['campaign'] as const)) {
+    const strict = checkGenerated(final, mode);
+    expect(strict.ok, `${label} (${mode}): ${strict.failures.map((x) => x.message).join(' | ')}`).toBe(true);
+  }
+  gateStats.push({ label, variation: r.variation, fallback: r.fallback });
 }
+
+/** Which variation each map needed (written out for the report). */
+const gateStats: { label: string; variation: number; fallback: boolean }[] = [];
+afterAll(() => {
+  if (gateStats.length)
+    writeFileSync(
+      '.agents/pbs/gate-stats.txt',
+      `${gateStats.length} maps; first try ${gateStats.filter((g) => g.variation === 0).length}; later variation ${gateStats.filter((g) => g.variation > 0 && !g.fallback).length}; fallback ${gateStats.filter((g) => g.fallback).length}
+` +
+        gateStats.map((g) => `${g.label}: v${g.variation}`).join('
+'),
+    );
+});
 
 describe('PBS: the theme tables use only real library items', () => {
   test('creatures, places, textures, power-ups and base kits all exist', () => {
@@ -160,5 +185,16 @@ describe('PBS: Regenerate keeps the project tidy', () => {
     p = { ...p, levels: p.levels.map((l, k) => (k === 0 && k !== at ? { ...l, environment: { ...l.environment, music: own } } : l)) };
     p = boomerIntoProject(p, generateBoomer({ theme: 'hell', seed: 'TIDY-0009', size: 'small' }), { replaceId: id }).project;
     expect(p.assets.some((a) => a.id === own)).toBe(at === 0 ? false : true);
+  });
+});
+
+describe('PBS: a map that cannot be proved playable never reaches a player', () => {
+  test('boomerIntoProject refuses a held-back map, and the note says why', () => {
+    const r = generateBoomer({ theme: 'military', seed: 'GATE-0001', size: 'small' });
+    expect(r.ok).toBe(true);
+    // The same map, as if the gate had failed: refused, with a plain reason.
+    const failed = { ...r, ok: false, review: { ...r.review, fatal: ['playable'], passes: r.review.passes.map((p) => (p.n === 3 ? { ...p, ok: false, notes: ['cannot be finished properly: the red key is behind its own door'] } : p)) } };
+    expect(heldBackNote(failed)).toContain("can't be finished properly: the red key is behind its own door");
+    expect(() => boomerIntoProject(createProjectFromTemplate('PBS', 'empty'), failed)).toThrow(/held back/);
   });
 });

@@ -219,6 +219,10 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 /** Fill in and tidy options. */
 export function normalizeOptions(raw: Partial<GenOptions>): GenOptions {
   const o = { ...DEFAULT_OPTIONS, ...raw };
+  // The owner spec writes the way round as layout: 'straightforward' | 'exploring' | 'complex'; those words on layout
+  // mean route (an explicit route wins), and the floor plan is then left to the map.
+  const spoken = (ROUTE_IDS as readonly string[]).includes(String(o.layout)) ? (String(o.layout) as RouteId) : null;
+  const route: RouteId = ROUTE_IDS.includes(o.route as RouteId) ? (o.route as RouteId) : (spoken ?? 'straightforward');
   return {
     ...o,
     complexity: clamp(Math.round(Number(o.complexity) || 3), 1, 5),
@@ -226,9 +230,9 @@ export function normalizeOptions(raw: Partial<GenOptions>): GenOptions {
     code: cleanCode(o.code),
     mixIn: o.mixIn && o.mixIn !== o.theme ? o.mixIn : null,
     layout: LAYOUT_IDS.includes(o.layout) ? o.layout : 'auto',
-    route: ROUTE_IDS.includes(o.route as RouteId) ? o.route : 'straightforward',
+    route,
     // A straightforward campaign is never a maze.
-    maze: !!o.maze && !((o.mode === 'campaign' || o.mode === 'coop') && !ROUTE_IDS.slice(1).includes(o.route as RouteId)),
+    maze: !!o.maze && !((o.mode === 'campaign' || o.mode === 'coop') && route === 'straightforward'),
     personality: String(o.personality || 'auto'),
     sketch: Array.isArray(o.sketch) && o.sketch.some((r) => /[RSEBYC]/i.test(String(r))) ? o.sketch.map((r) => String(r).slice(0, 12)).slice(0, 12) : null,
   };

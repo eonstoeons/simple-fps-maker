@@ -90,7 +90,7 @@ export const PERSONAL: { early: string[]; middle: string[]; late: string[] } = {
   middle: [
     'We have stopped pretending it will be over by the weekend. Nobody says so. We just stopped saying it would.',
     'There are fewer of us at the table. We still set the same number of places. I think we will stop soon. I think that will be worse.',
-    'I traded my good coat for {comfort} today. I regret nothing. It is the first warm thing I have had in a week.',
+    'I traded my good coat for {treat} today. I regret nothing. It is the first warm thing I have had in a week.',
     'The children play a game where one of them is {threatOne} and the others have to stay very still. I should stop it. I can\'t bring myself to. They are so good at it.',
     'I have learned the sounds now. The good creak on the stair. The bad creak. The sound that is the wind and the sound that pretends to be.',
     'Everyone has a plan. Nobody\'s plan has a second half.',
@@ -107,7 +107,7 @@ export const PERSONAL: { early: string[]; middle: string[]; late: string[] } = {
   ],
   late: [
     'I am writing this down because if someone finds it, at least someone will know we were here, and what we were like, which was mostly kind.',
-    'We buried the last of the {comfort} in the garden as a joke. It is not funny now. I might dig it up.',
+    'We buried {treat} in the garden as a joke. It is not funny now. I might dig it up.',
     'I don\'t remember when I stopped being frightened. I think I just got tired, and tired took up all the room.',
     'There is a kind of quiet that comes when there is nobody left to argue with. I miss the arguing.',
     'If you are reading this and you are one of us, the water in the back is clean, and the door sticks but it holds.',
@@ -130,7 +130,6 @@ export const OPEN_CLOSE = {
   letterOpen: ['Dear {to},', '{To} —', 'Dear {to}, if this reaches you,', 'To {to},', '{To},', 'My dear {to},', "{To}, it's me."],
   letterClose: ['Yours, as ever, {from}', '— {from}', 'Write back. Please. {from}', 'All my love, and some of my bad temper, {from}', 'Burn this after. {from}', 'Keep warm. {from}', 'Until I see you, {from}', 'More soon, if there is a soon. {from}', "Don't worry. (Worry a little.) {from}", 'Your {from}', 'Back when I can. {from}'],
   emailClose: ['{from}', 'Sent from the only machine still working. {from}', '— {from} (do not reply to this address)'],
-  journalHead: ['{day}.', '{day}. Late.', '{day}. Not much light left to write by.', '{day}. Couldn\'t sleep.', '{day}, early.', '{day}. Quiet, for once.', '{day}. Writing by the stove.', '{day}. A short one.'],
   scrawlEnd: ['', '— {from}', '{from} WAS HERE', '(don\'t)'],
 };
 
@@ -184,7 +183,7 @@ export const RECENT_LEAD: string[] = [
   'My hands are still not steady, so forgive the writing.',
   'Somebody should write down what happened. It looks like it is me.',
   'For the record, since nobody official is keeping one:',
-  'Last thing before I sleep, if I sleep.',
+  'Writing it now, while it is still fresh.',
   'I told it out loud twice today. Writing it is harder.',
 ];
 export const RECENT_AFTER: string[] = [
@@ -214,6 +213,15 @@ export const HISTORY_LEAD: string[] = [
   'From the parish notes, the year it happened.',
   'People still date things from it.',
 ];
+/** Diary openings by the hour they were written: early morning, day, evening, night. */
+// prettier-ignore
+export const JOURNAL_HEAD: Record<'morning' | 'day' | 'evening' | 'night', string[]> = {
+  morning: ['{day}, early.', '{day}. Up before anyone else.', '{day}. First light.', '{day}. Before breakfast, such as it is.'],
+  day: ['{day}.', '{day}. Quiet, for once.', '{day}. A short one.', '{day}. Five minutes to myself.'],
+  evening: ['{day}. Not much light left to write by.', '{day}. Writing by the stove.', '{day}. Evening.', '{day}. After supper.'],
+  night: ['{day}. Late.', "{day}. Couldn't sleep.", '{day}. Everyone else is asleep.', '{day}. Small hours.'],
+};
+
 export const HISTORY_AFTER: string[] = [
   'Nobody who was there tells it that short.',
   'Someone has underlined it twice.',
@@ -230,7 +238,7 @@ export const HISTORY_AFTER: string[] = [
 /** How a faction's past is introduced, whatever its origin reads like ("the families who have always lived here"). */
 // prettier-ignore
 export const FACTION_INTRO: string[] = [
-  'About {name}: {origin}, to begin with.',
+  'About {name}: they started as {origin}.',
   'Everyone here knows {name}. It started with {origin}.',
   '{Name}, then. Start with what they were: {origin}.',
   'Go back to the start of {name}, and you find {origin}.',
@@ -244,3 +252,18 @@ export const KNOWN_RULES: string[] = [
   'Passed on by the last group through here, and I believe them: {rule} The limit, they said: {limit}.',
   'Learn this before anything else. {rule} And remember: {limit}.',
 ];
+
+/** Which reactions suit which lead-in: a written source is underlined, a told story is argued over. */
+// prettier-ignore
+export const HISTORY_AFTER_FOR: Record<string, string[]> = {
+  'Copied from the old account, because the original is falling apart.': ['Someone has underlined it twice.', 'The rest of the page is water-stained past reading.', ''],
+  'The short version, as people here tell it to newcomers.': ['Nobody who was there tells it that short.', 'The long version is the one people whisper.', ''],
+  'From the board in the hall, word for word.': ['Someone has underlined it twice.', 'Somebody has scratched a line under the last part.', ''],
+  'My grandmother told it to me the way it was told to her.': ['I have never heard anyone tell it differently, which makes me wonder.', 'The old people still argue about who was to blame.', ''],
+  'Found inside the cover of the register, in older handwriting than mine.': ['Someone has underlined it twice.', 'I mention it because nobody else will.', ''],
+  'There is a plaque about it by the door, worn almost smooth.': ['That is all the plaque says. It is not the whole of it.', ''],
+  'This comes up every time someone new arrives.': ['The old people still argue about who was to blame.', 'It is the kind of thing a place never quite gets over.', ''],
+  'Everyone over a certain age has a version of this. Here is the plain one.': ['The long version is the one people whisper.', 'I mention it because nobody else will.', ''],
+  'From the parish notes, the year it happened.': ['Someone has underlined it twice.', 'It is the kind of thing a place never quite gets over.', ''],
+  'People still date things from it.': ['It is the kind of thing a place never quite gets over.', 'I mention it because nobody else will.', ''],
+};

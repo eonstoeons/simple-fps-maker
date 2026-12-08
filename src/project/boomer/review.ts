@@ -47,6 +47,8 @@ export interface ReviewInput {
   /** The most alike this map is to one made before in the project (0 … 1). */
   alike: number;
   boss: boolean;
+  /** PROG's strict playability gate on this map (playable/gate.ts checkGenerated): a failure is fatal. */
+  playable: { ok: boolean; failures: string[] };
 }
 
 /** No numbers: checkMap's own supply check is skipped (the generator made it; healthRatio keeps it true). */
@@ -116,8 +118,11 @@ export function reviewMap(i: ReviewInput): Review {
     else if (reach.route > 0 && reach.route < { small: 18, medium: 28, large: 40 }[i.size]) notes.push(`the exit is only ${reach.route} steps from the start`);
     const atDoor = foes.filter((t) => reach.fromStart[at(t)] >= 0 && reach.fromStart[at(t)] <= 6).length;
     if (atDoor > 3) notes.push(`${atDoor} creatures within six steps of the start`);
+    // The strict gate (owner spec Part 6): it must be proved finishable, every key, door, switch and item usable.
+    if (!i.playable.ok) notes.push(...i.playable.failures.slice(0, 3).map((f) => `cannot be finished properly: ${f}`));
     pass(3, 'Gameplay flow', notes);
     if (!way) fatal.push('flow');
+    if (!i.playable.ok) fatal.push('playable');
   }
 
   // 4. Resources: weapons beyond the start, health and armour for the fights, ammunition still matching the creatures.

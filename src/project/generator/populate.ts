@@ -9,7 +9,7 @@ import type { Rng } from '../../music/rng';
 import { decorationProps } from '../../assets/builtin';
 import { getProp } from '../../assets/library';
 import { placeThing, updateCells, wallSides } from '../ops';
-import { ROOM_PRESETS, solidRadius } from '../presets';
+import { ROOM_PRESETS, bodyReaches, solidRadius } from '../presets';
 import { AMMO_PICKUP, DEFAULT_WEAPONS, WEAPON_AMMO, packWeaponSettings } from '../rules';
 import { getPackWeapon } from '../../assets/weaponPacks';
 import { EMPTY_CELL } from '../defaults';
@@ -223,7 +223,19 @@ export function populate(i: PopulateInput): Placed {
     mark(f.things[f.things.length - 1]);
     return id;
   };
+  // LVL (owner spec 5.2): the protected ways. No solid decoration reaches into a doorway (or a secret door, once
+  // carved), a main-route lane, a stair or a lift; a later pass cannot block the route by dressing it.
+  const guarded = (x: number, y: number) => {
+    const k = y * W + x;
+    const c = f.cells[k];
+    return doorGrid[k] === 1 || built.lane[k] === 1 || (!!c && (c.stairs !== undefined || !!c.lift || !!c.door));
+  };
   const deco = (art: string, p: CellPos, angle = 0) => {
+    const r = solidRadius({ type: 'decoration', props: decorationProps(art) });
+    if (r > 0)
+      for (let y = p.y - Math.ceil(r); y <= p.y + Math.ceil(r); y++)
+        for (let x = p.x - Math.ceil(r); x <= p.x + Math.ceil(r); x++)
+          if (x >= 0 && y >= 0 && x < W && y < H && (x !== p.x || y !== p.y ? bodyReaches(p.x + 0.5, p.y + 0.5, r, { x, y }) : true) && guarded(x, y)) return null;
     const prop = getProp(art);
     if (prop?.mount === 'wall') {
       const sides = wallSides(f, p);

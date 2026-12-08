@@ -141,6 +141,12 @@ function pickWords(world: World, lex: Lex, genre: string, rng: Rng, places: stri
     light: p(lex.light),
     motif: p(lex.motifs),
     comfort: p(lex.comforts),
+    // Something to eat or drink, for lines that hand it over (not every comfort is a thing you can share).
+    treat: p(
+      lex.comforts
+        .filter((c) => /coffee|tea|peach|shortbread|chocolate|cider|bread|wine|beer|mango|pasty|dumpling|cobbler|pizza|trail mix|orange|mint/.test(c))
+        .concat(lex.comforts.some((c) => /coffee|tea|bread|wine|beer|cider|mint/.test(c)) ? [] : ['something hot to drink']),
+    ),
     weather: p(lex.weather),
     dawn: lex.dawn,
     night: lex.night,
@@ -881,10 +887,11 @@ export function planStory(
   const rch = root.fork('choices');
   const choices: StoryChoice[] = [];
   if (options.choices !== false && n >= 3) {
-    const count = n <= 6 ? 1 : n <= 15 ? 2 : n <= 40 ? 3 : 5;
+    // Choices scale with the campaign: one in a short run, one every five or six missions in a long one.
+    const count = n <= 4 ? 1 : n <= 8 ? 2 : n <= 14 ? 3 : n <= 22 ? 4 : n <= 35 ? 5 : n <= 60 ? 7 : 9;
     const spots = new Set<number>();
     beats.forEach((b, i) => b === 'choice' && spots.add(i));
-    const fr = [0.3, 0.55, 0.45, 0.7, 0.2];
+    const fr = [0.3, 0.55, 0.45, 0.7, 0.2, 0.85, 0.38, 0.62, 0.12];
     for (const f of fr) if (spots.size < count) spots.add(clamp(Math.round(f * (n - 1)), 1, n - 2));
     const dilemmas = [...DILEMMAS.keys()].sort(() => rch.next() - 0.5);
     const usedDilemmas = new Set<number>();
@@ -910,11 +917,14 @@ export function planStory(
             cast.find((c) => c !== asker && c !== culprit && c.craft.role === r && !c.kin && (firstAppear.get(c.craft.id) ?? 0) < m && lastFor(c) > m),
           )
           .find(Boolean);
-        const removes = (d: (typeof DILEMMAS)[number]) => /hand \{target\} over/.test(d.prompt);
+        const removes = (d: (typeof DILEMMAS)[number]) => !!d.culprit;
         const needsTarget = (d: (typeof DILEMMAS)[number]) => /\{target\}/.test([d.prompt, ...d.a, ...d.b, d.echoA, d.echoB].join(' '));
         const fits = (k: number) => {
           const d = DILEMMAS[k];
           if (removes(d)) return culpritGoes && m === revealAt;
+          // A choice about a door is not offered when a later mission is about closing it.
+          if (/\{seal\}/.test(d.prompt) && beats.slice(m + 1).some((b) => BEATS[b].modes.includes('containment'))) return false;
+          if (/\{enemyGroup\}/.test(d.prompt) && !ctxFor({}).enemyGroup) return false;
           return !needsTarget(d) || !!met;
         };
         const di =

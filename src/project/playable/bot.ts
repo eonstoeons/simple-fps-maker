@@ -54,6 +54,31 @@ export interface BotResult {
   detours: string[];
   /** Times it jumped (up a ledge too high to step, or to get unstuck). 0 when jumping is off. */
   jumps: number;
+  /**
+   * Checkpoint numbers in the order it first stepped on their pads (the game's reach, on the pad's own floor): the
+   * actual encounter order (spec 3.5). A lower number stepped on after a higher one is listed too (the game does not
+   * save it then: checkpointSaved), so a checkpoint met out of order shows.
+   */
+  checkpointOrder: number[];
+  /** The highest checkpoint the game had saved at the end (its own record). */
+  checkpointSaved: number;
+  /** The death test (BotOptions.deaths): one entry per death on purpose, and what came back. */
+  respawns: RespawnCheck[];
+}
+
+/** One death on purpose after a checkpoint, the game's own respawn, and what was checked. */
+export interface RespawnCheck {
+  /** The checkpoint's number and where its pad is. */
+  n: number;
+  pad: { floor: number; x: number; y: number };
+  /** The moment the game saved it: where the bot was, keys held, switch-only doors open. */
+  lit: { t: number; x: number; y: number; keys: string[]; doors: string[] };
+  /** Just before it died (a second or so later). */
+  died: { t: number; x: number; y: number; keys: string[]; doors: string[] };
+  /** After the respawn (null: the game did not bring it back). */
+  back: { x: number; y: number; z: number; facing: number; keys: string[]; doors: string[]; health: number; ammo: number; moved: boolean } | null;
+  /** What was wrong, in plain words (empty: as it should be). */
+  problems: string[];
 }
 
 export interface BotOptions {
@@ -71,6 +96,17 @@ export interface BotOptions {
    * strict check assumes (a generated map is never made to need a jump).
    */
   jump?: boolean;
+  /**
+   * The checkpoint death test (owner checkpoint spec 11.4 and block 4 part 7). A second or so after the game saves each
+   * new checkpoint, the bot dies on purpose (the game's own damage, Game.damage) and comes back the game's own way:
+   * alone, Game.backToCheckpoint (what the death screen's "Back to checkpoint" button calls); in co-op, the game's
+   * own respawn after its wait. It checks where it came back, facing which way, with which keys and switch-only doors
+   * open (as at the checkpoint with Normal Checkpoints; as at the death with Persistent World Respawn and in co-op),
+   * that it can move, and with 'starved' that the respawn safeguard gave it enough; then it plays on to the exit.
+   * 'starved': the whole run at 25 health with no armor and every weapon emptied. Hostile enemies are left out (as in
+   * every bot run), so nothing else hurts it and ammo is never needed to get on.
+   */
+  deaths?: 'normal' | 'starved';
 }
 
 const STEP = 0.05;
@@ -81,7 +117,7 @@ const N4 = [
   [0, -1],
 ] as const;
 
-type G = Game & { player: { x: number; y: number; z: number; yaw: number } };
+type G = Game & { player: { x: number; y: number; z: number; yaw: number; onGround: boolean } };
 /** The game's exit pads as they are now (a hidden exit is not there until something shows it). */
 type Exits = { exits: { x: number; y: number; z: number }[] };
 
@@ -175,13 +211,17 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
     explored: 0,
     detours: [],
     jumps: 0,
+    checkpointOrder: [],
+    checkpointSaved: 0,
+    respawns: [],
   };
   const visited = new Set<number>();
   const maxT = o.maxSeconds ?? 900;
   let t = 0;
   // A dialogue that holds the game: read on, or answer (the first answer, then the next one if asked again).
   let asked = 0;
-  const say = (line: string) => o.trace?.(`${t.toFixed(1)}s (${Math.floor(game.player.x)}, ${Math.floor(game.player.y)}, ${game.player.z.toFixed(1)}): ${line}`);
+  const say = (line: string) =>
+    o.trace?.(`${t.toFixed(1)}s (${Math.floor(game.player.x)}, ${Math.floor(game.player.y)}, ${game.player.z.toFixed(1)}): ${line}`);
   let lineAt = 0;
   const answer = () => {
     // A line that does not hold the game goes on by itself after a moment on screen (DialogueBox's reading time).
@@ -196,13 +236,125 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
       } else game.talk.next();
     }
   };
+  const starved = o.deaths === 'starved';
   const tick = (input: Parameters<Game['simulate']>[0], s = STEP) => {
     answer();
     game.simulate(input, s);
-    game.setCondition(100, 100);
+    game.setCondition(starved ? 25 : 100, starved ? 0 : 100);
     t += s;
+    watchCheckpoints();
   };
   const st = () => game.state();
+  // Checkpoints: the order it steps on their pads (the game's reach: 0.6 of a cell from the middle), and the game's
+  // own record of the one saved (the highest reached).
+  const pads = game.state().checkpoints;
+  const cpNow = () => (game as unknown as { checkpoint: { n: number } | null }).checkpoint?.n ?? 0;
+  const persistent = !!o.coop || settings.checkpointRespawn === 'persistent';
+  const remoteDoors = new Set([...doors.values()].filter((d) => d.remote).map((d) => `${d.f}:${d.x}:${d.y}`));
+  let savedN = 0;
+  let dieAt = -1;
+  let due: RespawnCheck | null = null;
+  let usedThen: string[] = [];
+  const openDoors = () =>
+    st()
+      .doors.filter((q) => q.open >= 0.95 && remoteDoors.has(`${q.floor}:${q.x}:${q.y}`))
+      .map((q) => `${q.floor}:${q.x}:${q.y}`)
+      .sort();
+  const keysNow = () => [...st().keys].sort();
+  const watchCheckpoints = () => {
+    const p = game.player;
+    const on = spanAt(space, Math.floor(p.x), Math.floor(p.y), p.z + 0.01);
+    for (const c of pads)
+      if (!res.checkpointOrder.includes(c.n) && Math.hypot(p.x - c.x, p.y - c.y) < 0.6 && on === spanOf(c.floor, c.x, c.y)) res.checkpointOrder.push(c.n);
+    const n = cpNow();
+    if (n > savedN && o.deaths) {
+      const pad = pads.find((c) => c.n === n);
+      due = {
+        n,
+        pad: { floor: pad?.floor ?? 0, x: pad?.x ?? 0, y: pad?.y ?? 0 },
+        lit: { t, x: p.x, y: p.y, keys: keysNow(), doors: openDoors() },
+        died: { t, x: 0, y: 0, keys: [], doors: [] },
+        back: null,
+        problems: [],
+      };
+      usedThen = [...used];
+      dieAt = t + 1;
+    }
+    if (n > savedN) savedN = n;
+  };
+  const angleOf = (id: string) => level.floors.flatMap((f) => f.things).find((q) => q.id === id)?.angle ?? 0;
+  /** Die on purpose and come back the game's own way; checks what came back. True: it came back (plan again from there). */
+  const dieAndComeBack = (c: RespawnCheck): boolean => {
+    due = null;
+    dieAt = -1;
+    const p = game.player;
+    c.died = { t, x: p.x, y: p.y, keys: keysNow(), doors: openDoors() };
+    say(`dies on purpose after checkpoint ${c.n}`);
+    game.setCondition(1, 0);
+    game.damage(1000);
+    if (!game.dead) game.setCondition(0);
+    let ok = false;
+    if (o.coop) {
+      // Co-op: the game brings the player back by itself after its wait.
+      for (let w = 0; w < 30 && game.dead; w += STEP) {
+        game.simulate({}, STEP);
+        t += STEP;
+      }
+      ok = !game.dead;
+    } else {
+      game.simulate({}, 1);
+      t += 1;
+      ok = game.backToCheckpoint();
+    }
+    res.respawns.push(c);
+    if (!ok) {
+      c.problems.push('The game did not bring it back.');
+      return false;
+    }
+    const s = st();
+    const pad = pads.find((q) => q.n === c.n);
+    const want = ((pad ? angleOf(pad.id) : 0) * Math.PI) / 180;
+    const facing = Math.atan2(Math.sin(p.yaw - want), Math.cos(p.yaw - want));
+    const from = { x: p.x, y: p.y, z: p.z };
+    const health = s.health;
+    const ammo = Object.values(s.reserve).reduce((a: number, b) => a + (b ?? 0), 0) + (s.ammo ?? 0);
+    // Can it move? A short step each way with the game's own movement (then plan again from wherever it is).
+    let moved = false;
+    for (const dir of [{ forward: 1 }, { forward: -1 }, { strafe: 1 }, { strafe: -1 }]) {
+      game.simulate(dir, 0.25);
+      t += 0.25;
+      if (Math.hypot(p.x - from.x, p.y - from.y) > 0.1) moved = true;
+      if (moved) break;
+    }
+    c.back = { x: from.x, y: from.y, z: from.z, facing: Math.round(facing * 1000) / 1000, keys: [...s.keys].sort(), doors: openDoors(), health, ammo, moved };
+    const off = Math.hypot(from.x - c.pad.x, from.y - c.pad.y);
+    // On the pad; Persistent World Respawn: on it or the nearest free floor around it; co-op: the team's pad or beside it.
+    if (off > (o.coop ? 2 : persistent ? 1.5 : 0.75))
+      c.problems.push(`It came back at (${from.x.toFixed(1)}, ${from.y.toFixed(1)}), not at checkpoint ${c.n} (${c.pad.x}, ${c.pad.y}).`);
+    if (!o.coop && Math.abs(facing) > 0.05) c.problems.push(`It came back facing ${Math.round((facing * 180) / Math.PI)} degrees off the checkpoint's arrow.`);
+    if (!moved) c.problems.push('It came back unable to move.');
+    // Normal Checkpoints: as at the checkpoint. Persistent World Respawn and co-op: as at the death.
+    const then = persistent ? c.died : c.lit;
+    const word = persistent ? 'it died' : 'the checkpoint was saved';
+    if (c.back.keys.join() !== then.keys.join()) c.problems.push(`It came back with keys [${c.back.keys}], but had [${then.keys}] when ${word}.`);
+    const shut = then.doors.filter((d) => !c.back!.doors.includes(d));
+    if (shut.length) c.problems.push(`Switch-only doors open when ${word} were shut after: ${shut.join(', ')}.`);
+    if (!persistent) {
+      const opened = c.back.doors.filter((d) => !then.doors.includes(d));
+      if (opened.length) c.problems.push(`Switch-only doors shut when the checkpoint was saved were open after: ${opened.join(', ')}.`);
+    }
+    if (starved && !o.coop && settings.preventResourceSoftlocks === true) {
+      if (health < 50) c.problems.push(`"Prevent resource softlocks" is on, but it came back with ${health} health.`);
+      if (ammo <= 0 && !s.weapon) c.problems.push('"Prevent resource softlocks" is on, but it came back with no ammo and no weapon.');
+    }
+    say(`came back at checkpoint ${c.n}${c.problems.length ? `: ${c.problems.join(' ')}` : ', as it should'}`);
+    // Normal Checkpoints: switches pulled after the checkpoint are back as they were.
+    if (!persistent) {
+      used.clear();
+      for (const id of usedThen) used.add(id);
+    }
+    return true;
+  };
   const pos = () => ({ x: game.player.x, y: game.player.y });
   const cellNow = () => ({ x: Math.floor(game.player.x), y: Math.floor(game.player.y) });
   const spanNow = () => spanAt(space, Math.floor(game.player.x), Math.floor(game.player.y), game.player.z + 0.01);
@@ -234,12 +386,52 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
     say(`could not go from ${where(a)} to ${where(b)} (${why}): planning round it`);
   };
 
-  /** Can it step from span a into span b of a neighbouring column? The game's step rules, and a jump when allowed. */
+  /**
+   * Can it step from span a into span b of a neighbouring column? The game's step rules, and a jump when allowed: a
+   * ledge up to the jump's height plus the step-up the game allows in the air, with room to jump and to stand. Hopeful
+   * by design: the game's own movement has the last word, and a jump it refuses is remembered and planned round.
+   */
   const canGo = (a: number, b: number) => {
     if (canStepSpans(space, a, b)) return true;
     if (!jump) return false;
     const up = space.bottom[b] - space.bottom[a];
-    return up > MAX_STEP_UP && up < JUMP_HEIGHT && Math.min(space.top[a], space.top[b]) - space.bottom[b] >= PLAYER_HEIGHT;
+    return (
+      up > MAX_STEP_UP &&
+      up < JUMP_HEIGHT + MAX_STEP_UP &&
+      space.top[a] - space.bottom[a] >= PLAYER_HEIGHT + 0.5 &&
+      Math.min(space.top[a], space.top[b]) - space.bottom[b] >= PLAYER_HEIGHT
+    );
+  };
+  /**
+   * Running jumps across a gap (when jumping is allowed): from span a straight over 1 to 3 columns of pit (floors well
+   * below, open above) onto a span about as high as a, 2 to 4 columns away. Hopeful, like canGo.
+   */
+  const gapJumps = (a: number): number[] => {
+    const out: number[] = [];
+    const ba = space.bottom[a];
+    const { x, y } = colXY(space.column[a]);
+    for (const [dx, dy] of N4)
+      for (let k = 2; k <= 4; k++) {
+        const mid = columnIndex(space, x + dx * (k - 1), y + dy * (k - 1));
+        if (mid < 0 || !space.count[mid]) break;
+        let pit = false;
+        let inWay = false;
+        for (let m = space.first[mid]; m < space.first[mid] + space.count[mid]; m++) {
+          if (space.bottom[m] > ba - MAX_STEP_UP && space.bottom[m] <= ba + JUMP_HEIGHT + MAX_STEP_UP) inWay = true;
+          if (space.bottom[m] <= ba - MAX_STEP_UP && space.top[m] >= ba + PLAYER_HEIGHT) pit = true;
+        }
+        if (inWay || !pit) break;
+        const c = columnIndex(space, x + dx * k, y + dy * k);
+        if (c < 0) break;
+        for (let b = space.first[c]; b < space.first[c] + space.count[c]; b++)
+          if (space.bottom[b] - ba <= MAX_STEP_UP && space.bottom[b] >= ba - MAX_STEP_UP && space.top[b] - space.bottom[b] >= PLAYER_HEIGHT) out.push(b);
+      }
+    return out;
+  };
+  const adjacent = (a: number, b: number) => {
+    const p = colXY(space.column[a]);
+    const q = colXY(space.column[b]);
+    return Math.abs(p.x - q.x) + Math.abs(p.y - q.y) === 1;
   };
 
   // Plan: spans from here to one of `goals`, by the bot's own rules (keys it holds, doors as it can open them).
@@ -267,6 +459,7 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
           if (c < 0) continue;
           for (let b = space.first[c]; b < space.first[c] + space.count[c]; b++) if (canGo(a, b)) next.push(b);
         }
+        if (jump) next.push(...gapJumps(a));
       }
       for (const b of next) {
         if (prev.has(b) || failed.has(edge(a, b))) continue;
@@ -295,6 +488,11 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
     let tries = 0;
     while (t < maxT) {
       if (st().finished) return true;
+      if (due && t >= dieAt && !game.talk.active && dieAndComeBack(due)) {
+        last = pos();
+        teleported = true;
+        return true;
+      }
       const p = pos();
       if (Math.hypot(p.x - last.x, p.y - last.y) > 1.5) {
         last = p;
@@ -374,6 +572,30 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
           return 'replan';
         }
         return 'replan';
+      }
+      // A running jump across a gap: run at the edge, jump there, and see where it comes down.
+      if (teleports.get(a) !== b && !adjacent(a, b)) {
+        const from = colXY(space.column[a]);
+        const ux = Math.sign(x - from.x);
+        const uy = Math.sign(y - from.y);
+        const toEdge = () =>
+          ux > 0 ? from.x + 1 - game.player.x : ux < 0 ? game.player.x - from.x : uy > 0 ? from.y + 1 - game.player.y : game.player.y - from.y;
+        const TICK1 = 1 / 60;
+        for (let w = 0; w < 1.5 && toEdge() > 0.12; w += TICK1) {
+          face(x + 0.5, y + 0.5);
+          tick({ forward: 1, run: true }, TICK1);
+        }
+        res.jumps++;
+        say(`jumps across the gap towards (${x}, ${y})`);
+        tick({ forward: 1, run: true, jump: true }, TICK1);
+        for (let w = 0; w < 1.2 && !(game.player.onGround && spanNow() === b); w += TICK1) tick({ forward: 1, run: true }, TICK1);
+        say('landed after the jump');
+        last = pos();
+        if (spanNow() !== b) {
+          fail(a, b, 'the jump across did not get there');
+          return 'replan';
+        }
+        continue;
       }
       // A lift up: stand on it, press Use, wait for the top.
       if (!Number.isNaN(space.liftTop[a]) && space.bottom[b] - game.player.z > MAX_STEP_UP) {
@@ -462,6 +684,12 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
   let again = false;
   let atExit = 0;
   let rounds = 0;
+  // The death test, starved: every weapon emptied (and health kept at 25 by tick).
+  if (starved) {
+    const g = game as unknown as { mags: Record<string, number> };
+    for (const w of Object.keys(g.mags)) g.mags[w] = 0;
+    for (const a of Object.keys(st().reserve)) game.setReserve(a as Parameters<Game['setReserve']>[0], 0);
+  }
   // The map's first moments: events at the start (and "every enemy defeated", with the enemies left out).
   tick({}, 0.5);
   while (t < maxT && rounds++ < 600) {
@@ -472,7 +700,10 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
     let target: Thing | null = path ? (exits.find(({ t: e, f }) => spanOf(f, e.x, e.y) === path![path!.length - 1])?.t ?? null) : null;
     if (!path) {
       const held = new Set(st().keys);
-      const wants = [...keyThings.filter(({ t: k }) => !held.has(thingInfo(k.type)!.key!)), ...switches.filter(({ t: s }) => !used.has(s.id) && s.type === 'switch')];
+      const wants = [
+        ...keyThings.filter(({ t: k }) => !held.has(thingInfo(k.type)!.key!)),
+        ...switches.filter(({ t: s }) => !used.has(s.id) && s.type === 'switch'),
+      ];
       let best: { path: number[]; t: Thing } | null = null;
       for (const w of wants) {
         const p = plan(spansOf([w]));
@@ -556,6 +787,7 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
   }
   const s = st();
   res.finished = s.finished;
+  res.checkpointSaved = cpNow();
   res.seconds = Math.round(t * 10) / 10;
   res.keys = [...s.keys];
   res.explored = visited.size;

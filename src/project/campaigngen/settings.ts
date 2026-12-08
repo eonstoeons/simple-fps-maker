@@ -58,5 +58,6 @@ export function normalizeSettings(raw: unknown): CampaignSettings {
     horror: unit(r.horror, d.horror),
     mapSize: pickOf(r.mapSize, ['small', 'medium', 'large'] as const, d.mapSize),
     difficulty: pickOf(r.difficulty, ['easy', 'medium', 'hard', 'insane'] as const, d.difficulty),
+    ...(r.checkpoints === 'off' || r.checkpoints === 'few' || r.checkpoints === 'many' ? { checkpoints: r.checkpoints } : {}),
   };
 }

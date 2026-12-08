@@ -21,6 +21,7 @@ import { MOODS, MUSIC_GENRES } from '../music';
 import { MAX_MAP_SIZE, MIN_MAP_SIZE } from '../project/types';
 import { GENERATOR_HELP } from './generatorHelp';
 import { PACK_HELP } from './packHelp';
+import { CHECKPOINT_HELP } from './checkpointHelp';
 
 export interface HelpArg {
   name: string;
@@ -1136,7 +1137,7 @@ export const HELP: Record<string, HelpEntry> = {
     returns: 'string | null: its id, or null when it cannot go there (a wall, empty space, no wall to hang on); sfm.lastError() says why.',
     example: "const sw = sfm.placeThing(4, 3, 'switch', { angle: 270 })",
     notes:
-      "Enemies face the player start unless angle is given. Wall objects (switch, button, sign, terminal, charger, medic_station…) need a wall beside the cell. A 'checkpoint' gets the next number on the map by itself (props.order: 1, 2, 3…, across all floors); give props.order to put it at that number instead (the others move to make room).",
+      "Enemies face the player start unless angle is given. Wall objects (switch, button, sign, terminal, charger, medic_station…) need a wall beside the cell. A 'checkpoint' is numbered by itself in the order the player reaches it (props.order: 1, 2, 3…, across all floors; on a Campaign or Co-op map with a way to the exit the numbers follow the player's path about half a second after the change, see sfm.renumberCheckpoints); give props.order to put it at that number instead (the others move to make room, and the map then keeps its numbers as set until sfm.renumberCheckpoints()).",
     fails: 'null',
   },
   things: {
@@ -1296,7 +1297,7 @@ export const HELP: Record<string, HelpEntry> = {
       arg(
         'patch',
         '{ … }',
-        'Any of: difficulty, weapons, enemies, player, powerups, hazards, hazardEnemies, hands, barrels, multiplayer, flashlight, aim (the same shape as gameSettings()), and stuckHelp (true or false: help for a player who is stuck, on unless turned off).',
+        'Any of: difficulty, weapons, enemies, player, powerups, hazards, hazardEnemies, hands, barrels, multiplayer, flashlight, aim (the same shape as gameSettings()), stuckHelp (true or false: help for a player who is stuck, on unless turned off), and preventResourceSoftlocks (true or false: a player who dies alone in a campaign comes back, at a checkpoint or the start of the map, with at least half the start health, one pickup plus one magazine of ammo for each weapon they started the map with, and a knife if they have no melee weapon; it only tops up what is missing, so dying on purpose gains nothing; on for new projects and generated games, off for projects made before it; never in deathmatch, team or horde), and checkpointRespawn ("normal" or "persistent": what dying alone does in the whole game. "normal", the default, Normal Checkpoints: back to the latest checkpoint with the game as it was then. "persistent", Persistent World Respawn: back to the latest checkpoint, or the start of the map before one, with the world as it is now; enemies defeated stay defeated, doors opened stay open, items taken stay taken and objectives done stay done; health goes back to the start health, weapons, keys and ammo stay as they are; an arena or trap that shut the player in opens and shuts again when they go back in. Co-op always keeps the world; deathmatch, team and horde have no checkpoints. Players can switch it for their own game in the pause menu).',
       ),
     ],
     returns: 'void',
@@ -2406,6 +2407,8 @@ export const HELP: Record<string, HelpEntry> = {
   ...GENERATOR_HELP,
   // Game packs (src/api/packHelp.ts).
   ...PACK_HELP,
+  // CKGEN: checkpoints (src/api/checkpointHelp.ts).
+  ...CHECKPOINT_HELP,
 };
 
 // ---------------------------------------------------------------- reading the table

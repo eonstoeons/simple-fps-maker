@@ -73,7 +73,7 @@ interface Ctx {
 const key = (f: number, x: number, y: number) => `${f}:${x}:${y}`;
 
 function context(level: Level, opts: PlayableOptions): Ctx | null {
-  const nav = buildNav(level, buildSpace(level), opts.difficulties?.[0] ?? 'medium', true, !!opts.jump && !opts.strict);
+  const nav = buildNav(level, buildSpace(level), opts.difficulties?.[0] ?? 'medium', true, !!opts.jump && !opts.strict, opts.runSpeed);
   const m = buildModel(nav, opts.story);
   let start = -1;
   level.floors.forEach((fl, f) => {

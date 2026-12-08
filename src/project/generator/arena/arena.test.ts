@@ -19,6 +19,7 @@ import { walkDistance } from '../horde';
 import { deadEnds, entryWatch, fewestRoutes, flatSight, levels, routes, startsInSight, teamFairness } from './measure';
 import { FLOOR, type Board } from './board';
 import { gatherSupplies } from './supplies';
+import { fitBudget, thingBudget } from './budget';
 import type { ArenaMode } from './layouts';
 
 const THEMES = allThemes()
@@ -301,6 +302,38 @@ describe('arena maps through the whole generator', () => {
       const r = generateMap({ theme: 'scifi', mode: 'horde', size, complexity: 3, code, music: false });
       // Before: one (the strong weapons went to gates, where nothing can lie).
       expect(weaponsIn(r.level.floors[0])).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('arena maps keep within the things budget (PROG: small Horde on Easy and Team on Insane were refused), health kept', () => {
+    const lv = createLevel('t', 40, 40);
+    const f0 = lv.floors[0];
+    const thing = (id: string, type: string, x: number, y: number) => ({ id, type, x, y, angle: 0, props: {} });
+    const things = [
+      ...Array.from({ length: 20 }, (_, k) => thing(`h${k}`, 'pickup_health', 3.5 + (k % 10) * 3, 3.5 + Math.floor(k / 10))),
+      ...Array.from({ length: 20 }, (_, k) => thing(`d${k}`, 'decoration', 3.5 + (k % 10) * 3, 20.5 + Math.floor(k / 10) * 3)),
+      ...Array.from({ length: 8 }, (_, k) => thing(`s${k}`, 'start_dm', 2.5 + k * 4, 35.5)),
+      thing('w0', 'weapon_shotgun', 10.5, 10.5),
+    ];
+    const f = { ...f0, things } as typeof f0;
+    expect(fitBudget(f, 60)).toBe(f);
+    const out = fitBudget(f, 30);
+    expect(out.things.length).toBe(30);
+    const health = (fl: typeof f0) => fl.things.reduce((t, x) => t + (x.type === 'pickup_health' ? 25 : x.type === 'pickup_medkit' ? 50 : 0), 0);
+    expect(health(out)).toBe(health(f));
+    expect(out.things.filter((t) => t.type === 'start_dm').length).toBe(8);
+    expect(out.things.some((t) => t.type === 'weapon_shotgun')).toBe(true);
+    // The PROG refusals: every one now within the budget and passing its checks.
+    const refused: Partial<GenOptions>[] = [
+      { theme: 'scifi', mode: 'horde', setting: 'random', complexity: 2, difficulty: 'easy', weapons: 'any', hybrid: true, code: 'ZFTQ-RSA2' },
+      { theme: 'horror', mode: 'horde', setting: 'random', complexity: 5, difficulty: 'easy', weapons: 'theme', boss: true, maze: true, code: 'W7XM-6SB2' },
+      { theme: 'urban', mode: 'team', setting: 'arena', complexity: 4, difficulty: 'insane', weapons: 'any', monsters: true, hybrid: true, code: 'B4MT-9LD2' },
+      { theme: 'wilderness', mode: 'team', setting: 'mixed', complexity: 2, difficulty: 'insane', weapons: 'theme', monsters: true, code: 'MKA9-UPA2' },
+    ];
+    for (const o of refused) {
+      const r = generateMap({ ...o, size: 'small', music: false });
+      expect(r.level.floors[0].things.length).toBeLessThanOrEqual(thingBudget('small'));
+      expect(r.ok).toBe(true);
     }
   });
 

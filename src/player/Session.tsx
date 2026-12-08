@@ -36,7 +36,7 @@ import { ammoLow, hudOf, LOW_HEALTH } from '../project/hud';
 import { ALL_WEAPON_IDS, DIFFICULTIES } from '../project/rules';
 import type { ArtifactInfo, GotoTarget, Story } from '../project/story';
 import { defaultTouchLayout, type TouchLayout } from '../project/touch';
-import type { Difficulty, Level } from '../project/types';
+import type { CheckpointRespawn, Difficulty, Level } from '../project/types';
 import { Game, type ActiveCheckpoint, type Hud, type LevelStats, type PlayerCarry, type QuickSave } from '../runtime/game';
 import type { MatchSetup, MatchStatus } from '../runtime/match';
 import { DownedNote, KillFeed, MatchOver, MatchStrip, ObjectiveNote, RespawnNote, Scoreboard } from './MatchHud';
@@ -243,6 +243,10 @@ export interface SessionProps {
   checkpoint?: string | null;
   /** The checkpoint reached changed (null: none, as after restarting the map), as text to keep for Continue. */
   onCheckpoint?: (text: string | null) => void;
+  /** CKRT (blocks 5 and 6): this playthrough's checkpoint behavior (missing: the game settings'). */
+  checkpointRespawn?: CheckpointRespawn;
+  /** The player switched it in the pause menu (kept for Continue; never written to the project). */
+  onCheckpointRespawn?: (mode: CheckpointRespawn) => void;
 }
 
 export interface MatchPlay {
@@ -331,6 +335,10 @@ export function Session(props: SessionProps) {
   /** The quick save (F5) of this map, kept while it is being played. */
   const quick = useRef<QuickSave | null>(null);
   const [hasQuick, setHasQuick] = useState(false);
+  // CKRT (blocks 5 and 6): Normal Checkpoints or Persistent World Respawn, as the game has it (the pause menu switches it).
+  const respawnStart = useRef(props.checkpointRespawn);
+  respawnStart.current = props.checkpointRespawn;
+  const [respawnMode, setRespawnMode] = useState<CheckpointRespawn>('normal');
   const allowJump = settings.allowJump;
   const finishedStats = useRef<LevelStats | null>(null);
   const layoutRef = useRef(layout);
@@ -383,7 +391,11 @@ export function Session(props: SessionProps) {
     );
   };
   const restart = () => {
-    gameRef.current?.restart();
+    const g = gameRef.current;
+    // CKRT (CKP-3): after dying, the start of the map is checkpoint 0: "Prevent resource softlocks" applies there too.
+    const wasDead = !!g?.dead;
+    g?.restart();
+    if (wasDead) g?.respawnSafety();
     setMessage(null);
     setDone(null);
     finishedStats.current = null;
@@ -482,13 +494,29 @@ export function Session(props: SessionProps) {
     queue.current = [];
     setOverlayNow(null);
     pause(false);
-    say.current(`Back to checkpoint ${g.state().checkpoint}.`);
+    // (A checkpoint with no room left to stand: the map started again, and the game said so.)
+    const n = g.state().checkpoint;
+    if (n) say.current(`Back to checkpoint ${n}.`);
   };
+  /** CKRT (block 6): switch the checkpoint behavior for this game, from the next death on (nothing else changes). */
+  const chooseRespawn = (m: CheckpointRespawn) => {
+    const g = gameRef.current;
+    if (!g || g.checkpointRespawn === m || !g.setCheckpointRespawn(m)) return;
+    setRespawnMode(m);
+    props.onCheckpointRespawn?.(m);
+    say.current(
+      m === 'persistent'
+        ? 'Persistent World Respawn: from the next death, the world stays as it is.'
+        : 'Normal Checkpoints: from the next death, back to the checkpoint as it was.',
+    );
+  };
+  /** Persistent World Respawn alone: after dying, back to the checkpoint, or the start of the map before one. */
+  const keepsWorld = !match && respawnMode === 'persistent';
   /**
    * The death screen's main button, which Enter (and a controller's A) presses too: back to the checkpoint
-   * reached if there is one, else the save if there is one, else Restart.
+   * reached if there is one (Persistent World Respawn: or the start), else the save if there is one, else Restart.
    */
-  const deathMain = () => (hud.checkpoint ? toCheckpoint() : quick.current ? quickLoad() : restart());
+  const deathMain = () => (hud.checkpoint || keepsWorld ? toCheckpoint() : quick.current ? quickLoad() : restart());
   const deathMainRef = useRef(deathMain);
   deathMainRef.current = deathMain;
 
@@ -556,6 +584,7 @@ export function Session(props: SessionProps) {
       volumes: { music: p.volMusic, sfx: p.volSfx },
       bob: p.bob,
       ...(match ? { match: match.setup } : {}),
+      ...(respawnStart.current ? { checkpointRespawn: respawnStart.current } : {}),
     })
       .then((g) => {
         if (cancelled) return g.stop();
@@ -564,8 +593,12 @@ export function Session(props: SessionProps) {
         setActiveGame(g);
         g.timeHeld = heldRef.current;
         g.onHud = setHud;
+        setRespawnMode(g.checkpointRespawn);
         const hp = new HudProbe(level);
         setProbe(hp);
+        // CKRT (CKP-2): the objectives done go into saves and checkpoints, and come back with them.
+        g.objectivesDone = () => [...hp.done];
+        g.onObjectives = (ids) => hp.resetDone(ids);
         setMatchOver(false);
         setFeed([]);
         if (matchRef.current) {
@@ -1487,9 +1520,9 @@ export function Session(props: SessionProps) {
               <h2>You died</h2>
               {/* Well below the crosshair, the safe choice first: a late shot or click there does not throw the run away. */}
               <div className="play-dead-actions">
-                {!!hud.checkpoint && (
+                {(!!hud.checkpoint || keepsWorld) && (
                   <button className="btn btn-primary" data-testid="play-dead-checkpoint" disabled={!deathReady} onClick={() => fromDeath(toCheckpoint)}>
-                    <Flag size={15} /> Back to Checkpoint {hud.checkpoint}
+                    <Flag size={15} /> {hud.checkpoint ? `Back to Checkpoint ${hud.checkpoint}` : 'Back to the start'}
                   </button>
                 )}
                 {hasQuick && (
@@ -1513,7 +1546,8 @@ export function Session(props: SessionProps) {
               </div>
               {!touch && (
                 <p>
-                  or press <kbd>Enter</kbd> {hud.checkpoint ? `to go back to checkpoint ${hud.checkpoint}` : hasQuick ? 'to load your save' : 'to restart'}
+                  or press <kbd>Enter</kbd>{' '}
+                  {hud.checkpoint ? `to go back to checkpoint ${hud.checkpoint}` : keepsWorld ? 'to go back to the start' : hasQuick ? 'to load your save' : 'to restart'}
                 </p>
               )}
             </div>
@@ -1536,8 +1570,35 @@ export function Session(props: SessionProps) {
                 )}
                 {!match && (
                   <button className="btn" data-testid="play-restart" onClick={restart}>
-                    <RotateCcw size={15} /> Restart
+                    <RotateCcw size={15} /> Restart level
                   </button>
+                )}
+                {/* CKRT (owner's request): back to the checkpoint reached, the same as "Back to Checkpoint N" after dying. */}
+                {!match && !!hud.checkpoint && (
+                  <button className="btn" data-testid="play-restart-checkpoint" onClick={toCheckpoint}>
+                    <Flag size={15} /> Restart from checkpoint {hud.checkpoint}
+                  </button>
+                )}
+                {/* CKRT (block 6): what dying does in this game, switched at any time; it applies from the next death. */}
+                {!match && (
+                  <div className="play-menu-row" role="group" aria-label="Checkpoints" data-testid="play-respawn">
+                    {(['normal', 'persistent'] as const).map((m) => (
+                      <button
+                        key={m}
+                        className={respawnMode === m ? 'btn btn-primary' : 'btn'}
+                        aria-pressed={respawnMode === m}
+                        data-testid={`play-respawn-${m}`}
+                        title={
+                          m === 'normal'
+                            ? 'After dying, back to the latest checkpoint with the game as it was then.'
+                            : 'After dying, back to the latest checkpoint with the world as it is: defeated enemies, opened doors, items taken and objectives done stay that way.'
+                        }
+                        onClick={() => chooseRespawn(m)}
+                      >
+                        {m === 'normal' ? 'Normal Checkpoints' : 'Persistent World Respawn'}
+                      </button>
+                    ))}
+                  </div>
                 )}
                 <div className="play-menu-row">
                   {!match && (

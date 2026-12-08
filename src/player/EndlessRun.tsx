@@ -7,7 +7,7 @@ import { Dices, Play, Undo2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { KEEP_ALL } from '../project/campaign';
 import { endlessMap, endlessOf, endlessStep } from '../project/endless';
-import { codeFrom, generateMap, nextCode, SIMPLIFIED_NOTE, type GenResult } from '../project/generator';
+import { codeFrom, generateMap, nextCode, SIMPLIFIED_NOTE, type GenOptions, type GenResult } from '../project/generator';
 import { addGenerated, contextOf } from '../project/generator/project';
 import { randomOptions, type LockKey } from '../project/generator/randomize';
 import { allThemes } from '../project/generator/catalog';
@@ -33,11 +33,12 @@ function readBest(projectId: string): (Totals & { code: string }) | null {
 }
 
 /** One random map: any options, but only the allowed themes and their own weapons (what an exported game carries). */
-function randomFor(themes: string[], code: string, music: boolean) {
+function randomFor(themes: string[], code: string, music: boolean, checkpoints: GenOptions['checkpoints'] = 'normal') {
   const known = themes.filter((t) => allThemes().some((x) => x.id === t));
   const theme = known.length ? known[(hashString(code) >>> 0) % known.length] : 'random';
-  const locks: LockKey[] = ['mode', 'music', 'weapons', 'mixIn', ...(known.length ? (['theme'] as const) : [])];
-  return randomOptions({ code, mode: 'campaign', music, weapons: 'theme', mixIn: null, theme }, locks, 35);
+  // CKGEN: the game's Endless checkpoints setting (Normal unless changed) holds for the Random map too.
+  const locks: LockKey[] = ['mode', 'music', 'weapons', 'mixIn', 'checkpoints', ...(known.length ? (['theme'] as const) : [])];
+  return randomOptions({ code, mode: 'campaign', music, weapons: 'theme', mixIn: null, theme, checkpoints }, locks, 35);
 }
 
 export function EndlessRun({ bundle, once = false, onExit }: { bundle: GameBundle; once?: boolean; onExit: () => void }) {
@@ -59,9 +60,9 @@ export function EndlessRun({ bundle, once = false, onExit }: { bundle: GameBundl
   useEffect(() => {
     if (phase !== 'loading') return;
     const t = setTimeout(() => {
-      let r = once ? generateMap(randomFor(e.themes, start, e.music), contextOf(project)) : endlessMap(project, start, n, lastTrack.current);
+      let r = once ? generateMap(randomFor(e.themes, start, e.music, e.checkpoints), contextOf(project)) : endlessMap(project, start, n, lastTrack.current);
       // Fail closed: a map that did not pass its check is never played (Random map: the next codes are tried first).
-      for (let k = 1; once && !r.ok && k <= 6; k++) r = generateMap(randomFor(e.themes, nextCode(start, 1000 + k), e.music), contextOf(project));
+      for (let k = 1; once && !r.ok && k <= 6; k++) r = generateMap(randomFor(e.themes, nextCode(start, 1000 + k), e.music, e.checkpoints), contextOf(project));
       if (!r.ok) {
         setHeld(true);
         setPhase('over');

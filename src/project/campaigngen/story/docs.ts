@@ -134,20 +134,7 @@ export const OPEN_CLOSE = {
 };
 
 /** Who letters are written to, for ordinary letters. */
-export const RECIPIENTS = [
-  'Mum',
-  'Dad',
-  'love',
-  'little brother',
-  'whoever finds this',
-  'Nell',
-  'sis',
-  'Gran',
-  'Auntie Bee',
-  'old friend',
-  'Pip',
-  'the neighbours',
-];
+export const RECIPIENTS = ['Mum', 'Dad', 'love', 'little brother', 'whoever finds this', 'Nell', 'sis', 'Gran', 'Auntie Bee', 'old friend', 'Pip', 'Rosie'];
 export const RECIPIENTS_OLD = ['mother', 'brother', 'dearest', 'cousin', 'whoever comes after', 'good sister'];
 
 /** Titles by shape. */

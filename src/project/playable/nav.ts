@@ -8,13 +8,14 @@
  *    where the player's middle can be (the game's Mover.probe, PLAYER_RADIUS from every wall and body), so a crate in
  *    a corridor one cell wide closes it and a crate in a wide hall does not;
  *  - which things are there on each difficulty (props.easy … props.insane);
- *  - teleporters (pad → destination, one way).
+ *  - teleporters (pad → destination, one way);
+ *  - jumps, when the game allows them (see jumpEdges): worked out by the game's own movement, not a rule of thumb.
  * Doors are nodes that a progress state opens or closes (see solve.ts).
  *
  * A node is a span, or a piece of a span cut by bodies. Edges are one way where the game is (drops).
  */
-import { canStepSpans, cellSpan, columnIndex, standHeight, type Space } from '../space';
-import { Mover, PLAYER_RADIUS } from '../../runtime/player';
+import { canStepSpans, cellSpan, columnIndex, spanAt, standHeight, type Space } from '../space';
+import { Mover, PHYSICS_TICK, PLAYER_RADIUS, RUN_SPEED, type Blocker, type Body, type PlayerState } from '../../runtime/player';
 import { enemyDef, UNIT } from '../../runtime/enemies';
 import { decorationSize } from '../../assets/builtin';
 import { getProp } from '../../assets/library';
@@ -46,6 +47,8 @@ export interface NavBody {
 export interface Nav {
   /** Jumps count (the game allows them, and this is not a strict check). */
   jump: boolean;
+  /** The running speed jumps were worked out at (map cells per second). */
+  runSpeed: number;
   level: Level;
   space: Space;
   difficulty: Difficulty;
@@ -106,20 +109,89 @@ const overlaps = (b: NavBody, z: number) => b.z < z + PLAYER_HEIGHT && b.z + b.h
 
 /** Build the walking graph for one difficulty. */
 /**
- * Jumping (when the game allows it): a ledge up to JUMP_CLIMB steps above the floor, with room overhead to rise. Kept
- * at the jump's own height (3.2, so 3 whole steps), though the game's step-up at the top of a jump may reach a little
- * higher: the check never counts on more than it is sure of.
+ * Jumps (when the game allows them), worked out by the game's own movement rather than a rule of thumb (DQA-25): the
+ * runtime's Mover (runtime/player.ts: its jump and the room it needs overhead, gravity, stepping up while in the air,
+ * ceilings, walls, solid bodies and the player's size), ticked at the game's own rate (PHYSICS_TICK) and running at
+ * the game's running speed. From the edge of every span with a ledge, a drop or a gap beside it, a running jump
+ * straight ahead each way; the span it comes down on is a way on. So it gets up a ledge 4 steps high (the jump lifts
+ * the feet 2.9 steps at the game's tick, and the player steps up 2 more in the air) and across a pit up to 3 cells
+ * wide, as far as the game lets a player and no further. Doors count as shut (no jump goes over or into a door cell:
+ * walking takes care of doors), lifts as at rest, and no jump starts in water or on a lift. Straight jumps only: a
+ * jump at a slant can carry a little further, so this is what a player can surely do.
  */
-export const JUMP_CLIMB = 3;
-
-function canJumpSpans(space: Space, s: number, t: number): boolean {
-  const up = space.bottom[t] - space.bottom[s];
-  if (up <= MAX_STEP_UP || up > JUMP_CLIMB) return false;
-  if (!Number.isNaN(space.liftTop[s]) || !Number.isNaN(space.liftTop[t])) return false;
-  return space.top[s] - space.bottom[s] >= PLAYER_HEIGHT + up && Math.min(space.top[s], space.top[t]) - space.bottom[t] >= PLAYER_HEIGHT;
+function jumpEdges(
+  level: Level,
+  space: Space,
+  bodies: NavBody[],
+  runSpeed: number,
+  spanCount: Int32Array,
+  nodeOf: (s: number, x: number, y: number) => number,
+  outs: number[][],
+): void {
+  const blockers: Blocker[] = [];
+  level.floors.forEach((fl, f) => {
+    for (let y = 0; y < fl.height; y++)
+      for (let x = 0; x < fl.width; x++) {
+        const c = fl.cells[y * fl.width + x];
+        if (c.kind !== 'floor' || !c.door) continue;
+        const s = cellSpan(space, f, x, y);
+        if (s >= 0) blockers.push({ column: space.column[s], bottom: space.bottom[s], top: space.top[s] });
+      }
+  });
+  const solid: Body[] = bodies.map((b) => ({ x: b.x, y: b.y, z: b.z, r: b.r, h: b.h, solid: true }));
+  const mover = new Mover(
+    space,
+    () => blockers,
+    () => solid,
+  );
+  const W = space.width;
+  const step = runSpeed * PHYSICS_TICK;
+  for (let s = 0; s < space.spanCount; s++) {
+    if (!spanCount[s] || !Number.isNaN(space.liftTop[s]) || !Number.isNaN(space.climbTop[s])) continue;
+    const b = space.bottom[s];
+    const c = space.column[s];
+    const x0 = c % W;
+    const y0 = (c - x0) / W;
+    for (const [dx, dy] of N4) {
+      const nc = columnIndex(space, x0 + dx, y0 + dy);
+      if (nc < 0 || !space.count[nc]) continue;
+      // Level ground ahead: walk on and jump from there.
+      let level = false;
+      for (let t = space.first[nc]; t < space.first[nc] + space.count[nc]; t++)
+        if (Math.abs(space.bottom[t] - b) <= MAX_STEP_UP && canStepSpans(space, s, t)) level = true;
+      if (level) continue;
+      // Take off as far forward as the player can stand on this span: over the edge of a drop, short of a ledge.
+      for (const o of [0.5 + PLAYER_RADIUS - 0.02, 0.5 - PLAYER_RADIUS - 0.01]) {
+        const px = x0 + 0.5 + dx * o;
+        const py = y0 + 0.5 + dy * o;
+        const pr = mover.probe(px, py, b);
+        if (!pr || Math.abs(pr.floor - b) > 1e-3) continue;
+        const p = { x: px, y: py, z: b, vz: 0, onGround: true, yaw: 0, pitch: 0, eyeZ: b } as PlayerState;
+        if (!mover.jump(p)) break;
+        let t = -1;
+        for (let i = 0, after = 0; i < 90 && after < 15; i++) {
+          mover.move(p, dx * step, dy * step, PHYSICS_TICK);
+          if (!p.onGround) continue;
+          // Down, and standing on the span under its middle (not still hanging over the edge it came from).
+          after++;
+          const under = spanAt(space, Math.floor(p.x), Math.floor(p.y), p.z + 0.01);
+          if (under >= 0 && Math.abs(space.bottom[under] - p.z) < 1e-3) {
+            t = under;
+            break;
+          }
+        }
+        if (t >= 0 && t !== s && spanCount[t]) {
+          const a = nodeOf(s, px, py);
+          const to = nodeOf(t, p.x, p.y);
+          if (a >= 0 && to >= 0 && !outs[a].includes(to)) outs[a].push(to);
+        }
+        break;
+      }
+    }
+  }
 }
 
-export function buildNav(level: Level, space: Space, difficulty: Difficulty, withBodies = true, jump = false): Nav {
+export function buildNav(level: Level, space: Space, difficulty: Difficulty, withBodies = true, jump = false, runSpeed = RUN_SPEED): Nav {
   const bodies = withBodies ? navBodies(level, space, difficulty) : [];
   const mover = new Mover(space, () => []);
   const S = space.spanCount;
@@ -216,7 +288,7 @@ export function buildNav(level: Level, space: Space, difficulty: Difficulty, wit
       if (nc < 0) return;
       const back = k ^ 1; // east ↔ west, south ↔ north
       for (let t = space.first[nc]; t < space.first[nc] + space.count[nc]; t++) {
-        if (!spanCount[t] || !(canStepSpans(space, s, t) || (jump && canJumpSpans(space, s, t)))) continue;
+        if (!spanCount[t] || !canStepSpans(space, s, t)) continue;
         for (let a = spanFirst[s]; a < spanFirst[s] + spanCount[s]; a++) {
           const ma = sides[a] ? sides[a]![k] : ALL_SIDE;
           if (!ma) continue;
@@ -228,6 +300,7 @@ export function buildNav(level: Level, space: Space, difficulty: Difficulty, wit
       }
     });
   }
+  if (jump) jumpEdges(level, space, bodies, runSpeed, spanCount, (s, x, y) => nodeOfSpan({ spanFirst, spanCount, samples }, s, x, y), outs);
   // Teleporters: from the pad's node to the destination's (one way).
   const tele: { from: number; to: number }[] = [];
   const dests = new Map<string, number>();
@@ -253,7 +326,7 @@ export function buildNav(level: Level, space: Space, difficulty: Difficulty, wit
   for (let i = 0; i < n; i++) outStart[i + 1] = outStart[i] + outs[i].length;
   const outTo = new Int32Array(outStart[n]);
   for (let i = 0; i < n; i++) outTo.set(outs[i], outStart[i]);
-  return { level, space, difficulty, jump, bodies, n, spanOf: Int32Array.from(spanOf), spanFirst, spanCount, samples, outStart, outTo, tele };
+  return { level, space, difficulty, jump, runSpeed, bodies, n, spanOf: Int32Array.from(spanOf), spanFirst, spanCount, samples, outStart, outTo, tele };
 }
 
 const N4 = [
@@ -265,7 +338,11 @@ const N4 = [
 
 /** The node a point on floor f is in (the piece with a free sample nearest it), or -1. */
 export function nodeAt(nav: Pick<Nav, 'space' | 'spanFirst' | 'spanCount' | 'samples'>, f: number, x: number, y: number): number {
-  const s = cellSpan(nav.space, f, Math.floor(x), Math.floor(y));
+  return nodeOfSpan(nav, cellSpan(nav.space, f, Math.floor(x), Math.floor(y)), x, y);
+}
+
+/** The node of span s a point is in (the piece with a free sample nearest it), or -1. */
+function nodeOfSpan(nav: Pick<Nav, 'spanFirst' | 'spanCount' | 'samples'>, s: number, x: number, y: number): number {
   if (s < 0 || !nav.spanCount[s]) return -1;
   if (nav.spanCount[s] === 1 && !nav.samples[nav.spanFirst[s]]) return nav.spanFirst[s];
   let best = -1;

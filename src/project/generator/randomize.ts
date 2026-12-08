@@ -13,7 +13,21 @@ import { SETTING_IDS } from './themes';
 
 /** Settings the randomizer can be told to leave alone. */
 export type LockKey =
-  'theme' | 'mode' | 'setting' | 'size' | 'complexity' | 'difficulty' | 'weapons' | 'mixIn' | 'boss' | 'weather' | 'mood' | 'music' | 'musicMood';
+  | 'theme'
+  | 'mode'
+  | 'setting'
+  | 'size'
+  | 'complexity'
+  | 'difficulty'
+  | 'weapons'
+  | 'mixIn'
+  | 'boss'
+  | 'weather'
+  | 'mood'
+  | 'music'
+  | 'musicMood'
+  /** CKGEN: campaign and co-op checkpoints (Off/Few/Normal/Many). */
+  | 'checkpoints';
 export const LOCK_KEYS: readonly LockKey[] = [
   'theme',
   'mode',
@@ -28,6 +42,7 @@ export const LOCK_KEYS: readonly LockKey[] = [
   'mood',
   'music',
   'musicMood',
+  'checkpoints',
 ];
 
 /** Random options from `base` (the locked ones are kept), seeded by `base.code`. */
@@ -67,5 +82,7 @@ export function randomOptions(base: Partial<GenOptions>, locks: readonly LockKey
     layout: 'auto',
     personality: 'auto',
     sketch: null,
+    // CKGEN: from its own stream (so every other pick for a code stays as it was): mostly Normal, never Off unless locked.
+    checkpoints: keep('checkpoints', () => new Rng(hashString(`random|${b.code}|checkpoints`)).pick(['few', 'normal', 'normal', 'normal', 'many'] as const)),
   });
 }

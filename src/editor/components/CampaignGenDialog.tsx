@@ -25,6 +25,9 @@ import { Modal } from './Dialogs';
 import { OriginalitySummary } from './OriginalityParts';
 import { Field, Segmented, Slider, Stepper } from './controls';
 import { PlainSelect } from './storyControls';
+import { CHECKPOINT_DENSITIES, DENSITY_INFO } from '../../project/checkpointgen/density';
+import { respawnOf, withRespawn, type RespawnChoice } from '../../project/checkpointgen/respawn';
+import { CheckpointRespawnChoice } from './CheckpointPanel';
 
 const LS = 'sfm.campaigngen.last';
 function loadSettings(): CampaignSettings {
@@ -52,6 +55,8 @@ export function CampaignGenDialog({ record }: { record?: string }) {
   const project = useEditor((s) => s.project);
   const saved = record ? project?.campaignPlans?.find((r) => r.id === record) : undefined;
   const [s, setS] = useState<CampaignSettings>(() => (saved ? saved.bible.settings : loadSettings()));
+  // CKGEN (Blocks 5-6): the checkpoint behavior; Normal for every new campaign (never remembered from the last one).
+  const [respawn, setRespawn] = useState<RespawnChoice>(() => (saved ? respawnOf(project) : 'normal'));
   const [bible, setBible] = useState<Bible | null>(() => (saved ? saved.bible : null));
   const [findings, setFindings] = useState<Finding[]>(() => saved?.findings ?? []);
   const [orig, setOrig] = useState<OriginalityResult | null>(null);
@@ -140,7 +145,7 @@ export function CampaignGenDialog({ record }: { record?: string }) {
         return;
       }
       const first = r.record.built[0]?.levelId;
-      const kept = rememberCampaign(r.project, bible, r.record.id, r.record.campaignId, Date.now());
+      const kept = withRespawn(rememberCampaign(r.project, bible, r.record.id, r.record.campaignId, Date.now()), respawn);
       if (!store.edit('Generate campaign', (now) => ({ ...kept, updatedAt: now.updatedAt }), first)) return;
       if (first) store.switchLevel(first);
       store.closeDialog();
@@ -210,7 +215,7 @@ export function CampaignGenDialog({ record }: { record?: string }) {
       footer={footer}
     >
       {!bible ? (
-        <Choices s={s} set={set} />
+        <Choices s={s} set={set} respawn={respawn} setRespawn={setRespawn} />
       ) : (
         <div className="cg-plan" data-testid="cg-outline">
           <PlanHead b={bible} />
@@ -244,7 +249,17 @@ export function CampaignGenDialog({ record }: { record?: string }) {
   );
 }
 
-function Choices({ s, set }: { s: CampaignSettings; set: (p: Partial<CampaignSettings>) => void }) {
+function Choices({
+  s,
+  set,
+  respawn,
+  setRespawn,
+}: {
+  s: CampaignSettings;
+  set: (p: Partial<CampaignSettings>) => void;
+  respawn: RespawnChoice;
+  setRespawn: (r: RespawnChoice) => void;
+}) {
   const showHorror = s.genre === 'horror' || s.genre2 === 'horror';
   const showOutbreak = s.genre === 'zombie' || s.genre2 === 'zombie';
   const preset = CAMPAIGN_PRESETS.find((p) => p.id === s.preset);
@@ -324,6 +339,15 @@ function Choices({ s, set }: { s: CampaignSettings; set: (p: Partial<CampaignSet
           testId="cg-difficulty"
         />
       </Field>
+      <Field label="Checkpoints" hint={DENSITY_INFO[s.checkpoints ?? 'normal'].hint}>
+        <Segmented
+          value={s.checkpoints ?? 'normal'}
+          onChange={(v) => set({ checkpoints: v === 'normal' ? undefined : v })}
+          options={CHECKPOINT_DENSITIES.map((d) => ({ value: d, label: DENSITY_INFO[d].name, tip: DENSITY_INFO[d].hint }))}
+          testId="cg-checkpoints"
+        />
+      </Field>
+      <CheckpointRespawnChoice value={respawn} onChange={setRespawn} testId="cg-checkpoint-respawn" />
       <Field label="Story" hint="How much story: people, secrets, scenes.">
         <Slider value={pct(s.story)} min={0} max={100} onChange={(v) => set({ story: v / 100, preset: null })} testId="cg-story" />
       </Field>

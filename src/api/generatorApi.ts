@@ -31,6 +31,8 @@ import { SCORE_NAMES, diagnose } from '../project/generator/score';
 import type { EndlessSettings, Project } from '../project/types';
 import { SIZES, endlessOf, normalizeEndless } from '../project/endlessSettings';
 import { bad, didYouMean, failNull, shown } from './errors';
+import { CHECKPOINT_DENSITIES, isDensity } from '../project/checkpointgen/density';
+import { isRespawnChoice, withRespawn, type RespawnChoice } from '../project/checkpointgen/respawn';
 
 /** What each option means, in plain words (sfm.generator.options().explain). */
 export const OPTION_HELP: Record<keyof GenOptions, string> = {
@@ -66,6 +68,8 @@ export const OPTION_HELP: Record<keyof GenOptions, string> = {
   route:
     "Campaign and co-op: 'straightforward' (the default: one clear main way, few keys, each near the way on), 'exploring' (more side rooms, still clear) or 'complex' (more keys, loops and backtracking).",
   breadcrumbs: 'Campaign and co-op: a trail of small health vials along the way on (off unless true). The rest of the map stays the same.',
+  checkpoints:
+    "Campaign and co-op: checkpoints on the way to the exit, numbered in the order the player reaches them: 'off', 'few', 'normal' (the default) or 'many'. Never in deathmatch, team or horde. The rest of the map stays the same.",
   hordeStyle:
     "Horde maps: 'arena' (entries all round an open middle), 'laststand' (hold the middle, a fallback on the quiet side), 'barricade' (many entries close in), 'stages' (more entries open in waves 3 and 6), 'boss' (a boss entry in a big open space), or 'auto'.",
 };
@@ -94,6 +98,8 @@ const options = (raw: unknown, call: string): Partial<GenOptions> => {
     bad(`${call}: hordeStyle ${shown(o.hordeStyle)} is not one: ${HORDE_STYLES.join(', ')} or 'auto'.`);
   if (o.route !== undefined && !(ROUTE_IDS as readonly string[]).includes(o.route))
     bad(`${call}: route ${shown(o.route)} is not one: ${ROUTE_IDS.join(', ')}.`);
+  if (o.checkpoints !== undefined && !isDensity(o.checkpoints))
+    bad(`${call}: checkpoints ${shown(o.checkpoints)} is not one: ${CHECKPOINT_DENSITIES.join(', ')}.`, "Use checkpoints: 'normal' (or 'off', 'few', 'many').");
   if (o.personality !== undefined && o.personality !== 'auto')
     for (const p of String(o.personality).split('+'))
       if (!(p in PERSONALITIES)) bad(`${call}: personality ${shown(p)} is not one.${didYouMean(p, Object.keys(PERSONALITIES))}`);
@@ -120,16 +126,32 @@ function report(r: GenResult) {
 const ctx = () => contextOf(store.getState().project);
 const now = () => performance.now();
 
-function apply(label: string, fn: (p: Project) => { project: Project; first: string }): string | null {
+/**
+ * CKGEN (checkpoint spec Blocks 5-6): the checkpoint behavior a call asks for ('normal' | 'persistent'), for the whole
+ * game; undefined: left as it is. Refused for deathmatch, team and horde maps (no checkpoints there).
+ */
+function respawnAsked(raw: unknown, mode: unknown, call: string): RespawnChoice | undefined {
+  if (raw === undefined) return undefined;
+  if (!isRespawnChoice(raw))
+    bad(
+      `${call}: checkpointRespawn must be 'normal' or 'persistent', not ${shown(raw)}.`,
+      "Use checkpointRespawn: 'normal' (Normal Checkpoints) or 'persistent' (Persistent World Respawn).",
+    );
+  if (mode === 'deathmatch' || mode === 'team' || mode === 'horde')
+    bad(`${call}: checkpointRespawn is for campaign and co-op maps; a ${mode} map has no checkpoints.`, 'Leave checkpointRespawn out for this mode.');
+  return raw;
+}
+
+function apply(label: string, fn: (p: Project) => { project: Project; first: string }, respawn?: RespawnChoice): string | null {
   const p = store.getState().project;
   if (!p) return failNull('no_project', 'No project is open.', 'Open or make one first: await sfm.newProject("My game", "empty").');
   const out = fn(p);
-  if (!store.edit(label, () => out.project, out.first)) return failNull('failed', 'The map could not be added now.', 'Try again in a moment.');
+  if (!store.edit(label, () => withRespawn(out.project, respawn), out.first)) return failNull('failed', 'The map could not be added now.', 'Try again in a moment.');
   store.switchLevel(out.first);
   return out.first;
 }
 
-function addOne(r: GenResult, label: string) {
+function addOne(r: GenResult, label: string, respawn?: RespawnChoice) {
   if (!r.ok)
     return failNull(
       'failed',
@@ -141,7 +163,7 @@ function addOne(r: GenResult, label: string) {
     const a = addGenerated(p, r);
     id = a.levelId;
     return { project: a.project, first: a.levelId };
-  });
+  }, respawn);
   return mapId ? { mapId: id, ...report(r) } : null;
 }
 
@@ -190,12 +212,15 @@ export const generatorApi = {
 
 export const generatorCalls = {
   /** Generate a map and add it (one undo step), then open it. */
-  generateMap(opts?: Partial<GenOptions>) {
-    return addOne(generate(options(opts, 'sfm.generateMap'), ctx(), now), 'Generate map');
+  generateMap(opts?: Partial<GenOptions> & { checkpointRespawn?: RespawnChoice }) {
+    const { checkpointRespawn, ...rest } = opts ?? {};
+    const respawn = respawnAsked(checkpointRespawn, rest.mode ?? 'campaign', 'sfm.generateMap');
+    return addOne(generate(options(rest, 'sfm.generateMap'), ctx(), now), 'Generate map', respawn);
   },
   /** Generate a run of maps as a new episode, harder as it goes. */
-  generateRun(opts?: Partial<GenOptions> & { count?: number; varyThemes?: boolean; sameMusic?: boolean; name?: string }) {
-    const { count = 4, varyThemes = false, sameMusic = true, name, ...rest } = opts ?? {};
+  generateRun(opts?: Partial<GenOptions> & { count?: number; varyThemes?: boolean; sameMusic?: boolean; name?: string; checkpointRespawn?: RespawnChoice }) {
+    const { count = 4, varyThemes = false, sameMusic = true, name, checkpointRespawn, ...rest } = opts ?? {};
+    const respawn = respawnAsked(checkpointRespawn, rest.mode ?? 'campaign', 'sfm.generateRun');
     const maps = makeRun(options(rest, 'sfm.generateRun'), { count, varyThemes, sameMusic }, ctx());
     if (maps.some((m) => !m.ok)) return failNull('failed', 'A map of the run did not pass the checks.', 'Try another code.');
     const title = name?.trim() || `Generated run ${maps[0].options.code}`;
@@ -206,12 +231,23 @@ export const generatorCalls = {
       ids = a.levelIds;
       episodeId = a.episodeId;
       return { project: a.project, first: a.levelIds[0] };
-    });
+    }, respawn);
     return first ? { episodeId, mapIds: ids, summaries: maps.map((m) => m.summary) } : null;
   },
   /** A random map (always right for the mode), with any options locked to the values given. */
-  randomMap(opts?: { mode?: GenOptions['mode']; locks?: Partial<GenOptions>; chaos?: number; code?: string; music?: boolean; route?: GenOptions['route']; layout?: string }) {
-    const given = opts ?? {};
+  randomMap(opts?: {
+    mode?: GenOptions['mode'];
+    locks?: Partial<GenOptions>;
+    chaos?: number;
+    code?: string;
+    music?: boolean;
+    route?: GenOptions['route'];
+    layout?: string;
+    checkpoints?: GenOptions['checkpoints'];
+    checkpointRespawn?: RespawnChoice;
+  }) {
+    const { checkpointRespawn, ...given } = opts ?? {};
+    const wantRespawn = respawnAsked(checkpointRespawn, given.mode, 'sfm.randomMap');
     // layout: 'straightforward' | 'exploring' | 'complex' (the owner spec's word) is the route.
     const o = given.route === undefined && (ROUTE_IDS as readonly unknown[]).includes(given.layout) ? { ...given, route: given.layout as GenOptions['route'] } : given;
     const locks = options(o.locks ?? {}, 'sfm.randomMap: locks');
@@ -221,15 +257,21 @@ export const generatorCalls = {
     const keys = Object.keys(locks) as LockKey[];
     if (o.mode) keys.push('mode');
     if (o.music !== undefined) keys.push('music');
+    if (o.checkpoints !== undefined) {
+      if (!isDensity(o.checkpoints)) bad(`sfm.randomMap: checkpoints ${shown(o.checkpoints)} is not one: ${CHECKPOINT_DENSITIES.join(', ')}.`);
+      keys.push('checkpoints');
+    }
     if (o.route !== undefined && !(ROUTE_IDS as readonly string[]).includes(o.route)) bad(`sfm.randomMap: route ${shown(o.route)} is not one: ${ROUTE_IDS.join(', ')}.`);
     // The way round is never left to chance: straightforward unless asked for (owner spec Part 13).
-    const base = { ...locks, ...(o.mode ? { mode: o.mode } : {}), ...(o.music !== undefined ? { music: o.music } : {}), ...(o.code ? { code: o.code } : {}), ...(o.route ? { route: o.route } : {}) };
+    const base = { ...locks, ...(o.mode ? { mode: o.mode } : {}), ...(o.music !== undefined ? { music: o.music } : {}), ...(o.code ? { code: o.code } : {}), ...(o.route ? { route: o.route } : {}), ...(o.checkpoints ? { checkpoints: o.checkpoints } : {}) };
     if (!o.code) base.code = codeFrom(crypto.getRandomValues(new Uint32Array(1))[0]);
     const r = randomOptions(base, keys, o.chaos ?? 30);
     // Fail closed: a map that did not pass is never added; the next codes are tried first (same options).
     let m = generate(r, ctx(), now);
     for (let k = 1; !m.ok && k <= 6; k++) m = generate({ ...r, code: nextCode(r.code, 1000 + k) }, ctx(), now);
-    return addOne(m, 'Random map');
+    // The checkpoint behavior is never left to chance: only as given (Blocks 5-6), and only for campaign and co-op.
+    const versus = m.options.mode === 'deathmatch' || m.options.mode === 'team' || m.options.mode === 'horde';
+    return addOne(m, 'Random map', versus ? undefined : wantRespawn);
   },
   /** Endless mode and Random map on the title screen (Game settings → Endless). Only what is given changes; returns the settings now. */
   setEndless(patch: Partial<EndlessSettings>): EndlessSettings | null {
@@ -254,6 +296,9 @@ export const generatorCalls = {
       bad(`sfm.setEndless: route must be one of ${ROUTE_IDS.join(', ')}, not ${shown(route)}.`);
     if (patch.climb !== undefined && ![0, 1, 2].includes(patch.climb))
       bad(`sfm.setEndless: climb must be 0 (slowly), 1 or 2 (fast), not ${shown(patch.climb)}.`);
+    // CKGEN: checkpoints on Endless (and title-screen Random map) maps; 'normal' is the default (not stored).
+    const cps = (patch as { checkpoints?: unknown }).checkpoints;
+    if (cps !== undefined && !isDensity(cps)) bad(`sfm.setEndless: checkpoints must be one of ${CHECKPOINT_DENSITIES.join(', ')}, not ${shown(cps)}.`);
     if (patch.themes !== undefined) {
       if (!Array.isArray(patch.themes)) bad(`sfm.setEndless: themes must be a list of theme ids, not ${shown(patch.themes)}.`);
       const ids = allThemes().map((t) => t.id);
@@ -263,6 +308,7 @@ export const generatorCalls = {
     store.updateGameSettings('Endless settings', (s) => {
       const next: Record<string, unknown> = { ...endlessOf(s), ...patch };
       if (route === 'straightforward') delete next.route;
+      if (cps === 'normal') delete next.checkpoints;
       return { ...s, endless: normalizeEndless(next) };
     });
     return endlessOf(store.getState().project!.settings);

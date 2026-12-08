@@ -237,7 +237,7 @@ export function startPackBuild(project0: Project, raw: Partial<PackOptions> | un
             ctx: bo.ctx ?? contextOf(project),
             recordId,
             createdAt: bo.createdAt ?? 0,
-            extras: { plain: !o.campaign.story, music: o.music, gen: { route: o.campaign.layout } },
+            extras: { plain: !o.campaign.story, music: o.music, gen: { route: o.campaign.layout, checkpoints: o.campaign.checkpoints ?? 'normal' } },
             onMap: (_i, levelId, r) => results.set(levelId, r),
           });
           run.step();
@@ -269,6 +269,7 @@ export function startPackBuild(project0: Project, raw: Partial<PackOptions> | un
           levels: order,
           story: o.campaign.story,
           layout: o.campaign.layout,
+          ...(o.campaign.checkpoints && o.campaign.checkpoints !== 'normal' ? { checkpoints: o.campaign.checkpoints } : {}),
           difficulty: o.campaign.difficulty,
           coop: o.campaign.coop,
         };

@@ -47,6 +47,12 @@ const GEN_FIELDS: HelpArg[] = [
     "'straightforward'",
   ),
   opt('breadcrumbs', 'boolean', 'Campaign and co-op: a trail of small health vials along the way on; the rest of the map stays the same.', 'false'),
+  opt(
+    'checkpoints',
+    "'off' | 'few' | 'normal' | 'many'",
+    'Campaign and co-op: checkpoints on the way to the exit, after keys, locked doors and fights and before the boss, numbered in the order the player reaches them. Never in deathmatch, team or horde.',
+    "'normal'",
+  ),
   opt('form', 'string', "Campaign and co-op places: the building's outline: 'L', 'T', 'U', 'H', 'comb', 'cross', 'cloister', 'linear', 'compound', 'stepped', 'block', 'scatter', or 'auto'.", "'auto'"),
   opt(
     'hordeStyle',
@@ -55,6 +61,12 @@ const GEN_FIELDS: HelpArg[] = [
     "'auto'",
   ),
 ];
+/** CKGEN (checkpoint spec Blocks 5-6): the checkpoint behavior, for the calls that add campaign or co-op maps. */
+const RESPAWN_OPT = opt(
+  'checkpointRespawn',
+  "'normal' | 'persistent'",
+  "Campaign and co-op: how a player comes back at a checkpoint after dying, for the whole game (Game settings, Checkpoint behavior): 'normal' (Normal Checkpoints: the world as it was at the checkpoint) or 'persistent' (Persistent World Respawn: defeated enemies, opened doors, collected items and completed objectives stay so). Left out: the game's setting stays as it is. Not for deathmatch, team or horde. Checkpoints themselves are the same either way.",
+);
 const OPTS = (about: string, extra: HelpArg[] = []): HelpArg => ({ name: 'opts', type: '{ … }', default: '{}', about, fields: [...GEN_FIELDS, ...extra] });
 const MAP_REPORT =
   '{ mapId, ok, simplified, summary, score: { total, parts }, notes, failures, warnings, resolved, music, options, ms } (null when it cannot: sfm.lastError() says why). notes: plain words on the weak parts. resolved: what random and auto became. simplified: a note when the map had to be made simpler than asked so it can surely be finished, else null.';
@@ -110,7 +122,7 @@ export const GENERATOR_HELP: Record<string, HelpEntry> = {
   generateMap: {
     group: G,
     about: 'Generate a whole map and add it to the project (one undo step), then open it.',
-    args: [OPTS('The options (all optional).')],
+    args: [OPTS('The options (all optional).', [RESPAWN_OPT])],
     returns: MAP_REPORT,
     example: "sfm.generateMap({ theme: 'horror', mode: 'campaign', size: 'small', complexity: 3, code: 'K7QM-29XA' })",
     notes: 'Its notes become story documents and its music a made tune in the project. Change anything after: it is an ordinary map.',
@@ -125,6 +137,7 @@ export const GENERATOR_HELP: Record<string, HelpEntry> = {
         opt('varyThemes', 'boolean', 'A different theme on each map.', 'false'),
         opt('sameMusic', 'boolean', 'One music style across the run.', 'true'),
         opt('name', 'string', 'The episode name.', "'Generated run <code>'"),
+        RESPAWN_OPT,
       ]),
     ],
     returns: '{ episodeId, mapIds, summaries } (null when it cannot: sfm.lastError() says why)',
@@ -149,6 +162,8 @@ export const GENERATOR_HELP: Record<string, HelpEntry> = {
           opt('music', 'boolean', 'Music on or off.'),
           opt('route', "'straightforward' | 'exploring' | 'complex'", 'Campaign and co-op: how easy the way round is; never left to chance.', "'straightforward'"),
           opt('layout', "'straightforward' | 'exploring' | 'complex'", 'The same as route (the word the owner spec uses).'),
+          opt('checkpoints', "'off' | 'few' | 'normal' | 'many'", 'Campaign and co-op: how many checkpoints, kept as given (left out: the random choice may pick Few, Normal or Many).'),
+          RESPAWN_OPT,
         ],
       },
     ],
@@ -176,10 +191,11 @@ export const GENERATOR_HELP: Record<string, HelpEntry> = {
           opt('music', 'boolean', 'Music that fits each map.'),
           opt('route', "'straightforward' | 'exploring' | 'complex'", 'How easy the way round each map is (straightforward: the default).'),
           opt('layout', "'straightforward' | 'exploring' | 'complex'", 'The same as route.'),
+          opt('checkpoints', "'off' | 'few' | 'normal' | 'many'", "How many checkpoints each map has ('normal': the default). How a player comes back at one is the game's Checkpoint behavior (sfm.setGameSettings({ checkpointRespawn }))."),
         ],
       },
     ],
-    returns: '{ on, randomMap, themes, size, complexity, climb, keepWeapons, music, route? }',
+    returns: '{ on, randomMap, themes, size, complexity, climb, keepWeapons, music, route?, checkpoints? }',
     example: "sfm.setEndless({ on: true, themes: ['zombie', 'hell'], climb: 2 })",
     fails: 'null',
   },

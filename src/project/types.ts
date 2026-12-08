@@ -465,6 +465,12 @@ export interface Level {
   startWeapons?: WeaponId[];
   /** PBS: a Pure Boomer Shooter map's settings and content lock (src/project/boomer/record.ts). Absent: an ordinary map. */
   generated?: import('./boomer/record').GeneratedMap;
+  /**
+   * CKGEN (owner checkpoint spec Block 7): 'manual': the creator typed a checkpoint's number, so the editor keeps the
+   * numbers as set ("Numbers as I set them"). Absent: the editor numbers checkpoints by the player's path
+   * (checkpointOrder in src/project/checkpointgen/order.ts), old projects included.
+   */
+  checkpointNumbers?: 'manual';
 }
 
 export type AssetKind = 'texture' | 'sky' | 'sprite' | 'sound' | 'music';
@@ -655,7 +661,25 @@ export interface GameSettings {
    * door or exit shows, and the pause menu has "I'm stuck". Missing: on; false: off (Game settings → Help when stuck).
    */
   stuckHelp?: boolean;
+  /**
+   * CKRT: "Prevent resource softlocks" (owner checkpoint spec 4.3): coming back after dying, at a checkpoint or at the
+   * start of the map, the player has at least half health, some ammo for the weapons they started the map with, and a
+   * melee weapon (src/runtime/respawnSafety.ts). On for new projects and generated games; missing (projects saved before
+   * it): off, as they played before. Campaign play alone only.
+   */
+  preventResourceSoftlocks?: boolean;
+  /**
+   * CKRT (owner checkpoint spec, blocks 5 and 6): what dying alone does, for the whole game (every map of every
+   * campaign). Missing or 'normal': Normal Checkpoints, back to the latest checkpoint with the game as it was then.
+   * 'persistent': Persistent World Respawn, back to the latest checkpoint with the world as it is now (enemies defeated
+   * stay defeated, doors opened stay open, items taken stay taken, objectives done stay done). Co-op always keeps the
+   * world; deathmatch, team and horde have no checkpoints. Players can switch it for their own game in the pause menu.
+   */
+  checkpointRespawn?: CheckpointRespawn;
 }
+
+/** How the player comes back to a checkpoint after dying alone (GameSettings.checkpointRespawn). */
+export type CheckpointRespawn = 'normal' | 'persistent';
 
 /** Endless mode (src/project/endless.ts): a never-ending run of generated maps, from a code. */
 export interface EndlessSettings {
@@ -677,6 +701,8 @@ export interface EndlessSettings {
   music: boolean;
   /** LVL: how easy the way round each map is (generator GenOptions.route); absent: straightforward. */
   route?: 'exploring' | 'complex';
+  /** CKGEN: checkpoints on each map (generator GenOptions.checkpoints); absent: normal. */
+  checkpoints?: 'off' | 'few' | 'many';
 }
 
 /** The parts of the game settings edited in the Game settings window. */

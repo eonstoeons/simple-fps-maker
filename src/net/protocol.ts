@@ -29,9 +29,10 @@ import type { KeyColor, ThingType, WeaponId } from '../project/types';
 
 /**
  * Raised when the messages change in a way older copies of the game would not understand. 4: players join a map in
- * progress, downed and revived co-op players, pings (an older copy is told plainly it is another version).
+ * progress, downed and revived co-op players, pings (an older copy is told plainly it is another version). 5 (CKRT,
+ * CKP-1): the host decides the team's checkpoint and tells everyone ('cp' both ways).
  */
-export const NET_PROTOCOL = 4;
+export const NET_PROTOCOL = 5;
 
 /** One player's state. */
 export interface NetState {
@@ -96,6 +97,11 @@ export type NetEvent =
   | { k: 'heal'; id: string; need: number }
   /** I revive this downed team mate (co-op: spec §7.5; the host decides). */
   | { k: 'help'; slot: number }
+  /**
+   * CKRT (CKP-1), both ways. Guest → host: I am on this checkpoint (the host checks I really am). Host → guests: this
+   * checkpoint is the team's now (only ever a higher one: everyone comes back there).
+   */
+  | { k: 'cp'; id: string }
   // host → guests
   | { k: 'hurt'; a: number; by: number; how: string; kick?: number }
   | { k: 'give'; id: string }
@@ -190,7 +196,7 @@ const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.m
 const record = (v: unknown): Record<string, unknown> | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
 
 /** The events a guest may send the host. */
-export const GUEST_EVENTS: ReadonlySet<string> = new Set(['hit', 'rocket', 'use', 'take', 'died', 'exit', 'noise', 'story', 'heal', 'help']);
+export const GUEST_EVENTS: ReadonlySet<string> = new Set(['hit', 'rocket', 'use', 'take', 'died', 'exit', 'noise', 'story', 'heal', 'help', 'cp']);
 /** The events only the host may send. */
 export const HOST_EVENTS: ReadonlySet<string> = new Set([
   'hurt',
@@ -218,6 +224,7 @@ export const HOST_EVENTS: ReadonlySet<string> = new Set([
   'music',
   'seq',
   'charge',
+  'cp',
 ]);
 
 /** A guest's event as the host may take it: a fresh copy with only the parts it knows, numbers checked. Null: drop it. */
@@ -267,6 +274,8 @@ export function guestEvent(raw: unknown): NetEvent | null {
       return { k: 'heal', id: e.id, need: clamp(e.need, 0, 1000) };
     case 'help':
       return int(e.slot, 0, 63) ? { k: 'help', slot: e.slot } : null;
+    case 'cp':
+      return text(e.id, ID_MAX) ? { k: 'cp', id: e.id } : null;
   }
   return null;
 }
@@ -304,6 +313,7 @@ export function hostEvent(raw: unknown): NetEvent | null {
   if ((e.k === 'msg' || e.k === 'note') && typeof e.text !== 'string') return null;
   if (e.k === 'up' && (!num(e.hp) || !num(e.by))) return null;
   if (e.k === 'refill' && typeof e.all !== 'boolean') return null;
+  if (e.k === 'cp' && (typeof e.id !== 'string' || !e.id || e.id.length > 200)) return null;
   if (e.k === 'sync') {
     const y = record(e.s);
     const lists = ['keys', 'hidden', 'taken', 'dead', 'gone', 'sw', 'charge', 'enemies', 'drops'];

@@ -17,6 +17,7 @@ import { textureCache } from './editor/map/textureCache';
 import { drawThumbnail } from './editor/map/render';
 import { captureAppHtml, embeddedGame } from './export/game';
 import { PlayerApp } from './player/PlayerApp';
+import { startCheckpointOrdering } from './editor/checkpointOrder';
 
 // The page's own HTML, kept before React changes it: an exported game is a copy of it.
 captureAppHtml();
@@ -35,6 +36,8 @@ if (game) {
     const level = project.levels.find((l) => l.id === project.settings.startLevelId) ?? project.levels[0];
     return drawThumbnail(level, textureCache());
   };
+  // CKGEN (Block 7): checkpoints numbered by the player's path, live, on every campaign-style map.
+  startCheckpointOrdering();
   root.render(<App />);
   void store.init();
 }

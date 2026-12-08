@@ -10986,3 +10986,62 @@ p.music-style-note {
   text-align: left;
   font-size: 13px;
 }
+
+/* CKGEN (owner checkpoint spec Part 8, Block 7): checkpoint buttons and the numbering note. */
+.cp-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.cp-buttons.compact {
+  margin-top: 0;
+  flex-wrap: nowrap;
+}
+.cp-place {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.mini-select {
+  font: inherit;
+  font-size: 12px;
+  padding: 2px 4px;
+  background: var(--panel-2, #22262d);
+  color: inherit;
+  border: 1px solid var(--line, #3a3f48);
+  border-radius: 4px;
+}
+.cp-order-note {
+  font-size: 12px;
+  line-height: 1.35;
+}
+.cp-order-note.pending {
+  opacity: 0.8;
+  font-style: italic;
+}
+.cp-order-note.stuck {
+  color: var(--danger);
+}
+.cp-order-note.warn,
+.cp-order-note.manual {
+  color: var(--warn);
+}
+.map-cp-order {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  z-index: 3;
+  max-width: 60%;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: rgba(10, 12, 16, 0.82);
+  pointer-events: auto;
+}
+.cp-respawn-note {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  opacity: 0.8;
+  line-height: 1.35;
+}

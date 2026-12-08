@@ -94,7 +94,8 @@ export function checkMap(
     const share = stats.ammoDamage / stats.enemyHealth;
     const scale = ammoShareFor(mode, difficulty) / RULES.ammoShare;
     if (share < RULES.ammoRange[0] * scale) failures.push(`too little ammunition (${share.toFixed(2)}× the enemies' health)`);
-    if (share > RULES.ammoRange[1] * scale * (mode === 'coop' ? RULES.coop.supplies : 1))
+    // (A single pickup is never a flood: a small fight on Insane can be less than one box of shells. LVL, DQA-26.)
+    if (share > RULES.ammoRange[1] * scale * (mode === 'coop' ? RULES.coop.supplies : 1) && !(stats.ammoUnit && stats.ammoDamage <= stats.ammoUnit))
       failures.push(`too much ammunition (${share.toFixed(2)}× the enemies' health)`);
   }
 

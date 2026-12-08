@@ -19,12 +19,15 @@ import { STUB_STORY } from '../campaigngen/storyEntry';
 import { GENRE_IDS } from '../campaigngen/types';
 import { generateBoomer } from '../boomer/generate';
 import { checkPlayable, type PlayMode } from './index';
+import { jumpBypasses } from './bypass';
 import type { Difficulty, Level, Project } from '../types';
 
 const N = Number(process.env.SFM_PROG_N ?? 0);
 const KIND = process.env.SFM_PROG_KIND ?? 'all';
 const SEED = Number(process.env.SFM_PROG_SEED ?? 1);
 const NAME = process.env.SFM_PROG_OUT ?? `audit-${KIND}-${SEED}`;
+/** SFM_PROG_JUMP=1: campaign and co-op maps also checked as a jumping player plays them (traps, locks got round). */
+const JUMP = process.env.SFM_PROG_JUMP === '1';
 
 interface Row {
   source: string;
@@ -38,6 +41,8 @@ interface Row {
   ms: number;
   checkMs: number;
   attempt?: number;
+  /** As a jumping player plays it (SFM_PROG_JUMP=1). */
+  jump?: Record<string, unknown>;
 }
 
 it.skipIf(!N)(
@@ -63,7 +68,21 @@ it.skipIf(!N)(
           ? { sequences: gen.sequences ?? [], documents: gen.documents, speakers: gen.speakers ?? [], dialogues: gen.dialogues ?? [] }
           : undefined;
       const res = checkPlayable(level, { mode, story, strict: true });
+      let jump: Record<string, unknown> | undefined;
+      if (JUMP && (mode === 'campaign' || mode === 'coop')) {
+        const j = checkPlayable(level, { mode, story, jump: true });
+        const codes = [...j.failures, ...j.warnings].map((f) => f.code);
+        const by = jumpBypasses(level, { mode, story });
+        jump = {
+          finishable: j.finishable,
+          trap: codes.includes('trap'),
+          codes: [...new Set(codes)].slice(0, 8),
+          bypass: by.filter((b) => !b.walkAround).map((b) => ({ lock: b.lock, jumps: b.jumps.slice(0, 2) })),
+          guardsNothing: by.filter((b) => b.walkAround).length,
+        };
+      }
       write({
+        ...(jump ? { jump } : {}),
         source,
         opts,
         mode,

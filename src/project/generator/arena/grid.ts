@@ -217,7 +217,8 @@ export function gridArena(i: LayoutInput, form: GridForm): Layout {
         if (kind === 'hole') return c === Math.floor(cols / 2) && r === Math.floor(rows / 2) && c >= 1 && c <= cols - 2;
         return false;
       }
-      if (kind === 'corner') return right && top;
+      // (One corner: a quarter of the map or near it, so the arena is an L.)
+      if (kind === 'corner') return c >= cols - Math.max(1, Math.round(cols * 0.45)) && r < Math.max(1, Math.round(rows * 0.45));
       if (kind === 'corners') return (left && top) || (right && bottom);
       if (kind === 'plus') return (left || right) && (top || bottom);
       if (kind === 'notch') return top && inC(c, fc, cols - fc);
@@ -276,7 +277,8 @@ export function gridArena(i: LayoutInput, form: GridForm): Layout {
     if (!open0.length) return [];
     const first = open0[0];
     const last = open0[open0.length - 1];
-    const two = (rb: number) => (open0.length >= 3 && (rb === first || rb === last) ? [at(0, rb), at(0, rb === first ? open0[1] : open0[open0.length - 2])] : [at(0, rb)]);
+    const two = (rb: number) =>
+      open0.length >= 3 && (rb === first || rb === last) ? [at(0, rb), at(0, rb === first ? open0[1] : open0[open0.length - 2])] : [at(0, rb)];
     return [first, last, open0.includes(rowOf(H / 2)) ? rowOf(H / 2) : open0[Math.floor(open0.length / 2)]].map(two);
   };
   const setBase = (ks: number[]) => {
@@ -349,7 +351,13 @@ export function gridArena(i: LayoutInput, form: GridForm): Layout {
     for (const k of cut) solid[k] = 0;
     cut = [];
     const was = baseKs;
-    search: for (const kind of [outline, ...shuffle(rng, [...new Set(outlines)].filter((o) => o !== outline))]) {
+    search: for (const kind of [
+      outline,
+      ...shuffle(
+        rng,
+        [...new Set(outlines)].filter((o) => o !== outline),
+      ),
+    ]) {
       const ks = shapeOut(kind)
         .map(turned)
         .filter((k) => !edgeKept(k) && k !== hubK && (team || !baseKs.includes(k)));

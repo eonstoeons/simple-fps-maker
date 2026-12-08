@@ -1,0 +1,208 @@
+/**
+ * CKGEN (owner checkpoint spec Block 7): the one authoritative checkpoint order. A checkpoint's number is where it
+ * comes on the player's way through the map, never when or where it was placed. Everything uses this: the editor's
+ * live numbering, "Renumber checkpoints by player progression", "Check checkpoint order", the generators, the
+ * checker and sfm.renumberCheckpoints. The numbers are written into each checkpoint's props.order, so saves, exports
+ * and the game (activation and coming back after dying) read the same numbers.
+ *
+ * The rule, deterministic and documented:
+ *  1. The way through is PROG's solver's: from the player start to the exit, keys, locked doors, switches, story
+ *     steps, stairs, lifts, drops and teleporters included; the main route is the shortest way that finishes.
+ *  2. A checkpoint gets the place on that route where the player first passes it. One off the route takes the place
+ *     where its branch leaves the route (the nearest route step by walking), but never before the progress needed to
+ *     reach it (a checkpoint behind the red door comes after the red key is taken).
+ *  3. Ties: nearer the route first, then floor, row and column (never placement order).
+ *  4. More than BRANCH steps off the route: numbered as in 2, with an "on a side branch" warning.
+ *  5. Unreachable from the start: numbered last, with an "unreachable" warning.
+ *  6. No way through (no start, no exit, the exit cut off, or too complex to follow): the numbers are left as they
+ *     are, and `why` says what needs fixing. An order is never guessed.
+ * Each map numbers its own checkpoints 1..N (all floors together), starting at 1 on every map.
+ */
+import { checkpointsOf, storedOrder } from '../checkpoints';
+import type { Level, Thing } from '../types';
+import { analyse, nodeOfSpot, phaseIndex, type AnalyseOptions, type Analysis } from './analyse';
+
+/** Walking steps off the main route past which a checkpoint is "on a side branch". */
+export const BRANCH = 8;
+
+export interface OrderedCheckpoint {
+  id: string;
+  /** Its number by the player's path. */
+  n: number;
+  /** Its number before (as stored). */
+  was: number;
+  floor: number;
+  x: number;
+  y: number;
+  /** On the main way, on a side branch, or not reachable from the start. */
+  place: 'main' | 'branch' | 'unreachable';
+  /** Where it comes on the route (-1: unreachable). */
+  routeIndex: number;
+}
+
+export interface CheckpointOrder {
+  /** The way through was found and the numbers follow it. false: the numbers were left as they are (see why). */
+  ok: boolean;
+  /** Why the order could not be worked out, in plain words ('' when ok). */
+  why: string;
+  /** The map's checkpoints in their new order (when not ok: as they are). */
+  order: OrderedCheckpoint[];
+  /** How many numbers changed. */
+  changed: number;
+  /** The map with the numbers written (the same object when nothing changed). */
+  level: Level;
+  /** Plain warnings: side branches, unreachable checkpoints. */
+  warnings: string[];
+}
+
+export interface OrderOptions extends AnalyseOptions {
+  analysis?: Analysis;
+}
+
+/** Why there is no way through, in plain words for "Checkpoint order needs fixing: …". */
+function noWay(level: Level, an: Analysis): string {
+  const things = level.floors.flatMap((f) => f.things);
+  if (!things.some((t) => t.type === 'player_start' || t.type === 'start_coop')) return 'the map has no player start.';
+  if (!things.some((t) => t.type === 'exit')) return 'the map has no exit, so there is no way through to follow.';
+  if (an.start < 0) return 'the player start is not on open floor.';
+  if (/too complex/.test(an.why)) return 'the map has too many switches and story steps for the checker to follow every way through.';
+  return 'the exit cannot be reached from the player start.';
+}
+
+/** Walking distance (any direction the nav allows) from the route to every node, and the route step it comes from. */
+function fromRoute(an: Analysis): { idx: Int32Array; dist: Int32Array } {
+  const nav = an.nav;
+  const idx = new Int32Array(nav.n).fill(-1);
+  const dist = new Int32Array(nav.n).fill(-1);
+  const q: number[] = [];
+  an.route.forEach((s, i) => {
+    if (idx[s.node] < 0) {
+      idx[s.node] = i;
+      dist[s.node] = 0;
+      q.push(s.node);
+    }
+  });
+  for (let h = 0; h < q.length; h++) {
+    const a = q[h];
+    for (let e = nav.outStart[a]; e < nav.outStart[a + 1]; e++) {
+      const b = nav.outTo[e];
+      if (idx[b] >= 0) continue;
+      idx[b] = idx[a];
+      dist[b] = dist[a] + 1;
+      q.push(b);
+    }
+  }
+  return { idx, dist };
+}
+
+/**
+ * The checkpoints of a map in the order the player reaches them, numbered 1..N, and the map with those numbers
+ * written into props.order (positions, ids and everything else stay). See the rule at the top of this file.
+ */
+export function checkpointOrder(level: Level, o: OrderOptions = {}): CheckpointOrder {
+  const list = checkpointsOf(level);
+  const keep = (why: string, warnings: string[] = []): CheckpointOrder => ({
+    ok: false,
+    why,
+    order: list.map((c) => ({
+      id: c.thing.id,
+      n: c.n,
+      was: storedOrder(c.thing),
+      floor: c.floor,
+      x: Math.floor(c.thing.x),
+      y: Math.floor(c.thing.y),
+      place: 'main',
+      routeIndex: -1,
+    })),
+    changed: 0,
+    level,
+    warnings,
+  });
+  if (!list.length) return { ok: true, why: '', order: [], changed: 0, level, warnings: [] };
+  const an = o.analysis ?? analyse(level, o);
+  if (!an.ok) return keep(noWay(level, an));
+  const { idx, dist } = fromRoute(an);
+  const rows = list.map((c) => {
+    const x = Math.floor(c.thing.x);
+    const y = Math.floor(c.thing.y);
+    const node = nodeOfSpot(an.nav, c.floor, x, y);
+    const reach = node >= 0 && !!an.reached[node] && idx[node] >= 0;
+    const at = reach ? Math.max(idx[node], phaseIndex(an, an.need[node])) : -1;
+    const place: OrderedCheckpoint['place'] = !reach ? 'unreachable' : dist[node] > BRANCH ? 'branch' : 'main';
+    return { c, x, y, at, d: reach ? dist[node] : 0, place };
+  });
+  rows.sort(
+    (a, b) =>
+      (a.at < 0 ? 1 : 0) - (b.at < 0 ? 1 : 0) ||
+      a.at - b.at ||
+      a.d - b.d ||
+      (a.at < 0 ? a.c.n - b.c.n : 0) ||
+      a.c.floor - b.c.floor ||
+      a.y - b.y ||
+      a.x - b.x ||
+      (a.c.thing.id < b.c.thing.id ? -1 : a.c.thing.id > b.c.thing.id ? 1 : 0),
+  );
+  const want = new Map<Thing, number>();
+  const order: OrderedCheckpoint[] = rows.map((r, k) => {
+    const was = storedOrder(r.c.thing);
+    if (was !== k + 1) want.set(r.c.thing, k + 1);
+    return { id: r.c.thing.id, n: k + 1, was, floor: r.c.floor, x: r.x, y: r.y, place: r.place, routeIndex: r.at };
+  });
+  const flr = (f: number) => (level.floors.length > 1 ? ` (${level.floors[f]?.name || `floor ${f + 1}`})` : '');
+  const warnings: string[] = [];
+  for (const r of order) {
+    if (r.place === 'branch')
+      warnings.push(
+        `Checkpoint ${r.n}${flr(r.floor)} at (${r.x}, ${r.y}) is on a side branch, off the way to the exit: it is numbered where its branch leaves the way through.`,
+      );
+    if (r.place === 'unreachable')
+      warnings.push(`Checkpoint ${r.n}${flr(r.floor)} at (${r.x}, ${r.y}) cannot be reached from the player start, so it is numbered last.`);
+  }
+  warnings.push(...ambiguities(an, order));
+  const out: Level = !want.size
+    ? level
+    : {
+        ...level,
+        floors: level.floors.map((f) =>
+          f.things.some((t) => want.has(t))
+            ? { ...f, things: f.things.map((t) => (want.has(t) ? { ...t, props: { ...t.props, order: want.get(t)! } } : t)) }
+            : f,
+        ),
+      };
+  return { ok: true, why: '', order, changed: want.size, level: out, warnings };
+}
+
+/**
+ * Rule 7 (reported, not guessed): two steps of progress the main route takes one after the other (keys, switches,
+ * story steps) that could be taken in either order: the second can be reached before the first is taken. Checkpoints
+ * from the step before the first up to the second may then be met in either order; they keep the main route's order
+ * (rule 2), and this says so.
+ */
+function ambiguities(an: Analysis, order: OrderedCheckpoint[]): string[] {
+  const route = an.route;
+  const gains: number[] = [];
+  for (let i = 1; i < route.length; i++) if ((route[i].state & an.monoMask & ~route[i - 1].state) !== 0) gains.push(i);
+  const out: string[] = [];
+  const said = new Set<string>();
+  for (let k = 0; k + 1 < gains.length; k++) {
+    const g1 = gains[k];
+    const g2 = gains[k + 1];
+    const before = route[g1 - 1].state;
+    if (!an.solved.reach.get(before)?.[route[g2].node]) continue;
+    const from = k > 0 ? gains[k - 1] : 0;
+    const met = order.filter((r) => r.routeIndex > from && r.routeIndex <= g2 && r.place !== 'unreachable');
+    if (met.length < 2) continue;
+    const ns = met.map((r) => r.n);
+    const key = ns.join(',');
+    if (said.has(key)) continue;
+    said.add(key);
+    const what = (i: number) => {
+      const m = an.milestones.find((x) => Math.abs(x.index - i) <= 1 && (x.kind === 'key' || x.kind === 'lever' || x.kind === 'event'));
+      return m?.label ?? 'a step of progress';
+    };
+    out.push(
+      `Checkpoints ${ns.slice(0, -1).join(', ')} and ${ns[ns.length - 1]} can be reached in either order (${what(g1)} and ${what(g2)} can be got in either order): they are numbered by the shortest way through.`,
+    );
+  }
+  return out;
+}

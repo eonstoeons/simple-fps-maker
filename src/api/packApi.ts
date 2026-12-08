@@ -11,6 +11,8 @@ import { DEFAULT_PACK_OPTIONS, normalizePackOptions } from '../project/pack/save
 import { PACK_EXPORT_CHOICES, PACK_LAYOUTS, PACK_MAX_CAMPAIGN, PACK_MAX_EACH, PACK_THEME_MODES, type GamePack, type PackOptions } from '../project/pack/types';
 import { checkPack as recheck, packMissing, packSummary } from '../project/pack/validate';
 import { bad, didYouMean, failNull, isObject, shown } from './errors';
+import { CHECKPOINT_DENSITIES } from '../project/checkpointgen/density';
+import { isRespawnChoice, withRespawn, type RespawnChoice } from '../project/checkpointgen/respawn';
 
 const THEMES = [...GENRE_IDS, 'random'];
 const DIFFS = ['easy', 'medium', 'hard', 'insane'];
@@ -32,6 +34,8 @@ const flag = (v: unknown, what: string) => {
 /** What a script may give: the window's options, plus the short forms horde: { count }, arena: { count, team } and name. */
 export interface PackCallOptions extends Partial<Omit<PackOptions, 'campaign' | 'horde'>> {
   name?: string;
+  /** CKGEN: the checkpoint behavior for the whole game (with a campaign). */
+  checkpointRespawn?: 'normal' | 'persistent';
   campaign?: Partial<PackOptions['campaign']> | boolean;
   horde?: number | { count?: number; difficulty?: string; waves?: number };
   arena?: { count?: number; team?: boolean | number };
@@ -85,16 +89,18 @@ export function packOptionsOf(raw: unknown): { options: Partial<PackOptions> } {
   // The campaign: true/false, or its options.
   if (typeof r.campaign === 'boolean') out.campaign = { ...DEFAULT_PACK_OPTIONS.campaign, enabled: r.campaign };
   else if (r.campaign !== undefined) {
-    if (!isObject(r.campaign)) bad(`sfm.generatePack: campaign must be true, false or { count, story, layout, difficulty, coop }, not ${shown(r.campaign)}.`);
+    if (!isObject(r.campaign))
+      bad(`sfm.generatePack: campaign must be true, false or { count, story, layout, checkpoints, difficulty, coop }, not ${shown(r.campaign)}.`);
     const c = r.campaign as Record<string, unknown>;
     for (const k of Object.keys(c))
-      if (!['enabled', 'count', 'story', 'layout', 'difficulty', 'coop'].includes(k))
-        bad(`sfm.generatePack: campaign has no option "${k}". Options: enabled, count, story, layout, difficulty, coop.`);
+      if (!['enabled', 'count', 'story', 'layout', 'checkpoints', 'difficulty', 'coop'].includes(k))
+        bad(`sfm.generatePack: campaign has no option "${k}". Options: enabled, count, story, layout, checkpoints, difficulty, coop.`);
     count(c.count, PACK_MAX_CAMPAIGN, 'campaign.count', 1);
     flag(c.enabled, 'campaign.enabled');
     flag(c.story, 'campaign.story');
     flag(c.coop, 'campaign.coop');
     word(c.layout, PACK_LAYOUTS, 'campaign.layout');
+    word(c.checkpoints, CHECKPOINT_DENSITIES, 'campaign.checkpoints');
     word(c.difficulty, DIFFS, 'campaign.difficulty');
     out.campaign = { ...DEFAULT_PACK_OPTIONS.campaign, ...(c as Partial<PackOptions['campaign']>) };
   }
@@ -163,6 +169,11 @@ export const packCalls = {
     if (!p) return noProject();
     const { options } = packOptionsOf(opts);
     const o = normalizePackOptions(options);
+    const asked = (opts as { checkpointRespawn?: unknown } | undefined)?.checkpointRespawn;
+    if (asked !== undefined && !isRespawnChoice(asked))
+      bad(`sfm.generatePack: checkpointRespawn must be 'normal' or 'persistent', not ${shown(asked)}.`, "Use checkpointRespawn: 'normal' or 'persistent'.");
+    if (asked !== undefined && !o.campaign.enabled) bad('sfm.generatePack: checkpointRespawn is for a pack with a campaign; this one has none.');
+    const respawn = asked as RespawnChoice | undefined;
     if (!o.campaign.enabled && o.horde + o.deathmatch + o.team === 0)
       return failNull(
         'nothing_to_make',
@@ -183,7 +194,9 @@ export const packCalls = {
         'Try another seed or fewer maps.',
       );
     const first = packMaps(r.pack)[0]?.levelId;
-    if (!store.edit('Generate game pack', (now) => ({ ...r.project, updatedAt: now.updatedAt }), first))
+    // CKGEN (Blocks 5-6): the checkpoint behavior asked for, for the whole game (with a campaign only).
+    const made = o.campaign.enabled ? withRespawn(r.project, respawn) : r.project;
+    if (!store.edit('Generate game pack', (now) => ({ ...made, updatedAt: now.updatedAt }), first))
       return failNull('failed', 'The pack could not be added now.', 'Try again in a moment.');
     if (first) store.switchLevel(first);
     return packReport(r.pack);

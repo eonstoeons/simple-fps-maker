@@ -12,6 +12,7 @@ import { getRoomPreset, ROOM_PRESET_GROUPS, ROOM_PRESETS } from '../../project/p
 import { ArtThumb } from './ArtThumb';
 import { SpriteThumb } from './SpriteThumb';
 import { CheckpointPic } from './CheckpointPic';
+import { CheckpointButtons, CheckpointOrderNote, ProjectRespawnSelect } from './CheckpointPanel';
 
 function Opt({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -331,6 +332,16 @@ export function ToolOptionsBar() {
               ))}
             </div>
           </Opt>
+        );
+      // CKGEN (Part 8, Block 7): placing checkpoints: the checkpoint buttons and how they are numbered, at hand.
+      if (brush.thing === 'checkpoint')
+        opts = (
+          <>
+            {opts}
+            <CheckpointButtons compact />
+            <ProjectRespawnSelect />
+            <CheckpointOrderNote compact />
+          </>
         );
       break;
     case 'erase':

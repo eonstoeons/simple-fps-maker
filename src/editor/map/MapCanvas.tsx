@@ -4,6 +4,8 @@
  * the hover cell or a texture changes.
  */
 import { clipboard } from '../clipboard';
+import { useOrderStatus } from '../checkpointOrder';
+import { CheckpointOrderNote } from '../components/CheckpointPanel';
 import { pasteArea } from '../../project/clip';
 import { decorationProps } from '../../assets/builtin';
 import { useEffect, useRef, useState } from 'react';
@@ -495,6 +497,7 @@ export function MapCanvas() {
         {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} />}
         <LinkBanner />
         <PickBanner />
+        <CheckpointOrderBadge />
       </div>
       <MapScrollbars viewport={wrapRef} />
     </>
@@ -504,6 +507,18 @@ export function MapCanvas() {
 function toolCursor(tool: string): string {
   const cursors: Record<string, string> = { select: 'default', hand: 'grab', pick: 'copy', start: 'crosshair' };
   return cursors[tool] ?? 'crosshair';
+}
+
+/** CKGEN (Block 7): while checkpoint numbers are being worked out, or can't be, the map says so (stale numbers never look right). */
+function CheckpointOrderBadge() {
+  const levelId = useEditor((s) => s.levelId);
+  const st = useOrderStatus(levelId);
+  if (!st || (st.state !== 'pending' && st.state !== 'stuck')) return null;
+  return (
+    <div className="map-cp-order" data-testid="map-cp-order">
+      <CheckpointOrderNote compact />
+    </div>
+  );
 }
 
 /** Shown while picking the doors a switch or button works. */

@@ -30,7 +30,7 @@ import {
 import { scopedStory, type GotoTarget } from '../project/story';
 import { DIFFICULTIES } from '../project/rules';
 import { renameCarry } from '../assets/renamed';
-import type { Difficulty, Level } from '../project/types';
+import type { CheckpointRespawn, Difficulty, Level } from '../project/types';
 import type { LevelStats, PlayerCarry } from '../runtime/game';
 import { setDifficultyHook, setShell } from './active';
 import { isPixelArt, pictureUrl, type GameBundle } from './bundle';
@@ -102,6 +102,8 @@ interface Resume {
   side?: SideKey[];
   /** The checkpoint reached on the map (Continue starts there). */
   checkpoint?: string | null;
+  /** CKRT: the checkpoint behavior the player chose in the pause menu ('normal' or 'persistent'; missing: the game's). */
+  respawn?: CheckpointRespawn;
 }
 
 interface Saved extends Partial<Resume> {
@@ -156,7 +158,8 @@ function readSave(projectId: string, target: string): Saved | null {
     const journal = Array.isArray(raw.journal) ? raw.journal.filter((d): d is string => typeof d === 'string').slice(0, 2000) : [];
     // A weapon that was given a new id keeps going under it (src/assets/renamed.ts).
     const checkpoint = typeof raw.checkpoint === 'string' ? raw.checkpoint : null;
-    return { ...raw, carry: savedCarry(renameCarry(raw.carry)), keep: savedKeep(raw.keep), journal, checkpoint };
+    const respawn = raw.respawn === 'persistent' || raw.respawn === 'normal' ? raw.respawn : undefined;
+    return { ...raw, carry: savedCarry(renameCarry(raw.carry)), keep: savedKeep(raw.keep), journal, checkpoint, respawn };
   } catch {
     return null;
   }
@@ -245,6 +248,10 @@ export function GameShell({
     return { episode: 0, level: 0 };
   }, [plan, startLevel]);
   const [difficulty, setDifficulty] = useState<Difficulty>(startDifficulty ?? plan.difficulty.default);
+  // CKRT (block 6): this playthrough's checkpoint behavior: the game's setting, or what the player switched to in the pause
+  // menu (kept for Continue, never written to the project). A new game starts with the game's setting again.
+  const gameRespawn: CheckpointRespawn = project.settings.checkpointRespawn === 'persistent' ? 'persistent' : 'normal';
+  const [respawn, setRespawn] = useState<CheckpointRespawn>(gameRespawn);
   const [run, setRun] = useState<Run>({ pos: startPos, carry: null, keep: null, n: 0 });
   const [steps, setSteps] = useState<Step[]>(() => {
     if (multiplayer) return [{ kind: 'multiplayer' }];
@@ -310,6 +317,7 @@ export function GameShell({
     setEpisodeTotals(ZERO);
     setGameTotals(ZERO);
     setJournal(resume?.journal ?? []);
+    setRespawn(resume?.respawn ?? gameRespawn);
     setRun((r) => ({ pos, carry: resume?.carry ?? null, keep: resume?.keep ?? null, n: r.n + 1, checkpoint: resume?.checkpoint ?? null }));
     setSteps(out);
     if (!inEditor && project.settings.export.fullscreen && touchWanted(bundle, false) && document.fullscreenElement === null)
@@ -329,8 +337,9 @@ export function GameShell({
       journal,
       ...(side.length ? { side } : {}),
       ...(run.checkpoint ? { checkpoint: run.checkpoint } : {}),
+      ...(respawn !== gameRespawn ? { respawn } : {}),
     });
-  }, [inEditor, step.kind, run.pos, run.carry, run.keep, run.checkpoint, difficulty, project.id, active, journal, plan]);
+  }, [inEditor, step.kind, run.pos, run.carry, run.keep, run.checkpoint, difficulty, project.id, active, journal, plan, respawn, gameRespawn]);
 
   /** The map at run.pos is finished; `to`: where a story "go to" action sends the player (absent: on, in order). */
   const mapDone = (carry: PlayerCarry, stats: LevelStats, to: GotoTarget | null = null) => {
@@ -355,7 +364,17 @@ export function GameShell({
       out.push({ kind: 'play' });
       const keep = other ? plan.carryEpisodes : plan.carryMaps;
       const side = sideKeys(place.plan);
-      if (!inEditor) writeSave(project.id, { target: targetKey(active), pos: dest, difficulty, carry, keep, journal, ...(side.length ? { side } : {}) });
+      if (!inEditor)
+        writeSave(project.id, {
+          target: targetKey(active),
+          pos: dest,
+          difficulty,
+          carry,
+          keep,
+          journal,
+          ...(side.length ? { side } : {}),
+          ...(respawn !== gameRespawn ? { respawn } : {}),
+        });
       usePlan(place.plan);
       setRun((r) => ({ pos: dest, carry, keep, n: r.n + 1 }));
       setSteps(out);
@@ -587,6 +606,8 @@ export function GameShell({
       }}
       checkpoint={run.checkpoint}
       onCheckpoint={inEditor ? undefined : (text) => setRun((r) => (r.checkpoint === text ? r : { ...r, checkpoint: text }))}
+      checkpointRespawn={respawn}
+      onCheckpointRespawn={setRespawn}
       onExit={exit}
     />
   );
@@ -793,6 +814,7 @@ function TitleScreen({
                       journal: saved.journal ?? [],
                       side: saved.side,
                       checkpoint: saved.checkpoint ?? null,
+                      ...(saved.respawn ? { respawn: saved.respawn } : {}),
                     });
                   }}
                 >

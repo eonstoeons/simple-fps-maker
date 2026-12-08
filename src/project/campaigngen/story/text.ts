@@ -13,7 +13,12 @@ const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
  * A sentence that starts with a filled slot is capitalised.
  */
 export function fill(template: string, ctx: Ctx): string {
-  const out = choose(template, ctx).replace(/\{([A-Za-z][A-Za-z0-9]*)\}/g, (m, key: string) => {
+  // A plural filling takes a plural verb: "{relief} was" with "the supply wagons" says "were".
+  const agreed = choose(template, ctx).replace(/\{([A-Za-z][A-Za-z0-9]*)\} (was|is|has)\b/g, (m, key: string, verb: string) => {
+    const v = ctx[key] ?? ctx[key[0].toLowerCase() + key.slice(1)];
+    return v !== undefined && isPlural(v) ? `{${key}} ${({ was: 'were', is: 'are', has: 'have' } as Record<string, string>)[verb]}` : m;
+  });
+  const out = agreed.replace(/\{([A-Za-z][A-Za-z0-9]*)\}/g, (m, key: string) => {
     const lower = key[0].toLowerCase() + key.slice(1);
     const v = ctx[key] ?? ctx[lower];
     if (v === undefined) return m;
@@ -73,6 +78,12 @@ export function fresh(pool: readonly string[], key: string, used: Record<string,
   used[`${key}#${got.i}`] = (used[`${key}#${got.i}`] ?? 0) + 1;
   return stripTag(got.l);
 }
+
+/** "the supply wagons", "two crates of powder": plural (the head noun, before any "of", ends in a plural s). */
+export const isPlural = (v: string): boolean => {
+  const head = v.split(' of ')[0].trim().split(/\s+/).pop() ?? '';
+  return /^[a-z]/.test(head) && /[^su']s$/.test(head) && !/(ss|ics|news)$/.test(head);
+};
 
 /** "the night shift" -> "the night shift"; a proper name stays as it is. */
 export const lower1 = (s: string) => (/^(The|A|An) /.test(s) ? s[0].toLowerCase() + s.slice(1) : s);

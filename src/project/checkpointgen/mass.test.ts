@@ -1,0 +1,262 @@
+/**
+ * CKGEN mass test (owner checkpoint spec 11.3): generated campaign and co-op maps with checkpoints, one JSON line per
+ * map in .agents/ckgen/mass/<name>.jsonl, resumable (a run picks up after the last line written; map i is the same
+ * whenever it is made). Skipped unless SFM_CK_N is set:
+ *   SFM_CK_N=500 SFM_CK_KIND=map npx vitest run src/project/checkpointgen/mass.test.ts
+ * KIND: map (generateMap, single maps: themes, sizes, layouts, difficulties, densities, campaign and co-op),
+ * camp (the campaign generator: every map of each campaign), endless (one Endless run, maps 0, 1, 2… in a row).
+ * Each map: its checkpoints against the checker (strict, as for a generated map), the strict playability gate on the
+ * map as handed out, and the order rule (numbers as the player reaches them).
+ */
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { it } from 'vitest';
+import { hashString, Rng } from '../../music/rng';
+import { generateMap, codeFrom, type GenOptions, type GenResult } from '../generator';
+import { allThemes } from '../generator/catalog';
+import { endlessMap } from '../endless';
+import { createProject } from '../defaults';
+import { planCampaign } from '../campaigngen/bible';
+import { buildCampaign } from '../campaigngen/build';
+import { STUB_STORY } from '../campaigngen/storyEntry';
+import { GENRE_IDS } from '../campaigngen/types';
+import { checkGenerated } from '../playable/gate';
+import { checkpointsOf } from '../checkpoints';
+import { checkCheckpoints, checkpointOrder, sizeOfMap, TARGETS, type CheckpointDensity } from './index';
+import type { Story } from '../story';
+import type { Difficulty, Level } from '../types';
+
+const N = Number(process.env.SFM_CK_N ?? 0);
+const KIND = process.env.SFM_CK_KIND ?? 'map';
+const SEED = Number(process.env.SFM_CK_SEED ?? 1);
+const NAME = process.env.SFM_CK_OUT ?? `mass-${KIND}-${SEED}`;
+
+interface Row {
+  i: number;
+  generator: 'generateMap' | 'campaign' | 'endless';
+  seed: string;
+  mode: 'campaign' | 'coop';
+  theme: string;
+  size: string;
+  layout: string;
+  difficulty: string;
+  density: CheckpointDensity;
+  /** Generation refused the map (fail closed: never shown). */
+  refused: boolean;
+  refusal?: string;
+  checkpoints: number;
+  target?: readonly [number, number];
+  inRange?: boolean;
+  /** Checker (strict), gate (strict playability), order (numbers as the player reaches them). */
+  valid: boolean;
+  checker: string[];
+  gate: string[];
+  order: string;
+  repairs: string[];
+  notes: string[];
+  ms: number;
+  checkMs: number;
+}
+
+const DENSITIES: CheckpointDensity[] = ['few', 'normal', 'normal', 'many', 'off'];
+const SIZES = ['small', 'medium', 'medium', 'large', 'huge'] as const;
+const ROUTES = ['straightforward', 'exploring', 'complex'] as const;
+const DIFFS: Difficulty[] = ['easy', 'medium', 'hard', 'insane'];
+
+function checkOne(level: Level, mode: 'campaign' | 'coop', story: Story | undefined, density: CheckpointDensity) {
+  const t = performance.now();
+  const size = sizeOfMap(level);
+  const n = checkpointsOf(level).length;
+  const rep = checkCheckpoints(level, { mode, story, generated: true, density, size });
+  const gate = checkGenerated(level, mode, story);
+  const ord = checkpointOrder(level, { mode, story });
+  const order = !ord.ok ? `no way through: ${ord.why}` : ord.changed ? `${ord.changed} out of order` : 'ok';
+  const target: readonly [number, number] = density === 'off' ? [0, 0] : TARGETS[density][size];
+  return {
+    checkpoints: n,
+    target,
+    inRange: density === 'off' ? n === 0 : n <= target[1],
+    checker: rep.failed.map((f) => f.message),
+    gate: gate.failures.map((f) => `${f.code}: ${f.message}`),
+    order,
+    valid: !rep.failed.length && gate.ok && (order === 'ok' || n < 2),
+    checkMs: Math.round(performance.now() - t),
+  };
+}
+
+const storyOf = (r: GenResult): Story => ({ sequences: r.sequences ?? [], documents: r.documents, speakers: r.speakers ?? [], dialogues: r.dialogues ?? [] });
+
+it.skipIf(!N)(
+  `checkpoint mass test: ${N} maps (${KIND})`,
+  () => {
+    const dir = '.agents/ckgen/mass';
+    if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+    const file = `${dir}/${NAME}.jsonl`;
+    // Resume: the rows already written are kept; the next map is the one after the last.
+    const done = existsSync(file)
+      ? readFileSync(file, 'utf8')
+          .split('\n')
+          .filter((l) => l.trim())
+          .map((l) => (JSON.parse(l) as Row).i)
+      : [];
+    let next = done.length ? Math.max(...done) + 1 : 0;
+    const write = (r: Row) => appendFileSync(file, JSON.stringify(r) + '\n');
+    const themes = allThemes().map((t) => t.id);
+    let made = 0;
+    if (KIND === 'map') {
+      for (; made < N; next++, made++) {
+        const rng = new Rng(hashString(`ckmass|${SEED}|${next}`));
+        const mode = rng.chance(0.25) ? 'coop' : 'campaign';
+        const o: Partial<GenOptions> = {
+          mode,
+          theme: rng.pick(themes),
+          size: rng.pick(SIZES),
+          route: rng.pick(ROUTES),
+          difficulty: rng.pick(DIFFS),
+          complexity: rng.int(1, 5),
+          boss: rng.chance(0.3),
+          checkpoints: rng.pick(DENSITIES),
+          code: codeFrom(rng.u32()),
+          music: false,
+        };
+        const t = performance.now();
+        const r = generateMap(o);
+        const ms = Math.round(performance.now() - t);
+        const base = {
+          i: next,
+          generator: 'generateMap' as const,
+          seed: o.code!,
+          mode: mode as 'campaign' | 'coop',
+          theme: r.resolved.theme,
+          size: o.size!,
+          layout: o.route!,
+          difficulty: o.difficulty!,
+          density: o.checkpoints!,
+          repairs: r.repaired ?? [],
+          notes: r.checkpointNotes ?? [],
+          ms,
+        };
+        if (!r.ok) {
+          write({
+            ...base,
+            refused: true,
+            refusal: r.check.failures[0] ?? 'unknown',
+            checkpoints: 0,
+            valid: true,
+            checker: [],
+            gate: [],
+            order: '',
+            checkMs: 0,
+          });
+          continue;
+        }
+        write({ ...base, refused: false, ...checkOne(r.level, base.mode, storyOf(r), base.density) });
+      }
+    } else if (KIND === 'camp') {
+      for (; made < N; next++) {
+        const rng = new Rng(hashString(`ckmass-camp|${SEED}|${next}`));
+        const density = rng.pick(DENSITIES);
+        const settings = {
+          length: rng.int(2, 3),
+          genre: rng.pick([...GENRE_IDS, 'random' as const]),
+          seed: codeFrom(rng.u32()),
+          mapSize: rng.pick(['small', 'medium', 'large'] as const),
+          difficulty: rng.pick(DIFFS),
+          ...(density === 'normal' ? {} : { checkpoints: density as 'off' | 'few' | 'many' }),
+        };
+        const t = performance.now();
+        const { bible } = planCampaign(settings, STUB_STORY);
+        let built: ReturnType<typeof buildCampaign>;
+        try {
+          built = buildCampaign(createProject('CK mass'), bible, { story: STUB_STORY });
+        } catch (e) {
+          write({
+            i: next,
+            generator: 'campaign',
+            seed: settings.seed,
+            mode: 'campaign',
+            theme: String(settings.genre),
+            size: settings.mapSize,
+            layout: 'campaign',
+            difficulty: settings.difficulty,
+            density,
+            refused: true,
+            refusal: String((e as Error).message ?? e),
+            checkpoints: 0,
+            valid: true,
+            checker: [],
+            gate: [],
+            order: '',
+            repairs: [],
+            notes: [],
+            ms: Math.round(performance.now() - t),
+            checkMs: 0,
+          });
+          made++;
+          continue;
+        }
+        const ms = Math.round((performance.now() - t) / Math.max(1, built.record.built.length));
+        if (!built.record.built.some((b) => b.levelId)) made++; // (nothing built: counted, so the run always ends)
+        for (const b of built.record.built) {
+          const level = built.project.levels.find((l) => l.id === b.levelId);
+          if (!level) continue;
+          write({
+            i: next,
+            generator: 'campaign',
+            seed: `${settings.seed}/${b.missionId}`,
+            mode: 'campaign',
+            theme: String(settings.genre),
+            size: settings.mapSize,
+            layout: 'campaign',
+            difficulty: settings.difficulty,
+            density,
+            refused: false,
+            repairs: [],
+            notes: [],
+            ms,
+            ...checkOne(level, 'campaign', built.project.story, density),
+          });
+          made++;
+        }
+      }
+    } else if (KIND === 'endless') {
+      // One run, as a player plays it: the same start code, maps n = 0, 1, 2… (resuming at the next n).
+      const p = createProject('CK mass');
+      const start = codeFrom(hashString(`ckmass-endless|${SEED}`));
+      for (; made < N; next++, made++) {
+        const t = performance.now();
+        const r = endlessMap(p, start, next);
+        const ms = Math.round(performance.now() - t);
+        const base = {
+          i: next,
+          generator: 'endless' as const,
+          seed: `${start}#${next}`,
+          mode: 'campaign' as const,
+          theme: r.resolved.theme,
+          size: r.options.size,
+          layout: r.options.route ?? 'straightforward',
+          difficulty: r.options.difficulty,
+          density: (r.options.checkpoints ?? 'normal') as CheckpointDensity,
+          repairs: r.repaired ?? [],
+          notes: r.checkpointNotes ?? [],
+          ms,
+        };
+        if (!r.ok) {
+          write({
+            ...base,
+            refused: true,
+            refusal: r.check.failures[0] ?? 'unknown',
+            checkpoints: 0,
+            valid: true,
+            checker: [],
+            gate: [],
+            order: '',
+            checkMs: 0,
+          });
+          continue;
+        }
+        write({ ...base, refused: false, ...checkOne(r.level, 'campaign', storyOf(r), base.density) });
+      }
+    }
+  },
+  6 * 3_600_000,
+);

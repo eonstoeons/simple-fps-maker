@@ -95,3 +95,13 @@ export function numberCheckpoints(level: Level, prev?: Level): Level {
 export function checkpointWins(n: number, current: number): boolean {
   return n > current;
 }
+
+/**
+ * CKRT (owner checkpoint spec, block 3 part 3): the one check for whether checkpoints do anything in a game mode. They
+ * are for working through a map: alone (a campaign, a single map, a story run, a random map) and co-op (shared by the
+ * team). In deathmatch, team (King of the Hill, Domination and Capture the Flag included) and horde they stay on the map
+ * but do nothing: no pad, no saving, no message or sound, no coming back there. Any other mode: off too.
+ */
+export function checkpointsActive(mode: string): boolean {
+  return mode === 'single' || mode === 'coop';
+}

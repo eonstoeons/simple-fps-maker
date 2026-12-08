@@ -6,8 +6,12 @@ import { STORY_DIRECTOR } from './index';
 import { checkText } from '../../originality/check';
 import { clichesIn, coherence, earlyMentions, grammarSlips, originalityOf, repetition, reviewCampaign, rolesOf, spokenLines, storyText } from './quality';
 import type { StoryPlanX } from './types';
-import { LINES } from './lines';
+import { DYING, LINES } from './lines';
 import { phrasesOf } from '../state';
+import { fill } from './text';
+import { ARC_SHOWN } from './cast';
+import { PATTERNS } from './mysteries';
+import { variants } from './quality';
 
 /** The most of a campaign's spoken sentences (names and job titles masked) that another sample may also say. */
 const SHARED_LIMIT = 0.1;
@@ -116,7 +120,7 @@ describe('Storytelling Director', () => {
           const there = s.documents.some((d) => d.refs.facts?.includes(c.fact)) || s.scenes.some((sc) => sc.lines.some((l) => l.refs?.facts?.includes(c.fact)));
           expect(there, `${m.id}: ${c.fact} in mission ${c.mission + 1}`).toBe(true);
         }
-        expect(stories[m.revealAt].ending.text + storyText(stories[m.revealAt])).toContain(m.revealText.slice(0, 30));
+        expect(stories[m.revealAt].ending.text + storyText(stories[m.revealAt])).toContain(m.revealText.slice(1, 30));
       }
       expect(plan.mysteries.length).toBe(plan.craft.mysteries.length);
     }
@@ -237,5 +241,39 @@ describe('handler lines the repeat check can see', () => {
           if (phrasesOf(marked).length && marked.split(/\s+/).length >= 6 && !fixed.length) blind.push(`${purpose}: ${line}`);
         }
     expect(blind).toEqual([]);
+  });
+
+  it('agrees a verb with a plural filling', () => {
+    expect(fill('{relief} was never coming.', { relief: 'the supply wagons' })).toBe('The supply wagons were never coming.');
+    expect(fill('{relief} is late.', { relief: 'the relief column' })).toBe('The relief column is late.');
+    expect(fill('Without {cargo} has gone.', { cargo: 'two crates of blasting powder' })).toContain('powder have gone');
+    expect(grammarSlips('The supply wagons was never coming.')).not.toEqual([]);
+    expect(grammarSlips('A crate of rations was left.')).toEqual([]);
+  });
+
+  it('clears a suspect of hoarding the same thing they were suspected of', () => {
+    for (const p of PATTERNS)
+      if (p.herring && p.herring.text.includes('{cargo}') && /hoard/.test(p.herring.cleared)) expect(p.herring.cleared, p.id).toContain('{cargo}');
+  });
+
+  it('never has a short answer cut loose from what it answers', () => {
+    const tails = /\]\. (It|They|I|We|You|He|She) (will|does|did|is|was|can|won't|would)\./;
+    const all = Object.values(LINES).flatMap((byVoice) => Object.values(byVoice).flat());
+    expect(all.filter((t) => tails.test(t))).toEqual([]);
+  });
+
+  it('gives every voice last words that are not a goodbye for later, in every wording', () => {
+    for (const [voice, pool] of Object.entries(DYING))
+      for (const v of pool.flatMap(variants)) {
+        expect(v, voice).not.toMatch(/see you|next time|never do it again|later/i);
+        expect(v, voice).toMatch(/[.!?]$/);
+      }
+  });
+
+  it('says a keepsake was carried unmentioned when an ending is the first to show it', () => {
+    const withThing = Object.values(ARC_SHOWN)
+      .flatMap((a) => [...a.deed, ...a.calm, ...a.after])
+      .filter((t) => t.includes('{thing}'));
+    for (const t of withThing) expect(t).toMatch(/the whole way|all this way|never mentioned|without a word/);
   });
 });

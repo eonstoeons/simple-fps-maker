@@ -68,10 +68,13 @@ export interface PlayableOptions {
    */
   strict?: boolean;
   /**
-   * The game lets players jump (the project's setting): ledges up to 3 steps count as climbable. Ignored when strict
-   * (a generated map is never made to need a jump).
+   * The game lets players jump (the project's setting, on for new games): the jumps the game's own movement allows
+   * count (nav.ts jumpEdges: a ledge up to 4 steps, a gap up to 3 cells). Ignored when strict (a generated map is
+   * never made to need a jump; jumpBypasses in bypass.ts asks the other question, whether a jump skips a lock).
    */
   jump?: boolean;
+  /** The game's running speed (Game settings, Player), for how far a running jump carries. Default: the default speed. */
+  runSpeed?: number;
   /** Only these difficulties (default: every one whose things differ). */
   difficulties?: readonly Difficulty[];
 }
@@ -138,14 +141,19 @@ export function checkPlayable(level0: Level, opts: PlayableOptions = {}): Playab
   const seen = new Map<string, Finding>();
   let finishable = true;
   for (const diffs of byDiff.values()) {
-    const nav = buildNav(level, space, diffs[0], true, !!opts.jump && !opts.strict);
+    const nav = buildNav(level, space, diffs[0], true, !!opts.jump && !opts.strict, opts.runSpeed);
     let model = buildModel(nav, opts.story);
     // 'Every enemy defeated' can happen only if every enemy that counts can be got at (else solved without it).
-    if ((mode === 'campaign' || mode === 'coop') && model.events.some((e) => e.allKilled) && !allFoesReachable(level, model, opts.story))
+    let noAllKilled = false;
+    if ((mode === 'campaign' || mode === 'coop') && model.events.some((e) => e.allKilled) && !allFoesReachable(level, model, opts.story)) {
+      noAllKilled = true;
       model = buildModel(nav, opts.story, { noAllKilled: true });
+    }
     const found =
       mode === 'campaign' || mode === 'coop' ? checkCampaign(level, space, model, mode, opts) : { ...checkVersus(level, model, mode), finishable: true };
     if (!found.finishable) finishable = false;
+    // Jumping counts: a map only a jump gets through says so (advice: a player who doesn't jump is stuck there).
+    if (nav.jump && found.finishable && (mode === 'campaign' || mode === 'coop')) found.list.push(...onlyWithAJump(level, space, model, noAllKilled, opts));
     stats.nodes = Math.max(stats.nodes, nav.n);
     stats.states = Math.max(stats.states, found.states);
     stats.keys = model.keys.length;
@@ -176,6 +184,40 @@ export function checkPlayable(level0: Level, opts: PlayableOptions = {}): Playab
 
 /** warn: advice only; blocks: it is why the exit can't be reached (a failure even on a hand-made map). */
 type Raw = Finding & { warn?: boolean; blocks?: boolean };
+
+/**
+ * Jumping on: the exit can be reached, but walking alone (no jumps) can't get there. Advice naming the first jump
+ * needed (from where a walker gets to, onto somewhere only a jump reaches). Nothing when walking also finishes, or
+ * when walking can't be solved to the end (too complex: no guess).
+ */
+function onlyWithAJump(level: Level, space: Space, jm: Model, noAllKilled: boolean, opts: PlayableOptions): Raw[] {
+  const jumpNav = jm.nav;
+  const walkNav = buildNav(level, space, jumpNav.difficulty, true, false, opts.runSpeed);
+  const wm = buildModel(walkNav, opts.story, noAllKilled ? { noAllKilled: true } : undefined);
+  const s0 = level.floors.flatMap((fl, f) => fl.things.filter((t) => t.type === 'player_start').map((t) => ({ f, t })))[0];
+  const start = s0 ? nodeAt(walkNav, s0.f, s0.t.x, s0.t.y) : -1;
+  if (start < 0) return [];
+  const w = solve(wm, start, 'exit');
+  if (w.finishable || w.incomplete) return [];
+  const j = solve(jm, start, 'exit');
+  for (let a = 0; a < jumpNav.n; a++) {
+    if (!w.ever[a]) continue;
+    const walks = new Set(walkNav.outTo.subarray(walkNav.outStart[a], walkNav.outStart[a + 1]));
+    for (const b of jumpNav.outTo.subarray(jumpNav.outStart[a], jumpNav.outStart[a + 1])) {
+      if (walks.has(b) || w.ever[b] || !j.ever[b]) continue;
+      const from = nodeCell(jumpNav, a);
+      return [
+        {
+          code: 'needs-jump',
+          message: `The exit can only be reached with a jump (the first from ${xy(from)} to ${xy(nodeCell(jumpNav, b))}). A player who doesn't jump is stuck, and so is everyone if jumping is turned off in Game settings.`,
+          at: from,
+          warn: true,
+        },
+      ];
+    }
+  }
+  return [{ code: 'needs-jump', message: "The exit can only be reached with a jump. A player who doesn't jump is stuck, and so is everyone if jumping is turned off in Game settings.", warn: true }];
+}
 
 /**
  * Every enemy that counts towards 'every enemy defeated' (as the game counts them: foes on this difficulty, hidden
@@ -526,7 +568,7 @@ function whyNotFinishable(level: Level, space: Space, m: Model, s: Solved): Raw[
   else if (best && best.up > 2)
     out.push({
       code: 'ledge-too-high',
-      message: `There is no way on towards the exit: the ledge at ${xy(best.b)} is ${Math.round(best.up)} steps up, and the player can climb at most ${nav.jump ? '3 with a jump' : '2'}.`,
+      message: `There is no way on towards the exit: the ledge at ${xy(best.b)} is ${Math.round(best.up)} steps up, and the player can climb at most ${nav.jump ? '4 with a jump' : '2'}.`,
       at: best.b,
       cells: [best.a, best.b],
     });
@@ -545,7 +587,7 @@ function whyNotFinishable(level: Level, space: Space, m: Model, s: Solved): Raw[
 /** Places the player can get into but never finish from (or never get back from), described where they begin. */
 /** The same map solved with no solid objects (to tell what objects block from what the walls do). */
 function freeSolve(level: Level, space: Space, m: Model, s: Solved): { nav: Nav; s: Solved } | null {
-  const free = buildNav(level, space, m.nav.difficulty, false, m.nav.jump);
+  const free = buildNav(level, space, m.nav.difficulty, false, m.nav.jump, m.nav.runSpeed);
   const sc = nodeCell(m.nav, s.start);
   const fstart = nodeAt(free, sc.floor, sc.x + 0.5, sc.y + 0.5);
   return fstart >= 0 ? { nav: free, s: solve(buildModel(free, m.story), fstart, 'exit', s.c0) } : null;

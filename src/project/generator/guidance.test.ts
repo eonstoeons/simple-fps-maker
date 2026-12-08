@@ -29,7 +29,8 @@ describe('guidance on campaign maps', () => {
   }, 30000);
 
   it('Breadcrumbs adds health vials along the way and changes nothing else', () => {
-    const o = { theme: 'zombie', size: 'medium' as const, code: 'GUIDE-CRUMB' };
+    // (Checkpoints off: they are placed round what is already there, so a vial can move one.)
+    const o = { theme: 'zombie', size: 'medium' as const, code: 'GUIDE-CRUMB', checkpoints: 'off' as const };
     const plain = map(o);
     const crumbs = map({ ...o, breadcrumbs: true });
     expect(crumbs.ok).toBe(true);

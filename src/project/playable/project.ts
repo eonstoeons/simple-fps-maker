@@ -48,7 +48,7 @@ export function checkMapIn(project: Project, levelId: string, o: { strict?: bool
   const level = project.levels.find((l) => l.id === levelId);
   if (!level) return [];
   return (o.only ?? modesOf(level)).map((mode) => {
-    const r = checkPlayable(level, { mode, story: project.story, strict: o.strict, jump: project.settings.allowJump });
+    const r = checkPlayable(level, { mode, story: project.story, strict: o.strict, jump: project.settings.allowJump, runSpeed: project.settings.player.runSpeed });
     return { levelId, name: level.name, mode, ok: r.ok, finishable: r.finishable, failures: r.failures, warnings: r.warnings };
   });
 }

@@ -18,8 +18,8 @@ import { briefKey, briefTune, idPart } from './briefing';
 import { layoutSignature, mostAlike, type LayoutSignature } from './signature';
 import { GRAMMAR, formsFor, placeKindById, placeKindsFor, placeTitle, type PlaceKind } from './places';
 import { originalName, seedFor } from '../originality';
-import { assignHeights, buildGeometry, capFeatures, mirrorFloor, placeRects, type AreaLook, type Built, type ZoneLook } from './geometry';
-import { FORM_IDS, planMap, type Area, type Plan } from './plan';
+import { assignHeights, buildGeometry, capFeatures, mirrorFloor, placeRects, untwinRooms, type AreaLook, type Built, type ZoneLook } from './geometry';
+import { FORM_IDS, planMap, type Plan } from './plan';
 import { populate, type Placed } from './populate';
 import { RULES, type GenMode, type SizeId } from './rules';
 import { LAYOUT_IDS, LAYOUTS, ROOM_ARCHETYPES, personalityOf, type LayoutId, type Personality } from './archetypes';
@@ -33,9 +33,11 @@ import { HORDE_PASS, hordeLayout, pickStyle } from './horde';
 import { COVER_PASS, coverPass } from './versus';
 import { arenaSetup } from './arena/setup';
 import { gatherSupplies } from './arena/supplies';
-import { fitBudget, thingBudget } from './arena/budget';
+import { clearWays, fitBudget, thingBudget } from './arena/budget';
 import { checkGenerated } from '../playable/gate';
 import { repairMap } from '../playable/repair';
+import { jumpBypasses } from '../playable/bypass';
+import { areaHint, DEFAULT_DENSITY, isDensity, placeGenerated, type CheckpointDensity } from '../checkpointgen';
 
 export type { GenMode, SizeId, SettingId };
 export type WeaponChoice = 'theme' | 'game' | 'any';
@@ -97,6 +99,11 @@ export interface GenOptions {
   route?: RouteId;
   /** LVL (owner spec 7, guidance): campaign and co-op: a trail of small health vials along the way on (off by default). */
   breadcrumbs?: boolean;
+  /**
+   * CKGEN (owner checkpoint spec 5.6): campaign and co-op: checkpoints on the main way, 'off' | 'few' | 'normal' (the
+   * default) | 'many'. Placed from their own random stream after the layout, so they never move a wall or an object.
+   */
+  checkpoints?: CheckpointDensity;
 }
 
 export const ROUTE_IDS = ['straightforward', 'exploring', 'complex'] as const;
@@ -185,6 +192,8 @@ export interface GenResult {
   simplified?: string;
   /** LVL (owner spec 6.2): the targeted repairs made to this variation before it passed the gate, one sentence each. */
   repaired?: string[];
+  /** CKGEN: checkpoint notes in plain words (fewer than aimed for and why, fixes made); absent: none. */
+  checkpointNotes?: string[];
   /** Which variation passed (0 = the first). */
   /** Campaign and co-op: the layout's signature (pass it in GenContext.avoid to keep the next maps from repeating it). */
   signature?: LayoutSignature;
@@ -242,6 +251,8 @@ export function normalizeOptions(raw: Partial<GenOptions>): GenOptions {
     maze: !!o.maze && !((o.mode === 'campaign' || o.mode === 'coop') && route === 'straightforward'),
     personality: String(o.personality || 'auto'),
     sketch: Array.isArray(o.sketch) && o.sketch.some((r) => /[RSEBYC]/i.test(String(r))) ? o.sketch.map((r) => String(r).slice(0, 12)).slice(0, 12) : null,
+    // CKGEN: campaign and co-op only (Normal unless asked); deathmatch, team and horde never have checkpoints.
+    checkpoints: o.mode === 'campaign' || o.mode === 'coop' ? (isDensity(o.checkpoints) ? o.checkpoints : DEFAULT_DENSITY) : undefined,
   };
 }
 
@@ -562,22 +573,9 @@ export function buildOnce(
   );
   // (A Small place has smaller side rooms: Small and Large stay far apart in size, QA2-1.)
   if (!arena) placeRects(plan, srng.fork('rects'), personality.roomShare, campaignLike && !!place, campaignLike && place && o.size === 'small' ? 0.3 : 0);
-  // Owner spec 7.2: no identical rooms side by side. A room joined to one of the same size and shape, or near it (a
-  // corridor away), is made a cell narrower (or shorter), from its far side.
-  const nearRooms = (a: Area, b: Area) =>
-    Math.max(a.rect.x - (b.rect.x + b.rect.w), b.rect.x - (a.rect.x + a.rect.w), a.rect.y - (b.rect.y + b.rect.h), b.rect.y - (a.rect.y + a.rect.h)) <= 12;
-  if (!arena && campaignLike)
-    for (let round = 0; round < 3; round++)
-      for (const [a, b] of plan.areas.flatMap((x, k) => plan.areas.slice(k + 1).map((y) => [x, y] as const))) {
-        if (a.kind !== 'room' || b.kind !== 'room' || !nearRooms(a, b)) continue;
-        const same = (a.rect.w === b.rect.w && a.rect.h === b.rect.h) || (a.rect.w === b.rect.h && a.rect.h === b.rect.w);
-        if (!same) continue;
-        const r = (b.id > a.id ? b : a).rect;
-        if (process.env.LVL_TWIN) console.error('LVLTWIN', round, a.id, b.id, JSON.stringify(a.rect), JSON.stringify(b.rect));
-        if (r.w >= r.h && r.w >= 6) r.w -= 1;
-        else if (r.h >= 6) r.h -= 1;
-      }
   if (!arena) assignHeights(plan, cx.heights, srng.fork('heights'), campaignLike && place ? 4 : o.complexity >= 2 ? 2 : 0, campaignLike && !!place);
+  // Owner spec 7.2: no identical rooms side by side (after the heights: their stairs move walls back).
+  if (!arena && campaignLike) untwinRooms(plan);
   if (!arena) assignArchetypes(plan, srng.fork('jobs'), personality, theme.id, [...(brief?.spaces ?? []), ...(place?.spaces ?? [])]);
   const planProblems = validatePlan(plan, o.mode);
 
@@ -679,9 +677,10 @@ export function buildOnce(
   if (hordeStyle && HORDE_PASS.on) floor = hordeLayout(level, floor, plan, o.size, hordeStyle, rng.fork('horde')).floor;
   // ARENA: horde health and ammunition gathered at the arena's few supply points (the amounts kept).
   if (arena && o.mode === 'horde') floor = gatherSupplies(floor, arena.layout.supply);
-  // ARENA: an arena inside the frame-rate budget by construction (pairs of health packs become medkits, then the most
+  // ARENA: no standing prop by a stair or a doorway or leaving a narrow slot (bots stayed pinned there: MPH-15); then
+  // the arena inside the frame-rate budget by construction (pairs of health packs become medkits, then the most
   // crowded decorations go), so a small arena never fails "too many things".
-  if (arena) floor = fitBudget(floor, thingBudget(o.size));
+  if (arena) floor = fitBudget(clearWays(floor), thingBudget(o.size));
 
   const env0 = environmentFor(theme, o, rng.fork('environment'));
   const env = tune ? { ...env0, fogDensity: Math.max(0, Math.min(100, env0.fogDensity + tune.fog)) } : env0;
@@ -815,6 +814,33 @@ export function buildOnce(
       repaired = fix.done;
     }
   }
+  // CKGEN (owner checkpoint spec Parts 5-7): checkpoints on the main way of a campaign or co-op map that passed the
+  // gate. Their own checks run on the final map (one that fails is moved, or removed and the rest renumbered), then
+  // the strict gate runs again on the map with them, so the map checked is the map handed out. If either were still
+  // to fail, the map goes out as the gate passed it, without checkpoints (fewer is always safe), and says so.
+  let checkpointNotes: string[] = [];
+  if (campaignLike && gate.ok && o.checkpoints && o.checkpoints !== 'off') {
+    const sz = RULES.sizes[o.size];
+    const cp = placeGenerated(level, {
+      mode: o.mode as 'campaign' | 'coop',
+      story,
+      density: o.checkpoints,
+      size: o.size,
+      seed: seedText,
+      difficulty: o.difficulty,
+      budget: sz.props + Math.round(sz.enemies * (o.mode === 'coop' ? RULES.coop.enemies : 1)) * 2,
+      hint: level.floors.length === 1 ? areaHint(built.owner, level.floors[0].width, plan.areas) : undefined,
+    });
+    checkpointNotes = cp.notes;
+    if (!cp.ok) checkpointNotes = [...cp.notes, `Checkpoints left out: ${cp.report.failed[0]?.message ?? 'they did not pass their checks'}`];
+    else if (cp.level !== level) {
+      const again = checkGenerated(cp.level, o.mode, story);
+      if (again.ok) {
+        level = cp.level;
+        gate = again;
+      } else checkpointNotes = [...cp.notes, `Checkpoints left out: the map check failed with them (${again.failures[0]?.message ?? 'unknown'})`];
+    }
+  }
   const check = checkMap(level, o.mode, placed.stats, ids.docs, o.size, o.hybrid, o.difficulty, extra);
   if (planProblems.length) check.failures.unshift(...planProblems.map((p) => `plan: ${p.message}`));
   // What the strict gate proves (every floor, keys people give, story events) the old walk-only reach check cannot
@@ -828,6 +854,14 @@ export function buildOnce(
     for (const t of fl.things)
       if (t.type.startsWith('key_') && !level.floors.some((g) => g.cells.some((c) => c.door?.key === t.type.slice(4))))
         check.failures.push(`the ${t.type.slice(4)} key opens no door`);
+  // LVL (DQA-25): every lock holds for a jumping player too (PROG's jumpBypasses, the game's own jumps). One that a
+  // jump gets round fails like any other check, so the next variation is made.
+  if (campaignLike && !check.failures.length)
+    for (const b of jumpBypasses(level, { mode: o.mode === 'coop' ? 'coop' : 'campaign', story, difficulty: o.difficulty }))
+      if (!b.walkAround) {
+        const j = b.jumps[0];
+        check.failures.push(`a jump gets round the ${'key' in b.lock ? `${b.lock.key} door` : 'switch door'}${j ? ` (from ${j.from.x}, ${j.from.y})` : ''}`);
+      }
   check.ok = check.failures.length === 0;
   const score = scoreLevel(level, o.mode, o.difficulty);
   // Floor levels: whole storeys (8 steps) the areas and balconies stand on.
@@ -863,6 +897,7 @@ export function buildOnce(
     check,
     score,
     ...(repaired.length ? { repaired } : {}),
+    ...(checkpointNotes.length ? { checkpointNotes } : {}),
     options: o,
     resolved: { theme: theme.id, setting, layout, personality: personalityId, ...(place ? { place: place.id } : arena?.place ? { place: arena.place.id } : {}), ...(form ? { form } : {}), ...(hordeStyle ? { hordeStyle } : {}) },
     placed,

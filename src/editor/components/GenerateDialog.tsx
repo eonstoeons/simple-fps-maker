@@ -46,6 +46,9 @@ import { Modal } from './Dialogs';
 import { Field, Segmented, Slider, Stepper, Toggle } from './controls';
 import { PlainSelect } from './storyControls';
 import { BoomerSection, BoomerToggle, useBoomerMode } from './BoomerMode';
+import { CHECKPOINT_DENSITIES, DENSITY_INFO } from '../../project/checkpointgen/density';
+import { respawnOf, withRespawn, type RespawnChoice } from '../../project/checkpointgen/respawn';
+import { CheckpointRespawnChoice } from './CheckpointPanel';
 
 interface Saved {
   options: Partial<GenOptions>;
@@ -100,7 +103,11 @@ const LOCK_NAMES: Record<LockKey, string> = {
   mood: 'Light',
   music: 'Music on/off',
   musicMood: 'Music mood',
+  checkpoints: 'Checkpoints',
 };
+
+/** Deathmatch, team and horde maps: no checkpoints, so no checkpoint behavior either. */
+const versusMap = (m: string) => m === 'deathmatch' || m === 'team' || m === 'horde';
 
 export function GenerateDialog({ mode, episode }: { mode?: GenMode; episode?: string }) {
   const project = useEditor((s) => s.project);
@@ -110,6 +117,8 @@ export function GenerateDialog({ mode, episode }: { mode?: GenMode; episode?: st
   });
   const [code, setCode] = useState(newCode);
   const [result, setResult] = useState<GenResult | null>(null);
+  // CKGEN (Blocks 5-6): the checkpoint behavior for the game the map goes into (as the project has it now).
+  const [respawn, setRespawn] = useState<RespawnChoice>(() => respawnOf(project));
   const [busy, setBusy] = useState<string | null>(null);
   const [runOpen, setRunOpen] = useState(false);
   const [musicAvoid, setMusicAvoid] = useState<string[]>([]);
@@ -170,7 +179,9 @@ export function GenerateDialog({ mode, episode }: { mode?: GenMode; episode?: st
     const p = store.getState().project;
     if (!p || !result) return;
     const added = addGenerated(p, result, { episode });
-    if (!store.edit('Generate map', () => added.project, added.levelId)) return;
+    // CKGEN (Blocks 5-6): the checkpoint behavior chosen here, for the whole game (Campaign and Co-op maps only).
+    const out = versusMap(result.options.mode) ? added.project : withRespawn(added.project, respawn);
+    if (!store.edit('Generate map', () => out, added.levelId)) return;
     store.switchLevel(added.levelId);
     store.closeDialog();
     store.log('info', `Added generated map "${result.level.name}" (code ${result.options.code}).`, true);
@@ -189,7 +200,8 @@ export function GenerateDialog({ mode, episode }: { mode?: GenMode; episode?: st
       }
       const name = `Generated run ${maps[0].options.code}`;
       const added = addRun(p, maps, name);
-      if (!store.edit('Generate a run', () => added.project, added.levelIds[0])) return;
+      const out = versusMap(maps[0].options.mode) ? added.project : withRespawn(added.project, respawn);
+      if (!store.edit('Generate a run', () => out, added.levelIds[0])) return;
       store.switchLevel(added.levelIds[0]);
       store.closeDialog();
       store.log('info', `Added "${name}": ${maps.length} maps in a new episode.`, true);
@@ -386,6 +398,16 @@ export function GenerateDialog({ mode, episode }: { mode?: GenMode; episode?: st
               </span>
             </Field>
           )}
+          {!versus && (
+            <Field label="Checkpoints" hint={DENSITY_INFO[o.checkpoints ?? 'normal'].hint}>
+              <Segmented
+                value={o.checkpoints ?? 'normal'}
+                options={CHECKPOINT_DENSITIES.map((d) => ({ value: d, label: DENSITY_INFO[d].name, tip: DENSITY_INFO[d].hint }))}
+                onChange={(checkpoints) => set({ checkpoints })}
+                testId="gen-checkpoints"
+              />
+            </Field>
+          )}
           <Field label="Difficulty">
             <Segmented
               value={difficulty}
@@ -430,6 +452,7 @@ export function GenerateDialog({ mode, episode }: { mode?: GenMode; episode?: st
                   testId="gen-mix"
                 />
               </Field>
+              {!versus && <CheckpointRespawnChoice value={respawn} onChange={setRespawn} coop={o.mode === 'coop'} testId="gen-checkpoint-respawn" />}
               {!versus && (
                 <Field label="Boss" plain>
                   <Toggle checked={!!o.boss} onChange={(boss) => set({ boss })} label="A boss fight before the exit" testId="gen-boss" />
@@ -533,7 +556,7 @@ export function GenerateDialog({ mode, episode }: { mode?: GenMode; episode?: st
               </Field>
               <div className="gen-locks" data-testid="gen-locks">
                 <span className="muted">Surprise me keeps:</span>
-                {LOCK_KEYS.map((k) => (
+                {LOCK_KEYS.filter((k) => k !== 'checkpoints' || !versus).map((k) => (
                   <label key={k} className="gen-lock">
                     <input
                       type="checkbox"

@@ -52,6 +52,7 @@ import { HandsTab } from './HandsTab';
 import { AimingTab } from './AimingTab';
 import { HudTab } from './HudTab';
 import { EndlessTab } from './EndlessTab';
+import { ProjectRespawnChoice } from './CheckpointPanel';
 
 type Tab =
   'difficulty' | 'weapons' | 'enemies' | 'powerups' | 'player' | 'hands' | 'sounds' | 'looks' | 'touch' | 'multiplayer' | 'flashlight' | 'aiming' | 'hud' | 'endless';
@@ -517,6 +518,32 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
             A player who makes no progress for a few minutes is shown the way to the next key, door or exit: a marker, and the route on the map. The pause menu
             has &ldquo;I&rsquo;m stuck&rdquo; to show it at once. Campaign and co-op maps.
           </p>
+          <div className="gs-row">
+            <Toggle
+              checked={settings.preventResourceSoftlocks === true}
+              onChange={(on) =>
+                update(on ? 'Turn on prevent resource softlocks' : 'Turn off prevent resource softlocks', (s) => {
+                  const { preventResourceSoftlocks: _was, ...rest } = s;
+                  return on ? { ...rest, preventResourceSoftlocks: true } : rest;
+                })
+              }
+              label="Prevent resource softlocks"
+              testId="gs-prevent-softlocks"
+            />
+          </div>
+          <p className="muted">
+            A player who dies and comes back at a checkpoint (or at the start of the map) has at least half health, a little ammo for the weapons they
+            started the map with, and a knife if they have no close-up weapon, so they never get stuck dying again and again. It only tops up what is
+            missing. Campaign maps played alone.
+          </p>
+          {/* CKGEN (checkpoint spec Blocks 5-6): one checkpoint behavior for every map; checkpoints themselves never change. */}
+          <div className="gs-checkpoints" data-testid="gs-checkpoints">
+            <ProjectRespawnChoice testId="gs-checkpoint-respawn" />
+            <p className="muted">
+              For every Campaign and Co-op map of this game, at once: the checkpoints stay where they are, with the same numbers, and nothing is generated
+              again. Players can also switch it for their own game in the pause menu. Never in Deathmatch, Team or Horde.
+            </p>
+          </div>
           <hr className="gs-rule" />
           <div className="gs-row">
             <span className="gs-label">Edit</span>

@@ -35,6 +35,8 @@ export interface BypassOptions {
   story?: Story;
   /** The difficulty whose things count (default medium). */
   difficulty?: Difficulty;
+  /** The game's running speed (Game settings, Player): how far a running jump carries. Default: the default speed. */
+  runSpeed?: number;
 }
 
 /** Locks a jumping player can get round (or that guard nothing). Empty when every lock holds, or the map can't be solved. */
@@ -43,7 +45,7 @@ export function jumpBypasses(level0: Level, opts: BypassOptions = {}): JumpBypas
   const space = buildSpace(level);
   const d = opts.difficulty ?? 'medium';
   const walkNav = buildNav(level, space, d, true, false);
-  const jumpNav = buildNav(level, space, d, true, true);
+  const jumpNav = buildNav(level, space, d, true, true, opts.runSpeed);
   const walk = buildModel(walkNav, opts.story);
   const jump = buildModel(jumpNav, opts.story);
   const s0 = level.floors.flatMap((fl, f) => fl.things.filter((t) => t.type === 'player_start').map((t) => ({ f, t })))[0];

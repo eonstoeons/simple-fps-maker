@@ -45,6 +45,7 @@ import {
   MAX_STEP_UP,
   PLAYER_HEIGHT,
   type AmmoType,
+  type CheckpointRespawn,
   type Difficulty,
   type DifficultyRules,
   type EnemyId,
@@ -142,7 +143,8 @@ import { drawSign, loadSignFonts, signTiles } from './signs';
 const IDLE = ['idle'] as const;
 import { fitSquare, loadEnemyImages, loadGameImages, loadPackWeaponSprites, loadPropImages, loadWeaponImages, mapSprites, type GameImage } from './textures';
 import { beaconTexture, checkpointImages, padTexture } from './checkpointArt';
-import { checkpointWins, checkpointsOf } from '../project/checkpoints';
+import { checkpointWins, checkpointsActive, checkpointsOf } from '../project/checkpoints';
+import { respawnTopUp } from './respawnSafety';
 import { usedPackWeapons, usedPictures } from '../assets/used';
 import { getPackWeapon } from '../assets/weaponPacks';
 import { SWITCH_TIME, WEAPONS, type WeaponDef } from './weapons';
@@ -176,6 +178,13 @@ const USE_REACH = 1.4;
 const EXIT_REACH = 0.42;
 /** How close to a checkpoint's middle the player walks to reach it (a little wider than its pad, so running past counts). */
 const CHECKPOINT_REACH = 0.6;
+/** CKRT (CKP-23): how far from a checkpoint reached during a conversation the player may be when it ends, for it to count. */
+const CHECKPOINT_WAIT = 1.5;
+/**
+ * CKRT (Persistent World Respawn): what an event may do for it to go off again after the player died shut in by it (an
+ * arena or a trap): all of it can happen twice with nothing given twice and nothing said or played twice by mistake.
+ */
+const REARM_ACTIONS: ReadonlySet<EventAction['do']> = new Set(['door', 'show', 'hide', 'light', 'sound', 'music', 'message']);
 const PUFF_TIME = 0.3;
 const BOOM_TIME = 0.6;
 const BLOOD_TIME = 0.36;
@@ -692,9 +701,11 @@ export interface QuickSave {
   hidden: string[];
   enemies: Omit<Enemy, 'def' | 'stats' | 'body' | 'attack' | 'leap'>[];
   pickups: (Omit<Pickup, 'lift'> & { lift: number })[];
-  doors: { open: number; target: 0 | 1; wait: number; held: boolean }[];
+  /** CKRT: each door with its place (floor index, cell) to find it by; older saves: by its place in the list. */
+  doors: { floor?: number; x?: number; y?: number; open: number; target: 0 | 1; wait: number; held: boolean }[];
   switches: { id: string; on: boolean }[];
-  lifts: { pos: number; target: number; wait: number; held: boolean }[];
+  /** CKRT: each lift with a cell of it (floor index, cell) to find it by; older saves: by its place in the list. */
+  lifts: { floor?: number; x?: number; y?: number; pos: number; target: number; wait: number; held: boolean }[];
   /** fuse: seconds until a lit barrel goes off, -1 when not lit (older saves: none). */
   barrels: { id: string; gone: boolean; health: number; fuse?: number }[];
   /** The flashlight, the breath left under water (seconds) and what each health station holds (older saves: none). */
@@ -710,6 +721,8 @@ export interface QuickSave {
   music?: string | null;
   /** The checkpoint reached then (older saves and none reached: missing). */
   checkpoint?: ActiveCheckpoint;
+  /** CKRT (CKP-2): the objectives done then, by id (older saves: missing, worked out again from the map). */
+  objectives?: string[];
 }
 
 /** What the automap (Tab) draws for the floor the player is on. */
@@ -775,6 +788,8 @@ export interface GameOptions {
   bob?: boolean;
   /** A multiplayer game (deathmatch, team, co-op, horde), offline with bots or online. */
   match?: MatchSetup;
+  /** CKRT: this playthrough's checkpoint behavior (the pause menu's choice, kept for Continue); missing: the game settings'. */
+  checkpointRespawn?: CheckpointRespawn;
 }
 
 /** The clothes colour of a person to talk to (an index into the multiplayer colours). */
@@ -1013,6 +1028,16 @@ export class Game {
   private checkpoint: ActiveCheckpoint | null = null;
   /** Each checkpoint's number on this map (by thing id). */
   private checkpointNumbers: Map<string, number> | null = null;
+  /** CKRT (CKP-5): a checkpoint reached while it could not be saved (a dialogue being said): taken once it can be. */
+  private cpWaiting: CheckpointPad | null = null;
+  /** CKRT (CKP-1): online guest: when it last told the host it was on each checkpoint (game time, by id). */
+  private cpAsked = new Map<string, number>();
+  /** CKRT (blocks 5 and 6): what dying alone does in this playthrough: Normal Checkpoints or Persistent World Respawn. */
+  private respawnBehavior: CheckpointRespawn = 'normal';
+  /** CKRT (CKP-7): co-op, every person in the team was down at once last step. */
+  private teamWiped = false;
+  /** CKRT (Persistent World Respawn): the doorways the player walked through lately ("floor:x:y"), the latest first. */
+  private doorsPassed: string[] = [];
   private effects: Effect[] = [];
   /** Placed effects, casings, tracers and the fear effect (effects.ts); the map's weather (weather.ts). */
   private fx: Effects;
@@ -1180,6 +1205,10 @@ export class Game {
   onFinish: (stats: LevelStats) => void = () => {};
   /** Called when the checkpoint to go back to changes (null: none, as at the start of the map). */
   onCheckpoint: (cp: ActiveCheckpoint | null) => void = () => {};
+  /** CKRT (CKP-2): the objectives done now (ids), kept in quick saves and checkpoints (the player screen's HUD knows them). */
+  objectivesDone: (() => string[]) | null = null;
+  /** CKRT (CKP-2): a save or checkpoint was loaded, or the map restarted: the objectives done then (null: an older save, work them out again). */
+  onObjectives: (done: string[] | null) => void = () => {};
   /** The player opened a document (a note on the floor, a computer, or an event). `screen`: shown on a computer. */
   onRead: (docId: string, thingId: string | null, screen: boolean) => void = () => {};
   /** The player looks at an artifact up close; the shell calls takeArtifact() if they take it. */
@@ -1382,6 +1411,7 @@ export class Game {
     this.rules = this.settings.difficulty.levels[this.difficulty];
     this.defs = weaponDefs(this.settings);
     this.carry = options.carry ?? null;
+    this.respawnBehavior = (options.checkpointRespawn ?? options.settings?.checkpointRespawn) === 'persistent' ? 'persistent' : 'normal';
     this.allowJump = options.allowJump ?? this.settings.allowJump;
     this.space = buildSpace(level);
     this.mover = new Mover(
@@ -1754,8 +1784,8 @@ export class Game {
     } else if (t.type === 'exit') {
       this.exits.push({ x: t.x, y: t.y, z, light, lift: liftAt(this.lifts, f, Math.floor(t.x), Math.floor(t.y)) ?? undefined });
     } else if (t.type === 'checkpoint') {
-      // Alone and in co-op only (deathmatch and horde have no way through a map).
-      if (this.mode !== 'single' && this.mode !== 'coop') return;
+      // Alone and in co-op only (deathmatch, team and horde have no way through a map): checkpointsActive.
+      if (!checkpointsActive(this.mode)) return;
       this.checkpointNumbers ??= new Map(checkpointsOf(this.level).map((c) => [c.thing.id, c.n]));
       const n = this.checkpointNumbers.get(t.id);
       if (!n) return;
@@ -1950,6 +1980,9 @@ export class Game {
     this.usables = this.usables.filter((u) => u.id !== id);
     this.barrels = this.barrels.filter((b) => b.id !== id);
     this.teleporters = this.teleporters.filter((b) => b.id !== id);
+    // CKRT (CKP-20, CKP-21): a hidden checkpoint is out of play (no pad, not reached); shown again, it is one pad again.
+    this.checkpoints = this.checkpoints.filter((c) => c.id !== id);
+    if (this.cpWaiting?.id === id) this.cpWaiting = null;
     this.hiddenThings.set(id, enemy ? { ...found, enemy } : found);
     this.updateBodies();
   }
@@ -2143,8 +2176,11 @@ export class Game {
     this.ambient = null;
     this.storyStarted = false;
     this.storyRunner?.reset();
-    // From the start of the map: no checkpoint reached.
+    // From the start of the map: no checkpoint reached (nor one waiting to be taken), no objective done.
     this.setCheckpoint(null);
+    this.cpWaiting = null;
+    this.doorsPassed = [];
+    this.onObjectives([]);
     // The music calms down (not hurt, no sting, no boss seen yet), and the map's own music comes back if an event changed it.
     this.hurtAt = -99;
     this.duckUntil = 0;
@@ -2587,6 +2623,7 @@ export class Game {
     this.markSeen(dt);
     if (!this.dead && !scene) this.checkExit();
     if (!scene) this.checkCheckpoints();
+    if (!this.dead && !this.match) this.noteDoorway();
     // In a multiplayer game the map's events go on while this player waits to come back (the others play on).
     if ((!this.dead || this.match) && !scene && !this.finished) this.storyRunner.tick(dt);
     if (this.match) this.tickMatch(dt);
@@ -7180,9 +7217,9 @@ export class Game {
 
   /** Where a fighter comes in: its team's starts, away from its foes. */
   private pickStart(f: Fighter): { x: number; y: number; z: number; floor: number; angle: number } {
-    // Co-op: back at the furthest checkpoint the team reached.
-    const cp = this.mode === 'coop' && this.checkpoint ? this.checkpoints.find((c) => c.id === this.checkpoint!.id) : undefined;
-    if (cp) return { x: cp.x, y: cp.y, z: cp.lift ? cp.lift.pos : cp.z, floor: cp.floor, angle: cp.angle };
+    // Co-op: back at the furthest checkpoint the team reached (beside it when someone stands on it).
+    const cp = this.mode === 'coop' ? (this.checkpointSpot(f) ?? (this.checkpoint ? this.spotNearMate(f) : null)) : null;
+    if (cp) return cp;
     // Team deathmatch: the team's own starts (red or blue); only a team with none uses the shared ones (MODES, owner's request).
     let list = this.mode === 'team' ? this.starts.filter((s) => s.team === f.team) : this.starts;
     if (!list.length) list = this.starts.filter((s) => s.team === -1);
@@ -8775,6 +8812,25 @@ export class Game {
         this.reviveMate(t, f);
         return;
       }
+      case 'cp': {
+        // CKRT (CKP-1), both ways. At a guest: the host says this is the team's checkpoint now. At the host: a guest says
+        // it is on this one; it counts once the host sees the guest there (its state may be a step behind: it waits).
+        const c = this.checkpoints.find((q) => q.id === ev.id);
+        if (!c || this.mode !== 'coop' || !checkpointWins(c.n, this.checkpoint?.n ?? 0)) return;
+        if (!this.guest) {
+          if (!f) return;
+          // Its state may be late or lost on the way (the host's idea of where it is follows at a run, at most ~3 cells a
+          // state): near enough means within that of the pad, on its level. Not yet: it waits for the guest's next states.
+          const z = c.lift ? c.lift.pos : c.z;
+          const t = this.netTrust.get(f);
+          if (!this.nearFighter(f, c.x, c.y, CHECKPOINT_REACH + NET_REACH) || (t && Math.abs(t.z - z) > 3)) {
+            this.holdEvent(f, ev, heldAt);
+            return;
+          }
+        }
+        this.teamCheckpoint(c);
+        return;
+      }
       // ---- at a guest, from the host
       case 'hurt':
         this.hurtBy = ev.by;
@@ -8928,6 +8984,14 @@ export class Game {
   private tickMatch(dt: number): void {
     const m = this.match!;
     this.tickFighters(dt);
+    // CKRT (CKP-7): co-op, the whole team down at once (shut in an arena, say): what an event shut behind them opens, and
+    // shuts again when they walk back in, as Persistent World Respawn does alone. Never a fight nobody can get back to.
+    if (this.mode === 'coop' && this.runsWorld) {
+      const people = this.fighters.filter((f) => !f.left && f.kind !== 'bot');
+      const wiped = people.length > 0 && people.every((f) => f.dead);
+      if (wiped && !this.teamWiped) this.reopenLockIns();
+      this.teamWiped = wiped;
+    }
     if (this.runsWorld) {
       this.tickItems();
       m.tick(dt);
@@ -9008,7 +9072,8 @@ export class Game {
    */
   private lateSpawn(f: Fighter): { x: number; y: number; z: number; floor: number; angle: number } {
     if (this.mode === 'coop') {
-      const s = this.spotNearMate(f);
+      // CKRT (CKP-6): at the team's checkpoint when one was reached (owner checkpoint spec 4.5), else beside the host.
+      const s = this.checkpointSpot(f) ?? this.spotNearMate(f);
       if (s) return s;
     }
     if (this.mode === 'horde') {
@@ -9025,8 +9090,8 @@ export class Game {
   /** Co-op: where a player comes back (spec §7.5): the checkpoint reached, else beside the host; else as before (a start). */
   private respawnSpot(f: Fighter): { x: number; y: number; z: number; floor: number; angle: number } {
     if (this.mode === 'coop' && this.match?.settings.coop.revive && this.match.downable(f)) {
-      const cp = this.checkpoint ? this.checkpoints.find((c) => c.id === this.checkpoint!.id) : undefined;
-      if (cp) return { x: cp.x, y: cp.y, z: cp.lift ? cp.lift.pos : cp.z, floor: cp.floor, angle: cp.angle };
+      const cp = this.checkpointSpot(f);
+      if (cp) return cp;
       const s = this.spotNearMate(f);
       if (s) return s;
     }
@@ -9042,6 +9107,70 @@ export class Game {
       if (Math.hypot(p.x - x, p.y - y) < Math.min(r, 0.8)) return true;
     }
     return false;
+  }
+
+  /**
+   * CKRT: co-op, where a player comes in or back at the team's checkpoint: on its pad facing its way, or beside it (within
+   * 2.5 cells, where the host takes a guest's comeback) when someone or an enemy stands on it, so two players dying at
+   * once do not come back inside each other. Null: no checkpoint reached yet.
+   */
+  private checkpointSpot(f: Fighter): { x: number; y: number; z: number; floor: number; angle: number } | null {
+    const cp = this.checkpoint && this.mode === 'coop' ? this.checkpoints.find((c) => c.id === this.checkpoint!.id) : undefined;
+    if (!cp) return null;
+    const z = cp.lift ? cp.lift.pos : cp.z;
+    // (This player's own body is not in its way: the local player's is playerBody.)
+    const self = f === this.me ? this.playerBody : f.body;
+    if (!this.crowded(cp.x, cp.y, z, f, 0.8) && this.standClear(cp.x, cp.y, z, self)) return { x: cp.x, y: cp.y, z, floor: cp.floor, angle: cp.angle };
+    const s = this.spotNear(cp.x, cp.y, cp.floor, f, 0.8);
+    if (s && Math.hypot(s.x - cp.x, s.y - cp.y) <= 2.5 && this.standClear(s.x, s.y, s.z, self)) return { ...s, angle: cp.angle };
+    // (Block 3 part 2.4: nowhere free around it: the caller puts the player beside a team mate, never inside something.)
+    const free = this.clearAround(cp, self);
+    return free && Math.hypot(free.x - cp.x, free.y - cp.y) <= 2.5 ? { ...free, floor: cp.floor, angle: cp.angle } : null;
+  }
+
+  /**
+   * CKRT: can a player stand with feet at (x, y, z): room for their body (walls, a closed door, the ceiling) and no solid
+   * object, enemy or other player there? `self`: the body being placed (not in its own way).
+   */
+  private standClear(x: number, y: number, z: number, self?: Body): boolean {
+    if (!Number.isFinite(z) || !this.mover.probe(x, y, z)) return false;
+    for (const b of this.bodies) {
+      if (!b.solid || b === self) continue;
+      if (Math.hypot(b.x - x, b.y - y) < b.r + PLAYER_RADIUS - 0.02 && b.z < z + PLAYER_HEIGHT && b.z + b.h > z) return false;
+    }
+    return true;
+  }
+
+  /**
+   * CKRT (block 3 part 2.4): where to stand at checkpoint `c`: on it, or the nearest free floor within 3 cells on its
+   * floor, in sight of it (not through a wall), not on a hurting floor or in a doorway. Null: nowhere.
+   */
+  private clearAround(c: CheckpointPad, self?: Body): { x: number; y: number; z: number } | null {
+    const z0 = c.lift ? c.lift.pos : c.z;
+    if (this.standClear(c.x, c.y, z0, self)) return { x: c.x, y: c.y, z: z0 };
+    const floor = this.level.floors[c.floor];
+    if (!floor) return null;
+    const cx = Math.floor(c.x);
+    const cy = Math.floor(c.y);
+    let best: { x: number; y: number; z: number } | null = null;
+    let bestD = Infinity;
+    for (let r = 1; r <= 3 && !best; r++)
+      for (let ty = cy - r; ty <= cy + r; ty++)
+        for (let tx = cx - r; tx <= cx + r; tx++) {
+          if (Math.max(Math.abs(tx - cx), Math.abs(ty - cy)) !== r || tx < 0 || ty < 0 || tx >= floor.width || ty >= floor.height) continue;
+          const cell = floor.cells[ty * floor.width + tx];
+          if (cell.kind !== 'floor' || floorHazard(cell) || cell.door) continue;
+          const sx = tx + 0.5;
+          const sy = ty + 0.5;
+          const z = standHeight(this.space, c.floor, sx, sy);
+          if (!this.standClear(sx, sy, z, self) || !this.lineClear(c.x, c.y, z0 + EYE_HEIGHT, sx, sy, z + EYE_HEIGHT)) continue;
+          const d = Math.hypot(sx - c.x, sy - c.y);
+          if (d < bestD) {
+            bestD = d;
+            best = { x: sx, y: sy, z };
+          }
+        }
+    return best;
   }
 
   /** Open floor beside the host (or another person up), for a co-op player coming in or back. Null: nobody to stand by. */
@@ -9150,7 +9279,8 @@ export class Game {
       }
     if (y.light === null || Number.isFinite(y.light)) this.ambient = y.light;
     const cp = typeof y.cp === 'string' ? this.checkpoints.find((c) => c.id === y.cp) : undefined;
-    if (cp) this.setCheckpoint({ n: cp.n, id: cp.id, save: null });
+    // (Never a lower one than this player has: CKP-1.)
+    if (cp && checkpointWins(cp.n, this.checkpoint?.n ?? 0)) this.setCheckpoint({ n: cp.n, id: cp.id, save: null });
     if (Array.isArray(y.enemies))
       for (const [id, kind, x, yy, z, yaw] of y.enemies) this.onNetEvent(0, { k: 'enemy', id, kind, x, y: yy, z, yaw });
     if (Array.isArray(y.drops))
@@ -9389,9 +9519,9 @@ export class Game {
       hidden: [...this.hiddenThings.keys()],
       enemies: this.enemies.map((e) => ({ ...enemyFields(e), mode: e.mode === 'attack' ? 'chase' : e.mode })),
       pickups: this.pickups.map((pk) => ({ ...pk, lift: pk.lift?.index ?? -1 })),
-      doors: this.doors.map((d) => ({ open: d.open, target: d.target, wait: d.wait, held: d.held })),
+      doors: this.doors.map((d) => ({ floor: d.floor, x: d.x, y: d.y, open: d.open, target: d.target, wait: d.wait, held: d.held })),
       switches: this.switches.map((s) => ({ id: s.id, on: s.on })),
-      lifts: this.lifts.map((l) => ({ pos: l.pos, target: l.target, wait: l.wait, held: l.held })),
+      lifts: this.lifts.map((l) => ({ floor: l.floor, x: l.cells[0]?.x, y: l.cells[0]?.y, pos: l.pos, target: l.target, wait: l.wait, held: l.held })),
       barrels: this.barrels.map((b) => ({ id: b.id, gone: b.gone, health: b.health, fuse: b.fuse })),
       torch: { on: this.torch.on, battery: this.torch.battery },
       air: this.air,
@@ -9403,6 +9533,7 @@ export class Game {
       story: this.storyRunner.save(),
       ...(this.musicNow !== undefined ? { music: this.musicNow } : {}),
       ...(this.checkpoint ? { checkpoint: this.checkpoint } : {}),
+      ...(this.objectivesDone ? { objectives: this.objectivesDone() } : {}),
     };
   }
 
@@ -9449,13 +9580,23 @@ export class Game {
       e.body.z = e.z;
       e.body.solid = e.mode !== 'dead';
     }
-    this.pickups = save.pickups.map((pk) => ({ ...pk, lift: pk.lift >= 0 ? this.lifts[pk.lift] : undefined }));
-    save.doors.forEach((d, i) => this.doors[i] && Object.assign(this.doors[i], d));
+    // CKRT: doors and lifts found by their place on the map, not their place in a list (older saves: the list).
+    const liftOf = save.lifts.map((l, i) =>
+      typeof l.x === 'number' ? this.lifts.find((q) => q.floor === l.floor && q.cells.some((c) => c.x === l.x && c.y === l.y)) : this.lifts[i],
+    );
+    this.pickups = save.pickups.map((pk) => ({ ...pk, lift: pk.lift >= 0 ? liftOf[pk.lift] : undefined }));
+    save.doors.forEach((d, i) => {
+      const door = typeof d.x === 'number' ? this.doors.find((q) => q.floor === d.floor && q.x === d.x && q.y === d.y) : this.doors[i];
+      if (door) Object.assign(door, { open: d.open, target: d.target, wait: d.wait, held: d.held });
+    });
     for (const s of save.switches) {
       const sw = this.switches.find((q) => q.id === s.id);
       if (sw) sw.on = s.on;
     }
-    save.lifts.forEach((l, i) => this.lifts[i] && Object.assign(this.lifts[i], l));
+    save.lifts.forEach((l, i) => {
+      const lift = liftOf[i];
+      if (lift) Object.assign(lift, { pos: l.pos, target: l.target, wait: l.wait, held: l.held });
+    });
     for (const s of save.barrels) {
       const b = this.barrels.find((q) => q.id === s.id);
       if (!b) continue;
@@ -9512,7 +9653,9 @@ export class Game {
     this.nav.source = -2;
     this.navTimer = 0;
     // The checkpoint reached when the game was saved (none in older saves).
-    this.setCheckpoint(save.checkpoint ?? null);
+    this.setCheckpoint(save.checkpoint ? this.numbered(save.checkpoint) : null);
+    // CKRT (CKP-2): the objectives as they were then (an older save: worked out again from the map as it is now).
+    this.onObjectives(Array.isArray(save.objectives) ? save.objectives.filter((id) => typeof id === 'string') : null);
     this.refreshHud();
     return true;
   }
@@ -9520,6 +9663,8 @@ export class Game {
   // ------------------------------------------------------------ checkpoints
 
   private setCheckpoint(cp: ActiveCheckpoint | null): void {
+    // CKRT: never one in a mode without checkpoints (a save or the network cannot bring one in either).
+    if (cp && !checkpointsActive(this.mode)) cp = null;
     if (cp === this.checkpoint) return;
     this.checkpoint = cp;
     this.onCheckpoint(cp);
@@ -9531,8 +9676,14 @@ export class Game {
    * where anyone in the team who dies comes back. Going back past a lower one changes nothing.
    */
   private checkCheckpoints(): void {
-    if (!this.checkpoints.length || this.finished) return;
+    if (!this.checkpoints.length || this.finished || !checkpointsActive(this.mode)) return;
     const p = this.player;
+    // CKRT (CKP-5): one reached while the game could not be saved (a dialogue being said) waits; a higher one replaces it.
+    if (this.cpWaiting && (this.mode !== 'single' || !checkpointWins(this.cpWaiting.n, this.checkpoint?.n ?? 0))) this.cpWaiting = null;
+    // CKRT (CKP-23): it waits only while the player stays by it. Gone on (into an arena that shut behind them, say), the
+    // game is no longer the game at the checkpoint: it is dropped (a checkpoint missed, never a trap to come back to).
+    const w = this.cpWaiting;
+    if (w && (this.dead || Math.hypot(w.x - p.x, w.y - p.y) > CHECKPOINT_WAIT || Math.abs((w.lift ? w.lift.pos : w.z) - p.z) > 1.5)) this.cpWaiting = null;
     for (const c of this.checkpoints) {
       if (!checkpointWins(c.n, this.checkpoint?.n ?? 0)) continue;
       const z = c.lift ? c.lift.pos : c.z;
@@ -9540,22 +9691,57 @@ export class Game {
       const mine = !this.dead && near(p.x, p.y, p.z, CHECKPOINT_REACH);
       if (this.mode === 'single') {
         if (!mine) continue;
-        // Not during a conversation (it waits while the player stands on it).
-        const save = this.snapshot();
-        if (!save) return;
-        const yaw = (c.angle * Math.PI) / 180;
-        save.player = { ...save.player, x: c.x, y: c.y, z, vz: 0, yaw, pitch: 0, onGround: true, eyeZ: z + EYE_HEIGHT };
-        delete save.checkpoint;
-        this.setCheckpoint({ n: c.n, id: c.id, save });
+        // Not during a conversation: it is taken the moment the conversation is over (CKP-5: walking on used to miss it).
+        if (!this.takeCheckpoint(c) && (!this.cpWaiting || c.n > this.cpWaiting.n)) this.cpWaiting = c;
+      } else if (this.isGuest) {
+        // CKRT (CKP-1): online, the host keeps the team's checkpoint. A guest on one tells it (once a second while on it);
+        // the host checks the guest is really there and tells everyone, this guest too.
+        if (mine && this.time - (this.cpAsked.get(c.id) ?? -99) >= 1) {
+          this.cpAsked.set(c.id, this.time);
+          this.net?.event({ k: 'cp', id: c.id });
+        }
       } else {
         // The others' places come from the network (a step behind): a little more room.
         if (!mine && !this.fighters.some((f) => f !== this.me && !f.dead && !f.left && near(f.p.x, f.p.y, f.p.z, CHECKPOINT_REACH + 0.4))) continue;
-        this.setCheckpoint({ n: c.n, id: c.id, save: null });
+        this.teamCheckpoint(c);
       }
-      this.onMessage(`Checkpoint ${c.n}`);
-      this.play('button');
-      if (!this.isGuest) this.storyRunner.notify('checkpoint', { thing: c.id });
     }
+    if (this.cpWaiting && !this.dead) this.takeCheckpoint(this.cpWaiting);
+  }
+
+  /**
+   * Alone: checkpoint `c` is the one to come back to, with the game as it is now and the player standing on it facing
+   * its way. False (nothing changes) when the game cannot be saved now (a conversation).
+   */
+  private takeCheckpoint(c: CheckpointPad): boolean {
+    const save = this.snapshot();
+    if (!save) return false;
+    const z = c.lift ? c.lift.pos : c.z;
+    const yaw = (c.angle * Math.PI) / 180;
+    save.player = { ...save.player, x: c.x, y: c.y, z, vz: 0, yaw, pitch: 0, onGround: true, eyeZ: z + EYE_HEIGHT };
+    delete save.checkpoint;
+    this.cpWaiting = null;
+    this.setCheckpoint({ n: c.n, id: c.id, save });
+    this.reachedCheckpoint(c);
+    return true;
+  }
+
+  /**
+   * CKRT (CKP-1): co-op, at the host (or a game with bots): checkpoint `c` is the team's now, if it is higher than the
+   * one before, and every guest is told. At a guest: the host said so. Everyone comes back there.
+   */
+  private teamCheckpoint(c: CheckpointPad): void {
+    if (!checkpointWins(c.n, this.checkpoint?.n ?? 0)) return;
+    this.setCheckpoint({ n: c.n, id: c.id, save: null });
+    if (this.net?.role === 'host') this.net.event({ k: 'cp', id: c.id });
+    this.reachedCheckpoint(c);
+  }
+
+  /** A checkpoint was reached: the message, the sound, and (not at a guest: the host runs them) its map events. */
+  private reachedCheckpoint(c: CheckpointPad): void {
+    this.onMessage(`Checkpoint ${c.n}`);
+    this.play('button');
+    if (!this.isGuest) this.storyRunner.notify('checkpoint', { thing: c.id });
   }
 
   /**
@@ -9564,10 +9750,324 @@ export class Game {
    * from before (Continue on the title screen).
    */
   backToCheckpoint(cp: ActiveCheckpoint | null = this.checkpoint): boolean {
-    if (!cp?.save || !this.restore(cp.save)) return false;
-    this.setCheckpoint(cp);
+    // CKRT (block 5): Persistent World Respawn, after dying: back there with the world as it is now (no save loaded).
+    if (this.dead && cp === this.checkpoint && this.persistentWorld) return this.respawnInWorld();
+    if (!cp?.save || cp.save.level !== this.level.id || !checkpointsActive(this.mode)) return false;
+    // CKRT (CKP-4): what the player discovered since stays discovered: the secrets found and the map seen (they only count).
+    const secrets = [...this.secretsFound];
+    const seen = this.seen.map((s) => s.slice());
+    if (!this.restore(cp.save)) return false;
+    for (const g of secrets) this.secretsFound.add(g);
+    seen.forEach((s, i) => {
+      const now = this.seen[i];
+      if (now && now.length === s.length) for (let k = 0; k < s.length; k++) if (s[k] > now[k]) now[k] = s[k];
+    });
+    this.setCheckpoint(this.numbered(cp));
+    // CKRT (block 3 part 2.4): room to stand there (a map changed since a game was kept for Continue: a wall, a prop or a
+    // door where the checkpoint was): else the nearest free floor around the same checkpoint, facing its way; nowhere:
+    // the map starts again, said plainly, rather than the player stuck inside something.
+    const p = this.player;
+    if (!this.standClear(p.x, p.y, p.z, this.playerBody)) {
+      const pad = this.checkpoints.find((c) => c.id === cp.id);
+      const spot = pad ? this.clearAround(pad, this.playerBody) : null;
+      if (!spot) {
+        this.restart();
+        this.onMessage(`Checkpoint ${cp.n} is blocked, so the map starts again.`);
+        return true;
+      }
+      p.x = spot.x;
+      p.y = spot.y;
+      p.z = spot.z;
+      p.eyeZ = spot.z + EYE_HEIGHT;
+      this.syncPlayerBody();
+    }
+    // CKRT (CKP-3): back with enough to go on, when Game settings say so.
+    this.respawnSafety();
     // Its events run again, as the moment it was reached comes back.
     this.storyRunner.notify('checkpoint', { thing: cp.id });
+    this.refreshHud();
+    return true;
+  }
+
+  /**
+   * CKRT (block 7): a checkpoint kept in a save or for Continue, with the number the map gives it now (checkpointsOf, the
+   * one order everywhere): the number shown, the one kept and the place come back to always agree. One no longer on the
+   * map keeps its number.
+   */
+  private numbered(cp: ActiveCheckpoint): ActiveCheckpoint {
+    const pad = this.checkpoints.find((c) => c.id === cp.id);
+    return pad && pad.n !== cp.n ? { ...cp, n: pad.n } : cp;
+  }
+
+  /** CKRT (blocks 5 and 6): this playthrough's checkpoint behavior (the pause menu's choice; never the project's setting). */
+  get checkpointRespawn(): CheckpointRespawn {
+    return this.respawnBehavior;
+  }
+
+  /**
+   * CKRT (block 6): switch what dying does, from the next death on. Nothing else changes: it is not a death, a restart or
+   * a checkpoint, nothing is given and nothing undone. Normal → Persistent: the world as it is now is what is kept.
+   * Persistent → Normal: the next death goes back to the checkpoint's record, kept when it was reached and again each
+   * time the player came back there in Persistent World Respawn (none reached yet: the death screen restarts the map).
+   */
+  setCheckpointRespawn(mode: CheckpointRespawn): boolean {
+    if (mode !== 'normal' && mode !== 'persistent') return false;
+    this.respawnBehavior = mode;
+    return true;
+  }
+
+  /** Persistent World Respawn is what dying does now: chosen, and a game alone (co-op always keeps the world anyway). */
+  get persistentWorld(): boolean {
+    return this.respawnBehavior === 'persistent' && this.mode === 'single' && !this.match;
+  }
+
+  /**
+   * CKRT (block 5): Persistent World Respawn. Alone, after dying: back to the latest checkpoint (before one: the start of
+   * the map), on it or the nearest free floor around it, facing its way, with the world as it is now: enemies, doors,
+   * switches, lifts, pickups, objectives, secrets and the story stay as they are. Health back to the start health;
+   * weapons, keys and ammo as they are ("Prevent resource softlocks" raises them to its floor only). An arena or trap that
+   * shut the player in opens (reopenLockIns). The checkpoint's record becomes this (Continue comes back to it). No room
+   * anywhere there: the map starts again, said plainly. False when the player is not dead.
+   */
+  private respawnInWorld(): boolean {
+    if (!this.dead || this.finished) return false;
+    const cp = this.checkpoint;
+    // A checkpoint hidden or gone since it was reached: where its record stood the player (never back to the start).
+    const pad = (cp && (this.checkpoints.find((c) => c.id === cp.id) ?? this.recordPad(cp))) || this.startPad();
+    const spot = pad ? this.clearAround(pad, this.playerBody) : null;
+    if (!pad || !spot) {
+      this.restart();
+      this.respawnSafety();
+      this.onMessage(cp ? `Checkpoint ${cp.n} is blocked, so the map starts again.` : 'The start of the map is blocked, so the map starts again.');
+      return true;
+    }
+    const p = this.player;
+    const died = { x: p.x, y: p.y, floor: bandAt(this.level, p.z + 1) };
+    p.x = spot.x;
+    p.y = spot.y;
+    p.z = spot.z;
+    p.vz = 0;
+    p.yaw = (pad.angle * Math.PI) / 180;
+    p.pitch = 0;
+    p.onGround = true;
+    p.eyeZ = spot.z + EYE_HEIGHT;
+    this.dead = false;
+    this.deadFor = 0;
+    this.hurtBy = -1;
+    this.health = Math.max(1, this.rules.startHealth);
+    this.powers.clear();
+    this.hazardTimer = 0;
+    this.hazardNow = null;
+    this.resetWater();
+    this.switchTo = null;
+    this.lowered = 0;
+    this.anim = null;
+    this.reloadLeft = 0;
+    this.cooldown = 0.3;
+    this.restUntil.clear();
+    this.drawing = false;
+    this.drawn = 0;
+    this.spin = 0;
+    this.aimT = 0;
+    this.aimWant = false;
+    this.controls.fire = false;
+    this.useQueued = false;
+    this.jumpQueued = false;
+    this.reloadQueued = false;
+    if (!this.owned.has(this.weapon)) this.weapon = this.owned.values().next().value ?? 'knife';
+    this.reopenLockIns(died, { x: spot.x, y: spot.y, floor: pad.floor });
+    this.syncPlayerBody();
+    this.respawnSafety();
+    // What is kept now: Continue, and Normal Checkpoints if switched back, come back to this.
+    if (cp) {
+      const save = this.snapshot();
+      if (save) {
+        delete save.checkpoint;
+        this.setCheckpoint({ n: cp.n, id: cp.id, save });
+      }
+    }
+    this.effects.push({ kind: 'tele', x: p.x, y: p.y, z: p.z * UNIT, age: 0 });
+    this.play('teleport');
+    this.refreshHud();
+    return true;
+  }
+
+  /** A checkpoint no longer on the map (hidden by an event since): the place its record stood the player, facing as they did. */
+  private recordPad(cp: ActiveCheckpoint): CheckpointPad | null {
+    const at = cp.save?.player;
+    if (!at || !Number.isFinite(at.x) || !Number.isFinite(at.y) || !Number.isFinite(at.z)) return null;
+    const angle = Math.round((at.yaw * 180) / Math.PI);
+    return { id: cp.id, n: cp.n, x: at.x, y: at.y, z: at.z, floor: bandAt(this.level, at.z + 1), angle, light: 0 };
+  }
+
+  /** CKRT: the player is in a doorway: it goes first in the list of doorways walked through (the way into an arena). */
+  private noteDoorway(): void {
+    const p = this.player;
+    const f = bandAt(this.level, p.z + 1);
+    const x = Math.floor(p.x);
+    const y = Math.floor(p.y);
+    const key = `${f}:${x}:${y}`;
+    if (this.doorsPassed[0] === key || !this.doors.some((d) => d.floor === f && d.x === x && d.y === y)) return;
+    this.doorsPassed = [key, ...this.doorsPassed.filter((k) => k !== key)].slice(0, 8);
+  }
+
+  /** The map's player start as a place to come back to (Persistent World Respawn before any checkpoint). */
+  private startPad(): CheckpointPad | null {
+    const found = findPlayerStart(this.level);
+    if (!found) return null;
+    const f = this.level.floors.indexOf(found.floor);
+    const { id, x, y, angle } = found.thing;
+    return { id, n: 0, x, y, z: standHeight(this.space, f, x, y), floor: f, angle, light: 0 };
+  }
+
+  /**
+   * CKRT (block 5): Persistent World Respawn, after dying. A door an event shut (an arena or a trap closing behind the
+   * player) that the player cannot open themselves (switch only, or a key they do not have) opens again, and the event
+   * that shut it goes off again when they walk back in, when all it does can happen twice (REARM_ACTIONS): the fight
+   * starts again with its enemies as they are. Doors the map shuts at its start are the map's own: left as they are.
+   * `died` and `back` (alone): only the doors around the place the player died, and only when those doors shut them off
+   * from where they come back. A trap that shut a door ahead of them (they died on the near side) stays as it is: it is
+   * still in the way, not a way round it; and of the doors around where they died only the way back in (on the same
+   * floor: a door joining the two places; else the doorway they last walked in through), never the arena's way out.
+   * Without them (co-op, the whole team down): every such door. A solid object (a barricade) such an event showed
+   * across the way, alone and shut off by it, is taken away the same way.
+   */
+  private reopenLockIns(died?: { x: number; y: number; floor: number }, back?: { x: number; y: number; floor: number }): void {
+    const locked = (d: DoorState) => d.target !== 1 && (d.remote || (!!d.key && !this.keys.has(d.key)));
+    const events = (this.level.story?.events ?? []).filter((e) => e.trigger.kind !== 'start' && this.storyRunner.fired.has(e.id));
+    // Solid objects (not enemies) those events showed, still standing: where each stands.
+    const blocks = new Map<string, { x: number; y: number; floor: number }>();
+    for (const e of events)
+      for (const a of e.actions) {
+        if (a.do !== 'show' || this.hiddenThings.has(a.thing) || this.enemies.some((q) => q.id === a.thing)) continue;
+        const d = this.decorations.find((q) => q.id === a.thing && q.body?.solid);
+        const b = this.barrels.find((q) => q.id === a.thing && !q.gone);
+        const at = d?.body ?? b?.body;
+        if (at) blocks.set(a.thing, { x: Math.floor(at.x), y: Math.floor(at.y), floor: bandAt(this.level, at.z + 1) });
+      }
+    let around: ((d: DoorState) => boolean) | null = null;
+    let barricade: ((id: string) => boolean) | null = null;
+    if (died && back && Number.isFinite(died.x)) {
+      // The way they came in: the latest doorway they walked through that such an event shut (used when the map alone
+      // cannot tell: the arena on another floor, or several doors in a row).
+      const shutBy = new Set<string>();
+      for (const e of events)
+        for (const a of e.actions)
+          if (a.do === 'door' && !a.open) {
+            const f = this.level.floors.findIndex((q) => q.id === a.floor);
+            const d = this.doors.find((q) => q.floor === f && q.x === a.x && q.y === a.y);
+            if (d && locked(d)) shutBy.add(`${f}:${d.x}:${d.y}`);
+          }
+      const cameIn = this.doorsPassed.find((k) => shutBy.has(k));
+      // Never known (they did not walk in through any of them): all of them, rather than leave them shut out.
+      around = cameIn ? (d) => `${d.floor}:${d.x}:${d.y}` === cameIn : null;
+      barricade = () => false;
+    }
+    if (died && back && died.floor === back.floor && Number.isFinite(died.x)) {
+      const fl = this.level.floors[back.floor];
+      const shut = new Set(this.doors.filter((d) => d.floor === back.floor && locked(d)).map((d) => d.y * fl.width + d.x));
+      for (const b of blocks.values()) if (b.floor === back.floor) shut.add(b.y * fl.width + b.x);
+      const reach = (x: number, y: number): Set<number> => {
+        const seen = new Set<number>();
+        const start = Math.floor(y) * fl.width + Math.floor(x);
+        const todo = [start];
+        seen.add(start);
+        while (todo.length) {
+          const i = todo.pop()!;
+          const cx = i % fl.width;
+          const cy = (i - cx) / fl.width;
+          for (const [dx, dy] of [
+            [1, 0],
+            [-1, 0],
+            [0, 1],
+            [0, -1],
+          ]) {
+            const nx = cx + dx;
+            const ny = cy + dy;
+            if (nx < 0 || ny < 0 || nx >= fl.width || ny >= fl.height) continue;
+            const j = ny * fl.width + nx;
+            if (seen.has(j) || shut.has(j) || fl.cells[j].kind !== 'floor') continue;
+            seen.add(j);
+            todo.push(j);
+          }
+        }
+        return seen;
+      };
+      const home = reach(back.x, back.y);
+      // Died where they come back can walk to: nothing shut them off.
+      if (home.has(Math.floor(died.y) * fl.width + Math.floor(died.x))) return;
+      const there = reach(died.x, died.y);
+      const touches = (set: Set<number>, x: number, y: number) =>
+        [y * fl.width + x - 1, y * fl.width + x + 1, (y - 1) * fl.width + x, (y + 1) * fl.width + x].some((j) => set.has(j));
+      // The doors (and barricades) between the two: the way back in. Others around where they died (an arena's way out)
+      // stay shut. None joins them directly (several in a row): the way they came in, above.
+      const joins = (x: number, y: number) => touches(there, x, y) && touches(home, x, y);
+      const door = (a: EventAction) =>
+        a.do === 'door' && !a.open && fl.id === a.floor ? this.doors.find((d) => d.floor === back.floor && d.x === a.x && d.y === a.y) : undefined;
+      const direct = events.some((e) =>
+        e.actions.some((a) => {
+          const d = door(a);
+          const b = a.do === 'show' ? blocks.get(a.thing) : undefined;
+          return (!!d && locked(d) && joins(d.x, d.y)) || (!!b && b.floor === back.floor && joins(b.x, b.y));
+        }),
+      );
+      if (direct) {
+        around = (d) => d.floor === back.floor && joins(d.x, d.y);
+        barricade = (id) => {
+          const b = blocks.get(id);
+          return !!b && b.floor === back.floor && joins(b.x, b.y);
+        };
+      }
+    }
+    for (const e of events) {
+      let opened = false;
+      // Alone: a barricade it put across the way to where the player died; the whole team down: none (doors only).
+      for (const a of e.actions)
+        if (a.do === 'show' && barricade?.(a.thing)) {
+          this.hideThing(a.thing);
+          opened = true;
+        }
+      for (const a of e.actions) {
+        if (a.do !== 'door' || a.open) continue;
+        const f = this.level.floors.findIndex((fl) => fl.id === a.floor);
+        for (const d of this.doors) {
+          if (d.floor !== f || d.x !== a.x || d.y !== a.y || !locked(d) || (around && !around(d))) continue;
+          d.target = 1;
+          d.held = true;
+          opened = true;
+        }
+      }
+      if (opened && e.actions.every((a) => REARM_ACTIONS.has(a.do))) this.storyRunner.rearm(e.id);
+    }
+    this.updateBlockers();
+  }
+
+  /**
+   * CKRT (CKP-3): "Prevent resource softlocks" (Game settings). Alone, coming back after dying (at a checkpoint, or the
+   * map restarted from the death screen): at least half the difficulty's start health, some ammo for the weapons the
+   * map started with, and a melee weapon (src/runtime/respawnSafety.ts). A floor, never a gift. Never in multiplayer
+   * (co-op players come back with the start kit). True when something was topped up.
+   */
+  respawnSafety(): boolean {
+    if (this.settings.preventResourceSoftlocks !== true || this.mode !== 'single' || this.match || this.dead) return false;
+    const start = this.startKit();
+    const r = respawnTopUp(
+      { health: this.health, owned: [...this.owned], mags: this.mags, reserve: this.reserve },
+      {
+        startHealth: this.rules.startHealth,
+        startWeapons: start.owned,
+        magazine: (w) => this.defs[w]?.magazine ?? 0,
+        maxAmmo: (a) => this.maxAmmo(a),
+        exists: (w) => !!this.defs[w],
+      },
+    );
+    const changed = r.health > 0 || r.melee !== null || Object.keys(r.ammo).length > 0;
+    if (!changed) return false;
+    this.health = r.kit.health;
+    this.owned = new Set(r.kit.owned);
+    this.mags = r.kit.mags;
+    this.reserve = { ...noAmmo(), ...r.kit.reserve };
+    if (r.melee) this.needWeapons([r.melee]);
     this.refreshHud();
     return true;
   }

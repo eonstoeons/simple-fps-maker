@@ -7,7 +7,7 @@
 import type { Rng } from '../../music/rng';
 import { createRoom, placeDoor, updateCells } from '../ops';
 import { furnishRoom, solidRadius } from '../presets';
-import { SKY, type Cell, type CellPos, type Floor, type Rect } from '../types';
+import { MAX_STEP_UP, SKY, type Cell, type CellPos, type Floor, type Rect } from '../types';
 import { EMPTY_CELL } from '../defaults';
 import type { ThemeKit } from './catalog';
 import type { Area, Link, Plan } from './plan';
@@ -264,6 +264,48 @@ function linkSpan(plan: Plan, a: Area, b: Area): number {
     return t.horizontal ? (far ? x.rect.x : x.rect.x + x.rect.w - 1) : far ? x.rect.y : x.rect.y + x.rect.h - 1;
   };
   return end(hi, true) - end(lo, false);
+}
+
+/**
+ * LVL (owner spec 7.2): no identical rooms side by side. A room near one of the same size and shape (a corridor away,
+ * 12 cells at most) is made a cell narrower or shorter from its far side, never past the corridor band it must keep
+ * (the rule stretchLink keeps). Run after the heights, whose stairs move walls back.
+ */
+export function untwinRooms(plan: Plan): void {
+  const near = (a: Area, b: Area) =>
+    Math.max(a.rect.x - (b.rect.x + b.rect.w), b.rect.x - (a.rect.x + a.rect.w), a.rect.y - (b.rect.y + b.rect.h), b.rect.y - (a.rect.y + a.rect.h)) <= 12;
+  const same = (a: Area, b: Area) => (a.rect.w === b.rect.w && a.rect.h === b.rect.h) || (a.rect.w === b.rect.h && a.rect.h === b.rect.w);
+  const rooms = plan.areas.filter((a) => a.kind === 'room');
+  const shrink = (x: Area): boolean => {
+    const r = x.rect;
+    const hiX = Math.max(...x.plots.map((p) => plan.ax[p.c])) + BAND + 1;
+    const hiY = Math.max(...x.plots.map((p) => plan.ay[p.r])) + BAND + 1;
+    const loX = Math.min(...x.plots.map((p) => plan.ax[p.c])) - 2;
+    const loY = Math.min(...x.plots.map((p) => plan.ay[p.r])) - 2;
+    const moves: (() => void)[] = [];
+    const w = () => r.w--;
+    const h = () => r.h--;
+    if (r.w > 6 && r.x + r.w - 1 > hiX) moves.push(w);
+    if (r.h > 6 && r.y + r.h - 1 > hiY) moves[r.h > r.w ? 'unshift' : 'push'](h);
+    // (Else from the near side, as far as its band allows.)
+    if (r.w > 6 && r.x < loX) moves.push(() => (r.x++, r.w--));
+    if (r.h > 6 && r.y < loY) moves.push(() => (r.y++, r.h--));
+    const was = { ...r };
+    // The first that makes no new twin with another room nearby.
+    for (const m of moves) {
+      m();
+      if (!rooms.some((o) => o !== x && near(o, x) && same(o, x))) return true;
+      Object.assign(r, was);
+    }
+    return false;
+  };
+  for (let round = 0; round < 3; round++)
+    for (let i = 0; i < rooms.length; i++)
+      for (let j = i + 1; j < rooms.length; j++) {
+        const [a, b] = [rooms[i], rooms[j]];
+        if (!near(a, b) || !same(a, b)) continue;
+        if (!shrink(b.id > a.id ? b : a)) shrink(b.id > a.id ? a : b);
+      }
 }
 
 /**
@@ -1197,7 +1239,8 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
             ...cell,
             kind: 'floor',
             floor: ca.floor,
-            ceiling: ca.ceiling,
+            // (Never Sky: an open top is no lintel, and the sill is a jump up, round the locked door between the zones. DQA-25.)
+            ceiling: ca.ceiling !== SKY ? ca.ceiling : cb.ceiling !== SKY ? cb.ceiling : cell.wall,
             floorHeight: sill,
             ceilingHeight: top,
             door: null,
@@ -1277,6 +1320,41 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
         shapes++;
       }
     }
+  }
+
+  // 10. LVL (DQA-25): no ledge a jump climbs but a walk cannot. Rolling outdoor ground and cavern floors could rise 3
+  // or 4 steps from one cell to the next: a wall to the walking check, a way round a locked door to a jumping player.
+  // Such a cell is brought to within a step-up of its neighbour (stairs, doors, lifts and water stay as they are).
+  {
+    const cells = f.cells.slice();
+    const H = f.height;
+    const soft = (k: number) => {
+      const a = owner[k];
+      const c = cells[k];
+      return a >= 0 && (plan.areas[a].kind === 'yard' || plan.areas[a].kind === 'cave') && c.kind === 'floor' && !c.door && !c.window && !c.lift && c.stairs === undefined && !c.water;
+    };
+    for (let pass = 0, moved = 1; pass < 12 && moved; pass++) {
+      moved = 0;
+      for (let y = 0; y < H; y++)
+        for (let x = 0; x < W; x++) {
+          const k = y * W + x;
+          if (!soft(k)) continue;
+          for (const [dx, dy] of N4) {
+            const nx = x + dx;
+            const ny = y + dy;
+            if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+            const n = cells[ny * W + nx];
+            if (n.kind !== 'floor' || n.window) continue;
+            const c = cells[k];
+            const diff = n.floorHeight - c.floorHeight;
+            if (Math.abs(diff) <= MAX_STEP_UP || Math.abs(diff) > MAX_STEP_UP + 2) continue;
+            const shift = diff > 0 ? diff - MAX_STEP_UP : diff + MAX_STEP_UP;
+            cells[k] = { ...c, floorHeight: c.floorHeight + shift, ceilingHeight: c.ceilingHeight + shift };
+            moved++;
+          }
+        }
+    }
+    f = { ...f, cells };
   }
 
   // 9. Walls that show a thing (a chalkboard, shelves, a window, a console): at most two side by side.

@@ -235,6 +235,8 @@ export class HudProbe {
   private last: GameState | null = null;
 
   private completedAt = -99;
+  /** CKRT (CKP-2): the next read works the objectives out again without "done" messages (after an older save was loaded). */
+  private quiet = false;
 
   constructor(level: Level) {
     this.spots = thingSpots(level);
@@ -329,9 +331,10 @@ export class HudProbe {
       if (!more) break;
     }
     if (newly) {
-      patch.completed = { id: ++this.doneN, text: newly.text };
+      if (!this.quiet) patch.completed = { id: ++this.doneN, text: newly.text };
       patch.objectives = visibleObjectives(this.objectives, this.chain, this.done).map((o) => ({ o, done: this.done.has(o.id) }));
     }
+    this.quiet = false;
     // Collectibles.
     const got = this.collectibles.filter((id) => w.collected.has(id)).length;
     if (got !== this.view.collected) {
@@ -383,6 +386,19 @@ export class HudProbe {
     if (this.view.hurts.length && this.view.hurts.some((h) => this.clock - h.at > 1.4)) patch.hurts = this.view.hurts.filter((h) => this.clock - h.at <= 1.4);
     if (Object.keys(patch).length) this.emit(patch);
   }
+  /**
+   * CKRT (CKP-2): a checkpoint, a save or a restart put the map back as it was: the objectives done are the ones done then
+   * (`ids`). Null (a save from before objectives were kept): worked out again from the map as it is, without messages.
+   */
+  resetDone(ids: readonly string[] | null): void {
+    const known = new Set(this.objectives.map((o) => o.id));
+    this.done.clear();
+    for (const id of ids ?? []) if (known.has(id)) this.done.add(id);
+    this.quiet = ids === null;
+    this.wait = 0;
+    this.emit({ objectives: visibleObjectives(this.objectives, this.chain, this.done).map((o) => ({ o, done: this.done.has(o.id) })), completed: null });
+  }
+
   /** The player was hurt: mark where it came from. */
   hurt(s: GameState): void {
     const rel = hurtFrom(s);

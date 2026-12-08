@@ -72,6 +72,8 @@ export interface Placed {
     enemies: number;
     enemyHealth: number;
     ammoDamage: number;
+    /** LVL: the smallest ammunition pickup's damage (one pickup is never a flood: it cannot be split). */
+    ammoUnit?: number;
     health: number;
     secrets: number;
     keys: number;
@@ -896,6 +898,7 @@ export function populate(i: PopulateInput): Placed {
   let spareAmmo = 0;
   let spareHealth = 0;
   const ammoKinds = ammoTypes.map((t) => ({ t, d: AMMO_PICKUP[t] * dmgPer(t) })).sort((a, b) => a.d - b.d || a.t.localeCompare(b.t));
+  if (ammoKinds.length) stats.ammoUnit = ammoKinds[0].d;
   let carry = 0;
   // Supplies that found no room keeping the gap: placed at the end, wherever there is room (see below).
   let owedAmmo = 0;
@@ -1303,7 +1306,8 @@ export function populate(i: PopulateInput): Placed {
   // route's areas near their way in, the gap kept where it can be.
   if (!versus && stats.enemyHealth > 0 && ammoKinds.length) {
     const want = RULES.ammoRange[0] * (ammoShareFor(i.mode, i.difficulty) / RULES.ammoShare) * stats.enemyHealth * 1.05;
-    const k = ammoKinds[ammoKinds.length - 1];
+    // (The smallest pickup: the least over the minimum, never a flood.)
+    const k = ammoKinds[0];
     for (const a of [...mainOrder, ...supplyAreas]) {
       if (stats.ammoDamage >= want) break;
       const here = byDist(spots(a.id), entryOf(a.id));

@@ -577,6 +577,14 @@ export const commands = {
   },
   /** Change an object's settings (difficulty, enemy numbers, switch options). undefined clears one. */
   setThingProps(id: string, patch: Record<string, string | number | boolean | undefined>, label = 'Change object'): boolean {
+    // CKGEN (Block 7): giving a checkpoint a number by hand keeps the map's numbers as set ("Numbers as I set them"),
+    // in the same undo step, until "Number by the player's path again".
+    const floor = store.floor;
+    if (patch.order !== undefined && floor?.things.some((t) => t.id === id && t.type === 'checkpoint'))
+      return store.editLevel(label, (l) => {
+        const n = editFloorOf(l, floor.id, (f) => setThingProps(f, id, patch));
+        return n === l ? l : { ...n, checkpointNumbers: 'manual' };
+      });
     return store.editFloor(label, (l) => setThingProps(l, id, patch));
   },
   /** Link a door or lift cell to a switch or button, or unlink it. */

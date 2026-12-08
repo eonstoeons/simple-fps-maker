@@ -7,6 +7,7 @@
  * further copies, ammunition, armour). Starts, flags, points, entries, enemies, power-ups and the first copy of each
  * weapon are never touched. A map already inside the budget is returned unchanged.
  */
+import { solidRadius } from '../../presets';
 import type { Floor, Thing } from '../../types';
 import { RULES, type SizeId } from '../rules';
 
@@ -68,4 +69,61 @@ export function fitBudget(f: Floor, budget: number): Floor {
   thin((t) => t.type.startsWith('ammo_'));
   thin((t) => t.type === 'pickup_armor' || t.type === 'pickup_helmet' || t.type === 'pickup_health' || t.type === 'pickup_medkit');
   return { ...f, things };
+}
+
+/**
+ * ARENA (MPH-15): no solid decoration where players and bots squeeze past it. A standing prop goes when it is beside
+ * a stair, a lift or a door, or in line with one up to four cells off (in the way of whoever comes through), or when it leaves a slot of about one cell
+ * wide between itself and a wall, a raised edge or another prop (bots ran into such slots and stayed pinned there for
+ * most of a match). Props flush against a wall, or with room all round, stay.
+ */
+export function clearWays(f: Floor): Floor {
+  const W = f.width;
+  const H = f.height;
+  const solid = f.things.filter((t) => solidRadius(t) > 0);
+  if (!solid.length) return f;
+  const cellAt = (x: number, y: number) => (x < 0 || y < 0 || x >= W || y >= H ? null : f.cells[y * W + x]);
+  const gone = new Set<Thing>();
+  for (const t of solid) {
+    const r = solidRadius(t);
+    const cx = Math.floor(t.x);
+    const cy = Math.floor(t.y);
+    const base = cellAt(cx, cy)?.floorHeight ?? 0;
+    // (Beside a stair, a lift or a door, or straight in line with one up to four cells off, open floor between.)
+    const way = (x: number, y: number) => {
+      const c = cellAt(x, y);
+      return !!c && c.kind === 'floor' && (c.stairs !== undefined || !!c.door || !!c.lift);
+    };
+    let near = false;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (way(cx + dx, cy + dy)) near = true;
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ])
+      for (let k = 1; k <= 4 && !near; k++) {
+        if (way(cx + dx * k, cy + dy * k)) near = true;
+        const c = cellAt(cx + dx * k, cy + dy * k);
+        if (!c || c.kind !== 'floor') break;
+      }
+    // (A wall, the map's edge, ground more than a step up, or another prop still standing.)
+    const blocked = (px: number, py: number) => {
+      const c = cellAt(Math.floor(px), Math.floor(py));
+      if (!c || c.kind !== 'floor' || c.floorHeight > base + 2) return true;
+      return solid.some((o) => o !== t && !gone.has(o) && Math.hypot(o.x - px, o.y - py) < solidRadius(o));
+    };
+    let slot = false;
+    for (let a = 0; a < 8 && !near && !slot; a++) {
+      const ux = Math.cos((a * Math.PI) / 4);
+      const uy = Math.sin((a * Math.PI) / 4);
+      for (let d = r + 0.05; d <= r + 1.4; d += 0.1)
+        if (blocked(t.x + ux * d, t.y + uy * d)) {
+          if (d - r > 0.35) slot = true;
+          break;
+        }
+    }
+    if (near || slot) gone.add(t);
+  }
+  return gone.size ? { ...f, things: f.things.filter((t) => !gone.has(t)) } : f;
 }

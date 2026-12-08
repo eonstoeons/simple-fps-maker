@@ -131,6 +131,12 @@ export class StoryRunner {
     this.count = 0;
   }
 
+  /** CKRT (Persistent World Respawn): event `id` can go off again (an arena that shut the player in, opened as they came back). */
+  rearm(id: string): void {
+    this.fired.delete(id);
+    this.inside.delete(id);
+  }
+
   /** What a quick save keeps: the events that have happened, timers and areas. */
   save(): { fired: string[]; inside: string[]; time: number; allKilled: boolean } {
     return { fired: [...this.fired], inside: [...this.inside], time: this.time, allKilled: this.wasAllKilled };

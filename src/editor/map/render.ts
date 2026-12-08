@@ -7,6 +7,7 @@
 import { doorAxis } from '../../project/ops';
 import { angleDir, isMarker, MARKER_COLORS, thingInfo } from '../../project/things';
 import { storedOrder } from '../../project/checkpoints';
+import { checkpointMarks } from '../checkpointMarks';
 import { getSprite } from '../../assets/builtin';
 import { OPEN, SKY, type Cell, type CellPos, type Floor, type Level, type Rect, type Thing, type ThingType } from '../../project/types';
 import type { Hover } from '../hover';
@@ -842,6 +843,15 @@ function drawThing(ctx: CanvasRenderingContext2D, p: DrawParams, t: Thing, selec
     if (t.type === 'exit') drawExitMark(ctx, cx, cy, r);
   } else if (t.type === 'checkpoint') {
     drawCheckpointMark(ctx, cx, cy, r, t.angle, storedOrder(t));
+    // CKGEN: a ring round one the last checkpoint check found a problem with (red) or advice for (amber).
+    const ring = checkpointMarks.bad.has(t.id) ? '#ff5c48' : checkpointMarks.warn.has(t.id) ? '#f2c14a' : null;
+    if (ring) {
+      ctx.strokeStyle = ring;
+      ctx.lineWidth = Math.max(2, z / 14);
+      ctx.beginPath();
+      ctx.arc(cx, cy, r + Math.max(3, z * 0.12), 0, Math.PI * 2);
+      ctx.stroke();
+    }
   } else if (t.type === 'teleport_dest') {
     // A violet ring with a notch showing which way the player will face.
     const a = (t.angle * Math.PI) / 180;

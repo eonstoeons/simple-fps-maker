@@ -6,6 +6,7 @@
  */
 import type { Difficulty } from '../types';
 import type { MapType } from '../mapTypes';
+import type { CheckpointDensity } from '../checkpointgen/density';
 
 /** How the maps share a look: one theme for everything (default), the campaign's places reused, or one per map. */
 export type PackThemeMode = 'one' | 'matching' | 'random';
@@ -44,6 +45,8 @@ export interface PackOptions {
     /** A story told across the maps (people, notes, choices); off: maps with only their intro cards. */
     story: boolean;
     layout: PackLayout;
+    /** CKGEN: checkpoints on every campaign map (absent: normal). */
+    checkpoints?: CheckpointDensity;
     difficulty: Difficulty;
     /** Co-op: the campaign can be played together (co-op starts on every map, the Co-op menu). */
     coop: boolean;
@@ -115,6 +118,8 @@ export interface GamePack {
     levels: string[];
     story: boolean;
     layout: PackLayout;
+    /** CKGEN: absent: normal. */
+    checkpoints?: CheckpointDensity;
     difficulty: Difficulty;
     coop: boolean;
   } | null;

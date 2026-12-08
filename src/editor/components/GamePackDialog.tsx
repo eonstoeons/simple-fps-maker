@@ -19,7 +19,10 @@ import { store, useEditor } from '../store';
 import { Modal } from './Dialogs';
 import { OriginalitySummary } from './OriginalityParts';
 import { Field, Segmented, Stepper, Toggle } from './controls';
+import { CHECKPOINT_DENSITIES, DENSITY_INFO } from '../../project/checkpointgen/density';
 import { PicturePick, PlainSelect } from './storyControls';
+import { withRespawn, type RespawnChoice } from '../../project/checkpointgen/respawn';
+import { CheckpointRespawnChoice } from './CheckpointPanel';
 
 const LS = 'sfm.pack.last';
 function loadOptions(): PackOptions {
@@ -43,6 +46,8 @@ const MODE_LABEL = { campaign: 'Campaign', coop: 'Co-op', deathmatch: 'Deathmatc
 
 export function GamePackDialog() {
   const [o, setO] = useState<PackOptions>(loadOptions);
+  // CKGEN (Blocks 5-6): the checkpoint behavior; Normal for every new pack (never remembered from the last one).
+  const [respawn, setRespawn] = useState<RespawnChoice>('normal');
   const [busy, setBusy] = useState<string | null>(null);
   const [made, setMade] = useState<PackResult | null>(null);
   const [added, setAdded] = useState(false);
@@ -75,7 +80,8 @@ export function GamePackDialog() {
       return false;
     }
     const first = packMaps(r.pack)[0]?.levelId;
-    if (!store.edit('Generate game pack', (now) => ({ ...r.project, updatedAt: now.updatedAt }), first)) return false;
+    const out = o.campaign.enabled ? withRespawn(r.project, respawn) : r.project;
+    if (!store.edit('Generate game pack', (now) => ({ ...out, updatedAt: now.updatedAt }), first)) return false;
     if (first) store.switchLevel(first);
     store.log('info', `Game pack "${r.pack.title}": ${r.pack.validation.summary}`, true);
     setAdded(true);
@@ -139,12 +145,24 @@ export function GamePackDialog() {
           {busy} Closing the window stops it (nothing is added).
         </p>
       )}
-      {made ? <Made r={made} added={added} /> : <Choices o={o} set={set} setC={setC} />}
+      {made ? <Made r={made} added={added} /> : <Choices o={o} set={set} setC={setC} respawn={respawn} setRespawn={setRespawn} />}
     </Modal>
   );
 }
 
-function Choices({ o, set, setC }: { o: PackOptions; set: (p: Partial<PackOptions>) => void; setC: (p: Partial<PackOptions['campaign']>) => void }) {
+function Choices({
+  o,
+  set,
+  setC,
+  respawn,
+  setRespawn,
+}: {
+  o: PackOptions;
+  set: (p: Partial<PackOptions>) => void;
+  setC: (p: Partial<PackOptions['campaign']>) => void;
+  respawn: RespawnChoice;
+  setRespawn: (v: RespawnChoice) => void;
+}) {
   return (
     <div className="cg-choices" data-testid="pack-choices">
       <p className="panel-note">
@@ -201,6 +219,15 @@ function Choices({ o, set, setC }: { o: PackOptions; set: (p: Partial<PackOption
               testId="pack-layout"
             />
           </Field>
+          <Field label="Checkpoints" hint={DENSITY_INFO[o.campaign.checkpoints ?? 'normal'].hint}>
+            <Segmented
+              value={o.campaign.checkpoints ?? 'normal'}
+              onChange={(v) => setC({ checkpoints: v })}
+              options={CHECKPOINT_DENSITIES.map((d) => ({ value: d, label: DENSITY_INFO[d].name, tip: DENSITY_INFO[d].hint }))}
+              testId="pack-checkpoints"
+            />
+          </Field>
+          <CheckpointRespawnChoice value={respawn} onChange={setRespawn} coop={o.campaign.coop} testId="pack-checkpoint-respawn" />
           <Toggle checked={o.campaign.coop} onChange={(v) => setC({ coop: v })} label="Co-op (play the campaign together)" testId="pack-coop" />
         </>
       )}

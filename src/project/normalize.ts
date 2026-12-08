@@ -414,6 +414,8 @@ function normLevel(raw: unknown, index: number, usedIds: Set<string>, repairs: s
     if (ws.length) level.startWeapons = ws;
   }
   Object.assign(level, normalizeMapCard(raw, (v) => asset(v, 'picture')));
+  // CKGEN (Block 7): checkpoint numbers as the creator set them; absent (every map before it): by the player's path.
+  if (raw.checkpointNumbers === 'manual') level.checkpointNumbers = 'manual';
   // Checkpoints numbered 1..N with no gaps (an edited file may have lost or repeated a number).
   // PBS: a Pure Boomer Shooter map's settings and lock (absent in every other map: unchanged), sealed as loaded.
   return withGeneratedRecord(numberCheckpoints(level), raw.generated);
@@ -591,6 +593,10 @@ export function normalizeProject(raw: unknown): NormalizeResult {
       ...(settingsRaw.endless !== undefined ? { endless: normalizeEndless(settingsRaw.endless) } : {}),
       // Help when stuck: on unless turned off (only "off" is kept).
       ...(settingsRaw.stuckHelp === false ? { stuckHelp: false } : {}),
+      // CKRT: prevent resource softlocks: kept only when on (missing: a project saved before it, which plays as before).
+      ...(settingsRaw.preventResourceSoftlocks === true ? { preventResourceSoftlocks: true } : {}),
+      // CKRT: Persistent World Respawn only when chosen; anything else (older projects: missing) is Normal Checkpoints.
+      ...(settingsRaw.checkpointRespawn === 'persistent' ? { checkpointRespawn: 'persistent' as const } : {}),
     },
     levels,
     assets,

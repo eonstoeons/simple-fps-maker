@@ -19,6 +19,7 @@ import { Field, Segmented, Stepper, Toggle, escPutsBack, useBoxText } from './co
 import { ArtThumb } from './ArtThumb';
 import { SpriteThumb } from './SpriteThumb';
 import { CheckpointPic } from './CheckpointPic';
+import { CheckpointButtons, CheckpointOrderNote, ProjectRespawnChoice } from './CheckpointPanel';
 import { checkpointsOf, storedOrder } from '../../project/checkpoints';
 
 const DIRS = [
@@ -734,12 +735,14 @@ function CheckpointProps({ thing }: { thing: Thing }) {
           </span>
           <p className="prop-summary">
             <strong data-testid="prop-checkpoint-name">Checkpoint {n}</strong>. Walking onto it saves the game there. After dying, the player can go back to the
-            highest-numbered checkpoint they reached; going back past a lower one changes nothing.
+            highest-numbered checkpoint they reached; going back past a lower one changes nothing. Checkpoints are numbered by themselves in the order the
+            player reaches them on the way to the exit.
           </p>
         </div>
+        <CheckpointOrderNote />
         <Field
           label="Number"
-          hint={`Checkpoint ${n} of ${total} on this map (all floors). Give it another number and the others move up or down to make room.`}
+          hint={`Checkpoint ${n} of ${total} on this map (all floors). Give it another number and the others move up or down to make room; the map then keeps the numbers as you set them, until "Number by the player's path again".`}
         >
           <Stepper
             value={n}
@@ -751,6 +754,8 @@ function CheckpointProps({ thing }: { thing: Thing }) {
         </Field>
         <Position thing={thing} />
         <Compass thing={thing} hint="Which way the player faces on coming back here." />
+        <CheckpointButtons />
+        <ProjectRespawnChoice testId="prop-checkpoint-respawn" />
       </section>
       <DeleteButton thing={thing} />
     </div>

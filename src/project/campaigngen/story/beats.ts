@@ -182,10 +182,10 @@ export const SITUATIONS: Record<Beat, string[]> = {
   loss: ['{place} will not hold. Everyone knows it. Not everyone will say it.', 'They are coming for {place}, and there are not enough of you.', 'The last safe place was {place}. It was.'],
   choice: ['{place} has two things worth saving and time for one.', 'There is a decision waiting at {place}, and nobody else wants it.', 'At {place}, someone will ask you to choose.'],
   consequence: ['What you did is still happening at {place}.', '{place} remembers what happened last time.', 'The cost of the last few days is waiting at {place}.'],
-  turn: ['What you have found means {place} matters more than anyone said.', 'Everything points to {place} now.', 'At {place} you will find out whether you were right.'],
-  midpoint: ['{place} is the one everyone has been waiting for. Take it, and things change.', 'If {place} falls, it changes everything. Either way.', 'This is the day the story could go another way, and it starts at {place}.'],
+  turn: ['What you have found means {place} matters more than anyone said.', '[Everything points to {place} now|All roads now run to {place}|{place} is where it has been leading].', 'At {place} you will find out whether you were right.'],
+  midpoint: ['[{place} is the one everyone has been waiting for. Take it, and things change|{place} is the hinge everything turns on|Take {place}, and the rest follows].', 'If {place} falls, it changes everything. Either way.', 'This is the day the story could go another way, and it starts at {place}.'],
   herring: ['Everything you have says the answer is at {place}. Everything you have might be wrong.', 'You know who to blame. You are going to {place} to prove it.', 'The trail leads to {place}, very neatly. Too neatly, maybe.'],
-  reveal: ['The truth is at {place}. You may not want it.', 'Somebody knew all along, and the proof is at {place}.', 'At {place}, the pieces will fit, whether you like the picture or not.'],
+  reveal: ['The truth is at {place}. You may not want it.', '[Somebody knew all along, and the proof is at {place}|The proof of who knew is at {place}|Somebody kept the truth, and kept it at {place}].', 'At {place}, the pieces will fit, whether you like the picture or not.'],
   confront: ['The face behind it all is at {place}.', 'You know who you are after. They are at {place}.', 'It is time to stop finding traces and find the person.'],
   dark: ['This is as bad as it gets. You hope.', 'Everything has gone wrong at once, and {place} is all that is left.', 'There is no plan. There is {place}, and getting through it.'],
   gather: ['Before the end, there is one quiet day. Use it.', 'Everyone left is gathering at {place}. Everyone left is not many.', 'Tomorrow is the last push. Today is {place}, and the people in it.'],
@@ -196,23 +196,23 @@ export const SITUATIONS: Record<Beat, string[]> = {
 /** How a mission ends, by beat (the result). The plan's hook follows it. */
 // prettier-ignore
 export const RESULTS: Record<Beat, string[]> = {
-  arrival: ['You came out of {place} knowing more than you went in with, and liking it less.', 'So that is {place}. Now you know what you are up against, or the start of it.', '{place} is behind you. The questions came with you.'],
-  introduce: ['There is one more person on your side. You think.', 'You found someone. Everyone found is a little more hope and a little more to lose.', 'Another name, another face to keep alive.'],
+  arrival: ['You came out of {place} knowing more than you went in with, and liking it less.', 'So that is {place}. Now you know what you are up against, or the start of it.', '{place} is behind you. [The questions about {disaster} came with you|What you saw there, so long after {disaster}, did not stay there|You carry what you saw out with you, one more thing to know about {disaster}|You will be turning over what you saw there for a long while|Whatever you expected of it, it was not that|You know more than you did this morning, and like it less].'],
+  introduce: ['[There is one more person on your side against {threat}|Somebody new stands with you against {threat} now|One more pair of hands against {threat}]. You think.', 'You found someone. [Everyone found alive after {disaster} is a little more hope and a little more to lose|Every face you bring back after {disaster} is one more thing to protect|A new name to learn, and to keep away from {threat}].', 'Another name, another face to keep alive.'],
   investigate: ['It is a piece of something. You do not know yet what it is part of.', 'You have it now. You read it twice on the way back.', 'Paper is light to carry. What it says is not.'],
   escalate: ['You held. This time.', 'It is worse than yesterday. Tomorrow will be worse than today. That is how it goes now.', 'You beat them back. They will be back.'],
-  quiet: ['A good day, if you do not count the rest of them.', 'For a few hours it was almost ordinary.', 'Nobody died today. Somebody laughed. Write it down.'],
-  complication: ['You got out. The plan did not.', 'It went wrong, and you made it go less wrong. That counts.', 'Nothing about today went the way it should, and you are still here.'],
+  quiet: ['[A good day, the first in a long time since {disaster}|Nothing chased you home, for once, not even {threat}|Some days, even after {disaster}, you get to sit down].', '[For a few hours {disaster} felt far away|For a few hours it was almost ordinary, as it was before {disaster}|Somebody hummed while they worked, as if {disaster} had never happened].', 'Nobody died today. Somebody laughed. Write it down.'],
+  complication: ['You got out. The plan did not.', 'It went wrong, and you made it go less wrong. That counts.', '[Nothing about today went the way it should, and you are still here|Every part of the plan broke against {threat}, and you did not|It came apart in your hands, and you carried the pieces home past {threat}].'],
   rescue: ['Not everyone. But some.', 'You brought them out. They will not stop thanking you, and you wish they would.', 'Alive. Frightened, filthy, alive.'],
   loss: ['{place} is gone. Some of the people in it are gone with it.', 'You lost. Not everything. Enough.', 'There is no going back to {place}.'],
-  choice: ['You chose. You will find out what it cost.', 'It was yours to decide. You decided.', 'Whatever you picked, someone will remember it.'],
+  choice: ['You chose. You will find out what it cost.', 'It was yours to decide. You decided.', '[Whatever you picked, someone will remember it long after {disaster}|Somebody will hold that choice against you, or thank you for it|People will be talking about that decision long after {disaster} is forgotten].'],
   consequence: ['So that is what it cost.', 'Everything has a price. That was this one\'s.', 'You did that. It is still happening.'],
-  turn: ['Nothing is going to look the same now.', 'You were right. You wish you were not.', 'It all points one way now.'],
-  midpoint: ['It changed. Everything changed. You were there when it did.', 'Halfway, and the road just turned.', 'The thing you thought you were fighting was only part of it.'],
+  turn: ['[Nothing about {disaster} is going to look the same now|Every face looks different after this|You will not see {disaster} the same way again].', '[You were right about {disaster}, and you wish you were not|You guessed the truth about {disaster}, and it brings no pleasure|Being right about {disaster} has never felt this bad|So the worst guess about {disaster} was the true one|Nobody thanks you for being right about {disaster}].', '[Everything about {disaster} points one way now|Every road since {disaster} leads to the same place now|There is only one way left to look at {disaster}].'],
+  midpoint: ['It changed. Everything changed. You were there when it did.', '[Halfway there, and everything you knew about {disaster} just turned|Half done, and nothing since {disaster} has been like this|Midway, and the ground has shifted again since {disaster}|The middle of it, and the story of {disaster} has just changed shape|Half the road behind you, and none of it means what you thought].', '[What you took for the whole of {disaster} was only part of it|The enemy you knew was only the near edge of {disaster}|What you fought was the shadow of {disaster}; something else cast it].'],
   herring: ['You were wrong about that. You were very sure, and you were wrong.', 'It was not them. Which means it was someone.', 'The answer was a lie told by the evidence, not by a person. Now you know the difference.'],
-  reveal: ['Now you know. You cannot not know.', 'The truth, at last, and no one is happier for it.', 'Everything earlier makes a different kind of sense now.'],
+  reveal: ['Now you know. You cannot not know.', 'The truth, at last, and no one is happier for it.', '[Everything about {disaster} makes a different kind of sense now|Every earlier clue about {disaster} rearranges itself|You go back over every day since {disaster}, and they all fit].'],
   confront: ['You saw their face. They saw yours.', 'It was not the end of them. It was the start of the end.', 'Now it is personal, for both of you.'],
-  dark: ['You are still alive, and so is it. That will have to be enough.', 'Lowest point, and you are standing on it.', 'It cannot get worse. Saying that has never once been true.'],
-  gather: ['Everyone is as ready as they will be.', 'Plans made, goodbyes not quite said.', 'Tomorrow.'],
+  dark: ['[You are still alive, and you have not seen the last of {threat}, and that will have to be enough|You survived. So did {threat}|Neither you nor {threat} won today|It was a draw at best, and {threat} can afford more draws than you|You walked away. So, unfortunately, did {threat}].', 'Lowest point, and you are standing on it.', '[It cannot get worse. Nobody has been right about that since {disaster}|Since {disaster}, nobody says it cannot get worse|Somebody said nothing could be worse than {disaster}. Nobody laughed].'],
+  gather: ['Everyone is as ready as they will be.', '[Plans made against {threat}, goodbyes not quite said|The plan for {threat} is set; the goodbyes are not|Everyone knows their part against {threat}, and nobody says the rest].', 'Tomorrow.'],
   climax: ['It is done.', 'And then, at last, it stops.', 'It ends the way it had to.'],
   aftermath: ['You count. You write it down. That is the end of it, and the start of something else.', 'Afterwards is long. This is only the beginning of it.', 'You were here. You saw it through.'],
 };
@@ -221,10 +221,10 @@ export const RESULTS: Record<Beat, string[]> = {
 // prettier-ignore
 /** Hooks for a mission whose next one stays in the same place. */
 export const SAME_PLACE_HOOKS: string[] = [
-  'You are not finished with {place}. It is not finished with you either.',
-  'Nobody moves on tonight. Whatever is left at {place}, you will meet it here.',
-  'You sleep in shifts at {place}. In the morning it is still {place}.',
-  'There is more of {place} than you thought. Tomorrow you go deeper into it.',
+  '[You are not done with {place}, or with {threat} in it|{place} still has something to show you about {disaster}|There is unfinished business with {threat} at {place}].',
+  '[Nobody moves on yet. Whatever {threat} left at {place}, you will meet here|You stay. Whatever is left of {threat} at {place} comes to you|{place} keeps you a while longer, with {threat} still about].',
+  '[You rest in shifts at {place}, listening for {threat}|You take turns keeping watch for {threat} at {place}|You stay put at {place}, and listen for {threat}].',
+  '[There is more of {place} than you thought, and more of {threat} in it|{place} goes further down than anyone said, and {threat} with it|Below {place} there is more of {place}, and more of {threat}].',
 ];
 
 export const HOOKS: Record<Beat, string[]> = {
@@ -232,7 +232,7 @@ export const HOOKS: Record<Beat, string[]> = {
   introduce: [
     'There is someone at {nextPlace}, and they have been waiting a long time to talk to someone.',
     '{comms} crackles: a voice from {nextPlace} asking if anyone is left.',
-    'Someone left a name and {nextPlace} scratched by the door. Someone wants to be found.',
+    "[Someone left a name and {nextPlace} scratched by the door, out of reach of {threat}. Someone wants to be found|A note pinned to the gate gives a name and {nextPlace}|Somebody has painted {nextPlace} on a door, with an arrow and a name|A child\'s drawing by the gate shows {nextPlace}, and a name under it|There's a chalk mark on the wall: a name, {nextPlace}, and a warning about {threat}].",
   ],
   investigate: [
     'The papers mention {nextPlace}. Whatever was moved, was moved there.',
@@ -242,12 +242,12 @@ export const HOOKS: Record<Beat, string[]> = {
   escalate: [
     'From {nextPlace}, the sound of {alarm}, and then nothing.',
     'They are massing near {nextPlace}. By morning they will be through.',
-    'The lights at {nextPlace} go out, one by one.',
+    '[The lights at {nextPlace} go out, one by one|{nextPlace} goes dark in pieces|One by one, the windows at {nextPlace} stop showing light].',
   ],
   quiet: [
-    'For tomorrow, at least, nothing is burning. {nextPlace} can wait until you have slept.',
+    '[For now, at least, nothing is burning. {nextPlace} can wait until you have slept|Nothing needs you this minute. {nextPlace} can wait|{nextPlace} is next, after a rest|For an hour or two, {nextPlace} will keep|You eat something hot before {nextPlace}].',
     'Rest, then {nextPlace}. In that order, for once.',
-    'There is a day to catch your breath. {nextPlace} has supplies and, for once, no alarms.',
+    '[There is time to catch your breath. {nextPlace} has supplies and, for once, no alarms|{nextPlace} is quiet and stocked, they say|Word is that {nextPlace} has food and a roof|Somebody swears {nextPlace} still has a working stove|{nextPlace} is meant to be safe, for a night or so].',
   ],
   complication: [
     'Then, at {nextPlace}, the one thing nobody planned for.',
@@ -274,10 +274,14 @@ export const HOOKS: Record<Beat, string[]> = {
     'Somebody at {nextPlace} heard what you did.',
     'At {nextPlace}, you will see what it cost.',
   ],
-  turn: ['Everything points to {nextPlace} now.', 'If you are right, the proof is at {nextPlace}.', 'There is one place nobody has looked: {nextPlace}.'],
+  turn: [
+    '[Everything points to {nextPlace} now|All roads now run to {nextPlace}|{nextPlace} is where it has been leading].',
+    '[If you are right, the proof is at {nextPlace}|Whatever settles it is at {nextPlace}|{nextPlace} will tell you whether you are right].',
+    'There is one place nobody has looked: {nextPlace}.',
+  ],
   midpoint: [
-    '{nextPlace} is the one that matters. Take it and things change.',
-    'Everyone is talking about {nextPlace}. Everyone is frightened of it.',
+    '[{nextPlace} is the one that matters. Take it and things change|Everything turns on {nextPlace}|Hold {nextPlace}, and the rest follows].',
+    '[Everyone is talking about {nextPlace}. Everyone is frightened of it|Nobody wants to say {nextPlace} out loud|{nextPlace} is the name people whisper].',
     'All of it turns on {nextPlace}.',
   ],
   herring: [
@@ -286,7 +290,7 @@ export const HOOKS: Record<Beat, string[]> = {
     'You know who did it. You think. They were last seen at {nextPlace}.',
   ],
   reveal: [
-    'The last piece is at {nextPlace}. Somebody has been making sure you never got there.',
+    "[The last piece of the truth about {disaster} is at {nextPlace}. Somebody has been making sure you never got there|The last piece of the truth about {disaster} is at {nextPlace}, and someone has kept you away from it|What you are missing about {disaster} is at {nextPlace}, behind someone's careful work].",
     'At {nextPlace}, someone is going to have to tell the truth.',
     'The answer is at {nextPlace}, and it has been there all along.',
   ],
@@ -295,9 +299,13 @@ export const HOOKS: Record<Beat, string[]> = {
     'The one behind it is at {nextPlace}, and they know you are coming.',
     'No more traces. {nextPlace}.',
   ],
-  dark: ['And then {nextPlace} falls, all at once.', 'Then the worst news yet, from {nextPlace}.', 'It is about to get very bad at {nextPlace}.'],
+  dark: [
+    'And then {nextPlace} falls, all at once.',
+    '[Then the worst news since {disaster}, from {nextPlace}|Then word comes from {nextPlace}, worse than anything since {disaster}|Then {nextPlace} calls for help against {threat}|Then a runner from {nextPlace}, out of breath and out of hope|Then {nextPlace} stops answering, all at once].',
+    'It is about to get very bad at {nextPlace}.',
+  ],
   gather: [
-    'There is one day before the end. Everyone left is going to {nextPlace}.',
+    '[One day before the end, and everyone still standing goes to {nextPlace}|What is left of everyone goes to {nextPlace}|The last of you head for {nextPlace}|All the roads you have left run to {nextPlace}|There is time for one more place before the end, and it is {nextPlace}].',
     'Before the last push, a quiet day at {nextPlace}.',
     'Everyone you have saved is waiting at {nextPlace}.',
   ],

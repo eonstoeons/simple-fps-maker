@@ -58,7 +58,7 @@ function endlessMade(project: Project, start: string, n: number): GenResult {
     return made.get(key(k)) ?? null;
   };
   const avoid = [layoutOf(n - 1), layoutOf(n - 2)].filter((x): x is LayoutSignature => !!x);
-  const opts = { ...endlessStep(e, start, n), mode: 'campaign' as const, music: e.music, boss: n % 4 === 3, setting: 'random' as const, route: e.route ?? ('straightforward' as const) };
+  const opts = { ...endlessStep(e, start, n), mode: 'campaign' as const, music: e.music, boss: n % 4 === 3, setting: 'random' as const, route: e.route ?? ('straightforward' as const), checkpoints: e.checkpoints ?? ('normal' as const) };
   let r = generateMap(opts, { ...contextOf(project), ...(avoid.length ? { avoid } : {}) });
   // Fail closed: a map that did not pass is never played; the next codes are tried instead (the same each time).
   for (let k = 1; !r.ok && k <= 6; k++) r = generateMap({ ...opts, code: nextCode(opts.code, 1000 + k) }, { ...contextOf(project), ...(avoid.length ? { avoid } : {}) });

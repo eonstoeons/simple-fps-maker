@@ -91,7 +91,16 @@ export function createLevel(name: string, width = DEFAULT_MAP_SIZE, height = DEF
 
 /** Game settings for a new project (also what the game uses when it is given none). */
 export function defaultSettings(title: string, startLevelId: string): GameSettings {
-  return { title, startLevelId, allowJump: true, ...defaultRules(), touch: defaultTouchSettings(), export: defaultExportSettings(title) };
+  return {
+    title,
+    startLevelId,
+    allowJump: true,
+    ...defaultRules(),
+    touch: defaultTouchSettings(),
+    export: defaultExportSettings(title),
+    // CKRT: new games come back from dying with enough to go on (older projects: off until switched on).
+    preventResourceSoftlocks: true,
+  };
 }
 
 export function createProject(name: string, firstLevel?: Level): Project {

@@ -10,6 +10,7 @@ import { levelProblems, projectProblems } from '../problems';
 import { checkAndFixMap, checkOpenMap, checkWholeCampaign } from '../playableFix';
 import { store, useEditor } from '../store';
 import type { BottomTab } from '../types';
+import { logCheckpointFindings } from '../checkpointActions';
 
 const SEV_ICON = {
   error: <CircleX size={15} />,
@@ -94,7 +95,10 @@ function openStory(p: Problem): (() => void) | null {
 function PlayChecks() {
   return (
     <div className="problem-checks" data-testid="play-checks">
-      <button className="mini-btn" data-testid="check-map" data-tip="Check that this map can be finished on every difficulty. It changes nothing." data-tip-side="above" onClick={() => checkOpenMap()}>
+      <button className="mini-btn" data-testid="check-map" data-tip="Check that this map can be finished on every difficulty. It changes nothing." data-tip-side="above" onClick={() => {
+        checkOpenMap();
+        logCheckpointFindings();
+      }}>
         <Route size={13} /> Check map
       </button>
       <button
@@ -102,7 +106,10 @@ function PlayChecks() {
         data-testid="check-fix-map"
         data-tip="Check this map and repair what stops it being finished (keys, switches, objects in the way, pits). One undo step."
         data-tip-side="above"
-        onClick={() => checkAndFixMap()}
+        onClick={() => {
+          checkAndFixMap();
+          logCheckpointFindings();
+        }}
       >
         <Wrench size={13} /> Check and fix map
       </button>

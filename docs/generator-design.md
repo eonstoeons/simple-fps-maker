@@ -147,6 +147,10 @@ magic staffs shoot the ammunition of the gun they are built on (bullets, rockets
   then a safe fallback (complexity 1, straightforward, a plain line of areas) that carries the note "Simplified this
   map to ensure it is playable." When the gate proves a map, the old walk-only reach check cannot veto it, except for
   thing-unreachable.
+- **Locks hold for a jumping player** (DQA-25): the gate walks, but the game jumps (ledges up to 4 steps, pits up to
+  3 cells). So no window between zones is open to the sky (it always has a lintel 3 steps above its sill), ledges of 3
+  or 4 steps inside a yard or cavern are evened out to a walkable step, and as a backstop every lock is checked with
+  PROG's `jumpBypasses` (`../playable/bypass.ts`): one that a jump gets round fails the variation.
 - **Fail-closed delivery**: a map that is still not ok is never shown (the Generate window says it was held back), kept,
   added to a run (`generateRun` tries more codes first), played in Endless or Random map (more codes first, then a
   plain message), or added by `sfm.randomMap`.

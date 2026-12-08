@@ -5,6 +5,7 @@
  */
 import type { Difficulty } from '../types';
 import { MAP_TYPES, type MapType } from '../mapTypes';
+import { isDensity } from '../checkpointgen/density';
 import {
   PACK_EXPORT_CHOICES,
   PACK_LAYOUTS,
@@ -69,6 +70,8 @@ export function normalizePackOptions(raw: unknown): PackOptions {
       count: Math.max(1, count(c.count, PACK_MAX_CAMPAIGN, d.campaign.count)),
       story: bool(c.story, d.campaign.story),
       layout: oneOf(c.layout, PACK_LAYOUTS, d.campaign.layout),
+      // CKGEN: only written when not Normal, so packs saved before read back the same.
+      ...(isDensity(c.checkpoints) && c.checkpoints !== 'normal' ? { checkpoints: c.checkpoints } : {}),
       difficulty: oneOf(c.difficulty, DIFFS, d.campaign.difficulty),
       coop: bool(c.coop, d.campaign.coop),
     },
@@ -155,6 +158,7 @@ export function normalizePacks(raw: unknown): GamePack[] | undefined {
               levels: ids(c.levels),
               story: bool(c.story, true),
               layout: oneOf(c.layout, PACK_LAYOUTS, 'straightforward'),
+              ...(isDensity(c.checkpoints) && c.checkpoints !== 'normal' ? { checkpoints: c.checkpoints } : {}),
               difficulty: oneOf(c.difficulty, DIFFS, 'medium'),
               coop: bool(c.coop, false),
             }

@@ -8,9 +8,10 @@ import { forbiddenInText } from '../names';
 import { checkShape, checkText } from '../../originality/check';
 import { shapeOf } from '../../originality/structure';
 import type { Bible, MissionStory } from '../types';
-import { sharesRun } from './text';
+import { sharesRun, tidy } from './text';
 import { BEATS, REASONS } from './beats';
-import { ARCS } from './cast';
+import { ARC_SHOWN, ARCS } from './cast';
+import { DYING, FATE_HEARD, FATE_SEEN, LINES } from './lines';
 import type { QualityCategory, QualityReport, StoryPlanX } from './types';
 
 /** Stock phrases and machine-sounding words: none may appear in the library or the writing. */
@@ -469,6 +470,14 @@ export function grammarSlips(text: string): string[] {
     ...(text.match(/\b(?:lay|at|of|in|to|from|with) (?:It|They|We) [a-z]+\b/g) ?? []),
     // A choice of wordings that was never made: "[a|b]" left in the text.
     ...(text.match(/\[[^\]\n]*\|[^\]\n]*\]/g) ?? []),
+    // A plural filling with a singular verb: "the supply wagons was".
+    ...(text.match(
+      /\b(?<!\bof (?:[a-z-]+ ){0,2})(?:wagons|crates|trucks|lorries|supplies|rations|reinforcements|buses|boats|carts|convoys|troops|medicines|barges|trains) (?:was|is|has)\b/gi,
+    ) ?? []),
+    // A letter that greets a crowd or a stranger as if they were one close person.
+    ...(text.match(/^(?:My dear the [a-z]+|(?:The [a-z]+s|Whoever [^,\n]+), it's me\.)/gm) ?? []),
+    // An elliptical reply cut loose from what it answers ("... expected. It will.").
+    ...(text.match(/\b(?:expected|afterwards|noted)\. It will\./g) ?? []),
   ].filter((m) => !/^(had had|that that)$/i.test(m));
 }
 
@@ -493,6 +502,29 @@ export function earlyMentions(plan: StoryPlanX, stories: readonly MissionStory[]
  * else's scene, choices about people never met, endings that differ by a line, time words the calendar contradicts, the same
  * words twice in a row between missions, the same kind of writer over and over.
  */
+const escapeRe = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** Every wording of a template: "[a|b]" gives one each. */
+export function variants(t: string): string[] {
+  const m = /\[([^[\]]*\|[^[\]]*)\]/.exec(t);
+  if (!m) return [t];
+  return m[1].split('|').flatMap((o) => variants(t.slice(0, m.index) + o + t.slice(m.index + m[0].length)));
+}
+/** A template as a pattern ({slot} matches anything, {name} is captured). */
+const patternOf = (t: string, whole: boolean) =>
+  new RegExp(
+    (whole ? '^' : '') +
+      escapeRe(tidy(t))
+        .replace(/\\\{name\\\}/g, "([A-Z][\\w'-]+)")
+        .replace(/\\\{[A-Za-z]+\\\}/g, '.+?') +
+      (whole ? '$' : ''),
+    'i',
+  );
+/** Does this said line come from this template? */
+const matches = (t: string, said: string) => variants(t).some((v) => patternOf(v, true).test(said));
+/** The names a deed is told about in this text. */
+const findDeed = (d: string, text: string) =>
+  variants(d).flatMap((v) => [...text.matchAll(new RegExp(patternOf(v, false).source, 'gi'))].map((m) => m[1]).filter(Boolean));
+
 export function coherence(plan: StoryPlanX, stories: readonly MissionStory[], bible?: Bible): string[] {
   const out: string[] = [];
   const craft = plan.craft;
@@ -565,6 +597,10 @@ export function coherence(plan: StoryPlanX, stories: readonly MissionStory[], bi
       for (const l of sc.lines)
         if (/Where did you find (it|that)\?/.test(l.text)) out.push(`mission ${i + 1}: "${l.text.slice(0, 40)}" asks about something never found`);
     }
+    // Spoken lines end like sentences: a full stop, a question, a dash.
+    for (const sc of st.scenes)
+      for (const l of sc.lines)
+        if (l.text && !/[.!?…—)"']$/.test(l.text.trim())) out.push(`mission ${i + 1}: a line ends without punctuation ("${l.text.slice(-40)}")`);
     // Narration and papers start their sentences with a capital.
     for (const t of [...st.intro.map((x) => x.text), st.ending.text, ...st.documents.map((d) => d.text)]) {
       const m = /(?:^|\n|[.!?] )([a-z][a-z']*)/.exec(t);
@@ -575,7 +611,7 @@ export function coherence(plan: StoryPlanX, stories: readonly MissionStory[], bi
   // is summed up in its own words, and the last mission has a middle and an end, not only opening lines.
   for (const m of craft.mysteries) {
     const st = m.revealAt >= 0 && m.layer !== 'character' ? stories[m.revealAt] : undefined;
-    if (st && !st.scenes.some((sc) => sc.lines.some((l) => l.text.includes(m.revealText))) && !st.documents.some((d) => d.text.includes(m.revealText)))
+    if (st && !st.scenes.some((sc) => sc.lines.some((l) => l.text.includes(m.revealText))) && !st.documents.some((d) => d.text.includes(m.revealText.slice(1))))
       out.push(`mission ${m.revealAt + 1}: the answer to "${m.question}" is only narrated, never shown`);
   }
   const last = stories[stories.length - 1];
@@ -594,6 +630,85 @@ export function coherence(plan: StoryPlanX, stories: readonly MissionStory[], bi
     for (const l of sc.when === 'end' ? sc.lines : [])
       if (/\btomorrow\b|\bget some sleep\b|\blie down\b|\bfor the morning\b|\bbig day\b/i.test(l.text))
         out.push(`the last mission ends looking ahead to another day: "${l.text}"`);
+  // Deaths: nobody's last words before dying are a goodbye for later, and no deed in that ending has them walk away.
+  const order = (sc: { when?: string }) => ['start', 'midway', 'end'].indexOf(sc.when ?? 'start');
+  for (const c of craft.cast) {
+    const st = c.fate.kind === 'dies' && c.id !== craft.antagonist.character ? stories[c.fate.mission] : undefined;
+    if (!st) continue;
+    const said = [...st.scenes].sort((a, b) => order(a) - order(b)).flatMap((sc) => sc.lines.filter((l) => l.speaker === c.id));
+    const lastSaid = said[said.length - 1]?.text ?? '';
+    if (lastSaid && (LINES.farewell[c.voice] ?? []).some((t) => matches(t, lastSaid)))
+      out.push(`mission ${c.fate.mission + 1}: ${c.short} dies right after a goodbye for later ("${lastSaid}")`);
+    if (lastSaid && !(DYING[c.voice] ?? []).some((t) => matches(t, lastSaid)) && /(see you|next time|never do it again|later)/i.test(lastSaid))
+      out.push(`mission ${c.fate.mission + 1}: ${c.short}'s last words ("${lastSaid}") do not sound like a death`);
+    if (c.arc.path !== 'sacrifice')
+      for (const t of [st.ending.text, ...(st.endingVariants ?? []).map((v) => v.text)])
+        for (const d of [...ARC_SHOWN[c.arc.path].deed, ...ARC_SHOWN[c.arc.path].calm])
+          if (findDeed(d, t).includes(c.short)) out.push(`mission ${c.fate.mission + 1}: ${c.short} dies, and the ending shows them walking away from a deed`);
+  }
+  // No deed (the shown end of an arc) twice in one campaign, for anyone.
+  for (const path of Object.keys(ARC_SHOWN) as (keyof typeof ARC_SHOWN)[])
+    for (const d of [...ARC_SHOWN[path].deed, ...ARC_SHOWN[path].calm]) {
+      const who = new Set(stories.flatMap((st) => [st.ending.text, ...(st.endingVariants ?? []).map((v) => v.text)]).flatMap((t) => findDeed(d, t)));
+      if (who.size > 1) out.push(`one deed told twice, for ${[...who].join(' and ')}: "${d.slice(0, 50)}"`);
+    }
+  // The antagonist's end is played in the last mission: someone there sees it, or the voice on the radio hears it.
+  const antFate = ant?.fate;
+  if (last && ant && antFate && antFate.kind !== 'lives' && antFate.mission === stories.length - 1) {
+    const pool = [...FATE_SEEN[antFate.kind === 'dies' ? 'dies' : 'gone'], ...FATE_HEARD[antFate.kind === 'dies' ? 'dies' : 'gone']];
+    const heard = last.scenes.some((sc) => sc.lines.some((l) => l.speaker !== ant.id && pool.some((t) => matches(t.split('{name}').join(ant.short), l.text))));
+    if (!heard) out.push(`nobody in the last mission says what became of ${ant.short}`);
+  }
+  // A keepsake is one person's: no paper by anyone else says they have it.
+  const motif = craft.setups.find((x) => x.id === 'motif_main');
+  const motifOwner = craft.cast.find((c) => motif?.plant.startsWith(`${c.short}'s`));
+  const motifText = motif?.motif ?? '';
+  if (motifText)
+    stories.forEach((st, i) => {
+      for (const d of st.documents)
+        if (d.authorId && d.authorId !== motifOwner?.id && new RegExp(`\\b(I left|I keep|I still have|Keeping|my) ${escapeRe(motifText)}`, 'i').test(d.text))
+          out.push(`mission ${i + 1}: ${d.author} writes as if ${motifText} were theirs`);
+    });
+  // Nobody repeats their own line word for word in one campaign (choice-dependent lines aside).
+  const spoken = new Map<string, number>();
+  stories.forEach((st, i) => {
+    for (const sc of st.scenes)
+      for (const l of sc.lines) {
+        if (!l.speaker || l.when || l.text.split(/\s+/).length < 3) continue;
+        const key = `${l.speaker}|${l.text}`;
+        if (spoken.has(key) && spoken.get(key) !== i)
+          out.push(`${chars.get(l.speaker)?.name ?? l.speaker} says "${l.text.slice(0, 40)}" in missions ${spoken.get(key)! + 1} and ${i + 1}`);
+        else spoken.set(key, i);
+      }
+  });
+  // A lie that came out is not forgotten by the next mission: someone there says the liar's name.
+  for (const m of craft.mysteries) {
+    const liar = m.layer === 'central' ? plan.characters.find((c) => c.id === m.revealer && !c.reliable) : undefined;
+    const next = liar && m.revealAt >= 0 ? stories[m.revealAt + 1] : undefined;
+    const short = liar?.name.split(' ')[0] ?? '';
+    const others = (id: string) => !!id && id !== liar?.id && id !== craft.antagonist.character;
+    if (
+      next &&
+      next.scenes.some((sc) => sc.lines.some((l) => others(l.speaker))) &&
+      !next.scenes.some((sc) => sc.lines.some((l) => l.speaker !== liar!.id && l.text.includes(short)))
+    )
+      out.push(`mission ${m.revealAt + 2}: nobody mentions ${short} after the lie came out`);
+  }
+  // "Tomorrow" in an ending only when the next mission is on another day.
+  stories.forEach((st, i) => {
+    const now = bible?.outline?.[i]?.start ?? craft.missions[i]?.start;
+    const next = bible?.outline?.[i + 1]?.start ?? craft.missions[i + 1]?.start;
+    if (now !== undefined && next !== undefined && Math.floor(now / 1440) === Math.floor(next / 1440) && /\btomorrow\b/i.test(st.ending.text))
+      out.push(`mission ${i + 1}: the ending says "tomorrow", but the next mission is the same day`);
+  });
+  // A quiet day ends quietly: no wreckage, no fighting in its ending.
+  stories.forEach((st, i) => {
+    if (
+      ['quiet', 'gather'].includes(craft.missions[i]?.beat ?? '') &&
+      /\b(wreckage|rubble|burned hands|the noise stops|holds it shut|keeps walking)\b/i.test(st.ending.text)
+    )
+      out.push(`mission ${i + 1}: a quiet day ends in wreckage`);
+  });
   // Every mission says why it matters: its reason is in the intro.
   stories.forEach((st, i) => {
     const t = craft.missions[i] ? plan.beats[i]?.type : undefined;

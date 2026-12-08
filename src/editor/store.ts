@@ -1584,6 +1584,7 @@ export class EditorStore {
    */
   save(opts: { force?: boolean } = {}): Promise<boolean> {
     if (!this.state.project) return Promise.resolve(false);
+    this.settle();
     if (this.saveQueued) return this.saveQueued;
     if (this.saveRunning) {
       // Saving again while a save is being written (Ctrl+S twice): one more save after it, of what is open then.
@@ -2117,6 +2118,29 @@ export class EditorStore {
     }
     const past = [...this.state.past, { project, levelId, floorId: this.state.floorId, label }].slice(-HISTORY_LIMIT);
     this.set({ project: next, past, future: [] });
+    return true;
+  }
+
+  /** CKGEN: work waiting to put derived numbers in (see amendDerived), done at once before a save, a play or an export. */
+  readonly settlers = new Set<() => void>();
+
+  settle(): void {
+    for (const f of this.settlers) f();
+  }
+
+  /**
+   * CKGEN (owner checkpoint spec Block 7): put numbers worked out from the map into the project, with no undo step of
+   * their own (checkpoints numbered by the player's path belong to the change that made them due: undo goes back past
+   * both, and redo keeps working). Only when nothing else is going on (no batch, stroke, batch run apart or question
+   * about recovering); false: not now, try again later. `clean`: a project with no unsaved changes stays so (an old
+   * project numbered as it opens).
+   */
+  amendDerived(fn: (p: Project) => Project, clean = false): boolean {
+    const { project, savedProject } = this.state;
+    if (!project || this.strokeBase || this.batch || this.apart || this.askingToRecover) return false;
+    const next = fn(project);
+    if (next === project) return true;
+    this.set({ project: next, ...(clean && savedProject === project ? { savedProject: next } : {}) });
     return true;
   }
 
@@ -3234,6 +3258,7 @@ export class EditorStore {
     from?: { floorId: string; x: number; y: number; angle: number },
     opts?: { difficulty?: Difficulty },
   ): boolean {
+    if (!this.state.play) this.settle();
     let level = this.level;
     let project = this.state.project;
     if (!level || !project || this.state.play) return false;

@@ -1062,7 +1062,9 @@ export function planStory(
   // Hooks: the least-used line of the next beat's pool, so long campaigns do not end missions the same way.
   const hookUses = new Map<string, number>();
   for (let i = 0; i < n - 1; i++) {
-    const pool = placeName[i + 1] === placeName[i] ? SAME_PLACE_HOOKS : HOOKS[beats[i + 1]];
+    // "Tomorrow" only when the next mission is on another day.
+    const sameDay = Math.floor(start[i + 1] / 1440) === Math.floor(start[i] / 1440);
+    const pool = (placeName[i + 1] === placeName[i] ? SAME_PLACE_HOOKS : HOOKS[beats[i + 1]]).filter((x) => !sameDay || !/\btomorrow\b/i.test(x));
     const least = Math.min(...pool.map((h) => hookUses.get(h) ?? 0));
     const h = rh.pick(pool.filter((x) => (hookUses.get(x) ?? 0) === least));
     hookUses.set(h, least + 1);

@@ -57,7 +57,7 @@ export function checkAndFixMap(): string {
     store.log('info', said, true);
     return said;
   }
-  const r = repairMap(level, { mode, story: p.story, jump: p.settings.allowJump });
+  const r = repairMap(level, { mode, story: p.story, jump: p.settings.allowJump, runSpeed: p.settings.player.runSpeed });
   if (!r.done.length && r.result.ok && !r.result.finishable) {
     const said =
       "Nothing the fixer can repair, but the checker couldn't prove this map can be finished (too many switches and story steps to follow). Play it through to be sure.";
@@ -114,7 +114,7 @@ export function fixPlayProblem(prob: Problem): string | null {
   if (!p || !level || prob.levelId !== level.id) return null;
   const mode = modeOf(level);
   if (!mode) return null;
-  const opts = { mode, story: p.story, jump: p.settings.allowJump };
+  const opts = { mode, story: p.story, jump: p.settings.allowJump, runSpeed: p.settings.player.runSpeed };
   const r = checkPlayable(level, opts);
   const code = prob.id.slice(5).split(':')[0];
   const floor = level.floors.find((f) => f.id === prob.floorId);

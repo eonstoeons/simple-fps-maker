@@ -41,7 +41,7 @@ export const PACK_HELP: Record<string, HelpEntry> = {
           opt(
             'campaign',
             'boolean | { … }',
-            "false: no campaign. Or { enabled, count (1-30), story (true/false), layout ('straightforward' | 'exploring' | 'complex'), difficulty, coop }.",
+            "false: no campaign. Or { enabled, count (1-30), story (true/false), layout ('straightforward' | 'exploring' | 'complex'), checkpoints ('off' | 'few' | 'normal' | 'many', default 'normal'), difficulty, coop }.",
             '{ count: 5, story: true, layout: straightforward, coop: true }',
           ),
           opt('horde', 'integer | { … }', 'Horde maps (0-10), or { count, difficulty, waves }.', '2'),
@@ -59,6 +59,11 @@ export const PACK_HELP: Record<string, HelpEntry> = {
             "'full'",
           ),
           opt('selected', 'string[]', "Map ids for the 'selected' preset (default: every map of the pack)."),
+          opt(
+            'checkpointRespawn',
+            "'normal' | 'persistent'",
+            "With a campaign: how a player comes back at a checkpoint after dying, for the whole game: 'normal' (Normal Checkpoints) or 'persistent' (Persistent World Respawn: defeated enemies, opened doors, collected items and completed objectives stay so). Left out: the game's setting stays as it is. Co-op always keeps the world.",
+          ),
         ],
       },
     ],

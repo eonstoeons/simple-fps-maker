@@ -20,6 +20,7 @@ import { DEFAULT_CONTEXT, generateMap, nextCode, type GenContext, type GenOption
 import { addGenerated } from '../generator/project';
 import { placeKindById } from '../generator/places';
 import { checkPlayable } from '../playable';
+import { settleCheckpoints } from '../checkpointgen';
 import { writeAll } from './bible';
 import { formatMoment } from './calendar';
 import { allProvides } from './compat';
@@ -127,6 +128,8 @@ export function missionOptions(b: Bible, index: number, brief: MissionBrief): Pa
     music: true,
     place: p.kind,
     brief,
+    // CKGEN: the campaign's checkpoints choice (Normal unless changed).
+    ...(b.settings.checkpoints ? { checkpoints: b.settings.checkpoints } : {}),
   };
 }
 
@@ -458,7 +461,16 @@ export function buildMission(
       continue;
     }
     const added = addGenerated(project, result, { name: `${index + 1}. ${title}` });
-    const p = addStory(added.project, b, index, st, added.levelId);
+    let p = addStory(added.project, b, index, st, added.levelId);
+    // CKGEN: the map's checkpoints checked again with its story in place (one a story trigger now crowds is moved, or
+    // removed and the rest renumbered), so the map checked below is the map kept.
+    const lv0 = p.levels.find((l) => l.id === added.levelId)!;
+    const cps = settleCheckpoints(lv0, { mode: 'campaign', story: p.story, size: opts.size, density: opts.checkpoints });
+    if (!cps.ok) {
+      why = cps.report.failed[0]?.message ?? 'a checkpoint did not pass its checks';
+      continue;
+    }
+    if (cps.level !== lv0) p = { ...p, levels: p.levels.map((l) => (l.id === added.levelId ? cps.level : l)) };
     const play = checkPlayable(
       p.levels.find((l) => l.id === added.levelId)!,
       { mode: 'campaign', story: p.story, strict: true },

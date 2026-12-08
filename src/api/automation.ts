@@ -194,6 +194,7 @@ import { checkArgs, helpText, HELP } from './help';
 import { generatorApi, generatorCalls } from './generatorApi';
 import { packCalls } from './packApi';
 import { playableCalls } from './playableApi';
+import { checkpointCalls } from './checkpointApi';
 import { describeChanges, plainChanges, type BatchRecord } from './changes';
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
@@ -285,6 +286,8 @@ const SETTINGS_KEYS = [
   'flashlight',
   'aim',
   'stuckHelp',
+  'preventResourceSoftlocks',
+  'checkpointRespawn',
 ] as const;
 const ACTION_KINDS = [
   'sequence',
@@ -904,6 +907,7 @@ const api = {
   async exportGame(
     opts: { preset?: string } = {},
   ): Promise<{ name: string; base64: string; bytes: number; summary: ExportSummary; stuck: { mapId: string; map: string; mode: string; reason: string }[] } | null> {
+    store.settle(); // CKGEN: checkpoint numbers waiting to be put in go in first (Block 7)
     const p = needProject();
     const x = opts.preset === undefined ? undefined : findPreset(p, opts.preset);
     if (opts.preset !== undefined && !x) return failNull('no_such_preset', `There is no export preset "${opts.preset}".`, presetHint(p));
@@ -1598,7 +1602,13 @@ const api = {
   gameSettings(): GameSettings {
     const s = clone(needProject().settings);
     // Help when stuck is on unless turned off: say which (the project stores only "off").
-    return { ...s, stuckHelp: s.stuckHelp !== false };
+    // Prevent resource softlocks: say on or off (the project stores only "on"; projects from before it: off).
+    return {
+      ...s,
+      stuckHelp: s.stuckHelp !== false,
+      preventResourceSoftlocks: s.preventResourceSoftlocks === true,
+      checkpointRespawn: s.checkpointRespawn === 'persistent' ? ('persistent' as const) : ('normal' as const),
+    };
   },
   /** Change game settings, e.g. setGameSettings({ enemies: { zombie: { health: 10 } } }). Missing parts stay as they are. */
   setGameSettings(patch: DeepPartial<Pick<GameSettings, (typeof SETTINGS_KEYS)[number]>>): void {
@@ -1635,6 +1645,9 @@ const api = {
     const settings = { ...next, ...Object.fromEntries(Object.keys(patch).flatMap((k) => (k in kept ? [[k, kept[k]]] : []))) } as GameSettings;
     // Help when stuck: stored only when off, as the loader keeps it.
     if (settings.stuckHelp !== false) delete settings.stuckHelp;
+    // Prevent resource softlocks: stored only when on, as the loader keeps it.
+    if (settings.preventResourceSoftlocks !== true) delete settings.preventResourceSoftlocks;
+    if (settings.checkpointRespawn !== 'persistent') delete settings.checkpointRespawn;
     store.updateGameSettings('Change game settings', (s) => (JSON.stringify(s) === JSON.stringify(settings) ? s : settings));
   },
   /** The game's HUD: its style, crosshair, which helpers it shows, the boss bar's look and the end credits. */
@@ -3001,6 +3014,8 @@ const api = {
   ...packCalls,
   // PROG: can a map or campaign be finished, and the fixer (src/api/playableApi.ts).
   ...playableCalls,
+  // CKGEN: place, check, renumber and fix checkpoints (src/api/checkpointApi.ts).
+  ...checkpointCalls,
 };
 
 type DeepPartial<T> = { [K in keyof T]?: NonNullable<T[K]> extends object ? DeepPartial<NonNullable<T[K]>> : T[K] };
@@ -3595,6 +3610,10 @@ function checkSettings(patch: Record<string, unknown>, base: GameSettings): void
   for (const [k, v] of Object.entries(patch)) walk(k, (base as unknown as Record<string, unknown>)[k], v);
   const p = patch as DeepPartial<GameSettings>;
   if (p.stuckHelp !== undefined && typeof p.stuckHelp !== 'boolean') bad(`setGameSettings: stuckHelp must be true or false, not ${shown(p.stuckHelp)}.`);
+  if (p.preventResourceSoftlocks !== undefined && typeof p.preventResourceSoftlocks !== 'boolean')
+    bad(`setGameSettings: preventResourceSoftlocks must be true or false, not ${shown(p.preventResourceSoftlocks)}.`);
+  if (p.checkpointRespawn !== undefined && p.checkpointRespawn !== 'normal' && p.checkpointRespawn !== 'persistent')
+    bad(`setGameSettings: checkpointRespawn must be 'normal' or 'persistent', not ${shown(p.checkpointRespawn)}.`);
   if (p.difficulty?.default !== undefined) oneOfOr(p.difficulty.default, DIFFICULTIES, 'setGameSettings: difficulty.default');
   if (p.aim?.mode !== undefined) oneOfOr(p.aim.mode, ['off', 'hold', 'toggle'], 'setGameSettings: aim.mode');
   for (const [w, s] of Object.entries(p.weapons ?? {}))

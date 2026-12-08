@@ -29,7 +29,10 @@ function watch(page: Page) {
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(`console: ${m.text()}`);
   });
-  page.on('requestfailed', (r) => failed.push(`${r.url().slice(0, 120)} ${r.failure()?.errorText ?? ''} (${r.resourceType()})`));
+  page.on('requestfailed', (r) => {
+    failed.push(`${r.url().slice(0, 120)} ${r.failure()?.errorText ?? ''} (${r.resourceType()})`);
+    console.log(`[PACKQA] request failed here: ${r.url().slice(0, 80)} ${r.failure()?.errorText ?? ''} (${r.resourceType()})`);
+  });
   page.on('response', (r) => {
     if (r.status() >= 400) failed.push(`${r.status()} ${r.url().slice(0, 120)}`);
   });

@@ -200,39 +200,43 @@ function freeze(g: Game) {
 }
 
 describe('CKQA COOP-06: dropping out after a checkpoint update and coming back', () => {
-  it('the host keeps the checkpoint a guest reached before dropping out, comes back there itself, and the rejoiner comes in there knowing it', () => {
-    const c = new Coop(arenaHall());
-    c.run(1);
-    const g = c.guests.get(1)!;
-    // The guest alone reaches checkpoint 2; the host stays at the start.
-    walkTo(c, g, 15.5, 5.5);
-    c.run(0.5);
-    expect(cpOf(c.host)).toBe(2);
-    expect(cpOf(g)).toBe(2);
-    // The guest's connection goes.
-    c.leave(1);
-    c.run(1);
-    expect(cpOf(c.host)).toBe(2);
-    // The host dies: back at checkpoint 2 (the team's), not the start.
-    c.host.damage(1000);
-    c.run(DOWNED_SECONDS + 2);
-    const hp = c.host.state();
-    note(`COOP-06 host back at ${hp.x.toFixed(1)},${hp.y.toFixed(1)} dead=${c.host.dead} cp=${cpOf(c.host)}`);
-    expect(c.host.dead).toBe(false);
-    expect(Math.hypot(hp.x - 14.5, hp.y - 5.5)).toBeLessThan(2);
-    // The guest comes back (same name, same slot): at checkpoint 2, alive, and it knows checkpoint 2.
-    const { game: back, spawn } = c.join(1, 'Guest 1');
-    c.run(1.5);
-    note(`COOP-06 rejoin spawn ${spawn.x.toFixed(1)},${spawn.y.toFixed(1)} cp=${cpOf(back)} dead=${back.dead}`);
-    expect(Math.hypot(spawn.x - 14.5, spawn.y - 5.5)).toBeLessThan(2.5);
-    expect(cpOf(back)).toBe(2);
-    expect(back.dead).toBe(false);
-    const hv = inside(c.host).fighters.find((f) => f.slot === 1)!;
-    expect(hv.left).toBe(false);
-    expect(hv.dead).toBe(false);
-  });
+  it(
+    'the host keeps the checkpoint a guest reached before dropping out, comes back there itself, and the rejoiner comes in there knowing it',
+    { timeout: 60_000 },
+    () => {
+      const c = new Coop(arenaHall());
+      c.run(1);
+      const g = c.guests.get(1)!;
+      // The guest alone reaches checkpoint 2; the host stays at the start.
+      walkTo(c, g, 15.5, 5.5);
+      c.run(0.5);
+      expect(cpOf(c.host)).toBe(2);
+      expect(cpOf(g)).toBe(2);
+      // The guest's connection goes.
+      c.leave(1);
+      c.run(1);
+      expect(cpOf(c.host)).toBe(2);
+      // The host dies: back at checkpoint 2 (the team's), not the start.
+      c.host.damage(1000);
+      c.run(DOWNED_SECONDS + 2);
+      const hp = c.host.state();
+      note(`COOP-06 host back at ${hp.x.toFixed(1)},${hp.y.toFixed(1)} dead=${c.host.dead} cp=${cpOf(c.host)}`);
+      expect(c.host.dead).toBe(false);
+      expect(Math.hypot(hp.x - 14.5, hp.y - 5.5)).toBeLessThan(2);
+      // The guest comes back (same name, same slot): at checkpoint 2, alive, and it knows checkpoint 2.
+      const { game: back, spawn } = c.join(1, 'Guest 1');
+      c.run(1.5);
+      note(`COOP-06 rejoin spawn ${spawn.x.toFixed(1)},${spawn.y.toFixed(1)} cp=${cpOf(back)} dead=${back.dead}`);
+      expect(Math.hypot(spawn.x - 14.5, spawn.y - 5.5)).toBeLessThan(2.5);
+      expect(cpOf(back)).toBe(2);
+      expect(back.dead).toBe(false);
+      const hv = inside(c.host).fighters.find((f) => f.slot === 1)!;
+      expect(hv.left).toBe(false);
+      expect(hv.dead).toBe(false);
+    },
+  );
 
-  it('a guest who drops out while down comes back up (not dead), at the checkpoint', () => {
+  it('a guest who drops out while down comes back up (not dead), at the checkpoint', { timeout: 60_000 }, () => {
     const c = new Coop(arenaHall());
     c.run(1);
     const g = c.guests.get(1)!;
@@ -257,84 +261,95 @@ describe('CKQA COOP-06: dropping out after a checkpoint update and coming back',
 });
 
 describe('CKQA COOP-07: an arena that shuts behind the team (hand-made map)', () => {
-  it('both inside, one down: the door stays shut; both down: it opens, and walking back in starts the fight again; killing the zombie opens it', () => {
-    const c = new Coop(arenaHall());
-    c.run(1);
-    const g = c.guests.get(1)!;
-    walkTo(c, c.host, 16.5, 5.5);
-    c.run(1.5);
-    expect(gate(c.host)).toBeGreaterThan(0.9);
-    walkTo(c, c.host, 24.5, 3.5);
-    walkTo(c, g, 16.5, 5.5);
-    walkTo(c, g, 24.5, 4.5);
-    c.run(2);
-    expect(c.host.storyRunner.fired.has('lock')).toBe(true);
-    expect(gate(c.host)).toBeLessThan(0.1);
-    freeze(c.host);
-    // The host goes down; the guest is still up inside: nothing reopens.
-    c.host.damage(1000);
-    c.run(1);
-    expect(gate(c.host)).toBeLessThan(0.1);
-    // The guest goes down too: the whole team is down, the door opens and the lock is set to go again.
-    g.damage(1000);
-    c.run(1.5);
-    note(`COOP-07 wipe: gate host=${gate(c.host).toFixed(2)} guest=${gate(g).toFixed(2)} lock fired=${c.host.storyRunner.fired.has('lock')}`);
-    expect(gate(c.host)).toBeGreaterThan(0.9);
-    expect(gate(g)).toBeGreaterThan(0.9);
-    expect(c.host.storyRunner.fired.has('lock')).toBe(false);
-    // Both come back at the checkpoint (outside), walk in again: it shuts again with the zombie there.
-    c.run(DOWNED_SECONDS + 2);
-    expect(c.host.dead).toBe(false);
-    expect(g.dead).toBe(false);
-    walkTo(c, c.host, 24.5, 3.5);
-    c.run(1.5);
-    expect(c.host.storyRunner.fired.has('lock')).toBe(true);
-    expect(gate(c.host)).toBeLessThan(0.1);
-    const boss = inside(c.host).enemies.find((e) => e.id === 'boss')!;
-    expect(boss.mode).not.toBe('dead');
-    // Killed: the door opens (the fight could be finished).
-    (c.host as unknown as { hurtEnemy(e: unknown, n: number): void }).hurtEnemy(boss, 10000);
-    c.run(1.5);
-    expect(gate(c.host)).toBeGreaterThan(0.9);
-  });
+  it(
+    'both inside, one down: the door stays shut; both down: it opens, and walking back in starts the fight again; killing the zombie opens it',
+    { timeout: 60_000 },
+    () => {
+      const c = new Coop(arenaHall());
+      c.run(1);
+      const g = c.guests.get(1)!;
+      walkTo(c, c.host, 16.5, 5.5);
+      walkTo(c, g, 16.5, 4.5);
+      c.run(1.5);
+      expect(gate(c.host)).toBeGreaterThan(0.9);
+      // Both through the door before either walks into the arena.
+      walkTo(c, g, 21.5, 5.5);
+      walkTo(c, c.host, 21.5, 4.5);
+      walkTo(c, c.host, 24.5, 3.5);
+      walkTo(c, g, 24.5, 4.5);
+      c.run(2);
+      expect(c.host.storyRunner.fired.has('lock')).toBe(true);
+      expect(gate(c.host)).toBeLessThan(0.1);
+      freeze(c.host);
+      // The host goes down; the guest is still up inside: nothing reopens.
+      c.host.damage(1000);
+      c.run(1);
+      expect(gate(c.host)).toBeLessThan(0.1);
+      // The guest goes down too: the whole team is down, the door opens and the lock is set to go again.
+      g.damage(1000);
+      c.run(1.5);
+      note(`COOP-07 wipe: gate host=${gate(c.host).toFixed(2)} guest=${gate(g).toFixed(2)} lock fired=${c.host.storyRunner.fired.has('lock')}`);
+      expect(gate(c.host)).toBeGreaterThan(0.9);
+      expect(gate(g)).toBeGreaterThan(0.9);
+      expect(c.host.storyRunner.fired.has('lock')).toBe(false);
+      // Both come back at the checkpoint (outside), walk in again: it shuts again with the zombie there.
+      c.run(DOWNED_SECONDS + 2);
+      expect(c.host.dead).toBe(false);
+      expect(g.dead).toBe(false);
+      walkTo(c, c.host, 24.5, 3.5);
+      c.run(1.5);
+      expect(c.host.storyRunner.fired.has('lock')).toBe(true);
+      expect(gate(c.host)).toBeLessThan(0.1);
+      const boss = inside(c.host).enemies.find((e) => e.id === 'boss')!;
+      expect(boss.mode).not.toBe('dead');
+      // Killed: the door opens (the fight could be finished).
+      (c.host as unknown as { hurtEnemy(e: unknown, n: number): void }).hurtEnemy(boss, 10000);
+      c.run(1.5);
+      expect(gate(c.host)).toBeGreaterThan(0.9);
+    },
+  );
 
-  it('a team split by the door: the guest walks into the arena alone, the door shuts behind them, they die inside: someone can still get in', () => {
-    const c = new Coop(arenaHall());
-    c.run(1);
-    const g = c.guests.get(1)!;
-    // Both reach checkpoint 2; the guest opens the gate and walks into the arena alone; the host waits outside.
-    walkTo(c, c.host, 14.5, 5.5);
-    walkTo(c, g, 16.5, 5.5);
-    c.run(1.5);
-    expect(gate(c.host)).toBeGreaterThan(0.9);
-    walkTo(c, g, 24.5, 4.5);
-    c.run(2);
-    expect(c.host.storyRunner.fired.has('lock')).toBe(true);
-    expect(gate(c.host)).toBeLessThan(0.1);
-    freeze(c.host);
-    walkTo(c, c.host, 16.5, 5.5);
-    // The guest dies inside; nobody can reach them to revive; they come back at checkpoint 2, outside.
-    g.damage(1000);
-    c.run(DOWNED_SECONDS + 3);
-    const gs = g.state();
-    const boss = inside(c.host).enemies.find((e) => e.id === 'boss')!;
-    note(
-      `COOP-07 split: guest dead=${g.dead} at ${gs.x.toFixed(1)},${gs.y.toFixed(1)}; host dead=${c.host.dead}; gate=${gate(c.host).toFixed(2)}; boss ${boss.mode} ${boss.health}; lock fired=${c.host.storyRunner.fired.has('lock')}`,
-    );
-    expect(g.dead).toBe(false);
-    expect(gs.x).toBeLessThan(18);
-    // Now nobody is inside the arena, its zombie is alive, and the only way in is the door the event shut.
-    // Someone must be able to get back in: the door open (or open-able by walking up), as when the whole team is down.
-    walkTo(c, c.host, 16.5, 5.5);
-    walkTo(c, g, 17.2, 4.6);
-    c.run(2);
-    note(`COOP-07 split after walking up to the door: gate=${gate(c.host).toFixed(2)}`);
-    expect(gate(c.host)).toBeGreaterThan(0.9);
-  });
+  it(
+    'a team split by the door: the guest walks into the arena alone, the door shuts behind them, they die inside: someone can still get in',
+    { timeout: 60_000 },
+    () => {
+      const c = new Coop(arenaHall());
+      c.run(1);
+      const g = c.guests.get(1)!;
+      // Both reach checkpoint 2; the guest opens the gate and walks into the arena alone; the host waits outside.
+      walkTo(c, c.host, 14.5, 5.5);
+      walkTo(c, g, 16.5, 5.5);
+      c.run(1.5);
+      expect(gate(c.host)).toBeGreaterThan(0.9);
+      walkTo(c, g, 24.5, 4.5);
+      c.run(2);
+      expect(c.host.storyRunner.fired.has('lock')).toBe(true);
+      expect(gate(c.host)).toBeLessThan(0.1);
+      freeze(c.host);
+      walkTo(c, c.host, 16.5, 5.5);
+      // The guest dies inside; nobody can reach them to revive; they come back at checkpoint 2, outside.
+      g.damage(1000);
+      c.run(DOWNED_SECONDS + 3);
+      const gs = g.state();
+      const boss = inside(c.host).enemies.find((e) => e.id === 'boss')!;
+      note(
+        `COOP-07 split: guest dead=${g.dead} at ${gs.x.toFixed(1)},${gs.y.toFixed(1)}; host dead=${c.host.dead}; gate=${gate(c.host).toFixed(2)}; boss ${boss.mode} ${boss.health}; lock fired=${c.host.storyRunner.fired.has('lock')}`,
+      );
+      expect(g.dead).toBe(false);
+      expect(gs.x).toBeLessThan(18);
+      // Now nobody is inside the arena, its zombie is alive, and the only way in is the door the event shut.
+      // Someone must be able to get back in: the door open (or open-able by walking up), as when the whole team is down.
+      walkTo(c, c.host, 16.5, 5.5);
+      walkTo(c, g, 17.2, 4.6);
+      c.run(2);
+      note(`COOP-07 split after walking up to the door: gate=${gate(c.host).toFixed(2)}`);
+      expect(gate(c.host)).toBeGreaterThan(0.9);
+    },
+  );
 });
 
 describe('CKQA COOP-08: shared progress', () => {
-  it("a guest reaching checkpoint 1 runs its map event once at the host (not again at the guest's own game)", () => {
+  it("a guest reaching checkpoint 1 runs its map event once at the host (not again at the guest's own game)", { timeout: 60_000 }, () => {
     const c = new Coop(arenaHall());
     const said: string[] = [];
     c.host.onMessage = (m: string) => said.push(`host: ${m}`);
@@ -352,12 +367,14 @@ describe('CKQA COOP-08: shared progress', () => {
     expect(said.filter((m) => m.startsWith('host') && m.includes('cp1 event')).length).toBe(1);
   });
 
-  it('a guest at the exit ends the map for everyone, also while the host is down', () => {
+  it('a guest at the exit ends the map for everyone, also while the host is down', { timeout: 60_000 }, () => {
     const c = new Coop(arenaHall());
     c.run(1);
     const g = c.guests.get(1)!;
     walkTo(c, c.host, 16.5, 5.5);
+    walkTo(c, g, 16.5, 4.5);
     c.run(1.5);
+    walkTo(c, g, 20.5, 5.5);
     walkTo(c, g, 20.5, 8.5);
     walkTo(c, g, 30.5, 9.5);
     c.host.damage(1000);

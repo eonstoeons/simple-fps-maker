@@ -107,12 +107,12 @@ export const LINES: Record<Purpose, Record<VoiceId, string[]>> = {
     weathered: ['You think you\'d have done better? Maybe. Maybe you would.', 'There\'s a lot you don\'t know, young one. Leave it there.'],
   },
   confess: {
-    terse: ['Yes. Me. [I\'d do it again, and I\'d hate it again|Given the same night, I\'d choose the same|Don\'t ask me to be sorry; I\'m only tired].', 'It was me. No speech. It was me.'],
-    warm: ['I thought I was protecting everyone. I thought — it doesn\'t matter what I thought, does it.', 'I\'m sorry. I\'ve been sorry every day. It didn\'t help anyone.'],
-    wry: ['Well. You got me. Don\'t clap.', 'Yes, all right, it was me. I\'d hoped for a better audience.'],
+    terse: ['Yes. Me. [I\'d do it again, and I\'d hate it again|Given the same night, I\'d choose the same|Don\'t ask me to be sorry; I\'m only tired].', '[It was me. No speech. It was me|Me. It was me. That is all you are getting|It was me, all of it. Write it down|You found it. It was me. Leave it there].'],
+    warm: ['I thought I was protecting everyone. I thought — it doesn\'t matter what I thought, does it.', '[I\'m sorry. I\'ve been sorry every day. It didn\'t help anyone|I have been sorry since {disaster}, every single day. Sorry fixes nothing|I wanted to tell you so many times. I\'m so sorry].'],
+    wry: ['[Well. You got me. Don\'t clap|Ah. There it is. Took you a while|So you worked it out. Gold star].', 'Yes, all right, it was me. I\'d hoped for a better audience.'],
     formal: ['I made a decision that was mine to make. I will not pretend otherwise.', '[Everything you have found is accurate|Every word of what you found is true|You have it right, all of it]. [I will sign it, if you like|Put my name to it|I won\'t deny any of it].'],
     nervous: ['I didn\'t know it would be like this. I swear I didn\'t know.', 'I wanted to tell someone. Every day. I just — I couldn\'t make my mouth do it.'],
-    weathered: ['Took you long enough. Took me longer.', 'I\'m old. I\'ve done worse things than that. Not many.'],
+    weathered: ['[Took you long enough. Took me longer|Aye. It was me. I wondered when you\'d see it|Sit down. Yes, it was me. Let me tell it properly].', 'I\'m old. I\'ve done worse things than that. Not many.'],
   },
   farewell: {
     terse: ['This is where I get off. Don\'t follow.', 'Go. I\'ll catch up, or I won\'t.'],
@@ -144,13 +144,30 @@ export const LINES: Record<Purpose, Record<VoiceId, string[]>> = {
 // prettier-ignore
 export const ANTAGONIST_LINES: Record<'person' | 'group' | 'force', { first: string[]; argue: string[]; last: string[] }> = {
   person: {
-    first: ['You\'re the one they sent? I thought they\'d send someone who could be bought. That would have been easier for both of us.', 'I know what you think I am. You\'ll find out what I\'m for.', 'Go home. I mean it kindly. It is the only kind thing anyone will say to you here.'],
-    argue: ['Everybody in {settlement} is alive because of a decision someone made that they wouldn\'t like. I\'m only the someone.', 'You keep finding my mistakes. Count the people I kept alive. You won\'t; nobody does.', 'You think there was a clean way through this? Show me. I\'ll wait. I have been waiting.'],
+    first: [
+      '[So you are the one asking questions about {disaster}|You must be the one asking questions at {place}|They told me you ask a lot of questions]. Ask me, then.',
+      'You\'re the one they sent? I thought they\'d send someone who could be bought. That would have been easier for both of us.', 'I know what you think I am. You\'ll find out what I\'m for.', 'Go home. I mean it kindly. It is the only kind thing anyone will say to you here.'],
+    argue: [
+      'Before {disaster} I [kept the books|signed the forms|did as I was told]. After it, somebody had to decide. I decided.',
+      "You want me to be a monster. It would be easier for you. I am only someone who did the sums.",
+      'Everybody in {settlement} is alive because of a decision someone made that they wouldn\'t like. I\'m only the someone.', 'You keep finding my mistakes. Count the people I kept alive. You won\'t; nobody does.', 'You think there was a clean way through this? Show me. I\'ll wait. I have been waiting.'],
     last: ['Write it down, then. Write all of it down. Someone ought to, and it was never going to be me.', 'I am not sorry. I want you to know I tried to be.', 'You won. Now you get to decide things. Let\'s see how clean your hands stay.'],
   },
   group: {
-    first: ['A message for whoever is listening: {settlement} is ours now. Leave it to us and you can leave.', 'We\'ve watched you. You fight well. It doesn\'t matter.', 'We\'re not monsters. Monsters don\'t have rules. We have nothing but rules.'],
-    argue: ['You call it a crime. [We call it the only plan anyone made|We call it getting on with it|We call it the work nobody else would do].', '[Every one of us lost someone to {disaster}|All of us buried someone after {disaster}|Not one of us came through {disaster} whole|Ask anyone here who they lost to {disaster}]. [What did you lose, that gives you the right?|And you come here to judge us?|Who did you lose, to talk to me like that?|Where were you when it mattered?]', 'Join us or go. There is no third road. [There used to be. It was called {authority}, and it ran|{authority} was the third road, and it fled|The third road was {authority}, and it left first].'],
+    first: [
+      'A message for whoever is listening: {settlement} is ours now. Leave it to us and you can leave.',
+      'We\'ve watched you. [You fight well. It doesn\'t matter|You are good at this. So are we|You came a long way to {place}. You can go back the same way].',
+      'We\'re not monsters. Monsters don\'t have rules. We have nothing but rules.',
+      '[You are standing on our road|This road is ours now|You are on our side of {place}]. [Turn round and nobody gets hurt.|Walk back the way you came.|Leave the way you came, and quickly.]',
+      'We know your name. We knew it before you reached {place}.',
+    ],
+    argue: [
+      'You call it a crime. [We call it the only plan anyone made|We call it getting on with it|We call it the work nobody else would do].', '[Every one of us lost someone to {disaster}|All of us buried someone after {disaster}|Not one of us came through {disaster} whole|Ask anyone here who they lost to {disaster}]. [What did you lose, that gives you the right?|And you come here to judge us?|Who did you lose, to talk to me like that?|Where were you when it mattered?]', 'Join us or go. There is no third road. [There used to be. It was called {authority}, and it ran|{authority} was the third road, and it fled|The third road was {authority}, and it left first].',
+      'We kept {settlement} fed while {authority} kept minutes. [Ask who ate last winter.|Ask anyone who ate this week.|Ask who brought the water.]',
+      'You shoot at us and call it law. [We shoot back and call it supper.|We call it the same thing you do.|We call it staying alive.]',
+      '[You had {place} for a year and did nothing with it|{place} had its chance with your people|Your people had their chance at {place}]. Now it is ours.',
+      'Every wall in {settlement} we built ourselves, after {disaster}. [You want them, climb them.|Come and take one.|You will not get them by asking.]',
+    ],
     last: ['There\'ll be others after us. There always are.', 'Remember that we asked. We did ask.', 'Fine. Take it. [See how long you can hold it|You\'ll give it back sooner than you think|Enjoy it while it lasts].'],
   },
   force: {
@@ -219,17 +236,36 @@ export const KNEW_HOW_UNSIGNED: string[] = [
   '[I will not sign this, but I was there, and I saw it|My name does not matter; I kept the books, and the books show it|Do not look for me; I carried the orders, and I read them]:',
   '[Whoever finds this: I was close enough to know|I am leaving this where it will be found, because I was there|I heard it from the one who did it]:',
 ];
-/** The antagonist's last words in the last mission, built from what they wanted ({want}). */
+/** Orders from someone who has confessed: they step back, and say why ({objective} is the job). */
+export const AFTER_CONFESSION: string[] = [
+  "[You don't have to take this from me|Take it or leave it, after what I told you|I know what my word is worth to you now]. {Objective}. [Your call, not mine.|I won't push.|That's all I'll say.]",
+  '[No orders. A suggestion, from someone you have no reason to trust|I am not giving orders any more. I am asking|From me, this is a request, nothing more]: {objective}.',
+  "[The others decide now, not me|You and the others call it from here|It's not my call any more]. If it helps, {place} is where I'd go. {Objective}.",
+  "[I'll keep this short. You know why|Short, because you've heard enough from me|Briefly, since mine is the last voice you want]. {Objective}, at {place}.",
+];
+/** The first time someone who confessed speaks again. */
+export const STEP_BACK: string[] = [
+  "[After what I told you, I won't pretend I'm still in charge|I know what I am to you now. I won't give orders|You know the truth now. I'm not going to talk to you as if nothing happened]. [If you'd rather not hear from me, say so.|I'll be here if you want me, quiet if you don't.|Tell me to stop and I will.]",
+];
+/** After the reveal, about a liar who is still the one giving orders. */
+export const LIE_AFTER_HANDLER: string[] = [
+  "[We're still taking orders from {culprit}. I don't know how I feel about that.|Funny, still doing what {culprit} says. Old habits.|{culprit} is still on {comms}. Nobody has told {culprit} to stop.]",
+];
+/** The antagonist's last words in the last mission, built from what they themselves wanted ({want}). */
 export const ANTAGONIST_LAST: Record<'person' | 'group', string[]> = {
   person: [
     '[Write it down, then|Tell it however you like|You won, so you get to tell it]. Since {disaster}, all I ever wanted was {want}.',
     "[I am not sorry|Don't wait for an apology|I won't pretend otherwise]. I wanted {want}, and at {place} I nearly had it.",
     '{why}. [Remember that, when you tell it|Put that in, when you tell it|Nobody will say it but me]. I only ever wanted {want}.',
+    '[So this is how it ends|This is where it stops, then|Here, of all places]. At {place}. [And all I wanted was {want}.|I only wanted {want}.|Funny. I only wanted {want}.]',
+    'Ask anyone who knew me before {disaster}. [They will tell you I wanted {want}|They will say I only ever wanted {want}]. They will tell you I meant it.',
   ],
   group: [
-    '[Remember that we asked|Tell them we asked first|We did ask, once]. Since {disaster}, all we wanted was {want}.',
-    '[Take {place}, then|Have {place}, for what it is worth|{place} is yours]. We only ever wanted {want}.',
-    '{why}. [That is all we were|Remember that much|Write that down, at least]. We just wanted {want}.',
+    '[Write it down, then|Tell it however you like|You won, so you get to tell it]. Since {disaster}, all I ever wanted was {want}.',
+    "[I am not sorry|Don't wait for an apology|I won't pretend otherwise]. I wanted {want}, and at {place} I nearly had it.",
+    '{why}. [We were not monsters|We were people, once|Most of us still are]. And me? I only wanted {want}.',
+    '[So this is how it ends|This is where it stops, then|Here, of all places]. At {place}. [And all I wanted was {want}.|I only wanted {want}.|Funny. I only wanted {want}.]',
+    "[The others followed me|They came because I asked them|Every one of them chose to be here]. [Don't punish them for what I wanted|What I wanted was {want}. Blame me for that]. That is all.",
   ],
 };
 /** The culprit, when nobody is there to put it to them, knowing you have found the account. */

@@ -14,9 +14,11 @@
  *
  * Recovery (findSafeSpot) walks the open space the game walks in (space.ts spans, canStepSpans: step up 2, drop, head
  * room), breadth first from the spot asked for, never through a door or a window (so never past a locked door or a
- * door only a switch opens), never into a secret area or a floor that hurts, and in a team game never onto the other
- * team's side. Candidates nearer by walking come first; ties go to the nearer in a straight line, then by row and
- * column, so the same question always gets the same answer.
+ * door only a switch opens), never into a secret area or through a solid object, and in a team game never onto the
+ * other team's side. A bad patch round the spot itself (a floor that hurts, deep water, a ceiling too low to stand
+ * under) is walked through to get out of it (SPW-15), never stood on; once out on open floor the walk stays on open
+ * floor. Candidates nearer by walking come first; ties go to the nearer in a straight line, then by row and column, so
+ * the same question always gets the same answer.
  */
 import { appearsOn } from '../project/rules';
 import { appearsInMode, type PlayMode } from '../project/multiplayer';
@@ -294,29 +296,41 @@ export function validateSpawn(world: SpawnWorld, at: SpawnAt, o: SpawnCheckOptio
   return verdict(at, floor, z, reasons);
 }
 
-/** Can the walk in findSafeSpot pass through (and stand in) span t? */
-function passable(world: SpawnWorld, t: number, o: SpawnSearchOptions, statics: readonly SpawnBody[], roofOk: boolean): boolean {
+/** The walk in findSafeSpot: span t is not walked at all. */
+const WALK_NO = 0;
+/** Walked through only, to get out of a bad patch round the spot asked for (a floor that hurts, deep water, too low). */
+const WALK_THROUGH = 1;
+/** Open floor: walked on, and a place to stand when validateSpawn agrees. */
+const WALK_OPEN = 2;
+/** Head room a bad patch needs to be walked through (a crawl space lower than the player is, not a slot under a wall). */
+const THROUGH_ROOM = 2;
+
+/** How the walk in findSafeSpot treats span t (WALK_NO, WALK_THROUGH or WALK_OPEN). */
+function walkKind(world: SpawnWorld, t: number, o: SpawnSearchOptions, statics: readonly SpawnBody[], roofOk: boolean): number {
   const { space } = world;
-  if (o.region && !o.region[t]) return false;
-  if (space.flags[t] & SPAN_ROOF && !roofOk) return false;
+  if (o.region && !o.region[t]) return WALK_NO;
+  if (space.flags[t] & SPAN_ROOF && !roofOk) return WALK_NO;
   const cell = surfaceCell(space, t);
-  if (cell) {
-    if (cell.door || cell.window) return false;
-    if ((o.avoidSecrets ?? true) && cell.secret) return false;
-    if (!cell.lift && floorHazard(cell)) return false;
-    if (cell.water?.hazard) return false;
-  }
-  if (!Number.isNaN(space.swimTop[t])) return false;
+  if (cell && (cell.door || cell.window)) return WALK_NO;
+  if (cell && (o.avoidSecrets ?? true) && cell.secret) return WALK_NO;
   const c = space.column[t];
   const x = (c % space.width) + 0.5;
   const y = Math.floor(c / space.width) + 0.5;
   const z = space.bottom[t];
-  if (!world.mover.probe(x, y, z)) return false;
-  // A solid object that never moves standing in the middle of the cell: the walk goes round it.
+  // A solid object that never moves standing in the middle of the cell: the walk goes round it (it may be a barricade).
   for (const b of statics)
     if (b.z < z + PLAYER_HEIGHT && b.z + b.h > z && Math.hypot(b.x - x, b.y - y) < b.r + PLAYER_RADIUS && !(o.ignoreThingId && b.id === o.ignoreThingId))
-      return false;
-  return true;
+      return WALK_NO;
+  if (cell && ((!cell.lift && floorHazard(cell)) || cell.water?.hazard)) return WALK_THROUGH;
+  if (!Number.isNaN(space.swimTop[t])) return WALK_THROUGH;
+  if (!world.mover.probe(x, y, z)) return space.top[t] - z >= THROUGH_ROOM ? WALK_THROUGH : WALK_NO;
+  return WALK_OPEN;
+}
+
+/** From a span walked through only (a bad patch), the next one: a step up of 2 at most, with some room between them. */
+function throughStep(space: Space, s: number, t: number): boolean {
+  if (canStepSpans(space, s, t)) return true;
+  return space.bottom[t] - space.bottom[s] <= MAX_STEP_UP && Math.min(space.top[s], space.top[t]) - Math.max(space.bottom[s], space.bottom[t]) >= THROUGH_ROOM;
 }
 
 /**
@@ -347,11 +361,14 @@ export function findSafeSpot(world: SpawnWorld, at: SpawnAt, o: SpawnSearchOptio
     ? sup.z
     : (at.z ?? (world.level.floors[at.floor]?.elevation ?? 0) + (world.level.floors[at.floor]?.cells[cy * space.width + cx]?.floorHeight ?? 0));
   const roofOk = sup.span >= 0 && (space.flags[sup.span] & SPAN_ROOF) !== 0;
+  // Each span's walk kind, worked out once (0 not yet: kind + 1 stored).
+  const kinds = new Uint8Array(space.spanCount);
+  const kindOf = (t: number) => (kinds[t] || (kinds[t] = walkKind(world, t, o, statics, roofOk) + 1)) - 1;
   const seen = new Uint8Array(space.spanCount);
   let frontier: number[] = [];
   // Cells walked to the first ring: 0 from the spot's own span, 1 from the spans beside it.
   let base = 0;
-  if (sup.span >= 0 && passable(world, sup.span, o, statics, roofOk)) {
+  if (sup.span >= 0 && kindOf(sup.span) !== WALK_NO) {
     frontier.push(sup.span);
     seen[sup.span] = 1;
   } else {
@@ -361,7 +378,7 @@ export function findSafeSpot(world: SpawnWorld, at: SpawnAt, o: SpawnSearchOptio
         const nc = columnIndex(space, cx + dx, cy + dy);
         if (nc < 0) continue;
         for (let t = space.first[nc]; t < space.first[nc] + space.count[nc]; t++) {
-          if (Math.abs(space.bottom[t] - h0) > MAX_STEP_UP + 0.5 || !passable(world, t, o, statics, roofOk)) continue;
+          if (Math.abs(space.bottom[t] - h0) > MAX_STEP_UP + 0.5 || kindOf(t) === WALK_NO) continue;
           around.push({ s: t, d: Math.hypot(cx + dx + 0.5 - at.x, cy + dy + 0.5 - at.y), x: cx + dx, y: cy + dy });
         }
       }
@@ -384,6 +401,7 @@ export function findSafeSpot(world: SpawnWorld, at: SpawnAt, o: SpawnSearchOptio
       })
       .sort((a, b) => a.d - b.d || a.y - b.y || a.x - b.x);
     for (const c of ring) {
+      if (kindOf(c.s) !== WALK_OPEN) continue;
       if (o.maxDistance !== undefined && c.d > o.maxDistance) continue;
       if (!teamOk(c.x, c.y)) continue;
       const spot = { floor: space.floorOf[c.s], x: c.x, y: c.y, z: space.bottom[c.s] };
@@ -397,11 +415,15 @@ export function findSafeSpot(world: SpawnWorld, at: SpawnAt, o: SpawnSearchOptio
       const col = space.column[c.s];
       const x = col % space.width;
       const y = (col - x) / space.width;
+      // Out of a bad patch: on into anything walkable; on open floor: open floor only (never back into a bad patch).
+      const through = kindOf(c.s) === WALK_THROUGH;
       for (const [dx, dy] of N4) {
         const nc = columnIndex(space, x + dx, y + dy);
         if (nc < 0) continue;
         for (let t = space.first[nc]; t < space.first[nc] + space.count[nc]; t++) {
-          if (seen[t] || !canStepSpans(space, c.s, t) || !passable(world, t, o, statics, roofOk)) continue;
+          if (seen[t]) continue;
+          const k = kindOf(t);
+          if (k === WALK_NO || (!through && k !== WALK_OPEN) || !(through ? throughStep(space, c.s, t) : canStepSpans(space, c.s, t))) continue;
           seen[t] = 1;
           next.push(t);
         }

@@ -124,12 +124,20 @@ async function stackOf(page: Page): Promise<string> {
       resolve(out.join(' <- '));
     });
   });
+  // A JavaScript dialog (beforeunload, alert, confirm) left open blocks the page the same way: say so if one is.
+  const dialog = await Promise.race([
+    cdp.send('Page.handleJavaScriptDialog', { accept: false }).then(
+      () => 'a JavaScript dialog was open (closed now); ',
+      () => '',
+    ),
+    wait(3000, 'Page.handleJavaScriptDialog did not answer; '),
+  ]);
   await Promise.race([cdp.send('Debugger.enable'), wait(5000, 'x')]);
   await Promise.race([cdp.send('Debugger.pause'), wait(5000, 'x')]);
   const where = await Promise.race([paused, wait(8000, 'no JavaScript running (the page is waiting, not busy)')]);
   // Let the test end: the stuck page is crashed so closing it does not wait on it.
   await cdp.send('Page.crash').catch(() => undefined);
-  return where;
+  return dialog + where;
 }
 
 /** After a reload or a fresh page: the app answers, and sfm.openProject(id) finishes, in reasonable time (else: where it is stuck). */
@@ -137,14 +145,36 @@ async function openAfterLoad(page: Page, id: string): Promise<void> {
   const t0 = Date.now();
   const alive = await Promise.race([page.evaluate(() => 'alive'), wait(10_000, 'frozen')]);
   const opened = alive === 'alive' ? await Promise.race([page.evaluate((i) => window.sfm.openProject(i).then(() => 'opened'), id), wait(20_000, 'stuck')]) : 'frozen';
-  if (opened === 'opened') return;
+  if (opened === 'opened') {
+    // The work an open starts in the background (its version, checks) must not freeze the page afterwards either.
+    await page.waitForTimeout(3000);
+    const after = await Promise.race([page.evaluate(() => 'alive'), wait(10_000, 'frozen')]);
+    if (after === 'alive') return;
+    const where = await stackOf(page);
+    console.log(`[RECQA hang] frozen 3 s after sfm.openProject returned (${Date.now() - t0} ms after load); JS at: ${where}`);
+    throw new Error(`The page froze after sfm.openProject returned. JS at: ${where}`);
+  }
   const where = await stackOf(page);
   console.log(`[RECQA hang] ${opened} ${Date.now() - t0} ms after load; JS at: ${where}`);
   throw new Error(`After loading, the app ${opened === 'frozen' ? 'did not answer for 10 s' : 'did not finish sfm.openProject in 20 s'}. JS at: ${where}`);
 }
 
+// Any test that fails: if its page no longer answers, say where its JavaScript is stuck (RQA-7).
+test.afterEach(async ({ page }, info) => {
+  if (info.status === info.expectedStatus || page.isClosed()) return;
+  const r = await Promise.race([page.evaluate(() => 'alive').catch(() => 'gone'), wait(5000, 'frozen')]);
+  if (r !== 'frozen') return;
+  const where = await stackOf(page);
+  console.log(`[RECQA hang] after "${info.title.slice(0, 40)}" failed, the page was frozen; JS at: ${where}`);
+});
+
 async function start(page: Page, name: string): Promise<string[]> {
   const errors = collectErrors(page);
+  // Every JavaScript dialog is logged (then dismissed, as Playwright does by default): one left open freezes a page.
+  page.context().on('dialog', (d) => {
+    console.log(`[RECQA dialog] ${d.type()}: ${d.message().slice(0, 120)}`);
+    void d.dismiss().catch(() => undefined);
+  });
   await page.goto('/');
   await newProject(page, name, 'starter-room');
   return errors;
@@ -317,7 +347,7 @@ test.describe('RECQA crash recovery (UI)', () => {
     await sfm(page, 'addMap', 'starter-room', 'RQA unsaved map');
     await page.waitForTimeout(4500); // past the autosave delay
     await page.reload();
-    await page.evaluate((i) => window.sfm.openProject(i), id).catch(() => {});
+    await openAfterLoad(page, id);
     const notice = page.getByText(INTERRUPTED);
     await expect(notice).toBeVisible();
     const box = page.getByRole('dialog').filter({ hasText: INTERRUPTED });
@@ -331,7 +361,7 @@ test.describe('RECQA crash recovery (UI)', () => {
     expect(await mapNames(page)).toEqual(savedNames);
     // Ignored "for now": offered again next time.
     await page.reload();
-    await page.evaluate((i) => window.sfm.openProject(i), id).catch(() => {});
+    await openAfterLoad(page, id);
     await expect(page.getByText(INTERRUPTED)).toBeVisible();
     await page.getByRole('dialog').filter({ hasText: INTERRUPTED }).getByRole('button', { name: /recover/i }).first().click();
     await expect.poll(() => mapNames(page)).toContain('RQA unsaved map');
@@ -379,7 +409,7 @@ test.describe('RECQA crash recovery (UI)', () => {
       id,
     );
     await page.reload();
-    await page.evaluate((i) => window.sfm.openProject(i), id).catch(() => {});
+    await openAfterLoad(page, id);
     await expect(page.getByTestId('editor')).toBeVisible();
     // Whatever is shown, the damaged copy is not offered as a good recovery that would load garbage.
     const recover = page.getByRole('dialog').filter({ hasText: INTERRUPTED }).getByRole('button', { name: /recover/i });

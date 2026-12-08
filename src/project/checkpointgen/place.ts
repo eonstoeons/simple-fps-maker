@@ -37,6 +37,11 @@ export interface PlaceOptions extends AnalyseOptions {
   budget?: number;
   /** A worked-out analysis of this same map, to save working it out again. */
   analysis?: Analysis;
+  /**
+   * Diagnostics only: false places as before the chokepoint ruling (a spot every way crosses was only a small
+   * preference), to compare the two on the same maps. Default true: such a spot wins (coordinator, 2026-12-08).
+   */
+  chokepointsFirst?: boolean;
 }
 
 export interface PlacedCheckpoint {
@@ -107,6 +112,53 @@ export function spotProblems(an: Analysis, floor: number, x: number, y: number, 
       out.push('a place a player can reach before the progress it comes after, so they could save there without it');
   }
   return [...new Set(out)];
+}
+
+/**
+ * A chokepoint (PROG's plain-path count, QA2-5, the coordinator's ruling): with the cells within the game's reach of the
+ * spot (1.5 cells) taken away, the way from a little before route step `i` to well after it (in that step's state: doors
+ * as they are then) is cut, so every player on the way passes it, whichever way round a room they walk (a doorway's
+ * throat, a corridor, a one-wide neck). A bounded search: false when it gives up.
+ */
+export function crossedByEveryWay(an: Analysis, s: { floor: number; x: number; y: number }, i: number): boolean {
+  const route = an.route;
+  const L = route.length;
+  let got: boolean;
+  const c = route[i].state;
+  let a = i;
+  while (a > 0 && i - a < 15 && route[a - 1].state === c) a--;
+  let b = i;
+  while (b + 1 < L && b - i < 40 && route[b + 1].state === c) b++;
+  got = false;
+  if (b - i >= 4 && i - a >= 2) {
+    const g = an.solved.graphs.get(c) ?? stateGraph(an.model, c, an.solved.inn);
+    const nav = an.nav;
+    const near = (n: number) => {
+      const w = nodeCell(nav, n);
+      return w.floor === s.floor && Math.hypot(w.x - s.x, w.y - s.y) <= 1.5;
+    };
+    const from = route[a].node;
+    const to = route[b].node;
+    const seen = new Set<number>([from]);
+    const q = [from];
+    let reached = false;
+    for (let h = 0; h < q.length && !reached && q.length < 8000; h++) {
+      const x = q[h];
+      for (let e = nav.outStart[x]; e < nav.outStart[x + 1]; e++) {
+        const y = nav.outTo[e];
+        if (seen.has(y) || !canEnter(g, x, y) || near(y)) continue;
+        if (y === to) {
+          reached = true;
+          break;
+        }
+        seen.add(y);
+        q.push(y);
+      }
+    }
+    // Cut only when the search ended without reaching it (not when it gave up).
+    got = !reached && q.length < 8000 && !near(from) && !near(to);
+  }
+  return got;
 }
 
 const areaCache = new WeakMap<Analysis, { boss: Set<number>; start: Set<number> }>();
@@ -238,6 +290,11 @@ export function spotNear(an: Analysis, i: number, reach = ON_WAY): Spot | null {
 const AFTER: ReadonlySet<MilestoneKind> = new Set(['key', 'lever', 'event', 'door', 'drop', 'teleport', 'lift', 'floor', 'zone']);
 /** Route steps kept clear after the start and before the exit. */
 const END_GAP = 10;
+/**
+ * Play time (seconds) between a checkpoint and the start or the exit that makes one nearer to it than the spacing worth
+ * having: fights, not a short walk (a checkpoint before the last room's fight, say). It may then be as near as END_GAP.
+ */
+const END_FIGHT_SECONDS = 9;
 /** Fewest route steps between two checkpoints, and fewest cells apart (the checker's limit; Many places at it). */
 const MIN_STEPS = 10;
 const MIN_CELLS = 6;
@@ -391,48 +448,14 @@ export function placeCheckpoints(level: Level, o: PlaceOptions = {}): PlaceResul
     const near = node >= 0 && an.reached[node] ? an.nearIdx[node] : -1;
     return near < 0 ? i : Math.max(near, phaseIndex(an, an.need[node]));
   };
-  // Unavoidable (PROG's plain-path count, QA2-5): with the cells within the game's reach of the spot (1.5 cells) taken
-  // away, the way from a little before it to well after it (in that state: doors as they are then) is cut, so every
-  // player on the way passes it, whichever way round a room they walk. Bounded search; cached by step.
+  // A chokepoint every way crosses (crossedByEveryWay), cached by step. The coordinator's ruling (2026-12-08, after
+  // plain3): in a gap, a safe, well-spaced chokepoint wins over any open-room spot; the open-room spot on the line the
+  // player walks only when the gap has none. (chokepointsFirst false: the older small preference, for comparing.)
+  const CHOKE = o.chokepointsFirst === false ? 1.5 : 1000;
   const cut = new Map<number, boolean>();
   const unavoidable = (s: Spot, i: number): boolean => {
     let got = cut.get(i);
-    if (got !== undefined) return got;
-    const c = route[i].state;
-    let a = i;
-    while (a > 0 && i - a < 15 && route[a - 1].state === c) a--;
-    let b = i;
-    while (b + 1 < L && b - i < 40 && route[b + 1].state === c) b++;
-    got = false;
-    if (b - i >= 4 && i - a >= 2) {
-      const g = an.solved.graphs.get(c) ?? stateGraph(an.model, c, an.solved.inn);
-      const nav = an.nav;
-      const near = (n: number) => {
-        const w = nodeCell(nav, n);
-        return w.floor === s.floor && Math.hypot(w.x - s.x, w.y - s.y) <= 1.5;
-      };
-      const from = route[a].node;
-      const to = route[b].node;
-      const seen = new Set<number>([from]);
-      const q = [from];
-      let reached = false;
-      for (let h = 0; h < q.length && !reached && q.length < 8000; h++) {
-        const x = q[h];
-        for (let e = nav.outStart[x]; e < nav.outStart[x + 1]; e++) {
-          const y = nav.outTo[e];
-          if (seen.has(y) || !canEnter(g, x, y) || near(y)) continue;
-          if (y === to) {
-            reached = true;
-            break;
-          }
-          seen.add(y);
-          q.push(y);
-        }
-      }
-      // Cut only when the search ended without reaching it (not when it gave up).
-      got = !reached && q.length < 8000 && !near(from) && !near(to);
-    }
-    cut.set(i, got);
+    if (got === undefined) cut.set(i, (got = crossedByEveryWay(an, s, i)));
     return got;
   };
   type Pick = { floor: number; x: number; y: number; i: number; spot?: Spot; reason: string; keep?: Thing };
@@ -451,8 +474,8 @@ export function placeCheckpoints(level: Level, o: PlaceOptions = {}): PlaceResul
       if (!s || !fits(s, i) || picks.some((p) => p.i >= 0 && Math.abs(p.i - i) < gapHere)) continue;
       const base = -Math.abs(along(i) - ideal) / Math.max(1e-6, spacing) + 1.2 * after[i] + 0.25 * s.score + rng.next() * 0.01;
       // The walk round (unavoidable) only when it could make this one the best (the same pick, far fewer walks: DQA-31).
-      if (best && base + 1.5 <= best.v) continue;
-      const v = base + (unavoidable(s, i) ? 1.5 : 0);
+      if (best && base + CHOKE <= best.v) continue;
+      const v = base + (unavoidable(s, i) ? CHOKE : 0);
       if (!best || v > best.v) best = { i, s, v };
     }
     return best;
@@ -466,6 +489,14 @@ export function placeCheckpoints(level: Level, o: PlaceOptions = {}): PlaceResul
     if (got) picks.push({ floor: got.s.floor, x: got.s.x, y: got.s.y, i: got.i, spot: got.s, reason: 'just before the boss, out of its sight' });
     else skipped.push({ reason: 'No safe spot just before the boss (every place near its arena is in its sight or too cramped).', routeIndex: boss.index });
   }
+  // The start and the exit keep the checkpoints' spacing from them, unless a fight lies between (CKORD-004, DQA-29: on
+  // a short way the only safe spot can be just before the last room's fight, near the exit).
+  let lead = END_GAP;
+  while (lead < minSteps && lead < L - 1 && route[lead].t - route[0].t < END_FIGHT_SECONDS) lead++;
+  let tail = L - 1 - END_GAP;
+  while (tail > L - 1 - minSteps && tail > 0 && route[L - 1].t - route[tail].t < END_FIGHT_SECONDS) tail--;
+  const from = (m: number) => (m === 0 ? lead : m + minSteps);
+  const upTo = (m: number) => (m === L - 1 ? tail : m - minSteps);
   // Then evenly in play time.
   const need = target - picks.length;
   for (let k = 0; k < need; k++) {
@@ -484,7 +515,7 @@ export function placeCheckpoints(level: Level, o: PlaceOptions = {}): PlaceResul
     const a = marks[gapAt];
     const b = marks[gapAt + 1];
     const ideal = (along(a) + along(b)) / 2;
-    const got = choose(a + minSteps, b - minSteps, ideal, Math.max(10 / L, gap / 2));
+    const got = choose(from(a), upTo(b), ideal, Math.max(10 / L, gap / 2));
     if (!got) {
       // Nowhere in the biggest gap: try every gap before giving up.
       let any: { i: number; s: Spot } | null = null;
@@ -492,7 +523,7 @@ export function placeCheckpoints(level: Level, o: PlaceOptions = {}): PlaceResul
         if (j === gapAt) continue;
         const a2 = marks[j];
         const b2 = marks[j + 1];
-        any = choose(a2 + minSteps, b2 - minSteps, (along(a2) + along(b2)) / 2, Math.max(10 / L, (along(b2) - along(a2)) / 2));
+        any = choose(from(a2), upTo(b2), (along(a2) + along(b2)) / 2, Math.max(10 / L, (along(b2) - along(a2)) / 2));
       }
       if (!any) {
         skipped.push({

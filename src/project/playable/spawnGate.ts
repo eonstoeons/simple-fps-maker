@@ -279,13 +279,20 @@ export function repairSpawns(level: Level, o: SpawnCheckOptions & { kinds?: read
   const todo = before.bad.filter((v) => !o.kinds || o.kinds.includes(v.kind));
   if (!todo.length) return { level, moved: [], left: before.bad, after: before };
   const cellKey = (f: number, x: number, y: number) => `${f}:${Math.floor(x)}:${Math.floor(y)}`;
-  const taken = new Set(before.all.map((v) => cellKey(v.floor, v.x, v.y)));
+  // The cell each spawn stands in: a spawn may move to the middle of its own cell (off a wall it overlaps), never onto
+  // another spawn's cell.
+  const taken = new Map<string, string>();
+  for (const v of before.all) if (!taken.has(cellKey(v.floor, v.x, v.y))) taken.set(cellKey(v.floor, v.x, v.y), v.id);
   let next = level;
   const moved: SpawnMove[] = [];
   for (const v of todo) {
     const s = v.safe;
-    if (!s || taken.has(cellKey(s.floor, s.x, s.y))) continue;
-    taken.add(cellKey(s.floor, s.x, s.y));
+    if (!s) continue;
+    const to = cellKey(s.floor, s.x, s.y);
+    const there = taken.get(to);
+    if (there !== undefined && there !== v.id) continue;
+    if (taken.get(cellKey(v.floor, v.x, v.y)) === v.id) taken.delete(cellKey(v.floor, v.x, v.y));
+    taken.set(to, v.id);
     next = moveThing(next, v.id, v.floor, s.floor, s.x, s.y);
     moved.push({ id: v.id, label: v.label, kind: v.kind, from: { floor: v.floor, x: v.x, y: v.y }, to: { floor: s.floor, x: s.x, y: s.y }, steps: s.steps, why: v.why });
   }

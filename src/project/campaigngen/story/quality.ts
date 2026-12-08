@@ -706,6 +706,19 @@ export function coherence(plan: StoryPlanX, stories: readonly MissionStory[], bi
     if (now !== undefined && next !== undefined && Math.floor(now / 1440) === Math.floor(next / 1440) && /\btomorrow\b/i.test(st.ending.text))
       out.push(`mission ${i + 1}: the ending says "tomorrow", but the next mission is the same day`);
   });
+  // An ending does not quote, in anyone's mouth, a sentence somebody already said aloud in an earlier mission.
+  {
+    const spoken = new Map<string, number>();
+    stories.forEach((st, i) => {
+      for (const e of [st.ending.text, ...(st.endingVariants ?? []).map((x) => x.text)])
+        for (const q of e.matchAll(/"([^"]+)"/g))
+          for (const x of longSentences(q[1])) {
+            const at = spoken.get(x);
+            if (at !== undefined) out.push(`mission ${i + 1}: the ending quotes "${x}", already said aloud in mission ${at + 1}`);
+          }
+      for (const sc of st.scenes) for (const l of sc.lines) if (l.speaker) for (const x of longSentences(l.text)) if (!spoken.has(x)) spoken.set(x, i);
+    });
+  }
   // Nobody says the same sentence twice in a campaign (choice-dependent lines and clue lines aside).
   {
     const said = new Map<string, number>();

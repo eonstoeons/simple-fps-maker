@@ -12,6 +12,7 @@ import { DEFAULT_MULTIPLAYER, type MatchMode } from '../project/multiplayer';
 import { addFloor, editFloor, setMapPlayerStart } from '../project/maps';
 import { createRoom, placeDoor } from '../project/ops';
 import { headlessGame } from '../project/playable/headless';
+import { floorHazard } from '../project/powers';
 import { emptyStory, type GameEvent } from '../project/story';
 import type { Floor, GameSettings, Level, ThingType } from '../project/types';
 import type { Game } from './game';
@@ -50,6 +51,27 @@ function dieAndComeBack(g: Game): boolean {
   return back;
 }
 
+/** From where the player is, walking straight on (the game's own controls) in one of 4 headings reaches floor that does not hurt within 1.5 s. */
+function walksOffHazard(g: Game): boolean {
+  const I = inner(g);
+  const x0 = I.player.x;
+  const y0 = I.player.y;
+  const z0 = I.player.z;
+  for (let k = 0; k < 4; k++) {
+    g.teleport(x0, y0, g.state().floor);
+    I.player.z = z0;
+    I.player.yaw = (k * Math.PI) / 2;
+    for (let t = 0; t < 15; t++) {
+      g.setCondition(100);
+      g.simulate({ forward: 1 }, 0.1);
+      const f = I.level.floors[g.state().floor];
+      const c = f?.cells[Math.floor(I.player.y) * f.width + Math.floor(I.player.x)];
+      if (c && c.kind === 'floor' && !floorHazard(c)) return true;
+    }
+  }
+  return false;
+}
+
 /** Same seed for Math.random in every run (effects, spread). */
 function seedRandom(seed: number) {
   let s = seed >>> 0;
@@ -71,7 +93,7 @@ describe('SPWNQA geometry: the player start itself is unsafe (the game starts th
     ['start inside a barrel', (f) => push(f, { id: 'bar', type: 'barrel', x: 3.5, y: 5.5 })],
     ['start inside an enemy (a sleeping zombie on the start)', (f) => push(f, { id: 'z', type: 'enemy_zombie', x: 3.5, y: 5.5 })],
     ['start inside a boss', (f) => push(f, { id: 'boss', type: 'enemy_boss', x: 3.5, y: 5.5 })],
-    ['start on lava (the start and every cell round it)', (f) => setCells(f, [[2, 4], [3, 4], [4, 4], [2, 5], [3, 5], [4, 5], [2, 6], [3, 6], [4, 6]], { floor: 'lava' })],
+    ['start on lava (the start and every cell round it)', (f) => setCells(f, [[2, 4], [3, 4], [4, 4], [2, 5], [3, 5], [4, 5], [2, 6], [3, 6], [4, 6]], { floor: 'floor_lava' })],
     [
       'start in a closed locked doorway (a wall across the hall at x 3, red-key door on the start)',
       (f) => {
@@ -92,14 +114,16 @@ describe('SPWNQA geometry: the player start itself is unsafe (the game starts th
   for (const [name, more] of cases)
     it(name, () => {
       const g = game(hall(more));
+      const at = where(g);
       const bad = judgeMe(g);
-      record(`start: ${name}`, { at: where(g), bad });
+      record(`start: ${name}`, { at, bad });
       expect(bad).toEqual([]);
       // "Play from the start" after a death goes through the same start: it must be as safe.
       g.damage(100000);
       g.restart();
+      const atAgain = where(g);
       const again = judgeMe(g);
-      record(`restart: ${name}`, { at: where(g), bad: again });
+      record(`restart: ${name}`, { at: atAgain, bad: again });
       expect(again).toEqual([]);
     });
 
@@ -107,15 +131,17 @@ describe('SPWNQA geometry: the player start itself is unsafe (the game starts th
     let level = hall();
     level = { ...level, floors: level.floors.map((f) => ({ ...f, things: f.things.map((t) => (t.type === 'player_start' ? { ...t, x: 1.05 } : t)) })) };
     const g = game(level);
+    const at = where(g);
     const bad = judgeMe(g);
-    record('start: half inside a wall', { at: where(g), bad });
+    record('start: half inside a wall', { at, bad });
     expect(bad).toEqual([]);
   });
 
   it('start on a lift that rides off when stepped on (SPWN-ED item 3): the player stays where they can play', () => {
     const g = game(hall((f) => setCells(f, [[3, 5]], { lift: { to: 10, wait: 3, speed: 16, touch: true } })));
+    const at = where(g);
     const bad = judgeMe(g, 3);
-    record('start: on a touch lift', { at: where(g), bad });
+    record('start: on a touch lift', { at, bad });
     expect(bad).toEqual([]);
   });
 
@@ -125,9 +151,10 @@ describe('SPWNQA geometry: the player start itself is unsafe (the game starts th
     level = editFloor(level, top, (f) => setCells(createRoom({ ...f, things: [] }, { x: 0, y: 0, w: 40, h: 12 }, { ...LOOK, ceilingHeight: 8 }), [[3, 5]], { kind: 'empty' }));
     level = setMapPlayerStart(level, top, { x: 3, y: 5 }, 0);
     const g = game(level);
+    const at = where(g);
     const bad = judgeMe(g);
     const floor = g.state().floor;
-    record('start: over an opening on the upper floor', { at: where(g), floor, bad });
+    record('start: over an opening on the upper floor', { at, floor, bad });
     expect({ floor, bad }).toEqual({ floor: 1, bad: [] });
   });
 
@@ -135,8 +162,9 @@ describe('SPWNQA geometry: the player start itself is unsafe (the game starts th
     let level = hall((f) => setCells(f, [[4, 3], [4, 4], [4, 5], [4, 6], [4, 7]], { kind: 'wall' }));
     level = { ...level, floors: level.floors.map((f) => ({ ...f, things: f.things.map((t) => (t.type === 'player_start' ? { ...t, x: 5.0, y: 5.5 } : t)) })) };
     const g = game(level);
+    const at = where(g);
     const bad = judgeMe(g);
-    record('start: cell edge against a wall column', { at: where(g), bad });
+    record('start: cell edge against a wall column', { at, bad });
     expect(bad).toEqual([]);
   });
 });
@@ -147,14 +175,18 @@ describe('SPWNQA checkpoints (Normal Checkpoints): coming back to an unsafe chec
   it('a checkpoint on lava: dying brings the player back onto the lava', () => {
     const lava: [number, number][] = [];
     for (let x = 11; x <= 13; x++) for (let y = 4; y <= 6; y++) lava.push([x, y]);
-    const g = game(hall((f) => push(setCells(f, lava, { floor: 'lava' }), cpAt('cp1', 12, 5, 1))));
+    const g = game(hall((f) => push(setCells(f, lava, { floor: 'floor_lava' }), cpAt('cp1', 12, 5, 1))));
     stand(g, 12.5, 5.5, 0.05);
     expect(g.state().checkpoint).toBe(1);
     stand(g, 20.5, 5.5);
     const back = dieAndComeBack(g);
+    const at = where(g);
     const bad = judgeMe(g);
-    record('normal: checkpoint on lava', { back, at: where(g), bad });
+    const near = Math.hypot(g.state().x - 12.5, g.state().y - 5.5) <= 4;
+    record('normal: checkpoint on lava', { back, at, bad, cp: g.state().checkpoint, near });
     expect(bad).toEqual([]);
+    // Recovery stays with the checkpoint (safe floor is two cells away): its number kept, not the map's start.
+    expect({ cp: g.state().checkpoint, near }).toEqual({ cp: 1, near: true });
   });
 
   it('a checkpoint whose own events show a solid prop on it (events run again on coming back)', () => {
@@ -165,15 +197,16 @@ describe('SPWNQA checkpoints (Normal Checkpoints): coming back to an unsafe chec
     stand(g, 20.5, 5.5);
     const back = dieAndComeBack(g);
     g.simulate({}, 0.1);
+    const at = where(g);
     const bad = judgeMe(g);
-    record('normal: checkpoint event shows a prop on the pad', { back, at: where(g), bad });
+    record('normal: checkpoint event shows a prop on the pad', { back, at, bad });
     expect(bad).toEqual([]);
   });
 
   it('ten deaths in a row at a checkpoint on lava: each comeback safe, never a death loop', () => {
     const lava: [number, number][] = [];
     for (let x = 11; x <= 13; x++) for (let y = 4; y <= 6; y++) lava.push([x, y]);
-    const g = game(hall((f) => push(setCells(f, lava, { floor: 'lava' }), cpAt('cp1', 12, 5, 1))));
+    const g = game(hall((f) => push(setCells(f, lava, { floor: 'floor_lava' }), cpAt('cp1', 12, 5, 1))));
     stand(g, 12.5, 5.5, 0.05);
     stand(g, 20.5, 5.5);
     const all: string[][] = [];
@@ -218,10 +251,28 @@ describe('SPWNQA checkpoints (Persistent World Respawn): the world changed since
     stand(g, 5.5, 5.5, 0.3); // the cave-in
     const back = dieAndComeBack(g);
     const s = g.state();
+    const at = where(g);
     const bad = judgeMe(g);
-    record('pwr: buried checkpoint beside a window', { back, at: where(g), bad, side: s.x < 13 ? 'player side' : 'sealed room' });
+    record('pwr: buried checkpoint beside a window', { back, at, bad, side: s.x < 13 ? 'player side' : 'sealed room' });
     // Never on the far side of the window (a room with no way out), and never inside the rocks.
     expect({ sealedRoom: s.x > 13, bad }).toEqual({ sealedRoom: false, bad: [] });
+  });
+
+  it('the same cave-in: when nothing near the checkpoint is safe, the fallback keeps the world (no silent full restart)', () => {
+    const g = game(windowMap(), 'persistent');
+    const msgs: string[] = [];
+    g.onMessage = (t) => msgs.push(t);
+    stand(g, 12.5, 5.5, 0.05);
+    stand(g, 5.5, 5.5, 0.3); // the cave-in
+    const hidden = (g as unknown as { hiddenThings: Map<string, unknown> }).hiddenThings;
+    expect(hidden.has('r9_2')).toBe(false);
+    dieAndComeBack(g);
+    const at = where(g);
+    const bad = judgeMe(g);
+    const kept = !hidden.has('r9_2');
+    record('pwr: buried checkpoint fallback keeps the world', { at, bad, kept, cp: g.state().checkpoint, msgs });
+    // Brief rule 3: earlier checkpoint, then the map start (world as it is), then an honest restart.
+    expect({ bad, kept, told: msgs.length > 0 }).toEqual({ bad: [], kept: true, told: true });
   });
 
   it('the same cave-in with Normal Checkpoints switched on during play: still not into the sealed room', () => {
@@ -234,8 +285,9 @@ describe('SPWNQA checkpoints (Persistent World Respawn): the world changed since
     stand(g, 6.5, 2.5);
     const back = dieAndComeBack(g);
     const s = g.state();
+    const at = where(g);
     const bad = judgeMe(g);
-    record('pwr->normal: buried checkpoint beside a window', { back, at: where(g), bad });
+    record('pwr->normal: buried checkpoint beside a window', { back, at, bad });
     expect({ sealedRoom: s.x > 13, bad }).toEqual({ sealedRoom: false, bad: [] });
   });
 
@@ -262,20 +314,22 @@ describe('SPWNQA checkpoints (Persistent World Respawn): the world changed since
     stand(g, 20.5, 5.5, 0.3);
     const back = dieAndComeBack(g);
     const s = g.state();
+    const at = where(g);
     const bad = judgeMe(g);
-    record('pwr: buried checkpoint beside a pit', { back, at: where(g), z: s.z, bad });
+    record('pwr: buried checkpoint beside a pit', { back, at, z: s.z, bad });
     expect({ inPit: s.z < -6, bad }).toEqual({ inPit: false, bad: [] });
   });
 
   it('a checkpoint on lava (Persistent World Respawn): not back onto the lava', () => {
     const lava: [number, number][] = [];
     for (let x = 11; x <= 13; x++) for (let y = 4; y <= 6; y++) lava.push([x, y]);
-    const g = game(hall((f) => push(setCells(f, lava, { floor: 'lava' }), cpAt('cp1', 12, 5, 1))), 'persistent');
+    const g = game(hall((f) => push(setCells(f, lava, { floor: 'floor_lava' }), cpAt('cp1', 12, 5, 1))), 'persistent');
     stand(g, 12.5, 5.5, 0.05);
     stand(g, 20.5, 5.5);
     const back = dieAndComeBack(g);
+    const at = where(g);
     const bad = judgeMe(g);
-    record('pwr: checkpoint on lava', { back, at: where(g), bad });
+    record('pwr: checkpoint on lava', { back, at, bad });
     expect(bad).toEqual([]);
   });
 
@@ -292,8 +346,9 @@ describe('SPWNQA checkpoints (Persistent World Respawn): the world changed since
     g.onMessage = (t) => msgs.push(t);
     stand(g, 20.5, 5.5, 0.3);
     const back = dieAndComeBack(g);
+    const at = where(g);
     const bad = judgeMe(g);
-    record('pwr: start buried, no checkpoint', { back, at: where(g), bad, msgs });
+    record('pwr: start buried, no checkpoint', { back, at, bad, msgs });
     expect(bad).toEqual([]);
   });
 
@@ -306,8 +361,9 @@ describe('SPWNQA checkpoints (Persistent World Respawn): the world changed since
     stand(g, 20.5, 5.5);
     g.moveEnemy('z', 12.5, 5.5);
     const back = dieAndComeBack(g);
+    const at = where(g);
     const bad = judgeAt(g, inner(g).player, inner(g).playerBody);
-    record('pwr: enemy on the checkpoint', { back, at: where(g), bad });
+    record('pwr: enemy on the checkpoint', { back, at, bad });
     expect(bad).toEqual([]);
   });
 });
@@ -318,7 +374,7 @@ describe('SPWNQA teleporters: the arrival spot is unsafe', () => {
   const cases: [string, (f: Floor) => Floor][] = [
     ['arrival inside a wall', (f) => setCells(f, [[25, 5]], { kind: 'wall' })],
     ['arrival inside a solid prop', (f) => push(f, rock('rk', 25, 5))],
-    ['arrival on lava', (f) => setCells(f, [[24, 4], [25, 4], [26, 4], [24, 5], [25, 5], [26, 5], [24, 6], [25, 6], [26, 6]], { floor: 'lava' })],
+    ['arrival on lava', (f) => setCells(f, [[24, 4], [25, 4], [26, 4], [24, 5], [25, 5], [26, 5], [24, 6], [25, 6], [26, 6]], { floor: 'floor_lava' })],
   ];
   for (const [name, more] of cases)
     it(name, () => {
@@ -336,10 +392,44 @@ describe('SPWNQA teleporters: the arrival spot is unsafe', () => {
       );
       stand(g, 8.5, 5.5, 0.2);
       const arrived = Math.abs(g.state().x - 8.5) > 1;
-      const bad = judgeMe(g);
-      record(`teleport: ${name}`, { arrived, at: where(g), bad });
-      expect(bad).toEqual([]);
+      const at = where(g);
+      // Coordinator ruling (11:35): an arrival on a hazard is the author's choice: the player lands there (never refused)
+      // and can walk off; only walls, solid things and stuck spots are recovered.
+      const lava = name.includes('lava');
+      const bad = judgeMe(g).filter((b) => !(lava && /^(hazard|hurt):/.test(b)));
+      const off = lava ? walksOffHazard(g) : true;
+      record(`teleport: ${name}`, { arrived, at, bad, off });
+      expect({ arrived, bad, off }).toEqual({ arrived: true, bad: [], off: true });
     });
+});
+
+describe('SPWNQA teleporters: recovery must not block the way on', () => {
+  it('the only way on is a teleporter whose arrival is in a lava pool: the player still gets across and can walk off the lava', () => {
+    const pool: [number, number][] = [];
+    for (let x = 24; x <= 26; x++) for (let y = 4; y <= 6; y++) pool.push([x, y]);
+    const wall: [number, number][] = [];
+    for (let y = 1; y <= 10; y++) wall.push([20, y]);
+    const g = game(
+      hall((f) =>
+        push(push(setCells(setCells(f, wall, { kind: 'wall' }), pool, { floor: 'floor_lava' }), { id: 'tp', type: 'teleporter', x: 10.5, y: 5.5, props: { to: 'dst' } }), {
+          id: 'dst',
+          type: 'teleport_dest',
+          x: 25.5,
+          y: 5.5,
+        }),
+      ),
+    );
+    const msgs: string[] = [];
+    g.onMessage = (t) => msgs.push(t);
+    stand(g, 10.5, 5.5, 0.2);
+    const across = g.state().x > 20;
+    const at = where(g);
+    // (Ruling 11:35: landing on the lava is the author's choice; the player must get across and be able to walk off it.)
+    const bad = judgeMe(g, 0.5).filter((b) => !/^(hazard|hurt):/.test(b));
+    const off = walksOffHazard(g);
+    record('teleport: only way on, arrival in a lava pool', { across, at, bad, off, msgs });
+    expect({ across, bad, off }).toEqual({ across: true, bad: [], off: true });
+  });
 });
 
 // ------------------------------------------------------------------------------------------------ multiplayer
@@ -384,7 +474,7 @@ describe('SPWNQA multiplayer: starts that are unsafe or shared', () => {
         ['start_dm', 19, 2],
         ['start_dm', 19, 9],
       ],
-      (f) => push(setCells(setCells(f, [[4, 3]], { kind: 'wall' }), [[33, 7], [34, 7], [35, 7], [33, 8], [34, 8], [35, 8], [33, 9], [34, 9], [35, 9]], { floor: 'lava' }), rock('rk', 34, 3)),
+      (f) => push(setCells(setCells(f, [[4, 3]], { kind: 'wall' }), [[33, 7], [34, 7], [35, 7], [33, 8], [34, 8], [35, 8], [33, 9], [34, 9], [35, 9]], { floor: 'floor_lava' }), rock('rk', 34, 3)),
     );
     const g = headlessGame(level, { match: setup('deathmatch', 5) });
     const seen: { slot: number; at: string; bad: string[] }[] = [];
@@ -394,7 +484,7 @@ describe('SPWNQA multiplayer: starts that are unsafe or shared', () => {
       g.damage(100000);
       g.respawnLocal();
       const bad = judgeAt(g, inner(g).player, inner(g).playerBody);
-      if (bad.length) seen.push({ slot: 0, at: where(g), bad });
+      if (bad.length) seen.push({ slot: 0, at, bad });
     }
     record('deathmatch: unsafe starts', seen);
     expect(seen).toEqual([]);
@@ -525,8 +615,9 @@ describe('SPWNQA multiplayer: starts that are unsafe or shared', () => {
     g.damage(100000);
     g.moveEnemy(id!, 19.5, 5.5);
     g.respawnLocal();
+    const at = where(g);
     const bad = judgeAt(g, inner(g).player, inner(g).playerBody);
-    record('horde: enemy on the start at comeback', { at: where(g), bad });
+    record('horde: enemy on the start at comeback', { at, bad });
     expect(bad).toEqual([]);
   });
 });

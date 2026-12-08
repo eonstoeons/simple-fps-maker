@@ -183,6 +183,52 @@ describe('findSafeSpot: the nearest safe floor by walking, never through a door,
     expect(findSafeSpot(w, { floor: 0, x: 4.5, y: 3.5 }, { maxSteps: 40 })).toBeNull();
   });
 
+  // SPW-15: a bad patch round the spot (every cell within 1 unusable) is walked through to the open floor beyond it.
+  const patch = (f: Floor, cx: number, cy: number) => {
+    const list: number[] = [];
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) list.push(at(f, cx + dx, cy + dy));
+    return list;
+  };
+
+  it('SPW-15: a spot in the middle of a lava pool: out through the lava to the nearest floor that does not hurt', () => {
+    const w = spawnWorld(rooms((f) => updateCells(f, patch(f, 4, 3), (c) => ({ ...c, hazard: 'lava' }))));
+    const s = findSafeSpot(w, { floor: 0, x: 4.5, y: 3.5 });
+    expect(s).not.toBeNull();
+    // Two cells away (the nearest by walking; ties: the nearer in a straight line, then the row above).
+    expect([s!.x, s!.y]).toEqual([4.5, 1.5]);
+    expect(s!.steps).toBe(2);
+    expect(validateSpawn(w, s!).ok).toBe(true);
+    expect(findSafeSpot(w, { floor: 0, x: 4.5, y: 3.5 })).toEqual(s);
+  });
+
+  it('SPW-15: a spot in a room too low to stand in: out to where the player fits', () => {
+    const w = spawnWorld(rooms((f) => updateCells(f, patch(f, 4, 3), (c) => ({ ...c, ceilingHeight: 4 }))));
+    const s = findSafeSpot(w, { floor: 0, x: 4.5, y: 3.5 });
+    expect(s).not.toBeNull();
+    expect(Math.hypot(s!.x - 4.5, s!.y - 3.5)).toBeCloseTo(2, 5);
+    expect(validateSpawn(w, s!).ok).toBe(true);
+  });
+
+  it('SPW-15: never walked through: solid things (a barricade), and open floor never leads back into a bad patch', () => {
+    // A ring of rocks round the spot: nothing (the caller falls back to an earlier checkpoint or the map start).
+    const rocks = rooms((f) => {
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) f = push(f, { id: `r${dx}${dy}`, type: 'barrel', x: 4.5 + dx, y: 3.5 + dy, angle: 0, props: {} });
+      return f;
+    });
+    expect(findSafeSpot(spawnWorld(rocks), { floor: 0, x: 4.5, y: 3.5 }, { maxSteps: 40 })).toBeNull();
+    // Open floor (x 1..3) full of enemies, a lava moat at x 4, open floor beyond: open floor never leads into the lava,
+    // so the far side is not offered (only a spot standing IN a bad patch walks out through it).
+    const moat = rooms((f) => {
+      const lava: number[] = [];
+      for (let y = 1; y <= 6; y++) lava.push(at(f, 4, y));
+      f = updateCells(f, lava, (c) => ({ ...c, hazard: 'lava' }));
+      for (let y = 1; y <= 6; y++) for (let x = 1; x <= 3; x++) f = push(f, { id: `e${x}${y}`, type: 'enemy_soldier', x: x + 0.5, y: y + 0.5, angle: 0, props: {} });
+      return f;
+    });
+    expect(findSafeSpot(spawnWorld(moat), { floor: 0, x: 2.5, y: 3.5 }, { maxSteps: 40 })).toBeNull();
+  });
+
   it('walkRegion: not past a locked door without its key; with the key, yes', () => {
     const lv = rooms((f) => placeDoor(f, { x: 9, y: 3 }, { texture: 'door_metal', key: 'red' }));
     const w = spawnWorld(lv);

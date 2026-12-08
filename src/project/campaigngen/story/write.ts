@@ -60,11 +60,14 @@ import {
   KNEW_HOW,
   KNEW_HOW_UNSIGNED,
   LAST_WORDS,
+  AFTER_CONFESSION,
   LIE_AFTER,
+  LIE_AFTER_HANDLER,
   LIE_AFTER_MET,
   LIE_AFTER_NEAR,
   LIE_AFTER_RADIO,
   LINES,
+  STEP_BACK,
   TRUTH_LEADS,
   TRUTH_TITLES,
   WHY,
@@ -638,6 +641,9 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
   }
 
   // ------------------------------------------------------------ scenes
+  // Whose lie has come out by now (they told it themselves, in an earlier mission).
+  const confessed = (id: string) =>
+    allMysteries.some((m) => m.revealer === id && m.revealAt >= 0 && m.revealAt < index && !plan.characters.find((c) => c.id === id)?.reliable);
   const scenes: WrittenScene[] = [];
   const line = (speaker: string, text: string, facts: string[] = [], extra: Partial<WrittenLine> = {}): WrittenLine => ({
     speaker,
@@ -647,6 +653,10 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
   });
   const voiced = (who: string, purpose: Purpose, extra: Ctx = {}, maxUses = Infinity) => {
     const p = P(who)!;
+    // A handler who has confessed does not give orders, or joke, as if nothing happened.
+    if (who === handler.id && confessed(who) && (purpose === 'brief' || purpose === 'quiet' || purpose === 'dread'))
+      return say(AFTER_CONFESSION, { name: p.short, title: p.title, ...extra }, maxUses);
+    if (who === handler.id && confessed(who) && (purpose === 'levity' || purpose === 'hope')) return '';
     const pool = LINES[purpose][p.voice];
     // On the first day there is no earlier order to refer back to.
     const fresh =
@@ -675,6 +685,9 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
   const startLines: WrittenLine[] = [];
   if (hOk) {
     if (index === 0) startLines.push(line(handler.id, voiced(handler.id, 'open')));
+    // The first time the handler speaks after confessing, they step back first.
+    if (allMysteries.some((m) => m.revealer === handler.id && m.revealAt === index - 1) && confessed(handler.id))
+      startLines.push(line(handler.id, say(STEP_BACK)));
     if (lastLoss && knows(handler.id, `death_${lastLoss.id}`, start)) startLines.push(line(handler.id, voiced(handler.id, 'grief'), [`death_${lastLoss.id}`]));
     {
       for (const chId of mc.acknowledges) {
@@ -714,31 +727,24 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
   // Who is here and can speak (the handler and the antagonist have scenes of their own).
   const presentIds = beat.present.filter((id) => canSpeak(id) && id !== handler.id && id !== craft.antagonist.character);
   // The antagonist's last words: what they wanted all along, in their own words.
-  // A person's want is their own; a group's is the faction's purpose, said as "we".
+  // Last words come from what the antagonist's own character wanted, in their own voice.
   const lastWords = (a: typeof craft.antagonist) => {
-    if (a.kind === 'force') return '';
-    const fac = a.kind === 'group' ? world?.factions?.find((f) => f.hostile && f.name === a.name) : undefined;
-    const raw = a.kind === 'group' ? (fac?.purpose ? `to ${fac.purpose}` : '') : fill(a.motive ?? '', ctx);
+    if (a.kind === 'force' || !a.character) return '';
+    const raw = fill(craft.cast.find((c) => c.id === a.character)?.want || (a.kind === 'person' ? (a.motive ?? '') : ''), ctx);
     const w = raw.trim().replace(/[.!]+$/, '');
     if (!w) return '';
     const low = /^[A-Z][a-z]/.test(w) ? w[0].toLowerCase() + w.slice(1) : w;
-    const want =
-      a.kind === 'person'
-        ? low
-            .replace(/\bthey went in with\b/g, 'I went in with')
-            .replace(/\bleaves them behind\b/g, 'leaves me behind')
-            .replace(/\bof theirs\b/g, 'of mine')
-        : low
-            .replace(/\bitself\b/g, 'ourselves')
-            .replace(/\b(its|their)\b/g, 'our')
-            .replace(/\bthey\b/g, 'we')
-            .replace(/\bthem\b/g, 'us');
+    const want = low
+      .replace(/\bthey went in with\b/g, 'I went in with')
+      .replace(/\bleaves them behind\b/g, 'leaves me behind')
+      .replace(/\bof theirs\b/g, 'of mine');
     const why = (a.justification ?? '').trim().replace(/[.!]+$/, '');
     return say(
       ANTAGONIST_LAST[a.kind].filter((t) => why || !t.includes('{why}')),
       { want, why },
     );
   };
+
   // The antagonist shows itself: in its own voice, or (a force) in what it does.
   if (mc.antagonist) {
     const a = craft.antagonist;
@@ -988,7 +994,14 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
       my.revealer !== handler.id &&
       !liar?.remote &&
       plan.beats.slice(0, index - 1).some((b, j) => b.present.includes(my.revealer) && (!isAnt || craft.missions[j]?.beat === 'confront'));
-    const how = met && liar?.role === 'companion' ? LIE_AFTER_NEAR : met ? LIE_AFTER_MET : LIE_AFTER_RADIO;
+    const how =
+      my.revealer === handler.id
+        ? [...LIE_AFTER_RADIO, ...LIE_AFTER_HANDLER]
+        : met && liar?.role === 'companion'
+          ? LIE_AFTER_NEAR
+          : met
+            ? LIE_AFTER_MET
+            : LIE_AFTER_RADIO;
     const text = by && P(my.revealer) ? say([...LIE_AFTER, ...how], { culprit: P(my.revealer)!.short }) : '';
     // Said first in their own scene, if they have one here; otherwise a scene of its own.
     const theirs = scenes.find((sc) => sc.character === by);
@@ -1073,7 +1086,11 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
       text: para(
         prevPlace === placeName
           ? say(
-              ['You are still at {place}.', 'You have not left {place}. It has not finished with you.', 'Still {place}. It feels bigger than it did.'],
+              [
+                'You are still at {place}.',
+                'You have not left {place}. It has not finished with you.',
+                '[Still {place}. It feels bigger than it did|Still {place}. It has changed since this morning|Still at {place}, and it feels less like shelter now].',
+              ],
               {},
               2,
             ) || 'Still {place}.'.replace('{place}', placeName)
@@ -1101,6 +1118,8 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
 
   // ------------------------------------------------------------ ending
   let endingText: string;
+  // Sentences anybody has said aloud in an earlier mission (choice-dependent lines included).
+  const spokenBefore = (t: string) => longSentences(t).some((x) => (SAID.get(craft)?.get(`*|${x}`) ?? Infinity) < index);
   const endingVariants: NonNullable<MissionStory['endingVariants']> = [];
   const nm = (id: string) => P(id)?.short ?? id;
   if (index < n - 1) {
@@ -1129,13 +1148,16 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
         : mc.hook,
     );
   } else {
-    endingText = para(...closing, finalEnding(plan, ctx, new Rng(hashString(`end|${craft.seed}`)), P, lifeOf));
+    endingText = para(...closing, finalEnding(plan, ctx, new Rng(hashString(`end|${craft.seed}`)), P, lifeOf, undefined, spokenBefore));
     const lastChoice = craft.choices[craft.choices.length - 1];
     if (lastChoice)
       lastChoice.options.forEach((o, k) =>
         endingVariants.push({
           when: { flag: o.flag, on: true },
-          text: para(...closing, finalEnding(plan, ctx, new Rng(hashString(`end|${craft.seed}`)), P, lifeOf, { choice: lastChoice, option: k as 0 | 1 })),
+          text: para(
+            ...closing,
+            finalEnding(plan, ctx, new Rng(hashString(`end|${craft.seed}`)), P, lifeOf, { choice: lastChoice, option: k as 0 | 1 }, spokenBefore),
+          ),
         }),
       );
   }
@@ -1175,7 +1197,8 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
   for (const sc of scenes)
     for (const l of sc.lines) {
       if (!l.speaker) continue;
-      for (const x of [keyOf(l), ...(l.when ? [] : sentKeys(l))]) if ((saidBefore.get(x) ?? Infinity) > index) saidBefore.set(x, index);
+      for (const x of [keyOf(l), ...(l.when ? [] : sentKeys(l)), ...longSentences(l.text).map((y) => `*|${y}`)])
+        if ((saidBefore.get(x) ?? Infinity) > index) saidBefore.set(x, index);
     }
 
   return {
@@ -1199,6 +1222,7 @@ function finalEnding(
   P: (id: string) => Person | undefined,
   life: (id: string) => Ctx,
   v?: { choice: StoryChoice; option: 0 | 1 },
+  spokenBefore: (text: string) => boolean = () => false,
 ): string {
   const craft = plan.craft;
   const n = craft.length;
@@ -1209,22 +1233,37 @@ function finalEnding(
   // The person the last choice leaves beside you, or not.
   const who = v ? [v.choice.speaker, v.choice.target ?? ''].find((id) => id && alive(id)) : undefined;
   const whoName = who ? (P(who)?.short ?? '') : '';
+  // An echo somebody already said aloud is not quoted again: it is only told.
+  const quoted = !!v && !spokenBefore(v.choice.echoes[v.option]);
   const happened = v
     ? para(
         v.choice.options[v.option].consequence,
-        whoName && v.choice.speaker === who
+        !quoted
           ? fill(
-              rng.pick([
-                '{who} says it once, on the way out: "{echo}"',
-                'On the way out, {who} says only: "{echo}"',
-                '{who} puts it into words just once: "{echo}"',
-              ]),
-              {
-                who: whoName,
-                echo: v.choice.echoes[v.option],
-              },
+              rng.pick(
+                whoName
+                  ? [
+                      '{who} does not bring it up again, and neither do you.',
+                      'Nobody needs to say it twice. {who} nods to you once, and that is all.',
+                      'You both know what was decided there. {who} leaves it at that.',
+                    ]
+                  : ['Nobody brings it up again.', 'People stop talking about it, after a while.', 'Nobody says it out loud any more.'],
+              ),
+              { who: whoName },
             )
-          : `People still say it, afterwards: "${v.choice.echoes[v.option]}"`,
+          : whoName && v.choice.speaker === who
+            ? fill(
+                rng.pick([
+                  '{who} says it once, on the way out: "{echo}"',
+                  'On the way out, {who} says only: "{echo}"',
+                  '{who} puts it into words just once: "{echo}"',
+                ]),
+                {
+                  who: whoName,
+                  echo: v.choice.echoes[v.option],
+                },
+              )
+            : `People still say it, afterwards: "${v.choice.echoes[v.option]}"`,
       )
     : '';
   const left = !whoName

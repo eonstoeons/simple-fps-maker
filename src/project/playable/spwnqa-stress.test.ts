@@ -33,7 +33,7 @@ import type { Difficulty, Floor, GameSettings, Level, Thing } from '../types';
 import { headlessGame } from './headless';
 import type { ActiveCheckpoint, Game, QuickSave } from '../../runtime/game';
 import type { MatchSetup } from '../../runtime/match';
-import { inner, judgeAt, judgeFighters, judgeMe } from '../../runtime/spwnqa-oracle.test';
+import { context, inner, judgeAt, judgeFighters, judgeMe } from '../../runtime/spwnqa-oracle.test';
 
 const KIND = process.env.SPWNQA_STRESS ?? '';
 const FROM = Number(process.env.SPWNQA_FROM ?? 0);
@@ -113,12 +113,12 @@ function markers(g: Game, level: Level): { what: string; at: string; bad: string
     for (const t of f.things) {
       if (!kinds.has(t.type) || t.props?.hidden === true) continue;
       const z = standHeight((g as unknown as { space: never }).space, fi, t.x, t.y);
-      const bad = judgeAt(g, { x: t.x, y: t.y, z }, inner(g).playerBody);
+      const bad = judgeAt(g, { x: t.x, y: t.y, z }, inner(g).playerBody, true);
       if (bad.length) out.push({ what: `${t.type} ${t.id}`, at: `${fi}:${t.x},${t.y},${z}`, bad });
     }
   });
   for (const p of padsOf(g)) {
-    const bad = judgeAt(g, { x: p.x, y: p.y, z: p.z }, inner(g).playerBody);
+    const bad = judgeAt(g, { x: p.x, y: p.y, z: p.z }, inner(g).playerBody, true);
     if (bad.length) out.push({ what: `checkpoint ${p.n} ${p.id}`, at: `${p.floor}:${p.x},${p.y},${p.z}`, bad });
   }
   return out;
@@ -163,7 +163,7 @@ function respawnItem(i: number, mode: 'normal' | 'persistent'): Item {
   const g = r.ok ? headlessGame(level, { settings: settings(level, mode), story: storyOf(r) }) : null;
   if (!g || !padsOf(g).length) return { ok: true, skip: r.ok ? 'no checkpoints' : 'generator refused', respawns: 0 };
   g.simulate({}, 0.2);
-  const rows: { n: number; bad: string[]; back: boolean; num: number | null }[] = [];
+  const rows: { n: number; bad: string[]; back: boolean; num: number | null; ctx?: unknown; spawned?: string }[] = [];
   const pads = [...padsOf(g)].sort((a, b) => a.n - b.n);
   for (const p of pads) {
     if (!reach(g, p)) continue;
@@ -173,10 +173,13 @@ function respawnItem(i: number, mode: 'normal' | 'persistent'): Item {
       g.setCondition(100);
       g.simulate({ forward: 1 }, 2);
     } else g.simulate({ forward: 1 }, 0.5);
+    // The checkpoint held when dying (walking on may have reached the next one).
+    const held = g.state().checkpoint ?? 0;
     g.damage(100000);
     const back = g.backToCheckpoint();
+    const spot = g.state();
     const bad = back ? judgeMe(g, 1) : ['no comeback'];
-    rows.push({ n: p.n, bad, back, num: g.state().checkpoint ?? null });
+    rows.push({ n: held, bad, back, num: spot.checkpoint ?? null, ...(bad.length ? { ctx: context(g), spawned: `${spot.x.toFixed(2)},${spot.y.toFixed(2)},${spot.z.toFixed(2)}` } : {}) });
     if (g.dead) g.restart();
   }
   const failed = rows.filter((x) => x.bad.length || x.num !== x.n);
@@ -200,9 +203,12 @@ function mpItem(i: number): Item {
     g.simulate({}, 2);
     g.damage(100000);
     g.respawnLocal();
-    rows.push(judgeAt(g, inner(g).player, inner(g).playerBody));
+    const b = judgeAt(g, inner(g).player, inner(g).playerBody);
+    rows.push(b.length ? [...b, JSON.stringify(context(g))] : b);
   }
-  const bots = judgeFighters(g).filter((f) => f.bad.length && f.slot !== 0);
+  const bots = judgeFighters(g)
+    .filter((f) => f.bad.length && f.slot !== 0)
+    .map((f) => ({ ...f, bodiesNear: inner(g).bodies.filter((b) => b.solid && Math.hypot(b.x - Number(f.at.split(',')[0]), b.y - Number(f.at.split(',')[1])) < 1).length }));
   const failed = rows.map((b, k) => ({ k, b })).filter((x) => x.b.length);
   const ok = !start.length && !failed.length && !bots.length;
   if (!ok) saveFail(i, level, o, { start, failed, bots });
@@ -250,7 +256,7 @@ function edit(level: Level, p: Pad, how: (typeof EDITS)[number]): Level {
       if (how === 'rock') return { ...f, things: [...f.things, { id: 'spwnqa-rock', type: 'decoration', x: p.x, y: p.y, angle: 0, props: { art: 'deco_rock', solid: true } } as Thing] };
       const only = [Math.floor(p.y) * f.width + Math.floor(p.x)];
       if (how === 'wall') return updateCells(f, only, (c) => ({ ...c, kind: 'wall', door: null, lift: undefined }));
-      if (how === 'lava') return updateCells(f, cellsAround(f, p.x, p.y, 1), (c) => (c.kind === 'floor' && !c.door ? { ...c, floor: 'lava', hazard: 'lava' } : c));
+      if (how === 'lava') return updateCells(f, cellsAround(f, p.x, p.y, 1), (c) => (c.kind === 'floor' && !c.door ? { ...c, floor: 'floor_lava', hazard: 'lava' } : c));
       return updateCells(f, only, (c) => ({ ...c, ceilingHeight: c.floorHeight + 3 }));
     }),
   };
@@ -268,7 +274,7 @@ function saveItem(i: number): Item {
   const pads = padsOf(g);
   const p = pads[rng.int(0, pads.length - 1)];
   if (!reach(g, p)) return { ok: true, skip: 'pad not reached', restores: 0 };
-  const rows: { what: string; bad: string[] }[] = [];
+  const rows: { what: string; bad: string[]; ctx?: unknown }[] = [];
   // Quick save on the pad, walk on, quick load.
   const snap = g.snapshot();
   g.simulate({ forward: 1 }, 1);
@@ -282,7 +288,8 @@ function saveItem(i: number): Item {
     const g2 = headlessGame(edited, { settings: settings(edited), story: storyOf(r) });
     g2.simulate({}, 0.2);
     const back = g2.backToCheckpoint(readKept(text));
-    rows.push({ what: `continue, map edited (${how})`, bad: back ? judgeMe(g2, 1) : ['no comeback'] });
+    const bad2 = back ? judgeMe(g2, 1) : ['no comeback'];
+    rows.push({ what: `continue, map edited (${how})`, bad: bad2, ...(bad2.length ? { ctx: context(g2) } : {}) });
   }
   const failed = rows.filter((x) => x.bad.length);
   const ok = !failed.length;
@@ -314,7 +321,7 @@ function dynItem(i: number): Item {
   const g = headlessGame(level, { settings: settings(level, 'persistent'), story: storyOf(r) });
   if (!padsOf(g).length) return { ok: true, skip: 'no checkpoints', respawns: 0 };
   g.simulate({}, 0.2);
-  const rows: { n: number; bad: string[] }[] = [];
+  const rows: { n: number; bad: string[]; ctx?: unknown }[] = [];
   for (const p of [...padsOf(g)].sort((a, b) => a.n - b.n)) {
     if (!reach(g, p)) continue;
     g.simulate({ forward: 1 }, 0.5);
@@ -331,7 +338,8 @@ function dynItem(i: number): Item {
     }
     g.damage(100000);
     const back = g.backToCheckpoint();
-    rows.push({ n: p.n, bad: back ? judgeMe(g, 1) : ['no comeback'] });
+    const bad = back ? judgeMe(g, 1) : ['no comeback'];
+    rows.push({ n: p.n, bad, ...(bad.length ? { ctx: context(g) } : {}) });
     if (g.dead) g.restart();
   }
   const failed = rows.filter((x) => x.bad.length);
@@ -361,7 +369,7 @@ function advItem(i: number): Item {
       if (how === 'barrel') return add({ id: 'adv', type: 'barrel' });
       if (how === 'enemy') return add({ id: 'adv', type: 'enemy_zombie' });
       if (how === 'boss') return add({ id: 'adv', type: 'enemy_boss' });
-      if (how === 'lava') return updateCells(f, cellsAround(f, s.x, s.y, 1), (c) => (c.kind === 'floor' && !c.door ? { ...c, floor: 'lava', hazard: 'lava' } : c));
+      if (how === 'lava') return updateCells(f, cellsAround(f, s.x, s.y, 1), (c) => (c.kind === 'floor' && !c.door ? { ...c, floor: 'floor_lava', hazard: 'lava' } : c));
       if (how === 'low') return updateCells(f, cellsAround(f, s.x, s.y, 1), (c) => (c.kind === 'floor' ? { ...c, ceilingHeight: c.floorHeight + 4 } : c));
       return placeDoor(f, { x: Math.floor(s.x), y: Math.floor(s.y) }, { texture: 'door_metal', key: 'red' });
     }),
@@ -370,8 +378,8 @@ function advItem(i: number): Item {
   g.simulate({}, 0.2);
   const bad = judgeMe(g, 1);
   const ok = !bad.length;
-  if (!ok) saveFail(i, level, o, { how, bad });
-  return { ok, how, o: { theme: o.theme, size: o.size, layout: o.layout, code: o.code }, bad };
+  if (!ok) saveFail(i, level, o, { how, bad, ctx: context(g) });
+  return { ok, how, o: { theme: o.theme, size: o.size, layout: o.layout, code: o.code }, bad, ...(ok ? {} : { ctx: context(g) }) };
 }
 
 const RUN: Record<string, (i: number) => Item> = {

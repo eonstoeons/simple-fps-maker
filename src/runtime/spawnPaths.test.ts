@@ -9,6 +9,8 @@ import { setMapPlayerStart } from '../project/maps';
 import { DEFAULT_MULTIPLAYER, type MatchMode } from '../project/multiplayer';
 import { createRoom, placeThing, updateCells } from '../project/ops';
 import { headlessGame } from '../project/playable/headless';
+import { floorHazard } from '../project/powers';
+import { emptyStory, type GameEvent } from '../project/story';
 import type { Floor, GameSettings, Level, Thing } from '../project/types';
 import type { ActiveCheckpoint, Game, SpawnPathway } from './game';
 import type { Fighter } from './fighters';
@@ -141,20 +143,17 @@ describe('checkpoints: Normal and Persistent World Respawn use the same check', 
     expect(logOf(g, 'checkpoint').at(-1)!.result).toBe('safe');
   });
 
-  it('Normal: checkpoint 2 cut off by lava all round and a barrel on it: back at checkpoint 1, still checkpoint 2', () => {
+  it('Normal: checkpoint 2 boxed in by barrels (one on it too): back at checkpoint 1, still checkpoint 2', () => {
     const level = hall();
     const g = headlessGame(level, { settings: settingsCk(level) });
     stand(g, 8.5, 4.5);
     stand(g, 14.5, 4.5);
     expect(g.state().checkpoint).toBe(2);
     const cp = kept(g);
+    // Solid things are never walked through (they may be a barricade), so nothing near the pad can be reached.
     const changed = hall((f) => {
-      const lava: number[] = [];
-      for (let y = 1; y <= 8; y++) for (let x = 11; x <= 18; x++) if (x !== 14 || y !== 4) lava.push(y * f.width + x);
-      return push(
-        updateCells(f, lava, (c) => ({ ...c, hazard: 'lava' })),
-        barrel('b1', 14.5, 4.5),
-      );
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) f = push(f, barrel(`b${dx}${dy}`, 14.5 + dx, 4.5 + dy));
+      return f;
     });
     const g2 = headlessGame({ ...changed, id: level.id }, { settings: settingsCk(level) });
     const said: string[] = [];
@@ -211,10 +210,12 @@ describe('teleporter pads: the landing checked (enemies there are still crushed)
   it('an enemy on the landing: crushed as before, the player lands on the spot', () => {
     const level = withPad((f) => placeThing(f, 'enemy_soldier', { x: 22, y: 4 }, 0, 'e1'));
     const g = headlessGame(level, { settings: settingsFor(level) });
+    const said: string[] = [];
+    g.onMessage = (t) => said.push(t);
     stand(g, 4.5, 2.5, 0.3);
     const s = g.state();
-    expect(Math.hypot(s.x - 22.5, s.y - 4.5)).toBeLessThan(0.05);
-    expect(logOf(g, 'teleporter').at(-1)!.result).toBe('safe');
+    const got = { at: [s.x, s.y], health: s.health, said, log: logOf(g, 'teleporter').at(-1) };
+    expect(got, JSON.stringify(got)).toMatchObject({ at: [22.5, 4.5], log: { result: 'safe' } });
   });
 });
 
@@ -294,5 +295,145 @@ describe('bots: never frozen in the cell of a small solid prop (MPH open item)',
     g.simulate({}, 2.5);
     const out = Math.floor(bot.p.x) !== 10 || Math.floor(bot.p.y) !== 4;
     expect(out).toBe(true);
+  });
+});
+
+// ------------------------------------------------------------------------------------------------ SPWNQA rows (tests/BUGS.md)
+
+describe('SPWNQA fixes: out of a bad patch (SPW-15), the author\'s lava at a teleporter (SPW-14), events (SPW-8), the map start (SPW-16)', () => {
+  /** The 3 x 3 cells round (cx, cy). */
+  const patch = (f: Floor, cx: number, cy: number) => {
+    const list: number[] = [];
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) list.push((cy + dy) * f.width + cx + dx);
+    return list;
+  };
+  const lavaAt = (f: Floor, cx: number, cy: number) => updateCells(f, patch(f, cx, cy), (c) => ({ ...c, hazard: 'lava' }));
+  const onHazard = (g: Game, level: Level) => {
+    const s = g.state();
+    const f = level.floors[0];
+    return floorHazard(f.cells[Math.floor(s.y) * f.width + Math.floor(s.x)]);
+  };
+  const rock = (id: string, x: number, y: number): Thing => ({ id, type: 'decoration', x, y, angle: 0, props: { art: 'deco_rock', solid: true, hidden: true } });
+  const withEvents = (l: Level, events: GameEvent[]): Level => ({ ...l, story: { ...l.story, events } });
+
+  it('SPW-4 / SPW-15: a start on lava (the start and every cell round it): out through the lava onto floor that does not hurt, said', () => {
+    const level = hall((f) => lavaAt(f, 2, 4));
+    const said: string[] = [];
+    const g = headlessGame(level, { settings: settingsFor(level) });
+    g.onMessage = (t) => said.push(t);
+    g.restart();
+    expect(onHazard(g, level)).toBeNull();
+    expect(Math.hypot(g.state().x - 2.5, g.state().y - 4.5)).toBeCloseTo(2, 5);
+    expect(logOf(g, 'start').at(-1)!).toMatchObject({ result: 'moved', reasons: ['hazard'], steps: 2 });
+    expect(said.join(' ')).toContain('The player start is blocked, so the game starts on the nearest open floor.');
+    standsAndMoves(g, level);
+  });
+
+  it('SPW-2 / SPW-15: a start in a room too low to stand in: out to where the player fits', () => {
+    const level = hall((f) => updateCells(f, patch(f, 3, 4), (c) => ({ ...c, ceilingHeight: 4 })), { x: 3, y: 4 });
+    const g = headlessGame(level, { settings: settingsFor(level) });
+    expect(Math.hypot(g.state().x - 3.5, g.state().y - 4.5)).toBeCloseTo(2, 5);
+    expect(logOf(g, 'start').at(-1)!.reasons).toContain('ceiling');
+    standsAndMoves(g, level);
+  });
+
+  it('SPW-6 / SPW-15: Normal, a checkpoint on lava: back on floor beside it (2 cells), still that checkpoint', () => {
+    const level = hall((f) => lavaAt(f, 8, 4));
+    const g = headlessGame(level, { settings: settingsFor(level) });
+    stand(g, 8.5, 4.5, 0.05);
+    expect(g.state().checkpoint).toBe(1);
+    stand(g, 20.5, 4.5);
+    for (let i = 0; i < 3; i++) {
+      g.setCondition(0);
+      expect(g.backToCheckpoint()).toBe(true);
+      expect(g.state().checkpoint).toBe(1);
+      expect(onHazard(g, level)).toBeNull();
+      expect(Math.hypot(g.state().x - 8.5, g.state().y - 4.5)).toBeCloseTo(2, 5);
+    }
+    expect(logOf(g, 'checkpoint').at(-1)!.result).toBe('moved');
+  });
+
+  it('quick load on lava (saved standing in it): moved off it, keeping the rest of the save (coordinator ruling)', () => {
+    const level = hall((f) => lavaAt(f, 20, 4));
+    const g = headlessGame(level, { settings: settingsFor(level) });
+    stand(g, 20.5, 4.5, 0.05);
+    const save = g.snapshot()!;
+    stand(g, 5.5, 4.5);
+    expect(g.restore(save)).toBe(true);
+    expect(onHazard(g, level)).toBeNull();
+    expect(Math.hypot(g.state().x - 20.5, g.state().y - 4.5)).toBeCloseTo(2, 5);
+    expect(logOf(g, 'quickload').at(-1)!.result).toBe('moved');
+  });
+
+  it('SPW-14 (ruling): a teleporter landing in a lava pool is the author\'s choice: the player lands on it, logged as kept', () => {
+    const level = hall((f) => {
+      f = placeThing(f, 'teleporter', { x: 4, y: 2 }, 0, 'pad', { to: 'dest' });
+      f = placeThing(f, 'teleport_dest', { x: 22, y: 4 }, 0, 'dest');
+      return lavaAt(f, 22, 4);
+    });
+    const said: string[] = [];
+    const g = headlessGame(level, { settings: settingsFor(level) });
+    g.onMessage = (t) => said.push(t);
+    stand(g, 4.5, 2.5, 0.3);
+    expect(Math.hypot(g.state().x - 22.5, g.state().y - 4.5)).toBeLessThan(0.05);
+    expect(logOf(g, 'teleporter').at(-1)!).toMatchObject({ result: 'safe', reasons: ['hazard'], note: "hazard, kept (author's choice)" });
+    expect(said.join(' ')).not.toContain('cannot be used');
+  });
+
+  it('SPW-14: a teleporter landing in a wall inside a lava pool: moved to floor that does not hurt (a recovery never lands on lava)', () => {
+    const level = hall((f) => {
+      f = placeThing(f, 'teleporter', { x: 4, y: 2 }, 0, 'pad', { to: 'dest' });
+      f = placeThing(f, 'teleport_dest', { x: 22, y: 4 }, 0, 'dest');
+      return updateCells(lavaAt(f, 22, 4), [4 * f.width + 22], (c) => ({ ...c, kind: 'wall' }));
+    });
+    const g = headlessGame(level, { settings: settingsFor(level) });
+    stand(g, 4.5, 2.5, 0.3);
+    expect(Math.abs(g.state().x - 4.5)).toBeGreaterThan(5);
+    expect(onHazard(g, level)).toBeNull();
+    expect(logOf(g, 'teleporter').at(-1)!.result).toBe('moved');
+  });
+
+  it('SPW-8: a checkpoint whose own events show a solid rock on it: never left inside the rock (on reaching it, and on coming back)', () => {
+    const level = withEvents(
+      hall((f) => push(f, rock('rk', 8.5, 4.5))),
+      [{ id: 'drop', name: 'drop', trigger: { kind: 'checkpoint', thing: 'cp1' } as GameEvent['trigger'], actions: [{ do: 'show', thing: 'rk' }], once: false }],
+    );
+    const g = headlessGame(level, { settings: settingsFor(level), story: emptyStory() });
+    const inRock = () => Math.hypot(g.state().x - 8.5, g.state().y - 4.5) < 0.6;
+    stand(g, 8.5, 4.5, 0.05);
+    expect(g.state().checkpoint).toBe(1);
+    expect(inRock()).toBe(false);
+    stand(g, 20.5, 4.5);
+    g.setCondition(0);
+    expect(g.backToCheckpoint()).toBe(true);
+    expect(inRock()).toBe(false);
+    expect(logOf(g, 'event').at(-1)!).toMatchObject({ result: 'moved', reasons: ['prop'] });
+    g.simulate({}, 0.1);
+    expect(inRock()).toBe(false);
+  });
+
+  it('SPW-16: Persistent, the checkpoint buried by an event with nothing near it: the map\'s start, the world kept, the checkpoint kept, said', () => {
+    let level = hall((f) => {
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) f = push(f, rock(`r${dx}${dy}`, 8.5 + dx, 4.5 + dy));
+      return f;
+    });
+    const fid = level.floors[0].id;
+    const show = level.floors[0].things.filter((t) => t.id.startsWith('r')).map((t) => ({ do: 'show' as const, thing: t.id }));
+    level = withEvents(level, [{ id: 'cave-in', name: 'cave-in', trigger: { kind: 'enter', area: { floor: fid, x: 20, y: 1, w: 2, h: 8 } }, actions: show, once: true }]);
+    const g = headlessGame(level, { settings: settingsFor(level), story: emptyStory(), checkpointRespawn: 'persistent' });
+    const said: string[] = [];
+    g.onMessage = (t) => said.push(t);
+    stand(g, 8.5, 4.5, 0.05);
+    expect(g.state().checkpoint).toBe(1);
+    stand(g, 20.5, 4.5, 0.3);
+    const hidden = (g as unknown as { hiddenThings: Map<string, unknown> }).hiddenThings;
+    expect(hidden.has('r00')).toBe(false);
+    g.setCondition(0);
+    expect(g.backToCheckpoint()).toBe(true);
+    expect(hidden.has('r00')).toBe(false);
+    expect(g.state().checkpoint).toBe(1);
+    expect(Math.hypot(g.state().x - 2.5, g.state().y - 4.5)).toBeLessThan(0.05);
+    expect(said.join(' ')).toContain('Checkpoint 1 is blocked, so you are back at the start of the map.');
+    expect(logOf(g, 'persistent').some((r) => r.result === 'fallback' && r.note === 'the start of the map')).toBe(true);
   });
 });

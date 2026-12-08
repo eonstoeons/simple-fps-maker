@@ -30,6 +30,24 @@ const stand = (page: Page, x: number, y: number) =>
     [x, y] as const,
   );
 
+/** A guest walks there in real time (about 5 cells a second): the host only believes moves a player could make. */
+async function walk(page: Page, x: number, y: number): Promise<void> {
+  const from = await state(page);
+  const n = Math.max(1, Math.ceil(Math.hypot(x - from.x, y - from.y) / 0.3));
+  for (let i = 1; i <= n; i++) {
+    await page.evaluate(
+      ([x, y]) => {
+        const p = window.sfm.play;
+        p.teleport(x, y);
+        p.simulate({}, 0.05);
+      },
+      [from.x + ((x - from.x) * i) / n, from.y + ((y - from.y) * i) / n] as const,
+    );
+    await page.waitForTimeout(60);
+  }
+  await page.waitForTimeout(300);
+}
+
 async function build(page: Page): Promise<void> {
   await page.goto('/');
   await expect(page.getByTestId('home')).toBeVisible();
@@ -139,11 +157,11 @@ test('online co-op campaign: a guest-reached checkpoint is the team checkpoint, 
   expect((await state(guest)).checkpoint).toBe(0);
 
   // COOP-09: the guest (not the host) crosses checkpoint 1: both screens say checkpoint 1.
-  await stand(guest, 10.5, 8.5);
+  await walk(guest, 10.5, 8.5);
   await expect.poll(async () => (await state(page)).checkpoint, { timeout: 15_000 }).toBe(1);
   await expect.poll(async () => (await state(guest)).checkpoint, { timeout: 15_000 }).toBe(1);
   // The guest walks on, dies, nobody revives: back at checkpoint 1, and the host agrees where they are.
-  await stand(guest, 20.5, 8.5);
+  await walk(guest, 20.5, 8.5);
   const back = await guestDiesAndComesBack(guest);
   seen.guestBack = { x: back.x, y: back.y, dead: back.dead, checkpoint: back.checkpoint };
   expect(back.dead).toBe(false);
@@ -181,8 +199,10 @@ test('online co-op campaign: a guest-reached checkpoint is the team checkpoint, 
   expect(back2.dead).toBe(false);
   expect(back2.checkpoint).toBe(0);
   expect(Math.hypot(back2.x - 10.5, back2.y - 8.5)).toBeGreaterThan(1.5);
+  // The host's own wait for the guest to be up again runs in real time.
+  await expect.poll(async () => !(await info(page))!.fighters.find((f) => f.name === 'Guesty')!.dead, { timeout: 30_000 }).toBe(true);
   // Map 2's own checkpoint, reached by the guest: the team's on both screens.
-  await stand(guest, 12.5, 8.5);
+  await walk(guest, 12.5, 8.5);
   await expect.poll(async () => (await state(page)).checkpoint, { timeout: 15_000 }).toBe(1);
   await expect.poll(async () => (await state(guest)).checkpoint, { timeout: 15_000 }).toBe(1);
   console.log('CKQA coop online:', JSON.stringify(seen));

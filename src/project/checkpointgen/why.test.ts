@@ -6,29 +6,32 @@
  * three cells is tallied by the one rule that rules each nearby cell out (the rule worth loosening), seen exactly as the
  * generator sees it (its own area hint, captured from its call). Written to .agents/ckgen/why.txt.
  */
-import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { it, vi } from 'vitest';
 import { hashString, Rng } from '../../music/rng';
 import { generateMap, codeFrom, type GenOptions, type GenResult } from '../generator';
 import { allThemes } from '../generator/catalog';
 import { checkpointsOf } from '../checkpoints';
-import { analyse, checkpointBeforeBoss, TARGETS, type AreaHint, type CheckpointDensity } from './index';
+import { analyse, checkpointBeforeBoss, placeGenerated, TARGETS, type AreaHint, type CheckpointDensity } from './index';
 import { nodeOfSpot } from './analyse';
-import { placeCheckpoints, spotNear, spotProblems } from './place';
+import { crossedByEveryWay, placeCheckpoints, spotNear, spotProblems } from './place';
 import { eitherOrderSections } from './order';
 import { isFoe } from '../rules';
 import { planCampaign } from '../campaigngen/bible';
 import { buildCampaign } from '../campaigngen/build';
 import { createProjectFromTemplate } from '../templates';
+import { playBot } from '../playable/bot';
+import { defaultSettings } from '../defaults';
 import type { Story } from '../story';
 
-const seen = vi.hoisted(() => ({ hint: undefined as AreaHint | undefined }));
+const seen = vi.hoisted(() => ({ hint: undefined as AreaHint | undefined, opts: undefined as Record<string, unknown> | undefined }));
 vi.mock('./index', async (original) => {
   const m = await original<typeof import('./index')>();
   return {
     ...m,
     placeGenerated: (...a: Parameters<typeof m.placeGenerated>) => {
       seen.hint = a[1].hint;
+      seen.opts = a[1] as Record<string, unknown>;
       return m.placeGenerated(...a);
     },
   };
@@ -113,49 +116,7 @@ it.skipIf(!process.env.SFM_CK_WHY)(
       // SFM_CK_MAP: the map drawn (floor 0): # wall, D door, : a cell some rule rules out, - clean but not a spot
       // (side room, start room, forward-only...), space a spot, route cells by their step's last digit, things on top
       // (S start, X exit, K key, e enemy, B boss, C checkpoint, o other).
-      if (process.env.SFM_CK_MAP) {
-        const f0 = an.level.floors[0];
-        const W = f0.width;
-        const grid: string[][] = [];
-        for (let y = 0; y < f0.height; y++) {
-          const row: string[] = [];
-          for (let x = 0; x < W; x++) {
-            const c = f0.cells[y * W + x];
-            row.push(!c || c.kind !== 'floor' ? '#' : c.door ? 'D' : an.bad[0][y * W + x] ? ':' : spotProblems(an, 0, x, y).length ? '-' : ' ');
-          }
-          grid.push(row);
-        }
-        an.route.forEach((st, k) => {
-          if (st.floor === 0) grid[st.y][st.x] = String(k % 10);
-        });
-        for (const t of f0.things) {
-          const ch = isFoe(t)
-            ? t.type === 'enemy_boss' || t.props.boss === true
-              ? 'B'
-              : 'e'
-            : t.type === 'player_start' || t.type === 'start_coop'
-              ? 'S'
-              : t.type.startsWith('exit')
-                ? 'X'
-                : t.type.startsWith('key')
-                  ? 'K'
-                  : t.type === 'checkpoint'
-                    ? 'C'
-                    : 'o';
-          const y = Math.floor(t.y);
-          const x = Math.floor(t.x);
-          if (grid[y]?.[x] !== undefined) grid[y][x] = ch;
-        }
-        writeFileSync(
-          `.agents/ckgen/map-${r.options.code}.txt`,
-          [
-            `${r.options.code}: way ${an.milestones.map((m) => `${m.kind}@${m.index}`).join(' ')}`,
-            `route ${an.route.map((st, k) => `${k}:${st.x},${st.y}/${st.state}`).join(' ')}`,
-            '     ' + Array.from({ length: W }, (_, x) => (x % 10 === 0 ? String((x / 10) % 10) : ' ')).join(''),
-            ...grid.map((row, y) => String(y).padStart(4) + ' ' + row.join('')),
-          ].join('\n'),
-        );
-      }
+      if (process.env.SFM_CK_MAP) writeFileSync(`.agents/ckgen/map-${r.options.code}.txt`, drawMap(an, r.options.code));
       placedLines.push(
         `${r.options.code} ${r.options.theme} ${size} ${r.options.route} hint=${hint ? 'yes' : 'no'}: had ${checkpointsOf(r.level).length}, again ${again.placed.length}/${again.target} (route ${an.route.length}, ${here} steps with a spot${at.length ? ` at ${at.join(',')}` : ''}; way ${an.milestones.map((m) => `${m.kind}@${m.index}`).join(' ')}; placed at ${again.placed.map((p) => `${p.routeIndex}:${p.x},${p.y}`).join(' ')}); ${[...again.warnings, ...again.skipped.map((x) => x.reason)].join(' | ')}; notes: ${(r.checkpointNotes ?? []).join(' | ')}`,
       );
@@ -329,6 +290,143 @@ it.skipIf(!process.env.SFM_CK_STORY)(
       }
     }
     writeFileSync('.agents/ckgen/story.txt', out.join('\n') + '\n');
+  },
+  600000,
+);
+
+/**
+ * The map drawn (floor 0): # wall, D door, : a cell some rule rules out, - clean but not a spot (side room, start room,
+ * forward-only...), space a spot, route cells by their step's last digit, things on top (S start, X exit, K key,
+ * e enemy, B boss, C checkpoint, o other).
+ */
+function drawMap(an: ReturnType<typeof analyse>, title: string): string {
+  const f0 = an.level.floors[0];
+  const W = f0.width;
+  const grid: string[][] = [];
+  for (let y = 0; y < f0.height; y++) {
+    const row: string[] = [];
+    for (let x = 0; x < W; x++) {
+      const c = f0.cells[y * W + x];
+      row.push(!c || c.kind !== 'floor' ? '#' : c.door ? 'D' : an.bad[0][y * W + x] ? ':' : spotProblems(an, 0, x, y).length ? '-' : ' ');
+    }
+    grid.push(row);
+  }
+  an.route.forEach((st, k) => {
+    if (st.floor === 0) grid[st.y][st.x] = String(k % 10);
+  });
+  for (const t of f0.things) {
+    const ch = isFoe(t)
+      ? t.type === 'enemy_boss' || t.props.boss === true
+        ? 'B'
+        : 'e'
+      : t.type === 'player_start' || t.type === 'start_coop'
+        ? 'S'
+        : t.type.startsWith('exit')
+          ? 'X'
+          : t.type.startsWith('key')
+            ? 'K'
+            : t.type === 'checkpoint'
+              ? 'C'
+              : 'o';
+    const y = Math.floor(t.y);
+    const x = Math.floor(t.x);
+    if (grid[y]?.[x] !== undefined) grid[y][x] = ch;
+  }
+  return [
+    `${title}: way ${an.milestones.map((m) => `${m.kind}@${m.index}`).join(' ')}`,
+    `route ${an.route.map((st, k) => `${k}:${st.x},${st.y}/${st.state}`).join(' ')}`,
+    '     ' + Array.from({ length: W }, (_, x) => (x % 10 === 0 ? String((x / 10) % 10) : ' ')).join(''),
+    ...grid.map((row, y) => String(y).padStart(4) + ' ' + row.join('')),
+  ].join('\n');
+}
+
+/**
+ * PROG's plain-path maps (a death-test jsonl, SFM_CK_PLAIN=<file>, SFM_CK_PLAIN_CODES=A,B,...): each map made again,
+ * its checkpoints placed as before the chokepoint ruling and as now, and for each pad: where it is on the way, whether
+ * it is a chokepoint, and whether the plain walk (the bot, no deaths) took it, by the game's own record; the bot's legs
+ * from its trace. Drawings in .agents/ckgen/map-<code>-before.txt and -now.txt; the rest in plain-maps.txt.
+ */
+it.skipIf(!process.env.SFM_CK_PLAIN)(
+  'plain-path maps: where the pads sit and whether the walk takes them',
+  () => {
+    const rows = readFileSync(process.env.SFM_CK_PLAIN!, 'utf8')
+      .split('\n')
+      .filter((l) => l.trim())
+      .map((l) => JSON.parse(l) as { code: string; opts: Partial<GenOptions> & { mode: 'campaign' | 'coop' } });
+    const codes = (process.env.SFM_CK_PLAIN_CODES ?? '').split(',').filter(Boolean);
+    const out: string[] = [];
+    for (const code of codes) {
+      const row = rows.find((x) => x.code === code);
+      if (!row) {
+        out.push(`${code}: not in the file`);
+        continue;
+      }
+      seen.hint = undefined;
+      const r = generateMap(row.opts);
+      const mode = row.opts.mode === 'coop' ? 'coop' : 'campaign';
+      const difficulty = row.opts.difficulty;
+      const story = storyOf(r);
+      const hint = seen.hint;
+      const bare = { ...r.level, floors: r.level.floors.map((f) => ({ ...f, things: f.things.filter((t) => t.type !== 'checkpoint') })) };
+      // As the generator placed them (its own options, captured), but with the older chokepoint weighting.
+      const gen = (seen.opts ?? {}) as Parameters<typeof placeGenerated>[1];
+      const before = placeGenerated(bare, { ...gen, reuse: undefined, chokepointsFirst: false });
+      out.push(`${code} ${row.opts.theme} ${mode} ${row.opts.size} ${row.opts.checkpoints} (difficulty ${difficulty}):`);
+      for (const [name, level] of [
+        ['before', before.level],
+        ['now', r.level],
+      ] as const) {
+        const an = analyse(level, { mode, story, difficulty, hint });
+        writeFileSync(`.agents/ckgen/map-${code}-${name}.txt`, drawMap(an, `${code} ${name}`));
+        const trace: string[] = [];
+        const b = playBot(level, { story, difficulty, maxSeconds: 900, settings: defaultSettings('', level.id), trace: (l) => trace.push(l) });
+        out.push(`  ${name}: finished ${b.finished}; taken ${JSON.stringify(b.checkpointsTaken)}; stepped on ${JSON.stringify(b.checkpointOrder)}`);
+        for (const c of checkpointsOf(level)) {
+          const x = Math.floor(c.thing.x);
+          const y = Math.floor(c.thing.y);
+          const node = nodeOfSpot(an.nav, c.floor, x, y);
+          const at = node >= 0 ? an.nearIdx[node] : -1;
+          const choke = at >= 0 ? crossedByEveryWay(an, { floor: c.floor, x, y }, at) : false;
+          out.push(
+            `    cp${c.n} at (${x},${y}) route step ${at} of ${an.route.length}, ${node >= 0 ? an.nearDist[node] : '?'} off the way, chokepoint ${choke}, ${b.checkpointsTaken.includes(c.n) ? 'TAKEN' : 'MISSED'}`,
+          );
+        }
+        // For a pad the walk missed: does its gap (from the pad before it to the one after, or the start and the exit)
+        // have a chokepoint at all, and a safe one? (The coordinator's types: no chokepoint in the gap, chokepoint not
+        // safe, other.)
+        const list = checkpointsOf(level)
+          .map((c) => {
+            const node = nodeOfSpot(an.nav, c.floor, Math.floor(c.thing.x), Math.floor(c.thing.y));
+            return { n: c.n, at: node >= 0 ? an.nearIdx[node] : -1 };
+          })
+          .sort((p, q) => p.at - q.at);
+        for (const [k, c] of list.entries()) {
+          if (b.checkpointsTaken.includes(c.n) || c.at < 0) continue;
+          const lo = k > 0 ? list[k - 1].at + 1 : 0;
+          const hi = k + 1 < list.length ? list[k + 1].at - 1 : an.route.length - 1;
+          let chokes = 0;
+          let safe = 0;
+          const done = new Set<string>();
+          for (let i = lo; i <= hi; i++) {
+            const st = an.route[i];
+            for (let dy = -1; dy <= 1; dy++)
+              for (let dx = -1; dx <= 1; dx++) {
+                const key = `${st.floor}:${st.x + dx},${st.y + dy}`;
+                if (done.has(key)) continue;
+                done.add(key);
+                if (!crossedByEveryWay(an, { floor: st.floor, x: st.x + dx, y: st.y + dy }, i)) continue;
+                chokes++;
+                if (!spotProblems(an, st.floor, st.x + dx, st.y + dy).length && !spotProblems(an, st.floor, st.x + dx, st.y + dy, i).length) safe++;
+              }
+          }
+          out.push(
+            `    cp${c.n} missed: its gap (route steps ${lo}-${hi}) has ${chokes} chokepoint cells, ${safe} of them safe -> ${!chokes ? 'no chokepoint in the gap' : !safe ? 'chokepoint not safe' : 'other'}`,
+          );
+        }
+        out.push(...trace.filter((l) => /went for|opened|pressed/.test(l)).map((l) => `      ${l}`));
+      }
+    }
+    writeFileSync('.agents/ckgen/plain-maps.txt', out.join('\n') + '\n');
   },
   600000,
 );

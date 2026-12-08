@@ -146,7 +146,7 @@ import { beaconTexture, checkpointImages, padTexture } from './checkpointArt';
 import { checkpointStyleOf, type CheckpointStyle } from './checkpointStyle';
 import { checkpointWins, checkpointsActive, checkpointsOf } from '../project/checkpoints';
 import { respawnTopUp } from './respawnSafety';
-import { findSafeSpot, validateSpawn, walkRegion, type SpawnAt, type SpawnBody, type SpawnFound, type SpawnReason, type SpawnSearchOptions, type SpawnWorld } from './spawnSafety';
+import { findSafeSpot, validateSpawn, walkRegion, type SpawnAt, type SpawnBody, type SpawnFound, type SpawnReason, type SpawnSearchOptions, type SpawnVerdict, type SpawnWorld } from './spawnSafety';
 import { usedPackWeapons, usedPictures } from '../assets/used';
 import { getPackWeapon } from '../assets/weaponPacks';
 import { SWITCH_TIME, WEAPONS, type WeaponDef } from './weapons';
@@ -662,7 +662,8 @@ export type SpawnPathway =
   | 'teleporter'
   | 'bot-teleporter'
   | 'revive'
-  | 'catch-up';
+  | 'catch-up'
+  | 'event';
 
 /** SPWN: one spawn check: where was asked, whether it was safe, where the player went and how long the check took. */
 export interface SpawnRecord {
@@ -685,8 +686,11 @@ export interface SpawnRecord {
 /** SPWN: spawn checks kept (the newest), so a long match does not keep more and more. */
 const SPAWN_LOG_MAX = 200;
 
-/** SPWN: what a saved or revived spot may have that does not make it unsafe (the player stood there themselves). */
-const KEPT_SPOT_OK: readonly SpawnReason[] = ['hazard', 'deep_water', 'doorway', 'window', 'lift', 'pit', 'no_floor'];
+/**
+ * SPWN: what a saved or revived spot may have that does not make it unsafe (the player stood there themselves). A floor
+ * that hurts is not one of them: they are moved off it (the owner's rule: never spawned in a hazard).
+ */
+const KEPT_SPOT_OK: readonly SpawnReason[] = ['deep_water', 'doorway', 'window', 'lift', 'pit', 'no_floor'];
 
 export interface ActiveCheckpoint {
   n: number;
@@ -2026,6 +2030,7 @@ export class Game {
       this.brain.wake(e);
     }
     this.updateBodies();
+    if (!e) this.nudgeOffShown(id);
   }
 
   /** An event hides an object (it can be shown again later). */
@@ -3527,8 +3532,9 @@ export class Game {
   private teleportTo(dest: TeleportDest): void {
     const p = this.player;
     // SPWN: the landing checked like every spawn (enemies there are crushed as ever, so they do not count); blocked by a
-    // wall, a solid object or a floor that hurts: the nearest safe floor by walking; nowhere: the player stays.
-    const land = this.safeSpot('teleporter', { floor: dest.floor, x: dest.x, y: dest.y }, this.me, { maxSteps: 4, ignoreEnemies: true });
+    // wall or a solid object, or stuck: the nearest safe floor by walking; nowhere: the player stays. A floor that hurts
+    // there is the map author's choice (a trap, say): the player lands on it as ever, and the log says so.
+    const land = this.safeSpot('teleporter', { floor: dest.floor, x: dest.x, y: dest.y }, this.me, { maxSteps: 4, ignoreEnemies: true, keep: ['hazard'] });
     if (!land) {
       this.onMessage('This teleporter cannot be used: the place it leads to is blocked.');
       return;
@@ -7517,23 +7523,42 @@ export class Game {
   /**
    * SPWN: the one gate for putting a player somewhere (spawnSafety.ts): the spot asked for when it is safe, else the
    * nearest safe spot by walking, checked once more right before it is used. Null: nothing safe within reach. Every
-   * check is logged (spawnChecks). `note`: a fallback place (another start, a checkpoint, the map's start).
+   * check is logged (spawnChecks). `note`: a fallback place (another start, a checkpoint, the map's start). `keep`: what
+   * the map's author chose for this spot (a teleporter landing on lava): kept as it is when nothing else is wrong, logged.
    */
-  private safeSpot(pathway: SpawnPathway, at: SpawnAt, who: Fighter | null, o: SpawnSearchOptions = {}, note?: string): SpawnFound | null {
+  private safeSpot(
+    pathway: SpawnPathway,
+    at: SpawnAt,
+    who: Fighter | null,
+    o: SpawnSearchOptions & { keep?: readonly SpawnReason[] } = {},
+    note?: string,
+  ): SpawnFound | null {
     const t0 = performance.now();
     const world = this.spawnWorldNow(who);
-    const opts: SpawnSearchOptions = { self: who === this.me ? this.playerBody : (who?.body ?? null), ...o };
+    const { keep, ...rest } = o;
+    const opts: SpawnSearchOptions = { self: who === this.me ? this.playerBody : (who?.body ?? null), ...rest };
     const asked = validateSpawn(world, at, opts);
-    let found: SpawnFound | null =
-      asked.ok && (!o.accept || o.accept(asked.x, asked.y, asked.z)) ? { ...asked, steps: 0, tried: 1, moved: false } : findSafeSpot(world, at, opts);
+    const fits = (v: SpawnVerdict) => v.ok && (!o.accept || o.accept(v.x, v.y, v.z));
+    let found: SpawnFound | null = fits(asked) ? { ...asked, steps: 0, tried: 1, moved: false } : null;
+    let kept = '';
+    const chosen = asked.reasons.filter((r) => keep?.includes(r.code)).map((r) => r.code);
+    if (!found && chosen.length) {
+      const v = validateSpawn(world, at, { ...opts, ignore: [...(opts.ignore ?? []), ...chosen] });
+      if (fits(v)) {
+        found = { ...v, steps: 0, tried: 1, moved: false };
+        kept = `${chosen.join(', ')}, kept (author's choice)`;
+      }
+    }
+    if (!found) found = findSafeSpot(world, at, opts);
     // Checked once more right before the player is put there.
     if (found?.moved && !validateSpawn(world, found, opts).ok) found = null;
+    note ??= kept || undefined;
     this.noteSpawn({
       pathway,
       time: this.time,
       asked: { floor: at.floor, x: at.x, y: at.y },
       reasons: asked.reasons.map((r) => r.code),
-      result: !found ? 'none' : note ? 'fallback' : found.moved ? 'moved' : 'safe',
+      result: !found ? 'none' : note && !kept ? 'fallback' : found.moved ? 'moved' : 'safe',
       to: found ? { floor: found.floor, x: found.x, y: found.y, z: found.z } : null,
       steps: found?.steps ?? 0,
       tried: found?.tried ?? 0,
@@ -7608,8 +7633,33 @@ export class Game {
 
   /** SPWN: revived where they lie: room there still (something may have moved onto them)? Else the nearest safe floor, a step away. */
   private settleRevived(f: Fighter): void {
+    this.settleFighter(f, 'revive', { maxSteps: 2, maxDistance: 1.8, ignore: KEPT_SPOT_OK });
+  }
+
+  /**
+   * SPWN (SPW-8): an event showed a solid thing (a rock, a crate, a barrel) where a player or a bot stands, say a
+   * checkpoint's own events run again on coming back to it: they are moved to the nearest safe floor beside it, never left
+   * inside it. Players on other computers move themselves (their own game does this).
+   */
+  private nudgeOffShown(id: string): void {
+    for (const f of this.fighters) {
+      if (f.left || this.unplaced.has(f) || (f === this.me ? this.dead : f.dead)) continue;
+      if (f !== this.me && (f.kind !== 'bot' || !this.runsWorld)) continue;
+      const p = f.p;
+      const on = this.spawnWorldNow(f)
+        .bodies()
+        .some(
+          (b) =>
+            b.id === id && b.z < p.z + PLAYER_HEIGHT && b.z + b.h > p.z && Math.hypot(b.x - p.x, b.y - p.y) < Math.max(b.r, b.full ?? 0) + PLAYER_RADIUS - 0.02,
+        );
+      if (on) this.settleFighter(f, 'event', { maxSteps: 3, maxDistance: 2.5, ignore: KEPT_SPOT_OK });
+    }
+  }
+
+  /** SPWN: fighter `f` where they are now, checked: moved to the nearest safe floor when something is wrong there. */
+  private settleFighter(f: Fighter, pathway: SpawnPathway, o: SpawnSearchOptions): void {
     const p = f.p;
-    const s = this.safeSpot('revive', { floor: bandAt(this.level, p.z + 1), x: p.x, y: p.y, z: p.z }, f, { maxSteps: 2, maxDistance: 1.8, ignore: KEPT_SPOT_OK });
+    const s = this.safeSpot(pathway, { floor: bandAt(this.level, p.z + 1), x: p.x, y: p.y, z: p.z }, f, o);
     if (!s?.moved) return;
     p.x = s.x;
     p.y = s.y;
@@ -7648,9 +7698,10 @@ export class Game {
    * SPWN (Phase 6): where to come back at checkpoint pad `c`: on it, else the nearest safe floor by walking from it (first
    * in sight of it within 3 cells, as before; then up to 10 cells of its own area, never through a door); else an
    * earlier checkpoint's pad that can still walk to this one's area as the world is now (only WHERE the player stands
-   * changes: keys, the world and the checkpoint number stay). Null: nowhere (the caller starts the map again, said plainly).
+   * changes: keys, the world and the checkpoint number stay); `withStart` (Persistent World Respawn, SPW-16): then the
+   * map's start the same way. Null: nowhere (the caller starts the map again, said plainly).
    */
-  private checkpointLanding(c: CheckpointPad, pathway: SpawnPathway): { spot: SpawnFound; pad: CheckpointPad } | null {
+  private checkpointLanding(c: CheckpointPad, pathway: SpawnPathway, withStart = false): { spot: SpawnFound; pad: CheckpointPad; start?: true } | null {
     const land = (q: CheckpointPad, note?: string) => {
       const z0 = q.lift ? q.lift.pos : q.z;
       const at = { floor: q.floor, x: q.x, y: q.y, z: z0 };
@@ -7659,7 +7710,9 @@ export class Game {
     };
     const here = land(c);
     if (here) return { spot: here, pad: c };
-    const earlier = this.checkpoints.filter((q) => q.n < c.n && q.id !== c.id).sort((a, b) => b.n - a.n);
+    const earlier: CheckpointPad[] = this.checkpoints.filter((q) => q.n < c.n && q.id !== c.id).sort((a, b) => b.n - a.n);
+    const st = withStart ? this.startPad() : null;
+    if (st && st.id !== c.id) earlier.push(st);
     if (!earlier.length) return null;
     // Its area: open floor at its height in the cells round it.
     const z0 = c.lift ? c.lift.pos : c.z;
@@ -7675,10 +7728,10 @@ export class Game {
     const world = this.spawnWorldNow(this.me);
     const open = (f: number, x: number, y: number) => this.doors.some((d) => d.floor === f && d.x === x && d.y === y && (d.open > 0.99 || d.target === 1));
     for (const q of earlier) {
-      const s = land(q, `earlier checkpoint ${q.n}`);
+      const s = land(q, q === st ? 'the start of the map' : `earlier checkpoint ${q.n}`);
       if (!s) continue;
       const reach = walkRegion(world, [s], { keys: this.keys, open });
-      if (area.some((k) => reach[k])) return { spot: s, pad: q };
+      if (area.some((k) => reach[k])) return q === st ? { spot: s, pad: q, start: true } : { spot: s, pad: q };
     }
     return null;
   }
@@ -10272,10 +10325,14 @@ export class Game {
     // A checkpoint hidden or gone since it was reached: where its record stood the player (never back to the start).
     const pad0 = (cp && (this.checkpoints.find((c) => c.id === cp.id) ?? this.recordPad(cp))) || this.startPad();
     // SPWN: the universal check and a walk from the pad (checkpointLanding); an earlier pad only when it can walk back to it.
-    const land = pad0 ? this.checkpointLanding(pad0, 'persistent') : null;
+    // Then the map's start, the world as it is (SPW-16); then the map starts again.
+    const land = pad0 ? this.checkpointLanding(pad0, 'persistent', !!cp) : null;
     const pad = land?.pad ?? pad0;
     const spot = land?.spot ?? null;
-    if (land && land.pad !== pad0 && cp) this.onMessage(`Checkpoint ${cp.n} is blocked, so you are back at checkpoint ${land.pad.n}.`);
+    if (land && land.pad !== pad0 && cp)
+      this.onMessage(
+        land.start ? `Checkpoint ${cp.n} is blocked, so you are back at the start of the map.` : `Checkpoint ${cp.n} is blocked, so you are back at checkpoint ${land.pad.n}.`,
+      );
     if (!pad || !spot) {
       this.restart();
       this.respawnSafety();

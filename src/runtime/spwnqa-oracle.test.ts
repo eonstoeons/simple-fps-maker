@@ -22,7 +22,7 @@ import { bandAt } from '../project/space';
 import type { Cell, Floor, Level, Thing } from '../project/types';
 import type { Game } from './game';
 import { PLAYER_RADIUS, type Body, type Mover } from './player';
-import { PLAYER_HEIGHT } from '../project/types';
+import { PLAYER_HEIGHT, SKY } from '../project/types';
 
 export const LOOK = { wall: 'wall_concrete', floor: 'floor_concrete', ceiling: 'ceil_panels' };
 
@@ -69,13 +69,13 @@ export function hall(more: (f: Floor) => Floor = (f) => f, start: [number, numbe
 }
 
 /** What is wrong with standing at `p` (feet height p.z) as the body `self`: [] when nothing. Static: no time passes. */
-export function judgeAt(g: Game, p: Pos, self: Body | null): string[] {
+export function judgeAt(g: Game, p: Pos, self: Body | null, ignoreFighters = false): string[] {
   const I = inner(g);
   const out: string[] = [];
   if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.z)) return ['not-a-place'];
   if (!I.mover.probe(p.x, p.y, p.z)) out.push('in-wall');
   for (const b of I.bodies) {
-    if (!b.solid || b === self) continue;
+    if (!b.solid || b === self || (ignoreFighters && b.fighter)) continue;
     if (Math.hypot(b.x - p.x, b.y - p.y) < b.r + PLAYER_RADIUS - 0.02 && b.z < p.z + PLAYER_HEIGHT && b.z + b.h > p.z) {
       out.push('in-body');
       break;
@@ -149,12 +149,16 @@ export function walks(g: Game): boolean {
  */
 export function cellTruth(level: Level, p: Pos): string[] {
   const out: string[] = [];
-  if (p.z < level.floors[0].elevation - 0.5) return ['below-map'];
+  // Below the lowest floor anywhere on the map (sunken floors go below their storey's elevation).
+  let lowest = Infinity;
+  for (const f of level.floors) for (const c of f.cells) if (c.kind === 'floor') lowest = Math.min(lowest, f.elevation + c.floorHeight);
+  if (p.z < lowest - 0.5) return ['below-map'];
   const fi = bandAt(level, p.z + 1);
   const floor = level.floors[fi];
   if (!floor) return ['no-floor'];
   let top = -Infinity;
   let lift = false;
+  const roofs: number[] = [];
   for (const [dx, dy] of [
     [-1, -1],
     [1, -1],
@@ -169,10 +173,13 @@ export function cellTruth(level: Level, p: Pos): string[] {
       return out;
     }
     if (c.lift) lift = true;
-    if (!c.door && c.ceilingHeight - c.floorHeight < PLAYER_HEIGHT) out.push(`cell-too-low:${c.ceilingHeight - c.floorHeight}`);
+    // (Under the sky the ceiling height does not bound the room: the game's space leaves it open.)
+    if (!c.door && c.ceiling !== SKY && c.ceilingHeight - c.floorHeight < PLAYER_HEIGHT) out.push(`cell-too-low:${c.ceilingHeight - c.floorHeight}`);
     top = Math.max(top, floor.elevation + c.floorHeight);
+    roofs.push(floor.elevation + c.ceilingHeight);
   }
-  if (!lift && Math.abs(p.z - top) > 0.05) out.push(`cell-feet-off-floor:${(p.z - top).toFixed(2)}`);
+  // Feet on the top of a low block (a roof under the sky) is told apart from hanging in the air.
+  if (!lift && Math.abs(p.z - top) > 0.05) out.push(roofs.some((r) => Math.abs(p.z - r) <= 0.05) ? `cell-on-block-top:${(p.z - top).toFixed(2)}` : `cell-feet-off-floor:${(p.z - top).toFixed(2)}`);
   return [...new Set(out)];
 }
 
@@ -188,19 +195,41 @@ export function judgeFighters(g: Game): { slot: number; at: string; bad: string[
     });
 }
 
+/** What was going on round the player when a judge said no (for the failure records): not a verdict. */
+export function context(g: Game): Record<string, unknown> {
+  const I = inner(g);
+  const p = I.player;
+  const G = g as unknown as { storyRunner?: { cutscene: unknown }; spawnChecks?: () => readonly unknown[]; enemies: { x: number; y: number; mode: string }[] };
+  const near = (G.enemies ?? []).filter((e) => e.mode !== 'dead' && Math.hypot(e.x - p.x, e.y - p.y) < 1.5).length;
+  const f = I.level.floors[g.state().floor];
+  const c = f?.cells[Math.floor(p.y) * f.width + Math.floor(p.x)];
+  return {
+    at: `${g.state().floor}:${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)}`,
+    dead: I.dead,
+    cutscene: !!G.storyRunner?.cutscene,
+    enemiesNear: near,
+    cell: c ? { kind: c.kind, fh: c.floorHeight, ch: c.ceilingHeight, sky: c.ceiling === SKY, lift: !!c.lift, door: !!c.door, water: !!c.water } : null,
+    lastCheck: G.spawnChecks?.().slice(-1)[0] ?? null,
+  };
+}
+
 export const where = (g: Game) => {
   const p = inner(g).player;
   return `${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)}`;
 };
 
-describe('SPWNQA oracle self-test (the judge flags each kind of bad spot, passes open floor)', () => {
+// The self-test runs only in this file's own run, not in every test file that imports the judge (vitest's current file).
+const running = (globalThis as unknown as { __vitest_worker__?: { filepath?: string } }).__vitest_worker__?.filepath;
+const ownRun = !running || running.split('\\').join('/').endsWith('spwnqa-oracle.test.ts');
+
+describe.runIf(ownRun)('SPWNQA oracle self-test (the judge flags each kind of bad spot, passes open floor)', () => {
   it('open floor: nothing wrong', () => {
     const g = headlessGame(hall());
     g.simulate({}, 0.2);
     expect(judgeMe(g)).toEqual([]);
   });
   it('in a wall, inside a solid prop, on lava, boxed in: each flagged', () => {
-    const g = headlessGame(hall((f) => push(setCells(setCells(f, [[20, 5]], { kind: 'wall' }), [[25, 5]], { floor: 'lava' }), rock('r', 30, 5))));
+    const g = headlessGame(hall((f) => push(setCells(setCells(f, [[20, 5]], { kind: 'wall' }), [[25, 5]], { floor: 'floor_lava' }), rock('r', 30, 5))));
     g.simulate({}, 0.2);
     expect(judgeAt(g, { x: 20.5, y: 5.5, z: 0 }, inner(g).playerBody)).toContain('in-wall');
     expect(judgeAt(g, { x: 30.5, y: 5.5, z: 0 }, inner(g).playerBody)).toContain('in-body');
@@ -208,7 +237,7 @@ describe('SPWNQA oracle self-test (the judge flags each kind of bad spot, passes
     expect(judgeAt(g, { x: 12.5, y: 5.5, z: 0 }, inner(g).playerBody)).toEqual([]);
   });
   it('known answers without the game: the cells alone say wall, too low, hazard floor, open middle (pins Mover.probe down too)', () => {
-    const level = hall((f) => setCells(setCells(setCells(f, [[20, 5]], { kind: 'wall' }), [[25, 5]], { floor: 'lava' }), [[30, 5]], { ceilingHeight: 4 }));
+    const level = hall((f) => setCells(setCells(setCells(f, [[20, 5]], { kind: 'wall' }), [[25, 5]], { floor: 'floor_lava' }), [[30, 5]], { ceilingHeight: 4 }));
     const g = headlessGame(level);
     const I = inner(g);
     const at = (x: number) => ({ x: x + 0.5, y: 5.5, z: 0 });

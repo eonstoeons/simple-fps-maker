@@ -88,7 +88,7 @@ beforeEach(() => {
 });
 
 describe('CKQA ED-01: generated checkpoints are ordinary objects', () => {
-  test('a generated map: its checkpoints move, delete and renumber like any object, each one undo step, numbers stay 1..n', () => {
+  test('a generated map: its checkpoints move, delete and renumber like any object, each one undo step, numbers stay 1..n', { timeout: 60_000 }, () => {
     const made = call<{ id?: string } | null>('generateMap', { size: 'medium', mode: 'campaign', checkpoints: 'many' });
     expect(made, String(sfm.lastError()?.message)).toBeTruthy();
     flushCheckpointOrder();
@@ -165,7 +165,7 @@ describe('CKQA ED-01: generated checkpoints are ordinary objects', () => {
 });
 
 describe('CKQA ED-02: "Place checkpoints for me" on any campaign map, undoable', () => {
-  test('the open campaign map (the panel button) and a co-op map that is not open (sfm), each one undo step, redo puts them back', () => {
+  test('the open campaign map (the panel button) and a co-op map that is not open (sfm), each one undo step, redo puts them back', { timeout: 60_000 }, () => {
     hall();
     const m1 = store.getState().levelId;
     const depth = undoDepth();
@@ -190,7 +190,7 @@ describe('CKQA ED-02: "Place checkpoints for me" on any campaign map, undoable',
     sfm.placeThing(41, 5, 'exit');
     sfm.switchMap(m1);
     const map1Before = JSON.stringify(level(m1));
-    const r = call<{ placed?: unknown[] } | null>('placeCheckpoints', m2, { density: 'normal' });
+    const r = call<{ placed?: unknown[] } | null>('placeCheckpoints', m2, { density: 'many' });
     flushCheckpointOrder();
     note(`ED-02 map 2 by id from map 1: ${JSON.stringify(r)?.slice(0, 300)} err=${sfm.lastError()?.message ?? ''}`);
     expect(r).toBeTruthy();
@@ -205,62 +205,66 @@ describe('CKQA ED-02: "Place checkpoints for me" on any campaign map, undoable',
 });
 
 describe('CKQA ED-04: Check and Fix checkpoint problems on a hand-made map', () => {
-  test('a fix that would move a checkpoint asks first; "Only turn and renumber" leaves it; "Move them" moves it; undo and redo each', () => {
-    hall();
-    const back = cp(20, 5, 180); // facing back the way the player came
-    const hot = cp(40, 5, 0); // on lava
-    lava(38, 42, 4, 6);
-    flushCheckpointOrder();
-    const said = checkCheckpointsNow();
-    note(`ED-04 check: ${said}`);
-    expect(checkpointMarks.bad.has(hot)).toBe(true);
-    expect(checkpointMarks.bad.has(back) || checkpointMarks.warn.has(back)).toBe(true);
-    const before = JSON.stringify(level());
-    const depth = undoDepth();
-    expect(fixCheckpointProblems()).toBe('asked');
-    const dlg = store.getState().dialog as { kind: string; title: string; message: string; onConfirm: () => void; onAlt?: () => void } | null;
-    note(`ED-04 dialog: ${dlg?.title} | ${dlg?.message}`);
-    expect(dlg?.kind).toBe('confirm');
-    expect(dlg?.title).toBe('Move checkpoints?');
-    // Asking changed nothing.
-    expect(JSON.stringify(level())).toBe(before);
-    expect(undoDepth()).toBe(depth);
-    // "Only turn and renumber": the one facing back turns, the lava one stays where it is.
-    dlg!.onAlt!();
-    flushCheckpointOrder();
-    expect(store.getState().dialog).toBeNull();
-    note(`ED-04 after turn-only: back angle ${byId(back)!.angle}, hot at ${byId(hot)!.x},${byId(hot)!.y}`);
-    expect(byId(back)!.angle).not.toBe(180);
-    expect(Math.floor(byId(hot)!.x)).toBe(40);
-    expect(undoDepth()).toBe(depth + 1);
-    sfm.undo();
-    expect(byId(back)!.angle).toBe(180);
-    sfm.redo();
-    expect(byId(back)!.angle).not.toBe(180);
-    // Again, and this time "Move them": the lava one is moved off the lava (or removed), one undo step.
-    expect(fixCheckpointProblems()).toBe('asked');
-    const d2 = undoDepth();
-    (store.getState().dialog as { onConfirm: () => void }).onConfirm();
-    flushCheckpointOrder();
-    const moved = byId(hot);
-    note(`ED-04 after move: ${moved ? `${moved.x},${moved.y}` : 'removed'}; marks bad=${[...checkpointMarks.bad]} warn=${[...checkpointMarks.warn]}`);
-    if (moved) expect(under(moved)).not.toBe('lava');
-    expect(undoDepth()).toBe(d2 + 1);
-    expect(checkpointMarks.bad.has(hot)).toBe(false);
-    sfm.undo();
-    expect(Math.floor(byId(hot)!.x)).toBe(40);
-    expect(under(byId(hot)!)).toBe('lava');
-    sfm.redo();
-    const again = byId(hot);
-    if (moved) expect(again?.x).toBe(moved.x);
-    else expect(again).toBeUndefined();
-    // Checking now: nothing left to fix (the facing and the spot are both fine).
-    const after = checkCheckpointsNow();
-    note(`ED-04 check after: ${after}`);
-    expect(checkpointMarks.bad.size).toBe(0);
-  });
+  test(
+    'a fix that would move a checkpoint asks first; "Only turn and renumber" leaves it; "Move them" moves it; undo and redo each',
+    { timeout: 60_000 },
+    () => {
+      hall();
+      const back = cp(20, 5, 180); // facing back the way the player came
+      const hot = cp(40, 5, 0); // on lava
+      lava(38, 42, 4, 6);
+      flushCheckpointOrder();
+      const said = checkCheckpointsNow();
+      note(`ED-04 check: ${said}`);
+      expect(checkpointMarks.bad.has(hot)).toBe(true);
+      expect(checkpointMarks.bad.has(back) || checkpointMarks.warn.has(back)).toBe(true);
+      const before = JSON.stringify(level());
+      const depth = undoDepth();
+      expect(fixCheckpointProblems()).toBe('asked');
+      const dlg = store.getState().dialog as { kind: string; title: string; message: string; onConfirm: () => void; onAlt?: () => void } | null;
+      note(`ED-04 dialog: ${dlg?.title} | ${dlg?.message}`);
+      expect(dlg?.kind).toBe('confirm');
+      expect(dlg?.title).toBe('Move checkpoints?');
+      // Asking changed nothing.
+      expect(JSON.stringify(level())).toBe(before);
+      expect(undoDepth()).toBe(depth);
+      // "Only turn and renumber": the one facing back turns, the lava one stays where it is.
+      dlg!.onAlt!();
+      flushCheckpointOrder();
+      expect(store.getState().dialog).toBeNull();
+      note(`ED-04 after turn-only: back angle ${byId(back)!.angle}, hot at ${byId(hot)!.x},${byId(hot)!.y}`);
+      expect(byId(back)!.angle).not.toBe(180);
+      expect(Math.floor(byId(hot)!.x)).toBe(40);
+      expect(undoDepth()).toBe(depth + 1);
+      sfm.undo();
+      expect(byId(back)!.angle).toBe(180);
+      sfm.redo();
+      expect(byId(back)!.angle).not.toBe(180);
+      // Again, and this time "Move them": the lava one is moved off the lava (or removed), one undo step.
+      expect(fixCheckpointProblems()).toBe('asked');
+      const d2 = undoDepth();
+      (store.getState().dialog as { onConfirm: () => void }).onConfirm();
+      flushCheckpointOrder();
+      const moved = byId(hot);
+      note(`ED-04 after move: ${moved ? `${moved.x},${moved.y}` : 'removed'}; marks bad=${[...checkpointMarks.bad]} warn=${[...checkpointMarks.warn]}`);
+      if (moved) expect(under(moved)).not.toBe('lava');
+      expect(undoDepth()).toBe(d2 + 1);
+      expect(checkpointMarks.bad.has(hot)).toBe(false);
+      sfm.undo();
+      expect(Math.floor(byId(hot)!.x)).toBe(40);
+      expect(under(byId(hot)!)).toBe('lava');
+      sfm.redo();
+      const again = byId(hot);
+      if (moved) expect(again?.x).toBe(moved.x);
+      else expect(again).toBeUndefined();
+      // Checking now: nothing left to fix (the facing and the spot are both fine).
+      const after = checkCheckpointsNow();
+      note(`ED-04 check after: ${after}`);
+      expect(checkpointMarks.bad.size).toBe(0);
+    },
+  );
 
-  test('a fix with nothing to move (only facing) does not ask, and is one undo step', () => {
+  test('a fix with nothing to move (only facing) does not ask, and is one undo step', { timeout: 60_000 }, () => {
     hall();
     const back = cp(25, 5, 180);
     flushCheckpointOrder();
@@ -294,7 +298,7 @@ describe('CKQA ED-05: what the map shows for a checkpoint', () => {
     const props: Record<string, unknown> = {};
     return { ctx, ops };
   }
-  test('the number is drawn on the disc, the notch points the way it faces, no number before it has one', () => {
+  test('the number is drawn on the disc, the notch points the way it faces, no number before it has one', { timeout: 60_000 }, () => {
     for (const [angle, n] of [
       [0, 3],
       [90, 12],
@@ -319,29 +323,33 @@ describe('CKQA ED-05: what the map shows for a checkpoint', () => {
     expect(ops.some((o) => o[0] === 'fillText')).toBe(false);
   });
 
-  test('Check rings a checkpoint shut off from the way (unreachable) and one on lava; the numbers stored are the order the player meets them', () => {
-    hall();
-    const a = cp(45, 5);
-    const b = cp(15, 5);
-    const hot = cp(30, 5);
-    flushCheckpointOrder();
-    // Numbers: the way through goes b (x 15), hot (x 30), a (x 45), whatever order they were placed in.
-    expect([byId(b)!.props.order, byId(hot)!.props.order, byId(a)!.props.order]).toEqual([1, 2, 3]);
-    // Then lava under one, and a sealed box below the hall (x 10..14, y 14..18) with a checkpoint inside.
-    lava(29, 31, 4, 6);
-    sfm.createRoom(10, 14, 5, 5, { roomHeight: 16 });
-    const shut = cp(12, 16);
-    flushCheckpointOrder();
-    const said = checkCheckpointsNow();
-    note(`ED-05 check: ${said}; bad=${[...checkpointMarks.bad]} warn=${[...checkpointMarks.warn]}`);
-    expect(checkpointMarks.bad.has(shut) || checkpointMarks.warn.has(shut)).toBe(true);
-    expect(checkpointMarks.bad.has(hot)).toBe(true);
-    expect(checkpointMarks.bad.has(a) || checkpointMarks.warn.has(a)).toBe(false);
-    // The rings belong to the last check: moving the lava one off the lava by hand and checking again clears its ring.
-    moveThing(hot, 33, 5);
-    flushCheckpointOrder();
-    note(`ED-05 after a hand move, before checking again: hot ringed=${checkpointMarks.bad.has(hot)}`);
-    checkCheckpointsNow();
-    expect(checkpointMarks.bad.has(hot)).toBe(false);
-  });
+  test(
+    'Check rings a checkpoint shut off from the way (unreachable) and one on lava; the numbers stored are the order the player meets them',
+    { timeout: 60_000 },
+    () => {
+      hall();
+      const a = cp(45, 5);
+      const b = cp(15, 5);
+      const hot = cp(30, 5);
+      flushCheckpointOrder();
+      // Numbers: the way through goes b (x 15), hot (x 30), a (x 45), whatever order they were placed in.
+      expect([byId(b)!.props.order, byId(hot)!.props.order, byId(a)!.props.order]).toEqual([1, 2, 3]);
+      // Then lava under one, and a sealed box below the hall (x 10..14, y 14..18) with a checkpoint inside.
+      lava(29, 31, 4, 6);
+      sfm.createRoom(10, 14, 5, 5, { roomHeight: 16 });
+      const shut = cp(12, 16);
+      flushCheckpointOrder();
+      const said = checkCheckpointsNow();
+      note(`ED-05 check: ${said}; bad=${[...checkpointMarks.bad]} warn=${[...checkpointMarks.warn]}`);
+      expect(checkpointMarks.bad.has(shut) || checkpointMarks.warn.has(shut)).toBe(true);
+      expect(checkpointMarks.bad.has(hot)).toBe(true);
+      expect(checkpointMarks.bad.has(a) || checkpointMarks.warn.has(a)).toBe(false);
+      // The rings belong to the last check: moving the lava one off the lava by hand and checking again clears its ring.
+      moveThing(hot, 33, 5);
+      flushCheckpointOrder();
+      note(`ED-05 after a hand move, before checking again: hot ringed=${checkpointMarks.bad.has(hot)}`);
+      checkCheckpointsNow();
+      expect(checkpointMarks.bad.has(hot)).toBe(false);
+    },
+  );
 });

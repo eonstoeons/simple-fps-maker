@@ -65,13 +65,30 @@ const ms = async <T>(fn: () => Promise<T> | T): Promise<[T, number]> => {
   const v = await fn();
   return [v, +(performance.now() - t).toFixed(2)];
 };
+/** Runs fn and measures the longest stretch the event loop was blocked meanwhile (the editor could not answer a click). */
+const lag = async <T>(fn: () => Promise<T> | T): Promise<[T, number]> => {
+  let last = performance.now();
+  let worst = 0;
+  const iv = setInterval(() => {
+    const t = performance.now();
+    worst = Math.max(worst, t - last);
+    last = t;
+  }, 2);
+  try {
+    const v = await fn();
+    worst = Math.max(worst, performance.now() - last);
+    return [v, +worst.toFixed(2)];
+  } finally {
+    clearInterval(iv);
+  }
+};
 const median = (a: number[]) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
 
 test.runIf(process.env.RECQA_STRESS === '1')(
   `stress ${MODE} ${TIER}`,
   async () => {
     mkdirSync(DIR, { recursive: true });
-    const out = `${DIR}/${MODE}-${TIER}.jsonl`;
+    const out = `${DIR}/${MODE}${process.env.RECQA_TAG ? `-${process.env.RECQA_TAG}` : ''}-${TIER}.jsonl`;
     const done = existsSync(out) ? readFileSync(out, 'utf8').split('\n').filter(Boolean).length : 0;
     const t0 = Date.now();
     const pl = pool();
@@ -159,11 +176,20 @@ test.runIf(process.env.RECQA_STRESS === '1')(
           s.editFloor('Draw room', (f) => createRoom(f, { x: 40, y: 40, w: 3, h: 3 }, look));
           const keeper = (s as unknown as { versions: { autoNow(): Promise<unknown>; settled(): Promise<void> } }).versions;
           const tA = performance.now();
-          const pending = keeper.autoNow();
-          row.autoSyncMs = +(performance.now() - tA).toFixed(2);
-          await pending;
-          await keeper.settled();
+          const [, autoLag] = await lag(async () => {
+            const pending = keeper.autoNow();
+            row.autoSyncMs = +(performance.now() - tA).toFixed(2);
+            await pending;
+            await keeper.settled();
+          });
           row.autoTotalMs = +(performance.now() - tA).toFixed(2);
+          row.autoLagMaxMs = autoLag;
+          // The same for a restore (the window is open then, the owner waits for it) and a manual backup.
+          const [, restoreLag] = await lag(() => r.restore(v1.id));
+          row.restoreLagMaxMs = restoreLag;
+          s.editFloor('Draw room', (f) => createRoom(f, { x: 44, y: 44, w: 3, h: 3 }, look));
+          const [, manualLag] = await lag(() => r.manual('lag'));
+          row.manualLagMaxMs = manualLag;
           const u = await r.usage();
           row.versions = u.versions;
           row.historyBytes = u.bytes;

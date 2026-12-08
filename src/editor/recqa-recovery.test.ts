@@ -761,6 +761,9 @@ describe('RECQA compatibility with files', () => {
       expect(res, `imported: ${said(r)}`).not.toBeNull();
       if (st(r).dialog) r.s.closeDialog();
       const id = res!.id;
+      // Import opens the file only when no project is open (as on Home); here one is, so it is opened as the owner would.
+      if (st(r).project?.id !== id) await r.s.openProject(id);
+      if (st(r).dialog) r.s.closeDialog();
       expect(st(r).project!.id).toBe(id);
       const opened = strip(st(r).project!);
       const filesOpened = await r.db.getFiles(id);
@@ -796,7 +799,7 @@ describe('RECQA compatibility with files', () => {
     const text = [...all.values()].map((b) => Buffer.from(b).toString('latin1')).join('\n');
     expect(text, 'no version history inside the backup file').not.toMatch(/K6 manual|Manual Snapshot|Automatic Backup|Before Restoring/);
     // And it opens again as a separate copy with the same content.
-    const back = await r.s.importPackage(new Blob([bytes]), 'k6.sfm', { open: false, asCopy: true });
+    const back = await r.s.importPackage(new Blob([bytes as Uint8Array<ArrayBuffer>]), 'k6.sfm', { open: false, asCopy: true });
     expect(back).not.toBeNull();
     const copy = (await r.db.load(back!.id)).project;
     expect(copy.levels.length).toBe(st(r).project!.levels.length);

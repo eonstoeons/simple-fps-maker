@@ -3,6 +3,7 @@
 // clean-up. Counts are set by RECOV_STRESS (default 'small': 100 small, 20 medium, 5 large); 'full' runs 100/100/50.
 // Resumable: each block is its own test, so a slice can be run with -t.
 import 'fake-indexeddb/auto';
+import { appendFileSync } from 'node:fs';
 import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it } from 'vitest';
 import { createProjectFromTemplate } from '../templates';
@@ -66,7 +67,9 @@ async function run(kind: 'small' | 'medium' | 'large', count: number) {
   }
   const use = await v.usage();
   const ms = performance.now() - t0;
-  console.log(`${kind}: ${count} projects, ${versions} versions, ${(use.bytes / 1048576).toFixed(1)} MB stored, ${(ms / versions).toFixed(1)} ms per version`);
+  const line = `${kind}: ${count} projects, ${versions} versions, ${(use.bytes / 1048576).toFixed(1)} MB stored, ${(ms / versions).toFixed(1)} ms per version`;
+  console.log(line);
+  if (process.env.RECOV_TIMINGS) appendFileSync(process.env.RECOV_TIMINGS, `${new Date().toISOString()} stress ${line}\n`);
   expect(use.versions).toBe(versions);
   expect(use.failed).toBe(0);
   expect(bytes).toBeGreaterThan(0);

@@ -74,8 +74,12 @@ test('Create Backup, Version History after a reload, and restore with confirmati
   expect(await page.evaluate(() => window.sfm.getCell(21, 3)?.kind)).toBe('empty');
   expect(await page.evaluate(() => window.sfm.getCell(3, 3)?.kind)).toBe('floor');
   expect(await page.evaluate(() => window.sfm.isDirty())).toBe(false);
-  // The state from before the restore is a version of its own, and restoring it brings the second room back.
-  const before = (await versions(page)).find((v) => v.reason === 'Before Restoring a Version');
+  // The state from before the restore is in Version History (here the version made when it was reopened holds
+  // exactly it, so no duplicate is made), and restoring it brings the second room back.
+  await expect(dialog.getByTestId('vh-note')).toContainText('The project as it was before it is in Version History');
+  const list = await versions(page);
+  expect(list.filter((v) => v.reason === 'Before Restoring a Version')).toHaveLength(0);
+  const before = list.find((v) => v.reason === 'Automatic Backup (when opened)' && v.createdAt > list.find((m) => m.kind === 'manual')!.createdAt);
   expect(before?.restorable).toBe(true);
   expect(await page.evaluate((v) => window.sfm.backups.restore(v), before!.id)).toBe(true);
   expect(await page.evaluate(() => window.sfm.getCell(21, 3)?.kind)).toBe('floor');
@@ -123,6 +127,15 @@ test('an interrupted session offers the four choices, and "Open the last saved v
   // The recovery copy is written a few seconds after the change.
   await expect.poll(() => copies(other, id), { timeout: 30_000 }).toBe(1);
   await other.close();
+  // Its "project open here" lock is gone (a tab still open keeps its own copy, so it would not be offered).
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async (pid) => ((await navigator.locks.query()).held ?? []).filter((l) => l.name?.startsWith(`sfm-open~${pid}~`)).length, id),
+      { timeout: 15_000 },
+    )
+    .toBeLessThanOrEqual(1);
+  expect(await copies(page, id), 'the crashed tab left its recovery copy').toBe(1);
   await page.reload();
   const d = page.getByTestId('recover-dialog');
   await expect(d).toBeVisible();

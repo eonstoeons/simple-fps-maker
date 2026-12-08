@@ -146,6 +146,7 @@ import { beaconTexture, checkpointImages, padTexture } from './checkpointArt';
 import { checkpointStyleOf, type CheckpointStyle } from './checkpointStyle';
 import { checkpointWins, checkpointsActive, checkpointsOf } from '../project/checkpoints';
 import { respawnTopUp } from './respawnSafety';
+import { findSafeSpot, validateSpawn, walkRegion, type SpawnAt, type SpawnBody, type SpawnFound, type SpawnReason, type SpawnSearchOptions, type SpawnWorld } from './spawnSafety';
 import { usedPackWeapons, usedPictures } from '../assets/used';
 import { getPackWeapon } from '../assets/weaponPacks';
 import { SWITCH_TIME, WEAPONS, type WeaponDef } from './weapons';
@@ -649,6 +650,44 @@ interface CheckpointPad extends ExitPad {
  * standing on it, facing its way), what "Back to Checkpoint N" loads. Co-op: no save; players who die come
  * back there.
  */
+/** SPWN: which way a player was being put somewhere (the spawn safety log: game.spawnLog()). */
+export type SpawnPathway =
+  | 'start'
+  | 'quickload'
+  | 'checkpoint'
+  | 'persistent'
+  | 'match-start'
+  | 'respawn'
+  | 'late-join'
+  | 'teleporter'
+  | 'bot-teleporter'
+  | 'revive'
+  | 'catch-up';
+
+/** SPWN: one spawn check: where was asked, whether it was safe, where the player went and how long the check took. */
+export interface SpawnRecord {
+  pathway: SpawnPathway;
+  /** Game time. */
+  time: number;
+  asked: { floor: number; x: number; y: number };
+  /** Why the spot asked for was not safe (empty: it was). */
+  reasons: SpawnReason[];
+  /** 'safe': as asked; 'moved': the nearest safe spot; 'fallback': another place (see note); 'none': nothing safe found. */
+  result: 'safe' | 'moved' | 'fallback' | 'none';
+  to: { floor: number; x: number; y: number; z: number } | null;
+  steps: number;
+  tried: number;
+  /** Milliseconds the check took. */
+  ms: number;
+  note?: string;
+}
+
+/** SPWN: spawn checks kept (the newest), so a long match does not keep more and more. */
+const SPAWN_LOG_MAX = 200;
+
+/** SPWN: what a saved or revived spot may have that does not make it unsafe (the player stood there themselves). */
+const KEPT_SPOT_OK: readonly SpawnReason[] = ['hazard', 'deep_water', 'doorway', 'window', 'lift', 'pit', 'no_floor'];
+
 export interface ActiveCheckpoint {
   n: number;
   id: string;
@@ -1068,6 +1107,9 @@ export class Game {
   private blockers: Blocker[] = [];
   private bodies: Body[] = [];
   private playerBody: Body = { x: 0, y: 0, z: 0, r: PLAYER_RADIUS, h: PLAYER_HEIGHT, solid: true, fighter: true };
+  /** SPWN: the latest spawn checks (at most SPAWN_LOG_MAX), and how many each pathway made since the game began. */
+  private spawnRecords: SpawnRecord[] = [];
+  private spawnCounts = new Map<SpawnPathway, number>();
   readonly controls: Controls = { forward: 0, strafe: 0, turn: 0, run: false, fire: false };
   /** What is aiming down the sights right now (keyboard and mouse, controller, touch): letting go of one leaves the others aiming. */
   private aimBy = new Set<string>();
@@ -10225,7 +10267,7 @@ export class Game {
     const a = ((c.angle + 90) * Math.PI) / 180;
     const ca = Math.cos(a) * r;
     const sa = Math.sin(a) * r;
-    const glow = lit ? 1.5 + Math.sin(this.time * 3 + c.n) * 0.2 : Math.max(c.light, 0.75);
+    const glow = lit ? 1.5 + Math.sin(this.time * 3 + c.n) * 0.2 : Math.max(c.light, 0.9);
     this.dynamic.quad(
       [
         [c.x - ca + sa, h, c.y - sa - ca, 0, 0],
@@ -10236,7 +10278,7 @@ export class Game {
       this.renderer.layerOf(padTexture(style, lit)),
       glow,
     );
-    this.billboard(c.x, c.y, z * UNIT, 0.8, beaconTexture(style, c.n, lit), lit ? glow : Math.max(c.light, 0.75));
+    this.billboard(c.x, c.y, z * UNIT, 0.8, beaconTexture(style, c.n, lit), lit ? glow : Math.max(c.light, 0.9));
   }
 
   private cpLook: CheckpointStyle | null = null;

@@ -3965,4 +3965,163 @@ Returns: { ok, summary, problems: string[], maps: { levelId, name, mode, ok, pro
 sfm.checkPack(sfm.packs()[0].packId).summary
 ```
 
+### Version History (backups)
+
+#### `backups.list(projectId?)`
+
+The versions of the open project (or of a project id) kept in Version History, newest first.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `projectId` | `string` | optional | Another project (also a deleted one). Left out: the open project. |
+
+Returns: Promise<Version[] | null>: each { id, projectId, projectName, createdAt, kind, reason, label, validated, restorable, unsaved, partial, maps, bytes, missingFiles, problem }. kind: auto | generation | ai | destructive | manual | migration | emergency.
+
+Versions are made when a project is opened, before risky changes (generating, every-map changes, checkpoint changes, imports, deleting a map, restoring), before sfm.batch (one per 30 seconds of script changes), every few minutes while editing (only when something changed), and by sfm.backups.create. It waits for versions still being written.
+
+```js
+const [newest] = await sfm.backups.list(); newest.reason   // 'Before Campaign Generation'
+```
+
+#### `backups.create(label?)`
+
+Make a manual backup of the open project now, unsaved changes included (Create Backup in the editor).
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `label` | `string` | optional | Its name in Version History. |
+
+Returns: Promise<Version | null>: { id, projectId, projectName, createdAt, kind, reason, label, validated, restorable, unsaved, partial, maps, bytes, missingFiles, problem }. kind: auto | generation | ai | destructive | manual | migration | emergency.
+
+Manual backups are never cleaned up automatically. It is stored, read back and checked before it is listed as restorable.
+
+```js
+await sfm.backups.create('Before my big change')
+```
+
+#### `backups.auto()`
+
+Make the automatic (periodic) backup now, instead of waiting for it.
+
+Returns: Promise<Version | null>: { id, projectId, projectName, createdAt, kind, reason, label, validated, restorable, unsaved, partial, maps, bytes, missingFiles, problem }. kind: auto | generation | ai | destructive | manual | migration | emergency. (null when nothing changed since the newest version, or it could not be kept: sfm.lastError() says which)
+
+```js
+await sfm.backups.auto()
+```
+
+#### `backups.restore(versionId)`
+
+Restore a version into the open project and save it. The current state is kept as a version first.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `versionId` | `string` | required | A version id from sfm.backups.list(). |
+
+Returns: Promise<boolean>: true when restored; false when nothing changed (sfm.lastError() says why).
+
+The chosen version is checked and prepared apart first; if anything fails, the project stays exactly as it was. Undo starts again after a restore. Its pictures and sounds come back with it.
+
+```js
+await sfm.backups.restore(id)
+```
+
+#### `backups.compare(versionId, other)`
+
+Compare two versions, or a version with 'now' (the open project): a readable summary, not raw data.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `versionId` | `string` | required | The older version id. |
+| `other` | `string` | required | Another version id, or 'now'. |
+
+Returns: Promise<{ same, sections: { title, lines }[], notCompared } | null>
+
+same is true only when every part of both is the same. notCompared names what it cannot judge (how pictures look, whether maps can be finished).
+
+```js
+const c = await sfm.backups.compare(id, 'now'); c.sections
+```
+
+#### `backups.duplicate(versionId, name?)`
+
+Make a version a project of its own (with its pictures and sounds). The original project is not changed.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `versionId` | `string` | required | A version id from sfm.backups.list(). |
+| `name` | `string` | optional | The new project name. |
+
+Returns: Promise<string | null>: the new project id.
+
+```js
+const copyId = await sfm.backups.duplicate(id)
+```
+
+#### `backups.rename(versionId, label)`
+
+Give a version a name of its own ('' takes it away).
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `versionId` | `string` | required | A version id from sfm.backups.list(). |
+| `label` | `string` | required | The name. |
+
+Returns: Promise<boolean>
+
+```js
+await sfm.backups.rename(id, 'Good boss fight')
+```
+
+#### `backups.remove(versionId)`
+
+Delete one version. The newest good version of a project is always kept.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `versionId` | `string` | required | A version id from sfm.backups.list(). |
+
+Returns: Promise<boolean>: false when it may not be deleted (sfm.lastError() says why).
+
+```js
+await sfm.backups.remove(id)
+```
+
+#### `backups.usage()`
+
+How much browser storage Version History uses, and how many versions of each kind.
+
+Returns: Promise<{ bytes, versions, auto, manual, beforeOps, recovery, failed, projects: { id, name, versions, bytes }[], quota? }>
+
+```js
+const u = await sfm.backups.usage(); u.bytes
+```
+
+#### `backups.settings(patch?)`
+
+The backup settings (how often, how many to keep); give some to change them. Kept in this browser.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `patch` | `{ … }` | optional | Settings to change. |
+| `patch.every` | `integer` | optional | Minutes between automatic backups while editing (0: none). Default 10. |
+| `patch.keepAuto` | `integer` | optional | Automatic backups kept per project. Default 20. |
+| `patch.keepBeforeOps` | `integer` | optional | Backups made before risky changes kept per project. Default 10. |
+| `patch.keepRecovery` | `integer` | optional | Recovery copies kept per project. Default 5. |
+
+Returns: { every, keepAuto, keepBeforeOps, keepRecovery }
+
+```js
+sfm.backups.settings({ every: 5 })
+```
+
+#### `backups.status()`
+
+The last version made in this tab, and the last problem making one (null: none).
+
+Returns: { last: Version | null, problem: string | null }
+
+```js
+sfm.backups.status().problem
+```
+
 <!-- reference:end -->

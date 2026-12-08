@@ -136,7 +136,7 @@ export const LEX: Record<string, Lex> = {
     disaster: ['the Varne breakout', 'Operation Saltmarsh', 'the collapse of the eastern line', 'the night the bridges went'],
     threat: [['the Ninth Free Corps', 'a Free Corps soldier'], ['the Mandate troops', 'a Mandate soldier'], ['the Line Breakers', 'a Line Breaker']],
     source: ['the Varne river crossing', 'Fire Base Quarry', 'the old ammunition depot', 'the border relay station'],
-    authority: ['Brigade', 'the Joint Command', 'the General Staff', 'Corps headquarters'],
+    authority: ['the Brigade', 'the Joint Command', 'the General Staff', 'Corps headquarters'],
     head: ['the brigade major', 'the colonel', 'the liaison officer from the capital'],
     relief: ['the relief column', 'the armoured reserve', 'the airlift', 'the second echelon'],
     barrier: ['the minefield', 'the river line', 'the wire', 'the Varne defences'],

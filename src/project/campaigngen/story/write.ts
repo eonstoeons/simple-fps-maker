@@ -74,7 +74,7 @@ import {
 } from './lines';
 import { ENDINGS } from './mysteries';
 import { ANCHORS, RELATIONS_AWAY, keptThingsFor, type AnchorGroup } from './personal';
-import { fill, fitsEra, formatMoment, lower1, para, sharesRun, stripTag, type Ctx } from './text';
+import { fill, fitsEra, formatMoment, longSentences, lower1, para, sharesRun, stripTag, type Ctx } from './text';
 import type { CraftMystery, StoryChoice, StoryPlanX, VoiceId } from './types';
 
 const HOUR = 60;
@@ -1149,15 +1149,34 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
   for (const [k, at] of saidBefore) if (at >= index) saidBefore.delete(k);
   const keyOf = (l: WrittenLine) => `${l.speaker}|${l.text}`;
   const carriesClue = (l: WrittenLine) => !!l.refs?.facts?.length && !pooled.has(l);
+  // Nobody says the same sentence twice in a campaign: not in an earlier mission, not earlier in this one. Lines that
+  // depend on a choice (alternatives) and lines that carry a clue are kept.
+  const sentKeys = (l: WrittenLine) => longSentences(l.text).map((x) => `${l.speaker}|s|${x}`);
+  const stale = new Set<WrittenLine>();
+  const seenNow = new Set<string>();
+  for (const sc of scenes)
+    for (const l of sc.lines) {
+      if (!l.speaker || l.when) continue;
+      const keys = sentKeys(l);
+      if (carriesClue(l)) {
+        for (const x of keys) seenNow.add(x);
+        continue;
+      }
+      const whole = l.text.split(/\s+/).length >= 3 && (saidBefore.get(keyOf(l)) ?? index) < index;
+      if (whole || keys.some((x) => (saidBefore.get(x) ?? index) < index || seenNow.has(x))) stale.add(l);
+      else for (const x of keys) seenNow.add(x);
+    }
   for (let k = scenes.length - 1; k >= 0; k--) {
     const sc = scenes[k];
-    const fresh = sc.lines.filter(
-      (l) => !l.speaker || !!l.when || carriesClue(l) || l.text.split(/\s+/).length < 3 || (saidBefore.get(keyOf(l)) ?? index) >= index,
-    );
+    const fresh = sc.lines.filter((l) => !stale.has(l));
     if (fresh.length) sc.lines = fresh;
     else if (!sc.choice) scenes.splice(k, 1);
   }
-  for (const sc of scenes) for (const l of sc.lines) if ((saidBefore.get(keyOf(l)) ?? Infinity) > index) saidBefore.set(keyOf(l), index);
+  for (const sc of scenes)
+    for (const l of sc.lines) {
+      if (!l.speaker) continue;
+      for (const x of [keyOf(l), ...(l.when ? [] : sentKeys(l))]) if ((saidBefore.get(x) ?? Infinity) > index) saidBefore.set(x, index);
+    }
 
   return {
     missionId: outline?.id ?? `mission_${index + 1}`,

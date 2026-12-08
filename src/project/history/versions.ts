@@ -327,7 +327,7 @@ export class VersionStore {
   async latestGood(projectId: string): Promise<VersionMeta | null> {
     for (const v of await this.list(projectId)) {
       if (!v.validated || !v.restorable) continue;
-      const problem = await this.verify(v).catch((e: Error) => e.message);
+      const problem = await this.verify(v).catch((e: Error) => e?.message || 'It cannot be read.');
       if (!problem) return v;
       await this.markDamaged(v, problem);
     }
@@ -349,7 +349,7 @@ export class VersionStore {
         if (problem === undefined) {
           problem = await this.readText(v).then(
             () => null,
-            (e: Error) => e?.message ?? 'it cannot be read.',
+            (e: Error) => e?.message || 'it cannot be read.',
           );
           seen.set(v.hash, problem);
         }
@@ -468,7 +468,7 @@ export class VersionStore {
         throw new VersionError(`This version could not be stored: ${(e as Error)?.message ?? 'browser storage refused it.'}`);
       }
       // Read it back from storage and check it before it counts.
-      const problem = await this.verify(meta).catch((e: Error) => e.message);
+      const problem = await this.verify(meta).catch((e: Error) => e?.message || 'It cannot be read back.');
       const checked: VersionMeta = problem ? { ...meta, validated: false, restorable: false, problem } : { ...meta, validated: true, restorable: true };
       const tx = this.db.transaction('versions', 'readwrite');
       tx.objectStore('versions').put(checked);
@@ -497,7 +497,10 @@ export class VersionStore {
     const tx = this.db.transaction('blobs');
     const rec = (await req(tx.objectStore('blobs').get(`p:${meta.hash}`))) as BlobRecord | undefined;
     if (!rec) throw new VersionError('Its project data is missing from storage.');
-    const text = await unpackText(rec.data, rec.encoding);
+    // A damaged compressed blob can fail with an empty message: it is said in words here.
+    const text = await unpackText(rec.data, rec.encoding).catch(() => {
+      throw new VersionError('Its project data is damaged (it cannot be read).');
+    });
     if ((await hashText(text)) !== meta.hash) throw new VersionError('Its project data is damaged (it is not what was stored).');
     return text;
   }

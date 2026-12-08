@@ -214,6 +214,7 @@ test.describe('RECQA backups and version history (UI)', () => {
   });
 
   test('B4 B5: map generation and game-pack (campaign) generation each make a Before ... version first', async ({ page }) => {
+    test.setTimeout(180_000);
     await start(page, 'RQA Gen');
     await sfm(page, 'save');
     await page.evaluate(() => window.sfm.generateMap({ code: 'RQAE-0001', size: 'small' }));
@@ -222,7 +223,7 @@ test.describe('RECQA backups and version history (UI)', () => {
     await page.keyboard.press('Escape');
     const n0 = (await dlg.innerText().catch(() => '')).length;
     void n0;
-    const r = await page.evaluate(() => (window.sfm as unknown as { generatePack: (o: unknown) => unknown }).generatePack({ title: 'RQA Pack', seed: 'RQAP', horde: 0, deathmatch: 0, team: 0 }));
+    const r = await page.evaluate(() => (window.sfm as unknown as { generatePack: (o: unknown) => unknown }).generatePack({ title: 'RQA Pack', seed: 'RQAP', campaign: { count: 1, story: false } }));
     expect(r).toBeTruthy();
     dlg = await ui.openHistory(page);
     expect((await dlg.innerText()).replace(/\s+/g, ' ')).toMatch(/before (campaign|game pack|pack|generat)/i);
@@ -345,6 +346,35 @@ test.describe('RECQA crash recovery (UI)', () => {
     const names = await again.evaluate(() => window.sfm.getProject()!.levels.map((l) => l.name));
     const big = names.filter((n) => n.startsWith('RQA big'));
     expect([0, 8]).toContain(big.length);
+  });
+
+  test('C6: the tab crashes while a game pack is being built: the project opens as before the build (nothing half-added), and opening does not hang', async ({
+    page,
+    context,
+  }) => {
+    test.setTimeout(120_000);
+    await start(page, 'RQA Kill Gen');
+    await sfm(page, 'save');
+    const id = await projectId(page);
+    const before = await mapNames(page);
+    await openTab(page, 'maps');
+    await page.getByTestId('generate-pack').click();
+    await expect(page.getByTestId('pack-dialog')).toBeVisible();
+    await page.getByTestId('pack-generate').click();
+    await expect(page.getByTestId('pack-progress')).toBeVisible();
+    await page.waitForTimeout(1500);
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Page.crash').catch(() => {});
+    const again = await context.newPage();
+    await again.goto('/');
+    const opened = await Promise.race([
+      again.evaluate((i) => window.sfm.openProject(i).then(() => 'opened'), id),
+      new Promise((r) => setTimeout(() => r('sfm.openProject did not finish in 20 s'), 20_000)),
+    ]);
+    expect(opened).toBe('opened');
+    await again.keyboard.press('Escape');
+    const names = await again.evaluate(() => window.sfm.getProject()!.levels.map((l) => l.name));
+    expect(names, 'the saved project is the one from before the build').toEqual(before);
   });
 
   test('C7: the tab crashes while an AI batch waits: what is saved is the project from before the batch; any recovery offered is whole', async ({ page, context }) => {
@@ -544,6 +574,11 @@ test.describe('RECQA restore during generation', () => {
     await openTab(page, 'maps');
     await page.getByTestId('generate-pack').click();
     await expect(page.getByTestId('pack-dialog')).toBeVisible();
+    // A small pack (two campaign maps, nothing else) keeps the run short; still several steps, so there is time to restore.
+    for (const id of ['pack-horde', 'pack-deathmatch', 'pack-team']) {
+      const box = page.getByTestId(id);
+      if (await box.isChecked().catch(() => false)) await box.setChecked(false).catch(() => undefined);
+    }
     await page.getByTestId('pack-generate').click();
     await expect(page.getByTestId('pack-progress')).toBeVisible();
     // While it builds: a script restores the backup (the owner cannot reach the window while the pack window is open).

@@ -61,12 +61,13 @@ function play(project: Project, level: Level, mode: Mode): { g: Game; messages: 
   const g = headlessGame(calm(level), { settings, story: project.story });
   const messages: string[] = [];
   g.onMessage = (m) => messages.push(m);
-  // Every time an event actually runs its actions (the fired list alone cannot show a second run).
+  // Every time an event actually runs its actions (the fired list alone cannot show a second run). The runner is asked
+  // each time its trigger happens (walking into its area again, say); a one-time event already fired does nothing then.
   const runs: string[] = [];
-  const runner = g.storyRunner as unknown as { fire: (e: GameEvent) => void };
+  const runner = g.storyRunner as unknown as { fire: (e: GameEvent) => void; fired: Set<string> };
   const fire0 = runner.fire.bind(runner);
   runner.fire = (e) => {
-    runs.push(e.id);
+    if (!(e.once && runner.fired.has(e.id))) runs.push(e.id);
     fire0(e);
   };
   g.simulate({}, 0.2);
@@ -120,8 +121,9 @@ function scripted(level: Level): Scripted[] {
       const floor = level.floors.findIndex((f) => f.id === t.area!.floor);
       if (floor >= 0) out.push({ ev, how: 'walk', floor, x: t.area.x + t.area.w / 2, y: t.area.y + t.area.h / 2, seconds: 0 });
     } else if (t.kind === 'pickup' || t.kind === 'artifact') {
+      // Taken by pressing use beside it, or by walking onto it (the use step ends by walking onto it).
       const at = thing(t.thing);
-      if (at) out.push({ ev, how: t.kind === 'artifact' ? 'use' : 'walk', ...at, seconds: 0 });
+      if (at) out.push({ ev, how: 'use', ...at, seconds: 0 });
     } else if (t.kind === 'read' || t.kind === 'use') {
       const at = thing(t.thing);
       if (at) out.push({ ev, how: 'use', ...at, seconds: 0 });
@@ -129,6 +131,13 @@ function scripted(level: Level): Scripted[] {
   }
   return out;
 }
+/**
+ * Events whose actions can all happen twice (doors, show/hide, light, sound, music, a message): by the lock-in rule
+ * (ST-08, CKP-23; game.ts reopenLockIns) such a trap is re-armed after a death that it shut the player off by, and goes
+ * off again when they walk back in ("the fight starts again"). Never one with a line, a gift, a document or a flag.
+ */
+const REARMABLE = new Set(['door', 'show', 'hide', 'light', 'sound', 'music', 'message']);
+const rearmable = (ev: GameEvent | undefined) => !!ev && ev.actions.every((a) => REARMABLE.has(a.do));
 const fired = (g: Game, e: Scripted) => g.state().story.fired.includes(e.ev.id);
 /** Make the event happen (or try to again). True when it has happened. */
 function fire(g: Game, e: Scripted): boolean {
@@ -230,16 +239,22 @@ describe('CKQA: a story campaign through a checkpoint after a scripted event', (
             const before = { story: story(g), goods: goods(g) };
             fire(g, e);
             expect(g.talk.active).toBe(false);
-            expect(messages.slice(msgs), `${level.name} ${mode}: messages when ${e.ev.name} is crossed again`).toEqual([]);
+            if (!rearmable(e.ev)) expect(messages.slice(msgs), `${level.name} ${mode}: messages when ${e.ev.name} is crossed again`).toEqual([]);
             expect(story(g).fired).toEqual(before.story.fired);
             expect(goods(g).owned).toEqual(before.goods.owned);
             expect(goods(g).reserve, `${level.name} ${mode}: ${e.ev.name} gave again`).toEqual(before.goods.reserve);
             // Each one-time event ran once in all: this one and the map's opening ones.
-            const twice = [...new Set(runs)].filter((id) => runs.filter((x) => x === id).length > 1 && level.story.events.find((v) => v.id === id)?.once);
-            expect(twice, `${level.name} ${mode}: one-time events run more than once`).toEqual([]);
-            expect(runs.filter((x) => x === e.ev.id).length).toBe(1);
+            const many = [...new Set(runs)].filter((id) => runs.filter((x) => x === id).length > 1);
+            const twice = many.filter((id) => {
+              const v = level.story.events.find((q) => q.id === id);
+              return v?.once && !rearmable(v);
+            });
+            expect(twice, `${level.name} ${mode}: one-time events with a line, gift or flag run more than once`).toEqual([]);
+            if (!rearmable(e.ev)) expect(runs.filter((x) => x === e.ev.id).length).toBe(1);
             played++;
-            seen.push(`  ${mode} ${e.ev.name} (${e.ev.trigger.kind}; ${e.ev.actions.map((a) => a.do).join('+')}) then checkpoint ${cp.n}, died: kept, ran once`);
+            seen.push(
+              `  ${mode} ${e.ev.name} (${e.ev.trigger.kind}; ${e.ev.actions.map((a) => a.do).join('+')}) then checkpoint ${cp.n}, died: kept, ran ${runs.filter((x) => x === e.ev.id).length}x${many.length ? `; ran again: ${many.join(', ')}` : ''}`,
+            );
           }
         }
         appendFileSync(LOG, `${CAMPAIGNS[ci].seed} ${mode}, event then checkpoint (${played} played):\n${seen.splice(0).join('\n')}\n`);
@@ -278,16 +293,20 @@ describe('CKQA: a story campaign through a checkpoint after a scripted event', (
               expect(story(g).flags).toEqual(s1.story.flags);
               expect(goods(g).owned).toEqual(s1.goods.owned);
               fire(g, e);
-              expect(runs.filter((x) => x === e.ev.id).length, `${level.name}: ${e.ev.name} runs (first, again after the rewind, then no more)`).toBe(2);
+              if (!rearmable(e.ev)) expect(runs.filter((x) => x === e.ev.id).length, `${level.name}: ${e.ev.name} runs (first, again after the rewind, then no more)`).toBe(2);
             } else {
               expect(story(g), `${level.name}: ${e.ev.name} crossed again`).toEqual(s1.story);
-              expect(messages.slice(msgs)).toEqual([]);
               expect(g.talk.active).toBe(false);
               expect(goods(g).owned).toEqual(s1.goods.owned);
-              expect(runs.filter((x) => x === e.ev.id).length, `${level.name}: ${e.ev.name} runs`).toBe(1);
+              if (!rearmable(e.ev)) {
+                expect(messages.slice(msgs)).toEqual([]);
+                expect(runs.filter((x) => x === e.ev.id).length, `${level.name}: ${e.ev.name} runs`).toBe(1);
+              }
             }
             played++;
-            seen.push(`  ${mode} checkpoint ${cp.n} then ${e.ev.name} (${e.ev.trigger.kind}), died: ${mode === 'normal' ? 'rewound, played again once' : 'kept'}`);
+            seen.push(
+              `  ${mode} checkpoint ${cp.n} then ${e.ev.name} (${e.ev.trigger.kind}; ${e.ev.actions.map((a) => a.do).join('+')}), died: ${mode === 'normal' ? 'rewound, played again' : 'kept'}; ran ${runs.filter((x) => x === e.ev.id).length}x`,
+            );
           }
         }
         appendFileSync(LOG, `${CAMPAIGNS[ci].seed} ${mode}, checkpoint then event (${played} played):\n${seen.splice(0).join('\n')}\n`);

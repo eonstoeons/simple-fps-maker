@@ -119,9 +119,11 @@ export const BAD_WORDS: Record<BadReason, string> = {
 };
 
 /**
- * Generated maps: a checkpoint stands on a cell the main way runs through or one walkable step from it, so a player
- * on the way passes it within the game's reach (1.5 cells with a clear line, CKRT; QA2-4/5; coordinator's ruling:
- * at most one cell, proved by PROG's plain-path count, every pad walked over on 95% of maps or more).
+ * Generated maps: a checkpoint stands on a cell the main way runs through or one walkable step from it (a nav edge, so
+ * the line to it is clear), so a player on the way passes it within the game's reach (CHECKPOINT_NEAR, 1.5 cells with a
+ * clear line; QA2-4/5). The placer still much prefers the way's own cell, and a spot every way past must cross.
+ * Coordinator's ruling: kept at 1 only if the game takes every pad on a plain run on 95% of maps (PROG's plain count,
+ * measured by the game's own record).
  */
 export const ON_WAY = 1;
 

@@ -62,6 +62,12 @@ export interface BotResult {
   checkpointOrder: number[];
   /** The highest checkpoint the game had saved at the end (its own record). */
   checkpointSaved: number;
+  /**
+   * Checkpoint numbers in the order the GAME took them (its own record changing: its reach, 1.5 cells with a clear
+   * line, and only a higher number than the one it has). The authority on which pads a player gets; checkpointOrder is
+   * the bot's own stepping-on record (0.6 of a cell), kept as it was.
+   */
+  checkpointsTaken: number[];
   /** The death test (BotOptions.deaths): one entry per death on purpose, and what came back. */
   respawns: RespawnCheck[];
 }
@@ -215,6 +221,7 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
     jumps: 0,
     checkpointOrder: [],
     checkpointSaved: 0,
+    checkpointsTaken: [],
     respawns: [],
   };
   const visited = new Set<number>();
@@ -269,6 +276,7 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
     for (const c of pads)
       if (!res.checkpointOrder.includes(c.n) && Math.hypot(p.x - c.x, p.y - c.y) < 0.6 && on === spanOf(c.floor, c.x, c.y)) res.checkpointOrder.push(c.n);
     const n = cpNow();
+    if (n > 0 && !res.checkpointsTaken.includes(n)) res.checkpointsTaken.push(n);
     if (n > savedN && o.deaths) {
       const pad = pads.find((c) => c.n === n);
       due = {

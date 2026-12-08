@@ -3,6 +3,7 @@
 // roll-back, recovery copies kept instead of discarded, and the time an ordinary edit takes.
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
+import { appendFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('./map/textureCache', () => ({ textureCache: () => ({ setCustom() {}, retainCustom() {} }) }));
@@ -198,13 +199,39 @@ describe('recovery copies', () => {
   });
 });
 
+/** Timings: printed, and added to the file RECOV_TIMINGS names (for the report). */
+const note = (line: string) => {
+  console.log(line);
+  if (process.env.RECOV_TIMINGS) appendFileSync(process.env.RECOV_TIMINGS, `${new Date().toISOString()} ${line}\n`);
+};
+
 describe('speed', () => {
-  it('an ordinary edit stays fast (no full-project copy)', async () => {
+  it('an ordinary edit stays fast (no full-project copy); a risky one pays for its check; saving is not touched', async () => {
     const { s } = await setup();
+    const rename = (i: number) => s.edit('Rename map', (q) => ({ ...q, levels: [{ ...q.levels[0], name: `Map ${i}` }, ...q.levels.slice(1)] }));
+    const time = (n: number, fn: (i: number) => unknown) => {
+      const t0 = performance.now();
+      for (let i = 0; i < n; i++) fn(i);
+      return (performance.now() - t0) / n;
+    };
+    time(50, rename); // warm up
+    const withHistory = time(400, rename);
+    // The same edits without Version History's hook (what an edit cost before it).
+    const keeper = s.versions as unknown as { admit: (...a: unknown[]) => boolean };
+    const admit = keeper.admit;
+    keeper.admit = () => true;
+    const without = time(400, (i) => rename(i + 1000));
+    keeper.admit = admit;
+    // A risky change: checked first (serialized and loaded once), and its version written in the background.
+    const risky = time(20, (i) => s.edit('Generate campaign', (q) => ({ ...q, name: `Generated ${i}` })));
+    await s.versions.settled();
     const t0 = performance.now();
-    for (let i = 0; i < 200; i++) s.edit('Rename map', (q) => ({ ...q, levels: [{ ...q.levels[0], name: `Map ${i}` }, ...q.levels.slice(1)] }));
-    const per = (performance.now() - t0) / 200;
-    console.log(`ordinary edit: ${per.toFixed(3)} ms each`);
-    expect(per).toBeLessThan(5);
+    expect(await s.save()).toBe(true);
+    const save = performance.now() - t0;
+    note(
+      `edit timing (starter project): ordinary ${withHistory.toFixed(3)} ms with Version History, ${without.toFixed(3)} ms without; risky (checked) ${risky.toFixed(2)} ms; save ${save.toFixed(1)} ms`,
+    );
+    expect(withHistory).toBeLessThan(5);
+    expect(withHistory - without).toBeLessThan(1);
   });
 });

@@ -64,10 +64,17 @@ const CALLS: Record<string, string[]> = {
 
 // prettier-ignore
 const PATTERN_TITLES: Record<string, string[]> = {
-  'early-call': ['The First Call', 'Forty Minutes Early'], 'wrong-side': ['Admitted', 'The Inward Gate'], 'missing-are-threat': ['The Extra Shift', 'Thirty-One Names'],
-  'warning-not-call': ['Three Long, Three Short', 'Keep Away'], 'kind-lie': ['Two Days, Maybe Three', 'Good News Tonight'], 'two-disasters': ['The Night Before', 'Cut Pages'],
-  'the-bargain': ['The Lower Quarter', 'Terms'], 'cure-is-cause': ['First in Line', 'The Treated'], 'it-happened-before': ['Twelve Missing Years', 'The Long Way Round'],
-  guarding: ['The Door at {Source}', 'Standing Guard'], 'stolen-credit': ['The Name on the Plaque', 'The One Who Stayed'],
+  'early-call': ['The First Call', 'Forty Minutes Early', 'The First Call from {settlement}', 'Early at {settlement}'],
+  'wrong-side': ['Admitted', 'The Inward Gate', 'Inside {settlement}', 'The Wrong Side of {settlement}'],
+  'missing-are-threat': ['The Extra Shift', 'Thirty-One Names', 'The Missing of {settlement}', 'Who Left {settlement}'],
+  'warning-not-call': ['Three Long, Three Short', 'Keep Away', 'Keep Away from {settlement}', 'What {settlement} Was Told'],
+  'kind-lie': ['Two Days, Maybe Three', 'Good News Tonight', 'Good News from {settlement}', 'What They Told {settlement}'],
+  'two-disasters': ['The Night Before', 'Cut Pages', 'Twice at {settlement}', 'The Other Night at {settlement}'],
+  'the-bargain': ['The Lower Quarter', 'Terms', 'The Price of {settlement}', 'Terms for {settlement}'],
+  'cure-is-cause': ['First in Line', 'The Treated', 'The Cure at {settlement}', 'Treated at {settlement}'],
+  'it-happened-before': ['Twelve Missing Years', 'The Long Way Round', '{Settlement}, Again', 'The Last Time at {settlement}'],
+  guarding: ['The Door at {Source}', 'Standing Guard', 'Watch on {settlement}', 'The Gate at {settlement}'],
+  'stolen-credit': ['The Name on the Plaque', 'The One Who Stayed', 'Who Saved {settlement}', 'The Hero of {settlement}'],
 };
 
 // prettier-ignore

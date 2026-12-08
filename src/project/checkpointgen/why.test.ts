@@ -51,9 +51,15 @@ it.skipIf(!process.env.SFM_CK_WHY)(
     const placedLines: string[] = [];
     const runs: Partial<GenOptions>[] = named.length
       ? named.map((x) => {
-          // CODE or CODE:theme:size
-          const [code, theme, size] = x.split(':');
-          return { code, ...(theme ? { theme } : {}), ...(size ? { size: size as GenOptions['size'] } : {}) };
+          // CODE or CODE:theme:size[:route:complexity]
+          const [code, theme, size, route, complexity] = x.split(':');
+          return {
+            code,
+            ...(theme ? { theme } : {}),
+            ...(size ? { size: size as GenOptions['size'] } : {}),
+            ...(route ? { route: route as GenOptions['route'] } : {}),
+            ...(complexity ? { complexity: Number(complexity) } : {}),
+          };
         })
       : Array.from({ length: Number(process.env.SFM_CK_WHY) }, (_, k) => {
           const rng = new Rng(hashString(`ckwhy|${k}`));
@@ -78,12 +84,14 @@ it.skipIf(!process.env.SFM_CK_WHY)(
       const bare = { ...r.level, floors: r.level.floors.map((f) => ({ ...f, things: f.things.filter((t) => t.type !== 'checkpoint') })) };
       const again = placeCheckpoints(bare, { mode, story: storyOf(r), density, size, seed: r.options.code, hint });
       let here = 0;
+      const at: number[] = [];
       const either = eitherOrderSections(an);
       for (let i = 10; i < an.route.length - 10; i++) {
         steps++;
         if (spotNear(an, i, R)) {
           open++;
           here++;
+          at.push(i);
           if (either.some((e) => i > e.from && i <= e.to)) inEither++;
           continue;
         }
@@ -99,7 +107,7 @@ it.skipIf(!process.env.SFM_CK_WHY)(
         for (const w of why) tally.set(w, (tally.get(w) ?? 0) + 1);
       }
       placedLines.push(
-        `${r.options.code} ${r.options.theme} ${size} ${r.options.route} hint=${hint ? 'yes' : 'no'}: had ${checkpointsOf(r.level).length}, again ${again.placed.length}/${again.target} (route ${an.route.length}, ${here} steps with a spot); ${[...again.warnings, ...again.skipped.map((x) => x.reason)].join(' | ')}; notes: ${(r.checkpointNotes ?? []).join(' | ')}`,
+        `${r.options.code} ${r.options.theme} ${size} ${r.options.route} hint=${hint ? 'yes' : 'no'}: had ${checkpointsOf(r.level).length}, again ${again.placed.length}/${again.target} (route ${an.route.length}, ${here} steps with a spot${at.length ? ` at ${at.join(',')}` : ''}; way ${an.milestones.map((m) => `${m.kind}@${m.index}`).join(' ')}; placed at ${again.placed.map((p) => `${p.routeIndex}:${p.x},${p.y}`).join(' ')}); ${[...again.warnings, ...again.skipped.map((x) => x.reason)].join(' | ')}; notes: ${(r.checkpointNotes ?? []).join(' | ')}`,
       );
     }
     const lines = [

@@ -161,7 +161,7 @@ function padHorror(g: G, lit: boolean): void {
     const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
     const x = 32 + Math.cos(a) * 26;
     const y = 32 + Math.sin(a) * 26;
-    halo(g, x, y, lit ? 7 : 5, lit ? '#ffc65a' : '#c07a30', lit ? 0.9 : 0.6);
+    halo(g, x, y, lit ? 7 : 6, lit ? '#ffc65a' : '#e09040', lit ? 0.9 : 0.75);
     g.fillStyle = '#e6dcc4';
     g.fillRect(x - 1.5, y - 1.5, 3, 3);
   }
@@ -303,32 +303,32 @@ function postScifi(g: G, n: number, lit: boolean): void {
 
 /** Horror: a crooked post with a hanging lantern, the number chalked on a board. */
 function postHorror(g: G, n: number, lit: boolean): void {
-  g.fillStyle = '#4a3a2a';
+  g.fillStyle = '#5e4a36';
   g.fillRect(28, 8, 5, 56);
   g.fillRect(28, 8, 20, 3);
   g.fillStyle = '#2a2420';
   g.fillRect(45, 11, 1, 5);
-  halo(g, 45, 23, lit ? 15 : 10, lit ? '#ffcf6a' : '#c0762e', lit ? 0.95 : 0.6);
+  halo(g, 45, 23, lit ? 15 : 11, lit ? '#ffcf6a' : '#d88a3a', lit ? 0.95 : 0.75);
   g.fillStyle = '#26211d';
   g.fillRect(40, 15, 11, 3);
   g.fillRect(40, 29, 11, 2);
-  g.fillStyle = lit ? '#ffe09a' : '#a8682c';
+  g.fillStyle = lit ? '#ffe09a' : '#e8a050';
   g.fillRect(41, 18, 9, 11);
   g.fillStyle = '#26211d';
   g.fillRect(45, 18, 1, 11);
-  g.fillStyle = '#5a4632';
+  g.fillStyle = '#76604a';
   g.fillRect(16, 38, 26, 14);
-  g.fillStyle = '#3b2e22';
+  g.fillStyle = '#4a3a2c';
   g.fillRect(16, 51, 26, 1);
-  number(g, n, 29, 45, 14, lit ? '#fff3c8' : '#d8cfb4');
+  number(g, n, 29, 45, 14, lit ? '#fff3c8' : '#f4ecd6');
 }
 
 /** In the wild: a cairn of stones with a torch stuck in the top, the number painted on the top stone. */
 function postWild(g: G, n: number, lit: boolean): void {
   g.fillStyle = '#5b3a1c';
   g.fillRect(31, 10, 3, 26);
-  halo(g, 32, 9, lit ? 15 : 9, lit ? '#ff9a3a' : '#a8441c', lit ? 0.95 : 0.6);
-  g.fillStyle = lit ? '#ffd36a' : '#c2501e';
+  halo(g, 32, 9, lit ? 15 : 11, lit ? '#ff9a3a' : '#d86a2a', lit ? 0.95 : 0.75);
+  g.fillStyle = lit ? '#ffd36a' : '#f08a3a';
   g.beginPath();
   g.moveTo(32.5, 1);
   g.quadraticCurveTo(38, 8, 32.5, 12);
@@ -340,11 +340,11 @@ function postWild(g: G, n: number, lit: boolean): void {
     g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
     g.fill();
   };
-  stone(32, 59, 18, 6, '#7d776c');
-  stone(31, 50, 14, 5.5, '#948d80');
-  stone(33, 42, 11, 5, '#a39c8f');
-  stone(32, 35, 8, 4, '#8b857a');
-  number(g, n, 32, 50, 13, lit ? '#fff4dc' : '#efe6d2');
+  stone(32, 59, 18, 6, '#8e887c');
+  stone(31, 50, 14, 5.5, '#aaa293');
+  stone(33, 42, 11, 5, '#bab2a2');
+  stone(32, 35, 8, 4, '#9c9588');
+  number(g, n, 32, 50, 13, lit ? '#fff4dc' : '#fffaf0');
 }
 
 const POSTS: Record<CheckpointStyle, (g: G, n: number, lit: boolean) => void> = {

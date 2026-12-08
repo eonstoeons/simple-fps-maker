@@ -1072,7 +1072,12 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
           : ([...pool].sort((p, q) => (far.get(q.id) ?? 0) - (far.get(p.id) ?? 0) || q.id - p.id)[0]?.id ?? null);
     if (exit !== null) {
       areas[exit].role = 'exit';
-      const bossPool = pool.filter((a) => a.id !== exit && a.kind !== 'yard' && adj.get(exit!)!.has(a.id));
+      const bossPool0 = pool.filter((a) => a.id !== exit && a.kind !== 'yard' && adj.get(exit!)!.has(a.id));
+      // LVL (CKGEN, QA2K-201E): never the room a locked door opens into from an earlier zone, when another will do: the
+      // way to the boss then has a room of its own past the last door (a safe spot before the fight, not one a player
+      // could reach before the last key).
+      const gated = (id: number) => links.some((l) => l.kind === 'gate' && (l.a === id || l.b === id));
+      const bossPool = bossPool0.some((a) => !gated(a.id)) ? bossPool0.filter((a) => !gated(a.id)) : bossPool0;
       const drawnBoss = sketched ? sketchAt('B') : undefined;
       const bossArea =
         drawnBoss !== undefined && drawnBoss !== exit && drawnBoss !== start

@@ -22,6 +22,8 @@ import type { SizeId } from '../generator/rules';
 import { storedOrder } from '../checkpoints';
 import type { Level, Thing } from '../types';
 import { analyse, BAD, badWords, nodeOfSpot, ON_WAY, phaseIndex, type AnalyseOptions, type Analysis, type MilestoneKind } from './analyse';
+import { nodeCell } from '../playable/nav';
+import { canEnter, stateGraph } from '../playable/solve';
 import { isFoe } from '../rules';
 import { DEFAULT_DENSITY, sizeOfMap, targetCount, type CheckpointDensity } from './density';
 
@@ -204,7 +206,7 @@ function spotScore(an: Analysis, floor: number, x: number, y: number, i: number)
   }
   if (fl.things.some((t) => SUPPLY.test(t.type) && Math.hypot(t.x - x - 0.5, t.y - y - 0.5) <= 3.5)) s += 0.7;
   const r = an.route[i];
-  s -= 1.2 * Math.max(Math.abs(r.x - x), Math.abs(r.y - y));
+  s -= 3 * Math.max(Math.abs(r.x - x), Math.abs(r.y - y));
   return s;
 }
 
@@ -389,6 +391,50 @@ export function placeCheckpoints(level: Level, o: PlaceOptions = {}): PlaceResul
     const near = node >= 0 && an.reached[node] ? an.nearIdx[node] : -1;
     return near < 0 ? i : Math.max(near, phaseIndex(an, an.need[node]));
   };
+  // Unavoidable (PROG's plain-path count, QA2-5): with the cells within the game's reach of the spot (1.5 cells) taken
+  // away, the way from a little before it to well after it (in that state: doors as they are then) is cut, so every
+  // player on the way passes it, whichever way round a room they walk. Bounded search; cached by step.
+  const cut = new Map<number, boolean>();
+  const unavoidable = (s: Spot, i: number): boolean => {
+    let got = cut.get(i);
+    if (got !== undefined) return got;
+    const c = route[i].state;
+    let a = i;
+    while (a > 0 && i - a < 15 && route[a - 1].state === c) a--;
+    let b = i;
+    while (b + 1 < L && b - i < 40 && route[b + 1].state === c) b++;
+    got = false;
+    if (b - i >= 4 && i - a >= 2) {
+      const g = an.solved.graphs.get(c) ?? stateGraph(an.model, c, an.solved.inn);
+      const nav = an.nav;
+      const near = (n: number) => {
+        const w = nodeCell(nav, n);
+        return w.floor === s.floor && Math.hypot(w.x - s.x, w.y - s.y) <= 1.5;
+      };
+      const from = route[a].node;
+      const to = route[b].node;
+      const seen = new Set<number>([from]);
+      const q = [from];
+      let reached = false;
+      for (let h = 0; h < q.length && !reached && q.length < 8000; h++) {
+        const x = q[h];
+        for (let e = nav.outStart[x]; e < nav.outStart[x + 1]; e++) {
+          const y = nav.outTo[e];
+          if (seen.has(y) || !canEnter(g, x, y) || near(y)) continue;
+          if (y === to) {
+            reached = true;
+            break;
+          }
+          seen.add(y);
+          q.push(y);
+        }
+      }
+      // Cut only when the search ended without reaching it (not when it gave up).
+      got = !reached && q.length < 8000 && !near(from) && !near(to);
+    }
+    cut.set(i, got);
+    return got;
+  };
   type Pick = { floor: number; x: number; y: number; i: number; spot?: Spot; reason: string; keep?: Thing };
   const picks: Pick[] = have.map((h) => ({ floor: h.floor, x: h.x, y: h.y, i: h.i, reason: 'already on the map', keep: h.thing }));
   const fits = (s: Spot, i: number) =>
@@ -403,7 +449,7 @@ export function placeCheckpoints(level: Level, o: PlaceOptions = {}): PlaceResul
       // the plain minimum (coordinator: progress points win over even spacing).
       const gapHere = after[i] >= 1 ? minSteps : minGap;
       if (!s || !fits(s, i) || picks.some((p) => p.i >= 0 && Math.abs(p.i - i) < gapHere)) continue;
-      const v = -Math.abs(along(i) - ideal) / Math.max(1e-6, spacing) + 1.2 * after[i] + 0.25 * s.score + rng.next() * 0.01;
+      const v = -Math.abs(along(i) - ideal) / Math.max(1e-6, spacing) + 1.2 * after[i] + 0.25 * s.score + (unavoidable(s, i) ? 1.5 : 0) + rng.next() * 0.01;
       if (!best || v > best.v) best = { i, s, v };
     }
     return best;
@@ -435,7 +481,11 @@ export function placeCheckpoints(level: Level, o: PlaceOptions = {}): PlaceResul
     const a = marks[gapAt];
     const b = marks[gapAt + 1];
     const ideal = (along(a) + along(b)) / 2;
-    const got = choose(a + minSteps, b - minSteps, ideal, Math.max(10 / L, gap / 2));
+    // From the start and the exit, their own margin (END_GAP and the start/exit cells) is the rule, not the spacing
+    // between checkpoints (CKORD-004, DQA-30: a short way had its only safe steps just inside that spacing).
+    const from = (m: number) => (m === 0 ? 0 : m + minSteps);
+    const upTo = (m: number) => (m === L - 1 ? L - 1 : m - minSteps);
+    const got = choose(from(a), upTo(b), ideal, Math.max(10 / L, gap / 2));
     if (!got) {
       // Nowhere in the biggest gap: try every gap before giving up.
       let any: { i: number; s: Spot } | null = null;
@@ -443,7 +493,7 @@ export function placeCheckpoints(level: Level, o: PlaceOptions = {}): PlaceResul
         if (j === gapAt) continue;
         const a2 = marks[j];
         const b2 = marks[j + 1];
-        any = choose(a2 + minSteps, b2 - minSteps, (along(a2) + along(b2)) / 2, Math.max(10 / L, (along(b2) - along(a2)) / 2));
+        any = choose(from(a2), upTo(b2), (along(a2) + along(b2)) / 2, Math.max(10 / L, (along(b2) - along(a2)) / 2));
       }
       if (!any) {
         skipped.push({

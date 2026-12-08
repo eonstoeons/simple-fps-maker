@@ -37,6 +37,7 @@ import { clearWays, fitBudget, thingBudget } from './arena/budget';
 import { checkGenerated } from '../playable/gate';
 import { repairMap } from '../playable/repair';
 import { jumpBypasses } from '../playable/bypass';
+import type { PlayableReuse } from '../playable';
 import { areaHint, DEFAULT_DENSITY, isDensity, placeGenerated, type CheckpointDensity } from '../checkpointgen';
 
 export type { GenMode, SizeId, SettingId };
@@ -813,7 +814,10 @@ export function buildOnce(
   // LVL + PROG (owner spec Part 6): the strict playability gate. A map it cannot prove finishable fails like any other
   // check, so generateMap tries again, then simpler, then the safe fallback, and never hands it out.
   const story = { sequences, documents: ids.docs, speakers, dialogues };
-  let gate = checkGenerated(level, o.mode, story);
+  // (What the gate builds, its space and walking navs, the jump check below uses again for the same map: PROG.)
+  let gateReuse: PlayableReuse = {};
+  let gate = checkGenerated(level, o.mode, story, gateReuse);
+  let gateLevel = level;
   // LVL (owner spec 6.1-6.2): repair before making the map again. What the gate found is fixed where it is (PROG's
   // targeted repairs: a key moved to before its door, a switch put in for a door, a blocking prop taken away) and the
   // map checked again, a few repairs at most; only when that fails is the next variation made. (Campaign and co-op.)
@@ -846,10 +850,13 @@ export function buildOnce(
     checkpointNotes = cp.notes;
     if (!cp.ok) checkpointNotes = [...cp.notes, `Checkpoints left out: ${cp.report.failed[0]?.message ?? 'they did not pass their checks'}`];
     else if (cp.level !== level) {
-      const again = checkGenerated(cp.level, o.mode, story);
+      const againReuse: PlayableReuse = {};
+      const again = checkGenerated(cp.level, o.mode, story, againReuse);
       if (again.ok) {
         level = cp.level;
         gate = again;
+        gateReuse = againReuse;
+        gateLevel = level;
       } else checkpointNotes = [...cp.notes, `Checkpoints left out: the map check failed with them (${again.failures[0]?.message ?? 'unknown'})`];
     }
   }
@@ -871,7 +878,7 @@ export function buildOnce(
   // (Only when there is a lock: a key door or a switch door. The check builds its own space and two navs.)
   const locked = level.floors.some((fl) => fl.cells.some((c) => !!c.door && (!!c.door.key || !!c.door.remote)));
   if (campaignLike && locked && !check.failures.length)
-    for (const b of jumpBypasses(level, { mode: o.mode === 'coop' ? 'coop' : 'campaign', story, difficulty: o.difficulty }))
+    for (const b of jumpBypasses(level, { mode: o.mode === 'coop' ? 'coop' : 'campaign', story, difficulty: o.difficulty, ...(gateLevel === level ? { reuse: gateReuse } : {}) }))
       if (!b.walkAround) {
         const j = b.jumps[0];
         check.failures.push(`a jump gets round the ${'key' in b.lock ? `${b.lock.key} door` : 'switch door'}${j ? ` (from ${j.from.x}, ${j.from.y})` : ''}`);

@@ -99,7 +99,7 @@ Simple FPS Maker - Retro keeps earlier versions of your project in this browser,
 Each version is read back and checked before it is listed as **Checked, safe to restore**. Its pictures and sounds are kept with it, so it can be restored even after you delete them from the project. Undo (**Ctrl+Z**) is still the quick way back from a small mistake. Version History is for going back further, or after the browser was closed.
 
 **What you can do with a version** (in **Version History**):
-- **Restore…** puts the project back as it was then. Your current state is kept as a new version first (**Before Restoring a Version**), so restoring never loses anything. If the restore can't be finished, your project stays exactly as it was.
+- **Restore…** puts the project back as it was then. Your current state is kept first, as a new version (**Before Restoring a Version**) unless one already holds exactly it, so restoring never loses anything. The message after a restore says which version holds it. If the restore can't be finished, your project stays exactly as it was.
 - **Compare with now**, or tick two versions and press **Compare the two ticked**. You get a plain list of what's different: maps, rooms and walls, objects, checkpoints and their numbers, episodes and campaigns, story, settings, pictures and sounds.
 - **Make a project of it** opens it as a separate project. Your project isn't changed.
 - **Download** saves it as a backup file (`.sfm`).

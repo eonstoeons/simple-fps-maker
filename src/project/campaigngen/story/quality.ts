@@ -8,7 +8,7 @@ import { forbiddenInText } from '../names';
 import { checkShape, checkText } from '../../originality/check';
 import { shapeOf } from '../../originality/structure';
 import type { Bible, MissionStory } from '../types';
-import { sharesRun, tidy } from './text';
+import { longSentences, sharesRun, tidy } from './text';
 import { BEATS, REASONS } from './beats';
 import { ARC_SHOWN, ARCS } from './cast';
 import { DYING, FATE_HEARD, FATE_SEEN, LINES } from './lines';
@@ -706,6 +706,23 @@ export function coherence(plan: StoryPlanX, stories: readonly MissionStory[], bi
     if (now !== undefined && next !== undefined && Math.floor(now / 1440) === Math.floor(next / 1440) && /\btomorrow\b/i.test(st.ending.text))
       out.push(`mission ${i + 1}: the ending says "tomorrow", but the next mission is the same day`);
   });
+  // Nobody says the same sentence twice in a campaign (choice-dependent lines and clue lines aside).
+  {
+    const said = new Map<string, number>();
+    stories.forEach((st, i) => {
+      for (const sc of st.scenes)
+        for (const l of sc.lines) {
+          if (!l.speaker || l.when) continue;
+          const clue = !!l.refs?.facts?.length;
+          for (const x of new Set(longSentences(l.text))) {
+            const key = `${l.speaker}|${x}`;
+            const at = said.get(key);
+            if (at === undefined) said.set(key, i);
+            else if (!clue) out.push(`mission ${i + 1}: ${chars.get(l.speaker)?.name ?? l.speaker} says "${x}" again (first in mission ${at + 1})`);
+          }
+        }
+    });
+  }
   // A choice about a place's fate is not talked about while you are still in that place, or within a day of it.
   {
     const placeOf = (i: number) => bible?.world?.places?.find((p) => p.id === bible?.outline?.[i]?.place)?.name ?? craft.missions[i]?.placeName ?? '';

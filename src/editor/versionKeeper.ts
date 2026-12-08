@@ -469,7 +469,10 @@ export class VersionKeeper {
       if (!ok) return { ok: false, message: 'Nothing was restored: it could not be saved. Your project is as it was.' };
       const when = dateText(loaded.meta.createdAt);
       const note = missing.length ? ` These pictures or sounds were already missing in it: ${missing.join(', ')}.` : '';
-      const message = `Restored the version from ${when}. The version from before it is in Version History ("Before Restoring a Version").${note}`;
+      // The state from before it: a new version, or one that already held exactly it (named so the owner finds it).
+      const kept = backup.meta;
+      const where = backup.skipped ? `"${kept.label ?? kept.reason}" from ${dateText(kept.createdAt)}` : '"Before Restoring a Version"';
+      const message = `Restored the version from ${when}. The project as it was before it is in Version History (${where}).${note}`;
       this.store.log('success', message, true);
       this.changed();
       return { ok: true, message };

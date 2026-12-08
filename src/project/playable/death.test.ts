@@ -86,8 +86,11 @@ it.skipIf(!N)(
           order: b.checkpointOrder,
           saved: b.checkpointSaved,
           deaths: b.respawns.length,
-          // Checkpoints on the main way it never stepped on (the game never saved them).
-          missed: (expected ?? []).filter((n) => !b.checkpointOrder.includes(n)),
+          // Checkpoints on the main way the game never took (its own record: CHECKPOINT_NEAR with a clear line).
+          missed: (expected ?? []).filter((n) => !b.checkpointsTaken.includes(n)),
+          // The bot's own stepping-on record (within 0.6 of the middle): an extra column, not the measure.
+          notSteppedOn: (expected ?? []).filter((n) => !b.checkpointOrder.includes(n)),
+          taken: b.checkpointsTaken,
           problems: b.respawns.filter((x) => x.problems.length).map((x) => ({ n: x.n, problems: x.problems, lit: x.lit, died: x.died, back: x.back })),
           // The deaths before it stopped (when it did not finish): the last checkpoint it came back to.
           lastDeath: b.respawns.length ? b.respawns[b.respawns.length - 1].n : 0,

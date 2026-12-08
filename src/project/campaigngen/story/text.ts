@@ -175,3 +175,17 @@ export function sharesRun(a: string, b: string, k = 4): boolean {
   for (let i = 0; i + k <= wa.length; i++) if (runs.has(wa.slice(i, i + k).join(' '))) return true;
   return false;
 }
+
+/** The sentences of a line long enough to notice when one person says them twice (five words or more), normalised. */
+export function longSentences(text: string): string[] {
+  return text
+    .split(/(?<=[.!?])\s+/)
+    .map((x) =>
+      x
+        .toLowerCase()
+        .replace(/[^a-z0-9' ]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim(),
+    )
+    .filter((x) => x.split(' ').length >= 5);
+}

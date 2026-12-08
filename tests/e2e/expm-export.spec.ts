@@ -189,7 +189,9 @@ test('HTML + SFM + ZIP in one session: every file checked, the web page plays of
   // The game plays its campaign, so the title screen shows the campaign's name (as exported games always have).
   await expect(game.getByTestId('title-name')).toHaveText('The Run');
   await game.getByTestId('title-new').click();
-  // The map's intro plays first: the game started from the file alone.
+  // The campaign's episode card, then the map's intro: the game runs from the file alone.
+  await expect(game.getByTestId('episode-card-title')).toHaveText('Episode One');
+  await game.getByTestId('episode-card-go').click();
   await expect(game.getByTestId('story-slide-title')).toHaveText('Welcome');
   expect(gameErrors).toEqual([]);
   await ctx.setOffline(false);

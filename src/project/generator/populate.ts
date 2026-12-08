@@ -14,6 +14,7 @@ import { AMMO_PICKUP, DEFAULT_WEAPONS, WEAPON_AMMO, packWeaponSettings } from '.
 import { getPackWeapon } from '../../assets/weaponPacks';
 import { EMPTY_CELL } from '../defaults';
 import type { GameEvent } from '../story';
+import { NEAR } from '../checkpointgen/analyse';
 import { MAX_STEP_UP, type AmmoType, type Cell, type CellPos, type Difficulty, type Floor, type Thing, type ThingType, type WeaponId } from '../types';
 import type { Arm, Foe, ThemeKit } from './catalog';
 import { ENCOUNTERS, ROOM_ARCHETYPES, type EncounterId, type Personality, type Placement } from './archetypes';
@@ -628,10 +629,34 @@ export function populate(i: PopulateInput): Placed {
   // by it, out of the boss's sight, well clear of the start and the exit, 14 or more steps from the next; no thing
   // goes on its 3 by 3, no foe near it or in sight of it, no hidden squad or trigger area over it. Campaign and
   // co-op, always (not only with checkpoints on), so a map code gives the same map whatever the checkpoint choice.
+  // Where the boss will stand (it is put down after the fights, below): decided now, so the quiet patches keep out of
+  // its sight, measured as the checkpoint placer measures it (from the boss, doors seen through, windows not).
+  const bossArea0 = plan.boss ?? plan.exit;
+  const bossPlaced = !versus && enemiesWanted && bossArea0 !== null && (i.boss || ((i.size === 'large' || i.size === 'huge') && !gentle));
+  const bossAt = bossPlaced && bossArea0 !== null ? byDist(spots(bossArea0, { lane: true }), centreOf(bossArea0))[0] : undefined;
+  /** The checkpoint placer's line of sight (checkpointgen/analyse.ts): between cell points, floor cells only, doors open. */
+  const seesCk = (x0: number, y0: number, x1: number, y1: number) => {
+    const steps = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.25);
+    for (let k = 1; k < steps; k++) {
+      const x = Math.floor(x0 + ((x1 - x0) * k) / steps);
+      const y = Math.floor(y0 + ((y1 - y0) * k) / steps);
+      const c = x >= 0 && y >= 0 && x < W && y < H ? cell(x, y) : undefined;
+      if (!c || c.kind !== 'floor' || c.window) return false;
+    }
+    return true;
+  };
+  /** Does anything at `p` (a foe, the boss) see the 3 by 3 round `h`, within `r` cells? */
+  const seesPatch = (p: CellPos, h: CellPos, r: number) => {
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++)
+        if (Math.hypot(h.x + dx - p.x, h.y + dy - p.y) <= r && seesCk(h.x + dx + 0.5, h.y + dy + 0.5, p.x + 0.5, p.y + 0.5)) return true;
+    return false;
+  };
   const hushes = ((): { area: number; at: CellPos }[] => {
     if (versus || (i.mode !== 'campaign' && i.mode !== 'coop')) return [];
     const want = ({ small: 1, medium: 2, large: 3, huge: 5 } as Record<string, number>)[i.size] ?? 2;
-    const bossTo = plan.boss ?? (i.boss || ((i.size === 'large' || i.size === 'huge') && !gentle) ? plan.exit : null);
+    // (The arena: the boss room, else the exit area when the boss stands there.)
+    const bossTo = plan.boss ?? (bossPlaced ? plan.exit : null);
     /** Walking steps from some cells (doors open, windows shut). */
     const walk = (from: number[]) => {
       const dist = new Int32Array(W * H).fill(-1);
@@ -709,24 +734,24 @@ export function populate(i: PopulateInput): Placed {
       const t = l2 ? Math.max(0, Math.min(1, ((x - p.x) * vx + (y - p.y) * vy) / l2)) : 0;
       return Math.hypot(x - (p.x + t * vx), y - (p.y + t * vy));
     };
-    // Out of the boss's sight (the game's boss sees 40 cells): it stands by the middle of its arena.
-    const eyes: CellPos[] = [];
-    if (bossTo !== null) {
-      const mid = centreOf(bossTo);
-      for (const k of cellsOf(bossTo)) if (Math.hypot((k % W) + 0.5 - mid.x, ((k / W) | 0) + 0.5 - mid.y) <= 3) eyes.push({ x: k % W, y: (k / W) | 0 });
-    }
-    const inSight = (x: number, y: number) => eyes.some((e) => Math.hypot(e.x - x, e.y - y) <= 40 && sees(e, { x, y }));
+    // Out of the boss's reach and sight (the game's boss sees 40 cells), from where it will stand.
+    const inSight = (x: number, y: number) =>
+      !!bossAt && (Math.hypot(bossAt.x - x, bossAt.y - y) <= NEAR.boss + 1.5 || seesPatch(bossAt, { x, y }, NEAR.bossSeen));
     type Spot = { area: number; at: CellPos; d: number; boss: number };
     const can: Spot[] = [];
     for (const a of areas) {
       if (!a.main || a.id === startArea || a.id === plan.exit || a.id === bossTo) continue;
       const line = lineOf(a.id);
+      // (A key's room: the way goes in, to the key, which goes far from the way in, see below, and on.)
+      const keyAt = plan.keys.some((k) => k.area === a.id) ? byDist(spots(a.id), entryOf(a.id), true)[0] : undefined;
+      const lines: [CellPos, CellPos][] = line ? (keyAt ? [[line[0], keyAt], [keyAt, line[1]]] : [line]) : [];
       if (!line) continue;
       for (let y = Math.max(2, a.rect.y); y < Math.min(H - 2, a.rect.y + a.rect.h); y++)
         for (let x = Math.max(2, a.rect.x); x < Math.min(W - 2, a.rect.x + a.rect.w); x++) {
           const k = y * W + x;
           if (fromStart[k] <= 10 || fromExit[k] <= 10 || Math.hypot(x - start.x, y - start.y) <= 6 || Math.hypot(x - exitAt.x, y - exitAt.y) <= 6) continue;
-          if (offLine(x, y, line) > 0.9 || !fits(a, x, y) || inSight(x, y)) continue;
+          if (keyAt && Math.hypot(x - keyAt.x, y - keyAt.y) < 3) continue;
+          if (Math.min(...lines.map((l) => offLine(x, y, l))) > 0.9 || !fits(a, x, y) || inSight(x, y)) continue;
           can.push({ area: a.id, at: { x, y }, d: fromStart[k], boss: fromBoss ? fromBoss[k] : -1 });
         }
     }
@@ -774,13 +799,17 @@ export function populate(i: PopulateInput): Placed {
   })();
   if (hushes.length) stats.quiet = hushes;
   /** Spots for enemies, less those near a quiet patch or in sight of one (a key's room still gets its guard). */
+  // (As the checkpoint placer counts them: none within 4.5 cells, a hidden one within 7.5, or one in sight within 7.5,
+  // of any cell of the patch; and the boss's own spot is kept for it.)
   const hushed = (ps: CellPos[], area: number) => {
-    if (!hushes.length) return ps;
-    const out = ps.filter((p) =>
-      hushes.every((h) => {
-        const d = Math.hypot(p.x - h.at.x, p.y - h.at.y);
-        return d >= 6 && (d >= 8.5 || !sees(h.at, p));
-      }),
+    if (!hushes.length && !bossAt) return ps;
+    const out = ps.filter(
+      (p) =>
+        !(bossAt && p.x === bossAt.x && p.y === bossAt.y) &&
+        hushes.every((h) => {
+          const d = Math.hypot(p.x - h.at.x, p.y - h.at.y);
+          return d >= NEAR.hidden + 1.5 && !seesPatch(p, h.at, NEAR.enemySeen);
+        }),
     );
     return out.length >= 3 || !plan.keys.some((k) => k.area === area) ? out : ps;
   };
@@ -852,7 +881,7 @@ export function populate(i: PopulateInput): Placed {
     // Never on Easy unless asked.
     if (!versus && bossArea !== null && (i.boss || ((i.size === 'large' || i.size === 'huge') && !gentle))) {
       const kit = kitOf(bossArea);
-      const spot = byDist(hushed(spots(bossArea, { lane: true }), bossArea), centreOf(bossArea))[0];
+      const spot = bossAt && bossArea === bossArea0 && !thingAt(bossAt.x, bossAt.y) ? bossAt : byDist(hushed(spots(bossArea, { lane: true }), bossArea), centreOf(bossArea))[0];
       // The headroom where it stands (a cavern's ceiling rises and falls), not just the room's.
       const sc = spot ? cell(spot.x, spot.y) : null;
       const head = sc && sc.ceiling !== 'sky' ? sc.ceilingHeight - sc.floorHeight : 40;
@@ -1873,9 +1902,13 @@ export function populate(i: PopulateInput): Placed {
         ['read', doc ? 2.5 : 0],
         ['door', door && amb.enc !== 'holdout' ? 1.5 : 0],
       ];
+      // (LVL: what already sets something off on this map is less likely again, a key taken above all: one map, several
+      // kinds of cue.)
+      const had = new Set<string>(events.map((e) => e.trigger.kind));
+      const kindOf: Record<string, string> = { middle: 'enter', item: 'pickup', read: 'read', door: 'door' };
       const how = trng.weighted(
         ways.map((w) => w[0]),
-        ways.map((w) => w[1]),
+        ways.map((w) => w[1] * (had.has(kindOf[w[0]]) ? 0.25 : 1)),
       );
       const show = amb.ids.map((t) => ({ do: 'show' as const, thing: t }));
       const dark = kitOf(a.id).theme.id === 'horror' || (tune?.light ?? 0) <= -10;

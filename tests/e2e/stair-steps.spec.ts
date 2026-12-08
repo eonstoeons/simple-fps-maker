@@ -86,13 +86,18 @@ test('one step at a time: three clicks on the map and in 3D make the same stairc
 
   await fresh(page);
   await stepsTool(page);
+  // The 3D picture must show this map before a click: one a moment behind lets the click go ("click again", Q3D-4).
+  const builds = () => page.evaluate(() => window.sfm.view.sample()?.builds ?? 0);
+  const before = await builds();
   await page.getByTestId('view-mode-3d').click();
-  await expect.poll(() => page.evaluate(() => window.sfm.view.sample()?.builds ?? 0)).toBeGreaterThan(0);
+  await expect.poll(builds).toBeGreaterThan(before);
   const build = page.getByTestId('view3d-build');
   if ((await build.getAttribute('aria-pressed')) !== 'true') await build.click();
   for (const x of [8, 9, 10]) {
+    const drawn = await builds();
     await click3d(page, x, 8);
     await expect.poll(() => row8(page)).toEqual([0, 1, 2, 3, 0].map((h, k) => (k <= x - 7 ? h : 0)));
+    await expect.poll(builds).toBeGreaterThan(drawn);
   }
   await expect.poll(() => savedMap(page)).toEqual(onMap);
   expect(errors).toEqual([]);
@@ -126,8 +131,9 @@ test('one step: a second click selects it (Step 2 of 3), Delete takes only it ou
   const onMap = await savedMap(page);
 
   await threeSteps(page);
+  const before = await page.evaluate(() => window.sfm.view.sample()?.builds ?? 0);
   await page.getByTestId('view-mode-3d').click();
-  await expect.poll(() => page.evaluate(() => window.sfm.view.sample()?.builds ?? 0)).toBeGreaterThan(0);
+  await expect.poll(() => page.evaluate(() => window.sfm.view.sample()?.builds ?? 0)).toBeGreaterThan(before);
   const build = page.getByTestId('view3d-build');
   if ((await build.getAttribute('aria-pressed')) !== 'true') await build.click();
   // The step's top, at its height (2).

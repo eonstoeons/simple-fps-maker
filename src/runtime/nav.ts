@@ -19,11 +19,20 @@
  *
  * Built with `around`, the map also leads to the foot of a ledge or crate the
  * player stands on that cannot be climbed: enemies come as close as they can.
+ * Only a ledge near the player counts (FOOT_REACH): a drop further off is not
+ * the ledge they are on.
  */
 import { MAX_STEP_UP, PLAYER_HEIGHT } from '../project/types';
 import { canStepSpans, columnIndex, type Space } from '../project/space';
 
 export const FAR = 0x3fffffff;
+
+/**
+ * How near the player (steps along their ledge) `around` looks for its foot. A drop further off, such as an upper
+ * floor's edge over rooms that are shut off by a locked door, is not the ledge they stand on. Leading enemies to its
+ * foot only piled them up there, out of reach and out of sight, all in one cell (DNS-QA-1).
+ */
+export const FOOT_REACH = 12;
 
 const N4 = [
   [1, 0],
@@ -157,7 +166,7 @@ export class Nav {
     for (let i = 0; i < end; i++) {
       const t = q[i];
       const d = dist[t] + 1;
-      if (d > maxSteps) break;
+      if (d > maxSteps || d > FOOT_REACH) break;
       if (this.deadEnd(t)) continue;
       const c = s.column[t];
       const x = c % s.width;

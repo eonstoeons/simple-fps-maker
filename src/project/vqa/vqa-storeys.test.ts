@@ -69,6 +69,28 @@ export interface StairWalk {
   up: boolean;
   down: boolean;
   why?: string;
+  /** Arrived beside the end cell, not in it: something stands there (a solid decoration on a flight's foot or landing). */
+  blockedEnd?: string[];
+}
+
+/** The spans beside span s (4 ways): cell, floor, height, headroom, stairs number, and whether each way can be stepped. */
+function around(level: Level, space: Space, s: number, stairs: Set<number>): string {
+  const c = space.column[s];
+  const x = c % space.width;
+  const y = (c - x) / space.width;
+  const out: string[] = [`at (${x}, ${y}) f${space.floorOf[s]} z ${space.bottom[s]}..${space.top[s]}`];
+  for (const [dx, dy] of N4) {
+    const nc = columnIndex(space, x + dx, y + dy);
+    if (nc < 0) continue;
+    for (let t = space.first[nc]; t < space.first[nc] + space.count[nc]; t++) {
+      const f = space.floorOf[t];
+      const cell = level.floors[f]?.cells[nc];
+      out.push(
+        `(${x + dx}, ${y + dy}) f${f} ${cell?.kind}${cell?.stairs !== undefined ? ` stairs ${cell.stairs}` : ''}${cell?.door ? ' door' : ''} z ${space.bottom[t]}..${space.top[t]}${stairs.has(t) ? ' [same stairs]' : ''} walk ${walkable(level, space, t) ? 'y' : 'n'} step ${canStepSpans(space, s, t) ? 'y' : 'n'}/${canStepSpans(space, t, s) ? 'y' : 'n'}`,
+      );
+    }
+  }
+  return out.join('; ');
 }
 
 /** Shortest walk (spans) from a to b by the game's own step rule; null when none within `max` spans. */
@@ -117,7 +139,9 @@ export function walkStairs(level: Level, space: Space): StairWalk[] {
     });
     for (const [id, cells] of runs) {
       const stairSpans = new Set(cells.map((i) => cellSpan(space, f, i % fl.width, Math.floor(i / fl.width))).filter((s) => s >= 0));
+      const isDoor = (q: number) => !!level.floors[space.floorOf[q]]?.cells[space.column[q]]?.door;
       const res: StairWalk = { f, id, steps: cells.length, rise: 0, up: false, down: false };
+      const blockedEnds: string[] = [];
       out.push(res);
       if (!stairSpans.size) {
         res.why = 'no span on its cells';
@@ -140,16 +164,53 @@ export function walkStairs(level: Level, space: Space): StairWalk[] {
         }
         return o;
       };
-      const feet = beside(low);
-      const tops = beside(high);
+      // Beside ANY of the lowest (highest) stair cells: a flight 2 wide has two (balcony stairs: one is against the wall).
+      const lows = list.filter((q) => space.bottom[q] === space.bottom[low]);
+      const highs = list.filter((q) => space.bottom[q] === space.bottom[high]);
+      const feet = [...new Set(lows.flatMap(beside))];
+      const tops = [...new Set(highs.flatMap(beside))];
       if (!feet.length || !tops.length) {
-        res.why = !feet.length ? 'no floor to walk onto at its foot' : 'no floor to walk onto at its top';
+        const end = !feet.length ? low : high;
+        res.why = `${!feet.length ? 'no floor to walk onto at its foot' : 'no floor to walk onto at its top'} (${(!feet.length ? lows : highs).map((q) => around(level, space, q, stairSpans)).join(' | ')})`;
+        void end;
         continue;
       }
-      const foot = feet.reduce((a, b) => (space.bottom[b] < space.bottom[a] ? b : a));
-      const top = tops.reduce((a, b) => (space.bottom[b] > space.bottom[a] ? b : a));
+      // A door cell is a poor place to start or end (the player would stand inside a closed door): others first.
+      const pick = (l: number[], better: (a: number, b: number) => boolean) => {
+        const plain = l.filter((q) => !isDoor(q));
+        return (plain.length ? plain : l).reduce((a, b) => (better(b, a) ? b : a));
+      };
+      const foot = pick(feet, (b, a) => space.bottom[b] < space.bottom[a]);
+      const top = pick(tops, (b, a) => space.bottom[b] > space.bottom[a]);
       res.rise = Math.round((space.bottom[top] - space.bottom[foot]) * 10) / 10;
-      const walk = (from: number, to: number): string | null => {
+      /** Stuck on the way to (tx, ty): can a person get off? Sidestep either way, jump, or walk to another cell beside the end. */
+      const escape = (tx: number, ty: number, others: number[]): string => {
+        const reach = (x: number, y: number, secs: number) => {
+          for (let t = 0; t < secs; t += 0.05) {
+            if (Math.hypot(x - P.x, y - P.y) <= 0.35) return true;
+            P.yaw = Math.atan2(y - P.y, x - P.x);
+            g.setCondition(200, 100);
+            g.simulate({ forward: 1 }, 0.05);
+          }
+          return Math.hypot(x - P.x, y - P.y) <= 0.35;
+        };
+        for (const side of [-1, 1]) {
+          P.yaw = Math.atan2(ty - P.y, tx - P.x);
+          g.simulate({ strafe: side }, 0.4);
+          if (reach(tx, ty, 2)) return `sidestep ${side < 0 ? 'left' : 'right'} then on`;
+        }
+        P.yaw = Math.atan2(ty - P.y, tx - P.x);
+        g.simulate({ forward: 1, jump: true }, 0.05);
+        if (reach(tx, ty, 2)) return 'jump then on';
+        for (const o of others) {
+          const c = space.column[o];
+          const ox = (c % space.width) + 0.5;
+          const oy = Math.floor(c / space.width) + 0.5;
+          if (reach(ox, oy, 2.5)) return `walked off to the other cell beside the end (${ox - 0.5}, ${oy - 0.5})`;
+        }
+        return 'none: truly stuck';
+      };
+      const walk = (from: number, to: number, others: number[] = []): string | null => {
         const path = spanPath(space, from, to);
         if (!path) return `no way by the step rule from (${cx(from)}) to (${cx(to)})`;
         const c0 = space.column[from];
@@ -162,6 +223,12 @@ export function walkStairs(level: Level, space: Space): StairWalk[] {
           const tx = (c % space.width) + 0.5;
           const ty = Math.floor(c / space.width) + 0.5;
           let t = 0;
+          // A door on the way (or the one it stands in): face it and use it, as a player does, and let it open.
+          if (isDoor(path[k]) || (k === 1 && isDoor(path[0]))) {
+            P.yaw = Math.atan2(ty - P.y, tx - P.x);
+            g.simulate({ use: true }, 0.1);
+            g.simulate({}, 0.8);
+          }
           while (Math.hypot(tx - P.x, ty - P.y) > 0.3 && t < 3) {
             P.yaw = Math.atan2(ty - P.y, tx - P.x);
             g.setCondition(200, 100);
@@ -169,7 +236,45 @@ export function walkStairs(level: Level, space: Space): StairWalk[] {
             t += 0.05;
             if (P.z < floorZ - 1) return `fell to z ${P.z.toFixed(1)} at (${P.x.toFixed(1)}, ${P.y.toFixed(1)})`;
           }
-          if (t >= 3) return `stuck at (${P.x.toFixed(2)}, ${P.y.toFixed(2)}, z ${P.z.toFixed(1)}) going to (${tx}, ${ty}, z ${space.bottom[path[k]]})`;
+          if (t >= 3 && k === path.length - 1) {
+            // Off the stairs, on the far floor's height, beside the end cell (something stands in it): arrived, if the
+            // player can then walk on to another cell.
+            const here = spanAt(space, Math.floor(P.x), Math.floor(P.y), P.z + 0.01);
+            if (here >= 0 && !stairSpans.has(here) && Math.abs(space.bottom[here] - space.bottom[to]) < 0.5 && Math.hypot(tx - P.x, ty - P.y) < 1.5) {
+              const hc = space.column[here];
+              const hx = hc % space.width;
+              const hy = (hc - hx) / space.width;
+              for (const [dx, dy] of N4) {
+                const nc = columnIndex(space, hx + dx, hy + dy);
+                if (nc < 0 || nc === space.column[to]) continue;
+                for (let q = space.first[nc]; q < space.first[nc] + space.count[nc]; q++) {
+                  if (stairSpans.has(q) || !walkable(level, space, q) || !canStepSpans(space, here, q) || Math.abs(space.bottom[q] - space.bottom[here]) > 0.5) continue;
+                  const ox = hx + dx + 0.5;
+                  const oy = hy + dy + 0.5;
+                  for (let w = 0; w < 2.5 && Math.hypot(ox - P.x, oy - P.y) > 0.35; w += 0.05) {
+                    P.yaw = Math.atan2(oy - P.y, ox - P.x);
+                    g.setCondition(200, 100);
+                    g.simulate({ forward: 1 }, 0.05);
+                  }
+                  if (Math.hypot(ox - P.x, oy - P.y) <= 0.35) {
+                    const near = level.floors
+                      .flatMap((fl2, f2) => fl2.things.filter((q2) => Math.abs(q2.x - tx) < 0.8 && Math.abs(q2.y - ty) < 0.8).map((q2) => `${q2.type}@f${f2}(${q2.x},${q2.y})`))
+                      .slice(0, 4);
+                    blockedEnds.push(`(${tx - 0.5}, ${ty - 0.5}) f${space.floorOf[to]}: ${near.join(' ') || 'nothing listed'}`);
+                    return null;
+                  }
+                }
+              }
+            }
+          }
+          if (t >= 3) {
+            const near = level.floors
+              .flatMap((fl2, f2) => fl2.things.filter((q) => Math.abs(q.x - tx) < 1.5 && Math.abs(q.y - ty) < 1.5).map((q) => `${q.type}@f${f2}(${q.x},${q.y})`))
+              .slice(0, 6);
+            const where = `stuck at (${P.x.toFixed(2)}, ${P.y.toFixed(2)}, z ${P.z.toFixed(1)}) going to (${tx}, ${ty}, z ${space.bottom[path[k]]})`;
+            const esc = escape(tx, ty, k === path.length - 1 ? others : []);
+            return `${where}; escape: ${esc}; things there: ${near.join(' ') || 'none'}; ${around(level, space, path[k], stairSpans)}`;
+          }
         }
         g.simulate({}, 0.3);
         const end = spanAt(space, Math.floor(P.x), Math.floor(P.y), P.z + 0.01);
@@ -179,11 +284,12 @@ export function walkStairs(level: Level, space: Space): StairWalk[] {
         const c = space.column[s];
         return `${c % space.width}, ${Math.floor(c / space.width)}, z ${space.bottom[s]}`;
       };
-      const u = walk(foot, top);
-      const d = walk(top, foot);
+      const u = walk(foot, top, tops.filter((q) => q !== top));
+      const d = walk(top, foot, feet.filter((q) => q !== foot));
       res.up = !u;
       res.down = !d;
       if (u || d) res.why = [u && `up: ${u}`, d && `down: ${d}`].filter(Boolean).join('; ');
+      if (blockedEnds.length) res.blockedEnd = blockedEnds;
     }
   });
   try {
@@ -210,6 +316,90 @@ export function floorReach(level: Level, space: Space) {
     if (fwd[s] >= 0 && back[s] >= 0) p.leadsBack++;
   }
   return { per, islands: islands(level, space, fwd).filter((i) => i.cells >= 4 || i.things.length) };
+}
+
+const kindOf = (type: string, foe: boolean): string | null =>
+  foe
+    ? 'enemy'
+    : type.startsWith('weapon_')
+      ? 'weapon'
+      : type.startsWith('ammo_') || type === 'power_backpack'
+        ? 'ammo'
+        : ['pickup_health', 'pickup_vial', 'pickup_medkit', 'power_health_bonus', 'power_mega', 'medic_station'].includes(type)
+          ? 'health'
+          : type === 'pickup_armor' || type === 'pickup_helmet' || type === 'power_armor_bonus'
+            ? 'armor'
+            : type === 'checkpoint'
+              ? 'checkpoint'
+              : type.startsWith('key_')
+                ? 'key'
+                : null;
+
+/**
+ * The owner's ask (2026-12-08): the floors above hold enemies, weapons, health, ammo and maybe checkpoints, all
+ * reachable. Each upper AREA (a connected walkable part of a floor layer above the ground: one storey or gallery) and
+ * what stands on it, and whether the player can get to each thing and back (doors open, teleporters followed).
+ */
+export function upstairs(level: Level, space: Space) {
+  const start = startOf(level, space);
+  const tele = teleportEdges(level, space);
+  const fwd = start && start.span >= 0 ? stepsFrom(space, [start.span], tele) : new Int32Array(space.spanCount).fill(-1);
+  const back = start && start.span >= 0 ? stepsFrom(space, [start.span], tele, true) : new Int32Array(space.spanCount).fill(-1);
+  const area = new Int32Array(space.spanCount).fill(-1);
+  const areas: { f: number; spans: number; z: number; has: Record<string, number>; unreachable: string[] }[] = [];
+  for (let s0 = 0; s0 < space.spanCount; s0++) {
+    if (area[s0] >= 0 || space.floorOf[s0] === 0 || !walkable(level, space, s0)) continue;
+    const id = areas.length;
+    const f = space.floorOf[s0];
+    const comp = [s0];
+    area[s0] = id;
+    for (let h = 0; h < comp.length; h++) {
+      const s = comp[h];
+      const c = space.column[s];
+      const x = c % space.width;
+      const y = (c - x) / space.width;
+      for (const [dx, dy] of N4) {
+        const nc = columnIndex(space, x + dx, y + dy);
+        if (nc < 0) continue;
+        for (let t = space.first[nc]; t < space.first[nc] + space.count[nc]; t++)
+          if (area[t] < 0 && space.floorOf[t] === f && walkable(level, space, t) && canStepSpans(space, s, t) && canStepSpans(space, t, s)) {
+            area[t] = id;
+            comp.push(t);
+          }
+      }
+    }
+    areas.push({ f, spans: comp.length, z: space.bottom[s0], has: {}, unreachable: [] });
+  }
+  level.floors.forEach((fl, f) => {
+    if (f === 0) return;
+    for (const t of fl.things) {
+      const k = kindOf(t.type, isFoe(t));
+      if (!k) continue;
+      const s = cellSpan(space, f, Math.floor(t.x), Math.floor(t.y));
+      const a = s >= 0 ? area[s] : -1;
+      if (a < 0) {
+        areas.push({ f, spans: 0, z: s >= 0 ? space.bottom[s] : NaN, has: { [k]: 1 }, unreachable: [`${t.type} (${t.x}, ${t.y}) not on a walkable upper area`] });
+        continue;
+      }
+      areas[a].has[k] = (areas[a].has[k] ?? 0) + 1;
+      if (fwd[s] < 0 || back[s] < 0) areas[a].unreachable.push(`${t.type} (${t.x}, ${t.y}) ${fwd[s] < 0 ? 'not reached' : 'no way back'}`);
+    }
+  });
+  const real = areas.filter((a) => a.spans >= 4);
+  const n = (k: string) => real.filter((a) => a.has[k]).length;
+  return {
+    upperAreas: real.length,
+    withEnemy: n('enemy'),
+    withPickup: real.filter((a) => a.has.weapon || a.has.health || a.has.ammo).length,
+    withWeapon: n('weapon'),
+    withHealth: n('health'),
+    withAmmo: n('ammo'),
+    withCheckpoint: n('checkpoint'),
+    empty: real.filter((a) => !Object.keys(a.has).length).length,
+    things: Object.fromEntries(['enemy', 'weapon', 'health', 'ammo', 'armor', 'checkpoint', 'key'].map((k) => [k, areas.reduce((x, a) => x + (a.has[k] ?? 0), 0)])),
+    unreachable: areas.flatMap((a) => a.unreachable),
+    areas: areas.map((a) => ({ f: a.f, spans: a.spans, z: a.z, has: a.has })),
+  };
 }
 
 /** Save and load, and what an exported game carries: the same map and the same space after each. */
@@ -287,6 +477,8 @@ const DIR = process.env.VQA_DIR ?? '.agents/vqa';
 const OUT = `${DIR}/${process.env.VQA_OUT ?? 'storeys'}.jsonl`;
 const EXTRA = process.env.VQA_EXTRA ? (JSON.parse(process.env.VQA_EXTRA) as Partial<GenOptions>) : {};
 const BOT = process.env.VQA_TRAVERSE !== '0';
+/** VQA_OPTS: a JSON list of generator options to run instead of floorsOptions (items FROM, FROM+1, ...). */
+const OPTS = process.env.VQA_OPTS ? (JSON.parse(process.env.VQA_OPTS) as Partial<GenOptions>[]) : null;
 
 it.skipIf(!ON || !N)(
   'VQA storeys batch: every floor reached both ways, every stair walked up and down, things reachable, saved, exported',
@@ -305,7 +497,8 @@ it.skipIf(!ON || !N)(
     for (let i = FROM; i < FROM + N; i++) {
       if (have.has(i)) continue;
       if (performance.now() - t0 > BUDGET) break;
-      const o = { ...floorsOptions(i), ...EXTRA };
+      const o = OPTS ? { ...OPTS[i - FROM] } : { ...floorsOptions(i), ...EXTRA };
+      if (OPTS && !OPTS[i - FROM]) break;
       let line: Record<string, unknown>;
       try {
         const g0 = performance.now();
@@ -323,12 +516,20 @@ it.skipIf(!ON || !N)(
           floorsUsed,
           elevations: level.floors.map((fl) => fl.elevation),
           storeyNotes: (r as unknown as { summary?: { storeyNotes?: string[] } }).summary?.storeyNotes,
+          parts: ((r as unknown as { storeys?: { floor: number; kind: string; z: number; cells: number[]; flight?: number[] }[] }).storeys ?? []).map((q) => ({
+            floor: q.floor,
+            kind: q.kind,
+            z: q.z,
+            cells: q.cells.length,
+            flight: q.flight?.length,
+          })),
         };
-        if (r.ok && floorsUsed >= 2) {
+        if (r.ok && (floorsUsed >= 2 || process.env.VQA_ALLMAPS === '1')) {
           const story = { sequences: r.sequences ?? [], documents: r.documents, speakers: r.speakers ?? [], dialogues: r.dialogues ?? [] } as Story;
           const space = buildSpace(level);
           line.reach = floorReach(level, space);
           line.stairs = walkStairs(level, space);
+          line.upstairs = upstairs(level, space);
           const m = measureMap(level, story, o.difficulty!);
           const perFloor = level.floors.map((fl) => ({ foes: fl.things.filter((t) => isFoe(t)).length, pickups: fl.things.filter((t) => isPickup(t.type)).length }));
           line.things = {

@@ -12,7 +12,7 @@ type Cam = { x: number; y: number; z: number; yaw: number; pitch: number };
 const LOOK: Cam = { x: 13.5, y: 11, z: 6.5, yaw: 180, pitch: -28 };
 
 /** The same room on the ground and on Floor 2 (inside x 5..16, y 5..16), as view3d-stairs.spec.ts lays it out. */
-async function setup(page: Page) {
+async function setup(page: Page, upper = true) {
   if (await page.getByTestId('editor').isVisible().catch(() => false)) {
     await page.evaluate(async () => {
       await window.sfm.newProject('STQA', 'empty');
@@ -29,11 +29,16 @@ async function setup(page: Page) {
     const sfm = window.sfm;
     sfm.createRoom(4, 4, 14, 14);
     sfm.placePlayerStart(14, 15);
-    sfm.addFloor('top');
-    sfm.createRoom(4, 4, 14, 14);
-    sfm.switchFloor(0);
     sfm.setView({ zoom: 30, x: 20, y: 20 });
   });
+  if (upper)
+    await page.evaluate(() => {
+      const sfm = window.sfm;
+      sfm.addFloor('top');
+      sfm.createRoom(4, 4, 14, 14);
+      sfm.switchFloor(0);
+      sfm.setView({ zoom: 30, x: 20, y: 20 });
+    });
 }
 
 const cells = (page: Page) => page.evaluate(() => JSON.stringify(window.sfm.getLevel()!.floors.map((f) => f.cells)));
@@ -164,7 +169,7 @@ test('STQA-B3 (STAIR-6): a 3D drag that ends on a raised floor ends where the po
       window.sfm.setHeights({ floorHeight: 6, ceilingHeight: 14 });
       window.sfm.select([]);
     });
-  await setup(page);
+  await setup(page, false);
   await raise();
   await page.getByTestId('view-mode-map').click();
   await stairsTool(page, 1);
@@ -178,8 +183,9 @@ test('STQA-B3 (STAIR-6): a 3D drag that ends on a raised floor ends where the po
   });
   console.log('STQA-B3 map column x=7, y 16..5:', JSON.stringify(col));
   expect(col.at(-1), 'the platform is still 6 high').toBe(6);
+  expect(col.some((h) => h > 0 && h < 6), 'stairs were built up to the platform on the map').toBe(true);
 
-  await setup(page);
+  await setup(page, false);
   await raise();
   await stairsTool(page, 1);
   await open3d(page);

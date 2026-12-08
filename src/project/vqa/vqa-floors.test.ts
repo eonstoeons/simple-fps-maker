@@ -22,7 +22,7 @@ import { Rng } from '../../music/rng';
 import { codeFrom, generateMap, SETTING_IDS, type GenOptions } from '../generator';
 import { allThemes } from '../generator/catalog';
 import { LAYOUT_IDS } from '../generator/archetypes';
-import { createLevel } from '../defaults';
+import { createLevel, EMPTY_CELL } from '../defaults';
 import { addFloor, editFloor, findPlayerStart, setMapPlayerStart } from '../maps';
 import { createRoom, createStairs, updateCells } from '../ops';
 import { floorHazard } from '../powers';
@@ -347,7 +347,11 @@ export function twoStorey(connected: boolean): Level {
       ? createStairs(room, { x: 3, y: 4 }, { x: 7, y: 4 }, { width: 1, stepHeight: 2, direction: 'up', step: 'trim_step', ...tex, targetHeight: f1.elevation })
       : room;
   });
-  level = editFloor(level, f1.id, (f) => createRoom(f, { x: 0, y: 0, w: 16, h: 16 }, { ...tex, ceilingHeight: 8 }));
+  // A real stairwell: the floor above is open over the stairs (as the editor's and the generator's flights are).
+  level = editFloor(level, f1.id, (f) => {
+    const room = createRoom(f, { x: 0, y: 0, w: 16, h: 16 }, { ...tex, ceilingHeight: 8 });
+    return connected ? updateCells(room, [3, 4, 5, 6, 7].map((x) => 4 * room.width + x), () => EMPTY_CELL) : room;
+  });
   level = setMapPlayerStart(level, level.floors[0].id, { x: 12, y: 12 });
   const f0b = level.floors[0];
   level = { ...level, floors: [{ ...f0b, things: [...f0b.things, { id: 'ex', type: 'exit', x: 13.5, y: 2.5, angle: 0, props: {} }] }, level.floors[1]] };
@@ -372,7 +376,7 @@ export function liftHall(to: number): Level {
 describe('VQA traversal harness', () => {
   it('rides a lift to a platform and back (targets at both lift ends and on the platform)', () => {
     const r = traverse(liftHall(16), undefined, 'medium');
-    expect(r.targets.some((t) => t.kind.endsWith('top'))).toBe(true);
+    // The platform (z 16, only reached by the lift) is a target, as a storey band or the lift's top.
     expect(r.targets.some((t) => t.z === 16)).toBe(true);
     for (const t of r.targets) {
       expect(t.to.finished, `${t.kind} to: ${t.to.why}`).toBe(true);

@@ -39,6 +39,14 @@ import {
   type StateGraph,
 } from '../playable/solve';
 import type { Story } from '../story';
+import { STOREY_SWITCH } from '../generator/storeys';
+
+/**
+ * CKGEN's upper-floor checkpoints (patch 13): they follow VERT's storeys (STOREY_SWITCH.on), and this switch keeps them
+ * off until their own check has passed (coordinator: every saved state compiles and stays switched off); a test may
+ * turn it on for itself.
+ */
+export const CK_UPPER = { on: false };
 import type { Difficulty, Level, Thing } from '../types';
 import { MAX_STEP_UP, PLAYER_HEIGHT } from '../types';
 
@@ -88,6 +96,12 @@ export interface AnalyseOptions {
   /** Diagnostics only: false leaves out the start's open space rule (BAD.startSpace), to count what it costs. */
   startSpace?: boolean;
   /**
+   * Upper floors (VERT's storeys; owner: checkpoints may sit upstairs when the way goes up): a spot on a floor over a
+   * room is allowed (still never under one), enemies on other floors count, the hint's area map is read on every floor,
+   * and its stair tops and landings are kept clear. Default: CK_UPPER.on and VERT's V2 switch (STOREY_SWITCH.on).
+   */
+  upperFloors?: boolean;
+  /**
    * What a playability check of this very map, in this mode, built (LVL and PROG, DQA-31): its space and walking nav
    * are used instead of built again. Used only when it was built from the same map object (else built afresh).
    */
@@ -112,6 +126,7 @@ export const BAD = {
   exit: 1 << 13,
   stacked: 1 << 14,
   startSpace: 1 << 15,
+  stair: 1 << 16,
 } as const;
 export type BadReason = keyof typeof BAD;
 
@@ -132,6 +147,7 @@ export const BAD_WORDS: Record<BadReason, string> = {
   start: 'right next to the player start',
   exit: 'right next to the exit',
   stacked: 'under or over a walkway',
+  stair: 'at the top of stairs or on a landing',
   startSpace: 'in the start room (in plain sight of the player start, with no door, wall or step down between)',
 };
 
@@ -162,6 +178,9 @@ export const NEAR = {
   exit: 6,
   /** The start's own open space: what a player start sees this far, with no door, wall or step down between (QA2-4). */
   startSpace: 16,
+  /** Upper floors: an enemy on another floor (no line of sight test: through a stairwell or a gallery it may see). */
+  otherFloor: 7.5,
+  otherFloorBoss: 16,
 };
 
 /** Seconds per cell walked, and per enemy met (a boss: more), for spacing checkpoints by play time. */
@@ -170,6 +189,8 @@ const FIGHT_SECONDS = 3;
 const BOSS_SECONDS = 25;
 
 export interface Analysis {
+  /** Upper floors on (AnalyseOptions.upperFloors). */
+  upper?: boolean;
   level: Level;
   mode: CheckpointMode;
   nav: Nav;
@@ -225,6 +246,7 @@ export function analyse(level0: Level, o: AnalyseOptions = {}): Analysis {
     fl.things.forEach((t) => (t.type === 'player_start' || (mode === 'coop' && t.type === 'start_coop')) && starts.push({ f, t })),
   );
   const main = starts.find((s) => s.t.type === 'player_start') ?? starts[0];
+  const upper = o.upperFloors ?? (CK_UPPER.on && STOREY_SWITCH.on);
   const start = main ? nodeAt(nav, main.f, main.t.x, main.t.y) : -1;
   const n = nav.n;
   const empty = (why: string, solved?: Solved): Analysis => ({
@@ -246,7 +268,8 @@ export function analyse(level0: Level, o: AnalyseOptions = {}): Analysis {
     reached: new Uint8Array(n),
     unsafe: new Uint8Array(n),
     coopUnsafe: new Uint8Array(n),
-    bad: badCells(level, nav, mode, o.startSpace !== false),
+    bad: badCells(level, nav, mode, o.startSpace !== false, upper, o.hint?.keep),
+    upper,
     nearIdx: new Int32Array(n).fill(-1),
     nearDist: new Int32Array(n).fill(-1),
     hint: o.hint,
@@ -295,7 +318,7 @@ export function analyse(level0: Level, o: AnalyseOptions = {}): Analysis {
   const found = findRoute(model, solved, start);
   if (!found)
     return { ...empty('The checker found no way from the start to the exit to follow.', solved), need, reached, unsafe, coopUnsafe, monoMask, bitWords };
-  const { route, milestones } = describeRoute(level, nav, model, found, o.hint);
+  const { route, milestones } = describeRoute(level, nav, model, found, o.hint, upper);
   const seconds = route.length ? route[route.length - 1].t : 0;
   const { nearIdx, nearDist } = nearestRoute(nav, route);
   return {
@@ -315,7 +338,8 @@ export function analyse(level0: Level, o: AnalyseOptions = {}): Analysis {
     reached,
     unsafe,
     coopUnsafe,
-    bad: badCells(level, nav, mode, o.startSpace !== false),
+    bad: badCells(level, nav, mode, o.startSpace !== false, upper, o.hint?.keep),
+    upper,
     nearIdx,
     nearDist,
     hint: o.hint,
@@ -519,7 +543,7 @@ function straighten(
 }
 
 /** The route as cells with play time, and its progress points. */
-function describeRoute(level: Level, nav: Nav, m: Model, r: Found, hint?: AreaHint): { route: RouteStep[]; milestones: Milestone[] } {
+function describeRoute(level: Level, nav: Nav, m: Model, r: Found, hint?: AreaHint, upper = false): { route: RouteStep[]; milestones: Milestone[] } {
   const space = nav.space;
   const route: RouteStep[] = [];
   const milestones: Milestone[] = [];
@@ -570,8 +594,9 @@ function describeRoute(level: Level, nav: Nav, m: Model, r: Found, hint?: AreaHi
     const lift = onLift(a);
     if (wasLift && !lift) milestones.push({ kind: 'lift', index: route.length, label: 'a lift ride' });
     wasLift = lift;
-    if (hint && w.floor === 0) {
-      const ar = hint.owner[w.y * hint.width + w.x];
+    const grid = areaGrid({ hint, upper }, w.floor);
+    if (hint && grid) {
+      const ar = grid[w.y * hint.width + w.x];
       const z = ar >= 0 ? hint.areas[ar]?.zone : undefined;
       if (z !== undefined && z !== zone) {
         if (zone >= 0) milestones.push({ kind: 'zone', index: route.length, label: 'a new part of the map' });
@@ -637,7 +662,7 @@ function nearestRoute(nav: Nav, route: RouteStep[]): { nearIdx: Int32Array; near
 }
 
 /** Per floor and cell: the BAD reasons a checkpoint may not stand there (spec 5.4). */
-export function badCells(level: Level, nav: Nav, mode: CheckpointMode, startSpace = true): Uint32Array[] {
+export function badCells(level: Level, nav: Nav, mode: CheckpointMode, startSpace = true, upper = false, keep?: AreaHint['keep']): Uint32Array[] {
   const space = nav.space;
   return level.floors.map((fl, f) => {
     const W = fl.width;
@@ -689,9 +714,16 @@ export function badCells(level: Level, nav: Nav, mode: CheckpointMode, startSpac
         const col = columnIndex(space, x, y);
         if (col >= 0 && space.count[col] > 1) {
           let walk = 0;
+          let above = 0;
+          // Upper floors: only a walkway above this cell's own span counts (never under a floor; over a room is fine,
+          // its enemies are counted across floors below).
+          const own = upper ? cellSpan(space, f, x, y) : -1;
           for (let s = space.first[col]; s < space.first[col] + space.count[col]; s++)
-            if (!(space.flags[s] & SPAN_ROOF) && space.top[s] - space.bottom[s] >= PLAYER_HEIGHT) walk++;
-          if (walk > 1) bad[i] |= BAD.stacked;
+            if (!(space.flags[s] & SPAN_ROOF) && space.top[s] - space.bottom[s] >= PLAYER_HEIGHT) {
+              walk++;
+              if (own >= 0 && s !== own && space.bottom[s] > space.bottom[own]) above++;
+            }
+          if (own >= 0 ? above > 0 : walk > 1) bad[i] |= BAD.stacked;
         }
         for (let dy = -1; dy <= 1; dy++)
           for (let dx = -1; dx <= 1; dx++) {
@@ -758,6 +790,18 @@ export function badCells(level: Level, nav: Nav, mode: CheckpointMode, startSpac
       if (!isFoe(t) && (t.type === 'decoration' || t.type === 'barrel' || t.type === 'npc' || t.type === 'computer' || t.type === 'terminal'))
         mark(t.x, t.y, 1.2, BAD.thing);
     }
+    // Upper floors: enemies on the other floors (through a stairwell or a gallery), and the stair tops and landings.
+    if (upper && level.floors.length > 1) {
+      level.floors.forEach((other, g) => {
+        if (g === f) return;
+        for (const t of other.things)
+          if (isFoe(t)) {
+            const boss = t.type === 'enemy_boss' || t.props.boss === true;
+            mark(t.x, t.y, boss ? NEAR.otherFloorBoss : NEAR.otherFloor, boss ? BAD.boss : BAD.enemy);
+          }
+      });
+      for (const k of keep ?? []) if (k.floor === f) mark(k.x + 0.5, k.y + 0.5, 1.5, BAD.stair);
+    }
     // Ambush and trap areas: entering them shows hidden enemies, shuts doors or hides things.
     for (const e of level.story.events) {
       const a = e.trigger.area;
@@ -772,6 +816,13 @@ export function badCells(level: Level, nav: Nav, mode: CheckpointMode, startSpac
     void mode;
     return bad;
   });
+}
+
+/** The area map for a floor: the ground's always; an upper floor's only with upper floors on (VERT's storeys). */
+export function areaGrid(an: { hint?: AreaHint; upper?: boolean }, floor: number): Int16Array | undefined {
+  const h = an.hint;
+  if (!h) return undefined;
+  return floor === 0 ? h.owner : an.upper ? h.owners?.[floor] : undefined;
 }
 
 /** The reasons in a BAD bit set, in plain words (most important first). */

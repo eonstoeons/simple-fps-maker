@@ -21,7 +21,7 @@ import { BRANCH, checkpointOrder, eitherOrderSections } from './order';
 import type { SizeId } from '../generator/rules';
 import { storedOrder } from '../checkpoints';
 import type { Level, Thing } from '../types';
-import { analyse, BAD, badWords, nodeOfSpot, ON_WAY, phaseIndex, type AnalyseOptions, type Analysis, type MilestoneKind } from './analyse';
+import { analyse, areaGrid, BAD, badWords, nodeOfSpot, ON_WAY, phaseIndex, type AnalyseOptions, type Analysis, type MilestoneKind } from './analyse';
 import { nodeCell } from '../playable/nav';
 import { canEnter, stateGraph } from '../playable/solve';
 import { isFoe } from '../rules';
@@ -97,8 +97,9 @@ export function spotProblems(an: Analysis, floor: number, x: number, y: number, 
     else if (an.mode === 'coop' && an.coopUnsafe[node]) out.push('a place a co-op player could come back to later and be shut in');
   }
   const hint = an.hint;
-  if (hint && floor === 0) {
-    const ar = hint.owner[y * hint.width + x];
+  const grid = areaGrid(an, floor);
+  if (hint && grid) {
+    const ar = grid[y * hint.width + x];
     const a = ar >= 0 ? hint.areas[ar] : undefined;
     if (a && !a.main) out.push('in a side room off the main way');
     if (a && (a.role === 'boss' || bossAreas(an).has(ar))) out.push("inside the boss's arena");
@@ -162,20 +163,24 @@ export function crossedByEveryWay(an: Analysis, s: { floor: number; x: number; y
 }
 
 const areaCache = new WeakMap<Analysis, { boss: Set<number>; start: Set<number> }>();
-/** The generator's areas (floor 0) a boss or a player start stands in. */
+/** The generator's areas a boss or a player start stands in (floor 0; every floor with upper floors on). */
 function areasWith(an: Analysis): { boss: Set<number>; start: Set<number> } {
   let got = areaCache.get(an);
   if (!got) {
-    got = { boss: new Set(), start: new Set() };
+    const sets = { boss: new Set<number>(), start: new Set<number>() };
+    got = sets;
     const h = an.hint;
-    const fl = an.level.floors[0];
-    if (h && fl)
-      for (const t of fl.things) {
-        const ar = h.owner[Math.floor(t.y) * h.width + Math.floor(t.x)];
-        if (ar < 0) continue;
-        if (isFoe(t) && (t.type === 'enemy_boss' || t.props.boss === true)) got.boss.add(ar);
-        if (t.type === 'player_start' || t.type === 'start_coop') got.start.add(ar);
-      }
+    if (h)
+      an.level.floors.forEach((fl, f) => {
+        const grid = areaGrid(an, f);
+        if (grid)
+          for (const t of fl.things) {
+            const ar = grid[Math.floor(t.y) * h.width + Math.floor(t.x)];
+            if (ar < 0) continue;
+            if (isFoe(t) && (t.type === 'enemy_boss' || t.props.boss === true)) sets.boss.add(ar);
+            if (t.type === 'player_start' || t.type === 'start_coop') sets.start.add(ar);
+          }
+      });
     areaCache.set(an, got);
   }
   return got;
@@ -356,9 +361,10 @@ export function tooClose(
   const d = Math.hypot(a.x - b.x, a.y - b.y);
   if (d < MIN_CELLS * scale) return true;
   const h = an.hint;
-  if (h && a.floor === 0) {
-    const p = h.owner[a.y * h.width + a.x];
-    if (p >= 0 && p === h.owner[b.y * h.width + b.x] && d < SAME_AREA_CELLS * scale) return true;
+  const grid = areaGrid(an, a.floor);
+  if (h && grid) {
+    const p = grid[a.y * h.width + a.x];
+    if (p >= 0 && p === grid[b.y * h.width + b.x] && d < SAME_AREA_CELLS * scale) return true;
   }
   return false;
 }

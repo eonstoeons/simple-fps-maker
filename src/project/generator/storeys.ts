@@ -18,6 +18,7 @@
  */
 import type { Rng } from '../../music/rng';
 import { createFloor, EMPTY_CELL } from '../defaults';
+import { bodyReaches, solidRadius } from '../presets';
 import { buildSpace, canStepSpans, cellSpan, columnIndex, reachableSpans, SPAN_ROOF, type Space } from '../space';
 import { buildStairs, deadEndStairs } from '../stairs';
 import { FLOOR_SPACING, OPEN, PLAYER_HEIGHT, SKY, type Cell, type CellPos, type Floor, type Level } from '../types';
@@ -63,6 +64,8 @@ export interface StoreyInput {
   /** V5: the map's setting (buildings get floors above more often than caves or the wilds). Absent: as indoors. */
   setting?: SettingId;
   rng: Rng;
+  /** Tests only: why storeys were or were not built, line by line (never read by the build; draws nothing from rng). */
+  trace?: string[];
 }
 
 export interface StoreyResult {
@@ -183,8 +186,15 @@ const alongRange = (r: Inside, side: number): [number, number] => (side < 2 ? [r
 export function buildStoreys(i: StoreyInput): StoreyResult {
   const { plan, built, rng } = i;
   const none: StoreyResult = { ground: built.floor, upper: [], parts: [], space: null, notes: [], lane: built.lane };
-  if (!STOREY_SWITCH.on || (i.mode !== 'campaign' && i.mode !== 'coop') || plan.mirrored || i.complexity < 3) return none;
-  if (!rng.chance(Math.min(0.97, CHANCE[i.size] + 0.1 * (i.complexity - 3)) * SETTING_SHARE[i.setting ?? 'indoor'])) return none;
+  const tr = i.trace;
+  if (!STOREY_SWITCH.on || (i.mode !== 'campaign' && i.mode !== 'coop') || plan.mirrored || i.complexity < 3) {
+    tr?.push('not this map (switch, mode, mirrored or complexity)');
+    return none;
+  }
+  if (!rng.chance(Math.min(0.97, CHANCE[i.size] + 0.1 * (i.complexity - 3)) * SETTING_SHARE[i.setting ?? 'indoor'])) {
+    tr?.push('chance said no');
+    return none;
+  }
   const want = rng.int(1, Math.max(1, MOST[i.size] - (i.complexity < 4 ? 1 : 0)));
   const W = built.floor.width;
   const H = built.floor.height;
@@ -198,6 +208,15 @@ export function buildStoreys(i: StoreyInput): StoreyResult {
     .map((a) => ({ a, r: rng.next() }))
     .sort((p, q) => (ROLE_ORDER[p.a.role] ?? 2) - (ROLE_ORDER[q.a.role] ?? 2) || p.r - q.r)
     .map((p) => p.a);
+  if (tr) {
+    const kinds = new Map<string, number>();
+    for (const a of plan.areas) {
+      const why =
+        a.kind !== 'room' ? a.kind : a.floorHeight !== 0 ? 'raised' : built.balconies.has(a.id) ? 'balcony' : built.looks[a.id]?.ceiling === SKY ? 'sky' : 'room';
+      kinds.set(why, (kinds.get(why) ?? 0) + 1);
+    }
+    tr.push(`want ${want}; areas ${[...kinds].map(([k, n]) => `${k} ${n}`).join(', ')}`);
+  }
 
   // The stack: the ground, then one floor per storey level, each made when a building first reaches it (so no floor
   // is ever empty), at FLOOR_SPACING steps.
@@ -214,6 +233,12 @@ export function buildStoreys(i: StoreyInput): StoreyResult {
   for (const a of rooms) {
     if (parts.filter((p) => p.floor === 1).length >= want) break;
     const designs = designsFor(a, stack[0], built, rng).slice(0, 2);
+    if (tr) {
+      const r = insideOf(a);
+      tr.push(
+        `room ${a.id} (${a.role}) inside ${r.x1 - r.x0 + 1}x${r.y1 - r.y0 + 1}: ${designs.map((d) => d.kind).join(', ') || `no design (${whyNoDesign(a, stack[0], built)})`}`,
+      );
+    }
     if (!designs.length) continue;
     for (const d of designs) {
       const made = makeStorey(shell, stack[0], stack[1] ?? createFloor(W, H, FLOOR_SPACING, floorName(1)), a, d, built, rng);
@@ -232,6 +257,7 @@ export function buildStoreys(i: StoreyInput): StoreyResult {
       // More storeys on top, one flight each (S1: the building's height, drawn per building), the top one open to the
       // sky now and then (V4: maps with outdoor parts). The first that fails ends the building, with a note.
       if (d.kind === 'upper') {
+        let under: Base = v;
         const sky = outdoor && rng.chance(roofChance) ? outdoor : null;
         const height = Math.max(STOREY_SWITCH.stack ? buildingHeight(i, rng) : 2, sky ? 3 : 2);
         let prev = d;
@@ -239,13 +265,13 @@ export function buildStoreys(i: StoreyInput): StoreyResult {
         for (let k = 2; k < height; k++) {
           const floors = stack.length > k ? stack : [...stack, createFloor(W, H, k * FLOOR_SPACING, floorName(k))];
           const lm = makeLevel(shell, floors, k, a, prev, parts[pi], built, rng, k === height - 1 ? sky : null);
-          const vl = lm ? verify(shell, base, lm.floors, k, ownOf([a], W), lm.stairs, k - 1, built, startCell) : 'no room for its stairs';
+          const vl: Base | string = lm ? verify(shell, under, lm.floors, k, ownOf([a], W), lm.stairs, k - 1, built, startCell) : 'no room for its stairs';
           if (typeof vl === 'string' || !lm) {
             notes.push(`Storey ${k + 1} over room ${a.id} was left out: ${typeof vl === 'string' ? vl : 'no room'}.`);
             break;
           }
           stack.splice(0, stack.length, ...lm.floors);
-          base = vl;
+          base = under = vl;
           parts[pi] = lm.below;
           parts.push(lm.part);
           pi = parts.length - 1;
@@ -390,6 +416,41 @@ function designsFor(a: Area, ground: Floor, built: Built, rng: Rng): Design[] {
   return out;
 }
 
+/** Tests only (the trace): why a room got no design. Draws nothing from the seed. */
+function whyNoDesign(a: Area, ground: Floor, built: Built): string {
+  const r = insideOf(a);
+  const iw = r.x1 - r.x0 + 1;
+  const ih = r.y1 - r.y0 + 1;
+  if (Math.min(iw, ih) < 5 || Math.max(iw, ih) < 7) return 'too small';
+  const W = ground.width;
+  const count = (lanes: boolean, walls: boolean) => {
+    let n = 0;
+    const plain = (p: CellPos) => {
+      if (p.x < r.x0 || p.x > r.x1 || p.y < r.y0 || p.y > r.y1) return false;
+      const k = p.y * W + p.x;
+      const c = ground.cells[k];
+      return built.owner[k] === a.id && c.kind === 'floor' && c.floorHeight === 0 && !c.door && !c.window && !c.lift && !c.water && c.stairs === undefined && (lanes || !built.lane[k]);
+    };
+    for (let side = 0; side < 4; side++) {
+      const [lo, hi] = alongRange(r, side);
+      for (const dir of [1, -1] as const)
+        for (let u = lo; u <= hi; u++) {
+          if (u + dir * 6 < lo || u + dir * 6 > hi) continue;
+          let ok = true;
+          for (let k = 0; k < 7 && ok; k++) {
+            for (let q = 0; q < 2; q++) if (!plain(runCell(r, side, u + dir * k, q))) ok = false;
+            const w = wallBeside(r, side, u + dir * k);
+            if (!walls && ground.cells[w.y * W + w.x]?.kind !== 'wall') ok = false;
+          }
+          if (ok) n++;
+        }
+    }
+    return n;
+  };
+  const tall = a.role === 'boss' ? ' boss' : '';
+  return `${tall} runs: as built 0, over lanes ${count(true, false)}, without a plain wall ${count(false, true)}, both ${count(true, true)}`.trim();
+}
+
 /** A flight's cells along its wall side: the foot, the five steps and the landing (y * width + x). */
 function flightOf(r: Inside, d: Design, W: number): number[] {
   const out: number[] = [];
@@ -418,7 +479,7 @@ interface Made {
   part: StoreyPart;
   /** The stair cells built on the ground (indices). */
   stairs: Set<number>;
-  /** The foot of the stairs (both lanes): nothing solid goes there. */
+  /** The foot of the stairs (both lanes) and the way to it: nothing solid goes there. */
   foot: number[];
 }
 
@@ -473,7 +534,8 @@ function makeStorey(shell: Level, ground0: Floor, upper0: Floor, a: Area, d: Des
         uCells[k] = hole;
       }
     }
-  // 2. Nothing stands on the stairs, at their foot or where they land.
+  // 2. Nothing stands on the stairs, at their foot or where they land, and nothing solid reaches into them or the way
+  // to their foot (VQA-1: a prop standing on the foot of a flight).
   const run: number[] = [];
   for (let k = 0; k < 7; k++)
     for (let q = 0; q < 2; q++) {
@@ -481,7 +543,8 @@ function makeStorey(shell: Level, ground0: Floor, upper0: Floor, a: Area, d: Des
       run.push(p.y * W + p.x);
     }
   const runSet = new Set(run);
-  const things = ground0.things.filter((t) => !runSet.has(Math.floor(t.y) * W + Math.floor(t.x)));
+  const approach = approachOf(r, d, inRoom, W);
+  const things = ground0.things.filter((t) => !runSet.has(Math.floor(t.y) * W + Math.floor(t.x)) && !blocks(t, [...run, ...approach], W));
   // 3. The stairs: 5 steps of 2 from the foot up to the floor above, two cells wide, with the opening cut over them.
   const first = runCell(r, d.side, d.foot + d.dir, 0);
   const second = runCell(r, d.side, d.foot + d.dir, 1);
@@ -554,8 +617,32 @@ function makeStorey(shell: Level, ground0: Floor, upper0: Floor, a: Area, d: Des
       flight: flightOf(r, d, W),
     },
     stairs,
-    foot: run.slice(0, 2),
+    foot: [...run.slice(0, 2), ...approach],
   };
+}
+
+/**
+ * The way to a flight's foot: the cells in front of it and the cell beside it and the first stair (those in the room).
+ * Kept clear of anything solid, as the foot is, so the flight is never fenced off by a prop.
+ */
+function approachOf(r: Inside, d: Design, inRoom: (x: number, y: number) => boolean, W: number): number[] {
+  const out: number[] = [];
+  for (const [k, q] of [
+    [-1, 0],
+    [-1, 1],
+    [0, 2],
+    [1, 2],
+  ] as const) {
+    const p = runCell(r, d.side, d.foot + d.dir * k, q);
+    if (inRoom(p.x, p.y)) out.push(p.y * W + p.x);
+  }
+  return out;
+}
+
+/** Does a solid thing (a standing prop or a barrel) reach into any of these cells? */
+function blocks(t: { type: string; x: number; y: number; props: Record<string, unknown> }, cells: readonly number[], W: number): boolean {
+  const r = t.type === 'barrel' ? 0.22 : solidRadius(t as Parameters<typeof solidRadius>[0]);
+  return r > 0 && cells.some((k) => bodyReaches(t.x, t.y, r, { x: k % W, y: Math.floor(k / W) }));
 }
 
 interface LevelMade {
@@ -698,10 +785,13 @@ function makeLevel(
     foot.push(p.y * W + p.x);
   }
   const taken = new Set([...stairs, ...foot]);
+  // (And the way to the foot: kept clear of anything solid there, VQA-1.)
+  const lower = made.level.floors[k - 1].cells;
+  const way = approachOf(r, d, inRoom, W).filter((n) => lower[n].kind === 'floor' && !taken.has(n));
   return {
     floors: made.level.floors.map((f, n) => (n === k ? { ...f, cells: lf } : f)),
     part: { floor: k, area: a.id, over: null, kind: sky ? 'roof' : 'upper', cells, keep, z: k * FLOOR_SPACING, flight: flightOf(r, d, W) },
-    below: { ...part, cells: part.cells.filter((n) => !taken.has(n)), keep: [...part.keep, ...foot] },
+    below: { ...part, cells: part.cells.filter((n) => !taken.has(n)), keep: [...part.keep, ...foot, ...way] },
     stairs,
     design: d,
   };

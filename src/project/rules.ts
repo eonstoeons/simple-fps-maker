@@ -253,6 +253,26 @@ export function settingsForMode(settings: GameSettings, mode: string): GameSetti
   return { ...settings, difficulty: { ...settings.difficulty, levels } };
 }
 
+/**
+ * Enemy lethality balance (owner request 2026-12-08): one table of numbers behind one switch.
+ * On: the built-in difficulties scale enemy health 55 / 80 / 100 / 120 % (Easy / Medium / Hard / Insane), a difficulty
+ * row still holding the old built-in number (80 / 100 / 120 / 150) is read as the new one (read time only: nothing saved
+ * is rewritten, a creator's own number stays), and built-in library creatures' health follows `libraryHealth`.
+ */
+export const BALANCE_ON = false;
+export const BALANCE = { on: BALANCE_ON };
+const LEGACY_ENEMY_HEALTH: Record<Difficulty, number> = { easy: 80, medium: 100, hard: 120, insane: 150 };
+const BALANCED_ENEMY_HEALTH: Record<Difficulty, number> = { easy: 55, medium: 80, hard: 100, insane: 120 };
+/** The built-in enemy health percent of a difficulty, with the balance on or off. */
+export const builtInEnemyHealth = (d: Difficulty): number => (BALANCE.on ? BALANCED_ENEMY_HEALTH : LEGACY_ENEMY_HEALTH)[d];
+/** A built-in library creature's health under the balance: unchanged to 60, x0.85 of the part to 250, x0.65 above; bosses (1000+) x0.85 overall. */
+export function libraryHealth(h: number): number {
+  if (h <= 60) return h;
+  if (h >= 1000) return Math.round(h * 0.85);
+  if (h <= 250) return Math.round(60 + (h - 60) * 0.85);
+  return Math.round(60 + 190 * 0.85 + (h - 250) * 0.65);
+}
+
 export const DEFAULT_DIFFICULTY_LEVELS: Record<Difficulty, DifficultyRules> = {
   // The owner found Easy far too hard ("two hits and I died"): enemies hit for under a third of Medium and attack less often.
   easy: {
@@ -320,6 +340,13 @@ export const DEFAULT_DIFFICULTY_LEVELS: Record<Difficulty, DifficultyRules> = {
     pickupCount: 75,
   },
 };
+
+/** Switch the balance on or off (the game's switch is BALANCE_ON; tests flip it). */
+export function setBalance(on: boolean): void {
+  BALANCE.on = on;
+  for (const d of DIFFICULTIES) DEFAULT_DIFFICULTY_LEVELS[d].enemyHealth = builtInEnemyHealth(d);
+}
+setBalance(BALANCE_ON);
 
 export const DEFAULT_WEAPONS: Record<WeaponId, WeaponSettings> = {
   knife: { damage: 25, shotsPerSecond: 2.4, magazine: 0, reload: 0, range: 1.25, start: true },
@@ -671,6 +698,8 @@ export function normalizeRules(raw: Record<string, unknown>): GameRules {
       const lim = key === 'enemyCount' || key === 'pickupCount' ? LIMITS.enemyCount : key === 'startHealth' ? LIMITS.startHealth : LIMITS.percent;
       (out as Record<string, number | string>)[key] = Math.round(clampNum(r[key], lim, base[key] as number));
     }
+    // Balance on: a row still holding the old built-in enemy health was never changed by its creator.
+    if (BALANCE.on && Math.round(clampNum(r.enemyHealth, LIMITS.percent, -1)) === LEGACY_ENEMY_HEALTH[k]) out.enemyHealth = base.enemyHealth;
     // An Easy never changed from the old built-in one gets the new, much easier numbers (the owner's request).
     if (
       k === 'easy' &&
@@ -900,8 +929,16 @@ export function enemyStats(settings: GameSettings, id: EnemyId, thing: Thing | n
     const v = thing?.props[k];
     return typeof v === 'number' && Number.isFinite(v) ? clampNum(v, LIMITS.enemy[k], base[k]) : base[k];
   };
+  // Balance on: a built-in library creature nobody changed (no number in Game settings, none on the placed enemy) follows the health curve.
+  const mine = settings.enemies[id] as EnemySettings | undefined;
+  const curved =
+    BALANCE.on &&
+    !isClassicEnemy(id) &&
+    !(mine !== undefined && !sameNumbers(mine, enemyDefaults(id))) &&
+    typeof thing?.props.health !== 'number';
+  const health = curved ? libraryHealth(own('health')) : own('health');
   return {
-    health: Math.max(1, Math.round((own('health') * rules.enemyHealth) / 100)),
+    health: Math.max(1, Math.round((health * rules.enemyHealth) / 100)),
     damage: (own('damage') * rules.enemyDamage) / 100,
     speed: (own('speed') * rules.enemySpeed) / 100,
     aggression: Math.min(100, (own('aggression') * rules.enemyAggression) / 100),

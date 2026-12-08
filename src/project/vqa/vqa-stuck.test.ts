@@ -254,3 +254,120 @@ it.skipIf(!ON || !SRC)(
   },
   60 * 60 * 1000,
 );
+
+/**
+ * VQA_NAVDEAD=1 VQA_ITEMS=7,6 [VQA_OUT]: for the enemies that end the run standing where the game's distance map gives a
+ * distance but no next step: is there a real walking way to the player (the map grown WITHOUT the "around" pass that
+ * leads to the foot of a ledge), with solid props in the way or not, doors open or not; can the player walk to that
+ * spot and back; and what the cells round it are.
+ */
+it.skipIf(process.env.VQA_NAVDEAD !== '1')(
+  'VQA nav dead ends: enemies with a distance but no next step',
+  async () => {
+    const { floorsOptions } = await import('./vqa-floors.test');
+    const items = (process.env.VQA_ITEMS ?? '7,6').split(',').map(Number);
+    for (const i of items) {
+      const o = floorsOptions(i);
+      const r = generateMap(o);
+      const story = { sequences: r.sequences ?? [], documents: r.documents, speakers: r.speakers ?? [], dialogues: r.dialogues ?? [] } as Story;
+      const level = r.level;
+      const g = headlessGame(level, { story, difficulty: o.difficulty });
+      const I = gin(g);
+      g.setCondition(200, 100);
+      g.wakeAll();
+      for (let t = 0; t < 30; t += 0.25) {
+        g.setCondition(200, 100);
+        g.simulate({}, 0.25);
+      }
+      const sp = I.space;
+      const p = I.player;
+      const src = spanAt(sp, Math.floor(p.x), Math.floor(p.y), p.z + 0.01);
+      const tele = teleportEdges(level, sp);
+      const toThere = stepsFrom(sp, [src], tele);
+      const back = stepsFrom(sp, [src], tele, true);
+      const groups = new Map<number, Enemy[]>();
+      for (const e of I.enemies) {
+        if (e.mode === 'dead' || e.def.moves === 'static') continue;
+        const nav = e.def.moves === 'fly' && I.flyNav ? I.flyNav : !e.def.swims && I.dryNav ? I.dryNav : I.nav;
+        const d = nav.dist[e.span];
+        if (d >= FAR || d === 0 || nav.next(e.span, e)) continue;
+        groups.set(e.span, [...(groups.get(e.span) ?? []), e]);
+      }
+      const lines: string[] = [];
+      for (const [span, es] of groups) {
+        const e = es[0];
+        const kind: boolean | 'dry' = e.def.moves === 'fly' ? true : !e.def.swims && I.hasWater ? 'dry' : false;
+        const grow = (blocked: (c: number, k: number) => boolean, around: boolean) => {
+          const n = new Nav(sp, kind);
+          n.build(src, blocked, 1 << 20, around);
+          return n.dist[span];
+        };
+        const c = sp.column[span];
+        const x = c % sp.width;
+        const y = (c - x) / sp.width;
+        const cells: string[] = [];
+        for (let yy = y - 2; yy <= y + 2; yy++) {
+          const row: string[] = [];
+          for (let xx = x - 3; xx <= x + 3; xx++) {
+            const cc = level.floors[0].cells[yy * level.floors[0].width + xx];
+            row.push(!cc ? '----' : cc.kind !== 'floor' ? '####' : `${cc.floorHeight}${cc.stairs !== undefined ? 's' : ''}${cc.water ? 'w' : ''}${cc.door ? 'd' : ''}`.padEnd(4));
+          }
+          cells.push(`y${yy}: ${row.join(' ')}`);
+        }
+        const props = level.floors[0].things.filter((t) => Math.abs(t.x - x - 0.5) <= 3 && Math.abs(t.y - y - 0.5) <= 3 && !isFoe(t)).map((t) => `${t.type}(${t.x},${t.y})`);
+        lines.push(
+          `item ${i} ${o.size} ${o.code} (${o.mode}, ${o.difficulty}): ${es.length} enemies stopped in span ${span} at (${x}, ${y}, z ${sp.bottom[span]}) types ${[...new Set(es.map((q) => q.def.id))].join(',')}; ` +
+            `game dist ${(e.def.moves === 'fly' && I.flyNav ? I.flyNav : !e.def.swims && I.dryNav ? I.dryNav : I.nav).dist[span]}; ` +
+            `walking way (no around): with props+doors ${grow(I.navBlocked, false) < FAR}, doors only ${grow(I.doorBlocked, false) < FAR}, nothing closed ${grow(() => false, false) < FAR}; ` +
+            `player can walk there ${toThere[span] >= 0}, and back ${back[span] >= 0}; player at (${p.x.toFixed(1)}, ${p.y.toFixed(1)}, z ${p.z.toFixed(1)})\n  ${cells.join('\n  ')}\n  things near: ${props.join(' ') || 'none'}`,
+        );
+      }
+      appendFileSync(`${DIR}/${process.env.VQA_OUT ?? 'navdead'}.txt`, lines.join('\n') + '\n');
+      try {
+        g.stop();
+      } catch {
+        /* headless */
+      }
+    }
+  },
+  600_000,
+);
+
+/**
+ * DNS-QA-1 (red until fixed): woken enemies that have no walking way to the player (here behind a closed locked or
+ * switch door, under a ledge the player can drop from) are led by the distance map's "around" pass to the foot of the
+ * ledge, stop where Nav.next gives no step, and squeeze into one another there: a pile of bodies in one cell.
+ * HS2N-AMC2 = floorsOptions(7) (campaign, huge, Insane): at the baseline 11 enemies within 0.1 cells of each other at
+ * (15, 98). Passes when no enemy has more than 2 others overlapping it by more than half their widths.
+ */
+it.skipIf(process.env.VQA_PILEUP !== '1')('DNS-QA-1: woken enemies with no way to the player do not stack in one cell', async () => {
+  const { expect } = await import('vitest');
+  const { floorsOptions } = await import('./vqa-floors.test');
+  const o = floorsOptions(7);
+  const r = generateMap(o);
+  const story = { sequences: r.sequences ?? [], documents: r.documents, speakers: r.speakers ?? [], dialogues: r.dialogues ?? [] } as Story;
+  const g = headlessGame(r.level, { story, difficulty: o.difficulty });
+  const I = gin(g);
+  g.setCondition(200, 100);
+  g.wakeAll();
+  for (let t = 0; t < 30; t += 0.25) {
+    g.setCondition(200, 100);
+    g.simulate({}, 0.25);
+  }
+  const live = I.enemies.filter((e) => e.mode !== 'dead');
+  let worst = 0;
+  let where = '';
+  for (const e of live) {
+    const n = live.filter((q) => q !== e && Math.abs(q.z - e.z) < 3 && Math.hypot(q.x - e.x, q.y - e.y) < (e.def.radius + q.def.radius) / 2).length;
+    if (n > worst) {
+      worst = n;
+      where = `(${e.x.toFixed(2)}, ${e.y.toFixed(2)}, z ${e.z})`;
+    }
+  }
+  try {
+    g.stop();
+  } catch {
+    /* headless */
+  }
+  expect(worst, `${worst} enemies overlap one at ${where} by more than half their widths`).toBeLessThanOrEqual(2);
+}, 120_000);

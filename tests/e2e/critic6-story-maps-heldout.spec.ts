@@ -391,23 +391,34 @@ test('STY-34: with the toolbar\'s Play from Gate: episode 1 turns "gate_open" on
   await expect(page.getByTestId('play-next')).toHaveText('Next map: Tower');
   await page.getByTestId('play-next').click();
   await through(page);
-  // F5 in episode 2 before the lever, then the lever, F9, and the lever again: the event runs each time it should.
-  await page.keyboard.press('F5');
-  await walkInto(page, 12.5);
+  // Adapted (FXC): the STY-34 fix (115b065, after this test was written; tests/BUGS.md STY-34) chose: flags carried into a
+  // map that are already on as it starts run its "A flag is turned on" events once, right after the start events. So
+  // "gate_open", carried from episode 1, runs the tower's own event as Tower starts (the softlock is gone), and the lever
+  // turning it on again is no change. Checked here: it ran at the start, not again for the lever, and an F5 save made after that
+  // brings it back as run (F9 never runs it a second time, never loses it). One step of game time first, so the map has
+  // started (time is held from toExit).
+  const gateRan = () =>
+    page.evaluate(() => {
+      const p = window.sfm.getProject()!;
+      const tower = p.levels.find((l) => l.name === 'Tower')!;
+      const gate = tower.story.events.find((e) => e.name === 'Tower gate')!.id;
+      return window.sfm.play.state()!.story.fired.includes(gate);
+    });
+  await page.evaluate(() => window.sfm.play.simulate({}, 0.1));
+  expect(await gateRan(), 'the carried flag ran the tower gate as Tower started').toBe(true);
   await expect(page.getByTestId('play-message')).toContainText('The tower gate opens.');
   await page.screenshot({ path: `${SHOTS}/m34-tower-gate-by-play.png` });
+  await page.keyboard.press('F5');
+  await walkInto(page, 12.5);
+  expect(await page.evaluate(() => window.sfm.play.state()!.story.flags)).toContain('gate_open');
+  await expect(page.getByTestId('play-message')).not.toContainText('The tower gate opens.');
   await page.keyboard.press('F9');
-  await page.waitForTimeout(500);
+  await expect(page.getByTestId('play-message')).toContainText('Game loaded.');
+  expect(await gateRan(), 'after F9 (saved after the start) the gate is still counted as run').toBe(true);
   await walkInto(page, 6.5);
   await walkInto(page, 12.5);
-  await expect.poll(() => page.evaluate(() => window.sfm.play.state()!.story.fired.length)).toBeGreaterThan(0);
-  const fired = await page.evaluate(() => {
-    const p = window.sfm.getProject()!;
-    const tower = p.levels.find((l) => l.name === 'Tower')!;
-    const gate = tower.story.events.find((e) => e.name === 'Tower gate')!.id;
-    return window.sfm.play.state()!.story.fired.includes(gate);
-  });
-  expect(fired, 'after F9 (saved before the lever), the lever runs the gate again').toBe(true);
+  expect(await gateRan(), 'and the lever does not lose it').toBe(true);
+  await expect(page.getByTestId('play-message')).not.toContainText('The tower gate opens.');
   expect(errors).toEqual([]);
 });
 

@@ -114,7 +114,7 @@ test('B1: goto to a deleted episode: the drop-down, the checker, the Playtest an
   const confirm = await page.getByRole('dialog').textContent({ timeout: 1500 }).catch(() => null);
   note('B1 delete confirm', confirm);
   // Adapted (FXC): deleting an episode used by a campaign or a "go to" asks first now (STY-31 round, on purpose): say yes.
-  if (await page.getByRole('button', { name: 'Delete episode' }).count()) await page.getByRole('button', { name: 'Delete episode' }).click();
+  if (await page.getByTestId('confirm-ok').count()) await page.getByTestId('confirm-ok').click();
   note('B1 episodes after', await page.evaluate(() => window.sfm.getProject()!.episodes.map((e) => e.name)));
   note('B1 choice actions after delete', await page.evaluate((t) => window.sfm.dialogues().find((d) => d.id === t)!.lines[0].choices[0].actions, ids.talk));
   note('B1 problems', await page.evaluate(() => window.sfm.problems().map((p) => `${p.id}: ${p.message}`)));

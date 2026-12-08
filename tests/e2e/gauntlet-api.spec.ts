@@ -874,15 +874,54 @@ test('the command-line tool: --help is an answer, a bad help name is a plain mes
 const NOT_FAILURES = ['play.match', 'shell.position'];
 /** Examples that are refused in this scene, with a reason (the player is alive; no story screen shows). */
 const REFUSED_HERE = ['play.respawn', 'shell.skipStory'];
+/** Examples that start a playtest of their own (the scene stops any other first). */
+const STARTERS = ['play.start', 'play.startGame', 'play.stop', 'play.fromTitle', 'play.testMultiplayer'];
 
-test('every example in sfm.help() runs in a scene that fits it', async ({ page }) => {
+test('every example in sfm.help() runs in a scene that fits it', async ({ page, browser }) => {
   test.setTimeout(300_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
+  // The other computer of the online examples (invite, join, reply, kick): a second browser with its own game.
+  let peer: Page | null = null;
+  const peerErrors: string[] = [];
+  const otherComputer = async () => {
+    if (peer) return peer;
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    peer = await ctx.newPage();
+    peer.on('pageerror', (e) => peerErrors.push(String(e)));
+    await peer.goto('/');
+    await peer.waitForFunction(() => !!window.sfm);
+    await peer.evaluate(async () => {
+      await window.sfm.newProject('Guest copy', 'starter-room');
+      window.sfm.setGameSettings({ multiplayer: { enabled: true, internet: false } });
+    });
+    return peer;
+  };
+  await page.exposeFunction('examplePeer', async (op: 'join' | 'host', code?: string): Promise<string | null> => {
+    const other = await otherComputer();
+    await other.evaluate(() => window.sfm.play.stop());
+    if (op === 'host') return other.evaluate(async () => ((await window.sfm.play.start()) ? window.sfm.play.invite() : null));
+    // On its Join a Game screen, it pastes the invite and gives back its reply.
+    expect(await other.evaluate(() => window.sfm.play.startGame('maps'))).toBe(true);
+    await other.getByTestId('title-join').click();
+    await other.getByTestId('mp-name').fill('Guesty');
+    return other.evaluate((c) => window.sfm.play.join(c), code!);
+  });
   await page.goto('/');
   await page.waitForFunction(() => !!window.sfm);
-  const results = await page.evaluate(async () => {
+  const results = await page.evaluate(async (STARTERS) => {
     const sfm = window.sfm;
+    const peer = (window as unknown as { examplePeer: (op: 'join' | 'host', code?: string) => Promise<string | null> }).examplePeer;
+    // ---- another project to import from: a map, an episode and a campaign of its own.
+    await sfm.newProject('Hospital Pack', 'empty');
+    const other = sfm.getProject()!.id;
+    sfm.createRoom(2, 2, 8, 8);
+    sfm.placePlayerStart(4, 4, 0);
+    const hospital = sfm.addMap('empty', 'Hospital');
+    sfm.createRoom(2, 2, 8, 8);
+    sfm.placePlayerStart(4, 4, 0);
+    const campaignOther = sfm.story.addCampaign('Hospital', [sfm.story.addEpisode('Hospital', [hospital])]);
+    await sfm.save();
     // ---- a scene where the examples' names stand for something: three rooms side by side, a
     // corridor-like middle room, two floors, a story, an episode and a campaign.
     await sfm.newProject('Examples', 'empty');
@@ -924,12 +963,60 @@ test('every example in sfm.help() runs in a scene that fits it', async ({ page }
     const ep = sfm.story.addEpisode('Ep', [fixtureMap]);
     const camp = sfm.story.addCampaign('Camp', [ep]);
     sfm.batch('Scene: a barrel', () => sfm.placeThing(11, 9, 'barrel'));
+    // An event on this map, and a second map (the lab) in an episode of its own.
+    const ev = sfm.story.addEvent('Hello', { kind: 'start' }, [{ do: 'message', text: 'Hello.' }]);
+    const lab = sfm.addMap('empty', 'Lab');
+    sfm.createRoom(2, 2, 8, 8);
+    sfm.placePlayerStart(4, 4, 0);
+    sfm.placeThing(6, 6, 'exit');
+    const ep2 = sfm.story.addEpisode('Ep 2', [lab]);
+    sfm.switchMap(fixtureMap);
+    sfm.setGameSettings({ multiplayer: { enabled: true, internet: false } });
     const problems = sfm.problems().filter((p) => p.severity === 'error');
     await sfm.save();
     const base64 = (await sfm.backupFile()).base64;
-    const vars: Record<string, unknown> = { cells, floor, rows, png, boss, id, keyId, sw, control, d, ask, yes, intro, ep, camp, cut, base64 };
+    const vars: Record<string, unknown> = {
+      cells,
+      floor,
+      rows,
+      png,
+      boss,
+      id,
+      keyId,
+      sw,
+      control,
+      d,
+      ask,
+      yes,
+      intro,
+      ep,
+      camp,
+      cut,
+      base64,
+      other,
+      campaignId: camp,
+      firstMapId: fixtureMap,
+      mapId: lab,
+      lab,
+      ep2,
+      talk: d,
+      ev,
+    };
     /** Names that stand for something else in one example. */
-    const instead: Record<string, Record<string, unknown>> = { setLook: { id: sheet }, 'story.removeObjective': { id: objective } };
+    const instead: Record<string, Record<string, unknown>> = {
+      setLook: { id: sheet },
+      'story.removeObjective': { id: objective },
+      importProject: { campaignId: campaignOther },
+    };
+    const demo = () => sfm.exportPreset.save('itch demo', { campaigns: [camp], maps: [fixtureMap] });
+    /** A bot match on this map (co-op, one bot), running. */
+    const botMatch = async () => {
+      sfm.play.stop();
+      if (!(await sfm.play.testMultiplayer({ mode: 'coop', bots: 1 }))) throw new Error(`no bot match: ${sfm.lastError()?.message}`);
+      (document.querySelector('[data-testid="mp-start-bots"]') as HTMLElement).click();
+      for (let i = 0; i < 100 && !sfm.play.match()?.fighters.some((f) => f.kind === 'bot'); i++) await new Promise((r) => setTimeout(r, 100));
+      sfm.play.holdTime(true);
+    };
     /** What an example needs just before it runs. */
     const before: Record<string, () => unknown> = {
       undo: () => sfm.placeThing(11, 4, 'barrel'),
@@ -938,6 +1025,28 @@ test('every example in sfm.help() runs in a scene that fits it', async ({ page }
       'play.choose': () => sfm.play.dialogue()?.choices.length || sfm.play.talk(d),
       'play.quickLoad': () => sfm.play.quickSave(),
       getWater: () => sfm.setWater({ x: 13, y: 4, w: 5, h: 7 }, { depth: 'deep', colour: 'murky' }),
+      'exportPreset.delete': demo,
+      exportSummary: demo,
+      mapTypes: () => sfm.setMapTypes(fixtureMap, { horde: true }),
+      addMapToEpisode: () => sfm.switchMap(lab),
+      removeMapFromEpisode: () => sfm.addMapToEpisode(ep, lab),
+      moveMapInEpisode: () => sfm.addMapToEpisode(ep, lab),
+      // Looking at the spot from a few cells west of it.
+      'view.screenPoint': () => sfm.view.setCamera({ x: 5.5, y: 6.5, z: 5, yaw: 0, pitch: -10 }),
+      'play.testMultiplayer': () => sfm.setMapTypes(fixtureMap, { horde: true }),
+      // This computer hosts; the other one joins with the invite and sends its reply back.
+      'play.acceptReply': async () => {
+        const invite = await sfm.play.invite();
+        vars.reply = invite && (await peer('join', invite));
+      },
+      // This computer, on its Join a Game screen; the other one hosts.
+      'play.join': async () => {
+        sfm.play.stop();
+        if (!(await sfm.play.startGame('maps'))) throw new Error(`no title screen: ${sfm.lastError()?.message}`);
+        (document.querySelector('[data-testid="title-join"]') as HTMLElement).click();
+        vars.code = await peer('host');
+      },
+      'play.hurtFighter': botMatch,
     };
 
     // ---- the examples, in sfm.help() order
@@ -957,11 +1066,11 @@ test('every example in sfm.help() runs in a scene that fits it', async ({ page }
     const out: { name: string; result: string; detail?: string; code?: string }[] = [];
     for (const name of names) {
       const code = exampleOf(name);
-      const isPlay = name.startsWith('play.') && !['play.start', 'play.startGame', 'play.stop'].includes(name);
+      const isPlay = name.startsWith('play.') && !STARTERS.includes(name);
       const isShell = name.startsWith('shell.');
       let mark = -1;
       try {
-        if ((!isPlay && !isShell) || name === 'play.start' || name === 'play.startGame') if (sfm.play.state() || sfm.shell.screen()) sfm.play.stop();
+        if ((!isPlay && !isShell) || (STARTERS.includes(name) && name !== 'play.stop')) if (sfm.play.state() || sfm.shell.screen()) sfm.play.stop();
         if (sfm.getProject()?.id !== fixture) {
           if (sfm.isDirty()) await sfm.save();
           await sfm.openProject(fixture);
@@ -1013,7 +1122,7 @@ test('every example in sfm.help() runs in a scene that fits it', async ({ page }
     }
     sfm.play.stop();
     return { out, problems: problems.map((p) => p.message) };
-  });
+  }, STARTERS);
   const bad = results.out.filter(
     (r) =>
       r.result !== 'ok' &&
@@ -1025,4 +1134,6 @@ test('every example in sfm.help() runs in a scene that fits it', async ({ page }
   expect(results.out.length).toBeGreaterThan(140);
   expect(bad).toEqual([]);
   expect(errors).toEqual([]);
+  expect(peerErrors).toEqual([]);
+  await (peer as Page | null)?.context().close();
 });

@@ -34,6 +34,8 @@ function dialogueDoors(story: Story | undefined): string {
         for (const a of [...l.actions, ...l.choices.flatMap((c) => c.actions ?? [])])
           if (a.do === 'door' && a.open) doors.push(`${d.id}>${a.floor}:${a.x}:${a.y}`);
           else if (a.do === 'dialogue') doors.push(`${d.id}>${a.id}`);
+          // FXC-4 (STY-41): a key a line or answer gives opens its doors too, so the check runs again when one is written.
+          else if (a.do === 'give') doors.push(`${d.id}>give:${a.item}`);
     dialogueDoorKeys.set(story, (key = doors.sort().join('|')));
   }
   return key;

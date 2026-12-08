@@ -599,7 +599,9 @@ test('STY-41: the guard whose answer gives the red key: the map check stops repo
   await shot(page, 'sty41-guard-written');
   // The owner looks at Problems now: nothing about the red door.
   expect(await keyWarnings(page), 'right after writing the answer').toEqual([]);
-  await expect(page.getByTestId('problem-list')).not.toContainText('red', { timeout: 3000 });
+  // (FXC: with no problems left the panel shows "No problems on this map" instead of the list, so look for either.)
+  await expect(page.getByTestId('problem-list').or(page.getByTestId('no-problems'))).toBeVisible();
+  await expect(page.getByTestId('problem-list').filter({ hasText: 'red' })).toHaveCount(0, { timeout: 3000 });
 
   await page.getByTestId('play-button').click();
   await guardPlays(page);

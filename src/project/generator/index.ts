@@ -732,7 +732,7 @@ export function buildOnce(
   const env0 = environmentFor(theme, o, rng.fork('environment'));
   const env = tune ? { ...env0, fogDensity: Math.max(0, Math.min(100, env0.fogDensity + tune.fog)) } : env0;
   // VERT: the ground, then any floors above it (storeys.ts), bottom to top.
-  level = { ...level, floors: [floor, ...(built.upper ?? [])], environment: env, story: { ...level.story, events: placed.events } };
+  level = { ...level, floors: [floor, ...(placed.upper ?? built.upper ?? [])], environment: env, story: { ...level.story, events: placed.events } };
   // The map's own start weapons, when the theme's differ from the game's.
   const sameStart = loadout.length === ctx.startArms.length && loadout.every((w) => ctx.startArms.includes(w));
   if (!sameStart) level = { ...level, startWeapons: loadout as WeaponId[] };

@@ -12,6 +12,8 @@ import type { StoryDocument, StorySequence } from '../story';
 import type { Dialogue, Speaker } from '../dialogue';
 import type { Placed } from './populate';
 import { RULES, ammoShareFor, type GenMode, type SizeId } from './rules';
+import { START_NEAR, badFoeCell } from './enemyCheck';
+import { isFoe } from '../rules';
 
 export interface CheckResult {
   ok: boolean;
@@ -81,6 +83,35 @@ export function checkMap(
         const sp = cellSpan(space, fi, Math.floor(t.x), Math.floor(t.y));
         const on = fi ? ` on ${level.floors[fi].name}` : '';
         if (sp < 0 || !reach[sp]) failures.push(`cannot reach the ${t.type.replace(/_/g, ' ')} at (${Math.floor(t.x)}, ${Math.floor(t.y)})${on}`);
+      }
+      // DENS (S7): enemies and pickups on the floors above: reachable (a fight that can be finished, a reward that can
+      // be taken); an enemy never on stairs, a door, a lift or a floor it cannot stand on, never right over the start,
+      // and never at an open edge (it looks down) within twice that of the start: no shot at the player from above
+      // before the game has begun.
+      for (const { t, fi } of placedOn) {
+        if (!fi) continue;
+        const foe = isFoe(t);
+        if (!foe && !t.type.startsWith('ammo_') && !t.type.startsWith('pickup_') && !t.type.startsWith('weapon_')) continue;
+        const x = Math.floor(t.x);
+        const y = Math.floor(t.y);
+        const fl = level.floors[fi];
+        const what = `the ${t.type.replace(/_/g, ' ')} at (${x}, ${y}) on ${fl.name}`;
+        const sp = cellSpan(space, fi, x, y);
+        if (sp < 0 || !reach[sp]) failures.push(`cannot reach ${what}`);
+        if (!foe) continue;
+        if (badFoeCell(fl.cells[y * fl.width + x])) failures.push(`${what} stands where it cannot`);
+        const d = Math.hypot(t.x - start.t.x, t.y - start.t.y);
+        const edge = [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+        ].some(([dx, dy]) => {
+          const c = fl.cells[(y + dy) * fl.width + x + dx];
+          return x + dx >= 0 && x + dx < fl.width && y + dy >= 0 && y + dy < fl.height && c?.kind === 'empty';
+        });
+        if (d < START_NEAR) failures.push(`${what} is right over the start`);
+        else if (edge && d < 2 * START_NEAR) failures.push(`${what} looks down on the start`);
       }
     }
   }

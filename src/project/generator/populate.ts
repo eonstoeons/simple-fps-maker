@@ -10,12 +10,14 @@ import { decorationProps } from '../../assets/builtin';
 import { getProp } from '../../assets/library';
 import { placeThing, updateCells, wallSides } from '../ops';
 import { ROOM_PRESETS, bodyReaches, solidRadius } from '../presets';
-import { AMMO_PICKUP, DEFAULT_WEAPONS, WEAPON_AMMO, packWeaponSettings } from '../rules';
+import { AMMO_PICKUP, DEFAULT_WEAPONS, WEAPON_AMMO, isFoe, packWeaponSettings } from '../rules';
+import { badFoeCell, bodyBlocked, foeGap, foeRadius, inSolidProp, nearAStart, START_NEAR } from './enemyCheck';
 import { getPackWeapon } from '../../assets/weaponPacks';
 import { EMPTY_CELL } from '../defaults';
 import type { GameEvent } from '../story';
 import { NEAR } from '../checkpointgen/analyse';
-import { MAX_STEP_UP, type AmmoType, type Cell, type CellPos, type Difficulty, type Floor, type Thing, type ThingType, type WeaponId } from '../types';
+import { MAX_STEP_UP, type AmmoType, type Cell, type CellPos, type Difficulty, type EnemyId, type Floor, type Thing, type ThingType, type WeaponId } from '../types';
+import { enemyDef } from '../../runtime/enemies';
 import type { Arm, Foe, ThemeKit } from './catalog';
 import { ENCOUNTERS, ROOM_ARCHETYPES, type EncounterId, type Personality, type Placement } from './archetypes';
 import { plainWall, type Built } from './geometry';
@@ -98,7 +100,13 @@ export interface Placed {
     quiet?: { area: number; at: CellPos }[];
     /** DENS: the things budget of a denser map (Increased, Heavy: rules.ts thingBudget); absent: the size's usual one. */
     budget?: number;
+    /** DENS (S2): why each enemy the safety pass moved had to move ('on stairs', 'inside a prop'…), in order. */
+    moved?: string[];
+    /** DENS (S2): enemies that failed a safety rule and had no free spot of their own area that passes: left where they were. */
+    stuck?: number;
   };
+  /** DENS (S7): the floors above the ground (built.upper) with what was put on them; absent: none, or UPSTAIRS off. */
+  upper?: Floor[];
 }
 
 const N4: readonly [number, number][] = [
@@ -110,6 +118,17 @@ const N4: readonly [number, number][] = [
 
 let serial = 0;
 const nid = () => `thg_gen${++serial}`;
+
+/**
+ * DENS (S2): the safety pass over every placed enemy (see the enemies section's end). Off only for tests and probes
+ * that compare with the placement before it.
+ */
+export const PLACE_SAFETY = { on: true };
+/**
+ * DENS (S7): enemies and supplies on the floors above (storeys.ts). Off until proven: a test turns it on, or
+ * SFM_UPSTAIRS=1 for a whole run (never set in the app or an export). A map without storeys never gets that far.
+ */
+export const UPSTAIRS = { on: typeof process !== 'undefined' && process.env?.SFM_UPSTAIRS === '1' };
 
 /** The pacing curve's height at t (0 start … 1 exit). */
 export function pacingAt(t: number): number {
@@ -823,6 +842,56 @@ export function populate(i: PopulateInput): Placed {
     );
     return out.length >= 3 || !plan.keys.some((k) => k.area === area) ? out : ps;
   };
+  const settleFoes = () => {
+    const starts = f.things.filter((t) => t.type === 'player_start' || t.type === 'start_coop').map((t) => ({ x: t.x, y: t.y }));
+    const foes = f.things.filter((t) => isFoe(t)).sort((p, q) => Number(q.props.boss === true) - Number(p.props.boss === true));
+    const kept: { x: number; y: number; r: number }[] = [];
+    const quiet = (x: number, y: number) =>
+      hushes.every((h) => Math.hypot(x - h.at.x, y - h.at.y) >= NEAR.hidden + 1.5 && !seesPatch({ x, y }, h.at, NEAR.enemySeen));
+    const headroom = (c: Cell) => (c.ceiling === 'sky' ? Infinity : c.ceilingHeight - c.floorHeight);
+    /** What is wrong with an enemy of body r standing in the middle of cell (x, y), needing `head` headroom (empty: nothing). */
+    const why = (x: number, y: number, r: number, head: number): string => {
+      const c = cell(x, y);
+      if (badFoeCell(c)) return c?.stairs !== undefined ? 'on stairs' : c?.door ? 'in a doorway' : c?.lift ? 'on a lift' : c?.window ? 'in a window' : 'on a floor it cannot stand on';
+      if (headroom(c) < head) return 'no headroom';
+      if (bodyBlocked(f, x + 0.5, y + 0.5, r)) return 'its body in a wall or over a ledge';
+      if (inSolidProp(f.things, x + 0.5, y + 0.5, r)) return 'inside a prop';
+      if (kept.some((q) => Math.hypot(q.x - x - 0.5, q.y - y - 0.5) < foeGap(q.r, r))) return 'too close to another enemy';
+      if (nearAStart(f, x + 0.5, y + 0.5, starts)) return 'by the start';
+      if (hushGrid[y * W + x] || !quiet(x, y)) return 'by a quiet patch';
+      return '';
+    };
+    for (const t of foes) {
+      const r = foeRadius(t.type);
+      const x0 = Math.floor(t.x);
+      const y0 = Math.floor(t.y);
+      // (Its own spot passed the headroom check when it was put down; a new one needs as much as it had, or enough.)
+      const head = Math.min((enemyDef(t.type.slice(6) as EnemyId)?.height ?? 7) + 0.5, headroom(cell(x0, y0)));
+      const bad = why(x0, y0, r, 0);
+      if (!bad) {
+        kept.push({ x: t.x, y: t.y, r });
+        continue;
+      }
+      const owner = built.owner[y0 * W + x0];
+      const cands: CellPos[] = [];
+      for (let y = 0; y < H; y++)
+        for (let x = 0; x < half; x++) {
+          const k = y * W + x;
+          if (built.owner[k] === owner && Math.hypot(x - x0, y - y0) <= 12 && !thingAt(x, y) && !nearOpening(x, y) && !nearSolid(x, y)) cands.push({ x, y });
+        }
+      const to = byDist(cands, { x: x0, y: y0 }).find((p) => !why(p.x, p.y, r, head));
+      if (!to) {
+        stats.stuck = (stats.stuck ?? 0) + 1;
+        kept.push({ x: t.x, y: t.y, r });
+        continue;
+      }
+      f = { ...f, things: f.things.map((u) => (u.id === t.id ? { ...u, x: to.x + 0.5, y: to.y + 0.5 } : u)) };
+      occ[y0 * W + x0] = 0;
+      occ[to.y * W + to.x] = 1;
+      kept.push({ x: to.x + 0.5, y: to.y + 0.5, r });
+      (stats.moved ??= []).push(bad);
+    }
+  };
   if (enemiesWanted) {
     const density =
       (versus ? RULES.versusDensity : RULES.density)[i.difficulty] * (coop ? RULES.coop.enemies : 1) * (versus ? 0.4 : 1) * i.personality.enemies * (tune?.enemies ?? 1) * dens.count;
@@ -909,6 +978,114 @@ export function populate(i: PopulateInput): Placed {
       // Its health counts (for the supplies) only if it is really there.
       const bossProps = { boss: true, ...(i.story?.bossName ? { name: i.story.bossName.slice(0, 40) } : {}) };
       if (foe && spot && placeFoe(foe, spot, bossArea, bossProps)) areaHealth.set(bossArea, (areaHealth.get(bossArea) ?? 0) + foe.health);
+    }
+    // DENS (owner spec 2.D, 5.D; density spec 4, 10; S2): the safety pass. Every enemy placed above is checked with the
+    // rules the tests use (enemyCheck.ts) and the quiet patches' own: not on a door, stairs, a lift, a window or a floor
+    // that hurts; its body clear of walls, doors, windows, ledges and solid props; a gap from every other enemy (1.4
+    // cells, more for big bodies); not by the start; never on or within sight of a quiet patch; headroom for it. Only
+    // one that fails moves, to the nearest free spot of its own area that passes: nothing is left to chance here, so
+    // every other enemy stays exactly where it was and the count never drops. The boss is settled first. One with
+    // nowhere to go stays where it was and is counted (stats.stuck).
+    if (PLACE_SAFETY.on) settleFoes();
+  }
+
+  // ---------------------------------------------------------------- the floors above (VERT: storeys.ts)
+  // DENS (S7; multi-level buildings): a fight room with floors above it or a gallery over it has part of its fight up
+  // there, by the size of each part and fewer the higher it is (never an even split by floor): on a gallery along its
+  // edge, looking down on the room; on a floor above, away from the top of its stairs. Every storey part, on whatever
+  // floor (stacks of three and four too). Only creatures that can take the stairs (a body no wider than half a cell, or
+  // a flier); only on the part's own cells (never its landing, the cells next to it or a bridge), 1.4 cells apart at
+  // least, with headroom; never over the start, nor at an open edge in sight of it (check.ts holds the same rule).
+  // Their health counts for the room's supplies. Quiet rooms stay quiet.
+  let upper: Floor[] | undefined;
+  /** The cells of a part that are next to its keep (the landing, the stairwell): nothing goes there. */
+  const byKeep = (keepCells: readonly number[]) => {
+    const out = new Set<number>();
+    for (const k of keepCells)
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const x = (k % W) + dx;
+          const y = Math.floor(k / W) + dy;
+          if (x >= 0 && y >= 0 && x < W && y < H) out.add(y * W + x);
+        }
+    return out;
+  };
+  const landingOf = (part: { keep: readonly number[]; area: number }) =>
+    part.keep.length ? { x: part.keep[0] % W, y: Math.floor(part.keep[0] / W) } : centreOf(part.area);
+  /** A cell of a floor above at an open edge (beside a cell with no floor: it looks down). */
+  const openEdge = (uf: Floor, p: CellPos) =>
+    N4.some(([dx, dy]) => {
+      const x = p.x + dx;
+      const y = p.y + dy;
+      return x >= 0 && y >= 0 && x < W && y < H && uf.cells[y * W + x].kind === 'empty';
+    });
+  /** Far enough from the start for an enemy up there (one more cell than check.ts asks, to be sure). */
+  const clearOfStart = (uf: Floor, p: CellPos) => {
+    const d = Math.hypot(p.x - start.x, p.y - start.y);
+    return d >= START_NEAR + 1 && (d >= 2 * START_NEAR + 1 || !openEdge(uf, p));
+  };
+  if (UPSTAIRS.on && built.storeys?.length && built.upper?.length && !versus) {
+    upper = [...built.upper];
+    const urng = rng.fork('upstairs');
+    const fightUp = (area: number) => {
+      const b = beats.get(area);
+      return designed ? b === 'skirmish' || b === 'set' || b === 'climax' || b === 'guard' : (areaCount.get(area) ?? 0) > 0;
+    };
+    const fits = (x: Foe) => {
+      const d = enemyDef(x.type.slice(6) as EnemyId);
+      return !d || d.moves === 'fly' || ((d.moves === undefined || d.moves === 'walk') && d.radius <= 0.5);
+    };
+    for (const part of built.storeys) {
+      let uf = upper[part.floor - 1];
+      if (!uf || !enemiesWanted || part.area === startArea) continue;
+      // A quiet room stays quiet down here; its floor above sometimes has a lone guard (never over a breather before
+      // a big fight). A fight room's floor above has its share, by the density.
+      const fight = fightUp(part.area);
+      if (fight ? !(dens.count >= 1 || urng.chance(dens.count)) : beats.get(part.area) === 'rest' || !urng.chance(0.6 * Math.min(1, dens.count))) continue;
+      // (Higher floors: not every one has a fight, and fewer on it.)
+      if (part.floor >= 2 && !urng.chance(0.7)) continue;
+      const near = byKeep(part.keep);
+      const taken = new Set<number>(uf.things.map((t) => Math.floor(t.y) * W + Math.floor(t.x)));
+      const here = uf;
+      const cells = part.cells
+        .filter((k) => !near.has(k) && !taken.has(k))
+        .map((k) => ({ x: k % W, y: Math.floor(k / W) }))
+        .filter((p) => clearOfStart(here, p));
+      const list = foesFor(part.area, areas[part.area].depth / maxDepth).filter(fits);
+      if (!cells.length || !list.length) continue;
+      const landing = landingOf(part);
+      const edge = cells.filter((p) => openEdge(here, p));
+      const from = part.kind === 'gallery' && edge.length ? edge : byDist(cells, landing, true).slice(0, Math.max(4, Math.ceil(cells.length / 2)));
+      const n = fight ? Math.max(1, Math.round(Math.min(dens.count > 1 ? 3 : 2, Math.max(1, Math.round((cells.length / 16) * dens.count))) / part.floor)) : 1;
+      const look = part.kind === 'gallery' ? centreOf(part.over ?? part.area) : landing;
+      // (Galleries: anywhere along the edge, spread out; a floor above: the far part first, from the landing.)
+      const order = part.kind === 'gallery' ? from.map((p) => ({ p, r: urng.next() })).sort((a, b) => a.r - b.r).map((x) => x.p) : from;
+      const ups: CellPos[] = [];
+      let hp = 0;
+      for (const p of order) {
+        if (ups.length >= n || stats.enemies >= enemyCap) break;
+        if (ups.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < (part.kind === 'gallery' ? 2.5 : 1.4))) continue;
+        const common = list.filter((x) => x.tier === 'common');
+        const foe = urng.pick(common.length ? common : list);
+        const c = uf.cells[p.y * W + p.x];
+        if (c.ceiling !== 'sky' && c.ceilingHeight - c.floorHeight < foe.height + 0.5) continue;
+        // (Its body clear of walls, ledges and solid props up there, as on the ground.)
+        const r = foeRadius(foe.type);
+        if (bodyBlocked(uf, p.x + 0.5, p.y + 0.5, r) || inSolidProp(uf.things, p.x + 0.5, p.y + 0.5, r)) continue;
+        const before = uf.things.length;
+        uf = placeThing(uf, foe.type as Exclude<ThingType, 'player_start'>, p, face(p, look), nid(), {});
+        if (uf.things.length <= before) continue;
+        ups.push(p);
+        hp += foe.health;
+        stats.enemies++;
+        stats.enemyHealth += foe.health;
+        if (!stats.order.includes(foe.id)) stats.order.push(foe.id);
+      }
+      if (ups.length) {
+        areaHealth.set(part.area, (areaHealth.get(part.area) ?? 0) + hp);
+        areaCount.set(part.area, (areaCount.get(part.area) ?? 0) + ups.length);
+      }
+      upper[part.floor - 1] = uf;
     }
   }
 
@@ -1235,6 +1412,65 @@ export function populate(i: PopulateInput): Placed {
         putSupply('pickup_vial', mid);
     }
 
+  // DENS (S7): a room with two or more supplies (ammunition, health, armour) down here sends one up to each of its
+  // floors above (a reason to climb, and the fight up there has its own): moved, not added, so the map's totals stay as
+  // the budget made them; on the part's own cells, the far side from the landing first. And once a map, a floor above
+  // may hold a weapon as a reward for exploring: one the player has been given by then (the newest of those placed in
+  // that room or before it), never one ahead of its place in the plan.
+  if (upper && built.storeys) {
+    const srng = rng.fork('upstairs-supplies');
+    let rewarded = false;
+    const groundWeapons = f.things
+      .filter((t) => t.type.startsWith('weapon_'))
+      .map((t) => ({ t, depth: areas[built.owner[Math.floor(t.y) * W + Math.floor(t.x)]]?.depth ?? Infinity }))
+      .filter((w) => Number.isFinite(w.depth));
+    for (const part of built.storeys) {
+      let uf = upper[part.floor - 1];
+      if (!uf || !part.cells.length) continue;
+      if (!rewarded && srng.chance(0.6)) {
+        const given = groundWeapons.filter((w) => w.depth <= areas[part.area].depth).sort((a, b) => b.depth - a.depth || a.t.type.localeCompare(b.t.type))[0];
+        const near = byKeep(part.keep);
+        const taken = new Set<number>(uf.things.map((t) => Math.floor(t.y) * W + Math.floor(t.x)));
+        const at = given
+          ? byDist(
+              part.cells.filter((k) => !near.has(k) && !taken.has(k)).map((k) => ({ x: k % W, y: Math.floor(k / W) })),
+              landingOf(part),
+              true,
+            )[0]
+          : undefined;
+        if (given && at) {
+          const before = uf.things.length;
+          uf = placeThing(uf, given.t.type as Exclude<ThingType, 'player_start'>, at, 0, nid(), {});
+          if (uf.things.length > before) {
+            rewarded = true;
+            stats.weapons++;
+            upper[part.floor - 1] = uf;
+          }
+        }
+      }
+      const mine = f.things.filter(
+        (t) =>
+          (t.type.startsWith('ammo_') || t.type === 'pickup_health' || t.type === 'pickup_medkit' || t.type === 'pickup_armor') &&
+          built.owner[Math.floor(t.y) * W + Math.floor(t.x)] === part.area,
+      );
+      if (mine.length < 2) continue;
+      const near = byKeep(part.keep);
+      const taken = new Set<number>(uf.things.map((t) => Math.floor(t.y) * W + Math.floor(t.x)));
+      const at = byDist(
+        part.cells.filter((k) => !near.has(k) && !taken.has(k)).map((k) => ({ x: k % W, y: Math.floor(k / W) })),
+        landingOf(part),
+        true,
+      )[0];
+      if (!at) continue;
+      const t = srng.pick(mine);
+      const before = uf.things.length;
+      uf = placeThing(uf, t.type as Exclude<ThingType, 'player_start'>, at, t.angle, t.id, t.props);
+      if (uf.things.length <= before) continue;
+      f = { ...f, things: f.things.filter((x) => x.id !== t.id) };
+      upper[part.floor - 1] = uf;
+    }
+  }
+
   // ---------------------------------------------------------------- versus starts, horde entries
   if (i.mode === 'deathmatch' || i.mode === 'team' || (i.mode === 'horde' && i.hybrid)) {
     const n = plan.mirrored ? Math.ceil(RULES.deathmatchStarts / 2) : RULES.deathmatchStarts;
@@ -1552,7 +1788,10 @@ export function populate(i: PopulateInput): Placed {
     }
   }
   if (i.crumbs && !versus) dropCrumbs();
-  return { floor: f, events, notes, people, stats };
+  // DENS (S2): the safety pass once more at the end: a solid prop put down after it (a scene, a landmark, a secret's
+  // reward) may stand where an enemy's body is. As above, only an enemy that now fails a rule moves.
+  if (PLACE_SAFETY.on && enemiesWanted) settleFoes();
+  return { floor: f, events, notes, people, stats, ...(upper ? { upper } : {}) };
 
   /**
    * Designed combat: what sets each hidden squad off, varied. A holdout starts once the player is well into the room;

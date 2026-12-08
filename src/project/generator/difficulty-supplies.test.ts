@@ -97,12 +97,13 @@ describe('generated supplies follow the difficulty', () => {
   // MPH 2026-12-08: objective markers (hill, 3 control points, 2 flags) on DM/Team maps.
   // ARENA 2026-12-08: deathmatch and team maps are arenas made for the mode (generator/arena/): the pins were made again.
   // ARENA 2026-12-08 (later): grid arena forms and outlines, and the things budget (generator/arena/budget.ts): made again.
+  // ARENA 2026-12-08 (MPH-15): clearWays takes standing props out of stair runs, doorways and narrow slots (bots got pinned there): fewer things.
   it('deathmatch and team maps are the same as before', () => {
     const CASES = [
-      [{ mode: 'deathmatch', difficulty: 'easy', theme: 'military', code: 'K7QM-29XA', monsters: true }, '72a8cb1f', 110],
-      [{ mode: 'deathmatch', difficulty: 'insane', theme: 'horror', code: 'AAAA-AAAA' }, '89c32d2d', 117],
-      [{ mode: 'team', difficulty: 'easy', theme: 'urban', code: 'BCDE-2345' }, '1c45dbd3', 107],
-      [{ mode: 'team', difficulty: 'hard', theme: 'military', code: 'ZZZZ-9999', monsters: true }, '71c72bcf', 122],
+      [{ mode: 'deathmatch', difficulty: 'easy', theme: 'military', code: 'K7QM-29XA', monsters: true }, 'a4921700', 85],
+      [{ mode: 'deathmatch', difficulty: 'insane', theme: 'horror', code: 'AAAA-AAAA' }, '6c2b75da', 88],
+      [{ mode: 'team', difficulty: 'easy', theme: 'urban', code: 'BCDE-2345' }, 'dee3fac8', 97],
+      [{ mode: 'team', difficulty: 'hard', theme: 'military', code: 'ZZZZ-9999', monsters: true }, '76809090', 122],
     ] as const;
     const fnv = (s: string) => {
       let h = 0x811c9dc5;

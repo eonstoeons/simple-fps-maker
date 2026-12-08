@@ -240,6 +240,7 @@ test('the campaign generator and the game pack: checkpoints and behavior, Normal
   if (!(await coop.isChecked())) await coop.locator('xpath=..').click();
   await expect(page.getByTestId('pack-checkpoint-respawn-note')).toContainText('Co-op always keeps the world.');
   await expect(page.getByTestId('pack-checkpoints')).toBeVisible();
-  await page.getByTestId('pack-close').click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('pack-dialog')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

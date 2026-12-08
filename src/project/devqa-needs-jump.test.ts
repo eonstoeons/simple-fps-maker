@@ -1,15 +1,16 @@
 /**
  * DEVQA (DQA-25 follow-up, PROG's 'needs-jump' advice): with jumping on (not strict), a map whose exit only a jump
  * reaches is passed with the warning 'needs-jump', naming the jump; no other map gets it. Independent of PROG's tests:
- * the adversarial fixtures (devqa-adv-fixtures.ts), where 'stairs-too-steep' and 'key-at-bottom-of-drop' are the two a
- * jumping player gets through (ADV_BOT 06:49), and generated maps, which walk to their exit.
+ * the adversarial fixtures (devqa-adv-fixtures.ts), where 'stairs-too-steep', 'key-at-bottom-of-drop' and 'jump-needed-ledge'
+ * are the ones only a jumping player gets through (ADV_BOT 06:49), and generated maps, which walk to their exit.
  */
 import { describe, expect, it } from 'vitest';
 import { ADV_FIXTURES } from './devqa-adv-fixtures';
 import { generateMap } from './generator';
 import { checkPlayable } from './playable';
 
-const JUMP_ONLY = new Set(['stairs-too-steep', 'key-at-bottom-of-drop']);
+// (jump-needed-ledge: a 3-step ledge with no stairs, made to need a jump.)
+const JUMP_ONLY = new Set(['stairs-too-steep', 'key-at-bottom-of-drop', 'jump-needed-ledge']);
 const needsJump = (r: ReturnType<typeof checkPlayable>) => r.warnings.filter((w) => w.code === 'needs-jump');
 
 describe("DEVQA: 'needs-jump' only on maps only a jump gets through", () => {

@@ -776,7 +776,50 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
   const routeKeys = o.route === 'straightforward' ? (bigMap ? 2 : 1) : o.route === 'exploring' ? (bigMap ? 3 : 2) : 3;
   const keyCount = versus ? 0 : Math.max(0, Math.min(routeKeys, RULES.complexity[o.complexity - 1].keys, Math.floor(units / (o.dense ? 2.5 : 3)), reached.length - 1));
   let zones = 1;
-  if (keyCount > 0) {
+  // LVL (DQA-28, owner spec Block 3 "the next goal reasonably close"): Straightforward maps are zoned in bands of
+  // depth from the start, so the legs (start to the first door, door to door, the last door to the exit) are about
+  // the same length and the last is not the longest. (Not a folded line or a drawn map: their own way is kept.)
+  const banded = o.route === 'straightforward' && !versus && !snake && !sketched;
+  // (Banded: the way on, a shortest way from the start to the deepest area, one step deeper at a time.)
+  const wayOn: number[] = [];
+  if (banded)
+    for (let x = [...reached].sort((p, q) => q.depth - p.depth || p.id - q.id)[0].id; ; ) {
+      wayOn.unshift(x);
+      const y = x === start ? undefined : [...adj.get(x)!].filter((b) => fromStart.get(b) === fromStart.get(x)! - 1).sort((p, q) => p - q)[0];
+      if (y === undefined) break;
+      x = y;
+    }
+  if (keyCount > 0 && banded) {
+    const D = areas[wayOn[wayOn.length - 1]].depth;
+    const cuts = Array.from({ length: keyCount }, (_, k) => Math.ceil((D * (k + 1)) / (keyCount + 1)));
+    for (const a of reached) a.zone = cuts.filter((t) => a.depth >= t).length;
+    // One piece a zone, the piece the way on crosses: another piece joins the zone before it that it touches (else
+    // the one after).
+    for (let pass = 0; pass < 6; pass++) {
+      let moved = false;
+      for (let z = keyCount; z >= 0; z--) {
+        const inZ = reached.filter((a) => a.zone === z);
+        const on = wayOn.find((id) => areas[id].zone === z);
+        if (on === undefined || !inZ.length) continue;
+        const main = bfs(on, (id) => areas[id].zone === z);
+        const rest = inZ.filter((a) => !main.has(a.id));
+        while (rest.length) {
+          const piece = bfs(rest[0].id, (id) => areas[id].zone === z);
+          const near = new Set([...piece.keys()].flatMap((id) => [...adj.get(id)!].map((b) => areas[b].zone)).filter((q) => q !== z && q >= 0));
+          const lower = [...near].filter((q) => q < z);
+          const to = lower.length ? Math.max(...lower) : near.size ? Math.min(...near) : z;
+          for (const id of piece.keys()) areas[id].zone = to;
+          if (to !== z) moved = true;
+          for (let k = rest.length - 1; k >= 0; k--) if (piece.has(rest[k].id)) rest.splice(k, 1);
+        }
+      }
+      if (!moved) break;
+    }
+    const used = [...new Set(reached.map((a) => a.zone))].sort((p, q) => p - q);
+    const rn = new Map(used.map((z, k) => [z, k]));
+    for (const a of reached) a.zone = rn.get(a.zone)!;
+    zones = used.length;
+  } else if (keyCount > 0) {
     const seeds = [start];
     while (seeds.length < keyCount + 1) {
       let best = -1;
@@ -847,13 +890,20 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
     }
   // Straightforward: the loops counted over the whole map (a zone's own guarantee included), not per zone.
   let loopsMade = 0;
+  // (Banded: each zone's way on, its first room to the room it leaves by.)
+  const rootOf: number[] = [];
+  const spineEnd: number[] = [];
   for (let z = 0; z < zones; z++) {
     const members = reached.filter((a) => a.zone === z).map((a) => a.id);
     if (!members.length) continue;
-    const root = z === 0 ? start : members.sort((p, q) => (fromStart.get(p) ?? 0) - (fromStart.get(q) ?? 0))[0];
-    // A random walk tree (depth first, so there are long branches to loop back); a line's links count as walked.
-    // Straightforward: the first dive is the way on (a long spine), and every later branch stops two rooms off it;
-    // rooms left over join the nearest room already reached (short side rooms, not long dead-end wanders).
+    const onAxis = banded ? wayOn.filter((id) => areas[id].zone === z) : [];
+    const root = z === 0 ? start : onAxis.length ? onAxis[0] : members.sort((p, q) => (fromStart.get(p) ?? 0) - (fromStart.get(q) ?? 0))[0];
+    rootOf[z] = root;
+    if (onAxis.length) {
+      // The zone's stretch of the way on, joined first.
+      spineEnd[z] = onAxis[onAxis.length - 1];
+      for (let k = 1; k < onAxis.length; k++) link(onAxis[k - 1], onAxis[k], 'open');
+    }
     const shallow = o.route === 'straightforward';
     const seen = new Set([root]);
     const stack = [root];
@@ -864,6 +914,8 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
     const sides = (b: number) => links.filter((l) => (l.a === b || l.b === b) && (off.get(l.a === b ? l.b : l.a) ?? 0) > (off.get(b) ?? 0)).length;
     while (stack.length) {
       const x = stack[stack.length - 1];
+      // (Banded: the way on ends where the zone is left; the rest are side ways.)
+      if (banded && diving && x === spineEnd[z]) diving = false;
       const along = [...adj.get(x)!].filter((y) => !seen.has(y) && areas[y].zone === z && joined(x, y)).sort((p, q) => p - q);
       const all = along.length ? along : [...adj.get(x)!].filter((y) => !seen.has(y) && areas[y].zone === z).sort((p, q) => p - q);
       // (A room gets one side way at most, and a side way is a short line; the rest of the rooms join below.)
@@ -931,6 +983,9 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
     const pairs: [number, number][] = [];
     for (const a of reached) if (a.zone === z) for (const b of adj.get(a.id)!) if (areas[b].zone < z) pairs.push([b, a.id]);
     pairs.sort((p, q) => areas[q[0]].zone - areas[p[0]].zone || (fromStart.get(p[0]) ?? 0) - (fromStart.get(q[0]) ?? 0) || p[0] - q[0] || p[1] - q[1]);
+    // (Banded: where the zone's way on ends, into the next zone's first room.)
+    const onWay = (pr: [number, number]) => Number(banded && pr[0] === spineEnd[z - 1] && pr[1] === rootOf[z]);
+    pairs.sort((p, q) => onWay(q) - onWay(p));
     const [from, to] = pairs[0];
     const color = KEY_COLORS[z - 1];
     link(from, to, 'gate', color);
@@ -994,10 +1049,13 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
     const pool = last.length ? last : reached.filter((a) => a.id !== start);
     const far = bfs(start);
     const drawnExit = sketched ? sketchAt('E') : undefined;
+    const wayEnd = banded ? spineEnd[zones - 1] : undefined;
     exit =
       drawnExit !== undefined && drawnExit !== start
         ? drawnExit
-        : ([...pool].sort((p, q) => (far.get(q.id) ?? 0) - (far.get(p.id) ?? 0) || q.id - p.id)[0]?.id ?? null);
+        : wayEnd !== undefined && wayEnd !== start
+          ? wayEnd
+          : ([...pool].sort((p, q) => (far.get(q.id) ?? 0) - (far.get(p.id) ?? 0) || q.id - p.id)[0]?.id ?? null);
     if (exit !== null) {
       areas[exit].role = 'exit';
       const bossPool = pool.filter((a) => a.id !== exit && a.kind !== 'yard' && adj.get(exit!)!.has(a.id));

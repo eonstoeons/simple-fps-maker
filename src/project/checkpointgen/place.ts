@@ -17,7 +17,7 @@
  */
 import { hashString, Rng } from '../../music/rng';
 import { makeId } from '../ids';
-import { checkpointOrder, eitherOrderSections } from './order';
+import { BRANCH, checkpointOrder, eitherOrderSections } from './order';
 import type { SizeId } from '../generator/rules';
 import { storedOrder } from '../checkpoints';
 import type { Level, Thing } from '../types';
@@ -97,7 +97,7 @@ export function spotProblems(an: Analysis, floor: number, x: number, y: number, 
   }
   if (an.ok) {
     const at = i ?? an.nearIdx[node];
-    if (an.nearIdx[node] < 0 || an.nearDist[node] > 6) out.push('off the main way (in a side room or dead end)');
+    if (an.nearIdx[node] < 0 || an.nearDist[node] > BRANCH) out.push('off the main way (in a side room or dead end)');
     else if (at >= 0 && an.reached[node] && an.need[node] !== (an.route[at].state & an.monoMask))
       out.push('a place a player can reach before the progress it comes after, so they could save there without it');
   }

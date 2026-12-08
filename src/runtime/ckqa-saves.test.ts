@@ -260,6 +260,28 @@ async function readBack(mode: Mode): Promise<{ level: Level; settings: GameSetti
 
 const grid = MODES.flatMap((mode) => MOMENTS.map((moment, k) => ({ mode, moment, k })));
 
+describe('CKQA saves: the play-through itself (fixture check, not a scenario)', () => {
+  it.each(MODES)('%s: each step does what it says, so every moment saved really differs', (mode) => {
+    // The red door, when it was opened (doors shut again by themselves after a few seconds).
+    const atDoor = playTo(mode, MOMENTS.indexOf('red door opened')).g.state();
+    expect(atDoor.doors.find((d) => d.x === 19)!.open).toBeGreaterThan(0.9);
+    const { g } = playTo(mode, MOMENTS.indexOf('z2 killed'));
+    const s = g.state();
+    const dead = (id: string) => s.enemies.find((e) => e.id === id)!.mode === 'dead';
+    expect({
+      checkpoint: s.checkpoint,
+      shotgun: s.owned.includes('shotgun'),
+      red: s.keys.includes('red'),
+      z1: dead('z1'),
+      z2: dead('z2'),
+      switchDoor: s.doors.find((d) => d.x === 31)!.open > 0.9,
+      switched: s.switches.map((w) => w.on),
+      // Flag names are kept in lower case (flagName).
+      flag: s.story.flags.includes('pastred'),
+    }).toEqual({ checkpoint: 2, shotgun: true, red: true, z1: true, z2: true, switchDoor: true, switched: [true], flag: true });
+  });
+});
+
 describe('CKQA saves: F5, play on, F9 in the same game (24 scenarios)', () => {
   it.each(grid)('$mode, saved at "$moment": F9 gives the game back; dying after F9 = dying without saving', ({ mode, k }) => {
     // Compared with this game itself (a second play-through need not match the first to the last hit point).

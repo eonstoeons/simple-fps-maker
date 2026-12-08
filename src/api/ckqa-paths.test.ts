@@ -19,7 +19,9 @@ const inner = () => store as unknown as { state: EditorState };
 type Any = (...a: unknown[]) => unknown;
 const call = <T>(name: string, ...args: unknown[]) => (sfm as unknown as Record<string, Any>)[name](...args) as T;
 
-beforeEach(() => {
+beforeEach(() => fresh());
+/** A new empty project in the editor. */
+function fresh(): void {
   const p = createProjectFromTemplate('Paths', 'empty');
   inner().state = {
     ...inner().state,
@@ -31,7 +33,7 @@ beforeEach(() => {
     past: [],
     future: [],
   };
-});
+}
 
 const project = () => store.getState().project!;
 const levelById = (id: string): Level => project().levels.find((l) => l.id === id)!;
@@ -92,9 +94,16 @@ describe('CKQA paths: generateRun', () => {
     expect(r.mapIds.map((id) => count(levelById(id)))).toEqual([0, 0, 0]);
   });
 
-  test('a deathmatch run has no checkpoints', () => {
-    const r = call<{ mapIds: string[] } | null>('generateRun', { count: 2, size: 'small', mode: 'deathmatch', code: 'CKQR-0004', music: false })!;
-    expect(r.mapIds.map((id) => count(levelById(id)))).toEqual([0, 0]);
+  test('asked for a deathmatch run: it is refused, or its maps are deathmatch maps with no checkpoints (never campaign maps instead)', () => {
+    let r: { mapIds: string[] } | null = null;
+    try {
+      r = call<{ mapIds: string[] } | null>('generateRun', { count: 2, size: 'small', mode: 'deathmatch', code: 'CKQR-0004', music: false });
+    } catch {
+      return; // refused plainly
+    }
+    if (!r) return; // refused, with sfm.lastError()
+    const got = r.mapIds.map(levelById).map((l) => ({ modes: modesOf(l), checkpoints: count(l) }));
+    expect(got).toEqual(got.map(() => ({ modes: ['deathmatch'], checkpoints: 0 })));
   });
 });
 
@@ -172,9 +181,11 @@ describe('CKQA paths: generatePack (story campaign + horde + deathmatch)', () =>
       deathmatch: 0,
       music: false,
     };
+    // Each in a new project (a second pack in the same project is a new pack with its own campaign).
     const a = call<{ campaignMapIds: string[] } | null>('generatePack', opts)!;
     expect(a, JSON.stringify(sfm.lastError())).not.toBeNull();
     const first = a.campaignMapIds.map((id) => places(levelById(id)).replace(/[^ @]+@/g, '@'));
+    fresh();
     const b = call<{ campaignMapIds: string[] } | null>('generatePack', { ...opts, checkpointRespawn: 'persistent' })!;
     expect(b, JSON.stringify(sfm.lastError())).not.toBeNull();
     expect(respawn()).toBe('persistent');

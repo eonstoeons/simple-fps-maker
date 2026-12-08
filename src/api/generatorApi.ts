@@ -220,6 +220,12 @@ export const generatorCalls = {
   /** Generate a run of maps as a new episode, harder as it goes. */
   generateRun(opts?: Partial<GenOptions> & { count?: number; varyThemes?: boolean; sameMusic?: boolean; name?: string; checkpointRespawn?: RespawnChoice }) {
     const { count = 4, varyThemes = false, sameMusic = true, name, checkpointRespawn, ...rest } = opts ?? {};
+    // CKGEN (CKP-30): a run is an episode, so its maps are Campaign or Co-op maps; other modes are refused, not changed.
+    if (rest.mode !== undefined && rest.mode !== 'campaign' && rest.mode !== 'coop')
+      bad(
+        `sfm.generateRun: a run is an episode of Campaign or Co-op maps, so mode ${shown(rest.mode)} cannot be used.`,
+        "Use mode: 'campaign' or 'coop'. For Horde, Deathmatch or Team maps use sfm.generateMap or sfm.generatePack.",
+      );
     const respawn = respawnAsked(checkpointRespawn, rest.mode ?? 'campaign', 'sfm.generateRun');
     const maps = makeRun(options(rest, 'sfm.generateRun'), { count, varyThemes, sameMusic }, ctx());
     if (maps.some((m) => !m.ok)) return failNull('failed', 'A map of the run did not pass the checks.', 'Try another code.');

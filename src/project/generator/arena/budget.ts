@@ -71,11 +71,26 @@ export function fitBudget(f: Floor, budget: number): Floor {
   return { ...f, things };
 }
 
+/** A player's or a bot's radius (the game's PLAYER_RADIUS). */
+const BODY = 0.24;
+/** The eight cells round a cell, in turn (each next to the one before). */
+const RING = [
+  [-1, -1],
+  [0, -1],
+  [1, -1],
+  [1, 0],
+  [1, 1],
+  [0, 1],
+  [-1, 1],
+  [-1, 0],
+] as const;
+
 /**
  * ARENA (MPH-15): no solid decoration where players and bots squeeze past it. A standing prop goes when it is beside
- * a stair, a lift or a door, or in line with one up to four cells off (in the way of whoever comes through), or when it leaves a slot of up to two cells
- * wide between itself and a wall, a raised edge or another prop (bots ran into such slots and stayed pinned there for
- * most of a match). Props flush against a wall, or with room all round, stay.
+ * a stair, a lift or a door, or in line with one up to four cells off (in the way of whoever comes through), or when
+ * its body spills out of its own cell into the way through a cell beside it (the bots' map only leaves out the cell a
+ * prop stands in, so they walked into a wide lamp by a pillar and stayed pinned there for most of a match). Props
+ * that keep to their own cell stay, as cover, against a wall or in the open.
  */
 export function clearWays(f: Floor): Floor {
   const W = f.width;
@@ -107,23 +122,30 @@ export function clearWays(f: Floor): Floor {
         const c = cellAt(cx + dx * k, cy + dy * k);
         if (!c || c.kind !== 'floor') break;
       }
-    // (A wall, the map's edge, ground more than a step up, or another prop still standing.)
-    const blocked = (px: number, py: number) => {
-      const c = cellAt(Math.floor(px), Math.floor(py));
-      if (!c || c.kind !== 'floor' || c.floorHeight > base + 2) return true;
-      return solid.some((o) => o !== t && !gone.has(o) && Math.hypot(o.x - px, o.y - py) < solidRadius(o));
+    // (Its body, and a body brushing past it, reaches the middle of an open cell beside it or the straight way
+    // between two such cells: the ways the bots walk. A cell holding another standing prop is not open.)
+    const reach = r + BODY - 0.05;
+    const open = (x: number, y: number) => {
+      const c = cellAt(x, y);
+      if (!c || c.kind !== 'floor' || c.floorHeight > base + 2) return false;
+      return !solid.some((o) => o !== t && !gone.has(o) && Math.floor(o.x) === x && Math.floor(o.y) === y);
     };
-    let slot = false;
-    for (let a = 0; a < 8 && !near && !slot; a++) {
-      const ux = Math.cos((a * Math.PI) / 4);
-      const uy = Math.sin((a * Math.PI) / 4);
-      for (let d = r + 0.05; d <= r + 2.0; d += 0.1)
-        if (blocked(t.x + ux * d, t.y + uy * d)) {
-          if (d - r > 0.35) slot = true;
-          break;
-        }
+    const off = (ax: number, ay: number, bx: number, by: number) => {
+      const vx = bx - ax;
+      const vy = by - ay;
+      const k = vx || vy ? Math.max(0, Math.min(1, ((t.x - ax) * vx + (t.y - ay) * vy) / (vx * vx + vy * vy))) : 0;
+      return Math.hypot(t.x - (ax + vx * k), t.y - (ay + vy * k));
+    };
+    let spill = false;
+    for (let i = 0; i < 8 && !near && !spill; i++) {
+      const [ax, ay] = RING[i];
+      const [bx, by] = RING[(i + 1) % 8];
+      if (!open(cx + ax, cy + ay)) continue;
+      const px = cx + ax + 0.5;
+      const py = cy + ay + 0.5;
+      if (off(px, py, px, py) < reach || (open(cx + bx, cy + by) && off(px, py, cx + bx + 0.5, cy + by + 0.5) < reach)) spill = true;
     }
-    if (near || slot) gone.add(t);
+    if (near || spill) gone.add(t);
   }
   return gone.size ? { ...f, things: f.things.filter((t) => !gone.has(t)) } : f;
 }

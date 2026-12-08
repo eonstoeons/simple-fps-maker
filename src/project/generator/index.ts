@@ -780,6 +780,18 @@ export function buildOnce(
       : [];
     level = { ...level, story: { ...level.story, ...(objectives.length ? { objectives } : {}), ...(sequences.length ? { outro: sequences[0].id } : {}) } };
   }
+  // LVL (owner spec Stage 5 rule 5, guidance on by default; DQA-28): a Straightforward map with no brief still says
+  // what to do, naming the goal, with its marker on the exit.
+  if (campaignLike && o.route === 'straightforward' && !level.story.objectives?.length) {
+    const exitThing = level.floors[0].things.find((t) => t.type === 'exit');
+    const colors = plan.keys.map((k) => k.key);
+    const text = colors.length ? `Find the ${colors.join(' and ')} key${colors.length > 1 ? 's' : ''}, then the exit` : 'Find the exit';
+    if (exitThing)
+      level = {
+        ...level,
+        story: { ...level.story, objectives: [{ id: 'obj_main', text, goal: 'exit' as const, thing: exitThing.id, flag: null, event: null, optional: false, marker: true }] },
+      };
+  }
   const ids = stableIds(level, docs, seedText);
   level = ids.level;
   const extra = brief ? { dialogues, speakers, sequences } : {};

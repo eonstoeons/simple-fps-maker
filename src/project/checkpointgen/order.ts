@@ -23,8 +23,8 @@ import { appearsInMode, MODE_NAMES } from '../multiplayer';
 import type { Level, Thing } from '../types';
 import { analyse, nodeOfSpot, phaseIndex, type AnalyseOptions, type Analysis } from './analyse';
 
-/** Walking steps off the main route past which a checkpoint is "on a side branch". */
-export const BRANCH = 8;
+/** Walking steps off the main route past which a checkpoint is "on a side branch" (the checker's "off the main way": the same). */
+export const BRANCH = 6;
 
 export interface OrderedCheckpoint {
   id: string;

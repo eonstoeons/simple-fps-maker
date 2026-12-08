@@ -516,16 +516,22 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
     const kind = kindFor(author, 'personal');
     const shape = shapeOf(kind);
     const date = docDate(author, [6, 48]);
-    const main = craft.setups.find((x) => x.id === 'motif_main');
-    const trueOwner = main && su.motif === main.motif ? (craft.cast.find((c) => main.plant.startsWith(`${c.short}'s`))?.id ?? '') : ownerId;
+    // The thing in this setup (the campaign's keepsake, or one a person leaves behind), not always the campaign's.
+    const thing: Ctx = { motif: su.motif };
     const line =
-      ownerId === author && trueOwner === author
-        ? say([
-            "I still have {motif}. Don't laugh. I'll give it back when I see you, and you can laugh then.",
-            'Keeping {motif} in my pocket. It is the one thing in here that is still mine.',
-            'If I am not there and you find {motif}, keep it. That is the whole instruction.',
-          ])
-        : fill(`Found {motif} by the door at ${placeName}. Nobody has claimed it. ${P(trueOwner)?.short ?? 'Someone'} will want it back, I expect.`, ctx);
+      ownerId === author
+        ? say(
+            [
+              "I still have {motif}. Don't laugh. I'll give it back when I see you, and you can laugh then.",
+              'Keeping {motif} in my pocket. It is the one thing in here that is still mine.',
+              'If I am not there and you find {motif}, keep it. That is the whole instruction.',
+            ],
+            thing,
+          )
+        : fill(`Found {motif} by the door at ${placeName}. Nobody has claimed it. ${P(ownerId)?.short ?? 'Someone'} will want it back, I expect.`, {
+            ...ctx,
+            ...thing,
+          });
     addDoc(sid, {
       kind,
       title: docTitle(shape, author, kind),
@@ -638,9 +644,14 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
     return MEMORY_MOMENTS.includes(purpose) && index < n - 1 ? own(who, said, groupOf(purpose)) : said;
   };
   /** An optional line: nothing once its pool is spent. */
+  /** Lines from a pool (a reaction, a remark): they may refer to a clue's fact, but they do not carry it. */
+  const pooled = new WeakSet<WrittenLine>();
   const optional = (lines: WrittenLine[], who: string, purpose: Purpose, maxUses: number, facts: string[] = []) => {
     const t = voiced(who, purpose, {}, maxUses);
-    if (t) lines.push(line(who, t, facts));
+    if (!t) return;
+    const l = line(who, t, facts);
+    pooled.add(l);
+    lines.push(l);
   };
   const hOk = canSpeak(handler.id);
   const narration: string[] = [];
@@ -1074,13 +1085,17 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
 
   // Nobody says the same thing twice in one campaign: a line someone said in an earlier mission is left out (a clue is
   // kept), and a scene with nothing new in it (and no choice) is left out with it.
+  // Missions are written in order from the first (writeAll), so what is recorded for this mission or later is left over
+  // from an earlier attempt or an earlier write of the campaign: forget it.
   const saidBefore = SAID.get(craft) ?? new Map<string, number>();
   SAID.set(craft, saidBefore);
+  for (const [k, at] of saidBefore) if (at >= index) saidBefore.delete(k);
   const keyOf = (l: WrittenLine) => `${l.speaker}|${l.text}`;
+  const carriesClue = (l: WrittenLine) => !!l.refs?.facts?.length && !pooled.has(l);
   for (let k = scenes.length - 1; k >= 0; k--) {
     const sc = scenes[k];
     const fresh = sc.lines.filter(
-      (l) => !l.speaker || !!l.when || !!l.refs?.facts?.length || l.text.split(/\s+/).length < 3 || (saidBefore.get(keyOf(l)) ?? index) >= index,
+      (l) => !l.speaker || !!l.when || carriesClue(l) || l.text.split(/\s+/).length < 3 || (saidBefore.get(keyOf(l)) ?? index) >= index,
     );
     if (fresh.length) sc.lines = fresh;
     else if (!sc.choice) scenes.splice(k, 1);

@@ -38,7 +38,13 @@ test('a project with every recent feature: Save, close, reopen, and a backup fil
   // What was built is really there (so the comparison below compares something).
   const c1 = before.levels.find((l) => l.id === rich.maps.c1)!;
   const things = c1.floors.flatMap((f) => f.things);
-  expect(things.filter((t) => t.type === 'checkpoint').map((t) => t.props.order)).toEqual([1, 2]);
+  // (Numbered by the way through, Block 7: the one at (25,27) is off the way, by the start, so it is 1. DQA-27.)
+  expect(
+    things
+      .filter((t) => t.type === 'checkpoint')
+      .map((t) => Number(t.props.order))
+      .sort((a, b) => a - b),
+  ).toEqual([1, 2]);
   expect(c1.floors.length).toBe(2);
   const stairs = c1.floors[0].cells.filter((c) => typeof c.stairs === 'number');
   expect(stairs.length).toBeGreaterThan(3);

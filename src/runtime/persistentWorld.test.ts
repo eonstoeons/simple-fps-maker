@@ -314,7 +314,10 @@ describe('Persistent World Respawn', () => {
   });
 
   it('a trap ahead (taking the bullets shuts the gate the player has not gone through yet): dying on the near side leaves it shut', () => {
-    const g = game(hall((f) => f, [ev('trap', { kind: 'pickup', thing: 'ammo1' }, [{ do: 'door', floor: FID, x: 18, y: 5, open: false }])]), 'persistent');
+    const g = game(
+      hall((f) => f, [ev('trap', { kind: 'pickup', thing: 'ammo1' }, [{ do: 'door', floor: FID, x: 18, y: 5, open: false }])]),
+      'persistent',
+    );
     stand(g, 10.5, 5.5);
     stand(g, 16.5, 5.5, 2);
     expect(gate(g)).toBeGreaterThan(0.9);
@@ -346,7 +349,10 @@ describe('Persistent World Respawn', () => {
   });
 
   it('a checkpoint hidden by an event after it was reached: back where it was, never back at the start', () => {
-    const g = game(hall((f) => f, [ev('hideCp', { kind: 'checkpoint', thing: 'cp1' }, [{ do: 'hide', thing: 'cp1' }])]), 'persistent');
+    const g = game(
+      hall((f) => f, [ev('hideCp', { kind: 'checkpoint', thing: 'cp1' }, [{ do: 'hide', thing: 'cp1' }])]),
+      'persistent',
+    );
     stand(g, 10.5, 5.5);
     expect(g.state().checkpoint).toBe(1);
     expect(g.state().checkpoints).toHaveLength(0);
@@ -451,6 +457,44 @@ describe('saves: Continue and quick saves keep what Persistent World Respawn kep
     expect(later.state().checkpoint).toBe(1);
   });
 
+  it('CKP-28: a game kept before the map was changed: its pickups as the map is now (removed: gone, added: there, taken: still taken)', () => {
+    const g = game(hall());
+    stand(g, 6.5, 5.5);
+    stand(g, 10.5, 5.5);
+    expect(g.state().checkpoint).toBe(1);
+    const cp = inside(g).checkpoint!;
+    const kept = structuredClone({ ...cp, save: { ...cp.save!, seen: [] } });
+    // The game updated since: the bullets after the checkpoint taken out, a medkit put in.
+    const changed = hall((f) => placeThing({ ...f, things: f.things.filter((t) => t.id !== 'ammo1') }, 'pickup_medkit', { x: 12, y: 7 }, 0, 'med1'));
+    for (const respawn of ['normal', 'persistent'] as const) {
+      const later = game(changed, respawn);
+      expect(later.backToCheckpoint(kept)).toBe(true);
+      expect([lying(later, 'ammo_bullets'), lying(later, 'pickup_medkit'), lying(later, 'key_red'), taken(later, 'key_red'), lying(later, 'key_blue')]).toEqual(
+        [0, 1, 0, 1, 1],
+      );
+      expect(later.state().keys).toEqual(['red']);
+    }
+  });
+
+  it('CKP-29: Persistent, dying while a line is being said: the comeback is kept for Continue once the line is over', () => {
+    const g = game(hall(), 'persistent');
+    playOn(g);
+    let talking = false;
+    Object.defineProperty(g.talk, 'active', { configurable: true, get: () => talking });
+    talking = true;
+    g.damage(1000);
+    expect(g.backToCheckpoint()).toBe(true);
+    g.simulate({}, 0.5);
+    talking = false;
+    g.simulate({}, 0.1);
+    const cp = inside(g).checkpoint!;
+    const kept = structuredClone({ ...cp, save: { ...cp.save!, seen: [] } });
+    const later = game(hall(), 'persistent');
+    expect(later.backToCheckpoint(kept)).toBe(true);
+    expect([enemy(later, 'z1').mode, later.state().kills, later.state().keys]).toEqual(['dead', g.state().kills, ['red', 'blue']]);
+    expect(Math.hypot(later.state().x - 10.5, later.state().y - 5.5)).toBeLessThan(0.05);
+  });
+
   it('doors and lifts are found by their place on the map, not their place in a list (older saves: the list)', () => {
     const level = hall((f) => placeDoor(f, { x: 18, y: 9 }, { texture: 'door_metal', key: null }));
     const g = game(level);
@@ -476,7 +520,16 @@ describe('saves: Continue and quick saves keep what Persistent World Respawn kep
 
   it('lifts too: by place, and a save from before (no places) by the list as it always was', () => {
     // Two lifts on their own at (5, 8) and (8, 8), each going up 8 steps.
-    const level = hall((f) => setCells(f, [[5, 8], [8, 8]], { lift: { to: f.cells[8 * f.width + 5].floorHeight + 8, wait: 100, speed: 16 } }));
+    const level = hall((f) =>
+      setCells(
+        f,
+        [
+          [5, 8],
+          [8, 8],
+        ],
+        { lift: { to: f.cells[8 * f.width + 5].floorHeight + 8, wait: 100, speed: 16 } },
+      ),
+    );
     const g = game(level);
     type Lift = { pos: number; target: number; rest: number; cells: { x: number; y: number }[] };
     const lifts = (x: Game) => (x as unknown as { lifts: Lift[] }).lifts;

@@ -142,7 +142,7 @@ export const GENERATOR_HELP: Record<string, HelpEntry> = {
     ],
     returns: '{ episodeId, mapIds, summaries } (null when it cannot: sfm.lastError() says why)',
     example: "sfm.generateRun({ theme: 'military', count: 5, varyThemes: true })",
-    notes: 'Difficulty and complexity climb over the run; no tune plays on two maps in a row.',
+    notes: "Difficulty and complexity climb over the run; no tune plays on two maps in a row. A run is an episode: mode 'campaign' (the default) or 'coop'; Horde, Deathmatch and Team are refused (use generateMap or generatePack for those).",
     fails: 'null',
   },
   randomMap: {

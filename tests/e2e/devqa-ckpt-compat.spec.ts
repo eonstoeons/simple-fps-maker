@@ -53,6 +53,9 @@ test('an older project with checkpoints numbered in placement order opens unchan
   const project = JSON.parse(new TextDecoder().decode(zip.get('project.json')!)) as Project & {
     levels: (Project['levels'][number] & { checkpointNumbers?: string })[];
   };
+  // (Another project, made elsewhere with an older version: its own id, so Import does not ask to replace this one.)
+  project.id = 'prj_dqaoldckpt';
+  project.name = 'DEVQA older checkpoints';
   for (const l of project.levels) {
     delete l.checkpointNumbers;
     for (const f of l.floors) {
@@ -68,7 +71,9 @@ test('an older project with checkpoints numbered in placement order opens unchan
   const path = resolve(dir, 'older-checkpoints.sfm');
   writeFileSync(path, await createZip(entries));
 
-  // Open it as the owner would: Home (Open another project), Import project.
+  // Open it as the owner would: save this one, Home (Open another project), Import project.
+  await page.getByTestId('save-button').click();
+  await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
   await toHome(page);
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByTestId('import-project').click()]);
   await chooser.setFiles(path);

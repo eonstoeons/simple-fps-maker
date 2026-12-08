@@ -680,7 +680,7 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
       }),
   ];
   const triedSpots = new Set<string>();
-  const padsTried = new Set<number>();
+  const padsTried = new Map<number, number>();
   let waits = 0;
   let again = false;
   let atExit = 0;
@@ -696,18 +696,19 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
   while (t < maxT && rounds++ < 600) {
     if (st().finished) break;
     // The death test: every checkpoint is to be reached, so first the nearest one it can get to that is higher than the
-    // one the game has saved (each tried once; a checkpoint beside the way, not on it, is walked to).
+    // one the game has saved (a checkpoint beside the way, not on it, is walked to). Given up after it got there or got
+    // stuck 3 times (a long way is followed in legs: a leg ending is not a try).
     if (o.deaths) {
       let near: { path: number[]; c: (typeof pads)[number] } | null = null;
       for (const c of pads) {
-        if (c.n <= cpNow() || padsTried.has(c.n)) continue;
+        if (c.n <= cpNow() || (padsTried.get(c.n) ?? 0) >= 3) continue;
         const goal = spanOf(c.floor, c.x, c.y);
         const p = goal >= 0 ? plan(new Set([goal])) : null;
         if (p && (!near || p.length < near.path.length)) near = { path: p, c };
       }
       if (near) {
-        padsTried.add(near.c.n);
         const out = follow(near.path, { x: near.c.x, y: near.c.y });
+        padsTried.set(near.c.n, (padsTried.get(near.c.n) ?? 0) + (out === 'replan' ? 0.05 : 1));
         say(`went for checkpoint ${near.c.n} at (${near.c.x}, ${near.c.y}): ${out}`);
         tick({}, 0.2);
         continue;

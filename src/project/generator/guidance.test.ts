@@ -23,9 +23,18 @@ describe('guidance on campaign maps', () => {
     expect(signs).toBeGreaterThan(0);
   }, 60000);
 
-  it('no signs in the wild', () => {
+  it('no signs in the wild, only trail stones on a long way to the next goal', () => {
     const r = map({ theme: 'wilderness', code: 'GUIDE-WILD' });
-    expect(r.level.floors.flatMap((f) => f.things).filter((x) => x.type === 'sign')).toHaveLength(0);
+    for (const t of r.level.floors.flatMap((f) => f.things).filter((x) => x.type === 'sign')) expect([t.props.template, t.props.text]).toEqual(['stone', 'TRAIL']);
+  }, 30000);
+
+  it('Straightforward maps say what to do: the objective names the goal, with its marker on the exit', () => {
+    const r = map({ theme: 'scifi', code: 'GUIDE-SCI1' });
+    const o = r.level.story.objectives ?? [];
+    expect(o).toHaveLength(1);
+    expect(o[0].text).toMatch(/exit/);
+    expect(o[0].marker).toBe(true);
+    expect(r.level.floors[0].things.find((t) => t.id === o[0].thing)?.type).toBe('exit');
   }, 30000);
 
   it('Breadcrumbs adds health vials along the way and changes nothing else', () => {

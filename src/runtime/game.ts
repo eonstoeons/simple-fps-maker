@@ -425,6 +425,13 @@ interface Usable {
   npc?: { name: string; dialogue: string | null; color: number; own: string | null; yaw: number; creature: string | null };
 }
 
+/** CKRT (CKP-25, CKP-29): the world at a moment, to tell whether anything happened since (Game.changedSince). */
+interface WorldMark {
+  mark: string;
+  life: number;
+  doors: number[];
+}
+
 interface Pickup {
   id: string;
   type: ThingType;
@@ -1030,7 +1037,13 @@ export class Game {
   /** CKRT (CKP-5): a checkpoint reached while it could not be saved (a dialogue being said): taken once it can be. */
   private cpWaiting: CheckpointPad | null = null;
   /** CKRT (CKP-25): when it was crossed: the world (worldMark), the player's health plus armor, and every door's target. */
-  private cpWaitMark: { mark: string; life: number; doors: number[] } | null = null;
+  private cpWaitMark: WorldMark | null = null;
+  /**
+   * CKRT (CKP-29): a Persistent World Respawn comeback while the game could not be kept (a line being said): where it put
+   * the player and the world then. The checkpoint's record is brought up to date once the line is over, if nothing
+   * happened meanwhile (else the record before stays: a whole game, never one the player was not in).
+   */
+  private recordDue: { id: string; x: number; y: number; z: number; yaw: number; mark: WorldMark } | null = null;
   /** CKRT (CKP-1): online guest: when it last told the host it was on each checkpoint (game time, by id). */
   private cpAsked = new Map<string, number>();
   /** CKRT (blocks 5 and 6): what dying alone does in this playthrough: Normal Checkpoints or Persistent World Respawn. */
@@ -2180,6 +2193,7 @@ export class Game {
     // From the start of the map: no checkpoint reached (nor one waiting to be taken), no objective done.
     this.setCheckpoint(null);
     this.cpWaiting = null;
+    this.recordDue = null;
     this.doorsPassed = [];
     this.onObjectives([]);
     // The music calms down (not hurt, no sting, no boss seen yet), and the map's own music comes back if an event changed it.
@@ -2623,7 +2637,10 @@ export class Game {
     if (!this.dead && !scene) this.checkFloor(dt);
     this.markSeen(dt);
     if (!this.dead && !scene) this.checkExit();
-    if (!scene) this.checkCheckpoints();
+    if (!scene) {
+      this.checkCheckpoints();
+      this.keepRecordDue();
+    }
     if (!this.dead && !this.match) this.noteDoorway();
     // In a multiplayer game the map's events go on while this player waits to come back (the others play on).
     if ((!this.dead || this.match) && !scene && !this.finished) this.storyRunner.tick(dt);
@@ -9618,7 +9635,14 @@ export class Game {
     const liftOf = save.lifts.map((l, i) =>
       typeof l.x === 'number' ? this.lifts.find((q) => q.floor === l.floor && q.cells.some((c) => c.x === l.x && c.y === l.y)) : this.lifts[i],
     );
-    this.pickups = save.pickups.map((pk) => ({ ...pk, lift: pk.lift >= 0 ? liftOf[pk.lift] : undefined }));
+    // CKRT (CKP-28): the map's own pickups as the map is now (a game kept before the map was changed): each one taken or
+    // not as kept, found by id; one no longer on the map stays gone, one added since lies there. Dropped ones (by an
+    // enemy, given by an event) are not on the map: from the save.
+    const keptPk = new Map(save.pickups.filter((pk) => !pk.dropped).map((pk) => [pk.id, pk]));
+    this.pickups = [
+      ...this.pickups.map((pk) => ({ ...pk, taken: keptPk.get(pk.id)?.taken ?? pk.taken })),
+      ...save.pickups.filter((pk) => pk.dropped).map((pk) => ({ ...pk, lift: pk.lift >= 0 ? liftOf[pk.lift] : undefined })),
+    ];
     save.doors.forEach((d, i) => {
       const door = typeof d.x === 'number' ? this.doors.find((q) => q.floor === d.floor && q.x === d.x && q.y === d.y) : this.doors[i];
       if (door) Object.assign(door, { open: d.open, target: d.target, wait: d.wait, held: d.held });
@@ -9645,6 +9669,7 @@ export class Game {
         b.z = b.lift.pos;
         b.body.z = b.z;
       }
+    for (const pk of this.pickups) if (pk.lift) pk.z = pk.lift.pos;
     for (const x of this.exits) if (x.lift) x.z = x.lift.pos;
     for (const t of this.teleporters) if (t.lift) t.z = t.lift.pos;
     for (const c of this.checkpoints) if (c.lift) c.z = c.lift.pos;
@@ -9717,7 +9742,7 @@ export class Game {
     // CKRT (CKP-23, CKP-25): it waits while the world stays as it was when the player crossed it (walking on, picking
     // things up are fine). Once anything happened (an event, a switch, a lock, a kill, the player hurt: an arena shutting
     // behind them, say), the game is no longer the game at the checkpoint: it is dropped (missed, never a trap).
-    if (this.cpWaiting && this.waitBroken()) this.cpWaiting = null;
+    if (this.cpWaiting && this.changedSince(this.cpWaitMark)) this.cpWaiting = null;
     for (const c of this.checkpoints) {
       if (!checkpointWins(c.n, this.checkpoint?.n ?? 0)) continue;
       const z = c.lift ? c.lift.pos : c.z;
@@ -9728,7 +9753,7 @@ export class Game {
         // Not during a conversation: it is taken the moment the conversation is over (CKP-5: walking on used to miss it).
         if (!this.takeCheckpoint(c) && (!this.cpWaiting || c.n > this.cpWaiting.n)) {
           this.cpWaiting = c;
-          this.cpWaitMark = { mark: this.worldMark(), life: this.health + this.armor, doors: this.doors.map((d) => d.target) };
+          this.cpWaitMark = this.markNow();
         }
       } else if (this.isGuest) {
         // CKRT (CKP-1): online, the host keeps the team's checkpoint. A guest on one tells it (once a second while on it);
@@ -9746,6 +9771,28 @@ export class Game {
     if (this.cpWaiting && !this.dead) this.takeCheckpoint(this.cpWaiting);
   }
 
+  /** CKRT (CKP-25): the world now, for changedSince. */
+  private markNow(): WorldMark {
+    return { mark: this.worldMark(), life: this.health + this.armor, doors: this.doors.map((d) => d.target) };
+  }
+
+  /** CKRT (CKP-29): a comeback's record kept late (see recordDue), once the game can be kept again. */
+  private keepRecordDue(): void {
+    const due = this.recordDue;
+    if (!due) return;
+    const cp = this.checkpoint;
+    if (!cp || cp.id !== due.id || this.changedSince(due.mark)) {
+      this.recordDue = null;
+      return;
+    }
+    const save = this.snapshot();
+    if (!save) return;
+    save.player = { ...save.player, x: due.x, y: due.y, z: due.z, vz: 0, yaw: due.yaw, pitch: 0, onGround: true, eyeZ: due.z + EYE_HEIGHT };
+    delete save.checkpoint;
+    this.recordDue = null;
+    this.setCheckpoint({ n: cp.n, id: cp.id, save });
+  }
+
   /** CKRT (CKP-25): how many times the map's events ran, the kills, and the switches. */
   private worldMark(): string {
     let m = `${this.storyRunner.count}:${this.kills}:`;
@@ -9754,13 +9801,12 @@ export class Game {
   }
 
   /**
-   * CKRT (CKP-25): has the game moved on since the waiting checkpoint was crossed, so that taking it now would keep a
-   * world the player was never in on its pad? Yes after a death, an event, a kill, a switch, a door the player cannot open
+   * CKRT (CKP-25): has the game moved on since mark `w` (a waiting checkpoint crossed, a comeback not yet kept), so that
+   * keeping it now would keep a world the player was never in on its pad? Yes after a death, an event, a kill, a switch, a door the player cannot open
    * opening or shutting, or the player hurt. Not for walking on, a pickup (kept either way, never twice) or a door the
    * player opens on the way.
    */
-  private waitBroken(): boolean {
-    const w = this.cpWaitMark;
+  private changedSince(w: WorldMark | null): boolean {
     if (!w || this.dead || this.health + this.armor < w.life || this.worldMark() !== w.mark) return true;
     return this.doors.some((d, i) => (d.remote || (!!d.key && !this.keys.has(d.key))) && (d.target > 0.5) !== ((w.doors[i] ?? d.target) > 0.5));
   }
@@ -9935,12 +9981,13 @@ export class Game {
     this.syncPlayerBody();
     this.respawnSafety();
     // What is kept now: Continue, and Normal Checkpoints if switched back, come back to this.
+    this.recordDue = null;
     if (cp) {
       const save = this.snapshot();
       if (save) {
         delete save.checkpoint;
         this.setCheckpoint({ n: cp.n, id: cp.id, save });
-      }
+      } else this.recordDue = { id: cp.id, x: p.x, y: p.y, z: p.z, yaw: p.yaw, mark: this.markNow() };
     }
     this.effects.push({ kind: 'tele', x: p.x, y: p.y, z: p.z * UNIT, age: 0 });
     this.play('teleport');

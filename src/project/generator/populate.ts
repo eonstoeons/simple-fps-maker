@@ -14,7 +14,7 @@ import { AMMO_PICKUP, DEFAULT_WEAPONS, WEAPON_AMMO, packWeaponSettings } from '.
 import { getPackWeapon } from '../../assets/weaponPacks';
 import { EMPTY_CELL } from '../defaults';
 import type { GameEvent } from '../story';
-import type { AmmoType, Cell, CellPos, Difficulty, Floor, Thing, ThingType, WeaponId } from '../types';
+import { MAX_STEP_UP, type AmmoType, type Cell, type CellPos, type Difficulty, type Floor, type Thing, type ThingType, type WeaponId } from '../types';
 import type { Arm, Foe, ThemeKit } from './catalog';
 import { ENCOUNTERS, ROOM_ARCHETYPES, type EncounterId, type Personality, type Placement } from './archetypes';
 import { plainWall, type Built } from './geometry';
@@ -1333,6 +1333,200 @@ export function populate(i: PopulateInput): Placed {
     const RUIN = new Set(['horror', 'zombie', 'postapoc']);
     const OLD = new Set(['fantasy', 'ancient']);
     const most = i.size === 'small' ? 2 : i.size === 'medium' ? 3 : 4;
+    const signed = new Set<number>();
+    // The places a walk goes through, as the nav test sees them (DQA-28): each area, each piece of floor of no area
+    // (a corridor) and each run of door cells of no area (a doorway).
+    const CORRIDOR = 100000;
+    const DOORWAY = 200000;
+    const placeOf = new Int32Array(W * H).fill(-1);
+    {
+      const walk = (k: number) => f.cells[k].kind === 'floor' && !f.cells[k].window;
+      for (let k = 0; k < W * H; k++) if (walk(k) && built.owner[k] >= 0) placeOf[k] = built.owner[k];
+      let corridors = 0;
+      let doorways = 0;
+      for (let k0 = 0; k0 < W * H; k0++) {
+        if (!walk(k0) || placeOf[k0] >= 0) continue;
+        const door = !!f.cells[k0].door;
+        const id = door ? DOORWAY + doorways++ : CORRIDOR + corridors++;
+        placeOf[k0] = id;
+        for (const stack = [k0]; stack.length; ) {
+          const k = stack.pop()!;
+          const x = k % W;
+          const y = (k / W) | 0;
+          for (const [dx, dy] of N4) {
+            const nx = x + dx;
+            const ny = y + dy;
+            const n = ny * W + nx;
+            if (nx < 0 || ny < 0 || nx >= W || ny >= H || placeOf[n] >= 0 || !walk(n) || built.owner[n] >= 0 || !!f.cells[n].door !== door) continue;
+            placeOf[n] = id;
+            stack.push(n);
+          }
+        }
+      }
+    }
+    const placeLight = new Map<number, [number, number]>();
+    for (let k = 0; k < W * H; k++)
+      if (placeOf[k] >= 0) {
+        const s0 = placeLight.get(placeOf[k]) ?? [0, 0];
+        placeLight.set(placeOf[k], [s0[0] + f.cells[k].light, s0[1] + 1]);
+      }
+    const lightOf = (z: number) => {
+      const s0 = placeLight.get(z);
+      return s0 ? s0[0] / s0[1] : 0;
+    };
+    const signedPlaces = new Set<number>();
+    /**
+     * A sign in place `z` near the cell the walk leaves it by (`inside`, going `d`), on a wall, its arrow along the way
+     * on: in a room on the wall beside the way out, in a corridor on a side wall. `theme` from area `ta`.
+     */
+    const hang = (z: number, ta: number, inside: CellPos, d: readonly [number, number], last: boolean): boolean => {
+      const theme = kitOf(ta).theme.id;
+      const [dx, dy] = d;
+      const right = [-dy, dx];
+      const spots0: { p: CellPos; w: readonly [number, number]; icon: string }[] = [];
+      // Beside the way out, facing the wall it is in (rooms).
+      for (const k of [1, -1, 2, -2]) spots0.push({ p: { x: inside.x + k * right[0], y: inside.y + k * right[1] }, w: d, icon: k > 0 ? 'arrow_left' : 'arrow_right' });
+      // On a side wall a step or two before the way out (corridors and narrow rooms): the arrow along the way on.
+      for (const back of [0, 1, 2])
+        for (const sgn of [1, -1]) {
+          const w = [sgn * right[0], sgn * right[1]] as const;
+          // (The reader faces the wall: the way on is to their left when it runs opposite to their right hand.)
+          const rr = [-w[1], w[0]];
+          spots0.push({ p: { x: inside.x - back * dx, y: inside.y - back * dy }, w, icon: rr[0] === dx && rr[1] === dy ? 'arrow_right' : 'arrow_left' });
+        }
+      for (const { p, w, icon } of spots0) {
+        if (p.x < 1 || p.y < 1 || p.x >= W - 1 || p.y >= H - 1 || placeOf[p.y * W + p.x] !== z || !plain(cell(p.x, p.y)) || thingAt(p.x, p.y)) continue;
+        if (Math.max(Math.abs(p.x - inside.x), Math.abs(p.y - inside.y)) > 3) continue;
+        const wall = cell(p.x + w[0], p.y + w[1]);
+        if (!wall || wall.kind === 'floor' || wall.door) continue;
+        // (In the wild: a carved trail stone.)
+        const stone = OLD.has(theme) || NONE.has(theme);
+        const words = NONE.has(theme) ? 'TRAIL' : OLD.has(theme) ? (last ? 'THE WAY OUT' : 'ONWARD') : last && !RUIN.has(theme) ? 'EXIT' : last ? 'OUT' : 'THIS WAY';
+        const template = stone ? 'stone' : RUIN.has(theme) ? 'scrawl' : last ? 'exit' : theme === 'scifi' ? 'sector' : 'arrow';
+        const angle = w[0] === 1 ? 0 : w[1] === 1 ? 90 : w[0] === -1 ? 180 : 270;
+        if (!put('sign', p, angle, { template, text: words, icon, size: 'medium' })) continue;
+        signedPlaces.add(z);
+        if (z < CORRIDOR) signed.add(z);
+        return true;
+      }
+      return false;
+    };
+    // DQA-28 (owner spec Block 3: the next goal within about three rooms, or clear cues all the way): the legs of the
+    // way on as a player walks them, from everywhere walked so far to the next goal (each key, its door, then the
+    // exit) with the keys held by then. On a long leg (more than two new rooms, a room's margin under the limit of
+    // three) every junction is marked, by a brighter way on or a sign at it, and no two new rooms in a row go without
+    // a sign (one a place at most; in the wild a trail stone).
+    {
+      const legGoals: { cells: number[]; held: number }[] = [];
+      const areaCells = (a: number) => {
+        const out: number[] = [];
+        for (let k = 0; k < W * H; k++) if (built.owner[k] === a && cell(k % W, (k / W) | 0)?.kind === 'floor') out.push(k);
+        return out;
+      };
+      const thingCell = (type: string) => {
+        const t = f.things.find((q) => q.type === type);
+        return t ? [Math.floor(t.y) * W + Math.floor(t.x)] : null;
+      };
+      plan.keys.forEach((k, z) => {
+        legGoals.push({ cells: thingCell(`key_${k.key}`) ?? areaCells(k.area), held: z });
+        const door = built.openings.find((o) => o.link === k.gate);
+        if (door) legGoals.push({ cells: [door.at.y * W + door.at.x], held: z + 1 });
+      });
+      if (plan.exit !== null) legGoals.push({ cells: thingCell('exit') ?? areaCells(plan.exit), held: plan.keys.length });
+      const walkedCells = new Uint8Array(W * H);
+      walkedCells[start.y * W + start.x] = 1;
+      for (const g of legGoals) {
+        const held = new Set(plan.keys.slice(0, g.held).map((k) => k.key));
+        const open = (k: number) => {
+          const c = f.cells[k];
+          return !!c && c.kind === 'floor' && !c.window && !c.secret && (!c.door || (!c.door.remote && (!c.door.key || held.has(c.door.key))));
+        };
+        // (A step from one cell to the next: up at most a step-up, down any drop; lifts either way.)
+        const step = (from: number, to: number) => !!f.cells[from].lift || !!f.cells[to].lift || f.cells[to].floorHeight - f.cells[from].floorHeight <= MAX_STEP_UP;
+        const near4 = (k: number) => {
+          const x = k % W;
+          const y = (k / W) | 0;
+          return N4.filter(([dx, dy]) => x + dx >= 0 && y + dy >= 0 && x + dx < W && y + dy < H).map(([dx, dy]) => (y + dy) * W + x + dx);
+        };
+        const dist = new Int32Array(W * H).fill(-1);
+        const q = [...g.cells];
+        for (const k of q) dist[k] = 0;
+        for (let h = 0; h < q.length; h++) for (const n of near4(q[h])) if (dist[n] < 0 && open(n) && step(n, q[h])) (dist[n] = dist[q[h]] + 1), q.push(n);
+        const been = new Set<number>();
+        let from = -1;
+        for (let k = 0; k < W * H; k++)
+          if (walkedCells[k]) {
+            if (built.owner[k] >= 0) been.add(built.owner[k]);
+            if (dist[k] >= 0 && (from < 0 || dist[k] < dist[from])) from = k;
+          }
+        if (from < 0) continue;
+        // The walk, down the distances to the goal.
+        const trail = [from];
+        for (let k = from; dist[k] > 0; ) {
+          const nx = near4(k).find((n) => dist[n] === dist[k] - 1 && step(k, n));
+          if (nx === undefined) break;
+          trail.push((k = nx));
+        }
+        for (const k of trail) walkedCells[k] = 1;
+        const segs: { z: number; last: number }[] = [];
+        trail.forEach((k, t) => {
+          const z = placeOf[k];
+          const top = segs[segs.length - 1];
+          if (top && top.z === z) top.last = t;
+          else segs.push({ z, last: t });
+        });
+        const fresh = new Set(segs.map((sg) => sg.z).filter((z) => z >= 0 && z < CORRIDOR && !been.has(z)));
+        (globalThis as { lvlLegDbg?: string[] }).lvlLegDbg?.push(`leg held ${g.held} goal ${g.cells[0] % W},${(g.cells[0] / W) | 0} from ${from % W},${(from / W) | 0} fresh ${[...fresh].join(',')} segs ${segs.map((sg) => sg.z).join('>')}`);
+        if (fresh.size <= 2) continue;
+        const goalPlace = segs[segs.length - 1].z;
+        const toExit = plan.exit !== null && g.cells.some((k) => built.owner[k] === plan.exit);
+        const waysOut = (z: number) => {
+          const ways = new Set<number>();
+          for (let k = 0; k < W * H; k++) {
+            if (placeOf[k] !== z || !open(k)) continue;
+            for (const n of near4(k)) if (placeOf[n] >= 0 && placeOf[n] !== z && open(n) && step(k, n)) ways.add(placeOf[n]);
+          }
+          return ways;
+        };
+        // The area a sign takes its look from: the place's own, else the last area walked through.
+        let lastArea = built.owner[from] >= 0 ? built.owner[from] : startArea;
+        let run = 0;
+        let pending = false;
+        const counted = new Set<number>();
+        segs.forEach((sg, j) => {
+          if (sg.z < 0) return;
+          if (sg.z < CORRIDOR) lastArea = sg.z;
+          const isLast = j === segs.length - 1;
+          const k0 = trail[sg.last];
+          const k1 = trail[sg.last + 1];
+          const inside = { x: k0 % W, y: (k0 / W) | 0 };
+          const d = k1 !== undefined ? ([(k1 % W) - inside.x, ((k1 / W) | 0) - inside.y] as const) : null;
+          const sign = (): boolean => !!d && hang(sg.z, lastArea, inside, d, toExit && dist[k1] <= 40);
+          // A junction: two or more ways on, besides the way in; marked by a clearly brighter way on, else a sign.
+          if (!isLast && sg.z !== goalPlace && d) {
+            const ways = waysOut(sg.z);
+            if (j > 0) ways.delete(segs[j - 1].z);
+            const next = segs[j + 1].z;
+            const others = [...ways].filter((w) => w !== next);
+            if (ways.size >= 2 && !others.every((o) => lightOf(next) > lightOf(o) + 2) && !signedPlaces.has(sg.z)) {
+              const ok = sign();
+              (globalThis as { lvlLegDbg?: string[] }).lvlLegDbg?.push(`  junction ${sg.z} ways ${[...ways].join(',')} next ${next} at ${inside.x},${inside.y} d ${d} signed ${ok}`);
+            } else if (ways.size >= 2) (globalThis as { lvlLegDbg?: string[] }).lvlLegDbg?.push(`  junction ${sg.z} marked: light ${lightOf(next)} vs ${others.map(lightOf).join(',')} or signed ${signedPlaces.has(sg.z)}`);
+          }
+          // No more than two new rooms in a row without a sign (one in a corridor counts for the next room).
+          if (sg.z >= CORRIDOR) {
+            if (signedPlaces.has(sg.z)) pending = true;
+            return;
+          }
+          if (been.has(sg.z) || counted.has(sg.z)) return;
+          counted.add(sg.z);
+          if (!signedPlaces.has(sg.z) && !pending && run >= 1 && !isLast) sign();
+          run = signedPlaces.has(sg.z) || pending ? 0 : run + 1;
+          pending = false;
+        });
+      }
+    }
+    let placed = 0;
     const sides = (a: number) => plan.links.filter((l) => (l.a === a || l.b === a) && l.kind === 'open' && !areas[l.a === a ? l.b : l.a].main).length;
     // The walk to each goal (a zone's key, else the exit), with the keys held by then: the sign marks the shortest way
     // there, which is the way the player should take (QA2: not the plan's way when a shorter one exists).
@@ -1366,9 +1560,8 @@ export function populate(i: PopulateInput): Placed {
       return dist;
     };
     const route = mainOrder.filter((a) => a.role !== 'exit');
-    let placed = 0;
     for (const a of route) {
-      if (placed >= most || !sides(a.id)) continue;
+      if (placed >= most || !sides(a.id) || signed.has(a.id)) continue;
       const theme = kitOf(a.id).theme.id;
       if (NONE.has(theme)) continue;
       const keyHere = plan.keys[a.zone]?.area;
@@ -1392,22 +1585,7 @@ export function populate(i: PopulateInput): Placed {
         }
       // (Only where there is a choice: one way out needs no sign.)
       if (!at || !d || ways < 2) continue;
-      const [dx, dy] = d;
-      const right = [-dy, dx];
-      for (const k of [1, -1, 2, -2]) {
-        const sx = at.x - dx + k * right[0];
-        const sy = at.y - dy + k * right[1];
-        if (sx < 1 || sy < 1 || sx >= W - 1 || sy >= H - 1 || built.owner[sy * W + sx] !== a.id || !plain(cell(sx, sy)) || thingAt(sx, sy)) continue;
-        const wall = cell(sx + dx, sy + dy);
-        if (!wall || wall.kind === 'floor' || wall.door) continue;
-        const last = goal === plan.exit && best <= 40;
-        const icon = k > 0 ? 'arrow_left' : 'arrow_right';
-        const words = OLD.has(theme) ? (last ? 'THE WAY OUT' : 'ONWARD') : last && !RUIN.has(theme) ? 'EXIT' : last ? 'OUT' : 'THIS WAY';
-        const template = OLD.has(theme) ? 'stone' : RUIN.has(theme) ? 'scrawl' : last ? 'exit' : theme === 'scifi' ? 'sector' : 'arrow';
-        const angle = dx === 1 ? 0 : dy === 1 ? 90 : dx === -1 ? 180 : 270;
-        if (put('sign', { x: sx, y: sy }, angle, { template, text: words, icon, size: 'medium' })) placed++;
-        break;
-      }
+      if (hang(a.id, a.id, { x: at.x - d[0], y: at.y - d[1] }, d, goal === plan.exit && best <= 40)) placed++;
     }
   }
 

@@ -23,8 +23,10 @@ import { checkGenerated } from '../playable/gate';
 import { checkpointsOf } from '../checkpoints';
 import { analyse, checkCheckpoints, checkpointOrder, sizeOfMap, TARGETS, type CheckpointDensity } from './index';
 import { spotNear, spotProblems } from './place';
+import { eitherOrderSections } from './order';
 import type { Story } from '../story';
 import type { Difficulty, Level } from '../types';
+import type { SizeId } from '../generator/rules';
 
 const N = Number(process.env.SFM_CK_N ?? 0);
 const KIND = process.env.SFM_CK_KIND ?? 'map';
@@ -63,9 +65,10 @@ const SIZES = ['small', 'medium', 'medium', 'large', 'huge'] as const;
 const ROUTES = ['straightforward', 'exploring', 'complex'] as const;
 const DIFFS: Difficulty[] = ['easy', 'medium', 'hard', 'insane'];
 
-function checkOne(level: Level, mode: 'campaign' | 'coop', story: Story | undefined, density: CheckpointDensity) {
+function checkOne(level: Level, mode: 'campaign' | 'coop', story: Story | undefined, density: CheckpointDensity, asked?: SizeId) {
   const t = performance.now();
-  const size = sizeOfMap(level);
+  // The size the map was made at (the generator's own limits; a trimmed map can measure smaller).
+  const size = asked ?? sizeOfMap(level);
   const n = checkpointsOf(level).length;
   // One analysis (PROG's solver) for the checker and the order rule.
   const an = analyse(level, { mode, story });
@@ -152,7 +155,7 @@ it.skipIf(!N)(
           });
           continue;
         }
-        write({ ...base, refused: false, ...checkOne(r.level, base.mode, storyOf(r), base.density) });
+        write({ ...base, refused: false, ...checkOne(r.level, base.mode, storyOf(r), base.density, r.options.size) });
       }
     } else if (KIND === 'camp') {
       for (; made < N; next++) {
@@ -216,7 +219,7 @@ it.skipIf(!N)(
             repairs: [],
             notes: [],
             ms,
-            ...checkOne(level, 'campaign', built.project.story, density),
+            ...checkOne(level, 'campaign', built.project.story, density, settings.mapSize),
           });
           made++;
         }
@@ -257,7 +260,7 @@ it.skipIf(!N)(
           });
           continue;
         }
-        write({ ...base, refused: false, ...checkOne(r.level, 'campaign', storyOf(r), base.density) });
+        write({ ...base, refused: false, ...checkOne(r.level, 'campaign', storyOf(r), base.density, r.options.size) });
       }
     }
   },
@@ -278,6 +281,7 @@ it.skipIf(!process.env.SFM_CK_WHY)(
     let short = 0;
     let steps = 0;
     let open = 0;
+    let inEither = 0;
     for (let k = 0; k < Number(process.env.SFM_CK_WHY); k++) {
       const rng = new Rng(hashString(`ckwhy|${k}`));
       const size = rng.pick(['medium', 'large', 'huge'] as const);
@@ -297,10 +301,12 @@ it.skipIf(!process.env.SFM_CK_WHY)(
       if (checkpointsOf(r.level).length >= TARGETS[density][size][0]) continue;
       short++;
       const an = analyse(r.level, { mode: 'campaign', story: storyOf(r) });
+      const either = eitherOrderSections(an);
       for (let i = 10; i < an.route.length - 10; i++) {
         steps++;
         if (spotNear(an, i, 3)) {
           open++;
+          if (either.some((e) => i > e.from && i <= e.to)) inEither++;
           continue;
         }
         const rs = an.route[i];
@@ -313,8 +319,46 @@ it.skipIf(!process.env.SFM_CK_WHY)(
         for (const w of seen) tally.set(w, (tally.get(w) ?? 0) + 1);
       }
     }
-    console.log(`[ckwhy] ${density}: ${maps} maps, ${short} short; ${steps} route steps on those, ${open} with a spot`);
-    for (const [w, n] of [...tally].sort((a, b) => b[1] - a[1]).slice(0, 30)) console.log(`[ckwhy] ${String(n).padStart(6)} ${w}`);
+    const lines = [
+      `${density}: ${maps} maps, ${short} short; ${steps} route steps on those, ${open} with a spot, ${inEither} of them in an either-order stretch`,
+    ];
+    for (const [w, n] of [...tally].sort((a, b) => b[1] - a[1]).slice(0, 30)) lines.push(`${String(n).padStart(6)} ${w}`);
+    if (!existsSync('.agents/ckgen')) mkdirSync('.agents/ckgen', { recursive: true });
+    appendFileSync('.agents/ckgen/why.txt', `${lines.join('\n')}\n\n`);
+  },
+  3_600_000,
+);
+
+/**
+ * Map codes for the owner to try (SFM_CK_CODES=1): Campaign, Medium, Checkpoints Normal, one per layout, everything
+ * else at its default; the first code of each that gets three or more checkpoints, passes the checker and the strict
+ * gate, and the bot plays start to exit lighting them in order. Written to .agents/ckgen/codes.txt.
+ */
+it.skipIf(!process.env.SFM_CK_CODES)(
+  'checkpoint map codes to try',
+  async () => {
+    const { playBot } = await import('../playable/bot');
+    const out: string[] = [];
+    for (const route of ROUTES) {
+      for (let k = 1; k <= 40; k++) {
+        const code = `CKGEN-${route.slice(0, 3).toUpperCase()}${k}`;
+        const r = generateMap({ mode: 'campaign', size: 'medium', route, checkpoints: 'normal', code, music: false });
+        if (!r.ok) continue;
+        const n = checkpointsOf(r.level).length;
+        if (n < 2) continue;
+        const c = checkOne(r.level, 'campaign', storyOf(r), 'normal', 'medium');
+        if (!c.valid) continue;
+        const bot = playBot(r.level, { story: storyOf(r), maxSeconds: 900 });
+        const lit = bot.checkpointOrder;
+        if (!bot.finished || lit.join() !== [...lit].sort((a, b) => a - b).join() || lit.length < n) continue;
+        out.push(
+          `${route}: code ${code}, ${r.resolved.theme}, ${n} checkpoints, bot lit ${lit.join(', ')} and finished; notes: ${(r.checkpointNotes ?? []).join(' ') || 'none'}`,
+        );
+        break;
+      }
+    }
+    if (!existsSync('.agents/ckgen')) mkdirSync('.agents/ckgen', { recursive: true });
+    appendFileSync('.agents/ckgen/codes.txt', `${out.join('\n')}\n\n`);
   },
   3_600_000,
 );

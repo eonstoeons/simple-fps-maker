@@ -136,7 +136,13 @@ magic staffs shoot the ammunition of the gun they are built on (bullets, rockets
 - **Guidance** (Straightforward, `populate.ts` `signTheWay`): where the main route has a side way, a sign hangs on
   the wall beside the way on, its arrow pointing at it (the last before the exit says so), styled for the theme:
   boards in bases and towns, a scrawl in horror, zombie and wasteland ruins, carved stone in fantasy and ancient
-  places, none in the wild; at most 2/3/4 on Small/Medium/Large. The **Breadcrumbs** option (`breadcrumbs: true`)
+  places, none in the wild; at most 2/3/4 on Small/Medium/Large. On a leg of the way on (to a key, its door or the
+  exit) longer than three rooms the cap is lifted (DQA-28, owner spec Block 3: a longer way gets clear cues): every
+  junction on it gets a sign, and no two rooms in a row go without one (one a room at most; in the wild a carved
+  TRAIL stone). A Straightforward map with no brief gets an objective naming the goal ("Find the exit", or the keys
+  first), its marker on the exit. Straightforward zones are bands of depth from the start, each crossed by a direct
+  way on from the door it is entered by to the door it is left by, so the legs are about even and the last (to the
+  exit, at the far end of the last band) is not the longest. The **Breadcrumbs** option (`breadcrumbs: true`)
   adds small health vials just inside each room on the way on and halfway along long corridors to them, placed last
   with no dice, so the rest of the map is the same with it or without.
 - **The gate**: every variation goes through the strict playability check (`../playable/gate.ts`, PROG) on the final

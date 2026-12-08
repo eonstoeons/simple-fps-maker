@@ -43,7 +43,14 @@ test('the map generator: Normal by default, Heavy more and Sparse fewer for one 
   await expect(page.getByTestId('generate-dialog')).toBeVisible();
   await seg(page, 'gen-mode', 'Campaign').click();
   await seg(page, 'gen-size', 'Medium').click();
-  await page.getByTestId('gen-code').fill('DENU-0001');
+  // The map code is under More options (collapsed by default since b6d69cd): open it the way a person does (DQA-38).
+  const more = page.getByTestId('gen-more');
+  if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click();
+  const code = page.getByTestId('gen-code');
+  await expect(code).toBeVisible();
+  await code.fill('DENU-0001');
+  await code.press('Tab');
+  await expect(code).toHaveValue('DENU-0001');
   await expect(seg(page, 'gen-enemy-density', 'Normal')).toHaveAttribute('aria-checked', 'true');
   const normal = await generate(page);
   await seg(page, 'gen-enemy-density', 'Sparse').click();

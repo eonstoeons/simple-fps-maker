@@ -1,6 +1,6 @@
 # Open bugs: one-page summary (2026-12-08, ~15:30)
 The full ledger is [BUGS.md](BUGS.md). A row counts as open here unless its status says fixed or approved.
-Open now: **0 CRITICAL, 0 HIGH, 20 MEDIUM, 29 LOW.** STAIR-8 and STAIR-9 were fixed (S6). New since 14:40: DQA-32, DNS-QA-1, SPW-18, SPWED-1..3, VQA-1, VQA-2.
+Open now: **0 CRITICAL, 0 HIGH, 20 MEDIUM, 30 LOW.** STAIR-8 and STAIR-9 were fixed (S6). New since 14:40: DQA-32, DNS-QA-1, SPW-18, SPWED-1..3, VQA-1, VQA-2.
 **Fixed but not yet signed off by a critic** (not counted as open): 0 CRITICAL; 29 HIGH, 79 MEDIUM, 78 LOW. At 15:00 DEVQA re-ran the tests listed for the 4 CRITICAL and 34 HIGH rows that said "awaiting critic":
 - Verified by DEVQA: API-38, STY-34, DQA-5, SAV-3 (5 of its 6 tests; the 6th is blocked by DQA-32), MPH-2, MPH-3, MPH-5, CKP-31. SPWNQA verified SPW-17.
 - Unit part verified, e2e part not re-run: GEO-1, GEO-10, GEO-11, GEN-8, STY-31, GD-1, MPH-1, CKP-1.
@@ -28,7 +28,7 @@ Open now: **0 CRITICAL, 0 HIGH, 20 MEDIUM, 29 LOW.** STAIR-8 and STAIR-9 were fi
 - SPW-18: Persistent World: a checkpoint buried by rocks on all sides restarts the whole map and loses the world's progress.
 - SPWED-2: after lowering the ceiling over a co-op start by script, the Problems panel still says "No problems".
 - DNS-QA-1: enemies with no walking way to the player pile up inside each other in one spot (present before this round).
-## LOW (29)
+## LOW (30)
 - WPN-19: fast single-shot weapons fire about 9% slower than their label says.
 - WPN-20: frying pan and spear hits land one frame early.
 - WPN-21: slingshot stones never leave a pick-up, while thrown rocks do.
@@ -57,4 +57,4 @@ Open now: **0 CRITICAL, 0 HIGH, 20 MEDIUM, 29 LOW.** STAIR-8 and STAIR-9 were fi
 - DQA-33: two old held-out editor tests (critic5-ss #1, critic3-ss #5) still expect drawing during an AI request to work; the owner chose to pause it (SAV-3), so they fail. Tests only; not to be edited (coordinator).
 - DQA-34: the enemy safety pass cost one generated map (of 52) an ammo pickup (14 -> 13).
 - DQA-35: one one-floor generated map's checkpoint spot depends on the storey switch (claim was: unchanged).
-- DQA-36: the campaign test expects the home screen after a reload, but the app reopens the last project; a race in the test, not the app.
+- DQA-36, DQA-38: test-only faults: the campaign test expects home after a reload (the app reopens the project); DENS's density test fills the map code without opening More options.

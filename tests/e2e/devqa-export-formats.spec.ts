@@ -45,13 +45,16 @@ test('DEVQA: every existing export format still works, and exporting leaves the 
   });
   await expect(page.getByTestId('editor')).toBeVisible();
   await page.evaluate(() => window.sfm.save());
-  const before = await page.evaluate(() => JSON.stringify({ ...window.sfm.getProject()!, updatedAt: 0 }));
 
   await page.getByTestId('export-button').click();
   await expect(page.getByTestId('export-dialog')).toBeVisible();
   await page.getByTestId('export-title').fill('DQA Run');
   await page.getByTestId('export-title').blur();
   await expect(page.getByTestId('export-problems')).toContainText('Everything looks ready');
+  // (The "Game title" field is the game's own title, settings.title, as it has been since 12-06: typing it is the
+  // owner's edit, not the export's. So the project is taken as it is now, title included. DEVQA 17:3x, DQA-37.)
+  await expect.poll(() => page.evaluate(() => window.sfm.getProject()!.settings.title)).toBe('DQA Run');
+  const before = await page.evaluate(() => JSON.stringify({ ...window.sfm.getProject()!, updatedAt: 0 }));
 
   const made: Record<string, string> = {};
   made.html = await exportAs(page, 'html');

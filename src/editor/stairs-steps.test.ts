@@ -136,18 +136,26 @@ describe('STAIR S4: one step at a time', () => {
     expect(lastLog()).toBe('The floor in front is already at height 3: the stairs reach it.');
   });
 
-  it('under Floor 2: Floor 2 opens over the steps a head needs room at, the step level with it lands on it, none goes higher; walked up', () => {
+  it('under Floor 2: Floor 2 opens over the steps as over dragged stairs, the step level with it lands on it, none goes higher; walked up', () => {
     start(room(true));
     click({ x: 6, y: 6 });
     drag({ x: 6, y: 6 }, { x: 15, y: 6 });
     expect(row(6, 6, 15)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     const up = level().floors[1];
     const opened = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15].filter((x) => up.cells[6 * W + x].floor === OPEN);
-    // A head (6 high) needs the room over steps 4..9 (on 4, or on 5 still over 4); the step at 10 is level with
-    // Floor 2's floor, which stays over it.
-    expect(opened).toEqual([9, 10, 11, 12, 13, 14]);
-    // Ceilings of the steps below stop under Floor 2's floor (no unseen hole upstairs).
-    expect([6, 7, 8].map((x) => level().floors[0].cells[6 * W + x].ceilingHeight)).toEqual([9, 10, 10]);
+    // As over stairs dragged up to Floor 2: it opens over every step whose ceiling (a wall's height over it) would pass
+    // its floor, steps 3..9; the step at 10 is level with Floor 2's floor, which stays over it.
+    expect(opened).toEqual([8, 9, 10, 11, 12, 13, 14]);
+    // The steps below it keep their ceilings under Floor 2's floor (no unseen hole upstairs).
+    expect([6, 7, 8].map((x) => level().floors[0].cells[6 * W + x].ceilingHeight)).toEqual([9, 10, 11]);
+    // The same as the stairs dragged there in one go (Drag a staircase, Auto), apart from the staircase number.
+    const stacked = level();
+    start(room(true));
+    store.setOptions({ stairsMode: 'drag', stairsDirection: 'auto', stairsWidth: 1, stairsStep: 1 });
+    drag({ x: 6, y: 6 }, { x: 15, y: 6 }, { tool: 'stairs' });
+    const plain = (l: typeof stacked) => l.floors.map((f) => f.cells.map(({ stairs: _s, ...c }) => c));
+    expect(plain(level())).toEqual(plain(stacked));
+    start(stacked);
     click({ x: 16, y: 6 });
     expect(lastLog()).toBe("Nothing was built: Floor 2's floor is at height 10 over 16, 6: the steps can go up to it, no higher.");
     const g = gameAt(level(), 4.5, 6.5);

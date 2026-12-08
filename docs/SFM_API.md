@@ -1076,7 +1076,7 @@ Place checkpoints on a Campaign or Co-op map, between the start and the exit alo
 
 Returns: { mapId, placed: { id, n, floor, x, y, angle, reason }[], order: { id, n }[], target, skipped: string[], warnings: string[] } | null: the checkpoints added (reason: why there, such as "just past the red door"), every checkpoint's number after, how many were aimed for, places one was wanted but none could safely go, and warnings.
 
-Checkpoints go after keys, locked doors, switches, one-way drops and lifts, before the boss, and every so often on long stretches; never in fights, ambush areas, doorways, hazards, water, lifts, side rooms, dead ends or secrets, or next to the start or the exit. Each faces the way on. Checkpoints already on the map stay where they are and all are numbered in the order the player reaches them. Fails (null, not_here) on Deathmatch, Team and Horde maps.
+Checkpoints go after keys, locked doors, switches, one-way drops and lifts, before the boss, and every so often on long stretches; never in fights, ambush areas, doorways, hazards, water, lifts, side rooms, dead ends or secrets, a corridor less than two cells wide, the open space round the player start (what it sees within 16 cells with no door, wall or step down between), or next to the start or the exit. Each faces the way on. Checkpoints already on the map stay where they are and all are numbered in the order the player reaches them. Fails (null, not_here) on Deathmatch, Team and Horde maps.
 
 ```js
 const r = sfm.placeCheckpoints(undefined, { density: 'normal' }); console.log(r.placed.map((c) => `${c.n}: ${c.reason}`))
@@ -1092,7 +1092,7 @@ Check a map's checkpoints, in plain words (it changes nothing).
 
 Returns: { mapId, ok, safe, checked, passed: string[], failed: { rule, severity: 'error' | 'warning', message, id?, n?, at?: { floor, x, y }, fix: 'move' | 'remove' | 'turn' | 'renumber' | null, suggestion? }[], warnings: (same)[], suggestions: string[], numbering: { byPath, ok, why?, order: { id, n, was, place: 'main' | 'branch' | 'unreachable' | 'unused' }[], warnings: string[] } } | null: safe false when a checkpoint is unreachable or could leave a player unable to finish after dying; warnings are advice; numbering: the order by the player's path (n) against the numbers now (was), byPath false when the numbers were set by hand, ok false (why) when the map has no way through to number them by.
 
-Rules: every checkpoint can be reached; the exit can still be reached after coming back to it (co-op: also later); numbers go up along the way to the exit; none can be reached before the progress it comes after (a key, a door, a switch, a story step); on the main way; not in a doorway, hazard, water, lift, fight, trap or crowded spot or next to the start or exit; facing the way on; not two in one room.
+Rules: every checkpoint can be reached; the exit can still be reached after coming back to it (co-op: also later); numbers go up along the way to the exit; none can be reached before the progress it comes after (a key, a door, a switch, a story step); on the main way; not in a doorway, hazard, water, lift, fight, trap or crowded spot, a corridor less than two cells wide or the open space round the start, or next to the start or exit; facing the way on (not a wall, and not back the way the player came); not two in one room.
 
 ```js
 const r = sfm.checkCheckpoints(); if (!r.ok) console.log([...r.failed, ...r.warnings].map((f) => f.message))
@@ -1445,6 +1445,29 @@ Returns: boolean: true when done (or already so), false when it cannot build the
 
 ```js
 sfm.createStairs({ x: 8, y: 5 }, { x: 15, y: 5 }, { stepHeight: 2 })
+```
+
+#### `addStep(at, opts?)`
+
+One step, as a click with the Stairs tool's "One step at a time": a new step on open floor (it climbs east), or, right in front of the top step of a staircase, the next step of it.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `at` | `CellPos` | required | Where the step goes, { x, y }: open floor, or the cell just past the top step of a staircase. |
+| `opts` | `{ … }` | `{}` | How high and wide, and how it looks. |
+| `opts.stepHeight` | `1 \| 2` | `1` | How much higher than the floor (or the step before) it is, in height steps (the player climbs up to 2). |
+| `opts.width` | `integer` | `1` | Width in cells, 1 to 4 (the next step of a staircase is as wide as it). |
+| `opts.step` | `string` | `'trim_step'` | Riser texture id (sfm.textures(), or your own from sfm.art()); never 'open' or 'sky'. |
+| `opts.wall` | `string` | `'wall_concrete'` | Wall (built beside it) texture id (sfm.textures(), or your own from sfm.art()); never 'open' or 'sky'. |
+| `opts.floor` | `string` | `'floor_concrete'` | Floor texture id (sfm.textures(), or your own from sfm.art()); 'open' makes a hole down to the floor below, never 'sky'. |
+| `opts.ceiling` | `string` | `'ceil_panels'` | Ceiling texture id (sfm.textures(), or your own from sfm.art()). |
+
+Returns: boolean: true when done (or already so), false when it cannot put a step there (off the map, a wall, door, window, lift or opening there, another staircase's step, too little headroom, or the stairs already reach the floor in front); sfm.lastError() says why.
+
+Each call is one undo step. Steps that reach the floor above open it over them, as dragged stairs do.
+
+```js
+sfm.addStep({ x: 8, y: 5 }); sfm.addStep({ x: 9, y: 5 }); sfm.addStep({ x: 10, y: 5 })
 ```
 
 #### `placeDoor(x, y, opts?)`

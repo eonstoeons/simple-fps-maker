@@ -12,7 +12,8 @@
  *   coopUnsafe  co-op: places a player respawning later (in a later state) could no longer finish from;
  *   bad         per cell, why a checkpoint may not stand there (spec 5.4): walls, doorways, hazards, water, lifts,
  *               secrets, teleporters, objects, cramped or narrow spots, enemies and their hidden spawns, ambush
- *               triggers, the boss's arena, next to the start or the exit, under or over a walkway.
+ *               triggers, the boss's arena, next to the start or the exit, under or over a walkway, a neck less
+ *               than two cells wide, the start's open space (what the start sees within 16 cells, nothing between).
  *
  * The state a checkpoint saves follows the game (runtime/game.ts): alone, the whole game as it was when the player
  * walked onto it (keys, doors, levers, story events, enemies), restored on dying; co-op, no save: a player who dies
@@ -84,6 +85,8 @@ export interface AnalyseOptions {
   story?: Story;
   difficulty?: Difficulty;
   hint?: AreaHint;
+  /** Diagnostics only: false leaves out the start's open space rule (BAD.startSpace), to count what it costs. */
+  startSpace?: boolean;
   /**
    * What a playability check of this very map, in this mode, built (LVL and PROG, DQA-31): its space and walking nav
    * are used instead of built again. Used only when it was built from the same map object (else built afresh).
@@ -108,6 +111,7 @@ export const BAD = {
   start: 1 << 12,
   exit: 1 << 13,
   stacked: 1 << 14,
+  startSpace: 1 << 15,
 } as const;
 export type BadReason = keyof typeof BAD;
 
@@ -128,6 +132,7 @@ export const BAD_WORDS: Record<BadReason, string> = {
   start: 'right next to the player start',
   exit: 'right next to the exit',
   stacked: 'under or over a walkway',
+  startSpace: 'in the start room (in plain sight of the player start, with no door, wall or step down between)',
 };
 
 /**
@@ -155,6 +160,8 @@ export const NEAR = {
   /** Player starts and exits. */
   start: 6,
   exit: 6,
+  /** The start's own open space: what a player start sees this far, with no door, wall or step down between (QA2-4). */
+  startSpace: 16,
 };
 
 /** Seconds per cell walked, and per enemy met (a boss: more), for spacing checkpoints by play time. */
@@ -239,7 +246,7 @@ export function analyse(level0: Level, o: AnalyseOptions = {}): Analysis {
     reached: new Uint8Array(n),
     unsafe: new Uint8Array(n),
     coopUnsafe: new Uint8Array(n),
-    bad: badCells(level, nav, mode),
+    bad: badCells(level, nav, mode, o.startSpace !== false),
     nearIdx: new Int32Array(n).fill(-1),
     nearDist: new Int32Array(n).fill(-1),
     hint: o.hint,
@@ -308,7 +315,7 @@ export function analyse(level0: Level, o: AnalyseOptions = {}): Analysis {
     reached,
     unsafe,
     coopUnsafe,
-    bad: badCells(level, nav, mode),
+    bad: badCells(level, nav, mode, o.startSpace !== false),
     nearIdx,
     nearDist,
     hint: o.hint,
@@ -630,7 +637,7 @@ function nearestRoute(nav: Nav, route: RouteStep[]): { nearIdx: Int32Array; near
 }
 
 /** Per floor and cell: the BAD reasons a checkpoint may not stand there (spec 5.4). */
-export function badCells(level: Level, nav: Nav, mode: CheckpointMode): Uint32Array[] {
+export function badCells(level: Level, nav: Nav, mode: CheckpointMode, startSpace = true): Uint32Array[] {
   const space = nav.space;
   return level.floors.map((fl, f) => {
     const W = fl.width;
@@ -646,6 +653,19 @@ export function badCells(level: Level, nav: Nav, mode: CheckpointMode): Uint32Ar
           if (keep && !keep(x, y)) continue;
           bad[y * W + x] |= bit;
         }
+    };
+    // In plain sight across open floor: no door, wall or window between, and no step down on the way (the start's
+    // own open space).
+    const openFrom = (x0: number, y0: number, x1: number, y1: number) => {
+      const steps = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.25);
+      let h = cellAt(Math.floor(x0), Math.floor(y0))?.floorHeight ?? 0;
+      for (let i = 1; i <= steps; i++) {
+        const c = cellAt(Math.floor(x0 + ((x1 - x0) * i) / steps), Math.floor(y0 + ((y1 - y0) * i) / steps));
+        if (!c || c.kind !== 'floor' || c.window || c.door) return false;
+        if (c.floorHeight < h - 0.01) return false;
+        h = c.floorHeight;
+      }
+      return true;
     };
     // Line of sight across this floor's cells (doors see-through, as the solver's seesFrom).
     const sees = (x0: number, y0: number, x1: number, y1: number) => {
@@ -688,12 +708,12 @@ export function badCells(level: Level, nav: Nav, mode: CheckpointMode): Uint32Ar
         // room, walked straight into from it) either three, or two facing each other (a corridor the player walks
         // straight through: a checkpoint is not solid, so it never blocks the way). A nook, a corner or a dead end will
         // not do. (Coordinator, DQA-30 and QA2-5: the old rule, all eight cells round clear, was stricter than the spec
-        // and left every corridor and room edge, where a player cannot walk round a pad, with no spot.)
+        // and left every corridor and room edge, where a player cannot walk round a pad, with no spot.) Spec Stage 2.4,
+        // read strictly (coordinator, 2026-12-08): never in a narrow neck, so a corridor must be two or more wide: three
+        // of the four sides open (a one-wide corridor, open only ahead and behind, will not do).
         const s0 = cellSpan(space, f, x, y);
         const a0 = s0 >= 0 && nav.spanCount[s0] === 1 && !nav.samples[nav.spanFirst[s0]] ? nav.spanFirst[s0] : -1;
         let sides = 0;
-        let ew = 0;
-        let ns = 0;
         if (a0 >= 0)
           for (const [dx, dy] of [
             [1, 0],
@@ -710,12 +730,10 @@ export function badCells(level: Level, nav: Nav, mode: CheckpointMode): Uint32Ar
             for (let e = nav.outStart[a0]; e < nav.outStart[a0 + 1]; e++)
               if (nav.outTo[e] === b) {
                 sides++;
-                if (dx) ew++;
-                else ns++;
                 break;
               }
           }
-        if (sides < 3 && ew < 2 && ns < 2) bad[i] |= BAD.cramped;
+        if (sides < 3) bad[i] |= BAD.cramped;
       }
     for (const t of fl.things) {
       const ox = Math.floor(t.x);
@@ -723,7 +741,11 @@ export function badCells(level: Level, nav: Nav, mode: CheckpointMode): Uint32Ar
       if (ox < 0 || oy < 0 || ox >= W || oy >= H) continue;
       if (t.type === 'checkpoint') continue;
       if (t.type === 'teleporter' || t.type === 'teleport_dest') mark(t.x, t.y, 1.6, BAD.teleporter);
-      if (t.type === 'player_start' || t.type === 'start_coop') mark(t.x, t.y, NEAR.start, BAD.start);
+      if (t.type === 'player_start' || t.type === 'start_coop') {
+        mark(t.x, t.y, NEAR.start, BAD.start);
+        // The start's own open space (QA2-4, coordinator: never in the start room, as the player sees it).
+        if (startSpace) mark(t.x, t.y, NEAR.startSpace, BAD.startSpace, (x, y) => openFrom(t.x, t.y, x + 0.5, y + 0.5));
+      }
       if (t.type === 'exit' || ((t.type === 'switch' || t.type === 'button') && t.props.exit === true)) mark(t.x, t.y, NEAR.exit, BAD.exit);
       if (isFoe(t)) {
         const boss = t.type === 'enemy_boss' || t.props.boss === true;

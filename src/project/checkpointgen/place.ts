@@ -183,9 +183,10 @@ function areasWith(an: Analysis): { boss: Set<number>; start: Set<number> } {
 const bossAreas = (an: Analysis) => areasWith(an).boss;
 const startAreas = (an: Analysis) => areasWith(an).start;
 
-/** Facing for a checkpoint at (x, y) by route step i: towards the main way a few cells on, never at a wall. */
-export function faceForward(an: Analysis, floor: number, x: number, y: number, i: number): number | null {
+/** The way on from a spot by route step `i`, as an angle (degrees: 0 east, 90 south): towards the route a few cells on. */
+export function wayOnAngle(an: Analysis, floor: number, x: number, y: number, i: number): number | null {
   const r = an.route;
+  if (i < 0 || i >= r.length) return null;
   let tx = NaN;
   let ty = NaN;
   for (let j = i + 1; j < r.length && j <= i + 30; j++) {
@@ -200,7 +201,13 @@ export function faceForward(an: Analysis, floor: number, x: number, y: number, i
     tx = x + 0.5 + (r[i].x - p.x);
     ty = y + 0.5 + (r[i].y - p.y);
   }
-  const want = (Math.atan2(ty - y - 0.5, tx - x - 0.5) * 180) / Math.PI;
+  return (Math.atan2(ty - y - 0.5, tx - x - 0.5) * 180) / Math.PI;
+}
+
+/** Facing for a checkpoint at (x, y) by route step i: towards the main way a few cells on, never at a wall. */
+export function faceForward(an: Analysis, floor: number, x: number, y: number, i: number): number | null {
+  const want = wayOnAngle(an, floor, x, y, i);
+  if (want === null) return null;
   const angles = [0, 45, 90, 135, 180, 225, 270, 315].sort((a, b) => angleGap(a, want) - angleGap(b, want));
   for (const a of angles) {
     if (angleGap(a, want) > 90) return null;
@@ -209,7 +216,8 @@ export function faceForward(an: Analysis, floor: number, x: number, y: number, i
   return null;
 }
 
-const angleGap = (a: number, b: number) => {
+/** Degrees between two angles, 0 to 180. */
+export const angleGap = (a: number, b: number) => {
   const d = Math.abs(((((a - b) % 360) + 540) % 360) - 180);
   return d;
 };
@@ -398,12 +406,14 @@ export function placeCheckpoints(level: Level, o: PlaceOptions = {}): PlaceResul
   const rng = new Rng(hashString(`${o.seed ?? level.id}|checkpoints`));
   const spread = SPREAD[density];
   const minSteps = Math.round(MIN_STEPS * spread);
-  // Even gaps (QA2-6): no two checkpoints closer along the way than half the even spacing for this many.
-  const minGap = Math.max(minSteps, Math.round((0.5 * L) / (target + 1)));
   // How far along the way a step is, 0 to 1: half by play time (the spec: walking and fights), half by steps (QA2-6:
   // even along the way the player walks), so neither long fights nor long walks leave a stretch with none.
   const tEnd = Math.max(1e-6, route[L - 1]?.t ?? 1);
   const along = (i: number) => 0.5 * (i / Math.max(1, L - 1)) + 0.5 * (route[i].t / tEnd);
+  // Even gaps (QA2-6, spec 5.6): no two fill-in checkpoints closer than half the even spacing for this many, measured
+  // as `along` is (half by steps, half by play time: coordinator after QA2's spacing point); and never closer than
+  // minSteps in steps (crowding, the checker's own limit).
+  const halfEven = 0.5 / (target + 1);
   // No checkpoint where steps of progress can be done in either order (one goes after them): coordinator ruling.
   const either = eitherOrderSections(an);
   const inEither = (i: number) => either.some((e) => i > e.from && i <= e.to);
@@ -470,8 +480,8 @@ export function placeCheckpoints(level: Level, o: PlaceOptions = {}): PlaceResul
       const s = spotAt(i);
       // The half-spacing guard keeps fill-in pads apart; a pad just past a door or a long fight (an anchor) needs only
       // the plain minimum (coordinator: progress points win over even spacing).
-      const gapHere = after[i] >= 1 ? minSteps : minGap;
-      if (!s || !fits(s, i) || picks.some((p) => p.i >= 0 && Math.abs(p.i - i) < gapHere)) continue;
+      const tooNear = (p: Pick) => p.i >= 0 && (Math.abs(p.i - i) < minSteps || (after[i] < 1 && Math.abs(along(p.i) - along(i)) < halfEven));
+      if (!s || !fits(s, i) || picks.some(tooNear)) continue;
       const base = -Math.abs(along(i) - ideal) / Math.max(1e-6, spacing) + 1.2 * after[i] + 0.25 * s.score + rng.next() * 0.01;
       // The walk round (unavoidable) only when it could make this one the best (the same pick, far fewer walks: DQA-31).
       if (best && base + CHOKE <= best.v) continue;

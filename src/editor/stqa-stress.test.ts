@@ -121,7 +121,8 @@ async function runCase(c: Case): Promise<Result> {
   store.setOptions({ stairsDirection: c.dir, stairsWidth: c.width, stairsStep: c.step });
   const before = level();
   const out = drag(c.a, c.b, { tool: 'stairs' });
-  const lastGhost = out.shown.at(-1)?.ghost as { label?: string; tone?: string } | null;
+  // The preview last shown before letting go (letting go clears it: the last call shows nothing).
+  const lastGhost = (out.shown.filter((s) => s.ghost).at(-1)?.ghost ?? null) as { label?: string; tone?: string } | null;
   res.label = lastGhost?.label ?? '';
   const preview = out.shown.filter((s) => s.floor).at(-1)?.floor ?? null;
   const fEdit = level().floors.findIndex((f) => f.id === store.getState().floorId);

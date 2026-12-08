@@ -793,6 +793,28 @@ export const HELP: Record<string, HelpEntry> = {
     example: 'sfm.createStairs({ x: 8, y: 5 }, { x: 15, y: 5 }, { stepHeight: 2 })',
     fails: 'false',
   },
+  addStep: {
+    group: 'Building',
+    about:
+      'One step, as a click with the Stairs tool\'s "One step at a time": a new step on open floor (it climbs east), or, right in front of the top step of a staircase, the next step of it.',
+    args: [
+      arg('at', 'CellPos', 'Where the step goes, { x, y }: open floor, or the cell just past the top step of a staircase.'),
+      optsArg('How high and wide, and how it looks.', [
+        opt('stepHeight', '1 | 2', 'How much higher than the floor (or the step before) it is, in height steps (the player climbs up to 2).', '1'),
+        opt('width', 'integer', 'Width in cells, 1 to 4 (the next step of a staircase is as wide as it).', '1'),
+        TEX('step', 'Riser', 'trim_step'),
+        TEX('wall', 'Wall (built beside it)', 'wall_concrete'),
+        TEX('floor', 'Floor', 'floor_concrete'),
+        TEX('ceiling', 'Ceiling', 'ceil_panels'),
+      ]),
+    ],
+    returns: FAILS(
+      "put a step there (off the map, a wall, door, window, lift or opening there, another staircase's step, too little headroom, or the stairs already reach the floor in front)",
+    ),
+    example: 'sfm.addStep({ x: 8, y: 5 }); sfm.addStep({ x: 9, y: 5 }); sfm.addStep({ x: 10, y: 5 })',
+    notes: 'Each call is one undo step. Steps that reach the floor above open it over them, as dragged stairs do.',
+    fails: 'false',
+  },
   placeDoor: {
     group: 'Building',
     about: 'A door in a doorway: across a corridor, or in a wall between two rooms.',

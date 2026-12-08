@@ -33,7 +33,15 @@ const SIZES = ['small', 'medium', 'large'];
 const OUT = path.resolve(__dirname, '../../.agents/devqa/same', `${LABEL}.jsonl`);
 
 describe.skipIf(!LABEL)(`DEVQA same maps (${LABEL})`, () => {
-  it('52 fixed codes: each map written whole for a before/after comparison', () => {
+  it('52 fixed codes: each map written whole for a before/after comparison', async () => {
+    // DQA_STOREYS_OFF=1: every switch of VERT's storeys (floors above, roofs, bridges) off for this run, so the maps
+    // can be compared with the tag's ("Normal maps without storeys unchanged"). A tree without storeys.ts ignores it.
+    if (process.env.DQA_STOREYS_OFF === '1') {
+      const st = (await import('./generator/storeys').catch(() => null)) as { STOREY_SWITCH?: Record<string, unknown> } | null;
+      const sw = st?.STOREY_SWITCH;
+      if (sw) for (const k of Object.keys(sw)) if (typeof sw[k] === 'boolean') sw[k] = false;
+      console.log(`[DQA] storeys off: ${JSON.stringify(sw ?? null)}`);
+    }
     fs.mkdirSync(path.dirname(OUT), { recursive: true });
     fs.writeFileSync(OUT, '');
     let n = 0;

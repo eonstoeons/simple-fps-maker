@@ -18,7 +18,7 @@ import type { Level, Thing } from '../types';
 import { analyse, nodeOfSpot, phaseIndex, progressWords, type AnalyseOptions, type Analysis, ON_WAY } from './analyse';
 import { checkpointOrder } from './order';
 import { maxCount, sizeOfMap, type CheckpointDensity } from './density';
-import { faceForward, opensAhead, spotNear, spotProblems, tooClose, type Spot } from './place';
+import { angleGap, faceForward, opensAhead, spotNear, spotProblems, tooClose, wayOnAngle, type Spot } from './place';
 import type { SizeId } from '../generator/rules';
 
 export type CheckpointRule = 'unreachable' | 'softlock' | 'order' | 'backwards' | 'side' | 'spot' | 'facing' | 'close' | 'count' | 'mode' | 'unchecked';
@@ -30,7 +30,7 @@ export const RULE_WORDS: Record<CheckpointRule, string> = {
   backwards: 'No checkpoint can be reached before the progress it comes after',
   side: 'Checkpoints are on the main way, not in side rooms, dead ends or secrets',
   spot: 'No checkpoint is in a doorway, hazard, water, lift, fight, trap, crowded spot or next to the start or exit',
-  facing: 'Every checkpoint faces the way on, not a wall',
+  facing: 'Every checkpoint faces the way on (not a wall, and not back the way the player came)',
   close: 'No two checkpoints are in the same room or next to each other',
   count: 'The number of checkpoints suits the map',
   mode: "Every checkpoint appears in this map's mode",
@@ -77,6 +77,13 @@ export interface CheckOptions extends AnalyseOptions {
   size?: SizeId;
   analysis?: Analysis;
 }
+
+/**
+ * Facing (CKQA): a checkpoint turned more than this many degrees from the way on where it stands faces back the way the
+ * player came. Wider than a right angle so that a placed pad, turned to the nearest of eight directions that opens
+ * ahead, is never called wrong by a step's difference in where the checker puts it on the way.
+ */
+const FACING_OFF = 120;
 
 interface Cp {
   thing: Thing;
@@ -214,6 +221,19 @@ export function checkCheckpoints(level: Level, o: CheckOptions = {}): Checkpoint
         fix: 'turn',
         suggestion: 'Turn it to face the way on.',
       });
+    } else if (!side.length && c.i >= 0) {
+      // Nor back the way the player came (CKQA): more than FACING_OFF degrees from the way on where it stands on the way.
+      const want = wayOnAngle(an, c.floor, c.x, c.y, Math.min(c.i, an.route.length - 1));
+      const off = want === null ? 0 : angleGap(c.thing.angle, want);
+      if (off > FACING_OFF)
+        findings.push({
+          rule: 'facing',
+          severity: sev(false),
+          message: `${name} faces back the way the player came (${Math.round(off)} degrees from the way on), so a player coming back there looks the wrong way.`,
+          ...at(c),
+          fix: 'turn',
+          suggestion: 'Turn it to face the way on.',
+        });
     }
   }
   if (an.ok) {

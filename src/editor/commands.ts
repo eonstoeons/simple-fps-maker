@@ -206,7 +206,7 @@ export function handStairs(a: CellPos, b: CellPos) {
   const plan = hand.plan;
   if (!level || !on || !plan || plan.needs || !plan.cells.length) return hand;
   // Stairs that stay on their floor under a solid floor above: a player has to fit under it on every stair. Stairs
-  // that end level with it (Direction Up) are built as before, the floor above left whole for the owner to open.
+  // that end level with it (Direction Up) are built, the floor above left whole for the owner to open (spec E–G).
   const up = level.floors[hand.on + 1]?.name ?? 'the floor above';
   const climbs = climbsUp(level, hand.on, plan, hand.opts);
   const low = climbs ? [] : stairsTooLow(level, hand.on, plan);

@@ -274,6 +274,30 @@ export function planSteps(level: Level, f: number, a: CellPos, b: CellPos, o: St
   const end = cells[cells.length - 1];
   const lid = above && end ? lidOver(level, f, end.y * W + end.x) : null;
   const up = lid?.solid && to === lid.at ? ` · up to ${above!.name}` : open.size + walls.size ? ` · opens ${above!.name} above them` : '';
+  // Up to the floor above: it opens over every step but the top one whose ceiling (a wall's height over the step)
+  // would pass it, as over a staircase dragged up to it, not only where a head needs the room (STQA: the same stairs
+  // stacked step by step and dragged in one go are the same).
+  if (lid?.solid && to === lid.at) {
+    const all = [
+      ...(run ? run.cells : []).map((i) => ({
+        i,
+        h: floor.cells[i].floorHeight,
+        ceil: floor.cells[i].ceilingHeight,
+        planned: null as StairsPlan['cells'][number] | null,
+      })),
+      ...cells.map((c) => ({ i: c.y * W + c.x, h: c.floorHeight, ceil: c.ceilingHeight, planned: c })),
+    ];
+    for (const q of all) {
+      if (q.h >= to) continue;
+      const over = lidOver(level, f, q.i);
+      const cell = above!.cells[q.i];
+      const ceil = clampHeight(Math.max(q.ceil, q.h + HEIGHT_STEPS_PER_WALL));
+      if (!over.solid || ceil <= over.at || cell.door || cell.window || cell.lift) continue;
+      open.add(q.i);
+      if (q.planned) q.planned.ceilingHeight = Math.max(q.planned.ceilingHeight, ceil);
+      else if (ceil > q.ceil) raise.set(q.i, Math.max(raise.get(q.i) ?? 0, ceil));
+    }
+  }
   const next = !run && steps === 1 && !up ? ' · click in front of it for the next' : '';
   return {
     plan,

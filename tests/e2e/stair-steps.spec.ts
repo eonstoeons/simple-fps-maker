@@ -52,12 +52,16 @@ async function clickMap(page: Page, x: number, y: number) {
   await page.mouse.click(box.x + v.x + (x + 0.5) * v.zoom, box.y + v.y + (y + 0.5) * v.zoom);
 }
 
-// Under the ceiling, right over the steps, looking down: the steps already there never hide the floor in front of them.
+// Right over the steps, looking down: a step's top is in sight (Select clicks).
 const CAM = { x: 9.5, y: 8.5, z: 7.5, yaw: 0, pitch: -80 };
+// East of them, low, looking back west a little down (yaw and pitch in degrees; z in height steps, 8 a cell): the
+// floor where the next step goes, 3 to 5 cells off, is 7 to 12 degrees under the eye, and never behind the steps
+// already there.
+const CAM_BACK = { x: 13.5, y: 8.5, z: 5, yaw: 180, pitch: -20 };
 
 async function click3d(page: Page, x: number, y: number) {
-  await page.evaluate((c) => window.sfm.view.setCamera(c), CAM);
-  const p = await page.evaluate(([x, y]) => window.sfm.view.screenPoint(x + 0.7, y + 0.5, 0), [x, y] as const);
+  await page.evaluate((c) => window.sfm.view.setCamera(c), CAM_BACK);
+  const p = await page.evaluate(([x, y]) => window.sfm.view.screenPoint(x + 0.5, y + 0.5, 0), [x, y] as const);
   expect(p, `${x}, ${y} is in sight`).not.toBeNull();
   await page.mouse.move(p!.x - 2, p!.y);
   await page.mouse.move(p!.x, p!.y);

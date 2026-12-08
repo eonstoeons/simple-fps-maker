@@ -86,6 +86,7 @@ import {
 } from '../project/dialogue';
 import { voiceLog } from '../player/voice';
 import { buildStairs } from '../project/stairs';
+import { buildSteps, planSteps } from '../project/stairSteps';
 import type { Actions, Controls, QuickSave } from '../runtime/game';
 import { gpuLimits, type Preset } from '../runtime/renderer';
 import { store } from '../editor/store';
@@ -1269,6 +1270,35 @@ const api = {
         },
       ).level,
     );
+    return true;
+  },
+  /**
+   * One step, as a click with the Stairs tool's "One step at a time": a new step on open floor, or, right in front of
+   * the top step of a staircase, the next step of it (one higher, as wide). One undo step.
+   */
+  addStep(at: CellPos, opts: { stepHeight?: 1 | 2; width?: number; step?: string; wall?: string; floor?: string; ceiling?: string } = {}): boolean {
+    const p = cellPos(at, 'addStep: at');
+    const look = {
+      step: tex(opts.step ?? DEFAULTS.step, 'step'),
+      wall: tex(opts.wall ?? DEFAULTS.wall, 'wall'),
+      floor: tex(opts.floor ?? DEFAULTS.floor, 'floor'),
+      ceiling: tex(opts.ceiling ?? DEFAULTS.ceiling, 'ceiling'),
+    };
+    const width = opts.width ?? DEFAULTS.stairsWidth;
+    if (width < 1 || width > 4) bad(`addStep: width must be 1 to 4 cells, not ${width}.`);
+    const floor = needFloor();
+    if (!inBounds(floor, p.x, p.y)) return offMap(floor, 'The step', [p]);
+    const level = store.level!;
+    const f = level.floors.findIndex((x) => x.id === floor.id);
+    const o = { ...look, width, stepHeight: opts.stepHeight ?? DEFAULTS.stairsStep, direction: 'up' as const };
+    const s = planSteps(level, f, p, p, o);
+    if (s.why || !s.plan.cells.length)
+      return fail(
+        'failed',
+        s.why ? `No step was added at (${p.x}, ${p.y}): ${s.why}.` : `No step was added at (${p.x}, ${p.y}): ${s.label}.`,
+        'A step goes on open floor, or right in front of the top step of a staircase (the next step of it).',
+      );
+    store.editLevel('Add step', (l) => buildSteps(l, f, s, o));
     return true;
   },
   /** A door; remote: true makes it open only with a linked switch or button. One undo step. */

@@ -189,6 +189,26 @@ describe('STQA baseline: stairs between two floors', () => {
     }
   });
 
+  test('endsLevelWithAbove: Direction Up stairs ending level with Floor 2 are built; Floor 2 stays whole in the game too (no hidden hole), and erasing it over them opens the way', () => {
+    loadLevel(twoFloors());
+    store.setOptions({ stairsDirection: 'up', stairsWidth: 1, stairsStep: 1 });
+    const out = drag({ x: 5, y: 7 }, { x: 14, y: 7 });
+    expect(out.changed, 'built, not refused').toBe(true);
+    const l = level();
+    const run = theStairs(l, 0, { x: 14, y: 7 })!;
+    expect(run).not.toBeNull();
+    expect(run.top).toBe(10);
+    expect(l.floors[1].cells.some((c) => c.floor === 'open'), 'Floor 2 left whole on the map').toBe(false);
+    // What the map shows is what the game has: on Floor 2, standing over each stair, the floor holds.
+    const holes: string[] = [];
+    for (const i of run.cells) {
+      const g = gameAt(l, (i % 32) + 0.5, 7.5, 1);
+      g.simulate({}, 0.5);
+      if (Math.abs(g.player.z - 10) > 0.01) holes.push(`${i % 32},7 -> z ${g.player.z}`);
+    }
+    expect(holes, 'Floor 2 has an unseen hole over the stairs').toEqual([]);
+  });
+
   test('STAIR-1: stairs up to a platform under Floor 2 stay under it (no hidden hole upstairs), sound and climbable', () => {
     let l = twoFloors();
     // A platform 4 high at x 20..29 on the ground floor, its ceiling up to Floor 2's floor (a player's room on it).

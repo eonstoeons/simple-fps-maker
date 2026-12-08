@@ -8,7 +8,7 @@ import { createLevel } from './defaults';
 import { addFloor, editFloor, setMapPlayerStart } from './maps';
 import { cellAt, createRoom, updateCells, type StairsOptions } from './ops';
 import { buildSpace, spanAt, type Space } from './space';
-import { buildStairs, capUnderFloorAbove, endsLevelWithAbove, findStairs, stairsTooLow } from './stairs';
+import { buildStairs, capUnderFloorAbove, endsLevelWithAbove, findStairs, removeStairs, stairsTooLow } from './stairs';
 import { changeStairs } from './stairsEdit';
 import { Mover, type PlayerState } from '../runtime/player';
 import type { Floor, Level } from './types';
@@ -113,17 +113,79 @@ describe('stairs under a solid floor above (S1)', () => {
   });
 });
 
+describe('removing and moving stairs dragged longer than their climb (S6: STAIR-8, STAIR-9)', () => {
+  /** One room (x 1..38, y 1..14), raised to 8 from x 27; stairs dragged from x 12 to 26 on y 7, 2 wide. */
+  function dragged(): Level {
+    let l = createLevel('t', 40, 16);
+    l = on(l, 0, (f) => createRoom(f, { x: 0, y: 0, w: 39, h: 15 }, { ...tex }));
+    l = on(l, 0, (f) =>
+      updateCells(
+        f,
+        [...Array(12 * 11)].map((_, k) => (2 + Math.floor(k / 11)) * 40 + 27 + (k % 11)),
+        (c) => ({ ...c, floorHeight: 8, ceilingHeight: 16 }),
+      ),
+    );
+    l = on(l, 0, (f) => updateCells(f, f.cells.map((_, i) => i), (c) => (c.kind === 'floor' ? { ...c, ceilingHeight: 16 } : c)));
+    return buildStairs(l, 0, { x: 12, y: 7 }, { x: 26, y: 7 }, { ...S, width: 2, meet: true }).level;
+  }
+  const numbered = (f: Floor) => f.cells.flatMap((c, i) => (c.stairs ? [i] : []));
+
+  it('removed, no cell keeps their number (the level floor drawn with them neither); nothing else changes', () => {
+    const l = dragged();
+    const f = l.floors[0];
+    const run = findStairs(f, { x: 24, y: 7 })!;
+    expect(numbered(f).length).toBeGreaterThan(run.cells.length);
+    const out = removeStairs(l, 0, run).floors[0];
+    expect(numbered(out)).toEqual([]);
+    // Only the stairs' cells changed height; the drawn level floor only lost its number.
+    out.cells.forEach((c, i) => {
+      if (!run.cells.includes(i)) expect({ ...c, stairs: undefined }, `cell ${i % 40}, ${Math.floor(i / 40)}`).toEqual({ ...f.cells[i], stairs: undefined });
+    });
+  });
+
+  it('removing one part of stairs with a gap leaves the other part its number', () => {
+    let l = dragged();
+    // A gap: the 4th stair (x 22) back down at 0, its number kept (as Delete step leaves a middle step).
+    l = on(l, 0, (f) => updateCells(f, [7 * 40 + 22, 8 * 40 + 22], (c) => ({ ...c, floorHeight: 0 })));
+    const f = l.floors[0];
+    const lowPart = findStairs(f, { x: 20, y: 7 })!;
+    const highPart = findStairs(f, { x: 24, y: 7 })!;
+    expect(lowPart.cells.some((i) => highPart.cells.includes(i))).toBe(false);
+    const out = removeStairs(l, 0, lowPart).floors[0];
+    const still = findStairs(out, { x: 24, y: 7 })!;
+    expect(still.cells.sort()).toEqual([...highPart.cells].sort());
+    for (const i of still.cells) expect(out.cells[i].stairs).toBe(f.cells[i].stairs);
+  });
+
+  it('moved sideways, they keep their top stair (level with the raised floor) and still climb onto it', () => {
+    const l = dragged();
+    const run = findStairs(l.floors[0], { x: 24, y: 7 })!;
+    const r = changeStairs(l, 0, run, { move: { x: 0, y: 3 } }, 'wall_brick');
+    expect(r.ok, r.ok ? '' : r.why).toBe(true);
+    const f = (r as { level: Level }).level.floors[0];
+    expect([...Array(9)].map((_, k) => cellAt(f, 18 + k, 10)!.floorHeight)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    expect([...Array(9)].map((_, k) => cellAt(f, 18 + k, 11)!.floorHeight)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    const moved = findStairs(f, { x: 26, y: 10 })!;
+    expect(moved).not.toBeNull();
+    expect([moved.top, moved.steps]).toEqual([8, 8]);
+    // Where they were: plain floor, no number.
+    expect([...Array(9)].map((_, k) => cellAt(f, 18 + k, 7)!.floorHeight)).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    expect(numbered(f).filter((i) => Math.floor(i / 40) === 7 || Math.floor(i / 40) === 8)).toEqual([]);
+  });
+});
+
 describe('Direction Up stairs that end level with Floor 2 (owner spec E–G, kept through S1)', () => {
-  it('are built as before: Floor 2 stays whole over them; opened there by hand, they are walked up onto Floor 2', () => {
+  it('are built: Floor 2 stays whole over them, in the game too (no unseen hole); opened there by hand, they are walked up onto Floor 2', () => {
     const l0 = underFloor2(0);
     const { level, plan } = buildStairs(l0, 0, { x: 4, y: 3 }, { x: 13, y: 3 }, S);
     expect(plan.cells.map((c) => c.floorHeight)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(endsLevelWithAbove(l0, 0, plan)).toBe(true);
     const g = level.floors[0];
-    // Not stopped under Floor 2 (a head needs the room once it is opened): each stair keeps a player's headroom.
-    for (let x = 4; x <= 13; x++) expect(cellAt(g, x, 3)!.ceilingHeight - cellAt(g, x, 3)!.floorHeight).toBeGreaterThanOrEqual(6);
-    // Floor 2 is left whole: no opening is cut for them.
+    // Their ceilings stop at Floor 2's floor (10), and Floor 2 is left whole: no opening is cut for them.
+    for (let x = 4; x <= 13; x++) expect(cellAt(g, x, 3)!.ceilingHeight).toBeLessThanOrEqual(10);
     expect(level.floors[1].cells.some((c) => c.kind === 'floor' && c.floor === 'open')).toBe(false);
+    // Floor 2 holds over every stair in the game: standing on it there, a player stays at 10.
+    expect(floor2Missing(buildSpace(level), [4, 5, 6, 7, 8, 9, 10, 11, 12, 13], 3)).toEqual([]);
     // The owner opens Floor 2 over them (the Eraser there: "it becomes their opening"), not over the top stair.
     const opened = on(level, 1, (f) =>
       updateCells(

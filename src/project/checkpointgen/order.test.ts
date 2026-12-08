@@ -268,6 +268,17 @@ describe('checkpointOrder: the rule', () => {
     expect(a['35,12']).toBe(4);
   });
 
+  it('facing: a checkpoint turned back the way the player came is called out, one facing the way on is not (CKQA)', () => {
+    hall();
+    const back = sfm.placeThing(30, 5, 'checkpoint', { angle: 180 })!;
+    sfm.placeThing(46, 5, 'checkpoint', { angle: 0 });
+    const r = checkCheckpoints(level(), { mode: 'campaign', story: project().story });
+    const facing = [...r.failed, ...r.warnings].filter((f) => f.rule === 'facing');
+    expect(facing.map((f) => f.thing)).toEqual([back]);
+    expect(facing[0].message).toMatch(/faces back the way the player came [(]180 degrees from the way on[)]/);
+    expect(facing[0].fix).toBe('turn');
+  });
+
   it('a loop: one on the longer way round is called that, not a side branch (CKQA); a dead-end room stays a side branch', () => {
     sfm.createRoom(2, 2, 40, 20, { roomHeight: 16 });
     sfm.paint(

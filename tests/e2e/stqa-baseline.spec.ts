@@ -40,6 +40,10 @@ const cells = (page: Page) => page.evaluate(() => JSON.stringify(window.sfm.getL
 
 async function stairsTool(page: Page, width: number) {
   await page.locator('.tool-btn[data-tool="stairs"]').click();
+  await page.getByTestId('opt-stairs-mode').getByRole('radio', { name: 'Drag a staircase' }).click();
+  // Direction and width are behind "Optional…".
+  const more = page.getByTestId('opt-stairs-more');
+  if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click();
   await page.getByTestId('opt-stairs-dir').getByRole('radio', { name: 'Auto' }).click();
   await page.getByTestId('opt-stairs-width').getByRole('radio', { name: String(width), exact: true }).click();
 }

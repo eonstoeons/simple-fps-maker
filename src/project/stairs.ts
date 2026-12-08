@@ -403,6 +403,26 @@ function riseTo(level: Level, f: number): number | null {
 }
 
 /**
+ * The staircase's number taken off the cells it is still on once its stairs are gone (STAIR-8): the level floor
+ * drawn with them (a drag longer than the climb) carries it too, and left behind it is an orphan number. Only
+ * cells no longer part of any staircase lose it (a stair left where another staircase crosses keeps it: `keep`, and
+ * findStairs still gives it to that staircase), and only the number: heights and textures stay.
+ */
+function dropLeftNumber(was: Floor, now: Floor, run: StairRun, keep: ReadonlySet<number>): Floor {
+  const count = new Map<number, number>();
+  for (const i of run.cells) {
+    const n = was.cells[i].stairs;
+    if (n) count.set(n, (count.get(n) ?? 0) + 1);
+  }
+  const number = [...count].sort((a, b) => b[1] - a[1])[0]?.[0];
+  if (!number) return now;
+  const W = now.width;
+  const gone = (i: number) => !keep.has(i) && !findStairs(now, { x: i % W, y: Math.floor(i / W) });
+  const left = now.cells.flatMap((c, i) => (c.stairs === number && gone(i) ? [i] : []));
+  return left.length ? updateCells(now, left, ({ stairs: _s, ...c }) => c) : now;
+}
+
+/**
  * Remove a staircase on floor f: its cells become plain floor at the height of the floor the stairs start
  * from. Textures, the rooms round them and objects on them stay. An opening in the floor above that is
  * there only for these stairs (it lies over them and nowhere else, and they climb up into it) is closed
@@ -427,10 +447,8 @@ export function removeStairs(level: Level, f: number, run: StairRun): Level {
   }
   const orphans = run.over.filter((i) => !ownStairs(floor, i));
   const flat = [...run.cells.filter((i) => !keep.has(i)), ...orphans];
-  let next = replaceFloor(
-    level,
-    updateCells(floor, flat, ({ stairs: _s, ...c }) => ({ ...c, floorHeight: run.base, ceilingHeight: run.ceiling })),
-  );
+  const flatFloor = updateCells(floor, flat, ({ stairs: _s, ...c }) => ({ ...c, floorHeight: run.base, ceilingHeight: run.ceiling }));
+  let next = replaceFloor(level, dropLeftNumber(floor, flatFloor, run, keep));
   const above = level.floors[f + 1];
   const rise = riseTo(level, f);
   if (!above || rise === null || run.top + PLAYER_HEIGHT <= rise) return next;
@@ -611,9 +629,10 @@ export function climbsUp(level: Level, f: number, plan: StairsPlan, o: StairsOpt
 
 /**
  * Stairs that end level with the floor above (their top stair at its height) and are not built to climb into it
- * (Direction Up, not Auto or Next floor). The owner's stairs spec E–G: the floor above stays whole over them, for the
- * owner to open by hand (the Eraser there makes it their opening), and their ceilings rise as they need, as before the
- * overhaul: neither stopped under that floor nor refused for headroom.
+ * (Direction Up, not Auto or Next floor). The owner's stairs spec E–G: they are built (not refused for headroom) and
+ * the floor above stays whole over them, for the owner to open by hand (the Eraser there makes it their opening).
+ * Their ceilings stop at that floor as other stairs under it do, so it holds in the game until it is opened (no unseen
+ * hole); opened over them, the way up is clear (a ceiling up to the floor above joins the opening over it).
  */
 export function endsLevelWithAbove(level: Level, f: number, plan: Pick<StairsPlan, 'cells'>): boolean {
   const rise = riseTo(level, f);
@@ -679,9 +698,8 @@ export function buildStairs(level: Level, f: number, a: CellPos, b: CellPos, o: 
   const rise = riseTo(level, f);
   // Up to the floor above: dragged there (Direction Auto), or built to climb exactly to it ("next floor").
   const toAbove = climbsUp(level, f, plan, o);
-  // Stairs that stay on this floor: their ceilings stop under a solid floor above (no unseen hole upstairs). Stairs
-  // that end level with it are left for the owner to open it by hand (endsLevelWithAbove), as before.
-  if (!toAbove) return { level: endsLevelWithAbove(level, f, plan) ? next : capUnderFloorAbove(level, next, f, plan.cells), plan };
+  // Stairs that stay on this floor: their ceilings stop under a solid floor above (no unseen hole upstairs).
+  if (!toAbove) return { level: capUnderFloorAbove(level, next, f, plan.cells), plan };
   if (!plan.cells.length || !above || rise === null) return { level: next, plan };
   const last = plan.cells.reduce((m, c) => Math.max(m, c.stepIndex), 0);
   const floors: number[] = [];

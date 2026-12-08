@@ -21,6 +21,7 @@ import { planCampaign } from '../campaigngen/bible';
 import { buildCampaign } from '../campaigngen/build';
 import { createProjectFromTemplate } from '../templates';
 import { playBot } from '../playable/bot';
+import { headlessGame } from '../playable/headless';
 import { defaultSettings } from '../defaults';
 import type { Story } from '../story';
 
@@ -32,7 +33,8 @@ vi.mock('./index', async (original) => {
     placeGenerated: (...a: Parameters<typeof m.placeGenerated>) => {
       seen.hint = a[1].hint;
       seen.opts = a[1];
-      return m.placeGenerated(...a);
+      // SFM_CK_NOSTARTSPACE: without the start's open space rule, to count the maps it costs a checkpoint.
+      return m.placeGenerated(a[0], process.env.SFM_CK_NOSTARTSPACE ? { ...a[1], startSpace: false } : a[1]);
     },
   };
 });
@@ -156,7 +158,8 @@ it.skipIf(!process.env.SFM_CK_CKD)(
       'hell',
       'wilderness',
     ];
-    const OUT = '.agents/ckgen/ckd.jsonl';
+    const TAG = process.env.SFM_CK_CKD_TAG ?? '';
+    const OUT = `.agents/ckgen/ckd${TAG}.jsonl`;
     if (!existsSync('.agents/ckgen')) mkdirSync('.agents/ckgen', { recursive: true });
     writeFileSync(OUT, '');
     const tally = new Map<string, { maps: number; below: number; zero: number; sum: number; boss: number; noBoss: number; off: number }>();
@@ -208,7 +211,7 @@ it.skipIf(!process.env.SFM_CK_CKD)(
       ([k, t]) =>
         `${k.padEnd(14)} maps ${t.maps}  below range ${t.below}  none ${t.zero}  avg ${(t.sum / t.maps).toFixed(2)}  boss maps ${t.boss} (none before it ${t.noBoss})  pads off the way ${t.off}`,
     );
-    writeFileSync('.agents/ckgen/ckd.txt', lines.join('\n') + '\n');
+    writeFileSync(`.agents/ckgen/ckd${TAG}.txt`, lines.join('\n') + '\n');
   },
   3_600_000,
 );
@@ -268,7 +271,7 @@ it.skipIf(!process.env.SFM_CK_QA2)(
             '/',
           )} s; beforeBoss ${checkpointBeforeBoss(an, r.level)}; walk finished ${bot.finished}, taken ${JSON.stringify(bot.checkpointsTaken)}; milestones ${an.milestones.map((m) => `${m.kind}@${m.index}`).join(' ')}`,
       );
-      for (const x of rows)
+      for (const x of rows) {
         out.push(
           `  cp${x.n} (${x.x},${x.y}) step ${x.i} off-way ${x.d} facing-off ${x.facingOff} ${bot.checkpointsTaken.includes(x.n) ? 'TAKEN' : 'MISSED'}; start: ${x.start.join(', ') || 'clear'}; facing finding: ${
             facing
@@ -277,6 +280,32 @@ it.skipIf(!process.env.SFM_CK_QA2)(
               .join(' ') || 'none'
           }`,
         );
+        // QA2-7, as QA2 measured it (in the game, Normal respawn): stand on the pad, die, come back; who is awake
+        // within 16 cells then and 3 s later, health lost, and whether the boss's health bar shows.
+        const c = cps.find((p) => p.n === x.n)!;
+        const g = headlessGame(r.level, { settings: defaultSettings('', r.level.id) });
+        let bossBar = false;
+        g.onHud = (h) => {
+          bossBar = !!h.boss;
+        };
+        g.teleport(c.thing.x, c.thing.y, c.floor);
+        g.simulate({}, 0.3);
+        const took = g.state().checkpoint;
+        g.damage(1000);
+        const back = g.backToCheckpoint();
+        g.simulate({}, 0.02);
+        const awake = () =>
+          g
+            .state()
+            .enemies.filter((e) => e.health > 0 && e.awake && Math.hypot(e.x - g.state().x, e.y - g.state().y) < 16)
+            .map((e) => `${e.type} ${Math.hypot(e.x - g.state().x, e.y - g.state().y).toFixed(1)}`);
+        const hp0 = g.state().health;
+        const atRespawn = { awake: awake(), boss: bossBar };
+        g.simulate({}, 3);
+        out.push(
+          `    respawn (taken ${took}, back ${back}): awake ${atRespawn.awake.join(', ') || 'none'}, boss bar ${atRespawn.boss}; after 3 s: health lost ${hp0 - g.state().health}, awake ${awake().join(', ') || 'none'}, boss bar ${bossBar}`,
+        );
+      }
       out.push(`  notes: ${(r.checkpointNotes ?? []).join(' | ')}`);
     }
     writeFileSync('.agents/ckgen/qa2.txt', out.join('\n') + '\n');

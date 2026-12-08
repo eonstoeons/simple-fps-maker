@@ -52,8 +52,15 @@ export function stairsShape(level: Level, f: number, run: StairRun): StairsShape
   const mid = low - firstLane(width);
   const at = along(run.rows[0][0]);
   const foot = run.axis === 'x' ? { x: at, y: mid } : { x: mid, y: at };
-  const top = floor.cells[run.rows[run.rows.length - 1][0]].floorHeight;
-  return { foot, axis: run.axis, climb: run.climb, width, length: run.rows.length, base: run.base, top };
+  // A top stair level with the floor it leads onto is still one of theirs (in cells, not in rows): counted, or moved
+  // and turned stairs would lose it and end a stair short (STAIR-9).
+  const inRows = new Set(run.rows.flat());
+  const past = along(run.rows[run.rows.length - 1][0]) + run.climb;
+  const topRow = run.cells.filter((i) => !inRows.has(i) && along(i) === past);
+  const last = topRow.length === width ? topRow[0] : run.rows[run.rows.length - 1][0];
+  const top = floor.cells[last].floorHeight;
+  const length = run.rows.length + (last === topRow[0] ? 1 : 0);
+  return { foot, axis: run.axis, climb: run.climb, width, length, base: run.base, top };
 }
 
 /** The cells a shape covers, from the bottom stair to the top one, lane by lane. */

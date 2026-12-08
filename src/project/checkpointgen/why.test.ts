@@ -13,7 +13,7 @@ import { generateMap, codeFrom, type GenOptions, type GenResult } from '../gener
 import { allThemes } from '../generator/catalog';
 import { checkpointsOf } from '../checkpoints';
 import { analyse, checkCheckpoints, checkpointBeforeBoss, placeGenerated, TARGETS, type AreaHint, type CheckpointDensity } from './index';
-import { nodeOfSpot } from './analyse';
+import { CK_NECK, nodeOfSpot } from './analyse';
 import { crossedByEveryWay, placeCheckpoints, spotNear, spotProblems } from './place';
 import { eitherOrderSections } from './order';
 import { isFoe } from '../rules';
@@ -38,6 +38,9 @@ vi.mock('./index', async (original) => {
     },
   };
 });
+
+// SFM_CK_LOOSENECK: the older neck rule (a one-wide corridor allowed), to count the maps the strict one costs a checkpoint.
+if (process.env.SFM_CK_LOOSENECK) CK_NECK.strict = false;
 
 const storyOf = (r: GenResult): Story => ({ sequences: r.sequences ?? [], documents: r.documents, speakers: r.speakers ?? [], dialogues: r.dialogues ?? [] });
 const ROUTES = ['straightforward', 'exploring', 'complex'] as const;

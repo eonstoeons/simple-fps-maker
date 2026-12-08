@@ -416,10 +416,9 @@ export function placeCheckpoints(level: Level, o: PlaceOptions = {}): PlaceResul
   // even along the way the player walks), so neither long fights nor long walks leave a stretch with none.
   const tEnd = Math.max(1e-6, route[L - 1]?.t ?? 1);
   const along = (i: number) => 0.5 * (i / Math.max(1, L - 1)) + 0.5 * (route[i].t / tEnd);
-  // Even gaps (QA2-6, spec 5.6): no two fill-in checkpoints closer than half the even spacing for this many, measured
-  // as `along` is (half by steps, half by play time: coordinator after QA2's spacing point); and never closer than
-  // minSteps in steps (crowding, the checker's own limit).
-  const halfEven = 0.5 / (target + 1);
+  // Even gaps (QA2-6): no two checkpoints closer along the way than half the even spacing for this many. (The blended
+  // guard, half by steps and half by play time, was reverted after batch 12 by the coordinator's gate: CKGEN, 2026-12-08.)
+  const minGap = Math.max(minSteps, Math.round((0.5 * L) / (target + 1)));
   // No checkpoint where steps of progress can be done in either order (one goes after them): coordinator ruling.
   const either = eitherOrderSections(an);
   const inEither = (i: number) => either.some((e) => i > e.from && i <= e.to);
@@ -486,8 +485,8 @@ export function placeCheckpoints(level: Level, o: PlaceOptions = {}): PlaceResul
       const s = spotAt(i);
       // The half-spacing guard keeps fill-in pads apart; a pad just past a door or a long fight (an anchor) needs only
       // the plain minimum (coordinator: progress points win over even spacing).
-      const tooNear = (p: Pick) => p.i >= 0 && (Math.abs(p.i - i) < minSteps || (after[i] < 1 && Math.abs(along(p.i) - along(i)) < halfEven));
-      if (!s || !fits(s, i) || picks.some(tooNear)) continue;
+      const gapHere = after[i] >= 1 ? minSteps : minGap;
+      if (!s || !fits(s, i) || picks.some((p) => p.i >= 0 && Math.abs(p.i - i) < gapHere)) continue;
       const base = -Math.abs(along(i) - ideal) / Math.max(1e-6, spacing) + 1.2 * after[i] + 0.25 * s.score + rng.next() * 0.01;
       // The walk round (unavoidable) only when it could make this one the best (the same pick, far fewer walks: DQA-31).
       if (best && base + CHOKE <= best.v) continue;

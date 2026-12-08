@@ -1,127 +1,136 @@
-/** VQA: temporary debug probe for the traversal harness self-tests (removed once understood). */
+/** VQA: debug probes, all off by default (each behind its own VQA_DBG* switch); run one with -t and its switch. */
 import { it } from 'vitest';
 import { buildSpace } from '../space';
 import { playBot } from '../playable/bot';
 import { floorTargets, islands, liftHall, startOf, stepsFrom, teleportEdges, twoStorey, withStartAt, withExitAt } from './vqa-floors.test';
+import { stuckDiagnosis } from './vqa-stuck.test';
 
-it('VQA debug: stairs back trip and lift targets', () => {
-  for (const [name, level] of [
-    ['stairs', twoStorey(true)],
-    ['lift16', liftHall(16)],
-    ['lift12', liftHall(12)],
-  ] as const) {
-    const space = buildSpace(level);
-    const start = startOf(level, space)!;
-    const steps = stepsFrom(space, [start.span], teleportEdges(level, space));
-    const t = floorTargets(level, space, start, steps);
-    console.log(name, 'start', JSON.stringify(start), 'targets', JSON.stringify(t.map((q) => [q.kind, q.f, q.x, q.y, q.z, q.steps])));
-    console.log(name, 'islands', JSON.stringify(islands(level, space, steps).map((i) => [i.cells, i.zMin, i.zMax, i.floors])));
-    for (const q of t) {
-      for (const [dir, l] of [
-        ['to', withExitAt(level, q)],
-        ['back', withStartAt(level, q)],
-      ] as const) {
-        const lines: string[] = [];
-        const b = playBot(l, {
-          difficulty: 'medium',
-          maxSeconds: 120,
-          jump: false,
-          trace: (s) => lines.push(s),
-        });
-        console.log(name, q.kind, dir, b.finished, b.reason, 'stuck', JSON.stringify(b.stuckAt), 'detours', b.detours.slice(0, 5).join(' | '));
-        if (!b.finished) console.log(lines.slice(0, 12).join('\n'), '\n...\n', lines.slice(-12).join('\n'));
+it.skipIf(process.env.VQA_DBG !== '1')(
+  'VQA debug: stairs back trip and lift targets',
+  () => {
+    for (const [name, level] of [
+      ['stairs', twoStorey(true)],
+      ['lift16', liftHall(16)],
+      ['lift12', liftHall(12)],
+    ] as const) {
+      const space = buildSpace(level);
+      const start = startOf(level, space)!;
+      const steps = stepsFrom(space, [start.span], teleportEdges(level, space));
+      const t = floorTargets(level, space, start, steps);
+      console.log(name, 'start', JSON.stringify(start), 'targets', JSON.stringify(t.map((q) => [q.kind, q.f, q.x, q.y, q.z, q.steps])));
+      console.log(name, 'islands', JSON.stringify(islands(level, space, steps).map((i) => [i.cells, i.zMin, i.zMax, i.floors])));
+      for (const q of t) {
+        for (const [dir, l] of [
+          ['to', withExitAt(level, q)],
+          ['back', withStartAt(level, q)],
+        ] as const) {
+          const lines: string[] = [];
+          const b = playBot(l, {
+            difficulty: 'medium',
+            maxSeconds: 120,
+            jump: false,
+            trace: (s) => lines.push(s),
+          });
+          console.log(name, q.kind, dir, b.finished, b.reason, 'stuck', JSON.stringify(b.stuckAt), 'detours', b.detours.slice(0, 5).join(' | '));
+          if (!b.finished) console.log(lines.slice(0, 12).join('\n'), '\n...\n', lines.slice(-12).join('\n'));
+        }
       }
     }
-  }
-}, 120_000);
+  },
+  120_000,
+);
 
-it('VQA debug: the jammed clump on HS2N-AMC2 (floors item 7)', async () => {
-  const { generateMap } = await import('../generator');
-  const { headlessGame } = await import('../playable/headless');
-  const { floorsOptions } = await import('./vqa-floors.test');
-  const o = floorsOptions(7);
-  const r = generateMap(o);
-  console.log('opts', JSON.stringify(o), 'ok', r.ok);
-  const story = {
-    sequences: r.sequences ?? [],
-    documents: r.documents,
-    speakers: r.speakers ?? [],
-    dialogues: r.dialogues ?? [],
-  } as never;
-  const g = headlessGame(r.level, { story, difficulty: o.difficulty });
-  type E = {
-    id: string;
-    x: number;
-    y: number;
-    z: number;
-    span: number;
-    mode: string;
-    awake: boolean;
-    seesPlayer: boolean;
-    stuck: number;
-    jam: number;
-    def: { id: string; radius: number; moves?: string; swims?: boolean };
-    body: { r: number };
-  };
-  const I = g as unknown as {
-    enemies: E[];
-    nav: { dist: Int32Array };
-    player: { x: number; y: number; z: number };
-  };
-  g.setCondition(200, 100);
-  g.wakeAll();
-  for (let t = 0; t < 30; t += 0.25) {
+it.skipIf(process.env.VQA_DBG !== '1')(
+  'VQA debug: the jammed clump on HS2N-AMC2 (floors item 7)',
+  async () => {
+    const { generateMap } = await import('../generator');
+    const { headlessGame } = await import('../playable/headless');
+    const { floorsOptions } = await import('./vqa-floors.test');
+    const o = floorsOptions(7);
+    const r = generateMap(o);
+    console.log('opts', JSON.stringify(o), 'ok', r.ok);
+    const story = {
+      sequences: r.sequences ?? [],
+      documents: r.documents,
+      speakers: r.speakers ?? [],
+      dialogues: r.dialogues ?? [],
+    } as never;
+    const g = headlessGame(r.level, { story, difficulty: o.difficulty });
+    type E = {
+      id: string;
+      x: number;
+      y: number;
+      z: number;
+      span: number;
+      mode: string;
+      awake: boolean;
+      seesPlayer: boolean;
+      stuck: number;
+      jam: number;
+      def: { id: string; radius: number; moves?: string; swims?: boolean };
+      body: { r: number };
+    };
+    const I = g as unknown as {
+      enemies: E[];
+      nav: { dist: Int32Array };
+      player: { x: number; y: number; z: number };
+    };
     g.setCondition(200, 100);
-    g.simulate({}, 0.25);
-  }
-  const near = I.enemies.filter((e) => Math.hypot(e.x - 15, e.y - 98.5) < 3 || Math.hypot(e.x - 32, e.y - 98.5) < 3);
-  console.log('player', JSON.stringify(I.player));
-  for (const e of near)
-    console.log(
-      'enemy',
-      e.id,
-      e.def.id,
-      'r',
-      e.def.radius,
-      'moves',
-      e.def.moves,
-      'at',
-      e.x.toFixed(2),
-      e.y.toFixed(2),
-      e.z.toFixed(2),
-      'mode',
-      e.mode,
-      'awake',
-      e.awake,
-      'sees',
-      e.seesPlayer,
-      'stuck',
-      e.stuck?.toFixed?.(1),
-      'jam',
-      e.jam?.toFixed?.(1),
-      'dist',
-      I.nav.dist[e.span],
-    );
-  const f = r.level.floors[0];
-  for (const [cx, cy] of [
-    [15, 98],
-    [32, 98],
-  ])
-    for (let y = cy - 2; y <= cy + 2; y++) {
-      const row: string[] = [];
-      for (let x = cx - 4; x <= cx + 4; x++) {
-        const c = f.cells[y * f.width + x];
-        row.push(
-          c.kind === 'wall'
-            ? '#####'
-            : `${c.door ? 'D' : c.window ? 'W' : c.lift ? 'L' : c.water ? '~' : c.stairs !== undefined ? 'S' : '.'}${c.floorHeight}/${c.ceilingHeight}`.padEnd(
-                5,
-              ),
-        );
-      }
-      console.log(`y${y} x${cx - 4}..${cx + 4}: ${row.join(' ')}`);
+    g.wakeAll();
+    for (let t = 0; t < 30; t += 0.25) {
+      g.setCondition(200, 100);
+      g.simulate({}, 0.25);
     }
-}, 120_000);
+    const near = I.enemies.filter((e) => Math.hypot(e.x - 15, e.y - 98.5) < 3 || Math.hypot(e.x - 32, e.y - 98.5) < 3);
+    console.log('player', JSON.stringify(I.player));
+    for (const e of near)
+      console.log(
+        'enemy',
+        e.id,
+        e.def.id,
+        'r',
+        e.def.radius,
+        'moves',
+        e.def.moves,
+        'at',
+        e.x.toFixed(2),
+        e.y.toFixed(2),
+        e.z.toFixed(2),
+        'mode',
+        e.mode,
+        'awake',
+        e.awake,
+        'sees',
+        e.seesPlayer,
+        'stuck',
+        e.stuck?.toFixed?.(1),
+        'jam',
+        e.jam?.toFixed?.(1),
+        'dist',
+        I.nav.dist[e.span],
+      );
+    const f = r.level.floors[0];
+    for (const [cx, cy] of [
+      [15, 98],
+      [32, 98],
+    ])
+      for (let y = cy - 2; y <= cy + 2; y++) {
+        const row: string[] = [];
+        for (let x = cx - 4; x <= cx + 4; x++) {
+          const c = f.cells[y * f.width + x];
+          row.push(
+            c.kind === 'wall'
+              ? '#####'
+              : `${c.door ? 'D' : c.window ? 'W' : c.lift ? 'L' : c.water ? '~' : c.stairs !== undefined ? 'S' : '.'}${c.floorHeight}/${c.ceilingHeight}`.padEnd(
+                  5,
+                ),
+          );
+        }
+        console.log(`y${y} x${cx - 4}..${cx + 4}: ${row.join(' ')}`);
+      }
+  },
+  120_000,
+);
 
 /** The options of the maps to look at: VQA_SRC (a storeys jsonl, the lines VQA_PICK keeps) or DENS's DUPS seeds VQA_ITEMS. */
 async function pickMaps(keep: (l: { floors?: number; upEnemies?: { noWay?: string[]; notCome?: string[] } | null }) => boolean) {
@@ -158,7 +167,6 @@ it.skipIf(process.env.VQA_DBG_UP !== '1')(
   'VQA debug: upstairs enemies with no way at the start',
   async () => {
     const { generateMap } = await import('../generator');
-    const { stuckDiagnosis } = await import('./vqa-stuck.test');
     const { solidRadius } = await import('../presets');
     const { headlessGame } = await import('../playable/headless');
     const { Nav, FAR } = await import('../../runtime/nav');
@@ -395,9 +403,11 @@ it.skipIf(process.env.VQA_DBG_POKE !== '1')(
   async () => {
     const { generateMap } = await import('../generator');
     const { headlessGame } = await import('../playable/headless');
-    const { columnIndex } = await import('../space');
+    const { columnIndex, SPAN_ROOF } = await import('../space');
     const { PLAYER_HEIGHT } = await import('../types');
     const maps = await pickMaps((l) => (l.floors ?? 1) > 1);
+    // VQA_UPPER_ONLY=1: only a walkable floor of a storey above (not a roof top, not floor 0's own spans).
+    const upperOnly = process.env.VQA_UPPER_ONLY === '1';
     let total = 0;
     let blocked = 0;
     let mapsWith = 0;
@@ -410,7 +420,7 @@ it.skipIf(process.env.VQA_DBG_POKE !== '1')(
       type B = { x: number; y: number; z: number; r: number; h: number; solid: boolean };
       const I = g as unknown as {
         decorations: { id: string; body?: B }[];
-        space: { width: number; first: Int32Array; count: Int32Array; bottom: Float64Array; top: Float64Array; floorOf: Int32Array };
+        space: { width: number; first: Int32Array; count: Int32Array; bottom: Float64Array; top: Float64Array; floorOf: Int32Array; flags: Uint8Array };
         player: { x: number; y: number; z: number; yaw: number };
       };
       const sp = I.space;
@@ -422,7 +432,12 @@ it.skipIf(process.env.VQA_DBG_POKE !== '1')(
         if (c < 0) continue;
         for (let k = sp.first[c]; k < sp.first[c] + sp.count[c]; k++) {
           const bot = sp.bottom[k];
-          if (bot > b.z + 0.5 && b.z + b.h > bot + 0.01 && sp.top[k] - bot >= PLAYER_HEIGHT)
+          if (
+            bot > b.z + 0.5 &&
+            b.z + b.h > bot + 0.01 &&
+            sp.top[k] - bot >= PLAYER_HEIGHT &&
+            (!upperOnly || (sp.floorOf[k] > 0 && !(sp.flags[k] & SPAN_ROOF) && level.floors[sp.floorOf[k]]?.cells[c]?.kind === 'floor'))
+          )
             pokes.push({ id: d.id, x: b.x, y: b.y, z: b.z, h: b.h, through: bot, f: sp.floorOf[k] });
         }
       }
@@ -477,4 +492,44 @@ it.skipIf(process.env.VQA_DBG_POKE !== '1')(
     console.log(`DBGPOKE total: maps ${maps.length}, maps with a prop through a floor above ${mapsWith}, props ${total}, tried and blocked ${blocked}`);
   },
   900_000,
+);
+
+/** VQA_DBG_SAME=1: TNLK-H7B2 and M2ZY-2AC2 made twice with the same switches: where the two levels differ (paths). */
+it.skipIf(process.env.VQA_DBG_SAME !== '1')(
+  'VQA debug: what differs between two same-switch runs',
+  async () => {
+    const { generateMap } = await import('../generator');
+    const { levelsFingerprint } = await import('../normalize');
+    const base = { mode: 'campaign', boss: false, maze: false, route: 'straightforward' };
+    const list = [
+      { ...base, theme: 'hell', setting: 'random', size: 'small', complexity: 5, difficulty: 'medium', layout: 'auto', code: 'TNLK-H7B2' },
+      { ...base, theme: 'hell', setting: 'fortress', size: 'huge', complexity: 2, difficulty: 'insane', layout: 'grid', code: 'M2ZY-2AC2' },
+      { ...base, theme: 'military', setting: 'random', size: 'small', complexity: 3, difficulty: 'medium', layout: 'auto', code: 'VQAS-AME1' },
+    ];
+    const diff = (a: unknown, b: unknown, path: string, out: string[]) => {
+      if (out.length >= 12) return;
+      if (a === b) return;
+      if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) {
+        out.push(`${path}: ${JSON.stringify(a)?.slice(0, 80)} vs ${JSON.stringify(b)?.slice(0, 80)}`);
+        return;
+      }
+      const keys = new Set([...Object.keys(a as object), ...Object.keys(b as object)]);
+      for (const k of keys) diff((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], `${path}.${k}`, out);
+    };
+    for (const o of list) {
+      const a = generateMap(o as never);
+      const b = generateMap(o as never);
+      const out: string[] = [];
+      diff(a.level, b.level, 'level', out);
+      const fa = levelsFingerprint([a.level]);
+      const fb = levelsFingerprint([b.level]);
+      let at = 0;
+      while (at < fa.length && fa[at] === fb[at]) at++;
+      console.log(
+        `DBGSAME ${o.code} same fingerprint ${fa === fb}; first fingerprint difference at ${at}: ${fa.slice(Math.max(0, at - 60), at + 60)} || ${fb.slice(Math.max(0, at - 60), at + 60)}`,
+      );
+      console.log(`DBGSAME ${o.code} level paths differing (${out.length}): ${out.join(' | ')}`);
+    }
+  },
+  300_000,
 );

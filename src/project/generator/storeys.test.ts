@@ -121,7 +121,7 @@ function flightProblems(level: Level, space: Space, parts: readonly StoreyPart[]
   const out: string[] = [];
   const W = level.width;
   const bodies: Body[] = [];
-  level.floors.forEach((fl, f) => {
+  level.floors.forEach((fl) => {
     for (const t of fl.things) {
       const r = reachOf(t);
       if (r <= 0) continue;
@@ -151,20 +151,29 @@ function flightProblems(level: Level, space: Space, parts: readonly StoreyPart[]
   return out;
 }
 
-/** Solid things reaching into a flight (its foot, steps and landing) or the cell in front of its foot (VQA-1). */
+/**
+ * Solid things reaching into a flight or the cell in front of its foot (VQA-1): on the floor below, its foot, its five
+ * steps and that cell; on the floor it reaches, its landing. (The cell under the landing, on the floor below, is not
+ * on the way: a prop there stands under the landing, no taller than the room under it.)
+ */
 function blockedFlights(level: Level, parts: readonly StoreyPart[]): string[] {
   const out: string[] = [];
   const W = level.width;
   for (const part of parts) {
     if (!part.flight) continue;
     const f = part.floor - 1;
-    const cells = [...part.flight, approach(level, f, part.flight)];
-    for (const t of level.floors[f].things) {
-      const r = reachOf(t);
-      if (r <= 0) continue;
-      const hit = cells.find((k) => bodyReaches(t.x, t.y, r, { x: k % W, y: Math.floor(k / W) }));
-      if (hit !== undefined) out.push(`${t.type} at (${t.x}, ${t.y}) reaches (${hit % W}, ${Math.floor(hit / W)}) of the flight to floor ${part.floor}`);
-    }
+    const ways: [number, number[]][] = [
+      [f, [...part.flight.slice(0, 6), approach(level, f, part.flight)]],
+      [part.floor, [part.flight[6]]],
+    ];
+    for (const [g, cells] of ways)
+      for (const t of level.floors[g]?.things ?? []) {
+        const r = reachOf(t);
+        if (r <= 0) continue;
+        const hit = cells.find((k) => bodyReaches(t.x, t.y, r, { x: k % W, y: Math.floor(k / W) }));
+        if (hit !== undefined)
+          out.push(`${t.type} at (${t.x}, ${t.y}) on floor ${g} reaches (${hit % W}, ${Math.floor(hit / W)}) of the flight to floor ${part.floor}`);
+      }
   }
   return out;
 }
@@ -210,7 +219,7 @@ describe('VERT: buildings of several floors (storeys.ts)', () => {
     for (const m of all) expect(flightProblems(m.r.level, buildSpace(m.r.level), m.r.storeys ?? []), m.o.code).toEqual([]);
   });
 
-  it('nothing solid stands on a flight, its foot or the cell in front of it (VQA-1)', () => {
+  it('nothing solid stands on a flight, its foot, the cell in front of it or its landing (VQA-1)', () => {
     for (const m of all) expect(blockedFlights(m.r.level, m.r.storeys ?? []), m.o.code).toEqual([]);
   });
 

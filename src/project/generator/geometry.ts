@@ -1000,6 +1000,12 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
           edits.set(p.y * W + p.x, { ...c, floorHeight: h, wall: z.kit.step, floor: k < 4 ? c.floor : z.alt, ...(k < 4 ? { stairs: 9000 + a.id } : {}) });
           if (k >= 4) out.push(p);
         }
+        // VQA-5: the cell beside the lowest step, the only way onto these stairs, is kept clear like a lane (populate puts
+        // nothing solid in or reaching into it, as at the foot of any other stairs).
+        const foot = horiz ? { x: x0, y: s === 'n' ? y0 + 2 : y1 - 2 } : { x: s === 'w' ? x0 + 2 : x1 - 2, y: y0 };
+        const low = horiz ? { x: x0, y: s === 'n' ? y0 + 1 : y1 - 1 } : { x: s === 'w' ? x0 + 1 : x1 - 1, y: y0 };
+        if (edits.get(low.y * W + low.x)?.stairs !== undefined && !edits.has(foot.y * W + foot.x) && cellOf(f, foot.x, foot.y)?.kind === 'floor')
+          lane[foot.y * W + foot.x] = 1;
         balconies.set(a.id, out);
         shapes++;
       }

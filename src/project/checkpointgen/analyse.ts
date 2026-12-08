@@ -47,6 +47,12 @@ import { STOREY_SWITCH } from '../generator/storeys';
  * it false to turn them off again (every spot over or under a floor banned, as before).
  */
 export const CK_UPPER = { on: true };
+/**
+ * The neck rule (spec Stage 2.4 read strictly, coordinator 2026-12-08): no checkpoint in a corridor less than two cells
+ * wide. Always on in the app; false only in CKGEN's measures, to count what it costs (the older rule: a one-wide
+ * corridor walked straight through was allowed).
+ */
+export const CK_NECK = { strict: true };
 import type { Difficulty, Level, Thing } from '../types';
 import { MAX_STEP_UP, OPEN, PLAYER_HEIGHT } from '../types';
 
@@ -792,6 +798,8 @@ export function badCells(level: Level, nav: Nav, mode: CheckpointMode, startSpac
         const s0 = cellSpan(space, f, x, y);
         const a0 = s0 >= 0 && nav.spanCount[s0] === 1 && !nav.samples[nav.spanFirst[s0]] ? nav.spanFirst[s0] : -1;
         let sides = 0;
+        let ew = 0;
+        let ns = 0;
         if (a0 >= 0)
           for (const [dx, dy] of [
             [1, 0],
@@ -808,10 +816,12 @@ export function badCells(level: Level, nav: Nav, mode: CheckpointMode, startSpac
             for (let e = nav.outStart[a0]; e < nav.outStart[a0 + 1]; e++)
               if (nav.outTo[e] === b) {
                 sides++;
+                if (dx) ew++;
+                else ns++;
                 break;
               }
           }
-        if (sides < 3) bad[i] |= BAD.cramped;
+        if (sides < 3 && (CK_NECK.strict || (ew < 2 && ns < 2))) bad[i] |= BAD.cramped;
       }
     for (const t of fl.things) {
       const ox = Math.floor(t.x);

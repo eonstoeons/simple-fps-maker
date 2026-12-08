@@ -94,6 +94,8 @@ async function threeSteps(page: Page) {
   await stepsTool(page);
   for (const x of [8, 9, 10]) await clickMap(page, x, 8);
   await page.locator('.tool-btn[data-tool="select"]').click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('stairs-props')).toHaveCount(0);
 }
 
 test('one step: a second click selects it (Step 2 of 3), Delete takes only it out, the same on the map and in 3D; the map check puts it back', async ({
@@ -103,6 +105,10 @@ test('one step: a second click selects it (Step 2 of 3), Delete takes only it ou
   const errors = collectErrors(page);
   await threeSteps(page);
   await clickMap(page, 9, 8);
+  // The first click: the whole staircase.
+  await expect(page.getByTestId('stairs-summary')).toHaveText('Stairs: 3 steps, height 0 → 3');
+  // A click of its own, not a double click (a double click on stairs takes the whole staircase, as before).
+  await page.waitForTimeout(600);
   await clickMap(page, 9, 8);
   await expect(page.getByTestId('step-summary')).toHaveText('Step 2 of 3, height 2');
   await page.keyboard.press('Delete');
@@ -121,6 +127,9 @@ test('one step: a second click selects it (Step 2 of 3), Delete takes only it ou
   await page.mouse.move(p.x, p.y);
   await expect(page.getByTestId('view3d-wrap')).toHaveAttribute('data-cell', '0:9,8');
   await page.mouse.click(p.x, p.y);
+  // The first click: the whole staircase.
+  await expect(page.getByTestId('stairs-summary')).toHaveText('Stairs: 3 steps, height 0 → 3');
+  await page.waitForTimeout(600);
   await page.mouse.click(p.x, p.y);
   await expect(page.getByTestId('step-summary')).toHaveText('Step 2 of 3, height 2');
   await page.keyboard.press('Delete');

@@ -30,7 +30,7 @@ import { scoreLevel, type Score } from './score';
 import { pickMusic, type MusicPick } from './music';
 import { START_REPAIR, fairStartsOn } from './spawns';
 import { HORDE_PASS, hordeLayout, pickStyle } from './horde';
-import { storeyLevels } from './storeys';
+import { buildStoreys, storeyHint, storeyLevels } from './storeys';
 import { COVER_PASS, coverPass } from './versus';
 import { arenaSetup } from './arena/setup';
 import { gatherSupplies } from './arena/supplies';
@@ -109,6 +109,11 @@ export interface GenOptions {
   checkpoints?: CheckpointDensity;
   /** DENS: how many enemies: 'sparse' | 'normal' | 'increased' | 'heavy' (absent: normal). Counts and group sizes only; never health, damage or speed. */
   enemyDensity?: EnemyDensity;
+  /**
+   * DENS: campaigns only: where this mission sits in its campaign, 0 (the first) to 1 (the last); absent for a single
+   * map. The enemy density's extras grow smoothly over a campaign (populate). Not part of the map's seed.
+   */
+  campaignStep?: number;
 }
 
 export const ROUTE_IDS = ['straightforward', 'exploring', 'complex'] as const;
@@ -259,6 +264,8 @@ export function normalizeOptions(raw: Partial<GenOptions>): GenOptions {
     // CKGEN: campaign and co-op only (Normal unless asked); deathmatch, team and horde never have checkpoints.
     checkpoints: o.mode === 'campaign' || o.mode === 'coop' ? (isDensity(o.checkpoints) ? o.checkpoints : DEFAULT_DENSITY) : undefined,
     enemyDensity: cleanEnemyDensity(o.enemyDensity),
+    // DENS: kept only when it is a finite number, clamped to 0..1.
+    ...(typeof o.campaignStep === 'number' && Number.isFinite(o.campaignStep) ? { campaignStep: Math.min(1, Math.max(0, o.campaignStep)) } : {}),
   };
 }
 
@@ -622,7 +629,7 @@ export function buildOnce(
   let level = createLevel(title.slice(0, 80), plan.W, plan.H);
   // ARENA: the arena's own cells (and its name, when it reinterprets a place).
   if (arena) level = { ...level, name: arena.name.slice(0, 80) };
-  const built = arena ? arena.build(level.floors[0]) : buildGeometry(level.floors[0], {
+  const built0 = arena ? arena.build(level.floors[0]) : buildGeometry(level.floors[0], {
     plan,
     zoneLooks: zl,
     looks,
@@ -636,6 +643,23 @@ export function buildOnce(
     doorFirst: campaignLike && o.route !== 'complex',
     guide: campaignLike && o.route === 'straightforward' ? 9 : 0,
   });
+  // VERT (owner spec 3 and 6): floors above some rooms of campaign and co-op maps, each checked with the game's own
+  // space before anything is placed on it; one that fails is left out (storeys.ts). Its own random stream, so nothing
+  // else on the map moves.
+  const storeyMade = arena
+    ? null
+    : buildStoreys({ level, built: built0, plan, mode: o.mode, size: o.size, complexity: o.complexity, rng: srng.fork('storeys') });
+  const built: Built =
+    storeyMade && storeyMade.parts.length
+      ? {
+          ...built0,
+          floor: storeyMade.ground,
+          lane: storeyMade.lane,
+          upper: storeyMade.upper,
+          storeys: storeyMade.parts,
+          ...(storeyMade.space ? { space: storeyMade.space } : {}),
+        }
+      : built0;
 
   // GF: the theme left to chance: a mix of weapons from any theme, from the code alone (the same on every variation).
   const mixed = o.weapons === 'theme' && (o.themeByChance || !themeById(o.theme)) ? mixedArms(allArms(), new Rng(hashString(`arms|${o.code}|${o.mode}`))) : null;
@@ -653,6 +677,7 @@ export function buildOnce(
     complexity: o.complexity,
     size: o.size,
     enemyDensity: o.enemyDensity,
+    campaignStep: o.campaignStep,
     arms: o.weapons === 'theme' && !mixed ? [...arms, ...mixArms.filter((a) => !arms.some((b) => b.id === a.id))] : arms,
     startArms: loadout,
     boss: o.boss,
@@ -860,7 +885,7 @@ export function buildOnce(
       difficulty: o.difficulty,
       budget: densityBudget(o.size, o.mode, o.enemyDensity),
       // (The areas of the ground, floors[0]: CKGEN reads the hint for floor 0 only.)
-      hint: areaHint(built.owner, level.floors[0].width, plan.areas),
+      hint: storeyHint(areaHint(built.owner, level.floors[0].width, plan.areas), level, plan, built.storeys ?? []),
       // (DQA-31: the space and walking nav the gate built for this very map; CKGEN's analyse checks they are.)
       ...(gateLevel === level ? { reuse: gateReuse } : {}),
     });

@@ -24,6 +24,7 @@ import { FLOOR_SPACING, OPEN, PLAYER_HEIGHT, SKY, type Cell, type CellPos, type 
 import type { Built } from './geometry';
 import type { Area, Plan } from './plan';
 import type { GenMode, SizeId } from './rules';
+import type { AreaHint } from '../checkpointgen/analyse';
 
 /** What a storey part is: a whole floor over a room, a mezzanine overlooking one, a roof, a bridge, a tower floor. */
 export type StoreyKind = 'upper' | 'gallery' | 'roof' | 'bridge' | 'tower';
@@ -64,6 +65,8 @@ export interface StoreyResult {
   parts: StoreyPart[];
   /** The space of the whole stack as checked (null when nothing was built). */
   space: Space | null;
+  /** The walking lanes with the foot of every stairwell added (kept clear of solid decoration, as lanes are). */
+  lane: Uint8Array;
   /** Plain notes: storeys that were tried and left out, and why. */
   notes: string[];
 }
@@ -74,6 +77,12 @@ const N4: readonly [number, number][] = [
   [0, 1],
   [0, -1],
 ];
+
+/**
+ * VERT: storeys are built (V2's switch: off until the stage's checks pass, so a push mid-stage changes no map; a test
+ * may turn it on for itself).
+ */
+export const STOREY_SWITCH = { on: false };
 
 /** The chance that a map gets any storey, by size (complexity 3; each step of complexity adds 0.1). */
 const CHANCE: Record<SizeId, number> = { small: 0.3, medium: 0.55, large: 0.8, huge: 0.9 };
@@ -135,8 +144,8 @@ const alongRange = (r: Inside, side: number): [number, number] => (side < 2 ? [r
  */
 export function buildStoreys(i: StoreyInput): StoreyResult {
   const { plan, built, rng } = i;
-  const none: StoreyResult = { ground: built.floor, upper: [], parts: [], space: null, notes: [] };
-  if ((i.mode !== 'campaign' && i.mode !== 'coop') || plan.mirrored || i.complexity < 3) return none;
+  const none: StoreyResult = { ground: built.floor, upper: [], parts: [], space: null, notes: [], lane: built.lane };
+  if (!STOREY_SWITCH.on || (i.mode !== 'campaign' && i.mode !== 'coop') || plan.mirrored || i.complexity < 3) return none;
   if (!rng.chance(Math.min(0.97, CHANCE[i.size] + 0.1 * (i.complexity - 3)))) return none;
   const want = rng.int(1, Math.max(1, MOST[i.size] - (i.complexity < 4 ? 1 : 0)));
   const W = built.floor.width;
@@ -157,6 +166,9 @@ export function buildStoreys(i: StoreyInput): StoreyResult {
   const parts: StoreyPart[] = [];
   const notes: string[] = [];
   let space: Space | null = null;
+  const lane = built.lane.slice();
+  // (The ground's own space, built once for every storey tried on it.)
+  let base: Base | null = null;
   for (const a of rooms) {
     if (parts.length >= want) break;
     const designs = designsFor(a, ground, built, rng).slice(0, 2);
@@ -164,7 +176,8 @@ export function buildStoreys(i: StoreyInput): StoreyResult {
     for (const d of designs) {
       const made = makeStorey(shell, ground, upper, a, d, built, rng);
       if (!made) continue;
-      const v = verify(shell, made.ground, made.upper, a, made.stairs, built, startCell);
+      if (!base || base.floor !== ground) base = groundOf(shell, ground, startCell);
+      const v = verify(shell, base, made.ground, made.upper, a, made.stairs, built, startCell);
       if (typeof v === 'string') {
         notes.push(`A ${d.kind === 'gallery' ? 'gallery' : 'floor above'} over room ${a.id} was left out: ${v}.`);
         continue;
@@ -172,12 +185,13 @@ export function buildStoreys(i: StoreyInput): StoreyResult {
       ground = made.ground;
       upper = made.upper;
       parts.push(made.part);
+      for (const k of made.foot) lane[k] = 1;
       space = v;
       break;
     }
   }
   if (!parts.length) return { ...none, notes };
-  return { ground, upper: [upper], parts, space, notes };
+  return { ground, upper: [upper], parts, space, notes, lane };
 }
 
 /** A floor cell of area `id` on the ground (its first one), or -1. */
@@ -275,6 +289,8 @@ interface Made {
   part: StoreyPart;
   /** The stair cells built on the ground (indices). */
   stairs: Set<number>;
+  /** The foot of the stairs (both lanes): nothing solid goes there. */
+  foot: number[];
 }
 
 /** Build one storey over room `a` (on copies of the floors). Null when the stairs could not be built as planned. */
@@ -308,6 +324,7 @@ function makeStorey(shell: Level, ground0: Floor, upper0: Floor, a: Area, d: Des
     door: null,
   };
   const wall: Cell = { ...EMPTY_CELL, kind: 'wall', wall: look.wall };
+  const hole: Cell = { ...deck, floor: OPEN };
   // 1. The room's walls go up a storey; its floor above (or mezzanine); the ground under it a storey high at most.
   for (let y = a.rect.y; y < a.rect.y + a.rect.h; y++)
     for (let x = a.rect.x; x < a.rect.x + a.rect.w; x++) {
@@ -320,9 +337,11 @@ function makeStorey(shell: Level, ground0: Floor, upper0: Floor, a: Area, d: Des
         // (A gallery's room keeps its walls a storey up round its open part too.)
         uCells[k] = wall;
       } else {
-        // A gallery's open part: the room as tall as the gallery's top, nothing above it on the upper floor.
+        // A gallery's open part: the room as tall as the gallery's top, and an opening in the floor above it (so the
+        // gallery's edge looks out over the room, not onto empty space).
         const g = gCells[k];
         if (g.kind === 'floor' && g.ceilingHeight < FLOOR_SPACING + GALLERY_ROOM) gCells[k] = { ...g, ceilingHeight: FLOOR_SPACING + GALLERY_ROOM };
+        uCells[k] = hole;
       }
     }
   // 2. Nothing stands on the stairs, at their foot or where they land.
@@ -397,6 +416,7 @@ function makeStorey(shell: Level, ground0: Floor, upper0: Floor, a: Area, d: Des
     upper: { ...upper0, cells: u1 },
     part: { floor: 1, area: a.id, over: d.kind === 'gallery' ? a.id : null, kind: d.kind === 'gallery' ? 'gallery' : 'upper', cells, keep, z: FLOOR_SPACING },
     stairs,
+    foot: run.slice(0, 2),
   };
 }
 
@@ -432,28 +452,50 @@ function splitDeck(u: Cell[], r: Inside, d: Design, wall: Cell, inRoom: (x: numb
  * Check one storey with the game's own space. Returns the space of the whole stack when it passes, else what is wrong
  * in plain words.
  */
-function verify(shell: Level, ground: Floor, upper: Floor, a: Area, stairs: Set<number>, built: Built, startCell: number): Space | string {
+/** The ground before a storey: its space and where the player can walk on it. */
+interface Base {
+  floor: Floor;
+  space: Space;
+  reach: Uint8Array;
+}
+
+function groundOf(shell: Level, floor: Floor, startCell: number): Base {
+  const space = buildSpace({ ...shell, floors: [floor] });
+  const sx = startCell % floor.width;
+  const st = cellSpan(space, 0, sx, (startCell - sx) / floor.width);
+  return { floor, space, reach: st < 0 ? new Uint8Array(space.spanCount) : reachableSpans(space, st) };
+}
+
+function verify(shell: Level, base: Base, ground: Floor, upper: Floor, a: Area, stairs: Set<number>, built: Built, startCell: number): Space | string {
   const W = ground.width;
   const H = ground.height;
-  const s0 = buildSpace({ ...shell, floors: [ground] });
+  // (The ground as it was before this storey, against the ground and the floor above with it.)
+  const before = base.floor;
+  const s0 = base.space;
   const s1 = buildSpace({ ...shell, floors: [ground, upper] });
   const sx = startCell % W;
   const sy = (startCell - sx) / W;
   const st0 = cellSpan(s0, 0, sx, sy);
   const st1 = cellSpan(s1, 0, sx, sy);
   if (st0 < 0 || st1 < 0) return 'the start has no floor';
-  // (a) The ground keeps its floors and headroom (stairs only reach higher), and its reach.
-  const fwd0 = reachableSpans(s0, st0);
+  // (a) The ground keeps its floors (but where the stairs now are) and good headroom (8: room for tall enemies too),
+  // and the player can walk to the same places on it.
+  const fwd0 = base.reach;
   const fwd1 = reachableSpans(s1, st1);
   for (let k = 0; k < W * H; k++) {
-    const c = ground.cells[k];
+    const c = before.cells[k];
     if (c.kind !== 'floor') continue;
     const x = k % W;
     const y = (k - x) / W;
     const p = cellSpan(s0, 0, x, y);
     if (p < 0) continue;
     const q = cellSpan(s1, 0, x, y);
-    if (q < 0 || s1.bottom[q] !== s0.bottom[p]) return `the ground at (${x}, ${y}) lost its floor`;
+    if (q < 0) return `the ground at (${x}, ${y}) lost its floor`;
+    if (stairs.has(k)) {
+      if (!!fwd0[p] !== !!fwd1[q]) return `the stairs at (${x}, ${y}) cannot be reached`;
+      continue;
+    }
+    if (s1.bottom[q] !== s0.bottom[p]) return `the ground at (${x}, ${y}) lost its floor`;
     if (s1.top[q] < Math.min(s0.top[p], s0.bottom[p] + PLAYER_HEIGHT + 2)) return `the ceiling at (${x}, ${y}) came down too low`;
     if (!!fwd0[p] !== !!fwd1[q]) return `it changed where the player can walk on the ground (at ${x}, ${y})`;
   }
@@ -477,7 +519,8 @@ function verify(shell: Level, ground: Floor, upper: Floor, a: Area, stairs: Set<
   for (let y = a.rect.y; y < a.rect.y + a.rect.h; y++) for (let x = a.rect.x; x < a.rect.x + a.rect.w; x++) mine.add(y * W + x);
   for (const k of mine) {
     const c = upper.cells[k];
-    if (c.kind !== 'floor') continue;
+    // (An opening is the room's own space below: only the storey's own floor is checked.)
+    if (c.kind !== 'floor' || c.floor === OPEN) continue;
     const x = k % W;
     const y = (k - x) / W;
     const s = cellSpan(s1, 1, x, y);
@@ -518,6 +561,35 @@ function reachBack(space: Space, target: number): Uint8Array {
     }
   }
   return seen;
+}
+
+/**
+ * CKGEN's area hint with the storeys added (its upper-floor step reads these): an area map for every floor (each
+ * storey part an area of its own, appended like a room, with its room's zone and way; 'key' when a key lies on it),
+ * and the cells to keep clear (stair tops and landings). The hint itself when the map has no storeys.
+ */
+export function storeyHint(hint: AreaHint, level: Level, plan: Plan, parts: readonly StoreyPart[]): AreaHint {
+  if (!parts.length) return hint;
+  const W = level.width;
+  const N = W * level.height;
+  const owners = level.floors.map((_, f) => (f === 0 ? hint.owner : new Int16Array(N).fill(-1)));
+  const areas = hint.areas.slice();
+  const keep: { floor: number; x: number; y: number }[] = [];
+  for (const p of parts) {
+    const id = areas.length;
+    const a = plan.areas[p.area];
+    const cells = new Set(p.cells);
+    const key = (level.floors[p.floor]?.things ?? []).some((t) => t.type.startsWith('key_') && cells.has(Math.floor(t.y) * W + Math.floor(t.x)));
+    areas.push({ role: key ? 'key' : a.role, main: a.main, zone: a.zone });
+    const grid = owners[p.floor];
+    if (!grid) continue;
+    for (const k of p.cells) grid[k] = id;
+    for (const k of p.keep) {
+      grid[k] = id;
+      keep.push({ floor: p.floor, x: k % W, y: Math.floor(k / W) });
+    }
+  }
+  return { ...hint, owners, areas, keep };
 }
 
 /** The floor levels a map's storeys add (whole storeys of 8 steps, as the summary counts them). */

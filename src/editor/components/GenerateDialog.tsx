@@ -28,6 +28,11 @@ import {
 } from '../../project/generator';
 import { LAYOUT_IDS, LAYOUTS, PERSONALITIES, PERSONALITY_IDS, type LayoutId } from '../../project/generator/archetypes';
 import { themeKit } from '../../project/generator/catalog';
+import { HORDE_STYLES, HORDE_STYLE_INFO } from '../../project/generator/horde';
+import { MATCH_PRESETS, presetOptions } from '../../project/generator/matchPresets';
+import { CAMPAIGN_PRESETS, FORM_NAMES, campaignPresetOptions } from '../../project/generator/campaignPresets';
+import { placeKindsFor } from '../../project/generator/places';
+import { FORM_IDS } from '../../project/generator/plan';
 import { addGenerated, addRun, contextOf, generateRun } from '../../project/generator/project';
 import { LOCK_KEYS, randomOptions, type LockKey } from '../../project/generator/randomize';
 import { SCORE_NAMES, diagnose, type ScorePart } from '../../project/generator/score';
@@ -40,6 +45,7 @@ import { ArtThumb } from './ArtThumb';
 import { Modal } from './Dialogs';
 import { Field, Segmented, Slider, Stepper, Toggle } from './controls';
 import { PlainSelect } from './storyControls';
+import { BoomerSection, BoomerToggle, useBoomerMode } from './BoomerMode';
 
 interface Saved {
   options: Partial<GenOptions>;
@@ -107,6 +113,8 @@ export function GenerateDialog({ mode, episode }: { mode?: GenMode; episode?: st
   const [busy, setBusy] = useState<string | null>(null);
   const [runOpen, setRunOpen] = useState(false);
   const [musicAvoid, setMusicAvoid] = useState<string[]>([]);
+  // PBS: Pure Boomer Shooter Mode (its own section, BoomerMode.tsx).
+  const [boomer, setBoomer] = useBoomerMode();
   const o = saved.options;
   const themes = useMemo(() => allThemes(), []);
   const ctx = useMemo(() => contextOf(project), [project]);
@@ -213,7 +221,19 @@ export function GenerateDialog({ mode, episode }: { mode?: GenMode; episode?: st
   );
 
   return (
-    <Modal title="Generate a map" onClose={() => store.closeDialog()} wide testId="generate-dialog" footer={footer}>
+    <Modal
+      title="Generate a map"
+      onClose={() => store.closeDialog()}
+      wide
+      testId="generate-dialog"
+      footer={
+        <>
+          <BoomerToggle on={boomer} onChange={setBoomer} />
+          {!boomer && footer}
+        </>
+      }
+    >
+      {boomer ? <BoomerSection episode={episode} /> : (
       <div className="gen-dialog">
         <div className="gen-choices">
           <h4 className="gen-head">Theme</h4>
@@ -243,6 +263,60 @@ export function GenerateDialog({ mode, episode }: { mode?: GenMode; episode?: st
               testId="gen-mode"
             />
           </Field>
+          {/* LVL: ready-made campaign and co-op choices (size, complexity, design style, outline, light), then the map is made. */}
+          {(o.mode ?? 'campaign') !== 'deathmatch' && o.mode !== 'team' && o.mode !== 'horde' && (
+            <Field label="Map presets">
+              <div className="gen-settings" role="group" aria-label="Map presets">
+                {CAMPAIGN_PRESETS.map((p) => (
+                  <button
+                    key={p.id}
+                    className="gen-card gen-setting"
+                    onClick={() => {
+                      const patch = campaignPresetOptions(p.id, o.mode ?? 'campaign');
+                      set(patch);
+                      generate(code, { ...o, ...patch, code });
+                    }}
+                    data-testid={`gen-cpreset-${p.id}`}
+                    data-tip={p.hint}
+                  >
+                    {p.name}
+                  </button>
+                ))}
+              </div>
+            </Field>
+          )}
+          {/* MPH: ready-made multiplayer and horde choices (each sets the mode, size, layout, style…), then the map is made. */}
+          {(o.mode === 'deathmatch' || o.mode === 'team' || o.mode === 'horde') && (
+            <Field label="Match presets">
+              <div className="gen-settings" role="group" aria-label="Match presets">
+                {MATCH_PRESETS.map((p) => (
+                  <button
+                    key={p.id}
+                    className="gen-card gen-setting"
+                    onClick={() => {
+                      const patch = presetOptions(p.id, code);
+                      set(patch);
+                      generate(code, { ...o, ...patch, code });
+                    }}
+                    data-testid={`gen-preset-${p.id}`}
+                    data-tip={p.hint}
+                  >
+                    {p.name}
+                  </button>
+                ))}
+              </div>
+            </Field>
+          )}
+          {o.mode === 'horde' && (
+            <Field label="Survival style">
+              <PlainSelect
+                value={(o.hordeStyle ?? 'auto') as string}
+                options={[{ id: 'auto', name: 'Chosen by the map code' }, ...HORDE_STYLES.map((s) => ({ id: s as string, name: `${HORDE_STYLE_INFO[s].name}: ${HORDE_STYLE_INFO[s].hint}` }))]}
+                onChange={(hordeStyle) => set({ hordeStyle })}
+                testId="gen-horde-style"
+              />
+            </Field>
+          )}
           <h4 className="gen-head">Setting</h4>
           <div className="gen-settings" role="radiogroup" aria-label="Setting">
             {(['random', ...SETTING_IDS] as const).map((s) => (
@@ -369,6 +443,26 @@ export function GenerateDialog({ mode, episode }: { mode?: GenMode; episode?: st
                 />
               </Field>
               <PersonalityField value={o.personality ?? 'auto'} onChange={(personality) => set({ personality })} />
+              {!versus && placeKindsFor(o.theme ?? '').length > 0 && (
+                <Field label="Place" hint="What the map is a map of: its rooms, what sits next to what, its name and notes.">
+                  <PlainSelect
+                    value={o.place ?? 'auto'}
+                    options={[{ id: 'auto', name: 'Picked by the map code' }, ...placeKindsFor(o.theme ?? '').map((k) => ({ id: k.id, name: k.name }))]}
+                    onChange={(place) => set({ place })}
+                    testId="gen-place"
+                  />
+                </Field>
+              )}
+              {!versus && (
+                <Field label="Outline" hint="The shape of the place seen from above.">
+                  <PlainSelect
+                    value={o.form ?? 'auto'}
+                    options={['auto', ...FORM_IDS].map((id) => ({ id, name: FORM_NAMES[id] ?? id }))}
+                    onChange={(form) => set({ form })}
+                    testId="gen-form"
+                  />
+                </Field>
+              )}
               <Field label="Music mood">
                 <PlainSelect
                   value={(o.musicMood ?? 'auto') as MoodId | 'auto'}
@@ -449,6 +543,7 @@ export function GenerateDialog({ mode, episode }: { mode?: GenMode; episode?: st
         </div>
         <Preview result={result} busy={busy} onChangeMusic={changeMusic} />
       </div>
+      )}
     </Modal>
   );
 }

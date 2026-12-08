@@ -1,0 +1,741 @@
+/**
+ * writeMission: one mission's words, from the plan and the state.
+ *
+ * - The intro: how this mission follows the last, the situation, who is with you (a chapter's first mission names its
+ *   question).
+ * - Objectives from the mission kind, with the place's landmark.
+ * - Documents: the clues planned here (in their author's hand), the herring, a planted detail, and the writing of the
+ *   ordinary people who were there (what it felt like at that stage of things). Each has an author, a date before the
+ *   mission and after what it tells of, a place and its references.
+ * - Scenes: the handler on the radio at the start (with grief for the latest loss, and lines that answer earlier choices
+ *   only when their flags are on), the people met (introductions, clues said aloud, arc stages, admissions, choices,
+ *   farewells), the reaction when a clue is read, the antagonist when it shows itself, and the close.
+ * - The ending: what happened, what was learned, the hook into the next mission; the last mission ends the campaign the
+ *   way the plan chose at the start, with its callbacks.
+ *
+ * Nobody speaks after their death or departure; nobody refers to a fact before they could know it. Phrases are chosen
+ * least-used-first against the campaign's phrase counts (state.used.phrases, which the Campaign Director rebuilds from
+ * the written missions), so the same state always gives the same words and a long campaign does not repeat itself.
+ * The state is never changed here.
+ */
+import { Rng, hashString } from '../../../music/rng';
+import type { DocKind } from '../../story';
+import { fitDocKind } from '../compat';
+import { phrasesOf } from '../state';
+import type { Bible, CampaignState, Character, MissionStory, WriteMissionOptions, WrittenDoc, WrittenLine, WrittenScene } from '../types';
+import { CAN_SPEAK } from '../types';
+import { OBJECTIVES, RESULTS, SITUATIONS, TRANSITIONS } from './beats';
+import { ARCS, TEMPERAMENTS } from './cast';
+import { HISTORY, KINDS, OPEN_CLOSE, PERSONAL, RECIPIENTS, RECIPIENTS_OLD, ROUTINE, SHAPE_OF, TITLES as DOC_TITLES, WARNINGS, type DocShape } from './docs';
+import { LEX, OUTBREAK_WORDS } from './genres';
+import { ANTAGONIST_LINES, CALLBACKS, LINES, type Purpose } from './lines';
+import { ENDINGS } from './mysteries';
+import { fill, fitsEra, formatMoment, lower1, para, stripTag, type Ctx } from './text';
+import type { CraftMystery, StoryPlanX, VoiceId } from './types';
+
+const HOUR = 60;
+
+interface Person {
+  id: string;
+  name: string;
+  short: string;
+  title: string;
+  voice: VoiceId;
+  shared: Character;
+}
+
+/** The writer's phrase chooser: fills every candidate, scores it by how often its phrases were used, picks the least used. */
+export class Phrasing {
+  private local: Record<string, number> = {};
+  constructor(
+    private used: Record<string, number>,
+    private rng: Rng,
+    private era: StoryPlanX['craft']['era'],
+  ) {}
+  /** How many times this text (its most-used sentence opening) was used before, here or in earlier missions. */
+  uses(t: string): number {
+    const ph = phrasesOf(t);
+    return Math.max(this.local[`=${t.toLowerCase()}`] ?? 0, ...ph.map((p) => (this.used[p] ?? 0) + (this.local[p] ?? 0)));
+  }
+  /**
+   * The least-used line of the pool, filled. With `maxUses`, a line already used that often is not used again: '' when
+   * the whole pool is spent (for lines that are flavour, not information).
+   */
+  pick(pool: readonly string[], ctx: Ctx, maxUses = Infinity): string {
+    // A template that needs a slot this mission cannot fill (empty in the context) is left out.
+    const usable = (l: string) =>
+      !/\{([A-Za-z]+)\}/.test(l) || [...l.matchAll(/\{([A-Za-z]+)\}/g)].every((m) => (ctx[m[1]] ?? ctx[m[1][0].toLowerCase() + m[1].slice(1)]) !== '');
+    const fit = pool.filter((l) => fitsEra(l, this.era) && usable(l));
+    const list = (fit.length ? fit : pool).map((l) => fill(stripTag(l), ctx));
+    if (!list.length) return '';
+    let best = Infinity;
+    const scores = list.map((t) => {
+      const s = this.uses(t);
+      best = Math.min(best, s);
+      return s;
+    });
+    if (best >= maxUses) return '';
+    const ties = list.filter((_t, i) => scores[i] === best);
+    const got = this.rng.pick(ties);
+    for (const p of phrasesOf(got)) this.local[p] = (this.local[p] ?? 0) + 1;
+    this.local[`=${got.toLowerCase()}`] = (this.local[`=${got.toLowerCase()}`] ?? 0) + 1;
+    return got;
+  }
+}
+
+export function writeMission(bible: Bible, state: CampaignState, index: number, options: WriteMissionOptions = {}): MissionStory {
+  const plan = bible.plan as StoryPlanX;
+  const craft = plan.craft;
+  const n = craft.length;
+  const mc = craft.missions[index];
+  const beat = plan.beats[index];
+  const world = bible.world;
+  const outline = bible.outline?.[index];
+  const rng = new Rng(hashString(`write|${craft.seed}|${index}|${options.attempt ?? 0}`));
+  const era = craft.era;
+  const phr = new Phrasing(state.used?.phrases ?? {}, rng, era);
+  const lex = LEX[craft.genre] ?? LEX.zombie;
+  const cal = world?.calendar;
+  const start = outline?.start ?? mc.start;
+  const placeId = outline?.place ?? beat.place ?? world?.places?.[0]?.id ?? '';
+  const placeAt = (i: number) => {
+    const id = bible.outline?.[i]?.place ?? plan.beats[i]?.place;
+    return world?.places?.find((p) => p.id === id);
+  };
+  const place = placeAt(index);
+  const placeName = place?.name ?? mc.placeName;
+  const prevPlace = index > 0 ? (placeAt(index - 1)?.name ?? craft.missions[index - 1].placeName) : placeName;
+  const nextPlace = index < n - 1 ? (placeAt(index + 1)?.name ?? craft.missions[index + 1].placeName) : placeName;
+  const landmark = place?.landmark ? lower1(place.landmark) : '';
+  const avoid = new Set((options.avoid ?? []).map((f) => f.subject));
+
+  // ------------------------------------------------------------ people
+  const people = new Map<string, Person>();
+  for (const c of plan.characters) {
+    const cr = craft.cast.find((x) => x.id === c.id);
+    people.set(c.id, { id: c.id, name: c.name, short: cr?.short ?? c.name.split(' ')[0], title: cr?.title ?? c.role, voice: cr?.voice ?? 'terse', shared: c });
+  }
+  const P = (id: string) => people.get(id);
+  const handler = craft.cast.find((c) => c.role === 'handler')!;
+  /** Can this person speak in this mission (`late`: in its closing scene)? Never after their death or departure. */
+  const canSpeak = (id: string, late = false): boolean => {
+    const c = craft.cast.find((x) => x.id === id);
+    if (!c || avoid.has(id)) return false;
+    if (c.fate.kind !== 'lives' && c.fate.mission >= 0) {
+      if (index > c.fate.mission) return false;
+      if (index === c.fate.mission && late) return false;
+    }
+    const st = state.characters?.[id]?.status;
+    if (st && !CAN_SPEAK.includes(st) && st !== 'missing') return false;
+    return (P(id)?.shared.first ?? 0) <= index;
+  };
+  const factOf = (id: string) => plan.facts.find((f) => f.id === id);
+  /** Does this person know a fact by this moment? */
+  const knows = (who: string, factId: string, at: number) => !!factOf(factId)?.knownBy.some((k) => k.who === who && k.from <= at);
+
+  // ------------------------------------------------------------ context
+  const deadSoFar = craft.cast.filter((c) => c.fate.kind === 'dies' && c.fate.mission < index).sort((a, b) => b.fate.mission - a.fate.mission);
+  const lastLoss = deadSoFar[0] && index - deadSoFar[0].fate.mission <= 2 ? deadSoFar[0] : undefined;
+  const ctx: Ctx = {
+    ...craft.words,
+    place: placeName,
+    prevPlace: index > 0 ? prevPlace : '',
+    nextPlace,
+    landmark,
+    dead: lastLoss ? P(lastLoss.id)!.short : 'them',
+    handler: handler.short,
+    other: '',
+    gap:
+      ({ minutes: 'an hour', hours: 'a few hours', day: 'a day', days: 'three days', weeks: 'two weeks' } as Record<string, string>)[
+        plan.beats[Math.max(0, index - 1)].gap
+      ] ?? 'a day',
+    opening: '',
+    weather: rng.pick(lex.weather),
+  };
+  if (craft.genre === 'zombie' && world?.outbreak) {
+    const d = world.outbreak.startDay;
+    ctx.opening = OUTBREAK_WORDS[d <= 0 ? 'first-hours' : d <= 10 ? 'spreading' : d <= 60 ? 'collapse' : 'years-after']?.opening ?? '';
+  }
+  if (index === 0) ctx.opening = '';
+  const say = (pool: readonly string[], extra: Ctx = {}, maxUses = Infinity) => phr.pick(pool, { ...ctx, ...extra }, maxUses);
+
+  // ------------------------------------------------------------ objectives
+  const type = beat.type;
+  // The things to bring back: the campaign's own cargo first, then the genre's others, then plain words (no repeats in long runs).
+  function cargoFor(): string {
+    const k = plan.beats.slice(0, index).filter((b) => b.type === 'recovery' || b.type === 'infiltration').length;
+    const pool = [craft.words.cargo ?? 'the records', ...(lex.cargo ?? []).filter((x: string) => x !== craft.words.cargo)];
+    return k < pool.length
+      ? pool[k]
+      : rng.pick(['the supplies', 'what they came for', 'the rest of the stores', 'what was left behind', 'the cache', 'the last of it']);
+  }
+  // A person is the target only of missions about people; the rest go after a thing.
+  const forPeople = ['rescue', 'missing-person', 'escort', 'evacuation'].includes(type);
+  const rescueTarget = forPeople ? mc.introduces.map(P).find(Boolean) : undefined;
+  const targetName =
+    rescueTarget?.name ?? (forPeople ? 'the survivors' : type === 'recovery' || type === 'infiltration' ? cargoFor() : (craft.words.record ?? 'the records'));
+  const objCtx = { ...ctx, landmark: landmark || 'the far end', target: targetName, seal: craft.words.seal ?? 'the door' };
+  const objectives = (OBJECTIVES[type] ?? OBJECTIVES.recon).map((o) => ({
+    text: fill(rng.pick(o.text), objCtx),
+    goal: o.goal,
+    optional: o.goal === 'secrets',
+  }));
+  const objective = objectives[0].text;
+  ctx.objective = objective.charAt(0).toLowerCase() + objective.slice(1);
+  ctx.Objective = objective;
+
+  // ------------------------------------------------------------ documents
+  const documents: WrittenDoc[] = [];
+  const docIds = new Set<string>();
+  /** A date before the mission, after the facts it tells of, and before the author's death. */
+  const docDate = (author: string, hoursBack: [number, number], facts: string[] = []): number => {
+    let d = start - Math.round((hoursBack[0] + rng.next() * (hoursBack[1] - hoursBack[0])) * HOUR);
+    for (const f of facts) {
+      const at = factOf(f)?.at;
+      if (at !== undefined) d = Math.max(d, at + 30);
+    }
+    const death = P(author)?.shared.timeline.find((t) => t.status === 'dead' || t.status === 'missing');
+    if (death && death.mission >= 0) d = Math.min(d, death.at - 2 * HOUR);
+    return Math.min(d, start - 10);
+  };
+  const authorLabel = (id: string) => {
+    const p = P(id);
+    return p ? `${p.name}, ${p.title}` : 'unsigned';
+  };
+  const WARN_KINDS: DocKind[] = era === 'modern' || era === 'future' ? ['logbook', 'note', 'journal', 'field'] : ['note', 'journal', 'logbook'];
+  const HISTORY_KINDS: DocKind[] = era === 'modern' || era === 'future' ? ['letter', 'journal', 'diary'] : ['letter', 'journal', 'scroll'];
+  const kindFor = (author: string, purpose: 'personal' | 'official' | 'record' | 'voice' | 'warning' | 'history'): DocKind => {
+    const role = craft.cast.find((c) => c.id === author)?.role;
+    const k = KINDS[era] ?? KINDS.modern;
+    const pool =
+      purpose === 'warning'
+        ? WARN_KINDS
+        : purpose === 'history'
+          ? HISTORY_KINDS
+          : purpose !== 'personal' && (role === 'authority' || role === 'antagonist')
+            ? k.official
+            : role === 'handler'
+              ? k.record
+              : k[purpose];
+    const kind = rng.pick(pool);
+    return world ? fitDocKind(world, kind) : kind;
+  };
+  const minorsHere = plan.characters.filter((c) => c.id.startsWith(`minor_${beat.chapter + 1}_`));
+  const ordinary = (j: number) => minorsHere[j % Math.max(1, minorsHere.length)]?.id ?? '';
+
+  const compose = (shape: DocShape, author: string, body: string[], day: number): string => {
+    const p = P(author);
+    const cx = {
+      ...ctx,
+      from: p?.short ?? 'me',
+      to: rng.pick(era === 'old' || era === 'stone' ? RECIPIENTS_OLD : RECIPIENTS),
+      day: formatMoment(cal, day, false),
+    };
+    switch (shape) {
+      case 'log': {
+        const t0 = day - body.length * 2 * HOUR;
+        const routine = say(ROUTINE[era] ?? ROUTINE.modern, {}, 2);
+        const entries = routine ? [`${formatMoment(cal, t0)}. ${routine}`] : [];
+        body.forEach((b, i) => entries.push(`${formatMoment(cal, t0 + (i + 1) * 2 * HOUR - 17)}. ${b}`));
+        return entries.join('\n\n');
+      }
+      case 'letter':
+        return [say(OPEN_CLOSE.letterOpen, cx), ...body, say(OPEN_CLOSE.letterClose, cx)].join('\n\n');
+      case 'journal':
+        return [say(OPEN_CLOSE.journalHead, cx), ...body].join('\n\n');
+      case 'memo': {
+        const head =
+          era === 'modern' || era === 'future'
+            ? `**From:** ${authorLabel(author)}\n**About:** ${placeName}`
+            : `By the hand of ${p?.name ?? 'the clerk'}, concerning ${placeName}.`;
+        return [head, ...body].join('\n\n');
+      }
+      case 'report':
+        return [`**Place:** ${placeName}`, `**Written by:** ${authorLabel(author)}`, ...body.map((b, i) => (i === 0 ? `**What was found:** ${b}` : b))].join(
+          '\n\n',
+        );
+      case 'transcript': {
+        const lines = body.map((b) => `${p?.short.toUpperCase() ?? 'VOICE'}: ${b}`);
+        return [`[${formatMoment(cal, day)}, recording starts]`, ...lines, '[recording ends]'].join('\n\n');
+      }
+      case 'notice':
+        return [`# ${era === 'old' || era === 'stone' ? 'BE IT KNOWN' : 'NOTICE'}`, ...body].join('\n\n');
+      default:
+        return [...body, say(OPEN_CLOSE.scrawlEnd, cx)].filter(Boolean).join('\n\n');
+    }
+  };
+  const addDoc = (key: string, d: Omit<WrittenDoc, 'id' | 'place'>) => {
+    let id = `doc_m${index + 1}_${key}`.replace(/[^a-z0-9_]/gi, '_');
+    while (docIds.has(id)) id += 'x';
+    docIds.add(id);
+    if (avoid.has(id)) return null;
+    const doc: WrittenDoc = { id, place: placeId, ...d };
+    documents.push(doc);
+    return doc;
+  };
+  const docTitle = (shape: DocShape, author: string) => say(DOC_TITLES[shape], { from: P(author)?.short ?? 'someone', to: 'someone', subject: placeName });
+  const shapeOf = (k: DocKind): DocShape => SHAPE_OF[k] ?? 'scrawl';
+
+  const progress = n <= 1 ? 0.5 : index / (n - 1);
+  const stage: keyof typeof PERSONAL = progress < 0.3 ? 'early' : progress < 0.72 ? 'middle' : 'late';
+  const allMysteries = craft.mysteries;
+  const clueDocs: { doc: string; fact: string }[] = [];
+  const places = placeId ? [placeId] : [];
+
+  // A clue meant to be said aloud whose speaker cannot say it here goes on paper instead.
+  const willSay = (cl: CraftMystery['clues'][number]) =>
+    cl.carrier === 'dialogue' &&
+    canSpeak(cl.by) &&
+    knows(cl.by, cl.fact, start) &&
+    (cl.by === handler.id || (beat.present.includes(cl.by) && cl.by !== craft.antagonist.character));
+  const said = new Set(allMysteries.flatMap((m) => m.clues.filter((cl) => cl.mission === index && willSay(cl)).map((cl) => cl.fact)));
+  // Clues found on paper, in the hand of the person who knew.
+  for (const my of allMysteries)
+    for (const cl of my.clues) {
+      if (cl.mission !== index || said.has(cl.fact)) continue;
+      const author = P(cl.by) ? cl.by : ordinary(clueDocs.length);
+      const kind = kindFor(author, my.layer === 'character' ? 'personal' : rng.pick(['record', 'personal', 'official'] as const));
+      const shape = shapeOf(kind);
+      const date = docDate(author, my.layer === 'central' && my.clues.indexOf(cl) === 0 ? [20, 60] : [3, 30], [cl.fact]);
+      const body = [cl.text];
+      if ((shape === 'letter' || shape === 'journal') && rng.chance(0.6)) body.push(say(PERSONAL[stage], {}, 1));
+      const d = addDoc(cl.fact, {
+        kind,
+        title: docTitle(shape, author),
+        author: authorLabel(author),
+        authorId: author,
+        date,
+        purpose: my.layer === 'character' ? 'personal' : 'clue',
+        essential: my.layer === 'central',
+        text: compose(shape, author, body, date),
+        refs: { facts: [cl.fact], characters: [author], places },
+      });
+      if (d) clueDocs.push({ doc: d.id, fact: cl.fact });
+    }
+  // The red herring: believable evidence, in an ordinary record.
+  for (const my of allMysteries) {
+    if (my.herring?.mission !== index) continue;
+    const author = `minor_${beat.chapter + 1}_2`;
+    if (!P(author)) continue;
+    const kind = kindFor(author, 'record');
+    const shape = shapeOf(kind);
+    const date = docDate(author, [4, 30], [my.herring.fact]);
+    const d = addDoc('herring', {
+      kind,
+      title: docTitle(shape, author),
+      author: authorLabel(author),
+      authorId: author,
+      date,
+      purpose: 'misdirection',
+      essential: true,
+      text: compose(shape, author, [my.herring.text], date),
+      refs: { facts: [my.herring.fact], characters: [author, my.herring.suspect].filter(Boolean), places },
+      truth: 'mistaken',
+    });
+    if (d) clueDocs.push({ doc: d.id, fact: my.herring.fact });
+  }
+  // A planted detail, in the hand of the person it belongs to (or found, with a note).
+  for (const sid of mc.setups) {
+    const su = craft.setups.find((s) => s.id === sid);
+    if (!su) continue;
+    const ownerId = craft.cast.find((c) => su.plant.startsWith(`${c.short}'s`))?.id ?? '';
+    const ownerDead =
+      !!ownerId && craft.cast.find((c) => c.id === ownerId)!.fate.kind === 'dies' && craft.cast.find((c) => c.id === ownerId)!.fate.mission < index;
+    const author = ownerId && !ownerDead ? ownerId : ordinary(0);
+    const kind = kindFor(author, 'personal');
+    const shape = shapeOf(kind);
+    const date = docDate(author, [6, 48]);
+    const line =
+      ownerId === author
+        ? say([
+            "I still have {motif}. Don't laugh. I'll give it back when I see you, and you can laugh then.",
+            'Keeping {motif} in my pocket. It is the one thing in here that is still mine.',
+            'If you find {motif} without me, keep it. That is the whole instruction.',
+          ])
+        : fill(`Found {motif} by the door at ${placeName}. Nobody has claimed it. ${P(ownerId)?.short ?? 'Someone'} will want it back, I expect.`, ctx);
+    addDoc(sid, {
+      kind,
+      title: docTitle(shape, author),
+      author: authorLabel(author),
+      authorId: author,
+      date,
+      purpose: 'background',
+      essential: false,
+      text: compose(shape, author, [line], date),
+      refs: { characters: [author, ownerId].filter(Boolean), objects: [sid], places },
+    });
+  }
+  // What it was like: ordinary people at this stage of things (and how the threat behaves, learned the hard way).
+  const docBudget = Math.round(1 + 3 * (bible.settings?.documents ?? 0.6));
+  const abilities = world?.horror?.abilities?.length ? world.horror.abilities : (world?.threat?.abilities ?? []);
+  if (documents.length < docBudget) {
+    const author = ordinary(index + 1);
+    const ab = index < abilities.length ? abilities[index] : undefined;
+    const body = !author
+      ? ''
+      : ab
+        ? say(WARNINGS, { can: lower1(ab.can.replace(/\.$/, '')), limit: lower1(ab.limit.replace(/\.$/, '')) })
+        : say(PERSONAL[stage], {}, 1);
+    if (author && body) {
+      const kind = kindFor(author, ab ? 'warning' : 'personal');
+      const shape = shapeOf(kind);
+      const date = docDate(author, [2, 26]);
+      addDoc('life', {
+        kind,
+        title: docTitle(shape, author),
+        author: authorLabel(author),
+        authorId: author,
+        date,
+        purpose: ab ? 'warning' : 'feelings',
+        essential: false,
+        text: compose(shape, author, shape === 'log' || shape === 'transcript' ? [body] : [body, say(lex.textures, {}, 1)].filter(Boolean), date),
+        refs: { characters: [author], places },
+        ...(/will come|is coming|on the way/i.test(body) ? { truth: 'rumor' as const } : {}),
+      });
+    }
+  }
+  // History: each event of the world's past is told once, spread over the campaign, where a mission has room.
+  const H = world?.history?.length ?? 0;
+  const hSlot = H ? Math.floor((index * H) / n) : -1;
+  const firstOfSlot = H > 0 && (index === 0 || Math.floor(((index - 1) * H) / n) !== hSlot);
+  if (firstOfSlot && documents.length < Math.max(2, docBudget) && world?.history?.length) {
+    const ev = world.history[hSlot];
+    const author = ordinary(index);
+    if (author) {
+      const kind = kindFor(author, 'history');
+      const shape = shapeOf(kind);
+      const date = docDate(author, [24, 24 * 20]);
+      addDoc('history', {
+        kind,
+        title: ev.title ? ev.title[0].toUpperCase() + ev.title.slice(1) : docTitle(shape, author),
+        author: authorLabel(author),
+        authorId: author,
+        date,
+        purpose: 'background',
+        essential: false,
+        text: compose(shape, author, [say(HISTORY, { event: ev.text }, 2) || ev.text], date),
+        refs: { characters: [author], places: [...new Set([...ev.places, placeId].filter(Boolean))] },
+      });
+    }
+  }
+
+  // ------------------------------------------------------------ scenes
+  const scenes: WrittenScene[] = [];
+  const line = (speaker: string, text: string, facts: string[] = [], extra: Partial<WrittenLine> = {}): WrittenLine => ({
+    speaker,
+    text,
+    refs: { ...(facts.length ? { facts } : {}), characters: [speaker].filter(Boolean) },
+    ...extra,
+  });
+  const voiced = (who: string, purpose: Purpose, extra: Ctx = {}, maxUses = Infinity) => {
+    const p = P(who)!;
+    return say(LINES[purpose][p.voice], { name: p.short, title: p.title, ...extra }, maxUses);
+  };
+  /** An optional line: nothing once its pool is spent. */
+  const optional = (lines: WrittenLine[], who: string, purpose: Purpose, maxUses: number, facts: string[] = []) => {
+    const t = voiced(who, purpose, {}, maxUses);
+    if (t) lines.push(line(who, t, facts));
+  };
+  const hOk = canSpeak(handler.id);
+  const narration: string[] = [];
+  const closing: string[] = [];
+
+  // Start: the handler on the radio.
+  const startLines: WrittenLine[] = [];
+  if (hOk) {
+    if (index === 0) startLines.push(line(handler.id, voiced(handler.id, 'open')));
+    if (lastLoss && knows(handler.id, `death_${lastLoss.id}`, start)) startLines.push(line(handler.id, voiced(handler.id, 'grief'), [`death_${lastLoss.id}`]));
+    if (index < n - 1)
+      for (const chId of mc.acknowledges) {
+        const ch = craft.choices.find((c) => c.id === chId);
+        if (!ch) continue;
+        const firstTime = ch.acknowledged.indexOf(index) === 0;
+        const lead = rng.pick(['I keep coming back to it.', 'People still talk about it.', 'It is still with us, what you chose.', 'Nobody has forgotten.']);
+        ch.options.forEach((o, oi) =>
+          startLines.push(line(handler.id, firstTime ? ch.echoes[oi] : `${lead} ${o.consequence}`, [], { when: { flag: o.flag, on: true } })),
+        );
+      }
+    for (const my of allMysteries)
+      for (const cl of my.clues)
+        if (cl.mission === index && cl.carrier === 'dialogue' && cl.by === handler.id && knows(handler.id, cl.fact, start))
+          startLines.push(line(handler.id, cl.text, [cl.fact]));
+    const purpose: Purpose = index === 0 ? 'brief' : ['quiet', 'gather', 'aftermath'].includes(mc.beat) ? 'quiet' : mc.intensity >= 0.75 ? 'dread' : 'brief';
+    if (startLines.length && purpose === 'brief') optional(startLines, handler.id, 'brief', 2);
+    else startLines.push(line(handler.id, voiced(handler.id, purpose)));
+    if (purpose !== 'brief' && index > 0) optional(startLines, handler.id, 'brief', 3);
+    if ((mc.beat === 'quiet' || mc.beat === 'gather') && rng.chance(0.7)) optional(startLines, handler.id, mc.beat === 'gather' ? 'hope' : 'levity', 1);
+  }
+  if (startLines.length) scenes.push({ character: handler.id, mode: 'radio', when: 'start', lines: startLines });
+
+  // The antagonist shows itself: in its own voice, or (a force) in what it does.
+  if (mc.antagonist) {
+    const a = craft.antagonist;
+    const isLast = index === n - 1;
+    const pool = isLast ? ANTAGONIST_LINES[a.kind].last : a.appearances.indexOf(index) === 0 ? ANTAGONIST_LINES[a.kind].first : ANTAGONIST_LINES[a.kind].argue;
+    if (a.kind !== 'force' && a.character && canSpeak(a.character)) {
+      const inPerson = isLast || mc.beat === 'confront';
+      scenes.push({ character: a.character, mode: inPerson ? 'person' : 'radio', when: isLast ? 'end' : 'midway', lines: [line(a.character, say(pool))] });
+    } else if (a.kind === 'force') (isLast ? closing : narration).push(say(pool));
+  }
+
+  // People met in the map.
+  const presentIds = beat.present.filter((id) => canSpeak(id) && id !== handler.id && id !== craft.antagonist.character);
+  for (const id of presentIds) {
+    const c = craft.cast.find((x) => x.id === id);
+    if (!c) continue;
+    const lines: WrittenLine[] = [];
+    const goingNow = c.fate.kind !== 'lives' && c.fate.mission === index;
+    const meeting = mc.introduces.includes(id);
+    const kin = P(id)!.shared.relationships.find((r) => r.to === 'player');
+    if (meeting) {
+      if (!kin) lines.push(line(id, voiced(id, 'meet')));
+      if (kin)
+        lines.push(
+          line(
+            id,
+            say(
+              [
+                "It's you. It's really you. I kept thinking I'd imagined you coming.",
+                'You came. Of course you came. You always did turn up late and right.',
+                "Don't. If you hug me I'll fall apart, and I haven't got time to fall apart.",
+              ],
+              { relation: kin.kind },
+            ),
+          ),
+        );
+      else lines.push(line(id, fill(TEMPERAMENTS.find((t) => t.id === c.temperament)?.self ?? '', ctx)));
+    }
+    for (const my of allMysteries)
+      for (const cl of my.clues)
+        if (cl.mission === index && cl.carrier === 'dialogue' && cl.by === id && knows(id, cl.fact, start)) lines.push(line(id, cl.text, [cl.fact]));
+    const st = c.arc.stages.findIndex((s) => s.mission === index);
+    if (st >= 0 && !(st === 0 && meeting && lines.length > 2)) lines.push(line(id, fill(c.arc.stages[st].line, ctx)));
+    const own = allMysteries.find((m) => m.layer === 'character' && m.revealer === id && m.revealAt === index);
+    if (own) {
+      const asker = presentIds.find((x) => x !== id) ?? (hOk ? handler.id : '');
+      if (asker) lines.push(line(asker, voiced(asker, 'push')));
+      lines.push(line(id, voiced(id, 'pushback')));
+      lines.push(line(id, own.revealText, [own.truthFact]));
+    } else if (c.secret && (factOf(c.secret)?.reveal ?? 0) > index && rng.chance(0.3)) optional(lines, id, 'deflect', 1);
+    const ch = craft.choices.find((x) => x.mission === index && x.speaker === id);
+    if (ch) lines.push(line(id, ch.prompt));
+    for (const sid of mc.payoffs) {
+      const su = craft.setups.find((s) => s.id === sid);
+      if (su && (sid === 'motif_echo' || sid.startsWith('keepsake'))) {
+        const main = craft.setups.find((x) => x.id === 'motif_main');
+        const ownerName = craft.cast.find((x) => (sid === 'motif_echo' ? main?.plant : su.plant)?.startsWith(`${x.short}'s`))?.short;
+        if (ownerName && ownerName !== P(id)!.short) lines.push(line(id, say(CALLBACKS, { motif: su.motif, who: ownerName })));
+      }
+    }
+    // Someone who confesses here says goodbye after the confession, not before it.
+    const confessesNow = allMysteries.some((m) => m.revealAt === index && m.layer === 'central' && m.revealer === id && !P(id)!.shared.reliable);
+    if (goingNow && !confessesNow) lines.push(line(id, voiced(id, 'farewell')));
+    if (!lines.length) continue;
+    scenes.push({
+      character: id,
+      mode: c.remote ? 'radio' : 'person',
+      when: ch ? 'end' : goingNow || meeting ? 'midway' : 'start',
+      lines,
+      ...(ch ? { choice: { id: ch.id, options: ch.options.map((o) => ({ text: o.text, flag: o.flag, reply: o.reply })) } } : {}),
+    });
+  }
+  // The handler's own secret comes out over the radio; any other admission nobody was there to make is told plainly.
+  for (const my of allMysteries.filter((m) => m.layer === 'character' && m.revealAt === index)) {
+    if (my.revealer === handler.id && hOk) {
+      const lines: WrittenLine[] = [];
+      const asker = presentIds[0];
+      if (asker) lines.push(line(asker, voiced(asker, 'push')));
+      lines.push(line(handler.id, voiced(handler.id, 'pushback')), line(handler.id, my.revealText, [my.truthFact]));
+      scenes.push({ character: handler.id, mode: 'radio', when: 'midway', lines });
+    } else if (!scenes.some((sc) => sc.lines.some((l) => l.text === my.revealText)))
+      closing.push(`${P(my.revealer)?.short ?? 'Someone'} told you, in the end: "${my.revealText}"`);
+  }
+  // A choice the handler puts to you.
+  const hChoice = craft.choices.find((x) => x.mission === index && x.speaker === handler.id);
+  if (hChoice && hOk)
+    scenes.push({
+      character: handler.id,
+      mode: 'radio',
+      when: 'midway',
+      lines: [line(handler.id, hChoice.prompt)],
+      choice: { id: hChoice.id, options: hChoice.options.map((o) => ({ text: o.text, flag: o.flag, reply: o.reply })) },
+    });
+
+  // Reading a clue: the handler reacts, without saying more than they know.
+  for (const cd of clueDocs.slice(0, 2)) {
+    if (!hOk || !knows(handler.id, cd.fact, start)) continue;
+    const r: WrittenLine[] = [];
+    optional(r, handler.id, 'react', 3, [cd.fact]);
+    if (r.length) scenes.push({ character: handler.id, mode: 'radio', when: 'midway', doc: cd.doc, lines: r });
+  }
+  // A herring cleared: the innocent explanation, from the suspect if they can say it.
+  for (const my of allMysteries) {
+    if (!my.herring || my.herring.cleared !== index) continue;
+    const f = `${my.herring.fact}_cleared`;
+    closing.push(my.herring.clearText);
+    if (my.herring.suspect && canSpeak(my.herring.suspect) && beat.present.includes(my.herring.suspect) && knows(my.herring.suspect, f, start)) {
+      const r: WrittenLine[] = [];
+      optional(r, my.herring.suspect, 'pushback', Infinity, [f]);
+      if (r.length) scenes.push({ character: my.herring.suspect, mode: 'person', when: 'midway', lines: r });
+    }
+  }
+
+  // The answers given here.
+  const revealed = allMysteries.filter((m) => m.revealAt === index && m.layer !== 'character');
+  for (const my of revealed) {
+    const lines: WrittenLine[] = [];
+    const culpable = my.layer === 'central' && !!plan.characters.find((c) => c.id === my.revealer && !c.reliable);
+    const rv = culpable && canSpeak(my.revealer, index === n - 1) ? my.revealer : '';
+    if (rv) {
+      const asker = presentIds.find((x) => x !== rv) ?? (hOk && rv !== handler.id ? handler.id : '');
+      if (asker) lines.push(line(asker, voiced(asker, 'push')));
+      lines.push(line(rv, voiced(rv, 'confess'), [my.truthFact]));
+      const f = craft.cast.find((c) => c.id === rv)?.fate;
+      if (f && f.kind !== 'lives' && f.mission === index) lines.push(line(rv, voiced(rv, 'farewell')));
+    }
+    const remote = rv ? !!craft.cast.find((c) => c.id === rv)?.remote : true;
+    if (lines.length) scenes.push({ character: rv || handler.id, mode: remote ? 'radio' : 'person', when: 'end', lines });
+  }
+
+  // Close: the handler (on the last night, the hope before it).
+  if (hOk && index < n - 1) {
+    const r: WrittenLine[] = [];
+    optional(r, handler.id, mc.beat === 'gather' ? 'hope' : 'end', 1);
+    if (r.length) scenes.push({ character: handler.id, mode: 'radio', when: 'end', lines: r });
+  }
+
+  // ------------------------------------------------------------ intro
+  const intro: MissionStory['intro'] = [];
+  const act = craft.acts[beat.chapter];
+  const situation = say(SITUATIONS[mc.beat]);
+  if (index === 0) {
+    intro.push({ title: plan.title, text: plan.premise });
+    intro.push({ title: mc.title, text: para(situation, ...narration) });
+  } else {
+    if (act && act.from === index && craft.acts.length > 1) {
+      const own = act.question !== craft.question && !craft.acts.slice(0, beat.chapter).some((a) => a.question === act.question);
+      intro.push({ title: act.name, text: own ? act.question : `Part ${beat.chapter + 1} of ${craft.acts.length}.` });
+    }
+    const companions = (i: number) =>
+      plan.beats[i].present.filter((id) => craft.cast.some((c) => c.id === id && c.role === 'companion' && (c.fate.kind === 'lives' || c.fate.mission >= i)));
+    const company = companions(index).map((id) => P(id)!.short);
+    const sameAsBefore = companions(index - 1).join() === companions(index).join();
+    intro.push({
+      title: mc.title,
+      text: para(
+        prevPlace === placeName
+          ? say(
+              ['You are still at {place}.', 'You have not left {place}. It has not finished with you.', 'Still {place}. It feels bigger than it did.'],
+              {},
+              2,
+            ) || 'Still {place}.'.replace('{place}', placeName)
+          : say(TRANSITIONS[beat.transition]),
+        situation,
+        company.length && !sameAsBefore
+          ? say(
+              company.length > 1
+                ? ['{who} are with you this time.', '{who} came too.', 'You are not alone this time: {who} insisted on coming.']
+                : [
+                    '{who} is with you this time.',
+                    '{who} came too.',
+                    'You are not alone this time: {who} insisted on coming.',
+                    '{who} walks beside you, saying nothing much.',
+                  ],
+              { who: company.join(' and ') },
+              2,
+            )
+          : '',
+        ...narration,
+      ),
+    });
+  }
+
+  // ------------------------------------------------------------ ending
+  let endingText: string;
+  const endingVariants: NonNullable<MissionStory['endingVariants']> = [];
+  const nm = (id: string) => P(id)?.short ?? id;
+  if (index < n - 1) {
+    const lost = mc.deaths.length ? `${mc.deaths.map(nm).join(' and ')} did not come back.` : '';
+    const gone = mc.departs.length ? `${mc.departs.map(nm).join(' and ')} went another way.` : '';
+    endingText = para(say(RESULTS[mc.beat]), ...closing, lost, gone, ...revealed.map((m) => m.revealText), mc.hook);
+  } else {
+    endingText = para(...closing, finalEnding(plan, ctx, rng, P));
+    const lastChoice = craft.choices[craft.choices.length - 1];
+    if (lastChoice) lastChoice.options.forEach((o) => endingVariants.push({ when: { flag: o.flag, on: true }, text: para(endingText, o.consequence) }));
+  }
+
+  return {
+    missionId: outline?.id ?? `mission_${index + 1}`,
+    intro,
+    objective,
+    documents,
+    scenes,
+    ending: { title: index === n - 1 ? plan.title : mc.title, text: endingText },
+    transition: index < n - 1 ? mc.hook : '',
+    objectives,
+    ...(endingVariants.length ? { endingVariants } : {}),
+  };
+}
+
+const PAST: [RegExp, string][] = [
+  [/^makes/, 'made'],
+  [/^becomes/, 'became'],
+  [/^loses/, 'lost'],
+  [/^lets/, 'let'],
+  [/^forgives/, 'forgave'],
+  [/^survives/, 'survived'],
+  [/^stays/, 'stayed'],
+  [/^gives/, 'gave'],
+  [/^mends/, 'mended'],
+  [/^learns/, 'learned'],
+  [/^finds/, 'found'],
+  [/^takes/, 'took'],
+  [/^chooses/, 'chose'],
+  [/^stops/, 'stopped'],
+  [/^tells/, 'told'],
+  [/^owns/, 'owned'],
+  [/^admits/, 'admitted'],
+  [/^accepts/, 'accepted'],
+];
+const past = (s: string) => PAST.reduce((t, [re, to]) => t.replace(re, to), s);
+
+/** The campaign's ending: the answer, what became of everyone, the planted detail, the first place, the final image. */
+function finalEnding(plan: StoryPlanX, ctx: Ctx, rng: Rng, P: (id: string) => Person | undefined): string {
+  const craft = plan.craft;
+  const central = craft.mysteries.find((m) => m.layer === 'central') as CraftMystery | undefined;
+  const fates = craft.cast
+    .filter((c) => c.role !== 'handler' && !c.id.startsWith('guest'))
+    .map((c) => {
+      const p = P(c.id);
+      if (!p) return '';
+      if (c.fate.kind === 'dies') return c.fate.mission === craft.length - 1 ? `${p.short} stayed behind so the rest of you could get out.` : '';
+      if (c.fate.kind === 'leaves') return `${p.short} was last seen on the road out.`;
+      return `${p.short} ${past(ARCS[c.arc.path].outcome)}.`;
+    })
+    .filter(Boolean)
+    .slice(0, 4);
+  const lost = craft.cast
+    .filter((c) => c.fate.kind === 'dies' && c.fate.mission < craft.length - 1 && c.role !== 'antagonist')
+    .map((c) => P(c.id)?.short ?? c.short);
+  if (lost.length)
+    fates.push(`You think of ${lost.length > 1 ? `${lost.slice(0, -1).join(', ')} and ${lost[lost.length - 1]}` : lost[0]}, who did not see this.`);
+  const motif = craft.setups.find((s) => s.id === 'motif_main');
+  const owner = craft.cast.find((c) => motif?.plant.startsWith(`${c.short}'s`));
+  const motifLine = motif
+    ? fill(
+        rng.pick([
+          `And {motif}${owner ? `, ${P(owner.id)?.short ?? owner.short}'s,` : ''} is still with you. You noticed it on the first days without knowing why. Now you know.`,
+          `You still have {motif}${owner ? ` that was ${P(owner.id)?.short ?? owner.short}'s` : ''}. It weighs nothing. You carry it anyway.`,
+          `{Motif}${owner ? `, ${P(owner.id)?.short ?? owner.short}'s,` : ''} goes with you. Some things are worth more than they look, and you knew that before you knew why.`,
+        ]),
+        ctx,
+      )
+    : '';
+  const first =
+    craft.ending.kind === 'circular'
+      ? fill('You end where you started, at {place0}, and it is not the same place.', ctx)
+      : fill('You think about {place0}, and the first day, and how little you knew.', ctx);
+  const close = fill(rng.pick(ENDINGS[craft.ending.kind].close), ctx);
+  const answer = central && central.revealAt === craft.length - 1 ? central.revealText : '';
+  return para(answer, central?.consequence ?? '', ...fates, craft.player.payoff ?? '', motifLine, first, craft.ending.image, close);
+}

@@ -76,7 +76,7 @@ describe('Friendly: one rule for foes and talkers', () => {
     expect(validateStory(level, emptyStory()).filter((p) => p.id.startsWith('event-no-enemies'))).toEqual([]);
   });
 
-  it('a friend keeps what it says when the project is read back; an enemy does not', () => {
+  it('a friend keeps what it says when the project is read back; an enemy keeps it unsaid, for when it is made a friend again (STY-55)', () => {
     const p = createProject('Friends');
     const talk = newDialogue('Gus talks', { lines: [newLine({ text: 'Stay close.' })] });
     p.story = { ...p.story, dialogues: [talk] };
@@ -89,6 +89,9 @@ describe('Friendly: one rule for foes and talkers', () => {
     const back = normalizeProject(JSON.parse(JSON.stringify(p))).project;
     const things = back.levels[0].floors[0].things;
     expect(things.find((t) => t.id === 'gus')!.props).toMatchObject({ friendly: true, dialogue: talk.id });
-    expect(things.find((t) => t.id === 'mute')!.props.dialogue).toBeUndefined();
+    const mute = things.find((t) => t.id === 'mute')!;
+    expect(mute.props.dialogue).toBe(talk.id);
+    expect(canTalk(mute)).toBe(false);
+    expect(canTalk({ ...mute, props: { ...mute.props, friendly: true } })).toBe(true);
   });
 });

@@ -1,6 +1,7 @@
 /**
  * Critic 6 (saving) probes for SAV-3 round 6: the owner's own steps made while an AI request waits are re-run on the
  * version from before the request when it fails. What if a step depends on what the AI did? Each prints what it saw.
+ * Since 2026-12-07 the owner chose to pause editing during AI batches: each step is now refused with a note instead.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { cellPoint, collectErrors, dragCells } from './helpers';
@@ -74,41 +75,45 @@ async function clickAt(page: Page, x: number, y: number): Promise<void> {
   await page.mouse.click(p.x, p.y);
 }
 
-test('R1. owner Fill floor inside the part of their room the AI did not retexture; the AI fails: the other part keeps its own floor', async ({ page }) => {
+// The owner chose to pause editing during AI batches, 2026-12-07: each owner step tried while the request waits
+// is refused with a short note; when the request fails, nothing of it stays and nothing of the owner's is lost.
+const held = (page: Page) => expect(page.locator('.toast', { hasText: 'is still working. Wait for it to finish, or press Stop.' }).first()).toBeVisible();
+
+test('R1. owner Fill floor while the AI waits: refused with a note; the AI fails: the room’s floor is as before', async ({ page }) => {
+  // owner chose to pause editing during AI batches, 2026-12-07
   const errors = collectErrors(page);
   await home(page);
   const tex = await page.evaluate(async () => {
     await window.sfm.newProject('Fill', 'empty');
     const fl = window.sfm.textures({ surface: 'floor' }).map((t) => t.id);
-    const orig = window.sfm.getProject()!.settings ? fl[0] : fl[0];
-    // The owner's room (default floor) and a small swatch room with another floor, made and saved before.
     window.sfm.createRoom(2, 2, 20, 8);
     window.sfm.createRoom(2, 12, 5, 5, { floor: fl[5] });
     await window.sfm.save();
-    return { swatch: fl[5], ai: fl[9], orig, base: (window.sfm.getCell(5, 5) as { floor: string }).floor };
+    return { swatch: fl[5], ai: fl[9] };
   });
   const before = await floors(page, 5, 2, 21);
-  // The AI repaints the right half of the owner's room, then waits.
-  await request(page, `sfm.paint(Array.from({ length: 8 }, (_, i) => ({ x: 13 + i, y: 3 })).concat(Array.from({ length: 6 * 8 }, (_, i) => ({ x: 13 + (i % 8), y: 4 + Math.floor(i / 8) }))), 'floor', '${tex.ai}')`);
+  await request(page, `sfm.paint(Array.from({ length: 6 * 8 }, (_, i) => ({ x: 13 + (i % 8), y: 3 + Math.floor(i / 8) })), 'floor', '${tex.ai}')`);
   const withAi = await floors(page, 5, 2, 21);
-  // The owner picks the swatch's floor and fills the left part of their room.
   await page.evaluate(() => window.sfm.setTool('pick'));
   await clickAt(page, 4, 14);
   await page.evaluate(() => window.sfm.setTool('fill'));
   await clickAt(page, 5, 5);
+  await held(page);
   const ownerDid = await floors(page, 5, 2, 21);
   const said = await finish(page, false);
   await page.waitForTimeout(300);
   const after = await floors(page, 5, 2, 21);
   await page.screenshot({ path: `${SHOTS}/r1-fill-after-failed-request.png` });
   console.log(JSON.stringify({ tex, said, before, withAi, ownerDid, after, toasts: await toasts(page) }, null, 1));
-  // What the owner did: the left part (x 3..12) has the swatch floor; the right part (x 13..20) is as it was before the request.
-  const want = before.map((t, i) => (i >= 1 && i <= 10 ? tex.swatch : t));
-  expect(after).toEqual(want);
+  expect(ownerDid, 'the fill waited').toEqual(withAi);
+  expect(after).toEqual(before);
   expect(errors).toEqual([]);
 });
 
-test('R2. the AI adds a map (the editor shows it); the owner draws a room on it; the AI fails: where is the owner’s room?', async ({ page }) => {
+test('R2. the AI adds a map (the editor shows it); the owner tries to draw a room on it: refused with a note; the AI fails: its map is gone, the project as saved', async ({
+  page,
+}) => {
+  // owner chose to pause editing during AI batches, 2026-12-07
   const errors = collectErrors(page);
   await home(page);
   await page.evaluate(async () => {
@@ -119,25 +124,25 @@ test('R2. the AI adds a map (the editor shows it); the owner draws a room on it;
   await request(page, `sfm.addMap('empty', 'Map from the AI')`);
   const shown = await page.evaluate(() => ({ maps: window.sfm.getProject()!.levels.map((l) => l.name), on: window.sfm.getLevel()!.name }));
   await dragCells(page, [4, 4], [12, 10]);
+  await held(page);
   const drawn = await grid(page, 3, 3, 13, 11);
   const said = await finish(page, false);
   await page.waitForTimeout(300);
   const after = await page.evaluate(() => ({
     maps: window.sfm.getProject()!.levels.map((l) => l.name),
-    on: window.sfm.getLevel()!.name,
     walls: window.sfm.getProject()!.levels.map((l) => l.floors[0].cells.filter((c) => c.kind !== 'empty').length),
-    undo: window.sfm.history().undo,
+    dirty: window.sfm.isDirty(),
   }));
   const t = await toasts(page);
   await page.screenshot({ path: `${SHOTS}/r2-owner-room-on-ai-map.png` });
   console.log(JSON.stringify({ shown, drawn, said, after, toasts: t }, null, 1));
-  const kept = after.walls.some((n) => n > 0);
-  const told = t.some((x) => /lost|not kept|taken back with it|map/i.test(x ?? '') && !/Your own changes made meanwhile are kept\.$/.test(x ?? ''));
-  expect(kept || told, 'the owner’s room is still somewhere, or the owner is told plainly it went with the AI’s map').toBe(true);
+  expect(drawn.join(''), 'nothing drawn while it ran').not.toMatch(/[wf]/);
+  expect(after).toEqual({ maps: [after.maps[0]], walls: [0], dirty: false });
   expect(errors).toEqual([]);
 });
 
-test('R3. the AI fails while the owner is in the middle of a paint stroke: every cell the stroke painted stays, and Ctrl+Z never brings the AI’s room back', async ({ page }) => {
+test('R3. the AI fails while the owner tries a paint stroke: the stroke waits (a note), Ctrl+Z and Ctrl+Y never bring the AI’s room back', async ({ page }) => {
+  // owner chose to pause editing during AI batches, 2026-12-07
   const errors = collectErrors(page);
   await home(page);
   await page.evaluate(async () => {
@@ -148,17 +153,15 @@ test('R3. the AI fails while the owner is in the middle of a paint stroke: every
   });
   const start = await grid(page, 2, 2, 21, 9);
   await request(page, 'sfm.createRoom(2, 14, 6, 6)');
-  // The owner paints walls along row 5, from x 4 to x 18, failing the AI half way.
   const a = await cellPoint(page, 4, 5);
   const m = await cellPoint(page, 10, 5);
   const b = await cellPoint(page, 18, 5);
   await page.mouse.move(a.x, a.y);
   await page.mouse.down();
   await page.mouse.move(m.x, m.y, { steps: 8 });
-  const half = await grid(page, 2, 2, 21, 9);
+  await held(page);
   const said = await finish(page, false);
   await page.waitForTimeout(200);
-  const mid = await grid(page, 2, 2, 21, 9);
   await page.mouse.move(b.x, b.y, { steps: 8 });
   await page.mouse.up();
   await page.waitForTimeout(200);
@@ -170,21 +173,16 @@ test('R3. the AI fails while the owner is in the middle of a paint stroke: every
     seen.push({ key: k, ai: await aiRoom(), row: (await grid(page, 2, 2, 21, 9))[3] });
   }
   await page.screenshot({ path: `${SHOTS}/r3-stroke-across-failure.png` });
-  console.log(JSON.stringify({ start, half, said, mid, after, seen, toasts: await toasts(page) }, null, 1));
-  expect(after[3], 'row 5: walls painted from x 4 to x 18').toBe(`wf${'w'.repeat(15)}ffw`);
+  console.log(JSON.stringify({ start, said, after, seen, toasts: await toasts(page) }, null, 1));
+  expect(after, 'the room as saved').toEqual(start);
   expect(seen.map((s) => s.ai), 'the failed request’s room never comes back').toEqual(['empty', 'empty', 'empty']);
   expect(errors).toEqual([]);
 });
 
-test('R4. a batch inside the AI request fails while the owner’s room overlaps the inner batch’s room: the owner’s room is whole', async ({ page }) => {
+test('R4. a batch inside the AI request fails while the owner tries to draw a room over its room: refused with a note; nothing of either is left', async ({ page }) => {
+  // owner chose to pause editing during AI batches, 2026-12-07
   const errors = collectErrors(page);
   await home(page);
-  await page.evaluate(async () => {
-    await window.sfm.newProject('Alone', 'empty');
-    window.sfm.setTool('room');
-  });
-  await dragCells(page, [6, 4], [13, 9]);
-  const alone = await grid(page, 1, 3, 15, 10);
   await page.evaluate(async () => {
     await window.sfm.newProject('Nested', 'empty');
     window.sfm.setTool('room');
@@ -207,6 +205,7 @@ test('R4. a batch inside the AI request fails while the owner’s room overlaps 
       .catch((e: Error) => `error: ${e.message}`);
   });
   await dragCells(page, [6, 4], [13, 9]);
+  await held(page);
   const both = await grid(page, 1, 3, 15, 10);
   await page.evaluate(() => (window as unknown as { go: () => void }).go());
   await page.waitForTimeout(300);
@@ -215,15 +214,16 @@ test('R4. a batch inside the AI request fails while the owner’s room overlaps 
   await page.waitForTimeout(300);
   const afterOuter = await grid(page, 1, 3, 15, 10);
   await page.screenshot({ path: `${SHOTS}/r4-nested-failure-owner-room.png` });
-  console.log(JSON.stringify({ alone, both, afterInner, said, afterOuter, toasts: await toasts(page), history: await page.evaluate(() => window.sfm.history()) }, null, 1));
-  expect(afterInner, 'after the inner batch failed: the owner’s room as drawn alone').toEqual(alone);
-  expect(afterOuter, 'after the request ended').toEqual(alone);
+  console.log(JSON.stringify({ both, afterInner, said, afterOuter, toasts: await toasts(page), history: await page.evaluate(() => window.sfm.history()) }, null, 1));
+  expect(both.join(''), 'the inner batch’s room while it ran').toContain('w');
+  expect(both.map((r) => r.slice(9)).join(''), 'nothing of the owner’s room right of it (x 10..15): it waited').not.toMatch(/[wf]/);
+  expect(afterInner.join(''), 'after the inner batch failed').not.toMatch(/[wf]/);
+  expect(afterOuter.join(''), 'after the request ended').not.toMatch(/[wf]/);
   expect(errors).toEqual([]);
 });
 
-test('R6. the AI erases the owner’s room A, then waits; the owner resets room B’s textures (Properties, Reset to default); the AI fails: room A is back', async ({
-  page,
-}) => {
+test('R6. the AI erases the owner’s room A, then waits; the owner tries to reset room B’s textures: refused with a note; the AI fails: room A is back', async ({ page }) => {
+  // owner chose to pause editing during AI batches, 2026-12-07
   const errors = collectErrors(page);
   await home(page);
   const tex = await page.evaluate(async () => {
@@ -243,7 +243,7 @@ test('R6. the AI erases the owner’s room A, then waits; the owner resets room 
   const p = await cellPoint(page, 17, 5);
   await page.mouse.dblclick(p.x, p.y);
   await page.getByTestId('prop-reset-textures').click();
-  await page.waitForTimeout(200);
+  await held(page);
   const ownerDid = await floors(page, 5, 14, 21);
   const said = await finish(page, false);
   await page.waitForTimeout(300);
@@ -251,11 +251,15 @@ test('R6. the AI erases the owner’s room A, then waits; the owner resets room 
   const t = await toasts(page);
   await page.screenshot({ path: `${SHOTS}/r6-reset-textures-then-fail.png` });
   console.log(JSON.stringify({ tex, mine, withAi, ownerDid, said, after, toasts: t }, null, 1));
-  expect(after.map((r) => r.slice(0, 11)), 'room A, which only the failed request had erased').toEqual(mine.map((r) => r.slice(0, 11)));
+  expect(after, 'both rooms as before the request').toEqual(mine);
+  expect(ownerDid.slice(1, 7), 'room B’s floor as it was').toEqual(Array(6).fill(tex));
   expect(errors).toEqual([]);
 });
 
-test('R7. the AI draws a room, then waits; the owner cuts a window in their own room (Window tool); the AI fails: is the AI’s room gone?', async ({ page }) => {
+test('R7. the AI draws a room, then waits; the owner tries to cut a window in their own room (Window tool); the AI fails: its room is gone, the owner’s as saved', async ({
+  page,
+}) => {
+  // owner chose to pause editing during AI batches, 2026-12-07
   const errors = collectErrors(page);
   await home(page);
   await page.evaluate(async () => {
@@ -263,21 +267,27 @@ test('R7. the AI draws a room, then waits; the owner cuts a window in their own 
     window.sfm.createRoom(2, 2, 8, 8);
     await window.sfm.save();
   });
+  const mine = await grid(page, 1, 1, 22, 10);
   await request(page, 'sfm.createRoom(14, 2, 8, 8)');
   await page.evaluate(() => window.sfm.setTool('window'));
   await clickAt(page, 5, 2);
   await page.waitForTimeout(200);
+  // (A window does not fit on that wall: the tool says so before any change, so no "still working" note here.)
   const ownerDid = await page.evaluate(() => JSON.stringify(window.sfm.getCell(5, 2)));
   const said = await finish(page, false);
   await page.waitForTimeout(300);
   const after = await grid(page, 1, 1, 22, 10);
   const t = await toasts(page);
   console.log(JSON.stringify({ ownerDid, said, after, window: await page.evaluate(() => JSON.stringify(window.sfm.getCell(5, 2))), toasts: t }, null, 1));
-  expect(after.map((r) => r.slice(13)), 'the failed request’s room').toEqual(after.map((r) => '.'.repeat(r.length - 13)));
+  expect(after).toEqual(mine);
+  expect(await page.evaluate(() => window.sfm.isDirty())).toBe(false);
   expect(errors).toEqual([]);
 });
 
-test('R8. the owner draws a furnished room (Room tool, a style) over the waiting AI room; the AI fails: the owner’s room is whole as drawn alone', async ({ page }) => {
+test('R8. the owner tries to draw a furnished room (Room tool, a style) over the waiting AI room: refused with a note; the AI fails: nothing of it; drawn after, the room is whole as drawn alone', async ({
+  page,
+}) => {
+  // owner chose to pause editing during AI batches, 2026-12-07
   const errors = collectErrors(page);
   await home(page);
   const style = async () => {
@@ -299,17 +309,23 @@ test('R8. the owner draws a furnished room (Room tool, a style) over the waiting
   await style();
   await request(page, 'sfm.createRoom(2, 3, 8, 6)');
   await dragCells(page, [6, 4], [13, 9]);
-  const both = await grid(page, 1, 3, 15, 10);
+  await held(page);
   const said = await finish(page, false);
   await page.waitForTimeout(300);
   const after = await grid(page, 1, 3, 15, 10);
+  await dragCells(page, [6, 4], [13, 9]);
+  const drawn = await grid(page, 1, 3, 15, 10);
   await page.screenshot({ path: `${SHOTS}/r8-furnished-room-after-failed-request.png` });
-  console.log(JSON.stringify({ used, alone, both, said, after, toasts: await toasts(page) }, null, 1));
-  expect(after).toEqual(alone);
+  console.log(JSON.stringify({ used, alone, said, after, drawn, toasts: await toasts(page) }, null, 1));
+  expect(after.join(''), 'nothing of the request').not.toMatch(/[wf]/);
+  expect(drawn).toEqual(alone);
   expect(errors).toEqual([]);
 });
 
-test('R5. the AI draws a room over the owner’s room; the owner erases the AI’s room (select, Delete); the AI fails: the owner’s room is as it was', async ({ page }) => {
+test('R5. the AI draws a room over the owner’s room; the owner tries to erase the AI’s room (select, Delete): refused with a note; the AI fails: the owner’s room is as it was', async ({
+  page,
+}) => {
+  // owner chose to pause editing during AI batches, 2026-12-07
   const errors = collectErrors(page);
   await home(page);
   await page.evaluate(async () => {
@@ -320,16 +336,18 @@ test('R5. the AI draws a room over the owner’s room; the owner erases the AI�
   const mine = await grid(page, 1, 2, 22, 12);
   await request(page, 'sfm.createRoom(8, 5, 12, 6)');
   const withAi = await grid(page, 1, 2, 22, 12);
-  // The owner selects the AI's room area (Select tool drag) and presses Delete.
   await page.evaluate(() => window.sfm.setTool('select'));
   await dragCells(page, [8, 5], [19, 10]);
   await page.keyboard.press('Delete');
   await page.waitForTimeout(200);
+  await held(page);
   const ownerDid = await grid(page, 1, 2, 22, 12);
   const said = await finish(page, false);
   await page.waitForTimeout(300);
   const after = await grid(page, 1, 2, 22, 12);
   await page.screenshot({ path: `${SHOTS}/r5-erase-ai-room-then-fail.png` });
   console.log(JSON.stringify({ mine, withAi, ownerDid, said, after, toasts: await toasts(page) }, null, 1));
+  expect(ownerDid, 'the delete waited').toEqual(withAi);
+  expect(after).toEqual(mine);
   expect(errors).toEqual([]);
 });

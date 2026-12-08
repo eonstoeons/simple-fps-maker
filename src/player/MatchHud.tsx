@@ -62,6 +62,12 @@ export function MatchStrip({ st, slot }: { st: MatchStatus; slot: number }) {
           )}
         </span>
       )}
+      {/* MPH: what this wave is about (the horde director), in plain words. */}
+      {st.mode === 'horde' && st.phase === 'playing' && st.waveName && (
+        <span className="match-me" data-testid="match-wave-kind">
+          {st.waveName}
+        </span>
+      )}
       {/* QPL-3: the team's shared lives left (horde with Team lives set). */}
       {st.mode === 'horde' && st.livesLeft != null && (
         <span className="match-me" data-testid="match-lives">

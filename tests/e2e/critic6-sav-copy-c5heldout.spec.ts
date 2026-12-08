@@ -112,7 +112,9 @@ const finishRequest = async (page: Page, ok: boolean) => {
 
 // ------------------------------------------------------------------ SAV-3
 
-test('1. SAV-3: while an AI request waits, the owner draws a room with the Room tool that overlaps the AI’s room; the request fails: the owner’s room is whole (as drawn on its own), through undo, redo and Ctrl+S', async ({
+// owner chose to pause editing during AI batches, 2026-12-07: the owner's room tried while the request waits is refused
+// with a short note (not queued); when the request fails nothing of it stays, and the same room drawn then is whole.
+test('1. SAV-3: while an AI request waits, the owner tries to draw a room with the Room tool over the AI’s room: refused with a note; the request fails: nothing of it stays, and the owner’s room drawn then is whole (as drawn on its own), through undo, redo and Ctrl+S', async ({
   page,
 }) => {
   const errors = collectErrors(page);
@@ -134,9 +136,14 @@ test('1. SAV-3: while an AI request waits, the owner draws a room with the Room 
     return window.sfm.getProject()!.id;
   });
   await waitingRequest(page, [[2, 3, 8, 6]]);
-  await dragCells(page, [6, 4], [13, 9]); // the owner's room, over part of the AI's
+  const asked = await grid(page, 1, 3, 15, 10);
+  await dragCells(page, [6, 4], [13, 9]); // the owner's room, over part of the AI's: refused while the request waits
+  await expect(page.locator('.toast', { hasText: 'is still working. Wait for it to finish, or press Stop.' }).first()).toBeVisible();
+  expect(await grid(page, 1, 3, 15, 10), 'refused: only the request’s room').toEqual(asked);
   expect(await finishRequest(page, false)).toBe('error: the AI got something wrong');
   await page.waitForTimeout(300);
+  expect(await grid(page, 1, 3, 15, 10), 'the request failed: nothing of it stays').toEqual(empty);
+  await dragCells(page, [6, 4], [13, 9]); // the same room, now
   const seen = [await grid(page, 1, 3, 15, 10)];
   await page.keyboard.press('Control+z');
   seen.push(await grid(page, 1, 3, 15, 10));
@@ -146,6 +153,7 @@ test('1. SAV-3: while an AI request waits, the owner draws a room with the Room 
   await expect.poll(() => page.evaluate(() => window.sfm.isDirty())).toBe(false);
   const stored = await storedGrid(page, id, 1, 3, 15, 10);
   await page.screenshot({ path: `${SHOTS}/h1-owner-room-after-failed-request.png` });
+  expect(asked.join(''), 'the request had drawn its room').toContain('f');
   expect(seen[0], 'after the request failed: the owner’s room as drawn on its own').toEqual(alone);
   expect(seen.slice(1), 'Ctrl+Z then Ctrl+Y').toEqual([empty, alone]);
   expect(stored, 'saved').toEqual(alone);

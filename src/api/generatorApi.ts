@@ -3,6 +3,7 @@
  * helpers (spec 5 §9, spec 8 §workflow). Reading calls (themes, settings, options, preview, candidates, plan) change
  * nothing; the others add maps in one undo step and open the first. Help text: src/api/generatorHelp.ts.
  */
+import { HORDE_STYLES } from '../project/generator/horde';
 import { MOODS } from '../music';
 import { store } from '../editor/store';
 import {
@@ -56,6 +57,11 @@ export const OPTION_HELP: Record<keyof GenOptions, string> = {
   personality: `A design personality (${Object.keys(PERSONALITIES).join(', ')}), two joined with "+" ('explorer+labyrinth'), or 'auto'.`,
   sketch:
     "Designer-guided: the major layout as rows of letters, one per area slot: R room, Y yard, C cave, S start, E exit, B boss, '.' nothing. Neighbouring letters are joined; the generator fills in the rest.",
+  brief: 'A mission brief from the campaign planner (place, condition, mood, story, enemies); maps without one are unchanged.',
+  place: "Campaign and co-op: the kind of place the map is of (e.g. 'hospital', 'castle', 'refinery'), or 'auto' for one of the theme's.",
+  form: "Campaign and co-op: the place's outline from above ('L', 'T', 'U', 'H', 'comb', 'cross', 'cloister', 'linear', 'compound', 'stepped', 'block', 'scatter'), or 'auto'.",
+  hordeStyle:
+    "Horde maps: 'arena' (entries all round an open middle), 'laststand' (hold the middle, a fallback on the quiet side), 'barricade' (many entries close in), 'stages' (more entries open in waves 3 and 6), 'boss' (a boss entry in a big open space), or 'auto'.",
 };
 
 const options = (raw: unknown, call: string): Partial<GenOptions> => {
@@ -72,6 +78,8 @@ const options = (raw: unknown, call: string): Partial<GenOptions> => {
         MOODS.map((m) => m.id),
       )}`,
     );
+  if (o.hordeStyle !== undefined && o.hordeStyle !== 'auto' && !(HORDE_STYLES as readonly string[]).includes(o.hordeStyle))
+    bad(`${call}: hordeStyle ${shown(o.hordeStyle)} is not one: ${HORDE_STYLES.join(', ')} or 'auto'.`);
   if (o.personality !== undefined && o.personality !== 'auto')
     for (const p of String(o.personality).split('+'))
       if (!(p in PERSONALITIES)) bad(`${call}: personality ${shown(p)} is not one.${didYouMean(p, Object.keys(PERSONALITIES))}`);

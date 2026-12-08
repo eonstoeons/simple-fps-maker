@@ -4,7 +4,7 @@
  * in several groups; each row is the same map. Each group has its own New map, which makes a map of that kind with its
  * starter markers.
  */
-import { ChevronDown, ChevronRight, Ellipsis, Flag, Gamepad2, Plus, Sparkles, Users } from 'lucide-react';
+import { ChevronDown, ChevronRight, Ellipsis, Flag, Gamepad2, Lock, Plus, Sparkles, Users } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { mapsInOrder, newEpisode, type Episode } from '../../project/campaign';
 import { MAP_TYPE_COLORS, MAP_TYPE_NAMES, MAP_TYPES, mapTypesOf, multiplayerOn, typeBadges, type MapType, type NewMapKind } from '../../project/mapTypes';
@@ -105,6 +105,11 @@ function MapRow({ level, project, place, mp, onMenu }: { level: Level; project: 
           {isStart && (
             <span className="badge start" data-tip="The game starts on this map">
               <Flag size={10} /> Start
+            </span>
+          )}
+          {level.generated?.locked && (
+            <span className="badge" data-tip="Generated · locked: made by Pure Boomer Shooter Mode" data-testid="map-locked">
+              <Lock size={10} /> Locked
             </span>
           )}
           {problems > 0 && (
@@ -225,6 +230,9 @@ export function MapsPanel() {
     <div className="maps-panel">
       <div className="btn-row map-generate-top">
         <GenerateButton testId="generate-map" label="Generate map" />
+        <button className="btn btn-small" data-testid="generate-campaign" title="A whole campaign of 1 to 100 maps with its story" onClick={() => store.openDialog({ kind: 'campaign-gen' })}>
+          <Sparkles size={13} /> Generate campaign
+        </button>
       </div>
       <Fold id="campaign" title="Campaign" count={campaignCount}>
         {project.campaigns.map((c) => (
@@ -236,6 +244,11 @@ export function MapsPanel() {
             <button className="btn btn-small map-group-new" data-testid={`episode-new-in-${c.id}`} onClick={() => newEpisodeIn(project, c.id)}>
               <Plus size={13} /> New episode
             </button>
+            {(project.campaignPlans ?? []).filter((r) => r.campaignId === c.id).map((r) => (
+              <button key={r.id} className="btn btn-small map-group-new" data-testid={`campaign-plan-${c.id}`} data-tip="The generated campaign's plan: change missions and build again." onClick={() => store.openDialog({ kind: 'campaign-gen', record: r.id })}>
+                <Sparkles size={13} /> Campaign plan
+              </button>
+            ))}
           </Fold>
         ))}
         {project.episodes.filter((e) => !epInCampaign.has(e.id)).map((e) => episodeBlock(e, e.id))}

@@ -34,8 +34,13 @@ export function endlessStep(e: EndlessSettings, start: string, n: number) {
 /** The n-th map of a run (from 0), never twice the same track in a row. */
 export function endlessMap(project: Project, start: string, n: number, lastTrack: string | null = null): GenResult {
   const e = endlessOf(project.settings);
-  const s = endlessStep(e, start, n);
-  const r = generateMap({ ...s, mode: 'campaign', music: e.music, boss: n % 4 === 3, setting: 'random' }, contextOf(project));
+  const opts = (k: number) => ({ ...endlessStep(e, start, k), mode: 'campaign' as const, music: e.music, boss: k % 4 === 3, setting: 'random' as const });
+  // Not the layout of the two maps before (made again without music: the same walls, so the same run from the same code).
+  const avoid = [n - 1, n - 2]
+    .filter((k) => k >= 0)
+    .map((k) => generateMap({ ...opts(k), music: false }, contextOf(project)).signature)
+    .filter((x): x is NonNullable<typeof x> => !!x);
+  const r = generateMap(opts(n), { ...contextOf(project), ...(avoid.length ? { avoid } : {}) });
   // The same tune as the map before: the next best one.
   if (r.music && lastTrack && (r.music.track ?? r.music.name) === lastTrack) return withMusic(r, repickMusic(r, [lastTrack]));
   return r;

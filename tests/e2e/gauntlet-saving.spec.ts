@@ -627,7 +627,9 @@ test('a picture still being read when the owner opens a story document and types
   await expect(page.getByTestId('doc-page-text-0')).toHaveValue('Day 3. The generator failed again.');
 });
 
-test('the owner draws a room (Room tool) over a waiting AI room; the request fails: the owner’s room is whole, through Ctrl+Z, Ctrl+Y and Ctrl+S', async ({
+// owner chose to pause editing during AI batches, 2026-12-07: the owner's room tried over the waiting AI room is
+// refused with a short note; when the request fails nothing of it stays, and the room drawn then is whole.
+test('the owner tries to draw a room (Room tool) over a waiting AI room: refused with a note; the request fails: nothing of it stays; the owner’s room drawn then is whole, through Ctrl+Z, Ctrl+Y and Ctrl+S', async ({
   page,
 }) => {
   const errors = collectErrors(page);
@@ -660,9 +662,14 @@ test('the owner draws a room (Room tool) over a waiting AI room; the request fai
       })
       .catch((e: Error) => e.message);
   });
-  await dragCells(page, [6, 4], [13, 9]);
+  const asked = await grid();
+  await dragCells(page, [6, 4], [13, 9]); // refused while the request waits
+  await expect(page.locator('.toast', { hasText: 'is still working. Wait for it to finish, or press Stop.' }).first()).toBeVisible();
+  expect(await grid(), 'refused: only the request’s room').toEqual(asked);
   await finishRequest(page, false);
   await page.waitForTimeout(300);
+  expect((await grid()).join('').replace(/e/g, ''), 'the request failed: nothing of it stays').toBe('');
+  await dragCells(page, [6, 4], [13, 9]); // the same room, now
   const seen = [await grid()];
   await page.keyboard.press('Control+z');
   seen.push(await grid());
@@ -955,7 +962,9 @@ test('changes recovered from a tab that crashed before a later save ask before r
 test.describe('AI batches and the owner working at the same time', () => {
   test.beforeEach(async ({ page }) => home(page));
 
-  test('the owner draws while an AI batch runs; the batch fails: only its own room goes', async ({ page }) => {
+  // owner chose to pause editing during AI batches, 2026-12-07: the owner's room tried while the batch runs is
+  // refused with a short note; the batch fails and only its own room goes; the room drawn then is its own undo step.
+  test('the owner tries to draw while an AI batch runs: refused with a note; the batch fails: only its own room goes', async ({ page }) => {
     await page.evaluate(async () => {
       await window.sfm.newProject('Owner and AI', 'empty');
       window.sfm.setTool('room');
@@ -971,11 +980,13 @@ test.describe('AI batches and the owner working at the same time', () => {
         })
         .catch((e: Error) => e.message);
     });
-    await dragCells(page, [20, 14], [27, 20]); // the owner draws a room with the Room tool
+    await dragCells(page, [20, 14], [27, 20]); // the owner tries to draw a room with the Room tool: refused
+    await expect(page.locator('.toast', { hasText: 'is still working. Wait for it to finish, or press Stop.' }).first()).toBeVisible();
     const drawn = await page.evaluate(() => window.sfm.getCell(20, 14)?.kind);
     const msg = await page.evaluate(() => (window as unknown as { aiDone: Promise<string> }).aiDone);
+    await dragCells(page, [20, 14], [27, 20]); // the same room, now
     const after = await page.evaluate(() => ({ owner: window.sfm.getCell(20, 14)?.kind, ai: window.sfm.getCell(2, 2)?.kind, undo: window.sfm.history().undo }));
-    expect(drawn).toBe('wall');
+    expect(drawn).toBe('empty');
     expect(msg).toBe('the AI got something wrong');
     expect(after.ai).toBe('empty');
     expect(after.owner).toBe('wall');
@@ -984,7 +995,9 @@ test.describe('AI batches and the owner working at the same time', () => {
     expect(await page.evaluate(() => window.sfm.getCell(20, 14)?.kind)).toBe('empty');
   });
 
-  test('the owner draws while an AI batch runs; the batch succeeds: one Ctrl+Z takes back the AI’s work only', async ({ page }) => {
+  // owner chose to pause editing during AI batches, 2026-12-07: the owner's room tried while the batch runs is
+  // refused with a short note; the batch succeeds as one undo step; the owner's room drawn after it is its own step.
+  test('the owner tries to draw while an AI batch runs: refused with a note; the batch succeeds: one Ctrl+Z takes back the AI’s work only', async ({ page }) => {
     await page.evaluate(async () => {
       await window.sfm.newProject('Owner and AI', 'empty');
       window.sfm.setTool('room');
@@ -998,32 +1011,48 @@ test.describe('AI batches and the owner working at the same time', () => {
         return 'done';
       });
     });
-    await dragCells(page, [20, 14], [27, 20]);
+    await dragCells(page, [20, 14], [27, 20]); // refused while the batch runs
+    await expect(page.locator('.toast', { hasText: 'is still working. Wait for it to finish, or press Stop.' }).first()).toBeVisible();
+    expect(await page.evaluate(() => window.sfm.getCell(20, 14)?.kind)).toBe('empty');
     expect(await page.evaluate(() => (window as unknown as { aiDone: Promise<string> }).aiDone)).toBe('done');
+    await dragCells(page, [20, 14], [27, 20]); // the owner's room, now
     const undo = await page.evaluate(() => window.sfm.history().undo);
-    expect(undo.slice(-2)).toEqual([expect.not.stringContaining('AI'), 'AI: two rooms']);
-    await page.keyboard.press('Control+z');
+    expect(undo).toEqual(['AI: two rooms', expect.not.stringContaining('AI')]);
+    await page.keyboard.press('Control+z'); // the owner's room
+    await page.keyboard.press('Control+z'); // the AI's whole work, one step
     const r = await page.evaluate(() => [window.sfm.getCell(2, 2)?.kind, window.sfm.getCell(2, 20)?.kind, window.sfm.getCell(20, 14)?.kind]);
-    expect(r).toEqual(['empty', 'empty', 'wall']);
+    expect(r).toEqual(['empty', 'empty', 'empty']);
+    await page.keyboard.press('Control+y');
+    const back = await page.evaluate(() => [window.sfm.getCell(2, 2)?.kind, window.sfm.getCell(2, 20)?.kind, window.sfm.getCell(20, 14)?.kind]);
+    expect(back).toEqual(['wall', 'wall', 'empty']);
   });
 
+  // owner chose to pause editing during AI batches, 2026-12-07: while a helper batch that never finishes waits,
+  // the owner's room and Ctrl+Z wait with a short note, Ctrl+S still saves, and Stop ends it; then work gets undo steps as before.
   test('a helper batch that never finishes does not leave the editor without undo and hints', async ({ page }) => {
     await page.evaluate(async () => {
       await window.sfm.newProject('Stuck', 'empty');
       void window.sfm.batch('AI: waiting forever', () => new Promise(() => {}));
       window.sfm.setTool('room');
     });
-    await dragCells(page, [20, 14], [27, 20]); // the owner draws a room…
+    await dragCells(page, [20, 14], [27, 20]); // the owner tries to draw a room: it waits, with a note
+    await expect(page.locator('.toast', { hasText: 'is still working. Wait for it to finish, or press Stop.' }).first()).toBeVisible();
     const drawn = await page.evaluate(() => ({ cell: window.sfm.getCell(20, 14)?.kind, history: window.sfm.history() }));
     // Hints are not kept out of sight while it waits: Ctrl+S says it saved.
     await page.keyboard.press('Control+s');
     await expect(page.locator('.toasts')).toContainText('Saved "Stuck"');
-    await page.keyboard.press('Control+z'); // …and presses Ctrl+Z
+    await page.keyboard.press('Control+z'); // Ctrl+Z waits too
+    await expect(page.getByTestId('ai-working')).toBeVisible();
+    await page.getByTestId('ai-stop').click(); // Stop ends it
+    await expect(page.locator('.toasts')).toContainText('Stopped "AI: waiting forever"');
+    await dragCells(page, [20, 14], [27, 20]); // the room, now
+    const undone0 = await page.evaluate(() => ({ cell: window.sfm.getCell(20, 14)?.kind, history: window.sfm.history() }));
+    await page.keyboard.press('Control+z');
     const undone = await page.evaluate(() => ({ cell: window.sfm.getCell(20, 14)?.kind, history: window.sfm.history() }));
-    await expect(page.getByText(/was still working/).first()).toBeVisible();
     await dragCells(page, [30, 14], [36, 20]); // later work gets undo steps as before
     const later = await page.evaluate(() => ({ cell: window.sfm.getCell(30, 14)?.kind, history: window.sfm.history() }));
-    expect(drawn).toEqual({ cell: 'wall', history: { undo: [expect.any(String)], redo: [] } });
+    expect(drawn).toEqual({ cell: 'empty', history: { undo: [], redo: [] } });
+    expect(undone0).toEqual({ cell: 'wall', history: { undo: [expect.any(String)], redo: [] } });
     expect(undone).toEqual({ cell: 'empty', history: { undo: [], redo: [expect.any(String)] } });
     expect(later).toEqual({ cell: 'wall', history: { undo: [expect.any(String)], redo: [] } });
     await page.keyboard.press('Control+z');
@@ -1032,7 +1061,9 @@ test.describe('AI batches and the owner working at the same time', () => {
 
   const cellsNow = (page: Page) => page.evaluate(() => ({ ai: window.sfm.getCell(2, 2)?.kind, owner: window.sfm.getCell(20, 14)?.kind }));
 
-  test('the owner draws while an AI batch waits for a slow save; the batch fails: the owner’s room stays', async ({ page }) => {
+  // owner chose to pause editing during AI batches, 2026-12-07: the owner's room tried while the AI's save is
+  // written is refused with a short note; the batch fails; the room drawn then stays, and undo and redo never bring the AI's back.
+  test('the owner tries to draw while an AI batch waits for a slow save: refused with a note; the batch fails: the owner’s room drawn then stays', async ({ page }) => {
     await page.evaluate(async () => {
       await window.sfm.newProject('Slow save', 'empty');
       window.sfm.setTool('room');
@@ -1048,8 +1079,12 @@ test.describe('AI batches and the owner working at the same time', () => {
         })
         .catch((e: Error) => e.message);
     });
-    await dragCells(page, [20, 14], [27, 20]); // the owner draws while the save is being written
+    await dragCells(page, [20, 14], [27, 20]); // the owner tries to draw while the save is being written: refused
+    await expect(page.locator('.toast', { hasText: 'is still working. Wait for it to finish, or press Stop.' }).first()).toBeVisible();
+    expect(await cellsNow(page)).toEqual({ ai: 'wall', owner: 'empty' });
     const msg = await page.evaluate(() => (window as unknown as { aiDone: Promise<string> }).aiDone);
+    expect(await cellsNow(page)).toEqual({ ai: 'empty', owner: 'empty' });
+    await dragCells(page, [20, 14], [27, 20]); // the owner's room, now
     const after = await page.evaluate(() => ({ owner: window.sfm.getCell(20, 14)?.kind, ai: window.sfm.getCell(2, 2)?.kind, undo: window.sfm.history().undo }));
     expect(msg).toBe('the AI got something wrong');
     expect(after).toEqual({ owner: 'wall', ai: 'empty', undo: [expect.not.stringContaining('AI')] });
@@ -1066,7 +1101,11 @@ test.describe('AI batches and the owner working at the same time', () => {
     ]);
   });
 
-  test('the owner draws while an AI batch that saved keeps waiting: Ctrl+Z takes back the owner’s room first, then the AI’s', async ({ page }) => {
+  // owner chose to pause editing during AI batches, 2026-12-07: while a batch that saved keeps waiting, the
+  // owner's room and Ctrl+Z wait with a short note; when it finishes it is one undo step, and the owner's room drawn then is its own.
+  test('the owner tries to draw while an AI batch that saved keeps waiting: refused with a note; it finishes: Ctrl+Z takes back the owner’s room first, then the AI’s', async ({
+    page,
+  }) => {
     await page.evaluate(async () => {
       await window.sfm.newProject('Save and wait', 'empty');
       window.sfm.setTool('room');
@@ -1084,14 +1123,20 @@ test.describe('AI batches and the owner working at the same time', () => {
         })
         .catch(() => {});
     });
-    await dragCells(page, [20, 14], [27, 20]); // the owner draws while the save is being written
+    await dragCells(page, [20, 14], [27, 20]); // the owner tries to draw while the save is being written: refused
+    await expect(page.locator('.toast', { hasText: 'is still working. Wait for it to finish, or press Stop.' }).first()).toBeVisible();
     expect(await page.evaluate(() => (window as unknown as { saved: Promise<boolean> }).saved)).toBe(true);
+    await page.keyboard.press('Control+z'); // waits too
+    const waiting = await cellsNow(page);
+    await page.evaluate(() => (window as unknown as { release: () => void }).release()); // the answer comes: it finishes
+    await expect(page.getByTestId('ai-working')).toHaveCount(0);
+    await dragCells(page, [20, 14], [27, 20]); // the owner's room, now
     const seen = [await cellsNow(page)];
     for (const key of ['Control+z', 'Control+z', 'Control+y', 'Control+y']) {
       await page.keyboard.press(key);
       seen.push(await cellsNow(page));
     }
-    await page.evaluate(() => (window as unknown as { release: () => void }).release());
+    expect(waiting).toEqual({ ai: 'wall', owner: 'empty' });
     expect(seen).toEqual([
       { ai: 'wall', owner: 'wall' },
       { ai: 'wall', owner: 'empty' },

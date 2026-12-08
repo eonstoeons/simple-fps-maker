@@ -385,14 +385,18 @@ export function replaceTextures(
   return { floor: out, counts };
 }
 
-/** Does this floor cell show its wall texture (see replaceTextures)? */
+/**
+ * Does this floor cell show its wall texture (see replaceTextures)? A face between two floor cells is drawn with the
+ * texture of the cell whose side it is (the game's mesh): the higher floor's step, the lower ceiling's drop. So one
+ * raised cell is one step use, not also each floor beside it (FXB-7: uses count cells, as on every other surface).
+ */
 function showsFace(floor: Floor, i: number): boolean {
   const c = floor.cells[i];
   if (c.window || c.lift || c.floor === OPEN) return true;
   const x = i % floor.width;
   for (const j of [x > 0 ? i - 1 : -1, x < floor.width - 1 ? i + 1 : -1, i - floor.width, i + floor.width]) {
     const n = j >= 0 ? floor.cells[j] : undefined;
-    if (n?.kind === 'floor' && (n.floorHeight !== c.floorHeight || n.ceilingHeight !== c.ceilingHeight)) return true;
+    if (n?.kind === 'floor' && (n.floorHeight < c.floorHeight || n.ceilingHeight > c.ceilingHeight)) return true;
   }
   return false;
 }

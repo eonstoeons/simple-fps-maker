@@ -103,9 +103,66 @@ Everything you do can be undone with **Ctrl+Z** and redone with **Ctrl+Y**. Pres
 
 **Generate map** at the top of the Maps panel (or **Generate** in its Campaign, Horde and Arena sections) makes a whole map for you from a few choices: a theme (picture cards), the mode (Campaign, Co-op, Horde, Deathmatch, Team), the setting (indoor complex, town, caves, fortress…), the size, the complexity (1 Simple to 5 Epic), the difficulty and the weapons. **Add music** picks a built-in tune that fits, or makes one. **More options** has a second theme to mix in, a boss, monsters in deathmatch, one map for both Horde and Deathmatch, the weather and light, a maze, the layout (hub, ring, three lanes…), a design personality (tactical, explorer, labyrinth…; two can be mixed), the music mood and the map code. The same code and choices always make the same map. Weapons, ammunition and health follow the difficulty: on Easy there are many more, close together, with a weapon next to the start; on Hard fewer and further apart; on Insane the fewest, far apart (Deathmatch and Team maps are not changed by it). With **Weapons: Theme**, every weapon fits the theme, and so do the weapons the player starts with: a sword and a bow on an ancient map, an energy pistol on a sci-fi map, a revolver in the Wild West.
 
+Campaign and Co-op maps are maps of a place: a hospital, a mall, a monastery, a refinery, a frontier town, picked by the map code from the theme's places, or chosen under **More options → Place**. The place decides the map's outline (an H of wings, rooms round a courtyard, one long run, scattered buildings…; **Outline** chooses one yourself), which rooms sit where, the map's name and the notes you find, written about that place and its people, with authors and dates. Fights come in a rhythm: quiet rooms, small fights, bigger set pieces and a climax near the exit, with a weapon in the quiet room before each big fight; hidden enemies may appear when you reach the middle of a room, take something, read a note or open a door. One note hints at a real secret. **Map presets** (Classic, Exploration, Combat arena, Horror, Complex facility, Open and nonlinear, Tight and claustrophobic, Experimental) set the choices for that kind of map and make it at once. Weather, light, difficulty and music never move a wall: the same code keeps the same layout. A run never repeats the layout of its last few maps.
+
 The preview shows the map from above and from the start, a one-line summary, the play time, a **Hand-made feel** score out of 10 with what each part scored and plain notes on its weak spots, and the music (**Listen**, **Change music**). **Regenerate** makes another map with the same choices, **Surprise me** picks the choices too (the **chaos** slider and the ticked choices it keeps are in More options), **Keep** adds the map (one undo takes it away) and **Keep and play** plays it at once. **Generate a run…** makes 2 to 20 maps as a new episode, harder as it goes. Every map has passed the same checks as Problems (the exit, keys and starts can be reached, the mode's starts and entries are there, supplies fit the enemies); it is an ordinary map afterwards, so change anything.
 
 **Endless mode** (Game settings → Endless) adds an **Endless** button to the title screen: players get one generated map after another, harder as they go, from a run code, with their best run kept. **Random map** there plays one random map. Both work offline and in exported games.
+
+**Match presets** (under Mode) set everything for one kind of match and make the map at once: **Classic arena** (deathmatch for 4 to 6), **Tactical** (team play in three lanes), **Fast deathmatch** (2 to 4 players, a small map), **Large team battle** (6 to 8), **Last stand**, **Endless horde**, **Survival horror**, **Boss survival** and **Random challenge**. Change anything afterwards. Horde maps have a **Survival style**: *Arena survival* (entries all round an open middle), *Last stand* (hold the middle; they come from three sides, with a fallback spot of armour and health on the quiet one), *Barricade defense* (many ways in close to the middle), *Multi-stage* (more ways in open in waves 3 and 6) and *Boss survival* (bosses come in through a big open space). On every horde map the entries are spread all round, never all in sight of one spot, and no supplies are left in a room with one way in. On Deathmatch and Team maps no start is in sight of a foe's start, in a dead end or next to a strong weapon or power-up, red and blue never share a yard, and blocks of wall break the longest sight lines so no one spot sees the whole map. A Deathmatch or Team map is the same on every difficulty (only its monsters change).
+
+### Generating a whole campaign
+
+**Generate campaign** at the top of the Maps panel makes a whole campaign of 1 to 100 maps: a world, its people and places, a story told across the maps, and the maps themselves. It works offline, and the same choices and seed always make the same campaign.
+
+1. **Choose.** Pick a preset (Classic Zombie, Military Horror, Psychological Horror, Cosmic Horror, Survival Horror, Post-Apocalyptic, Sci-fi Horror, Supernatural Investigation, Action-Horror, Mystery, Frontier, Weird West, Fantasy Quest and more) or your own genre, and maybe a second genre to mix in (**Random Everything** picks for you). Mixes are explained by the world (an expedition, a rift, a plague, a buried temple); a mix that cannot be explained is left out. Then the number of maps, the map size, the difficulty, five sliders (Story, Fighting, Exploring, Documents, Horror) and a seed.
+2. **Plan the campaign.** You get the plan before any map is made: the title and premise, then **Missions** (chapters with their missions: what kind of mission, where, when, how the place looks by then), **World and people** (the threat, the people and what becomes of them, the places, the groups, the questions the campaign answers, the world's rules) and **Checks** (what the continuity check fixed and anything left to look at, and the originality check).
+3. **Change what you like.** Rename a mission, **lock** one to keep it as it is, make a **new version** of one mission or of a whole chapter: the other missions stay exactly as they were, and missions that may need reading again are marked.
+4. **Build.** The maps are made with their story: an intro card with the place and the date, notes and logs to find (only ever about what has already happened), people to talk to, voices on the radio, choices that later maps remember, objectives and an ending card. Each chapter becomes an episode, and the episodes one campaign, ready for Playtest and export. Long campaigns can be built a chapter at a time (**Build chapter N only**).
+
+The plan is saved in the project: **Campaign plan** under the campaign in the Maps panel opens it again, to change missions and build again (the maps of the chapters you build again are replaced, not added).
+
+### The originality check
+
+Everything the generators make (campaigns, their people, places, groups and creatures, documents, dialogue and map names) goes through the **originality check**, which is always on. It looks for three things: a well-known name from another game, film, book, show or brand (also lightly respelled), a famous quotation or slogan repeated word for word, and a story whose premise, twist and ending together follow a very famous story. Campaigns are also compared with your earlier generated campaigns, so a new one is not an old one with new names. When something is found, the generator makes a different version by itself; if it still cannot clear it after a few tries, it shows what it found in plain words with **Make a different one**, and asks you to read it yourself.
+
+What it cannot do: it knows only the works on its own built-in list, it cannot spot a paraphrase or a similar idea told in other words, and it never searches the internet. It is a guard against obvious copying, not a legal clearance: if you plan to sell a game, read its story yourself.
+
+### Pure Boomer Shooter Mode
+
+Tick **Pure Boomer Shooter Mode** at the bottom left of the Generate window to make a complete classic shooter map in one go. You give it:
+
+- a **map name** (or leave it empty to name it after the theme);
+- a **theme**, **Random theme**, or **Random everything**;
+- a **seed** (leave it empty for a new map each time; the dice picks one);
+- the **size**, **pace** (Calm, Normal, Intense), **indoors or outdoors**, and **difficulty**.
+
+**Random everything** also picks the size, pace and indoors or outdoors, and sometimes mixes in a second theme that fits.
+
+The themes are Military, Science fiction, Fantasy and medieval, Ancient civilization, Prehistoric and dinosaurs, Industrial, Post-apocalyptic, Modern city, Western frontier, Classic boomer / Hell, Wilderness and hunting, Zombie outbreak and Supernatural horror. There are also Alien world, Underground facility, Futuristic military, Abandoned civilization, Arctic, Desert, Volcanic, Swamp, Jungle, Underwater facility and Space station. Two are mixes: Haunted frontier and Infested techbase.
+
+**Generate** makes everything:
+
+- the buildings, rooms, corridors and outdoor areas, with decorations;
+- creatures of the theme only, a boss on bigger maps;
+- weapons that fit the theme, with the strongest kept for later;
+- ammunition to match the creatures, and health and armour;
+- power-ups, including a risky one in the middle of the biggest fight;
+- small armour and health bonuses off the main way, and secrets with a clue by their doors;
+- floors that hurt, and the theme's sky, fog, light and weather.
+
+Every map is checked ten ways before you get it: the theme, structure, flow, supplies, fights, decoration, secrets, that everything can be reached, and that it is not too like a map made before in this project. **Generate and play** starts it at once. The same seed and settings always make the same map. Its name plays no part.
+
+**The map is locked.** A small **Generated · locked** strip sits over it. You cannot draw, paint, delete, move or change anything on it, in 2D or 3D, by Properties, paste, replace or restyle, or by a script. Trying shows a short note. The strip has what you can do:
+
+- **Play**;
+- **New seed** (a different map with the same settings);
+- **Regenerate** (make it again from its seed);
+- **Settings…** (change the theme, size, pace or seed, and make it again);
+- **Rename**;
+- **Make an editable copy**: an ordinary map with the same content, next to it, that you can change as you like. The generated map stays as it was.
+
+You can also save the project, export the game, duplicate the map or delete it as usual. The lock and settings are saved with the project, and Undo goes back to the version before a Regenerate.
 
 ### Moving around the map
 
@@ -200,6 +257,7 @@ Each change is one step for **Undo** and **Redo**, and the map shows it at once.
 ![Theme packs: only the sci-fi walls](docs/manual/images/library-packs.jpg)
 - **Draw one** opens the pixel art maker; **From a picture** turns any picture into a texture.
 - **My files** (it used to be called the Asset Library): your own pictures, sprites, sprite sheets (animated enemies) and sounds. You can record sounds with the microphone, and copy pictures and sounds from your other projects.
+- **Source and license** (right-click a picture or sound in My files): write down where a file came from, who made it and its license or terms. It is kept with the project and in exported games, where it is listed under **Credits** in the title screen's **Options**. Simple FPS Maker does not check licenses: make sure you may use the file.
 - **Game settings → Sounds** replaces the game's sounds (shots, doors, pickups…) with your own; **Looks** gives enemies and weapons your own pictures.
 
 ### Music
@@ -805,7 +863,11 @@ The toolbar's **Play from Title Screen** plays your game as players get it. **Te
 | **Deathmatch** | Everyone for themselves. A kill limit and a time limit end it. Items come back after a while; weapons can stay so everyone can take each one. |
 | **Team deathmatch** | Red against Blue. The team with more kills wins. Friendly fire is off unless you turn it on. |
 | **Co-op** | The maps together, against the enemies. Play the **campaign** (every map in order) or **one mission**. Keys work for everyone; anyone reaching the exit ends the map for everyone. |
-| **Horde** | Waves of enemies come in at the **Horde entry** markers, each wave bigger, with a boss every few waves. A player who dies is out until the wave is beaten; when everyone is down, it is over. |
+| **Horde** | Waves of enemies come in at the **Horde entry** markers, with a boss every few waves. A player who dies is out until the wave is beaten; when everyone is down, it is over. |
+
+**How horde waves are made.** Each wave has a job, shown at the top of the screen when it starts: the first wave brings only the plainest enemies so you can learn them; then come waves with *more of them, faster*, *fast ones* (standing still gets you caught), *heavy ones* (keep firing or fall back), *a breather* (fewer and weaker; the supplies come back halfway through), *watch your back* (they come in at the entries behind you), *shooters* (the spot you hold gets shot at), *all of them at once* and an *elite wave*; boss waves bring the boss after half its escort. Not every wave is harder than the one before. The difficulty changes how many come, how many at once, how quickly and how soon new kinds appear (Easy has no elite waves); it never changes how hard they hit (that is the difficulty's own setting). More players means more enemies at once and attacks from more sides, not tougher enemies (**Scale enemies** still adds its share). Your settings keep their meaning: number of waves, first wave, growth, boss every, and which enemies come. An enemy that gets caught on the map, far from everyone and out of sight, comes back in at an entry after a while, so a wave never hangs.
+
+**Where players come back (Deathmatch and Team).** The game picks the start no enemy player can see, away from a fight going on and from where people came in a moment ago, and in Team games near a team mate. When every start is in sight on a small map, a player coming back appears on open floor out of sight instead (at the start of a match everyone appears at the starts).
 
 ### Starts and entries
 

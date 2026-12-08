@@ -6,7 +6,7 @@
  * Map spots are (x, y) in cells, heights in height steps.
  */
 import { SPAN_ROOF, bandAt, spanAt, type Space } from '../../project/space';
-import { FLOOR_SPACING, type CellPos, type Level } from '../../project/types';
+import { FLOOR_SPACING, OPEN, type CellPos, type Level } from '../../project/types';
 import { UNIT } from '../../runtime/mesh';
 import type { ViewCamera } from './camera';
 
@@ -214,8 +214,12 @@ export interface FaceHit {
   edge?: boolean;
 }
 
-/** The face the ray meets first, with its storey and cell (see FaceHit). */
-export function pickFace(level: Level, space: Space, ray: Ray, maxT = 400): FaceHit | null {
+/**
+ * The face the ray meets first, with its storey and cell (see FaceHit). `editing`: the storey being edited. A floor
+ * level with that storey's own solid floor in the same cell (the top stair of stairs up to it, say, is one surface
+ * with it) is that storey's floor, not the floor below's.
+ */
+export function pickFace(level: Level, space: Space, ray: Ray, maxT = 400, editing = -1): FaceHit | null {
   const hit = pickSurface(space, ray, maxT);
   // A door or a window in front of what the ray meets: pointed at like a wall's face (drawn closed).
   const gap = pickOpening(level, ray, hit ? hit.t : maxT);
@@ -229,7 +233,7 @@ export function pickFace(level: Level, space: Space, ray: Ray, maxT = 400): Face
     const top = Number.isFinite(space.top[hit.span]) ? space.top[hit.span] : space.bottom[hit.span] + 8;
     return {
       face: hit.kind,
-      floor: space.floorOf[hit.span],
+      floor: hit.kind === 'floor' && flushWith(level, editing, inside(hit.x, hit.y), space.bottom[hit.span]) ? editing : space.floorOf[hit.span],
       x: hit.x,
       y: hit.y,
       z: hit.z,
@@ -289,6 +293,15 @@ export function pickFace(level: Level, space: Space, ray: Ray, maxT = 400): Face
     t: hit.t,
     edge,
   };
+}
+
+/** Has storey `f` its own solid floor in `cell` at height `z` (one surface with what the space model gives another storey)? */
+function flushWith(level: Level, f: number, cell: CellPos, z: number): boolean {
+  const fl = level.floors[f];
+  if (!fl || cell.x >= fl.width || cell.y >= fl.height) return false;
+  const c = fl.cells[cell.y * fl.width + cell.x];
+  if (c?.kind !== 'floor' || c.floor === OPEN) return false;
+  return Math.abs(fl.elevation + (c.lift ? Math.min(c.floorHeight, c.lift.to) : c.floorHeight) - z) < 1e-6;
 }
 
 /**

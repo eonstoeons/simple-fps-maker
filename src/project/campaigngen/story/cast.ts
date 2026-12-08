@@ -1,0 +1,185 @@
+/**
+ * Character templates: temperaments with an inner life (what they want, what they fear, the contradiction that makes them
+ * a person rather than a job, a habit you would notice, a secret with a clue that gives it away), and the arcs they can
+ * travel. The plan gives each cast member a temperament that suits their role, a voice, and an arc with three marked
+ * stages (where they start, where they turn, where they end up) placed in particular missions.
+ */
+import type { ArcPath, CastRole, VoiceId } from './types';
+
+export interface Temperament {
+  id: string;
+  /** How they describe themselves when they meet you (first person, in their voice). */
+  self: string;
+  voice: VoiceId;
+  roles: CastRole[];
+  personality: string[];
+  want: string;
+  fear: string;
+  contradiction: string;
+  habit: string;
+  /** Their life before, with slots. */
+  history: string;
+  /** A private secret (not the campaign's central one): what it is, a clue that shows it, and how they say it at last. */
+  secret: { text: string; clue: string; admit: string };
+  arcs: ArcPath[];
+  /** How they talk: habits and words, for the bible's voice record. */
+  habits: string[];
+  words: string[];
+}
+
+// prettier-ignore
+export const TEMPERAMENTS: Temperament[] = [
+  { id: 'counter', self: "I count things. Doors, steps, people. It is not a habit; it is a method.", voice: 'formal', roles: ['handler', 'authority', 'witness'], personality: ['orderly', 'precise', 'quietly proud'],
+    want: 'for the numbers to come out right, because then someone is in charge', fear: 'being the one whose figures were wrong', contradiction: 'keeps perfect records and has falsified exactly one of them',
+    habit: 'counts things under the breath: steps, doors, people', history: 'Kept {record} for eleven years without a blot. Was promoted for it once, and passed over for it twice.',
+    secret: { text: 'altered one entry in {record} on the night of {firstSign}', clue: 'One line in {record} is written over a scraped-off line, in the same careful hand.', admit: 'I changed one line. One. I told myself the rest being right made up for it.' },
+    arcs: ['disillusion', 'redemption', 'unchanged'], habits: ['counts aloud', 'gives times to the minute', 'never guesses'], words: ['exactly', 'on record', 'as of'] },
+  { id: 'joker', self: "I'll make a joke about this in a minute. Ignore it. It's how I check I'm still here.", voice: 'wry', roles: ['companion', 'handler', 'rival', 'oldhand'], personality: ['quick', 'irreverent', 'loyal underneath'],
+    want: 'to get everyone home and be thanked for it as little as possible', fear: 'the quiet after the jokes run out', contradiction: 'makes light of everything except the one thing that hurts',
+    habit: 'answers serious questions with a joke, then answers them properly a minute later', history: 'Was a {job} before {disaster}, and told everyone it was temporary for nine years.',
+    secret: { text: 'left someone behind at {source} on the first day', clue: 'Every joke stops dead whenever {source} comes up.', admit: 'There was someone at {source}. I said I would come back. I did not come back.' },
+    arcs: ['acceptance', 'sacrifice', 'forgiveness'], habits: ['jokes at the worst moment', 'gives nicknames', 'goes quiet when it matters'], words: ['look', 'mate', 'honestly'] },
+  { id: 'carer', self: "Have you eaten? That isn't small talk. I ask everyone, and I'll ask you again later.", voice: 'warm', roles: ['companion', 'handler', 'witness', 'innocent'], personality: ['patient', 'stubborn', 'tired'],
+    want: 'for nobody else to die on a shift of theirs', fear: 'that kindness is just slowness with a nicer name', contradiction: 'takes care of everyone and has not slept a full night since {disaster}',
+    habit: 'asks if you have eaten', history: 'Worked at {workplace} for years, the one people asked for by name.',
+    secret: { text: 'gave the last dose of {cure} to a stranger instead of a friend', clue: 'A name crossed off a list in their handwriting, then written again, then crossed off again.', admit: 'I had one dose. I gave it to the one nearer the door. That is the whole reason. That is the only reason.' },
+    arcs: ['hardening', 'acceptance', 'sacrifice'], habits: ['uses first names', 'asks after people', 'apologises for things that are not their fault'], words: ['love', 'all right', 'come here'] },
+  { id: 'soldier', self: "I sit where I can see the door. Don't take my chair.", voice: 'terse', roles: ['companion', 'handler', 'authority', 'rival'], personality: ['disciplined', 'blunt', 'more frightened than shown'],
+    want: 'clear orders from someone who deserves to give them', fear: 'freezing when it counts, again', contradiction: 'demands obedience and is quietly disobeying an order of their own',
+    habit: 'checks exits before sitting down', history: 'Served in {authority}\'s last emergency and came back with a commendation they keep in a drawer, face down.',
+    secret: { text: 'froze at {source} on the first night, and someone else went in instead', clue: 'Their report of the first night skips four minutes.', admit: 'I froze. Four minutes. Somebody else went in during those four minutes and did not come out.' },
+    arcs: ['redemption', 'hardening', 'disillusion'], habits: ['short sentences', 'reports, does not chat', 'calls people by surname'], words: ['copy', 'negative', 'move'] },
+  { id: 'elder', self: "I'll tell you a story later. It'll start in the middle. You'll get the rest eventually.", voice: 'weathered', roles: ['oldhand', 'witness', 'handler'], personality: ['slow to speak', 'unshockable', 'grieving something old'],
+    want: 'to be listened to once before it is too late to matter', fear: 'dying as the last person who remembers', contradiction: 'warns everyone about the past and has never told the part about themselves',
+    habit: 'starts stories in the middle and finishes them days later', history: 'Lived in {settlement} through the bad year before this one. Never left, though everyone else their age did.',
+    secret: { text: 'was there the last time, and made the choice that sealed people in', clue: 'Knows the inside of {source} far too well for someone who says they never went in.', admit: 'I was the one who shut it. I was younger than you. There were people still knocking.' },
+    arcs: ['forgiveness', 'sacrifice', 'acceptance'], habits: ['old sayings, half remembered', 'long pauses', 'calls everyone young'], words: ['in my day', 'mark me', 'well now'] },
+  { id: 'climber', self: "I make a point of remembering names. Yours, for instance. I'll remember it.", voice: 'formal', roles: ['authority', 'rival', 'antagonist'], personality: ['charming', 'ambitious', 'careful'],
+    want: 'to come out of {disaster} with a better title than they went in with', fear: 'being seen to be afraid', contradiction: 'genuinely wants {settlement} saved, as long as they are the one seen saving it',
+    habit: 'remembers everyone\'s name, and uses it a little too often', history: 'Rose fast in {authority}. Every promotion came after somebody else\'s mistake.',
+    secret: { text: 'sent a report upward saying {source} was under control on a day it was not', clue: 'A copy of a report, dated the day of {firstSign}, describing everything as calm.', admit: 'I said it was under control. It would have been, if they had believed me a day longer.' },
+    arcs: ['corruption', 'redemption', 'unchanged'], habits: ['uses your name', 'speaks in reassurances', 'never says sorry, says "regrettable"'], words: ['regrettable', 'in hand', 'between us'] },
+  { id: 'kid', self: "I draw things. Everything. It helps me remember what was real.", voice: 'nervous', roles: ['innocent', 'witness', 'companion'], personality: ['curious', 'brave by accident', 'watchful'],
+    want: 'to be useful, so nobody leaves them behind', fear: 'being the reason someone dies', contradiction: 'is scared of everything and goes anyway',
+    habit: 'draws everything they see', history: 'Was a {job}\'s apprentice for half a year before {disaster}, and the youngest person on every list since.',
+    secret: { text: 'saw something at {source} on the first night and told no one', clue: 'A drawing of {source} with a figure in the window that nobody else saw.', admit: 'I saw someone in the window. I thought if I said, they\'d send me home. There isn\'t a home.' },
+    arcs: ['growth', 'hardening', 'acceptance'], habits: ['trails off', 'asks two questions at once', 'says sorry a lot'], words: ['um', 'I think', 'is that bad?'] },
+  { id: 'cynic', self: "Everything has a price. Even this conversation. I'll put it on your tab.", voice: 'wry', roles: ['rival', 'companion', 'witness'], personality: ['sharp', 'self-interested', 'honest about it'],
+    want: 'a way out with enough to start again somewhere else', fear: 'mattering to someone, because then you can be used', contradiction: 'swears they look after only themselves, and keeps looking after people',
+    habit: 'prices everything aloud', history: 'Ran {comfort} and worse across {barrier} before it was against the rules, and after.',
+    secret: { text: 'has a family on the other side of {barrier} they send everything to', clue: 'Every trade they make is for something small enough to post.', admit: 'It all goes over the wall. Every bit. Somebody over there thinks I am a much better person than I am.' },
+    arcs: ['redemption', 'growth', 'unchanged'], habits: ['bargains', 'mocks speeches', 'keeps promises and denies it'], words: ['what\'s it worth', 'sweetheart', 'fair\'s fair'] },
+  { id: 'believer', self: "I'll pray for you. You don't have to want it. It isn't really for you.", voice: 'warm', roles: ['authority', 'antagonist', 'oldhand', 'handler'], personality: ['devout', 'gentle', 'certain'],
+    want: 'for all of this to mean something', fear: 'that it means nothing at all', contradiction: 'preaches mercy and has already decided who is beyond it',
+    habit: 'touches a small token whenever they lie', history: 'Kept the faith of {settlement} when nobody else would, and was thanked for it in ways that made them proud.',
+    secret: { text: 'believes {disaster} is deserved, and has been helping it along', clue: 'Their prayers name {threat} as if they were guests.', admit: 'You think it is a punishment. I think it is an answer. I only helped it find the door.' },
+    arcs: ['corruption', 'disillusion', 'unchanged'], habits: ['blesses people', 'speaks in gentle questions', 'never raises the voice'], words: ['child', 'grace', 'surely'] },
+  { id: 'engineer', self: "Hand me that. No, that. Talk while I work; I can't do both, but I'll pretend.", voice: 'terse', roles: ['companion', 'witness', 'handler', 'oldhand'], personality: ['practical', 'impatient', 'secretly sentimental'],
+    want: 'one machine in this place that does what it is told', fear: 'that the thing that failed was something they built', contradiction: 'trusts machines over people, and is right more often than is comfortable',
+    habit: 'fixes things while talking, and stops talking when a thing will not be fixed', history: 'Built half of {workplace} and was let go before the other half was finished.',
+    secret: { text: 'signed off {seal} as safe, knowing a part was missing', clue: 'An inspection tag on {seal} in their hand, dated, with one box left unticked.', admit: 'It needed a part we did not have. I signed it anyway. Everybody signs it anyway.' },
+    arcs: ['redemption', 'acceptance', 'sacrifice'], habits: ['explains with their hands', 'swears at objects', 'calls machines "she"'], words: ['right', 'that\'ll hold', 'give it here'] },
+  { id: 'scholar', self: "Strictly speaking, I shouldn't be here. Strictly speaking, none of us should.", voice: 'formal', roles: ['witness', 'oldhand', 'companion', 'antagonist'], personality: ['brilliant', 'distracted', 'ruthless with ideas'],
+    want: 'to understand {disaster} before it ends, even if it ends everyone', fear: 'that there is nothing to understand', contradiction: 'cares more about the question than the people it is killing, and knows it',
+    habit: 'corrects small mistakes in the middle of large disasters', history: 'Studied {source} for years on a grant nobody renewed.',
+    secret: { text: 'kept a sample from {source} after it was ordered destroyed', clue: 'A cold box in their room with a label in their writing and no number.', admit: 'I kept one. For study. If I had destroyed it there would be nothing left to learn from, and then what was it all for?' },
+    arcs: ['corruption', 'growth', 'disillusion'], habits: ['lectures', 'uses precise words', 'forgets names'], words: ['strictly speaking', 'fascinating', 'consider'] },
+  { id: 'runner', self: "I'll sit by the door, if that's all right. Habit. Bad one.", voice: 'nervous', roles: ['witness', 'companion', 'rival', 'innocent'], personality: ['restless', 'quick', 'ashamed'],
+    want: 'to stop running for one whole day', fear: 'being caught by the people they owe', contradiction: 'has run from everything and keeps running toward the danger',
+    habit: 'sits nearest the door, every time', history: 'Came to {settlement} a month before {disaster} with a different name.',
+    secret: { text: 'is wanted by {authority} under their real name', clue: 'Answers to a name nobody has used, then pretends not to have.', admit: 'That is not my name. The real one has a warrant on it. I was going to start again here. Some start.' },
+    arcs: ['growth', 'redemption', 'acceptance'], habits: ['talks fast', 'apologises then argues', 'changes the subject'], words: ['anyway', 'listen', 'it\'s fine, it\'s fine'] },
+  { id: 'zealot', self: "I give an order once. Then I give it again. After that I stop giving orders.", voice: 'terse', roles: ['antagonist', 'rival', 'authority'], personality: ['driven', 'disciplined', 'lonely'],
+    want: 'order, at any price, paid by anyone', fear: 'that without control there is only {disaster}', contradiction: 'despises cruelty in others and plans it carefully themselves',
+    habit: 'gives every order twice', history: 'Survived the last emergency by obeying every order. Concluded that obedience is the only thing that works.',
+    secret: { text: 'ordered {barrier} closed with people still on the wrong side', clue: 'An order to close {barrier} with a time on it and a headcount beside it.', admit: 'Eleven people. I counted them. I closed it anyway, because the twelfth thing on the other side was {disaster}.' },
+    arcs: ['hardening', 'corruption', 'disillusion'], habits: ['repeats orders', 'never jokes', 'uses ranks and titles'], words: ['understood', 'necessary', 'again'] },
+  { id: 'mender', self: "Kettle's on. It's always on. That's the only thing I'm sure of any more.", voice: 'weathered', roles: ['handler', 'oldhand', 'companion'], personality: ['steady', 'dry', 'kind in practice, not in words'],
+    want: 'to keep the lights on one more night', fear: 'being the last one who knows how', contradiction: 'says they do not care, and has quietly fed half of {settlement}',
+    habit: 'makes tea before bad news', history: 'Kept {workplace} running on spit and string for thirty years, through two owners and one flood.',
+    secret: { text: 'is losing their sight, and has told no one', clue: 'Feels for the edge of every table before setting a cup down.', admit: 'I can\'t see the board any more. Haven\'t for a month. I\'ve been doing it by the sounds.' },
+    arcs: ['acceptance', 'sacrifice', 'unchanged'], habits: ['says little', 'fixes instead of talking', 'calls everybody "you"'], words: ['steady', 'there now', 'that\'ll do'] },
+];
+
+/** Arc stages: where a character starts, where they turn, where they end. `{name}` is the character, `{dead}` the latest loss. */
+// prettier-ignore
+export const ARCS: Record<ArcPath, { outcome: string; stages: [string, string[]][] }> = {
+  redemption: { outcome: 'makes good on the thing they did wrong, at a price', stages: [
+    ['hides the wrong they did', ['Not everything that went wrong here is somebody\'s fault.', 'Leave it. Some things are better as they are.']],
+    ['admits it, to one person', ['I was there when it started. I have been pretending I wasn\'t.', 'You should know what I did before you trust me with anything else.']],
+    ['pays for it in full', ['This one\'s mine to do. I owe it.', 'Let me do this. Let me have done one thing properly.']],
+  ] },
+  corruption: { outcome: 'becomes what they swore they never would', stages: [
+    ['holds a line they believe in', ['There are things we don\'t do. Even now. Especially now.', 'If we start choosing who to save, we stop being worth saving.']],
+    ['crosses it once, for a good reason', ['It was one time. It had to be done, and I was the one there.', 'You would have done the same. You would. Say you would.']],
+    ['no longer sees the line', ['Rules are for people who can afford them.', 'I don\'t need you to agree. I need you to move.']],
+  ] },
+  growth: { outcome: 'becomes someone others lean on', stages: [
+    ['follows, unsure', ['Tell me what to do and I\'ll do it. Please.', 'I don\'t know how anyone decides anything.']],
+    ['makes a choice alone', ['Nobody told me to. I just did it. Was that right?', 'I decided. It was horrible. I think it was right.']],
+    ['leads', ['Everyone, listen. Here is what we are going to do.', 'I\'ve got this. Go. I\'ve got it.']],
+  ] },
+  disillusion: { outcome: 'loses faith in what they served, and keeps their own', stages: [
+    ['trusts the institution', ['{authority} will have a plan. They always have a plan.', 'Somebody up there knows what they\'re doing.']],
+    ['sees it fail them', ['They knew. They knew and they let us find out like this.', 'I gave them years. They didn\'t even send a reply.']],
+    ['serves people instead', ['I don\'t work for them any more. I work for whoever\'s in front of me.', 'Forget {authority}. Who needs help? Start there.']],
+  ] },
+  acceptance: { outcome: 'lets go of what cannot be saved', stages: [
+    ['refuses to accept a loss', ['They\'re not gone. Not until I see it.', 'Don\'t say that. Don\'t say "were".']],
+    ['sees the truth of it', ['I went back. There was nothing to go back to.', 'I think I knew. I think I knew the first night.']],
+    ['carries it and goes on', ['I\'m going to keep their {motif}. That\'s allowed.', 'All right. All right. Let\'s go.']],
+  ] },
+  forgiveness: { outcome: 'forgives someone who does not deserve it, and is lighter for it', stages: [
+    ['holds a grudge like a tool', ['I haven\'t forgotten. I\'m not going to.', 'Some debts get paid. That one will.']],
+    ['learns why it happened', ['I didn\'t know that. Nobody told me that.', 'So that\'s why. That doesn\'t make it right. It makes it different.']],
+    ['lets it go', ['It\'s done. I\'m not carrying it any more.', 'Tell them I said it\'s all right. They\'ll know what I mean.']],
+  ] },
+  hardening: { outcome: 'survives by becoming harder than they wanted to be', stages: [
+    ['still soft', ['We can\'t leave them. We just can\'t.', 'There\'s always another way. Isn\'t there?']],
+    ['learns the cost of softness', ['I waited. I should not have waited.', 'That\'s on me. That one\'s on me.']],
+    ['hard, and sad about it', ['We go now. Whoever\'s left, we go now.', 'Don\'t look at me like that. Somebody has to be like this.']],
+  ] },
+  unchanged: { outcome: 'stays exactly who they were, for better and for worse', stages: [
+    ['is who they are', ['I\'ve been like this a long time. It\'s worked so far.', 'Don\'t try to fix me. Fix the door.']],
+    ['is tested', ['You think this changes anything? It doesn\'t.', 'I\'ve seen worse. I\'ve probably done worse.']],
+    ['is still who they are', ['Same as ever. Someone has to be.', 'Told you. Didn\'t I tell you?']],
+  ] },
+  sacrifice: { outcome: 'gives their life or their freedom for others, by choice', stages: [
+    ['keeps themselves safe', ['I\'m not a hero. Heroes are people who ran out of options.', 'I look after me. It\'s a full-time job.']],
+    ['finds something worth more', ['Funny. I\'d have said I didn\'t care about anybody.', 'I\'ve got a reason now. Don\'t laugh.']],
+    ['chooses to stay', ['Somebody has to hold it. I\'m the one who\'s here.', 'Go on. I\'ll be right behind you. Go on.']],
+  ] },
+  reconciliation: { outcome: 'mends a relationship that was broken before the story began', stages: [
+    ['will not speak to someone', ['I don\'t talk about them. Ask me something else.', 'We were close once. Once.']],
+    ['is forced to work with them', ['I\'m only doing this because there\'s nobody else.', 'Fine. Fine. For today.']],
+    ['chooses them', ['I should have said this years ago.', 'Whatever happens, I\'m glad it was you.']],
+  ] },
+};
+
+export const PATH_NAMES: Record<ArcPath, string> = {
+  redemption: 'redemption',
+  corruption: 'corruption',
+  growth: 'growth',
+  disillusion: 'disillusionment',
+  acceptance: 'acceptance',
+  forgiveness: 'forgiveness',
+  hardening: 'hardening',
+  unchanged: 'no change',
+  sacrifice: 'sacrifice',
+  reconciliation: 'reconciliation',
+};
+
+/** Personal stakes for the player, filled in by the plan. {kin} is a person the player cares about (the witness). */
+// prettier-ignore
+/** What brought the player here, and how the last mission answers it ({kin} {relation} as in the text). */
+export const STAKES: { text: string; kin: boolean; payoff: string }[] = [
+  { text: 'Your {relation}, {kin}, was on the last list from {workplace}. Nobody has crossed the name out yet.', kin: true, payoff: 'You came for {kin}, and {kin} is beside you at the end. Nobody gets to cross that name out now.' },
+  { text: '{kin} is your {relation}, and the last letter you had from {settlement} was in {kin}\'s handwriting.', kin: true, payoff: '{kin} writes another letter, after. You are in it this time.' },
+  { text: 'You signed the inspection that called {source} safe. You would like to know whether you were lied to or simply wrong.', kin: false, payoff: 'You came to learn whether you were lied to or simply wrong. Both, it turns out. You sign nothing on the way out.' },
+  { text: 'You grew up within sight of {source}, and you are the only one they could find who still remembers the old way in.', kin: false, payoff: 'You knew the old way in. Now you know the way out, and you will not forget that either.' },
+  { text: 'You are being paid, and well. That was supposed to be the whole reason.', kin: false, payoff: 'You were paid. It stopped being the reason a long time ago, and you are not sure when.' },
+  { text: 'You were the last one out the first time. You told yourself you would never come back.', kin: false, payoff: 'You came back. This time you are not the last one out, and that is the whole difference.' },
+  { text: '{kin}, your {relation}, owes you money and an apology, in that order, and is somewhere past {barrier}.', kin: true, payoff: '{kin} still owes you the money. The apology came first, which you did not expect.' },
+];
+
+export const RELATIONS = ['sister', 'brother', 'oldest friend', 'cousin', 'old partner', 'former apprentice'];

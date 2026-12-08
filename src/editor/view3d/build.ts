@@ -126,10 +126,13 @@ export function aim(level: Level, space: Space, ray: Ray, pillars: readonly { id
   return { ...t, ok: !p.refuse, act: !p.refuse, why: p.refuse ? p.text : null, does: p.text };
 }
 
+/** The storey being edited, as an index into `level`'s floors (-1: none). */
+const editingIn = (level: Level): number => level.floors.findIndex((f) => f.id === store.floor?.id);
+
 function aimAt(level: Level, space: Space, ray: Ray, pillars: readonly { id: string; floor: number; pillar: Pillar }[]): Target {
   const b = view3d.build;
   const tool = store.getState().tool;
-  const hit = pickFace(level, space, ray);
+  const hit = pickFace(level, space, ray, undefined, editingIn(level));
   const none: Target = {
     kind: 'none',
     x: 0,
@@ -393,7 +396,7 @@ export function drawTo(level: Level, space: Space, ray: Ray, keys: ToolKeys): vo
     return;
   }
   if (!tools3d.active || !floor) return;
-  const hit = PAINT_TOOLS.has(store.getState().tool) ? pickFace(level, space, ray) : null;
+  const hit = PAINT_TOOLS.has(store.getState().tool) ? pickFace(level, space, ray, undefined, editingIn(level)) : null;
   let x: number;
   let y: number;
   if (hit && hit.floor === drawn.floor) ({ x, y } = hit);
@@ -781,7 +784,7 @@ export function menuAt(
   ray: Ray,
   pillars: readonly { id: string; floor: number; pillar: Pillar }[],
 ): { floor: number; cell: CellPos; mx: number; my: number; edge?: boolean; ceiling?: boolean } | null {
-  const hit = pickFace(level, space, ray);
+  const hit = pickFace(level, space, ray, undefined, editingIn(level));
   const p = pickPillar(
     ray,
     pillars.map((q) => q.pillar),

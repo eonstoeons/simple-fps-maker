@@ -281,8 +281,10 @@ export function buildLevel(plan: LevelPlan): BuildResult {
     const rect = rooms.get(r.id);
     const preset = r.preset ? getRoomPreset(r.preset) : undefined;
     // A preset room is furnished when it is made; the corridors cut in later may have
-    // opened its walls next to a piece of furniture. Take out any that blocks a way in.
-    if (rect && preset) f = clearDoorways(f, rect);
+    // opened its walls next to a piece of furniture. Take out any that blocks a way in,
+    // or shuts part of the room off from it (FXB-6: a corridor that meets the room at
+    // its corner, two pieces round the cell inside it).
+    if (rect && preset) f = clearDoorways(keepWaysOpen(f, rect), rect);
   }
   for (const d of doors) {
     const reopened = d.beside.filter((p) => f.cells[p.y * f.width + p.x]?.kind === 'floor');
@@ -359,6 +361,72 @@ export function buildLevel(plan: LevelPlan): BuildResult {
     }
   }
   return { level: replaceFloor(level, f), notes };
+}
+
+/**
+ * A room's furniture again, without the pieces that would block it: each piece is kept only if every open cell of
+ * the room is still joined to every way in (a corridor, an opening), so the start, the exit or a key put in the room
+ * later can be got to, and nothing solid stands just inside a way in. Pieces earlier in the list are kept first.
+ */
+function keepWaysOpen(f: Floor, r: Rect): Floor {
+  const { x0, y0, x1, y1 } = inner(r);
+  const W = f.width;
+  const inRoom = (t: Floor['things'][number]) => t.type === 'decoration' && t.x >= x0 && t.x < x1 + 1 && t.y >= y0 && t.y < y1 + 1;
+  const pieces = f.things.filter((t) => inRoom(t) && solidRadius(t) > 0);
+  if (!pieces.length) return f;
+  const walkable = (i: number) => f.cells[i]?.kind === 'floor' && !f.cells[i].window;
+  const near = (i: number) => {
+    const x = i % W;
+    return [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W].filter((j) => j >= 0 && j < f.cells.length);
+  };
+  const area = new Set<number>();
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (walkable(y * W + x)) area.add(y * W + x);
+  const ways = new Set<number>();
+  for (const i of area) for (const j of near(i)) if (!area.has(j) && walkable(j)) ways.add(j);
+  if (!ways.size) return f;
+  const doorstep = new Set<number>();
+  for (const w of ways) for (const j of near(w)) if (area.has(j)) doorstep.add(j);
+  // The cells a solid thing stands in or reaches into.
+  const taken = (t: Floor['things'][number]) => {
+    const rad = solidRadius(t);
+    const out: number[] = [];
+    const reach = Math.ceil(rad);
+    for (let y = Math.floor(t.y) - reach; y <= Math.floor(t.y) + reach; y++)
+      for (let x = Math.floor(t.x) - reach; x <= Math.floor(t.x) + reach; x++)
+        if (x >= 0 && y >= 0 && x < W && y < f.height && ((x === Math.floor(t.x) && y === Math.floor(t.y)) || bodyReaches(t.x, t.y, rad, { x, y }))) out.push(y * W + x);
+    return out;
+  };
+  const blocked = new Set<number>();
+  for (const t of f.things) if (!pieces.includes(t) && solidRadius(t) > 0) for (const i of taken(t)) blocked.add(i);
+  // Every open cell of the room, and every way in, joined from the first way in.
+  const whole = () => {
+    const first = [...ways].find((w) => !blocked.has(w));
+    if (first === undefined) return true;
+    const seen = new Set([first]);
+    const stack = [first];
+    while (stack.length)
+      for (const j of near(stack.pop()!))
+        if ((area.has(j) || ways.has(j)) && !blocked.has(j) && !seen.has(j)) {
+          seen.add(j);
+          stack.push(j);
+        }
+    return [...area, ...ways].every((i) => blocked.has(i) || seen.has(i));
+  };
+  // A room cut up already (other things, a pit): left as it is.
+  if (!whole()) return f;
+  const out = new Set<Floor['things'][number]>();
+  for (const t of pieces) {
+    const takes = taken(t).filter((i) => !blocked.has(i));
+    if (takes.some((i) => ways.has(i) || doorstep.has(i))) {
+      out.add(t);
+      continue;
+    }
+    for (const i of takes) blocked.add(i);
+    if (whole()) continue;
+    for (const i of takes) blocked.delete(i);
+    out.add(t);
+  }
+  return out.size ? { ...f, things: f.things.filter((t) => !out.has(t)) } : f;
 }
 
 /** Take out solid furniture standing right inside an opening in a room's wall, or reaching into that cell. */

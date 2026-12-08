@@ -32,6 +32,58 @@ name or look is copied. The generator makes original maps from these rules.
   health, slightly short of generous. Small health pickups along the main route lead the way.
 - Co-op: wider ways, no one-player bottlenecks, room to regroup, more of everything.
 
+### Places (campaign and co-op)
+
+Every campaign and co-op map is a map *of* somewhere (`places.ts`): a hospital, a mall, a monastery, a refinery, a
+frontier mining town; about eight to twelve place kinds per theme. Without a mission brief the place comes from the
+map code (or the **Place** choice). The place decides, before any room is built:
+
+- **Its outline** (`plan.ts` `formPlots`): an L, T, U or H block, a comb of wings, a cross round a middle, rooms round a
+  courtyard, one long run with side rooms, two blocks and a way between, stepped across the map, one solid block, or
+  scattered buildings. A hospital is an H or a comb of wards, a ship one long run, a castle rooms round a courtyard.
+- **Density**: rooms fill most of their plots (short passages, not long tubes), plots enclosed by the outline become
+  a central courtyard or great hall (no hollow middle), the main route's ways are wider than side ways, and the theme's
+  grammar (`GRAMMAR`) leans the design (vehicle-wide ways on military bases, more halls in industrial plants and hell).
+  Outside towns and the wilds, about half the open ground is built on instead, and places get more loops than the
+  plain generator, so fewer rooms are dead ends.
+- **The lie of the land**: open ground rolls twice as much as on a plain map and has more raised mounds, and the main
+  route stretches between storeys more often, so a place is never one flat floor.
+- **Room shapes**: few rooms stay plain rectangles: L and T cuts, chamfered corners on halls, stepped corners
+  (the grid has no angled walls; chamfers stand in for them). Short passages run straight; only long ways bend.
+- **What sits next to what**: the place's rooms by position (the front near the start, the core, small side rooms,
+  the deep end where keys and the exit lie) and its own room jobs.
+- **A name**: "Greywater: Overrun hospital" instead of a code, and the summary line names the place.
+
+The walls come from their own random stream, made only from the choices that shape the place, so the weather, the
+light, the difficulty, the weapons and the music never move a wall.
+
+### Designed fights (campaign and co-op places)
+
+The main route gets a rhythm of beats (quiet, skirmish, set piece, rest, climax; one of several rhythms per map). The
+enemies (about what the density gives, never fewer than four in ten of the size's cap on Medium) are concentrated in
+the skirmishes and set pieces instead of sprinkled two to a room; quiet and rest rooms hold nobody; rooms off the route
+are either a guarded reward or quiet. Set pieces take an encounter that suits their room (open battle in a hall, attack
+from above with a balcony, corridor pressure down a long room, a holdout, two waves, crossfire), and one already used
+on the map is less likely. Hidden squads are set off by different things: entering the middle of the room, taking a
+weapon or supply there, reading a note there, opening the door, or the key; in horror the lights drop as well. Each
+weapon lies in the last quiet room before the set piece it is for.
+
+### Notes and secrets (campaign and co-op places)
+
+Notes are written for the map (`notes.ts`): logs, letters and notices about this place and its rooms, each with an
+author, a role and a date in the theme's manner; one points at a real secret ("one stretch of wall in the pump room
+does not match"), one warns of the first set piece from the quiet room before it. A secret's odd panel has light
+spilling round it, and no room gets two secret closets.
+
+### Not repeating (runs, endless, campaigns)
+
+`signature.ts` makes a layout's signature (its footprint on an 8 × 8 grid over its outline, how hollow and how full,
+loops, chains, dead ends, rooms on the rim, room links and sizes) and a likeness from 0 to 1. A run passes its last
+six maps' signatures in `GenContext.avoid`; a variation at least `RULES.alike` (0.8) like one of them is passed over
+for the next. Mission briefs (`brief.ts`, from the campaign planner) set the place, its condition (decay, light), the
+mood (pacing, fog), the enemies allowed, documents (essential ones on the main route, optional ones off it or in
+secrets), friendly people with their lines, the boss's name, the objective and the ending.
+
 ### Supplies by difficulty
 
 The owner asked for supplies that follow the difficulty (`RULES.supplies`, `hordeSupplies`): `amount` is the share of

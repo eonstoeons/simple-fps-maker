@@ -13,7 +13,8 @@ import { HAZARD_TEXTURES, floorHazard } from './powers';
 import { BUILTIN_DECORATIONS, BUILTIN_TEXTURES } from '../assets/builtin';
 import { DIFFICULTIES, isFoe, storyWords } from './rules';
 import { cellAt, doorAxis, inBounds, wallSides } from './ops';
-import { SPAN_PIT, buildSpace, cellSpan, reachableSpans, spanAt, type Space } from './space';
+import { SPAN_PIT, buildSpace, canStepSpans, cellSpan, columnIndex, reachableSpans, spanAt, type Space } from './space';
+import { solidRadius } from './presets';
 import { deadEndStairs } from './stairs';
 import { MAX_STEP_UP, OPEN, PLAYER_HEIGHT, SKY, type Cell, type CellPos, type Floor, type KeyColor, type Level, type Thing } from './types';
 import { storyActions, type CutsceneStep, type EventAction, type GameEvent, type Story } from './story';
@@ -197,6 +198,48 @@ export function storyGivenKeys(level: Level, story?: Story): Set<KeyColor> {
   return out;
 }
 
+/**
+ * The keys of storyGivenKeys, split: those given whatever the player does (an event, a cutscene, or a dialogue one of
+ * them starts), and those only a person's dialogue gives (STY-41): the player has them once they can get to that person.
+ */
+function givenKeysByWho(level: Level, story?: Story): { always: Set<KeyColor>; people: { f: number; x: number; y: number; keys: KeyColor[] }[] } {
+  const keyOf = (a: { do: string; item?: unknown }): KeyColor | null => {
+    if (a.do !== 'give' || typeof a.item !== 'string' || !a.item.startsWith('key_')) return null;
+    const k = a.item.slice(4);
+    return k === 'red' || k === 'blue' || k === 'yellow' ? k : null;
+  };
+  const talks = new Map((story?.dialogues ?? []).map((d) => [d.id, d]));
+  // The dialogues these actions start, and those their lines start in turn.
+  const started = (acts: readonly { do: string; id?: unknown }[]) => {
+    const out: Talk[] = [];
+    const start = (a: { do: string; id?: unknown }) => {
+      const d = a.do === 'dialogue' && typeof a.id === 'string' ? talks.get(a.id) : undefined;
+      if (d && !out.includes(d)) out.push(d);
+    };
+    acts.forEach(start);
+    for (let i = 0; i < out.length; i++) talkActions(out[i]).forEach(start);
+    return out;
+  };
+  const told = [...(level.story?.events ?? []).flatMap((e) => e.actions), ...(level.story?.cutscenes ?? []).flatMap((c) => c.steps)];
+  const always = new Set<KeyColor>();
+  const byStory = started(told);
+  for (const a of [...told, ...byStory.flatMap(talkActions)]) {
+    const k = keyOf(a);
+    if (k) always.add(k);
+  }
+  const people: { f: number; x: number; y: number; keys: KeyColor[] }[] = [];
+  level.floors.forEach((floor, f) => {
+    for (const t of floor.things) {
+      if (!canTalk(t)) continue;
+      const keys = [...new Set(started([{ do: 'dialogue', id: t.props.dialogue }]).flatMap((d) => talkActions(d).map(keyOf)))].filter(
+        (k): k is KeyColor => !!k && !always.has(k),
+      );
+      if (keys.length) people.push({ f, x: Math.floor(t.x), y: Math.floor(t.y), keys });
+    }
+  });
+  return { always, people };
+}
+
 type Talk = Story['dialogues'][number];
 
 /** What a dialogue's lines and choices do. */
@@ -254,8 +297,14 @@ export function progressReach(level: Level, space: Space, start: number, story?:
       if (isSwitch(t.type) && t.links?.length) switches.push({ span, f, links: t.links });
     }
   });
-  // Doors an event opens count as open, and keys the story gives as had (the checker cannot tell when an event happens).
-  const have = storyGivenKeys(level, story);
+  // Doors an event opens count as open, and keys the story gives as had (the checker cannot tell when an event happens);
+  // a key a person gives, once the player can get to them (STY-41: not a guard behind the door his key opens).
+  const given = givenKeysByWho(level, story);
+  const have = given.always;
+  const people = given.people.map((p) => ({
+    keys: p.keys,
+    spans: [[0, 0], ...N4].map(([dx, dy]) => cellSpan(space, p.f, p.x + dx, p.y + dy)).filter((sp) => sp >= 0),
+  }));
   const opened = storyOpenedDoors(level, story);
   const tele = teleportLinks(level, space);
   for (;;) {
@@ -273,6 +322,13 @@ export function progressReach(level: Level, space: Space, start: number, story?:
         have.add(k.color);
         changed = true;
       }
+    for (const p of people)
+      if (p.spans.some((sp) => reach[sp]))
+        for (const k of p.keys)
+          if (!have.has(k)) {
+            have.add(k);
+            changed = true;
+          }
     for (const s of switches)
       if (reach[s.span])
         for (const l of s.links) {
@@ -769,15 +825,21 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
   } else if (exits && progress) {
     // Solid objects (furniture, a crate, a tank) in the only way: the player cannot walk through them either.
     const solid = new Uint8Array(space.spanCount);
-    const stand: { floor: Floor; f: number; t: Thing; span: number }[] = [];
+    const stand: { floor: Floor; f: number; t: Thing; span: number; spans: number[] }[] = [];
     level.floors.forEach((floor, f) => {
       for (const t of floor.things) {
         if (!standsInTheWay(t)) continue;
         const span = cellSpan(space, f, Math.floor(t.x), Math.floor(t.y));
         if (span < 0) continue;
         solid[span] = 1;
-        stand.push({ floor, f, t, span });
+        stand.push({ floor, f, t, span, spans: [span] });
       }
+    });
+    // A big one (a cargo container) reaches into the cells beside it too: those the player no longer fits through.
+    level.floors.forEach((floor, f) => {
+      const own = stand.filter((b) => b.f === f);
+      if (!own.length) return;
+      for (const [span, by] of closedBeside(space, f, floor, own, solid)) for (const k of by) own[k].spans.push(span);
     });
     const start = startSpan(level, space);
     if (stand.length && start >= 0) {
@@ -789,9 +851,15 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
         // tank beside a bench in a corner) is in no one's way, however many solid objects stand next to it.
         const near = (sp: number) => sp >= 0 && !!left.reach[sp];
         const far = (sp: number) => sp >= 0 && !left.reach[sp] && !solid[sp] && !!progress.reach[sp];
-        const around = (b: (typeof stand)[number]) => N4.map(([dx, dy]) => cellSpan(space, b.f, Math.floor(b.t.x) + dx, Math.floor(b.t.y) + dy));
+        // The cells beside the ones it closes (its own, and those beside it a big one closes: see closedBeside).
+        const around = (b: (typeof stand)[number]) =>
+          b.spans.flatMap((sp) => {
+            const x = space.column[sp] % space.width;
+            const y = (space.column[sp] - x) / space.width;
+            return N4.map(([dx, dy]) => cellSpan(space, b.f, x + dx, y + dy)).filter((q) => !b.spans.includes(q));
+          });
         const bySpan = new Map<number, (typeof stand)[number][]>();
-        for (const b of stand) bySpan.set(b.span, [...(bySpan.get(b.span) ?? []), b]);
+        for (const b of stand) for (const sp of b.spans) bySpan.set(sp, [...(bySpan.get(sp) ?? []), b]);
         const seen = new Set<number>();
         const edge: (typeof stand)[number][] = [];
         for (const b of stand) {
@@ -803,7 +871,13 @@ export function validateLevel(level: Level, textureExists: (id: string) => boole
           while (todo.length) {
             const sp = todo.pop()!;
             for (const x of bySpan.get(sp) ?? []) {
+              if (block.includes(x)) continue;
               block.push(x);
+              for (const q of x.spans)
+                if (!seen.has(q)) {
+                  seen.add(q);
+                  todo.push(q);
+                }
               for (const q of around(x))
                 if (q >= 0 && solid[q] && bySpan.has(q) && !seen.has(q)) {
                   seen.add(q);
@@ -1000,6 +1074,96 @@ function standsInTheWay(t: Thing): boolean {
   if (t.type !== 'decoration' || t.props.solid !== true) return false;
   const prop = typeof t.props.art === 'string' ? getProp(t.props.art) : undefined;
   return !prop || prop.mount === 'stand';
+}
+
+/** The player's radius in the game (PLAYER_RADIUS in runtime/player.ts): how near it comes to a wall or a solid object. */
+const BODY = 0.24;
+
+/**
+ * The cells beside solid objects (not the ones they stand on: those are closed already) that the player cannot get
+ * through any more: a big object reaches into the cells around it, and the player, as wide as it is, may not fit past
+ * it there (a cargo container in a corridor two cells wide). A cell counts when no part of it the player can stand on
+ * joins two of its ways out, nor (with something in it, such as a key) one. Marks them in `solid`, and gives, for each,
+ * which of `bodies` close it. The game's way: round bodies, the player's as wide as BODY.
+ */
+function closedBeside(space: Space, f: number, floor: Floor, bodies: readonly { t: Thing; span: number }[], solid: Uint8Array): Map<number, number[]> {
+  const out = new Map<number, number[]>();
+  const disks = bodies.map((b) => ({ x: b.t.x, y: b.t.y, r: solidRadius(b.t) + BODY }));
+  // The cells a body reaches into, as far as the player's middle goes.
+  const near = new Map<number, number[]>();
+  disks.forEach((d, k) => {
+    const reach = Math.ceil(d.r);
+    for (let y = Math.floor(d.y) - reach; y <= Math.floor(d.y) + reach; y++)
+      for (let x = Math.floor(d.x) - reach; x <= Math.floor(d.x) + reach; x++) {
+        const sp = cellSpan(space, f, x, y);
+        if (sp < 0 || solid[sp] || Math.hypot(Math.max(x - d.x, 0, d.x - x - 1), Math.max(y - d.y, 0, d.y - y - 1)) >= d.r) continue;
+        near.set(sp, [...(near.get(sp) ?? []), k]);
+      }
+  });
+  const holds = (x: number, y: number) => floor.things.some((t) => Math.floor(t.x) === x && Math.floor(t.y) === y && !standsInTheWay(t));
+  const N = 8; // points across a cell, edge to edge
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const [sp, by] of near) {
+      if (solid[sp]) continue;
+      const x = space.column[sp] % space.width;
+      const y = (space.column[sp] - x) / space.width;
+      // Its ways out (a side the player can step through), and its walls (the player keeps BODY from them).
+      const side = N4.map(([dx, dy]) => {
+        const c = columnIndex(space, x + dx, y + dy);
+        let way = false;
+        let wall = true;
+        if (c >= 0)
+          for (let t = space.first[c]; t < space.first[c] + space.count[c]; t++)
+            if (canStepSpans(space, sp, t)) {
+              wall = false;
+              if (!solid[t]) way = true;
+            }
+        return { way, wall };
+      });
+      // Where the player's middle can be: BODY from its walls, and out of every body's reach.
+      const off = (k: number, u: number) => side[k].wall && u < BODY - 1e-9;
+      const free = new Uint8Array((N + 1) * (N + 1));
+      for (let j = 0; j <= N; j++)
+        for (let i = 0; i <= N; i++) {
+          const px = x + i / N;
+          const py = y + j / N;
+          if (off(0, 1 - i / N) || off(1, i / N) || off(2, 1 - j / N) || off(3, j / N)) continue;
+          if (by.some((k) => Math.hypot(px - disks[k].x, py - disks[k].y) < disks[k].r)) continue;
+          free[j * (N + 1) + i] = 1;
+        }
+      // Which ways out each piece of what is left touches (east, west, south, north: as N4).
+      let joins = 0;
+      const seen = new Uint8Array(free.length);
+      for (let p0 = 0; p0 < free.length && joins < 2; p0++) {
+        if (!free[p0] || seen[p0]) continue;
+        const touch = new Set<number>();
+        const todo = [p0];
+        seen[p0] = 1;
+        while (todo.length) {
+          const p = todo.pop()!;
+          const i = p % (N + 1);
+          const j = (p - i) / (N + 1);
+          if (i === N && side[0].way) touch.add(0);
+          if (i === 0 && side[1].way) touch.add(1);
+          if (j === N && side[2].way) touch.add(2);
+          if (j === 0 && side[3].way) touch.add(3);
+          for (const [di, dj] of N4) {
+            const q = (j + dj) * (N + 1) + i + di;
+            if (i + di < 0 || i + di > N || j + dj < 0 || j + dj > N || !free[q] || seen[q]) continue;
+            seen[q] = 1;
+            todo.push(q);
+          }
+        }
+        joins = Math.max(joins, touch.size);
+      }
+      if (joins >= 2 || (joins === 1 && holds(x, y))) continue;
+      solid[sp] = 1;
+      out.set(sp, by);
+      changed = true;
+    }
+  }
+  return out;
 }
 
 function propName(t: Thing): string {

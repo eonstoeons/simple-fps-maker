@@ -122,9 +122,17 @@ const storedCells = (page: Page, id: string, cells: [number, number][]) =>
 
 // ------------------------------------------------------------------ SAV-3: the owner's steps re-run on the version from before
 
-test('1. SAV-3: a batch inside the AI request fails while the owner’s room (Room tool) overlaps that batch’s room: the owner’s room is whole, as drawn on its own', async ({
+// The owner chose to pause editing during AI batches, 2026-12-07: while a request runs, the owner's changes
+// are refused with a short note (not queued); a request that fails is taken back cleanly. Tests 1 to 7, 10 and
+// 12 (once about the owner's steps made meanwhile) now check that: refused with the note, nothing of the owner's
+// lost, nothing of the request's left, and the same step done after the request works as it would alone.
+const held = (page: Page) => expect(page.locator('.toast', { hasText: 'is still working. Wait for it to finish, or press Stop.' }).first()).toBeVisible();
+const blank = (rows: string[]) => rows.map((r) => '.'.repeat(r.length));
+
+test('1. SAV-3: a batch inside the AI request fails while the owner tries to draw a room (Room tool) over that batch’s room: refused with a note, nothing mixed; drawn after the request it is whole, as drawn on its own', async ({
   page,
 }) => {
+  // owner chose to pause editing during AI batches, 2026-12-07
   const errors = collectErrors(page);
   await home(page);
   await page.evaluate(async () => {
@@ -154,22 +162,27 @@ test('1. SAV-3: a batch inside the AI request fails while the owner’s room (Ro
       })
       .catch((e: Error) => `error: ${e.message}`);
   });
-  await dragCells(page, [6, 4], [13, 9]); // the owner's room, over part of the inner batch's room
+  await dragCells(page, [6, 4], [13, 9]); // the owner's room, over part of the inner batch's room: refused
+  await held(page);
   await page.evaluate(() => (window as unknown as { go: () => void }).go());
   await page.waitForTimeout(300);
   const afterInner = await grid(page, 1, 3, 15, 10);
   expect(await finish(page, true)).toBe('ok');
   await page.waitForTimeout(300);
   const afterRequest = await grid(page, 1, 3, 15, 10);
+  await dragCells(page, [6, 4], [13, 9]); // now it is drawn
+  const drawn = await grid(page, 1, 3, 15, 10);
   await page.screenshot({ path: `${SHOTS}/h1-nested-failure-owner-room.png` });
-  expect(afterInner, 'after the inner batch failed').toEqual(alone);
-  expect(afterRequest, 'after the request ended').toEqual(alone);
+  expect(afterInner, 'after the inner batch failed: nothing of it, nothing mixed').toEqual(blank(alone));
+  expect(afterRequest, 'after the request ended').toEqual(blank(alone));
+  expect(drawn, 'the owner’s room drawn after the request').toEqual(alone);
   expect(errors).toEqual([]);
 });
 
-test('2. SAV-3: the AI adds a map (the editor shows it) and the owner draws a room on it; the request fails: the owner’s room is still there, or the owner is told plainly that it went', async ({
+test('2. SAV-3: the AI adds a map (the editor shows it) and the owner tries to draw a room on it: refused with a note; the request fails: its map is gone, and the project is as saved', async ({
   page,
 }) => {
+  // owner chose to pause editing during AI batches, 2026-12-07
   const errors = collectErrors(page);
   await home(page);
   await page.evaluate(async () => {
@@ -179,21 +192,26 @@ test('2. SAV-3: the AI adds a map (the editor shows it) and the owner draws a ro
   });
   await request(page, `sfm.addMap('empty', 'Map from the AI')`);
   await dragCells(page, [4, 4], [12, 10]);
-  expect(await page.evaluate(() => window.sfm.getCell(4, 4)?.kind)).toBe('wall');
+  await held(page);
+  expect(await page.evaluate(() => window.sfm.getCell(4, 4)?.kind)).toBe('empty');
   expect(await finish(page, false)).toBe('error: the AI got something wrong');
   await page.waitForTimeout(300);
-  const kept = await page.evaluate(() => window.sfm.getProject()!.levels.some((l) => l.floors.some((f) => f.cells.some((c) => c.kind !== 'empty'))));
+  const after = await page.evaluate(() => ({
+    maps: window.sfm.getProject()!.levels.length,
+    used: window.sfm.getProject()!.levels.some((l) => l.floors.some((f) => f.cells.some((c) => c.kind !== 'empty'))),
+    dirty: window.sfm.isDirty(),
+  }));
   const said = (await toasts(page)).join(' ');
   await page.screenshot({ path: `${SHOTS}/h2-owner-room-on-ai-map.png` });
-  const toldKept = /Your own changes made meanwhile are kept/.test(said);
-  expect(kept || !toldKept, `the owner's room is gone, and the owner was told: ${said}`).toBe(true);
-  expect(kept, 'the owner’s room').toBe(true);
+  expect(after).toEqual({ maps: 1, used: false, dirty: false });
+  expect(said, 'never told something of theirs was kept when it was not').not.toMatch(/Your own changes made meanwhile are kept/);
   expect(errors).toEqual([]);
 });
 
-test('3. SAV-3: the request fails while the owner is in the middle of a paint stroke: every cell the stroke painted stays, and Ctrl+Z never brings the failed request’s room back', async ({
+test('3. SAV-3: the request fails while the owner tries a paint stroke: the stroke waits (a note says so), the request’s room is gone, Ctrl+Z never brings it back, and the stroke works after', async ({
   page,
 }) => {
+  // owner chose to pause editing during AI batches, 2026-12-07
   const errors = collectErrors(page);
   await home(page);
   await page.evaluate(async () => {
@@ -209,6 +227,7 @@ test('3. SAV-3: the request fails while the owner is in the middle of a paint st
   await page.mouse.move(a.x, a.y);
   await page.mouse.down();
   await page.mouse.move(m.x, m.y, { steps: 8 });
+  await held(page);
   expect(await finish(page, false)).toBe('error: the AI got something wrong');
   await page.waitForTimeout(200);
   await page.mouse.move(b.x, b.y, { steps: 8 });
@@ -219,24 +238,32 @@ test('3. SAV-3: the request fails while the owner is in the middle of a paint st
   const after = { row: await row(), ai: await aiRoom() };
   await page.screenshot({ path: `${SHOTS}/h3-stroke-across-failure.png` });
   await page.keyboard.press('Control+z');
-  const undone = { row: await row(), ai: await aiRoom() };
-  expect.soft(after, 'the stroke: walls from x 4 to x 18; the request’s room gone').toEqual({ row: `wf${'w'.repeat(15)}ffw`, ai: 'empty' });
-  expect(undone, 'Ctrl+Z: the room before the stroke, without the request’s room').toEqual({ row: `w${'f'.repeat(18)}w`, ai: 'empty' });
+  const undone = await aiRoom();
+  await page.keyboard.press('Control+y');
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move(b.x, b.y, { steps: 16 });
+  await page.mouse.up();
+  const painted = await row();
+  expect(after, 'the room as saved; the request’s room gone').toEqual({ row: `w${'f'.repeat(18)}w`, ai: 'empty' });
+  expect(undone, 'Ctrl+Z: never the request’s room').toBe('empty');
+  expect(painted, 'the stroke after the request: walls from x 4 to x 18').toBe(`wf${'w'.repeat(15)}ffw`);
   expect(errors).toEqual([]);
 });
 
-test('4. SAV-3: the request erases the owner’s room A, then waits; the owner resets room B’s textures (Properties, Reset to default); the request fails: room A is back, in the editor and when saved', async ({
+test('4. SAV-3: the request erases the owner’s room A, then waits; the owner tries to reset room B’s textures (Properties, Reset to default): refused with a note; the request fails: room A is back, in the editor and when saved', async ({
   page,
 }) => {
+  // owner chose to pause editing during AI batches, 2026-12-07
   const errors = collectErrors(page);
   await home(page);
-  const id = await page.evaluate(async () => {
+  const { id, swatch } = await page.evaluate(async () => {
     await window.sfm.newProject('Reset', 'empty');
     const fl = window.sfm.textures({ surface: 'floor' }).map((t) => t.id);
     window.sfm.createRoom(2, 2, 8, 8);
     window.sfm.createRoom(14, 2, 8, 8, { floor: fl[5] });
     await window.sfm.save();
-    return window.sfm.getProject()!.id;
+    return { id: window.sfm.getProject()!.id, swatch: fl[5] };
   });
   const roomA = await grid(page, 1, 1, 10, 10);
   const cells: string[] = [];
@@ -246,9 +273,11 @@ test('4. SAV-3: the request erases the owner’s room A, then waits; the owner r
   const p = await cellPoint(page, 17, 5);
   await page.mouse.dblclick(p.x, p.y);
   await page.getByTestId('prop-reset-textures').click();
+  await held(page);
   expect(await finish(page, false)).toBe('error: the AI got something wrong');
   await page.waitForTimeout(300);
   const after = await grid(page, 1, 1, 10, 10);
+  const roomB = await floors(page, 5, 15, 20);
   await page.screenshot({ path: `${SHOTS}/h4-reset-textures-then-request-fails.png` });
   await page.keyboard.press('Control+s');
   await expect.poll(() => page.evaluate(() => window.sfm.isDirty())).toBe(false);
@@ -257,13 +286,15 @@ test('4. SAV-3: the request erases the owner’s room A, then waits; the owner r
     [5, 5],
   ]);
   expect(after, 'room A, which only the failed request had erased').toEqual(roomA);
+  expect(roomB, 'room B as it was (the reset waited)').toEqual(Array(6).fill(swatch));
   expect(saved, 'room A saved').toEqual(['wall', 'floor']);
   expect(errors).toEqual([]);
 });
 
-test('5. SAV-3: the request repaints half of the owner’s room, then waits; the owner fills the other half’s floor (Fill tool); the request fails: the half the owner did not fill keeps its own floor', async ({
+test('5. SAV-3: the request repaints half of the owner’s room, then waits; the owner tries to fill the other half’s floor (Fill tool): refused with a note; the request fails: the room is as before; filled after, the whole room gets the floor', async ({
   page,
 }) => {
+  // owner chose to pause editing during AI batches, 2026-12-07
   const errors = collectErrors(page);
   await home(page);
   const tex = await page.evaluate(async () => {
@@ -282,18 +313,22 @@ test('5. SAV-3: the request repaints half of the owner’s room, then waits; the
   await clickAt(page, 4, 14);
   await page.evaluate(() => window.sfm.setTool('fill'));
   await clickAt(page, 5, 5);
+  await held(page);
   expect(await finish(page, false)).toBe('error: the AI got something wrong');
   await page.waitForTimeout(300);
   const after = await floors(page, 5, 2, 21);
+  await clickAt(page, 5, 5);
+  const filled = await floors(page, 5, 2, 21);
   await page.screenshot({ path: `${SHOTS}/h5-fill-after-failed-request.png` });
-  const want = before.map((t, i) => (i >= 1 && i <= 10 ? tex.swatch : t));
-  expect(after, 'x 3..12 filled by the owner, x 13..20 as before the request').toEqual(want);
+  expect(after, 'as before the request').toEqual(before);
+  expect(filled, 'filled after the request: x 3..20').toEqual(before.map((t, i) => (i >= 1 && i <= 18 ? tex.swatch : t)));
   expect(errors).toEqual([]);
 });
 
-test('6. SAV-3: the owner draws a furnished room (Room tool with a style) over the waiting AI room; the request fails: the owner’s room is whole, as drawn on its own', async ({
+test('6. SAV-3: the owner tries to draw a furnished room (Room tool with a style) over the waiting AI room: refused with a note; the request fails: nothing of it; drawn after, the room is whole as drawn on its own', async ({
   page,
 }) => {
+  // owner chose to pause editing during AI batches, 2026-12-07
   const errors = collectErrors(page);
   await home(page);
   const style = async () => {
@@ -308,17 +343,22 @@ test('6. SAV-3: the owner draws a furnished room (Room tool with a style) over t
   await style();
   await request(page, 'sfm.createRoom(2, 3, 8, 6)');
   await dragCells(page, [6, 4], [13, 9]);
+  await held(page);
   expect(await finish(page, false)).toBe('error: the AI got something wrong');
   await page.waitForTimeout(300);
   const after = await grid(page, 1, 3, 15, 10);
+  await dragCells(page, [6, 4], [13, 9]);
+  const drawn = await grid(page, 1, 3, 15, 10);
   await page.screenshot({ path: `${SHOTS}/h6-furnished-room-after-failed-request.png` });
-  expect(after).toEqual(alone);
+  expect(after).toEqual(blank(alone));
+  expect(drawn).toEqual(alone);
   expect(errors).toEqual([]);
 });
 
-test('7. SAV-3: the request draws a room over part of the owner’s room; the owner selects the request’s room and presses Delete; the request fails: the owner’s room is as it was before the request', async ({
+test('7. SAV-3: the request draws a room over part of the owner’s room; the owner selects the request’s room and presses Delete: refused with a note; the request fails: the owner’s room is as it was before the request', async ({
   page,
 }) => {
+  // owner chose to pause editing during AI batches, 2026-12-07
   const errors = collectErrors(page);
   await home(page);
   await page.evaluate(async () => {
@@ -331,11 +371,12 @@ test('7. SAV-3: the request draws a room over part of the owner’s room; the ow
   await page.evaluate(() => window.sfm.setTool('select'));
   await dragCells(page, [8, 5], [19, 10]);
   await page.keyboard.press('Delete');
+  await held(page);
   expect(await finish(page, false)).toBe('error: the AI got something wrong');
   await page.waitForTimeout(300);
   const after = await grid(page, 1, 2, 22, 12);
   await page.screenshot({ path: `${SHOTS}/h7-erase-request-room-then-fail.png` });
-  expect(after, 'the owner only erased what the request drew').toEqual(mine);
+  expect(after, 'the owner’s room as before the request').toEqual(mine);
   expect(errors).toEqual([]);
 });
 
@@ -417,9 +458,10 @@ test('9. SAV-3: the recovery question waits under a late notice (a slow picture 
 
 // ------------------------------------------------------------------ SAV-3: what holds (regression guards)
 
-test('10. SAV-3: while a request waits the owner writes a story document and renames a difficulty in Game settings; the request fails: both are kept, its room is gone', async ({
+test('10. SAV-3: while a request waits the owner tries to add a story document and rename a difficulty in Game settings: both refused with a note; the request fails: its room is gone, nothing else changed; after it, both work', async ({
   page,
 }) => {
+  // owner chose to pause editing during AI batches, 2026-12-07
   const errors = collectErrors(page);
   await home(page);
   await page.evaluate(async () => {
@@ -427,8 +469,28 @@ test('10. SAV-3: while a request waits the owner writes a story document and ren
     window.sfm.createRoom(2, 2, 10, 8);
     await window.sfm.save();
   });
+  const story = () =>
+    page.evaluate(() => {
+      const p = window.sfm.getProject()!;
+      return { docs: p.story.documents.map((d) => JSON.stringify(d.pages)).join('|'), diffs: Object.values(p.settings.difficulty.levels).map((l) => l.name) };
+    });
+  const was = await story();
   await request(page, 'sfm.createRoom(20, 2, 6, 6)');
   await openTab(page, 'story');
+  await page.getByTestId('story-docs-new').click();
+  await held(page);
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => window.sfm.select([]));
+  await page.getByTestId('open-game-settings').click();
+  await page.getByTestId('game-settings-tabs').getByText(/Difficult/).first().click();
+  await page.getByTestId('gs-diff-name').fill('Nightmare run');
+  await page.getByTestId('gs-diff-name').press('Enter');
+  await page.getByTestId('game-settings-done').click();
+  const during = await story();
+  expect(await finish(page, false)).toBe('error: the AI got something wrong');
+  await page.waitForTimeout(300);
+  const after = { ...(await story()), ai: await page.evaluate(() => window.sfm.getCell(20, 2)?.kind), dirty: await page.evaluate(() => window.sfm.isDirty()) };
+  // Now both work.
   await page.getByTestId('story-docs-new').click();
   await page.getByTestId('doc-page-text-0').click();
   await page.keyboard.type('The lift is broken. Take the stairs.', { delay: 5 });
@@ -440,15 +502,11 @@ test('10. SAV-3: while a request waits the owner writes a story document and ren
   await page.getByTestId('gs-diff-name').fill('Nightmare run');
   await page.getByTestId('gs-diff-name').press('Enter');
   await page.getByTestId('game-settings-done').click();
-  expect(await finish(page, false)).toBe('error: the AI got something wrong');
-  await page.waitForTimeout(300);
-  const after = await page.evaluate(() => {
-    const p = window.sfm.getProject()!;
-    return { docs: p.story.documents.map((d) => JSON.stringify(d.pages)).join(''), diffs: Object.values(p.settings.difficulty.levels).map((l) => l.name), ai: window.sfm.getCell(20, 2)?.kind };
-  });
-  expect(after.docs).toContain('Take the stairs');
-  expect(after.diffs).toContain('Nightmare run');
-  expect(after.ai).toBe('empty');
+  const later = await story();
+  expect(during, 'nothing changed while it ran').toEqual(was);
+  expect(after).toEqual({ ...was, ai: 'empty', dirty: false });
+  expect(later.docs).toContain('Take the stairs');
+  expect(later.diffs).toContain('Nightmare run');
   expect(errors).toEqual([]);
 });
 
@@ -481,22 +539,24 @@ test('11. SAV-3: a request opens another project inside itself, then draws: refu
   expect(errors).toEqual([]);
 });
 
-test('12. SAV-3: a long request (300 changes) while the owner places 210 walls by hand; it fails: all 210 of the owner’s walls stay, none of the request’s', async ({
+test('12. SAV-3: a long request (300 changes) while the owner tries to place 30 walls by hand: each refused (one note), none lost; it fails: none of the request’s walls stay; placed after, all 30 stay', async ({
   page,
 }) => {
+  // owner chose to pause editing during AI batches, 2026-12-07
   test.setTimeout(180_000);
   const errors = collectErrors(page);
   await home(page);
   await page.evaluate(async () => {
     await window.sfm.newProject('Long', 'empty');
     await window.sfm.save();
-    const w = window as unknown as { done: Promise<string> };
+    const w = window as unknown as { done: Promise<string>; finish: () => void };
     w.done = window.sfm
       .batch('AI: long', async () => {
         for (let i = 0; i < 300; i++) {
           window.sfm.paint([{ x: i % 60, y: 40 + Math.floor(i / 60) }], 'wall');
           await new Promise((r) => setTimeout(r, 1));
         }
+        await new Promise<void>((r) => (w.finish = r));
         throw new Error('the AI got something wrong');
       })
       .catch((e: Error) => `error: ${e.message}`);
@@ -504,17 +564,28 @@ test('12. SAV-3: a long request (300 changes) while the owner places 210 walls b
   });
   const box = (await page.getByTestId('map-canvas').boundingBox())!;
   const v = await page.evaluate(() => window.sfm.getView());
-  for (let i = 0; i < 210; i++) await page.mouse.click(box.x + v.x + ((i % 30) + 0.5) * v.zoom, box.y + v.y + (2 + Math.floor(i / 30) * 2 + 0.5) * v.zoom);
+  const place = async () => {
+    for (let i = 0; i < 30; i++) await page.mouse.click(box.x + v.x + ((i % 10) + 0.5) * v.zoom, box.y + v.y + (2 + Math.floor(i / 10) * 2 + 0.5) * v.zoom);
+  };
+  const count = () =>
+    page.evaluate(() => {
+      let owner = 0;
+      let ai = 0;
+      for (let i = 0; i < 30; i++) if (window.sfm.getCell(i % 10, 2 + Math.floor(i / 10) * 2)?.kind === 'wall') owner++;
+      for (let i = 0; i < 300; i++) if (window.sfm.getCell(i % 60, 40 + Math.floor(i / 60))?.kind === 'wall') ai++;
+      return { owner, ai };
+    });
+  await place();
+  const during = (await count()).owner;
+  const notes = (await toasts(page)).some((t) => t.includes('is still working'));
+  await expect.poll(() => page.evaluate(() => typeof (window as unknown as { finish?: unknown }).finish)).toBe('function');
+  await page.evaluate(() => (window as unknown as { finish: () => void }).finish());
   expect(await page.evaluate(() => (window as unknown as { done: Promise<string> }).done)).toBe('error: the AI got something wrong');
   await page.waitForTimeout(300);
-  const result = await page.evaluate(() => {
-    let owner = 0;
-    let ai = 0;
-    for (let i = 0; i < 210; i++) if (window.sfm.getCell(i % 30, 2 + Math.floor(i / 30) * 2)?.kind === 'wall') owner++;
-    for (let i = 0; i < 300; i++) if (window.sfm.getCell(i % 60, 40 + Math.floor(i / 60))?.kind === 'wall') ai++;
-    return { owner, ai };
-  });
-  expect(result).toEqual({ owner: 210, ai: 0 });
+  const failed = await count();
+  await place();
+  const after = await count();
+  expect({ during, notes, failed, after }).toEqual({ during: 0, notes: true, failed: { owner: 0, ai: 0 }, after: { owner: 30, ai: 0 } });
   expect(errors).toEqual([]);
 });
 

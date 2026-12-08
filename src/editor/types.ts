@@ -176,6 +176,8 @@ export type DialogState =
   | { kind: 'new-map'; mapKind?: NewMapKind; episode?: string }
   /** Generate a map (src/project/generator): `mode` pre-set from a Maps panel section; `episode`: keep it into that episode. */
   | { kind: 'generate'; mode?: GenMode; episode?: string }
+  /** CMP: Generate a campaign (src/project/campaigngen); `record`: open a campaign plan saved in the project. */
+  | { kind: 'campaign-gen'; record?: string }
   | { kind: 'settings'; tab?: 'editor' | 'keys' }
   /** Find a command (Ctrl+K). */
   | { kind: 'commands' }

@@ -9,8 +9,11 @@ import { ROOM_ARCHETYPES, type Personality } from './archetypes';
 import type { Area, Link, Plan } from './plan';
 import type { GenMode } from './rules';
 
-/** Give every area a job: an archetype that fits its role and kind, never the same as a linked neighbour's when avoidable. */
-export function assignArchetypes(plan: Plan, rng: Rng, personality: Personality, theme: string): void {
+/**
+ * Give every area a job: an archetype that fits its role and kind, never the same as a linked neighbour's when avoidable.
+ * `spaces`: the place's own spaces (a place kind's or a mission brief's), favoured, the first ones most.
+ */
+export function assignArchetypes(plan: Plan, rng: Rng, personality: Personality, theme: string, spaces: readonly string[] = []): void {
   const ids = Object.keys(ROOM_ARCHETYPES);
   const industrial = ['industrial', 'scifi', 'military'].includes(theme);
   for (const a of [...plan.areas].sort((p, q) => p.depth - q.depth || p.id - q.id)) {
@@ -32,7 +35,9 @@ export function assignArchetypes(plan: Plan, rng: Rng, personality: Personality,
       const r = ROOM_ARCHETYPES[k];
       // Personalities lean towards the archetypes whose encounters they favour; industrial themes like halls.
       const enc = r.encounters.reduce((s, e) => s + (personality.encounters[e] ?? 1), 0) / Math.max(1, r.encounters.length);
-      return enc * (industrial && (k === 'hall' || k === 'maintenance') ? 1.6 : 1) * (a.big && r.height === 'tall' ? 1.5 : 1);
+      const at = spaces.indexOf(k);
+      const place = at < 0 ? 1 : 3 - Math.min(1.5, at * 0.3);
+      return enc * (industrial && (k === 'hall' || k === 'maintenance') ? 1.6 : 1) * (a.big && r.height === 'tall' ? 1.5 : 1) * place;
     };
     a.archetype = rng.weighted(pool, pool.map(weight));
   }

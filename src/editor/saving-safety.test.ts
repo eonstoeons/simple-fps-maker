@@ -346,66 +346,69 @@ describe('opening', () => {
   });
 });
 
+// The owner chose to pause editing during AI batches, 2026-12-07: while one waits, the owner's changes
+// are refused with a note (they are never mixed into its changes, nor taken back with them), and Stop ends it.
 describe('an AI batch that waits while the owner works', () => {
   /** A script's change (as window.sfm makes it). */
   const scripted = (s: EditorStore, x: number) => s.asScript(() => room(s, x));
+  const held = (s: EditorStore) => s.getState().log.filter((l) => /is still working/.test(l.message)).length;
 
-  test('it fails: its changes are taken back, the owner’s stay (with their own undo step)', async () => {
+  test('it fails: its changes are taken back; the owner’s room waited (refused with a note), nothing of theirs is lost', async () => {
     const { s } = await storeWithDb();
     put(s, createProjectFromTemplate('Owner and AI', 'empty'));
+    room(s, 40); // the owner's work from before
     const h = s.beginBatch('AI: slow job');
     s.runBatch(h, () => scripted(s, 2));
     s.markBatchAsync(h); // its function is waiting for something
-    room(s, 20); // the owner draws meanwhile
-    expect(s.getState().past.at(-1)?.label).toBe('Draw room');
+    expect(room(s, 20)).toBe(false); // the owner tries to draw meanwhile
+    expect(held(s)).toBe(1);
     scripted(s, 30); // the AI carries on
     s.endBatch(false, h); // and fails
     const p = s.getState().project!;
-    expect([kindAt(p, 2, 4), kindAt(p, 20, 4), kindAt(p, 30, 4)]).toEqual(['empty', 'wall', 'empty']);
+    expect([kindAt(p, 2, 4), kindAt(p, 20, 4), kindAt(p, 30, 4), kindAt(p, 40, 4)]).toEqual(['empty', 'empty', 'empty', 'wall']);
     expect(s.getState().past.map((e) => e.label)).toEqual(['Draw room']);
-    s.undo();
-    expect(cellsUsed(s.getState().project!)).toBe(0);
+    expect(room(s, 20)).toBe(true); // editing works again
   });
 
-  test('it succeeds: one undo step takes back the AI’s work and keeps the owner’s', async () => {
+  test('it succeeds: one undo step takes back the AI’s work; the owner’s work from before stays', async () => {
     const { s } = await storeWithDb();
     put(s, createProjectFromTemplate('Owner and AI', 'empty'));
+    room(s, 40);
     const h = s.beginBatch('AI: rooms');
     s.runBatch(h, () => scripted(s, 2));
     s.markBatchAsync(h);
-    room(s, 20);
+    expect(room(s, 20)).toBe(false);
     scripted(s, 30);
     expect(s.endBatch(true, h)).not.toBeNull();
     expect(s.getState().past.map((e) => e.label)).toEqual(['Draw room', 'AI: rooms']);
     s.undo();
     let p = s.getState().project!;
-    expect([kindAt(p, 2, 4), kindAt(p, 20, 4), kindAt(p, 30, 4)]).toEqual(['empty', 'wall', 'empty']);
-    s.undo();
-    expect(cellsUsed(s.getState().project!)).toBe(0);
-    s.redo();
+    expect([kindAt(p, 2, 4), kindAt(p, 20, 4), kindAt(p, 30, 4), kindAt(p, 40, 4)]).toEqual(['empty', 'empty', 'empty', 'wall']);
     s.redo();
     p = s.getState().project!;
-    expect([kindAt(p, 2, 4), kindAt(p, 20, 4), kindAt(p, 30, 4)]).toEqual(['wall', 'wall', 'wall']);
+    expect([kindAt(p, 2, 4), kindAt(p, 20, 4), kindAt(p, 30, 4), kindAt(p, 40, 4)]).toEqual(['wall', 'empty', 'wall', 'wall']);
   });
 
-  test('it never finishes: the owner’s undo ends it, and undo works again', async () => {
+  test('it never finishes: the owner’s undo waits too (with a note); Stop ends it and takes it back, and undo works again', async () => {
     const { s } = await storeWithDb();
     put(s, createProjectFromTemplate('Stuck', 'empty'));
+    room(s, 40);
     const h = s.beginBatch('AI: waiting for ever');
     s.runBatch(h, () => scripted(s, 2));
     s.markBatchAsync(h);
-    room(s, 20);
-    s.undo(); // takes back the owner's room first
+    s.undo();
     let p = s.getState().project!;
-    expect([kindAt(p, 2, 4), kindAt(p, 20, 4)]).toEqual(['wall', 'empty']);
-    expect(s.inBatch).toBe(false);
-    s.undo(); // then the AI's
+    expect([kindAt(p, 2, 4), kindAt(p, 40, 4), held(s)]).toEqual(['wall', 'wall', 1]);
+    expect(s.inBatch).toBe(true);
+    s.stopBatch();
     p = s.getState().project!;
-    expect(kindAt(p, 2, 4)).toBe('empty');
-    // When it fails at last, nothing more is taken away.
+    expect([kindAt(p, 2, 4), kindAt(p, 40, 4), s.inBatch]).toEqual(['empty', 'wall', false]);
+    s.undo(); // the owner's own room
+    expect(cellsUsed(s.getState().project!)).toBe(0);
+    // When it fails at last, nothing more changes.
     s.redo();
     s.endBatch(false, h);
-    expect(kindAt(s.getState().project!, 2, 4)).toBe('wall');
+    expect(kindAt(s.getState().project!, 40, 4)).toBe('wall');
   });
 
   test('a synchronous batch inside an async one that fails takes back only its own changes', async () => {
@@ -414,14 +417,14 @@ describe('an AI batch that waits while the owner works', () => {
     const outer = s.beginBatch('AI: outer');
     s.runBatch(outer, () => scripted(s, 2));
     s.markBatchAsync(outer);
-    room(s, 40); // the owner
+    expect(room(s, 40)).toBe(false); // the owner's change waits
     const inner = s.beginBatch('inner');
     s.runBatch(inner, () => scripted(s, 20));
     s.endBatch(false, inner);
     const p = s.getState().project!;
-    expect([kindAt(p, 2, 4), kindAt(p, 20, 4), kindAt(p, 40, 4)]).toEqual(['wall', 'empty', 'wall']);
+    expect([kindAt(p, 2, 4), kindAt(p, 20, 4), kindAt(p, 40, 4)]).toEqual(['wall', 'empty', 'empty']);
     s.endBatch(true, outer);
-    expect(s.getState().past.map((e) => e.label)).toEqual(['Draw room', 'AI: outer']);
+    expect(s.getState().past.map((e) => e.label)).toEqual(['AI: outer']);
   });
 
   test('batches without the owner working meanwhile behave as before', async () => {
@@ -779,7 +782,8 @@ describe('recovery copies from more than one tab', () => {
 describe('an AI batch waiting for a call that takes time', () => {
   const scripted = (s: EditorStore, x: number) => s.asScript(() => room(s, x));
 
-  test('the owner draws meanwhile: the room is the owner’s, kept when the batch fails', async () => {
+  // The owner chose to pause editing during AI batches, 2026-12-07.
+  test('the owner draws meanwhile: it is the owner’s, so it waits (refused with a note), never the script’s', async () => {
     const { s } = await storeWithDb();
     put(s, createProjectFromTemplate('Slow call', 'empty'));
     const h = s.beginBatch('AI: slow');
@@ -787,10 +791,11 @@ describe('an AI batch waiting for a call that takes time', () => {
     s.markBatchAsync(h);
     // It waits for a call that takes time (as sfm.save() with slow storage): only code running now is the script.
     const slow = s.asScript(() => new Promise((r) => setTimeout(r, 30)), false);
-    room(s, 20);
+    expect(room(s, 20)).toBe(false);
     await slow;
     s.endBatch(false, h);
-    expect([rooms(s.getState().project!), s.getState().past.map((e) => e.label)]).toEqual(['empty wall', ['Draw room']]);
+    expect([rooms(s.getState().project!), s.getState().past.map((e) => e.label)]).toEqual(['empty empty', []]);
+    expect(s.getState().log.some((l) => l.message === '"Draw room" was not done: "AI: slow" is still working. Wait for it to finish, or press Stop.')).toBe(true);
   });
 
   test('what a script’s slow call changes after it waited is still the script’s', async () => {
@@ -801,10 +806,10 @@ describe('an AI batch waiting for a call that takes time', () => {
     const h = s.beginBatch('AI: art');
     s.markBatchAsync(h);
     const adding = s.asScript(() => s.saveArt({ name: 'Bricks', kind: 'texture', canvas: { width: 4, height: 4 } as HTMLCanvasElement }), false);
-    room(s, 20); // the owner, while the picture is being stored
+    expect(room(s, 20)).toBe(false); // the owner, while the picture is being stored: waits (2026-12-07)
     expect(await adding).not.toBeNull();
     s.endBatch(false, h);
-    expect([s.getState().project!.assets.length, rooms(s.getState().project!)]).toEqual([0, 'empty wall']);
+    expect([s.getState().project!.assets.length, rooms(s.getState().project!)]).toEqual([0, 'empty empty']);
   });
 });
 
@@ -917,7 +922,10 @@ describe('pictures too big for the app', () => {
 describe('a save while an AI batch waits', () => {
   const scripted = (s: EditorStore, x: number) => s.asScript(() => room(s, x));
 
-  /** An AI batch draws a room, then saves; the owner draws a room while the save is being written. */
+  /**
+   * An AI batch draws a room, then saves; the owner tries to draw a room while the save is being written
+   * (the owner chose to pause editing during AI batches, 2026-12-07: it waits, refused with a note).
+   */
   async function saveDuringBatch() {
     const { s, db } = await storeWithDb();
     const p = createProjectFromTemplate('Save in a batch', 'empty');
@@ -927,12 +935,12 @@ describe('a save while an AI batch waits', () => {
     s.runBatch(h, () => scripted(s, 2));
     s.markBatchAsync(h);
     const saving = s.asScript(() => s.save(), false);
-    room(s, 20); // the owner, while it is being written
+    expect(room(s, 20)).toBe(false); // the owner, while it is being written
     expect(await saving).toBe(true);
     return { s, h };
   }
 
-  test('the batch fails: undo and redo afterwards touch only the owner’s room', async () => {
+  test('the batch fails: it is taken back, and undo and redo afterwards change nothing of it', async () => {
     const { s, h } = await saveDuringBatch();
     s.endBatch(false, h);
     const seen = [rooms(s.getState().project!)];
@@ -940,17 +948,21 @@ describe('a save while an AI batch waits', () => {
     seen.push(rooms(s.getState().project!));
     s.redo();
     seen.push(rooms(s.getState().project!));
-    expect(seen).toEqual(['empty wall', 'empty empty', 'empty wall']);
+    expect(seen).toEqual(['empty empty', 'empty empty', 'empty empty']);
+    expect(room(s, 20)).toBe(true);
   });
 
-  test('it keeps waiting: the first Ctrl+Z takes back the owner’s room, the second the AI’s', async () => {
+  test('it keeps waiting: Ctrl+Z waits too; Stop takes it back, and the saved version is still what it saved', async () => {
     const { s } = await saveDuringBatch();
     const seen: string[] = [];
-    for (const step of ['undo', 'undo', 'redo', 'redo'] as const) {
+    for (const step of ['undo', 'redo'] as const) {
       s[step]();
       seen.push(rooms(s.getState().project!));
     }
-    expect(seen).toEqual(['wall empty', 'empty empty', 'wall empty', 'wall wall']);
+    s.stopBatch();
+    seen.push(rooms(s.getState().project!));
+    expect(seen).toEqual(['wall empty', 'wall empty', 'empty empty']);
+    expect(s.dirty).toBe(true); // the saved version has its room: taking it back is a change to save
   });
 
   test('a signing key kept while it waits: the batch failing still keeps the owner’s room and the key', async () => {
@@ -961,10 +973,10 @@ describe('a save while an AI batch waits', () => {
     const h = s.beginBatch('AI: room');
     s.runBatch(h, () => scripted(s, 2));
     s.markBatchAsync(h);
-    room(s, 20);
+    expect(room(s, 20)).toBe(false); // the owner's change waits (2026-12-07)
     await s.keepSigningKey(signingKey);
     s.endBatch(false, h);
-    expect([rooms(s.getState().project!), s.getState().project!.settings.export.signingKey?.created]).toEqual(['empty wall', signingKey.created]);
+    expect([rooms(s.getState().project!), s.getState().project!.settings.export.signingKey?.created]).toEqual(['empty empty', signingKey.created]);
     s.undo();
     expect([rooms(s.getState().project!), s.getState().project!.settings.export.signingKey?.created]).toEqual(['empty empty', signingKey.created]);
   });
@@ -1524,50 +1536,44 @@ describe('a waiting batch that fails is taken out by what was done, not by what 
     s.endStroke();
   };
 
+  // The owner chose to pause editing during AI batches, 2026-12-07: what they try over the AI's room waits.
+  let tex = 'floor_concrete';
+  const paint = (s: EditorStore) =>
+    s.editFloor('Paint floor', (f) => ({
+      ...f,
+      cells: f.cells.map((c, n) => (n === 5 * f.width + 5 || n === 6 * f.width + 12 ? { ...c, kind: 'floor' as const, floor: tex } : c)),
+    }));
   for (const [how, owner] of [
     ['a room', drawRoom],
     ['a stroke', strokeRoom],
+    ['a paint', paint],
   ] as const)
-    test(`the owner's ${how} over the AI's room is whole after the AI fails, through undo and redo`, async () => {
-      const { s, h, alone, empty } = await overlapping(owner);
-      expect(grid(s.getState().project!), 'drawn over the AI room, it is not the room alone').not.toEqual(alone);
+    test(`the owner's ${how} over the AI's room waits (a note says so); the AI fails: the map is as before it, through undo and redo`, async () => {
+      const { s, h, empty } = await overlapping(owner);
+      const ai = grid(s.getState().project!);
+      expect(ai.join('')).toContain('w');
+      expect(s.getState().log.at(-1)?.message).toMatch(/was not done: "AI: request" is still working/);
       s.endBatch(false, h);
       const seen = [grid(s.getState().project!)];
       s.undo();
       seen.push(grid(s.getState().project!));
       s.redo();
       seen.push(grid(s.getState().project!));
-      expect(seen).toEqual([alone, empty, alone]);
-      expect(s.getState().log.at(-1)?.message).toBe('"AI: request" did not finish, so its changes were taken back. Your own changes made meanwhile are kept.');
+      expect(seen).toEqual([empty, empty, empty]);
     });
 
-  test("the AI succeeds: Ctrl+Z takes out only the AI's room, the owner's stays whole", async () => {
-    const { s, h, alone, empty } = await overlapping(drawRoom);
-    const both = grid(s.getState().project!);
+  test("the AI succeeds: its room is one undo step; the owner's room drawn meanwhile waited, so nothing is mixed into it", async () => {
+    const { s, h, empty } = await overlapping(drawRoom);
+    const ai = grid(s.getState().project!);
     s.endBatch(true, h);
     const seen = [grid(s.getState().project!)];
-    for (const step of ['undo', 'undo', 'redo', 'redo'] as const) {
+    for (const step of ['undo', 'redo'] as const) {
       s[step]();
       seen.push(grid(s.getState().project!));
     }
-    expect(seen).toEqual([both, alone, empty, alone, both]);
-  });
-
-  test('a step that would not do the same again (it reads the brush) has what it changed laid over, and the owner is told what of the AI stays', async () => {
-    let tex = 'floor_concrete';
-    const i = (f: { width: number }, x: number, y: number) => y * f.width + x;
-    const paint = (s: EditorStore) =>
-      s.editFloor('Paint floor', (f) => ({
-        ...f,
-        cells: f.cells.map((c, n) => (n === i(f, 5, 5) || n === i(f, 12, 6) ? { ...c, kind: 'floor' as const, floor: tex } : c)),
-      }));
-    const { s, h } = await overlapping(paint);
-    tex = 'floor_wood'; // the brush changed since
-    s.endBatch(false, h);
-    const p = s.getState().project!;
-    const f = p.levels[0].floors[0];
-    expect([kindAt(p, 3, 4), f.cells[i(f, 5, 5)].floor, f.cells[i(f, 12, 6)].floor]).toEqual(['empty', 'floor_concrete', 'floor_concrete']);
-    expect(s.getState().log.at(-1)?.message).toContain('so those parts of its changes were kept with them');
+    expect(seen).toEqual([ai, empty, ai]);
+    tex = 'floor_wood';
+    expect(paint(s)).toBe(true); // editing works again
   });
 
   test('layOver makes a change again whatever is there, and says where something else had changed it first', () => {

@@ -113,7 +113,7 @@ const BAND = 3;
  * best-joined room) takes all its plots; the others are smaller, each side by its own amount, so rooms sit off their
  * corridors' line and their doorways are off-centre. Yards and caverns fill their plots.
  */
-export function placeRects(plan: Plan, rng: Rng, roomShare = 0): void {
+export function placeRects(plan: Plan, rng: Rng, roomShare = 0, dense = false): void {
   const rooms = plan.areas.filter((a) => a.kind === 'room');
   const degree = (a: Area) => plan.links.filter((l) => l.a === a.id || l.b === a.id).length;
   const anchor =
@@ -137,9 +137,29 @@ export function placeRects(plan: Plan, rng: Rng, roomShare = 0): void {
     // least; the main path alternates roomier and tighter.
     const open = a.big || a.role === 'hub' || a.role === 'boss' || a.role === 'mid';
     const tight = a.role === 'side' || a.role === 'key';
-    const base =
-      a === anchor ? 1 : open ? rng.range(0.6, 0.9) : tight ? rng.range(0.15, 0.55) : a.depth % 2 === 0 ? rng.range(0.45, 0.85) : rng.range(0.2, 0.6);
-    const share = () => (a === anchor ? 1 : Math.max(0.05, Math.min(1, base + rng.range(-0.3, 0.3) + (open ? 0 : roomShare))));
+    // Dense (campaign and co-op places): rooms fill most of their plots, as in a real building, so the ways between
+    // them are short passages rather than long tubes, and the map has no hollow middle.
+    const base = dense
+      ? a === anchor
+        ? 1
+        : open
+          ? rng.range(0.85, 1)
+          : tight
+            ? rng.range(0.55, 0.9)
+            : a.depth % 2 === 0
+              ? rng.range(0.75, 1)
+              : rng.range(0.6, 0.95)
+      : a === anchor
+        ? 1
+        : open
+          ? rng.range(0.6, 0.9)
+          : tight
+            ? rng.range(0.15, 0.55)
+            : a.depth % 2 === 0
+              ? rng.range(0.45, 0.85)
+              : rng.range(0.2, 0.6);
+    const jig = dense ? 0.12 : 0.3;
+    const share = () => (a === anchor ? 1 : Math.max(0.05, Math.min(1, base + rng.range(-jig, jig) + (open ? 0 : roomShare))));
     const span = (lo: number, hi: number, bandLo: number, bandHi: number) => {
       // The room's walls: from lo…bandLo-2 on one side to bandHi+2…hi on the other.
       const minA = bandLo - 2;
@@ -280,9 +300,10 @@ function stretchLink(plan: Plan, l: Link, want: number): void {
 }
 
 /** Heights: each area gets a level; linked areas never differ by more than their link's stairs can climb. */
-export function assignHeights(plan: Plan, levels: readonly number[], rng: Rng, yardNoise: number): void {
-  // Maps with height: some links get room for a full storey of stairs (more of them the more levels it uses).
-  if (levels.length > 1) for (const l of plan.links) if (rng.chance(0.3 + 0.1 * levels.length)) stretchLink(plan, l, 7);
+export function assignHeights(plan: Plan, levels: readonly number[], rng: Rng, yardNoise: number, dense = false): void {
+  // Maps with height: some links get room for a full storey of stairs (more of them the more levels it uses; more
+  // again on dense places, whose rooms otherwise leave too little room between them for stairs).
+  if (levels.length > 1) for (const l of plan.links) if (rng.chance(0.3 + 0.1 * levels.length + (dense ? 0.2 : 0))) stretchLink(plan, l, 7);
   const allowed = (l: Link) => {
     const a = plan.areas[l.a];
     const b = plan.areas[l.b];
@@ -387,6 +408,8 @@ export interface BuildInput {
   personality: Personality;
   /** The most props the furnishing may leave (the rest of the size's budget is for what the filler places). */
   propCap: number;
+  /** Campaign and co-op places: rooms get outlines (cut, chamfered and stepped corners), fewer random jogs in corridors. */
+  outline?: boolean;
 }
 
 /** Build the map's ground floor from the plan. */
@@ -403,7 +426,8 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
 
   // 1. Outdoor ground: every yard plot, gently rolling; walls between yards that are not joined.
   const hills = noiseField(rng.fork('hills'), W, floor.height, 9);
-  const yardH = (a: Area, x: number, y: number) => a.floorHeight + Math.round(hills[y * W + x] * (i.complexity >= 2 ? 2 : 0));
+  // (Places: the ground rolls twice as much, up to a storey's half either way: terrain, not a flat yard.)
+  const yardH = (a: Area, x: number, y: number) => a.floorHeight + Math.round(hills[y * W + x] * (i.outline ? 4 : i.complexity >= 2 ? 2 : 0));
   let g = new Cells(floor);
   for (const a of plan.areas) {
     if (a.kind !== 'yard') continue;
@@ -546,7 +570,9 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
     const room = BAND - w;
     const e0 = rng.int(0, room);
     // Between two rooms the far end may sit elsewhere in the band (a jog); at outdoor ground it stays put.
-    const e1 = lo.kind === 'room' && hi.kind === 'room' ? rng.int(0, room) : e0;
+    // (Campaign and co-op places: short passages run straight through.)
+    const jog = lo.kind === 'room' && hi.kind === 'room' ? rng.int(0, room) : e0;
+    const e1 = i.outline && n < 6 ? e0 : jog;
     let lat: (k: number) => number = () => e0;
     let bridge: (k: number) => [number, number] | null = () => null;
     const pos = (k: number, j: number): CellPos => at(k, lat(k) + j);
@@ -564,7 +590,8 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
       // Bends only where the floor is flat (never on the stairs), never right at a room, and not on gated ways.
       const flat = (k: number) => k >= 2 && k <= n - 3 && (dh === 0 || k < rampAt - 1 || k > rampAt + steps);
       const ks = Array.from({ length: n }, (_, k) => k).filter(flat);
-      if (l.kind === 'open' && ks.length >= 2 && rng.chance(0.9)) {
+      // A bend has a reason on long ways (to break a sightline); short passages between rooms run straight.
+      if (l.kind === 'open' && ks.length >= 2 && rng.chance(i.outline ? (n >= 8 ? 0.55 : 0.1) : 0.9)) {
         const two = ks.length >= 4 && rng.chance(0.5);
         const k1 = ks[rng.int(0, ks.length - (two ? 3 : 1))];
         const later = ks.filter((k) => k > k1 + (two ? 1 : 0));
@@ -892,6 +919,80 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
     f = writeCellsAt(f, edits);
   }
 
+  // 4a. Outlines (campaign and co-op places): few rooms stay plain rectangles. Halls and big rooms get chamfered
+  // corners (an approximation of angled walls on the grid), others an L, a T or stepped corners; never over a way
+  // through, a doorway, a balcony or a corner already cut.
+  if (i.outline) {
+    const orng = rng.fork('outline');
+    for (const a of plan.areas) {
+      if (a.kind !== 'room' || balconies.has(a.id)) continue;
+      const r = a.rect;
+      const x0 = r.x + 1;
+      const y0 = r.y + 1;
+      const x1 = r.x + r.w - 2;
+      const y1 = r.y + r.h - 2;
+      const iw = x1 - x0 + 1;
+      const ih = y1 - y0 + 1;
+      if (iw < 6 || ih < 6) continue;
+      const arch = a.archetype ? ROOM_ARCHETYPES[a.archetype] : undefined;
+      const grand = a.big || a.role === 'hub' || a.role === 'boss' || arch?.height === 'tall';
+      const kind = grand
+        ? orng.weighted(['chamfer', 'T', 'plain'] as const, [5, 2, 1])
+        : orng.weighted(['L', 'T', 'chamfer', 'step', 'plain'] as const, [3, 2, 2, 2, 2]);
+      if (kind === 'plain') continue;
+      const look = looks[a.id];
+      const corner = (cx2: number, cy2: number, sx: number, sy: number): CellPos[] => {
+        const out: CellPos[] = [];
+        if (kind === 'chamfer') {
+          const k = Math.max(2, Math.min(4, Math.floor(Math.min(iw, ih) / 4)));
+          for (let dy = 0; dy < k; dy++) for (let dx = 0; dx < k - dy; dx++) out.push({ x: cx2 + dx * sx, y: cy2 + dy * sy });
+        } else if (kind === 'step') {
+          // A stepped corner: a 2 × 2 notch and a cell either side of it.
+          for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) out.push({ x: cx2 + dx * sx, y: cy2 + dy * sy });
+          out.push({ x: cx2 + 2 * sx, y: cy2 }, { x: cx2, y: cy2 + 2 * sy });
+        } else {
+          const cw = Math.max(2, Math.floor(iw / (kind === 'T' ? 4 : 3)));
+          const ch = Math.max(2, Math.floor(ih / 3));
+          for (let dy = 0; dy < ch; dy++) for (let dx = 0; dx < cw; dx++) out.push({ x: cx2 + dx * sx, y: cy2 + dy * sy });
+        }
+        return out;
+      };
+      const corners = [
+        [x0, y0, 1, 1],
+        [x1, y0, -1, 1],
+        [x1, y1, -1, -1],
+        [x0, y1, 1, -1],
+      ] as const;
+      const pickN = kind === 'L' ? 1 : kind === 'T' ? 2 : 4;
+      const first = orng.int(0, 3);
+      const which = kind === 'T' ? [first, (first + 1) % 4] : kind === 'L' ? [first] : [0, 1, 2, 3];
+      const safe = (p: CellPos) => {
+        const c = cellOf(f, p.x, p.y);
+        if (!c || c.kind !== 'floor' || c.door || c.stairs !== undefined || c.water) return false;
+        for (const [dx, dy] of [[0, 0], ...N8]) {
+          const q = { x: p.x + dx, y: p.y + dy };
+          if (lane[q.y * W + q.x] || openings.some((o) => o.at.x === q.x && o.at.y === q.y)) return false;
+          const n = cellOf(f, q.x, q.y);
+          if (n && n.kind === 'floor' && n.stairs !== undefined) return false;
+        }
+        return true;
+      };
+      const edits = new Map<number, Cell>();
+      let done = 0;
+      for (const k of which.slice(0, pickN)) {
+        const [cx2, cy2, sx, sy] = corners[k];
+        const cells = corner(cx2, cy2, sx, sy);
+        if (!cells.every(safe)) continue;
+        for (const p of cells) edits.set(p.y * W + p.x, { ...EMPTY_CELL, kind: 'wall', wall: look.wall });
+        done++;
+      }
+      if (done) {
+        f = writeCellsAt(f, edits);
+        shapes++;
+      }
+    }
+  }
+
   // 4b. Outdoor ground gets cover and shape: low walls, rocks or crates in clusters, and raised mounds, off the crossing
   // ways (each plot's middle bands stay clear), never closer than a cell to each other or to a wall.
   for (const a of plan.areas) {
@@ -923,13 +1024,14 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
       let placed = 0;
       for (let k = 0; k < n * 4 && placed < n; k++) {
         const w = yr.int(1, 3);
-        const h = w === 1 ? yr.int(2, 3) : yr.int(1, w === 3 ? 1 : 2);
+        // (Places: bigger raised ground more often, the lie of the land rather than flat yards.)
+        const h = w === 1 ? yr.int(2, 3) : yr.int(1, w === 3 ? (i.outline ? 3 : 1) : 2);
         const x0 = yr.int(r.x + 2, r.x + r.w - 3 - w);
         const y0 = yr.int(r.y + 2, r.y + r.h - 3 - h);
         const cells2: [number, number][] = [];
         for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) cells2.push([x, y]);
         if (!cells2.every(([x, y]) => clear(x, y))) continue;
-        const mound = i.complexity >= 2 && yr.chance(0.35) && w >= 2 && h >= 2;
+        const mound = (i.complexity >= 2 || i.outline) && yr.chance(i.outline ? 0.6 : 0.35) && w >= 2 && h >= 2;
         for (const [x, y] of cells2) {
           const c = f.cells[y * W + x];
           edits.set(

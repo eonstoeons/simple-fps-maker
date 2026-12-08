@@ -91,21 +91,31 @@ describe('generated supplies follow the difficulty', () => {
   // Fingerprints of the things on these maps, made with the generator before supplies followed the difficulty: deathmatch
   // and team maps must not change (the owner: "keep deathmatch the same"). If the generator is changed on purpose in a
   // way that moves things on versus maps, make these again.
+  // MPH: fair spawn placement, 2026-12-07: starts moved out of foes' sight, dead ends and strong weapons' reach (spawns.ts),
+  // cover blocks breaking the longest sight lines (versus.ts): the pins were made again. Difficulty still changes nothing
+  // on these maps but the monsters (checked below: Easy and Insane give the same map).
   it('deathmatch and team maps are the same as before', () => {
     const CASES = [
-      [{ mode: 'deathmatch', difficulty: 'easy', theme: 'military', code: 'K7QM-29XA', monsters: true }, '7ece2a78', 52],
-      [{ mode: 'deathmatch', difficulty: 'insane', theme: 'horror', code: 'AAAA-AAAA' }, 'af47d27f', 51],
-      [{ mode: 'team', difficulty: 'easy', theme: 'urban', code: 'BCDE-2345' }, 'e5b30740', 69],
-      [{ mode: 'team', difficulty: 'hard', theme: 'military', code: 'ZZZZ-9999', monsters: true }, 'b664519b', 97],
+      [{ mode: 'deathmatch', difficulty: 'easy', theme: 'military', code: 'K7QM-29XA', monsters: true }, '4c60114b', 68],
+      [{ mode: 'deathmatch', difficulty: 'insane', theme: 'horror', code: 'AAAA-AAAA' }, 'f906012e', 55],
+      [{ mode: 'team', difficulty: 'easy', theme: 'urban', code: 'BCDE-2345' }, '2421b1f4', 57],
+      [{ mode: 'team', difficulty: 'hard', theme: 'military', code: 'ZZZZ-9999', monsters: true }, '2be44544', 103],
     ] as const;
     const fnv = (s: string) => {
       let h = 0x811c9dc5;
       for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
       return h.toString(16);
     };
-    for (const [o, hash, n] of CASES) {
+    const got = CASES.map(([o]) => {
       const th = generateMap({ ...o, size: 'small', music: false }).level.floors[0].things;
-      expect([fnv(th.map((t) => `${t.type}@${t.x},${t.y}`).join(';')), th.length], JSON.stringify(o)).toEqual([hash, n]);
+      return [fnv(th.map((t) => `${t.type}@${t.x},${t.y}`).join(';')), th.length];
+    });
+    expect(got).toEqual(CASES.map(([, hash, n]) => [hash, n]));
+    // Deathmatch and team maps without monsters do not change with the difficulty at all.
+    for (const [o] of CASES.filter(([c]) => !('monsters' in c))) {
+      const easy = generateMap({ ...o, difficulty: 'easy', size: 'small', music: false }).level;
+      const insane = generateMap({ ...o, difficulty: 'insane', size: 'small', music: false }).level;
+      expect(JSON.stringify(insane.floors), JSON.stringify(o)).toBe(JSON.stringify(easy.floors));
     }
   }, 60000);
 });

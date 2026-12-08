@@ -8,7 +8,8 @@ import { getTexture } from '../../assets/builtin';
 import { buildSpace, cellSpan } from '../space';
 import { progressReach, validateLevel, type Problem } from '../validate';
 import type { Difficulty, Level } from '../types';
-import type { StoryDocument } from '../story';
+import type { StoryDocument, StorySequence } from '../story';
+import type { Dialogue, Speaker } from '../dialogue';
 import type { Placed } from './populate';
 import { RULES, ammoShareFor, type GenMode, type SizeId } from './rules';
 
@@ -53,9 +54,10 @@ export function checkMap(
   sizeId: SizeId = 'huge',
   hybrid = false,
   difficulty: Difficulty = 'medium',
+  extra: { dialogues?: Dialogue[]; speakers?: Speaker[]; sequences?: StorySequence[] } = {},
 ): CheckResult {
   const failures: string[] = [];
-  const story = { sequences: [], documents, speakers: [], dialogues: [] };
+  const story = { sequences: extra.sequences ?? [], documents, speakers: extra.speakers ?? [], dialogues: extra.dialogues ?? [] };
   const problems = validateLevel(level, (id) => !!getTexture(id), story);
   for (const p of problems) {
     const kind = p.id.split(':')[0];

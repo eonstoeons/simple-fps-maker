@@ -9,7 +9,7 @@ import type { Rng } from '../../music/rng';
 import { decorationProps } from '../../assets/builtin';
 import { getProp } from '../../assets/library';
 import { placeThing, updateCells, wallSides } from '../ops';
-import { solidRadius } from '../presets';
+import { ROOM_PRESETS, solidRadius } from '../presets';
 import { AMMO_PICKUP, DEFAULT_WEAPONS, WEAPON_AMMO, packWeaponSettings } from '../rules';
 import { getPackWeapon } from '../../assets/weaponPacks';
 import { EMPTY_CELL } from '../defaults';
@@ -20,6 +20,9 @@ import { ENCOUNTERS, ROOM_ARCHETYPES, type EncounterId, type Personality, type P
 import { plainWall, type Built } from './geometry';
 import type { Plan } from './plan';
 import { RULES, ammoShareFor, healthRateFor, suppliesFor, type GenMode } from './rules';
+import type { BriefCharacter, BriefDocument } from './brief';
+import { BODY_PROPS, type BriefTune } from './briefing';
+import { writeNote, type NoteKind } from './notes';
 
 export interface PopulateInput {
   plan: Plan;
@@ -38,13 +41,29 @@ export interface PopulateInput {
   hybrid?: boolean;
   rng: Rng;
   personality: Personality;
+  /** A mission brief's tuning (absent: as always). */
+  tune?: BriefTune | null;
+  /** A mission brief's story to place: documents, people, the landmark's name, the boss's name. */
+  story?: { documents: BriefDocument[]; characters: BriefCharacter[]; landmark?: string; bossName?: string } | null;
+  /**
+   * Campaign and co-op places: designed combat. The main route gets a rhythm of beats (quiet, skirmish, set piece,
+   * rest, climax), the enemies are concentrated in the set pieces instead of sprinkled, encounters vary, and ambushes
+   * are set off by different things (entering, taking a weapon, reading, opening a door, a key).
+   */
+  designed?: boolean;
+  /** Campaign and co-op places: the walls' own stream (secret closets are walls too: the difficulty never moves them). */
+  wallRng?: Rng;
+  /** Campaign and co-op places: the place's name and what it is, for the notes written about it (notes.ts). */
+  placeInfo?: { theme: string; where: string; noun: string } | null;
 }
 
 export interface Placed {
   floor: Floor;
   events: GameEvent[];
   /** Notes placed: thing id → its text (documents are made for them). */
-  notes: { thing: string; title: string; text: string }[];
+  notes: { thing: string; title: string; text: string; brief?: BriefDocument; author?: string; date?: string }[];
+  /** People placed from a brief: thing id → the character. */
+  people: { thing: string; character: BriefCharacter }[];
   stats: {
     enemies: number;
     enemyHealth: number;
@@ -62,6 +81,8 @@ export interface Placed {
     order: string[];
     /** The encounter each area got. */
     encounters: { area: number; encounter: EncounterId }[];
+    /** Designed combat: each main-route area's beat, in route order. */
+    beats?: { area: number; beat: string }[];
   };
 }
 
@@ -106,6 +127,11 @@ export function populate(i: PopulateInput): Placed {
   const coop = i.mode === 'coop';
   const events: GameEvent[] = [];
   const notes: Placed['notes'] = [];
+  const people: Placed['people'] = [];
+  const tune = i.tune ?? null;
+  const allowed = new Set(tune?.foes ?? []);
+  // An intact place has no dead yet: room furniture that shows death (a morgue's body bags) stays out too.
+  if (tune?.noBodies) f = { ...f, things: f.things.filter((t) => !/body|corpse|bones|blood|skull/.test(String(t.props.art ?? ''))) };
   const stats: Placed['stats'] = {
     enemies: 0,
     enemyHealth: 0,
@@ -259,8 +285,11 @@ export function populate(i: PopulateInput): Placed {
     const a = areas[area];
     const room = a.kind === 'room' ? built.looks[area].ceilingHeight : a.kind === 'cave' ? 10 : 40;
     // Introduce, then combine: early areas use one or two types, later ones more.
-    const fits = kit.foes.filter((x) => x.height + 1 <= room);
-    let pool2 = fits.length ? fits : kit.foes.filter((x) => x.height <= 7);
+    // A brief's enemy list: only those (when any of them fits here).
+    const listed = allowed.size ? kit.foes.filter((x) => allowed.has(x.id) || allowed.has(x.type)) : [];
+    const foes = listed.length ? listed : kit.foes;
+    const fits = foes.filter((x) => x.height + 1 <= room);
+    let pool2 = fits.length ? fits : foes.filter((x) => x.height <= 7);
     // Easy: no big hitters at all, and no heavy enemies in the first fights (the two weakest when a theme has nothing gentler).
     if (gentle) {
       const early = step < RULES.easyFoes.gentleUntil;
@@ -302,7 +331,7 @@ export function populate(i: PopulateInput): Placed {
     if (!options.length) return 'surprise';
     return rng.weighted(
       options,
-      options.map((id) => Math.max(0.1, ENCOUNTERS[id].weight) * (i.personality.encounters[id] ?? 1)),
+      options.map((id) => Math.max(0.1, ENCOUNTERS[id].weight) * (i.personality.encounters[id] ?? 1) * (tune?.encounters[id] ?? 1)),
     );
   };
   /**
@@ -409,36 +438,112 @@ export function populate(i: PopulateInput): Placed {
   const enemiesWanted = !versus || (i.monsters && i.mode !== 'horde');
   const areaHealth = new Map<number, number>();
   const areaCount = new Map<number, number>();
-  const ambushes: { area: number; ids: string[] }[] = [];
+  const ambushes: { area: number; ids: string[]; enc?: EncounterId }[] = [];
   // Quiet rooms: some of the rooms on the way hold nobody (a breath between fights, a place that is just a place). Side
   // rooms keep their guards: what they hold is a reward.
   const quietPool = areas.filter((a) => a.id !== startArea && a.role === 'path' && !plan.keys.some((k) => k.area === a.id));
   const quiet = new Set(
     [...quietPool]
       .sort((p, q) => (hash(`${p.id}q${rngTag}`) % 997) - (hash(`${q.id}q${rngTag}`) % 997))
-      .slice(0, quietPool.length >= 2 ? Math.max(1, Math.round(quietPool.length * 0.25)) : 0)
+      .slice(0, quietPool.length >= 2 ? Math.max(1, Math.round(quietPool.length * (tune?.quiet ?? 0.25))) : 0)
       .map((a) => a.id),
   );
+  // Designed combat (campaign and co-op places): a rhythm of beats along the main route, the enemies concentrated.
+  const designed = !!i.designed && !versus;
+  const brng = rng.fork('beats');
+  type Beat = 'calm' | 'rest' | 'skirmish' | 'set' | 'climax' | 'guard';
+  const beats = new Map<number, Beat>();
+  const planned = new Map<number, number>();
+  const usedEnc = new Map<EncounterId, number>();
+  const BEAT_WEIGHT: Record<Beat, number> = { calm: 0, rest: 0, skirmish: 0.4, guard: 0.45, set: 1, climax: 1.35 };
+  if (designed && enemiesWanted) {
+    const RHYTHMS: Beat[][] = [
+      ['calm', 'skirmish', 'calm', 'set', 'rest', 'calm', 'set', 'rest', 'climax'],
+      ['skirmish', 'calm', 'set', 'rest', 'calm', 'skirmish', 'rest', 'set', 'climax'],
+      ['calm', 'calm', 'skirmish', 'rest', 'set', 'calm', 'set', 'rest', 'climax'],
+      ['calm', 'set', 'rest', 'calm', 'skirmish', 'calm', 'set', 'rest', 'climax'],
+      ['calm', 'skirmish', 'calm', 'set', 'rest', 'set', 'calm', 'rest', 'climax'],
+    ];
+    const rhythm = brng.pick(RHYTHMS);
+    const route = mainOrder.filter((a) => a.id !== startArea);
+    route.forEach((a, k) => {
+      const t = route.length > 1 ? k / (route.length - 1) : 1;
+      let b = rhythm[Math.min(rhythm.length - 1, Math.round(t * (rhythm.length - 1)))];
+      if (a.role === 'exit' || a.role === 'boss') b = 'climax';
+      // A key's room is never empty: its key is guarded (or the taking of it sets something off).
+      else if (plan.keys.some((x) => x.area === a.id) && (b === 'calm' || b === 'rest')) b = 'skirmish';
+      // A brief's mood: a calm one turns some skirmishes quiet, an action one some quiet rooms into skirmishes.
+      else if (tune && b === 'skirmish' && brng.chance(Math.max(0, tune.quiet - 0.25))) b = 'calm';
+      else if (tune && b === 'calm' && brng.chance(Math.max(0, (0.25 - tune.quiet) * 2))) b = 'skirmish';
+      beats.set(a.id, b);
+    });
+    // Rooms off the route: some hold a guard and a reward, the others are quiet (exploring, not fighting).
+    for (const a of areas)
+      if (!a.main && a.id !== startArea) beats.set(a.id, plan.keys.some((x) => x.area === a.id) || brng.chance(0.35) ? 'guard' : 'calm');
+    // How many in all: about what the density would give, never a near-empty map, never over the cap.
+    const density0 = RULES.density[i.difficulty] * (coop ? RULES.coop.enemies : 1) * i.personality.enemies * (tune?.enemies ?? 1);
+    const open = new Map(areas.map((a) => [a.id, a.id === startArea ? 0 : spots(a.id, { lane: true }).length]));
+    const old = [...open.values()].reduce((s2, n) => s2 + (density0 * n * 0.5) / 100, 0);
+    const floor0 = enemyCap * 0.4 * (RULES.density[i.difficulty] / RULES.density.medium) * (tune?.enemies ?? 1);
+    const total = Math.round(Math.min(enemyCap, Math.max(old, floor0)));
+    const ws = areas.map((a) => (beats.has(a.id) ? BEAT_WEIGHT[beats.get(a.id)!] * Math.sqrt(open.get(a.id) ?? 0) : 0));
+    const sum = ws.reduce((s2, w) => s2 + w, 0) || 1;
+    for (const a of areas) {
+      const b = beats.get(a.id);
+      if (!b || !BEAT_WEIGHT[b]) continue;
+      const few = (tune?.enemies ?? 1) < 0.8;
+      const least = b === 'set' || b === 'climax' ? (few ? 2 : 3) : b === 'guard' || few ? 1 : 2;
+      planned.set(a.id, Math.min(Math.floor((open.get(a.id) ?? 0) / 3), Math.max(least, Math.round((total * ws[a.id]) / sum))));
+    }
+    // The quiet rooms are the calm and rest beats (people, notes and scenes look for them).
+    quiet.clear();
+    for (const [id, b] of beats) if (b === 'calm' || b === 'rest') quiet.add(id);
+    stats.beats = mainOrder.map((a) => ({ area: a.id, beat: a.id === startArea ? 'start' : (beats.get(a.id) ?? 'calm') }));
+  }
+  /** Designed combat: the encounter for a beat, varied (one already used is less likely), suited to the room. */
+  const designedEncounter = (a: (typeof areas)[number], high: boolean, beat: Beat): EncounterId => {
+    if (a.role === 'boss') return 'boss';
+    if (beat === 'guard') return 'secret';
+    const arch = a.archetype ? ROOM_ARCHETYPES[a.archetype] : undefined;
+    const pool3: EncounterId[] =
+      beat === 'skirmish' ? ['surprise', 'pressure', 'crossfire', 'elevated', 'ambush'] : ['open', 'waves', 'holdout', 'elevated', 'ambush', 'crossfire', 'pressure'];
+    const options = pool3.filter((id) => fitsNeeds(id, a, high));
+    if (!options.length) return 'surprise';
+    const keyRoom = plan.keys.some((x) => x.area === a.id);
+    return brng.weighted(
+      options,
+      options.map(
+        (id) =>
+          Math.max(0.1, ENCOUNTERS[id].weight) *
+          (arch?.encounters.includes(id) ? 2 : 1) *
+          (keyRoom && id === 'ambush' ? 2.5 : 1) *
+          (i.personality.encounters[id] ?? 1) *
+          (tune?.encounters[id] ?? 1) *
+          Math.pow(0.3, usedEnc.get(id) ?? 0),
+      ),
+    );
+  };
   if (enemiesWanted) {
-    const density = (versus ? RULES.versusDensity : RULES.density)[i.difficulty] * (coop ? RULES.coop.enemies : 1) * (versus ? 0.4 : 1) * i.personality.enemies;
+    const density = (versus ? RULES.versusDensity : RULES.density)[i.difficulty] * (coop ? RULES.coop.enemies : 1) * (versus ? 0.4 : 1) * i.personality.enemies * (tune?.enemies ?? 1);
     for (const a of [...areas].sort((p, q) => p.depth - q.depth || p.id - q.id)) {
-      if (a.id === startArea || stats.enemies >= enemyCap || (!versus && quiet.has(a.id))) continue;
+      if (a.id === startArea || stats.enemies >= enemyCap || (!versus && !designed && quiet.has(a.id))) continue;
       if (plan.mirrored && a.rect.x >= half) continue;
       const t = a.depth / maxDepth;
       const intensity = versus ? 0.5 : (a.main ? pacingAt(t) : 0.45) + (a.role === 'exit' ? 0.3 : 0);
-      if (intensity <= 0.02) continue;
+      if (designed ? !planned.get(a.id) : intensity <= 0.02) continue;
       const free = spots(a.id, { lane: true });
       const open = free.length;
-      let count = Math.round((density * open * intensity) / 100);
-      if (a.role === 'side' || a.role === 'key') count = Math.max(count, 2);
+      let count = designed ? planned.get(a.id)! : Math.round((density * open * intensity) / 100);
+      if (!designed && (a.role === 'side' || a.role === 'key')) count = Math.max(count, 2);
       count = Math.min(count, enemyCap - stats.enemies, Math.floor(open / 3));
       if (count <= 0) continue;
       const list = foesFor(a.id, t);
       // High ground: a balcony, or floor raised above the area's own.
       const high = [...(built.balconies.get(a.id) ?? []), ...free.filter((p) => cell(p.x, p.y).floorHeight >= a.floorHeight + 2)];
-      const enc = versus ? 'spread' : encounterFor(a, high.length >= 2);
+      const enc = versus ? 'spread' : designed ? designedEncounter(a, high.length >= 2, beats.get(a.id) ?? 'skirmish') : encounterFor(a, high.length >= 2);
       const e = ENCOUNTERS[enc as EncounterId] ?? ENCOUNTERS.open;
       stats.encounters.push({ area: a.id, encounter: enc as EncounterId });
+      if (designed) usedEnc.set(enc as EncounterId, (usedEnc.get(enc as EncounterId) ?? 0) + 1);
       const where = squadSpots(versus ? 'spread' : e.placement, a, free, count, high);
       let hp = 0;
       const ids: string[] = [];
@@ -448,7 +553,8 @@ export function populate(i: PopulateInput): Placed {
         const tier = e.squad[k % e.squad.length];
         const foe = pick(list, tier);
         if (!foe) return;
-        const hidden = e.placement === 'hidden' && k < Math.max(2, Math.ceil(where.length * 0.7));
+        // (Designed: a holdout's enemies come in through the doorways once the player is in the room.)
+        const hidden = (e.placement === 'hidden' || (designed && enc === 'holdout')) && k < Math.max(2, Math.ceil(where.length * 0.7));
         const wave2 = enc === 'waves' && k >= Math.ceil(where.length / 2);
         // Easy has fewer of them, but never one the story waits for (an ambush, a wave, a wave's leader).
         const named = hidden || enc === 'waves';
@@ -462,7 +568,7 @@ export function populate(i: PopulateInput): Placed {
         if (wave2) second.push(id);
         else if (enc === 'waves' && (!leader || foe.tier !== 'common')) leader = id;
       });
-      if (ids.length) ambushes.push({ area: a.id, ids });
+      if (ids.length) ambushes.push({ area: a.id, ids, enc: enc as EncounterId });
       // Two waves: the second appears when the first wave's leader falls.
       if (second.length && leader)
         events.push({
@@ -486,11 +592,18 @@ export function populate(i: PopulateInput): Placed {
       const sc = spot ? cell(spot.x, spot.y) : null;
       const head = sc && sc.ceiling !== 'sky' ? sc.ceilingHeight - sc.floorHeight : 40;
       const room = Math.min(head, areas[bossArea].kind === 'room' ? built.looks[bossArea].ceilingHeight : 40);
-      const fits = kit.bosses.filter((b) => b.height + 1 <= room);
-      const tough = kit.foes.filter((x) => (x.tier === 'heavy' || x.tier === 'tough') && x.height + 1 <= room).sort((p, q) => q.health - p.health);
+      const fits0 = kit.bosses.filter((b) => b.height + 1 <= room);
+      // A brief's enemy list: its boss if it names one, else its toughest that fits.
+      const named = allowed.size ? fits0.filter((b) => allowed.has(b.id) || allowed.has(b.type)) : [];
+      const listedTough = allowed.size ? kit.foes.filter((x) => (allowed.has(x.id) || allowed.has(x.type)) && x.height + 1 <= room).sort((p, q) => q.health - p.health) : [];
+      const fits = named.length ? named : allowed.size && listedTough.length ? [] : fits0;
+      const tough = (listedTough.length ? listedTough : kit.foes.filter((x) => (x.tier === 'heavy' || x.tier === 'tough') && x.height + 1 <= room)).sort(
+        (p, q) => q.health - p.health,
+      );
       const foe = fits.length ? rng.pick(fits) : tough[0];
       // Its health counts (for the supplies) only if it is really there.
-      if (foe && spot && placeFoe(foe, spot, bossArea, { boss: true })) areaHealth.set(bossArea, (areaHealth.get(bossArea) ?? 0) + foe.health);
+      const bossProps = { boss: true, ...(i.story?.bossName ? { name: i.story.bossName.slice(0, 40) } : {}) };
+      if (foe && spot && placeFoe(foe, spot, bossArea, bossProps)) areaHealth.set(bossArea, (areaHealth.get(bossArea) ?? 0) + foe.health);
     }
   }
 
@@ -513,6 +626,7 @@ export function populate(i: PopulateInput): Placed {
   }
   // Ambush squads whose room got no key still appear: when the player first comes in.
   for (const amb of ambushes) {
+    if (designed) break;
     if (events.some((e) => e.actions.some((a) => a.do === 'show' && amb.ids.includes((a as { thing: string }).thing)))) continue;
     const r = areas[amb.area].rect;
     events.push({
@@ -612,8 +726,20 @@ export function populate(i: PopulateInput): Placed {
         given.push(chosen[0]);
       }
     }
+    // Designed combat: each weapon lies in the last quiet room before the set piece it is for (stronger ones before
+    // the bigger fights later on).
+    const fights = mainOrder.filter((a) => beats.get(a.id) === 'set' || beats.get(a.id) === 'climax');
+    const before = (k: number) => {
+      const target = fights[Math.min(fights.length - 1, Math.floor((k / chosen.length) * fights.length))];
+      const idx = mainOrder.indexOf(target);
+      const calm = mainOrder
+        .slice(0, idx)
+        .reverse()
+        .find((a) => a.id !== startArea && beats.get(a.id) !== 'set' && beats.get(a.id) !== 'climax');
+      return calm ?? mainOrder[Math.max(0, idx - 1)];
+    };
     chosen.forEach((arm, k) => {
-      const at = mainOrder[Math.min(mainOrder.length - 1, Math.floor(((k + 0.5) / chosen.length) * mainOrder.length * 0.85))];
+      const at = designed && fights.length ? before(k) : mainOrder[Math.min(mainOrder.length - 1, Math.floor(((k + 0.5) / chosen.length) * mainOrder.length * 0.85))];
       const area = at.id === startArea && mainOrder.length > 1 ? mainOrder[1].id : at.id;
       const p = takeSpot(byDist(spots(area), entryOf(area)));
       if (p && putSupply(`weapon_${arm.id}`, p)) {
@@ -825,17 +951,24 @@ export function populate(i: PopulateInput): Placed {
     : Math.round(
         RULES.complexity[i.complexity - 1].secrets *
           (i.size === 'small' ? 0.7 : i.size === 'huge' ? 1.6 : i.size === 'large' ? 1.3 : 1) *
-          i.personality.secrets,
+          i.personality.secrets *
+          (tune?.secrets ?? 1),
       );
   const rewards = ['pickup_armor', 'power_mega', 'power_berserk', 'pickup_medkit', 'power_invuln'];
+  /** The middle of each secret closet carved (a brief's optional documents may go there). */
+  const closets: CellPos[] = [];
+  const secretTag = designed && i.wallRng ? String(i.wallRng.u32()) : rngTag;
+  /** The room each secret closet opens off (notes can point at it). */
+  const closetRooms: number[] = [];
   const strongest = [...i.arms].sort((a, b) => b.tier - a.tier)[0];
   for (let s = 0; s < secretsWanted; s++) {
     const done = carveSecret(s);
     if (!done) break;
   }
   function carveSecret(n: number): boolean {
+    const rngTag = secretTag;
     const cands = areas
-      .filter((a) => a.kind === 'room' && a.id !== startArea)
+      .filter((a) => a.kind === 'room' && a.id !== startArea && !(designed && closetRooms.includes(a.id)))
       .sort((p, q) => (hash(`${p.id}:${n}:${rngTag}`) % 991) - (hash(`${q.id}:${n}:${rngTag}`) % 991));
     for (const a of cands) {
       const r = a.rect;
@@ -908,6 +1041,10 @@ export function populate(i: PopulateInput): Placed {
           put('pickup_health', { x: cxx + (sd.dx === 0 ? 1 : 0), y: cyy + (sd.dy === 0 ? 1 : 0) });
         }
         stats.secrets++;
+        closets.push({ x: cxx, y: cyy });
+        closetRooms.push(a.id);
+        // Designed maps: a visible clue, light spilling round the odd panel.
+        if (designed) pool({ x: sd.wall.x - sd.dx, y: sd.wall.y - sd.dy }, 1, 12);
         return true;
       }
     }
@@ -915,6 +1052,7 @@ export function populate(i: PopulateInput): Placed {
   }
 
   // ---------------------------------------------------------------- landmarks, lamps, scenes and notes
+  const landmarkAt: { area: number; at: CellPos }[] = [];
   for (let z = 0; z < plan.zones; z++) {
     const inZone = areas.filter((a) => a.zone === z && (!plan.mirrored || a.rect.x < half));
     const hub = inZone.find((a) => a.role === 'hub') ?? [...inZone].sort((p, q) => q.rect.w * q.rect.h - p.rect.w * p.rect.h || p.id - q.id)[0];
@@ -933,6 +1071,7 @@ export function populate(i: PopulateInput): Placed {
       if (p && big.length && deco(rng.pick(big), p)) {
         stats.landmarks++;
         pool(p, 2, 10);
+        landmarkAt.push({ area: a.id, at: p });
       }
     }
   }
@@ -941,7 +1080,7 @@ export function populate(i: PopulateInput): Placed {
     if (plan.mirrored && a.rect.x >= half) continue;
     const kit = kitOf(a.id);
     if (!kit.lamps.length) continue;
-    const n = a.kind === 'room' ? (a.big || a.role === 'hub' ? 2 : 1) : 1;
+    const n = (a.kind === 'room' ? (a.big || a.role === 'hub' ? 2 : 1) : 1) + (tune?.lamps ?? 0);
     const edge = spots(a.id, { edge: true });
     for (let k = 0; k < n && edge.length; k++) {
       const p = edge.splice(rng.int(0, edge.length - 1), 1)[0];
@@ -974,6 +1113,50 @@ export function populate(i: PopulateInput): Placed {
     }
     f = updateCells(f, idx, (c) => (c.kind === 'floor' && !c.door ? { ...c, light: Math.max(6, c.light - 14) } : c));
   }
+  // Notes written about the place (designed maps): their kinds, a room's name, a room near one, the landmark's name.
+  const nrng = rng.fork('notes');
+  const noteKinds: NoteKind[] = nrng.chance(0.5) ? ['log', 'letter', 'log', 'order'] : ['log', 'order', 'log', 'letter'];
+  const roomName = (a: (typeof areas)[number]) => {
+    const pr = ROOM_PRESETS.find((x) => x.id === built.looks[a.id]?.preset);
+    return (pr?.name ?? (a.kind === 'yard' ? 'yard' : a.kind === 'cave' ? 'caves' : 'room')).replace(/\s*\(.*?\)/g, '').toLowerCase();
+  };
+  const sideOf = (a: (typeof areas)[number]) => {
+    const near = plan.links.filter((l) => l.a === a.id || l.b === a.id).map((l) => areas[l.a === a.id ? l.b : l.a]);
+    return near.length ? near[nrng.int(0, near.length - 1)] : undefined;
+  };
+  const landmarkName = () => {
+    const t = landmarkAt.length ? f.things.find((x) => x.type === 'decoration' && Math.floor(x.x) === landmarkAt[0].at.x && Math.floor(x.y) === landmarkAt[0].at.y) : undefined;
+    const nm = t ? getProp(String(t.props.art ?? ''))?.name : undefined;
+    return nm ? nm.toLowerCase() : undefined;
+  };
+  // Designed maps: a note that points at a real secret (in a room on the way, not the secret's own), and one that
+  // warns of the first set piece (in the quiet room before it).
+  if (designed && i.placeInfo && !i.story?.documents.length) {
+    const lay = (a: (typeof areas)[number], kind: NoteKind, about: (typeof areas)[number]) => {
+      const free = spots(a.id, { edge: true });
+      const p = free.length ? free[nrng.int(0, free.length - 1)] : undefined;
+      const id = p ? put('document', p, 0, {}) : null;
+      if (id && p) {
+        notes.push({ thing: id, ...writeNote(kind, { ...i.placeInfo!, room: roomName(a), about: roomName(about), landmark: landmarkName() }, nrng) });
+        pool(p, 1, 8);
+      }
+    };
+    const room0 = closetRooms[0];
+    if (room0 !== undefined) {
+      const sec = areas[room0];
+      const host = mainOrder.find((a) => a.id !== room0 && a.id !== startArea && a.depth <= sec.depth && quiet.has(a.id)) ?? mainOrder.find((a) => a.id !== room0);
+      if (host) lay(host, 'secret', sec);
+    }
+    const fight = mainOrder.find((a) => beats.get(a.id) === 'set');
+    if (fight) {
+      const idx = mainOrder.indexOf(fight);
+      const host = mainOrder
+        .slice(0, idx)
+        .reverse()
+        .find((a) => a.id !== startArea && quiet.has(a.id));
+      if (host) lay(host, 'warning', fight);
+    }
+  }
   // Staged scenes: a cluster of the theme's scene pieces, with a note to read (campaign and co-op).
   if (!versus) {
     const sceneAreas = areas.filter((a) => (a.role === 'side' || a.role === 'path' || a.role === 'key') && a.id !== startArea);
@@ -985,18 +1168,158 @@ export function populate(i: PopulateInput): Placed {
       if (free.length < 4) continue;
       const centre = rng.pick(free);
       const near = byDist(free, centre).slice(0, RULES.detail.scene);
+      // An intact place has no bodies yet; a brief with its own documents gets no generic note.
+      const scene = tune?.noBodies ? kit.scene.filter((x) => !BODY_PROPS.test(x)) : kit.scene;
       near.forEach((p, k) => {
-        if (k === 0) {
+        if (k === 0 && !i.story?.documents.length) {
           const id = put('document', p, 0, {});
-          if (id) notes.push({ thing: id, title: `${kit.theme.name} note`, text: rng.pick(kit.theme.notes) });
-        } else if (kit.scene.length) deco(kit.scene[k % kit.scene.length], p);
+          if (id && i.placeInfo) {
+            // Designed maps: a note about this place and its rooms, each a different kind.
+            const kind = noteKinds[notes.length % noteKinds.length];
+            const about = kind === 'order' ? (areas[plan.exit ?? a.id] ?? a) : (sideOf(a) ?? a);
+            notes.push({ thing: id, ...writeNote(kind, { ...i.placeInfo, room: roomName(a), about: roomName(about), landmark: landmarkName() }, nrng) });
+          } else if (id) notes.push({ thing: id, title: `${kit.theme.name} note`, text: rng.pick(kit.theme.notes) });
+        } else if (scene.length) deco(scene[k % scene.length], p);
       });
       pool(centre, 1, 8);
       stats.scenes++;
     }
   }
 
-  return { floor: f, events, notes, stats };
+  if (tune && !versus) dressForBrief();
+  if (designed) triggerAmbushes();
+  return { floor: f, events, notes, people, stats };
+
+  /**
+   * Designed combat: what sets each hidden squad off, varied. A holdout starts once the player is well into the room;
+   * an ambush when a weapon or supply in its room is taken, a note there is read, a door into it is opened, or the
+   * player reaches its middle. In horror (or a dread brief) the lights drop as well.
+   */
+  function triggerAmbushes() {
+    const trng = rng.fork('triggers');
+    const inside = (t: { x: number; y: number }, area: number) => {
+      const k = Math.floor(t.y) * W + Math.floor(t.x);
+      return built.owner[k] === area;
+    };
+    for (const amb of ambushes) {
+      if (events.some((e) => e.actions.some((a) => a.do === 'show' && amb.ids.includes((a as { thing: string }).thing)))) continue;
+      const a = areas[amb.area];
+      const r = a.rect;
+      const mid = { floor: f.id, x: r.x + Math.floor(r.w / 4), y: r.y + Math.floor(r.h / 4), w: Math.max(1, Math.ceil(r.w / 2)), h: Math.max(1, Math.ceil(r.h / 2)) };
+      const item = f.things.find((t) => inside(t, a.id) && /^(weapon_|pickup_|ammo_)/.test(t.type));
+      const doc = f.things.find((t) => inside(t, a.id) && t.type === 'document');
+      const door = built.openings.find((o) => o.area === a.id && cell(o.at.x, o.at.y)?.door);
+      const ways: [string, number][] = [
+        ['middle', amb.enc === 'holdout' ? 4 : 1.5],
+        ['item', item && amb.enc !== 'holdout' ? 2 : 0],
+        ['read', doc ? 2.5 : 0],
+        ['door', door && amb.enc !== 'holdout' ? 1.5 : 0],
+      ];
+      const how = trng.weighted(
+        ways.map((w) => w[0]),
+        ways.map((w) => w[1]),
+      );
+      const show = amb.ids.map((t) => ({ do: 'show' as const, thing: t }));
+      const dark = kitOf(a.id).theme.id === 'horror' || (tune?.light ?? 0) <= -10;
+      const actions: GameEvent['actions'] = dark && trng.chance(0.6) ? [...show, { do: 'light', level: 40 }] : show;
+      const trigger: GameEvent['trigger'] =
+        how === 'item' && item
+          ? { kind: 'pickup', thing: item.id }
+          : how === 'read' && doc
+            ? { kind: 'read', thing: doc.id }
+            : how === 'door' && door
+              ? { kind: 'door', door: { floor: f.id, x: door.at.x, y: door.at.y } }
+              : { kind: 'enter', area: mid };
+      const name =
+        how === 'item'
+          ? 'Taking it sets them off'
+          : how === 'read'
+            ? 'Reading it sets them off'
+            : how === 'door'
+              ? 'The door wakes them'
+              : amb.enc === 'holdout'
+                ? 'Holdout: they come through the doors'
+                : 'Ambush in the middle of the room';
+      events.push({ id: `evt_ambush_${amb.area}`, name, trigger, actions, once: true });
+    }
+  }
+
+  /** A mission brief's part: the place's condition, its documents, its people and the landmark's name. */
+  function dressForBrief(): void {
+    const br = rng.fork('brief');
+    // The place's condition: decay, debris or overgrowth, a few pieces a room, away from the ways through.
+    if (tune && tune.decay.length && tune.decayPerRoom > 0)
+      for (const a of areas) {
+        if (plan.mirrored && a.rect.x >= half) continue;
+        const free = spots(a.id);
+        for (let k = 0; k < tune.decayPerRoom + (a.big ? 1 : 0) && free.length; k++) {
+          const p = free.splice(br.int(0, free.length - 1), 1)[0];
+          deco(br.pick(tune.decay), p);
+        }
+      }
+    const story = i.story;
+    if (!story) return;
+    const exitArea = plan.exit;
+    // Essential documents on the main route, spread from the start towards the exit; optional ones in side rooms and
+    // secret closets (never needed to finish the map).
+    const essential = story.documents.filter((d) => d.essential);
+    const optional = story.documents.filter((d) => !d.essential);
+    const route = mainOrder.filter((a) => a.id !== exitArea || mainOrder.length === 1);
+    const placeDoc = (d: BriefDocument, p: CellPos | undefined) => {
+      if (!p) return false;
+      const id = put('document', p, 0, {});
+      if (!id) return false;
+      notes.push({ thing: id, title: d.title, text: d.text, brief: d });
+      pool(p, 1, 10);
+      return true;
+    };
+    const near = (area: number) => {
+      const e = entryOf(area);
+      const edge = byDist(spots(area, { edge: true }), e);
+      return [...edge.filter((q) => Math.hypot(q.x - e.x, q.y - e.y) >= 2), ...byDist(spots(area), e)];
+    };
+    essential.forEach((d, k) => {
+      const a = route[Math.min(route.length - 1, Math.floor(((k + 0.5) / Math.max(1, essential.length)) * route.length))] ?? areas[startArea];
+      if (!placeDoc(d, near(a.id)[0])) placeDoc(d, near(startArea)[0]);
+    });
+    const sideAreas = [...areas]
+      .filter((a) => !a.main && a.id !== startArea)
+      .sort((p, q) => Number(q.role === 'side') - Number(p.role === 'side') || p.depth - q.depth || p.id - q.id);
+    const secretSpots = closets.flatMap((c) => [
+      { x: c.x + 1, y: c.y },
+      { x: c.x - 1, y: c.y },
+    ]);
+    optional.forEach((d, k) => {
+      const side = sideAreas.length ? sideAreas[k % sideAreas.length] : null;
+      const inSecret = k % 2 === 1 || !side ? secretSpots.find((q) => !thingAt(q.x, q.y)) : undefined;
+      if (inSecret && placeDoc(d, inSecret)) return;
+      if (side && placeDoc(d, near(side.id)[0])) return;
+      placeDoc(d, near(route[route.length - 1]?.id ?? startArea)[0]);
+    });
+    // Friendly people: the first by the start, the others in quiet rooms on the way (else any room on it).
+    const friends = story.characters.filter((c) => c.friendly && c.lines.length);
+    const calm = [...quiet].map((id) => areas[id]).sort((p, q) => p.depth - q.depth || p.id - q.id);
+    const homes = [areas[startArea], ...calm, ...mainOrder.filter((a) => a.id !== startArea && !calm.includes(a))];
+    friends.forEach((c, k) => {
+      const a = homes[Math.min(homes.length - 1, k)];
+      const c0 = centreOf(a.id);
+      const p = byDist(spots(a.id), c0).find((q) => Math.hypot(q.x - start.x, q.y - start.y) >= 2);
+      if (!p) return;
+      const id = put('npc', p, face(p, a.id === startArea ? start : entryOf(a.id)), { name: c.name.slice(0, 40), dialogue: '', color: k % 8 });
+      if (id) {
+        people.push({ thing: id, character: c });
+        pool(p, 1, 8);
+      }
+    });
+    // The landmark the map is built round: its name on a sign by the start zone's big piece.
+    if (story.landmark) {
+      const lm = landmarkAt[0];
+      const area = lm?.area ?? mainOrder[Math.floor(mainOrder.length / 2)]?.id ?? startArea;
+      const at = lm?.at ?? centreOf(area);
+      const p = byDist(spots(area), at).find((q) => Math.hypot(q.x - at.x, q.y - at.y) >= 1.5);
+      if (p && put('sign_post', p, face(p, entryOf(area)), { template: 'custom', text: story.landmark.slice(0, 60) })) pool(p, 1, 8);
+    }
+  }
 }
 
 /** A small stable hash of a string (for orders that must not depend on anything else). */

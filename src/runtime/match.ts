@@ -14,8 +14,9 @@
  * (src/runtime/game.ts) and are reported here.
  */
 import { DOWNED_SECONDS, MODE_NAMES, TEAM_NAMES, enemyScale, type BotSkill, type MatchMode, type MultiplayerSettings } from '../project/multiplayer';
-import type { EnemyId } from '../project/types';
+import type { Difficulty, EnemyId } from '../project/types';
 import type { Fighter } from './fighters';
+import { CLASSIC_ROLE, pickRole, planWave, type EntryStyle, type Role, type WaveKind, type WavePlan } from './hordeDirector';
 
 export interface RosterEntry {
   slot: number;
@@ -76,7 +77,38 @@ export interface MatchStatus {
   sudden?: boolean;
   /** NET: horde team lives left (null: unlimited). */
   livesLeft?: number | null;
+  /** MPH: how the match is playing (for tests and the playtest numbers). */
+  play?: MatchPlayStats;
+  /** MPH: horde: what this wave is about, in plain words ("Fast ones: keep moving"). */
+  waveName?: string;
 }
+
+/** MPH: play numbers the host keeps: fairness (deathmatch and team) and the horde director's (horde). */
+export interface MatchPlayStats {
+  /** Kills of a fighter within SPAWN_KILL_SECONDS of coming in. */
+  spawnKills: number;
+  /** Kills of fighters by fighters. */
+  kills: number;
+  /** Seconds into the match of the first kill of a fighter by a fighter (null: none yet). */
+  firstKillAt: number | null;
+  /** Horde: enemies found stuck and brought back to an entry near the players. */
+  stuck?: number;
+  /** Horde: each wave played: its purpose, enemies and seconds it took (the last 50). */
+  waves?: { n: number; kind: WaveKind; count: number; seconds: number }[];
+}
+
+/** MPH: how the horde director wants an enemy brought in. */
+export interface SpawnHint {
+  wave: number;
+  /** What the enemy is for in this wave (the game may bring a library creature of the same kind of role). */
+  role: Role;
+  entries: EntryStyle;
+  /** Side waves: the entry (index) they mostly come from. */
+  main: number;
+}
+
+/** MPH: a kill this soon after coming in counts as a spawn kill. */
+export const SPAWN_KILL_SECONDS = 3;
 
 /** What the match needs from the game. */
 export interface MatchHost {
@@ -86,7 +118,13 @@ export interface MatchHost {
   /** Enemies still standing. */
   enemiesAlive(): number;
   /** Horde: bring in one enemy (somewhere out of the players' sight if possible). False if there was nowhere. */
-  spawnEnemy(kind: EnemyId): boolean;
+  spawnEnemy(kind: EnemyId, hint?: SpawnHint): boolean;
+  /** MPH: the game's difficulty (the horde director shapes waves by it). Absent: Medium. */
+  difficulty?(): Difficulty;
+  /** MPH: the roles the chosen enemies cover, library creatures too. Absent: the classic enemies' roles. */
+  hordeRoles?(): ReadonlySet<Role>;
+  /** MPH: horde entries on the map (for side waves). */
+  entryCount?(): number;
   /** Bring a fighter (a bot, or everyone after a horde wave) back to life at a start. */
   revive(f: Fighter): void;
   /** Put the items taken back (horde: between waves). */
@@ -99,22 +137,20 @@ export interface MatchHost {
   refill?(what: 'ammo' | 'all'): void;
 }
 
-/** Enemies join the horde from this wave on, and how common they are. */
-const HORDE_MIX: Record<Exclude<EnemyId, 'boss'>, { from: number; weight: number }> = {
-  zombie: { from: 1, weight: 4 },
-  soldier: { from: 1, weight: 3 },
-  skitter: { from: 2, weight: 2 },
-  demon: { from: 3, weight: 2 },
-  hound: { from: 2, weight: 2 },
-  bloater: { from: 3, weight: 1.5 },
-  gunner: { from: 4, weight: 1.5 },
-  alien: { from: 4, weight: 1.5 },
+/** How common each classic enemy is within its role (the horde director picks the role). */
+const HORDE_WEIGHT: Record<Exclude<EnemyId, 'boss'>, number> = {
+  zombie: 4,
+  soldier: 3,
+  skitter: 2,
+  demon: 2,
+  hound: 2,
+  bloater: 1.5,
+  gunner: 1.5,
+  alien: 1.5,
 };
 /** QPL-2: "1 kill", "3 kills" (plain English in results and on the HUD). */
 export const killsText = (n: number): string => `${n} ${n === 1 ? 'kill' : 'kills'}`;
 
-/** Most horde enemies alive at once (the rest come in as these fall). */
-const HORDE_AT_ONCE = 18;
 
 export class Match {
   readonly mode: MatchMode;
@@ -134,9 +170,17 @@ export class Match {
   toSpawn = 0;
   private spawnTimer = 0;
   private bossDue = false;
+  /** MPH: this wave's plan (horde director), its side entry, when it began and whether the supplies came back yet. */
+  plan: WavePlan | null = null;
+  private entryMain = 0;
+  private waveStart = 0;
+  private restocked = false;
   breakLeft = 0;
   /** Guests copy the host's status here. */
   remote: MatchStatus | null = null;
+  /** MPH: play numbers, and when each fighter last came in (match clock). */
+  readonly play: MatchPlayStats = { spawnKills: 0, kills: 0, firstKillAt: null };
+  private spawnedAt = new Map<Fighter, number>();
 
   constructor(
     readonly setup: MatchSetup,
@@ -269,17 +313,34 @@ export class Match {
       const left = hz.lives - this.livesUsed;
       h.announce(left ? `${f.name} is out: ${left} team ${left === 1 ? 'life' : 'lives'} left.` : `${f.name} is out: no team lives left!`);
     }
+    const plan = this.plan;
+    // A breather wave: the supplies come back once half of it is beaten.
+    if (plan?.restock && !this.restocked && this.toSpawn + h.enemiesAlive() <= plan.count / 2) {
+      this.restocked = true;
+      h.restoreItems();
+      h.announce('Supplies are back. Stock up!');
+    }
     if (this.toSpawn > 0 || this.bossDue) {
       this.spawnTimer -= dt;
-      if (this.spawnTimer <= 0 && h.enemiesAlive() < HORDE_AT_ONCE) {
-        this.spawnTimer = 0.7;
-        if (this.bossDue) {
-          if (h.spawnEnemy('boss')) this.bossDue = false;
-        } else if (h.spawnEnemy(this.pickKind())) this.toSpawn--;
+      if (this.spawnTimer <= 0 && h.enemiesAlive() < (plan?.atOnce ?? 18)) {
+        this.spawnTimer = plan?.interval ?? 0.7;
+        // The boss comes once half its escort is in.
+        if (this.bossDue && (this.toSpawn <= (plan?.count ?? 0) / 2 || !this.toSpawn)) {
+          if (h.spawnEnemy('boss', this.hint('heavy'))) this.bossDue = false;
+        } else if (this.toSpawn > 0) {
+          const role = plan ? pickRole(plan, h.rand()) : 'plain';
+          if (h.spawnEnemy(this.pickKind(role), this.hint(role))) this.toSpawn--;
+        }
       }
       return;
     }
     if (h.enemiesAlive() > 0) return;
+    // MPH: the wave's numbers (for the playtest checks).
+    if (plan) {
+      const log = (this.play.waves ??= []);
+      log.push({ n: plan.n, kind: plan.kind, count: plan.count, seconds: Math.round((this.clock - this.waveStart) * 10) / 10 });
+      if (log.length > 50) log.shift();
+    }
     // The wave is beaten.
     if (hz.waves > 0 && this.wave >= hz.waves) {
       this.end(`All ${hz.waves} waves beaten!`);
@@ -298,31 +359,62 @@ export class Match {
     const hz = this.settings.horde;
     this.wave++;
     this.phase = 'playing';
-    // A little bigger with more people (spec §7.3: "Scale enemies").
+    // MPH: the horde director plans the wave (hordeDirector.ts): its purpose, size, pace and where it comes from.
+    // A little bigger with more people (spec §7.3: "Scale enemies"), as before.
     const more = enemyScale(this.settings, this.mode, this.people(), 'count');
-    this.toSpawn = Math.min(120, Math.round(hz.firstWave * Math.pow(1 + hz.growth / 100, this.wave - 1) * more));
-    this.bossDue = hz.bossEvery > 0 && this.wave % hz.bossEvery === 0;
+    const players = this.host.fighters().filter((f) => !f.left).length;
+    const plan = planWave(this.wave, hz, { difficulty: this.host.difficulty?.() ?? 'medium', players, scale: more, have: this.roles() });
+    this.plan = plan;
+    this.toSpawn = plan.count;
+    this.bossDue = plan.boss;
     this.spawnTimer = 0;
-    this.host.announce(this.bossDue ? `Wave ${this.wave}: a boss is coming!` : `Wave ${this.wave}!`);
+    this.waveStart = this.clock;
+    this.restocked = false;
+    this.entryMain = Math.floor(this.host.rand() * Math.max(1, this.host.entryCount?.() ?? 1));
+    this.host.announce(`Wave ${this.wave}: ${plan.name.charAt(0).toLowerCase()}${plan.name.slice(1)}!`);
   }
 
-  private pickKind(): EnemyId {
-    const kinds = this.settings.horde.enemies.filter((k): k is Exclude<EnemyId, 'boss'> => k !== 'boss');
-    const open = kinds.filter((k) => HORDE_MIX[k].from <= this.wave);
-    const list = open.length ? open : kinds.length ? [kinds[0]] : (['zombie'] as const);
-    const total = list.reduce((n, k) => n + HORDE_MIX[k].weight, 0);
+  /** The roles the chosen enemies cover. */
+  private roles(): ReadonlySet<Role> {
+    const own = this.host.hordeRoles?.();
+    if (own && own.size) return own;
+    const kinds = this.settings.horde.enemies.filter((k): k is Exclude<EnemyId, 'boss'> => k !== 'boss' && k in CLASSIC_ROLE);
+    return new Set(kinds.length ? kinds.map((k) => CLASSIC_ROLE[k]) : (['plain'] as Role[]));
+  }
+
+  private hint(role: Role): SpawnHint {
+    return { wave: this.wave, role, entries: this.plan?.entries ?? 'spread', main: this.entryMain };
+  }
+
+  /** A classic enemy for a role (by how common each is); none of that role chosen: any chosen one (the game may bring a library creature of the role). */
+  private pickKind(role: Role): EnemyId {
+    const kinds = this.settings.horde.enemies.filter((k): k is Exclude<EnemyId, 'boss'> => k !== 'boss' && k in HORDE_WEIGHT);
+    const ofRole = kinds.filter((k) => CLASSIC_ROLE[k] === role);
+    const list = ofRole.length ? ofRole : kinds.length ? kinds : (['zombie'] as const);
+    const total = list.reduce((n, k) => n + HORDE_WEIGHT[k], 0);
     let r = this.host.rand() * total;
     for (const k of list) {
-      r -= HORDE_MIX[k].weight;
+      r -= HORDE_WEIGHT[k];
       if (r <= 0) return k;
     }
     return list[0];
+  }
+
+  /** MPH: a fighter came in at a start now (for counting spawn kills). */
+  noteSpawn(f: Fighter): void {
+    this.spawnedAt.set(f, this.clock);
   }
 
   /** Someone died. `by`: the fighter who killed them, or null (an enemy, the map, themselves). */
   died(victim: Fighter, by: Fighter | null, how: string): void {
     if (!this.isHost) return;
     victim.deaths++;
+    if (by && by !== victim) {
+      this.play.kills++;
+      if (this.play.firstKillAt === null) this.play.firstKillAt = Math.round(this.clock * 10) / 10;
+      const at = this.spawnedAt.get(victim);
+      if (at !== undefined && this.clock - at < SPAWN_KILL_SECONDS) this.play.spawnKills++;
+    }
     victim.respawnIn = this.respawnDelay(victim);
     const h = this.host;
     if (by && by !== victim) {
@@ -391,6 +483,8 @@ export class Match {
       breakLeft: Math.max(0, Math.ceil(this.breakLeft)),
       teamScores: [...this.teamScores] as [number, number],
       result: this.result,
+      play: { ...this.play, ...(this.play.waves ? { waves: [...this.play.waves] } : {}) },
+      ...(this.mode === 'horde' && this.plan ? { waveName: this.plan.name } : {}),
       scores: this.host.fighters().map((f) => ({
         slot: f.slot,
         name: f.name,

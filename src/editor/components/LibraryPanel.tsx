@@ -33,6 +33,7 @@ import { audioMime, formatDuration } from '../media';
 import { store, useEditor } from '../store';
 import { ArtThumb } from './ArtThumb';
 import { ContextMenu, type MenuItem } from './ContextMenu';
+import { AssetCreditDialog } from './OriginalityParts';
 
 /** Largest picture file accepted, in bytes. */
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
@@ -206,6 +207,8 @@ export function LibraryPanel() {
   const project = useEditor((s) => s.project);
   const assets = project?.assets;
   const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
+  // ORIG: the Source and license window for one picture or sound.
+  const [credit, setCredit] = useState<AssetMeta | null>(null);
   const [query, setQuery] = useState('');
   const [dropping, setDropping] = useState(false);
   const q = query.trim().toLowerCase();
@@ -255,6 +258,7 @@ export function LibraryPanel() {
       : []),
     ...(a.kind === 'texture' ? [{ label: 'Make an adjusted copy…', action: () => store.openDialog({ kind: 'adjust-texture', from: a.id }) }] : []),
     { label: 'Rename…', action: () => rename(a) },
+    { label: 'Source and license…', action: () => setCredit(a) },
     { label: 'Download PNG', action: () => download(a, 1) },
     { label: 'Download PNG, 8 times bigger', action: () => download(a, 8) },
     { separator: true },
@@ -263,6 +267,7 @@ export function LibraryPanel() {
   const soundItems = (a: AssetMeta): MenuItem[] => [
     { label: 'Listen', action: () => store.previewSound(a.id) },
     { label: 'Rename…', action: () => rename(a) },
+    { label: 'Source and license…', action: () => setCredit(a) },
     // A tune made in the app has no file to download.
     ...(isMadeMusic(a) ? [] : [{ label: 'Download', action: () => downloadSound(a) }]),
     { separator: true },
@@ -487,6 +492,7 @@ export function LibraryPanel() {
       </button>
       <p className="panel-note">Double-click a picture to edit it, right-click anything for more.</p>
       {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} />}
+      {credit && <AssetCreditDialog asset={credit} onClose={() => setCredit(null)} />}
     </div>
   );
 }

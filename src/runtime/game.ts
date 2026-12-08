@@ -107,6 +107,9 @@ import { fighterColor, fighterFrame, fighterGround, FIGHTER_SHEET, loadFighterIm
 import { Talk, type DialogueView } from './talk';
 import { makeBot, thinkBot, type BotHost, type BotItem, type BotState } from './bots';
 import { Match, type MatchHost, type MatchSetup, type MatchStatus, type RosterEntry } from './match';
+import { pickSpawn, SPAWN_MEMORY, type SpawnSpot, type SpawnUse } from './spawnPick';
+import { CLASSIC_ROLE, pickEntry, roleFrom, type EntrySpot, type Role } from './hordeDirector';
+import type { SpawnHint } from './match';
 import { appearsInMode, type MatchMode, type PlayMode } from '../project/multiplayer';
 import { GUEST_EVENTS, HOST_EVENTS, r2, r3, type NetEnemy, type NetEvent, type NetLink, type NetSnapshot, type NetState } from '../net/protocol';
 import { DOWNED_SECONDS, REVIVE_HEALTH, enemyScale } from '../project/multiplayer';
@@ -1280,7 +1283,16 @@ export class Game {
   private bots = new Map<number, BotState>();
   /** Where players start and come back in this mode, and where horde enemies come in. */
   private starts: { x: number; y: number; z: number; floor: number; angle: number; team: number }[] = [];
-  private hordeSpots: { x: number; y: number; z: number }[] = [];
+  // MPH: fair starts (spawnPick.ts): open floor to fall back on when every start is in sight, the starts used lately,
+  // and fighters not yet placed at the start of a match (their old places do not count).
+  private spareStarts: SpawnSpot[] = [];
+  private spawnLog: SpawnUse[] = [];
+  private unplaced = new Set<Fighter>();
+  private hordeSpots: EntrySpot[] = [];
+  /** MPH: horde: how often each entry was used this wave (and which wave that is); stuck-enemy watch. */
+  private entryUsed: number[] = [];
+  private entryWave = 0;
+  private stuckWatch = new Map<Enemy, { x: number; y: number; t: number }>();
   /** Taken items that come back (deathmatch): pickup id → game time. */
   private itemBack = new Map<string, number>();
   private hordeCount = 0;
@@ -2581,7 +2593,8 @@ export class Game {
     const p = this.player;
     let best: { a: number; d: number } | null = null;
     for (const e of this.enemies) {
-      if (e.mode === 'dead' || !e.seesPlayer) continue;
+      // STY-56: only what counts as an enemy (not a friend, nor an animal, the player only looks at).
+      if (e.mode === 'dead' || !e.seesPlayer || !countsAsFoe(e.def)) continue;
       const dx = e.x - p.x;
       const dy = e.y - p.y;
       const d = Math.hypot(dx, dy);
@@ -3858,7 +3871,8 @@ export class Game {
       if (dist > reach || (dist > 0.05 && (vx * fx + vy * fy) / dist < minDot)) return;
       if (!best || dist < best.dist) best = { u, dist };
     };
-    for (const u of this.usables) if (!u.gone) look(u, u.x, u.y, u.z, USE_REACH, 0.55);
+    // A person is talked to from as far as a friendly creature: USE_REACH from the edge of their body (STY-41 :590).
+    for (const u of this.usables) if (!u.gone) look(u, u.x, u.y, u.z, USE_REACH + (u.npc && u.body ? u.body.r : 0), 0.55);
     // Friendly creatures with something to say, where they have walked to.
     if (this.talkers.size)
       for (const e of this.enemies) {
@@ -4308,16 +4322,10 @@ export class Game {
     const ammoType = WEAPON_AMMO[w];
     if (this.reloadLeft > 0) {
       this.reloadLeft -= dt;
-      if (this.reloadLeft <= 0) {
-        this.reloadLeft = 0;
-        if (ammoType) {
-          const take = Math.min(def.magazine - this.mags[w], this.reserve[ammoType]);
-          this.mags[w] += take;
-          this.reserve[ammoType] -= take;
-        }
-      }
       this.reloadQueued = false;
-      return;
+      if (this.reloadLeft > 1e-9) return;
+      // Done part way through this tick: it may fire in it (FXC-3, see reloaded).
+      this.reloaded(w, def, dt);
     }
     if (this.reloadQueued) {
       this.reloadQueued = false;
@@ -4327,21 +4335,24 @@ export class Game {
     if (!c.fire) this.dryFired = false;
     if (def.magazine && this.mags[w] === 0) this.burstLeft = 0;
     if (def.magazine && this.mags[w] === 0 && this.cooldown <= 1e-9) {
-      // An empty magazine reloads by itself once the last shot is done.
+      // An empty magazine reloads by itself once the last shot is done: from that moment, part way through this tick
+      // (FXC-3: so one round a magazine fires once every 1 ÷ Shots/s + Reload seconds, as Game settings says).
       if (ammoType && this.reserve[ammoType] > 0) {
-        this.startReload();
+        this.startReload(Math.max(-dt, Math.min(0, this.cooldown)));
+        if (this.reloadLeft > 1e-9) return;
+        this.reloaded(w, def, dt);
+      } else {
+        // Nothing left: click, say so, and take out something that still has ammunition.
+        if (c.fire && !this.dryFired) {
+          this.dryFired = true;
+          this.cooldown = 0.35;
+          this.play('empty');
+          this.onMessage(`Out of ${AMMO_NAMES[ammoType!].toLowerCase()}.`);
+          const next = this.bestWeapon();
+          if (next && next !== w) this.selectWeapon(next);
+        }
         return;
       }
-      // Nothing left: click, say so, and take out something that still has ammunition.
-      if (c.fire && !this.dryFired) {
-        this.dryFired = true;
-        this.cooldown = 0.35;
-        this.play('empty');
-        this.onMessage(`Out of ${AMMO_NAMES[ammoType!].toLowerCase()}.`);
-        const next = this.bestWeapon();
-        if (next && next !== w) this.selectWeapon(next);
-      }
-      return;
     }
     const ar = def.archery;
     if (ar && ar.draw > 0) {
@@ -4400,11 +4411,27 @@ export class Game {
     return null;
   }
 
-  private startReload(): void {
+  /**
+   * The reload is done (`reloadLeft` at or below 0: by that much of this tick, FXC-3): the magazine is filled, and the
+   * rest of the tick counts towards the next shot, so it may fire in this same tick.
+   */
+  private reloaded(w: WeaponId, def: WeaponDef, dt: number): void {
+    const ammoType = WEAPON_AMMO[w];
+    if (this.cooldown <= 0) this.cooldown = Math.max(-dt, Math.min(0, this.reloadLeft));
+    this.reloadLeft = 0;
+    if (ammoType) {
+      const take = Math.min(def.magazine - this.mags[w], this.reserve[ammoType]);
+      this.mags[w] += take;
+      this.reserve[ammoType] -= take;
+    }
+  }
+
+  /** `from`: when the last shot was done (0 or less: that much before the end of this tick), for an empty magazine. */
+  private startReload(from?: number): void {
     const def = this.defs[this.weapon];
     const a = WEAPON_AMMO[this.weapon];
     if (!def.magazine || !a || this.mags[this.weapon] >= def.magazine || this.reserve[a] <= 0) return;
-    this.reloadLeft = Math.max(TICK, def.reload);
+    this.reloadLeft = from === undefined ? Math.max(TICK, def.reload) : def.reload + from;
     this.anim = null;
     // A bow just nocks the next arrow, quietly; a crossbow winds and loads; a thrown weapon takes the next one in hand.
     if (def.archery?.draw || (def.thrown && def.reload < 0.3)) return;
@@ -7045,7 +7072,19 @@ export class Game {
     // Not enough starts for everyone: add open floor spread around the map (or around the start, in co-op).
     const need = Math.max(this.versus ? 6 : 1, this.fighters.length);
     if (this.starts.length < need && main) this.starts.push(...this.openSpots(need - this.starts.length, this.versus ? null : main, main.floor));
-    this.hordeSpots = of('horde_spawn').map(({ x, y, z }) => ({ x, y, z }));
+    // MPH: deathmatch and team: open floor spread round the map, used only when every start is in a foe's sight.
+    this.spareStarts = [];
+    this.spawnLog = [];
+    if (this.versus) this.spareStarts = this.openSpots(10, null, main?.floor ?? this.starts[0]?.floor ?? 0);
+    // MPH: an entry may open from a later wave (props.wave) and belong to a side of the map (props.side).
+    this.hordeSpots = markers
+      .filter((m) => m.t.type === 'horde_spawn')
+      .map((m) => {
+        const a = at(m.t, m.f);
+        const from = Math.max(1, Math.round(Number(m.t.props?.wave) || 1));
+        const side = typeof m.t.props?.side === 'string' && m.t.props.side ? m.t.props.side : undefined;
+        return { x: a.x, y: a.y, z: a.z, from, ...(side ? { side } : {}), ...(m.t.props?.boss === true ? { boss: true } : {}) };
+      });
     if (!this.hordeSpots.length) this.hordeSpots = enemySpots;
     if (!this.hordeSpots.length && main) this.hordeSpots = this.openSpots(8, null, main.floor).map(({ x, y, z }) => ({ x, y, z }));
   }
@@ -7134,6 +7173,12 @@ export class Game {
       const busy = this.fighters.some((o) => o !== f && !o.dead && !o.left && Math.hypot(o.p.x - s.x, o.p.y - s.y) < 0.6);
       if (!busy) return s;
     }
+    // MPH: deathmatch and team: a fair start (out of foes' sight, away from fights, not the same one again). Not at the
+    // start of an online match: the host and every guest place everyone themselves and must agree (the old rule does).
+    if (this.versus && !(this.online() && this.unplaced.has(f))) {
+      const fair = this.fairStart(f, list);
+      if (fair) return fair;
+    }
     // Furthest from everyone else alive (a little randomness so it is not always the same one).
     let best = list[0];
     let bestScore = -Infinity;
@@ -7147,6 +7192,57 @@ export class Game {
       }
     }
     return best;
+  }
+
+  /** MPH: an online game (a link to the others, or people on other computers in it; the link comes after the start). */
+  private online(): boolean {
+    return !!this.net || this.fighters.some((o) => o.kind === 'remote');
+  }
+
+  /**
+   * MPH: deathmatch and team: the fairest of `list` (spawnPick.ts), or open floor when every start is in a foe's sight.
+   * Team games use only open floor on their own side (nearer their starts than the other team's); open floor only for
+   * players coming back, never at the start of a match.
+   */
+  private fairStart(f: Fighter, list: SpawnSpot[]): SpawnSpot | null {
+    const people = [];
+    for (const o of this.fighters) {
+      if (o === f || o.dead || o.left || this.unplaced.has(o)) continue;
+      const foe = this.match ? this.match.isFoe(f, o) : true;
+      people.push({ x: o.p.x, y: o.p.y, eyeZ: o.p.eyeZ || o.p.z + EYE_HEIGHT, foe, fighting: o.shotAge < 2 || o.painAge < 2 });
+    }
+    // Open floor only when coming back: at the start of a match everyone appears at the creator's starts. Online, people
+    // come back only at starts (the host believes a player back only at a start); bots may use open floor.
+    let spare = this.unplaced.has(f) || (this.online() && f.kind !== 'bot') ? [] : this.spareStarts;
+    if (this.mode === 'team') {
+      const near = (s: SpawnSpot, team: number) =>
+        this.starts.reduce((m, q) => (q.team === team ? Math.min(m, Math.hypot(q.x - s.x, q.y - s.y)) : m), Infinity);
+      spare = spare.filter((s) => near(s, f.team) < near(s, 1 - f.team));
+    }
+    const now = this.time;
+    this.spawnLog = this.spawnLog.filter((u) => now - u.at <= SPAWN_MEMORY);
+    const got = pickSpawn({
+      spots: list,
+      spare,
+      people,
+      enemies: this.enemies.filter((e) => e.mode !== 'dead'),
+      history: this.spawnLog,
+      now,
+      slot: f.slot,
+      teams: this.mode === 'team',
+      eye: EYE_HEIGHT,
+      lineClear: (ax, ay, az, bx, by, bz) => this.lineClear(ax, ay, az, bx, by, bz),
+      rand: () => this.rand(),
+    });
+    if (!got) return null;
+    this.spawnLog.push({ x: got.spot.x, y: got.spot.y, at: now, slot: f.slot });
+    this.match?.noteSpawn(f);
+    // Open floor: facing the middle of the map (not a wall).
+    if (!list.includes(got.spot)) {
+      const yaw = Math.atan2(this.level.height / 2 - got.spot.y, this.level.width / 2 - got.spot.x);
+      return { ...got.spot, angle: Math.round(((yaw * 180) / Math.PI + 360) % 360) };
+    }
+    return got.spot;
   }
 
   /** Put a fighter at a start, standing. */
@@ -7168,11 +7264,14 @@ export class Game {
 
   /** Everyone to their starts (the start of a multiplayer map). */
   private placeFighters(): void {
+    // MPH: where the others stood before the match does not count when choosing fair starts.
+    this.unplaced = new Set(this.fighters);
     for (const f of this.fighters) {
       f.dead = false;
       f.deadTime = 0;
       f.body.solid = f.kind !== 'local' && !f.left;
       this.placeAt(f, this.pickStart(f));
+      this.unplaced.delete(f);
       if (f.kind === 'bot') this.kitBot(f);
       this.protect(f);
     }
@@ -7367,7 +7466,11 @@ export class Game {
       rand: () => game.rand(),
       fighters: () => game.fighters,
       enemiesAlive: () => game.enemies.filter((e) => e.mode !== 'dead').length,
-      spawnEnemy: (kind) => game.spawnHordeEnemy(kind),
+      spawnEnemy: (kind, hint) => game.spawnHordeEnemy(kind, hint),
+      // MPH: the horde director's facts.
+      difficulty: () => game.difficulty,
+      hordeRoles: () => new Set([...(game.match?.settings.horde.enemies ?? []), ...game.hordeCreatures].filter((k) => k !== 'boss').map((k) => game.roleOf(k))),
+      entryCount: () => game.hordeSpots.length,
       revive: (f) => game.revive(f),
       restoreItems: () => {
         for (const pk of game.pickups)
@@ -7400,32 +7503,50 @@ export class Game {
     this.updateHud();
   }
 
-  /** Horde: one enemy comes in at an entry point no player can see (or the furthest one). */
-  private spawnHordeEnemy(kind: EnemyId): boolean {
+  /** MPH: a horde enemy's role: classic ones by kind, library creatures by their speed, health and attack. */
+  private roleOf(kind: EnemyId): Role {
+    if (kind in CLASSIC_ROLE) return CLASSIC_ROLE[kind as keyof typeof CLASSIC_ROLE];
+    const st = enemyStats(this.settings, kind, null, this.difficulty);
+    const def = enemyDef(kind);
+    const ranged = !!def?.attacks?.some((a) => a.kind !== 'melee' && a.kind !== 'leap');
+    return roleFrom({ speed: st.speed, health: st.health, ranged });
+  }
+
+  /**
+   * Horde: one enemy comes in. MPH: at the entry the horde director's wave wants (spread round by turns, from behind the
+   * players, or mostly one side; entries opening in later waves wait), out of the players' sight where it can.
+   */
+  private spawnHordeEnemy(kind: EnemyId, hint?: SpawnHint): boolean {
     const spots = this.hordeSpots;
     if (!spots.length) return false;
-    // Library creatures the creator chose come in instead of the classic ones, as often as their share of the list.
+    // Library creatures the creator chose come in instead of the classic ones, as often as their share of the list;
+    // MPH: one of the role the wave asked for when there is one.
     const extra = this.hordeCreatures.length;
-    if (kind !== 'boss' && extra && (!this.hordeClassics || this.rand() < extra / (extra + this.hordeClassics)))
-      kind = this.hordeCreatures[Math.min(extra - 1, Math.floor(this.rand() * extra))];
-    const alive = this.fighters.filter((f) => !f.dead && !f.left);
-    let best: { x: number; y: number; z: number } | null = null;
-    let bestScore = -Infinity;
-    for (const s of spots) {
-      let near = Infinity;
-      let seen = false;
-      for (const f of alive) {
-        near = Math.min(near, Math.hypot(f.p.x - s.x, f.p.y - s.y));
-        if (!seen && this.lineClear(s.x, s.y, s.z + 4, f.p.x, f.p.y, f.p.eyeZ)) seen = true;
-      }
-      if (near < 3) continue;
-      const score = (seen ? 0 : 100) + Math.min(near, 30) + this.rand() * 8;
-      if (score > bestScore) {
-        bestScore = score;
-        best = s;
-      }
+    if (kind !== 'boss' && extra && (!this.hordeClassics || this.rand() < extra / (extra + this.hordeClassics))) {
+      const fit = hint ? this.hordeCreatures.filter((k) => this.roleOf(k) === hint.role) : [];
+      const pool = fit.length ? fit : this.hordeCreatures;
+      kind = pool[Math.min(pool.length - 1, Math.floor(this.rand() * pool.length))];
     }
-    if (!best) return false;
+    const alive = this.fighters.filter((f) => !f.dead && !f.left);
+    const wave = hint?.wave ?? this.match?.wave ?? 1;
+    if (this.entryWave !== wave || this.entryUsed.length !== spots.length) {
+      this.entryWave = wave;
+      this.entryUsed = spots.map(() => 0);
+    }
+    const pick = pickEntry({
+      spots,
+      wave,
+      style: hint?.entries ?? 'spread',
+      main: hint?.main ?? 0,
+      players: alive.map((f) => ({ x: f.p.x, y: f.p.y, yaw: f.p.yaw })),
+      seen: (s) => alive.some((f) => this.lineClear(s.x, s.y, s.z + 4, f.p.x, f.p.y, f.p.eyeZ)),
+      used: this.entryUsed,
+      rand: () => this.rand(),
+      boss: kind === 'boss' || !!enemyDef(kind)?.boss,
+    });
+    if (pick < 0) return false;
+    this.entryUsed[pick]++;
+    const best = spots[pick];
     // A little spread so several from one entry do not stand inside each other.
     const a = this.rand() * Math.PI * 2;
     const r = this.rand() * 0.45;
@@ -7449,6 +7570,56 @@ export class Game {
     this.effects.push({ kind: 'tele', x, y, z: best.z * UNIT, age: 0 });
     this.net?.event({ k: 'enemy', id, kind, x, y, z: best.z, yaw: e.yaw });
     return true;
+  }
+
+  /**
+   * MPH: horde: an enemy that has not moved for 12 seconds with no player near it or in its sight is stuck (caught on
+   * the map): it comes back in at the nearest entry the players cannot see, so a wave never hangs on it. Counted.
+   */
+  private tickStuck(): void {
+    const m = this.match;
+    if (this.mode !== 'horde' || !m || m.phase !== 'playing') {
+      if (this.stuckWatch.size) this.stuckWatch.clear();
+      return;
+    }
+    const alive = this.fighters.filter((f) => !f.dead && !f.left);
+    for (const e of this.enemies) {
+      if (e.mode === 'dead' || !e.id.startsWith('horde-')) {
+        this.stuckWatch.delete(e);
+        continue;
+      }
+      const w = this.stuckWatch.get(e);
+      if (!w || Math.hypot(e.x - w.x, e.y - w.y) > 0.75) {
+        this.stuckWatch.set(e, { x: e.x, y: e.y, t: this.time });
+        continue;
+      }
+      if (this.time - w.t < 12) continue;
+      w.t = this.time;
+      if (alive.some((f) => Math.hypot(f.p.x - e.x, f.p.y - e.y) < 4 || this.lineClear(e.x, e.y, e.z + 4, f.p.x, f.p.y, f.p.eyeZ))) continue;
+      let to: EntrySpot | null = null;
+      let toD = Infinity;
+      for (const s of this.hordeSpots) {
+        if ((s.from ?? 1) > m.wave || Math.hypot(s.x - e.x, s.y - e.y) < 2) continue;
+        const d = alive.reduce((a, f) => Math.min(a, Math.hypot(f.p.x - s.x, f.p.y - s.y)), Infinity);
+        if (d < 6 || alive.some((f) => this.lineClear(s.x, s.y, s.z + 4, f.p.x, f.p.y, f.p.eyeZ))) continue;
+        if (d < toD) {
+          toD = d;
+          to = s;
+        }
+      }
+      if (!to) continue;
+      e.x = to.x;
+      e.y = to.y;
+      e.z = to.z;
+      e.vz = 0;
+      e.body.x = to.x;
+      e.body.y = to.y;
+      e.body.z = to.z;
+      this.brain.wake(e);
+      this.stuckWatch.set(e, { x: e.x, y: e.y, t: this.time });
+      this.effects.push({ kind: 'tele', x: to.x, y: to.y, z: to.z * UNIT, age: 0 });
+      m.play.stuck = (m.play.stuck ?? 0) + 1;
+    }
   }
 
   /** The match is over (a kill limit, the clock, the horde): stop and show the scores. */
@@ -8633,6 +8804,7 @@ export class Game {
       this.tickItems();
       m.tick(dt);
       this.tickScale(dt);
+      this.tickStuck();
     }
     if (this.dead && !this.finished) {
       this.deadFor += dt;

@@ -11,6 +11,7 @@ import { CLASSIC_ENEMY_DEFAULTS, WEAPON_AMMO } from '../rules';
 import { CLASSIC_HEIGHTS } from '../validate';
 import type { AmmoType, ClassicEnemyId, WeaponId } from '../types';
 import { autoThemes, THEMES, type PackCounts, type ThemeProfile, type ThemeRooms } from './themes';
+import { PLACE_LIST, type PlaceKind } from './places';
 
 export interface Foe {
   /** The thing type: enemy_<id>. */
@@ -35,6 +36,11 @@ export interface Arm {
 export interface ThemeKit {
   theme: ThemeProfile;
   presets: Required<{ [K in keyof ThemeRooms]: RoomPreset[] }>;
+  /** A place kind's own rooms for the way in and the far end (places.ts); absent: the theme's rooms. */
+  entry?: RoomPreset[];
+  deep?: RoomPreset[];
+  /** The place kind the kit was built for (absent: the theme's own mix). */
+  place?: PlaceKind;
   foes: Foe[];
   bosses: Foe[];
   arms: Arm[];
@@ -239,6 +245,36 @@ export function mixedArms(pool: readonly Arm[], rng: { next(): number }): { arms
   return { arms, loadout: [...(melee ? [melee.id] : []), starter.id] };
 }
 
+/**
+ * A theme's kit for one place kind: the place's rooms in place of the theme's where it has them (its way in and far end
+ * as well), and its big pieces and scene props first, the theme's after (they still fit).
+ */
+export function placeKit(kit: ThemeKit, place: PlaceKind | undefined): ThemeKit {
+  if (!place) return kit;
+  const r = place.rooms;
+  const or = (ids: string[] | undefined, fallback: RoomPreset[]) => {
+    const got = presets(ids);
+    return got.length ? got : fallback;
+  };
+  const rooms = or(r.core, kit.presets.rooms);
+  return {
+    ...kit,
+    presets: {
+      rooms,
+      halls: or(r.halls, kit.presets.halls),
+      small: or(r.small, kit.presets.small),
+      outdoor: or(r.outdoor, kit.presets.outdoor),
+      caves: or(r.caves, kit.presets.caves),
+      boss: or(r.boss, kit.presets.boss),
+    },
+    entry: presets(r.entry),
+    deep: presets(r.deep),
+    place,
+    landmarks: [...new Set([...(place.landmarks ?? []).filter((id) => isProp(id) && (!getProp(id) || getProp(id)!.mount === 'stand')), ...kit.landmarks])],
+    scene: [...new Set([...(place.scene ?? []).filter(isProp), ...kit.scene])],
+  };
+}
+
 /** Ids in the hand-made profiles that are not in the catalogs (for tests). */
 export function unknownIds(): string[] {
   const out: string[] = [];
@@ -251,6 +287,10 @@ export function unknownIds(): string[] {
       if (!CREATURE_LIST.some((c) => c.id === id)) out.push(`${t.id}: creature ${id}`);
     for (const id of [...(t.weapons.extra ?? []), ...(t.weapons.start ?? [])])
       if (!PACK_WEAPON_LIST.some((w) => w.id === id) && !t.weapons.classic.includes(id as WeaponId)) out.push(`${t.id}: weapon ${id}`);
+  }
+  for (const p of PLACE_LIST) {
+    for (const list of Object.values(p.rooms)) for (const id of list ?? []) if (!getRoomPreset(id)) out.push(`place ${p.id}: room preset ${id}`);
+    for (const id of [...(p.landmarks ?? []), ...(p.scene ?? [])]) if (!isProp(id)) out.push(`place ${p.id}: prop ${id}`);
   }
   return out;
 }

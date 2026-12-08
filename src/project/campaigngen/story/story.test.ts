@@ -1,0 +1,165 @@
+import { describe, expect, it } from 'vitest';
+import { planCampaign, writeAll } from '../bible';
+import { forbiddenInText } from '../names';
+import { GENRE_IDS, type CampaignSettings, type GenreChoice, type MissionStory } from '../types';
+import { STORY_DIRECTOR } from './index';
+import { checkText } from '../../originality/check';
+import { clichesIn, earlyMentions, grammarSlips, originalityOf, repetition, reviewCampaign, storyText } from './quality';
+import type { StoryPlanX } from './types';
+
+const base: CampaignSettings = {
+  length: 10,
+  genre: 'zombie',
+  genre2: null,
+  horrorKind: 'auto',
+  outbreakStart: 'auto',
+  preset: null,
+  seed: 'STORY',
+  story: 0.6,
+  combat: 0.6,
+  exploration: 0.5,
+  documents: 0.6,
+  horror: 0.5,
+  mapSize: 'small',
+  difficulty: 'medium',
+};
+
+function campaign(over: Partial<CampaignSettings>) {
+  const { bible } = planCampaign({ ...base, ...over }, STORY_DIRECTOR);
+  const w = writeAll(bible, STORY_DIRECTOR);
+  return { bible, plan: bible.plan as StoryPlanX, ...w };
+}
+
+/** The highest share of repeated 6-word runs allowed in a 100-mission campaign (measured, then set with headroom). */
+export const REPETITION_LIMIT = 0.3;
+
+describe('Storytelling Director', () => {
+  it('is deterministic from the seed, and different seeds differ', () => {
+    const a = campaign({ seed: 'DET', length: 12 });
+    const b = campaign({ seed: 'DET', length: 12 });
+    expect(JSON.stringify(b.plan)).toBe(JSON.stringify(a.plan));
+    expect(JSON.stringify(b.stories)).toBe(JSON.stringify(a.stories));
+    const c = campaign({ seed: 'DET2', length: 12 });
+    expect(c.plan.title + c.plan.premise).not.toBe(a.plan.title + a.plan.premise);
+  });
+
+  it.each([1, 2, 3, 5, 8, 16, 40])('plans and writes %i mission(s) cleanly', (length) => {
+    const { plan, stories, findings } = campaign({ seed: `LEN${length}`, length });
+    expect(plan.beats.length).toBe(length);
+    expect(plan.craft.missions[length - 1].beat).toBe('climax');
+    expect(findings.filter((f) => f.class === 'contradiction').map((f) => `${f.mission + 1}: ${f.message}`)).toEqual([]);
+    for (const s of stories) expect(s.intro.length).toBeGreaterThan(0);
+  });
+
+  it('gates knowledge: nobody refers to a fact before they could know it', () => {
+    for (const seed of ['K1', 'K2', 'K3']) {
+      const { bible, plan, stories } = campaign({ seed, length: 20, genre: 'random' });
+      const facts = new Map(plan.facts.map((f) => [f.id, f]));
+      stories.forEach((s, i) => {
+        const end = bible.outline[i].start + bible.outline[i].duration;
+        for (const d of s.documents)
+          for (const id of d.refs.facts ?? []) {
+            const f = facts.get(id)!;
+            expect(f.at === undefined || f.at <= d.date, `${d.id} dated before ${id}`).toBe(true);
+            if (d.authorId && d.truth !== 'mistaken')
+              expect(
+                f.knownBy.some((k) => k.who === d.authorId && k.from <= d.date),
+                `${d.authorId} knows ${id}`,
+              ).toBe(true);
+          }
+        for (const sc of s.scenes)
+          for (const l of sc.lines)
+            for (const id of l.refs?.facts ?? []) {
+              const f = facts.get(id)!;
+              const known = f.knownBy.some((k) => k.who === l.speaker && k.from <= end) || f.reveal === i;
+              expect(known, `mission ${i + 1}: ${l.speaker} on ${id}`).toBe(true);
+            }
+      });
+    }
+  });
+
+  it('never lets the dead (or the departed) speak or write later', () => {
+    for (const seed of ['D1', 'D2', 'D3', 'D4']) {
+      const { plan, stories } = campaign({ seed, length: 30, genre: seed === 'D2' ? 'military' : 'zombie' });
+      for (const c of plan.craft.cast) {
+        if (c.fate.kind === 'lives') continue;
+        const death = plan.characters.find((x) => x.id === c.id)!.timeline.find((t) => t.status === 'dead' || t.status === 'missing')!;
+        stories.forEach((s, i) => {
+          if (i <= c.fate.mission) return;
+          for (const sc of s.scenes) {
+            expect(sc.character, `${c.id} gone at ${c.fate.mission + 1}, speaks in ${i + 1}`).not.toBe(c.id);
+            for (const l of sc.lines) expect(l.speaker).not.toBe(c.id);
+          }
+          for (const d of s.documents) if (d.authorId === c.id) expect(d.date).toBeLessThan(death.at);
+        });
+      }
+      expect(plan.craft.cast.some((c) => c.fate.kind === 'dies')).toBe(true);
+    }
+  });
+
+  it('puts every clue before its answer, and every mystery is answered or deliberately open', () => {
+    for (const length of [4, 12, 30, 60]) {
+      const { plan, stories } = campaign({ seed: `M${length}`, length, genre: 'horror' });
+      for (const m of plan.craft.mysteries) {
+        expect(m.revealAt === -1 || (m.revealAt >= 0 && m.revealAt < length)).toBe(true);
+        if (m.revealAt === -1) continue;
+        for (const c of m.clues) expect(c.mission, `${m.id} clue`).toBeLessThan(m.revealAt);
+        if (m.herring) expect(m.herring.cleared).toBeLessThanOrEqual(m.revealAt);
+        // The clue is really in the written mission.
+        for (const c of m.clues) {
+          const s = stories[c.mission];
+          const there = s.documents.some((d) => d.refs.facts?.includes(c.fact)) || s.scenes.some((sc) => sc.lines.some((l) => l.refs?.facts?.includes(c.fact)));
+          expect(there, `${m.id}: ${c.fact} in mission ${c.mission + 1}`).toBe(true);
+        }
+        expect(stories[m.revealAt].ending.text + storyText(stories[m.revealAt])).toContain(m.revealText.slice(0, 30));
+      }
+      expect(plan.mysteries.length).toBe(plan.craft.mysteries.length);
+    }
+  });
+
+  it('ends on callbacks to early setups', () => {
+    for (const [seed, length] of [
+      ['E1', 6],
+      ['E2', 20],
+      ['E3', 45],
+    ] as const) {
+      const { plan, stories } = campaign({ seed, length, genre: 'western' });
+      const motif = plan.craft.setups.find((s) => s.id === 'motif_main')!;
+      expect(motif.mission).toBeLessThanOrEqual(Math.floor(length / 3));
+      const end = stories[length - 1].ending.text;
+      expect(end.toLowerCase()).toContain(motif.motif.toLowerCase());
+      expect(end).toContain(plan.craft.words.place0);
+      // The motif is really planted early in the writing.
+      expect(storyText(stories[motif.mission])).toContain(motif.motif);
+    }
+  });
+
+  it('keeps phrase repetition low across a 100-mission campaign', () => {
+    const { plan, stories } = campaign({ seed: 'HUNDRED', length: 100, genre: 'random' });
+    const rep = repetition(stories);
+    const report = reviewCampaign(plan, stories);
+    console.log(
+      `repetition (share of repeated 6-word runs, 100 missions): ${rep.share.toFixed(3)}; weakest: ${report.weakest}; average ${report.average}`,
+      rep.top,
+    );
+    expect(rep.share).toBeLessThan(REPETITION_LIMIT);
+  }, 120000);
+
+  it.each([...GENRE_IDS, 'random'] as GenreChoice[])('%s: finished, original, cliché-free writing', (genre) => {
+    const { plan, stories, findings } = campaign({ seed: `G-${genre}`, length: 8, genre });
+    const all = [plan.title, plan.premise, ...stories.map((s: MissionStory) => storyText(s))].join('\n');
+    expect(all.match(/\{[A-Za-z]+\}/g)).toBe(null);
+    expect(clichesIn(all)).toEqual([]);
+    expect(forbiddenInText(all)).toBe(null);
+    expect(
+      checkText(all)
+        .filter((f) => f.severity !== 'low')
+        .map((f) => f.why),
+    ).toEqual([]);
+    expect(originalityOf(plan).map((f) => f.why)).toEqual([]);
+    expect(grammarSlips(all)).toEqual([]);
+    expect(earlyMentions(plan, stories)).toEqual([]);
+    expect(findings.filter((f) => f.class === 'contradiction').map((f) => `${f.mission + 1}: ${f.message}`)).toEqual([]);
+    expect(plan.craft.quality!.weakest).toBeTruthy();
+  });
+});

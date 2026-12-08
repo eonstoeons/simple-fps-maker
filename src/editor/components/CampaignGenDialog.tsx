@@ -1,0 +1,516 @@
+/**
+ * The Generate campaign window (Maps panel → Generate campaign): a whole campaign of 1 to 100 maps from a few choices.
+ * First the plan (the world, the story, the outline of every mission) to read and change: rename missions, lock the
+ * ones you like, make a new version of one mission or one chapter while the rest stay as they are. Then Build, which
+ * makes the maps with their story, an episode per chapter and one campaign (one undo). The plan is saved in the
+ * project, so it can be opened again later to change and build again.
+ */
+import { Dices, Lock, LockOpen, RefreshCw, Sparkles } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { codeFrom } from '../../project/generator';
+import { contextOf } from '../../project/generator/project';
+import { planWithCheck, rememberCampaign, summaryOf, type OriginalityFinding } from '../../project/originality';
+import { planCampaign, regenerateChapter, regenerateMission } from '../../project/campaigngen/bible';
+import { buildCampaign } from '../../project/campaigngen/build';
+import { formatMoment } from '../../project/campaigngen/calendar';
+import { HORROR_KINDS } from '../../project/campaigngen/horror';
+import { CAMPAIGN_PRESETS, applyPreset } from '../../project/campaigngen/presets';
+import { DEFAULT_SETTINGS, normalizeSettings } from '../../project/campaigngen/settings';
+import { STATUS_WORDS, fateOf } from '../../project/campaigngen/words';
+import { genreName } from '../../project/campaigngen/world';
+import { GENRE_IDS, type Bible, type CampaignSettings, type Finding, type GenreChoice } from '../../project/campaigngen/types';
+import { store, useEditor } from '../store';
+import { Modal } from './Dialogs';
+import { Field, Segmented, Slider, Stepper } from './controls';
+import { PlainSelect } from './storyControls';
+
+const LS = 'sfm.campaigngen.last';
+function loadSettings(): CampaignSettings {
+  try {
+    return normalizeSettings(JSON.parse(localStorage.getItem(LS) ?? '{}'));
+  } catch {
+    return { ...DEFAULT_SETTINGS };
+  }
+}
+
+const GENRES: { id: GenreChoice; name: string }[] = [
+  ...GENRE_IDS.map((g) => ({ id: g as GenreChoice, name: genreName(g) })),
+  { id: 'random', name: 'Random Everything' },
+];
+const SECOND: { id: string; name: string }[] = [
+  { id: 'none', name: 'None' },
+  { id: 'random', name: 'Any that fits' },
+  ...GENRE_IDS.map((g) => ({ id: g, name: genreName(g) })),
+];
+const CONDITION_WORDS: Record<string, string> = { intact: 'untouched', early: 'first signs', damaged: 'damaged', ruined: 'ruined', reclaimed: 'overgrown' };
+
+const pct = (v: number) => Math.round(v * 100);
+
+export function CampaignGenDialog({ record }: { record?: string }) {
+  const project = useEditor((s) => s.project);
+  const saved = record ? project?.campaignPlans?.find((r) => r.id === record) : undefined;
+  const [s, setS] = useState<CampaignSettings>(() => (saved ? saved.bible.settings : loadSettings()));
+  const [bible, setBible] = useState<Bible | null>(() => (saved ? saved.bible : null));
+  const [findings, setFindings] = useState<Finding[]>(() => saved?.findings ?? []);
+  const [orig, setOrig] = useState<{ summary: string; findings: OriginalityFinding[] } | null>(null);
+  const [tab, setTab] = useState<'outline' | 'bible' | 'checks'>('outline');
+  const [busy, setBusy] = useState<string | null>(null);
+  const [note, setNote] = useState('');
+  const set = (patch: Partial<CampaignSettings>) =>
+    setS((x) => {
+      const n = { ...x, ...patch, preset: 'preset' in patch ? (patch.preset ?? null) : x.preset };
+      try {
+        localStorage.setItem(LS, JSON.stringify(n));
+      } catch {
+        /* private mode: not remembered */
+      }
+      return n;
+    });
+
+  const run = (label: string, fn: () => void) => {
+    setBusy(label);
+    setTimeout(() => {
+      try {
+        fn();
+      } catch (e) {
+        store.log('error', `Could not make the campaign: ${(e as Error).message}`, true);
+      } finally {
+        setBusy(null);
+      }
+    }, 30);
+  };
+
+  const plan = () =>
+    run('Planning the campaign…', () => {
+      // Through the originality check: a campaign too close to another work or an earlier one is planned again.
+      const p = store.getState().project;
+      const checked = planWithCheck(
+        (seed) => planCampaign({ ...s, seed }),
+        (m) => m.bible,
+        s.seed,
+        { memory: p?.originality ?? null },
+      );
+      const r = checked.value;
+      setBible(r.bible);
+      setFindings(r.findings);
+      setOrig({ summary: summaryOf(checked.result), findings: checked.result.findings });
+      setTab('outline');
+      setNote('');
+    });
+
+  const build = (chapters?: number[]) =>
+    run(chapters ? 'Building the chapter…' : 'Building the maps…', () => {
+      const p = store.getState().project;
+      if (!p || !bible) return;
+      const t0 = performance.now();
+      const r = buildCampaign(p, bible, { ctx: contextOf(p), chapters, recordId: saved?.id, createdAt: Date.now(), now: () => performance.now() });
+      const first = r.record.built[0]?.levelId;
+      const kept = rememberCampaign(r.project, bible, r.record.id, r.record.campaignId, Date.now());
+      if (!store.edit('Generate campaign', () => kept, first)) return;
+      if (first) store.switchLevel(first);
+      store.closeDialog();
+      const secs = ((performance.now() - t0) / 1000).toFixed(1);
+      store.log('info', `Built "${bible.plan.title}": ${r.built} maps in ${secs} s, ${bible.plan.chapters.length} episode(s) in one campaign.`, true);
+    });
+
+  const edit = (fn: (b: Bible) => void) =>
+    setBible((b) => {
+      if (!b) return b;
+      const c = JSON.parse(JSON.stringify(b)) as Bible;
+      fn(c);
+      return c;
+    });
+
+  const newMission = (i: number) => {
+    if (!bible) return;
+    const r = regenerateMission(bible, i, { newPlace: true });
+    setBible(r.bible);
+    setNote(
+      r.review.length ? `Mission ${i + 1} changed. Read again: ${r.review.map((k) => k + 1).join(', ')}.` : `Mission ${i + 1} changed; nothing else had to.`,
+    );
+  };
+  const newChapter = (c: number) => {
+    if (!bible) return;
+    const r = regenerateChapter(bible, c, { newPlace: true });
+    setBible(r.bible);
+    setNote(`Chapter ${c + 1} changed (locked missions kept).${r.review.length ? ` Read again: ${r.review.map((k) => k + 1).join(', ')}.` : ''}`);
+  };
+
+  const built = new Set(saved?.built.map((x) => x.missionId) ?? []);
+  const unbuiltChapter = bible?.plan.chapters.find((c) => !bible.outline.slice(c.from, c.to + 1).every((m) => built.has(m.id)));
+  const heavy = (bible?.outline.length ?? s.length) > 20;
+  const open = findings.filter((f) => !f.fixed && (f.class === 'contradiction' || f.class === 'missing-explanation'));
+
+  const footer = bible ? (
+    <>
+      <button className="btn" onClick={() => setBible(null)} disabled={!!busy} data-testid="cg-back">
+        Change the choices
+      </button>
+      {heavy && unbuiltChapter && (
+        <button className="btn" onClick={() => build([unbuiltChapter.index])} disabled={!!busy} data-testid="cg-build-chapter">
+          Build chapter {unbuiltChapter.index + 1} only
+        </button>
+      )}
+      <button className="btn btn-primary" onClick={() => build()} disabled={!!busy} data-testid="cg-build">
+        <Sparkles size={14} /> {busy ?? `Build ${bible.outline.length} map${bible.outline.length === 1 ? '' : 's'}`}
+      </button>
+    </>
+  ) : (
+    <button className="btn btn-primary" onClick={plan} disabled={!!busy} data-testid="cg-plan">
+      <Sparkles size={14} /> {busy ?? 'Plan the campaign'}
+    </button>
+  );
+
+  return (
+    <Modal
+      title={saved ? `Campaign plan: ${saved.bible.plan.title}` : 'Generate a campaign'}
+      onClose={() => store.closeDialog()}
+      wide
+      testId="campaign-gen-dialog"
+      footer={footer}
+    >
+      {!bible ? (
+        <Choices s={s} set={set} />
+      ) : (
+        <div className="cg-plan" data-testid="cg-outline">
+          <PlanHead b={bible} />
+          <Segmented
+            value={tab}
+            onChange={setTab}
+            testId="cg-tabs"
+            options={[
+              { value: 'outline', label: 'Missions' },
+              { value: 'bible', label: 'World and people' },
+              { value: 'checks', label: `Checks${open.length ? ` (${open.length})` : ''}` },
+            ]}
+          />
+          {note && (
+            <p className="panel-note" data-testid="cg-note">
+              {note}
+            </p>
+          )}
+          {tab === 'outline' && <Outline b={bible} edit={edit} newMission={newMission} newChapter={newChapter} built={built} />}
+          {tab === 'bible' && <BibleView b={bible} />}
+          {tab === 'checks' && <Checks findings={findings} orig={orig} />}
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+function Choices({ s, set }: { s: CampaignSettings; set: (p: Partial<CampaignSettings>) => void }) {
+  const showHorror = s.genre === 'horror' || s.genre2 === 'horror';
+  const showOutbreak = s.genre === 'zombie' || s.genre2 === 'zombie';
+  const preset = CAMPAIGN_PRESETS.find((p) => p.id === s.preset);
+  return (
+    <div className="cg-choices" data-testid="cg-choices">
+      <Field label="Start from" hint="A preset sets the genre and the sliders together; change anything after.">
+        <PlainSelect
+          value={s.preset ?? 'none'}
+          options={[{ id: 'none', name: 'My own choices' }, ...CAMPAIGN_PRESETS.map((p) => ({ id: p.id, name: p.name }))]}
+          onChange={(id) => (id === 'none' ? set({ preset: null }) : set(applyPreset(s, id)))}
+          testId="cg-preset"
+        />
+      </Field>
+      {preset && <p className="panel-note">{preset.note}</p>}
+      <Field label="Genre">
+        <PlainSelect value={s.genre} options={GENRES} onChange={(g) => set({ genre: g, preset: null })} testId="cg-genre" />
+      </Field>
+      <Field label="Mixed with" hint="A second genre, explained by the world (an expedition, a rift, a plague…). Mixes that cannot be explained are left out.">
+        <PlainSelect
+          value={s.genre2 ?? 'none'}
+          options={SECOND}
+          onChange={(g) => set({ genre2: g === 'none' ? null : (g as GenreChoice), preset: null })}
+          testId="cg-genre2"
+        />
+      </Field>
+      {showHorror && (
+        <Field label="Kind of horror">
+          <PlainSelect
+            value={s.horrorKind}
+            options={[{ id: 'auto', name: 'Any' }, ...HORROR_KINDS]}
+            onChange={(k) => set({ horrorKind: k })}
+            testId="cg-horror-kind"
+          />
+        </Field>
+      )}
+      {showOutbreak && (
+        <Field label="The outbreak starts">
+          <PlainSelect
+            value={s.outbreakStart}
+            options={[
+              { id: 'auto', name: 'Any time' },
+              { id: 'first-hours', name: 'In its first hours' },
+              { id: 'spreading', name: 'While it spreads' },
+              { id: 'collapse', name: 'As everything collapses' },
+              { id: 'years-after', name: 'Years after' },
+            ]}
+            onChange={(v) => set({ outbreakStart: v })}
+            testId="cg-outbreak"
+          />
+        </Field>
+      )}
+      <Field label="Maps" hint="1 to 100. Long campaigns can be built a chapter at a time.">
+        <Stepper value={s.length} min={1} max={100} onChange={(v) => set({ length: v })} testId="cg-length" />
+      </Field>
+      <Field label="Map size">
+        <Segmented
+          value={s.mapSize}
+          onChange={(v) => set({ mapSize: v })}
+          options={[
+            { value: 'small', label: 'Small' },
+            { value: 'medium', label: 'Medium' },
+            { value: 'large', label: 'Large' },
+          ]}
+          testId="cg-size"
+        />
+      </Field>
+      <Field label="Difficulty">
+        <Segmented
+          value={s.difficulty}
+          onChange={(v) => set({ difficulty: v })}
+          options={[
+            { value: 'easy', label: 'Easy' },
+            { value: 'medium', label: 'Medium' },
+            { value: 'hard', label: 'Hard' },
+            { value: 'insane', label: 'Insane' },
+          ]}
+          testId="cg-difficulty"
+        />
+      </Field>
+      <Field label="Story" hint="How much story: people, secrets, scenes.">
+        <Slider value={pct(s.story)} min={0} max={100} onChange={(v) => set({ story: v / 100, preset: null })} testId="cg-story" />
+      </Field>
+      <Field label="Fighting">
+        <Slider value={pct(s.combat)} min={0} max={100} onChange={(v) => set({ combat: v / 100, preset: null })} testId="cg-combat" />
+      </Field>
+      <Field label="Exploring">
+        <Slider value={pct(s.exploration)} min={0} max={100} onChange={(v) => set({ exploration: v / 100, preset: null })} testId="cg-explore" />
+      </Field>
+      <Field label="Documents" hint="Notes, logs and letters to find.">
+        <Slider value={pct(s.documents)} min={0} max={100} onChange={(v) => set({ documents: v / 100, preset: null })} testId="cg-docs" />
+      </Field>
+      <Field label="Horror">
+        <Slider value={pct(s.horror)} min={0} max={100} onChange={(v) => set({ horror: v / 100, preset: null })} testId="cg-horror" />
+      </Field>
+      <Field label="Seed" hint="The same seed and choices make the same campaign again.">
+        <div className="btn-row">
+          <input className="input" value={s.seed} maxLength={40} onChange={(e) => set({ seed: e.target.value })} data-testid="cg-seed" />
+          <button
+            className="btn btn-small"
+            title="A new seed"
+            onClick={() => set({ seed: codeFrom((Math.random() * 2 ** 32) >>> 0) })}
+            data-testid="cg-seed-new"
+          >
+            <Dices size={14} />
+          </button>
+        </div>
+      </Field>
+    </div>
+  );
+}
+
+function PlanHead({ b }: { b: Bible }) {
+  const w = b.world;
+  return (
+    <div className="cg-head">
+      <h4 className="gen-head" data-testid="cg-title">
+        {b.plan.title}
+      </h4>
+      <p className="panel-note">
+        {genreName(w.primary)}
+        {w.secondary ? ` with ${genreName(w.secondary).toLowerCase()}` : ''} · {w.era.name} · {b.outline.length} mission{b.outline.length === 1 ? '' : 's'} in{' '}
+        {b.plan.chapters.length} chapter
+        {b.plan.chapters.length === 1 ? '' : 's'}
+      </p>
+      <p>{b.plan.premise}</p>
+      {w.bridge && <p className="panel-note">How they fit together: {w.bridge.text}</p>}
+    </div>
+  );
+}
+
+function Outline({
+  b,
+  edit,
+  newMission,
+  newChapter,
+  built,
+}: {
+  b: Bible;
+  edit: (fn: (b: Bible) => void) => void;
+  newMission: (i: number) => void;
+  newChapter: (c: number) => void;
+  built: Set<string>;
+}) {
+  const places = useMemo(() => new Map(b.world.places.map((p) => [p.id, p])), [b]);
+  return (
+    <div className="cg-outline" style={{ maxHeight: '52vh', overflow: 'auto' }}>
+      {b.plan.chapters.map((ch) => (
+        <div key={ch.id} className="cg-chapter">
+          <div className="btn-row" style={{ justifyContent: 'space-between' }}>
+            <b>
+              Chapter {ch.index + 1}: {ch.name}
+            </b>
+            <button
+              className="btn btn-small"
+              onClick={() => newChapter(ch.index)}
+              data-testid={`cg-new-chapter-${ch.index}`}
+              title="Make the chapter's missions again (locked ones stay)"
+            >
+              <RefreshCw size={13} /> New version
+            </button>
+          </div>
+          <p className="panel-note">{ch.summary}</p>
+          <ol start={ch.from + 1} style={{ margin: '4px 0 10px', paddingLeft: 26 }}>
+            {b.outline.slice(ch.from, ch.to + 1).map((m) => {
+              const p = places.get(m.place);
+              const locked = b.locks.includes(m.id) || m.canon === 'locked';
+              return (
+                <li key={m.id} data-testid={`cg-mission-${m.index}`} style={{ marginBottom: 6 }}>
+                  <div className="btn-row" style={{ gap: 6, alignItems: 'center' }}>
+                    <input
+                      className="input"
+                      style={{ flex: 1, minWidth: 120 }}
+                      value={m.edits?.title ?? m.title}
+                      maxLength={80}
+                      disabled={locked}
+                      aria-label={`Mission ${m.index + 1} title`}
+                      onChange={(e) => edit((x) => (x.outline[m.index].edits = { ...x.outline[m.index].edits, title: e.target.value }))}
+                    />
+                    <button
+                      className="btn btn-small"
+                      title={locked ? 'Unlock: it can change again' : 'Lock: keep it as it is'}
+                      data-testid={`cg-lock-${m.index}`}
+                      onClick={() =>
+                        edit((x) => {
+                          const o = x.outline[m.index];
+                          if (locked) {
+                            x.locks = x.locks.filter((id) => id !== o.id);
+                            o.canon = 'generated';
+                          } else {
+                            x.locks = [...x.locks, o.id];
+                            o.canon = 'locked';
+                          }
+                        })
+                      }
+                    >
+                      {locked ? <Lock size={13} /> : <LockOpen size={13} />}
+                    </button>
+                    <button
+                      className="btn btn-small"
+                      disabled={locked}
+                      title="Make this mission again (the others stay)"
+                      data-testid={`cg-new-mission-${m.index}`}
+                      onClick={() => newMission(m.index)}
+                    >
+                      <RefreshCw size={13} />
+                    </button>
+                  </div>
+                  <div className="panel-note">
+                    {m.type.replace('-', ' ')} · {p?.name} ({CONDITION_WORDS[m.condition] ?? m.condition}) · {formatMoment(b.world.calendar, m.start)}
+                    {m.boss ? ' · boss' : ''}
+                    {built.has(m.id) ? ' · built' : ''}
+                  </div>
+                  {m.review.length > 0 && <div className="panel-note warn">Read again: {m.review.join(' ')}</div>}
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function BibleView({ b }: { b: Bible }) {
+  const w = b.world;
+  return (
+    <div className="cg-bible" style={{ maxHeight: '52vh', overflow: 'auto' }} data-testid="cg-bible">
+      <h4 className="gen-head">The threat</h4>
+      <p>
+        <b>{w.threat.name}</b>: it began as {w.threat.initial}. {w.outbreak ? `${w.outbreak.transmission}` : ''}
+      </p>
+      <h4 className="gen-head">People</h4>
+      <ul>
+        {b.plan.characters.map((c) => (
+          <li key={c.id}>
+            <b>{c.name}</b>, {c.role}. {c.motivation ? `Wants ${c.motivation}.` : ''} <span className="panel-note">{fateOf(c, STATUS_WORDS)}</span>
+          </li>
+        ))}
+      </ul>
+      <h4 className="gen-head">Places</h4>
+      <ul>
+        {w.places.map((p) => (
+          <li key={p.id}>
+            <b>{p.name}</b>: {p.what}, {p.region}. {p.history}
+          </li>
+        ))}
+      </ul>
+      <h4 className="gen-head">Groups</h4>
+      <ul>
+        {w.factions.map((f) => (
+          <li key={f.id}>
+            <b>{f.name}</b> ({f.hostile ? 'hostile' : 'friendly'}): {f.purpose}
+          </li>
+        ))}
+      </ul>
+      <h4 className="gen-head">Questions the campaign answers</h4>
+      <ul>
+        {b.plan.mysteries.map((m) => (
+          <li key={m.id}>
+            {m.question} <span className="panel-note">{m.reveal >= 0 ? `answered in mission ${m.reveal + 1}` : 'left open'}</span>
+          </li>
+        ))}
+      </ul>
+      <h4 className="gen-head">The world's rules</h4>
+      <ul>
+        {w.rules.map((r, k) => (
+          <li key={k}>{r}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Checks({ findings, orig }: { findings: Finding[]; orig: { summary: string; findings: OriginalityFinding[] } | null }) {
+  const fixed = findings.filter((f) => f.fixed);
+  const kept = findings.filter((f) => !f.fixed && (f.class === 'intentional-mystery' || f.class === 'unreliable'));
+  const open = findings.filter((f) => !f.fixed && (f.class === 'contradiction' || f.class === 'missing-explanation'));
+  const minor = findings.filter((f) => !f.fixed && f.class === 'minor');
+  const list = (xs: Finding[]) => (
+    <ul>
+      {xs.slice(0, 60).map((f, k) => (
+        <li key={k}>
+          {f.mission >= 0 ? `Mission ${f.mission + 1}: ` : ''}
+          {f.message}
+          {f.fixed ? <span className="panel-note"> {f.fixed}</span> : null}
+        </li>
+      ))}
+    </ul>
+  );
+  return (
+    <div className="cg-checks" style={{ maxHeight: '52vh', overflow: 'auto' }} data-testid="cg-checks">
+      <p className="panel-note">The plan is checked for mistakes in time, people, places and facts before any map is made.</p>
+      {orig && (
+        <>
+          <p data-testid="cg-originality">{orig.summary}</p>
+          <ul>
+            {orig.findings.slice(0, 20).map((f, k) => (
+              <li key={k}>
+                {f.why} <span className="panel-note">{f.suggestion}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <h4 className="gen-head">Problems left: {open.length}</h4>
+      {open.length ? list(open) : <p>None.</p>}
+      <h4 className="gen-head">Fixed: {fixed.length}</h4>
+      {list(fixed)}
+      <h4 className="gen-head">Kept on purpose: {kept.length}</h4>
+      {list(kept)}
+      <h4 className="gen-head">Small things: {minor.length}</h4>
+      {list(minor)}
+    </div>
+  );
+}

@@ -8,6 +8,7 @@
  * the editor, starts at the title screen.
  */
 import { useMusicUrl } from './musicUrl';
+import { GameCredits } from './GameCredits';
 import { ArrowRight, Dices, Flag, Gauge, Link2, Play, Repeat, RotateCcw, Settings2, Skull, Swords, Undo2, Users, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -859,6 +860,7 @@ function TitleScreen({
             />
             <KeyboardOptions allowJump={project.settings.allowJump} />
             <PresetOptions />
+            <GameCredits project={project} />
             <button className="btn" data-testid="title-options-done" onClick={() => setOptions(false)}>
               <X size={15} /> Close options
             </button>

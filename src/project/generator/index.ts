@@ -9,11 +9,16 @@ import { Rng, hashString } from '../../music/rng';
 import { createLevel } from '../defaults';
 import { setMapTypes, type MapType } from '../mapTypes';
 import { SKY, type Difficulty, type Environment, type Level, type WeaponId, type WeatherKind } from '../types';
-import type { StoryDocument } from '../story';
+import type { StoryDocument, StorySequence } from '../story';
+import type { Dialogue, Speaker } from '../dialogue';
 import type { MoodId } from '../../music/types';
-import { allThemes, mixedArms, themeById, themeKit, themeLoadout, type ThemeKit } from './catalog';
+import { allThemes, mixedArms, placeKit, themeById, themeKit, themeLoadout, type ThemeKit } from './catalog';
+import type { MissionBrief } from './brief';
+import { briefKey, briefTune, idPart } from './briefing';
+import { layoutSignature, mostAlike, type LayoutSignature } from './signature';
+import { GRAMMAR, formsFor, placeKindById, placeKindsFor, placeTitle, type PlaceKind } from './places';
 import { assignHeights, buildGeometry, capFeatures, mirrorFloor, placeRects, type AreaLook, type Built, type ZoneLook } from './geometry';
-import { planMap, type Plan } from './plan';
+import { FORM_IDS, planMap, type Plan } from './plan';
 import { populate, type Placed } from './populate';
 import { RULES, type GenMode, type SizeId } from './rules';
 import { LAYOUT_IDS, LAYOUTS, ROOM_ARCHETYPES, personalityOf, type LayoutId, type Personality } from './archetypes';
@@ -22,6 +27,9 @@ import { SETTING_IDS, type SettingId, type ThemeProfile } from './themes';
 import { checkMap, type CheckResult } from './check';
 import { scoreLevel, type Score } from './score';
 import { pickMusic, type MusicPick } from './music';
+import { START_REPAIR, fairStartsOn } from './spawns';
+import { HORDE_PASS, hordeLayout, pickStyle } from './horde';
+import { COVER_PASS, coverPass } from './versus';
 
 export type { GenMode, SizeId, SettingId };
 export type WeaponChoice = 'theme' | 'game' | 'any';
@@ -64,6 +72,14 @@ export interface GenOptions {
    * counts too. With Weapons = Theme the weapons are then a random mix from every theme (mixedArms).
    */
   themeByChance?: boolean;
+  /** A mission from the campaign planner (brief.ts): the place, its condition and mood, its story. Absent: as always. */
+  brief?: MissionBrief;
+  /** Campaign and co-op: what the map is a map of, a place kind id (places.ts), or 'auto' (one of the theme's, from the code). */
+  place?: string;
+  /** Campaign and co-op: the place's outline (plan.ts FORM_IDS: 'L', 'H', 'comb', 'cloister'…), or 'auto' (one that suits the place). */
+  form?: string;
+  /** MPH: horde maps: the survival style (horde.ts HORDE_STYLES), or 'auto' (from the code). */
+  hordeStyle?: string;
 }
 
 export const DEFAULT_OPTIONS: GenOptions = {
@@ -96,6 +112,11 @@ export interface GenContext {
   startArms: string[];
   /** "My game's weapons": what the game already uses. */
   gameArms: string[];
+  /**
+   * Campaign and co-op: the layouts of maps made just before (a run's, an endless run's, a campaign's). A variation
+   * too much like one of them is passed over for another (signature.ts).
+   */
+  avoid?: LayoutSignature[];
 }
 
 export const DEFAULT_CONTEXT: GenContext = { startArms: ['knife', 'pistol'], gameArms: ['knife', 'pistol', 'shotgun', 'rifle', 'minigun', 'rocket'] };
@@ -117,12 +138,19 @@ export interface GenSummary {
   secrets: number;
   levels: number;
   music: string | null;
+  /** Campaign and co-op: the place the map is a map of, and its name. */
+  place?: string;
+  title?: string;
 }
 
 export interface GenResult {
   level: Level;
   /** Story documents for the notes placed on the map (added to the project with it). */
   documents: StoryDocument[];
+  /** A brief's people: their dialogues and speakers; its ending: a story sequence (added to the project with the map). */
+  dialogues?: Dialogue[];
+  speakers?: Speaker[];
+  sequences?: StorySequence[];
   music: MusicPick | null;
   summary: GenSummary;
   check: CheckResult;
@@ -130,8 +158,10 @@ export interface GenResult {
   /** The settings asked for (these and the code make the same map again). */
   options: GenOptions;
   /** What Random and Auto turned into. */
-  resolved: { theme: string; setting: SettingId; layout: Exclude<LayoutId, 'auto'>; personality: string };
+  resolved: { theme: string; setting: SettingId; layout: Exclude<LayoutId, 'auto'>; personality: string; place?: string; form?: string; hordeStyle?: string };
   /** Which variation passed (0 = the first). */
+  /** Campaign and co-op: the layout's signature (pass it in GenContext.avoid to keep the next maps from repeating it). */
+  signature?: LayoutSignature;
   attempt: number;
   ok: boolean;
   /** Milliseconds it took. */
@@ -190,7 +220,8 @@ function canonical(o: GenOptions): string {
     o.setting,
     o.size,
     o.complexity,
-    o.difficulty,
+    // MPH: deathmatch and team maps are the same arena on every difficulty (only their monsters follow it).
+    o.mode === 'deathmatch' || o.mode === 'team' ? 'any' : o.difficulty,
     o.weapons,
     o.mixIn ?? '-',
     o.boss,
@@ -202,6 +233,10 @@ function canonical(o: GenOptions): string {
     ...(o.hybrid && (o.mode === 'horde' || o.mode === 'deathmatch') ? ['hybrid'] : []),
     o.personality,
     (o.sketch ?? []).join('/'),
+    ...(o.brief ? [briefKey(o.brief)] : []),
+    ...(o.place && o.place !== 'auto' ? [`place:${o.place}`] : []),
+    ...(o.form && o.form !== 'auto' ? [`form:${o.form}`] : []),
+    ...(o.mode === 'horde' && o.hordeStyle && o.hordeStyle !== 'auto' ? [`horde:${o.hordeStyle}`] : []),
   ].join('|');
 }
 
@@ -212,14 +247,30 @@ export function resolve(o: GenOptions): {
   layout: Exclude<LayoutId, 'auto'>;
   personality: Personality;
   personalityId: string;
+  /** The place the map is a map of (a brief's place kind), or none. */
+  place: PlaceKind | null;
 } {
   const rng = new Rng(hashString(`resolve|${o.code}|${o.mode}|${o.theme}|${o.setting}`));
   const themes = allThemes();
-  const theme = themeById(o.theme) ?? themes[rng.int(0, Math.min(themes.length, 13) - 1)];
+  const briefPlace = placeKindById(o.brief?.placeKind) ?? null;
+  const theme = themeById(o.theme) ?? (briefPlace ? themeById(briefPlace.theme) : undefined) ?? themes[rng.int(0, Math.min(themes.length, 13) - 1)];
+  // A place of another theme than the map's is still used (its rooms), as the campaign planner asked.
   const versus = o.mode !== 'campaign' && o.mode !== 'coop';
+  // Campaign and co-op maps are maps *of* somewhere: the brief's place, the one asked for, else one of the theme's
+  // (one that suits the setting asked for), from the code alone.
+  let place = briefPlace;
+  if (!place && !versus) {
+    const kinds = placeKindsFor(theme.id);
+    const asked = placeKindById(o.place);
+    const fit = o.setting !== 'random' ? kinds.filter((k) => k.settings.includes(o.setting as SettingId)) : kinds;
+    place = asked ?? (kinds.length ? new Rng(hashString(`place|${o.code}|${theme.id}|${o.setting}`)).pick(fit.length ? fit : kinds) : null);
+  }
   let setting: SettingId;
   if (o.setting !== 'random' && SETTING_IDS.includes(o.setting)) setting = o.setting;
-  else {
+  else if (place) {
+    const own = versus ? place.settings.filter((s) => s !== 'wilderness') : place.settings;
+    setting = rng.pick(own.length ? own : versus ? ['arena' as const] : theme.settings);
+  } else {
     const fits = versus ? [...theme.settings.filter((s) => s !== 'wilderness'), 'arena' as const] : theme.settings;
     setting = rng.pick(fits);
   }
@@ -233,13 +284,30 @@ export function resolve(o: GenOptions): {
     team: ['tactical', 'expansive'],
   };
   const personalityId = o.personality === 'auto' ? rng.pick(byMode[o.mode]) : o.personality;
-  const personality = personalityOf(personalityId);
+  const base = personalityOf(personalityId);
+  // The theme's architectural grammar leans the personality (campaign and co-op).
+  const g = !versus && place ? GRAMMAR[theme.id] : undefined;
+  const personality: Personality = g
+    ? {
+        ...base,
+        plot: base.plot + (g.plot ?? 0),
+        roomShare: base.roomShare + (g.roomShare ?? 0),
+        width: base.width + (g.width ?? 0),
+        loops: base.loops + (g.loops ?? 0),
+        shapes: base.shapes + (g.shapes ?? 0),
+        outdoor: Math.max(-1, Math.min(1, base.outdoor + (g.outdoor ?? 0))),
+      }
+    : base;
   // The layout: as asked, else one the personality likes that suits the mode.
   const suits = (l: LayoutId) => LAYOUTS[l].modes.includes(o.mode);
-  const liked = personality.layouts.filter((l): l is Exclude<LayoutId, 'auto'> => l !== 'auto' && suits(l));
+  const liked0 = personality.layouts.filter((l): l is Exclude<LayoutId, 'auto'> => l !== 'auto' && suits(l));
+  // A place's own layouts first (a mall round its atrium, a tomb down one long way), when they suit the mode.
+  const placeLiked = place ? place.layouts.filter(suits) : [];
+  const both = placeLiked.filter((l) => liked0.includes(l));
+  const liked = place ? (both.length ? both : placeLiked.length ? placeLiked : liked0) : liked0;
   const layout: Exclude<LayoutId, 'auto'> =
     o.layout !== 'auto' ? o.layout : rng.pick(liked.length ? liked : (LAYOUT_IDS.filter((l) => l !== 'auto' && suits(l)) as Exclude<LayoutId, 'auto'>[]));
-  return { theme, setting, layout, personality, personalityId };
+  return { theme, setting, layout, personality, personalityId, place };
 }
 
 function zoneLook(kit: ThemeKit, rng: Rng, light: number): ZoneLook {
@@ -372,7 +440,7 @@ function stableIds(level: Level, docs: StoryDocument[], seed: string): { level: 
     remap.set(f.id, id('flr'));
     for (const t of f.things) remap.set(t.id, id('thg'));
   }
-  for (const d of docs) remap.set(d.id, id('doc'));
+  for (const d of docs) if (!d.id.startsWith('doc_b_')) remap.set(d.id, id('doc'));
   for (const e of level.story.events) remap.set(e.id, id('evt'));
   const text = JSON.stringify({ level, docs }).replace(/"([A-Za-z0-9_-]+)"/g, (m, k: string) => (remap.has(k) ? `"${remap.get(k)}"` : m));
   return JSON.parse(text);
@@ -384,27 +452,68 @@ export function buildOnce(
   ctx: GenContext,
   attempt: number,
 ): Omit<GenResult, 'ms' | 'attempt' | 'ok'> & { placed: Placed; plan: Plan; built: Built } {
-  const { theme, setting, layout, personality, personalityId } = resolve(o);
+  const { theme, setting, layout, personality, personalityId, place } = resolve(o);
   const seedText = `${o.code}|${canonical(o)}|${attempt}`;
   const rng = new Rng(hashString(seedText));
-  const kit = themeKit(theme);
+  // Campaign and co-op: the walls come from their own stream, from the settings that shape the place only, so the
+  // weather, the light, the difficulty, the weapons or the music never move a wall (spec §20).
+  const campaignLike = o.mode === 'campaign' || o.mode === 'coop';
+  const srng = campaignLike
+    ? new Rng(
+        hashString(
+          [
+            'walls',
+            o.code,
+            theme.id,
+            o.mode,
+            setting,
+            o.size,
+            o.complexity,
+            o.maze,
+            layout,
+            personalityId,
+            place?.id ?? '-',
+            o.mixIn ?? '-',
+            (o.sketch ?? []).join('/'),
+            JSON.stringify(o.brief?.spaces ?? []),
+            attempt,
+          ].join('|'),
+        ),
+      )
+    : rng;
+  // The place's outline (its building form), from the walls' stream.
+  const asked = FORM_IDS.find((x) => x === o.form);
+  const form = campaignLike && place ? (asked ?? srng.fork('form').pick(formsFor(place))) : undefined;
+  const kit = placeKit(themeKit(theme), place ?? undefined);
+  const brief = o.brief;
+  const tune = briefTune(brief);
   const mix = o.mixIn ? themeById(o.mixIn) : undefined;
   const mixKit = mix ? themeKit(mix) : null;
   const versus = o.mode !== 'campaign' && o.mode !== 'coop';
   const cx = RULES.complexity[o.complexity - 1];
 
   const plan = planMap(
-    { mode: o.mode, setting, size: o.size, complexity: o.complexity, maze: o.maze, layout, personality, sketch: o.sketch ?? undefined },
-    rng.fork('plan'),
+    {
+      mode: o.mode,
+      setting,
+      size: o.size,
+      complexity: o.complexity,
+      maze: o.maze,
+      layout,
+      personality,
+      sketch: o.sketch ?? undefined,
+      ...(campaignLike && place ? { dense: true, big: GRAMMAR[theme.id]?.big ?? 0, ...(o.sketch?.length ? {} : { form }) } : {}),
+    },
+    srng.fork('plan'),
   );
-  placeRects(plan, rng.fork('rects'), personality.roomShare);
-  assignHeights(plan, cx.heights, rng.fork('heights'), o.complexity >= 2 ? 2 : 0);
-  assignArchetypes(plan, rng.fork('jobs'), personality, theme.id);
+  placeRects(plan, srng.fork('rects'), personality.roomShare, campaignLike && !!place);
+  assignHeights(plan, cx.heights, srng.fork('heights'), campaignLike && place ? 4 : o.complexity >= 2 ? 2 : 0, campaignLike && !!place);
+  assignArchetypes(plan, srng.fork('jobs'), personality, theme.id, [...(brief?.spaces ?? []), ...(place?.spaces ?? [])]);
   const planProblems = validatePlan(plan, o.mode);
 
   // Zone looks: one per zone, and the mixed-in theme's (its zone: the last one, or side rooms on one-zone maps).
-  const dark = o.mood === 'dark' ? -15 : o.mood === 'day' ? 6 : 0;
-  const lr = rng.fork('looks');
+  const dark = (o.mood === 'dark' ? -15 : o.mood === 'day' ? 6 : 0) + (tune?.light ?? 0);
+  const lr = srng.fork('looks');
   const zl: ZoneLook[] = Array.from({ length: plan.zones }, () => zoneLook(kit, lr, theme.light.base + dark));
   const lookOf = plan.areas.map((a) => a.zone);
   if (mixKit) {
@@ -416,17 +525,29 @@ export function buildOnce(
   }
   const looks = areaLooks(plan, zl, lookOf, lr, dark);
 
-  let level = createLevel(`${theme.name} ${o.code}`, plan.W, plan.H);
+  // A map of a place has a name (the brief's title, else a made-up one for the place); others the theme and code.
+  const nrng = new Rng(hashString(`title|${o.code}|${place?.id ?? ''}`));
+  const title = brief?.title?.trim()
+    ? brief.title.trim()
+    : campaignLike && place
+      ? placeTitle(
+          place,
+          (l) => nrng.pick(l),
+          (lo, hi) => nrng.int(lo, hi),
+        )
+      : `${theme.name} ${o.code}`;
+  let level = createLevel(title.slice(0, 80), plan.W, plan.H);
   const built = buildGeometry(level.floors[0], {
     plan,
     zoneLooks: zl,
     looks,
     complexity: o.complexity,
     versus,
-    rng: rng.fork('geometry'),
+    rng: srng.fork('geometry'),
     lookOf,
     personality,
     propCap: Math.round(RULES.sizes[o.size].props * 0.6),
+    outline: campaignLike && !!place,
   });
 
   // GF: the theme left to chance: a mix of weapons from any theme, from the code alone (the same on every variation).
@@ -451,11 +572,34 @@ export function buildOnce(
     hybrid: o.hybrid,
     rng: rng.fork('things'),
     personality,
+    tune,
+    designed: campaignLike && !!place,
+    wallRng: srng.fork('secrets'),
+    placeInfo:
+      campaignLike && place
+        ? { theme: place.theme, where: brief?.title?.trim() || title.split(':')[0], noun: place.name.split(' ').slice(-1)[0].toLowerCase() }
+        : null,
+    story: brief
+      ? {
+          documents: brief.documents ?? [],
+          characters: brief.characters ?? [],
+          landmark: brief.landmark,
+          bossName: (brief.characters ?? []).find((c) => !c.friendly)?.name,
+        }
+      : null,
   });
   let floor = placed.floor;
+  // MPH: cover on deathmatch, team and horde maps (versus.ts): the longest sight lines broken where most of them cross.
+  if (versus && COVER_PASS.on) floor = coverPass(floor, built, plan, rng.fork('cover')).floor;
   if (plan.mirrored) floor = capFeatures(mirrorTeam(floor), built.zoneLooks, rng.fork('features-mirrored'));
+  // MPH: fair starts (spawns.ts): none in a foe's start's sight, in a dead end or right by a strong weapon.
+  if (START_REPAIR.on && (o.mode === 'deathmatch' || o.mode === 'team' || (o.mode === 'horde' && o.hybrid))) floor = fairStartsOn(level, floor, plan).floor;
+  // MPH: horde maps: entries, sides and supplies by the survival style (horde.ts).
+  const hordeStyle = o.mode === 'horde' ? pickStyle(o.hordeStyle, rng.fork('horde-style')) : o.mode === 'deathmatch' && o.hybrid ? 'arena' : null;
+  if (hordeStyle && HORDE_PASS.on) floor = hordeLayout(level, floor, plan, o.size, hordeStyle, rng.fork('horde')).floor;
 
-  const env = environmentFor(theme, o, rng.fork('environment'));
+  const env0 = environmentFor(theme, o, rng.fork('environment'));
+  const env = tune ? { ...env0, fogDensity: Math.max(0, Math.min(100, env0.fogDensity + tune.fog)) } : env0;
   level = { ...level, floors: [floor], environment: env, story: { ...level.story, events: placed.events } };
   // The map's own start weapons, when the theme's differ from the game's.
   const sameStart = loadout.length === ctx.startArms.length && loadout.every((w) => ctx.startArms.includes(w));
@@ -473,18 +617,64 @@ export function buildOnce(
     ...Object.fromEntries(types.map((t) => [t, true])),
   });
   level = { ...level, description: '' };
+  // A brief's documents keep ids made from the brief (regenerating the mission keeps the same documents).
+  const mission = brief ? idPart(brief.missionId) : '';
   const docs: StoryDocument[] = placed.notes.map((n, k) => ({
-    id: `doc_gen${k}`,
+    id: n.brief ? `doc_b_${mission}_${idPart(n.brief.id)}` : `doc_gen${k}`,
     name: n.title,
     kind: 'note',
     title: n.title,
-    author: '',
-    date: '',
+    author: n.brief?.author ?? n.author ?? '',
+    date: n.brief?.date ?? n.date ?? '',
     pages: [{ text: n.text, image: null }],
     style: 'paper',
     background: null,
     audio: null,
   }));
+  // A brief's friendly people: a speaker each (the same across the campaign) and a dialogue of their lines.
+  const speakers: Speaker[] = [];
+  const dialogues: Dialogue[] = [];
+  for (const pp of placed.people) {
+    const c = pp.character;
+    const spk = `spk_b_${idPart(c.id)}`;
+    const dlg = `dlg_b_${mission}_${idPart(c.id)}`;
+    speakers.push({ id: spk, name: c.name.slice(0, 40), color: '#ffcf5a', portrait: null, style: 'box', speak: true, voice: '', pitch: 1, rate: 1, radio: false });
+    dialogues.push({
+      id: dlg,
+      name: `${c.name} (${c.role})`.slice(0, 80),
+      lines: c.lines.slice(0, 12).map((text, j) => ({
+        id: `lin_b_${mission}_${idPart(c.id)}_${j}`,
+        speaker: spk,
+        text: String(text).slice(0, 400),
+        audio: null,
+        voiced: true,
+        when: null,
+        set: [],
+        actions: [],
+        choices: [],
+        next: 'next' as const,
+      })),
+      pause: true,
+      skippable: true,
+    });
+  }
+  // A brief's ending: a story sequence shown when the map is finished.
+  const sequences: StorySequence[] = brief?.ending
+    ? [
+        {
+          id: `seq_b_${mission}_end`,
+          name: `${brief.title || 'Mission'}: ending`.slice(0, 80),
+          slides: [{ id: `sld_b_${mission}_end`, image: null, portrait: null, title: brief.title.slice(0, 80), text: brief.ending.slice(0, 1200), subtext: '', sound: null, narration: null, seconds: 8, fade: true }],
+          music: null,
+          narration: null,
+          advance: 'click',
+          speak: false,
+          voice: '',
+          rate: 1,
+          skippable: true,
+        },
+      ]
+    : [];
   // Notes point at their documents.
   level = {
     ...level,
@@ -492,12 +682,23 @@ export function buildOnce(
       ...fl,
       things: fl.things.map((t) => {
         const k = placed.notes.findIndex((n) => n.thing === t.id);
-        return k >= 0 ? { ...t, props: { ...t.props, doc: docs[k].id } } : t;
+        if (k >= 0) return { ...t, props: { ...t.props, doc: docs[k].id } };
+        const j = placed.people.findIndex((pp) => pp.thing === t.id);
+        return j >= 0 ? { ...t, props: { ...t.props, dialogue: dialogues[j].id } } : t;
       }),
     })),
   };
+  if (brief) {
+    // The objective (shown when the map starts, with a marker on the exit) and the ending.
+    const exitThing = level.floors[0].things.find((t) => t.type === 'exit');
+    const objectives = brief.objective
+      ? [{ id: 'obj_b_main', text: brief.objective.slice(0, 200), goal: 'exit' as const, thing: exitThing?.id ?? null, flag: null, event: null, optional: false, marker: true }]
+      : [];
+    level = { ...level, story: { ...level.story, ...(objectives.length ? { objectives } : {}), ...(sequences.length ? { outro: sequences[0].id } : {}) } };
+  }
   const ids = stableIds(level, docs, seedText);
   level = ids.level;
+  const extra = brief ? { dialogues, speakers, sequences } : {};
 
   const music = o.music
     ? pickMusic({
@@ -513,7 +714,7 @@ export function buildOnce(
         avoid: [],
       })
     : null;
-  const check = checkMap(level, o.mode, placed.stats, ids.docs, o.size, o.hybrid, o.difficulty);
+  const check = checkMap(level, o.mode, placed.stats, ids.docs, o.size, o.hybrid, o.difficulty, extra);
   if (planProblems.length) check.failures.unshift(...planProblems.map((p) => `plan: ${p.message}`));
   check.ok = check.failures.length === 0;
   const score = scoreLevel(level, o.mode, o.difficulty);
@@ -523,7 +724,7 @@ export function buildOnce(
   const levelsUsed = storeys.size;
   const sizeName = RULES.sizes[o.size].name;
   const summary: GenSummary = {
-    line: `${sizeName} ${theme.name.toLowerCase()} ${settingWord(setting)}, ${levelsUsed} floor level${levelsUsed === 1 ? '' : 's'}${placed.stats.keys ? `, ${placed.stats.keys} key${placed.stats.keys === 1 ? '' : 's'}` : ''}, ${placed.stats.enemies} enemies${placed.stats.secrets ? `, ${placed.stats.secrets} secret${placed.stats.secrets === 1 ? '' : 's'}` : ''}`,
+    line: `${sizeName} ${campaignLike && place ? `${place.name.toLowerCase()} (${theme.name.toLowerCase()})` : `${theme.name.toLowerCase()} ${settingWord(setting)}`}, ${levelsUsed} floor level${levelsUsed === 1 ? '' : 's'}${placed.stats.keys ? `, ${placed.stats.keys} key${placed.stats.keys === 1 ? '' : 's'}` : ''}, ${placed.stats.enemies} enemies${placed.stats.secrets ? `, ${placed.stats.secrets} secret${placed.stats.secrets === 1 ? '' : 's'}` : ''}`,
     code: o.code,
     theme: theme.id,
     themeName: theme.name,
@@ -538,17 +739,19 @@ export function buildOnce(
     secrets: placed.stats.secrets,
     levels: levelsUsed,
     music: music ? `${music.name} (${music.mood})` : null,
+    ...(campaignLike && place ? { place: place.name, title } : {}),
   };
   level = { ...level, description: summary.line };
   return {
     level,
     documents: ids.docs,
+    ...extra,
     music,
     summary,
     check,
     score,
     options: o,
-    resolved: { theme: theme.id, setting, layout, personality: personalityId },
+    resolved: { theme: theme.id, setting, layout, personality: personalityId, ...(place ? { place: place.id } : {}), ...(form ? { form } : {}), ...(hordeStyle ? { hordeStyle } : {}) },
     placed,
     plan,
     built,
@@ -600,11 +803,15 @@ export function generateMap(raw: Partial<GenOptions>, ctx: GenContext = DEFAULT_
   const o = normalizeOptions(raw);
   const t0 = now();
   let best: (ReturnType<typeof buildOnce> & { attempt: number }) | null = null;
+  // Campaign and co-op with maps to avoid: a variation too like one of them counts against it (bounded: the tries).
+  const avoid = (o.mode === 'campaign' || o.mode === 'coop') && ctx.avoid?.length ? ctx.avoid : null;
+  const alikeOf = (r: ReturnType<typeof buildOnce>) => (avoid ? mostAlike(layoutSignature(r.level.floors[0], r.plan), avoid) : 0);
+  const worth = (r: ReturnType<typeof buildOnce>) => r.score.total - (avoid ? Math.max(0, alikeOf(r) - 0.6) * 20 : 0);
   for (let attempt = 0; attempt < RULES.tries; attempt++) {
     const r = buildOnce(o, ctx, attempt);
-    const good = r.check.ok && r.score.total >= RULES.bar;
+    const good = r.check.ok && r.score.total >= RULES.bar && (!avoid || alikeOf(r) < RULES.alike);
     if (good) return finish(r, attempt, true);
-    if (!best || (r.check.ok && !best.check.ok) || (r.check.ok === best.check.ok && r.score.total > best.score.total)) best = { ...r, attempt };
+    if (!best || (r.check.ok && !best.check.ok) || (r.check.ok === best.check.ok && worth(r) > worth(best))) best = { ...r, attempt };
   }
   // None passed: simpler variations (fewer levels and keys, no maze), still from the same code, until one does.
   for (let k = 0; !best!.check.ok && k < 4; k++) {
@@ -615,7 +822,8 @@ export function generateMap(raw: Partial<GenOptions>, ctx: GenContext = DEFAULT_
   return finish(best!, best!.attempt, best!.check.ok);
   function finish(r: ReturnType<typeof buildOnce>, attempt: number, ok: boolean): GenResult {
     const { placed: _p, plan: _pl, built: _b, ...rest } = r;
-    return { ...rest, attempt, ok, ms: Math.max(0, now() - t0) };
+    const signature = o.mode === 'campaign' || o.mode === 'coop' ? layoutSignature(r.level.floors[0], r.plan) : undefined;
+    return { ...rest, attempt, ok, ms: Math.max(0, now() - t0), ...(signature ? { signature } : {}) };
   }
 }
 

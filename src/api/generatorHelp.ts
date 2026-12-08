@@ -38,6 +38,14 @@ const GEN_FIELDS: HelpArg[] = [
   ),
   opt('personality', 'string', "'tactical', 'expansive', 'explorer', 'labyrinth', 'arena', 'hybrid', two joined with '+', or 'auto'.", "'auto'"),
   opt('sketch', 'string[] | null', "Designer-guided: rows of letters, one per area slot (R room, Y yard, C cave, S start, E exit, B boss, '.' none).", 'null'),
+  opt('place', 'string', "Campaign and co-op: what the map is of: a place kind id that fits the theme ('hospital', 'mall', 'monastery'…), or 'auto' (from the code).", "'auto'"),
+  opt('form', 'string', "Campaign and co-op places: the building's outline: 'L', 'T', 'U', 'H', 'comb', 'cross', 'cloister', 'linear', 'compound', 'stepped', 'block', 'scatter', or 'auto'.", "'auto'"),
+  opt(
+    'hordeStyle',
+    "'auto' | 'arena' | 'laststand' | 'barricade' | 'stages' | 'boss'",
+    'Horde: the survival style: entries all round (arena), hold the middle with a fallback (laststand), many close entries (barricade), entries opening in later waves (stages), a boss entry (boss).',
+    "'auto'",
+  ),
 ];
 const OPTS = (about: string, extra: HelpArg[] = []): HelpArg => ({ name: 'opts', type: '{ … }', default: '{}', about, fields: [...GEN_FIELDS, ...extra] });
 const MAP_REPORT =

@@ -34,7 +34,10 @@ import { normalizeHud } from './hud';
 import { readRecipe } from './music';
 import { isThingType, npcCreature } from './things';
 import { numberCheckpoints } from './checkpoints';
-import { canTalk } from './conversation';
+import { normalizeHistory, withGeneratedRecord } from './boomer/record';
+import { normalizeOriginalityMemory } from './originality/memory';
+import { dropMissingCampaignRefs, normalizeCampaignPlans } from './campaigngen/save';
+import { normalizeCredit } from './originality/credits';
 import {
   FLOOR_SPACING,
   HAZARD_KINDS,
@@ -411,7 +414,8 @@ function normLevel(raw: unknown, index: number, usedIds: Set<string>, repairs: s
   }
   Object.assign(level, normalizeMapCard(raw, (v) => asset(v, 'picture')));
   // Checkpoints numbered 1..N with no gaps (an edited file may have lost or repeated a number).
-  return numberCheckpoints(level);
+  // PBS: a Pure Boomer Shooter map's settings and lock (absent in every other map: unchanged), sealed as loaded.
+  return withGeneratedRecord(numberCheckpoints(level), raw.generated);
 }
 
 function normAsset(raw: unknown, usedIds: Set<string>): AssetMeta | null {
@@ -453,6 +457,9 @@ function normAsset(raw: unknown, usedIds: Set<string>): AssetMeta | null {
     if (adjust) meta.adjust = adjust;
     if (typeof raw.scale === 'number' && (TEXTURE_SCALES as readonly number[]).includes(raw.scale) && raw.scale !== 1) meta.scale = raw.scale;
   }
+  // ORIG: source, creator and license of an imported file (absent in older projects: not given).
+  const credit = normalizeCredit(raw.credit);
+  if (credit) meta.credit = credit;
   return meta;
 }
 
@@ -541,7 +548,8 @@ export function normalizeProject(raw: unknown): NormalizeResult {
   for (const l of levels)
     for (const f of l.floors)
       for (const t of f.things) {
-        if (typeof t.props.dialogue === 'string' && !(canTalk(t) && talkIds.has(t.props.dialogue))) delete t.props.dialogue;
+        // STY-55: kept on one who cannot talk now (a friend made an enemy), so made friendly again they have their line back.
+        if (typeof t.props.dialogue === 'string' && !talkIds.has(t.props.dialogue)) delete t.props.dialogue;
         if (t.type !== 'npc') continue;
         if (typeof t.props.art === 'string' && t.props.art && kindOf.get(t.props.art) !== 'sprite' && !npcCreature(t.props.art)) delete t.props.art;
       }
@@ -587,6 +595,18 @@ export function normalizeProject(raw: unknown): NormalizeResult {
     episodes,
     campaigns,
   };
+  // PBS: the Pure Boomer Shooter generation history (absent in older projects: none).
+  const generationHistory = normalizeHistory(raw.generationHistory);
+  if (generationHistory) project.generationHistory = generationHistory;
+  // ORIG: the originality memory (absent in older projects: none yet).
+  const originality = normalizeOriginalityMemory(raw.originality);
+  if (originality) project.originality = originality;
+  // CMP: the campaign generator's records (absent in older projects: none).
+  const campaignPlans = normalizeCampaignPlans(raw.campaignPlans);
+  if (campaignPlans) {
+    dropMissingCampaignRefs(campaignPlans, new Set(levels.map((l) => l.id)), new Set(episodes.map((e) => e.id)), new Set(campaigns.map((c) => c.id)));
+    project.campaignPlans = campaignPlans;
+  }
   return { project, repairs };
 }
 

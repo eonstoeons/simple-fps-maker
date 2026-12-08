@@ -3,6 +3,7 @@ import { CircleCheck, CircleX, Info, TriangleAlert } from 'lucide-react';
 import { BottomPanel } from '../editor/components/BottomPanel';
 import { DialogHost } from '../editor/components/Dialogs';
 import { FloorBar } from '../editor/components/FloorBar';
+import { BoomerBanner } from '../editor/components/BoomerMode';
 import { HomeScreen } from '../editor/components/HomeScreen';
 import { pixelArtUnsaved } from '../editor/components/PixelArtDialog';
 import { windowsUnsaved } from '../editor/unsavedWork';
@@ -40,6 +41,31 @@ function Toasts() {
   );
 }
 
+/**
+ * An AI or script batch is running: editing waits until it ends (the owner chose this, 2026-12-07).
+ * Looking around, panning and zooming go on; Stop ends it and takes back everything it changed.
+ */
+function Working() {
+  const working = useEditor((s) => s.working);
+  if (!working) return null;
+  return (
+    <div className="ai-working" role="status" data-testid="ai-working">
+      <span className="ai-working-dot" aria-hidden="true" />
+      <span>
+        AI script working… <span className="ai-working-label">{working}</span>
+      </span>
+      <button
+        className="btn btn-small"
+        data-testid="ai-stop"
+        data-tip="Stop it now: everything it changed is taken back. You can edit again as soon as it ends."
+        onClick={() => store.stopBatch()}
+      >
+        Stop
+      </button>
+    </div>
+  );
+}
+
 function useCompactLayout(): boolean {
   const compact = useEditor((s) => s.compact);
   useEffect(() => {
@@ -66,6 +92,7 @@ function Editor() {
         <ToolStrip />
         <div className="workspace">
           <ToolOptionsBar />
+          <BoomerBanner />
           <div className={`views views-${view}`} data-testid="views" data-view={view}>
             {view !== '3d' && (
               <div className="map-area">
@@ -82,6 +109,7 @@ function Editor() {
         {compact && (left || right) && <div className="overlay-scrim" data-testid="overlay-scrim" onPointerDown={() => store.closeOverlays()} />}
       </div>
       <BottomPanel />
+      <Working />
     </div>
   );
 }

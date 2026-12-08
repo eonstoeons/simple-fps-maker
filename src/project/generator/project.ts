@@ -37,9 +37,17 @@ function freshIds(level: Level, docs: StoryDocument[]): { level: Level; docs: St
     for (const t of f.things) remap.set(t.id, makeId('thg'));
   }
   for (const e of level.story.events) remap.set(e.id, makeId('evt'));
-  for (const d of docs) remap.set(d.id, makeId('doc'));
+  // A mission brief's documents keep their ids (made from the brief): regenerating the mission updates them.
+  for (const d of docs) if (!d.id.startsWith('doc_b_')) remap.set(d.id, makeId('doc'));
   const text = JSON.stringify({ level, docs }).replace(/"([A-Za-z0-9_-]+)"/g, (m, k: string) => (remap.has(k) ? `"${remap.get(k)}"` : m));
   return JSON.parse(text);
+}
+
+/** Put story items in a list, replacing those with the same id (a mission brief's, generated again). */
+function upsert<T extends { id: string }>(list: readonly T[], add: readonly T[] | undefined): T[] {
+  if (!add?.length) return [...list];
+  const ids = new Set(add.map((x) => x.id));
+  return [...list.filter((x) => !ids.has(x.id)), ...add];
 }
 
 /** Add a generated map to a project. `episode`: put it last in that episode. */
@@ -68,7 +76,13 @@ export function addGenerated(
       ...project,
       assets,
       levels: [...project.levels, level],
-      story: { ...project.story, documents: [...project.story.documents, ...docs] },
+      story: {
+        ...project.story,
+        documents: upsert(project.story.documents, docs),
+        dialogues: upsert(project.story.dialogues, r.dialogues),
+        speakers: upsert(project.story.speakers, r.speakers),
+        sequences: upsert(project.story.sequences, r.sequences),
+      },
       episodes: ep ? project.episodes.map((e) => (e.id === ep ? { ...e, levels: [...e.levels, level.id] } : e)) : project.episodes,
     },
     levelId: level.id,
@@ -106,7 +120,9 @@ export function generateRun(raw: Partial<GenOptions>, run: RunOptions, ctx: GenC
     // GF: a run from the Random theme keeps mixed weapons on every map, not only the first.
     const byChance = o.themeByChance || !allThemes().some((t) => t.id === o.theme);
     const opts: GenOptions = { ...o, code, theme, difficulty, complexity, mode: o.mode === 'coop' ? 'coop' : 'campaign', ...(byChance ? { themeByChance: true } : {}) };
-    let r = generateMap(opts, ctx);
+    // The run's earlier maps' layouts are avoided (the last few), so no two maps of a run read as one layout.
+    const avoid = out.map((m) => m.signature).filter((x): x is NonNullable<typeof x> => !!x).slice(-6);
+    let r = generateMap(opts, avoid.length ? { ...ctx, avoid } : ctx);
     if (k === 0) first = r.resolved.theme;
     // Music: no track twice in a row; one style across the run when asked (a made tune in that style if need be).
     if (opts.music && r.music) {

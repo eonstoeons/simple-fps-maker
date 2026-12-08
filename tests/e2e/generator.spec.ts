@@ -219,7 +219,9 @@ test('the Generate screen: preview, music, keep and play, remembered choices', a
   });
   expect(after.maps).toBe(before + 1);
   expect(after.asset).toBe(true);
-  expect(after.name).toContain(code!);
+  // LVL: a campaign map is named after its place ("Vega-12: Orbital station"), not its code.
+  expect(after.name).toMatch(/\S: \S/);
+  expect(after.name).not.toContain(code!);
   // One undo takes it away again.
   expect(await page.evaluate(() => (window.sfm.undo(), window.sfm.getProject()!.levels.length))).toBe(before);
   // The choices are remembered.

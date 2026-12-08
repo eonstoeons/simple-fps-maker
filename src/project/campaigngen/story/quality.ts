@@ -1,0 +1,527 @@
+/**
+ * Quality: a score per craft category (0..10), bounded review passes that fix the weakest category first, the
+ * anti-cliché filter, and the repetition measure for written campaigns.
+ *
+ * The average never hides a weak spot: every pass works on the lowest category, and the report names it.
+ */
+import { forbiddenInText } from '../names';
+import { checkShape, checkText } from '../../originality/check';
+import { shapeOf } from '../../originality/structure';
+import type { MissionStory } from '../types';
+import { BEATS } from './beats';
+import type { QualityCategory, QualityReport, StoryPlanX } from './types';
+
+/** Stock phrases and machine-sounding words: none may appear in the library or the writing. */
+// prettier-ignore
+export const CLICHES: string[] = [
+  'little did', 'a chill ran down', 'blood ran cold', 'all a dream', 'the chosen one', 'only you can', 'in a world where', 'dark and stormy',
+  'nothing will ever be the same', 'calm before the storm', 'against all odds', 'deafening silence', 'time stood still', 'unspeakable horror',
+  'ancient evil', 'our only hope', 'we\'re not so different', 'quiet. too quiet', 'quiet... too quiet', 'bad feeling about this', 'it\'s just the wind', 'testament to',
+  'tapestry', 'delve', 'embark on', 'unleash', 'a sense of', 'palpable', 'beacon of hope', 'navigate the', 'multifaceted', 'symphony of',
+  'unwavering', 'intricate', 'resilience', 'in the realm of', 'shrouded in mystery', 'echoes of the past', 'a force to be reckoned with',
+  'the stakes have never been higher', 'race against time', 'last line of defense', 'fate of the world', 'evil lurks', 'no turning back',
+];
+
+export function clichesIn(text: string): string[] {
+  const t = text.toLowerCase();
+  return CLICHES.filter((c) => t.includes(c));
+}
+
+const clamp10 = (v: number) => Math.max(0, Math.min(10, Math.round(v * 10) / 10));
+
+/** Every piece of text in a plan, for the filters. */
+export function planText(plan: StoryPlanX): string {
+  const c = plan.craft;
+  return [
+    plan.title,
+    plan.premise,
+    plan.ending.text,
+    ...c.missions.map((m) => `${m.title} ${m.hook} ${m.purpose}`),
+    ...c.mysteries.flatMap((m) => [
+      m.question,
+      m.truth,
+      m.revealText,
+      m.consequence,
+      ...m.clues.map((x) => x.text),
+      m.herring?.text ?? '',
+      m.herring?.clearText ?? '',
+    ]),
+    ...c.cast.flatMap((x) => [x.want, x.fear, x.contradiction, ...x.arc.stages.map((s) => s.line)]),
+    ...c.choices.flatMap((x) => [x.prompt, ...x.options.flatMap((o) => [o.text, o.reply, o.consequence]), ...x.echoes]),
+    ...plan.characters.map((x) => `${x.name} ${x.background}`),
+  ].join('\n');
+}
+
+/** A mission's payload: what it changes in the story (an empty list means filler). */
+export function payloadOf(m: StoryPlanX['craft']['missions'][number]): string[] {
+  const p: string[] = [];
+  if (m.introduces.length) p.push('introduces');
+  if (m.clues.length) p.push('clue');
+  if (m.herrings.length) p.push('herring');
+  if (m.clears.length) p.push('clears');
+  if (m.reveals.length) p.push('reveal');
+  if (m.deaths.length) p.push('death');
+  if (m.departs.length) p.push('departure');
+  if (m.arcStages.length) p.push('arc');
+  if (m.setups.length) p.push('setup');
+  if (m.payoffs.length) p.push('payoff');
+  if (m.choice) p.push('choice');
+  if (m.acknowledges.length) p.push('consequence');
+  if (m.antagonist) p.push('antagonist');
+  return p;
+}
+
+/** The Originality Director's check on the plan: names and quotations in its text, and the shape of the whole story. */
+export function originalityOf(plan: StoryPlanX) {
+  const c = plan.craft;
+  const central = c.mysteries.find((m) => m.layer === 'central');
+  const shape = shapeOf({ premise: plan.premise, twist: [central?.truth ?? '', central?.revealText ?? ''].join(' '), ending: plan.ending.text });
+  return [...checkText(planText(plan), 'the story plan'), ...checkShape(shape)].filter((f) => f.severity !== 'low');
+}
+
+/** Missions where the antagonist is really seen or heard (a person only while they are still around). */
+function onStage(p: StoryPlanX): number[] {
+  const a = p.craft.antagonist;
+  const c = p.craft.cast.find((x) => x.id === a.character);
+  const first = c ? (p.characters.find((x) => x.id === c.id)?.first ?? 0) : 0;
+  return a.appearances.filter((m) => !c || (m >= first && (c.fate.kind === 'lives' || m < c.fate.mission || (m === c.fate.mission && c.fate.kind === 'dies'))));
+}
+
+type Scorer = (plan: StoryPlanX) => { score: number; notes: string[] };
+
+const SCORERS: { id: string; name: string; score: Scorer; fix?: (plan: StoryPlanX) => string }[] = [
+  {
+    id: 'premise',
+    name: 'Premise and central question',
+    score: (p) => {
+      const notes: string[] = [];
+      let s = 10;
+      if (!p.craft.player.stake) ((s -= 3), notes.push('the player has no personal stake'));
+      if (!p.craft.question.endsWith('?')) ((s -= 3), notes.push('the central question is not a question'));
+      if (p.premise.length < 120) ((s -= 2), notes.push('the premise is thin'));
+      return { score: s, notes };
+    },
+  },
+  {
+    id: 'structure',
+    name: 'Structure and turning points',
+    score: (p) => {
+      const b = p.craft.missions.map((m) => m.beat);
+      const n = b.length;
+      const notes: string[] = [];
+      let s = 10;
+      if (b[n - 1] !== 'climax') ((s -= 4), notes.push('the last mission is not the climax'));
+      if (n >= 3 && !b.includes('reveal')) ((s -= 3), notes.push('no revelation beat'));
+      if (n >= 5 && !b.includes('midpoint')) ((s -= 2), notes.push('no midpoint'));
+      if (n >= 8 && !b.some((x) => x === 'dark' || x === 'loss')) ((s -= 2), notes.push('no low point before the end'));
+      return { score: s, notes };
+    },
+  },
+  {
+    id: 'purpose',
+    name: 'Every mission has a purpose',
+    score: (p) => {
+      const empty = p.craft.missions.filter((m) => !payloadOf(m).length);
+      return {
+        score: 10 - ((10 * empty.length) / Math.max(1, p.craft.missions.length)) * 3,
+        notes: empty.map((m) => `mission ${m.index + 1} changes nothing`),
+      };
+    },
+    fix: (p) => {
+      const empty = p.craft.missions.filter((m) => !payloadOf(m).length);
+      for (const m of empty) {
+        m.antagonist = true;
+        if (!p.craft.antagonist.appearances.includes(m.index)) p.craft.antagonist.appearances.push(m.index);
+      }
+      p.craft.antagonist.appearances.sort((a, b) => a - b);
+      return `the antagonist shows itself in ${empty.length} mission(s) that had no payload`;
+    },
+  },
+  {
+    id: 'hooks',
+    name: 'Hooks between missions',
+    score: (p) => {
+      const missing = p.craft.missions.slice(0, -1).filter((m) => !m.hook);
+      return { score: 10 - missing.length * 2, notes: missing.map((m) => `mission ${m.index + 1} has no hook`) };
+    },
+    fix: (p) => {
+      for (const m of p.craft.missions.slice(0, -1)) if (!m.hook) m.hook = `Next: ${p.craft.missions[m.index + 1].placeName}.`;
+      return 'added plain hooks';
+    },
+  },
+  {
+    id: 'pacing',
+    name: 'Pacing and suspense',
+    score: (p) => {
+      const ms = p.craft.missions;
+      const n = ms.length;
+      const notes: string[] = [];
+      let s = 10;
+      for (let i = 2; i < n - 1; i++)
+        if ([ms[i - 2], ms[i - 1], ms[i]].every((m) => m.intensity >= 0.75)) {
+          s -= 1;
+          notes.push(`missions ${i - 1}-${i + 1} are all high intensity`);
+        }
+      if (n >= 10) {
+        let since = 0;
+        for (const m of ms) {
+          since = ['quiet', 'gather', 'aftermath'].includes(m.beat) ? 0 : since + 1;
+          if (since > 7) {
+            s -= 1;
+            notes.push(`no breathing room before mission ${m.index + 1}`);
+            since = 0;
+          }
+        }
+      }
+      if (n >= 6) {
+        const q = Math.max(1, Math.floor(n / 4));
+        const avg = (a: typeof ms) => a.reduce((x, m) => x + m.intensity, 0) / a.length;
+        if (avg(ms.slice(-q)) <= avg(ms.slice(0, q))) ((s -= 2), notes.push('the end is not more intense than the start'));
+      }
+      return { score: s, notes };
+    },
+    fix: (p) => {
+      const ms = p.craft.missions;
+      let changed = 0;
+      for (let i = 2; i < ms.length - 1; i++) {
+        const m = ms[i];
+        if (![ms[i - 2], ms[i - 1], m].every((x) => x.intensity >= 0.75)) continue;
+        if (
+          payloadOf(m).some((x) => x !== 'antagonist' && x !== 'arc') ||
+          ['climax', 'reveal', 'midpoint', 'dark', 'loss', 'turn', 'confront'].includes(m.beat)
+        )
+          continue;
+        m.beat = 'quiet';
+        m.intensity = BEATS.quiet.intensity;
+        p.beats[i].atmosphere = BEATS.quiet.atmosphere;
+        changed++;
+      }
+      return changed ? `turned ${changed} filler mission(s) into quiet ones` : 'no filler mission could be calmed';
+    },
+  },
+  {
+    id: 'cast',
+    name: 'Characters: wants, fears, voices',
+    score: (p) => {
+      const c = p.craft.cast;
+      const notes: string[] = [];
+      let s = 10;
+      const voices = new Set(c.map((x) => x.voice)).size;
+      if (c.length >= 3 && voices < Math.min(4, c.length)) ((s -= 2), notes.push(`only ${voices} distinct voices`));
+      for (const x of c) if (!x.want || !x.fear) ((s -= 1), notes.push(`${x.short} has no want or fear`));
+      if (new Set(c.map((x) => x.temperament)).size < c.length) ((s -= 2), notes.push('two characters share a temperament'));
+      return { score: s, notes };
+    },
+  },
+  {
+    id: 'arcs',
+    name: 'Character arcs',
+    score: (p) => {
+      const majors = p.craft.cast.filter((x) => !x.id.startsWith('guest') && x.arc.stages.length);
+      const notes: string[] = [];
+      let s = p.craft.length >= 3 && !majors.length ? 4 : 10;
+      for (const x of majors)
+        if (!(x.arc.stages[0].mission <= x.arc.stages[1].mission && x.arc.stages[1].mission <= x.arc.stages[2].mission))
+          ((s -= 2), notes.push(`${x.short}'s arc is out of order`));
+      return { score: s, notes };
+    },
+  },
+  {
+    id: 'antagonist',
+    name: 'Antagonist: motive and method',
+    score: (p) => {
+      const a = p.craft.antagonist;
+      const notes: string[] = [];
+      let s = 10;
+      if (!a.motive) ((s -= 3), notes.push('no motive'));
+      if (!a.method) ((s -= 2), notes.push('no method'));
+      if (!a.limit) ((s -= 2), notes.push('no limit'));
+      const seen = onStage(p);
+      const want = Math.min(4, Math.max(1, Math.ceil(p.craft.length / 4)));
+      if (seen.length < want) ((s -= Math.min(5, 2 * (want - seen.length))), notes.push(`on stage only ${seen.length} time(s), wanted ${want}`));
+      return { score: s, notes };
+    },
+    fix: (p) => {
+      const a = p.craft.antagonist;
+      const c = p.craft.cast.find((x) => x.id === a.character);
+      const first = c ? (p.characters.find((x) => x.id === c.id)?.first ?? 0) : 0;
+      const last = c && c.fate.kind !== 'lives' ? c.fate.mission : p.craft.length - 1;
+      const want = Math.min(4, Math.max(1, Math.ceil(p.craft.length / 4)));
+      let added = 0;
+      for (let k = 0; k < want && onStage(p).length < want; k++) {
+        const at = Math.round(first + ((k + 0.5) * (last - first)) / want);
+        if (at < first || at > last || p.craft.missions[at].antagonist) continue;
+        p.craft.missions[at].antagonist = true;
+        a.appearances.push(at);
+        added++;
+      }
+      a.appearances.sort((x, y) => x - y);
+      return `the antagonist shows itself in ${added} more mission(s) while it can still be seen`;
+    },
+  },
+  {
+    id: 'mystery',
+    name: 'Mysteries: fair clues before answers',
+    score: (p) => {
+      const notes: string[] = [];
+      let s = 10;
+      for (const m of p.craft.mysteries) {
+        if (m.revealAt >= 0 && m.clues.some((c) => c.mission > m.revealAt || (c.mission === m.revealAt && p.craft.length > 1)))
+          ((s -= 4), notes.push(`${m.id}: a clue comes after its answer`));
+        if (m.layer === 'central' && p.craft.length >= 3 && m.clues.length < 2) ((s -= 2), notes.push('the central mystery has fewer than two clues'));
+        if (m.herring && (m.herring.cleared > m.revealAt || m.herring.cleared <= m.herring.mission))
+          ((s -= 2), notes.push(`${m.id}: the red herring is not cleared in time`));
+      }
+      return { score: s, notes };
+    },
+  },
+  {
+    id: 'setups',
+    name: 'Setups and payoffs',
+    score: (p) => {
+      const notes: string[] = [];
+      let s = 10;
+      for (const x of p.craft.setups) if (x.payoffMission < x.mission) ((s -= 3), notes.push(`${x.id} pays off before it is planted`));
+      const main = p.craft.setups.find((x) => x.id === 'motif_main');
+      if (!main) ((s -= 4), notes.push('the ending has nothing planted early to call back'));
+      else if (p.craft.length >= 6 && main.mission > Math.floor(p.craft.length / 3)) ((s -= 2), notes.push('the main motif is planted late'));
+      return { score: s, notes };
+    },
+  },
+  {
+    id: 'emotion',
+    name: 'Earned emotional beats',
+    score: (p) => {
+      const notes: string[] = [];
+      let s = 10;
+      const n = p.craft.length;
+      for (const c of p.craft.cast)
+        if (c.fate.kind === 'dies' && c.role !== 'antagonist') {
+          const first = p.characters.find((x) => x.id === c.id)?.first ?? 0;
+          if (c.fate.mission - first < 2) ((s -= 3), notes.push(`${c.short} dies before the player knows them`));
+        }
+      if (n >= 6 && !p.craft.cast.some((c) => c.fate.kind === 'dies' || c.fate.kind === 'leaves')) ((s -= 1), notes.push('nobody is lost'));
+      return { score: s, notes };
+    },
+  },
+  {
+    id: 'choices',
+    name: 'Choices with consequences',
+    score: (p) => {
+      const notes: string[] = [];
+      let s = 10;
+      for (const c of p.craft.choices) if (!c.acknowledged.length) ((s -= 3), notes.push(`${c.id} is never acknowledged`));
+      const flags = p.craft.choices.flatMap((c) => c.options.map((o) => o.flag));
+      if (new Set(flags).size < flags.length) ((s -= 3), notes.push('two choices share a flag'));
+      return { score: s, notes };
+    },
+    fix: (p) => {
+      const n = p.craft.length;
+      for (const c of p.craft.choices)
+        if (!c.acknowledged.length && c.mission < n - 1) {
+          c.acknowledged.push(n - 1);
+          p.craft.missions[n - 1].acknowledges.push(c.id);
+        }
+      return 'made the ending acknowledge every choice';
+    },
+  },
+  {
+    id: 'variety',
+    name: 'Variety of missions and titles',
+    score: (p) => {
+      const ms = p.craft.missions;
+      const n = ms.length;
+      const notes: string[] = [];
+      let s = 10;
+      if (new Set(ms.map((m) => m.title)).size < n) ((s -= 3), notes.push('repeated mission titles'));
+      const kinds = new Set(p.beats.map((b) => b.type)).size;
+      if (n >= 6 && kinds < Math.min(6, n / 2)) ((s -= 2), notes.push(`only ${kinds} kinds of mission`));
+      for (let i = 2; i < n; i++)
+        if (p.beats[i].type === p.beats[i - 1].type && p.beats[i].type === p.beats[i - 2].type)
+          ((s -= 1), notes.push(`missions ${i - 1}-${i + 1} are the same kind`));
+      return { score: s, notes };
+    },
+    fix: (p) => {
+      let changed = 0;
+      for (let i = 2; i < p.beats.length; i++)
+        if (p.beats[i].type === p.beats[i - 1].type && p.beats[i].type === p.beats[i - 2].type) {
+          const alt = BEATS[p.craft.missions[i].beat].modes.find((t) => t !== p.beats[i].type) ?? (p.beats[i].type === 'recon' ? 'exploration' : 'recon');
+          p.beats[i].type = alt;
+          changed++;
+        }
+      return `varied ${changed} mission kind(s)`;
+    },
+  },
+  {
+    id: 'originality',
+    name: 'Originality and anti-cliché',
+    score: (p) => {
+      const text = planText(p);
+      const found = clichesIn(text);
+      const bad = forbiddenInText(text);
+      const orig = originalityOf(p);
+      return {
+        score: 10 - found.length * 2 - (bad ? 6 : 0) - orig.length * 4,
+        notes: [...found.map((c) => `cliché: "${c}"`), ...(bad ? [`name from another work: "${bad}"`] : []), ...orig.map((f) => `originality: ${f.why}`)],
+      };
+    },
+  },
+  {
+    id: 'slots',
+    name: 'Finished text (no empty slots)',
+    score: (p) => {
+      const left = [...new Set(planText(p).match(/\{[A-Za-z]+\}/g) ?? [])];
+      return { score: 10 - left.length * 2, notes: left.map((x) => `unfilled ${x}`) };
+    },
+  },
+];
+
+function measure(plan: StoryPlanX): QualityCategory[] {
+  return SCORERS.map((s) => {
+    const r = s.score(plan);
+    return { id: s.id, name: s.name, score: clamp10(r.score), notes: r.notes.slice(0, 6) };
+  });
+}
+
+const avg = (c: QualityCategory[]) => Math.round((c.reduce((a, x) => a + x.score, 0) / Math.max(1, c.length)) * 10) / 10;
+const weakestOf = (c: QualityCategory[]) => c.reduce((a, x) => (x.score < a.score ? x : a), c[0]);
+
+/**
+ * Bounded review: score, take the weakest category, fix it if a fix exists, score again; at most `passes` times.
+ * Stops early when every category is at least 9, or when the weakest one has no fix (it stays named in the report).
+ */
+export function reviewPlan(plan: StoryPlanX, passes = 4): QualityReport {
+  const log: QualityReport['passes'] = [];
+  let cats = measure(plan);
+  for (let pass = 1; pass <= passes; pass++) {
+    const weak = weakestOf(cats);
+    if (weak.score >= 9) break;
+    const fixer = SCORERS.find((s) => s.id === weak.id)?.fix;
+    if (!fixer) {
+      log.push({ pass, weakest: weak.id, before: weak.score, after: weak.score, fix: 'no automatic fix: flagged for the owner' });
+      break;
+    }
+    const what = fixer(plan);
+    cats = measure(plan);
+    const after = cats.find((c) => c.id === weak.id)!.score;
+    log.push({ pass, weakest: weak.id, before: weak.score, after, fix: what });
+    if (after <= weak.score) break;
+  }
+  const weakest = weakestOf(cats);
+  return { categories: cats, average: avg(cats), weakest: weakest.id, passes: log, cliches: clichesIn(planText(plan)) };
+}
+
+/** Every written word of a mission. */
+export function storyText(s: MissionStory): string {
+  return [
+    ...s.intro.map((x) => `${x.title}. ${x.text}`),
+    s.objective,
+    ...s.documents.map((d) => `${d.title}. ${d.author}. ${d.text}`),
+    ...s.scenes.flatMap((sc) => [...sc.lines.map((l) => l.text), ...(sc.choice?.options.flatMap((o) => [o.text, o.reply]) ?? [])]),
+    s.ending.text,
+    ...(s.endingVariants ?? []).map((v) => v.text),
+  ].join('\n');
+}
+
+/**
+ * Repetition across a written campaign: the share of 6-word runs (inside sentences) that are repeats of a run already
+ * used in an earlier mission. Names and numbers count as words; a run repeated inside one mission counts once.
+ */
+export function repetition(stories: readonly MissionStory[]): { share: number; top: [string, number][] } {
+  const seen = new Map<string, number>();
+  let total = 0;
+  let repeats = 0;
+  for (const s of stories) {
+    const runs = new Set<string>();
+    for (const sentence of storyText(s).split(/(?<=[.!?\n])\s+/)) {
+      const w = sentence
+        .toLowerCase()
+        .replace(/[^a-z0-9' ]/g, ' ')
+        .split(/\s+/)
+        .filter(Boolean);
+      for (let i = 0; i + 6 <= w.length; i++) runs.add(w.slice(i, i + 6).join(' '));
+    }
+    for (const r of runs) {
+      total++;
+      const k = seen.get(r) ?? 0;
+      if (k > 0) repeats++;
+      seen.set(r, k + 1);
+    }
+  }
+  const top = [...seen.entries()]
+    .filter((e) => e[1] > 2)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 40);
+  return { share: total ? repeats / total : 0, top };
+}
+
+/** Slot-filling grammar slips: doubled articles or words ("the the", "the a few"). */
+export function grammarSlips(text: string): string[] {
+  return [...new Set(text.match(/\b(the|a|an) (the|a|an|my|your|our|his|her|their)\b|\b(\w+) \3\b/gi) ?? [])].filter((m) => !/^(had had|that that)$/i.test(m));
+}
+
+/** People named in dialogue, intros or endings before the player has met them (documents may name strangers). */
+export function earlyMentions(plan: StoryPlanX, stories: readonly MissionStory[]): string[] {
+  const out: string[] = [];
+  // Kin are known to the player from before the campaign (the premise names them).
+  const people = plan.characters.filter((c) => c.weight === 'major' && !c.relationships.some((r) => r.to === 'player'));
+  stories.forEach((s, i) => {
+    const said = [...s.intro.map((x) => x.text), s.ending.text, ...s.scenes.flatMap((sc) => sc.lines.map((l) => l.text))].join('\n');
+    for (const c of people) {
+      if (c.first <= i) continue;
+      const short = c.name.split(' ')[0];
+      if (said.includes(c.name) || new RegExp(`\\b${short}\\b`).test(said)) out.push(`mission ${i + 1} names ${c.name} (met in ${c.first + 1})`);
+    }
+  });
+  return out;
+}
+
+/** The report for a written campaign: the plan's categories plus the writing's own. */
+export function reviewCampaign(plan: StoryPlanX, stories: readonly MissionStory[]): QualityReport {
+  const base = plan.craft.quality ?? reviewPlan(plan, 0);
+  const rep = repetition(stories);
+  const all = stories.map(storyText).join('\n');
+  const left = [...new Set(all.match(/\{[A-Za-z]+\}/g) ?? [])];
+  const cl = clichesIn(all);
+  const orig = checkText(all, 'the written missions').filter((f) => f.severity !== 'low');
+  const slips = grammarSlips(all);
+  const early = earlyMentions(plan, stories);
+  const silent = stories.filter((s) => !s.scenes.length).length;
+  const noDocs = stories.filter((s) => !s.documents.length).length;
+  const extra: QualityCategory[] = [
+    {
+      id: 'repetition',
+      name: 'Phrase repetition across missions',
+      score: clamp10(10 - rep.share * 40),
+      notes: rep.top.slice(0, 5).map(([r, k]) => `"${r}" x${k}`),
+    },
+    {
+      id: 'writing',
+      name: 'Finished, original writing (slots, clichés, names from other works)',
+      score: clamp10(10 - left.length * 2 - cl.length * 2 - orig.length * 4 - slips.length),
+      notes: [
+        ...left.map((x) => `unfilled ${x}`),
+        ...cl.map((c) => `cliché: "${c}"`),
+        ...orig.map((f) => `originality: ${f.why}`),
+        ...slips.map((x) => `grammar: "${x}"`),
+      ],
+    },
+    { id: 'met', name: 'Nobody is named before they are met', score: clamp10(10 - early.length * 2), notes: early.slice(0, 6) },
+    {
+      id: 'presence',
+      name: 'Every mission has voices and papers',
+      score: clamp10(10 - ((silent + noDocs) / Math.max(1, stories.length)) * 10),
+      notes: [silent ? `${silent} mission(s) without dialogue` : '', noDocs ? `${noDocs} mission(s) without documents` : ''].filter(Boolean),
+    },
+  ];
+  const categories = [...base.categories, ...extra];
+  const weakest = weakestOf(categories);
+  return {
+    categories,
+    average: avg(categories),
+    weakest: weakest.id,
+    passes: base.passes,
+    cliches: [...new Set([...base.cliches, ...cl])],
+    repetition: rep.share,
+  };
+}

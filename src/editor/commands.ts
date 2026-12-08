@@ -742,6 +742,8 @@ export const commands = {
       ...project,
       levels: project.levels.map((l) => {
         if (!allMaps && l.id !== level.id) return l;
+        // PBS: on every map, a locked generated map is left as it is (its content changes only by Regenerate).
+        if (allMaps && l.generated?.locked) return l;
         let n = 0;
         const floors = l.floors.map((f) => {
           const r = replaceTextures(f, from, to, textureExists, { surfaces });
@@ -756,7 +758,8 @@ export const commands = {
     });
     const next = replace(project);
     // Done again on the project as it is then, if it is made again (an AI request failing: see store.stepOnto).
-    if (replaced) store.edit(`Replace ${surfaceName(from)}`, (p) => (p === project ? next : replace(p)), level.id);
+    // PBS: refused (a locked map, editing held): nothing was replaced, and the note said why.
+    if (replaced && !store.edit(`Replace ${surfaceName(from)}`, (p) => (p === project ? next : replace(p)), level.id)) return { replaced: 0, maps: 0 };
     store.log(
       'info',
       replaced

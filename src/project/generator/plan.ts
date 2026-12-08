@@ -123,6 +123,187 @@ export interface PlanInput {
    * S the start (a room), E the exit (a room), B the boss room, '.' or a space for nothing.
    */
   sketch?: string[];
+  /**
+   * Campaign and co-op places: a building, not boxes round a hole. A horseshoe's middle becomes one big central space
+   * (a courtyard, or a hall indoors), the main route gets wider ways, and `big` more two-plot halls.
+   */
+  dense?: boolean;
+  big?: number;
+  /** Campaign and co-op places: the building's outline (an L, an H, a comb of wings, a cloister...), see formPlots. */
+  form?: FormId;
+}
+
+/**
+ * A place's outline on the plot grid: what a building of that kind looks like from above. L, T, U and H blocks;
+ * a comb (a spine with wings); a cross (four arms round a middle); a cloister (rooms round a courtyard); a linear
+ * run with pockets; a compound (two blocks and a way between); stepped (climbing across the map); a block (one
+ * mass, a corner or two missing); scatter (buildings with gaps between).
+ */
+export type FormId = 'L' | 'T' | 'U' | 'H' | 'comb' | 'cross' | 'cloister' | 'linear' | 'compound' | 'stepped' | 'block' | 'scatter';
+export const FORM_IDS: readonly FormId[] = ['L', 'T', 'U', 'H', 'comb', 'cross', 'cloister', 'linear', 'compound', 'stepped', 'block', 'scatter'];
+
+/** The plots a form uses on a cols × rows grid (always one connected piece), turned or mirrored at random. */
+export function formPlots(form: FormId, cols: number, rows: number, rng: Rng): Set<string> {
+  const S = new Set<string>();
+  const A = (c: number, r: number) => {
+    if (c >= 0 && r >= 0 && c < cols && r < rows) S.add(key({ c, r }));
+  };
+  const mc = Math.floor((cols - 1) / 2);
+  const mr = Math.floor((rows - 1) / 2);
+  // Arms one plot thick, or two (on grids of four or more, now and then): two-thick arms hold loops.
+  const thickC = cols >= 5 || (cols >= 4 && rng.chance(0.45)) ? 2 : 1;
+  const thickR = rows >= 5 || (rows >= 4 && rng.chance(0.45)) ? 2 : 1;
+  const row = (r: number, c0 = 0, c1 = cols - 1) => {
+    for (let c = c0; c <= c1; c++) A(c, r);
+  };
+  const col = (c: number, r0 = 0, r1 = rows - 1) => {
+    for (let r = r0; r <= r1; r++) A(c, r);
+  };
+  switch (form) {
+    case 'L':
+      for (let t = 0; t < thickR; t++) row(rows - 1 - t);
+      for (let t = 0; t < thickC; t++) col(t);
+      break;
+    case 'T':
+      for (let t = 0; t < thickR; t++) row(t);
+      col(mc);
+      if (cols >= 5) col(mc + 1, 0, rows - 1 - rng.int(0, 1));
+      break;
+    case 'U':
+      col(0);
+      col(cols - 1);
+      for (let t = 0; t < thickR; t++) row(rows - 1 - t);
+      break;
+    case 'H':
+      col(0);
+      col(cols - 1);
+      row(mr);
+      if (rows >= 5) row(mr + 1, 1, cols - 2);
+      break;
+    case 'comb': {
+      row(0);
+      const len = Math.max(1, rows - 1 - rng.int(0, 1));
+      for (let c = rng.int(0, 1); c < cols; c += 2) col(c, 0, Math.min(rows - 1, len + rng.int(-1, 0) + 1));
+      break;
+    }
+    case 'cross':
+      row(mr);
+      col(mc);
+      if (cols >= 5 && rows >= 5) for (const [c, r] of [[mc + 1, mr], [mc, mr + 1], [mc + 1, mr + 1]]) A(c, r);
+      break;
+    case 'cloister':
+      row(0);
+      row(rows - 1);
+      col(0);
+      col(cols - 1);
+      // A block off one side (the church, the gatehouse) on wide grids.
+      break;
+    case 'linear': {
+      const r0 = mr;
+      row(r0);
+      for (let c = 0; c < cols; c++) if (rng.chance(0.55)) A(c, c % 2 ? r0 + 1 : r0 - 1);
+      break;
+    }
+    case 'compound': {
+      const bw = Math.max(1, Math.min(2, Math.floor(cols / 2) - (cols >= 4 ? 0 : 1)));
+      const bh = Math.max(1, Math.min(2, Math.floor(rows / 2)));
+      for (let r = 0; r < bh; r++) for (let c = 0; c < bw; c++) A(c, r);
+      for (let r = rows - bh; r < rows; r++) for (let c = cols - bw; c < cols; c++) A(c, r);
+      // The way between: along one row, then down one column.
+      const viaR = rng.chance(0.5) ? 0 : bh - 1;
+      row(viaR, bw, cols - 1);
+      col(cols - 1, viaR, rows - bh);
+      break;
+    }
+    case 'stepped': {
+      let prev = -1;
+      for (let c = 0; c < cols; c++) {
+        const r = Math.round((c * (rows - 1)) / Math.max(1, cols - 1));
+        if (prev >= 0) for (let q = prev; q <= r; q++) A(c, q);
+        A(c, r);
+        if (r + 1 < rows && rng.chance(0.5)) A(c, r + 1);
+        prev = r;
+      }
+      break;
+    }
+    case 'block': {
+      for (let r = 0; r < rows; r++) row(r);
+      const n = rng.int(1, 2);
+      const corners = [key({ c: 0, r: 0 }), key({ c: cols - 1, r: 0 }), key({ c: 0, r: rows - 1 }), key({ c: cols - 1, r: rows - 1 })];
+      for (let k = 0; k < n && cols * rows > 4; k++) {
+        const c = corners.splice(rng.int(0, corners.length - 1), 1)[0];
+        S.delete(c);
+        if (!connected(S)) S.add(c);
+      }
+      break;
+    }
+    case 'scatter':
+    default: {
+      for (let r = 0; r < rows; r++) row(r);
+      const all = [...S];
+      const goal = Math.max(3, Math.round(cols * rows * 0.62));
+      for (let tries = 0; tries < cols * rows * 3 && S.size > goal; tries++) {
+        const k = all[rng.int(0, all.length - 1)];
+        if (!S.has(k)) continue;
+        S.delete(k);
+        if (!connected(S)) S.add(k);
+      }
+    }
+  }
+  // No two buildings of a form alike: an annex or two grown on, a wing end left off (never splitting it).
+  if (form !== 'block' && form !== 'scatter') {
+    const inGrid = (c: number, r: number) => c >= 0 && r >= 0 && c < cols && r < rows;
+    for (let k = rng.int(0, 2); k > 0; k--) {
+      const edge: string[] = [];
+      for (const q of S) {
+        const [c, r] = q.split(',').map(Number);
+        for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (inGrid(c + dc, r + dr) && !S.has(key({ c: c + dc, r: r + dr }))) edge.push(key({ c: c + dc, r: r + dr }));
+      }
+      if (edge.length) S.add(edge[rng.int(0, edge.length - 1)]);
+    }
+    if (S.size > 5 && rng.chance(0.5)) {
+      const leaves = [...S].filter((q) => {
+        const [c, r] = q.split(',').map(Number);
+        return [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dc, dr]) => S.has(key({ c: c + dc, r: r + dr }))).length === 1;
+      });
+      if (leaves.length) {
+        const q = leaves[rng.int(0, leaves.length - 1)];
+        S.delete(q);
+        if (!connected(S)) S.add(q);
+      }
+    }
+  }
+  // Turned or mirrored at random (turned only on a square grid).
+  const fx = rng.chance(0.5);
+  const fy = rng.chance(0.5);
+  const sw = cols === rows && rng.chance(0.5);
+  const out = new Set<string>();
+  for (const k of S) {
+    let c = Number(k.split(',')[0]);
+    let r = Number(k.split(',')[1]);
+    if (fx) c = cols - 1 - c;
+    if (fy) r = rows - 1 - r;
+    if (sw) [c, r] = [r, c];
+    out.add(key({ c, r }));
+  }
+  return out;
+}
+
+/** Is a set of plots one connected piece? */
+function connected(S: Set<string>): boolean {
+  const first = S.values().next().value;
+  if (first === undefined) return true;
+  const seen = new Set<string>([first]);
+  const todo = [first];
+  while (todo.length) {
+    const [c, r] = todo.pop()!.split(',').map(Number);
+    for (const n of [key({ c: c + 1, r }), key({ c: c - 1, r }), key({ c, r: r + 1 }), key({ c, r: r - 1 })])
+      if (S.has(n) && !seen.has(n)) {
+        seen.add(n);
+        todo.push(n);
+      }
+  }
+  return seen.size === S.size;
 }
 
 /**
@@ -273,10 +454,13 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
         ] as [number, number][])
       : []),
   ];
-  const [gc, gr] = rng.weighted(
+  const [gc0, gr0] = rng.weighted(
     shapes,
     shapes.map((_, k) => (k === 0 ? 2 : 1)),
   );
+  // A long form gets a long grid.
+  const formed = !!o.form && !sketched && !mirrored && !versus;
+  const [gc, gr] = formed && (o.form === 'linear' || o.form === 'stepped') ? [n0 + 1, Math.max(2, n0 - 1)] : formed && o.form === 'cloister' ? [Math.max(3, n0), Math.max(3, n0)] : [gc0, gr0];
   const cols = sketched ? Math.max(...sketch.map((row) => row.length)) : gc;
   const rows = sketched ? sketch.length : gr;
   // Each column and row its own size (12 at least: a room round its corridor band needs it); team maps mirror theirs.
@@ -310,6 +494,8 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
       // A personality leans the mix of rooms and outdoor ground (never turning caverns into anything else).
       if (k === 'room' && outdoorBias > 0 && rng.chance(outdoorBias * 0.5) && o.setting !== 'indoor') k = 'yard';
       else if (k === 'yard' && outdoorBias < 0 && rng.chance(-outdoorBias * 0.6)) k = 'room';
+      // Places: buildings first. Outside town and the wilds, a good share of the open ground is built on.
+      if (o.dense && k === 'yard' && o.setting !== 'town' && o.setting !== 'wilderness' && rng.chance(0.45)) k = 'room';
       if (sketched) k = SKETCH_KINDS[sketch[r]?.[c] ?? '.'] ?? k;
       kinds.set(key({ c, r }), k);
       if (mirrored) kinds.set(key({ c: cols - 1 - c, r }), k);
@@ -334,7 +520,9 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
   const layout = sketched ? 'branching' : o.layout;
   const { used, snake, tips } = sketched
     ? { used: new Set(sketch.flatMap((row, r) => [...row].map((ch, c) => (ch in SKETCH_KINDS ? key({ c, r }) : '')).filter(Boolean))), snake: null, tips: null }
-    : layoutPlots(layout, cols, rows, want, centre, nbrs, rng, mirrored, half);
+    : formed
+      ? { used: formPlots(o.form!, cols, rows, rng), snake: null, tips: null }
+      : layoutPlots(layout, cols, rows, want, centre, nbrs, rng, mirrored, half);
   // Versus maps: no dead ends. A plot with one neighbour gets a plot added that closes a loop, else it goes.
   if (versus && !sketched)
     for (let round = 0; round < 24; round++) {
@@ -367,7 +555,9 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
   const order = [...used].sort();
   // Two-plot halls (rooms and caverns), side by side or one above the other, not across the mirror line: the map's
   // anchor spaces, much bigger than the rest.
-  const bigWanted = mirrored || sketched ? 0 : o.complexity >= 3 && (o.size === 'large' || o.size === 'huge') ? 2 : o.complexity >= 2 ? 1 : 0;
+  const bigWanted =
+    (mirrored || sketched ? 0 : o.complexity >= 3 && (o.size === 'large' || o.size === 'huge') ? 2 : o.complexity >= 2 ? 1 : 0) +
+    (o.dense && !mirrored && !sketched ? (o.big ?? 0) + (o.size === 'large' || o.size === 'huge' ? 1 : 0) : 0);
   const pairs: [Plot, Plot][] = [];
   for (const k of order) {
     const [c, r] = k.split(',').map(Number);
@@ -385,6 +575,76 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
     if (bigPlots.has(key(p)) || bigPlots.has(key(q))) continue;
     bigPlots.set(key(p), [p, q]);
     bigPlots.set(key(q), [p, q]);
+  }
+  // Dense places: no hollow middle. Plots enclosed by the layout (inside a horseshoe or ring, the holes of a grid)
+  // are used too: the ones round the middle become one central space (a courtyard outdoors, a great hall indoors,
+  // up to 2 × 2 plots), the rest pair up into halls.
+  if (o.dense && !sketched && !mirrored) {
+    const at = (k: string) => ({ c: Number(k.split(',')[0]), r: Number(k.split(',')[1]) });
+    const ps = [...used].map(at);
+    const c0 = Math.min(...ps.map((p) => p.c));
+    const c1 = Math.max(...ps.map((p) => p.c));
+    const r0 = Math.min(...ps.map((p) => p.r));
+    const r1 = Math.max(...ps.map((p) => p.r));
+    // Enclosed: an unused plot inside the outline that the outside cannot reach through unused plots.
+    const outside = new Set<string>();
+    const todo: Plot[] = [];
+    for (let r = r0; r <= r1; r++)
+      for (let c = c0; c <= c1; c++)
+        if ((r === r0 || r === r1 || c === c0 || c === c1) && !used.has(key({ c, r }))) {
+          outside.add(key({ c, r }));
+          todo.push({ c, r });
+        }
+    while (todo.length) {
+      const p = todo.pop()!;
+      for (const n of nbrs(p))
+        if (n.c >= c0 && n.c <= c1 && n.r >= r0 && n.r <= r1 && !used.has(key(n)) && !outside.has(key(n))) {
+          outside.add(key(n));
+          todo.push(n);
+        }
+    }
+    const inner: Plot[] = [];
+    for (let r = r0 + 1; r < r1; r++) for (let c = c0 + 1; c < c1; c++) if (!used.has(key({ c, r })) && !outside.has(key({ c, r }))) inner.push({ c, r });
+    if (inner.length) {
+      const mc0 = (c0 + c1) / 2;
+      const mr0 = (r0 + r1) / 2;
+      const has = (c: number, r: number) => inner.some((p) => p.c === c && p.r === r);
+      // The central space: the biggest block (2 × 2, 2 × 1, 1 × 2, 1 × 1) of enclosed plots nearest the middle.
+      let core: Plot[] = [];
+      let best = 1e9;
+      for (const p of inner)
+        for (const [w, h] of [
+          [2, 2],
+          [2, 1],
+          [1, 2],
+          [1, 1],
+        ]) {
+          const block: Plot[] = [];
+          for (let dr = 0; dr < h; dr++) for (let dc = 0; dc < w; dc++) if (has(p.c + dc, p.r + dr)) block.push({ c: p.c + dc, r: p.r + dr });
+          if (block.length !== w * h) continue;
+          const d = Math.hypot(p.c + (w - 1) / 2 - mc0, p.r + (h - 1) / 2 - mr0) - w * h;
+          if (d < best) ((best = d), (core = block));
+        }
+      const centreKind = kinds.get(key(core[0])) === 'cave' || o.setting === 'caves' ? 'cave' : o.setting === 'indoor' ? 'room' : 'yard';
+      for (const p of inner) {
+        used.add(key(p));
+        const big = bigPlots.get(key(p));
+        if (big) for (const q of big) bigPlots.delete(key(q));
+      }
+      for (const p of core) kinds.set(key(p), centreKind);
+      add(centreKind, core);
+      // The rest pair up where they can.
+      for (const p of inner) {
+        if (areaAt.has(key(p))) continue;
+        const kind = kinds.get(key(p)) ?? 'room';
+        const mate = [
+          { c: p.c + 1, r: p.r },
+          { c: p.c, r: p.r + 1 },
+        ].find((q) => has(q.c, q.r) && !areaAt.has(key(q)) && (kinds.get(key(q)) ?? 'room') === kind);
+        if (mate && kind !== 'yard') add(kind, [p, mate]);
+      }
+      for (const k of inner.map(key)) if (!order.includes(k)) order.push(k);
+    }
   }
   for (const k of order) {
     if (areaAt.has(k)) continue;
@@ -521,7 +781,7 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
     ? 1
     : o.maze
       ? 0
-      : Math.max(0, Math.min(1, RULES.complexity[o.complexity - 1].loops * (layout === 'line' ? 0.4 : 1) + o.personality.loops));
+      : Math.max(0, Math.min(1, RULES.complexity[o.complexity - 1].loops * (layout === 'line' ? 0.4 : 1) + o.personality.loops + (o.dense ? 0.2 : 0)));
   // A line: its plots joined in order first (the folded way), so the tree below only adds what the line misses.
   if (snake)
     for (let i = 1; i < snake.length; i++) {
@@ -651,6 +911,10 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
   for (let i = 1; i < stops.length; i++) for (const id of path(stops[i - 1], stops[i])) areas[id].main = true;
   areas[start].main = true;
   areas[start].role = 'start';
+  // Dense places: the main route's ways are wider (two cells, three into a hall); side ways stay narrow.
+  if (o.dense)
+    for (const l of links)
+      if (l.kind === 'open' && areas[l.a].main && areas[l.b].main) l.width = Math.max(l.width, areas[l.a].big || areas[l.b].big ? 3 : 2);
 
   // The hub: the area with the most links (versus maps: the start itself is the middle).
   const degree = (id: number) => links.filter((l) => l.a === id || l.b === id).length;

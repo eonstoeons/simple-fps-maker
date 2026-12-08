@@ -263,9 +263,9 @@ describe('replacing textures', () => {
     expect(all.counts.wall).toBe(f.cells.filter((c) => c.kind === 'wall' && c.wall === 'wall_concrete').length);
     expect(all.counts.step).toBe(0);
     expect(all.floor.cells.filter((c) => c.kind === 'floor' && c.wall === 'wall_concrete')).toEqual([]);
-    // A raised floor shows its face (and so does the floor beside it): those count.
+    // A raised floor shows its face, with its own texture (not the floor beside it's, FXB-7): one use, a cell.
     const raised = replaceTextures(setHeights(f, at(f, [4, 4]), { floorHeight: 2 }), 'wall_concrete', 'wall_brick', textureExists);
-    expect(raised.counts.step).toBe(5);
+    expect(raised.counts.step).toBe(1);
     const some = replaceTextures(f, 'floor_concrete', 'floor_grate', textureExists, { cells: roomCells(f, { x: 4, y: 14 })!.area });
     expect(some.counts.floor).toBe(16);
     expect(cellAt(some.floor, 4, 4)!.floor).toBe('floor_concrete');

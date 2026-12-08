@@ -1,0 +1,502 @@
+/**
+ * Original names from syllables and small word lists: people, places, regions and groups, in a style per world
+ * (modern, frontier, old-world, ancient, future, wild, infernal). Family names, place roots and invented words are
+ * built from syllables, so they are new; the originality check turns away anything that is or respells a known game,
+ * film, book or brand name, and every name is unique within a campaign.
+ */
+import { Rng } from '../../music/rng';
+import { checkName, checkText } from '../originality/check';
+
+export type NameStyle = 'modern' | 'frontier' | 'old' | 'ancient' | 'future' | 'wild' | 'infernal';
+
+/**
+ * The first well-known name (or famous phrase) from another work in a text, or null. This is the shared originality
+ * check (src/project/originality: hashed lists, light respellings too), so no such names are written in this code.
+ */
+export function forbiddenInText(text: string): string | null {
+  const f = checkText(text).find((x) => x.severity !== 'low');
+  return f ? f.why : null;
+}
+
+/** Why a name may not be used (it is, contains or respells a well-known name), or null when it is original. */
+export function hasForbidden(name: string): string | null {
+  const f = checkName(name)[0];
+  return f ? f.why : null;
+}
+
+// ---------------------------------------------------------------- syllables
+
+const SYL: Record<NameStyle, { a: string[]; b: string[]; c: string[] }> = {
+  modern: {
+    a: [
+      'Ar',
+      'Bel',
+      'Cal',
+      'Dor',
+      'Ev',
+      'Fen',
+      'Gar',
+      'Hal',
+      'Ives',
+      'Kel',
+      'Lan',
+      'Mar',
+      'Nor',
+      'Orr',
+      'Pell',
+      'Quin',
+      'Ros',
+      'Sel',
+      'Tal',
+      'Ul',
+      'Var',
+      'Wen',
+      'Yar',
+      'Bram',
+      'Cor',
+      'Dun',
+      'Esk',
+      'Hask',
+      'Lov',
+      'Mosk',
+      'Pran',
+      'Stav',
+      'Thorn',
+      'Wick',
+      'Brann',
+      'Holt',
+    ],
+    b: ['a', 'e', 'i', 'o', 'en', 'er', 'an', 'el', 'ar', 'is', 'ow', 'ett', 'ick', 'ard', 'ing', 'ley', 'by', 'ton', 'man', 'well'],
+    c: [
+      'son',
+      'ley',
+      'ford',
+      'well',
+      'ski',
+      'ova',
+      'ez',
+      'ard',
+      'ton',
+      'man',
+      'er',
+      'ett',
+      'ick',
+      'ham',
+      'by',
+      'stead',
+      'wood',
+      'ridge',
+      'mont',
+      'ani',
+      'ura',
+      'ade',
+      'ine',
+    ],
+  },
+  frontier: {
+    a: [
+      'Abb',
+      'Bar',
+      'Cal',
+      'Dell',
+      'Ev',
+      'Hol',
+      'Jess',
+      'Kin',
+      'Lark',
+      'Mead',
+      'Nash',
+      'Ott',
+      'Pratt',
+      'Rook',
+      'Sab',
+      'Tull',
+      'Wade',
+      'Yance',
+      'Crane',
+      'Fitch',
+      'Gage',
+      'Holt',
+      'Lowe',
+      'Pike',
+    ],
+    b: ['a', 'e', 'i', 'o', 'er', 'en', 'ing', 'ley', 'ard', 'ow'],
+    c: ['ett', 'ley', 'ford', 'son', 'well', 'ard', 'er', 'by', 'wick', 'ham', 'ridge', 'stone', 'field', 'lock', 'more'],
+  },
+  old: {
+    a: [
+      'Ald',
+      'Bran',
+      'Cael',
+      'Dra',
+      'Ed',
+      'Fen',
+      'Gal',
+      'Hal',
+      'Isen',
+      'Jor',
+      'Kae',
+      'Lor',
+      'Mor',
+      'Ned',
+      'Os',
+      'Per',
+      'Ros',
+      'Ser',
+      'Tam',
+      'Ul',
+      'Vey',
+      'Wyn',
+      'Yse',
+      'Thal',
+      'Bel',
+      'Cor',
+      'Ess',
+      'Rhun',
+    ],
+    b: ['a', 'e', 'i', 'o', 'ae', 'en', 'ar', 'el', 'or', 'ith', 'ow', 'ry', 'an'],
+    c: ['ric', 'wen', 'mar', 'dred', 'ys', 'ain', 'eth', 'ion', 'wyn', 'ard', 'ast', 'iel', 'ora', 'is', 'ane', 'old', 'mund', 'ra', 'el', 'ith'],
+  },
+  ancient: {
+    a: ['Ash', 'Ba', 'Ka', 'Da', 'Ne', 'Ish', 'Ma', 'Ta', 'Sa', 'Ur', 'Ze', 'Hu', 'Pe', 'Ar', 'Ke', 'Oro', 'Ixa', 'Tla', 'Qe', 'Nab', 'Sen', 'Iri'],
+    b: ['a', 'e', 'i', 'u', 'ra', 'shi', 'ne', 'ka', 'tu', 'me', 'lo', 'ze', 'ha', 'ri'],
+    c: ['net', 'ar', 'eph', 'ash', 'ul', 'tes', 'ion', 'ra', 'kan', 'tal', 'mos', 'ek', 'ia', 'on', 'uk', 'ith', 'ec', 'otl', 'ani'],
+  },
+  future: {
+    a: [
+      'Ax',
+      'Cyr',
+      'Dex',
+      'Ez',
+      'Ky',
+      'Lio',
+      'Mira',
+      'Nyx',
+      'Ory',
+      'Pax',
+      'Rho',
+      'Sol',
+      'Tav',
+      'Vex',
+      'Xan',
+      'Yel',
+      'Zev',
+      'Ari',
+      'Cas',
+      'Ilo',
+      'Juno',
+      'Kes',
+    ],
+    b: ['a', 'e', 'i', 'o', 'en', 'ar', 'is', 'el', 'on', 'ix'],
+    c: ['ra', 'on', 'is', 'ex', 'ane', 'ova', 'ett', 'ian', 'ari', 'ux', 'el', 'ine', 'ko', 'ren', 'vos'],
+  },
+  wild: {
+    a: ['Ak', 'Bo', 'Da', 'Gu', 'Ha', 'Ka', 'Lu', 'Mo', 'Na', 'Ru', 'Ta', 'Wu', 'Yo', 'Sha', 'Tok', 'Um'],
+    b: ['a', 'o', 'u', 'e', 'ka', 'ro', 'na', 'ti'],
+    c: ['k', 'ru', 'na', 'ok', 'ta', 'um', 'ai', 'ek', 'ho', 'ri'],
+  },
+  infernal: {
+    a: ['Az', 'Bel', 'Gor', 'Kar', 'Mal', 'Mor', 'Nar', 'Os', 'Ruk', 'Sar', 'Thul', 'Vor', 'Xul', 'Zag', 'Ghar', 'Uth'],
+    b: ['a', 'e', 'o', 'u', 'ag', 'ok', 'ul', 'ir', 'ax', 'oth'],
+    c: ['oth', 'ax', 'ul', 'gor', 'mesh', 'rath', 'zul', 'ek', 'naar', 'gath', 'ith', 'orn'],
+  },
+};
+
+const GIVEN: Record<NameStyle, string[]> = {
+  modern: [
+    'Ada',
+    'Amir',
+    'Ana',
+    'Ben',
+    'Bea',
+    'Caleb',
+    'Chen',
+    'Dara',
+    'Dev',
+    'Elena',
+    'Emeka',
+    'Farah',
+    'Felix',
+    'Greta',
+    'Hana',
+    'Hugo',
+    'Ines',
+    'Ivan',
+    'Jonah',
+    'Jun',
+    'Kai',
+    'Kira',
+    'Leon',
+    'Lina',
+    'Malik',
+    'Mara',
+    'Nadia',
+    'Noor',
+    'Omar',
+    'Orla',
+    'Pavel',
+    'Priya',
+    'Rafael',
+    'Rhea',
+    'Sam',
+    'Sana',
+    'Tariq',
+    'Tess',
+    'Uma',
+    'Vera',
+    'Wes',
+    'Yusuf',
+    'Zoe',
+    'Alma',
+    'Bo',
+    'Cass',
+    'Dmitri',
+    'Esme',
+    'Gil',
+    'Idris',
+    'June',
+    'Kofi',
+    'Lucia',
+    'Mateo',
+    'Nell',
+    'Otto',
+    'Paz',
+    'Ruth',
+    'Silas',
+    'Tomas',
+    'Vida',
+    'Wren',
+    'Ximena',
+    'Yara',
+    'Abe',
+    'Bryn',
+    'Della',
+    'Eli',
+    'Fen',
+    'Hollis',
+    'Ike',
+    'Joss',
+  ],
+  frontier: [
+    'Abigail',
+    'Amos',
+    'Augusta',
+    'Bess',
+    'Calvin',
+    'Clara',
+    'Cyrus',
+    'Delia',
+    'Ezra',
+    'Flora',
+    'Gideon',
+    'Hattie',
+    'Hiram',
+    'Ida',
+    'Josiah',
+    'Lettie',
+    'Lucius',
+    'Mabel',
+    'Mercy',
+    'Nathaniel',
+    'Obadiah',
+    'Opal',
+    'Prudence',
+    'Rufus',
+    'Ruth',
+    'Silas',
+    'Tobias',
+    'Verna',
+    'Wiley',
+    'Zeb',
+    'Alma',
+    'Booker',
+    'Cora',
+    'Elias',
+    'Esther',
+    'Harlan',
+    'Inez',
+    'Jubal',
+    'Leora',
+    'Moses',
+    'Nettie',
+    'Orrin',
+    'Pearl',
+    'Quincy',
+    'Rosa',
+    'Thaddeus',
+    'Viola',
+    'Walt',
+  ],
+  old: [],
+  ancient: [],
+  future: [
+    'Ada',
+    'Ari',
+    'Bex',
+    'Cato',
+    'Dax',
+    'Edda',
+    'Faye',
+    'Ilse',
+    'Ivo',
+    'Juno',
+    'Kenji',
+    'Lark',
+    'Mika',
+    'Nova',
+    'Odile',
+    'Pell',
+    'Quill',
+    'Rasa',
+    'Sol',
+    'Tamsin',
+    'Ugo',
+    'Vash',
+    'Wynn',
+    'Yuki',
+    'Zara',
+    'Oren',
+    'Sela',
+    'Teo',
+    'Imre',
+    'Neve',
+    'Aksel',
+    'Bren',
+    'Cyra',
+    'Dagny',
+    'Eero',
+    'Hale',
+  ],
+  wild: [],
+  infernal: [],
+};
+
+const ROLE_TITLES_MODERN = ['Dr.', 'Sgt.', 'Cpl.', 'Lt.', 'Capt.', 'Nurse', 'Officer', 'Deputy', 'Prof.', 'Chief'];
+
+/** A name generator for one campaign: every name it gives is new in that campaign and passes the blocklist. */
+export class Namer {
+  private used = new Set<string>();
+  private usedGiven = new Set<string>();
+  private usedFamily = new Set<string>();
+  constructor(private rng: Rng) {}
+
+  /** Mark names as taken (kept characters and places when regenerating). */
+  reserve(names: string[]): void {
+    for (const n of names) {
+      this.used.add(n.toLowerCase());
+      const parts = n.split(' ');
+      if (parts.length > 1) {
+        this.usedGiven.add(parts[0].toLowerCase());
+        this.usedFamily.add(parts[parts.length - 1].toLowerCase());
+      }
+    }
+  }
+
+  private ok(name: string): boolean {
+    return !!name && !this.used.has(name.toLowerCase()) && !hasForbidden(name);
+  }
+
+  private take(make: () => string, fallback: string, longer?: () => string): string {
+    for (let k = 0; k < 80; k++) {
+      const n = longer && k >= 40 ? longer() : make();
+      if (this.ok(n)) {
+        this.used.add(n.toLowerCase());
+        return n;
+      }
+    }
+    if (!fallback) fallback = (longer ?? make)();
+    const base = hasForbidden(fallback) ? 'Place' : fallback;
+    let k = 2;
+    while (k < 100000 && !this.ok(`${base} ${k}`)) k++;
+    this.used.add(`${base} ${k}`.toLowerCase());
+    return `${base} ${k}`;
+  }
+
+  /** An invented word in a style: 2 or 3 syllables. */
+  word(style: NameStyle, syllables = 2): string {
+    const s = SYL[style];
+    const r = this.rng;
+    let w = r.pick(s.a);
+    if (syllables >= 3) w += r.pick(s.b);
+    w += r.pick(s.c);
+    return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+  }
+
+  family(style: NameStyle): string {
+    const st: NameStyle = style === 'wild' || style === 'infernal' ? 'modern' : style;
+    for (let k = 0; k < 40; k++) {
+      const f = this.word(st, this.rng.chance(0.3) ? 3 : 2);
+      if (f.length >= 4 && !this.usedFamily.has(f.toLowerCase()) && !hasForbidden(f)) {
+        this.usedFamily.add(f.toLowerCase());
+        return f;
+      }
+    }
+    return this.word(st, 3);
+  }
+
+  given(style: NameStyle): string {
+    const list = GIVEN[style];
+    if (!list.length) return this.word(style, this.rng.chance(0.4) ? 3 : 2);
+    const free = list.filter((g) => !this.usedGiven.has(g.toLowerCase()));
+    const g = this.rng.pick(free.length ? free : list);
+    this.usedGiven.add(g.toLowerCase());
+    return g;
+  }
+
+  /** A person: "Mara Kellett"; old and ancient styles: "Aldric of Venmar", "Ishara Tulkan". */
+  person(style: NameStyle): string {
+    return this.take(() => {
+      if (style === 'old') return this.rng.chance(0.5) ? `${this.given('old')} ${this.family('old')}` : `${this.given('old')} of ${this.word('old', 2)}`;
+      if (style === 'ancient') return `${this.given('ancient')} ${this.word('ancient', 2)}`;
+      if (style === 'wild') return this.given('wild');
+      if (style === 'infernal') return this.word('infernal', 3);
+      return `${this.given(style)} ${this.family(style)}`;
+    }, 'Someone');
+  }
+
+  /** An ordinary person's signature: "Nurse R. Okafor"-like, with a role title when one fits. */
+  signature(style: NameStyle, title?: string): string {
+    const fam = this.family(style);
+    const initial = this.given(style).charAt(0);
+    const t = title ?? (style === 'modern' || style === 'future' ? this.rng.pick(ROLE_TITLES_MODERN) : '');
+    return this.take(() => `${t ? `${t} ` : ''}${initial}. ${fam}`, `${t} ${fam}`);
+  }
+
+  /** A place root: "Pellbrook", "Tullwick". */
+  placeRoot(style: NameStyle): string {
+    const SUFFIX: Record<NameStyle, string[]> = {
+      modern: ['brook', 'ford', 'field', 'haven', 'wick', 'ridge', 'mouth', 'ton', 'dale', 'mere', 'gate', 'port', 'stead', 'more', 'bury'],
+      frontier: ['ford', 'gulch', 'creek', 'springs', 'flat', 'butte', 'rock', 'wells', 'bend', 'crossing', 'gap'],
+      old: ['holm', 'mere', 'wald', 'march', 'dun', 'fell', 'keep', 'hollow', 'stow', 'garth', 'mor'],
+      ancient: ['', 'ar', 'eph', 'ul', 'esh', 'an', 'is'],
+      future: ['', ' Prime', ' Reach', ' Deep', ' Station', ' Gate', ' Verge'],
+      wild: ['', 'ka', 'ru'],
+      infernal: ['', 'oth', 'gul'],
+    };
+    return this.take(() => {
+      const base = this.word(style === 'wild' ? 'modern' : style, 2);
+      const suf = this.rng.pick(SUFFIX[style]);
+      if (suf.startsWith(' ')) return `${base}${suf}`;
+      return (base + suf).replace(/(.)\1\1/g, '$1$1');
+    }, 'Place');
+  }
+
+  /** A unique name from a template: `{root}` is replaced by a new place root. */
+  from(template: string, style: NameStyle): string {
+    const make = (syl: number) =>
+      template.replace(/\{root\}/g, () => (syl > 2 ? this.word(style, syl) : this.placeRoot(style))).replace(/\{word\}/g, () => this.word(style, syl));
+    // Many tries with two syllables, then three; only then a number.
+    return this.take(
+      () => make(2),
+      '',
+      () => make(3),
+    );
+  }
+
+  /** A name picked from a list (unique in the campaign), or made from it when all are taken. */
+  pick(list: readonly string[], style: NameStyle): string {
+    const free = list.filter((n) => this.ok(n.replace(/\{root\}|\{word\}/g, '')) || /\{root\}|\{word\}/.test(n));
+    const t = this.rng.pick(free.length ? free : list);
+    return this.from(t, style);
+  }
+}

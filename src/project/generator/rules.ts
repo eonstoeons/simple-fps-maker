@@ -166,6 +166,8 @@ export const RULES = {
   /** Below this the generator tries the next variation (up to `tries`). */
   bar: 6,
   tries: 6,
+  /** Campaign and co-op: a variation at least this alike (0 … 1, signature.ts) to a map made just before is passed over. */
+  alike: 0.8,
 } as const;
 
 export interface Supplies {

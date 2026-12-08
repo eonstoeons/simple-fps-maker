@@ -459,6 +459,8 @@ export interface Level {
    * generator's theme weapons, e.g. a sword and a bow on an ancient map. Absent: the game's start weapons.
    */
   startWeapons?: WeaponId[];
+  /** PBS: a Pure Boomer Shooter map's settings and content lock (src/project/boomer/record.ts). Absent: an ordinary map. */
+  generated?: import('./boomer/record').GeneratedMap;
 }
 
 export type AssetKind = 'texture' | 'sky' | 'sprite' | 'sound' | 'music';
@@ -490,6 +492,8 @@ export interface AssetMeta {
   scale?: number;
   /** Music made in the app: the generator's recipe. Such music has no file (see project/music.ts). */
   recipe?: MusicRecipe;
+  /** ORIG: where an imported file came from (source, creator, license), listed in the exported game's credits. Absent: not given. */
+  credit?: import('./originality/credits').AssetCredit;
 }
 
 export type Difficulty = 'easy' | 'medium' | 'hard' | 'insane';
@@ -697,6 +701,12 @@ export interface Project {
   story: Story;
   episodes: Episode[];
   campaigns: Campaign[];
+  /** PBS: Pure Boomer Shooter maps made in this project, newest last, to keep new seeds from repeating them. */
+  generationHistory?: import('./boomer/record').GenerationHistoryEntry[];
+  /** ORIG: the originality memory (earlier generated campaigns, so a new one is not an old one with new names). Absent: none yet. */
+  originality?: import('./originality/memory').OriginalityMemory;
+  /** CMP: campaigns made by the campaign generator: their bible (world, story, outline, locks) and what was built. Absent: none. */
+  campaignPlans?: import('./campaigngen/types').CampaignPlanRecord[];
 }
 
 export interface CellPos {

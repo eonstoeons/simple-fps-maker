@@ -1,14 +1,13 @@
 /**
- * SAV-3 (OLDBUG): an AI request (an async sfm.batch) fails while the owner works. Only the request's own
- * changes go: every step of the owner's stays as they made it, whole where it met the request's work.
+ * SAV-3 (OLDBUG): the owner chose to pause editing during AI batches, 2026-12-07. While an AI or script
+ * batch (an async sfm.batch) runs, the owner's changes are refused with a note (looking around goes on);
+ * Stop ends it and takes back everything it changed; a batch that fails is taken back cleanly. Nothing
+ * of the owner's is ever lost or mixed into the batch's changes.
  */
 import { describe, expect, test } from 'vitest';
 import { EditorStore, type EditorState } from './store';
 import { createRoom, paintCells } from '../project/ops';
-import { createPresetRoom, ROOM_PRESETS } from '../project/presets';
 import { createProjectFromTemplate } from '../project/templates';
-import { changedParts, onlyErases, withinReach } from './merge';
-import { replaceLevel } from './store';
 import type { Floor, Project } from '../project/types';
 
 const look = { wall: 'wall_concrete', floor: 'floor_concrete', ceiling: 'ceil_panels' };
@@ -21,174 +20,172 @@ function open(): EditorStore {
   return s;
 }
 
-const grid = (p: Project, x0 = 1, y0 = 2, x1 = 15, y1 = 11) => {
+const kind = (p: Project, x: number, y: number) => {
   const f = p.levels[0].floors[0];
-  const out: string[] = [];
-  for (let y = y0; y <= y1; y++) {
-    let row = '';
-    for (let x = x0; x <= x1; x++) {
-      const k = f.cells[y * f.width + x].kind;
-      row += k === 'empty' ? '.' : k[0];
-    }
-    out.push(row);
-  }
-  return out;
+  return f.cells[y * f.width + x].kind;
 };
-const things = (p: Project) => p.levels[0].floors[0].things.length;
 
-/** The AI request: its first change is made while its code runs, then it waits (the owner may work). */
+/** An AI request: its first change is made while its code runs, then it waits. */
 function request(s: EditorStore, first: (f: Floor) => Floor) {
   const h = s.beginBatch('AI: request');
   s.runBatch(h, () => s.asScript(() => s.editFloor('AI step', first)));
   s.markBatchAsync(h);
   return h;
 }
+const later = (s: EditorStore, fn: (f: Floor) => Floor) => s.asScript(() => s.editFloor('AI step', fn));
+const room = (x: number, y: number) => (f: Floor) => createRoom(f, { x, y, w: 6, h: 6 }, look);
 
-const storage = ROOM_PRESETS.find((p) => /storage/i.test(p.id))?.id ?? ROOM_PRESETS[0].id;
-
-describe('SAV-3: a failed request takes back only its own changes', () => {
-  test('a furnished room drawn over the waiting request’s room is whole, furniture and all, as drawn on its own', () => {
-    const alone = open();
-    alone.editFloor('Draw storage', (f) => createPresetRoom(f, { x: 6, y: 3, w: 8, h: 7 }, storage, look));
+describe('SAV-3: editing waits while an AI batch runs', () => {
+  test('the owner’s edits, strokes, undo and redo are refused with one plain note; the request goes on', () => {
     const s = open();
-    const h = request(s, (f) => createRoom(f, { x: 2, y: 3, w: 8, h: 6 }, look));
-    s.editFloor('Draw storage', (f) => createPresetRoom(f, { x: 6, y: 3, w: 8, h: 7 }, storage, look));
-    expect(grid(s.getState().project!)).not.toEqual(grid(alone.getState().project!));
-    s.endBatch(false, h);
-    expect(grid(s.getState().project!)).toEqual(grid(alone.getState().project!));
-    expect(things(s.getState().project!)).toBe(things(alone.getState().project!));
+    s.editFloor('Draw room', room(30, 2)); // the owner's work from before
+    const mine = s.getState().project!;
+    request(s, room(2, 2));
+    expect(s.getState().working).toBe('AI: request');
+    expect(s.editFloor('Draw room', room(10, 10))).toBe(false);
+    s.beginStroke('Wall');
+    s.strokeFloor((f) => paintCells(f, [{ x: 20, y: 20 }], { mode: 'wall', texture: 'wall_concrete' }));
+    s.endStroke();
     s.undo();
-    expect(grid(s.getState().project!).join('')).not.toContain('w');
+    s.redo();
+    const p = s.getState().project!;
+    expect([kind(p, 10, 10), kind(p, 20, 20), kind(p, 2, 2), kind(p, 30, 2)]).toEqual(['empty', 'empty', 'wall', 'wall']);
+    const notes = s.getState().log.filter((l) => /is still working/.test(l.message));
+    expect(notes.map((l) => l.message)).toEqual(['"Draw room" was not done: "AI: request" is still working. Wait for it to finish, or press Stop.']);
+    later(s, room(2, 12));
+    expect(kind(s.getState().project!, 2, 12)).toBe('wall');
+    expect(s.getState().past.map((e) => e.label)).toEqual(['Draw room']);
+    expect(s.getState().past[0].project).not.toBe(mine);
   });
 
-  test('a batch inside the request fails while the owner’s room overlaps its room: the owner’s room is whole; the outer request goes on', () => {
-    const alone = open();
-    alone.editFloor('Draw room', (f) => createRoom(f, { x: 6, y: 3, w: 8, h: 7 }, look));
+  test('it fails: everything it changed is taken back, the owner’s work from before stays, and editing works again', () => {
+    const s = open();
+    s.editFloor('Draw room', room(30, 2));
+    const mine = s.getState().project!;
+    const h = request(s, room(2, 2));
+    later(s, room(2, 12));
+    s.endBatch(false, h);
+    expect(s.getState().project).toBe(mine);
+    expect(s.getState().working).toBeNull();
+    expect(s.getState().past.map((e) => e.label)).toEqual(['Draw room']);
+    expect(s.editFloor('Draw room', room(10, 10))).toBe(true);
+    s.undo();
+    expect(s.getState().project).toBe(mine);
+  });
+
+  test('Stop: everything it changed is taken back at once, and what it does after that is refused', () => {
+    const s = open();
+    s.editFloor('Draw room', room(30, 2));
+    const mine = s.getState().project!;
+    const h = request(s, room(2, 2));
+    s.stopBatch();
+    expect(s.getState().project).toBe(mine);
+    expect(s.getState().working).toBeNull();
+    expect(s.getState().log.at(-1)?.message).toBe('Stopped "AI: request": everything it changed was taken back.');
+    expect(s.replacedBatch).toBe('AI: request');
+    expect(s.replacedBatchStopped).toBe(true);
+    expect(later(s, room(2, 12))).toBe(false); // its function still runs: refused
+    expect(s.editFloor('Draw room', room(10, 10))).toBe(true); // the owner edits again at once
+    s.endBatch(true, h); // its function ends later: nothing changes
+    expect(s.replacedBatch).toBeNull();
+    expect([kind(s.getState().project!, 2, 2), kind(s.getState().project!, 2, 12), kind(s.getState().project!, 10, 10)]).toEqual(['empty', 'empty', 'wall']);
+    expect(s.getState().past.map((e) => e.label)).toEqual(['Draw room', 'Draw room']);
+  });
+
+  test('a batch inside it fails: only its changes come out; the request goes on and ends as one undo step', () => {
     const s = open();
     const outer = s.beginBatch('AI: outer');
-    s.runBatch(outer, () => s.asScript(() => s.editFloor('AI step', (f) => createRoom(f, { x: 30, y: 3, w: 6, h: 6 }, look))));
+    s.runBatch(outer, () => s.asScript(() => s.editFloor('AI step', room(30, 3))));
     const inner = s.beginBatch('AI: inner');
-    s.runBatch(inner, () => s.asScript(() => s.editFloor('AI step', (f) => createRoom(f, { x: 2, y: 3, w: 8, h: 6 }, look))));
+    s.runBatch(inner, () => s.asScript(() => s.editFloor('AI step', room(2, 3))));
     s.markBatchAsync(inner);
     s.markBatchAsync(outer);
-    s.editFloor('Draw room', (f) => createRoom(f, { x: 6, y: 3, w: 8, h: 7 }, look));
+    later(s, room(2, 20)); // made by the inner one, waiting
     s.endBatch(false, inner);
-    expect(grid(s.getState().project!)).toEqual(grid(alone.getState().project!));
-    expect(grid(s.getState().project!, 30, 3, 35, 8).join('')).toContain('w'); // the outer request's room stays
-    s.endBatch(false, outer);
-    expect(grid(s.getState().project!)).toEqual(grid(alone.getState().project!));
-    expect(grid(s.getState().project!, 30, 3, 35, 8).join('')).not.toContain('w');
-    s.undo(); // the owner's room: back to an empty map, with nothing of the request
-    expect(grid(s.getState().project!).join('') + grid(s.getState().project!, 30, 3, 35, 8).join('')).not.toMatch(/[wf]/);
-  });
-
-  test('the owner erases what the request drew (over part of their own room): when it fails, their room is as before the request, and they are told', () => {
-    const s = open();
-    s.editFloor('Draw room', (f) => createRoom(f, { x: 2, y: 3, w: 10, h: 8 }, look));
-    const mine = grid(s.getState().project!, 1, 2, 22, 12);
-    const h = request(s, (f) => createRoom(f, { x: 8, y: 5, w: 12, h: 6 }, look));
-    const rect: { x: number; y: number }[] = [];
-    for (let y = 5; y <= 10; y++) for (let x = 8; x <= 19; x++) rect.push({ x, y });
-    s.editFloor('Erase', (f) => paintCells(f, rect, { mode: 'erase' }));
-    s.endBatch(false, h);
-    expect(grid(s.getState().project!, 1, 2, 22, 12)).toEqual(mine);
-    expect(s.getState().log.at(-1)?.message).toContain('that erasing went with it');
-  });
-
-  test('a fill-like step next to the request’s change keeps exactly what it changed (it is not done again over a bigger area)', () => {
-    const s = open();
-    s.editFloor('Draw room', (f) => createRoom(f, { x: 2, y: 2, w: 20, h: 8 }, look));
-    const at = (x: number, y: number) => {
-      const f = s.getState().project!.levels[0].floors[0];
-      return f.cells[y * f.width + x].floor;
-    };
-    const half: { x: number; y: number }[] = [];
-    for (let y = 3; y <= 8; y++) for (let x = 13; x <= 20; x++) half.push({ x, y });
-    const h = request(s, (f) => paintCells(f, half, { mode: 'floor', texture: 'floor_wood', ceiling: 'ceil_panels' }));
-    // The owner's fill reads the map: on the map without the request's paint it would fill the whole room.
-    const fill = (f: Floor) => {
-      const cells: { x: number; y: number }[] = [];
-      for (let y = 3; y <= 8; y++) for (let x = 3; x <= 20; x++) if (f.cells[y * f.width + x].floor === 'floor_concrete') cells.push({ x, y });
-      return paintCells(f, cells, { mode: 'floor', texture: 'floor_tiles', ceiling: 'ceil_panels' });
-    };
-    s.editFloor('Fill', fill);
-    s.endBatch(false, h);
-    expect([at(5, 5), at(12, 5), at(13, 5), at(20, 5)]).toEqual(['floor_tiles', 'floor_tiles', 'floor_concrete', 'floor_concrete']);
-  });
-
-  test('a step whose function gives what it made then (not what it would make now) is not done again: the request’s erase still comes out', () => {
-    const s = open();
-    s.editFloor('Draw rooms', (f) => createRoom(createRoom(f, { x: 2, y: 2, w: 8, h: 8 }, look), { x: 14, y: 2, w: 8, h: 8 }, look));
-    const both = grid(s.getState().project!, 1, 1, 22, 10);
-    const roomA: { x: number; y: number }[] = [];
-    for (let y = 2; y <= 9; y++) for (let x = 2; x <= 9; x++) roomA.push({ x, y });
-    const h = request(s, (f) => paintCells(f, roomA, { mode: 'erase' }));
-    const floor = s.getState().project!.levels[0].floors[0];
-    const roomB: { x: number; y: number }[] = [];
-    for (let y = 3; y <= 8; y++) for (let x = 15; x <= 20; x++) roomB.push({ x, y });
-    const made = paintCells(floor, roomB, { mode: 'floor', texture: 'floor_tiles', ceiling: 'ceil_panels' });
-    s.editFloor('Restyle', () => made); // what it made then, whatever floor it is given
-    s.endBatch(false, h);
-    expect(grid(s.getState().project!, 1, 1, 22, 10)).toEqual(both);
-    const f = s.getState().project!.levels[0].floors[0];
-    expect(f.cells[5 * f.width + 17].floor).toBe('floor_tiles');
-  });
-
-  test('the request fails during a paint stroke: what the stroke painted stays, it goes on, and Ctrl+Z never brings the request’s room back', () => {
-    const s = open();
-    s.editFloor('Draw room', (f) => createRoom(f, { x: 2, y: 2, w: 20, h: 8 }, look));
-    const h = request(s, (f) => createRoom(f, { x: 2, y: 14, w: 6, h: 6 }, look));
-    const wall = (x: number) => (f: Floor) => paintCells(f, [{ x, y: 5 }], { mode: 'wall', texture: 'wall_concrete' });
-    s.beginStroke('Wall');
-    for (let x = 4; x <= 10; x++) s.strokeFloor(wall(x));
-    s.endBatch(false, h);
-    for (let x = 11; x <= 18; x++) s.strokeFloor(wall(x));
-    s.endStroke();
-    const row = () => grid(s.getState().project!, 2, 5, 21, 5)[0];
-    const ai = () => grid(s.getState().project!, 2, 14, 2, 14)[0];
-    expect({ row: row(), ai: ai() }).toEqual({ row: `wf${'w'.repeat(15)}ffw`, ai: '.' });
-    s.undo();
-    expect({ row: row(), ai: ai() }).toEqual({ row: `w${'f'.repeat(18)}w`, ai: '.' });
-  });
-
-  test('the owner draws on a map the request added: that map stays with their room, and they are told', () => {
-    const s = open();
-    const h = s.beginBatch('AI: request');
-    let id = '';
-    s.runBatch(h, () =>
-      s.asScript(() =>
-        s.edit('Add map', (p) => {
-          const copy = { ...p.levels[0], id: 'lvl_fromtheai', name: 'Map from the AI' };
-          id = copy.id;
-          return { ...p, levels: [...p.levels, copy] };
-        }),
-      ),
-    );
-    s.markBatchAsync(h);
-    s.edit(
-      'Draw room',
-      (p) => replaceLevel(p, id, (l) => ({ ...l, floors: [createRoom(l.floors[0], { x: 4, y: 4, w: 8, h: 6 }, look), ...l.floors.slice(1)] })),
-      id,
-    );
-    s.endBatch(false, h);
     const p = s.getState().project!;
-    expect(p.levels.find((l) => l.id === id)?.floors[0].cells.some((c) => c.kind === 'wall')).toBe(true);
-    expect(s.getState().log.at(-1)?.message).toContain('kept with them');
+    expect([kind(p, 30, 3), kind(p, 2, 3), kind(p, 2, 20)]).toEqual(['wall', 'empty', 'empty']);
+    later(s, room(14, 3));
+    s.endBatch(true, outer);
+    expect(s.getState().past.map((e) => e.label)).toEqual(['AI: outer']);
+    s.undo();
+    expect([kind(s.getState().project!, 30, 3), kind(s.getState().project!, 14, 3)]).toEqual(['empty', 'empty']);
   });
 
-  test('changedParts, onlyErases and withinReach', () => {
-    const p = createProjectFromTemplate('Parts', 'empty');
-    const f = p.levels[0].floors[0];
-    const q = replaceLevel(p, p.levels[0].id, (l) => ({ ...l, floors: [createRoom(f, { x: 2, y: 2, w: 4, h: 4 }, look)] }));
-    const made = changedParts(p, q);
-    expect(made).toHaveLength(16);
-    expect(made.every((c) => c.cell && c.x! >= 2 && c.x! <= 5)).toBe(true);
-    expect(changedParts({ ...p, updatedAt: 1 }, { ...p, updatedAt: 2 })).toEqual([]);
-    const erased = changedParts(q, p);
-    expect(onlyErases(erased)).toBe(true);
-    expect(onlyErases(made)).toBe(false);
-    expect(withinReach(made.slice(0, 3), made)).toBe(true);
-    const far = replaceLevel(p, p.levels[0].id, (l) => ({ ...l, floors: [createRoom(f, { x: 30, y: 30, w: 4, h: 4 }, look)] }));
-    expect(withinReach(changedParts(p, far), made)).toBe(false);
+  test('holdEditing: a hold on one map refuses changes to that map (owner, script, stroke, undo), not to another map or the rest', () => {
+    const s = open();
+    const first = s.getState().project!.levels[0].id;
+    s.editFloor('Draw room', room(2, 2));
+    s.edit('Add map', (p) => ({ ...p, levels: [...p.levels, { ...p.levels[0], id: 'lvl_other', name: 'Other' }] }));
+    const release = s.holdEditing({ reason: 'This map is locked.', levelId: first });
+    expect(s.editHolds.map((h) => [h.levelId, h.scripts])).toEqual([[first, true]]);
+    const before = s.getState().project!;
+    expect(s.editFloor('Draw room', room(20, 2))).toBe(false);
+    expect(s.asScript(() => s.editFloor('Draw room', room(20, 2)))).toBe(false);
+    s.beginStroke('Wall');
+    s.strokeFloor((f) => paintCells(f, [{ x: 30, y: 30 }], { mode: 'wall', texture: 'wall_concrete' }));
+    s.endStroke();
+    s.undo(); // would take the other map away: allowed (it does not touch the locked one)
+    expect(s.getState().project!.levels.map((l) => l.id)).toEqual([first]);
+    s.redo();
+    s.undo();
+    s.undo(); // would take back the room on the locked map: refused
+    expect(kind(s.getState().project!, 2, 2)).toBe('wall');
+    expect(s.edit('Rename', (p) => ({ ...p, name: 'Renamed' }))).toBe(true); // the rest of the project
+    expect(s.getState().log.filter((l) => l.message === '"Draw room" was not done: This map is locked.')).toHaveLength(1);
+    expect(before.levels[0]).toBe(s.getState().project!.levels[0]);
+    release();
+    expect(s.editFloor('Draw room', room(20, 2))).toBe(true);
+  });
+
+  test('addEditHoldRule: a rule read from the project (before and after the change) holds a map back, through undo; removed, editing goes on', () => {
+    const s = open();
+    const first = s.getState().project!.levels[0].id;
+    s.editFloor('Draw room', room(2, 2));
+    const seen: [string, boolean, string | undefined][] = [];
+    // Locked when the project's name starts with "Locked": renaming is allowed, changes to the map are not.
+    const remove = s.addEditHoldRule((before, after, levelId) => {
+      seen.push([before.name, after === null, levelId]);
+      if (!before.name.startsWith('Locked')) return null;
+      if (after && after.levels.find((l) => l.id === first) === before.levels.find((l) => l.id === first)) return null;
+      return 'This map is locked.';
+    });
+    expect(s.editFloor('Draw room', room(20, 2))).toBe(true); // not locked yet
+    expect(s.edit('Lock', (p) => ({ ...p, name: 'Locked' }))).toBe(true);
+    expect(s.editFloor('Draw room', room(30, 2))).toBe(false);
+    expect(s.getState().log.at(-1)?.message).toBe('"Draw room" was not done: This map is locked.');
+    s.beginStroke('Wall');
+    s.strokeFloor((f) => paintCells(f, [{ x: 40, y: 40 }], { mode: 'wall', texture: 'wall_concrete' }));
+    s.endStroke();
+    expect(kind(s.getState().project!, 40, 40)).toBe('empty');
+    expect(seen.at(-1)).toEqual(['Locked', true, first]); // a stroke starting: no "after"
+    expect(s.edit('Rename', (p) => ({ ...p, name: 'Locked map' }))).toBe(true); // renaming is allowed
+    s.undo(); // the rename back: allowed
+    s.undo(); // the lock itself (a rename): allowed
+    expect(s.getState().project!.name).toBe('SAV-3');
+    s.undo(); // the room at 20, 2: not locked here
+    expect(kind(s.getState().project!, 20, 2)).toBe('empty');
+    s.redo();
+    // Locked by what the project holds (as a file opened locked would be): undo that changes the map waits.
+    const inner = s as unknown as { state: EditorState };
+    inner.state = { ...inner.state, project: { ...inner.state.project!, name: 'Locked' } };
+    s.undo();
+    expect(kind(s.getState().project!, 20, 2)).toBe('wall');
+    expect(seen.at(-1)?.slice(0, 2)).toEqual(['Locked', false]);
+    remove();
+    s.undo();
+    expect(kind(s.getState().project!, 20, 2)).toBe('empty');
+  });
+
+  test('DQA-6: a script’s step held back is counted with why (so its sfm call answers false); the owner’s is not', () => {
+    const s = open();
+    const release = s.holdEditing({ reason: 'This map is locked.', levelId: s.getState().project!.levels[0].id });
+    expect(s.editFloor('Draw room', room(2, 2))).toBe(false); // the owner's: told on screen, not counted
+    expect(s.scriptHeld).toEqual({ times: 0, why: '' });
+    expect(s.asScript(() => s.editFloor('Draw room', room(2, 2)))).toBe(false);
+    expect(s.asScript(() => s.editFloor('Draw room', room(2, 2)))).toBe(false); // the note is said once; both count
+    expect(s.scriptHeld).toEqual({ times: 2, why: 'This map is locked.' });
+    release();
+    expect(s.asScript(() => s.editFloor('Draw room', room(2, 2)))).toBe(true);
+    expect(s.scriptHeld.times).toBe(2);
   });
 });

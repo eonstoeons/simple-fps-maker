@@ -1646,6 +1646,39 @@ kbd {
   }
 }
 
+/* An AI or script batch running: editing waits; Stop takes it all back (App.tsx Working). */
+.ai-working {
+  position: fixed;
+  top: 104px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 85;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px 6px 12px;
+  border-radius: 8px;
+  background: var(--bg-3);
+  border: 1px solid var(--accent);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+  font-size: 13px;
+}
+.ai-working-label {
+  opacity: 0.75;
+}
+.ai-working-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: ai-working-pulse 1s ease-in-out infinite alternate;
+}
+@keyframes ai-working-pulse {
+  from {
+    opacity: 0.3;
+  }
+}
+
 .toasts {
   /* Top centre, over the map below the tool options: clear of the Problems panel and the
      side panels' buttons. Clicks go through to whatever is underneath. */
@@ -10785,4 +10818,141 @@ p.music-style-note {
 }
 .map-generate-top {
   margin: 0 0 6px;
+}
+
+/* PBS: Pure Boomer Shooter Mode (BoomerMode.tsx): the checkbox, its section, and the strip over a locked map. */
+.pbs-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  background: var(--bg-2);
+  font-weight: 600;
+  cursor: pointer;
+}
+.modal-foot .pbs-toggle {
+  margin: 0 auto 0 0;
+  padding: 4px 10px;
+}
+.pbs-toggle input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+}
+.pbs-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 640px;
+}
+.pbs-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pbs-note {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.pbs-seed {
+  display: inline-flex;
+  gap: 4px;
+}
+.pbs-seed .input {
+  width: 150px;
+  font-family: var(--mono);
+}
+.pbs-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 6px;
+}
+.pbs-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(90deg, var(--accent-soft), transparent 70%), var(--bg-1);
+  font-size: 12.5px;
+}
+.pbs-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.pbs-summary {
+  color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+.pbs-spacer {
+  flex: 1 1 0;
+}
+.pbs-banner .btn {
+  padding: 3px 8px;
+  font-size: 12px;
+}
+.pbs-rename .input {
+  width: 220px;
+}
+
+/* ORIG: the originality check's summary (generator windows) and the game's credits list (title screen, Options). */
+.originality {
+  border: 1px solid var(--border, #444);
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin: 8px 0;
+  font-size: 12.5px;
+}
+.originality.flagged {
+  border-color: #c9893a;
+}
+.originality-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+}
+.originality-list {
+  margin: 0 0 8px;
+  padding-left: 18px;
+}
+.originality-list li {
+  margin: 3px 0;
+}
+.originality-area {
+  font-weight: 600;
+}
+.originality-note {
+  margin: 6px 0 0;
+  opacity: 0.75;
+  font-size: 11.5px;
+}
+.game-credits {
+  margin-top: 10px;
+}
+.game-credits ul {
+  margin: 4px 0 10px;
+  padding-left: 18px;
+  max-height: 160px;
+  overflow: auto;
+  text-align: left;
+  font-size: 13px;
 }

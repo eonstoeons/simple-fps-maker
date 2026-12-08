@@ -145,7 +145,12 @@ test('M2. a request waits on map 1; the owner switches to map 2 (their own map);
   expect(errors).toEqual([]);
 });
 
-test('M3. a request waits; the owner writes a story document and renames a difficulty in Game settings; the request fails: both are kept', async ({ page }) => {
+// owner chose to pause editing during AI batches, 2026-12-07: a new story document tried while the request waits is
+// refused with a short note (no dialog, nothing half made); when the request fails nothing of it stays, and the
+// document and the difficulty's name made then are kept.
+test('M3. a request waits; the owner tries to write a story document: refused with a note; the request fails: the owner writes it and renames a difficulty in Game settings: both are kept', async ({
+  page,
+}) => {
   const errors = collectErrors(page);
   await home(page);
   await page.evaluate(async () => {
@@ -155,6 +160,14 @@ test('M3. a request waits; the owner writes a story document and renames a diffi
   });
   await request(page, 'sfm.createRoom(20, 2, 6, 6)');
   await openTab(page, 'story');
+  await page.getByTestId('story-docs-new').click();
+  await expect(page.locator('.toast', { hasText: 'is still working. Wait for it to finish, or press Stop.' }).first()).toBeVisible();
+  await expect(page.getByTestId('story-doc-dialog')).toHaveCount(0);
+  const waiting = await page.evaluate(() => window.sfm.getProject()!.story.documents.length);
+  expect(waiting, 'refused: no document made').toBe(0);
+  const said = await finish(page, false);
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => window.sfm.getCell(20, 2)?.kind), 'the request’s room is gone').toBe('empty');
   await page.getByTestId('story-docs-new').click();
   await expect(page.getByTestId('story-doc-dialog')).toBeVisible();
   await page.getByTestId('doc-page-text-0').click();
@@ -177,12 +190,7 @@ test('M3. a request waits; the owner writes a story document and renames a diffi
     }
     await page.getByTestId('game-settings-done').click();
   }
-  const mid = await page.evaluate(() => {
-    const p = window.sfm.getProject()!;
-    return { docs: p.story.documents.map((d) => JSON.stringify(d.pages)), diffs: Object.values(p.settings.difficulty.levels).map((l) => l.name), health: (p.settings as unknown as { player?: { health?: number } }).player?.health };
-  });
-  const said = await finish(page, false);
-  await page.waitForTimeout(300);
+  const mid = { waiting };
   const after = await page.evaluate(() => {
     const p = window.sfm.getProject()!;
     return {
@@ -306,8 +314,12 @@ test('M6. Ctrl+S while the request waits, then the owner draws, then the tab cra
   expect(errors).toEqual([]);
 });
 
-test('M7. a long request (300 AI steps) while the owner makes 210 steps; it fails: every owner step kept, none of the AI’s', async ({ page }) => {
-  test.setTimeout(180_000);
+// owner chose to pause editing during AI batches, 2026-12-07: the owner's 210 steps tried while the long request runs
+// are refused (with a note); when it fails none of the AI's steps stay, and the same 210 steps made then are all kept.
+test('M7. a long request (300 AI steps) while the owner tries 210 steps: refused; it fails: none of the AI’s, and the owner’s 210 steps made then are all kept', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
   const errors = collectErrors(page);
   await home(page);
   await page.evaluate(async () => {
@@ -316,7 +328,7 @@ test('M7. a long request (300 AI steps) while the owner makes 210 steps; it fail
   });
   const t0 = Date.now();
   const r = await page.evaluate(async () => {
-    const w = window as unknown as { done: Promise<string> };
+    const w = window as unknown as { done: Promise<string>; finish: (ok: boolean) => void };
     let n = 0;
     w.done = window.sfm
       .batch('AI: long', async () => {
@@ -325,6 +337,7 @@ test('M7. a long request (300 AI steps) while the owner makes 210 steps; it fail
           await new Promise((r) => setTimeout(r, 1));
           n++;
         }
+        await new Promise<boolean>((r) => (w.finish = r));
         throw new Error('the AI got something wrong');
       })
       .catch((e: Error) => `error: ${e.message}`);
@@ -335,14 +348,28 @@ test('M7. a long request (300 AI steps) while the owner makes 210 steps; it fail
   const box = (await page.getByTestId('map-canvas').boundingBox())!;
   const v = await page.evaluate(() => window.sfm.getView());
   let clicks = 0;
-  for (let i = 0; i < 210; i++) {
-    const x = i % 30;
-    const y = 2 + Math.floor(i / 30) * 2;
-    await page.mouse.click(box.x + v.x + (x + 0.5) * v.zoom, box.y + v.y + (y + 0.5) * v.zoom);
-    clicks++;
-  }
+  const steps = async () => {
+    for (let i = 0; i < 210; i++) {
+      const x = i % 30;
+      const y = 2 + Math.floor(i / 30) * 2;
+      await page.mouse.click(box.x + v.x + (x + 0.5) * v.zoom, box.y + v.y + (y + 0.5) * v.zoom);
+      clicks++;
+    }
+  };
+  const count = () =>
+    page.evaluate(() => {
+      let owner = 0;
+      for (let i = 0; i < 210; i++) if (window.sfm.getCell(i % 30, 2 + Math.floor(i / 30) * 2)?.kind === 'wall') owner++;
+      return owner;
+    });
+  await steps();
+  await expect(page.locator('.toast', { hasText: 'is still working. Wait for it to finish, or press Stop.' }).first()).toBeVisible();
+  expect(await count(), 'refused while the request runs').toBe(0);
+  await page.waitForFunction(() => typeof (window as unknown as { finish?: unknown }).finish === 'function', undefined, { timeout: 60_000 });
+  await page.evaluate(() => (window as unknown as { finish: (ok: boolean) => void }).finish(false));
   const said = await page.evaluate(() => (window as unknown as { done: Promise<string> }).done);
   await page.waitForTimeout(500);
+  await steps();
   const result = await page.evaluate(() => {
     let owner = 0;
     let ai = 0;
@@ -351,8 +378,10 @@ test('M7. a long request (300 AI steps) while the owner makes 210 steps; it fail
     return { owner, ai, undo: window.sfm.history().undo.length };
   });
   console.log(JSON.stringify({ r, clicks, said, result, ms: Date.now() - t0, toasts: await toasts(page) }, null, 1));
+  expect(said).toBe('error: the AI got something wrong');
   expect(result.owner).toBe(210);
   expect(result.ai).toBe(0);
+  expect(result.undo, 'one undo step each (as many as undo keeps)').toBe(200);
   expect(errors).toEqual([]);
 });
 

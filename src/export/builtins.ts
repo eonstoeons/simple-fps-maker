@@ -27,7 +27,8 @@
  * Pictures this file does not know about (a list added later) are never left out.
  */
 import { endlessOf } from '../project/endlessSettings';
-import { allThemes, themeKit } from '../project/generator/catalog';
+import { allThemes, placeKit, themeKit } from '../project/generator/catalog';
+import { placeKindsFor } from '../project/generator/places';
 import { generateMap } from '../project/generator';
 import { BUILTIN_SPRITES, BUILTIN_TEXTURES, WEAPON_FRAMES, enemySheetUrl, getSprite, packWeaponSprites } from '../assets/builtin';
 import { CLASSIC_ENEMY_IDS, CREATURE_LIST, PROP_LIST, getCreature, getProp } from '../assets/library';
@@ -117,12 +118,17 @@ export function usedBuiltins(project: Project): UsedBuiltins {
   return u;
 }
 
-/** What Endless maps can show: each allowed theme's kit (looks, rooms, creatures, weapons, props) and a sample map of it. */
+/** What Endless maps can show: each allowed theme's kit (looks, rooms, creatures, weapons, props), its places' kits and a sample map of it. */
 function endlessPictures(project: Project): unknown[] {
   const e = endlessOf(project.settings);
   const all = allThemes();
   const themes = e.themes.length ? all.filter((t) => e.themes.includes(t.id)) : all;
-  return themes.flatMap((t) => [themeKit(t), generateMap({ theme: t.id, size: 'small', complexity: 3, music: false, code: 'KEEP-0001' }).level]);
+  // LVL: and each of the theme's places (their own rooms, landmarks and scene pieces: places.ts).
+  return themes.flatMap((t) => [
+    themeKit(t),
+    ...placeKindsFor(t.id).map((pl) => placeKit(themeKit(t), pl)),
+    generateMap({ theme: t.id, size: 'small', complexity: 3, music: false, code: 'KEEP-0001' }).level,
+  ]);
 }
 
 /** Every built-in picture this file can leave out, with what it is ("texture:wall_concrete"). */

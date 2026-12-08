@@ -622,7 +622,9 @@ const api = {
       cells = new Set(rooms.flatMap((r) => [...r.area, ...r.walls, ...r.doors]));
     }
     const floorId = store.floor?.id;
-    const maps = opts.rooms !== undefined || opts.map === undefined ? [current.id] : opts.map === 'all' ? project.levels.map((l) => l.id) : [opts.map];
+    // PBS: 'all' leaves locked generated maps as they are.
+    const maps =
+      opts.rooms !== undefined || opts.map === undefined ? [current.id] : opts.map === 'all' ? project.levels.filter((l) => !l.generated?.locked).map((l) => l.id) : [opts.map];
     const surfacesCount: Record<Surface, number> = { wall: 0, floor: 0, ceiling: 0, step: 0, door: 0 };
     const perMap = new Map<string, number>();
     const target = to ?? ((s: Surface) => SURFACE_DEFAULTS[s]);
@@ -3898,10 +3900,25 @@ function whileAsked(name: string): unknown {
  * bound to that project, so no change goes into the one open now until its function ends.
  */
 function whenReplaced(name: string, label: string | null): unknown {
+  if (store.replacedBatchStopped)
+    return refuse(name, {
+      code: 'stopped',
+      message: `The batch "${label ?? '…'}" was stopped (the owner pressed Stop), so sfm.${name} changed nothing: everything that batch changed was taken back.`,
+      hint: "Changes are refused until that batch's function ends (returns or throws). Then start a new sfm.batch if the owner asks for it.",
+    });
   return refuse(name, {
     code: 'project_changed',
     message: `The batch "${label ?? '…'}" was still running when the project it began on was replaced (opened again, another copy of it, recovered changes, or another project), so sfm.${name} changed nothing: nothing of that batch goes into the project open now.`,
     hint: "Changes are refused until that batch's function ends (returns or throws). Then look at the project open now (sfm.getProject()) and start a new sfm.batch on it.",
+  });
+}
+
+/** A call whose change the editor held back (see store.holdEditing and store.addEditHoldRule): it says why. */
+function heldBack(name: string): unknown {
+  return refuse(name, {
+    code: 'held',
+    message: `sfm.${name} was not done: ${store.scriptHeld.why}`,
+    hint: 'The editor holds that change back for the reason given: it was not made. Read the project again (sfm.getLevel()) before building on it.',
   });
 }
 
@@ -4036,6 +4053,9 @@ function guarded(name: string, fn: (...args: unknown[]) => unknown) {
     const label = store.replacedBatch;
     const busy = () => edits && (refusedWhileDrawing > refused || refusedReplaced > replaced);
     const no = () => (refusedReplaced > replaced ? whenReplaced(name, label ?? store.replacedBatch) : whileDrawing(name));
+    // A change the editor held back (store.holdEditing, or a rule such as a generated map's lock): the call did not happen.
+    const heldAt = store.scriptHeld.times;
+    const held = () => edits && store.scriptHeld.times > heldAt;
     let out: unknown;
     try {
       checkArgs(name, args);
@@ -4048,17 +4068,19 @@ function guarded(name: string, fn: (...args: unknown[]) => unknown) {
       out = store.asScript(() => quietly(heard, () => fn(...args), whole), false);
     } catch (e) {
       if (busy()) return no();
+      if (held()) return heldBack(name);
       throw noted(name, e);
     }
     if (out instanceof Promise)
       return out.then(
-        (v) => (busy() ? no() : settle(name, v, heard)),
+        (v) => (busy() ? no() : held() ? heldBack(name) : settle(name, v, heard)),
         (e) => {
           if (busy()) return no();
+          if (held()) return heldBack(name);
           throw noted(name, e);
         },
       );
-    return busy() ? no() : settle(name, out, heard);
+    return busy() ? no() : held() ? heldBack(name) : settle(name, out, heard);
   };
   Object.defineProperty(call, 'name', { value: name.split('.').pop() });
   return call;
@@ -4082,8 +4104,9 @@ const isThenable = (v: unknown): v is PromiseLike<unknown> =>
  * Run fn; every change it makes becomes ONE undo step called `label`. If fn throws (or its
  * promise rejects), what it changed is undone and the error passed on. Returns what fn returns.
  *
- * An async fn runs on while it waits, and the owner may work meanwhile: their changes are kept
- * apart (they stay if the batch fails). Only one async batch runs at a time: another one started
+ * An async fn runs on while it waits; meanwhile the owner's editing waits too (the owner chose
+ * this, 2026-12-07: their changes are refused with a note, and Stop takes the batch back). Only
+ * one async batch runs at a time: another one started
  * meanwhile is refused, unless it is started with the sfm fn is given (`given`), or while fn's
  * code runs: then it is a batch inside this one. One that does not wait, started meanwhile by
  * other code, is a step of its own, kept apart like the owner's work.
@@ -4111,7 +4134,11 @@ function batch<R>(label: string, fn: (sfm: Automation) => R, given = false): R {
     if (root.open.length || root.recorded || !root.finished) return;
     root.recorded = true;
     // Its project replaced while it ran (store.dropBatch): it did not finish, whatever its function returned.
-    const gone = root.gone ? 'The project it began on was replaced while it ran: nothing it did after that went into the project open now.' : null;
+    const gone = root.stopped
+      ? 'It was stopped (the owner pressed Stop): everything it changed was taken back, and nothing it did after that went in.'
+      : root.gone
+        ? 'The project it began on was replaced while it ran: nothing it did after that went into the project open now.'
+        : null;
     const fine = !gone && (root.closed ? !root.error : !!root.ok);
     const rec = fine && before ? describeChanges(root.label, before, store.getState().project) : describeChanges(root.label, null, null);
     if (!fine) Object.assign(rec, { ok: false, error: gone ?? root.error ?? 'It did not finish.' });

@@ -1,0 +1,270 @@
+/**
+ * Story structures and mission beats.
+ *
+ * A structure says where the fixed points of a story fall (the midpoint, the turns, the lowest point, the climax) as
+ * fractions of the campaign, and which beats fill the rest. A beat is what a mission is for in the story; it decides the
+ * kind of mission, how hard it pushes, the mood, and the words of its intro and ending. Every mission also carries a
+ * payload (a clue, a meeting, a death, a choice, an arc stage…), so a hundred missions are a hundred steps, not filler.
+ */
+import type { Atmosphere, MissionPurpose, MissionType, TransitionKind } from '../types';
+import type { GoalKind } from '../../story';
+import type { Beat, EndingKind, StructureId } from './types';
+
+export interface Structure {
+  id: StructureId;
+  name: string;
+  /** What kind of story it is, in a sentence (bible). */
+  shape: string;
+  /** Act names for a campaign split in that many acts (3, 4, 5). Longer campaigns reuse them as chapter themes. */
+  acts: Record<3 | 4 | 5, string[]>;
+  /** Fixed points: a beat at a fraction of the campaign (0 = first mission, 1 = last). */
+  anchors: [Beat, number][];
+  /** Beats that fill the gaps, with weights. */
+  fill: Partial<Record<Beat, number>>;
+  endings: EndingKind[];
+  /** Genres it suits best (others can still use it). */
+  suits: string[];
+}
+
+// prettier-ignore
+export const STRUCTURES: Structure[] = [
+  { id: 'investigation', name: 'The investigation', shape: 'A question is asked at the start; each mission finds evidence; the answer changes what the question meant.',
+    acts: { 3: ['The Question', 'The Evidence', 'The Answer'], 4: ['The Question', 'The Trail', 'The Wrong Answer', 'The Right One'], 5: ['The Question', 'The Trail', 'The Wrong Answer', 'The Right One', 'What It Costs'] },
+    anchors: [['arrival', 0], ['herring', 0.33], ['midpoint', 0.5], ['turn', 0.66], ['reveal', 0.8], ['dark', 0.87], ['climax', 1]],
+    fill: { investigate: 4, introduce: 2, quiet: 2, complication: 2, escalate: 1, consequence: 1, rescue: 1 }, endings: ['bittersweet', 'ironic', 'triumphant', 'ambiguous'], suits: ['urban', 'horror', 'western', 'military', 'industrial'] },
+  { id: 'siege', name: 'The siege', shape: 'A place must be held; resources run down; the people inside change under pressure; the last defence decides everything.',
+    acts: { 3: ['The Walls', 'The Long Nights', 'The Last Defence'], 4: ['The Walls', 'Rationing', 'The Breach', 'The Last Defence'], 5: ['The Walls', 'Rationing', 'The Breach', 'The Fall Back', 'The Last Defence'] },
+    anchors: [['arrival', 0], ['escalate', 0.25], ['midpoint', 0.5], ['loss', 0.62], ['dark', 0.8], ['gather', 0.92], ['climax', 1]],
+    fill: { escalate: 3, quiet: 2, rescue: 2, complication: 2, investigate: 1, introduce: 1, consequence: 1 }, endings: ['sacrificial', 'bittersweet', 'triumphant', 'tragic'], suits: ['zombie', 'military', 'western', 'fantasy', 'postapoc'] },
+  { id: 'expedition', name: 'The expedition', shape: 'A group goes somewhere with a clear purpose; the place changes the purpose; they come back changed, or do not come back.',
+    acts: { 3: ['Setting Out', 'Further In', 'The Bottom of It'], 4: ['Setting Out', 'Further In', 'What Was Found', 'The Way Back'], 5: ['Setting Out', 'Further In', 'What Was Found', 'The Way Back', 'Home, or Not'] },
+    anchors: [['arrival', 0], ['complication', 0.3], ['midpoint', 0.5], ['reveal', 0.7], ['dark', 0.82], ['climax', 1]],
+    fill: { investigate: 3, escalate: 2, quiet: 2, introduce: 1, loss: 1, complication: 2, rescue: 1 }, endings: ['bittersweet', 'ambiguous', 'tragic', 'hopeful'], suits: ['scifi', 'ancient', 'prehistoric', 'wilderness', 'hell'] },
+  { id: 'journey', name: 'The survival journey', shape: 'Get from here to somewhere safer with too little of everything; each stop costs something; the destination is not what was promised.',
+    acts: { 3: ['Leaving', 'The Road', 'Arriving'], 4: ['Leaving', 'The Road', 'The Stop', 'Arriving'], 5: ['Leaving', 'The Road', 'The Stop', 'The Last Mile', 'Arriving'] },
+    anchors: [['arrival', 0], ['loss', 0.3], ['midpoint', 0.5], ['turn', 0.68], ['dark', 0.84], ['climax', 1]],
+    fill: { escalate: 2, quiet: 2, rescue: 2, introduce: 2, complication: 2, investigate: 1, consequence: 1 }, endings: ['hopeful', 'bittersweet', 'ironic', 'tragic'], suits: ['zombie', 'postapoc', 'wilderness', 'western'] },
+  { id: 'catastrophe', name: 'The catastrophe', shape: 'A disaster unfolds stage by stage; systems fail; people adapt or break; the cause turns out to be human.',
+    acts: { 3: ['The First Day', 'The Spread', 'What Is Left'], 4: ['The First Day', 'The Spread', 'The Collapse', 'What Is Left'], 5: ['The First Day', 'The Spread', 'The Collapse', 'The Cause', 'What Is Left'] },
+    anchors: [['arrival', 0], ['escalate', 0.2], ['midpoint', 0.5], ['loss', 0.6], ['reveal', 0.78], ['dark', 0.86], ['climax', 1]],
+    fill: { escalate: 3, rescue: 2, investigate: 2, quiet: 1, introduce: 1, complication: 2, consequence: 1 }, endings: ['bittersweet', 'tragic', 'hopeful', 'ironic'], suits: ['zombie', 'industrial', 'scifi', 'prehistoric', 'horror'] },
+  { id: 'intrigue', name: 'The political conflict', shape: 'Factions want different things; the player is useful to all of them; the truth decides who wins.',
+    acts: { 3: ['Allies', 'Doubts', 'Sides'], 4: ['Allies', 'Doubts', 'The Betrayal', 'Sides'], 5: ['Allies', 'Doubts', 'The Betrayal', 'Sides', 'Terms'] },
+    anchors: [['arrival', 0], ['introduce', 0.15], ['choice', 0.4], ['midpoint', 0.5], ['turn', 0.65], ['reveal', 0.8], ['climax', 1]],
+    fill: { investigate: 3, introduce: 2, complication: 2, consequence: 2, quiet: 1, confront: 1, escalate: 1 }, endings: ['ironic', 'bittersweet', 'ambiguous', 'triumphant'], suits: ['fantasy', 'ancient', 'urban', 'military', 'postapoc'] },
+  { id: 'tragedy', name: 'The tragedy', shape: 'Everything the player does is right and it is still not enough; the story is about what is saved from the loss.',
+    acts: { 3: ['Hope', 'Cost', 'Loss'], 4: ['Hope', 'Cost', 'The Last Chance', 'Loss'], 5: ['Hope', 'Cost', 'The Last Chance', 'Loss', 'What Remains'] },
+    anchors: [['arrival', 0], ['midpoint', 0.45], ['loss', 0.55], ['reveal', 0.72], ['dark', 0.86], ['climax', 1]],
+    fill: { escalate: 2, rescue: 2, quiet: 2, investigate: 2, introduce: 1, complication: 2, consequence: 1 }, endings: ['tragic', 'bittersweet', 'sacrificial'], suits: ['horror', 'military', 'fantasy', 'zombie'] },
+  { id: 'pursuit', name: 'The pursuit', shape: 'Someone has to be caught before they finish what they started; each mission closes the distance; catching them is not the end of it.',
+    acts: { 3: ['The Trail', 'Closing In', 'The Catch'], 4: ['The Trail', 'Closing In', 'The Slip', 'The Catch'], 5: ['The Trail', 'Closing In', 'The Slip', 'The Catch', 'Afterwards'] },
+    anchors: [['arrival', 0], ['confront', 0.35], ['midpoint', 0.5], ['complication', 0.6], ['reveal', 0.8], ['climax', 1]],
+    fill: { investigate: 3, escalate: 2, quiet: 1, introduce: 1, rescue: 1, complication: 2, consequence: 1 }, endings: ['triumphant', 'ironic', 'bittersweet', 'ambiguous'], suits: ['western', 'urban', 'military', 'wilderness'] },
+  { id: 'frontier', name: 'The frontier story', shape: 'A place is still being made; the land and the people pull different ways; whoever wins decides what the place becomes.',
+    acts: { 3: ['Claim', 'Contest', 'Settlement'], 4: ['Claim', 'Contest', 'The Hard Winter', 'Settlement'], 5: ['Claim', 'Contest', 'The Hard Winter', 'Reckoning', 'Settlement'] },
+    anchors: [['arrival', 0], ['introduce', 0.12], ['choice', 0.35], ['midpoint', 0.5], ['loss', 0.65], ['reveal', 0.8], ['climax', 1]],
+    fill: { quiet: 2, escalate: 2, introduce: 2, investigate: 2, consequence: 2, rescue: 1, complication: 1 }, endings: ['hopeful', 'bittersweet', 'ironic', 'circular'], suits: ['western', 'postapoc', 'prehistoric', 'wilderness', 'scifi'] },
+  { id: 'descent', name: 'The descent', shape: 'Each mission goes further down, physically and morally; the deepest place holds the oldest truth.',
+    acts: { 3: ['The Top', 'Below', 'The Bottom'], 4: ['The Top', 'Below', 'Further Below', 'The Bottom'], 5: ['The Top', 'Below', 'Further Below', 'The Bottom', 'Climbing Out'] },
+    anchors: [['arrival', 0], ['escalate', 0.25], ['midpoint', 0.5], ['reveal', 0.72], ['dark', 0.85], ['climax', 1]],
+    fill: { investigate: 3, escalate: 2, quiet: 1, complication: 2, loss: 1, introduce: 1, rescue: 1 }, endings: ['ambiguous', 'sacrificial', 'tragic', 'circular'], suits: ['horror', 'hell', 'ancient', 'industrial', 'scifi'] },
+];
+
+export interface BeatInfo {
+  /** Mission kinds that suit it, best first. */
+  modes: MissionType[];
+  intensity: number;
+  atmosphere: Atmosphere;
+  purposes: MissionPurpose[];
+  transition: TransitionKind[];
+  gap: ('minutes' | 'hours' | 'day' | 'days' | 'weeks')[];
+}
+
+// prettier-ignore
+export const BEATS: Record<Beat, BeatInfo> = {
+  arrival: { modes: ['recon', 'exploration', 'investigation'], intensity: 0.3, atmosphere: 'tense', purposes: ['new-place', 'introduce-threat'], transition: ['briefing'], gap: ['hours'] },
+  introduce: { modes: ['rescue', 'settlement', 'missing-person', 'escort'], intensity: 0.4, atmosphere: 'tense', purposes: ['introduce-character', 'new-place'], transition: ['radio', 'route'], gap: ['hours', 'day'] },
+  investigate: { modes: ['investigation', 'abandoned-site', 'recovery', 'infiltration'], intensity: 0.45, atmosphere: 'dread', purposes: ['reveal', 'advance'], transition: ['route', 'objective', 'radio'], gap: ['hours', 'day'] },
+  escalate: { modes: ['defense', 'survival', 'containment', 'assault'], intensity: 0.75, atmosphere: 'action', purposes: ['escalate'], transition: ['radio', 'consequence', 'chase'], gap: ['minutes', 'hours'] },
+  quiet: { modes: ['exploration', 'settlement', 'recovery'], intensity: 0.2, atmosphere: 'calm', purposes: ['change-of-pace', 'develop-character'], transition: ['time-jump', 'vehicle'], gap: ['day', 'days'] },
+  complication: { modes: ['escape', 'sabotage', 'pursuit', 'infiltration'], intensity: 0.6, atmosphere: 'tense', purposes: ['new-problem'], transition: ['consequence', 'chase'], gap: ['minutes', 'hours'] },
+  rescue: { modes: ['rescue', 'evacuation', 'missing-person'], intensity: 0.6, atmosphere: 'tense', purposes: ['advance', 'develop-character'], transition: ['radio', 'route'], gap: ['hours'] },
+  loss: { modes: ['defense', 'evacuation', 'escape'], intensity: 0.8, atmosphere: 'siege', purposes: ['escalate', 'consequence'], transition: ['consequence'], gap: ['minutes', 'hours'] },
+  choice: { modes: ['settlement', 'rescue', 'recovery'], intensity: 0.45, atmosphere: 'tense', purposes: ['advance', 'new-problem'], transition: ['briefing', 'radio'], gap: ['hours', 'day'] },
+  consequence: { modes: ['recovery', 'evacuation', 'abandoned-site'], intensity: 0.5, atmosphere: 'dread', purposes: ['consequence'], transition: ['consequence', 'time-jump'], gap: ['day', 'days'] },
+  turn: { modes: ['infiltration', 'investigation', 'sabotage'], intensity: 0.65, atmosphere: 'tense', purposes: ['reveal', 'new-problem'], transition: ['objective', 'radio'], gap: ['hours'] },
+  midpoint: { modes: ['assault', 'recovery', 'containment'], intensity: 0.7, atmosphere: 'action', purposes: ['reveal', 'advance'], transition: ['briefing'], gap: ['hours', 'day'] },
+  herring: { modes: ['pursuit', 'infiltration', 'investigation'], intensity: 0.55, atmosphere: 'tense', purposes: ['advance', 'reveal'], transition: ['route', 'chase'], gap: ['hours'] },
+  reveal: { modes: ['investigation', 'infiltration', 'abandoned-site'], intensity: 0.6, atmosphere: 'dread', purposes: ['resolve-mystery', 'reveal'], transition: ['route', 'perspective'], gap: ['hours'] },
+  confront: { modes: ['assault', 'pursuit', 'siege'], intensity: 0.8, atmosphere: 'action', purposes: ['escalate', 'advance'], transition: ['chase', 'radio'], gap: ['minutes', 'hours'] },
+  dark: { modes: ['escape', 'survival', 'evacuation'], intensity: 0.85, atmosphere: 'siege', purposes: ['consequence', 'escalate'], transition: ['consequence', 'evacuation'], gap: ['minutes'] },
+  gather: { modes: ['recovery', 'settlement', 'sabotage'], intensity: 0.4, atmosphere: 'calm', purposes: ['prepare', 'develop-character'], transition: ['time-jump', 'briefing'], gap: ['day'] },
+  climax: { modes: ['final', 'assault', 'siege'], intensity: 1, atmosphere: 'action', purposes: ['resolve-mystery', 'advance'], transition: ['briefing', 'continuation'], gap: ['hours'] },
+  aftermath: { modes: ['exploration', 'settlement'], intensity: 0.2, atmosphere: 'calm', purposes: ['consequence', 'change-of-pace'], transition: ['time-jump'], gap: ['days', 'weeks'] },
+};
+
+/** Mission kinds as objectives: the goal kinds the game has, with plain words. {target} is a thing or person, {place} the place. */
+// prettier-ignore
+export const OBJECTIVES: Record<MissionType, { goal: GoalKind; text: string[] }[]> = {
+  recon: [{ goal: 'reach', text: ['Get eyes on {landmark}', 'Scout {place} as far as {landmark}'] }, { goal: 'exit', text: ['Get back out and report'] }],
+  rescue: [{ goal: 'reach', text: ['Find {target}', 'Reach {target} at {place}'] }, { goal: 'exit', text: ['Get {target} out', 'Bring {target} back'] }],
+  investigation: [{ goal: 'read', text: ['Find out what happened at {place}', 'Find the {record} at {place}'] }, { goal: 'exit', text: ['Get out with what you found'] }],
+  evacuation: [{ goal: 'reach', text: ['Reach the people at {landmark}'] }, { goal: 'exit', text: ['Lead the way out', 'Get everyone to the exit'] }],
+  defense: [{ goal: 'kill_all', text: ['Hold {place}', 'Hold {landmark} until it is clear'] }, { goal: 'exit', text: ['Fall back to the exit'] }],
+  assault: [{ goal: 'kill_all', text: ['Take {place} back', 'Clear {place}'] }, { goal: 'exit', text: ['Get to the far side'] }],
+  infiltration: [{ goal: 'take', text: ['Get {target} without being stopped', 'Take {target} from {place}'] }, { goal: 'exit', text: ['Get out the way you came, or any way'] }],
+  exploration: [{ goal: 'reach', text: ['Find a way through {place}', 'Reach {landmark}'] }, { goal: 'secrets', text: ['Look around: there may be more here'] }, { goal: 'exit', text: ['Find the way on'] }],
+  recovery: [{ goal: 'take', text: ['Recover {target}', 'Bring back {target}'] }, { goal: 'exit', text: ['Get it back safely'] }],
+  escort: [{ goal: 'reach', text: ['Meet {target} at {landmark}'] }, { goal: 'exit', text: ['Clear the road out for {target}'] }],
+  survival: [{ goal: 'kill_all', text: ['Survive until it is over', 'Last the night at {place}'] }, { goal: 'exit', text: ['Get clear when you can'] }],
+  sabotage: [{ goal: 'reach', text: ['Get to {landmark}', 'Reach {landmark} and wreck it'] }, { goal: 'exit', text: ['Get out before anyone works out what you did'] }],
+  pursuit: [{ goal: 'reach', text: ['Catch up with {target}', 'Follow the trail to {landmark}'] }, { goal: 'exit', text: ['Keep going'] }],
+  containment: [{ goal: 'reach', text: ['Close {seal}', 'Get to {landmark} and shut it'] }, { goal: 'kill_all', text: ['Clear whatever got out'] }, { goal: 'exit', text: ['Get out before it opens again'] }],
+  escape: [{ goal: 'exit', text: ['Get out of {place}', 'Find any way out'] }],
+  'abandoned-site': [{ goal: 'read', text: ['Find out where everyone went', 'Find the last {record} entry'] }, { goal: 'exit', text: ['Leave the way they did not'] }],
+  settlement: [{ goal: 'reach', text: ['Find the people in charge at {place}', 'Find out who still lives at {place}'] }, { goal: 'exit', text: ['Go on when you are ready'] }],
+  'missing-person': [{ goal: 'read', text: ['Find a trace of {target}'] }, { goal: 'reach', text: ['Find {target}'] }, { goal: 'exit', text: ['Get out'] }],
+  siege: [{ goal: 'kill_all', text: ['Break the siege at {place}'] }, { goal: 'exit', text: ['Get through to the other side'] }],
+  final: [{ goal: 'kill', text: ['End it at {landmark}', 'Face what is waiting at {landmark}'] }, { goal: 'exit', text: ['Walk out'] }],
+};
+
+/** How a mission follows the last one, as the first words of its intro. */
+// prettier-ignore
+export const TRANSITIONS: Record<TransitionKind, string[]> = {
+  continuation: ['There is no time to stop. {Place} is right there.', 'You go straight on from {prevPlace} into {place}.', 'The door from {prevPlace} opens straight onto {place}.'],
+  vehicle: ['The ride to {place} takes {gap} and nobody talks for most of it.', 'You get to {place} the slow way, packed in with everyone else who had a reason to go.', '@m The engine coughs all the way to {place}, and dies at the gate, as if it knew.'],
+  briefing: ['{handler} lays it out before {dawn}: {place}, and why.', 'The plan for {place} is drawn on the back of something else.', 'Everyone who matters crowds round to hear about {place}. It does not take long.'],
+  radio: ['@m The call comes in on {comms} just as you sit down: {place}.', 'Word comes from {place}, by {comms}, broken in half.', '{handler}\'s voice, tired, over {comms}: {place} needs you.'],
+  route: ['The way on from {prevPlace} leads to {place}. There is no other way on.', 'You follow what you found at {prevPlace} to {place}.', 'The map you took from {prevPlace} has {place} circled, twice.'],
+  evacuation: ['Everyone runs for {place}. You are last out, because someone has to be.', 'The way out of {prevPlace} is through {place}. It is not a way out yet.', 'You fall back to {place}, carrying what you can.'],
+  chase: ['You lose them at {prevPlace} and pick up the trail again at {place}.', 'Whoever ran from {prevPlace} ran to {place}. You are not far behind.', 'The tracks from {prevPlace} lead into {place}, fresh.'],
+  'time-jump': ['Time passes, {gap} of it. It is not easy time.', 'It is {gap} before anyone thinks about {place} again.', 'Nobody counts the hours after {prevPlace}. Everybody feels them.'],
+  perspective: ['You see it now from the other side: {place}, as the people there see it.', 'This time you come to {place} the way they did.', 'From {place}, {prevPlace} looks very small.'],
+  objective: ['There is one more thing to do, and it is at {place}.', 'What you need is at {place}. What is in the way is also at {place}.', '{place}: the last piece, or the next one.'],
+  consequence: ['What happened at {prevPlace} has a price, and it is paid at {place}.', 'Because of {prevPlace}, {place} is next.', 'Nobody planned on {place}. {prevPlace} planned it for you.'],
+};
+
+/** The situation at the start, by beat. */
+// prettier-ignore
+export const SITUATIONS: Record<Beat, string[]> = {
+  arrival: ['{opening} {place} is where it started, or where people think it did.', '{opening} Nobody has been inside {place} since {disaster}. You are the first.', '{opening} You have been sent to {place} to find out what everyone else is too busy to ask.'],
+  introduce: ['Someone at {place} has been holding out alone.', 'There is a survivor at {place}, and survivors know things.', 'There is someone at {place} who says they will only talk to you.'],
+  investigate: ['There are papers at {place} that somebody did not have time to burn.', '{place} was abandoned in a hurry. Hurry leaves things behind.', 'If anyone wrote down what happened, it was at {place}.'],
+  escalate: ['{threat} are coming in greater numbers now, and they are coming to {place}.', 'It is getting worse. {place} is where worse arrives next.', '{place} has gone quiet. Quiet is never good any more.'],
+  quiet: ['For once, nothing is on fire. {place} needs looking at, and you could use a slower day.', 'A day with no alarms. {place} is close and calm, and there are things there you need.', 'There is a lull. Everyone uses it differently.'],
+  complication: ['The plan was good. Then {place} happened.', 'Something has gone wrong at {place}, and it is your problem now.', 'It should have been simple. It is never simple at {place}.'],
+  rescue: ['Someone is still alive at {place}. They will not be for long.', 'A call for help from {place}. It might be real.', 'People are trapped at {place}. Getting in is the easy part.'],
+  loss: ['{place} will not hold. Everyone knows it. Not everyone will say it.', 'They are coming for {place}, and there are not enough of you.', 'The last safe place was {place}. It was.'],
+  choice: ['{place} has two things worth saving and time for one.', 'There is a decision waiting at {place}, and nobody else wants it.', 'At {place}, someone will ask you to choose.'],
+  consequence: ['What you did is still happening at {place}.', '{place} remembers what happened last time.', 'The cost of the last few days is waiting at {place}.'],
+  turn: ['What you have found means {place} matters more than anyone said.', 'Everything points to {place} now.', 'At {place} you will find out whether you were right.'],
+  midpoint: ['{place} is the one everyone has been waiting for. Take it, and things change.', 'If {place} falls, it changes everything. Either way.', 'This is the day the story could go another way, and it starts at {place}.'],
+  herring: ['Everything you have says the answer is at {place}. Everything you have might be wrong.', 'You know who to blame. You are going to {place} to prove it.', 'The trail leads to {place}, very neatly. Too neatly, maybe.'],
+  reveal: ['The truth is at {place}. You may not want it.', 'Somebody knew all along, and the proof is at {place}.', 'At {place}, the pieces will fit, whether you like the picture or not.'],
+  confront: ['The face behind it all is at {place}.', 'You know who you are after. They are at {place}.', 'It is time to stop finding traces and find the person.'],
+  dark: ['This is as bad as it gets. You hope.', 'Everything has gone wrong at once, and {place} is all that is left.', 'There is no plan. There is {place}, and getting through it.'],
+  gather: ['Before the end, there is one quiet day. Use it.', 'Everyone left is gathering at {place}. Everyone left is not many.', 'Tomorrow is the last push. Today is {place}, and the people in it.'],
+  climax: ['It ends at {place}.', 'Everything has led to {place}.', 'There is one more place to go: {place}. You knew it would be.'],
+  aftermath: ['Afterwards, someone has to walk through {place} and count.', 'It is quiet now at {place}. A different quiet.', 'You go back to {place} because somebody has to see it.'],
+};
+
+/** How a mission ends, by beat (the result). The plan's hook follows it. */
+// prettier-ignore
+export const RESULTS: Record<Beat, string[]> = {
+  arrival: ['You came out of {place} knowing more than you went in with, and liking it less.', 'So that is {place}. Now you know what you are up against, or the start of it.', '{place} is behind you. The questions came with you.'],
+  introduce: ['There is one more person on your side. You think.', 'You found someone. Everyone found is a little more hope and a little more to lose.', 'Another name, another face to keep alive.'],
+  investigate: ['It is a piece of something. You do not know yet what it is part of.', 'You have it now. You read it twice on the way back.', 'Paper is light to carry. What it says is not.'],
+  escalate: ['You held. This time.', 'It is worse than yesterday. Tomorrow will be worse than today. That is how it goes now.', 'You beat them back. They will be back.'],
+  quiet: ['A good day, if you do not count the rest of them.', 'For a few hours it was almost ordinary.', 'Nobody died today. Somebody laughed. Write it down.'],
+  complication: ['You got out. The plan did not.', 'It went wrong, and you made it go less wrong. That counts.', 'Nothing about today went the way it should, and you are still here.'],
+  rescue: ['Not everyone. But some.', 'You brought them out. They will not stop thanking you, and you wish they would.', 'Alive. Frightened, filthy, alive.'],
+  loss: ['{place} is gone. Some of the people in it are gone with it.', 'You lost. Not everything. Enough.', 'There is no going back to {place}.'],
+  choice: ['You chose. You will find out what it cost.', 'It was yours to decide. You decided.', 'Whatever you picked, someone will remember it.'],
+  consequence: ['So that is what it cost.', 'Everything has a price. That was this one\'s.', 'You did that. It is still happening.'],
+  turn: ['Nothing is going to look the same now.', 'You were right. You wish you were not.', 'It all points one way now.'],
+  midpoint: ['It changed. Everything changed. You were there when it did.', 'Halfway, and the road just turned.', 'The thing you thought you were fighting was only part of it.'],
+  herring: ['You were wrong about that. You were very sure, and you were wrong.', 'It was not them. Which means it was someone.', 'The answer was a lie told by the evidence, not by a person. Now you know the difference.'],
+  reveal: ['Now you know. You cannot not know.', 'The truth, at last, and no one is happier for it.', 'Everything earlier makes a different kind of sense now.'],
+  confront: ['You saw their face. They saw yours.', 'It was not the end of them. It was the start of the end.', 'Now it is personal, for both of you.'],
+  dark: ['You are still alive, and so is it. That will have to be enough.', 'Lowest point, and you are standing on it.', 'It cannot get worse. Saying that has never once been true.'],
+  gather: ['Everyone is as ready as they will be.', 'Plans made, goodbyes not quite said.', 'Tomorrow.'],
+  climax: ['It is done.', 'And then, at last, it stops.', 'It ends the way it had to.'],
+  aftermath: ['You count. You write it down. That is the end of it, and the start of something else.', 'Afterwards is long. This is only the beginning of it.', 'You were here. You saw it through.'],
+};
+
+/** Hooks: the reason to go on, by what the next mission is for. {nextPlace} is where it happens. */
+// prettier-ignore
+export const HOOKS: Record<Beat, string[]> = {
+  arrival: ['Somebody has to go and look.'],
+  introduce: ['There is someone at {nextPlace}, and they have been waiting a long time to talk to someone.', '{comms} crackles: a voice from {nextPlace} asking if anyone is left.', 'Someone left a name and {nextPlace} scratched by the door. Someone wants to be found.'],
+  investigate: ['The papers mention {nextPlace}. Whatever was moved, was moved there.', 'There is a gap in the story, and it is shaped like {nextPlace}.', 'If anyone wrote it down, it was at {nextPlace}.'],
+  escalate: ['From {nextPlace}, the sound of {alarm}, and then nothing.', 'They are massing near {nextPlace}. By morning they will be through.', 'The lights at {nextPlace} go out, one by one.'],
+  quiet: ['For tomorrow, at least, nothing is burning. {nextPlace} can wait until it is light.', 'Rest, then {nextPlace}. In that order, for once.', 'There is a day to catch your breath. {nextPlace} has supplies and, for once, no alarms.'],
+  complication: ['Then, at {nextPlace}, the one thing nobody planned for.', 'It would be a good plan, if not for {nextPlace}.', 'Word from {nextPlace}: the way through is gone.'],
+  rescue: ['There are people alive at {nextPlace}. Not many. Not for long.', 'A light in a window at {nextPlace}, flashing, slow, on purpose.', 'A child\'s voice on {comms}, from {nextPlace}, reading out an address.'],
+  loss: ['Everyone is falling back to {nextPlace}. It will have to hold.', '{nextPlace} is the last good place. For now.', 'They know about {nextPlace}. They are coming.'],
+  choice: ['At {nextPlace}, someone will need an answer from you.', '{nextPlace} has two things worth saving. You will not get both.', 'Tomorrow someone at {nextPlace} will ask you to decide. Sleep on it, if you can.'],
+  consequence: ['What happened will reach {nextPlace} by morning.', 'Somebody at {nextPlace} heard what you did.', 'At {nextPlace}, you will see what it cost.'],
+  turn: ['Everything points to {nextPlace} now.', 'If you are right, the proof is at {nextPlace}.', 'There is one place nobody has looked: {nextPlace}.'],
+  midpoint: ['{nextPlace} is the one that matters. Take it and things change.', 'Everyone is talking about {nextPlace}. Everyone is frightened of it.', 'All of it turns on {nextPlace}.'],
+  herring: ['And the evidence points straight at {nextPlace}.', 'It all points one way: {nextPlace}.', 'You know who did it. You think. They were last seen at {nextPlace}.'],
+  reveal: ['The last piece is at {nextPlace}. Somebody has been making sure you never got there.', 'At {nextPlace}, someone is going to have to tell the truth.', 'The answer is at {nextPlace}, and it has been there all along.'],
+  confront: ['They are at {nextPlace}. This time you know their face.', 'The one behind it is at {nextPlace}, and they know you are coming.', 'No more traces. {nextPlace}.'],
+  dark: ['And then {nextPlace} falls, all at once.', 'Then the worst news yet, from {nextPlace}.', 'It is about to get very bad at {nextPlace}.'],
+  gather: ['There is one day before the end. Everyone left is going to {nextPlace}.', 'Before the last push, a quiet day at {nextPlace}.', 'Everyone you have saved is waiting at {nextPlace}.'],
+  climax: ['It ends at {nextPlace}.', 'Only {nextPlace} is left.', 'Everything has been leading to {nextPlace}.'],
+  aftermath: ['Afterwards, someone has to walk through {nextPlace}.', 'When it is over, {nextPlace} will still be there.', 'There is one more thing to see, at {nextPlace}.'],
+};
+
+/** Mission titles by beat. {Place} is the place, {Motif} a planted object, {Name} a character's short name, {Day} the day number. */
+// prettier-ignore
+export const TITLES: Record<Beat, string[]> = {
+  arrival: ['{Place}', 'First Light at {Place}', 'The Way In', 'Day One'],
+  introduce: ['{Name}', 'The One Who Stayed', 'Someone at {Place}', 'Holding Out'],
+  investigate: ['The Paper Trail', 'What Was Left at {Place}', 'Burn Nothing', 'The Missing Pages', 'Ink and Ash', 'A Careful Hand'],
+  escalate: ['More of Them', 'The Long Night at {Place}', 'Worse', 'Hold the Line', 'No Quiet at {Place}', 'Rising'],
+  quiet: ['A Slow Day', 'Breathing Room', 'The Kettle', 'Small Mercies', 'An Ordinary Afternoon', 'Rest'],
+  complication: ['Plan B', 'It Was Supposed to Be Simple', 'The Wrong Door', 'Detour', 'Nothing Goes Right'],
+  rescue: ['Still Alive', 'Get Them Out', 'Somebody Answer', 'The Light in the Window', 'Survivors'],
+  loss: ['The Fall of {Place}', 'Not Enough', 'What We Lost', 'The Last of {Place}'],
+  choice: ['Two Doors', 'One of Them', 'The Choice at {Place}', 'Your Call'],
+  consequence: ['The Bill', 'What It Cost', 'Afterwards, at {Place}', 'Echoes'],
+  turn: ['Everything Points Here', 'The Proof', 'Turning', 'The Thread at {Place}'],
+  midpoint: ['Halfway', 'The Hinge', '{Place}', 'The Day It Changed'],
+  herring: ['The Wrong Man', 'All the Evidence', 'Too Neat', 'Certainty'],
+  reveal: ['What {Name} Knew', 'The Truth About {Place}', 'Plainly Written', 'The Last Page'],
+  confront: ['Face to Face', 'The One Behind It', 'Close Enough to Speak', 'At Last'],
+  dark: ['The Lowest Point', 'Everything at Once', 'No Way Out', 'Night'],
+  gather: ['The Night Before', 'Last Supper at {Place}', 'Everyone Left', 'Tomorrow'],
+  climax: ['{Place}', 'The End of It', 'The Last Door', '{Motif}'],
+  aftermath: ['Afterwards', 'Counting', 'What Remains', 'Morning'],
+};
+
+/** Choice dilemmas: a speaker asks, two answers, each with what it means later. {target} and {other} are people or things. */
+// prettier-ignore
+export const DILEMMAS: { prompt: string; a: [string, string, string]; b: [string, string, string]; echoA: string; echoB: string }[] = [
+  { prompt: 'There\'s room for the supplies or for the wounded. Not both. Your call.',
+    a: ['Take the wounded.', 'Then we go hungry. All right. All right.', 'The wounded were carried out; the stores were left behind.'],
+    b: ['Take the supplies.', 'Then we leave them. I\'ll tell them. No — you tell them.', 'The supplies came out; the wounded did not.'],
+    echoA: 'We\'re short on everything since you chose the wounded. Nobody\'s complaining. Well. Nobody who was carried out.', echoB: 'We\'ve got enough to eat, because of what you chose. I try not to think about who we left to get it.' },
+  { prompt: '{target} wants to come with you. {target} will slow you down. Do you take {target}?',
+    a: ['{target} comes.', 'I\'ll tell {target}. You\'ve made someone very happy and very frightened.', '{target} came along.'],
+    b: ['{target} stays. It\'s safer.', 'Safer. Right. I\'ll be the one to tell {target}, then.', '{target} stayed behind.'],
+    echoA: '{target} has been asking after you. Says you\'re the only one who didn\'t treat them like luggage.', echoB: '{target} stopped asking when you\'d be back. That was worse than the asking.' },
+  { prompt: 'We can tell everyone what we found, or keep it quiet until we\'re sure. If we\'re wrong, it\'ll start a panic. If we\'re right and we wait, people die.',
+    a: ['Tell everyone.', 'Then it\'s out, and it\'s ours to deal with. God help us.', 'What was found was told to everyone.'],
+    b: ['Keep it quiet for now.', 'Quiet, then. I hope you\'re right. I hope we\'re both right.', 'What was found was kept quiet.'],
+    echoA: 'Since you told everyone, half of them won\'t look at me and the other half won\'t stop asking questions. Better than lies, I suppose.', echoB: 'You kept it quiet. People keep asking me what we know. I keep lying. I\'m getting good at it, and I hate that.' },
+  { prompt: 'The {seal} can be sealed now, with people still on the other side, or held open until they get through. Held open, it might not close at all.',
+    a: ['Hold it open.', 'Open it is. Come on, come on, come on...', '{seal} was held open for the stragglers.'],
+    b: ['Seal it.', 'Sealing. Don\'t listen. Don\'t listen to the knocking.', '{seal} was sealed with people still outside.'],
+    echoA: 'Some of the ones who got through when you held {seal} have been asking to meet you. I told them you were busy. You\'re always busy.', echoB: 'I still hear it sometimes, from {seal}. The knocking. I know it stopped. I still hear it.' },
+  { prompt: '{target} did something unforgivable, and now {target} is begging. We can hand {target} over to {authority}, or let {target} go.',
+    a: ['Hand them over.', 'That\'s the law, then. What\'s left of it.', '{target} was handed to {authority}.'],
+    b: ['Let them go.', 'Go on, then. Run. And don\'t let me see you again.', '{target} was let go.'],
+    echoA: '{authority} has {target} now. I hear things about how they\'re treated. I try not to hear them.', echoB: 'Someone saw {target} on the road, heading away. Alive. I don\'t know how I feel about that.' },
+  { prompt: 'We can burn {place} so nothing follows us, or leave it standing for anyone who comes after.',
+    a: ['Leave it standing.', 'Standing, then. Somebody might need a roof.', '{place} was left standing.'],
+    b: ['Burn it.', 'Then nothing follows. Nothing. Nobody.', '{place} was burned.'],
+    echoA: 'Somebody\'s been living at {place}, since you left it standing. They light a lamp at night. It\'s a nice thing to see.', echoB: 'You can see the smoke from {place} still, if you know where to look. Nothing followed us. You were right about that.' },
+];

@@ -7,6 +7,7 @@ import { hashString } from '../music/rng';
 import { allThemes } from './generator/catalog';
 import { generateMap, nextCode, repickMusic, withMusic, type GenResult } from './generator';
 import { contextOf } from './generator/project';
+import type { LayoutSignature } from './generator/signature';
 import type { Difficulty, EndlessSettings, Project } from './types';
 import { SIZES, endlessOf } from './endlessSettings';
 
@@ -31,17 +32,38 @@ export function endlessStep(e: EndlessSettings, start: string, n: number) {
   return { code, theme, complexity, difficulty, size, themeByChance: !themes.length };
 }
 
+/**
+ * The layouts of the maps a run has made (by project, start code, settings and map number), so each next map can
+ * avoid the two before it without making them again: a run asks for its maps in order, so each is made once. A map
+ * asked for out of order makes the ones before it first (the same start code always plays the same run).
+ */
+const made = new Map<string, LayoutSignature | null>();
+const MADE_MAX = 96;
+
 /** The n-th map of a run (from 0), never twice the same track in a row. */
 export function endlessMap(project: Project, start: string, n: number, lastTrack: string | null = null): GenResult {
-  const e = endlessOf(project.settings);
-  const opts = (k: number) => ({ ...endlessStep(e, start, k), mode: 'campaign' as const, music: e.music, boss: k % 4 === 3, setting: 'random' as const });
-  // Not the layout of the two maps before (made again without music: the same walls, so the same run from the same code).
-  const avoid = [n - 1, n - 2]
-    .filter((k) => k >= 0)
-    .map((k) => generateMap({ ...opts(k), music: false }, contextOf(project)).signature)
-    .filter((x): x is NonNullable<typeof x> => !!x);
-  const r = generateMap(opts(n), { ...contextOf(project), ...(avoid.length ? { avoid } : {}) });
+  const r = endlessMade(project, start, n);
   // The same tune as the map before: the next best one.
   if (r.music && lastTrack && (r.music.track ?? r.music.name) === lastTrack) return withMusic(r, repickMusic(r, [lastTrack]));
+  return r;
+}
+
+/** The n-th map of a run, laid out unlike the two before it (their layouts from `made`, made first when missing). */
+function endlessMade(project: Project, start: string, n: number): GenResult {
+  const e = endlessOf(project.settings);
+  const key = (k: number) => `${project.id}|${start}|${JSON.stringify(e)}|${k}`;
+  const layoutOf = (k: number): LayoutSignature | null => {
+    if (k < 0) return null;
+    if (!made.has(key(k))) endlessMade(project, start, k);
+    return made.get(key(k)) ?? null;
+  };
+  const avoid = [layoutOf(n - 1), layoutOf(n - 2)].filter((x): x is LayoutSignature => !!x);
+  const opts = { ...endlessStep(e, start, n), mode: 'campaign' as const, music: e.music, boss: n % 4 === 3, setting: 'random' as const, route: e.route ?? ('straightforward' as const) };
+  let r = generateMap(opts, { ...contextOf(project), ...(avoid.length ? { avoid } : {}) });
+  // Fail closed: a map that did not pass is never played; the next codes are tried instead (the same each time).
+  for (let k = 1; !r.ok && k <= 6; k++) r = generateMap({ ...opts, code: nextCode(opts.code, 1000 + k) }, { ...contextOf(project), ...(avoid.length ? { avoid } : {}) });
+  made.delete(key(n));
+  made.set(key(n), r.signature ?? null);
+  while (made.size > MADE_MAX) made.delete(made.keys().next().value!);
   return r;
 }

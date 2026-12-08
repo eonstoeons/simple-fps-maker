@@ -144,6 +144,8 @@ export interface StoryChoice {
   id: string;
   mission: number;
   speaker: string;
+  /** The person the choice is about (someone met before it), if any. */
+  target?: string;
   prompt: string;
   options: [ChoiceOption, ChoiceOption];
   /** Missions that answer to it with lines that depend on the flags. */
@@ -184,6 +186,8 @@ export interface MissionCraft {
 export interface StoryCraft {
   version: 1;
   seed: string;
+  /** When the disaster began, in minutes from day one (negative: before it). */
+  began?: number;
   length: number;
   genre: string;
   era: Era;

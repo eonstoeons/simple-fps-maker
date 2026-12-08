@@ -309,10 +309,12 @@ function Footer({ asking, setAsking, close }: { asking: Ask | null; setAsking: (
 
   const save = async () => {
     setBusy(true);
+    const drawing = studio.opened;
     try {
       const id = await store.saveStudio({ id: s.assetId, doc: d });
       if (!id) return;
-      studio.saved(id);
+      // Another drawing opened while it saved: that one is not the sprite just saved (SAV-37's sibling).
+      if (studio.opened === drawing) studio.saved(id);
       if (useFor && looks?.[useFor] !== id) store.setLook(useFor, id);
       // Saved from the question: now close, or open the other drawing.
       if (asking) {
@@ -905,7 +907,10 @@ function Workbench() {
   }, [d, s.version, playing, s.anim, fps, pos, anim?.loop]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ------------------------------------------------------------ importing a picture into the frame
-  const importImage = () =>
+  const importImage = () => {
+    // The picture is for the drawing open now: if that drawing is closed (or another opened) before the picture is
+    // read, it is not put into whatever drawing is open then (SAV-37).
+    const drawing = studio.opened;
     pickFiles('image/png,image/jpeg,image/webp,image/gif', false, async ([f]) => {
       if (!f) return;
       const big = await pictureTooBig(f);
@@ -914,8 +919,11 @@ function Workbench() {
       const found = img ? null : await pictureTooBig(f); // too big, found only when decoded
       if (found) return fail(new Error(tooBigMessage(f.name, found)));
       if (!img) return fail(new Error(`"${f.name}" could not be read. Try a PNG or JPEG.`));
+      if (studio.opened !== drawing || !studio.doc)
+        return store.log('info', `"${f.name}" was not put in: the drawing it was chosen for was closed before it was ready.`, true);
       studio.change((doc) => imageIntoFrame(doc, studio.layer, studio.frame, img, 32));
     });
+  };
 
   const palette = PALETTES.find((p) => p.id === paletteId) ?? PALETTES[0];
   const hoverColor = hover && hover.x >= 0 && hover.y >= 0 && hover.x < d.w && hover.y < d.h ? unpackColor(D.flatten(d, s.frame)[hover.y * d.w + hover.x]) : '';

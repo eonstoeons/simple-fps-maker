@@ -7,7 +7,8 @@
 import { forbiddenInText } from '../names';
 import { checkShape, checkText } from '../../originality/check';
 import { shapeOf } from '../../originality/structure';
-import type { MissionStory } from '../types';
+import type { Bible, MissionStory } from '../types';
+import { sharesRun } from './text';
 import { BEATS } from './beats';
 import type { QualityCategory, QualityReport, StoryPlanX } from './types';
 
@@ -457,7 +458,13 @@ export function repetition(stories: readonly MissionStory[]): { share: number; t
 
 /** Slot-filling grammar slips: doubled articles or words ("the the", "the a few"). */
 export function grammarSlips(text: string): string[] {
-  return [...new Set(text.match(/\b(the|a|an) (the|a|an|my|your|our|his|her|their)\b|\b(\w+) \3\b/gi) ?? [])].filter((m) => !/^(had had|that that)$/i.test(m));
+  return [
+    ...new Set(
+      text.match(
+        /\b(the|a|an) (the|a|an|my|your|our|his|her|their)\b|\b(?<!(?:call|calls|called|make|makes|made|name|named|keep|kept|consider|considered|leave|left|find|found) )it the\b|\b(\w+) \3\b/gi,
+      ) ?? [],
+    ),
+  ].filter((m) => !/^(had had|that that)$/i.test(m));
 }
 
 /** People named in dialogue, intros or endings before the player has met them (documents may name strangers). */
@@ -476,8 +483,77 @@ export function earlyMentions(plan: StoryPlanX, stories: readonly MissionStory[]
   return out;
 }
 
+/**
+ * What a cold reader catches that the structure checks do not: people speaking for groups they are not in or inside someone
+ * else's scene, choices about people never met, endings that differ by a line, time words the calendar contradicts, the same
+ * words twice in a row between missions, the same kind of writer over and over.
+ */
+export function coherence(plan: StoryPlanX, stories: readonly MissionStory[], bible?: Bible): string[] {
+  const out: string[] = [];
+  const craft = plan.craft;
+  const chars = new Map(plan.characters.map((c) => [c.id, c]));
+  const castRole = (id: string) => craft.cast.find((c) => c.id === id)?.role;
+  const factions = bible?.world?.factions ?? [];
+  stories.forEach((st, i) => {
+    for (const sc of st.scenes)
+      for (const l of sc.lines) {
+        // Voices: only the scene's own person, someone travelling with you, or the handler speaks in it.
+        if (l.speaker && l.speaker !== sc.character && !['handler', 'companion'].includes(castRole(l.speaker) ?? ''))
+          out.push(`mission ${i + 1}: ${chars.get(l.speaker)?.name ?? l.speaker} speaks inside ${chars.get(sc.character)?.name ?? sc.character}'s scene`);
+        for (const f of factions)
+          if (l.text.includes(`for ${f.name}`) && castRole(l.speaker) !== 'authority' && chars.get(l.speaker)?.faction !== f.id)
+            out.push(`mission ${i + 1}: ${chars.get(l.speaker)?.name ?? l.speaker} speaks for ${f.name}, which they are not part of`);
+      }
+    // Time: "for weeks" or "for months" when the calendar says otherwise.
+    const start = craft.missions[i]?.start ?? 0;
+    const since = (start - (craft.began ?? 0)) / 1440;
+    const said = [...st.intro.map((x) => x.text), st.ending.text, ...st.scenes.flatMap((sc) => sc.lines.map((l) => l.text))].join(' ');
+    if (since < 10 && /\bfor weeks\b/i.test(said)) out.push(`mission ${i + 1}: "for weeks" only ${Math.max(0, Math.round(since))} day(s) in`);
+    if (since < 45 && /\bfor months\b/i.test(said)) out.push(`mission ${i + 1}: "for months" only ${Math.max(0, Math.round(since))} day(s) in`);
+    // Echo: the next intro repeats words of the last ending (names aside).
+    const plain = (t: string) => t.replace(/\b[A-Z][a-z']+\b/g, ' ');
+    if (i > 0 && sharesRun(plain(st.intro.map((x) => x.text).join(' ')), plain(stories[i - 1].ending.text), 5))
+      out.push(`mission ${i + 1}: the intro repeats the end of mission ${i}`);
+    // Endings that depend on a choice must differ in more than a line.
+    const v = st.endingVariants ?? [];
+    if (v.length >= 2) {
+      const sents = (t: string) =>
+        new Set(
+          t
+            .split(/(?<=[.!?])\s+/)
+            .map((x) => x.trim())
+            .filter(Boolean),
+        );
+      const a = sents(v[0].text);
+      const b = sents(v[1].text);
+      const differ = [...a].filter((x) => !b.has(x)).length + [...b].filter((x) => !a.has(x)).length;
+      if (differ < 6) out.push(`mission ${i + 1}: the two endings differ by only ${differ} sentence(s)`);
+    }
+    // One fate each: nobody is both handed over and last seen on the road in the same ending.
+    for (const t of [st.ending.text, ...v.map((x) => x.text)]) {
+      const was = [...t.matchAll(/(?:^|[.!?]\s+)([A-Z][a-z']+) was (?!not\b)/g)].map((m) => m[1]);
+      for (const name of new Set(was)) if (was.filter((x) => x === name).length > 1) out.push(`mission ${i + 1}: two fates for ${name} in one ending`);
+    }
+  });
+  // Choices: about someone met before, never a stranger.
+  for (const ch of craft.choices) {
+    if (/\bthe stranger\b/.test(ch.prompt)) out.push(`choice ${ch.id} is about a stranger`);
+    const t = ch.target ? chars.get(ch.target) : undefined;
+    if (ch.target && (!t || t.first >= ch.mission)) out.push(`choice ${ch.id} is about ${t?.name ?? ch.target}, not met before mission ${ch.mission + 1}`);
+  }
+  // Writers: ordinary people each do a different job; letters go to different people.
+  const jobs = plan.characters.filter((c) => c.id.startsWith('minor_')).map((c) => c.role);
+  for (const j of new Set(jobs)) if (jobs.filter((x) => x === j).length > 1) out.push(`${jobs.filter((x) => x === j).length} document writers are a ${j}`);
+  const opens = stories.flatMap((st, i) => st.documents.map((d) => ({ i, to: /^(Dear [^,\n]+|To [^,\n]+),/.exec(d.text)?.[1] ?? '' })).filter((x) => x.to));
+  opens.forEach((o, k) => {
+    const again = opens.slice(k + 1).find((x) => x.to === o.to && x.i - o.i <= 3);
+    if (again) out.push(`"${o.to}" letters in missions ${o.i + 1} and ${again.i + 1}`);
+  });
+  return [...new Set(out)];
+}
+
 /** The report for a written campaign: the plan's categories plus the writing's own. */
-export function reviewCampaign(plan: StoryPlanX, stories: readonly MissionStory[]): QualityReport {
+export function reviewCampaign(plan: StoryPlanX, stories: readonly MissionStory[], bible?: Bible): QualityReport {
   const base = plan.craft.quality ?? reviewPlan(plan, 0);
   const rep = repetition(stories);
   const all = stories.map(storyText).join('\n');
@@ -486,6 +562,7 @@ export function reviewCampaign(plan: StoryPlanX, stories: readonly MissionStory[
   const orig = checkText(all, 'the written missions').filter((f) => f.severity !== 'low');
   const slips = grammarSlips(all);
   const early = earlyMentions(plan, stories);
+  const coh = coherence(plan, stories, bible);
   const silent = stories.filter((s) => !s.scenes.length).length;
   const noDocs = stories.filter((s) => !s.documents.length).length;
   const extra: QualityCategory[] = [
@@ -507,6 +584,12 @@ export function reviewCampaign(plan: StoryPlanX, stories: readonly MissionStory[
       ],
     },
     { id: 'met', name: 'Nobody is named before they are met', score: clamp10(10 - early.length * 2), notes: early.slice(0, 6) },
+    {
+      id: 'coherence',
+      name: 'Coherence: voices, choices, endings, time, echoes, writers',
+      score: clamp10(10 - coh.length * 1.5),
+      notes: coh.slice(0, 8),
+    },
     {
       id: 'presence',
       name: 'Every mission has voices and papers',

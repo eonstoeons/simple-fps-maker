@@ -26,6 +26,8 @@ class StudioSession {
   /** Changed since it was opened or saved. */
   dirty = false;
   version = 0;
+  /** Which drawing is open: changes each time one is opened or closed (SAV-37: a slow import knows its drawing went). */
+  opened = 0;
   private undoStack: Snapshot[] = [];
   private redoStack: Snapshot[] = [];
   private listeners = new Set<() => void>();
@@ -43,6 +45,7 @@ class StudioSession {
   }
 
   open(doc: StudioDoc, assetId: string | null = null): void {
+    this.opened++;
     this.doc = doc;
     this.assetId = assetId;
     this.frame = 0;
@@ -56,6 +59,7 @@ class StudioSession {
   }
 
   close(): void {
+    this.opened++;
     this.doc = null;
     this.assetId = null;
     this.undoStack = [];

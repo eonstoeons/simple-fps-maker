@@ -205,6 +205,13 @@ export function HudLayer({
       {hud.damageMarkers && v.hurts.length > 0 && calm && <DamageMarks hurts={v.hurts.slice(-1)} />}
       {hud.compass && <Compass yaw={v.yaw} markers={markers} />}
       {showObjectives && markers.length > 0 && <ObjectiveMarkers markers={markers} />}
+      {/* Help for a player who is stuck: the next goal's marker, whatever the HUD shows otherwise. */}
+      {showObjectives && v.hint && <ObjectiveMarkers markers={[v.hint]} />}
+      {showObjectives && v.hint && (
+        <div className="play-stuck" data-testid="play-stuck" data-kind={v.hint.kind}>
+          Way to {v.hint.text} · {metres(v.hint.dist)} · the map shows the route
+        </div>
+      )}
       {showObjectives && objectives && (
         <div className="play-objectives" data-testid="play-objectives">
           {v.objectives.map(({ o, done }) => (

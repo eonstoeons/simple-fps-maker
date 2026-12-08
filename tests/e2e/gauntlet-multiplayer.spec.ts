@@ -821,7 +821,9 @@ async function honestMap(page: Page, name: string) {
     await sfm.newProject(name, 'empty');
     sfm.createRoom(4, 4, 22, 14, { roomHeight: 32 }); // inside x 5..24, y 5..16
     sfm.placePlayerStart(6, 10, 0);
-    sfm.setGameSettings({ multiplayer: { enabled: true, internet: false, deathmatch: { fragLimit: 0, timeLimit: 0 } } });
+    // Spawn protection off (as in "storeys and shut rooms"): the host's 2 s match-start protection was absorbing the first 6
+    // rifle hits of "honest rifle fire" while its clock was held (holdTime), so damage taken fell short of damage sent.
+    sfm.setGameSettings({ multiplayer: { enabled: true, internet: false, deathmatch: { fragLimit: 0, timeLimit: 0, spawnProtection: 0 } } });
     for (const [x, y] of [
       [6, 6],
       [6, 15],

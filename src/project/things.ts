@@ -57,6 +57,34 @@ export const MARKERS: readonly ThingInfo[] = [
     hint: 'Where the other players start in Co-op and Horde (the first one uses the player start).',
   },
   { type: 'horde_spawn', name: 'Horde entry', tab: 'multiplayer', sprite: '', hint: 'Where Horde enemies come in. Place several, out of sight.' },
+  {
+    type: 'mp_hill',
+    name: 'Hill',
+    tab: 'multiplayer',
+    sprite: '',
+    hint: 'King of the Hill: the zone the teams fight over (3 tiles across each way). Put it as far from the red starts as from the blue. None: the game picks a fair spot.',
+  },
+  {
+    type: 'mp_point',
+    name: 'Control point',
+    tab: 'multiplayer',
+    sprite: '',
+    hint: 'Domination: a point to take and hold. Place 2 to 5, one in the middle and one nearer each team. Fewer than 2: the game picks fair spots.',
+  },
+  {
+    type: 'flag_red',
+    name: 'Red flag',
+    tab: 'multiplayer',
+    sprite: '',
+    hint: "Capture the Flag: the red team's flag and base, near the red starts. Missing: the game puts it among the red starts.",
+  },
+  {
+    type: 'flag_blue',
+    name: 'Blue flag',
+    tab: 'multiplayer',
+    sprite: '',
+    hint: "Capture the Flag: the blue team's flag and base, near the blue starts. Missing: the game puts it among the blue starts.",
+  },
 ];
 export const THINGS: readonly ThingInfo[] = [
   { type: 'player_start', name: 'Player start', tab: null, sprite: '', hint: 'Where the player begins.', facing: true },
@@ -460,6 +488,10 @@ export const MARKER_COLORS: Partial<Record<ThingType, string>> = {
   start_blue: '#3d8bff',
   start_coop: '#46d98a',
   horde_spawn: '#c46bff',
+  mp_hill: '#ffffff',
+  mp_point: '#f0a030',
+  flag_red: '#ff2a6a',
+  flag_blue: '#2ad4ff',
 };
 export const isMarker = (type: ThingType): boolean => type in MARKER_COLORS;
 

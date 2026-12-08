@@ -42,7 +42,7 @@ export const TEMPERAMENTS: Temperament[] = [
   { id: 'carer', self: "Have you eaten? That isn't small talk. I ask everyone, and I'll ask you again later.", voice: 'warm', roles: ['companion', 'handler', 'witness', 'innocent'], personality: ['patient', 'stubborn', 'tired'],
     want: 'for nobody else to die on a shift of theirs', fear: 'that kindness is just slowness with a nicer name', contradiction: 'takes care of everyone and has not slept a full night since {disaster}',
     habit: 'asks if you have eaten', history: 'Worked at {workplace} for years, the one people asked for by name.',
-    secret: { text: 'gave the last dose of {cure} to a stranger instead of a friend', clue: 'A name crossed off a list in their handwriting, then written again, then crossed off again.', admit: 'I had one dose. I gave it to the one nearer the door. That is the whole reason. That is the only reason.' },
+    secret: { text: 'gave the last place on the way out to a stranger instead of a friend', clue: 'A name crossed off a list in their handwriting, then written again, then crossed off again.', admit: 'There was one place left. I gave it to the one nearer the door. That is the whole reason. That is the only reason.' },
     arcs: ['hardening', 'acceptance', 'sacrifice'], habits: ['uses first names', 'asks after people', 'apologises for things that are not their fault'], words: ['love', 'all right', 'come here'] },
   { id: 'soldier', self: "I sit where I can see the door. Don't take my chair.", voice: 'terse', roles: ['companion', 'handler', 'authority', 'rival'], personality: ['disciplined', 'blunt', 'more frightened than shown'],
     want: 'clear orders from someone who deserves to give them', fear: 'freezing when it counts, again', contradiction: 'demands obedience and is quietly disobeying an order of their own',
@@ -135,7 +135,7 @@ export const ARCS: Record<ArcPath, { outcome: string; stages: [string, string[]]
     ['lets it go', ['It\'s done. I\'m not carrying it any more.', 'Tell them I said it\'s all right. They\'ll know what I mean.']],
   ] },
   hardening: { outcome: 'survives by becoming harder than they wanted to be', stages: [
-    ['still soft', ['We can\'t leave them. We just can\'t.', 'There\'s always another way. Isn\'t there?']],
+    ['still soft', ['If anyone gets left behind, we go back for them. That\'s the rule. That has to stay the rule.', 'There\'s always another way. Isn\'t there?']],
     ['learns the cost of softness', ['I waited. I should not have waited.', 'That\'s on me. That one\'s on me.']],
     ['hard, and sad about it', ['We go now. Whoever\'s left, we go now.', 'Don\'t look at me like that. Somebody has to be like this.']],
   ] },
@@ -182,4 +182,5 @@ export const STAKES: { text: string; kin: boolean; payoff: string }[] = [
   { text: '{kin}, your {relation}, owes you money and an apology, in that order, and is somewhere past {barrier}.', kin: true, payoff: '{kin} still owes you the money. The apology came first, which you did not expect.' },
 ];
 
-export const RELATIONS = ['sister', 'brother', 'oldest friend', 'cousin', 'old partner', 'former apprentice'];
+/** Kin to the player: words that fit anyone, whatever their name. */
+export const RELATIONS = ['twin', 'oldest friend', 'cousin', 'old partner', 'former apprentice', 'childhood friend'];

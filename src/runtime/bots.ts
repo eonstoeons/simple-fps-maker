@@ -14,7 +14,7 @@ import type { Enemy } from './enemies';
 import type { Fighter } from './fighters';
 import { FAR, Nav } from './nav';
 import { EYE_HEIGHT } from './player';
-import type { Space } from '../project/space';
+import { columnIndex, type Space } from '../project/space';
 
 const SKILL = {
   easy: { reaction: 0.75, aimError: 0.11, turn: 3.2, fireChance: 0.55, strafe: 0.4 },
@@ -96,6 +96,8 @@ export interface BotHost {
   downed?(): readonly Fighter[];
   /** Revive a downed team mate beside the bot (as a person pressing Use beside them). */
   revive?(f: Fighter, mate: Fighter): boolean;
+  /** MPH: team objectives: where this bot should be (the hill, a control point, a flag, home with a flag) and how close counts; null: none. */
+  objective?(f: Fighter): { x: number; y: number; z: number; r: number } | null;
 }
 
 /** A foe nearer than this is fought first; farther ones do not stop a bot going to revive a team mate. */
@@ -115,7 +117,7 @@ export interface BotState {
   seen: number;
   lookIn: number;
   cooldown: number;
-  goal: { x: number; y: number; z: number; why: 'item' | 'roam' | 'follow' | 'hunt' | 'revive'; id?: string } | null;
+  goal: { x: number; y: number; z: number; why: 'item' | 'roam' | 'follow' | 'hunt' | 'revive' | 'objective'; id?: string } | null;
   goalTimer: number;
   nav: Nav | null;
   navKey: number;
@@ -129,6 +131,8 @@ export interface BotState {
   behind: number;
   /** Items it recently found it could not reach, by id → game time to try again. */
   skip: Map<string, number>;
+  /** MPH (PT2-5): stuck on the way to the objective: wander elsewhere until this game time, then try again. */
+  detourUntil: number;
 }
 
 export function makeBot(skill: BotSkill, owned: Iterable<WeaponId>): BotState {
@@ -141,6 +145,7 @@ export function makeBot(skill: BotSkill, owned: Iterable<WeaponId>): BotState {
     cooldown: 0,
     goal: null,
     goalTimer: 0,
+    detourUntil: 0,
     nav: null,
     navKey: -1,
     navTimer: 0,
@@ -206,6 +211,7 @@ export function thinkBot(h: BotHost, f: Fighter, b: BotState, dt: number): void 
   // Moving.
   let mx = 0;
   let my = 0;
+  let obj: { x: number; y: number; z: number; r: number } | null = null;
   b.goalTimer -= dt;
   if (mate && (!foe || dist > RESCUE_SAFE)) {
     const d = Math.hypot(mate.p.x - p.x, mate.p.y - p.y);
@@ -225,6 +231,18 @@ export function thinkBot(h: BotHost, f: Fighter, b: BotState, dt: number): void 
         if (!foe) wantYaw = Math.atan2(my, mx);
         h.openDoorAt(step.x, step.y);
       }
+    }
+  } else if (foe && b.detourUntil <= h.time && (obj = h.objective?.(f) ?? null) && Math.hypot(obj.x - p.x, obj.y - p.y) > obj.r + (obj.r < 0.5 ? 0 : 1)) {
+    // MPH: a foe in sight on the way to the objective (or home with the flag): keep going there, shooting as it goes.
+    if (!b.goal || b.goal.why !== 'objective' || b.goalTimer <= 0) {
+      b.goal = { x: obj.x, y: obj.y, z: obj.z, why: 'objective' };
+      b.goalTimer = 1;
+    }
+    const step = nextStep(h, f, b);
+    if (step) {
+      mx = step.x - p.x;
+      my = step.y - p.y;
+      h.openDoorAt(step.x, step.y);
     }
   } else if (foe) {
     // Fight: side-step, and keep a sensible distance for the weapon.
@@ -277,6 +295,8 @@ export function thinkBot(h: BotHost, f: Fighter, b: BotState, dt: number): void 
     if (b.stuck > 0.6 && p.onGround) h.jump(f);
     if (b.stuck > 1.6) {
       if (b.goal?.id) b.skip.set(b.goal.id, h.time + 20);
+      // Stuck on the way to the objective: somewhere else for a few seconds (else it picks the same way again).
+      if (b.goal?.why === 'objective') b.detourUntil = h.time + 2 + h.rand() * 2;
       b.goal = null;
       b.stuck = 0;
       b.strafeDir = -b.strafeDir;
@@ -381,7 +401,9 @@ function chooseGoal(h: BotHost, f: Fighter, b: BotState): void {
   };
   const items = h.items();
   const coop = h.mode === 'coop' || h.mode === 'horde';
-  if (f.health < (coop ? 45 : 60)) {
+  const obj = b.detourUntil > h.time ? null : (h.objective?.(f) ?? null);
+  // MPH: with an objective (and not carrying a flag home) only low health sends it for health first.
+  if (f.health < (coop ? 45 : obj ? (obj.r < 0.5 ? 0 : 35) : 60)) {
     const hp = closest(items.filter((i) => i.kind === 'health' || (i.kind === 'power' && /mega|health/.test(i.id))));
     if (hp && near(hp.x, hp.y) < 30) {
       b.goal = { x: hp.x, y: hp.y, z: hp.z, why: 'item', id: hp.id };
@@ -399,6 +421,19 @@ function chooseGoal(h: BotHost, f: Fighter, b: BotState): void {
     }
   }
   const weapon = closest(items.filter((i) => i.kind === 'weapon' && i.weapon && !b.owned.has(i.weapon)));
+  if (obj) {
+    // MPH: the objective: a weapon close by on the way first, then there; once there, move about inside it.
+    if (weapon && obj.r >= 0.5 && near(weapon.x, weapon.y) < 8) {
+      b.goal = { x: weapon.x, y: weapon.y, z: weapon.z, why: 'item', id: weapon.id };
+      return;
+    }
+    const inside = near(obj.x, obj.y) <= obj.r;
+    const a = h.rand() * Math.PI * 2;
+    const rr = inside ? h.rand() * obj.r : 0;
+    b.goal = { x: obj.x + Math.cos(a) * rr, y: obj.y + Math.sin(a) * rr, z: obj.z, why: 'objective' };
+    b.goalTimer = inside ? 1.5 + h.rand() : 1.2;
+    return;
+  }
   if (weapon && near(weapon.x, weapon.y) < 35) {
     b.goal = { x: weapon.x, y: weapon.y, z: weapon.z, why: 'item', id: weapon.id };
     return;
@@ -426,6 +461,30 @@ function chooseGoal(h: BotHost, f: Fighter, b: BotState): void {
 }
 
 /** Where to walk next on the way to the goal: along the bot's own distance map. */
+/** The middle of the cell beside span `here` nearest the goal on the map (null: none beside it is on the map). */
+function stepOut(s: Space, nav: Nav, here: number): { x: number; y: number } | null {
+  const c = s.column[here];
+  const x = c % s.width;
+  const y = (c - x) / s.width;
+  let best: { x: number; y: number } | null = null;
+  let bd = FAR;
+  for (const [dx, dy] of [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ]) {
+    const nc = columnIndex(s, x + dx, y + dy);
+    if (nc < 0) continue;
+    for (let k = s.first[nc]; k < s.first[nc] + s.count[nc]; k++)
+      if (nav.dist[k] < bd && Math.abs(s.bottom[k] - s.bottom[here]) <= 2) {
+        bd = nav.dist[k];
+        best = { x: x + dx + 0.5, y: y + dy + 0.5 };
+      }
+  }
+  return best;
+}
+
 function nextStep(h: BotHost, f: Fighter, b: BotState): { x: number; y: number } | null {
   const g = b.goal!;
   const p = f.p;
@@ -444,6 +503,9 @@ function nextStep(h: BotHost, f: Fighter, b: BotState): { x: number; y: number }
   if (here < 0) return null;
   if (here === goalSpan) return { x: g.x, y: g.y };
   if (b.nav.dist[here] === FAR) {
+    // MPH: standing in a cell a solid prop takes (the way round leaves those out): step into the best cell beside it.
+    const out = stepOut(h.space, b.nav, here);
+    if (out) return out;
     if (g.id) b.skip.set(g.id, h.time + 15);
     b.goal = null;
     return null;

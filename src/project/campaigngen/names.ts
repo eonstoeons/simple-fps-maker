@@ -6,6 +6,9 @@
  */
 import { Rng } from '../../music/rng';
 import { checkName, checkText } from '../originality/check';
+import { originalName } from '../originality';
+
+const ORDINALS = ['Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth', 'Ninth', 'Tenth'];
 
 export type NameStyle = 'modern' | 'frontier' | 'old' | 'ancient' | 'future' | 'wild' | 'infernal';
 
@@ -18,10 +21,20 @@ export function forbiddenInText(text: string): string | null {
   return f ? f.why : null;
 }
 
-/** Why a name may not be used (it is, contains or respells a well-known name), or null when it is original. */
-export function hasForbidden(name: string): string | null {
-  const f = checkName(name)[0];
-  return f ? f.why : null;
+/**
+ * Why a name may not be used (it is, contains or respells a well-known name), or null when it is original. A list of
+ * names (a JSON array, lines, commas) is checked a name at a time, so two names side by side are never read as one.
+ */
+export function hasForbidden(text: string): string | null {
+  const parts = text
+    .split(/["[\]{};,\r\n]+/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+  for (const name of parts.length ? parts : [text]) {
+    const f = checkName(name)[0];
+    if (f) return f.why;
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------- syllables
@@ -396,7 +409,11 @@ export class Namer {
     return !!name && !this.used.has(name.toLowerCase()) && !hasForbidden(name);
   }
 
-  private take(make: () => string, fallback: string, longer?: () => string): string {
+  /**
+   * A name `make` makes that is free and passes the originality check; else (all taken) one `other` makes: a real
+   * name of another shape, never a placeholder with a number ("Place 2" must not reach the story).
+   */
+  private take(make: () => string, other: (attempt: number) => string, longer?: () => string): string {
     for (let k = 0; k < 80; k++) {
       const n = longer && k >= 40 ? longer() : make();
       if (this.ok(n)) {
@@ -404,12 +421,17 @@ export class Namer {
         return n;
       }
     }
-    if (!fallback) fallback = (longer ?? make)();
-    const base = hasForbidden(fallback) ? 'Place' : fallback;
-    let k = 2;
-    while (k < 100000 && !this.ok(`${base} ${k}`)) k++;
-    this.used.add(`${base} ${k}`.toLowerCase());
-    return `${base} ${k}`;
+    const r = originalName((a) => {
+      for (let k = 0; k < 40; k++) {
+        const n = other(a * 40 + k);
+        if (n && !this.used.has(n.toLowerCase())) return n;
+      }
+      return '';
+    }, 40);
+    // Never in practice (thousands of invented words); still a name, its number in words.
+    const n = r.ok && r.name ? r.name : `${other(0)} the ${ORDINALS[this.used.size % ORDINALS.length]}`;
+    this.used.add(n.toLowerCase());
+    return n;
   }
 
   /** An invented word in a style: 2 or 3 syllables. */
@@ -445,13 +467,16 @@ export class Namer {
 
   /** A person: "Mara Kellett"; old and ancient styles: "Aldric of Venmar", "Ishara Tulkan". */
   person(style: NameStyle): string {
-    return this.take(() => {
-      if (style === 'old') return this.rng.chance(0.5) ? `${this.given('old')} ${this.family('old')}` : `${this.given('old')} of ${this.word('old', 2)}`;
-      if (style === 'ancient') return `${this.given('ancient')} ${this.word('ancient', 2)}`;
-      if (style === 'wild') return this.given('wild');
-      if (style === 'infernal') return this.word('infernal', 3);
-      return `${this.given(style)} ${this.family(style)}`;
-    }, 'Someone');
+    return this.take(
+      () => {
+        if (style === 'old') return this.rng.chance(0.5) ? `${this.given('old')} ${this.family('old')}` : `${this.given('old')} of ${this.word('old', 2)}`;
+        if (style === 'ancient') return `${this.given('ancient')} ${this.word('ancient', 2)}`;
+        if (style === 'wild') return this.given('wild');
+        if (style === 'infernal') return this.word('infernal', 3);
+        return `${this.given(style)} ${this.family(style)}`;
+      },
+      (a) => (style === 'wild' || style === 'infernal' ? this.word(style, 3) : `${this.word(style, a < 20 ? 2 : 3)} ${this.word(style, 3)}`),
+    );
   }
 
   /** An ordinary person's signature: "Nurse R. Okafor"-like, with a role title when one fits. */
@@ -459,36 +484,59 @@ export class Namer {
     const fam = this.family(style);
     const initial = this.given(style).charAt(0);
     const t = title ?? (style === 'modern' || style === 'future' ? this.rng.pick(ROLE_TITLES_MODERN) : '');
-    return this.take(() => `${t ? `${t} ` : ''}${initial}. ${fam}`, `${t} ${fam}`);
+    const st: NameStyle = style === 'wild' || style === 'infernal' ? 'modern' : style;
+    return this.take(
+      () => `${t ? `${t} ` : ''}${initial}. ${fam}`,
+      (a) => `${t ? `${t} ` : ''}${this.word(st, 2).charAt(0)}. ${this.word(st, a < 20 ? 2 : 3)}`,
+    );
   }
 
   /** A place root: "Pellbrook", "Tullwick". */
-  placeRoot(style: NameStyle): string {
+  placeRoot(style: NameStyle, beforeNoun = false): string {
     const SUFFIX: Record<NameStyle, string[]> = {
       modern: ['brook', 'ford', 'field', 'haven', 'wick', 'ridge', 'mouth', 'ton', 'dale', 'mere', 'gate', 'port', 'stead', 'more', 'bury'],
-      frontier: ['ford', 'gulch', 'creek', 'springs', 'flat', 'butte', 'rock', 'wells', 'bend', 'crossing', 'gap'],
+      // A landform stands as its own word after a two-part root ("Calford Springs"), a town ending is joined on.
+      frontier: ['ford', 'ton', 'ville', 'wick', ' Gulch', ' Creek', ' Springs', ' Flat', ' Butte', ' Rock', ' Wells', ' Bend', ' Crossing', ' Gap'],
       old: ['holm', 'mere', 'wald', 'march', 'dun', 'fell', 'keep', 'hollow', 'stow', 'garth', 'mor'],
       ancient: ['', 'ar', 'eph', 'ul', 'esh', 'an', 'is'],
       future: ['', ' Prime', ' Reach', ' Deep', ' Station', ' Gate', ' Verge'],
       wild: ['', 'ka', 'ru'],
       infernal: ['', 'oth', 'gul'],
     };
-    return this.take(() => {
-      const base = this.word(style === 'wild' ? 'modern' : style, 2);
-      const suf = this.rng.pick(SUFFIX[style]);
-      if (suf.startsWith(' ')) return `${base}${suf}`;
-      return (base + suf).replace(/(.)\1\1/g, '$1$1');
-    }, 'Place');
+    // Before a noun of its own ("… Gulch", "… County"): a town ending, never a second landform.
+    const TOWN: Partial<Record<NameStyle, string[]>> = {
+      modern: ['ford', 'ton', 'wick', 'field', 'stead', 'bury', 'ham', 'by', 'well'],
+      frontier: ['ford', 'ton', 'ville', 'field', 'wick', 'burg', 'ham', 'well'],
+      old: ['holm', 'wald', 'dun', 'stow', 'garth', 'by', 'ford'],
+      future: [''],
+    };
+    const st: NameStyle = style === 'wild' ? 'modern' : style;
+    // Two parts at most: a first syllable and an ending that fits the genre ("Pell" + "brook", "Abb" + "creek").
+    return this.take(
+      () => {
+        const suf = this.rng.pick((beforeNoun && TOWN[style]) || SUFFIX[style]);
+        if (!suf) return this.word(st, 2);
+        if (suf.startsWith(' ')) return `${this.word(st, 2)}${suf}`;
+        return (this.rng.pick(SYL[st].a) + suf).replace(/(.)\1\1/g, '$1$1');
+      },
+      () => this.word(st, 3),
+    );
   }
 
   /** A unique name from a template: `{root}` is replaced by a new place root. */
   from(template: string, style: NameStyle): string {
     const make = (syl: number) =>
-      template.replace(/\{root\}/g, () => (syl > 2 ? this.word(style, syl) : this.placeRoot(style))).replace(/\{word\}/g, () => this.word(style, syl));
-    // Many tries with two syllables, then three; only then a number.
+      template
+        .replace(/\{root\}(?= [A-Z])/g, () => (syl > 2 ? this.word(style, syl) : this.placeRoot(style, true)))
+        .replace(/\{root\}/g, () => (syl > 2 ? this.word(style, syl) : this.placeRoot(style)))
+        .replace(/\{word\}/g, () => this.word(style, syl));
+    // Many tries with two parts, then three.
+    // All taken (a name with no {root}, like "North Gate"): the same name at a new place, "North Gate at Tullwick".
+    const place: NameStyle = style === 'wild' ? 'modern' : style;
+    const at = style === 'ancient' || style === 'infernal' ? 'of' : 'at';
     return this.take(
       () => make(2),
-      '',
+      (a) => `${make(3)} ${at} ${this.word(place, a < 20 ? 2 : 3).replace(/(.)\1\1/g, '$1$1')}`,
       () => make(3),
     );
   }

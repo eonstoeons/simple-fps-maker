@@ -31,22 +31,10 @@ const LIBRARIES: { path: string; owner: string }[] = [
  * When the owner fixes one, its entry here stops matching and can be removed.
  */
 const KNOWN: Record<string, string> = {
-  // STORY: a brand name in a document fragment.
-  'src/project/campaigngen/story/genres.ts#9dpnot39': 'ORG-2',
-  // CAMP: a well-known faction's name in a rite's name, and a respelled game title in the stand-in story.
-  'src/project/campaigngen/horror.ts#ckxsexv7': 'ORG-3',
-  'src/project/campaigngen/stubStory.ts#vu8pw2lb': 'ORG-3',
-  // LVL: a well-known game title as a place-kind name players see.
-  'src/project/generator/places.ts#55bpkx61': 'ORG-4',
-  'src/project/generator/places.ts#mh4ehc93': 'ORG-4',
+  // None waiting now (ORG-1..4 were fixed by their owners).
 };
-/**
- * Whole blocks already reported, by file and first/last line marker. ORG-1: the campaign generator's own blocklist
- * writes franchise names in plain text in the code (it should call this check instead).
- */
-const KNOWN_BLOCKS: { file: string; from: RegExp; to: RegExp; bug: string }[] = [
-  { file: 'src/project/campaigngen/names.ts', from: /^export const FORBIDDEN_TEXT/, to: /^const esc = /, bug: 'ORG-1' },
-];
+/** Whole blocks already reported, by file and first/last line marker (none now: ORG-1 was fixed). */
+const KNOWN_BLOCKS: { file: string; from: RegExp; to: RegExp; bug: string }[] = [];
 
 const isSource = (f: string) => /\.(ts|tsx)$/.test(f) && !/\.(test|spec)\.tsx?$/.test(f) && !/critic-|review-/.test(f);
 

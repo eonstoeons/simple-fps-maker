@@ -7,7 +7,7 @@ import { Dices, Play, Undo2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { KEEP_ALL } from '../project/campaign';
 import { endlessMap, endlessOf, endlessStep } from '../project/endless';
-import { codeFrom, generateMap, type GenResult } from '../project/generator';
+import { codeFrom, generateMap, nextCode, SIMPLIFIED_NOTE, type GenResult } from '../project/generator';
 import { addGenerated, contextOf } from '../project/generator/project';
 import { randomOptions, type LockKey } from '../project/generator/randomize';
 import { allThemes } from '../project/generator/catalog';
@@ -51,13 +51,22 @@ export function EndlessRun({ bundle, once = false, onExit }: { bundle: GameBundl
   const [totals, setTotals] = useState<Totals>({ maps: 0, kills: 0, time: 0 });
   const [tries, setTries] = useState(0);
   const [best, setBest] = useState(() => readBest(project.id));
+  // LVL (owner spec 6.4): set when no map that passed its check could be made; the run ends and nothing is played.
+  const [held, setHeld] = useState(false);
   const lastTrack = useRef<string | null>(null);
 
   // Each map is made while the card shows "Making map n…" (well under a second for a Medium map).
   useEffect(() => {
     if (phase !== 'loading') return;
     const t = setTimeout(() => {
-      const r = once ? generateMap(randomFor(e.themes, start, e.music), contextOf(project)) : endlessMap(project, start, n, lastTrack.current);
+      let r = once ? generateMap(randomFor(e.themes, start, e.music), contextOf(project)) : endlessMap(project, start, n, lastTrack.current);
+      // Fail closed: a map that did not pass its check is never played (Random map: the next codes are tried first).
+      for (let k = 1; once && !r.ok && k <= 6; k++) r = generateMap(randomFor(e.themes, nextCode(start, 1000 + k), e.music), contextOf(project));
+      if (!r.ok) {
+        setHeld(true);
+        setPhase('over');
+        return;
+      }
       lastTrack.current = r.music ? (r.music.track ?? r.music.name) : null;
       const added = addGenerated(project, r);
       const level = added.project.levels.find((l) => l.id === added.levelId)!;
@@ -80,6 +89,7 @@ export function EndlessRun({ bundle, once = false, onExit }: { bundle: GameBundl
     setPhase('over');
   };
   const again = () => {
+    setHeld(false);
     setStart(codeFrom(crypto.getRandomValues(new Uint32Array(1))[0]));
     setN(0);
     setCarry(null);
@@ -155,6 +165,11 @@ export function EndlessRun({ bundle, once = false, onExit }: { bundle: GameBundl
               {once ? '' : `Map ${n + 1}: `}
               {map.r.summary.line}
             </p>
+            {map.r.simplified && (
+              <p className="muted" data-testid="endless-simplified">
+                {SIMPLIFIED_NOTE}
+              </p>
+            )}
             <p className="muted">
               Run code <span data-testid="endless-code">{start}</span> · {map.r.summary.minutes}
               {map.r.music ? ` · ${map.r.music.name}` : ''}
@@ -175,6 +190,11 @@ export function EndlessRun({ bundle, once = false, onExit }: { bundle: GameBundl
             <p className="title-desc" data-testid="endless-over">
               {once ? 'The map is over.' : 'The run is over.'}
             </p>
+            {held && (
+              <p className="muted" data-testid="endless-held">
+                No map that can be finished could be made from this code, so none was shown. Try {once ? 'another random map' : 'a new run'}.
+              </p>
+            )}
             {!once && stats(totals)}
             {!once && best && (
               <p className="muted" data-testid="endless-best">

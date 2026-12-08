@@ -354,6 +354,27 @@ export function GenerateDialog({ mode, episode }: { mode?: GenMode; episode?: st
               </span>
             </span>
           </Field>
+          {!versus && (
+            <Field label="Layout">
+              <span className="gen-stack">
+                <Segmented
+                  value={o.route === 'complex' ? null : (o.route ?? 'straightforward')}
+                  options={[
+                    { value: 'straightforward', label: 'Straightforward', tip: 'One clear way on, few keys and each near the way, short side rooms. Easy to follow.' },
+                    { value: 'exploring', label: 'Some exploring', tip: 'More side rooms, keys and secrets; the way on stays clear.' },
+                  ]}
+                  onChange={(route) => set({ route })}
+                  testId="gen-route"
+                />
+                <Toggle
+                  checked={o.route === 'complex'}
+                  onChange={(on) => set({ route: on ? 'complex' : 'straightforward' })}
+                  label="Complex layouts with backtracking"
+                  testId="gen-route-complex"
+                />
+              </span>
+            </Field>
+          )}
           <Field label="Difficulty">
             <Segmented
               value={difficulty}
@@ -429,12 +450,12 @@ export function GenerateDialog({ mode, episode }: { mode?: GenMode; episode?: st
               <Field label="Light">
                 <Segmented value={o.mood ?? 'auto'} options={MOOD_OPTIONS} onChange={(mood) => set({ mood })} testId="gen-light" />
               </Field>
-              {!versus && (
+              {!versus && (o.route === 'exploring' || o.route === 'complex') && (
                 <Field label="Maze" plain>
                   <Toggle checked={!!o.maze} onChange={(maze) => set({ maze })} label="Twisty: more corridors and turns" testId="gen-maze" />
                 </Field>
               )}
-              <Field label="Layout" hint={LAYOUTS[(o.layout ?? 'auto') as LayoutId].hint}>
+              <Field label="Floor plan" hint={LAYOUTS[(o.layout ?? 'auto') as LayoutId].hint}>
                 <PlainSelect
                   value={(o.layout ?? 'auto') as LayoutId}
                   options={LAYOUT_IDS.map((l) => ({ id: l, name: LAYOUTS[l].name }))}
@@ -443,11 +464,23 @@ export function GenerateDialog({ mode, episode }: { mode?: GenMode; episode?: st
                 />
               </Field>
               <PersonalityField value={o.personality ?? 'auto'} onChange={(personality) => set({ personality })} />
-              {!versus && placeKindsFor(o.theme ?? '').length > 0 && (
-                <Field label="Place" hint="What the map is a map of: its rooms, what sits next to what, its name and notes.">
+              {/* ARENA: deathmatch, team and horde arenas can be made from one of the theme's places too. */}
+              {placeKindsFor(o.theme ?? '').length > 0 && (
+                <Field
+                  label="Place"
+                  hint={
+                    versus
+                      ? 'The place the arena is made from (its look and its name), or a plain arena.'
+                      : 'What the map is a map of: its rooms, what sits next to what, its name and notes.'
+                  }
+                >
                   <PlainSelect
-                    value={o.place ?? 'auto'}
-                    options={[{ id: 'auto', name: 'Picked by the map code' }, ...placeKindsFor(o.theme ?? '').map((k) => ({ id: k.id, name: k.name }))]}
+                    value={!versus && o.place === 'none' ? 'auto' : (o.place ?? 'auto')}
+                    options={[
+                      { id: 'auto', name: 'Picked by the map code' },
+                      ...(versus ? [{ id: 'none', name: 'No place: a plain arena' }] : []),
+                      ...placeKindsFor(o.theme ?? '').map((k) => ({ id: k.id, name: k.name })),
+                    ]}
                     onChange={(place) => set({ place })}
                     testId="gen-place"
                   />
@@ -635,6 +668,11 @@ function Preview({ result, busy, onChangeMusic }: { result: GenResult | null; bu
         Code <b data-testid="gen-result-code">{s.code}</b> · {s.minutes} · {s.enemies} enemies · {s.secrets} {s.secrets === 1 ? 'secret' : 'secrets'} · made in{' '}
         {Math.round(result.ms)} ms
       </p>
+      {result.ok && result.simplified && (
+        <p className="muted" data-testid="gen-simplified">
+          {result.simplified}
+        </p>
+      )}
       {!result.ok && (
         <p className="gen-bad" data-testid="gen-failed">
           This map did not pass the checks, so it cannot be kept: {result.check.failures[0]}. Try Regenerate or other choices.

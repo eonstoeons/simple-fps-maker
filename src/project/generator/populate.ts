@@ -455,7 +455,7 @@ export function populate(i: PopulateInput): Placed {
   const beats = new Map<number, Beat>();
   const planned = new Map<number, number>();
   const usedEnc = new Map<EncounterId, number>();
-  const BEAT_WEIGHT: Record<Beat, number> = { calm: 0, rest: 0, skirmish: 0.4, guard: 0.45, set: 1, climax: 1.35 };
+  const BEAT_WEIGHT: Record<Beat, number> = { calm: 0, rest: 0, skirmish: 0.55, guard: 0.45, set: 1, climax: 1 };
   if (designed && enemiesWanted) {
     const RHYTHMS: Beat[][] = [
       ['calm', 'skirmish', 'calm', 'set', 'rest', 'calm', 'set', 'rest', 'climax'],
@@ -477,6 +477,23 @@ export function populate(i: PopulateInput): Placed {
       else if (tune && b === 'calm' && brng.chance(Math.max(0, (0.25 - tune.quiet) * 2))) b = 'skirmish';
       beats.set(a.id, b);
     });
+    // The first fight comes early: a short route (four or five rooms) can land the rhythm's quiet start on most of it.
+    const fight = (b: Beat | undefined) => b === 'skirmish' || b === 'set' || b === 'guard';
+    const early = route.filter((_, k) => route.length <= 1 || k / (route.length - 1) <= 0.4);
+    // (The last of the early rooms, so the first stays a quiet arrival.)
+    if (route.length >= 4 && !early.some((a) => fight(beats.get(a.id)))) {
+      const a = [...early].reverse().find((x) => x.role !== 'exit' && x.role !== 'boss');
+      if (a) beats.set(a.id, 'skirmish');
+    }
+    // And a breather: a route with no quiet room gets one after its first fight (never a key's room, the exit or the boss).
+    const calmOf = (b: Beat | undefined) => b === 'calm' || b === 'rest';
+    if (route.length >= 3 && !route.some((a) => calmOf(beats.get(a.id)))) {
+      const first = route.findIndex((a) => fight(beats.get(a.id)));
+      const free = (x: (typeof route)[number]) => x.role !== 'exit' && x.role !== 'boss' && !plan.keys.some((k) => k.area === x.id);
+      // (Else the first fight itself goes quiet, when the route has other fights.)
+      const a = route.slice(first + 1).find(free) ?? (route.filter((x) => fight(beats.get(x.id))).length > 1 && free(route[first]) ? route[first] : undefined);
+      if (a) beats.set(a.id, a === route[first] ? 'calm' : 'rest');
+    }
     // Rooms off the route: some hold a guard and a reward, the others are quiet (exploring, not fighting).
     for (const a of areas)
       if (!a.main && a.id !== startArea) beats.set(a.id, plan.keys.some((x) => x.area === a.id) || brng.chance(0.35) ? 'guard' : 'calm');
@@ -493,7 +510,9 @@ export function populate(i: PopulateInput): Placed {
       if (!b || !BEAT_WEIGHT[b]) continue;
       const few = (tune?.enemies ?? 1) < 0.8;
       const least = b === 'set' || b === 'climax' ? (few ? 2 : 3) : b === 'guard' || few ? 1 : 2;
-      planned.set(a.id, Math.min(Math.floor((open.get(a.id) ?? 0) / 3), Math.max(least, Math.round((total * ws[a.id]) / sum))));
+      // The climax is the biggest fight, not most of the map's: at most about a fifth of the enemies.
+      const share = Math.round((total * ws[a.id]) / sum);
+      planned.set(a.id, Math.min(Math.floor((open.get(a.id) ?? 0) / 3), Math.max(least, b === 'climax' ? Math.min(share, Math.round(total * 0.2)) : share)));
     }
     // The quiet rooms are the calm and rest beats (people, notes and scenes look for them).
     quiet.clear();
@@ -516,7 +535,7 @@ export function populate(i: PopulateInput): Placed {
         (id) =>
           Math.max(0.1, ENCOUNTERS[id].weight) *
           (arch?.encounters.includes(id) ? 2 : 1) *
-          (keyRoom && id === 'ambush' ? 2.5 : 1) *
+          (keyRoom && id === 'ambush' ? 1.5 : 1) *
           (i.personality.encounters[id] ?? 1) *
           (tune?.encounters[id] ?? 1) *
           Math.pow(0.3, usedEnc.get(id) ?? 0),
@@ -617,11 +636,13 @@ export function populate(i: PopulateInput): Placed {
     keyIds.set(k.key, id);
     stats.keys++;
     pool(at, 2);
-    // Getting a key sets something off: the hidden squad of its room appears, and in horror the lights drop.
-    const amb = ambushes.find((x) => x.area === k.area);
+    // Getting a key sets something off: the hidden squad of its room appears, and in horror the lights drop. (Designed
+    // maps: only the first key; the other key rooms' squads come on other cues, set at the end, so a key is not always
+    // the same trap.)
+    const amb = designed && k !== plan.keys[0] ? undefined : ambushes.find((x) => x.area === k.area);
     const actions: GameEvent['actions'] = [];
     if (amb) for (const t of amb.ids) actions.push({ do: 'show', thing: t });
-    if (kitOf(k.area).theme.id === 'horror') actions.push({ do: 'light', level: 45 });
+    if (kitOf(k.area).theme.id === 'horror' && (amb || !designed)) actions.push({ do: 'light', level: 45 });
     if (actions.length) events.push({ id: `evt_key_${k.key}`, name: `The ${k.key} key is taken`, trigger: { kind: 'pickup', thing: id }, actions, once: true });
   }
   // Ambush squads whose room got no key still appear: when the player first comes in.
@@ -645,12 +666,20 @@ export function populate(i: PopulateInput): Placed {
       (p) => Math.abs(p.x - o.at.x) + Math.abs(p.y - o.at.y) >= 1 && Math.abs(p.x - o.at.x) + Math.abs(p.y - o.at.y) <= 3 && wallSides(f, p).length,
     );
     const sp = near.find((p) => plain(cell(p.x, p.y)) && !thingAt(p.x, p.y));
+    let wired = false;
     if (sp) {
       const id = put('switch', sp, 0, {});
       if (id) {
         f = { ...f, things: f.things.map((t) => (t.id === id ? { ...t, links: [o.at] } : t)) };
         pool(sp, 1);
+        wired = true;
       }
+    }
+    // No switch could go in (PROG root cause 1: a door that never opens): the shortcut becomes a plain door instead.
+    if (!wired) {
+      const k = o.at.y * W + o.at.x;
+      const c = f.cells[k];
+      if (c?.door?.remote) f = { ...f, cells: f.cells.map((x, j) => (j === k ? { ...c, door: { key: null, texture: c.door!.texture } } : x)) };
     }
   }
 
@@ -1032,7 +1061,7 @@ export function populate(i: PopulateInput): Placed {
           ceilingHeight: h + 8,
           wall: look.wall,
           light: inside!.light,
-          door: { texture: z.accent !== look.wall ? z.accent : z.kit.trim, key: null },
+          door: { key: null, texture: z.accent !== look.wall ? z.accent : z.kit.trim },
           secret: true,
         }));
         const reward = n === 0 && strongest && strongest.tier >= 3 && !versus ? `weapon_${strongest.id}` : rewards[n % rewards.length];

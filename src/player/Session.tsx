@@ -18,6 +18,7 @@ import {
   Gauge,
   Hand,
   KeyRound,
+  LifeBuoy,
   Map as MapIcon,
   Package,
   Pause,
@@ -38,7 +39,7 @@ import { defaultTouchLayout, type TouchLayout } from '../project/touch';
 import type { Difficulty, Level } from '../project/types';
 import { Game, type ActiveCheckpoint, type Hud, type LevelStats, type PlayerCarry, type QuickSave } from '../runtime/game';
 import type { MatchSetup, MatchStatus } from '../runtime/match';
-import { DownedNote, KillFeed, MatchOver, MatchStrip, RespawnNote, Scoreboard } from './MatchHud';
+import { DownedNote, KillFeed, MatchOver, MatchStrip, ObjectiveNote, RespawnNote, Scoreboard } from './MatchHud';
 import { BossBar, Crosshair, HudLayer, HudNumber, Meter, Warnings } from './HudParts';
 import { HudProbe } from './hudProbe';
 import { Minimap } from './Minimap';
@@ -276,6 +277,8 @@ export function Session(props: SessionProps) {
   const matchRef = useRef(match);
   matchRef.current = match;
   const [matchSt, setMatchSt] = useState<MatchStatus | null>(null);
+  /** MPH: where you are, for the objective note (team objectives only). */
+  const [meAt, setMeAt] = useState<{ x: number; y: number; yaw: number } | null>(null);
   const [matchOver, setMatchOver] = useState(false);
   const [scores, setScores] = useState(false);
   const [feed, setFeed] = useState<{ id: number; text: string; at: number }[]>([]);
@@ -756,7 +759,11 @@ export function Session(props: SessionProps) {
     const t = setInterval(() => {
       const g = gameRef.current;
       if (!g) return;
-      if (!g.finished) setMatchSt(g.matchStatus());
+      if (!g.finished) {
+        const st = g.matchStatus();
+        setMatchSt(st);
+        setMeAt(st?.objectives ? { x: g.me.p.x, y: g.me.p.y, yaw: g.me.p.yaw } : null);
+      }
       setDeadFor(g.dead ? g.deadTime : 0);
       setFeed((f) => (f.length && performance.now() - f[0].at > 6000 ? f.slice(1) : f));
     }, 250);
@@ -1215,6 +1222,7 @@ export function Session(props: SessionProps) {
             </span>
           </div>
           {match && matchSt && <MatchStrip st={matchSt} slot={match.setup.localSlot} />}
+          {match && matchSt?.objectives && <ObjectiveNote st={matchSt} slot={match.setup.localSlot} at={meAt} />}
           {match && <KillFeed lines={feed} />}
           {match && matchSt && scores && !matchOver && <Scoreboard st={matchSt} slot={match.setup.localSlot} />}
           {hud.aim && !hud.dead && <AimMarks aim={hud.aim} />}
@@ -1553,6 +1561,22 @@ export function Session(props: SessionProps) {
                     <MapIcon size={15} /> Map{touch ? '' : match ? ' (M)' : ' (Tab)'}
                   </button>
                 </div>
+                {/* Help for a player who is stuck (Game settings → Help when stuck): the way to the next goal, on the map at once. */}
+                {gameRef.current?.stuckHelp && (
+                  <button
+                    className="btn"
+                    data-testid="play-stuck-help"
+                    onClick={() => {
+                      const g = gameRef.current;
+                      const way = g?.askStuck();
+                      pause(false);
+                      if (way) setMapOpen(true);
+                      else g?.onMessage('There is no key, door or exit to show the way to from here.');
+                    }}
+                  >
+                    <LifeBuoy size={15} /> I&rsquo;m stuck
+                  </button>
+                )}
                 {!match && (
                   <div className="play-menu-row">
                     {(props.journal.length > 0 || objectivesRef.current > 0) && (

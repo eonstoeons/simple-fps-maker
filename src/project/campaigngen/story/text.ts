@@ -135,3 +135,20 @@ export function formatMoment(cal: CalendarLike | undefined, m: number, withClock
   const inYear = ((startIdx % 360) + 360) % 360;
   return `${(inYear % 30) + 1} ${months[Math.floor(inYear / 30)]}, year ${(cal.year ?? 1) + yearOff}${cal.era ? ` ${cal.era}` : ''}${clock}`;
 }
+
+/** How long something has gone on, in words that match the calendar ("days", "a week", "weeks", "months", "years"). */
+export function spanWords(minutes: number): string {
+  const days = minutes / 1440;
+  return days < 1 ? 'hours' : days < 7 ? 'days' : days < 14 ? 'a week' : days < 60 ? 'weeks' : days < 730 ? 'months' : 'years';
+}
+
+/** Whether two texts share a run of `k` words (case and punctuation ignored): a sign one repeats the other. */
+export function sharesRun(a: string, b: string, k = 4): boolean {
+  const w = (t: string) => t.toLowerCase().match(/[a-z']+/g) ?? [];
+  const wb = w(b);
+  if (wb.length < k) return false;
+  const runs = new Set(wb.slice(0, wb.length - k + 1).map((_, i) => wb.slice(i, i + k).join(' ')));
+  const wa = w(a);
+  for (let i = 0; i + k <= wa.length; i++) if (runs.has(wa.slice(i, i + k).join(' '))) return true;
+  return false;
+}

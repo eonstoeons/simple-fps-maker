@@ -113,7 +113,7 @@ const BAND = 3;
  * best-joined room) takes all its plots; the others are smaller, each side by its own amount, so rooms sit off their
  * corridors' line and their doorways are off-centre. Yards and caverns fill their plots.
  */
-export function placeRects(plan: Plan, rng: Rng, roomShare = 0, dense = false): void {
+export function placeRects(plan: Plan, rng: Rng, roomShare = 0, dense = false, shrink = 0): void {
   const rooms = plan.areas.filter((a) => a.kind === 'room');
   const degree = (a: Area) => plan.links.filter((l) => l.a === a.id || l.b === a.id).length;
   const anchor =
@@ -159,7 +159,7 @@ export function placeRects(plan: Plan, rng: Rng, roomShare = 0, dense = false): 
               ? rng.range(0.45, 0.85)
               : rng.range(0.2, 0.6);
     const jig = dense ? 0.12 : 0.3;
-    const share = () => (a === anchor ? 1 : Math.max(0.05, Math.min(1, base + rng.range(-jig, jig) + (open ? 0 : roomShare))));
+    const share = () => (a === anchor ? 1 : Math.max(0.05, Math.min(1, base + rng.range(-jig, jig) + (open ? 0 : roomShare) - shrink)));
     const span = (lo: number, hi: number, bandLo: number, bandHi: number) => {
       // The room's walls: from lo…bandLo-2 on one side to bandHi+2…hi on the other.
       const minA = bandLo - 2;
@@ -1081,7 +1081,7 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
     const z = zoneLooks[lookOf[o.area]];
     const tex = o.door === 'key' ? z.kit.doors.key : z.kit.doors.plain;
     const link = plan.links[o.link];
-    f = placeDoor(f, o.at, { texture: tex, key: o.door === 'key' ? (link?.key ?? null) : null, remote: o.door === 'remote' });
+    f = placeDoor(f, o.at, { key: o.door === 'key' ? (link?.key ?? null) : null, texture: tex, remote: o.door === 'remote' });
     f = updateCells(f, [o.at.y * W + o.at.x], (c) => ({ ...c, wall: z.kit.trim, light: Math.min(100, c.light + RULES.light.pool) }));
   }
 

@@ -24,6 +24,8 @@ export function retimeFacts(plan: StoryPlan, outline: readonly MissionOutline[])
   const mid = (i: number) => at(i).start + Math.floor(at(i).duration / 2);
   for (const f of plan.facts) {
     if (typeof f.mission === 'number' && f.mission >= 0) f.at = mid(f.mission);
+    // Background facts (clues, truths, red herrings) happened before the mission that shows them, whatever the outline did.
+    else if (f.at !== undefined && f.reveal >= 0 && f.at >= at(f.reveal).start) f.at = at(f.reveal).start - 60;
     const learned = f.reveal >= 0 ? at(f.reveal).start : undefined;
     for (const k of f.knownBy) {
       if (k.from < 0) continue;

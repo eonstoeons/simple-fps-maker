@@ -8020,6 +8020,21 @@ p.music-style-note {
   filter: drop-shadow(0 1px 1px #000) drop-shadow(0 0 2px #000);
   pointer-events: none;
 }
+/* Help for a player who is stuck: one line under the compass while the way to the next goal shows. */
+.play-stuck {
+  position: absolute;
+  left: 50%;
+  top: 56px;
+  transform: translateX(-50%);
+  padding: 4px 12px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.55);
+  color: var(--hud-objective);
+  font: 700 13px var(--display);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  pointer-events: none;
+}
 .play-marker span {
   display: flex;
   align-items: center;
@@ -10711,6 +10726,13 @@ p.music-style-note {
   padding: 9px;
   font-size: 14px;
   margin-top: 4px;
+}
+/* The Generate button stays in view at the foot of the scrolling options column, however long it gets (DQA-7). */
+.gen-choices > .gen-big {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  box-shadow: 0 -10px 16px rgba(0, 0, 0, 0.45);
 }
 .gen-stack {
   display: flex;

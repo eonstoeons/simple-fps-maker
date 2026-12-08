@@ -46,6 +46,10 @@ map code (or the **Place** choice). The place decides, before any room is built:
   grammar (`GRAMMAR`) leans the design (vehicle-wide ways on military bases, more halls in industrial plants and hell).
   Outside towns and the wilds, about half the open ground is built on instead, and places get more loops than the
   plain generator, so fewer rooms are dead ends.
+- **Its size**: the outline grows wings and fills corners until it uses as much of the grid as the size and complexity
+  ask (a Large place is several times a Small one), and until the locked zones fit: places count plots, not areas, for
+  keys, so Complex and Epic places have three keys. At least half a place's plots are buildings (two fifths in a town,
+  a third in the wilds), so a village has houses and a research station has rooms.
 - **The lie of the land**: open ground rolls twice as much as on a plain map and has more raised mounds, and the main
   route stretches between storeys more often, so a place is never one flat floor.
 - **Room shapes**: few rooms stay plain rectangles: L and T cuts, chamfered corners on halls, stepped corners
@@ -66,21 +70,27 @@ are either a guarded reward or quiet. Set pieces take an encounter that suits th
 from above with a balcony, corridor pressure down a long room, a holdout, two waves, crossfire), and one already used
 on the map is less likely. Hidden squads are set off by different things: entering the middle of the room, taking a
 weapon or supply there, reading a note there, opening the door, or the key; in horror the lights drop as well. Each
-weapon lies in the last quiet room before the set piece it is for.
+weapon lies in the last quiet room before the set piece it is for. The first fight comes in the first two fifths of the
+route, the climax takes at most a fifth of the enemies, and only the first key sets off its room's squad (the other key
+rooms' squads come on the other cues). Each zone of three or more areas has a loop, and each locked zone has up to two
+ways back to the zones before it.
 
 ### Notes and secrets (campaign and co-op places)
 
 Notes are written for the map (`notes.ts`): logs, letters and notices about this place and its rooms, each with an
 author, a role and a date in the theme's manner; one points at a real secret ("one stretch of wall in the pump room
 does not match"), one warns of the first set piece from the quiet room before it. A secret's odd panel has light
-spilling round it, and no room gets two secret closets.
+spilling round it, and no room gets two secret closets. Made-up map names and the people's names in notes pass the
+originality check (`src/project/originality` `checkName`); one that does not is made again from the next seed stream
+(`seedFor`), so the same code still gives the same name.
 
 ### Not repeating (runs, endless, campaigns)
 
 `signature.ts` makes a layout's signature (its footprint on an 8 × 8 grid over its outline, how hollow and how full,
 loops, chains, dead ends, rooms on the rim, room links and sizes) and a likeness from 0 to 1. A run passes its last
 six maps' signatures in `GenContext.avoid`; a variation at least `RULES.alike` (0.8) like one of them is passed over
-for the next. Mission briefs (`brief.ts`, from the campaign planner) set the place, its condition (decay, light), the
+for the next. Endless keeps the signatures of the maps it has made (`endless.ts`), so each map avoids the two before
+it without making them again. Mission briefs (`brief.ts`, from the campaign planner) set the place, its condition (decay, light), the
 mood (pacing, fog), the enemies allowed, documents (essential ones on the main route, optional ones off it or in
 secrets), friendly people with their lines, the boss's name, the objective and the ending.
 

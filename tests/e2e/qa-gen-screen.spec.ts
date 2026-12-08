@@ -210,10 +210,12 @@ test('each choice on the Generate screen changes the map as it says', async ({ p
   for (let k = 1; k < sides.length; k++) expect(sides[k]).toBeGreaterThan(sides[k - 1]);
 
   // Complexity: 1 has no keys and few heights; 5 has three keys (locked doors) and three or more heights.
+  // (Keys are the complexity's, capped by the Layout: Straightforward allows one on Medium, so Complex is ticked here.)
   const cx: Record<number, { keys: number; doors: number; heights: number[]; line: string }> = {};
   for (const n of [1, 3, 5]) {
     await open(page);
     await page.getByTestId('gen-theme-industrial').click();
+    if (!(await page.getByTestId('gen-route-complex').isChecked())) await page.getByTestId('gen-route-complex').check({ force: true });
     await seg(page, 'gen-size', 'Medium').click();
     await seg(page, 'gen-complexity', new RegExp(`^${n} `)).click();
     await expect(page.getByTestId('gen-complexity-hint')).not.toBeEmpty();

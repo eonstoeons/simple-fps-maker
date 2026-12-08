@@ -12,6 +12,10 @@ import { CAMPAIGN_PRESETS, campaignPresetOptions } from './campaignPresets';
 import { layoutAlike } from './signature';
 import { RULES } from './rules';
 import { isEnemy } from '../things';
+import { PLACE_LIST } from './places';
+import { checkName } from '../originality';
+
+const THEMES = ['horror', 'zombie', 'military', 'scifi', 'fantasy', 'ancient', 'industrial', 'postapoc', 'urban', 'western', 'hell'];
 
 const map = (o: Partial<GenOptions>) => generateMap({ mode: 'campaign', size: 'medium', complexity: 3, music: false, ...o });
 
@@ -133,5 +137,55 @@ describe('place maps', () => {
     for (let k = 1; k < run.length; k++)
       for (let j = Math.max(0, k - 6); j < k; j++)
         if (run[k].attempt < 100) expect(layoutAlike(run[k].signature!, run[j].signature!), `${k} vs ${j}`).toBeLessThan(RULES.alike + 0.05);
+  }, 120000);
+
+  it('Epic and Complex places lock three zones (DQA-8); doors are written as a reopened file writes them (DQA-4)', () => {
+    let three = 0;
+    let n = 0;
+    for (const complexity of [4, 5])
+      for (let k = 0; k < 12; k++) {
+        const b = buildOnce(
+          normalizeOptions({ theme: THEMES[k % THEMES.length], size: 'medium', complexity, code: `EPIC-${String(1000 + k * 7 + complexity)}`, music: false, route: 'complex' }),
+          DEFAULT_CONTEXT,
+          0,
+        );
+        n++;
+        if (Math.max(...b.plan.areas.map((a) => a.zone)) >= 3) three++;
+      }
+    expect(three / n).toBeGreaterThanOrEqual(0.9);
+    const r = map({ theme: 'industrial', complexity: 5, code: 'QGNC-0005', route: 'complex' });
+    expect(r.summary.line).toMatch(/3 keys/);
+    for (const c of r.level.floors[0].cells) if (c.door) expect(Object.keys(c.door).slice(0, 2)).toEqual(['key', 'texture']);
+  }, 120000);
+
+  it('Layout: straightforward by default (few keys, each by the room before its door, no maze); complex keeps every key', () => {
+    expect(normalizeOptions({}).route).toBe('straightforward');
+    expect(normalizeOptions({ maze: true }).maze).toBe(false);
+    expect(normalizeOptions({ maze: true, route: 'complex' }).maze).toBe(true);
+    for (let k = 0; k < 16; k++) {
+      const size = k % 4 === 3 ? ('large' as const) : ('medium' as const);
+      const o = normalizeOptions({ theme: THEMES[k % THEMES.length], size, complexity: 5, code: `ROUT-${String(1000 + k)}`, music: false });
+      const b = buildOnce(o, DEFAULT_CONTEXT, 0);
+      expect(b.plan.keys.length, `${o.code} ${size}`).toBeLessThanOrEqual(size === 'large' ? 2 : 1);
+      // Each key is in the room before its door or a room off it.
+      for (const key of b.plan.keys) {
+        const gate = b.plan.links.find((l) => l.kind === 'gate' && l.key === key.key)!;
+        const room = b.plan.areas[gate.a].zone < b.plan.areas[gate.b].zone ? gate.a : gate.b;
+        const next = b.plan.links.some((l) => l.kind === 'open' && ((l.a === room && l.b === key.area) || (l.b === room && l.a === key.area)));
+        expect(key.area === room || next, `${o.code} key ${key.key}`).toBe(true);
+      }
+    }
+    const complex = buildOnce(normalizeOptions({ theme: 'industrial', complexity: 5, code: 'QGNC-0005', music: false, route: 'complex' }), DEFAULT_CONTEXT, 0);
+    expect(complex.plan.keys.length).toBe(3);
+  }, 120000);
+
+  it('place, map and people names pass the originality check', () => {
+    for (const p of PLACE_LIST) expect(checkName(p.name), p.name).toEqual([]);
+    for (let k = 0; k < 40; k++) {
+      const r = map({ theme: THEMES[k % THEMES.length], size: 'small', complexity: 2, code: `NAME-${String(1000 + k)}` });
+      expect(checkName(r.level.name), r.level.name).toEqual([]);
+    }
+    // A name the check stops is made again from the next seed stream: still the same name for the same code.
+    expect(map({ theme: 'scifi', code: 'NAME-2000' }).level.name).toBe(map({ theme: 'scifi', code: 'NAME-2000' }).level.name);
   }, 120000);
 });

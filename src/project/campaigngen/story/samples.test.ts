@@ -42,7 +42,7 @@ function render(name: string, over: Partial<CampaignSettings>): string {
   const plan = bible.plan as StoryPlanX;
   const c = plan.craft;
   const who = (id: string) => plan.characters.find((x) => x.id === id)?.name ?? (id || 'Narrator');
-  const q = reviewCampaign(plan, stories);
+  const q = reviewCampaign(plan, stories, bible);
   const out: string[] = [];
   out.push(`# ${plan.title}`, '', `*Sample ${name}: ${c.genre}${c.blend ? ` + ${c.blend.themes[1]}` : ''}, ${c.length} missions, seed ${over.seed}.*`, '');
   out.push(
@@ -79,7 +79,9 @@ function render(name: string, over: Partial<CampaignSettings>): string {
     for (const sl of s.intro) out.push(`> **${sl.title}**  `, `> ${sl.text.replace(/\n/g, '\n> ')}`, '>');
     out.push('', `**Objectives:** ${(s.objectives ?? []).map((x) => `${x.text}${x.optional ? ' (optional)' : ''}`).join(' / ') || s.objective}`, '');
     for (const sc of s.scenes) {
-      out.push(`**${who(sc.character)}** (${sc.mode}, ${sc.when}${sc.doc ? `, after reading ${sc.doc}` : ''}):`);
+      // 'radio' is the engine's word for any voice from far off; the sample names the world's own way (a wire, a letter).
+      const how = sc.mode === 'radio' ? `by ${c.words.comms ?? 'radio'}` : sc.mode;
+      out.push(`**${who(sc.character)}** (${how}, ${sc.when}${sc.doc ? `, after reading ${sc.doc}` : ''}):`);
       for (const l of sc.lines) out.push(`- ${who(l.speaker)}: "${l.text}"${l.when ? ` *(only if ${l.when.flag})*` : ''}`);
       if (sc.choice) for (const op of sc.choice.options) out.push(`  - CHOICE "${op.text}" -> "${op.reply}" (sets ${op.flag})`);
       out.push('');

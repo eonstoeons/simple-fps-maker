@@ -196,6 +196,8 @@ export interface ProbeView {
   /** Objective just finished (for a moment). */
   completed: { id: number; text: string } | null;
   markers: MarkerView[];
+  /** Help for a player who is stuck: where the next goal is, while the way to it shows (game.ts stuckHint). */
+  hint: (MarkerView & { kind: string; asked: boolean }) | null;
   collected: number;
   collectTotal: number;
   /** The last collectible taken (for a moment). */
@@ -244,6 +246,7 @@ export class HudProbe {
       objectives: visibleObjectives(this.objectives, this.chain, this.done).map((o) => ({ o, done: false })),
       completed: null,
       markers: [],
+      hint: null,
       collected: 0,
       collectTotal: this.collectibles.length,
       collectedNow: 0,
@@ -355,6 +358,23 @@ export class HudProbe {
       });
     }
     if (JSON.stringify(markers) !== JSON.stringify(this.view.markers)) patch.markers = markers;
+    // The way to the next goal, for a player who is stuck.
+    let hint: ProbeView['hint'] = null;
+    if (s.stuck) {
+      const p = project(s, s.stuck, this.aspect);
+      hint = {
+        id: 'stuck',
+        text: s.stuck.label,
+        kind: s.stuck.kind,
+        asked: s.stuck.asked,
+        rel: Math.round(p.rel * 10) / 10,
+        dist: Math.round(p.dist * 10) / 10,
+        sx: p.sx === null ? null : Math.round(p.sx * 1000) / 1000,
+        sy: Math.round(p.sy * 1000) / 1000,
+        level: s.stuck.floor === s.floor ? 'same' : s.stuck.floor > s.floor ? 'up' : 'down',
+      };
+    }
+    if (JSON.stringify(hint) !== JSON.stringify(this.view.hint)) patch.hint = hint;
     const yaw = Math.round(s.yaw * 10) / 10;
     if (yaw !== this.view.yaw) patch.yaw = yaw;
     if (patch.completed) this.completedAt = this.clock;

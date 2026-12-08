@@ -1,0 +1,117 @@
+/**
+ * PROG: what to do next, from where the player is now (for the in-game "I'm stuck" help, OLDBUG): the nearest thing
+ * that keeps the map finishable (the exit if the way there is open; else the key, switch or story step that opens
+ * the way), and the cells to walk there. It uses the playability solver, from the player's own state.
+ *
+ * Null when the player has nothing left to do here, when the map can no longer be finished from where they are, or
+ * when the checker can't tell (too many switches and events): the caller then falls back to its own help.
+ */
+import { buildSpace } from '../space';
+import type { Story } from '../story';
+import type { Difficulty, Level } from '../types';
+import { buildNav, nodeAt, nodeCell, nodesTouching, type Nav } from './nav';
+import { actionsIn, buildModel, canEnter, goalNodes, KEY_COLORS, solve, stateGraph, type Model } from './solve';
+
+export interface NextGoal {
+  goal: { kind: 'key' | 'door' | 'switch' | 'exit' | 'objective'; floor: number; x: number; y: number; label: string };
+  /** Walkable cells from the player's cell to the goal's, in order. */
+  route: { floor: number; x: number; y: number }[];
+}
+
+export interface PlayerNow {
+  floor: number;
+  x: number;
+  y: number;
+  /** Key colours held. */
+  keys: string[];
+  /** Door cells as "floorIndex:x:y" the player has opened, and ids of switches they have used. */
+  opened: string[];
+  difficulty?: Difficulty;
+}
+
+const cache = new WeakMap<Level, Map<string, { nav: Nav; model: Model }>>();
+
+function modelFor(level: Level, d: Difficulty, story?: Story): { nav: Nav; model: Model } {
+  let byD = cache.get(level);
+  if (!byD) cache.set(level, (byD = new Map()));
+  let got = byD.get(d);
+  if (!got) {
+    const nav = buildNav(level, buildSpace(level), d);
+    got = { nav, model: buildModel(nav, story) };
+    byD.set(d, got);
+  }
+  return got;
+}
+
+export function nextGoal(level: Level, now: PlayerNow, story?: Story): NextGoal | null {
+  const { nav, model: m } = modelFor(level, now.difficulty ?? 'medium', story);
+  let node = nodeAt(nav, now.floor, now.x, now.y);
+  if (node < 0) node = nodesTouching(nav, now.floor, now.x, now.y, 0.6, 3, 3)[0] ?? -1;
+  if (node < 0) return null;
+  // The player's state: keys held, levers they pulled, story events that opened doors they have been through.
+  let c = 0;
+  for (const k of now.keys) {
+    const i = KEY_COLORS.indexOf(k as (typeof KEY_COLORS)[number]);
+    if (i >= 0) c |= 1 << i;
+  }
+  const opened = new Set(now.opened);
+  for (const s of m.switches) if (s.bit >= 0 && opened.has(s.thing.id)) c |= 1 << s.bit;
+  m.events.forEach((e) => {
+    if (e.bit >= 0 && e.opens.some((k) => opened.has(m.doors[k].id))) c |= 1 << e.bit;
+  });
+  const s = solve(m, node, 'exit', c);
+  if (s.incomplete || !s.finishable) return null;
+  const g = s.graphs.get(c) ?? stateGraph(m, c, s.inn);
+  // Shortest walk in this state from the player to any of `targets`.
+  const walk = (targets: Set<number>): number[] | null => {
+    const prev = new Int32Array(nav.n).fill(-2);
+    prev[node] = -1;
+    const q = [node];
+    for (let h = 0; h < q.length; h++) {
+      const a = q[h];
+      if (targets.has(a)) {
+        const out: number[] = [];
+        for (let k = a; k !== -1; k = prev[k]) out.push(k);
+        return out.reverse();
+      }
+      if (a !== node && g.sink?.[a]) continue;
+      for (let e = nav.outStart[a]; e < nav.outStart[a + 1]; e++) {
+        const b = nav.outTo[e];
+        if (prev[b] !== -2 || !canEnter(g, a, b)) continue;
+        prev[b] = a;
+        q.push(b);
+      }
+    }
+    return null;
+  };
+  const route = (path: number[]) => {
+    const out: { floor: number; x: number; y: number }[] = [];
+    for (const n of path) {
+      const w = nodeCell(nav, n);
+      const last = out[out.length - 1];
+      if (!last || last.floor !== w.floor || last.x !== w.x || last.y !== w.y) out.push(w);
+    }
+    return out;
+  };
+  const end = (path: number[]) => nodeCell(nav, path[path.length - 1]);
+  // The exit, if it can be walked to now.
+  const goal = goalNodes(m, c);
+  if (goal !== 'anywhere') {
+    const p = walk(new Set(goal));
+    if (p) return { goal: { kind: 'exit', ...end(p), label: 'the exit' }, route: route(p) };
+  }
+  // Else the nearest step that keeps the map finishable.
+  let best: { p: number[]; kind: NextGoal['goal']['kind']; label: string } | null = null;
+  for (const a of actionsIn(m, c)) {
+    if (a.touch === 'anywhere') continue;
+    const next = s.good.get(a.to);
+    if (!next) continue;
+    const p = walk(new Set(a.touch.filter((n) => next[n])));
+    if (!p || (best && p.length >= best.p.length)) continue;
+    if (a.kind === 'key') best = { p, kind: 'key', label: `the ${m.keys[a.index].color} key` };
+    else if (a.kind === 'lever') best = { p, kind: 'switch', label: `the ${m.switches[a.index].button ? 'button' : 'switch'}` };
+    else best = { p, kind: 'objective', label: m.events[a.index].name || 'the next step' };
+  }
+  if (!best) return null;
+  return { goal: { kind: best.kind, ...end(best.p), label: best.label }, route: route(best.p) };
+}

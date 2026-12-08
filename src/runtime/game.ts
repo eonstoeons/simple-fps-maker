@@ -109,6 +109,7 @@ import { makeBot, thinkBot, type BotHost, type BotItem, type BotState } from './
 import { Match, type MatchHost, type MatchSetup, type MatchStatus, type RosterEntry } from './match';
 import { pickSpawn, SPAWN_MEMORY, type SpawnSpot, type SpawnUse } from './spawnPick';
 import { CLASSIC_ROLE, pickEntry, roleFrom, type EntrySpot, type Role } from './hordeDirector';
+import { botObjective, makeObjectives, type ObjSpot } from './objectives';
 import type { SpawnHint } from './match';
 import { appearsInMode, type MatchMode, type PlayMode } from '../project/multiplayer';
 import { GUEST_EVENTS, HOST_EVENTS, r2, r3, type NetEnemy, type NetEvent, type NetLink, type NetSnapshot, type NetState } from '../net/protocol';
@@ -145,6 +146,7 @@ import { checkpointWins, checkpointsOf } from '../project/checkpoints';
 import { usedPackWeapons, usedPictures } from '../assets/used';
 import { getPackWeapon } from '../assets/weaponPacks';
 import { SWITCH_TIME, WEAPONS, type WeaponDef } from './weapons';
+import { nextGoal, type StuckRoute } from './stuckHelp';
 
 const TICK = 1 / 60;
 const RAIN_DROPS = 1400;
@@ -236,6 +238,8 @@ const NET_LAG = 0.35;
 /** NET builder: how close (cells) a co-op player stands to a downed team mate to revive them with Use (spec §7.5). */
 const REVIVE_REACH = 1.6;
 const NET_FIRE_SLACK = 0.35;
+/** Seconds of play with no step towards the next goal before the way to it shows (help for a player who is stuck). */
+const STUCK_AFTER = 150;
 const NET_TRAIL_EVERY = 0.05;
 const NET_TRAIL = 18;
 const NET_HOLD = 3;
@@ -779,6 +783,8 @@ function npcColor(t: Thing): number {
 }
 
 export interface GameState {
+  /** Help for a player who is stuck (owner spec Stage 4.5): the next goal while the way to it shows, else null. */
+  stuck?: { kind: StuckRoute['goal']['kind']; label: string; floor: number; x: number; y: number; z: number; steps: number; asked: boolean } | null;
   x: number;
   y: number;
   z: number;
@@ -2522,6 +2528,7 @@ export class Game {
     this.effects = this.fx.step(this.effects, dt, (k) => this.effectTime(k));
     this.flash = Math.max(0, this.flash - dt * 9);
     if (!this.dead && !scene) this.collect();
+    if (!this.dead && !scene) this.tickStuckHelp(dt);
     this.tickTorch(dt, scene);
     // Enemies (online, the host runs them; guests see where they are).
     if (!scene && !this.runsWorld) this.glideEnemies(dt);
@@ -7086,6 +7093,27 @@ export class Game {
         return { x: a.x, y: a.y, z: a.z, from, ...(side ? { side } : {}), ...(m.t.props?.boss === true ? { boss: true } : {}) };
       });
     if (!this.hordeSpots.length) this.hordeSpots = enemySpots;
+    // MPH: team objectives: the hill, the control points or the flags from their markers (or fair spots when missing).
+    if (this.match?.isHost && this.mode === 'team' && this.match.goal !== 'kills') {
+      const spot = (t: { t: Thing; f: number }): ObjSpot => {
+        const a = at(t.t, t.f);
+        return { x: a.x, y: a.y, z: a.z };
+      };
+      const pick = (type: ThingType) => markers.filter((m) => m.t.type === type).map(spot);
+      const goal = this.match.goal;
+      // Worked out only when a marker is missing.
+      let made: { hill: ObjSpot | null; points: ObjSpot[]; flags: [ObjSpot | null, ObjSpot | null] } | null = null;
+      const fair = () => (made ??= this.fairObjectiveSpots(main?.floor ?? this.starts[0]?.floor ?? 0));
+      const hill = goal === 'hill' ? (pick('mp_hill')[0] ?? fair().hill) : null;
+      const placed = pick('mp_point');
+      const points = goal === 'points' ? (placed.length >= 2 ? placed : fair().points) : [];
+      const red = goal === 'flag' ? (pick('flag_red')[0] ?? fair().flags[0]) : null;
+      const blue = goal === 'flag' ? (pick('flag_blue')[0] ?? fair().flags[1]) : null;
+      const st = makeObjectives(goal, { hill, points, flags: red && blue ? [red, blue] : null });
+      // Nowhere to put them (a map with almost no open floor): plain team deathmatch, and everyone is told.
+      if (st.zones.length || st.flags.length) this.match.setObjectives(st);
+      else this.noObjectives = true;
+    }
     if (!this.hordeSpots.length && main) this.hordeSpots = this.openSpots(8, null, main.floor).map(({ x, y, z }) => ({ x, y, z }));
   }
 
@@ -7192,6 +7220,90 @@ export class Game {
       }
     }
     return best;
+  }
+
+  /**
+   * MPH: where the hill, the control points and the flags go on a map without their markers: the hill on open floor as
+   * far from each team's starts as from the other's (and not far from both), two more points half-way to each base,
+   * each flag at its team's starts.
+   */
+  private fairObjectiveSpots(floor: number): { hill: ObjSpot | null; points: ObjSpot[]; flags: [ObjSpot | null, ObjSpot | null] } {
+    // Open floor players can walk to (no random numbers: guests must not fall out of step with the host).
+    const lv = this.level.floors[floor];
+    const reach = this.walkableFromStarts();
+    const spots: ObjSpot[] = [];
+    for (let y = 1; y < lv.height - 1; y++)
+      for (let x = 1; x < lv.width - 1; x++) {
+        const c = lv.cells[y * lv.width + x];
+        if (c.kind !== 'floor' || floorHazard(c) || c.window || c.door) continue;
+        const z = standHeight(this.space, floor, x + 0.5, y + 0.5);
+        if (!Number.isFinite(z) || reach[spanAt(this.space, x, y, z + 0.01)] !== 1) continue;
+        if (this.starts.some((s) => Math.hypot(s.x - x - 0.5, s.y - y - 0.5) < 1.5)) continue;
+        spots.push({ x: x + 0.5, y: y + 0.5, z });
+      }
+    const mid = (team: number) => {
+      const l = this.starts.filter((s) => s.team === team);
+      return l.length ? { x: l.reduce((a, s) => a + s.x, 0) / l.length, y: l.reduce((a, s) => a + s.y, 0) / l.length } : null;
+    };
+    const red = mid(0) ?? { x: this.level.width * 0.25, y: this.level.height / 2 };
+    const blue = mid(1) ?? { x: this.level.width * 0.75, y: this.level.height / 2 };
+    const d = (s: { x: number; y: number }, c: { x: number; y: number }) => Math.hypot(s.x - c.x, s.y - c.y);
+    const best = (score: (s: ObjSpot) => number, not: ObjSpot[] = []) => {
+      let out: ObjSpot | null = null;
+      let top = Infinity;
+      for (const s of spots) {
+        if (not.some((n) => d(n, s) < 6)) continue;
+        const v = score(s);
+        if (v < top) ((top = v), (out = { x: s.x, y: s.y, z: s.z }));
+      }
+      return out;
+    };
+    const hill = best((s) => Math.abs(d(s, red) - d(s, blue)) * 2 + (d(s, red) + d(s, blue)) * 0.1);
+    const half = (c: { x: number; y: number }) => (hill ? { x: (hill.x + c.x) / 2, y: (hill.y + c.y) / 2 } : c);
+    const a = best((s) => d(s, half(red)), hill ? [hill] : []);
+    const b = best((s) => d(s, half(blue)), [...(hill ? [hill] : []), ...(a ? [a] : [])]);
+    const flagAt = (c: { x: number; y: number }) => best((s) => d(s, c));
+    return { hill, points: [a, hill, b].filter((s): s is ObjSpot => !!s), flags: [flagAt(red), flagAt(blue)] };
+  }
+
+  /** MPH: the team goal could not be set up on this map (told once the match runs). */
+  private noObjectives = false;
+
+  /** MPH: the hill, the control points and the flags shown in the world: a glow (red, blue or gold) where each one is. */
+  private objectiveFx = new Map<string, string>();
+  private syncObjectiveFx(): void {
+    if (this.noObjectives) {
+      this.noObjectives = false;
+      const text = 'No room on this map for the hill, points or flags: playing for kills.';
+      this.onAnnounce(text);
+      this.net?.event({ k: 'msg', text });
+    }
+    const st = this.match ? (this.match.objectives ?? this.match.remote?.objectives) : null;
+    if (!st) return;
+    const want = new Map<string, { art: string; x: number; y: number; z: number; size: number }>();
+    for (const z of st.zones) want.set(`obj-${z.id}`, { art: z.owner === 0 ? 'emit_summon' : z.owner === 1 ? 'emit_runes' : 'emit_magic', x: z.x, y: z.y, z: z.z, size: z.r / 1.4 });
+    for (const f of st.flags) {
+      // A carried flag goes with its carrier (guests hear where it is only twice a second; the carrier moves smoothly).
+      const c = f.state === 'carried' ? this.fighter(f.carrier) : null;
+      const at = c ? { x: c.p.x, y: c.p.y, z: c.p.z } : f;
+      want.set(`obj-flag-${f.team}`, { art: f.team === 0 ? 'emit_orbfire' : 'emit_orbice', x: at.x, y: at.y, z: at.z, size: c ? 0.6 : 1 });
+    }
+    for (const [id, w] of want) {
+      const em = this.fx.emitters.find((e) => e.id === id);
+      if (em && this.objectiveFx.get(id) === `${w.art}|${w.size}`) {
+        em.x = w.x;
+        em.y = w.y;
+        // A carried flag goes up and down stairs with its carrier (PT2-7).
+        const floor = w.z * UNIT;
+        if (Math.abs(em.floor - floor) > 0.01) {
+          em.ceil += floor - em.floor;
+          em.floor = floor;
+        }
+        continue;
+      }
+      this.fx.place({ id, type: 'decoration', x: w.x, y: w.y, angle: 0, props: { art: w.art, size: w.size } } as unknown as Thing, w.z, 1);
+      this.objectiveFx.set(id, `${w.art}|${w.size}`);
+    }
   }
 
   /** MPH: an online game (a link to the others, or people on other computers in it; the link comes after the start). */
@@ -7384,6 +7496,12 @@ export class Game {
     const blocked = (column: number, k: number) => {
       for (const d of game.doorsByColumn.get(column) ?? [])
         if ((d.key && !game.keys.has(d.key)) || (d.remote && d.open < 0.99)) if (Math.abs(game.space.bottom[k] - d.bottom) < 0.5) return true;
+      // MPH (MPH-7, PT2-5): bots find their way round solid props as walking enemies do (they cannot walk through them).
+      const props = game.propColumns.get(column);
+      if (props) {
+        const b = game.space.bottom[k];
+        for (const p of props) if (p.solid && p.z < b + PLAYER_HEIGHT && p.z + p.h > b + 0.01) return true;
+      }
       return false;
     };
     return {
@@ -7448,6 +7566,15 @@ export class Game {
         game.placeAt(f, { ...spot, angle: (to.p.yaw * 180) / Math.PI });
         game.effects.push({ kind: 'tele', x: f.p.x, y: f.p.y, z: f.p.z * UNIT, age: 0 });
         return true;
+      },
+      // MPH: team objectives: where the bot should be (the hill, a point, a flag or home with one).
+      objective: (f) => {
+        const st = game.match?.objectives;
+        if (!st) return null;
+        // Its part in the team (0 … 1 by slot among the team's bots): the first attacks, the next defends, and so on.
+        const mates = game.fighters.filter((o) => o.kind === 'bot' && o.team === f.team).sort((a, b) => a.slot - b.slot);
+        const role = mates.length ? Math.max(0, mates.indexOf(f)) / mates.length : 0;
+        return botObjective(st, { slot: f.slot, team: f.team, x: f.p.x, y: f.p.y }, role);
       },
       // NET: down, not out (co-op and horde): bots revive team mates too.
       downed: () => game.downedMates(),
@@ -8818,6 +8945,7 @@ export class Game {
     this.tidyMatch();
     this.keepTrails();
     this.tickNet(dt);
+    this.syncObjectiveFx();
   }
 
   /** A player left the online game: their fighter goes. */
@@ -9496,6 +9624,7 @@ export class Game {
       z: p.z,
       floor: f,
       floorName: this.level.floors[f].name,
+      stuck: this.stuckView(),
       yaw: ((((p.yaw * 180) / Math.PI) % 360) + 360) % 360,
       pitch: p.pitch,
       onGround: p.onGround,
@@ -9631,6 +9760,116 @@ export class Game {
         posts: this.posts.length,
       },
     };
+  }
+
+  // ------------------------------------------------------------ help for a player who is stuck (owner spec, Stage 4.5)
+
+  /**
+   * Help for a player who is stuck: on unless Game settings turns it off (stuckHelp), on a map played to its end
+   * (campaign or co-op; not deathmatch, team or horde). After STUCK_AFTER seconds with no step towards the next goal (a
+   * key, a door, a switch or the exit), its marker shows and the automap draws the way; "I'm stuck" (askStuck) at once.
+   */
+  get stuckHelp(): boolean {
+    return this.settings.stuckHelp !== false && (!this.match || this.mode === 'coop');
+  }
+  private stuckState: { goal: string; best: number; since: number; check: number; shown: boolean; asked: boolean; route: StuckRoute | null } = {
+    goal: '',
+    best: Infinity,
+    since: 0,
+    check: 0,
+    shown: false,
+    asked: false,
+    route: null,
+  };
+
+  /** The next goal and the way there, from where the player is now (stuckHelp.ts). */
+  private stuckRoute(): StuckRoute | null {
+    const p = this.player;
+    const keyPickups: { id: string; color: KeyColor; x: number; y: number; z: number }[] = [];
+    for (const k of this.pickups) {
+      const color = k.taken ? undefined : thingInfo(k.type).key;
+      if (color) keyPickups.push({ id: k.id, color, x: k.x, y: k.y, z: k.z });
+    }
+    for (const u of this.usables)
+      if (!u.gone && u.artifact?.collect && u.artifact.key) keyPickups.push({ id: u.id, color: u.artifact.key, x: u.x, y: u.y, z: u.z });
+    const teleports: { from: { x: number; y: number; z: number }; to: { x: number; y: number; z: number } }[] = [];
+    for (const t of this.teleporters) {
+      const d = t.to ? this.dests.get(t.to) : undefined;
+      if (d) teleports.push({ from: t, to: { x: d.x, y: d.y, z: standHeight(this.space, d.floor, d.x, d.y) } });
+    }
+    return nextGoal({
+      space: this.space,
+      player: { x: p.x, y: p.y, z: p.z },
+      keys: this.keys,
+      doors: this.doors,
+      keyPickups,
+      switches: this.switches.map((s) => ({ id: s.id, x: s.x, y: s.y, z: s.z, on: s.on, exit: s.exit, opens: s.doors })),
+      // A switch that ends the map is a way out as well.
+      exits: [...this.exits, ...this.switches.filter((s) => s.exit).map((s) => ({ x: s.x + 0.5, y: s.y + 0.5, z: s.z }))],
+      teleports,
+    });
+  }
+
+  private stuckGoal(r: StuckRoute): string {
+    return `${r.goal.kind}:${r.goal.floor}:${Math.floor(r.goal.x)}:${Math.floor(r.goal.y)}`;
+  }
+
+  /** Once a second: a new goal (a key taken, a door opened) or a step nearer to it is progress; none for long shows the way. */
+  private tickStuckHelp(dt: number): void {
+    if (!this.stuckHelp || this.finished) return;
+    const st = this.stuckState;
+    st.check -= dt;
+    if (st.check > 0) return;
+    st.check = 1;
+    const r = this.stuckRoute();
+    st.route = r;
+    if (!r) {
+      st.goal = '';
+      st.shown = st.asked = false;
+      return;
+    }
+    const id = this.stuckGoal(r);
+    if (id !== st.goal) {
+      st.goal = id;
+      st.best = r.route.length;
+      st.since = this.time;
+      st.shown = st.asked = false;
+      return;
+    }
+    if (r.route.length < st.best - 1) {
+      st.best = r.route.length;
+      st.since = this.time;
+    }
+    if (!st.shown && this.time - st.since >= STUCK_AFTER) {
+      st.shown = true;
+      this.onMessage(`Stuck? The way to ${r.goal.label} is marked, and drawn on the map.`);
+    }
+  }
+
+  /** "I'm stuck" (the pause menu): the way to the next goal shows now. Null: there is none to show from here. */
+  askStuck(): StuckRoute | null {
+    if (!this.stuckHelp) return null;
+    const st = this.stuckState;
+    const r = this.stuckRoute();
+    st.route = r;
+    st.check = 1;
+    if (!r) return null;
+    st.goal = this.stuckGoal(r);
+    st.best = r.route.length;
+    st.since = this.time;
+    st.shown = st.asked = true;
+    return r;
+  }
+
+  /** The goal and the way there while the help shows (null: it does not). */
+  stuckHint(): (StuckRoute & { asked: boolean }) | null {
+    const st = this.stuckState;
+    return st.shown && st.route && this.stuckHelp ? { ...st.route, asked: st.asked } : null;
+  }
+
+  private stuckView(): GameState['stuck'] {
+    const h = this.stuckHint();
+    return h ? { ...h.goal, steps: h.route.length, asked: h.asked } : null;
   }
 
   /** Is the player's span reachable for enemies (tests)? Works straight after the start: the map is made first if it is not yet. */

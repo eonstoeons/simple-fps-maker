@@ -5,7 +5,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildOnce, generateMap, normalizeOptions, DEFAULT_CONTEXT } from './index';
-import { HORDE_PASS, HORDE_STYLES } from './horde';
+import { HORDE_PASS, HORDE_STYLES, walkDistance } from './horde';
 import { areaAt, cellSight, degree } from './spawns';
 import type { Difficulty } from '../types';
 import type { SizeId } from './rules';
@@ -50,7 +50,13 @@ function measure(c: (typeof CASES)[number]) {
   const turtle = f.things.filter(
     (t) => /^(pickup_|ammo_|weapon_|power_)/.test(t.type) && degree(plan, areaAt(plan, Math.floor(t.x), Math.floor(t.y))) <= 1,
   ).length;
-  return { r, entries: entries.length, watched, gap: (gap * 180) / Math.PI, turtle, boss: f.things.some((t) => t.props.boss === true) };
+  // QA2: the nearest entry's walk from the player start, and entries in a straight line of sight of a start.
+  const start = f.things.find((t) => t.type === 'player_start')!;
+  const walk = walkDistance(f, Math.floor(start.x), Math.floor(start.y));
+  const nearest = Math.min(...entries.map((e) => walk[Math.floor(e.y) * f.width + Math.floor(e.x)]));
+  const starts = f.things.filter((t) => t.type === 'player_start' || t.type === 'start_coop');
+  const inSight = entries.filter((e) => starts.some((t) => cellSight(f, t.x, t.y, e.x, e.y))).length;
+  return { r, entries: entries.length, watched, gap: (gap * 180) / Math.PI, turtle, boss: f.things.some((t) => t.props.boss === true), nearest, inSight };
 }
 
 afterEach(() => {
@@ -69,6 +75,9 @@ describe('horde maps', () => {
       turtle: l.reduce((a, m) => a + m.turtle, 0),
       gapMean: Math.round(l.reduce((a, m) => a + m.gap, 0) / l.length),
       watchShare: Math.round((100 * l.reduce((a, m) => a + m.watched / Math.max(1, m.entries), 0)) / l.length),
+      nearestMin: Math.min(...l.map((m) => m.nearest)),
+      inSight: l.reduce((a, m) => a + m.inSight, 0),
+      entriesAll: l.reduce((a, m) => a + m.entries, 0),
     });
     console.log('as populated:', JSON.stringify(sum(before)), '\nhorde pass:  ', JSON.stringify(sum(after)));
     for (const [k, m] of after.entries())
@@ -96,6 +105,10 @@ describe('horde maps', () => {
       expect(m.watched, `${JSON.stringify(c)}: one spot sees ${m.watched}/${m.entries}`).toBeLessThan(m.entries);
       expect(m.gap, `${JSON.stringify(c)}: empty angle ${Math.round(m.gap)}`).toBeLessThanOrEqual(180);
       expect(m.turtle, JSON.stringify(c)).toBe(0);
+      // QA2: no entry beside the start or in its sight.
+      // (small maps may come down to 6 cells, out of sight, rather than all entries watched from one spot)
+      expect(m.nearest, `${JSON.stringify(c)}: nearest entry ${m.nearest} cells from the start`).toBeGreaterThanOrEqual(c.size === 'small' ? 6 : 8);
+      expect(m.inSight, `${JSON.stringify(c)}: ${m.inSight} entries in sight of a start`).toBe(0);
       if (c.hordeStyle === 'boss') expect(m.boss, JSON.stringify(c)).toBe(true);
     }
     // Multi-stage maps open entries in later waves.

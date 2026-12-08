@@ -46,7 +46,7 @@ test('a 5-map zombie campaign: plan, change, build, save and reopen, play map 1 
   await page.goto('/');
   await expect(page.getByTestId('home')).toBeVisible();
   await page.evaluate(() => localStorage.setItem('sfm.play.touch', 'off'));
-  await page.evaluate(async () => window.sfm.newProject('CMP campaign', 'starter-room'));
+  await page.evaluate(async () => window.sfm.newProject('CMP campaign', 'empty'));
   await expect(page.getByTestId('editor')).toBeVisible();
   await openTab(page, 'maps');
 
@@ -63,6 +63,10 @@ test('a 5-map zombie campaign: plan, change, build, save and reopen, play map 1 
   // Plan, then change: lock mission 1, make mission 3 again.
   await page.getByTestId('cg-plan').click();
   await expect(page.getByTestId('cg-outline')).toBeVisible({ timeout: 60_000 });
+  // The originality check's summary (ORIG's part) is shown with the plan, in plain words.
+  await expect(page.getByTestId('originality-summary')).toBeVisible();
+  await expect(page.getByTestId('originality-summary-text')).toHaveText(/^Originality check: /);
+  await expect(page.getByTestId('originality-summary')).toContainText('not a legal clearance');
   await expect(page.getByTestId('cg-mission-4')).toBeVisible();
   await expect(page.getByTestId('cg-mission-5')).toHaveCount(0);
   await page.screenshot({ path: `${SHOTS}/2-outline.png` });
@@ -84,6 +88,12 @@ test('a 5-map zombie campaign: plan, change, build, save and reopen, play map 1 
   // Build.
   const t0 = Date.now();
   await page.getByTestId('cg-build').click();
+  // It says how far it is while it builds (a map at a time), then closes.
+  const progress = await page
+    .getByTestId('cg-progress')
+    .textContent({ timeout: 5_000 })
+    .catch(() => null);
+  console.log('progress note:', progress);
   await expect(page.getByTestId('campaign-gen-dialog')).toHaveCount(0, { timeout: 180_000 });
   console.log('build took', Date.now() - t0, 'ms');
   const info = await page.evaluate(() => {
@@ -96,6 +106,8 @@ test('a 5-map zombie campaign: plan, change, build, save and reopen, play map 1 
     const seq = (id: string | null) => p.story.sequences.find((s) => s.id === id);
     return {
       maps: p.levels.length,
+      start: p.settings.startLevelId,
+      names: p.levels.map((l) => l.name),
       built: r.built.length,
       campaign: c.id,
       episodes: c.episodes.length,
@@ -109,6 +121,10 @@ test('a 5-map zombie campaign: plan, change, build, save and reopen, play map 1 
   });
   console.log(JSON.stringify(info));
   expect(info.built).toBe(5);
+  // The new project's blank Map 1 made way: only the campaign's maps, and the game starts on the first.
+  expect(info.maps).toBe(5);
+  expect(info.names).not.toContain('Map 1');
+  expect(info.start).toBe(await page.evaluate(() => window.sfm.getProject()!.campaignPlans![0].built[0].levelId));
   expect(info.episodes).toBe(info.chapters);
   expect(info.locks).toBe(1);
   expect(info.first.intro).toBeTruthy();
@@ -116,6 +132,16 @@ test('a 5-map zombie campaign: plan, change, build, save and reopen, play map 1 
   expect(info.first.objectives.length).toBeGreaterThan(0);
   expect(info.docs).toBeGreaterThan(4);
   await page.screenshot({ path: `${SHOTS}/5-built.png` });
+  // One Undo takes the whole campaign away and gives the blank Map 1 back; Redo brings the campaign again.
+  const undone = await page.evaluate(() => {
+    window.sfm.undo();
+    const p = window.sfm.getProject()!;
+    const u = { maps: p.levels.map((l) => l.name), plans: (p.campaignPlans ?? []).length };
+    window.sfm.redo();
+    const q = window.sfm.getProject()!;
+    return { ...u, again: q.levels.length };
+  });
+  expect(undone).toEqual({ maps: ['Map 1'], plans: 0, again: 5 });
 
   // Save, reopen: the plan is still there and opens in the window.
   expect(await page.evaluate(() => window.sfm.save())).toBe(true);

@@ -8,22 +8,25 @@
  * its story items instead of adding new ones.
  */
 import { KEEP_ALL, newCampaign, newEpisode } from '../campaign';
+import { EMPTY_CELL, defaultEnvironment } from '../defaults';
 import type { Dialogue, DialogueChoice, DialogueLine, Speaker } from '../dialogue';
-import { DOC_KINDS, type EventAction, type GameEvent, type Objective, type StorySequence } from '../story';
+import { DOC_KINDS, emptyLevelStory, type EventAction, type GameEvent, type Objective, type StorySequence } from '../story';
 import type { Difficulty, Level, Project } from '../types';
 import type { BriefCharacter, BriefDocument, MissionBrief } from '../generator/brief';
 import { hashString } from '../../music/rng';
 import { idPart } from '../generator/briefing';
 import { themeById, themeKit } from '../generator/catalog';
-import { DEFAULT_CONTEXT, generateMap, type GenContext, type GenOptions, type GenResult } from '../generator';
+import { DEFAULT_CONTEXT, generateMap, nextCode, type GenContext, type GenOptions, type GenResult } from '../generator';
 import { addGenerated } from '../generator/project';
 import { placeKindById } from '../generator/places';
+import { checkPlayable } from '../playable';
 import { writeAll } from './bible';
 import { formatMoment } from './calendar';
 import { allProvides } from './compat';
 import { auditCampaign } from './continuity';
 import { STORY, type StoryFns } from './storyEntry';
-import type { Bible, CampaignPlanRecord, Finding, FlagCheck, MissionStory, WrittenScene } from './types';
+import { normalizeSettings } from './settings';
+import type { Bible, CampaignPlanRecord, CampaignSettings, Finding, FlagCheck, MissionStory, WrittenScene } from './types';
 
 const LADDER: Difficulty[] = ['easy', 'medium', 'hard', 'insane'];
 
@@ -34,6 +37,15 @@ const LADDER: Difficulty[] = ['easy', 'medium', 'hard', 'insane'];
 export function campaignKey(b: Bible): string {
   return `k${hashString(JSON.stringify(b.settings)).toString(36)}`;
 }
+/**
+ * The id of the plan made from these choices (the record's id once built). The same choices and seed give the same
+ * id even when the originality check had to plan again with another seed stream, so planning them again is not
+ * compared with itself (and comes out the same), while other campaigns in the project still steer it.
+ */
+export function planIdFor(settings: Partial<CampaignSettings>): string {
+  return `cgp_k${hashString(JSON.stringify(normalizeSettings(settings))).toString(36)}`;
+}
+
 const missionKey = (b: Bible, index: number) => `${campaignKey(b)}_${b.outline[index].id}`;
 const personKey = (b: Bible, id: string) => `${campaignKey(b)}_${id}`;
 
@@ -166,6 +178,49 @@ function sceneLines(mission: string, sceneKey: string, sc: WrittenScene, speaker
   return lines;
 }
 
+/** How word reaches the player from far away: radio, else the best the world has (spec §52: nothing out of its era). */
+export type Carrier = 'radio' | 'telegram' | 'letter' | 'runner';
+const CARRIER: Record<Carrier, { word: string; start: (name: string) => string; later: (name: string) => string }> = {
+  radio: { word: 'radio', start: () => '', later: () => '' },
+  telegram: {
+    word: 'telegram',
+    start: (n) => `A telegram from ${n} is waiting for you.`,
+    later: (n) => `A runner catches up with you, a telegram from ${n} in hand.`,
+  },
+  letter: {
+    word: 'letter',
+    start: (n) => `A letter from ${n} was left for you.`,
+    later: (n) => `A messenger finds you with a letter from ${n}.`,
+  },
+  runner: {
+    word: 'message',
+    start: (n) => `A runner is waiting for you with word from ${n}.`,
+    later: (n) => `A runner finds you, out of breath, with word from ${n}.`,
+  },
+};
+
+export function carrierOf(b: Bible): Carrier {
+  const tags = allProvides(b.world);
+  return tags.has('radio') ? 'radio' : tags.has('telegraph') ? 'telegram' : tags.has('writing') ? 'letter' : 'runner';
+}
+
+/** The narrator's line that says how a distant scene's words came, before them. */
+function carrierLine(id: string, carrier: Carrier, sc: WrittenScene, name: string): DialogueLine {
+  const c = CARRIER[carrier];
+  return {
+    id,
+    speaker: null,
+    text: (sc.when === 'start' ? c.start(name) : c.later(name)).slice(0, 400),
+    audio: null,
+    voiced: true,
+    when: null,
+    set: [],
+    actions: [],
+    choices: [],
+    next: 'next',
+  };
+}
+
 /** Add the story the brief cannot carry to a generated map that is already in the project. */
 function addStory(project: Project, b: Bible, index: number, st: MissionStory, levelId: string): Project {
   const m = b.outline[index];
@@ -180,21 +235,21 @@ function addStory(project: Project, b: Bible, index: number, st: MissionStory, l
   const dialogues: Dialogue[] = [];
   const speakers: Speaker[] = [];
   const events: GameEvent[] = [];
-  // A distant voice: a radio where the world has radio; elsewhere a voice with no face and no static (a message,
-  // a sending, a call from across the camp).
-  const hasRadio = allProvides(b.world).has('radio');
+  // A distant voice: a radio where the world has radio; before radios the same words come by telegram, by letter
+  // or by a runner, and the scene says so first.
+  const carrier = carrierOf(b);
   const speakerOf = (id: string, distant: boolean): string | null => {
-    const radio = distant && hasRadio;
+    const radio = distant && carrier === 'radio';
     const c = chars.get(id);
     if (!c) return null;
-    const sid = distant ? `spk_c_r_${idPart(personKey(b, c.id))}` : `spk_b_${idPart(personKey(b, c.id))}`;
+    const sid = !distant ? `spk_b_${idPart(personKey(b, c.id))}` : radio ? `spk_c_r_${idPart(personKey(b, c.id))}` : `spk_c_m_${idPart(personKey(b, c.id))}`;
     if (!speakers.some((s) => s.id === sid) && !project.story.speakers.some((s) => s.id === sid))
       speakers.push({
         id: sid,
-        name: c.name.slice(0, 40),
-        color: distant ? '#8fd3ff' : '#ffcf5a',
+        name: (distant && !radio ? `${c.name} (${CARRIER[carrier].word})` : c.name).slice(0, 40),
+        color: radio ? '#8fd3ff' : distant ? '#e6d3a8' : '#ffcf5a',
         portrait: null,
-        style: distant ? 'radio' : 'box',
+        style: radio ? 'radio' : 'box',
         speak: true,
         voice: '',
         pitch: 1,
@@ -242,6 +297,8 @@ function addStory(project: Project, b: Bible, index: number, st: MissionStory, l
       sc.mode === 'person' && !sc.doc && !talked.has(placedId) && dlgs.some((d) => d.id === placedId) && things.some((t) => t.props.dialogue === placedId);
     const lines = sceneLines(mid, key, sc, (id) => speakerOf(id, sc.mode === 'radio'));
     if (!lines.length) return;
+    if (sc.mode === 'radio' && carrier !== 'radio')
+      lines.unshift(carrierLine(lineId(mid, key, 'via'), carrier, sc, chars.get(sc.character)?.name ?? 'someone'));
     if (placed) {
       talked.add(placedId);
       dlgs = dlgs.map((d) => (d.id === placedId ? { ...d, lines } : d));
@@ -250,7 +307,7 @@ function addStory(project: Project, b: Bible, index: number, st: MissionStory, l
     const id = `dlg_c_${mid}_${key}`;
     dialogues.push({
       id,
-      name: `${chars.get(sc.character)?.name ?? 'Voice'} (${sc.mode})`.slice(0, 80),
+      name: `${chars.get(sc.character)?.name ?? 'Voice'} (${sc.mode === 'radio' ? CARRIER[carrier].word : sc.mode})`.slice(0, 80),
       lines,
       pause: sc.mode === 'person' || !!sc.choice,
       skippable: true,
@@ -358,18 +415,55 @@ function addStory(project: Project, b: Bible, index: number, st: MissionStory, l
 }
 
 /** One mission: written story → brief → map → project. */
+/** How a mission's map is made beyond its brief: no story (plain maps), generator options on top, music. */
+export interface MissionExtras {
+  /** Only the intro card and the objectives: no people, notes, voices or choices. */
+  plain?: boolean;
+  /** Generator options laid over the mission's own (a layout, a lower complexity…). */
+  gen?: Partial<GenOptions>;
+  /** Music on the map (default true). */
+  music?: boolean;
+}
+
+/** A mission's story with nothing but its intro card and its map objectives (a campaign with the story off). */
+const plainStory = (st: MissionStory): MissionStory => ({
+  ...st,
+  scenes: [],
+  documents: [],
+  endingVariants: [],
+  objectives: (st.objectives ?? []).filter((o) => o.goal !== 'read'),
+});
+
 export function buildMission(
   project: Project,
   b: Bible,
   index: number,
-  st: MissionStory,
+  st0: MissionStory,
   ctx: GenContext = DEFAULT_CONTEXT,
+  x: MissionExtras = {},
 ): { project: Project; levelId: string; result: GenResult } {
+  const st = x.plain ? plainStory(st0) : st0;
   const brief = missionBrief(b, index, st);
-  const result = generateMap(missionOptions(b, index, brief), ctx);
+  const opts: Partial<GenOptions> = { ...missionOptions(b, index, brief), ...(x.gen ?? {}), music: x.music ?? true };
   const m = b.outline[index];
-  const added = addGenerated(project, result, { name: `${index + 1}. ${m.edits?.title ?? m.title}` });
-  return { project: addStory(added.project, b, index, st, added.levelId), levelId: added.levelId, result };
+  const title = m.edits?.title ?? m.title;
+  // Fail closed (owner spec 6.4): only a map that passes the generator's checks and, with its story in place, PROG's
+  // playability check is kept. Another code is tried (the mission keeps its place and story); after four, the build
+  // stops with the reason and nothing of it is added.
+  let why = '';
+  for (let t = 0; t <= 3; t++) {
+    const result = generateMap(t ? { ...opts, code: nextCode(m.code, 20 + t) } : opts, ctx);
+    if (!result.ok) {
+      why = result.check.failures[0] ?? 'it did not pass its checks';
+      continue;
+    }
+    const added = addGenerated(project, result, { name: `${index + 1}. ${title}` });
+    const p = addStory(added.project, b, index, st, added.levelId);
+    const play = checkPlayable(p.levels.find((l) => l.id === added.levelId)!, { mode: 'campaign', story: p.story, strict: true });
+    if (play.ok) return { project: p, levelId: added.levelId, result };
+    why = play.failures[0]?.message ?? 'it cannot be finished';
+  }
+  throw new Error(`Mission ${index + 1} ("${title}") could not be made into a map that passes its checks (${why}). Nothing was added: try another seed.`);
 }
 
 const slide = (id: string, title: string, text: string, subtext = '') => ({
@@ -407,16 +501,81 @@ export interface BuildResult {
   built: number;
 }
 
+export interface BuildOptions {
+  chapters?: number[];
+  ctx?: GenContext;
+  story?: StoryFns;
+  now?: () => number;
+  recordId?: string;
+  createdAt?: number;
+  /** Take the place of a new project's blank, never edited Map 1 (default true). */
+  replaceBlank?: boolean;
+  /** How each map is made (story off, a layout, music): see MissionExtras. */
+  extras?: MissionExtras;
+  /** Called with each map as it is made (the game pack checks them). */
+  onMap?: (missionIndex: number, levelId: string, result: GenResult) => void;
+}
+
+/**
+ * The blank first map of a new project ("Empty Map" or no template), never edited: one map, one floor, every cell
+ * empty, nothing on it, no story, the default look and name. A campaign built into the project takes its place (it
+ * has no player start, so the game could not be exported with it). Anything the owner changed keeps it.
+ */
+export function untouchedStarter(project: Project): Level | null {
+  if (project.levels.length !== 1 || (project.campaignPlans ?? []).length) return null;
+  const l = project.levels[0];
+  if (l.name !== 'Map 1' || l.floors.length !== 1 || project.episodes.some((e) => e.levels.includes(l.id))) return null;
+  const f = l.floors[0];
+  if (f.things.length || f.elevation !== 0) return null;
+  const empty = JSON.stringify(EMPTY_CELL);
+  if (f.cells.some((c) => c !== EMPTY_CELL && JSON.stringify(c) !== empty)) return null;
+  const st = l.story;
+  if (st.intro || st.outro || st.events.length || st.cutscenes.length || (st.objectives ?? []).length) return null;
+  if (JSON.stringify({ ...emptyLevelStory(), ...st }) !== JSON.stringify(emptyLevelStory())) return null;
+  return JSON.stringify(l.environment) === JSON.stringify(defaultEnvironment()) ? l : null;
+}
+
+/** A campaign build one map at a time (so a window can say how far it is): step() builds the next map, finish() the rest. */
+export interface CampaignBuild {
+  /** Maps to build. */
+  total: number;
+  /** Maps built so far. */
+  done: number;
+  /** Build the next map; false when there was none left. */
+  step(): boolean;
+  /** Episodes, the campaign and the saved plan (builds any maps left first). */
+  finish(): BuildResult;
+}
+
 /**
  * Build a campaign (or only some chapters of it: `chapters`) into a project: its maps, an episode per chapter with
  * an intro card, and one campaign with the premise and the ending. Building again with the same record id replaces
  * that campaign's maps of those chapters.
  */
-export function buildCampaign(
+export function buildCampaign(project0: Project, b: Bible, o: BuildOptions = {}): BuildResult {
+  return startCampaignBuild(project0, b, o).finish();
+}
+
+/** The same, a map at a time, letting the page paint between maps and saying how far it is. */
+export async function buildCampaignAsync(
   project0: Project,
   b: Bible,
-  o: { chapters?: number[]; ctx?: GenContext; story?: StoryFns; now?: () => number; recordId?: string; createdAt?: number } = {},
-): BuildResult {
+  o: BuildOptions & { onProgress?: (done: number, total: number) => void; pause?: () => Promise<void>; cancelled?: () => boolean } = {},
+): Promise<BuildResult | null> {
+  const pause = o.pause ?? (() => new Promise<void>((r) => setTimeout(r, 0)));
+  const run = startCampaignBuild(project0, b, o);
+  o.onProgress?.(0, run.total);
+  await pause();
+  while (run.done < run.total) {
+    if (o.cancelled?.()) return null;
+    run.step();
+    o.onProgress?.(run.done, run.total);
+    await pause();
+  }
+  return o.cancelled?.() ? null : run.finish();
+}
+
+export function startCampaignBuild(project0: Project, b: Bible, o: BuildOptions = {}): CampaignBuild {
   const now = o.now ?? (() => 0);
   const t0 = now();
   const story = o.story ?? STORY;
@@ -436,77 +595,107 @@ export function buildCampaign(
       episodes: project.episodes.map((e) => ({ ...e, levels: e.levels.filter((x) => !gone.has(x)) })),
     };
   const built = (old?.built ?? []).filter((x) => !rebuilt.has(x.missionId));
+  const blank = o.replaceBlank === false ? null : untouchedStarter(project0);
+  const todo = b.outline.filter((m) => want.has(m.chapter));
   let count = 0;
-  for (const m of b.outline) {
-    if (!want.has(m.chapter)) continue;
-    const r = buildMission(project, b, m.index, written.stories[m.index], o.ctx);
+  const step = (): boolean => {
+    const m = todo[count];
+    if (!m) return false;
+    const r = buildMission(project, b, m.index, written.stories[m.index], o.ctx, o.extras);
+    o.onMap?.(m.index, r.levelId, r.result);
     project = r.project;
     built.push({ missionId: m.id, levelId: r.levelId });
     count++;
-  }
-  // Episodes: one per chapter, its maps in mission order, with an intro card.
-  const levelOf = new Map(built.map((x) => [x.missionId, x.levelId]));
-  const episodes = [...project.episodes];
-  const episodeIds: string[] = [];
-  const sequences: StorySequence[] = [];
-  for (const ch of b.plan.chapters) {
-    const levels = b.outline.filter((m) => m.chapter === ch.index && levelOf.has(m.id)).map((m) => levelOf.get(m.id)!);
-    if (!levels.length) continue;
-    const had = old?.episodes[ch.index] ? episodes.findIndex((e) => e.id === old.episodes[ch.index]) : -1;
-    const seqId = `seq_c_${idPart(recordId)}_chp${ch.index}`;
-    sequences.push(sequence(seqId, `${ch.name}: intro`, [slide(`sld_c_${idPart(recordId)}_chp${ch.index}`, ch.name, ch.summary, `Chapter ${ch.index + 1}`)]));
-    const name = b.plan.chapters.length > 1 ? `${ch.index + 1}. ${ch.name}` : b.plan.title;
-    if (had >= 0) {
-      episodes[had] = { ...episodes[had], name: name.slice(0, 80), levels, intro: seqId };
-      episodeIds[ch.index] = episodes[had].id;
-    } else {
-      const ep = { ...newEpisode(name.slice(0, 80), levels), description: ch.goal.slice(0, 300), intro: seqId };
-      episodes.push(ep);
-      episodeIds[ch.index] = ep.id;
+    return true;
+  };
+  const finish = (): BuildResult => {
+    while (step());
+    return finishBuild();
+  };
+  const finishBuild = (): BuildResult => {
+    // The blank Map 1 of a new project goes; the first map built is where the game starts.
+    if (blank && built.length) {
+      const first = built[0].levelId;
+      project = {
+        ...project,
+        levels: project.levels.filter((l) => l.id !== blank.id),
+        settings: project.settings.startLevelId === blank.id ? { ...project.settings, startLevelId: first } : project.settings,
+      };
     }
-  }
-  // The campaign: the premise before it, the ending after it.
-  const intro = sequence(`seq_c_${idPart(recordId)}_intro`, `${b.plan.title}: intro`, [
-    slide(`sld_c_${idPart(recordId)}_intro0`, b.plan.title, b.plan.premise),
-    slide(`sld_c_${idPart(recordId)}_intro1`, 'What you must do', b.plan.primaryObjective),
-  ]);
-  const ending = sequence(`seq_c_${idPart(recordId)}_end`, `${b.plan.title}: ending`, [slide(`sld_c_${idPart(recordId)}_end0`, 'The End', b.plan.ending.text)]);
-  sequences.push(intro, ending);
-  const order = b.plan.chapters.map((c) => episodeIds[c.index]).filter((x): x is string => !!x);
-  let campaigns = [...project.campaigns];
-  const hadC = old ? campaigns.findIndex((c) => c.id === old.campaignId) : -1;
-  let campaignId: string;
-  if (hadC >= 0) {
-    campaigns[hadC] = { ...campaigns[hadC], name: b.plan.title.slice(0, 80), episodes: order, intro: intro.id, ending: ending.id };
-    campaignId = campaigns[hadC].id;
-  } else {
-    const c = {
-      ...newCampaign(b.plan.title.slice(0, 80), order, b.settings.difficulty),
-      description: b.plan.premise.slice(0, 300),
-      intro: intro.id,
-      ending: ending.id,
-      carryEpisodes: { ...KEEP_ALL },
+    // Episodes: one per chapter, its maps in mission order, with an intro card.
+    const levelOf = new Map(built.map((x) => [x.missionId, x.levelId]));
+    const episodes = [...project.episodes];
+    const episodeIds: string[] = [];
+    const sequences: StorySequence[] = [];
+    for (const ch of b.plan.chapters) {
+      const levels = b.outline.filter((m) => m.chapter === ch.index && levelOf.has(m.id)).map((m) => levelOf.get(m.id)!);
+      if (!levels.length) continue;
+      const had = old?.episodes[ch.index] ? episodes.findIndex((e) => e.id === old.episodes[ch.index]) : -1;
+      const seqId = `seq_c_${idPart(recordId)}_chp${ch.index}`;
+      sequences.push(sequence(seqId, `${ch.name}: intro`, [slide(`sld_c_${idPart(recordId)}_chp${ch.index}`, ch.name, ch.summary, `Chapter ${ch.index + 1}`)]));
+      const name = b.plan.chapters.length > 1 ? `${ch.index + 1}. ${ch.name}` : b.plan.title;
+      if (had >= 0) {
+        episodes[had] = { ...episodes[had], name: name.slice(0, 80), levels, intro: seqId };
+        episodeIds[ch.index] = episodes[had].id;
+      } else {
+        const ep = { ...newEpisode(name.slice(0, 80), levels), description: ch.goal.slice(0, 300), intro: seqId };
+        episodes.push(ep);
+        episodeIds[ch.index] = ep.id;
+      }
+    }
+    // The campaign: the premise before it, the ending after it.
+    const intro = sequence(`seq_c_${idPart(recordId)}_intro`, `${b.plan.title}: intro`, [
+      slide(`sld_c_${idPart(recordId)}_intro0`, b.plan.title, b.plan.premise),
+      slide(`sld_c_${idPart(recordId)}_intro1`, 'What you must do', b.plan.primaryObjective),
+    ]);
+    const ending = sequence(`seq_c_${idPart(recordId)}_end`, `${b.plan.title}: ending`, [
+      slide(`sld_c_${idPart(recordId)}_end0`, 'The End', b.plan.ending.text),
+    ]);
+    sequences.push(intro, ending);
+    const order = b.plan.chapters.map((c) => episodeIds[c.index]).filter((x): x is string => !!x);
+    let campaigns = [...project.campaigns];
+    const hadC = old ? campaigns.findIndex((c) => c.id === old.campaignId) : -1;
+    let campaignId: string;
+    if (hadC >= 0) {
+      campaigns[hadC] = { ...campaigns[hadC], name: b.plan.title.slice(0, 80), episodes: order, intro: intro.id, ending: ending.id };
+      campaignId = campaigns[hadC].id;
+    } else {
+      const c = {
+        ...newCampaign(b.plan.title.slice(0, 80), order, b.settings.difficulty),
+        description: b.plan.premise.slice(0, 300),
+        intro: intro.id,
+        ending: ending.id,
+        carryEpisodes: { ...KEEP_ALL },
+      };
+      campaigns = [...campaigns, c];
+      campaignId = c.id;
+    }
+    const findings = [...written.findings, ...auditCampaign(b, written.stories)];
+    const record: CampaignPlanRecord = {
+      id: recordId,
+      bible: b,
+      built,
+      episodes: b.plan.chapters.map((c) => episodeIds[c.index] ?? old?.episodes[c.index] ?? ''),
+      campaignId,
+      findings: findings.filter((f) => f.class !== 'variation').slice(0, 400),
+      createdAt: old?.createdAt ?? o.createdAt ?? 0,
     };
-    campaigns = [...campaigns, c];
-    campaignId = c.id;
-  }
-  const findings = [...written.findings, ...auditCampaign(b, written.stories)];
-  const record: CampaignPlanRecord = {
-    id: recordId,
-    bible: b,
-    built,
-    episodes: b.plan.chapters.map((c) => episodeIds[c.index] ?? old?.episodes[c.index] ?? ''),
-    campaignId,
-    findings: findings.filter((f) => f.class !== 'variation').slice(0, 400),
-    createdAt: old?.createdAt ?? o.createdAt ?? 0,
+    const ids = new Set(sequences.map((s) => s.id));
+    project = {
+      ...project,
+      episodes,
+      campaigns,
+      story: { ...project.story, sequences: [...project.story.sequences.filter((s) => !ids.has(s.id)), ...sequences] },
+      campaignPlans: [...(project.campaignPlans ?? []).filter((r) => r.id !== recordId), record],
+    };
+    return { project, record, findings, ms: Math.max(0, now() - t0), built: count };
   };
-  const ids = new Set(sequences.map((s) => s.id));
-  project = {
-    ...project,
-    episodes,
-    campaigns,
-    story: { ...project.story, sequences: [...project.story.sequences.filter((s) => !ids.has(s.id)), ...sequences] },
-    campaignPlans: [...(project.campaignPlans ?? []).filter((r) => r.id !== recordId), record],
+  return {
+    total: todo.length,
+    get done() {
+      return count;
+    },
+    step,
+    finish,
   };
-  return { project, record, findings, ms: Math.max(0, now() - t0), built: count };
 }

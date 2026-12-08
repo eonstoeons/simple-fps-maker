@@ -1810,7 +1810,7 @@ Change game settings; the parts left out stay as they are. One undo step.
 
 Returns: void
 
-Unknown parts throw with the allowed names: enemies are soldier, zombie, demon, skitter, boss, alien, gunner, hound, bloater; weapons are the keys of gameSettings().weapons. A number out of its range (an enemy health of 0, a player speed of 500…) throws naming the range, and nothing changes; what is kept is what the game plays (whole numbers where it uses them). Multiplayer match rules (the game's defaults; the host can change them for one match on the setup screen): deathmatch and team { fragLimit (0: no limit), timeLimit (minutes, 0: no limit), respawnTime (s, at least 1.2), spawnProtection (0–3 s, firing ends it), startWith: 'start' | 'pistol' | 'all', powerups, tie: 'sudden' | 'draw' }, team { autoBalance }, horde { waves (0: endless), refill: 'none' | 'ammo' | 'all', toughen (% more health each wave), lives (0: unlimited), revive }, coop { revive, scaleEnemies, scaleHealth, scaleCount }. Example: sfm.setGameSettings({ multiplayer: { deathmatch: { fragLimit: 0, timeLimit: 0 } } }) plays until the host ends the match (Esc → End the match).
+Unknown parts throw with the allowed names: enemies are soldier, zombie, demon, skitter, boss, alien, gunner, hound, bloater; weapons are the keys of gameSettings().weapons. A number out of its range (an enemy health of 0, a player speed of 500…) throws naming the range, and nothing changes; what is kept is what the game plays (whole numbers where it uses them). Multiplayer match rules (the game's defaults; the host can change them for one match on the setup screen): deathmatch and team { fragLimit (0: no limit), timeLimit (minutes, 0: no limit), respawnTime (s, at least 1.2), spawnProtection (0–3 s, firing ends it), startWith: 'start' | 'pistol' | 'all', powerups, tie: 'sudden' | 'draw' }, team { autoBalance, goal: 'kills' | 'hill' | 'points' | 'flag' (King of the Hill: a team alone in the hill scores a point a second; Domination: each control point a team holds scores a point a second; Capture the Flag: bring the other team's flag to your own while yours is at home), hillScore, pointScore (points to win), flagScore (captures to win; 0: no limit for each) }, horde { waves (0: endless), refill: 'none' | 'ammo' | 'all', toughen (% more health each wave), lives (0: unlimited), revive }, coop { revive, scaleEnemies, scaleHealth, scaleCount }. Example: sfm.setGameSettings({ multiplayer: { deathmatch: { fragLimit: 0, timeLimit: 0 } } }) plays until the host ends the match (Esc → End the match).
 
 ```js
 sfm.setGameSettings({ enemies: { zombie: { health: 40 } }, aim: { mode: 'hold' } })
@@ -1947,8 +1947,9 @@ Endless mode (Game settings → Endless): an Endless button on the title screen 
 | `patch.climb` | `0 \| 1 \| 2` | optional | How fast it gets harder: 0 every 5 maps, 1 every 3, 2 every 2. |
 | `patch.keepWeapons` | `boolean` | optional | Keep weapons, ammunition and health between maps. |
 | `patch.music` | `boolean` | optional | Music that fits each map. |
+| `patch.route` | `'straightforward' \| 'exploring' \| 'complex'` | optional | How easy the way round each map is (straightforward: the default). |
 
-Returns: { on, randomMap, themes, size, complexity, climb, keepWeapons, music }
+Returns: { on, randomMap, themes, size, complexity, climb, keepWeapons, music, route? }
 
 ```js
 sfm.setEndless({ on: true, themes: ['zombie', 'hell'], climb: 2 })
@@ -3461,11 +3462,13 @@ The map some options make, checked and scored, without adding it.
 | `opts.layout` | `'auto' \| 'branching' \| 'hub' \| 'ring' \| 'horseshoe' \| 'grid' \| 'lanes' \| 'line'` | `'auto'` | How the areas hang together (lanes: three routes, for team games). |
 | `opts.personality` | `string` | `'auto'` | 'tactical', 'expansive', 'explorer', 'labyrinth', 'arena', 'hybrid', two joined with '+', or 'auto'. |
 | `opts.sketch` | `string[] \| null` | `null` | Designer-guided: rows of letters, one per area slot (R room, Y yard, C cave, S start, E exit, B boss, '.' none). |
-| `opts.place` | `string` | `'auto'` | Campaign and co-op: what the map is of: a place kind id that fits the theme ('hospital', 'mall', 'monastery'…), or 'auto' (from the code). |
+| `opts.place` | `string` | `'auto'` | What the map is of: a place kind id that fits the theme ('hospital', 'mall', 'monastery'…), or 'auto' (from the code). Deathmatch, team and horde maps rebuild it as an arena (its courtyard, its hub); 'none' for a plain arena. |
+| `opts.placeName` | `string` | `none` | Deathmatch, team and horde: a proper name for the place (a campaign's own name for it), used in the map's name. |
+| `opts.route` | `'straightforward' \| 'exploring' \| 'complex'` | `'straightforward'` | Campaign and co-op: how easy the way round is. straightforward: one clear main way, 0-1 keys (2 on large maps) near it, short side rooms, no maze. exploring: more side rooms and keys, still clear. complex: every key the complexity allows, loops and backtracking. |
 | `opts.form` | `string` | `'auto'` | Campaign and co-op places: the building's outline: 'L', 'T', 'U', 'H', 'comb', 'cross', 'cloister', 'linear', 'compound', 'stepped', 'block', 'scatter', or 'auto'. |
 | `opts.hordeStyle` | `'auto' \| 'arena' \| 'laststand' \| 'barricade' \| 'stages' \| 'boss'` | `'auto'` | Horde: the survival style: entries all round (arena), hold the middle with a fallback (laststand), many close entries (barricade), entries opening in later waves (stages), a boss entry (boss). |
 
-Returns: { ok, summary, score: { total, parts }, notes, failures, warnings, resolved, music, options, ms }. notes: plain words on the weak parts. resolved: what random and auto became.
+Returns: { ok, simplified, summary, score: { total, parts }, notes, failures, warnings, resolved, music, options, ms }. notes: plain words on the weak parts. resolved: what random and auto became. simplified: a note when the map had to be made simpler than asked so it can surely be finished, else null.
 
 Cheap: nothing is added or saved. Every map has passed the checks (reachable exit and keys, the mode’s markers, supplies, frame budget) unless ok is false.
 
@@ -3501,7 +3504,9 @@ Several maps for the same options (codes one after another), best hand-made feel
 | `opts.layout` | `'auto' \| 'branching' \| 'hub' \| 'ring' \| 'horseshoe' \| 'grid' \| 'lanes' \| 'line'` | `'auto'` | How the areas hang together (lanes: three routes, for team games). |
 | `opts.personality` | `string` | `'auto'` | 'tactical', 'expansive', 'explorer', 'labyrinth', 'arena', 'hybrid', two joined with '+', or 'auto'. |
 | `opts.sketch` | `string[] \| null` | `null` | Designer-guided: rows of letters, one per area slot (R room, Y yard, C cave, S start, E exit, B boss, '.' none). |
-| `opts.place` | `string` | `'auto'` | Campaign and co-op: what the map is of: a place kind id that fits the theme ('hospital', 'mall', 'monastery'…), or 'auto' (from the code). |
+| `opts.place` | `string` | `'auto'` | What the map is of: a place kind id that fits the theme ('hospital', 'mall', 'monastery'…), or 'auto' (from the code). Deathmatch, team and horde maps rebuild it as an arena (its courtyard, its hub); 'none' for a plain arena. |
+| `opts.placeName` | `string` | `none` | Deathmatch, team and horde: a proper name for the place (a campaign's own name for it), used in the map's name. |
+| `opts.route` | `'straightforward' \| 'exploring' \| 'complex'` | `'straightforward'` | Campaign and co-op: how easy the way round is. straightforward: one clear main way, 0-1 keys (2 on large maps) near it, short side rooms, no maze. exploring: more side rooms and keys, still clear. complex: every key the complexity allows, loops and backtracking. |
 | `opts.form` | `string` | `'auto'` | Campaign and co-op places: the building's outline: 'L', 'T', 'U', 'H', 'comb', 'cross', 'cloister', 'linear', 'compound', 'stepped', 'block', 'scatter', or 'auto'. |
 | `opts.hordeStyle` | `'auto' \| 'arena' \| 'laststand' \| 'barricade' \| 'stages' \| 'boss'` | `'auto'` | Horde: the survival style: entries all round (arena), hold the middle with a fallback (laststand), many close entries (barricade), entries opening in later waves (stages), a boss entry (boss). |
 | `count` | `integer` | `4` | How many, 1 to 12. |
@@ -3540,7 +3545,9 @@ The plan behind a map before its rooms are built: areas (job, archetype, zone, h
 | `opts.layout` | `'auto' \| 'branching' \| 'hub' \| 'ring' \| 'horseshoe' \| 'grid' \| 'lanes' \| 'line'` | `'auto'` | How the areas hang together (lanes: three routes, for team games). |
 | `opts.personality` | `string` | `'auto'` | 'tactical', 'expansive', 'explorer', 'labyrinth', 'arena', 'hybrid', two joined with '+', or 'auto'. |
 | `opts.sketch` | `string[] \| null` | `null` | Designer-guided: rows of letters, one per area slot (R room, Y yard, C cave, S start, E exit, B boss, '.' none). |
-| `opts.place` | `string` | `'auto'` | Campaign and co-op: what the map is of: a place kind id that fits the theme ('hospital', 'mall', 'monastery'…), or 'auto' (from the code). |
+| `opts.place` | `string` | `'auto'` | What the map is of: a place kind id that fits the theme ('hospital', 'mall', 'monastery'…), or 'auto' (from the code). Deathmatch, team and horde maps rebuild it as an arena (its courtyard, its hub); 'none' for a plain arena. |
+| `opts.placeName` | `string` | `none` | Deathmatch, team and horde: a proper name for the place (a campaign's own name for it), used in the map's name. |
+| `opts.route` | `'straightforward' \| 'exploring' \| 'complex'` | `'straightforward'` | Campaign and co-op: how easy the way round is. straightforward: one clear main way, 0-1 keys (2 on large maps) near it, short side rooms, no maze. exploring: more side rooms and keys, still clear. complex: every key the complexity allows, loops and backtracking. |
 | `opts.form` | `string` | `'auto'` | Campaign and co-op places: the building's outline: 'L', 'T', 'U', 'H', 'comb', 'cross', 'cloister', 'linear', 'compound', 'stepped', 'block', 'scatter', or 'auto'. |
 | `opts.hordeStyle` | `'auto' \| 'arena' \| 'laststand' \| 'barricade' \| 'stages' \| 'boss'` | `'auto'` | Horde: the survival style: entries all round (arena), hold the middle with a fallback (laststand), many close entries (barricade), entries opening in later waves (stages), a boss entry (boss). |
 
@@ -3580,11 +3587,13 @@ Generate a whole map and add it to the project (one undo step), then open it.
 | `opts.layout` | `'auto' \| 'branching' \| 'hub' \| 'ring' \| 'horseshoe' \| 'grid' \| 'lanes' \| 'line'` | `'auto'` | How the areas hang together (lanes: three routes, for team games). |
 | `opts.personality` | `string` | `'auto'` | 'tactical', 'expansive', 'explorer', 'labyrinth', 'arena', 'hybrid', two joined with '+', or 'auto'. |
 | `opts.sketch` | `string[] \| null` | `null` | Designer-guided: rows of letters, one per area slot (R room, Y yard, C cave, S start, E exit, B boss, '.' none). |
-| `opts.place` | `string` | `'auto'` | Campaign and co-op: what the map is of: a place kind id that fits the theme ('hospital', 'mall', 'monastery'…), or 'auto' (from the code). |
+| `opts.place` | `string` | `'auto'` | What the map is of: a place kind id that fits the theme ('hospital', 'mall', 'monastery'…), or 'auto' (from the code). Deathmatch, team and horde maps rebuild it as an arena (its courtyard, its hub); 'none' for a plain arena. |
+| `opts.placeName` | `string` | `none` | Deathmatch, team and horde: a proper name for the place (a campaign's own name for it), used in the map's name. |
+| `opts.route` | `'straightforward' \| 'exploring' \| 'complex'` | `'straightforward'` | Campaign and co-op: how easy the way round is. straightforward: one clear main way, 0-1 keys (2 on large maps) near it, short side rooms, no maze. exploring: more side rooms and keys, still clear. complex: every key the complexity allows, loops and backtracking. |
 | `opts.form` | `string` | `'auto'` | Campaign and co-op places: the building's outline: 'L', 'T', 'U', 'H', 'comb', 'cross', 'cloister', 'linear', 'compound', 'stepped', 'block', 'scatter', or 'auto'. |
 | `opts.hordeStyle` | `'auto' \| 'arena' \| 'laststand' \| 'barricade' \| 'stages' \| 'boss'` | `'auto'` | Horde: the survival style: entries all round (arena), hold the middle with a fallback (laststand), many close entries (barricade), entries opening in later waves (stages), a boss entry (boss). |
 
-Returns: { mapId, ok, summary, score: { total, parts }, notes, failures, warnings, resolved, music, options, ms } (null when it cannot: sfm.lastError() says why). notes: plain words on the weak parts. resolved: what random and auto became.
+Returns: { mapId, ok, simplified, summary, score: { total, parts }, notes, failures, warnings, resolved, music, options, ms } (null when it cannot: sfm.lastError() says why). notes: plain words on the weak parts. resolved: what random and auto became. simplified: a note when the map had to be made simpler than asked so it can surely be finished, else null.
 
 Its notes become story documents and its music a made tune in the project. Change anything after: it is an ordinary map.
 
@@ -3620,7 +3629,9 @@ Generate a run of maps as a new episode, in order, harder as it goes.
 | `opts.layout` | `'auto' \| 'branching' \| 'hub' \| 'ring' \| 'horseshoe' \| 'grid' \| 'lanes' \| 'line'` | `'auto'` | How the areas hang together (lanes: three routes, for team games). |
 | `opts.personality` | `string` | `'auto'` | 'tactical', 'expansive', 'explorer', 'labyrinth', 'arena', 'hybrid', two joined with '+', or 'auto'. |
 | `opts.sketch` | `string[] \| null` | `null` | Designer-guided: rows of letters, one per area slot (R room, Y yard, C cave, S start, E exit, B boss, '.' none). |
-| `opts.place` | `string` | `'auto'` | Campaign and co-op: what the map is of: a place kind id that fits the theme ('hospital', 'mall', 'monastery'…), or 'auto' (from the code). |
+| `opts.place` | `string` | `'auto'` | What the map is of: a place kind id that fits the theme ('hospital', 'mall', 'monastery'…), or 'auto' (from the code). Deathmatch, team and horde maps rebuild it as an arena (its courtyard, its hub); 'none' for a plain arena. |
+| `opts.placeName` | `string` | `none` | Deathmatch, team and horde: a proper name for the place (a campaign's own name for it), used in the map's name. |
+| `opts.route` | `'straightforward' \| 'exploring' \| 'complex'` | `'straightforward'` | Campaign and co-op: how easy the way round is. straightforward: one clear main way, 0-1 keys (2 on large maps) near it, short side rooms, no maze. exploring: more side rooms and keys, still clear. complex: every key the complexity allows, loops and backtracking. |
 | `opts.form` | `string` | `'auto'` | Campaign and co-op places: the building's outline: 'L', 'T', 'U', 'H', 'comb', 'cross', 'cloister', 'linear', 'compound', 'stepped', 'block', 'scatter', or 'auto'. |
 | `opts.hordeStyle` | `'auto' \| 'arena' \| 'laststand' \| 'barricade' \| 'stages' \| 'boss'` | `'auto'` | Horde: the survival style: entries all round (arena), hold the middle with a fallback (laststand), many close entries (barricade), entries opening in later waves (stages), a boss entry (boss). |
 | `opts.count` | `integer` | `4` | How many maps, 2 to 20. |
@@ -3648,11 +3659,72 @@ A random map, always right for its mode, with any options locked to values you g
 | `opts.chaos` | `integer` | `30` | 0 (random but sensible) to 100 (wild mixes, still playable). |
 | `opts.code` | `string` | optional | A code, for the same random map again. |
 | `opts.music` | `boolean` | optional | Music on or off. |
+| `opts.route` | `'straightforward' \| 'exploring' \| 'complex'` | `'straightforward'` | Campaign and co-op: how easy the way round is; never left to chance. |
 
-Returns: { mapId, ok, summary, score: { total, parts }, notes, failures, warnings, resolved, music, options, ms } (null when it cannot: sfm.lastError() says why). notes: plain words on the weak parts. resolved: what random and auto became.
+Returns: { mapId, ok, simplified, summary, score: { total, parts }, notes, failures, warnings, resolved, music, options, ms } (null when it cannot: sfm.lastError() says why). notes: plain words on the weak parts. resolved: what random and auto became. simplified: a note when the map had to be made simpler than asked so it can surely be finished, else null.
 
 ```js
 sfm.randomMap({ mode: 'horde', locks: { theme: 'zombie' }, chaos: 60 })
+```
+
+#### `generatePack(opts?)`
+
+Generate a whole game: a campaign with episodes, horde, deathmatch and team maps in one world, music, the title-screen modes and export presets (one undo step).
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `opts` | `{ … }` | `{}` | The options (all optional). |
+| `opts.title` | `string` | `'My Game'` | The game title: the campaign is named after it (a new project takes it as its game title). |
+| `opts.name` | `string` | optional | The same as title. |
+| `opts.description` | `string` | `''` | A line about the game. |
+| `opts.cover` | `string \| null` | `null` | A picture asset id for the campaign's card and title screen. |
+| `opts.seed` | `string` | `'PACK'` | The same seed and options make the same pack. |
+| `opts.theme` | `string` | `'zombie'` | A theme: 'zombie', 'horror', 'military', 'scifi', 'fantasy', 'ancient', 'prehistoric', 'industrial', 'postapoc', 'urban', 'western', 'hell', 'wilderness', or 'random' (Random Everything). |
+| `opts.theme2` | `string \| null` | `null` | A second theme mixed into the campaign's world. |
+| `opts.themeMode` | `'one' \| 'matching' \| 'random'` | `'one'` | One theme for everything; the campaign's places reused as horde and arena maps, each in its own look; or a random theme per horde and arena map. |
+| `opts.campaign` | `boolean \| { … }` | `{ count: 5, story: true, layout: straightforward, coop: true }` | false: no campaign. Or { enabled, count (1-30), story (true/false), layout ('straightforward' \| 'exploring' \| 'complex'), difficulty, coop }. |
+| `opts.horde` | `integer \| { … }` | `2` | Horde maps (0-10), or { count, difficulty, waves }. |
+| `opts.arena` | `{ … }` | optional | Short form: { count, team }: count deathmatch maps, and team maps (true: as many, or a number). |
+| `opts.deathmatch` | `integer` | `2` | Deathmatch maps, 0 to 10. |
+| `opts.team` | `integer` | `0` | Team maps (red against blue), 0 to 10. |
+| `opts.size` | `'small' \| 'medium' \| 'large'` | `'small'` | How big every map is. |
+| `opts.hordeDifficulty` | `'easy' \| 'medium' \| 'hard' \| 'insane'` | `'medium'` | How hard the horde maps are. |
+| `opts.hordeWaves` | `integer` | `10` | Waves to survive on a horde map (the game's Horde setting; 0: endless). |
+| `opts.music` | `boolean` | `true` | Fitting music on every map. |
+| `opts.export` | `'full' \| 'demo' \| 'selected'` | `'full'` | Export presets made: the full game and a demo always; 'selected' adds one with the maps in selected. |
+| `opts.selected` | `string[]` | optional | Map ids for the 'selected' preset (default: every map of the pack). |
+| `opts.addAnyway` | `boolean` | `false` | Add the pack even when a check fails (the problems are in the answer). |
+
+Returns: { packId, title, campaignId, episodeIds, campaignMapIds, hordeMapIds, deathmatchMapIds, teamMapIds, music: { mapId: musicAssetId }, presets: { id, name }[], theme, modes, ok, summary, problems, leftOut } (null when it cannot or a check fails: sfm.lastError() says why)
+
+Every map is checked (finishable, starts and entries in reach, music there) and the pack as a whole (campaign order, title-screen menus, the full export). Horde and arena maps are standalone maps with their own types. A new project's blank Map 1 makes way. It can take a few seconds per map.
+
+```js
+sfm.generatePack({ title: 'Dead Harbour', theme: 'zombie', themeMode: 'matching', campaign: { count: 5, story: true }, horde: { count: 2 }, arena: { count: 2, team: true } })
+```
+
+#### `packs()`
+
+The game packs in the project (made with Generate game pack), newest last.
+
+Returns: { packId, title, campaignId, episodeIds, campaignMapIds, hordeMapIds, deathmatchMapIds, teamMapIds, music: { mapId: musicAssetId }, presets: { id, name }[], theme, modes, ok, summary, problems, leftOut }[]
+
+```js
+sfm.packs().map((p) => p.summary)
+```
+
+#### `checkPack(packId)`
+
+Check a game pack again as it is now: every map and the pack as a whole. Changes nothing.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `packId` | `string` | required | The pack, from sfm.packs(). |
+
+Returns: { ok, summary, problems: string[], maps: { levelId, name, mode, ok, problems }[] } (null when there is no such pack)
+
+```js
+sfm.checkPack(sfm.packs()[0].packId).summary
 ```
 
 <!-- reference:end -->

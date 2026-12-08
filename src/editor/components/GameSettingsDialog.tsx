@@ -500,6 +500,23 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
               ? 'Players pick one of the four at the start of your game.'
               : `Everyone plays on ${settings.difficulty.levels[settings.difficulty.default].name}. You can still test every difficulty from the pause menu.`}
           </p>
+          <div className="gs-row">
+            <Toggle
+              checked={settings.stuckHelp !== false}
+              onChange={(on) =>
+                update(on ? 'Turn on help when stuck' : 'Turn off help when stuck', (s) => {
+                  const { stuckHelp: _was, ...rest } = s;
+                  return on ? rest : { ...rest, stuckHelp: false };
+                })
+              }
+              label="Help when stuck"
+              testId="gs-stuck-help"
+            />
+          </div>
+          <p className="muted">
+            A player who makes no progress for a few minutes is shown the way to the next key, door or exit: a marker, and the route on the map. The pause menu
+            has &ldquo;I&rsquo;m stuck&rdquo; to show it at once. Campaign and co-op maps.
+          </p>
           <hr className="gs-rule" />
           <div className="gs-row">
             <span className="gs-label">Edit</span>

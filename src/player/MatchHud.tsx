@@ -4,7 +4,7 @@
  */
 import { ArrowRight, RotateCcw, Skull, Swords, Timer, Trophy, Undo2, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { MODE_NAMES, PLAYER_COLORS, TEAM_COLOR, TEAM_NAMES } from '../project/multiplayer';
+import { GOAL_NAMES, MODE_NAMES, PLAYER_COLORS, TEAM_COLOR, TEAM_NAMES } from '../project/multiplayer';
 import { killsText, type MatchStatus, type ScoreLine } from '../runtime/match';
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -19,7 +19,7 @@ export function MatchStrip({ st, slot }: { st: MatchStatus; slot: number }) {
   return (
     <div className="match-strip" data-testid="match-strip">
       <span className="match-mode">
-        <Swords size={13} /> {MODE_NAMES[st.mode]}
+        <Swords size={13} /> {st.goal && st.goal !== 'kills' ? GOAL_NAMES[st.goal] : MODE_NAMES[st.mode]}
       </span>
       {st.timeLeft !== null && (
         <span className="match-clock" data-testid="match-clock">
@@ -29,7 +29,7 @@ export function MatchStrip({ st, slot }: { st: MatchStatus; slot: number }) {
       {/* QPL-4: time ran out on a tie: say so while it lasts (the clock is gone). */}
       {st.sudden && st.phase !== 'over' && (
         <span className="match-clock" data-testid="match-clock">
-          <Timer size={13} /> Sudden death: the next kill wins
+          <Timer size={13} /> Sudden death: the next {st.goal === 'flag' ? 'capture' : st.goal && st.goal !== 'kills' ? 'point' : 'kill'} wins
         </span>
       )}
       {st.mode === 'team' && (
@@ -75,6 +75,52 @@ export function MatchStrip({ st, slot }: { st: MatchStatus; slot: number }) {
         </span>
       )}
       {st.mode === 'coop' && me && <span className="match-me">{killsText(me.kills)}</span>}
+    </div>
+  );
+}
+
+/**
+ * MPH: team objectives under the strip: who holds the hill or each point, where each flag is, and which way and how
+ * far the one to go for is from you (`at`: where you are and which way you face).
+ */
+export function ObjectiveNote({ st, slot, at }: { st: MatchStatus; slot: number; at: { x: number; y: number; yaw: number } | null }) {
+  const o = st.objectives;
+  if (!o || st.phase === 'over') return null;
+  const me = st.scores.find((l) => l.slot === slot);
+  const team = me?.team === 0 || me?.team === 1 ? me.team : -1;
+  const color = (t: number) => (t === 0 || t === 1 ? PLAYER_COLORS[TEAM_COLOR[t]] : undefined);
+  const way = (x: number, y: number) => {
+    if (!at) return '';
+    const d = Math.hypot(x - at.x, y - at.y);
+    if (d < 1.5) return ' · here';
+    // Turn from where you face: ahead, left, right or behind.
+    const turn = Math.atan2(y - at.y, x - at.x) - at.yaw;
+    const a = Math.atan2(Math.sin(turn), Math.cos(turn));
+    const dir = Math.abs(a) < Math.PI / 6 ? 'ahead' : Math.abs(a) > (Math.PI * 5) / 6 ? 'behind' : a > 0 ? 'to the right' : 'to the left';
+    return ` · ${Math.round(d)} m ${dir}`;
+  };
+  const items: { key: string; text: string; color?: string }[] = [];
+  for (const z of o.zones) {
+    const who = z.contested ? 'contested' : z.owner === -1 ? 'nobody holds it' : `${TEAM_NAMES[z.owner]} ${o.goal === 'hill' ? 'holds it' : 'has it'}`;
+    items.push({ key: z.id, text: `${z.name}: ${who}${way(z.x, z.y)}`, color: z.contested ? undefined : color(z.owner) });
+  }
+  for (const f of o.flags) {
+    const carrier = f.state === 'carried' ? st.scores.find((l) => l.slot === f.carrier) : null;
+    const where = f.state === 'home' ? 'at base' : f.state === 'dropped' ? 'dropped' : carrier?.slot === slot ? 'you have it, take it home' : `carried by ${carrier?.name ?? 'someone'}`;
+    const mine = f.team === team;
+    // Carrying it: the way is to your own base (PT2-7), not to the flag in your hands.
+    const base = carrier?.slot === slot ? o.flags.find((g) => g.team === team) : null;
+    const to = base ? way(base.homeX, base.homeY) : way(f.x, f.y);
+    items.push({ key: `flag${f.team}`, text: `${mine ? 'Your' : TEAM_NAMES[f.team]} flag: ${where}${to}`, color: color(f.team) });
+  }
+  if (!items.length) return null;
+  return (
+    <div className="match-objectives" data-testid="match-objectives" style={{ position: 'absolute', top: 64, left: '50%', transform: 'translateX(-50%)', textAlign: 'center', fontSize: 13, textShadow: '0 1px 2px #000', pointerEvents: 'none' }}>
+      {items.map((i) => (
+        <div key={i.key} data-testid={`match-objective-${i.key}`} style={i.color ? { color: i.color } : undefined}>
+          {i.text}
+        </div>
+      ))}
     </div>
   );
 }

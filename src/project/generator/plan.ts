@@ -131,6 +131,12 @@ export interface PlanInput {
   big?: number;
   /** Campaign and co-op places: the building's outline (an L, an H, a comb of wings, a cloister...), see formPlots. */
   form?: FormId;
+  /**
+   * Campaign and co-op: how easy the way round is (GenOptions.route). straightforward: 0-1 keys on small and medium maps
+   * and at most 2 on large ones, each key next to the room before its door, shallow side branches; exploring: one key
+   * more; complex (or absent, as before): every key the complexity allows.
+   */
+  route?: 'straightforward' | 'exploring' | 'complex';
 }
 
 /**
@@ -523,6 +529,34 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
     : formed
       ? { used: formPlots(o.form!, cols, rows, rng), snake: null, tips: null }
       : layoutPlots(layout, cols, rows, want, centre, nbrs, rng, mirrored, half);
+  // A building form fills as much of the grid as the size and complexity ask (a Large map is a large place, QA2-1),
+  // and leaves room for the locked zones (three areas each, and halls take two plots; DQA-8): it grows wings and
+  // fills corners off its outline, inside the grid, until both fit.
+  if (formed) {
+    // (Large and Huge only: on Small and Medium grids a full fill turns every outline into the same block.)
+    const large = o.size === 'large' || o.size === 'huge';
+    const keysHere = Math.min(RULES.complexity[o.complexity - 1].keys, o.route === 'straightforward' ? (large ? 2 : 1) : o.route === 'exploring' ? (large ? 3 : 2) : 3);
+    const need = Math.max(large ? want : 0, keysHere * 3 + (o.complexity >= 2 ? 2 : 0) + (o.big ?? 0));
+    const at = (k: string) => ({ c: Number(k.split(',')[0]), r: Number(k.split(',')[1]) });
+    while (used.size < need) {
+      const free = [...new Set([...used].flatMap((k) => nbrs(at(k)).map(key)))].filter((k) => !used.has(k)).sort();
+      if (!free.length) break;
+      // A new wing more often than a corner between two (keeps the outline's own silhouette), rarely a lump.
+      const touching = (k: string) => nbrs(at(k)).filter((n) => used.has(key(n))).length;
+      used.add(rng.weighted(free, free.map((k) => (touching(k) === 1 ? 3 : touching(k) === 2 ? 1 : 0.3))));
+    }
+  }
+  // A named place is buildings first: a village has houses, a research station has rooms. At least half its plots
+  // (a third in the wilds, two fifths in a town) are rooms; open ground stays between them.
+  if (o.dense && !sketched && !mirrored) {
+    const share = o.setting === 'wilderness' ? 0.34 : o.setting === 'town' ? 0.4 : 0.5;
+    const yards = [...used].filter((k) => kinds.get(k) === 'yard').sort();
+    let rooms = [...used].filter((k) => kinds.get(k) === 'room').length;
+    while (yards.length && rooms < Math.ceil(used.size * share)) {
+      kinds.set(yards.splice(rng.int(0, yards.length - 1), 1)[0], 'room');
+      rooms++;
+    }
+  }
   // Versus maps: no dead ends. A plot with one neighbour gets a plot added that closes a loop, else it goes.
   if (versus && !sketched)
     for (let round = 0; round < 24; round++) {
@@ -718,7 +752,12 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
 
   // Zones (campaign and co-op): seeds far apart, each area joins the nearest seed, zones taken in an order where each
   // touches one before it.
-  const keyCount = versus ? 0 : Math.min(RULES.complexity[o.complexity - 1].keys, Math.floor(reached.length / 3));
+  // (Places count plots, not areas: their halls and courtyards take two to four plots, and a zone of a hall and a room
+  // is enough there.)
+  const units = o.dense ? reached.reduce((n, a) => n + a.plots.length, 0) : reached.length;
+  const bigMap = o.size === 'large' || o.size === 'huge';
+  const routeKeys = o.route === 'straightforward' ? (bigMap ? 2 : 1) : o.route === 'exploring' ? (bigMap ? 3 : 2) : 3;
+  const keyCount = versus ? 0 : Math.max(0, Math.min(routeKeys, RULES.complexity[o.complexity - 1].keys, Math.floor(units / (o.dense ? 2.5 : 3)), reached.length - 1));
   let zones = 1;
   if (keyCount > 0) {
     const seeds = [start];
@@ -794,21 +833,40 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
     if (!members.length) continue;
     const root = z === 0 ? start : members.sort((p, q) => (fromStart.get(p) ?? 0) - (fromStart.get(q) ?? 0))[0];
     // A random walk tree (depth first, so there are long branches to loop back); a line's links count as walked.
+    // Straightforward: the first dive is the way on (a long spine), and every later branch stops two rooms off it;
+    // rooms left over join the nearest room already reached (short side rooms, not long dead-end wanders).
+    const shallow = o.route === 'straightforward';
     const seen = new Set([root]);
     const stack = [root];
+    const off = new Map<number, number>([[root, 0]]);
+    let diving = true;
     const joined = (x: number, y: number) => linked.has(lk(x, y));
     while (stack.length) {
       const x = stack[stack.length - 1];
       const along = [...adj.get(x)!].filter((y) => !seen.has(y) && areas[y].zone === z && joined(x, y)).sort((p, q) => p - q);
-      const next = along.length ? along : [...adj.get(x)!].filter((y) => !seen.has(y) && areas[y].zone === z).sort((p, q) => p - q);
+      const all = along.length ? along : [...adj.get(x)!].filter((y) => !seen.has(y) && areas[y].zone === z).sort((p, q) => p - q);
+      const next = shallow && !diving && (off.get(x) ?? 0) >= 2 ? [] : all;
       if (!next.length) {
         stack.pop();
+        diving = false;
         continue;
       }
       const y = rng.pick(next);
       seen.add(y);
+      off.set(y, diving ? 0 : (off.get(x) ?? 0) + 1);
       link(x, y, 'open');
       stack.push(y);
+    }
+    for (let grew = true; shallow && grew; ) {
+      grew = false;
+      for (const a of members.filter((id) => !seen.has(id)).sort((p, q) => p - q)) {
+        const by = [...adj.get(a)!].filter((b) => seen.has(b) && areas[b].zone === z).sort((p, q) => (off.get(p) ?? 0) - (off.get(q) ?? 0) || p - q)[0];
+        if (by === undefined) continue;
+        seen.add(a);
+        off.set(a, (off.get(by) ?? 0) + 1);
+        link(by, a, 'open');
+        grew = true;
+      }
     }
     // Loops: outdoor ground next to outdoor ground is always open; other edges by the complexity's share.
     const extra: [number, number][] = [];
@@ -819,8 +877,8 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
           else extra.push([a, b]);
         }
     for (const [a, b] of extra) if (rng.chance(loopShare)) link(a, b, 'open');
-    // A zone of four or more areas gets at least one loop (two ways round).
-    if (!versus && members.length >= 4 && links.filter((l) => areas[l.a].zone === z && areas[l.b].zone === z).length < members.length && extra.length) {
+    // A zone of four or more areas (three in a place) gets at least one loop (two ways round).
+    if (!versus && members.length >= (o.dense ? 3 : 4) && links.filter((l) => areas[l.a].zone === z && areas[l.b].zone === z).length < members.length && extra.length) {
       const [a, b] = extra.find(([p, q]) => !linked.has(lk(p, q))) ?? extra[0];
       link(a, b, 'open');
     }
@@ -846,18 +904,34 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
     const before = reached.filter((a) => a.zone === z - 1 && a.id !== start);
     const deg = (id: number) => links.filter((l) => l.a === id || l.b === id).length;
     const pool = before.length ? before : reached.filter((a) => a.zone === z - 1);
-    const keyArea = [...pool].sort((p, q) => Number(deg(p.id) > 1) - Number(deg(q.id) > 1) || q.depth - p.depth || p.id - q.id)[0];
+    // Straightforward and exploring: by the way on, after its door is seen: a side room off the room before the door
+    // (else that room itself), not somewhere deep in the zone.
+    const near = new Map<number, number>([[from, 0]]);
+    if (o.route === 'straightforward' || o.route === 'exploring')
+      for (const q = [from]; q.length; ) {
+        const x = q.shift()!;
+        for (const l of links) {
+          const y = l.a === x ? l.b : l.b === x ? l.a : -1;
+          if (y < 0 || near.has(y) || l.kind !== 'open' || areas[y].zone !== z - 1) continue;
+          near.set(y, near.get(x)! + 1);
+          q.push(y);
+        }
+      }
+    const rank = (id: number) => (near.size < 2 ? 0 : near.get(id) === 1 ? 0 : near.get(id) === 0 ? 1 : (near.get(id) ?? 99));
+    const keyArea = [...pool].sort((p, q) => rank(p.id) - rank(q.id) || Number(deg(p.id) > 1) - Number(deg(q.id) > 1) || q.depth - p.depth || p.id - q.id)[0];
     keys.push({ key: color, area: keyArea.id, gate: links.length - 1 });
     if (keyArea.id !== start) keyArea.role = 'key';
   }
   // Shortcuts back (loop back to the start zone), opened by a switch on the far side.
   if (!versus && o.complexity >= 3)
     for (let z = 1; z < zones; z++) {
-      const pair = reached
+      const back = reached
         .filter((a) => a.zone === z)
         .flatMap((a) => [...adj.get(a.id)!].filter((b) => areas[b].zone < z && !linked.has(lk(a.id, b))).map((b) => [b, a.id] as [number, number]))
-        .sort((p, q) => p[0] - q[0] || p[1] - q[1])[0];
-      if (pair) link(pair[0], pair[1], 'shortcut');
+        .sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+      // (Places: a second way back where the zone has one, from another room: a building has more than one door.)
+      const second = o.dense ? back.find((p) => p[0] !== back[0][0] && p[1] !== back[0][1]) : undefined;
+      for (const pair of [back[0], second]) if (pair) link(pair[0], pair[1], 'shortcut');
     }
 
   // The exit (campaign): the area in the last zone farthest from the start; the boss room next to it on big maps.

@@ -16,6 +16,7 @@ import { floorHazard } from '../powers';
 import type { Floor, Level, Thing } from '../types';
 import { buildSpace, cellSpan } from '../space';
 import { progressReach } from '../validate';
+import { OBJECTIVE_PASS, placeObjectives } from './objectiveSpots';
 
 /** A foe's start this close with a clear line sees a player come in. */
 export const SIGHT = 20;
@@ -343,5 +344,7 @@ export function fairStartsOn(level: Level, floor: Floor, plan: Plan | null): Rep
       };
     }
   }
-  return repairStarts(floor, plan, !!plan?.mirrored, reach);
+  const r = repairStarts(floor, plan, !!plan?.mirrored, reach);
+  // MPH: the hill, control points and flags for team matches, fair from the starts as they now are.
+  return OBJECTIVE_PASS.on ? { ...r, floor: placeObjectives(r.floor, !!plan?.mirrored, reach).floor } : r;
 }

@@ -91,7 +91,7 @@ import { gpuLimits, type Preset } from '../runtime/renderer';
 import { store } from '../editor/store';
 import { MAP_TYPES, mapTypesOf, mapsByType, testModeFor, type MapType, type MapTypes } from '../project/mapTypes';
 import { NOT_CAMPAIGN, withEpisodeMaps } from '../editor/episodeMaps';
-import { MATCH_MODES, type MatchMode } from '../project/multiplayer';
+import { MATCH_MODES, TEAM_GOALS, type MatchMode } from '../project/multiplayer';
 import { playFromTitle, testMultiplayer, testProblem } from '../editor/playModes';
 import { deletePreset, exportChecks, exportedProject, findPreset, gameHtmlFor, presetsOf, savePreset } from '../editor/releases';
 import { readImportSource } from '../editor/importSource';
@@ -191,6 +191,7 @@ import {
 } from './errors';
 import { checkArgs, helpText, HELP } from './help';
 import { generatorApi, generatorCalls } from './generatorApi';
+import { packCalls } from './packApi';
 import { describeChanges, plainChanges, type BatchRecord } from './changes';
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
@@ -2980,6 +2981,8 @@ const api = {
   // GENERATOR: the built-in map generator (src/api/generatorApi.ts).
   generator: generatorApi,
   ...generatorCalls,
+  // CMP: game packs (src/api/packApi.ts).
+  ...packCalls,
 };
 
 type DeepPartial<T> = { [K in keyof T]?: NonNullable<T[K]> extends object ? DeepPartial<NonNullable<T[K]>> : T[K] };
@@ -3522,6 +3525,9 @@ function checkMatchRules(mp: unknown): void {
     pick(`${m}.startWith`, r.startWith, ['start', 'pistol', 'all']);
     pick(`${m}.tie`, r.tie, ['sudden', 'draw']);
   }
+  // MPH: what a team match plays for.
+  const tm = (mp as Record<string, unknown>).team;
+  if (isObject(tm)) pick('team.goal', tm.goal, TEAM_GOALS);
   const h = (mp as Record<string, unknown>).horde;
   if (isObject(h)) pick('horde.refill', h.refill, ['none', 'ammo', 'all']);
 }

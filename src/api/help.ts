@@ -20,6 +20,7 @@ import { ROOM_PRESETS } from '../project/presets';
 import { MOODS, MUSIC_GENRES } from '../music';
 import { MAX_MAP_SIZE, MIN_MAP_SIZE } from '../project/types';
 import { GENERATOR_HELP } from './generatorHelp';
+import { PACK_HELP } from './packHelp';
 
 export interface HelpArg {
   name: string;
@@ -1269,7 +1270,7 @@ export const HELP: Record<string, HelpEntry> = {
     returns: 'void',
     example: "sfm.setGameSettings({ enemies: { zombie: { health: 40 } }, aim: { mode: 'hold' } })",
     notes:
-      'Unknown parts throw with the allowed names: enemies are soldier, zombie, demon, skitter, boss, alien, gunner, hound, bloater; weapons are the keys of gameSettings().weapons. A number out of its range (an enemy health of 0, a player speed of 500…) throws naming the range, and nothing changes; what is kept is what the game plays (whole numbers where it uses them). Multiplayer match rules (the game\'s defaults; the host can change them for one match on the setup screen): deathmatch and team { fragLimit (0: no limit), timeLimit (minutes, 0: no limit), respawnTime (s, at least 1.2), spawnProtection (0–3 s, firing ends it), startWith: \'start\' | \'pistol\' | \'all\', powerups, tie: \'sudden\' | \'draw\' }, team { autoBalance }, horde { waves (0: endless), refill: \'none\' | \'ammo\' | \'all\', toughen (% more health each wave), lives (0: unlimited), revive }, coop { revive, scaleEnemies, scaleHealth, scaleCount }. Example: sfm.setGameSettings({ multiplayer: { deathmatch: { fragLimit: 0, timeLimit: 0 } } }) plays until the host ends the match (Esc → End the match).',
+      'Unknown parts throw with the allowed names: enemies are soldier, zombie, demon, skitter, boss, alien, gunner, hound, bloater; weapons are the keys of gameSettings().weapons. A number out of its range (an enemy health of 0, a player speed of 500…) throws naming the range, and nothing changes; what is kept is what the game plays (whole numbers where it uses them). Multiplayer match rules (the game\'s defaults; the host can change them for one match on the setup screen): deathmatch and team { fragLimit (0: no limit), timeLimit (minutes, 0: no limit), respawnTime (s, at least 1.2), spawnProtection (0–3 s, firing ends it), startWith: \'start\' | \'pistol\' | \'all\', powerups, tie: \'sudden\' | \'draw\' }, team { autoBalance, goal: \'kills\' | \'hill\' | \'points\' | \'flag\' (King of the Hill: a team alone in the hill scores a point a second; Domination: each control point a team holds scores a point a second; Capture the Flag: bring the other team\'s flag to your own while yours is at home), hillScore, pointScore (points to win), flagScore (captures to win; 0: no limit for each) }, horde { waves (0: endless), refill: \'none\' | \'ammo\' | \'all\', toughen (% more health each wave), lives (0: unlimited), revive }, coop { revive, scaleEnemies, scaleHealth, scaleCount }. Example: sfm.setGameSettings({ multiplayer: { deathmatch: { fragLimit: 0, timeLimit: 0 } } }) plays until the host ends the match (Esc → End the match).',
   },
   powerUps: {
     group: 'Game settings',
@@ -2371,6 +2372,8 @@ export const HELP: Record<string, HelpEntry> = {
   },
   // The map generator's calls (src/api/generatorHelp.ts).
   ...GENERATOR_HELP,
+  // Game packs (src/api/packHelp.ts).
+  ...PACK_HELP,
 };
 
 // ---------------------------------------------------------------- reading the table

@@ -4,7 +4,7 @@
  * in several groups; each row is the same map. Each group has its own New map, which makes a map of that kind with its
  * starter markers.
  */
-import { ChevronDown, ChevronRight, Ellipsis, Flag, Gamepad2, Lock, Plus, Sparkles, Users } from 'lucide-react';
+import { ChevronDown, ChevronRight, Ellipsis, Flag, Gamepad2, Lock, Package, Plus, Sparkles, Users } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { mapsInOrder, newEpisode, type Episode } from '../../project/campaign';
 import { MAP_TYPE_COLORS, MAP_TYPE_NAMES, MAP_TYPES, mapTypesOf, multiplayerOn, typeBadges, type MapType, type NewMapKind } from '../../project/mapTypes';
@@ -232,6 +232,14 @@ export function MapsPanel() {
         <GenerateButton testId="generate-map" label="Generate map" />
         <button className="btn btn-small" data-testid="generate-campaign" title="A whole campaign of 1 to 100 maps with its story" onClick={() => store.openDialog({ kind: 'campaign-gen' })}>
           <Sparkles size={13} /> Generate campaign
+        </button>
+        <button
+          className="btn btn-small"
+          data-testid="generate-pack"
+          title="A whole game at once: a campaign, horde maps and arenas in one world, with music"
+          onClick={() => store.openDialog({ kind: 'pack-gen' })}
+        >
+          <Package size={13} /> Generate game pack
         </button>
       </div>
       <Fold id="campaign" title="Campaign" count={campaignCount}>

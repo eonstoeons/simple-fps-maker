@@ -29,7 +29,7 @@ export const MODE_NAMES: Record<PlayMode, string> = {
 export const MODE_HINTS: Record<MatchMode, string> = {
   coop: 'Play the maps together against the enemies. Anyone reaching the exit ends the map for everyone.',
   deathmatch: 'Everyone against everyone. Most kills wins.',
-  team: 'Red team against blue team. The team with the most kills wins.',
+  team: 'Red team against blue team. The team with the most kills wins, or play King of the Hill, Domination or Capture the Flag (Match rules → Play for).',
   horde: 'Survive waves of enemies together. Each wave is bigger.',
 };
 
@@ -82,7 +82,26 @@ export interface TeamSettings extends DeathmatchSettings {
   friendlyFire: boolean;
   /** NET builder: teams are evened out at the start (people spread first, bots fill in); a late joiner goes to the smaller team. */
   autoBalance: boolean;
+  /** MPH: what the teams play for: kills (team deathmatch), the hill, the control points or the flags (older projects: kills). */
+  goal: TeamGoal;
+  /** MPH: King of the Hill: points to win (a point a second held; 0: no limit). */
+  hillScore: number;
+  /** MPH: Domination: points to win (each point held scores one a second; 0: no limit). */
+  pointScore: number;
+  /** MPH: Capture the Flag: captures to win (0: no limit). */
+  flagScore: number;
 }
+
+/** MPH: what a team match is played for. */
+export type TeamGoal = 'kills' | 'hill' | 'points' | 'flag';
+export const TEAM_GOALS: readonly TeamGoal[] = ['kills', 'hill', 'points', 'flag'];
+export const GOAL_NAMES: Record<TeamGoal, string> = { kills: 'Team deathmatch', hill: 'King of the Hill', points: 'Domination', flag: 'Capture the Flag' };
+export const GOAL_HINTS: Record<TeamGoal, string> = {
+  kills: 'The team with more kills wins.',
+  hill: 'Hold the hill: a point for each second your team alone stands in it.',
+  points: 'Take and hold the control points: each one your team holds scores every second.',
+  flag: "Take the other team's flag to your own flag while yours is at home.",
+};
 
 export interface CoopSettings {
   /** Shots hurt other players. */
@@ -166,6 +185,9 @@ export const MP_LIMITS = {
   scaleCount: [0, 100],
   spawnProtection: [0, 3],
   toughen: [0, 100],
+  hillScore: [0, 999],
+  pointScore: [0, 999],
+  flagScore: [0, 20],
   lives: [0, 99],
 } as const;
 
@@ -187,6 +209,10 @@ export const DEFAULT_MULTIPLAYER: MultiplayerSettings = {
     // TDY-9: same key order as normalizeMultiplayer builds, so a saved project reads back byte-for-byte.
     friendlyFire: false,
     autoBalance: true,
+    goal: 'kills',
+    hillScore: 100,
+    pointScore: 200,
+    flagScore: 3,
   },
   coop: { friendlyFire: false, respawnTime: 5, keepWeapons: true, revive: true, scaleEnemies: true, scaleHealth: 20, scaleCount: 15 },
   horde: { waves: 10, firstWave: 6, growth: 30, breakTime: 12, bossEvery: 5, enemies: ['soldier', 'zombie', 'demon', 'skitter'], revive: true, refill: 'ammo', toughen: 10, lives: 0 },
@@ -238,7 +264,16 @@ export function normalizeMultiplayer(raw: unknown): MultiplayerSettings {
     enabled: r.enabled === true,
     modes: { coop: mo.coop !== false, deathmatch: mo.deathmatch !== false, team: mo.team !== false, horde: mo.horde !== false },
     deathmatch: match(dm, d.deathmatch),
-    team: { ...match(tm, d.team), friendlyFire: bool(tm.friendlyFire, d.team.friendlyFire), autoBalance: bool(tm.autoBalance, false) },
+    team: {
+      ...match(tm, d.team),
+      friendlyFire: bool(tm.friendlyFire, d.team.friendlyFire),
+      autoBalance: bool(tm.autoBalance, false),
+      // MPH: missing (older projects): team deathmatch, as before.
+      goal: TEAM_GOALS.includes(tm.goal as TeamGoal) ? (tm.goal as TeamGoal) : 'kills',
+      hillScore: num(tm.hillScore, MP_LIMITS.hillScore, d.team.hillScore),
+      pointScore: num(tm.pointScore, MP_LIMITS.pointScore, d.team.pointScore),
+      flagScore: num(tm.flagScore, MP_LIMITS.flagScore, d.team.flagScore),
+    },
     coop: {
       friendlyFire: bool(co.friendlyFire, d.coop.friendlyFire),
       respawnTime: num(co.respawnTime, MP_LIMITS.respawnTime, d.coop.respawnTime),

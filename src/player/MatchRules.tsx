@@ -5,7 +5,10 @@
  */
 import { useState } from 'react';
 import {
+  GOAL_HINTS,
+  GOAL_NAMES,
   MP_LIMITS,
+  TEAM_GOALS,
   type DeathmatchSettings,
   type HordeSettings,
   type MatchMode,
@@ -15,6 +18,9 @@ import {
 } from '../project/multiplayer';
 
 export const matchRulesOf = (mp: MultiplayerSettings): MatchRules => structuredClone({ deathmatch: mp.deathmatch, team: mp.team, horde: mp.horde });
+
+/** MPH: the team goals offered (a mode not yet finished can be left out here; a project already set to it keeps it). */
+const GOALS_SHOWN: readonly string[] = ['kills', 'hill', 'points', 'flag'];
 
 const clamp = (v: number, [lo, hi]: readonly [number, number]) => Math.round(Math.max(lo, Math.min(hi, Number.isFinite(v) ? v : lo)));
 
@@ -184,18 +190,38 @@ export function VersusRules<S extends DeathmatchSettings | TeamSettings>({
   onChange: (v: S) => void;
 }) {
   const set = (patch: Partial<TeamSettings>) => onChange({ ...value, ...patch });
+  // MPH: team games: what the teams play for; the score to win is the goal's own (kills, points or captures).
+  const tv = value as TeamSettings;
+  const goal = team ? (tv.goal ?? 'kills') : 'kills';
+  const field = goal === 'hill' ? 'hillScore' : goal === 'points' ? 'pointScore' : goal === 'flag' ? 'flagScore' : 'fragLimit';
+  const limit = field === 'fragLimit' ? value.fragLimit : tv[field];
   return (
     <div className="mpx-rules" data-testid={`${prefix}-rules`}>
+      {team && (
+        <>
+          <Pick
+            label="Play for"
+            value={goal}
+            options={TEAM_GOALS.filter((g) => GOALS_SHOWN.includes(g) || g === goal).map((g) => [g, GOAL_NAMES[g]])}
+            testId={`${prefix}-goal`}
+            disabled={disabled}
+            onChange={(g) => set({ goal: g })}
+          />
+          <p className="play-option-note" data-testid={`${prefix}-goal-note`}>
+            {GOAL_HINTS[goal]}
+          </p>
+        </>
+      )}
       <Limit
         label="Play to score"
-        value={value.fragLimit}
-        lim={MP_LIMITS.fragLimit}
+        value={limit}
+        lim={MP_LIMITS[field]}
         none="No limit"
-        unit="kills"
-        fallback={team ? 30 : 20}
+        unit={goal === 'flag' ? 'captures' : goal === 'kills' ? 'kills' : 'points'}
+        fallback={goal === 'hill' ? 100 : goal === 'points' ? 200 : goal === 'flag' ? 3 : team ? 30 : 20}
         testId={`${prefix}-score`}
         disabled={disabled}
-        onChange={(fragLimit) => set({ fragLimit })}
+        onChange={(n) => set({ [field]: n })}
       />
       <Limit
         label="Time limit"
@@ -208,7 +234,7 @@ export function VersusRules<S extends DeathmatchSettings | TeamSettings>({
         disabled={disabled}
         onChange={(timeLimit) => set({ timeLimit })}
       />
-      {value.fragLimit === 0 && value.timeLimit === 0 && (
+      {limit === 0 && value.timeLimit === 0 && (
         <p className="play-option-note" data-testid={`${prefix}-endless-note`}>
           The match goes on until the host ends it from the pause menu (Esc → End the match).
         </p>
@@ -218,7 +244,7 @@ export function VersusRules<S extends DeathmatchSettings | TeamSettings>({
           label="Tied when the time runs out"
           value={value.tie}
           options={[
-            ['sudden', 'Sudden death: the next kill wins'],
+            ['sudden', `Sudden death: the next ${goal === 'flag' ? 'capture' : goal === 'kills' ? 'kill' : 'point'} wins`],
             ['draw', 'A draw'],
           ]}
           testId={`${prefix}-tie`}

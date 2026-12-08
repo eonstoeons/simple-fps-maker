@@ -38,7 +38,14 @@ const GEN_FIELDS: HelpArg[] = [
   ),
   opt('personality', 'string', "'tactical', 'expansive', 'explorer', 'labyrinth', 'arena', 'hybrid', two joined with '+', or 'auto'.", "'auto'"),
   opt('sketch', 'string[] | null', "Designer-guided: rows of letters, one per area slot (R room, Y yard, C cave, S start, E exit, B boss, '.' none).", 'null'),
-  opt('place', 'string', "Campaign and co-op: what the map is of: a place kind id that fits the theme ('hospital', 'mall', 'monastery'…), or 'auto' (from the code).", "'auto'"),
+  opt('place', 'string', "What the map is of: a place kind id that fits the theme ('hospital', 'mall', 'monastery'…), or 'auto' (from the code). Deathmatch, team and horde maps rebuild it as an arena (its courtyard, its hub); 'none' for a plain arena.", "'auto'"),
+  opt('placeName', 'string', "Deathmatch, team and horde: a proper name for the place (a campaign's own name for it), used in the map's name.", 'none'),
+  opt(
+    'route',
+    "'straightforward' | 'exploring' | 'complex'",
+    'Campaign and co-op: how easy the way round is. straightforward: one clear main way, 0-1 keys (2 on large maps) near it, short side rooms, no maze. exploring: more side rooms and keys, still clear. complex: every key the complexity allows, loops and backtracking.',
+    "'straightforward'",
+  ),
   opt('form', 'string', "Campaign and co-op places: the building's outline: 'L', 'T', 'U', 'H', 'comb', 'cross', 'cloister', 'linear', 'compound', 'stepped', 'block', 'scatter', or 'auto'.", "'auto'"),
   opt(
     'hordeStyle',
@@ -49,7 +56,7 @@ const GEN_FIELDS: HelpArg[] = [
 ];
 const OPTS = (about: string, extra: HelpArg[] = []): HelpArg => ({ name: 'opts', type: '{ … }', default: '{}', about, fields: [...GEN_FIELDS, ...extra] });
 const MAP_REPORT =
-  '{ mapId, ok, summary, score: { total, parts }, notes, failures, warnings, resolved, music, options, ms } (null when it cannot: sfm.lastError() says why). notes: plain words on the weak parts. resolved: what random and auto became.';
+  '{ mapId, ok, simplified, summary, score: { total, parts }, notes, failures, warnings, resolved, music, options, ms } (null when it cannot: sfm.lastError() says why). notes: plain words on the weak parts. resolved: what random and auto became. simplified: a note when the map had to be made simpler than asked so it can surely be finished, else null.';
 
 export const GENERATOR_HELP: Record<string, HelpEntry> = {
   'generator.themes': {
@@ -139,6 +146,7 @@ export const GENERATOR_HELP: Record<string, HelpEntry> = {
           opt('chaos', 'integer', '0 (random but sensible) to 100 (wild mixes, still playable).', '30'),
           opt('code', 'string', 'A code, for the same random map again.'),
           opt('music', 'boolean', 'Music on or off.'),
+          opt('route', "'straightforward' | 'exploring' | 'complex'", 'Campaign and co-op: how easy the way round is; never left to chance.', "'straightforward'"),
         ],
       },
     ],
@@ -164,10 +172,11 @@ export const GENERATOR_HELP: Record<string, HelpEntry> = {
           opt('climb', '0 | 1 | 2', 'How fast it gets harder: 0 every 5 maps, 1 every 3, 2 every 2.'),
           opt('keepWeapons', 'boolean', 'Keep weapons, ammunition and health between maps.'),
           opt('music', 'boolean', 'Music that fits each map.'),
+          opt('route', "'straightforward' | 'exploring' | 'complex'", 'How easy the way round each map is (straightforward: the default).'),
         ],
       },
     ],
-    returns: '{ on, randomMap, themes, size, complexity, climb, keepWeapons, music }',
+    returns: '{ on, randomMap, themes, size, complexity, climb, keepWeapons, music, route? }',
     example: "sfm.setEndless({ on: true, themes: ['zombie', 'hell'], climb: 2 })",
     fails: 'null',
   },

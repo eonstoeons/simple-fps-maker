@@ -179,10 +179,12 @@ export function makeWorld(s: CampaignSettings): World {
       setting,
       spaces: lk ? [...lk.spaces] : [...seed.spaces],
       landmark: placeRng.pick(seed.landmarks),
-      history: placeRng
-        .pick(seed.history)
-        .replace(/\{name\}/g, name)
-        .replace(/\{region\}/g, region.name),
+      history: sentences(
+        placeRng
+          .pick(seed.history)
+          .replace(/\{name\}/g, name)
+          .replace(/\{region\}/g, region.name),
+      ),
       purpose: seed.purpose,
       region: region.name,
       x: parent ? parent.x : Math.round((region.x + placeRng.range(-12, 12)) * 10) / 10,
@@ -285,7 +287,7 @@ export function makeWorld(s: CampaignSettings): World {
       });
     horror = makeHorror(kind, thrRng, () => namer.word(g.style, 2));
     const origin = places.find((p) => p.under) ?? places[places.length - 1];
-    threat = horrorThreat(horror, `It centres on ${origin.name}, ${origin.what}.`);
+    threat = horrorThreat(horror, `It centres on ${origin.name}${plural(origin.what) ? '' : `, ${article(origin.what)} ${origin.what}`}.`);
   } else {
     const seeds: ThreatSeed[] = [...(sg && secondary === 'hell' ? sg.threats : []), ...g.threats, ...(sg ? sg.threats : [])];
     const ok = seeds.filter((t) => {
@@ -325,10 +327,12 @@ export function makeWorld(s: CampaignSettings): World {
   const history: HistoryEvent[] = [];
   const ev = (at: number, title: string, text: string, pl: string[] = [], fa: string[] = []) =>
     history.push({ id: `his${history.length}`, at: Math.round(at), title, text, places: pl, factions: fa });
-  ev(yearsBefore(hRng.int(80, 400)), `${regions[0].name} settled`, `People settled ${regions[0].name} for ${terrain.water}.`);
+  ev(yearsBefore(hRng.int(80, 400)), `${cap(regions[0].name)} settled`, `The first people to settle ${regions[0].name} lived by ${terrain.water}.`);
   const notable = [...places].sort((a, b) => a.id.localeCompare(b.id)).slice(0, Math.min(4, places.length));
-  notable.forEach((p) => ev(yearsBefore(hRng.int(2, 60)), p.name, p.history, [p.id]));
-  factions.forEach((f) => ev(yearsBefore(hRng.range(0.5, 15)), f.name, `${f.history} ${f.origin.charAt(0).toUpperCase()}${f.origin.slice(1)}.`, [], [f.id]));
+  notable.forEach((p) => ev(yearsBefore(hRng.int(2, 60)), cap(p.name), p.history, [p.id]));
+  factions.forEach((f) =>
+    ev(yearsBefore(hRng.range(0.5, 15)), cap(f.name), sentences(`${f.name} began as ${f.origin.replace(/\.$/, '')}. ${f.history}`), [], [f.id]),
+  );
   if (outbreak) {
     const first = places.find((p) => /hospital|lab|clinic/.test(p.kind)) ?? places[0];
     for (const st of outbreak.stages)
@@ -339,7 +343,7 @@ export function makeWorld(s: CampaignSettings): World {
         first.id,
       ]);
   } else {
-    ev(-hRng.int(3, 40) * MINUTES_PER_DAY, 'The first sign', `${cap(threat.initial)}. ${cap(threat.origin)}`);
+    ev(-hRng.int(3, 40) * MINUTES_PER_DAY, 'The first sign', `It started small, with ${threat.initial}; at its root lay ${threat.origin.replace(/\.$/, '')}.`);
   }
   history.sort((a, b) => a.at - b.at);
 
@@ -363,7 +367,7 @@ export function makeWorld(s: CampaignSettings): World {
   const calendar = makeCalendar(era.calendar, g.style, rng.fork('calendar'), namer);
   const visual = [...g.identity.visual, ...(sg ? sg.identity.visual.slice(0, 2) : [])];
   const audio = [...g.identity.audio, ...(sg ? sg.identity.audio.slice(0, 2) : [])];
-  const summary = `${regions.map((r) => r.name).join(', ')}: ${terrain.terrain}, in ${era.name}. ${bridge ? `${bridge.text} ` : ''}The threat is ${threat.name}: ${threat.origin.replace(/\.$/, '')}.`;
+  const summary = `${cap(regions.map((r) => r.name).join(', '))}: ${terrain.terrain}, in ${era.name}. ${bridge ? `${bridge.text} ` : ''}The threat is ${threat.name}${/^[A-Z]/.test(threat.origin) ? '. ' : ': '}${threat.origin.replace(/\.$/, '')}.`;
 
   return {
     seed: s.seed,
@@ -391,6 +395,14 @@ export function makeWorld(s: CampaignSettings): World {
 }
 
 const cap = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
+/** Every sentence starts with a capital ("the Ash Vault took…" → "The Ash Vault took…"); ends with a stop. */
+const sentences = (t: string) => {
+  const x = t.trim().replace(/(^|[.!?]\s+)([a-z])/g, (_m, a: string, c: string) => a + c.toUpperCase());
+  return /[.!?]["”’']?$/.test(x) ? x : `${x}.`;
+};
+/** A place kind said with its article: "a sealed vault", "an old mine"; plural kinds ("catacombs") take none. */
+const plural = (what: string) => /[^s]s$/.test(what.split(' and ')[0].trim());
+const article = (what: string) => (/^[aeiou]/i.test(what) ? 'an' : 'a');
 
 /** The regions of a world in travel order. */
 export function regionsOf(w: World): string[] {

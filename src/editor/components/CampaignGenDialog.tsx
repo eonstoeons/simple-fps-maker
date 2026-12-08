@@ -6,12 +6,12 @@
  * project, so it can be opened again later to change and build again.
  */
 import { Dices, Lock, LockOpen, RefreshCw, Sparkles } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { codeFrom } from '../../project/generator';
 import { contextOf } from '../../project/generator/project';
-import { planWithCheck, rememberCampaign, summaryOf, type OriginalityFinding } from '../../project/originality';
+import { planWithCheck, rememberCampaign, summaryOf, type OriginalityResult } from '../../project/originality';
 import { planCampaign, regenerateChapter, regenerateMission } from '../../project/campaigngen/bible';
-import { buildCampaign } from '../../project/campaigngen/build';
+import { buildCampaignAsync, planIdFor } from '../../project/campaigngen/build';
 import { formatMoment } from '../../project/campaigngen/calendar';
 import { HORROR_KINDS } from '../../project/campaigngen/horror';
 import { CAMPAIGN_PRESETS, applyPreset } from '../../project/campaigngen/presets';
@@ -19,8 +19,10 @@ import { DEFAULT_SETTINGS, normalizeSettings } from '../../project/campaigngen/s
 import { STATUS_WORDS, fateOf } from '../../project/campaigngen/words';
 import { genreName } from '../../project/campaigngen/world';
 import { GENRE_IDS, type Bible, type CampaignSettings, type Finding, type GenreChoice } from '../../project/campaigngen/types';
+import type { Project } from '../../project/types';
 import { store, useEditor } from '../store';
 import { Modal } from './Dialogs';
+import { OriginalitySummary } from './OriginalityParts';
 import { Field, Segmented, Slider, Stepper } from './controls';
 import { PlainSelect } from './storyControls';
 
@@ -52,10 +54,20 @@ export function CampaignGenDialog({ record }: { record?: string }) {
   const [s, setS] = useState<CampaignSettings>(() => (saved ? saved.bible.settings : loadSettings()));
   const [bible, setBible] = useState<Bible | null>(() => (saved ? saved.bible : null));
   const [findings, setFindings] = useState<Finding[]>(() => saved?.findings ?? []);
-  const [orig, setOrig] = useState<{ summary: string; findings: OriginalityFinding[] } | null>(null);
+  const [orig, setOrig] = useState<OriginalityResult | null>(null);
+  // The plan's id: a saved plan's own, else made from the choices (see planIdFor).
+  const [planId, setPlanId] = useState<string | undefined>(saved?.id);
   const [tab, setTab] = useState<'outline' | 'bible' | 'checks'>('outline');
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState('');
+  // A build in progress stops when the window is closed (nothing is added then).
+  const closed = useRef(false);
+  useEffect(
+    () => () => {
+      closed.current = true;
+    },
+    [],
+  );
   const set = (patch: Partial<CampaignSettings>) =>
     setS((x) => {
       const n = { ...x, ...patch, preset: 'preset' in patch ? (patch.preset ?? null) : x.preset };
@@ -80,38 +92,66 @@ export function CampaignGenDialog({ record }: { record?: string }) {
     }, 30);
   };
 
-  const plan = () =>
+  const plan = (seed = s.seed) =>
     run('Planning the campaign…', () => {
       // Through the originality check: a campaign too close to another work or an earlier one is planned again.
       const p = store.getState().project;
+      if (seed !== s.seed) set({ seed });
+      // Compared with the other campaigns this project remembers, never with this plan's own earlier build.
+      const id = saved?.id ?? planIdFor({ ...s, seed });
       const checked = planWithCheck(
-        (seed) => planCampaign({ ...s, seed }),
+        (sd) => planCampaign({ ...s, seed: sd }),
         (m) => m.bible,
-        s.seed,
-        { memory: p?.originality ?? null },
+        seed,
+        { memory: p?.originality ?? null, id },
       );
+      setPlanId(id);
       const r = checked.value;
       setBible(r.bible);
       setFindings(r.findings);
-      setOrig({ summary: summaryOf(checked.result), findings: checked.result.findings });
+      setOrig(checked.result);
       setTab('outline');
       setNote('');
     });
 
-  const build = (chapters?: number[]) =>
-    run(chapters ? 'Building the chapter…' : 'Building the maps…', () => {
-      const p = store.getState().project;
-      if (!p || !bible) return;
+  // A map at a time, the window saying how far it is ("Building map 12 of 100…"); one undo step at the end.
+  const build = async (chapters?: number[]) => {
+    const p = store.getState().project;
+    if (!p || !bible || busy) return;
+    setBusy('Building the maps…');
+    try {
       const t0 = performance.now();
-      const r = buildCampaign(p, bible, { ctx: contextOf(p), chapters, recordId: saved?.id, createdAt: Date.now(), now: () => performance.now() });
+      const r = await buildCampaignAsync(p, bible, {
+        ctx: contextOf(p),
+        chapters,
+        recordId: planId,
+        createdAt: Date.now(),
+        now: () => performance.now(),
+        onProgress: (done, total) => setBusy(`Building map ${Math.min(done + 1, total)} of ${total}…`),
+        pause: () => new Promise<void>((ok) => requestAnimationFrame(() => setTimeout(ok, 0))),
+        cancelled: () => closed.current,
+      });
+      if (!r) return;
+      // Something else changed the project meanwhile (a script; saving only stamps the time): nothing is added.
+      const cur = store.getState().project;
+      const same = (a: Project, b: Project) => Object.keys({ ...a, ...b }).every((k) => k === 'updatedAt' || a[k as keyof Project] === b[k as keyof Project]);
+      if (!cur || !same(cur, p)) {
+        store.log('warning', 'The project changed while the maps were being built, so none were added. Build again.', true);
+        return;
+      }
       const first = r.record.built[0]?.levelId;
       const kept = rememberCampaign(r.project, bible, r.record.id, r.record.campaignId, Date.now());
-      if (!store.edit('Generate campaign', () => kept, first)) return;
+      if (!store.edit('Generate campaign', (now) => ({ ...kept, updatedAt: now.updatedAt }), first)) return;
       if (first) store.switchLevel(first);
       store.closeDialog();
       const secs = ((performance.now() - t0) / 1000).toFixed(1);
       store.log('info', `Built "${bible.plan.title}": ${r.built} maps in ${secs} s, ${bible.plan.chapters.length} episode(s) in one campaign.`, true);
-    });
+    } catch (e) {
+      store.log('error', `Could not make the campaign: ${(e as Error).message}`, true);
+    } finally {
+      if (!closed.current) setBusy(null);
+    }
+  };
 
   const edit = (fn: (b: Bible) => void) =>
     setBible((b) => {
@@ -156,7 +196,7 @@ export function CampaignGenDialog({ record }: { record?: string }) {
       </button>
     </>
   ) : (
-    <button className="btn btn-primary" onClick={plan} disabled={!!busy} data-testid="cg-plan">
+    <button className="btn btn-primary" onClick={() => plan()} disabled={!!busy} data-testid="cg-plan">
       <Sparkles size={14} /> {busy ?? 'Plan the campaign'}
     </button>
   );
@@ -189,6 +229,12 @@ export function CampaignGenDialog({ record }: { record?: string }) {
               {note}
             </p>
           )}
+          {busy?.startsWith('Building map') && (
+            <p className="panel-note" role="status" data-testid="cg-progress">
+              {busy} Closing the window stops it (nothing is added).
+            </p>
+          )}
+          {tab === 'outline' && orig && <OriginalitySummary result={orig} busy={!!busy} onRedo={() => plan(codeFrom((Math.random() * 2 ** 32) >>> 0))} />}
           {tab === 'outline' && <Outline b={bible} edit={edit} newMission={newMission} newChapter={newChapter} built={built} />}
           {tab === 'bible' && <BibleView b={bible} />}
           {tab === 'checks' && <Checks findings={findings} orig={orig} />}
@@ -472,7 +518,7 @@ function BibleView({ b }: { b: Bible }) {
   );
 }
 
-function Checks({ findings, orig }: { findings: Finding[]; orig: { summary: string; findings: OriginalityFinding[] } | null }) {
+function Checks({ findings, orig }: { findings: Finding[]; orig: OriginalityResult | null }) {
   const fixed = findings.filter((f) => f.fixed);
   const kept = findings.filter((f) => !f.fixed && (f.class === 'intentional-mystery' || f.class === 'unreliable'));
   const open = findings.filter((f) => !f.fixed && (f.class === 'contradiction' || f.class === 'missing-explanation'));
@@ -493,7 +539,7 @@ function Checks({ findings, orig }: { findings: Finding[]; orig: { summary: stri
       <p className="panel-note">The plan is checked for mistakes in time, people, places and facts before any map is made.</p>
       {orig && (
         <>
-          <p data-testid="cg-originality">{orig.summary}</p>
+          <p data-testid="cg-originality">{summaryOf(orig)}</p>
           <ul>
             {orig.findings.slice(0, 20).map((f, k) => (
               <li key={k}>

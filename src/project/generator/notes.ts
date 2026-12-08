@@ -4,7 +4,8 @@
  * hint at a real secret (the room it is in, the wall that does not match), a letter, or an official notice. Each has
  * an author and a date in the theme's manner. Deterministic: everything comes from the Rng it is given.
  */
-import type { Rng } from '../../music/rng';
+import { Rng, hashString } from '../../music/rng';
+import { originalName, seedFor } from '../originality';
 
 export type NoteKind = 'log' | 'warning' | 'secret' | 'letter' | 'order';
 
@@ -242,10 +243,16 @@ function fill(t: string, v: Record<string, string>): string {
 /** A note of a kind, for a place and a room. */
 export function writeNote(kind: NoteKind, c: NoteContext, rng: Rng): WrittenNote {
   const old = c.theme === 'fantasy' || c.theme === 'ancient' || c.theme === 'hell';
-  const person = () => (old ? rng.pick(OLD) : `${rng.pick(FIRST)} ${rng.pick(LAST)}`);
-  const author = person();
-  let other = person();
-  if (other === author) other = old ? rng.pick(OLD) : rng.pick(FIRST);
+  // People's names pass the originality check; one that does not is picked again from its own seed stream.
+  const seed = `note|${rng.int(0, 1e9)}`;
+  const person = (tag: string) =>
+    originalName((a) => {
+      const r = new Rng(hashString(seedFor(`${seed}|${tag}`, a)));
+      return old ? r.pick(OLD) : `${r.pick(FIRST)} ${r.pick(LAST)}`;
+    }).name;
+  const author = person('author');
+  let other = person('other');
+  if (other === author) other = person('other2');
   const role = rng.pick(ROLES[c.theme] ?? ROLES.urban);
   const time = `${String(rng.int(0, 23)).padStart(2, '0')}:${String(rng.int(0, 5) * 10).padStart(2, '0')}`;
   const n = rng.int(2, 40);

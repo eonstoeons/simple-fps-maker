@@ -13,10 +13,11 @@
  * back after they die. Players' own deaths and comebacks happen in their game
  * (src/runtime/game.ts) and are reported here.
  */
-import { DOWNED_SECONDS, MODE_NAMES, TEAM_NAMES, enemyScale, type BotSkill, type MatchMode, type MultiplayerSettings } from '../project/multiplayer';
+import { DOWNED_SECONDS, GOAL_NAMES, MODE_NAMES, TEAM_NAMES, enemyScale, type BotSkill, type MatchMode, type MultiplayerSettings, type TeamGoal } from '../project/multiplayer';
 import type { Difficulty, EnemyId } from '../project/types';
 import type { Fighter } from './fighters';
 import { CLASSIC_ROLE, pickRole, planWave, type EntryStyle, type Role, type WaveKind, type WavePlan } from './hordeDirector';
+import { goalUnit, tickObjectives, type ObjectiveState } from './objectives';
 
 export interface RosterEntry {
   slot: number;
@@ -81,6 +82,9 @@ export interface MatchStatus {
   play?: MatchPlayStats;
   /** MPH: horde: what this wave is about, in plain words ("Fast ones: keep moving"). */
   waveName?: string;
+  /** MPH: team games: what the teams play for (missing: kills), and the hill, points or flags as the host has them. */
+  goal?: TeamGoal;
+  objectives?: ObjectiveState;
 }
 
 /** MPH: play numbers the host keeps: fairness (deathmatch and team) and the horde director's (horde). */
@@ -106,6 +110,9 @@ export interface SpawnHint {
   /** Side waves: the entry (index) they mostly come from. */
   main: number;
 }
+
+/** MPH: team objectives: sudden death that stays level this long ends in a draw. */
+export const SUDDEN_MAX = 120;
 
 /** MPH: a kill this soon after coming in counts as a spawn kill. */
 export const SPAWN_KILL_SECONDS = 3;
@@ -163,6 +170,8 @@ export class Match {
   wave = 0;
   /** NET: time ran out on a tie and sudden death is on: the next kill wins. */
   sudden = false;
+  /** MPH: when sudden death began (match clock). */
+  private suddenAt = 0;
   /** NET: horde team lives used, and who has already used one (until they are back). */
   livesUsed = 0;
   private outCounted = new Set<Fighter>();
@@ -181,6 +190,8 @@ export class Match {
   /** MPH: play numbers, and when each fighter last came in (match clock). */
   readonly play: MatchPlayStats = { spawnKills: 0, kills: 0, firstKillAt: null };
   private spawnedAt = new Map<Fighter, number>();
+  /** MPH: team objectives (King of the Hill, Domination, Capture the Flag), run by the host; null: kills only. */
+  objectives: ObjectiveState | null = null;
 
   constructor(
     readonly setup: MatchSetup,
@@ -230,6 +241,40 @@ export class Match {
     return f.kind === 'bot' ? Math.max(2.5, t + 1.3) : t;
   }
 
+  /** MPH: what a team match is played for ('kills' in every other mode). */
+  get goal(): TeamGoal {
+    return this.mode === 'team' ? (this.settings.team.goal ?? 'kills') : 'kills';
+  }
+
+  /** MPH: the host's objectives for this map (the game finds the hill, points or flags). */
+  setObjectives(st: ObjectiveState | null): void {
+    this.objectives = st;
+  }
+
+  /** MPH: the score that wins a team match with an objective (0: no limit). */
+  private goalLimit(): number {
+    const t = this.settings.team;
+    return this.goal === 'hill' ? t.hillScore : this.goal === 'points' ? t.pointScore : this.goal === 'flag' ? t.flagScore : t.fragLimit;
+  }
+
+  /** MPH: one step of the objectives: who holds what, the team scores, a win at the goal's score. */
+  private tickGoal(dt: number): void {
+    const st = this.objectives;
+    if (!st || this.phase !== 'playing') return;
+    const people = this.host.fighters().map((f) => ({ slot: f.slot, team: f.team, x: f.p.x, y: f.p.y, z: f.p.z, alive: !f.dead && !f.left, name: f.name }));
+    for (const e of tickObjectives(st, people, dt)) this.host.announce(e.text);
+    this.teamScores = [st.score[0], st.score[1]];
+    this.checkLimits();
+    // Sudden death: the first point or capture that breaks the tie wins (checkLimits may have ended it already).
+    const limit = this.limitSeconds();
+    if (this.sudden && (this.phase as MatchPhase) !== 'over' && !this.tied()) this.end(this.leaderText(!!limit && this.clock >= limit));
+    // MPH (PT2-1b): both teams scoring alike for ever (each holding as many points): a draw after SUDDEN_MAX seconds.
+    if (this.sudden && (this.phase as MatchPhase) !== 'over' && this.clock - this.suddenAt >= SUDDEN_MAX) {
+      const [r, b] = this.teamScores;
+      this.end(`Still level after ${SUDDEN_MAX / 60} minutes of sudden death: a draw, ${goalUnit(this.goal as Exclude<TeamGoal, 'kills'>, r)} to ${b}.`);
+    }
+  }
+
   /** NET: deathmatch and team: are the leaders level (for sudden death)? */
   private tied(): boolean {
     if (this.mode === 'team') return this.teamScores[0] === this.teamScores[1];
@@ -268,7 +313,8 @@ export class Match {
       // NET: a tie, with sudden death on: play on until the next kill.
       if ((this.mode === 'deathmatch' || this.mode === 'team') && this.tied() && (this.mode === 'team' ? this.settings.team : this.settings.deathmatch).tie === 'sudden') {
         this.sudden = true;
-        this.host.announce("Time's up on a tie: sudden death! The next kill wins.");
+        this.suddenAt = this.clock;
+        this.host.announce(`Time's up on a tie: sudden death! The next ${this.objectives ? (this.goal === 'flag' ? 'capture' : 'point') : 'kill'} wins.`);
       } else {
         this.end(this.leaderText(true));
         return;
@@ -280,6 +326,7 @@ export class Match {
       if (f.respawnIn <= 0 && Number.isFinite(f.respawnIn)) h.revive(f);
     }
     if (this.mode === 'horde') this.tickHorde(dt);
+    if (this.objectives) this.tickGoal(dt);
   }
 
   private tickHorde(dt: number): void {
@@ -420,7 +467,8 @@ export class Match {
     if (by && by !== victim) {
       const teamKill = this.mode === 'team' && by.team === victim.team;
       if (this.mode === 'deathmatch' || this.mode === 'team') by.frags += teamKill ? -1 : 1;
-      if (this.mode === 'team' && !teamKill) this.teamScores[by.team as 0 | 1]++;
+      // MPH: with an objective the team score is the objective's (kills still count for each player).
+      if (this.mode === 'team' && !teamKill && !this.objectives) this.teamScores[by.team as 0 | 1]++;
       h.announce(`${by.name} ${teamKill ? 'shot team mate' : 'killed'} ${victim.name}${how ? ` (${how})` : ''}.`);
     } else {
       if (this.mode === 'deathmatch' || this.mode === 'team') victim.frags--;
@@ -442,9 +490,21 @@ export class Match {
       const top = this.host.fighters().find((f) => lim > 0 && f.frags >= lim);
       if (top) this.end(`${top.name} wins with ${killsText(top.frags)}!`);
     } else if (this.mode === 'team') {
-      const lim = this.settings.team.fragLimit;
-      const t = this.teamScores.findIndex((s) => lim > 0 && s >= lim);
-      if (t >= 0) this.end(`${TEAM_NAMES[t]} team wins, ${this.teamScores[t]} to ${this.teamScores[1 - t]}!`);
+      const lim = this.objectives ? this.goalLimit() : this.settings.team.fragLimit;
+      const [r, b] = this.teamScores;
+      if (lim <= 0 || (r < lim && b < lim)) return;
+      // MPH (PT2-1): both teams reach the score in the same moment, level (Domination: each holding as many points):
+      // nobody has won yet; the next point decides (a draw if it is still level a while later).
+      if (r === b) {
+        if (!this.sudden) {
+          this.sudden = true;
+          this.suddenAt = this.clock;
+          this.host.announce('Both teams reached the score together: sudden death! The next point wins.');
+        }
+        return;
+      }
+      const t = r > b ? 0 : 1;
+      this.end(`${TEAM_NAMES[t]} team wins, ${this.teamScores[t]} to ${this.teamScores[1 - t]}${this.objectives ? ` (${GOAL_NAMES[this.goal]})` : ''}!`);
     }
   }
 
@@ -452,6 +512,10 @@ export class Match {
     const lead = timeUp ? "Time's up. " : '';
     if (this.mode === 'team') {
       const [r, b] = this.teamScores;
+      if (this.objectives && this.goal !== 'kills') {
+        const g = this.goal;
+        return r === b ? `${lead}A draw, ${goalUnit(g, r)} each.` : `${lead}${r > b ? 'Red' : 'Blue'} team wins, ${goalUnit(g, Math.max(r, b))} to ${Math.min(r, b)}!`;
+      }
       return r === b ? `${lead}A draw, ${r} each.` : `${lead}${r > b ? 'Red' : 'Blue'} team wins, ${Math.max(r, b)} to ${Math.min(r, b)}!`;
     }
     const list = [...this.host.fighters()].filter((f) => !f.left).sort((a, b) => b.frags - a.frags);
@@ -485,6 +549,7 @@ export class Match {
       result: this.result,
       play: { ...this.play, ...(this.play.waves ? { waves: [...this.play.waves] } : {}) },
       ...(this.mode === 'horde' && this.plan ? { waveName: this.plan.name } : {}),
+      ...(this.objectives ? { goal: this.goal, objectives: structuredClone(this.objectives) } : {}),
       scores: this.host.fighters().map((f) => ({
         slot: f.slot,
         name: f.name,

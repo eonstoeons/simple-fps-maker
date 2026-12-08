@@ -22,7 +22,7 @@ export const LINES: Record<Purpose, Record<VoiceId, string[]>> = {
     terse: ['You\'re the one they sent. Good. I\'ll keep this short: {disaster}, {source}, nobody in charge. You\'re in charge of you.', '@m This channel\'s the only one still working. I\'m on it from {dawn} to whenever. Don\'t waste it.', 'Listen first, ask later. Things are worse than the reports.'],
     warm: ['Oh, thank goodness. You\'re real. I\'ve been talking to an empty {comms} for two days, I was starting to answer myself.', 'Have you eaten? No? There\'s {comfort} when you get back. Get back.', 'I\'m {handler}. I\'ll be your voice in your ear, for what that\'s worth. It\'s worth something. I\'ll make sure.'],
     wry: ['Welcome to {settlement}. Lovely this time of year. Don\'t touch anything.', 'You came here on purpose? Brave. Or badly briefed. We\'ll find out which.', 'I\'d give you the tour, but the tour mostly involves running.'],
-    formal: ['{handler}, for {authority}. I have you logged in at {dawn}. Everything from here is on record.', 'Before we begin: I will tell you only what I know, and I will tell you which parts I know for certain.', 'You have been assigned to {settlement}. Please note that the briefing you were given is out of date.'],
+    formal: ['{handler}, {title}. I have you logged in at {dawn}. Everything from here is on record.', 'Before we begin: I will tell you only what I know, and I will tell you which parts I know for certain.', 'You have been assigned to {settlement}. Please note that the briefing you were given is out of date.'],
     nervous: ['Is this on? Is it — oh. Oh good. Hello. Sorry. Hello.', 'I\'m not really the person who should be doing this. Everyone who should be is... not here. So. Hi.', 'They said someone was coming. I didn\'t think — I mean, thank you for coming. Sorry. Go on.'],
     weathered: ['Well now. Another one come to fix us. Sit down a minute first. You\'ll want your legs later.', 'I\'ve seen {settlement} burn and flood and go hungry. This is new. That should tell you something.', 'Nobody\'s in charge, if that\'s what you\'re wondering. There\'s just us that stayed.'],
   },
@@ -48,7 +48,7 @@ export const LINES: Record<Purpose, Record<VoiceId, string[]>> = {
     wry: ['On a scale of one to ten, this is a "why did I get out of bed".', 'You know how I joke when I\'m scared? I\'ve got nothing.', 'I\'d say it can\'t get worse, but I\'ve met {threat}.'],
     formal: ['I must be clear: the risk at {place} is beyond anything recorded so far.', 'Reports from {place} have stopped. The last one was incomplete. I will not read it to you.', 'I have no guidance to give you on this one. I am sorry. I would prefer to have some.'],
     nervous: ['I can hear them from here. Can you hear them? I can hear them from here.', 'Okay. Okay. Okay. Don\'t mind me. Okay.', 'I don\'t want to be the last person you talk to. Sorry. That came out wrong.'],
-    weathered: ['Last time it sounded like this, half the street didn\'t see the morning.', 'Go careful. Careful\'s all I\'ve got for you tonight.', 'Feel that? Air\'s wrong. Air goes wrong before the rest of it does.'],
+    weathered: ['Last time it sounded like this, half of us didn\'t see the morning.', 'Go careful. Careful\'s all I\'ve got for you tonight.', 'Feel that? Air\'s wrong. Air goes wrong before the rest of it does.'],
   },
   react: {
     terse: ['Read it twice. Then tell me what you think it means. I know what I think.', 'That\'s not nothing. Hold on to it.', 'Keep that. Don\'t show it around.'],

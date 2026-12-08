@@ -133,7 +133,7 @@ export const OBJECTIVES: Record<MissionType, { goal: GoalKind; text: string[] }[
 export const TRANSITIONS: Record<TransitionKind, string[]> = {
   continuation: ['There is no time to stop. {Place} is right there.', 'You go straight on from {prevPlace} into {place}.', 'The door from {prevPlace} opens straight onto {place}.'],
   vehicle: ['The ride to {place} takes {gap} and nobody talks for most of it.', 'You get to {place} the slow way, packed in with everyone else who had a reason to go.', '@m The engine coughs all the way to {place}, and dies at the gate, as if it knew.'],
-  briefing: ['{handler} lays it out before {dawn}: {place}, and why.', 'The plan for {place} is drawn on the back of something else.', 'Everyone who matters crowds round to hear about {place}. It does not take long.'],
+  briefing: ['{handler} lays it out before {dawn}: {place}, and why.', 'The plan for {place} is drawn on the back of something else.', 'You get the plan for {place} standing up, between two other jobs.', 'Somebody has drawn {place} from memory. It will have to do.', 'The briefing for {place} is three sentences long. Nobody asks for a fourth.'],
   radio: ['@m The call comes in on {comms} just as you sit down: {place}.', 'Word comes from {place}, by {comms}, broken in half.', '{handler}\'s voice, tired, over {comms}: {place} needs you.'],
   route: ['The way on from {prevPlace} leads to {place}. There is no other way on.', 'You follow what you found at {prevPlace} to {place}.', 'The map you took from {prevPlace} has {place} circled, twice.'],
   evacuation: ['Everyone runs for {place}. You are last out, because someone has to be.', 'The way out of {prevPlace} is through {place}. It is not a way out yet.', 'You fall back to {place}, carrying what you can.'],
@@ -194,26 +194,94 @@ export const RESULTS: Record<Beat, string[]> = {
 
 /** Hooks: the reason to go on, by what the next mission is for. {nextPlace} is where it happens. */
 // prettier-ignore
+/** Hooks for a mission whose next one stays in the same place. */
+export const SAME_PLACE_HOOKS: string[] = [
+  'You are not finished with {place}. It is not finished with you either.',
+  'Nobody moves on tonight. Whatever is left at {place}, you will meet it here.',
+  'You sleep in shifts at {place}. In the morning it is still {place}.',
+  'There is more of {place} than you thought. Tomorrow you go deeper into it.',
+];
+
 export const HOOKS: Record<Beat, string[]> = {
   arrival: ['Somebody has to go and look.'],
-  introduce: ['There is someone at {nextPlace}, and they have been waiting a long time to talk to someone.', '{comms} crackles: a voice from {nextPlace} asking if anyone is left.', 'Someone left a name and {nextPlace} scratched by the door. Someone wants to be found.'],
-  investigate: ['The papers mention {nextPlace}. Whatever was moved, was moved there.', 'There is a gap in the story, and it is shaped like {nextPlace}.', 'If anyone wrote it down, it was at {nextPlace}.'],
-  escalate: ['From {nextPlace}, the sound of {alarm}, and then nothing.', 'They are massing near {nextPlace}. By morning they will be through.', 'The lights at {nextPlace} go out, one by one.'],
-  quiet: ['For tomorrow, at least, nothing is burning. {nextPlace} can wait until it is light.', 'Rest, then {nextPlace}. In that order, for once.', 'There is a day to catch your breath. {nextPlace} has supplies and, for once, no alarms.'],
-  complication: ['Then, at {nextPlace}, the one thing nobody planned for.', 'It would be a good plan, if not for {nextPlace}.', 'Word from {nextPlace}: the way through is gone.'],
-  rescue: ['There are people alive at {nextPlace}. Not many. Not for long.', 'A light in a window at {nextPlace}, flashing, slow, on purpose.', 'A child\'s voice on {comms}, from {nextPlace}, reading out an address.'],
-  loss: ['Everyone is falling back to {nextPlace}. It will have to hold.', '{nextPlace} is the last good place. For now.', 'They know about {nextPlace}. They are coming.'],
-  choice: ['At {nextPlace}, someone will need an answer from you.', '{nextPlace} has two things worth saving. You will not get both.', 'Tomorrow someone at {nextPlace} will ask you to decide. Sleep on it, if you can.'],
-  consequence: ['What happened will reach {nextPlace} by morning.', 'Somebody at {nextPlace} heard what you did.', 'At {nextPlace}, you will see what it cost.'],
+  introduce: [
+    'There is someone at {nextPlace}, and they have been waiting a long time to talk to someone.',
+    '{comms} crackles: a voice from {nextPlace} asking if anyone is left.',
+    'Someone left a name and {nextPlace} scratched by the door. Someone wants to be found.',
+  ],
+  investigate: [
+    'The papers mention {nextPlace}. Whatever was moved, was moved there.',
+    'There is a gap in the story, and it is shaped like {nextPlace}.',
+    'If anyone wrote it down, it was at {nextPlace}.',
+  ],
+  escalate: [
+    'From {nextPlace}, the sound of {alarm}, and then nothing.',
+    'They are massing near {nextPlace}. By morning they will be through.',
+    'The lights at {nextPlace} go out, one by one.',
+  ],
+  quiet: [
+    'For tomorrow, at least, nothing is burning. {nextPlace} can wait until you have slept.',
+    'Rest, then {nextPlace}. In that order, for once.',
+    'There is a day to catch your breath. {nextPlace} has supplies and, for once, no alarms.',
+  ],
+  complication: [
+    'Then, at {nextPlace}, the one thing nobody planned for.',
+    'It would be a good plan, if not for {nextPlace}.',
+    'Word from {nextPlace}: the way through is gone.',
+  ],
+  rescue: [
+    'There are people alive at {nextPlace}. Not many. Not for long.',
+    'A light in a window at {nextPlace}, flashing, slow, on purpose.',
+    "A child's voice on {comms}, from {nextPlace}, reading out an address.",
+  ],
+  loss: [
+    'Everyone is falling back to {nextPlace}. It will have to hold.',
+    '{nextPlace} is the last good place. For now.',
+    'They know about {nextPlace}. They are coming.',
+  ],
+  choice: [
+    'At {nextPlace}, someone will need an answer from you.',
+    '{nextPlace} has two things worth saving. You will not get both.',
+    'Tomorrow someone at {nextPlace} will ask you to decide. Sleep on it, if you can.',
+  ],
+  consequence: [
+    'What happened will reach {nextPlace} by morning.',
+    'Somebody at {nextPlace} heard what you did.',
+    'At {nextPlace}, you will see what it cost.',
+  ],
   turn: ['Everything points to {nextPlace} now.', 'If you are right, the proof is at {nextPlace}.', 'There is one place nobody has looked: {nextPlace}.'],
-  midpoint: ['{nextPlace} is the one that matters. Take it and things change.', 'Everyone is talking about {nextPlace}. Everyone is frightened of it.', 'All of it turns on {nextPlace}.'],
-  herring: ['And the evidence points straight at {nextPlace}.', 'It all points one way: {nextPlace}.', 'You know who did it. You think. They were last seen at {nextPlace}.'],
-  reveal: ['The last piece is at {nextPlace}. Somebody has been making sure you never got there.', 'At {nextPlace}, someone is going to have to tell the truth.', 'The answer is at {nextPlace}, and it has been there all along.'],
-  confront: ['They are at {nextPlace}. This time you know their face.', 'The one behind it is at {nextPlace}, and they know you are coming.', 'No more traces. {nextPlace}.'],
+  midpoint: [
+    '{nextPlace} is the one that matters. Take it and things change.',
+    'Everyone is talking about {nextPlace}. Everyone is frightened of it.',
+    'All of it turns on {nextPlace}.',
+  ],
+  herring: [
+    'And the evidence points straight at {nextPlace}.',
+    'It all points one way: {nextPlace}.',
+    'You know who did it. You think. They were last seen at {nextPlace}.',
+  ],
+  reveal: [
+    'The last piece is at {nextPlace}. Somebody has been making sure you never got there.',
+    'At {nextPlace}, someone is going to have to tell the truth.',
+    'The answer is at {nextPlace}, and it has been there all along.',
+  ],
+  confront: [
+    'They are at {nextPlace}. This time you know their face.',
+    'The one behind it is at {nextPlace}, and they know you are coming.',
+    'No more traces. {nextPlace}.',
+  ],
   dark: ['And then {nextPlace} falls, all at once.', 'Then the worst news yet, from {nextPlace}.', 'It is about to get very bad at {nextPlace}.'],
-  gather: ['There is one day before the end. Everyone left is going to {nextPlace}.', 'Before the last push, a quiet day at {nextPlace}.', 'Everyone you have saved is waiting at {nextPlace}.'],
+  gather: [
+    'There is one day before the end. Everyone left is going to {nextPlace}.',
+    'Before the last push, a quiet day at {nextPlace}.',
+    'Everyone you have saved is waiting at {nextPlace}.',
+  ],
   climax: ['It ends at {nextPlace}.', 'Only {nextPlace} is left.', 'Everything has been leading to {nextPlace}.'],
-  aftermath: ['Afterwards, someone has to walk through {nextPlace}.', 'When it is over, {nextPlace} will still be there.', 'There is one more thing to see, at {nextPlace}.'],
+  aftermath: [
+    'Afterwards, someone has to walk through {nextPlace}.',
+    'When it is over, {nextPlace} will still be there.',
+    'There is one more thing to see, at {nextPlace}.',
+  ],
 };
 
 /** Mission titles by beat. {Place} is the place, {Motif} a planted object, {Name} a character's short name, {Day} the day number. */
@@ -259,7 +327,11 @@ export const DILEMMAS: { prompt: string; a: [string, string, string]; b: [string
     a: ['Hold it open.', 'Open it is. Come on, come on, come on...', '{seal} was held open for the stragglers.'],
     b: ['Seal it.', 'Sealing. Don\'t listen. Don\'t listen to the knocking.', '{seal} was sealed with people still outside.'],
     echoA: 'Some of the ones who got through when you held {seal} have been asking to meet you. I told them you were busy. You\'re always busy.', echoB: 'I still hear it sometimes, from {seal}. The knocking. I know it stopped. I still hear it.' },
-  { prompt: '{target} did something unforgivable, and now {target} is begging. We can hand {target} over to {authority}, or let {target} go.',
+  { prompt: 'It is your decision what happens to {target} now. We can hand {target} over to {authority} and let them decide, or open the back door and look the other way.',
+    a: ['Hand them over.', 'Then that is that. I will walk them over myself.', '{target} was handed to {authority}, and you watched it done.'],
+    b: ['Open the door.', 'Quickly, then. Before anyone else wakes up.', '{target} went out the back door, and nobody followed.'],
+    echoA: 'I saw {target} once more, through a window at {authority}. They did not see me. I was glad.', echoB: 'Nobody has heard from {target}. Some days I think that was mercy. Some days I think it was cowardice. Mine.' },
+  { prompt: 'You heard it from {target} yourself. Now {target} is asking for a head start. We can hand {target} over to {authority}, or let {target} go.',
     a: ['Hand them over.', 'That\'s the law, then. What\'s left of it.', '{target} was handed to {authority}.'],
     b: ['Let them go.', 'Go on, then. Run. And don\'t let me see you again.', '{target} was let go.'],
     echoA: '{authority} has {target} now. I hear things about how they\'re treated. I try not to hear them.', echoB: 'Someone saw {target} on the road, heading away. Alive. I don\'t know how I feel about that.' },

@@ -78,6 +78,14 @@ export const PERSONAL: { early: string[]; middle: string[]; late: string[] } = {
     'Strange how quickly you start listening for {alarm}. I hear it in the kettle now.',
     'Somebody has started writing the date on the board outside the shop. As if we might forget it. As if it matters which day this is.',
     'I keep meaning to write to you properly and then something happens. Tonight nothing has happened yet. So: hello. We are all right. For now that is all the news.',
+    "Nobody slept much. We sat up and listened, and pretended we were not listening.",
+    "Someone painted a number on every door in our row. Nobody will say who, or what the numbers are for.",
+    "The dogs knew first. They have been strange for three nights. Now everyone is strange.",
+    "I packed a bag and then unpacked it, because packing it felt like admitting something.",
+    "We counted the candles. Then we counted them again, as if the number might change.",
+    "People are being kind to each other in a careful, frightened way. I don't trust it and I love it.",
+    "I wrote a list of things to take if we have to go. It is mostly photographs. That surprised me.",
+    "There is a queue for everything now. People talk in it, which they never used to.",
   ],
   middle: [
     'We have stopped pretending it will be over by the weekend. Nobody says so. We just stopped saying it would.',
@@ -88,6 +96,14 @@ export const PERSONAL: { early: string[]; middle: string[]; late: string[] } = {
     'Everyone has a plan. Nobody\'s plan has a second half.',
     '{relief} is coming. That is what they say every morning. I have started to hear it as a kind of weather report.',
     'I cut my hair off with the kitchen scissors. It was something I could decide.',
+    "We take turns at the window. Mine is the hour before dawn. I have started to like it, which worries me.",
+    "Someone asked me today what I did before all this. I had to think about it.",
+    "We have a rule: nobody says 'when this is over'. We say 'after'. It is easier to say.",
+    "I mended a coat today that belongs to someone who is not coming back. It seemed right to mend it.",
+    "The youngest asked if we are brave. I said yes. I said it quickly, so it would sound true.",
+    "There is a song everyone here knows the first verse of. Nobody knows the second. We hum that part.",
+    "I found a letter I wrote before all this. I sound like a stranger. A lucky one.",
+    "We ate well tonight, for no reason. Sometimes you have to.",
   ],
   late: [
     'I am writing this down because if someone finds it, at least someone will know we were here, and what we were like, which was mostly kind.',
@@ -97,21 +113,42 @@ export const PERSONAL: { early: string[]; middle: string[]; late: string[] } = {
     'If you are reading this and you are one of us, the water in the back is clean, and the door sticks but it holds.',
     '@m I have started talking to the house. It doesn\'t answer, which puts it ahead of the radio.',
     'I left {motif} on the shelf, where you will look first. You always looked there first for everything.',
+    "I gave my boots to someone with smaller feet and worse luck. Mine will do for a while yet.",
+    "We said the names tonight, all of them, slowly. It took longer than it used to.",
+    "I am not frightened of the dark any more. I am frightened of what I have got used to.",
+    "Whoever reads this: the stairs are safe as far as the landing. After that, I am sorry.",
+    "If there is an after, I want a whole day with nothing in it. No list. No watch. Nothing.",
+    "I tidied the room. It seemed important that whoever comes next finds it tidy.",
+    "We are fewer, and kinder. I did not expect the kinder part.",
+    "I have stopped counting days. The days have not stopped counting me.",
   ],
 };
 
 /** Letters and journals open and close like this. {to} is who it is for, {from} who wrote it. */
 // prettier-ignore
 export const OPEN_CLOSE = {
-  letterOpen: ['Dear {to},', '{To} —', 'Dear {to}, if this reaches you,', 'To {to},'],
-  letterClose: ['Yours, as ever, {from}', '— {from}', 'Write back. Please. {from}', 'All my love, and some of my bad temper, {from}', 'Burn this after. {from}'],
+  letterOpen: ['Dear {to},', '{To} —', 'Dear {to}, if this reaches you,', 'To {to},', '{To},', 'My dear {to},', "{To}, it's me."],
+  letterClose: ['Yours, as ever, {from}', '— {from}', 'Write back. Please. {from}', 'All my love, and some of my bad temper, {from}', 'Burn this after. {from}', 'Keep warm. {from}', 'Until I see you, {from}', 'More soon, if there is a soon. {from}', "Don't worry. (Worry a little.) {from}", 'Your {from}', 'Back when I can. {from}'],
   emailClose: ['{from}', 'Sent from the only machine still working. {from}', '— {from} (do not reply to this address)'],
-  journalHead: ['{day}.', '{day}. Late.', '{day}. Not much light left to write by.', 'Still {day}. Couldn\'t sleep.'],
+  journalHead: ['{day}.', '{day}. Late.', '{day}. Not much light left to write by.', '{day}. Couldn\'t sleep.', '{day}, early.', '{day}. Quiet, for once.', '{day}. Writing by the stove.', '{day}. A short one.'],
   scrawlEnd: ['', '— {from}', '{from} WAS HERE', '(don\'t)'],
 };
 
 /** Who letters are written to, for ordinary letters. */
-export const RECIPIENTS = ['Mum', 'Dad', 'love', 'little brother', 'whoever finds this', 'Nell', 'sis', 'Gran'];
+export const RECIPIENTS = [
+  'Mum',
+  'Dad',
+  'love',
+  'little brother',
+  'whoever finds this',
+  'Nell',
+  'sis',
+  'Gran',
+  'Auntie Bee',
+  'old friend',
+  'Pip',
+  'the neighbours',
+];
 export const RECIPIENTS_OLD = ['mother', 'brother', 'dearest', 'cousin', 'whoever comes after', 'good sister'];
 
 /** Titles by shape. */
@@ -130,17 +167,80 @@ export const TITLES: Record<DocShape, string[]> = {
 /** How the threat is described by people who have watched it. {can} and {limit} come from the world's threat. */
 // prettier-ignore
 export const WARNINGS: string[] = [
-  'Things we have learned, so nobody has to learn them the hard way again: {can}. But {limit}. Write down anything else you find out.',
-  'For whoever comes next: {can}. We found out the worst way. The one good thing: {limit}.',
-  'RULES. 1. {Can}. 2. {Limit}. 3. Do not go alone. 4. If you are reading this alone, see rule 3.',
-  'I watched it for an hour from the roof. What I saw: {can}. The limit, as far as I can tell: {limit}. That is the first hopeful thing I have written in days.',
+  'Things we have learned, so nobody has to learn them the hard way again. It {can}. It has one limit we know of: {limit}. Write down anything else you find out.',
+  'For whoever comes next: it {can}. We found out the worst way. The one good thing, as far as we know: {limit}.',
+  'RULES. 1. It {can}. 2. Its limit: {limit}. 3. Do not go alone. 4. If you are reading this alone, see rule 3.',
+  'I watched it for an hour from the roof. What I saw: it {can}. The limit, as far as I can tell: {limit}. That is the first hopeful thing I have written in days.',
 ];
 
-/** Older history, as the world remembers it. {event} is one line of the world's history. */
+/** Recent events (days or weeks before day one), framed by someone who lived through them: a lead-in, the event, a reaction. */
 // prettier-ignore
-export const HISTORY: string[] = [
-  'They teach it in school as a single sentence: "{event}" Nobody who was there tells it that short.',
-  'From the old account, copied out because the original is falling apart: "{event}" Someone has underlined it twice.',
-  'My grandfather used to say the town was built on the back of one bad year. {event} He never said more than that.',
-  'Every child here knows the story, the short version: {event} The long version is the one people whisper.',
+export const RECENT_LEAD: string[] = [
+  'Writing this down while I still remember it properly.',
+  'In case anyone asks later how it started, this is what I know.',
+  'Put down plainly, because the rumours are already worse than the truth.',
+  'Nobody will agree on this in a month, so here it is now.',
+  'I am keeping a note of things. This is the one that matters.',
+  'My hands are still not steady, so forgive the writing.',
+  'Somebody should write down what happened. It looks like it is me.',
+  'For the record, since nobody official is keeping one:',
+  'Last thing before I sleep, if I sleep.',
+  'I told it out loud twice today. Writing it is harder.',
+];
+export const RECENT_AFTER: string[] = [
+  'Nobody here agrees yet on what it meant.',
+  'I was there. I am still not sure what I saw.',
+  'That is all of it. It does not feel like enough.',
+  'People keep asking me if I am sure. I am sure.',
+  'The rest you will hear from people who were not there.',
+  'I have read this back twice. It sounds calmer than it was.',
+  'If I find out more I will add it under this line.',
+  'It seemed smaller at the time. Everything did.',
+  '',
+  '',
+];
+
+/** Older history, as the world remembers it: a lead-in, the event in its own sentences, a reaction. */
+// prettier-ignore
+export const HISTORY_LEAD: string[] = [
+  'Copied from the old account, because the original is falling apart.',
+  'The short version, as people here tell it to newcomers.',
+  'From the board in the hall, word for word.',
+  'My grandmother told it to me the way it was told to her.',
+  'Found inside the cover of the register, in older handwriting than mine.',
+  'There is a plaque about it by the door, worn almost smooth.',
+  'This comes up every time someone new arrives.',
+  'Everyone over a certain age has a version of this. Here is the plain one.',
+  'From the parish notes, the year it happened.',
+  'People still date things from it.',
+];
+export const HISTORY_AFTER: string[] = [
+  'Nobody who was there tells it that short.',
+  'Someone has underlined it twice.',
+  'The long version is the one people whisper.',
+  'That is all the plaque says. It is not the whole of it.',
+  'I have never heard anyone tell it differently, which makes me wonder.',
+  'The old people still argue about who was to blame.',
+  'It is the kind of thing a place never quite gets over.',
+  'I mention it because nobody else will.',
+  '',
+  '',
+];
+
+/** How a faction's past is introduced, whatever its origin reads like ("the families who have always lived here"). */
+// prettier-ignore
+export const FACTION_INTRO: string[] = [
+  'About {name}: {origin}, to begin with.',
+  'Everyone here knows {name}. It started with {origin}.',
+  '{Name}, then. Start with what they were: {origin}.',
+  'Go back to the start of {name}, and you find {origin}.',
+];
+
+/** A rule about the threat that is already a sentence ({rule}), passed on as something known, not something seen. */
+// prettier-ignore
+export const KNOWN_RULES: string[] = [
+  'Pinned by the door, in somebody else\'s writing: {rule} Under it, in pencil: {limit}.',
+  'What the people who came before us worked out: {rule} The one thing in our favour: {limit}.',
+  'Passed on by the last group through here, and I believe them: {rule} The limit, they said: {limit}.',
+  'Learn this before anything else. {rule} And remember: {limit}.',
 ];

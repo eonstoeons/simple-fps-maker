@@ -26,13 +26,14 @@ import type {
   World,
 } from '../types';
 import { MINUTES_PER_DAY } from '../types';
-import { BEATS, DILEMMAS, HOOKS, STRUCTURES, TITLES, type Structure } from './beats';
+import { BEATS, DILEMMAS, HOOKS, SAME_PLACE_HOOKS, STRUCTURES, TITLES, type Structure } from './beats';
 import { ARCS, PATH_NAMES, RELATIONS, STAKES, TEMPERAMENTS, type Temperament } from './cast';
 import { GENRE_NAMES, HORROR_WORDS, LEX, OUTBREAK_WORDS, bridgeFor, type Lex } from './genres';
 import { ENDINGS, PATTERNS, SMALL_MYSTERIES, type ClueBy, type Pattern } from './mysteries';
+import { allProvides } from '../compat';
 import { NameMaker } from './names';
 import { reviewPlan } from './quality';
-import { fill, lower1, slug, titleWord, type Ctx } from './text';
+import { fill, lower1, slug, spanWords, titleWord, type Ctx } from './text';
 import type {
   ArcPath,
   Beat,
@@ -317,6 +318,11 @@ export function planStory(
     }
   }
   const dayOf = (i: number) => Math.floor(start[i] / MINUTES_PER_DAY) + 1;
+  // When the disaster began (minutes from day one): the outbreak's start, else the first sign in the world's history.
+  const began = world.outbreak
+    ? -world.outbreak.startDay * MINUTES_PER_DAY
+    : Math.min(0, ...(world.history ?? []).filter((h) => /first (sign|case)/i.test(h.title)).map((h) => h.at));
+  const spanAt = (i: number) => spanWords(start[Math.max(0, Math.min(n - 1, i))] - began);
 
   // ------------------------------------------------------------ cast
   const rc = root.fork('cast');
@@ -401,7 +407,7 @@ export function planStory(
     });
 
   // Text context for the plan (people and words).
-  const ctxBase: Ctx = { ...words, call, relation, kin: witness.name.split(' ')[0] };
+  const ctxBase: Ctx = { ...words, call, relation, kin: witness.name.split(' ')[0], span: spanAt(revealAt) };
   for (const c of cast) {
     ctxBase[c.craft.role] ??= c.craft.short;
     ctxBase[`${c.craft.role}Full`] ??= c.name;
@@ -566,7 +572,7 @@ export function planStory(
       const hm = clamp(Math.max(Math.max(firstOf('herring'), 1) || Math.round(n * 0.33), firstAppear.get(suspect.craft.id) ?? 0), 1, revealAt - 1);
       const cleared = clamp(Math.max(firstOf('midpoint', hm + 1), hm + 1), hm + 1, revealAt);
       const hText = fill(pattern.herring.text, ctx);
-      const cText = fill(pattern.herring.cleared, ctx);
+      const cText = fill(pattern.herring.cleared, { ...ctx, span: spanAt(cleared) });
       fact({ id: 'herring_central', text: hText, truth: 'mistaken', at: BEFORE, reveal: hm, keywords: [] });
       fact({
         id: 'herring_central_cleared',
@@ -748,6 +754,9 @@ export function planStory(
     antagChar.craft.fate = { kind: 'dies', mission: n - 1, how: 'falls at the end' };
     missions[n - 1].deaths.push(antagChar.craft.id);
   }
+  // A sacrifice arc ends in a sacrifice: someone who simply lives grows instead.
+  for (const c of cast)
+    if (c.craft.arc.path === 'sacrifice' && c.craft.fate.kind === 'lives') c.craft.arc = { path: 'growth', stages: [], outcome: ARCS.growth.outcome };
   const lastFor = (c: Built) => (c.craft.fate.kind === 'lives' ? n - 1 : c.craft.fate.mission);
 
   // ------------------------------------------------------------ secrets (character mysteries)
@@ -806,8 +815,11 @@ export function planStory(
     const arc = ARCS[c.craft.arc.path];
     c.craft.arc.stages = marks.map((m, s) => {
       const pool = arc.stages[s][1].map((l) => fill(l, ctxBase));
-      const fresh = pool.filter((l) => !usedArcLines.has(l));
-      const line = rc.pick(fresh.length ? fresh : pool);
+      // Never a line that sounds like someone else's defining trait (it would read as theirs).
+      const others = cast.filter((o) => o !== c).map((o) => contentWords(`${o.temper.contradiction} ${o.temper.want} ${o.temper.fear}`));
+      const own = pool.filter((l) => !others.some((w) => [...contentWords(l)].filter((x) => w.has(x)).length >= 2));
+      const fresh = (own.length ? own : pool).filter((l) => !usedArcLines.has(l));
+      const line = rc.pick(fresh.length ? fresh : own.length ? own : pool);
       usedArcLines.add(line);
       return { mission: m, state: arc.stages[s][0], line };
     });
@@ -875,21 +887,45 @@ export function planStory(
     const fr = [0.3, 0.55, 0.45, 0.7, 0.2];
     for (const f of fr) if (spots.size < count) spots.add(clamp(Math.round(f * (n - 1)), 1, n - 2));
     const dilemmas = [...DILEMMAS.keys()].sort(() => rch.next() - 0.5);
-    [...spots]
-      .sort((a, b) => a - b)
+    const usedDilemmas = new Set<number>();
+    // The culprit, once the truth is out, can be handed over or let go: a choice about someone you know, for a reason you heard.
+    const culpritGoes =
+      !!culprit &&
+      culprit !== handler &&
+      culprit.craft.fate.kind === 'leaves' &&
+      culprit.craft.fate.mission === revealAt &&
+      (firstAppear.get(culprit.craft.id) ?? 0) < revealAt;
+    let order = [...spots].sort((a, b) => a - b);
+    if (culpritGoes && !order.includes(revealAt) && revealAt > 0 && revealAt < n - 1) order = [revealAt, ...order].slice(0, count);
+    order
       .slice(0, count)
+      .sort((a, b) => a - b)
       .forEach((m, j) => {
-        const di = dilemmas[j % dilemmas.length];
+        // The one who asks is still there afterwards (not saying goodbye in the same breath).
+        const asker =
+          [byRole('companion'), handler].find((c) => c && (firstAppear.get(c.craft.id) ?? 0) <= m && (c.craft.fate.kind === 'lives' || lastFor(c) > m)) ??
+          handler;
+        const met = (['rival', 'innocent', 'witness'] as CastRole[])
+          .map((r) =>
+            cast.find((c) => c !== asker && c !== culprit && c.craft.role === r && !c.kin && (firstAppear.get(c.craft.id) ?? 0) < m && lastFor(c) > m),
+          )
+          .find(Boolean);
+        const removes = (d: (typeof DILEMMAS)[number]) => /hand \{target\} over/.test(d.prompt);
+        const needsTarget = (d: (typeof DILEMMAS)[number]) => /\{target\}/.test([d.prompt, ...d.a, ...d.b, d.echoA, d.echoB].join(' '));
+        const fits = (k: number) => {
+          const d = DILEMMAS[k];
+          if (removes(d)) return culpritGoes && m === revealAt;
+          return !needsTarget(d) || !!met;
+        };
+        const di =
+          (culpritGoes && m === revealAt ? dilemmas.find((k) => !usedDilemmas.has(k) && removes(DILEMMAS[k])) : undefined) ??
+          dilemmas.find((k) => !usedDilemmas.has(k) && fits(k)) ??
+          dilemmas.find((k) => fits(k)) ??
+          dilemmas[j % dilemmas.length];
+        usedDilemmas.add(di);
         const d = DILEMMAS[di];
-        const asker = [byRole('companion'), handler].find((c) => c && (firstAppear.get(c.craft.id) ?? 0) <= m && lastFor(c) >= m) ?? handler;
-        const removes = /hand \{target\} over/.test(d.prompt);
-        const target = removes
-          ? undefined
-          : (['rival', 'innocent', 'witness'] as CastRole[])
-              .map((r) => cast.find((c) => c !== asker && c.craft.role === r && !c.kin && (firstAppear.get(c.craft.id) ?? 0) < m && lastFor(c) > m))
-              .find(Boolean);
-        const outsider = removes ? namer.person().first : '';
-        const ctx = ctxFor({ target: target?.craft.short ?? (outsider || 'the stranger'), place: placeName[m] });
+        const target = removes(d) ? culprit : met;
+        const ctx = ctxFor({ target: target?.craft.short ?? 'the stranger', place: placeName[m] });
         const id = `c${j + 1}`;
         const key = slug(d.a[0]).split('_').slice(0, 2).join('_');
         const keyB = slug(d.b[0]).split('_').slice(0, 2).join('_');
@@ -899,6 +935,7 @@ export function planStory(
           id,
           mission: m,
           speaker: asker.craft.id,
+          ...(target ? { target: target.craft.id } : {}),
           prompt: fill(d.prompt, ctx),
           options: [
             { text: fill(d.a[0], ctx), flag: `story_${id}a_${key}`.slice(0, 40), reply: fill(d.a[1], ctx), consequence: fill(d.a[2], ctx) },
@@ -1009,17 +1046,26 @@ export function planStory(
     m.title = t;
   }
   const rh = root.fork('hooks');
-  for (let i = 0; i < n - 1; i++) missions[i].hook = fill(rh.pick(HOOKS[beats[i + 1]]), { ...ctxBase, nextPlace: placeName[i + 1] });
+  // Hooks: the least-used line of the next beat's pool, so long campaigns do not end missions the same way.
+  const hookUses = new Map<string, number>();
+  for (let i = 0; i < n - 1; i++) {
+    const pool = placeName[i + 1] === placeName[i] ? SAME_PLACE_HOOKS : HOOKS[beats[i + 1]];
+    const least = Math.min(...pool.map((h) => hookUses.get(h) ?? 0));
+    const h = rh.pick(pool.filter((x) => (hookUses.get(x) ?? 0) === least));
+    hookUses.set(h, least + 1);
+    missions[i].hook = fill(h, { ...ctxBase, place: placeName[i], nextPlace: placeName[i + 1] });
+  }
   for (const m of missions) m.purpose = purposeText(m, cast, mysteries);
 
   // ------------------------------------------------------------ the shared bible records
   const title = fill(rs.pick([...(PATTERN_TITLES[pattern.id] ?? []), titleWord(words.settlement)]), ctxBase);
   const opening = genre === 'zombie' && world.outbreak ? (OUTBREAK_WORDS[outbreakKey(world.outbreak.startDay)]?.opening ?? '') : '';
+  // Early on, the disaster is still taking hold; long after, you arrive in what it left.
+  const late = !!world.outbreak && ['collapse', 'years-after'].includes(outbreakKey(world.outbreak.startDay));
+  const when = late ? 'in what is left after {disaster}' : 'as {disaster} takes hold';
   const premise = [
     fill(
-      /\bsent\b/.test(player.role)
-        ? `You are ${player.role}. You reach {settlement} after {disaster}.`
-        : `You are ${player.role}, sent to {settlement} after {disaster}.`,
+      /\bsent\b/.test(player.role) ? `You are ${player.role}. You reach {settlement} ${when}.` : `You are ${player.role}, sent to {settlement} ${when}.`,
       ctxBase,
     ),
     world.bridge?.text ?? '',
@@ -1043,10 +1089,18 @@ export function planStory(
     cast.map((c) => c.name),
   );
   const rmin = root.fork('minor');
+  const titlesTaken = new Set(cast.map((c) => c.craft.title.toLowerCase()));
+  const jobPool = [...lex.jobs]
+    .filter((j) => ![...titlesTaken].some((t) => j.toLowerCase().endsWith(t) || t.endsWith(j.toLowerCase())))
+    .sort(() => rmin.next() - 0.5);
+  let jobAt = 0;
   chapterSpans.forEach((span, ci) => {
     for (let j = 0; j < 2; j++) {
       const nm = minorNamer.person();
-      const jb = rmin.pick(lex.jobs);
+      // Once every job is taken, the next writers are told apart (a former cook, a relief cook).
+      const round = jobPool.length ? Math.floor(jobAt / jobPool.length) : 0;
+      const base = jobPool.length ? jobPool[jobAt++ % jobPool.length] : rmin.pick(lex.jobs);
+      const jb = round === 0 ? base : `${['former', 'relief', 'apprentice', 'retired', 'off-duty', 'part-time'][(round - 1) % 6]} ${base}`;
       characters.push({
         id: `minor_${ci + 1}_${j + 1}`,
         name: nm.name,
@@ -1138,6 +1192,8 @@ export function planStory(
   }));
 
   const stageCount = Math.max(1, threat?.stages?.length ?? 1);
+  // Worlds without radio lead on by the road (a messenger, a trail, a sign).
+  const hasRadio = allProvides(world).has('radio');
   const beatsOut: MissionBeat[] = missions.map((m) => {
     const info = BEATS[m.beat];
     const type: MissionType = rc.pick(info.modes);
@@ -1153,7 +1209,7 @@ export function planStory(
       reveals: [...m.clues, ...m.herrings, ...m.clears, ...m.reveals.map((r) => mysteries.find((x) => x.id === r)?.truthFact ?? '').filter(Boolean)],
       present: present.person,
       radio: present.radio,
-      transition: m.index === 0 ? 'briefing' : rc.pick(info.transition),
+      transition: m.index === 0 ? 'briefing' : rc.pick(hasRadio ? info.transition : info.transition.filter((t) => t !== 'radio').concat('route')),
       gap: info.gap[0],
       atmosphere: info.atmosphere,
       stage: Math.min(stageCount - 1, Math.floor((m.index / Math.max(1, n - 1)) * stageCount)),
@@ -1164,6 +1220,7 @@ export function planStory(
   const craft: StoryCraft = {
     version: 1,
     seed,
+    began,
     length: n,
     genre,
     era,
@@ -1206,6 +1263,16 @@ export function planStory(
 }
 
 /** A world fragment as a sentence: "a measurement that should not be possible" -> "It began with a measurement that should not be possible." */
+const STOP = new Set(
+  'that this they them their there what when with have from will been were your just only then than about would could into over some more because before after every still never'.split(
+    ' ',
+  ),
+);
+/** The words that carry meaning (for telling whether two lines say the same thing). */
+function contentWords(t: string): Set<string> {
+  return new Set((t.toLowerCase().match(/[a-z]+/g) ?? []).filter((w) => w.length >= 4 && !STOP.has(w)));
+}
+
 function sentence(t: string): string {
   const x = t.trim().replace(/\.?$/, '.');
   return /^[a-z]/.test(x) ? `It began with ${x}` : x;

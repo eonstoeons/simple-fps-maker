@@ -4,7 +4,7 @@ import { forbiddenInText } from '../names';
 import { GENRE_IDS, type CampaignSettings, type GenreChoice, type MissionStory } from '../types';
 import { STORY_DIRECTOR } from './index';
 import { checkText } from '../../originality/check';
-import { clichesIn, earlyMentions, grammarSlips, originalityOf, repetition, reviewCampaign, storyText } from './quality';
+import { clichesIn, coherence, earlyMentions, grammarSlips, originalityOf, repetition, reviewCampaign, storyText } from './quality';
 import type { StoryPlanX } from './types';
 
 const base: CampaignSettings = {
@@ -117,6 +117,46 @@ describe('Storytelling Director', () => {
     }
   });
 
+  it('dates every clue before the mission that shows it, so no mission has to be written again for it', () => {
+    const late: string[] = [];
+    const rewritten: string[] = [];
+    for (const [seed, length, genre] of [
+      ['GRAVEWIND', 12, 'zombie'],
+      ['CLUETIME', 20, 'horror'],
+      ['CLUETIME2', 40, 'military'],
+      ['CLUETIME3', 30, 'random'],
+      ['CLUETIME4', 16, 'western'],
+      ['GRAVEWIND', 20, 'fantasy'],
+      ['GRAVEWIND', 20, 'ancient'],
+    ] as const) {
+      const { bible, findings } = campaign({ seed, length, genre });
+      for (const f of bible.plan.facts) {
+        if (f.reveal < 0 || f.at === undefined || !/clue|herring/.test(f.id)) continue;
+        const start = bible.outline[f.reveal].start;
+        if (f.at >= start) late.push(`${seed} ${f.id} at ${f.at}, shown in mission ${f.reveal + 1} starting ${start}`);
+      }
+      for (const x of findings) if (x.fixed && x.class === 'contradiction') rewritten.push(`${seed} ${x.subject}: ${x.message} (${x.fixed})`);
+    }
+    expect(late).toEqual([]);
+    expect(rewritten).toEqual([]);
+  }, 120000);
+
+  it('reads coherently in the five sample campaigns (voices, choices, endings, time, echoes, writers)', () => {
+    const found: string[] = [];
+    for (const over of [
+      { genre: 'zombie', length: 5, seed: 'ASHFALL' },
+      { genre: 'horror', horrorKind: 'cosmic', length: 12, seed: 'LANTERN' },
+      { genre: 'military', length: 20, seed: 'SALTMARSH' },
+      { genre: 'western', length: 10, seed: 'DRYCREEK' },
+      { genre: 'random', genre2: 'random', length: 30, seed: 'EVERYTHING' },
+    ] as Partial<CampaignSettings>[]) {
+      const { bible, plan, stories } = campaign(over);
+      const all = stories.map(storyText).join('\n');
+      for (const x of [...coherence(plan, stories, bible), ...grammarSlips(all), ...earlyMentions(plan, stories)]) found.push(`${over.seed}: ${x}`);
+    }
+    expect(found).toEqual([]);
+  }, 120000);
+
   it('ends on callbacks to early setups', () => {
     for (const [seed, length] of [
       ['E1', 6],
@@ -146,7 +186,7 @@ describe('Storytelling Director', () => {
   }, 120000);
 
   it.each([...GENRE_IDS, 'random'] as GenreChoice[])('%s: finished, original, cliché-free writing', (genre) => {
-    const { plan, stories, findings } = campaign({ seed: `G-${genre}`, length: 8, genre });
+    const { bible, plan, stories, findings } = campaign({ seed: `G-${genre}`, length: 8, genre });
     const all = [plan.title, plan.premise, ...stories.map((s: MissionStory) => storyText(s))].join('\n');
     expect(all.match(/\{[A-Za-z]+\}/g)).toBe(null);
     expect(clichesIn(all)).toEqual([]);
@@ -159,6 +199,7 @@ describe('Storytelling Director', () => {
     expect(originalityOf(plan).map((f) => f.why)).toEqual([]);
     expect(grammarSlips(all)).toEqual([]);
     expect(earlyMentions(plan, stories)).toEqual([]);
+    expect(coherence(plan, stories, bible)).toEqual([]);
     expect(findings.filter((f) => f.class === 'contradiction').map((f) => `${f.mission + 1}: ${f.message}`)).toEqual([]);
     expect(plan.craft.quality!.weakest).toBeTruthy();
   });

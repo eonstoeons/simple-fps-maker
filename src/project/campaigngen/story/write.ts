@@ -23,15 +23,32 @@ import type { DocKind } from '../../story';
 import { fitDocKind } from '../compat';
 import { phrasesOf } from '../state';
 import type { Bible, CampaignState, Character, MissionStory, WriteMissionOptions, WrittenDoc, WrittenLine, WrittenScene } from '../types';
-import { CAN_SPEAK } from '../types';
+import { CAN_SPEAK, MINUTES_PER_DAY } from '../types';
 import { OBJECTIVES, RESULTS, SITUATIONS, TRANSITIONS } from './beats';
 import { ARCS, TEMPERAMENTS } from './cast';
-import { HISTORY, KINDS, OPEN_CLOSE, PERSONAL, RECIPIENTS, RECIPIENTS_OLD, ROUTINE, SHAPE_OF, TITLES as DOC_TITLES, WARNINGS, type DocShape } from './docs';
+import {
+  FACTION_INTRO,
+  HISTORY_AFTER,
+  HISTORY_LEAD,
+  KNOWN_RULES,
+  RECENT_AFTER,
+  RECENT_LEAD,
+  KINDS,
+  OPEN_CLOSE,
+  PERSONAL,
+  RECIPIENTS,
+  RECIPIENTS_OLD,
+  ROUTINE,
+  SHAPE_OF,
+  TITLES as DOC_TITLES,
+  WARNINGS,
+  type DocShape,
+} from './docs';
 import { LEX, OUTBREAK_WORDS } from './genres';
 import { ANTAGONIST_LINES, CALLBACKS, LINES, type Purpose } from './lines';
 import { ENDINGS } from './mysteries';
-import { fill, fitsEra, formatMoment, lower1, para, stripTag, type Ctx } from './text';
-import type { CraftMystery, StoryPlanX, VoiceId } from './types';
+import { fill, fitsEra, formatMoment, lower1, para, sharesRun, stripTag, type Ctx } from './text';
+import type { CraftMystery, StoryChoice, StoryPlanX, VoiceId } from './types';
 
 const HOUR = 60;
 
@@ -158,6 +175,12 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
   }
   if (index === 0) ctx.opening = '';
   const say = (pool: readonly string[], extra: Ctx = {}, maxUses = Infinity) => phr.pick(pool, { ...ctx, ...extra }, maxUses);
+  /** Narration pools (intros, results) are not counted between missions, so they turn in order instead: no line twice running. */
+  const turn = (pool: readonly string[], salt: string, k: number) =>
+    (pool.length ? say([pool[(k + hashString(`${craft.seed}|${salt}`)) % pool.length]]) : '') || say(pool);
+  // How many earlier missions had this transition, or this beat (so each gets the next line of its pool).
+  const sameTransition = plan.beats.slice(0, index).filter((b) => b.transition === beat.transition).length;
+  const sameBeat = craft.missions.slice(0, index).filter((m) => m.beat === mc.beat).length;
 
   // ------------------------------------------------------------ objectives
   const type = beat.type;
@@ -223,12 +246,16 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
   const minorsHere = plan.characters.filter((c) => c.id.startsWith(`minor_${beat.chapter + 1}_`));
   const ordinary = (j: number) => minorsHere[j % Math.max(1, minorsHere.length)]?.id ?? '';
 
+  let letterCount = 0;
   const compose = (shape: DocShape, author: string, body: string[], day: number): string => {
     const p = P(author);
     const cx = {
       ...ctx,
       from: p?.short ?? 'me',
-      to: rng.pick(era === 'old' || era === 'stone' ? RECIPIENTS_OLD : RECIPIENTS),
+      to: (() => {
+        const pool = era === 'old' || era === 'stone' ? RECIPIENTS_OLD : RECIPIENTS;
+        return pool[(index * 3 + letterCount++ + (hashString(bible.settings?.seed ?? '') % pool.length)) % pool.length];
+      })(),
       day: formatMoment(cal, day, false),
     };
     switch (shape) {
@@ -264,16 +291,30 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
         return [...body, say(OPEN_CLOSE.scrawlEnd, cx)].filter(Boolean).join('\n\n');
     }
   };
+  /** Where someone of the cast was when they wrote: here if they are here, else where you last met them (or will). */
+  const whereWas = (author: string): string => {
+    if (!craft.cast.some((c) => c.id === author) || beat.present.includes(author)) return placeId;
+    for (let i = index - 1; i >= 0; i--) if (plan.beats[i]?.present.includes(author)) return bible.outline?.[i]?.place ?? placeId;
+    for (let i = index + 1; i < n; i++) if (plan.beats[i]?.present.includes(author)) return bible.outline?.[i]?.place ?? placeId;
+    return placeId;
+  };
   const addDoc = (key: string, d: Omit<WrittenDoc, 'id' | 'place'>) => {
     let id = `doc_m${index + 1}_${key}`.replace(/[^a-z0-9_]/gi, '_');
     while (docIds.has(id)) id += 'x';
     docIds.add(id);
     if (avoid.has(id)) return null;
-    const doc: WrittenDoc = { id, place: placeId, ...d };
+    const doc: WrittenDoc = { id, place: d.authorId ? whereWas(d.authorId) : placeId, ...d };
     documents.push(doc);
     return doc;
   };
-  const docTitle = (shape: DocShape, author: string) => say(DOC_TITLES[shape], { from: P(author)?.short ?? 'someone', to: 'someone', subject: placeName });
+  // An email is not "posted": it gets titles of its own.
+  const EMAIL_TITLES = ['Message from {from}', 'Draft, never sent', 'Printed email, folded small', 'Email, saved to drafts'];
+  const docTitle = (shape: DocShape, author: string, kind?: string) =>
+    ((pool: string[], c: Ctx) => say(pool, c, 1) || say(pool, c))(kind === 'email' ? EMAIL_TITLES : DOC_TITLES[shape], {
+      from: P(author)?.short ?? 'someone',
+      to: 'someone',
+      subject: placeName,
+    });
   const shapeOf = (k: DocKind): DocShape => SHAPE_OF[k] ?? 'scrawl';
 
   const progress = n <= 1 ? 0.5 : index / (n - 1);
@@ -301,7 +342,7 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
       if ((shape === 'letter' || shape === 'journal') && rng.chance(0.6)) body.push(say(PERSONAL[stage], {}, 1));
       const d = addDoc(cl.fact, {
         kind,
-        title: docTitle(shape, author),
+        title: docTitle(shape, author, kind),
         author: authorLabel(author),
         authorId: author,
         date,
@@ -322,7 +363,7 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
     const date = docDate(author, [4, 30], [my.herring.fact]);
     const d = addDoc('herring', {
       kind,
-      title: docTitle(shape, author),
+      title: docTitle(shape, author, kind),
       author: authorLabel(author),
       authorId: author,
       date,
@@ -355,7 +396,7 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
         : fill(`Found {motif} by the door at ${placeName}. Nobody has claimed it. ${P(ownerId)?.short ?? 'Someone'} will want it back, I expect.`, ctx);
     addDoc(sid, {
       kind,
-      title: docTitle(shape, author),
+      title: docTitle(shape, author, kind),
       author: authorLabel(author),
       authorId: author,
       date,
@@ -374,7 +415,12 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
     const body = !author
       ? ''
       : ab
-        ? say(WARNINGS, { can: lower1(ab.can.replace(/\.$/, '')), limit: lower1(ab.limit.replace(/\.$/, '')) })
+        ? /^[A-Z]/.test(ab.can.trim()) || /^(the|a|an|its|their|every|some|no|one)\b/i.test(ab.can.trim())
+          ? say(KNOWN_RULES, {
+              rule: (ab.can.trim()[0].toUpperCase() + ab.can.trim().slice(1)).replace(/([^.!?])$/, '$1.'),
+              limit: lower1(ab.limit.replace(/\.$/, '')),
+            })
+          : say(WARNINGS, { can: lower1(ab.can.replace(/\.$/, '')), limit: lower1(ab.limit.replace(/\.$/, '')) })
         : say(PERSONAL[stage], {}, 1);
     if (author && body) {
       const kind = kindFor(author, ab ? 'warning' : 'personal');
@@ -382,7 +428,7 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
       const date = docDate(author, [2, 26]);
       addDoc('life', {
         kind,
-        title: docTitle(shape, author),
+        title: docTitle(shape, author, kind),
         author: authorLabel(author),
         authorId: author,
         date,
@@ -397,6 +443,21 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
   // History: each event of the world's past is told once, spread over the campaign, where a mission has room.
   const H = world?.history?.length ?? 0;
   const hSlot = H ? Math.floor((index * H) / n) : -1;
+  // A faction's past told as a sentence: what it began as, then what it did.
+  const eventText = (ev: { text: string; factions?: string[] }) => {
+    const f = world?.factions?.find((x) => ev.factions?.includes(x.id));
+    const t =
+      f?.origin && f.history
+        ? `${fill(say(FACTION_INTRO, {}, 2) || 'About {name}: {origin}.', { name: f.name, Name: f.name[0].toUpperCase() + f.name.slice(1), origin: f.origin.replace(/\.$/, '') })} ${f.history}`
+        : ev.text.trim();
+    return /[.!?]["”']?$/.test(t) ? t : `${t}.`;
+  };
+  /** A past event, framed: a lead-in, the event in its own sentences, a reaction (each from a pool, each used at most twice). */
+  const historyBody = (recent: boolean, event: string): string[] => {
+    const lead = say(recent ? RECENT_LEAD : HISTORY_LEAD, {}, 2);
+    const after = say(recent ? RECENT_AFTER : HISTORY_AFTER, {}, 2);
+    return [[lead, event, after].filter(Boolean).join(' ')];
+  };
   const firstOfSlot = H > 0 && (index === 0 || Math.floor(((index - 1) * H) / n) !== hSlot);
   if (firstOfSlot && documents.length < Math.max(2, docBudget) && world?.history?.length) {
     const ev = world.history[hSlot];
@@ -407,13 +468,13 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
       const date = docDate(author, [24, 24 * 20]);
       addDoc('history', {
         kind,
-        title: ev.title ? ev.title[0].toUpperCase() + ev.title.slice(1) : docTitle(shape, author),
+        title: ev.title ? ev.title[0].toUpperCase() + ev.title.slice(1) : docTitle(shape, author, kind),
         author: authorLabel(author),
         authorId: author,
         date,
         purpose: 'background',
         essential: false,
-        text: compose(shape, author, [say(HISTORY, { event: ev.text }, 2) || ev.text], date),
+        text: compose(shape, author, historyBody(ev.at > -365 * MINUTES_PER_DAY, eventText(ev)), date),
         refs: { characters: [author], places: [...new Set([...ev.places, placeId].filter(Boolean))] },
       });
     }
@@ -429,7 +490,13 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
   });
   const voiced = (who: string, purpose: Purpose, extra: Ctx = {}, maxUses = Infinity) => {
     const p = P(who)!;
-    return say(LINES[purpose][p.voice], { name: p.short, title: p.title, ...extra }, maxUses);
+    const pool = LINES[purpose][p.voice];
+    // On the first day there is no earlier order to refer back to.
+    const fresh =
+      index === 0 && (purpose === 'brief' || purpose === 'open')
+        ? pool.filter((l) => !/\b(unchanged|again|as before|next item|following|address is new)\b/i.test(l))
+        : pool;
+    return say(fresh.length ? fresh : pool, { name: p.short, title: p.title, ...extra }, maxUses);
   };
   /** An optional line: nothing once its pool is spent. */
   const optional = (lines: WrittenLine[], who: string, purpose: Purpose, maxUses: number, facts: string[] = []) => {
@@ -478,6 +545,12 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
     } else if (a.kind === 'force') (isLast ? closing : narration).push(say(pool));
   }
 
+  // A choice about the culprit, asked once the truth is out (in the reveal scene, after the confession).
+  const handOver = craft.choices.find(
+    (x) => x.mission === index && !!x.target && allMysteries.some((m) => m.layer === 'central' && m.revealAt === index && m.revealer === x.target),
+  );
+  const handOverHere = handOver && canSpeak(handOver.target!, index === n - 1) ? handOver : undefined;
+  let handOverDone = false;
   // People met in the map.
   const presentIds = beat.present.filter((id) => canSpeak(id) && id !== handler.id && id !== craft.antagonist.character);
   for (const id of presentIds) {
@@ -512,12 +585,12 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
     if (st >= 0 && !(st === 0 && meeting && lines.length > 2)) lines.push(line(id, fill(c.arc.stages[st].line, ctx)));
     const own = allMysteries.find((m) => m.layer === 'character' && m.revealer === id && m.revealAt === index);
     if (own) {
-      const asker = presentIds.find((x) => x !== id) ?? (hOk ? handler.id : '');
+      const asker = presentIds.find((x) => x !== id && craft.cast.find((c) => c.id === x)?.role === 'companion') ?? (hOk ? handler.id : '');
       if (asker) lines.push(line(asker, voiced(asker, 'push')));
       lines.push(line(id, voiced(id, 'pushback')));
       lines.push(line(id, own.revealText, [own.truthFact]));
     } else if (c.secret && (factOf(c.secret)?.reveal ?? 0) > index && rng.chance(0.3)) optional(lines, id, 'deflect', 1);
-    const ch = craft.choices.find((x) => x.mission === index && x.speaker === id);
+    const ch = craft.choices.find((x) => x.mission === index && x.speaker === id && x !== handOverHere);
     if (ch) lines.push(line(id, ch.prompt));
     for (const sid of mc.payoffs) {
       const su = craft.setups.find((s) => s.id === sid);
@@ -543,7 +616,7 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
   for (const my of allMysteries.filter((m) => m.layer === 'character' && m.revealAt === index)) {
     if (my.revealer === handler.id && hOk) {
       const lines: WrittenLine[] = [];
-      const asker = presentIds[0];
+      const asker = presentIds.find((x) => craft.cast.find((c) => c.id === x)?.role === 'companion');
       if (asker) lines.push(line(asker, voiced(asker, 'push')));
       lines.push(line(handler.id, voiced(handler.id, 'pushback')), line(handler.id, my.revealText, [my.truthFact]));
       scenes.push({ character: handler.id, mode: 'radio', when: 'midway', lines });
@@ -551,7 +624,7 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
       closing.push(`${P(my.revealer)?.short ?? 'Someone'} told you, in the end: "${my.revealText}"`);
   }
   // A choice the handler puts to you.
-  const hChoice = craft.choices.find((x) => x.mission === index && x.speaker === handler.id);
+  const hChoice = craft.choices.find((x) => x.mission === index && x.speaker === handler.id && x !== handOverHere);
   if (hChoice && hOk)
     scenes.push({
       character: handler.id,
@@ -587,15 +660,36 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
     const culpable = my.layer === 'central' && !!plan.characters.find((c) => c.id === my.revealer && !c.reliable);
     const rv = culpable && canSpeak(my.revealer, index === n - 1) ? my.revealer : '';
     if (rv) {
-      const asker = presentIds.find((x) => x !== rv) ?? (hOk && rv !== handler.id ? handler.id : '');
+      const asker =
+        presentIds.find((x) => x !== rv && craft.cast.find((c) => c.id === x)?.role === 'companion') ?? (hOk && rv !== handler.id ? handler.id : '');
       if (asker) lines.push(line(asker, voiced(asker, 'push')));
       lines.push(line(rv, voiced(rv, 'confess'), [my.truthFact]));
       const f = craft.cast.find((c) => c.id === rv)?.fate;
-      if (f && f.kind !== 'lives' && f.mission === index) lines.push(line(rv, voiced(rv, 'farewell')));
+      if (handOver && handOver.target === rv) lines.push(line(canSpeak(handOver.speaker) ? handOver.speaker : rv, handOver.prompt));
+      else if (f && f.kind !== 'lives' && f.mission === index) lines.push(line(rv, voiced(rv, 'farewell')));
     }
     const remote = rv ? !!craft.cast.find((c) => c.id === rv)?.remote : true;
-    if (lines.length) scenes.push({ character: rv || handler.id, mode: remote ? 'radio' : 'person', when: 'end', lines });
+    const asked = !!rv && handOver?.target === rv;
+    if (asked) handOverDone = true;
+    if (lines.length)
+      scenes.push({
+        character: rv || handler.id,
+        mode: remote ? 'radio' : 'person',
+        when: 'end',
+        lines,
+        ...(asked ? { choice: { id: handOver!.id, options: handOver!.options.map((o) => ({ text: o.text, flag: o.flag, reply: o.reply })) } } : {}),
+      });
   }
+
+  // The culprit could not be asked in person: the handler puts it to you.
+  if (handOverHere && !handOverDone && hOk)
+    scenes.push({
+      character: handler.id,
+      mode: 'radio',
+      when: 'end',
+      lines: [line(handler.id, handOverHere.prompt)],
+      choice: { id: handOverHere.id, options: handOverHere.options.map((o) => ({ text: o.text, flag: o.flag, reply: o.reply })) },
+    });
 
   // Close: the handler (on the last night, the hope before it).
   if (hOk && index < n - 1) {
@@ -607,7 +701,9 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
   // ------------------------------------------------------------ intro
   const intro: MissionStory['intro'] = [];
   const act = craft.acts[beat.chapter];
-  const situation = say(SITUATIONS[mc.beat]);
+  const prevHook = index > 0 ? (craft.missions[index - 1]?.hook ?? '') : '';
+  const situations = SITUATIONS[mc.beat].filter((l) => !sharesRun(fill(l, ctx), prevHook, 4));
+  const situation = turn(situations.length ? situations : SITUATIONS[mc.beat], `s|${mc.beat}`, sameBeat);
   if (index === 0) {
     intro.push({ title: plan.title, text: plan.premise });
     intro.push({ title: mc.title, text: para(situation, ...narration) });
@@ -629,7 +725,7 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
               {},
               2,
             ) || 'Still {place}.'.replace('{place}', placeName)
-          : say(TRANSITIONS[beat.transition]),
+          : turn(TRANSITIONS[beat.transition], `t|${beat.transition}`, sameTransition),
         situation,
         company.length && !sameAsBefore
           ? say(
@@ -657,11 +753,17 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
   if (index < n - 1) {
     const lost = mc.deaths.length ? `${mc.deaths.map(nm).join(' and ')} did not come back.` : '';
     const gone = mc.departs.length ? `${mc.departs.map(nm).join(' and ')} went another way.` : '';
-    endingText = para(say(RESULTS[mc.beat]), ...closing, lost, gone, ...revealed.map((m) => m.revealText), mc.hook);
+    endingText = para(turn(RESULTS[mc.beat], `r|${mc.beat}`, sameBeat), ...closing, lost, gone, ...revealed.map((m) => m.revealText), mc.hook);
   } else {
-    endingText = para(...closing, finalEnding(plan, ctx, rng, P));
+    endingText = para(...closing, finalEnding(plan, ctx, new Rng(hashString(`end|${craft.seed}`)), P));
     const lastChoice = craft.choices[craft.choices.length - 1];
-    if (lastChoice) lastChoice.options.forEach((o) => endingVariants.push({ when: { flag: o.flag, on: true }, text: para(endingText, o.consequence) }));
+    if (lastChoice)
+      lastChoice.options.forEach((o, k) =>
+        endingVariants.push({
+          when: { flag: o.flag, on: true },
+          text: para(...closing, finalEnding(plan, ctx, new Rng(hashString(`end|${craft.seed}`)), P, { choice: lastChoice, option: k as 0 | 1 })),
+        }),
+      );
   }
 
   return {
@@ -700,11 +802,57 @@ const PAST: [RegExp, string][] = [
 const past = (s: string) => PAST.reduce((t, [re, to]) => t.replace(re, to), s);
 
 /** The campaign's ending: the answer, what became of everyone, the planted detail, the first place, the final image. */
-function finalEnding(plan: StoryPlanX, ctx: Ctx, rng: Rng, P: (id: string) => Person | undefined): string {
+function finalEnding(plan: StoryPlanX, ctx: Ctx, rng: Rng, P: (id: string) => Person | undefined, v?: { choice: StoryChoice; option: 0 | 1 }): string {
   const craft = plan.craft;
+  const n = craft.length;
+  const alive = (id: string) => {
+    const c = craft.cast.find((x) => x.id === id);
+    return !!c && (c.fate.kind === 'lives' || c.fate.mission >= n);
+  };
+  // The person the last choice leaves beside you, or not.
+  const who = v ? [v.choice.speaker, v.choice.target ?? ''].find((id) => id && alive(id)) : undefined;
+  const whoName = who ? (P(who)?.short ?? '') : '';
+  const happened = v
+    ? para(
+        v.choice.options[v.option].consequence,
+        whoName && v.choice.speaker === who
+          ? fill(
+              rng.pick([
+                '{who} says it once, on the way out: "{echo}"',
+                'On the way out, {who} says only: "{echo}"',
+                '{who} puts it into words just once: "{echo}"',
+              ]),
+              {
+                who: whoName,
+                echo: v.choice.echoes[v.option],
+              },
+            )
+          : `People still say it, afterwards: "${v.choice.echoes[v.option]}"`,
+      )
+    : '';
+  const left = !whoName
+    ? ''
+    : v!.option === 0
+      ? fill(
+          rng.pick([
+            '{who} is beside you at the end. {who} did not have to be.',
+            '{who} walks out with you. Neither of you says much.',
+            'At the end it is {who} beside you, the way it was through the worst of it.',
+          ]),
+          { who: whoName },
+        )
+      : fill(
+          rng.pick([
+            '{who} is not beside you at the end. {who} stayed at {place} to deal with what that choice left behind, and you let them.',
+            '{who} stays at {place}. Someone has to live with what was decided there, and {who} chose to.',
+            "You leave {who} at {place}, by {who}'s own choice. You look back once.",
+          ]),
+          { ...ctx, who: whoName },
+        );
   const central = craft.mysteries.find((m) => m.layer === 'central') as CraftMystery | undefined;
   const fates = craft.cast
-    .filter((c) => c.role !== 'handler' && !c.id.startsWith('guest'))
+    // The people the choice was about are told by the choice, not again by the list.
+    .filter((c) => c.role !== 'handler' && !c.id.startsWith('guest') && c.id !== who && c.id !== v?.choice.target)
     .map((c) => {
       const p = P(c.id);
       if (!p) return '';
@@ -734,8 +882,24 @@ function finalEnding(plan: StoryPlanX, ctx: Ctx, rng: Rng, P: (id: string) => Pe
   const first =
     craft.ending.kind === 'circular'
       ? fill('You end where you started, at {place0}, and it is not the same place.', ctx)
-      : fill('You think about {place0}, and the first day, and how little you knew.', ctx);
-  const close = fill(rng.pick(ENDINGS[craft.ending.kind].close), ctx);
+      : fill(
+          rng.pick([
+            'You think about {place0}, and the first day, and how little you knew.',
+            'Somewhere behind you is {place0}, where this started. You were someone else there.',
+            'You remember arriving at {place0}, and thinking it would take a day or two.',
+            'It started at {place0}. It is hard now to remember what you expected.',
+          ]),
+          ctx,
+        );
+  const closes = ENDINGS[craft.ending.kind].close;
+  const closeAt = rng.int(0, closes.length - 1) + (v?.option === 1 ? 1 : 0);
+  const close = fill(closes[closeAt % closes.length], ctx);
   const answer = central && central.revealAt === craft.length - 1 ? central.revealText : '';
-  return para(answer, central?.consequence ?? '', ...fates, craft.player.payoff ?? '', motifLine, first, craft.ending.image, close);
+  // The second answer ends on a different image of the same ending.
+  const keep = String(ctx.motif ?? '').toLowerCase();
+  const images = ENDINGS[craft.ending.kind].image
+    .map((x) => fill(x, ctx))
+    .filter((x) => x !== craft.ending.image && !(motifLine && keep && x.toLowerCase().includes(keep)));
+  const image = v?.option === 1 && images.length ? images[0] : craft.ending.image;
+  return para(answer, central?.consequence ?? '', fill(happened, ctx), fill(left, ctx), ...fates, craft.player.payoff ?? '', motifLine, first, image, close);
 }

@@ -599,7 +599,7 @@ export function placeDoor(grid: Floor, pos: CellPos, o: DoorOptions): Floor {
     ceiling,
     floorHeight,
     ceilingHeight,
-    door: o.remote ? { texture: o.texture, key: o.key, remote: true } : { texture: o.texture, key: o.key },
+    door: o.remote ? { key: o.key, texture: o.texture, remote: true } : { key: o.key, texture: o.texture },
   });
   return w.result();
 }

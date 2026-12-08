@@ -37,6 +37,7 @@ import { numberCheckpoints } from './checkpoints';
 import { normalizeHistory, withGeneratedRecord } from './boomer/record';
 import { normalizeOriginalityMemory } from './originality/memory';
 import { dropMissingCampaignRefs, normalizeCampaignPlans } from './campaigngen/save';
+import { dropMissingPackRefs, normalizePacks } from './pack/save';
 import { normalizeCredit } from './originality/credits';
 import {
   FLOOR_SPACING,
@@ -588,6 +589,8 @@ export function normalizeProject(raw: unknown): NormalizeResult {
       export: normalizeExportSettings(settingsRaw.export, str(settingsRaw.title, name), refs.picture),
       ...(settingsRaw.hud !== undefined ? { hud: normalizeHud(settingsRaw.hud) } : {}),
       ...(settingsRaw.endless !== undefined ? { endless: normalizeEndless(settingsRaw.endless) } : {}),
+      // Help when stuck: on unless turned off (only "off" is kept).
+      ...(settingsRaw.stuckHelp === false ? { stuckHelp: false } : {}),
     },
     levels,
     assets,
@@ -606,6 +609,13 @@ export function normalizeProject(raw: unknown): NormalizeResult {
   if (campaignPlans) {
     dropMissingCampaignRefs(campaignPlans, new Set(levels.map((l) => l.id)), new Set(episodes.map((e) => e.id)), new Set(campaigns.map((c) => c.id)));
     project.campaignPlans = campaignPlans;
+  }
+  // CMP: game packs (absent in older projects: none).
+  const packs = normalizePacks(raw.packs);
+  if (packs) {
+    const have = (xs: { id: string }[]) => new Set(xs.map((x) => x.id));
+    dropMissingPackRefs(packs, { levels: have(levels), episodes: have(episodes), campaigns: have(campaigns), assets: have(assets) });
+    project.packs = packs;
   }
   return { project, repairs };
 }

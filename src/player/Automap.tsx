@@ -113,6 +113,37 @@ export function Automap({ game, level, onClose }: { game: React.RefObject<Game |
           ctx.fillStyle = 'rgba(90, 230, 120, 0.9)';
           ctx.fillRect(sx(x.x) - k * 0.32, sy(x.y) - k * 0.32, k * 0.64, k * 0.64);
         }
+      // Help for a player who is stuck: the way to the next goal (drawn where it has not been seen too), and the goal.
+      const hint = g.stuckHint();
+      let shown = 0;
+      if (hint) {
+        ctx.strokeStyle = 'rgba(120, 230, 255, 0.95)';
+        ctx.lineWidth = Math.max(2, 3 * dpr);
+        ctx.setLineDash([k * 0.35, k * 0.25]);
+        ctx.beginPath();
+        let on = false;
+        for (const cell of hint.route) {
+          if (cell.floor !== v.floor) {
+            on = false;
+            continue;
+          }
+          shown++;
+          if (on) ctx.lineTo(sx(cell.x + 0.5), sy(cell.y + 0.5));
+          else ctx.moveTo(sx(cell.x + 0.5), sy(cell.y + 0.5));
+          on = true;
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+        if (hint.goal.floor === v.floor) {
+          ctx.strokeStyle = 'rgba(120, 230, 255, 0.95)';
+          ctx.lineWidth = Math.max(2, 2.5 * dpr);
+          ctx.beginPath();
+          ctx.arc(sx(hint.goal.x), sy(hint.goal.y), k * 0.5, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+      // For tests: how many cells of the way show on this floor.
+      if (c.dataset.route !== String(shown)) c.dataset.route = String(shown);
       // The player: an arrow pointing the way they look.
       const px = sx(v.x);
       const py = sy(v.y);
@@ -134,11 +165,20 @@ export function Automap({ game, level, onClose }: { game: React.RefObject<Game |
     return () => cancelAnimationFrame(raf);
   }, [game, level]);
   const floor = game.current ? level.floors[game.current.automap().floor] : null;
+  const hint = game.current?.stuckHint() ?? null;
   return (
     <div className="automap" data-testid="automap" onClick={onClose}>
-      <canvas ref={ref} className="automap-canvas" />
+      <canvas ref={ref} className="automap-canvas" data-testid="automap-canvas" />
       <div className="automap-title">
-        Map{floor && level.floors.length > 1 ? ` · ${floor.name}` : ''} <span className="automap-key">Tab to close</span>
+        Map{floor && level.floors.length > 1 ? ` · ${floor.name}` : ''}
+        {hint && (
+          <span className="automap-way" data-testid="automap-way">
+            {' '}
+            · The way to {hint.goal.label}
+            {hint.goal.floor !== game.current?.automap().floor && level.floors[hint.goal.floor] ? ` (${level.floors[hint.goal.floor].name})` : ''}
+          </span>
+        )}{' '}
+        <span className="automap-key">Tab to close</span>
       </div>
     </div>
   );

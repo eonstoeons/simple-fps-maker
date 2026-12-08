@@ -178,6 +178,8 @@ export type DialogState =
   | { kind: 'generate'; mode?: GenMode; episode?: string }
   /** CMP: Generate a campaign (src/project/campaigngen); `record`: open a campaign plan saved in the project. */
   | { kind: 'campaign-gen'; record?: string }
+  /** CMP: Generate a game pack (src/project/pack): a campaign, horde and arena maps in one go. */
+  | { kind: 'pack-gen' }
   | { kind: 'settings'; tab?: 'editor' | 'keys' }
   /** Find a command (Ctrl+K). */
   | { kind: 'commands' }

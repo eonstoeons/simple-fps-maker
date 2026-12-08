@@ -47,13 +47,20 @@ The shared data model is `campaigngen/types.ts`.
    objective, creature ids of the tiers reached, fighting and exploring, documents with calendar dates, people with
    their lines, the ending and the transition). `generateMap(options + brief)` makes the map; `addGenerated` adds it
    with its notes, speakers, dialogues and ending.
-3. `addStory`: what a brief cannot carry: the intro card (title, place and date), radio voices (a radio speaker and a
-   dialogue started at the start, midway or late), people's choices (dialogue choices that set flags) and lines said
+3. `addStory`: what a brief cannot carry: the intro card (title, place and date), distant voices (a dialogue started
+   at the start, midway or late: by radio where the world has radio; before radios the same words come by telegram,
+   by letter or by a runner, `carrierOf`, and the narrator says so first), people's choices (dialogue choices that set flags) and lines said
    only when an earlier choice's flag is on or off, scenes started by reading a document, the documents' kinds
    (journal, security log, letter…), extra objectives tied to the map, and other endings chosen by flags.
 4. An episode per chapter (with an intro card), and one campaign (premise before, ending after).
 5. The record (`Project.campaignPlans`): the bible, the maps built per mission, the episodes, the campaign and the
    findings. Building again with the same record replaces those maps instead of adding new ones.
+6. A new project's blank Map 1 (never edited: `untouchedStarter`) is taken out and the game starts on the first map
+   built; it has no player start, so the game could not be exported with it. An edited map is always kept. The
+   window does all of this as one undo step.
+
+`startCampaignBuild` does the same a map at a time (`step()`, `finish()`); `buildCampaignAsync` lets the page paint
+between maps, so the window says "Building map N of M…" and closing it stops the build (nothing is added).
 
 Flags last for the whole game, so choices are remembered across maps and episodes; the campaign is otherwise linear.
 
@@ -93,7 +100,33 @@ title, objective, intro, ending) win over the writer's text.
 Measured in Node on this machine: planning and writing a 100-mission campaign takes well under a second
 (`.agents/camp/samples/`); the bible of a 100-mission campaign is about 270 KB of JSON in the project. Building the
 maps is the slow part (one generated map each); long campaigns can be built a chapter at a time from the window
-(**Build chapter N only**), and the plan stays in the project to build the rest later.
+(**Build chapter N only**), and the plan stays in the project to build the rest later. About 40-50 ms a medium map:
+100 maps take a few seconds, built a map at a time so the window keeps saying how far it is.
+
+Names: `Namer` (`names.ts`) makes every name from syllables and templates and asks the originality check before
+keeping one. When a template's names are all taken it makes another real name ("North Gate at Pellridge", a new
+invented surname), never a placeholder with a number.
+
+## Game packs (`src/project/pack/`)
+
+Generate a game pack (owner spec Part 12) builds a whole game on top of the campaign generator:
+
+- `types.ts` / `save.ts`: `PackOptions` (the window's and `sfm.generatePack`'s choices) and the `GamePack` record kept
+  in `Project.packs` (title, cover, theme, the campaign's ids in order, the horde/deathmatch/team maps with the place
+  each reinterprets, music per map, the modes and export presets it made, its validation and the options). Read back
+  by `normalizePacks`; maps, episodes, campaigns and assets that are gone are forgotten (`dropMissingPackRefs`).
+  Older projects have no `packs` and load unchanged.
+- `generate.ts`: `startPackBuild` (a step at a time, `doing()` says what is next), `generatePack`, `generatePackAsync`.
+  The campaign is planned through the originality check and built with `startCampaignBuild` (story off: intro cards
+  and objectives only; the layout goes to the generator's `route`; co-op: `coop.ts` adds co-op starts next to the
+  start). Horde, deathmatch and team maps come from ARENA's `generateArena`, each reinterpreting a place of the same
+  world (`planStandalone`: one theme, the place's own theme, or random per map), named after it, standalone (no
+  episode) with their own map types. Multiplayer is turned on for the modes the pack has; a new project takes the
+  pack's title, start map and plays the campaign; a blank Map 1 makes way. Presets: full game, demo, selected maps.
+- `validate.ts`: each map's verdict is PROG's `checkPlayable` (strict; co-op campaign maps also in co-op), plus the
+  pack's own checks (types, markers, editor errors, music). The pack as a whole: the campaign plays its maps in order,
+  every title-screen mode it has is offered, and the full-game export holds every map and its music. Horde and arena
+  maps that keep failing are left out and named; a pack that fails is not added unless the creator says so.
 
 ## Tests
 
@@ -105,3 +138,6 @@ maps is the slow part (one generated map each); long campaigns can be built a ch
 - `campaigngen/build.test.ts`: a 5-mission campaign built into a project (maps with intro, objectives and documents;
   an episode per chapter; one campaign), save and reopen keep the bible (STORY's `plan.craft` verbatim), old projects
   load unchanged, building a chapter again replaces its maps, broken records are dropped.
+- `pack/pack.test.ts`: a 2-map campaign with horde, deathmatch and team maps (types, title modes, places, music, co-op
+  starts, presets), save and reopen, the same seed makes the same pack, a broken map fails the check, deleted maps are
+  forgotten, packs without a campaign, an existing game kept, step-by-step building.

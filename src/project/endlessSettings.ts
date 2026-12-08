@@ -36,5 +36,7 @@ export function normalizeEndless(raw: unknown): EndlessSettings {
     climb: num(r.climb, 0, 2, d.climb),
     keepWeapons: r.keepWeapons !== false,
     music: r.music !== false,
+    // Only written when not the default, so older projects read back unchanged.
+    ...(r.route === 'exploring' || r.route === 'complex' ? { route: r.route } : {}),
   };
 }

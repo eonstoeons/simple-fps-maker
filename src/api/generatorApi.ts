@@ -9,6 +9,7 @@ import { store } from '../editor/store';
 import {
   GEN_MODES,
   MODE_INFO,
+  ROUTE_IDS,
   RULES,
   SETTING_IDS,
   SETTING_INFO,
@@ -58,8 +59,12 @@ export const OPTION_HELP: Record<keyof GenOptions, string> = {
   sketch:
     "Designer-guided: the major layout as rows of letters, one per area slot: R room, Y yard, C cave, S start, E exit, B boss, '.' nothing. Neighbouring letters are joined; the generator fills in the rest.",
   brief: 'A mission brief from the campaign planner (place, condition, mood, story, enemies); maps without one are unchanged.',
-  place: "Campaign and co-op: the kind of place the map is of (e.g. 'hospital', 'castle', 'refinery'), or 'auto' for one of the theme's.",
+  place:
+    "The kind of place the map is of (e.g. 'hospital', 'castle', 'refinery'), or 'auto' for one of the theme's. Deathmatch, team and horde maps rebuild the place as an arena (a hospital's courtyard, a lab hub); 'none' for a plain arena.",
+  placeName: "Deathmatch, team and horde: a proper name for the place the arena is made from (a campaign's own name for it), used in the map's name.",
   form: "Campaign and co-op: the place's outline from above ('L', 'T', 'U', 'H', 'comb', 'cross', 'cloister', 'linear', 'compound', 'stepped', 'block', 'scatter'), or 'auto'.",
+  route:
+    "Campaign and co-op: 'straightforward' (the default: one clear main way, few keys, each near the way on), 'exploring' (more side rooms, still clear) or 'complex' (more keys, loops and backtracking).",
   hordeStyle:
     "Horde maps: 'arena' (entries all round an open middle), 'laststand' (hold the middle, a fallback on the quiet side), 'barricade' (many entries close in), 'stages' (more entries open in waves 3 and 6), 'boss' (a boss entry in a big open space), or 'auto'.",
 };
@@ -80,6 +85,8 @@ const options = (raw: unknown, call: string): Partial<GenOptions> => {
     );
   if (o.hordeStyle !== undefined && o.hordeStyle !== 'auto' && !(HORDE_STYLES as readonly string[]).includes(o.hordeStyle))
     bad(`${call}: hordeStyle ${shown(o.hordeStyle)} is not one: ${HORDE_STYLES.join(', ')} or 'auto'.`);
+  if (o.route !== undefined && !(ROUTE_IDS as readonly string[]).includes(o.route))
+    bad(`${call}: route ${shown(o.route)} is not one: ${ROUTE_IDS.join(', ')}.`);
   if (o.personality !== undefined && o.personality !== 'auto')
     for (const p of String(o.personality).split('+'))
       if (!(p in PERSONALITIES)) bad(`${call}: personality ${shown(p)} is not one.${didYouMean(p, Object.keys(PERSONALITIES))}`);
@@ -90,6 +97,7 @@ const options = (raw: unknown, call: string): Partial<GenOptions> => {
 function report(r: GenResult) {
   return {
     ok: r.ok,
+    simplified: r.simplified ?? null,
     summary: r.summary,
     score: { total: r.score.total, parts: r.score.parts },
     notes: diagnose(r.score, r.options.mode),
@@ -195,7 +203,7 @@ export const generatorCalls = {
     return first ? { episodeId, mapIds: ids, summaries: maps.map((m) => m.summary) } : null;
   },
   /** A random map (always right for the mode), with any options locked to the values given. */
-  randomMap(opts?: { mode?: GenOptions['mode']; locks?: Partial<GenOptions>; chaos?: number; code?: string; music?: boolean }) {
+  randomMap(opts?: { mode?: GenOptions['mode']; locks?: Partial<GenOptions>; chaos?: number; code?: string; music?: boolean; route?: GenOptions['route'] }) {
     const o = opts ?? {};
     const locks = options(o.locks ?? {}, 'sfm.randomMap: locks');
     for (const k of Object.keys(locks))
@@ -204,7 +212,9 @@ export const generatorCalls = {
     const keys = Object.keys(locks) as LockKey[];
     if (o.mode) keys.push('mode');
     if (o.music !== undefined) keys.push('music');
-    const base = { ...locks, ...(o.mode ? { mode: o.mode } : {}), ...(o.music !== undefined ? { music: o.music } : {}), ...(o.code ? { code: o.code } : {}) };
+    if (o.route !== undefined && !(ROUTE_IDS as readonly string[]).includes(o.route)) bad(`sfm.randomMap: route ${shown(o.route)} is not one: ${ROUTE_IDS.join(', ')}.`);
+    // The way round is never left to chance: straightforward unless asked for (owner spec Part 13).
+    const base = { ...locks, ...(o.mode ? { mode: o.mode } : {}), ...(o.music !== undefined ? { music: o.music } : {}), ...(o.code ? { code: o.code } : {}), ...(o.route ? { route: o.route } : {}) };
     if (!o.code) base.code = codeFrom(crypto.getRandomValues(new Uint32Array(1))[0]);
     const r = randomOptions(base, keys, o.chaos ?? 30);
     return addOne(generate(r, ctx(), now), 'Random map');
@@ -219,6 +229,9 @@ export const generatorCalls = {
     if (patch.size !== undefined && !SIZES.includes(patch.size)) bad(`sfm.setEndless: size must be one of ${SIZES.join(', ')}, not ${shown(patch.size)}.`);
     if (patch.complexity !== undefined && !(Number.isInteger(patch.complexity) && patch.complexity >= 1 && patch.complexity <= 5))
       bad(`sfm.setEndless: complexity must be a whole number from 1 to 5, not ${shown(patch.complexity)}.`);
+    const route = (patch as { route?: unknown }).route;
+    if (route !== undefined && !(ROUTE_IDS as readonly unknown[]).includes(route))
+      bad(`sfm.setEndless: route must be one of ${ROUTE_IDS.join(', ')}, not ${shown(route)}.`);
     if (patch.climb !== undefined && ![0, 1, 2].includes(patch.climb))
       bad(`sfm.setEndless: climb must be 0 (slowly), 1 or 2 (fast), not ${shown(patch.climb)}.`);
     if (patch.themes !== undefined) {
@@ -227,7 +240,11 @@ export const generatorCalls = {
       for (const t of patch.themes)
         if (!ids.includes(t)) bad(`sfm.setEndless: there is no theme ${shown(t)}.${didYouMean(String(t), ids)} Themes: ${ids.join(', ')}.`);
     }
-    store.updateGameSettings('Endless settings', (s) => ({ ...s, endless: normalizeEndless({ ...endlessOf(s), ...patch }) }));
+    store.updateGameSettings('Endless settings', (s) => {
+      const next: Record<string, unknown> = { ...endlessOf(s), ...patch };
+      if (route === 'straightforward') delete next.route;
+      return { ...s, endless: normalizeEndless(next) };
+    });
     return endlessOf(store.getState().project!.settings);
   },
 };

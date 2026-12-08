@@ -17,6 +17,7 @@ import type { MissionBrief } from './brief';
 import { briefKey, briefTune, idPart } from './briefing';
 import { layoutSignature, mostAlike, type LayoutSignature } from './signature';
 import { GRAMMAR, formsFor, placeKindById, placeKindsFor, placeTitle, type PlaceKind } from './places';
+import { originalName, seedFor } from '../originality';
 import { assignHeights, buildGeometry, capFeatures, mirrorFloor, placeRects, type AreaLook, type Built, type ZoneLook } from './geometry';
 import { FORM_IDS, planMap, type Plan } from './plan';
 import { populate, type Placed } from './populate';
@@ -30,6 +31,7 @@ import { pickMusic, type MusicPick } from './music';
 import { START_REPAIR, fairStartsOn } from './spawns';
 import { HORDE_PASS, hordeLayout, pickStyle } from './horde';
 import { COVER_PASS, coverPass } from './versus';
+import { arenaSetup } from './arena/setup';
 
 export type { GenMode, SizeId, SettingId };
 export type WeaponChoice = 'theme' | 'game' | 'any';
@@ -80,7 +82,21 @@ export interface GenOptions {
   form?: string;
   /** MPH: horde maps: the survival style (horde.ts HORDE_STYLES), or 'auto' (from the code). */
   hordeStyle?: string;
+  /** ARENA: deathmatch, team and horde: a proper name for the place the arena reinterprets (a campaign's own name for it). */
+  placeName?: string;
+  /**
+   * Campaign and co-op: how easy the map is to find your way round (owner spec Part 7). 'straightforward' (the default:
+   * one clear main way, 0-1 keys on small and medium maps and at most 2 on large ones, each key by the main way after
+   * its door is seen, short side branches, no maze), 'exploring' (more side rooms and keys, still clear) or 'complex'
+   * (every key the complexity allows, long loops and backtracking).
+   */
+  route?: RouteId;
 }
+
+export const ROUTE_IDS = ['straightforward', 'exploring', 'complex'] as const;
+export type RouteId = (typeof ROUTE_IDS)[number];
+/** Shown when a map had to be made simpler than asked so that it can surely be finished. */
+export const SIMPLIFIED_NOTE = "Simplified this map to make sure it's finishable.";
 
 export const DEFAULT_OPTIONS: GenOptions = {
   theme: 'horror',
@@ -159,6 +175,8 @@ export interface GenResult {
   options: GenOptions;
   /** What Random and Auto turned into. */
   resolved: { theme: string; setting: SettingId; layout: Exclude<LayoutId, 'auto'>; personality: string; place?: string; form?: string; hordeStyle?: string };
+  /** Set when the map had to be made simpler than asked so it can surely be finished: SIMPLIFIED_NOTE. */
+  simplified?: string;
   /** Which variation passed (0 = the first). */
   /** Campaign and co-op: the layout's signature (pass it in GenContext.avoid to keep the next maps from repeating it). */
   signature?: LayoutSignature;
@@ -207,6 +225,9 @@ export function normalizeOptions(raw: Partial<GenOptions>): GenOptions {
     code: cleanCode(o.code),
     mixIn: o.mixIn && o.mixIn !== o.theme ? o.mixIn : null,
     layout: LAYOUT_IDS.includes(o.layout) ? o.layout : 'auto',
+    route: ROUTE_IDS.includes(o.route as RouteId) ? o.route : 'straightforward',
+    // A straightforward campaign is never a maze.
+    maze: !!o.maze && !((o.mode === 'campaign' || o.mode === 'coop') && !ROUTE_IDS.slice(1).includes(o.route as RouteId)),
     personality: String(o.personality || 'auto'),
     sketch: Array.isArray(o.sketch) && o.sketch.some((r) => /[RSEBYC]/i.test(String(r))) ? o.sketch.map((r) => String(r).slice(0, 12)).slice(0, 12) : null,
   };
@@ -236,6 +257,7 @@ function canonical(o: GenOptions): string {
     ...(o.brief ? [briefKey(o.brief)] : []),
     ...(o.place && o.place !== 'auto' ? [`place:${o.place}`] : []),
     ...(o.form && o.form !== 'auto' ? [`form:${o.form}`] : []),
+    ...(o.route && o.route !== 'straightforward' && (o.mode === 'campaign' || o.mode === 'coop') ? [`route:${o.route}`] : []),
     ...(o.mode === 'horde' && o.hordeStyle && o.hordeStyle !== 'auto' ? [`horde:${o.hordeStyle}`] : []),
   ].join('|');
 }
@@ -339,7 +361,7 @@ function zoneLook(kit: ThemeKit, rng: Rng, light: number): ZoneLook {
   };
 }
 
-function areaLooks(plan: Plan, zl: ZoneLook[], lookOf: number[], rng: Rng, dark: number): AreaLook[] {
+function areaLooks(plan: Plan, zl: ZoneLook[], lookOf: number[], rng: Rng, dark: number, guide = 0): AreaLook[] {
   const out: AreaLook[] = [];
   const used = new Map<number, string>();
   for (const a of plan.areas) {
@@ -348,7 +370,7 @@ function areaLooks(plan: Plan, zl: ZoneLook[], lookOf: number[], rng: Rng, dark:
     const role = a.role;
     const arch = a.archetype ? ROOM_ARCHETYPES[a.archetype] : undefined;
     const base =
-      kit.theme.light.base + (RULES.light[role] ?? 0) + (arch?.light ?? 0) + (a.main ? RULES.light.mainBoost : 0) + (a.depth % 2 === 0 ? 5 : -5) + dark;
+      kit.theme.light.base + (RULES.light[role] ?? 0) + (arch?.light ?? 0) + (a.main ? RULES.light.mainBoost + guide : 0) + (a.depth % 2 === 0 ? 5 : -5) + dark;
     const light = clamp(Math.round(base), a.main ? 22 : 14, 95);
     if (a.kind === 'yard') {
       out.push({
@@ -492,7 +514,24 @@ export function buildOnce(
   const versus = o.mode !== 'campaign' && o.mode !== 'coop';
   const cx = RULES.complexity[o.complexity - 1];
 
-  const plan = planMap(
+  // ARENA: deathmatch, team and horde maps get an arena layout made for the mode (arena/), not a campaign plan.
+  const arena = versus
+    ? arenaSetup({
+        mode: o.mode as 'deathmatch' | 'team' | 'horde',
+        size: o.size,
+        theme,
+        kit,
+        setting,
+        place: o.place,
+        placeName: o.placeName,
+        hordeStyle: o.hordeStyle,
+        hybrid: !!o.hybrid,
+        code: o.code,
+        rng,
+        dark: o.mood === 'dark' ? -15 : o.mood === 'day' ? 6 : 0,
+      })
+    : null;
+  const plan = arena ? arena.plan : planMap(
     {
       mode: o.mode,
       setting,
@@ -502,13 +541,15 @@ export function buildOnce(
       layout,
       personality,
       sketch: o.sketch ?? undefined,
+      ...(campaignLike ? { route: o.route ?? 'straightforward' } : {}),
       ...(campaignLike && place ? { dense: true, big: GRAMMAR[theme.id]?.big ?? 0, ...(o.sketch?.length ? {} : { form }) } : {}),
     },
     srng.fork('plan'),
   );
-  placeRects(plan, srng.fork('rects'), personality.roomShare, campaignLike && !!place);
-  assignHeights(plan, cx.heights, srng.fork('heights'), campaignLike && place ? 4 : o.complexity >= 2 ? 2 : 0, campaignLike && !!place);
-  assignArchetypes(plan, srng.fork('jobs'), personality, theme.id, [...(brief?.spaces ?? []), ...(place?.spaces ?? [])]);
+  // (A Small place has smaller side rooms: Small and Large stay far apart in size, QA2-1.)
+  if (!arena) placeRects(plan, srng.fork('rects'), personality.roomShare, campaignLike && !!place, campaignLike && place && o.size === 'small' ? 0.3 : 0);
+  if (!arena) assignHeights(plan, cx.heights, srng.fork('heights'), campaignLike && place ? 4 : o.complexity >= 2 ? 2 : 0, campaignLike && !!place);
+  if (!arena) assignArchetypes(plan, srng.fork('jobs'), personality, theme.id, [...(brief?.spaces ?? []), ...(place?.spaces ?? [])]);
   const planProblems = validatePlan(plan, o.mode);
 
   // Zone looks: one per zone, and the mixed-in theme's (its zone: the last one, or side rooms on one-zone maps).
@@ -523,21 +564,27 @@ export function buildOnce(
       if ((plan.zones > 1 && a.zone === plan.zones - 1) || (plan.zones === 1 && (a.role === 'side' || a.role === 'boss') && a.id !== plan.start))
         lookOf[a.id] = mixIdx;
   }
-  const looks = areaLooks(plan, zl, lookOf, lr, dark);
+  // (Straightforward: the main way is lit brighter still, so the way on reads at a glance.)
+  const looks = areaLooks(plan, zl, lookOf, lr, dark, campaignLike && o.route === 'straightforward' ? 6 : 0);
 
   // A map of a place has a name (the brief's title, else a made-up one for the place); others the theme and code.
-  const nrng = new Rng(hashString(`title|${o.code}|${place?.id ?? ''}`));
+  // The made-up name passes the originality check, else it is made again from the next seed stream (seedFor).
   const title = brief?.title?.trim()
     ? brief.title.trim()
     : campaignLike && place
-      ? placeTitle(
-          place,
-          (l) => nrng.pick(l),
-          (lo, hi) => nrng.int(lo, hi),
-        )
+      ? originalName((a) => {
+          const nrng = new Rng(hashString(seedFor(`title|${o.code}|${place.id}`, a)));
+          return placeTitle(
+            place,
+            (l) => nrng.pick(l),
+            (lo, hi) => nrng.int(lo, hi),
+          );
+        }).name
       : `${theme.name} ${o.code}`;
   let level = createLevel(title.slice(0, 80), plan.W, plan.H);
-  const built = buildGeometry(level.floors[0], {
+  // ARENA: the arena's own cells (and its name, when it reinterprets a place).
+  if (arena) level = { ...level, name: arena.name.slice(0, 80) };
+  const built = arena ? arena.build(level.floors[0]) : buildGeometry(level.floors[0], {
     plan,
     zoneLooks: zl,
     looks,
@@ -751,7 +798,7 @@ export function buildOnce(
     check,
     score,
     options: o,
-    resolved: { theme: theme.id, setting, layout, personality: personalityId, ...(place ? { place: place.id } : {}), ...(form ? { form } : {}), ...(hordeStyle ? { hordeStyle } : {}) },
+    resolved: { theme: theme.id, setting, layout, personality: personalityId, ...(place ? { place: place.id } : arena?.place ? { place: arena.place.id } : {}), ...(form ? { form } : {}), ...(hordeStyle ? { hordeStyle } : {}) },
     placed,
     plan,
     built,
@@ -807,7 +854,10 @@ export function generateMap(raw: Partial<GenOptions>, ctx: GenContext = DEFAULT_
   const avoid = (o.mode === 'campaign' || o.mode === 'coop') && ctx.avoid?.length ? ctx.avoid : null;
   const alikeOf = (r: ReturnType<typeof buildOnce>) => (avoid ? mostAlike(layoutSignature(r.level.floors[0], r.plan), avoid) : 0);
   const worth = (r: ReturnType<typeof buildOnce>) => r.score.total - (avoid ? Math.max(0, alikeOf(r) - 0.6) * 20 : 0);
-  for (let attempt = 0; attempt < RULES.tries; attempt++) {
+  // A budget of variations, by work rather than by the clock (so the same code makes the same map on any machine):
+  // smaller maps are quicker to make, so they get more tries.
+  const tries = RULES.tries + (o.mode !== 'campaign' && o.mode !== 'coop' ? 0 : o.size === 'small' ? 4 : o.size === 'medium' ? 2 : 0);
+  for (let attempt = 0; attempt < tries; attempt++) {
     const r = buildOnce(o, ctx, attempt);
     const good = r.check.ok && r.score.total >= RULES.bar && (!avoid || alikeOf(r) < RULES.alike);
     if (good) return finish(r, attempt, true);
@@ -819,11 +869,19 @@ export function generateMap(raw: Partial<GenOptions>, ctx: GenContext = DEFAULT_
     const r = buildOnce(simpler, ctx, 100 + k);
     if (r.check.ok) best = { ...r, attempt: 100 + k };
   }
+  // Still none: the safe layout, simple by construction (one storey, no keys, no maze, one long way with side rooms),
+  // in the same theme and mode. Never an unfinishable map: if even this fails, the result says so (ok false) and
+  // nothing keeps it.
+  for (let k = 0; !best!.check.ok && k < 4 && (o.mode === 'campaign' || o.mode === 'coop'); k++) {
+    const safe: GenOptions = { ...o, complexity: 1, maze: false, mixIn: null, route: 'straightforward', form: 'linear', sketch: null, layout: 'line', boss: false };
+    const r = buildOnce(safe, ctx, 200 + k);
+    if (r.check.ok) best = { ...r, attempt: 200 + k };
+  }
   return finish(best!, best!.attempt, best!.check.ok);
   function finish(r: ReturnType<typeof buildOnce>, attempt: number, ok: boolean): GenResult {
     const { placed: _p, plan: _pl, built: _b, ...rest } = r;
     const signature = o.mode === 'campaign' || o.mode === 'coop' ? layoutSignature(r.level.floors[0], r.plan) : undefined;
-    return { ...rest, attempt, ok, ms: Math.max(0, now() - t0), ...(signature ? { signature } : {}) };
+    return { ...rest, attempt, ok, ms: Math.max(0, now() - t0), ...(signature ? { signature } : {}), ...(ok && attempt >= 100 ? { simplified: SIMPLIFIED_NOTE } : {}) };
   }
 }
 

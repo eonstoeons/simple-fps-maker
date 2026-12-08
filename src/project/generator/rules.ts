@@ -51,7 +51,7 @@ export const RULES = {
     },
     {
       name: 'Layered',
-      hint: 'Two floor levels, stairs, balconies over rooms, two keys.',
+      hint: 'Two floor levels, stairs, balconies over rooms, up to two keys (Layout: one on a Straightforward Small or Medium map).',
       keys: 2,
       loops: 0.35,
       heights: [0, 4, 8],
@@ -62,7 +62,7 @@ export const RULES = {
     },
     {
       name: 'Complex',
-      hint: 'Buildings on several levels, big outdoor areas, three keys, secrets.',
+      hint: 'Buildings on several levels, big outdoor areas, secrets, up to three keys (Straightforward: one, two on Large maps).',
       keys: 3,
       loops: 0.45,
       heights: [-4, 0, 4, 8],
@@ -73,7 +73,7 @@ export const RULES = {
     },
     {
       name: 'Epic',
-      hint: 'Large mixed areas, three or more levels, lifts, many secrets, optional areas.',
+      hint: 'Large mixed areas, three or more levels, lifts, many secrets, optional areas; three keys with Complex layouts.',
       keys: 3,
       loops: 0.5,
       heights: [-8, 0, 8, 16],

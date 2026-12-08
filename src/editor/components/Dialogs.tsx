@@ -26,6 +26,7 @@ import { ImportPartsDialog, ImportSourceDialog } from './ImportPartsDialog';
 import { MusicDialog } from './MusicDialog';
 import { GenerateDialog } from './GenerateDialog';
 import { CampaignGenDialog } from './CampaignGenDialog';
+import { GamePackDialog } from './GamePackDialog';
 import { CommandPalette } from './CommandPalette';
 import { ReplaceTextureDialog, RestyleRoomsDialog } from './SurfaceTools';
 import { About } from './About';
@@ -164,6 +165,8 @@ function OneDialog({ d }: { d: DialogState }) {
       return <GenerateDialog mode={d.mode} episode={d.episode} />;
     case 'campaign-gen':
       return <CampaignGenDialog record={d.record} />;
+    case 'pack-gen':
+      return <GamePackDialog />;
     case 'settings':
       return <SettingsDialog tab={d.tab} />;
     case 'commands':

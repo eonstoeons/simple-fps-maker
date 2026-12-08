@@ -308,7 +308,11 @@ export type ThingType =
   | 'start_red'
   | 'start_blue'
   | 'start_coop'
-  | 'horde_spawn';
+  | 'horde_spawn'
+  | 'mp_hill'
+  | 'mp_point'
+  | 'flag_red'
+  | 'flag_blue';
 
 /**
  * Things are placed objects. Common `props`:
@@ -646,6 +650,11 @@ export interface GameSettings {
   hud?: HudSettings;
   /** Endless mode on the title screen: generated maps one after another (Game settings → Endless). Missing: off (endlessOf). */
   endless?: EndlessSettings;
+  /**
+   * Help for a player who is stuck (owner spec Stage 4.5): after a long time with no progress the way to the next key,
+   * door or exit shows, and the pause menu has "I'm stuck". Missing: on; false: off (Game settings → Help when stuck).
+   */
+  stuckHelp?: boolean;
 }
 
 /** Endless mode (src/project/endless.ts): a never-ending run of generated maps, from a code. */
@@ -666,6 +675,8 @@ export interface EndlessSettings {
   keepWeapons: boolean;
   /** Music that fits each map. */
   music: boolean;
+  /** LVL: how easy the way round each map is (generator GenOptions.route); absent: straightforward. */
+  route?: 'exploring' | 'complex';
 }
 
 /** The parts of the game settings edited in the Game settings window. */
@@ -707,6 +718,8 @@ export interface Project {
   originality?: import('./originality/memory').OriginalityMemory;
   /** CMP: campaigns made by the campaign generator: their bible (world, story, outline, locks) and what was built. Absent: none. */
   campaignPlans?: import('./campaigngen/types').CampaignPlanRecord[];
+  /** CMP: game packs made with Generate a game pack: what belongs to each game (campaign, horde and arena maps, music, checks). Absent: none. */
+  packs?: import('./pack/types').GamePack[];
 }
 
 export interface CellPos {

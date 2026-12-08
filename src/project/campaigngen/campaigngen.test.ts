@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { placeKindById } from '../generator/places';
 import { planCampaign, regenerateMission, writeAll } from './bible';
 import { auditCampaign, isConfirmed } from './continuity';
-import { forbiddenInText, hasForbidden } from './names';
+import { Rng } from '../../music/rng';
+import { Namer, forbiddenInText, hasForbidden, type NameStyle } from './names';
 import { statusAt } from './state';
 import { STORY, STUB_STORY } from './storyEntry';
 import { GENRE_IDS, type CampaignSettings, type GenreChoice } from './types';
@@ -149,5 +150,26 @@ describe("Continuity checks on the Storytelling Director's writing", () => {
     const { bible: b2 } = regenerateMission(bible, 26);
     expect(JSON.stringify(b2.outline.slice(0, 26))).toBe(JSON.stringify(bible.outline.slice(0, 26)));
     expect(JSON.stringify(writeAll(b2, STORY, 26).stories)).toBe(JSON.stringify(before.stories.slice(0, 26)));
+  });
+});
+
+describe('names when the good ones run out', () => {
+  it('are real generated names, never a placeholder with a number ("Place 2")', () => {
+    const n = new Namer(new Rng(7));
+    const styles: NameStyle[] = ['modern', 'frontier', 'old', 'ancient', 'future', 'wild', 'infernal'];
+    const names: string[] = [];
+    for (const st of styles) for (let i = 0; i < 6; i++) names.push(n.from('North Gate', st), n.from('the Stockade', st));
+    for (const st of styles) for (let i = 0; i < 150; i++) names.push(n.person(st), n.placeRoot(st), n.signature(st));
+    for (const x of names) {
+      expect(x, x).not.toMatch(/\d|\bPlace\b|\bSomeone\b/);
+      expect(hasForbidden(x), x).toBeNull();
+    }
+    expect(new Set(names.map((x) => x.toLowerCase())).size, 'all different').toBe(names.length);
+  });
+
+  it('no story text of a 100-mission campaign holds a numbered placeholder name', () => {
+    const { bible } = planCampaign({ ...base, length: 100, genre: 'random', seed: 'NONUM' });
+    const text = JSON.stringify({ w: bible.world, p: bible.plan.characters, s: writeAll(bible).stories });
+    expect(text).not.toMatch(/\b(Place|Someone|North|South|East|West) \d+\b/);
   });
 });

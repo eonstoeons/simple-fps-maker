@@ -141,7 +141,13 @@ export const inAnEpisode = (project: Pick<Project, 'episodes'>, levelId: string)
  */
 export function typeFromMarker(project: Pick<Project, 'episodes'>, level: Level, type: ThingType): MapType | null {
   const t: MapType | null =
-    type === 'horde_spawn' ? 'horde' : type === 'start_dm' ? 'deathmatch' : type === 'start_red' || type === 'start_blue' ? 'team' : null;
+    type === 'horde_spawn'
+      ? 'horde'
+      : type === 'start_dm'
+        ? 'deathmatch'
+        : type === 'start_red' || type === 'start_blue' || type === 'mp_hill' || type === 'mp_point' || type === 'flag_red' || type === 'flag_blue'
+          ? 'team'
+          : null;
   if (!t || !typesChosen(level) || mapTypesOf(level)[t] || inAnEpisode(project, level.id)) return null;
   return t;
 }

@@ -1,5 +1,5 @@
 /** The project browser shown at start-up and after "Open". */
-import { Bot, Copy, Download, Ellipsis, FolderOpen, Gamepad2, Pencil, Plus, Trash2, Upload } from 'lucide-react';
+import { Bot, Copy, Download, Ellipsis, FolderOpen, Gamepad2, History, Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { store, useEditor } from '../store';
 import type { ProjectSummary } from '../../project/storage';
@@ -112,6 +112,7 @@ export function HomeScreen() {
     { label: 'Rename…', action: () => rename(p) },
     { label: 'Duplicate', action: () => void store.duplicateStoredProject(p.id) },
     { label: 'Export backup file (.sfm)', action: () => void store.exportPackage(p.id) },
+    { label: 'Version History…', action: () => store.openDialog({ kind: 'versions', projectId: p.id }) },
     { separator: true },
     { label: 'Delete…', danger: true, action: () => store.deleteStoredProject(p.id) },
   ];
@@ -132,6 +133,9 @@ export function HomeScreen() {
           </button>
           <button className="btn btn-lg" onClick={() => file.current?.click()} data-testid="import-project">
             <Upload size={18} /> Import project
+          </button>
+          <button className="btn btn-lg" onClick={() => store.openDialog({ kind: 'versions', tab: 'recover' })} data-testid="recover-project">
+            <History size={18} /> Recover a project
           </button>
           <input
             ref={file}

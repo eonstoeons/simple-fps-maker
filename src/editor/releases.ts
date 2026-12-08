@@ -86,10 +86,17 @@ export function exportedProject(project: Project, sel: ExportSelection | null): 
   return { project: t, target: parseTarget(t.settings.export.play) };
 }
 
-/** The exported game's web page for the project (or the chosen part of it). */
-export async function gameHtmlFor(project: Project, sel: ExportSelection | null): Promise<{ html: Uint8Array; title: string; game: Project }> {
+/**
+ * The exported game's web page for the project (or the chosen part of it). EXPM: `from` gives the files and icon of an
+ * export session's snapshot (so every format of one session is made from the same copy); left out, the open project's.
+ */
+export async function gameHtmlFor(
+  project: Project,
+  sel: ExportSelection | null,
+  from?: { files: Map<string, Uint8Array>; icon: Uint8Array | null },
+): Promise<{ html: Uint8Array; title: string; game: Project }> {
   const { project: part, target } = exportedProject(project, sel);
-  const files = await store.projectFiles();
+  const files = from ? from.files : await store.projectFiles();
   // The signing key and the presets stay in the project; they never go inside the game.
   // Each map's automatic picture for the game's map cards (spec 1 §6.7), taken with the game's own renderer.
   const game = await withMapShots(forGame(part));
@@ -97,7 +104,8 @@ export async function gameHtmlFor(project: Project, sel: ExportSelection | null)
   const pkg = await buildPackage(game, files);
   const ex = project.settings.export;
   const title = project.settings.title || project.name;
-  const html = await buildGameHtml(pkg, { title, play: targetKey(target), description: ex.description, iconPng: await iconPng(ex.icon), project: game });
+  const icon = from ? from.icon : await iconPng(ex.icon);
+  const html = await buildGameHtml(pkg, { title, play: targetKey(target), description: ex.description, iconPng: icon, project: game });
   return { html, title, game };
 }
 

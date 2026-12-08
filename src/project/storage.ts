@@ -33,6 +33,8 @@ interface DataRecord {
   tab?: string;
   /** For recovery copies: when the saved project it started from was saved (its updatedAt). */
   base?: number | null;
+  /** RECOV: for recovery copies written while an AI or script request was still running: its label (it may hold part of it). */
+  during?: string;
 }
 
 interface FileRecord {
@@ -50,6 +52,8 @@ export interface Autosave {
   tab?: string;
   /** When the saved project it started from was saved: a save of it must not replace a later save. */
   base: number | null;
+  /** RECOV: written while this AI or script request was still running: it may hold only part of what it changed. */
+  during?: string;
 }
 
 /**
@@ -156,6 +160,16 @@ export class ProjectStore {
     }
   }
 
+  /**
+   * RECOV: the stored project exactly as it is in storage (not repaired or upgraded), for Version History to keep
+   * before opening changes it. Null when there is none.
+   */
+  async loadRaw(id: string): Promise<unknown> {
+    const tx = this.db.transaction('data');
+    const rec = (await req(tx.objectStore('data').get(id))) as DataRecord | undefined;
+    return rec ? rec.project : null;
+  }
+
   /** The copy from before the last save, if there is one. */
   async loadBackup(id: string): Promise<NormalizeResult & { savedAt: number }> {
     const tx = this.db.transaction('backup');
@@ -226,11 +240,13 @@ export class ProjectStore {
    * Write this tab's recovery copy of unsaved changes. Does not touch the saved project, or another
    * tab's copy. `base`: when the saved project the changes started from was saved.
    */
-  async saveAutosave(project: Project, opts: { tab?: string; base?: number | null } = {}): Promise<number> {
+  async saveAutosave(project: Project, opts: { tab?: string; base?: number | null; during?: string | null } = {}): Promise<number> {
     const savedAt = Date.now();
     const tab = opts.tab ?? this.tab;
     const tx = this.db.transaction('autosave', 'readwrite');
-    tx.objectStore('autosave').put({ id: autosaveKey(project.id, tab), project, savedAt, tab, base: opts.base ?? null } satisfies DataRecord);
+    const rec: DataRecord = { id: autosaveKey(project.id, tab), project, savedAt, tab, base: opts.base ?? null };
+    if (opts.during) rec.during = opts.during;
+    tx.objectStore('autosave').put(rec);
     await done(tx);
     return savedAt;
   }
@@ -246,7 +262,7 @@ export class ProjectStore {
       try {
         const { project } = normalizeProject(rec.project);
         project.id = id;
-        out.push({ project, savedAt: rec.savedAt, key: rec.id, tab: rec.tab, base: rec.base ?? null });
+        out.push({ project, savedAt: rec.savedAt, key: rec.id, tab: rec.tab, base: rec.base ?? null, ...(rec.during ? { during: rec.during } : {}) });
       } catch {
         /* unreadable: not offered */
       }
@@ -343,6 +359,19 @@ export class ProjectStore {
     const store = tx.objectStore('files');
     for (const k of list) store.delete(`${projectId}/${k}`);
     await done(tx);
+  }
+
+  /** RECOV: some of a project's stored files, by file key (keys not stored are left out). */
+  async getFilesByKey(projectId: string, keys: readonly string[]): Promise<Map<string, Uint8Array>> {
+    const out = new Map<string, Uint8Array>();
+    if (!keys.length) return out;
+    const tx = this.db.transaction('files');
+    const store = tx.objectStore('files');
+    const recs = await Promise.all(keys.map((k) => req(store.get(`${projectId}/${k}`)) as Promise<FileRecord | undefined>));
+    recs.forEach((r, i) => {
+      if (r) out.set(keys[i], r.data);
+    });
+    return out;
   }
 
   async getFiles(projectId: string): Promise<Map<string, Uint8Array>> {

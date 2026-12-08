@@ -23,6 +23,9 @@ import { playBot, type BotOptions } from './bot';
 
 const N = Number(process.env.SFM_PROG_DEATH ?? 0);
 const PWR = process.env.SFM_PROG_PWR !== '0';
+// SFM_PROG_PLAIN=1: also a run with no deaths and no walking to checkpoints (the plain way: keys, then the exit), whose
+// `missed` says which checkpoints a player going straight on walks past.
+const PLAIN = process.env.SFM_PROG_PLAIN === '1';
 const NAME = process.env.SFM_PROG_OUT ?? 'death';
 const DIFFS: Difficulty[] = ['easy', 'medium', 'hard', 'insane'];
 
@@ -71,6 +74,7 @@ it.skipIf(!N)(
       if (PWR) runs.push({ name: 'pwr', opts: { deaths: 'normal', settings: settings({ checkpointRespawn: 'persistent' }) } });
       if (PWR) runs.push({ name: 'pwr-starved', opts: { deaths: 'starved', settings: settings({ checkpointRespawn: 'persistent' }) } });
       if (o.mode === 'coop') runs.push({ name: 'coop', opts: { deaths: 'normal', coop: true } });
+      if (PLAIN) runs.push({ name: 'plain', opts: { settings: settings() } });
       const results = runs.map(({ name, opts }) => {
         const t0 = performance.now();
         const b = playBot(level, { story, difficulty: d, maxSeconds: 900, ...opts });

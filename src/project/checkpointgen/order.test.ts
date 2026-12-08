@@ -18,6 +18,7 @@ import { checkpointsOf } from '../checkpoints';
 import { checkpointOrder } from './order';
 import { placeCheckpoints } from './place';
 import { checkCheckpoints } from './check';
+import { placeGenerated } from './index';
 import type { Level, Project } from '../types';
 
 const inner = () => store as unknown as { state: EditorState; set: (p: Partial<EditorState>) => void };
@@ -392,4 +393,47 @@ describe('generated maps: numbered by the rule, and the strict gate passes with 
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of before) expect(ids).toContain(id);
   }, 120000);
+});
+
+describe('honest notes (DQA-29): a map with no safe spot says so, and the boss rule is measured', () => {
+  /** The long hall with enemies every 7 cells along it (no cell clear of them), and a boss near the exit if asked. */
+  function crowded(boss: boolean, quiet = false): Level {
+    hall();
+    for (let x = 10; x <= (boss ? 45 : 56); x += 7) if (!quiet || x < 20) sfm.placeThing(x, 5, 'enemy_zombie');
+    if (boss) sfm.placeThing(54, 5, 'enemy_boss');
+    return level();
+  }
+
+  it('no safe spot on the main way: nothing placed, the map is still fine, and the note says why', () => {
+    const r = placeGenerated(crowded(false), { mode: 'campaign', density: 'normal', size: 'medium', story: project().story });
+    expect(r.ok).toBe(true);
+    expect(r.placed).toEqual([]);
+    expect(checkpointsOf(r.level)).toEqual([]);
+    expect(
+      r.notes.some((n) => /^Only 0 safe spots on the main way \(the rest are too close to enemies/.test(n)),
+      r.notes.join(' | '),
+    ).toBe(true);
+    expect(r.beforeBoss).toBe(null);
+  });
+
+  it('a boss with no safe spot before it: beforeBoss is false and the note names the boss', () => {
+    const r = placeGenerated(crowded(true), { mode: 'campaign', density: 'normal', size: 'medium', story: project().story });
+    expect(r.ok).toBe(true);
+    expect(r.placed).toEqual([]);
+    expect(
+      r.notes.some((n) => /^No safe spot just before the boss/.test(n)),
+      r.notes.join(' | '),
+    ).toBe(true);
+    expect(r.beforeBoss).toBe(false);
+  });
+
+  it('a quiet stretch before the boss: one checkpoint goes there and beforeBoss is true', () => {
+    const r = placeGenerated(crowded(true, true), { mode: 'campaign', density: 'normal', size: 'medium', story: project().story });
+    expect(r.ok).toBe(true);
+    expect(r.placed.length).toBeGreaterThan(0);
+    expect(r.beforeBoss).toBe(true);
+    const boss = r.placed.find((p) => /before the boss/.test(p.reason));
+    expect(boss, JSON.stringify(r.placed)).toBeDefined();
+    expect(boss!.x).toBeLessThan(54 - 7);
+  });
 });

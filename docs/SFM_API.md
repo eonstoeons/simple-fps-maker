@@ -419,6 +419,78 @@ hurts by itself; `setHazard` is only needed to make another floor hurt.
 Enemies standing on a floor that hurts, or in water that hurts, take the same
 damage every second. `setGameSettings({ hazardEnemies: false })` turns that off.
 
+## Exporting several formats at once
+
+`exportFormats` runs the same export session as the Export window. One snapshot
+of the project is taken when it starts, and every file is made from it. Edits
+made while it runs never get into the files, and the project itself is never
+changed. The one exception: the first Android app export saves a signing key in
+the project.
+
+```js
+sfm.exportFormatList()   // [{ id: 'html', name: 'Web page', file: '.html', available: true }, ...,
+                         //  { id: 'dmg', available: false, reason: 'A disk image can only be made on a Mac...' }]
+const r = await sfm.exportFormats({ formats: ['html', 'sfm', 'zip'], zip: { kind: 'complete' }, data: true })
+r.summary                // 'Export complete: 3 of 3 files made...'
+r.jobs                   // [{ format, file, status: 'completed', bytes, checks: [...], notes: [...], attempts, base64 }, ...]
+```
+
+- **Formats:** `html`, `windows`, `mac`, `linux`, `android`, `sfm` (the
+  editable project) and `zip` (a package). `dmg` is refused with the reason:
+  it can only be made on a Mac.
+- **One file per format:** each format is its own job. If one fails, the others
+  are still made: `status` is `'failed'` and `error` says why in plain words.
+  The Export window's **Retry** makes only the failed job again.
+- **The `scope` option:**
+  - `'project'` (the default)
+  - `'maps'`, `'campaigns'` or `'packs'`, with their `ids`: each becomes its
+    own set of files
+  - `'projects'`, with saved project ids: each project is exported as last
+    saved
+- **`zip`:** `{ kind: 'playable' | 'editable' | 'complete' | 'custom', parts }`.
+  The parts are `project`, `assets`, `builtins`, `html`, `builds`, `docs` and
+  `metadata`.
+- **`checks` and `notes`:** `checks` lists what was verified before a file was
+  marked completed. `notes` says what could not be checked here, such as a
+  program a browser cannot start.
+- **`data: true`:** adds each file as `base64`. Leave it out for big exports.
+- **Busy:** a second call while an export is running returns null, and
+  `lastError()` has the code `busy`.
+
+## Version History and backups (sfm.backups)
+
+Version History keeps earlier versions of a project in this browser. They are
+stored apart from the saved project, each one read back and checked, with its
+own pictures and sounds. It is the same history as the editor's
+**History → Version History** window.
+
+```js
+await sfm.backups.create('Before my big change')   // a manual backup (unsaved changes included)
+const list = await sfm.backups.list()               // newest first: { id, kind, reason, label, validated, restorable, ... }
+const c = await sfm.backups.compare(list[1].id, 'now') // { same, sections: [{ title, lines }], notCompared }
+await sfm.backups.restore(list[1].id)               // the current state is kept first; undo starts again
+await sfm.backups.duplicate(list[1].id)             // a project of its own
+sfm.backups.settings({ every: 5, keepAuto: 30 })    // backup settings (this browser)
+```
+
+- **When versions are made:** a version is made automatically:
+  - when a project is opened;
+  - every few minutes while editing, but only when something changed;
+  - before every risky change: generating, replacing on every map, deleting a
+    map, floor, episode, campaign, picture or sound, resizing a map, placing,
+    renumbering or fixing checkpoints, changing the checkpoint behavior,
+    importing, restoring, and replacing or deleting a project;
+  - before `sfm.batch`. A burst of batches within 30 seconds shares one
+    version, unless the owner edited by hand in between.
+- **Checks before risky changes:** a risky change made through an edit must
+  pass a check before it goes in. The project must still have its maps and
+  its start map, and it must still load. If the check fails, nothing changes:
+  a script's call throws, and the owner gets a note.
+- **Clean-up:** by default each project keeps 20 automatic versions, 10 made
+  before risky changes and 5 recovery copies. Older versions that duplicate
+  another version go first. Manual versions, and the newest good version of
+  each project, are never cleaned up.
+
 ## Reference
 
 Every call, made from the same table as `sfm.help()` (src/api/help.ts). Types
@@ -3770,7 +3842,7 @@ Generate a run of maps as a new episode, in order, harder as it goes.
 
 Returns: { episodeId, mapIds, summaries } (null when it cannot: sfm.lastError() says why)
 
-Difficulty and complexity climb over the run; no tune plays on two maps in a row.
+Difficulty and complexity climb over the run; no tune plays on two maps in a row. A run is an episode: mode 'campaign' (the default) or 'coop'; Horde, Deathmatch and Team are refused (use generateMap or generatePack for those).
 
 ```js
 sfm.generateRun({ theme: 'military', count: 5, varyThemes: true })

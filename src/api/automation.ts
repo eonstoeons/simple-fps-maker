@@ -192,9 +192,11 @@ import {
 } from './errors';
 import { checkArgs, helpText, HELP } from './help';
 import { generatorApi, generatorCalls } from './generatorApi';
+import { backupsApi } from './backupsApi';
 import { packCalls } from './packApi';
 import { playableCalls } from './playableApi';
 import { checkpointCalls } from './checkpointApi';
+import { exportCalls } from './exportApi';
 import { describeChanges, plainChanges, type BatchRecord } from './changes';
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
@@ -3009,6 +3011,8 @@ const api = {
   },
   // GENERATOR: the built-in map generator (src/api/generatorApi.ts).
   generator: generatorApi,
+  // RECOV: Version History (src/api/backupsApi.ts).
+  backups: backupsApi,
   ...generatorCalls,
   // CMP: game packs (src/api/packApi.ts).
   ...packCalls,
@@ -3016,6 +3020,8 @@ const api = {
   ...playableCalls,
   // CKGEN: place, check, renumber and fix checkpoints (src/api/checkpointApi.ts).
   ...checkpointCalls,
+  // EXPM: several formats in one export session (src/api/exportApi.ts).
+  ...exportCalls,
 };
 
 type DeepPartial<T> = { [K in keyof T]?: NonNullable<T[K]> extends object ? DeepPartial<NonNullable<T[K]>> : T[K] };
@@ -4065,6 +4071,11 @@ const READS_ONLY = new Set([
   'view.sample',
   'view.screenPoint',
   'generator.themes',
+  // RECOV: reading Version History changes nothing.
+  'backups.list',
+  'backups.compare',
+  'backups.usage',
+  'backups.status',
   'generator.settings',
   'generator.options',
   'generator.preview',
@@ -4169,6 +4180,8 @@ function batch<R>(label: string, fn: (sfm: Automation) => R, given = false): R {
     );
   if (refusable && fn instanceof AsyncFunction) return Promise.reject(refusal(false)) as R;
   if (refusable) return batchApart(name, fn, refusal);
+  // RECOV: before an AI or script batch, the project goes into Version History (one for a quick burst of batches).
+  if (!store.inBatch) store.versions.beforeBatch(name);
   const h = store.beginBatch(name);
   const end = (ok: boolean, err?: unknown) => {
     const before = store.endBatch(ok, h);

@@ -1,0 +1,243 @@
+/**
+ * CKGEN diagnostic (not part of the normal run): why a checkpoint density falls short on generated maps.
+ *
+ * SFM_CK_WHY=<maps> SFM_CK_DENSITY=many|normal|few [SFM_CK_MODE=campaign|coop] [SFM_CK_CODES=CODE[:theme:size],...]
+ * For each generated map that got fewer checkpoints than the density's lowest, every route step with no spot within
+ * three cells is tallied by the one rule that rules each nearby cell out (the rule worth loosening), seen exactly as the
+ * generator sees it (its own area hint, captured from its call). Written to .agents/ckgen/why.txt.
+ */
+import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { it, vi } from 'vitest';
+import { hashString, Rng } from '../../music/rng';
+import { generateMap, codeFrom, type GenOptions, type GenResult } from '../generator';
+import { allThemes } from '../generator/catalog';
+import { checkpointsOf } from '../checkpoints';
+import { analyse, checkpointBeforeBoss, TARGETS, type AreaHint, type CheckpointDensity } from './index';
+import { nodeOfSpot } from './analyse';
+import { placeCheckpoints, spotNear, spotProblems } from './place';
+import { eitherOrderSections } from './order';
+import type { Story } from '../story';
+
+const seen = vi.hoisted(() => ({ hint: undefined as AreaHint | undefined }));
+vi.mock('./index', async (original) => {
+  const m = await original<typeof import('./index')>();
+  return {
+    ...m,
+    placeGenerated: (...a: Parameters<typeof m.placeGenerated>) => {
+      seen.hint = a[1].hint;
+      return m.placeGenerated(...a);
+    },
+  };
+});
+
+const storyOf = (r: GenResult): Story => ({ sequences: r.sequences ?? [], documents: r.documents, speakers: r.speakers ?? [], dialogues: r.dialogues ?? [] });
+const ROUTES = ['straightforward', 'exploring', 'complex'] as const;
+
+it.skipIf(!process.env.SFM_CK_WHY)(
+  'checkpoint spots: why a density falls short',
+  () => {
+    const density = (process.env.SFM_CK_DENSITY ?? 'many') as Exclude<CheckpointDensity, 'off'>;
+    const mode = (process.env.SFM_CK_MODE ?? 'campaign') as 'campaign' | 'coop';
+    const themes = allThemes().map((t) => t.id);
+    const named = (process.env.SFM_CK_CODES ?? '').split(',').filter(Boolean);
+    const tally = new Map<string, number>();
+    let maps = 0;
+    let short = 0;
+    let steps = 0;
+    let open = 0;
+    let inEither = 0;
+    const placedLines: string[] = [];
+    const runs: Partial<GenOptions>[] = named.length
+      ? named.map((x) => {
+          // CODE or CODE:theme:size
+          const [code, theme, size] = x.split(':');
+          return { code, ...(theme ? { theme } : {}), ...(size ? { size: size as GenOptions['size'] } : {}) };
+        })
+      : Array.from({ length: Number(process.env.SFM_CK_WHY) }, (_, k) => {
+          const rng = new Rng(hashString(`ckwhy|${k}`));
+          return {
+            theme: rng.pick(themes),
+            size: rng.pick(['medium', 'large', 'huge'] as const),
+            route: rng.pick(ROUTES),
+            complexity: rng.int(1, 5),
+            code: codeFrom(rng.u32()),
+          };
+        });
+    for (const o of runs) {
+      seen.hint = undefined;
+      const r = generateMap({ mode, checkpoints: density, music: false, ...(named.length ? { complexity: 3 } : { difficulty: 'medium' }), ...o });
+      if (!r.ok) continue;
+      maps++;
+      const size = r.options.size as keyof (typeof TARGETS)['many'];
+      if (!named.length && checkpointsOf(r.level).length >= TARGETS[density][size][0]) continue;
+      short++;
+      const hint = seen.hint;
+      const an = analyse(r.level, { mode, story: storyOf(r), hint });
+      const bare = { ...r.level, floors: r.level.floors.map((f) => ({ ...f, things: f.things.filter((t) => t.type !== 'checkpoint') })) };
+      const again = placeCheckpoints(bare, { mode, story: storyOf(r), density, size, seed: r.options.code, hint });
+      let here = 0;
+      const either = eitherOrderSections(an);
+      for (let i = 10; i < an.route.length - 10; i++) {
+        steps++;
+        if (spotNear(an, i, 3)) {
+          open++;
+          here++;
+          if (either.some((e) => i > e.from && i <= e.to)) inEither++;
+          continue;
+        }
+        const rs = an.route[i];
+        const why = new Set<string>();
+        for (let dy = -3; dy <= 3; dy++)
+          for (let dx = -3; dx <= 3; dx++) {
+            const p = spotProblems(an, rs.floor, rs.x + dx, rs.y + dy, i);
+            if (p.length === 1 && p[0] !== 'not on open floor' && p[0] !== 'off the map') why.add(`only: ${p[0]}`);
+            else if (!p.length) why.add('only: faces a wall (no open way ahead)');
+          }
+        if (!why.size) why.add('(every nearby cell fails two or more rules)');
+        for (const w of why) tally.set(w, (tally.get(w) ?? 0) + 1);
+      }
+      placedLines.push(
+        `${r.options.code} ${r.options.theme} ${size} ${r.options.route} hint=${hint ? 'yes' : 'no'}: had ${checkpointsOf(r.level).length}, again ${again.placed.length}/${again.target} (route ${an.route.length}, ${here} steps with a spot); ${[...again.warnings, ...again.skipped.map((x) => x.reason)].join(' | ')}; notes: ${(r.checkpointNotes ?? []).join(' | ')}`,
+      );
+    }
+    const lines = [
+      `${density} ${mode}: ${maps} maps, ${short} examined; ${steps} route steps on those, ${open} with a spot, ${inEither} of them in an either-order stretch`,
+    ];
+    for (const [w, n] of [...tally].sort((a, b) => b[1] - a[1]).slice(0, 30)) lines.push(`${String(n).padStart(6)} ${w}`);
+    lines.push(...placedLines);
+    if (!existsSync('.agents/ckgen')) mkdirSync('.agents/ckgen', { recursive: true });
+    appendFileSync('.agents/ckgen/why.txt', `${lines.join('\n')}\n\n`);
+  },
+  3_600_000,
+);
+
+/**
+ * DEVQA's density matrix (DQA-30), written to CKGEN's own file (SFM_CK_CKD=1): 13 themes × small/medium/large ×
+ * campaign/co-op at Normal and Many, complexity 3, the same codes (DQCD-9000…). Each map: its count against the range,
+ * the boss rule, each checkpoint's distance from the (straightened) main way and the gaps between them in route steps.
+ * Rows in .agents/ckgen/ckd.jsonl, totals in .agents/ckgen/ckd.txt.
+ */
+it.skipIf(!process.env.SFM_CK_CKD)(
+  'checkpoint density on DEVQA’s matrix (CKGEN copy)',
+  () => {
+    const THEMES = [
+      'horror',
+      'zombie',
+      'military',
+      'scifi',
+      'fantasy',
+      'ancient',
+      'prehistoric',
+      'industrial',
+      'postapoc',
+      'urban',
+      'western',
+      'hell',
+      'wilderness',
+    ];
+    const OUT = '.agents/ckgen/ckd.jsonl';
+    if (!existsSync('.agents/ckgen')) mkdirSync('.agents/ckgen', { recursive: true });
+    writeFileSync(OUT, '');
+    const tally = new Map<string, { maps: number; below: number; zero: number; sum: number; boss: number; noBoss: number; off: number }>();
+    let n = 0;
+    for (const density of ['normal', 'many'] as const)
+      for (const mode of ['campaign', 'coop'] as const)
+        for (const size of ['small', 'medium', 'large'] as const)
+          for (const theme of THEMES) {
+            const code = `DQCD-${String(9000 + n++).padStart(4, '0')}`;
+            seen.hint = undefined;
+            const r = generateMap({ theme, size, complexity: 3, code, mode, music: false, checkpoints: density });
+            const cps = checkpointsOf(r.level);
+            const an = analyse(r.level, { mode, story: storyOf(r), hint: seen.hint });
+            const at = cps.map((c) => {
+              const node = nodeOfSpot(an.nav, c.floor, c.thing.x, c.thing.y);
+              return { i: node >= 0 ? an.nearIdx[node] : -1, d: node >= 0 ? an.nearDist[node] : -1 };
+            });
+            const marks = [0, ...at.map((a) => a.i).filter((i) => i >= 0), an.route.length - 1].sort((a, b) => a - b);
+            const gaps = marks.slice(1).map((m, k) => m - marks[k]);
+            const boss = checkpointBeforeBoss(an, r.level);
+            const lo = TARGETS[density][size][0];
+            const row = {
+              code,
+              theme,
+              size,
+              mode,
+              density,
+              ok: r.ok,
+              count: cps.length,
+              lo,
+              beforeBoss: boss,
+              dist: at.map((a) => a.d),
+              gaps,
+              notes: r.checkpointNotes ?? [],
+            };
+            appendFileSync(OUT, JSON.stringify(row) + '\n');
+            const k = `${density} ${size}`;
+            const t = tally.get(k) ?? { maps: 0, below: 0, zero: 0, sum: 0, boss: 0, noBoss: 0, off: 0 };
+            t.maps++;
+            t.sum += cps.length;
+            if (cps.length < lo) t.below++;
+            if (!cps.length) t.zero++;
+            if (boss !== null) t.boss++;
+            if (boss === false) t.noBoss++;
+            t.off += at.filter((a) => a.d < 0 || a.d > 1).length;
+            tally.set(k, t);
+          }
+    const lines = [...tally].map(
+      ([k, t]) =>
+        `${k.padEnd(14)} maps ${t.maps}  below range ${t.below}  none ${t.zero}  avg ${(t.sum / t.maps).toFixed(2)}  boss maps ${t.boss} (none before it ${t.noBoss})  pads off the way ${t.off}`,
+    );
+    writeFileSync('.agents/ckgen/ckd.txt', lines.join('\n') + '\n');
+  },
+  3_600_000,
+);
+
+/**
+ * QA2's four review maps (SFM_CK_QA2=1): each checkpoint's route step, distance from the way, facing against the way
+ * on, and the gaps in route steps (start, checkpoints, exit). Written to .agents/ckgen/qa2.txt.
+ */
+it.skipIf(!process.env.SFM_CK_QA2)(
+  'checkpoints on QA2’s review maps',
+  () => {
+    const maps: (Partial<GenOptions> & { name: string })[] = [
+      { name: 'ck-straight', theme: 'military', size: 'medium', complexity: 3, route: 'straightforward', checkpoints: 'normal', code: 'QA2K-101S' },
+      { name: 'ck-explore', theme: 'fantasy', size: 'large', complexity: 4, route: 'exploring', checkpoints: 'normal', code: 'QA2K-201E' },
+      { name: 'ck-complex', theme: 'scifi', size: 'large', complexity: 5, route: 'complex', checkpoints: 'normal', code: 'QA2K-301C' },
+      { name: 'ck-many', theme: 'horror', size: 'large', complexity: 4, route: 'exploring', checkpoints: 'many', code: 'QA2K-401M' },
+    ];
+    const out: string[] = [];
+    for (const { name, ...o } of maps) {
+      seen.hint = undefined;
+      const r = generateMap({ mode: 'campaign', music: false, ...o });
+      const an = analyse(r.level, { mode: 'campaign', story: storyOf(r), hint: seen.hint });
+      const cps = checkpointsOf(r.level);
+      const rows = cps.map((c) => {
+        const node = nodeOfSpot(an.nav, c.floor, c.thing.x, c.thing.y);
+        const i = node >= 0 ? an.nearIdx[node] : -1;
+        // The way on: the first route step 5+ cells past it.
+        let way = NaN;
+        for (let j = Math.max(0, i); j < an.route.length && j <= i + 40; j++) {
+          const s = an.route[j];
+          const d = Math.hypot(s.x + 0.5 - c.thing.x, s.y + 0.5 - c.thing.y);
+          if (s.floor === c.floor && d >= 5) {
+            way = (Math.atan2(s.y + 0.5 - c.thing.y, s.x + 0.5 - c.thing.x) * 180) / Math.PI;
+            break;
+          }
+        }
+        const off = Number.isNaN(way) ? NaN : Math.abs(((((c.thing.angle - way) % 360) + 540) % 360) - 180);
+        return { n: c.n, x: c.thing.x, y: c.thing.y, i, d: node >= 0 ? an.nearDist[node] : -1, facingOff: Math.round(off) };
+      });
+      const marks = [0, ...rows.map((x) => x.i).filter((i) => i >= 0), an.route.length - 1].sort((a, b) => a - b);
+      out.push(
+        `${name} ${o.code}: ${cps.length} checkpoints, route ${an.route.length}, gaps ${marks
+          .slice(1)
+          .map((m, k) => m - marks[k])
+          .join('/')}, beforeBoss ${checkpointBeforeBoss(an, r.level)}; milestones ${an.milestones.map((m) => `${m.kind}@${m.index}`).join(' ')}`,
+      );
+      for (const x of rows) out.push(`  cp${x.n} (${x.x},${x.y}) step ${x.i} off-way ${x.d} facing-off ${x.facingOff}`);
+      out.push(`  notes: ${(r.checkpointNotes ?? []).join(' | ')}`);
+    }
+    writeFileSync('.agents/ckgen/qa2.txt', out.join('\n') + '\n');
+  },
+  600_000,
+);

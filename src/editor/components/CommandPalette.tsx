@@ -88,6 +88,16 @@ export function allCommands(): Command[] {
       run: () => store.openDialog({ kind: 'export' }),
     },
     { name: 'Download a backup file (.sfm)', group: 'Project', tags: ['backup', 'save file'], run: then(() => void store.exportPackage()) },
+    // RECOV: Version History.
+    { name: 'Version History', group: 'Project', tags: ['backup', 'restore', 'undo', 'versions', 'history', 'snapshot'], run: () => store.openDialog({ kind: 'versions' }) },
+    {
+      name: 'Create backup',
+      group: 'Project',
+      tags: ['backup', 'snapshot', 'version', 'keep'],
+      run: then(() => void store.versions.createManual().catch((e: Error) => store.log('error', `No backup was made: ${e.message}`, true))),
+    },
+    { name: 'Recover project', group: 'Project', tags: ['recover', 'restore', 'lost', 'crash', 'deleted'], run: () => store.openDialog({ kind: 'versions', tab: 'recover' }) },
+    { name: 'Backup and storage settings', group: 'Project', tags: ['backup', 'storage', 'space', 'retention'], run: () => store.openDialog({ kind: 'versions', tab: 'storage' }) },
     {
       name: 'New project',
       group: 'Project',

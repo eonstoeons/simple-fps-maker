@@ -143,6 +143,7 @@ import { drawSign, loadSignFonts, signTiles } from './signs';
 const IDLE = ['idle'] as const;
 import { fitSquare, loadEnemyImages, loadGameImages, loadPackWeaponSprites, loadPropImages, loadWeaponImages, mapSprites, type GameImage } from './textures';
 import { beaconTexture, checkpointImages, padTexture } from './checkpointArt';
+import { checkpointStyleOf, type CheckpointStyle } from './checkpointStyle';
 import { checkpointWins, checkpointsActive, checkpointsOf } from '../project/checkpoints';
 import { respawnTopUp } from './respawnSafety';
 import { usedPackWeapons, usedPictures } from '../assets/used';
@@ -178,7 +179,11 @@ const USE_REACH = 1.4;
 const EXIT_REACH = 0.42;
 /** How close to a checkpoint's middle the player walks to reach it (a little wider than its pad, so running past counts). */
 const CHECKPOINT_REACH = 0.6;
-/** CKRT (CKP-23): how far from a checkpoint reached during a conversation the player may be when it ends, for it to count. */
+/**
+ * QA2: further out, up to this far, it counts too when nothing solid is between (no wall, closed door, window sill or
+ * low ceiling: the way straight there is open, a body wide). Walking down the side of a three-wide corridor reaches it.
+ */
+const CHECKPOINT_NEAR = 1.5;
 /**
  * CKRT (Persistent World Respawn): what an event may do for it to go off again after the player died shut in by it (an
  * arena or a trap): all of it can happen twice with nothing given twice and nothing said or played twice by mistake.
@@ -912,7 +917,8 @@ export interface GameState {
   /** The checkpoint reached with the highest number (0: none yet). */
   checkpoint: number;
   /** The map's checkpoints in this mode (none in deathmatch and horde), and whether each is lit (reached, or passed by a higher one). */
-  checkpoints: { id: string; n: number; x: number; y: number; floor: number; lit: boolean }[];
+  /** `look`: how checkpoints look on this map (QA2-9: its theme, checkpointStyle.ts). */
+  checkpoints: { id: string; n: number; x: number; y: number; floor: number; lit: boolean; look: CheckpointStyle }[];
   powers: { id: PowerId; left: number | null }[];
   secrets: { found: number; total: number };
   hazard: HazardKind | null;
@@ -1580,7 +1586,10 @@ export class Game {
       ...waterImages(wet),
       ...own.map(fitSquare),
       ...signImages,
-      ...checkpointImages(checkpointsOf(level).map((c) => c.n)),
+      ...checkpointImages(
+        checkpointsOf(level).map((c) => c.n),
+        checkpointStyleOf(level),
+      ),
       ...props,
       ...fighters,
     ];
@@ -8841,7 +8850,7 @@ export class Game {
           // state): near enough means within that of the pad, on its level. Not yet: it waits for the guest's next states.
           const z = c.lift ? c.lift.pos : c.z;
           const t = this.netTrust.get(f);
-          if (!this.nearFighter(f, c.x, c.y, CHECKPOINT_REACH + NET_REACH) || (t && Math.abs(t.z - z) > 3)) {
+          if (!this.nearFighter(f, c.x, c.y, CHECKPOINT_NEAR + NET_REACH) || (t && Math.abs(t.z - z) > 3)) {
             this.holdEvent(f, ev, heldAt);
             return;
           }
@@ -9746,8 +9755,8 @@ export class Game {
     for (const c of this.checkpoints) {
       if (!checkpointWins(c.n, this.checkpoint?.n ?? 0)) continue;
       const z = c.lift ? c.lift.pos : c.z;
-      const near = (x: number, y: number, at: number, r: number) => Math.hypot(c.x - x, c.y - y) < r && Math.abs(z - at) <= 1.5;
-      const mine = !this.dead && near(p.x, p.y, p.z, CHECKPOINT_REACH);
+      const near = (x: number, y: number, at: number, r: number) => this.padInReach(c, z, x, y, at, r);
+      const mine = !this.dead && near(p.x, p.y, p.z, CHECKPOINT_NEAR);
       if (this.mode === 'single') {
         if (!mine) continue;
         // Not during a conversation: it is taken the moment the conversation is over (CKP-5: walking on used to miss it).
@@ -9764,11 +9773,30 @@ export class Game {
         }
       } else {
         // The others' places come from the network (a step behind): a little more room.
-        if (!mine && !this.fighters.some((f) => f !== this.me && !f.dead && !f.left && near(f.p.x, f.p.y, f.p.z, CHECKPOINT_REACH + 0.4))) continue;
+        if (!mine && !this.fighters.some((f) => f !== this.me && !f.dead && !f.left && near(f.p.x, f.p.y, f.p.z, CHECKPOINT_NEAR + 0.4))) continue;
         this.teamCheckpoint(c);
       }
     }
     if (this.cpWaiting && !this.dead) this.takeCheckpoint(this.cpWaiting);
+  }
+
+  /**
+   * QA2: someone at (x, y, height `at`) reaches checkpoint `c` (its floor now at `z`): within CHECKPOINT_REACH of its
+   * middle, or within `r` with the way straight there open (a line at knee and head height, and one a body's half-width
+   * to one side or the other: never through a wall, a closed door, a window or a corner), on its level.
+   */
+  private padInReach(c: CheckpointPad, z: number, x: number, y: number, at: number, r: number): boolean {
+    const d = Math.hypot(c.x - x, c.y - y);
+    if (d >= Math.max(r, CHECKPOINT_REACH) || Math.abs(z - at) > 1.5) return false;
+    if (d < CHECKPOINT_REACH) return true;
+    const knee = MAX_STEP_UP + 0.5;
+    const head = PLAYER_HEIGHT - 0.5;
+    const open = (ox: number, oy: number, h: number) => this.lineClear(x + ox, y + oy, at + h, c.x + ox, c.y + oy, z + h);
+    if (!open(0, 0, knee) || !open(0, 0, head)) return false;
+    const side = (PLAYER_RADIUS * 0.8) / d;
+    const ox = -(c.y - y) * side;
+    const oy = (c.x - x) * side;
+    return open(ox, oy, knee) || open(-ox, -oy, knee);
   }
 
   /** CKRT (CKP-25): the world now, for changedSince. */
@@ -9808,7 +9836,7 @@ export class Game {
    */
   private changedSince(w: WorldMark | null): boolean {
     if (!w || this.dead || this.health + this.armor < w.life || this.worldMark() !== w.mark) return true;
-    return this.doors.some((d, i) => (d.remote || (!!d.key && !this.keys.has(d.key))) && (d.target > 0.5) !== ((w.doors[i] ?? d.target) > 0.5));
+    return this.doors.some((d, i) => (d.remote || (!!d.key && !this.keys.has(d.key))) && d.target > 0.5 !== (w.doors[i] ?? d.target) > 0.5);
   }
 
   /**
@@ -10175,8 +10203,12 @@ export class Game {
     return true;
   }
 
-  /** A checkpoint: a ring on the floor pointing the way the player faces there, and a beacon with its number (lit once reached). */
+  /**
+   * A checkpoint: a mark on the floor pointing the way the player faces there, and an object by it with its number, in
+   * the map's look (QA2-9: checkpointStyle.ts), lit once reached. Unlit it still glows a little, to be found in the dark.
+   */
   private checkpointPad(c: CheckpointPad): void {
+    const style = this.checkpointLook;
     const lit = c.n <= (this.checkpoint?.n ?? 0);
     const z = c.lift ? c.lift.pos : c.z;
     const h = z * UNIT + 0.013;
@@ -10184,7 +10216,7 @@ export class Game {
     const a = ((c.angle + 90) * Math.PI) / 180;
     const ca = Math.cos(a) * r;
     const sa = Math.sin(a) * r;
-    const glow = lit ? 1.5 + Math.sin(this.time * 3 + c.n) * 0.2 : Math.max(c.light, 0.55);
+    const glow = lit ? 1.5 + Math.sin(this.time * 3 + c.n) * 0.2 : Math.max(c.light, 0.75);
     this.dynamic.quad(
       [
         [c.x - ca + sa, h, c.y - sa - ca, 0, 0],
@@ -10192,10 +10224,16 @@ export class Game {
         [c.x + ca - sa, h, c.y + sa + ca, 1, 1],
         [c.x - ca - sa, h, c.y - sa + ca, 0, 1],
       ],
-      this.renderer.layerOf(padTexture(lit)),
+      this.renderer.layerOf(padTexture(style, lit)),
       glow,
     );
-    this.billboard(c.x, c.y, z * UNIT, 0.8, beaconTexture(c.n, lit), lit ? glow : Math.max(c.light, 0.5));
+    this.billboard(c.x, c.y, z * UNIT, 0.8, beaconTexture(style, c.n, lit), lit ? glow : Math.max(c.light, 0.75));
+  }
+
+  private cpLook: CheckpointStyle | null = null;
+  /** QA2-9: the look of this map's checkpoints (its theme). */
+  get checkpointLook(): CheckpointStyle {
+    return (this.cpLook ??= checkpointStyleOf(this.level));
   }
 
   /** What the automap shows now. */
@@ -10320,7 +10358,15 @@ export class Game {
       barrels: this.barrels.map((b) => ({ id: b.id, x: b.x, y: b.y, gone: b.gone, health: b.health })),
       teleporters: this.teleporters.map((t) => ({ id: t.id, x: t.x, y: t.y, to: t.to })),
       checkpoint: this.checkpoint?.n ?? 0,
-      checkpoints: this.checkpoints.map((c) => ({ id: c.id, n: c.n, x: c.x, y: c.y, floor: c.floor, lit: c.n <= (this.checkpoint?.n ?? 0) })),
+      checkpoints: this.checkpoints.map((c) => ({
+        id: c.id,
+        n: c.n,
+        x: c.x,
+        y: c.y,
+        floor: c.floor,
+        lit: c.n <= (this.checkpoint?.n ?? 0),
+        look: this.checkpointLook,
+      })),
       powers: [...this.powers].map(([id, left]) => ({ id, left: left === Infinity ? null : Math.round(left * 10) / 10 })),
       secrets: { found: this.secretsFound.size, total: this.secretCount },
       hazard: this.hazardNow,

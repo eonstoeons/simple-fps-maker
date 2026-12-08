@@ -41,7 +41,12 @@ const CRC_TABLE = (() => {
 })();
 
 export function crc32(data: Uint8Array): number {
-  let c = 0xffffffff;
+  return crc32Update(0, data);
+}
+
+/** CRC-32 continued over more data: crc32Update(crc32(a), b) === crc32(a + b). Start from 0. */
+export function crc32Update(crc: number, data: Uint8Array): number {
+  let c = (crc ^ 0xffffffff) >>> 0;
   for (let i = 0; i < data.length; i++) c = CRC_TABLE[(c ^ data[i]) & 0xff] ^ (c >>> 8);
   return (c ^ 0xffffffff) >>> 0;
 }
@@ -224,4 +229,178 @@ export async function readZip(data: Uint8Array): Promise<Map<string, Uint8Array>
     out.set(name, file);
   }
   return out;
+}
+
+// ---------------------------------------------------------------- big archives, a file at a time (EXPM)
+
+/** An entry for createZipBlob: its data as a Blob (a finished export) or bytes. `compress`: deflate it (default: stored). */
+export interface BlobZipEntry {
+  name: string;
+  data: Blob | Uint8Array;
+  mode?: number;
+  compress?: boolean;
+}
+
+/** The CRC-32 of a Blob, read a piece at a time. */
+export async function blobCrc32(blob: Blob): Promise<number> {
+  const reader = blob.stream().getReader();
+  let c = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    c = crc32Update(c, value);
+  }
+  return c;
+}
+
+/**
+ * Build a ZIP as a Blob, one entry at a time: each file is read in pieces (its CRC, and deflated when asked), and the
+ * archive is put together from the pieces, so the browser never holds every file twice. For packages of finished
+ * exports (tens of MB each). Throws ZipError past what a ZIP without ZIP64 can hold (4 GB, 65,535 files).
+ */
+export async function createZipBlob(entries: BlobZipEntry[], signal?: AbortSignal): Promise<Blob> {
+  if (entries.length > 0xffff) throw new ZipError('Too many files for one ZIP package.');
+  const enc = new TextEncoder();
+  const { time, date } = dosDateTime(new Date());
+  const parts: BlobPart[] = [];
+  const centrals: Uint8Array[] = [];
+  let offset = 0;
+  for (const e of entries) {
+    if (signal?.aborted) throw new ZipError('Cancelled.');
+    const src = e.data instanceof Blob ? e.data : new Blob([e.data as Uint8Array<ArrayBuffer>]);
+    const name = enc.encode(e.name);
+    const crc = await blobCrc32(src);
+    let method = 0;
+    let body: Blob = src;
+    if (e.compress && src.size > 64) {
+      const packed = await new Response(src.stream().pipeThrough(new CompressionStream('deflate-raw'))).blob();
+      if (packed.size < src.size) {
+        method = 8;
+        body = packed;
+      }
+    }
+    if (src.size >= 0xffffffff || offset + 30 + name.length + body.size >= 0xffffffff) throw new ZipError('The ZIP package would be bigger than 4 GB.');
+    const local = new Uint8Array(30 + name.length);
+    const lv = new DataView(local.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(6, 0x0800, true);
+    lv.setUint16(8, method, true);
+    lv.setUint16(10, time, true);
+    lv.setUint16(12, date, true);
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, body.size, true);
+    lv.setUint32(22, src.size, true);
+    lv.setUint16(26, name.length, true);
+    local.set(name, 30);
+    parts.push(local as Uint8Array<ArrayBuffer>, body);
+
+    const central = new Uint8Array(46 + name.length);
+    const cv = new DataView(central.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    const { madeBy, external } = unixAttributes(e as ZipEntry);
+    cv.setUint16(4, madeBy, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint16(10, method, true);
+    cv.setUint16(12, time, true);
+    cv.setUint16(14, date, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, body.size, true);
+    cv.setUint32(24, src.size, true);
+    cv.setUint16(28, name.length, true);
+    cv.setUint32(38, external, true);
+    cv.setUint32(42, offset, true);
+    central.set(name, 46);
+    centrals.push(central);
+    offset += local.length + body.size;
+  }
+  const cdSize = centrals.reduce((n, c) => n + c.length, 0);
+  const end = new Uint8Array(22);
+  const ev = new DataView(end.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(8, entries.length, true);
+  ev.setUint16(10, entries.length, true);
+  ev.setUint32(12, cdSize, true);
+  ev.setUint32(16, offset, true);
+  return new Blob([...parts, ...(centrals as Uint8Array<ArrayBuffer>[]), end], { type: 'application/zip' });
+}
+
+/** The entries of a ZIP as its central directory lists them (folders too), with their Unix modes when set. */
+export function listZip(data: Uint8Array): { name: string; size: number; mode: number | null }[] {
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  let eocd = -1;
+  for (let i = data.length - 22; i >= Math.max(0, data.length - 22 - 65535); i--)
+    if (view.getUint32(i, true) === 0x06054b50) {
+      eocd = i;
+      break;
+    }
+  if (eocd < 0) throw new ZipError('This file is not a ZIP package.');
+  const count = view.getUint16(eocd + 10, true);
+  let p = view.getUint32(eocd + 16, true);
+  const dec = new TextDecoder();
+  const out: { name: string; size: number; mode: number | null }[] = [];
+  for (let n = 0; n < count; n++) {
+    if (p + 46 > data.length || view.getUint32(p, true) !== 0x02014b50) throw new ZipError('The ZIP package is damaged.');
+    const madeBy = view.getUint16(p + 4, true);
+    const usize = view.getUint32(p + 24, true);
+    const nameLen = view.getUint16(p + 28, true);
+    const extraLen = view.getUint16(p + 30, true);
+    const commentLen = view.getUint16(p + 32, true);
+    const external = view.getUint32(p + 38, true);
+    const name = dec.decode(data.subarray(p + 46, p + 46 + nameLen));
+    out.push({ name, size: usize, mode: madeBy >> 8 === 3 ? (external >>> 16) & 0o7777 : null });
+    p += 46 + nameLen + extraLen + commentLen;
+  }
+  return out;
+}
+
+/**
+ * Check every entry of a ZIP (its checksum, after unpacking when it is deflated) without keeping the unpacked files:
+ * for checking big packages. Returns the entries as listZip does; throws ZipError naming the first bad one.
+ */
+export async function verifyZip(data: Uint8Array): Promise<{ name: string; size: number; mode: number | null }[]> {
+  const list = listZip(data);
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  const eocd = (() => {
+    for (let i = data.length - 22; i >= Math.max(0, data.length - 22 - 65535); i--) if (view.getUint32(i, true) === 0x06054b50) return i;
+    return -1;
+  })();
+  let p = view.getUint32(eocd + 16, true);
+  for (const entry of list) {
+    const method = view.getUint16(p + 10, true);
+    const crc = view.getUint32(p + 16, true);
+    const csize = view.getUint32(p + 20, true);
+    const nameLen = view.getUint16(p + 28, true);
+    const extraLen = view.getUint16(p + 30, true);
+    const commentLen = view.getUint16(p + 32, true);
+    const localOffset = view.getUint32(p + 42, true);
+    p += 46 + nameLen + extraLen + commentLen;
+    if (entry.name.endsWith('/')) continue;
+    if (localOffset + 30 > data.length || view.getUint32(localOffset, true) !== 0x04034b50) throw new ZipError(`"${entry.name}" in the ZIP package is damaged.`);
+    const start = localOffset + 30 + view.getUint16(localOffset + 26, true) + view.getUint16(localOffset + 28, true);
+    const raw = data.subarray(start, start + csize);
+    if (raw.length !== csize) throw new ZipError('The ZIP package is cut short.');
+    let c = 0;
+    let size = 0;
+    if (method === 0) {
+      c = crc32(raw);
+      size = raw.length;
+    } else if (method === 8) {
+      try {
+        const reader = new Blob([raw as Uint8Array<ArrayBuffer>]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          size += value.length;
+          if (size > entry.size) break;
+          c = crc32Update(c, value);
+        }
+      } catch {
+        throw new ZipError(`"${entry.name}" in the ZIP package is damaged.`);
+      }
+    } else throw new ZipError(`"${entry.name}" uses a ZIP compression this app cannot read.`);
+    if (size !== entry.size || c !== crc) throw new ZipError(`"${entry.name}" in the ZIP package is damaged.`);
+  }
+  return list;
 }

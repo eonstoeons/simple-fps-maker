@@ -76,6 +76,52 @@ Or start from a **small game, ready to play**, in a style: **Horror** (an abando
 
 Everything you do can be undone with **Ctrl+Z** and redone with **Ctrl+Y**. Press **Save** (or **Ctrl+S**) to save the project. Until you do, the top bar says **Unsaved** and a recovery copy of your changes is kept: if the browser closes or crashes, the app offers to bring them back next time.
 
+### Version History, backups and recovery
+
+Simple FPS Maker keeps earlier versions of your project in this browser, so one bad change can't cost you your work. Open them with **History** in the top bar, then **Version History**.
+
+**When a version is kept**
+- When you open a project.
+- Every 10 minutes while you edit, but only if something changed.
+- Just before a big change:
+  - generating a map, a run, a campaign or a game pack, or regenerating a map;
+  - replacing a texture on every map;
+  - deleting a map, floor, episode, campaign, picture or sound;
+  - resizing a map;
+  - placing, renumbering or fixing checkpoints for you;
+  - changing the checkpoint behavior;
+  - importing parts or pictures from another project;
+  - an AI helper or script change;
+  - restoring a version;
+  - deleting or replacing a project.
+- Whenever you choose **History → Create Backup**: one click.
+
+Each version is read back and checked before it is listed as **Checked, safe to restore**. Its pictures and sounds are kept with it, so it can be restored even after you delete them from the project. Undo (**Ctrl+Z**) is still the quick way back from a small mistake. Version History is for going back further, or after the browser was closed.
+
+**What you can do with a version** (in **Version History**):
+- **Restore…** puts the project back as it was then. Your current state is kept as a new version first (**Before Restoring a Version**), so restoring never loses anything. If the restore can't be finished, your project stays exactly as it was.
+- **Compare with now**, or tick two versions and press **Compare the two ticked**. You get a plain list of what's different: maps, rooms and walls, objects, checkpoints and their numbers, episodes and campaigns, story, settings, pictures and sounds.
+- **Make a project of it** opens it as a separate project. Your project isn't changed.
+- **Download** saves it as a backup file (`.sfm`).
+- **Rename** or **Delete** it. The newest good version is always kept.
+
+**Recover Project** (**History → Recover Project**, or **Recover a project** on the project screen):
+- restores the newest good version;
+- brings back a project you deleted, as long as its versions are still kept.
+
+If the browser closed before you saved, you'll see *"An interrupted session was detected. A recoverable version of this project is available."* You can:
+- recover the latest session;
+- open the last saved version (the unsaved changes are kept in Version History);
+- compare the two;
+- ignore it for now (you're asked again next time).
+
+**Backup and storage** (**History → Backup and Storage Settings**):
+- **How often:** set how often the timed backups happen.
+- **How many are kept:** by default, 20 automatic ones, 10 made before big changes and 5 recovery copies per project. Older ones are cleaned up. Manual backups are never cleaned up, and the newest good version of each project is always kept.
+- **Space used:** it shows how much space the versions take, and warns when the browser's storage is getting full.
+
+> Versions are kept **in this browser only**. Clearing the browser's data, or a disk failure, deletes them along with your projects. To keep a copy somewhere else, use **Backup** (or **Download** on a version) and keep the `.sfm` file on another disk or online.
+
 ---
 
 ## 3. Building a map
@@ -113,7 +159,7 @@ The preview shows the map from above and from the start, a one-line summary, the
 
 **Match presets** (under Mode) set everything for one kind of match and make the map at once: **Classic arena** (deathmatch for 4 to 6), **Tactical** (team play in three lanes), **Fast deathmatch** (2 to 4 players, a small map), **Large team battle** (6 to 8), **Last stand**, **Endless horde**, **Survival horror**, **Boss survival** and **Random challenge**. Change anything afterwards. Horde maps have a **Survival style**: *Arena survival* (entries all round an open middle), *Last stand* (hold the middle; they come from three sides, with a fallback spot of armour and health on the quiet one), *Barricade defense* (many ways in close to the middle), *Multi-stage* (more ways in open in waves 3 and 6) and *Boss survival* (bosses come in through a big open space). On every horde map the entries are spread all round, never all in sight of one spot, and no supplies are left in a room with one way in. On Deathmatch and Team maps no start is in sight of a foe's start, in a dead end or next to a strong weapon or power-up, red and blue never share a yard, and blocks of wall break the longest sight lines so no one spot sees the whole map. A Deathmatch or Team map is the same on every difficulty (only its monsters change).
 
-**Arena maps.** Deathmatch, Team and Horde maps are arenas built for the mode, not campaign maps with the exit taken out. Each comes in one of several forms, picked by the arena's style and the map code. A hub arena has a middle (a hall, a courtyard, a plaza, a pit) with a raised platform, a sunken bowl or pillars, galleries along its walls and cover standing in it; round it a ring of rooms or open ground, every part with at least two ways in, and often a loop round everything, so there are at least three ways between any two parts and no dead ends to camp in. In Deathmatch no one comes in on the outer loop, and blocks stand against the walls of open ground, so no one sees along a wall from one end to the other. A grid arena cuts the ground into blocks of different sizes: a warren of rooms and halls, streets round solid buildings, or terraces a step apart with stairs in the doorways between them; every block beside another has a doorway to it, the middle sits off the map's centre, and the outline is rarely a plain rectangle (a corner, two corners, an edge's middle or the centre left out), so two grid arenas differ in shape too. A Team map has a red base on one side and a blue base on the other (one is the mirror of the other), a contested middle on the centre line, and at least three ways between the bases: either two zig-zag flanks with, between them, one lane with rooms crossing to the flanks, two lanes round a keep, or one open field with a raised stand; or a grid of rooms, streets or terraces, with the bases at the top, the middle or the bottom of each side, sometimes with a notch in the middle of an edge, the far corners left out or a solid block in the field. Each team's walk to the middle, to the strong weapons, armour and health, and how much of the map sees its starts, are measured; the two sides must be within one tenth (or two steps) of each other. On a Horde map the enemies come in through gates at the edges (one on each of several edges, or two each on fewer edges): each gate is a room joined to the arena by two passages that turn twice, tall and wide enough for the theme's biggest enemy, so no spot in the arena sees into it. Its health and ammunition lie in a few supply points spread round the arena (three to five by size, as much as the difficulty gives). Every arena keeps within the size's limit on things: where it would go over (a small arena on Easy, say), two health packs side by side become one medkit with the same health, and then some decorations are left out, so the map is never refused. The arena's style follows the theme (a factory floor, research labs, a military compound, a city plaza, an underground bunker, temple ruins, a castle courtyard, a forest clearing, a shopping centre, a hell pit, a space station, a scrap settlement, a frontier square), and it can be made from one of the theme's places: **More options → Place** turns a hospital into its courtyard arena or a lab into a lab hub. Because arenas are new, an old map code for a Deathmatch, Team or Horde map now gives a different map than it did before; maps already in your projects do not change.
+**Arena maps.** Deathmatch, Team and Horde maps are arenas built for the mode, not campaign maps with the exit taken out. Each comes in one of several forms, picked by the arena's style and the map code. A hub arena has a middle (a hall, a courtyard, a plaza, a pit) with a raised platform, a sunken bowl or pillars, galleries along its walls and cover standing in it; round it a ring of rooms or open ground, every part with at least two ways in, and often a loop round everything, so there are at least three ways between any two parts and no dead ends to camp in. In Deathmatch no one comes in on the outer loop, and blocks stand against the walls of open ground, so no one sees along a wall from one end to the other. A grid arena cuts the ground into blocks of different sizes: a warren of rooms and halls, streets round solid buildings, or terraces a step apart with stairs in the doorways between them; every block beside another has a doorway to it, the middle sits off the map's centre, and the outline is rarely a plain rectangle (a corner, two corners, an edge's middle or the centre left out), so two grid arenas differ in shape too. A Team map has a red base on one side and a blue base on the other (one is the mirror of the other), a contested middle on the centre line, and at least three ways between the bases: either two zig-zag flanks with, between them, one lane with rooms crossing to the flanks, two lanes round a keep, or one open field with a raised stand; or a grid of rooms, streets or terraces, with the bases at the top, the middle or the bottom of each side, sometimes with a notch in the middle of an edge, the far corners left out or a solid block in the field. Each team's walk to the middle, to the strong weapons, armour and health, and how much of the map sees its starts, are measured; the two sides must be within one tenth (or two steps) of each other. On a Horde map the enemies come in through gates at the edges (one on each of several edges, or two each on fewer edges): each gate is a room joined to the arena by two passages that turn twice, tall and wide enough for the theme's biggest enemy, so no spot in the arena sees into it. Its health and ammunition lie in a few supply points spread round the arena (three to five by size, as much as the difficulty gives). Every arena keeps within the size's limit on things: where it would go over (a small arena on Easy, say), two health packs side by side become one medkit with the same health, and then some decorations are left out, so the map is never refused. Standing decorations are kept away from stairs, lifts and doorways, and a wide one (a vehicle, a big lamp) that would stick out into the way past it is left out, so no one gets stuck on them. The arena's style follows the theme (a factory floor, research labs, a military compound, a city plaza, an underground bunker, temple ruins, a castle courtyard, a forest clearing, a shopping centre, a hell pit, a space station, a scrap settlement, a frontier square), and it can be made from one of the theme's places: **More options → Place** turns a hospital into its courtyard arena or a lab into a lab hub. Because arenas are new, an old map code for a Deathmatch, Team or Horde map now gives a different map than it did before; maps already in your projects do not change.
 
 ### Generating a whole campaign
 
@@ -753,10 +799,10 @@ Press **Export** in the top bar.
 
 1. **What to include:** **Everything** (the default: one click exports the whole project), one of your export presets, or **Choose What to Include**: tick campaigns, episodes, maps, Horde maps and Arena maps. What they use (pictures, sounds, story, map pictures) comes with them and nothing else does; the title screen offers only the modes that still have maps. **Save as preset** keeps the choice in the project under a name (an "itch demo" with only the first map, say). A preset that names something you deleted is flagged here and in Problems until you save it again.
 2. **What the game plays:** every map in order, a campaign, an episode, or one map.
-3. **The system:** web page, Windows, macOS, Linux or Android.
+3. **Formats:** tick every format you want: web page, Windows, macOS, Linux, Android, **Editable project** (`.sfm`) and **ZIP package**. **Only this** next to a format ticks just that one; **Select all**, **Clear** and **Restore default** (the web page only) are under the list. The window remembers what you ticked last time (in this browser); turn **Remember my choice** off to start from the default each time. A macOS disk image (`.dmg`) is listed but cannot be ticked: it can only be made on a Mac (the macOS export includes a script that makes one there). Settings appear only for the formats you tick.
 4. **Game title, version, made by, icon** (one of your pictures) and a **description** for the title screen. **Start full screen** for desktop versions.
 5. **What the game holds** counts campaigns, episodes, and the maps of each type; a map with several types counts once in **Maps in all**. **Checks** lists anything that stops the export (in red) or that you may want to fix (in yellow).
-6. **Export** saves the file to your downloads.
+6. **Export** makes everything you ticked in one go. One file goes straight to your downloads, as always. Several files are listed with a **Download** button each and **Download all** (one `.zip` holding them all).
 
 **Play it as players will** runs the game from its title screen first.
 
@@ -777,6 +823,38 @@ Good to know:
 - **macOS:** the first time, players right-click the app and choose **Open** (on macOS 15 and later: System Settings → Privacy & Security → **Open Anyway**). The READ ME explains it.
 - **Android:** the app id (like `com.yourname.yourgame`) can never change once the game is on a store. Raise the version number by one for every update. The .apk is signed with a key kept in your project: keep a backup (.sfm) of the project, or phones will not take a new version as an update to the old one.
 - Every exported game contains its project (all of it, or what you chose to include), so it can always be opened again as a project (see below). If you share a game, people can open it in Simple FPS Maker too.
+
+### Several formats at once
+
+Every file of one export is made from the project exactly as it was when you pressed **Export**: you can keep editing while it works, and nothing you change then gets mixed in. Exporting never changes your project (the only exception: the first Android app export saves the app's signing key in the project, which every later version needs).
+
+Each file has its own row: **Waiting**, then **Preparing**, **Exporting**, **Packaging** and **Checking**, then **Completed**, **Failed** (with what went wrong, in plain words), **Skipped** (with why) or **Cancelled**. Big game files are made one at a time so the browser does not run out of memory. If one fails, the others are kept: **Retry** makes only that one again. **Cancel export** stops what has not finished; finished files stay. **Details** under a file lists what was checked before it was marked done.
+
+What each file is checked for:
+
+- **Web page:** the game program and the game are inside, and the game reads back with every map and every picture and sound of yours.
+- **Windows, macOS, Linux, Android:** the game inside each is the same, byte for byte, as the web page; the Mac app is complete and its launcher can run; the Android app's signature checks out. A browser cannot start these programs, so try each on its system before sharing it.
+- **Editable project (.sfm):** read back and opened as a project, with every picture and sound file the same as in yours.
+- **ZIP package:** every file in it is intact, and it holds exactly what was planned, in one folder.
+
+**Editable project (.sfm)** is the whole project to keep editing: every map, the campaigns and their order, checkpoints and their numbers, Normal Checkpoints or Persistent World Respawn, game modes, the story, generator records, settings, and your own pictures and sounds. It is not a game. Open it with **Import project** on the home screen. **Leave out the Android signing key** makes a copy to give to someone else.
+
+**ZIP package** puts things in one folder, with only the folders that have something in them:
+
+- **Playable builds:** `Builds/` with the web page and the other game files you ticked, and `Documentation/` (READ ME, export information).
+- **Editable project:** `Project/` with the `.sfm` and your own pictures and sounds as separate files (`Project/Assets/`), and `Documentation/` (with the list of built-in pictures and sounds the project uses).
+- **Complete:** both.
+- **Choose the parts:** tick what goes in.
+
+**What to export:**
+
+- **This project:** one set of files.
+- **Chosen maps:** each ticked map becomes its own game and project, named like `My Game - 02 Harbour Road.html`.
+- **Whole campaigns:** each ticked campaign stays whole, its maps in their order.
+- **Game packs:** each pack's full game.
+- **Several projects:** each ticked saved project gets the same formats (saved projects are exported as last saved). An Android app of a project that has never been exported for Android is skipped: open it and export it once first, so it gets its signing key.
+
+Names never clash: a second file with the same name gets " (2)".
 
 ---
 

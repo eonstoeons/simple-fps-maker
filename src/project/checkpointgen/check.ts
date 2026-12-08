@@ -15,7 +15,7 @@
 import { checkpointsOf, storedOrder } from '../checkpoints';
 import { appearsInMode } from '../multiplayer';
 import type { Level, Thing } from '../types';
-import { analyse, nodeOfSpot, phaseIndex, progressWords, type AnalyseOptions, type Analysis } from './analyse';
+import { analyse, nodeOfSpot, phaseIndex, progressWords, type AnalyseOptions, type Analysis, ON_WAY } from './analyse';
 import { checkpointOrder } from './order';
 import { maxCount, sizeOfMap, type CheckpointDensity } from './density';
 import { faceForward, opensAhead, spotNear, spotProblems, tooClose, type Spot } from './place';
@@ -175,6 +175,9 @@ export function checkCheckpoints(level: Level, o: CheckOptions = {}): Checkpoint
     if (!an.ok) continue;
     const problems = spotProblems(an, c.floor, c.x, c.y);
     const side = problems.filter((p) => /side room|off the main way|secret/.test(p));
+    // Generated maps: on the main way itself, where the player walks (QA2-4/5, coordinator: within one cell of it).
+    if (strict && !side.length && an.reached[c.node] && an.nearDist[c.node] > ON_WAY)
+      side.push('beside the way rather than on it (a player can walk past without touching it)');
     const back = problems.filter((p) => /before the progress/.test(p));
     const spot = problems.filter((p) => !side.includes(p) && !back.includes(p) && !/never get to|unable to finish|shut in/.test(p));
     if (side.length)

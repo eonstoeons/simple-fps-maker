@@ -107,6 +107,8 @@ export interface BotOptions {
    * every bot run), so nothing else hurts it and ammo is never needed to get on.
    */
   deaths?: 'normal' | 'starved';
+  /** The death test: seconds after the game saves a checkpoint before the bot dies (default 1). */
+  dieAfter?: number;
 }
 
 const STEP = 0.05;
@@ -278,7 +280,7 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
         problems: [],
       };
       usedThen = [...used];
-      dieAt = t + 1;
+      dieAt = t + (o.dieAfter ?? 1);
     }
     if (n > savedN) savedN = n;
   };
@@ -418,7 +420,8 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
         let inWay = false;
         for (let m = space.first[mid]; m < space.first[mid] + space.count[mid]; m++) {
           if (space.bottom[m] > ba - MAX_STEP_UP && space.bottom[m] <= ba + JUMP_HEIGHT + MAX_STEP_UP) inWay = true;
-          if (space.bottom[m] <= ba - MAX_STEP_UP && space.top[m] >= ba + PLAYER_HEIGHT) pit = true;
+          // A pit: deeper than a step down (a dip it can step down into and up out of is walked).
+          if (space.bottom[m] < ba - MAX_STEP_UP && space.top[m] >= ba + PLAYER_HEIGHT) pit = true;
         }
         if (inWay || !pit) break;
         const c = columnIndex(space, x + dx * k, y + dy * k);
@@ -463,7 +466,9 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
       }
       for (const b of next) {
         if (prev.has(b) || failed.has(edge(a, b))) continue;
-        if (solid.has(b) && !goals.has(b)) continue;
+        // A cell with something solid in it is planned round, except to get out from among such things (the game's own
+        // movement has the last word: a refused step is remembered).
+        if (solid.has(b) && !goals.has(b) && a !== start) continue;
         const dr = doors.get(b);
         if (dr && !doorOpen(dr)) {
           if (dr.remote && !dr.buttons.length && !dr.levers.some((id) => used.has(id))) continue;
@@ -588,7 +593,13 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
         res.jumps++;
         say(`jumps across the gap towards (${x}, ${y})`);
         tick({ forward: 1, run: true, jump: true }, TICK1);
-        for (let w = 0; w < 1.2 && !(game.player.onGround && spanNow() === b); w += TICK1) tick({ forward: 1, run: true }, TICK1);
+        // Run on until it comes down (not on past where it lands: a jump that falls short or long is planned again from there).
+        let air = false;
+        for (let w = 0; w < 1.2; w += TICK1) {
+          if (!game.player.onGround) air = true;
+          else if (air || spanNow() === b) break;
+          tick({ forward: 1, run: true }, TICK1);
+        }
         say('landed after the jump');
         last = pos();
         if (spanNow() !== b) {
@@ -684,6 +695,7 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
   let waits = 0;
   let again = false;
   let atExit = 0;
+  let deathsSeen = 0;
   let rounds = 0;
   // The death test, starved: every weapon emptied (and health kept at 25 by tick).
   if (starved) {
@@ -695,6 +707,13 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
   tick({}, 0.5);
   while (t < maxT && rounds++ < 600) {
     if (st().finished) break;
+    // Back from a death: the world may have changed (Normal Checkpoints undo things), so waiting and trying are fresh.
+    if (res.respawns.length !== deathsSeen) {
+      deathsSeen = res.respawns.length;
+      again = false;
+      waits = 0;
+      triedSpots.clear();
+    }
     // The death test: every checkpoint is to be reached, so first the nearest one it can get to that is higher than the
     // one the game has saved (a checkpoint beside the way, not on it, is walked to). Given up after it got there or got
     // stuck 3 times (a long way is followed in legs: a leg ending is not a try).

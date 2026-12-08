@@ -24,7 +24,19 @@ import { isFoe } from '../rules';
 import { deepActions } from '../playable/solve';
 import { inMode } from '../playable';
 import { buildNav, nodeAt, nodeCell, seesFrom, type Nav } from '../playable/nav';
-import { actionsIn, buildModel, canEnter, goalNodes, KEY_COLORS, solve, stateGraph, type Action, type Model, type Solved, type StateGraph } from '../playable/solve';
+import {
+  actionsIn,
+  buildModel,
+  canEnter,
+  goalNodes,
+  KEY_COLORS,
+  solve,
+  stateGraph,
+  type Action,
+  type Model,
+  type Solved,
+  type StateGraph,
+} from '../playable/solve';
 import type { Story } from '../story';
 import type { Difficulty, Level, Thing } from '../types';
 import { MAX_STEP_UP, PLAYER_HEIGHT } from '../types';
@@ -97,7 +109,7 @@ export const BAD_WORDS: Record<BadReason, string> = {
   secret: 'in a secret area',
   teleporter: 'on or beside a teleporter',
   thing: 'on top of another object',
-  cramped: 'in a narrow or cramped spot (the player needs clear floor all round)',
+  cramped: 'in a narrow or cramped spot (the player needs room to stand and move away)',
   enemy: 'too close to enemies (or where hidden enemies appear)',
   ambush: 'inside an ambush or trap area',
   boss: "inside the boss's arena",
@@ -105,6 +117,12 @@ export const BAD_WORDS: Record<BadReason, string> = {
   exit: 'right next to the exit',
   stacked: 'under or over a walkway',
 };
+
+/**
+ * Generated maps: a checkpoint stands on a cell the main way runs through (the route passes within half a cell of the
+ * pad), so the player walks over it (QA2-4/5, coordinator: the game lights a pad within 0.6 cells).
+ */
+export const ON_WAY = 0;
 
 /** Distances (cells) the rules use. */
 export const NEAR = {
@@ -114,9 +132,9 @@ export const NEAR = {
   enemySeen: 7.5,
   /** No hidden enemy (an ambush spawn) this close. */
   hidden: 7.5,
-  /** No boss this close, or in sight this close. */
+  /** No boss this close, or in sight this close (its sight: the game's boss sees 40 cells, QA2-7). */
   boss: 8,
-  bossSeen: 14,
+  bossSeen: 40,
   /** Ambush and trap areas, widened by this much. */
   ambush: 2,
   /** Player starts and exits. */
@@ -179,7 +197,9 @@ export function analyse(level0: Level, o: AnalyseOptions = {}): Analysis {
   const nav = buildNav(level, space, o.difficulty ?? 'medium');
   const model = buildModel(nav, o.story);
   const starts: { f: number; t: Thing }[] = [];
-  level.floors.forEach((fl, f) => fl.things.forEach((t) => (t.type === 'player_start' || (mode === 'coop' && t.type === 'start_coop')) && starts.push({ f, t })));
+  level.floors.forEach((fl, f) =>
+    fl.things.forEach((t) => (t.type === 'player_start' || (mode === 'coop' && t.type === 'start_coop')) && starts.push({ f, t })),
+  );
   const main = starts.find((s) => s.t.type === 'player_start') ?? starts[0];
   const start = main ? nodeAt(nav, main.f, main.t.x, main.t.y) : -1;
   const n = nav.n;
@@ -188,7 +208,9 @@ export function analyse(level0: Level, o: AnalyseOptions = {}): Analysis {
     mode,
     nav,
     model,
-    solved: solved ?? ({ reach: new Map(), good: new Map(), graphs: new Map(), ever: new Uint8Array(n), finishable: false, traps: [], incomplete: true } as unknown as Solved),
+    solved:
+      solved ??
+      ({ reach: new Map(), good: new Map(), graphs: new Map(), ever: new Uint8Array(n), finishable: false, traps: [], incomplete: true } as unknown as Solved),
     start,
     ok: false,
     why,
@@ -247,7 +269,8 @@ export function analyse(level0: Level, o: AnalyseOptions = {}): Analysis {
     }
 
   const found = findRoute(model, solved, start);
-  if (!found) return { ...empty('The checker found no way from the start to the exit to follow.', solved), need, reached, unsafe, coopUnsafe, monoMask, bitWords };
+  if (!found)
+    return { ...empty('The checker found no way from the start to the exit to follow.', solved), need, reached, unsafe, coopUnsafe, monoMask, bitWords };
   const { route, milestones } = describeRoute(level, nav, model, found, o.hint);
   const seconds = route.length ? route[route.length - 1].t : 0;
   const { nearIdx, nearDist } = nearestRoute(nav, route);
@@ -369,7 +392,7 @@ function findRoute(m: Model, s: Solved, start: number): Found | null {
   if (end < 0) return null;
   const nodes: number[] = [];
   const st: number[] = [];
-  for (let code = end; code >= 0; ) {
+  for (let code = end; code >= 0;) {
     const si = Math.floor(code / n);
     const a = code - si * n;
     nodes.push(a);
@@ -378,6 +401,7 @@ function findRoute(m: Model, s: Solved, start: number): Found | null {
   }
   nodes.reverse();
   st.reverse();
+  straighten(m, s, nodes, st, graphOf, actsOf);
   const out: (Action | null)[] = nodes.map(() => null);
   for (let i = 1; i < nodes.length; i++)
     if (st[i] !== st[i - 1]) {
@@ -385,6 +409,91 @@ function findRoute(m: Model, s: Solved, start: number): Found | null {
       out[i] = [...(here.at.get(nodes[i]) ?? []), ...here.anywhere].find((x) => x.to === st[i]) ?? null;
     }
   return { nodes, states: st, acts: out };
+}
+
+/**
+ * Straighten each stretch of the route walked in one state (QA2-5): breadth first takes any of many equally short ways
+ * across a hall, often out to one side and back, while a player walks the straight line. A step jumps ahead to a later
+ * step of the same stretch when the straight line between them can be walked cell by cell in that state (the same
+ * moves, places and doors the search allowed, and no key, switch or story step on the way), so the route is never
+ * longer and keeps every progress point where it was.
+ */
+function straighten(
+  m: Model,
+  s: Solved,
+  nodes: number[],
+  st: number[],
+  graphOf: (c: number) => StateGraph,
+  actsOf: (c: number) => { at: Map<number, Action[]> },
+): void {
+  const nav = m.nav;
+  const LOOK = 48;
+  /** The nodes after `a` up to `b` along the straight line, or null when it cannot be walked. */
+  const line = (a: number, b: number, c: number): number[] | null => {
+    const A = nodeCell(nav, a);
+    const B = nodeCell(nav, b);
+    if (A.floor !== B.floor) return null;
+    const g = graphOf(c);
+    const gd = s.good.get(c)!;
+    const acts = actsOf(c).at;
+    const out: number[] = [];
+    let cur = a;
+    let x = A.x;
+    let y = A.y;
+    const dx = Math.abs(B.x - A.x);
+    const dy = Math.abs(B.y - A.y);
+    const sx = Math.sign(B.x - A.x);
+    const sy = Math.sign(B.y - A.y);
+    let err = dx - dy;
+    while (x !== B.x || y !== B.y) {
+      const e2 = 2 * err;
+      let nx = x;
+      let ny = y;
+      if (e2 > -dy) {
+        err -= dy;
+        nx += sx;
+      }
+      if (e2 < dx) {
+        err += dx;
+        ny += sy;
+      }
+      if (cur !== a && g.sink?.[cur]) return null;
+      let next = -1;
+      for (let e = nav.outStart[cur]; e < nav.outStart[cur + 1]; e++) {
+        const t = nav.outTo[e];
+        const w = nodeCell(nav, t);
+        if (w.floor === A.floor && w.x === nx && w.y === ny) {
+          next = t;
+          break;
+        }
+      }
+      if (next < 0 || !gd[next] || !canEnter(g, cur, next)) return null;
+      if (next !== b && acts.has(next)) return null;
+      out.push(next);
+      cur = next;
+      x = nx;
+      y = ny;
+    }
+    return cur === b ? out : null;
+  };
+  let i = 0;
+  while (i < nodes.length - 2) {
+    // The stretch in this state from step i.
+    let end = i;
+    while (end + 1 < nodes.length && st[end + 1] === st[i]) end++;
+    let jumped = false;
+    const tries = [...new Set([LOOK, 32, 24, 16, 12, 8, 6, 4, 3, 2].map((k) => Math.min(end, i + k)))].filter((j) => j >= i + 2);
+    for (const j of tries) {
+      const way = line(nodes[i], nodes[j], st[i]);
+      if (!way || way.length > j - i) continue;
+      nodes.splice(i + 1, j - i, ...way);
+      st.splice(i + 1, j - i, ...way.map(() => st[i]));
+      i += way.length;
+      jumped = true;
+      break;
+    }
+    if (!jumped) i++;
+  }
 }
 
 /** The route as cells with play time, and its progress points. */
@@ -559,29 +668,39 @@ export function badCells(level: Level, nav: Nav, mode: CheckpointMode): Uint32Ar
             if (d.kind === 'floor' && d.lift) bad[i] |= BAD.lift;
           }
         if (c.secret) bad[i] |= BAD.secret;
-        // Clear floor all round: the 8 cells next to it open, whole (no solid object cutting them) and within a step
-        // of its height, with head room; and the player can walk out of it every way.
+        // Room to stand and move (the spec: the player's collision fits and they can move away): the cell whole (no
+        // solid object cutting it), and of the four cells beside it, open (whole, within a step of its height, with head
+        // room, walked straight into from it) either three, or two facing each other (a corridor the player walks
+        // straight through: a checkpoint is not solid, so it never blocks the way). A nook, a corner or a dead end will
+        // not do. (Coordinator, DQA-30 and QA2-5: the old rule, all eight cells round clear, was stricter than the spec
+        // and left every corridor and room edge, where a player cannot walk round a pad, with no spot.)
         const s0 = cellSpan(space, f, x, y);
         const a0 = s0 >= 0 && nav.spanCount[s0] === 1 && !nav.samples[nav.spanFirst[s0]] ? nav.spanFirst[s0] : -1;
-        let open = a0 >= 0;
-        for (let dy = -1; dy <= 1 && open; dy++)
-          for (let dx = -1; dx <= 1 && open; dx++) {
-            if (!dx && !dy) continue;
+        let sides = 0;
+        let ew = 0;
+        let ns = 0;
+        if (a0 >= 0)
+          for (const [dx, dy] of [
+            [1, 0],
+            [-1, 0],
+            [0, 1],
+            [0, -1],
+          ]) {
             const d = cellAt(x + dx, y + dy);
-            if (!d || d.kind !== 'floor' || d.window || d.door) open = false;
-            else if (Math.abs(d.floorHeight - c.floorHeight) > MAX_STEP_UP || d.ceilingHeight - d.floorHeight < PLAYER_HEIGHT) open = false;
-            else {
-              const s = cellSpan(space, f, x + dx, y + dy);
-              if (s < 0 || nav.spanCount[s] !== 1 || nav.samples[nav.spanFirst[s]]) open = false;
-              else if (!dx || !dy) {
-                const b = nav.spanFirst[s];
-                let out = false;
-                for (let e = nav.outStart[a0]; e < nav.outStart[a0 + 1]; e++) if (nav.outTo[e] === b) out = true;
-                if (!out) open = false;
+            if (!d || d.kind !== 'floor' || d.window || d.door) continue;
+            if (Math.abs(d.floorHeight - c.floorHeight) > MAX_STEP_UP || d.ceilingHeight - d.floorHeight < PLAYER_HEIGHT) continue;
+            const s = cellSpan(space, f, x + dx, y + dy);
+            if (s < 0 || nav.spanCount[s] !== 1 || nav.samples[nav.spanFirst[s]]) continue;
+            const b = nav.spanFirst[s];
+            for (let e = nav.outStart[a0]; e < nav.outStart[a0 + 1]; e++)
+              if (nav.outTo[e] === b) {
+                sides++;
+                if (dx) ew++;
+                else ns++;
+                break;
               }
-            }
           }
-        if (!open) bad[i] |= BAD.cramped;
+        if (sides < 3 && ew < 2 && ns < 2) bad[i] |= BAD.cramped;
       }
     for (const t of fl.things) {
       const ox = Math.floor(t.x);
@@ -599,7 +718,8 @@ export function badCells(level: Level, nav: Nav, mode: CheckpointMode): Uint32Ar
       // (A small health vial, as the Breadcrumbs trail lays, never moves a checkpoint: with Breadcrumbs on or off the
       // checkpoints are the same; one may stand on a vial's cell, which is picked up as the player crosses.)
       // Something standing just off its cell's middle still crowds the spot.
-      if (!isFoe(t) && (t.type === 'decoration' || t.type === 'barrel' || t.type === 'npc' || t.type === 'computer' || t.type === 'terminal')) mark(t.x, t.y, 1.2, BAD.thing);
+      if (!isFoe(t) && (t.type === 'decoration' || t.type === 'barrel' || t.type === 'npc' || t.type === 'computer' || t.type === 'terminal'))
+        mark(t.x, t.y, 1.2, BAD.thing);
     }
     // Ambush and trap areas: entering them shows hidden enemies, shuts doors or hides things.
     for (const e of level.story.events) {
@@ -609,7 +729,8 @@ export function badCells(level: Level, nav: Nav, mode: CheckpointMode): Uint32Ar
       const trap = acts.some((x) => x.do === 'show' || x.do === 'hide' || (x.do === 'door' && !x.open) || x.do === 'light');
       if (!trap) continue;
       const r = NEAR.ambush;
-      for (let y = a.y - r; y < a.y + a.h + r; y++) for (let x = a.x - r; x < a.x + a.w + r; x++) if (x >= 0 && y >= 0 && x < W && y < H) bad[y * W + x] |= BAD.ambush;
+      for (let y = a.y - r; y < a.y + a.h + r; y++)
+        for (let x = a.x - r; x < a.x + a.w + r; x++) if (x >= 0 && y >= 0 && x < W && y < H) bad[y * W + x] |= BAD.ambush;
     }
     void mode;
     return bad;

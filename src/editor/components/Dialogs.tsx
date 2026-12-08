@@ -30,6 +30,8 @@ import { GamePackDialog } from './GamePackDialog';
 import { CommandPalette } from './CommandPalette';
 import { ReplaceTextureDialog, RestyleRoomsDialog } from './SurfaceTools';
 import { About } from './About';
+import { VersionHistoryDialog } from './VersionHistory';
+import { compareProjects } from '../../project/history/compare';
 
 export function Modal({
   title,
@@ -248,9 +250,14 @@ function OneDialog({ d }: { d: DialogState }) {
           wide
           footer={
             <>
-              <button className="btn" onClick={() => void store.discardRecovery()} data-testid="recover-discard">
-                Discard them
+              {/* RECOV: the spec's four choices. Ignore keeps the copy for next time; "the last saved version" keeps it in Version History. */}
+              <button className="btn" onClick={() => store.closeDialogIf(d)} data-testid="recover-ignore" data-tip="Decide later: it is offered again next time you open the project">
+                Ignore for now
               </button>
+              <button className="btn" onClick={() => void store.discardRecovery()} data-testid="recover-discard" data-tip="The unsaved changes are kept in Version History, not deleted">
+                Open the last saved version
+              </button>
+              <RecoverCompare d={d} />
               <button
                 className={`btn${busy ? ' btn-primary' : ''}`}
                 data-autofocus={busy || undefined}
@@ -261,16 +268,26 @@ function OneDialog({ d }: { d: DialogState }) {
               </button>
               {!busy && (
                 <button className="btn btn-primary" data-autofocus onClick={() => store.acceptRecovery(d.recovered)} data-testid="recover-accept">
-                  Recover changes
+                  Recover the latest session
                 </button>
               )}
             </>
           }
         >
+          <p data-testid="recover-headline">
+            <strong>An interrupted session was detected. A recoverable version of this project is available.</strong>
+          </p>
           <p>
             "{d.projectName}" has changes from <strong>{new Date(d.savedAt).toLocaleString()}</strong> that were never saved,{' '}
             {d.here ? 'because another project was opened here before they were saved.' : 'probably because the page was closed or refreshed.'}
           </p>
+          {d.during && (
+            <p className="vh-bad" data-testid="recover-partial">
+              They were copied while "{d.during}" was still running, so they may hold only part of what it changed. The version from before it is in
+              Version History.
+            </p>
+          )}
+          <RecoverComparison d={d} />
           {busy ? (
             <p className="muted">Other unsaved changes are open here already. Keep these as a new project, so nothing is lost, or discard them.</p>
           ) : (
@@ -282,6 +299,8 @@ function OneDialog({ d }: { d: DialogState }) {
         </Modal>
       );
     }
+    case 'versions':
+      return <VersionHistoryDialog projectId={d.projectId} tab={d.tab} />;
     case 'load-error':
       return (
         <Modal
@@ -292,6 +311,9 @@ function OneDialog({ d }: { d: DialogState }) {
             <>
               <button className="btn" onClick={close}>
                 Close
+              </button>
+              <button className="btn" data-testid="load-error-versions" onClick={() => store.openDialog({ kind: 'versions', projectId: d.projectId, tab: 'recover' })}>
+                Version History
               </button>
               {d.hasBackup && (
                 <button className="btn btn-primary" onClick={() => void store.openBackup(d.projectId)}>
@@ -669,7 +691,10 @@ function SettingsDialog({ tab: first }: { tab?: 'editor' | 'keys' }) {
           />
           <p className="muted indent">
             A few seconds after each change, unsaved work is copied aside. If the page closes before you save, you are offered the copy next time. It never
-            replaces your saved project by itself.
+            replaces your saved project by itself.{' '}
+            <button className="link-btn" data-testid="settings-backups" onClick={() => store.openDialog({ kind: 'versions', tab: 'storage' })}>
+              Backup and storage settings
+            </button>
           </p>
           <Toggle
             checked={settings.reopenLast}
@@ -725,5 +750,56 @@ function SettingsDialog({ tab: first }: { tab?: 'editor' | 'keys' }) {
         </div>
       )}
     </Modal>
+  );
+}
+
+/** RECOV: the recovery question's "Compare" choice: the unsaved changes against the last saved version. */
+const recoverCompareOpen = new Set<DialogState>();
+const recoverListeners = new Set<() => void>();
+
+function RecoverCompare({ d }: { d: Extract<DialogState, { kind: 'recover' }> }) {
+  return (
+    <button
+      className="btn"
+      data-testid="recover-compare"
+      onClick={() => {
+        if (recoverCompareOpen.has(d)) recoverCompareOpen.delete(d);
+        else recoverCompareOpen.add(d);
+        for (const f of recoverListeners) f();
+      }}
+    >
+      Compare the versions
+    </button>
+  );
+}
+
+function RecoverComparison({ d }: { d: Extract<DialogState, { kind: 'recover' }> }) {
+  const [, setN] = useState(0);
+  useEffect(() => {
+    const f = () => setN((n) => n + 1);
+    recoverListeners.add(f);
+    return () => void recoverListeners.delete(f);
+  }, []);
+  const saved = useEditor((s) => s.savedProject);
+  if (!recoverCompareOpen.has(d) || !saved) return null;
+  const c = compareProjects(saved, d.recovered);
+  return (
+    <div className="vh-compare" data-testid="recover-comparison">
+      <h4>Last saved version → the unsaved changes</h4>
+      {c.same ? (
+        <p>No differences.</p>
+      ) : (
+        c.sections.map((sec) => (
+          <div key={sec.title}>
+            <strong>{sec.title}</strong>
+            <ul className="notice-list">
+              {sec.lines.map((l, i) => (
+                <li key={i}>{l}</li>
+              ))}
+            </ul>
+          </div>
+        ))
+      )}
+    </div>
   );
 }

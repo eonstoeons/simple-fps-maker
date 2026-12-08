@@ -228,12 +228,16 @@ export type DialogState =
       base?: number | null;
       /** Left by this page: another project was opened here before the changes were saved (not a closed page). */
       here?: boolean;
+      /** RECOV: copied while this AI or script request was still running (it may hold only part of it). */
+      during?: string;
       next?: DialogState;
     }
   /** `next`: the window shown when this one is closed (e.g. the recovery offer after the repairs). */
   /** late: shown over a window the owner works in (store.noticeOver): it leaves the keyboard where it is. */
   | { kind: 'notice'; title: string; message: string; items?: string[]; next?: DialogState; late?: boolean }
   | { kind: 'load-error'; projectId: string; message: string; hasBackup: boolean }
+  /** RECOV: Version History (components/VersionHistory.tsx); no projectId: the open project, or Recover a project. */
+  | { kind: 'versions'; projectId?: string; tab?: 'versions' | 'recover' | 'storage' }
   | {
       kind: 'import-conflict';
       existingName: string;

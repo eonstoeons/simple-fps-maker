@@ -105,7 +105,7 @@ export const TEMPERAMENTS: Temperament[] = [
 // prettier-ignore
 export const ARCS: Record<ArcPath, { outcome: string; stages: [string, string[]][] }> = {
   redemption: { outcome: 'makes good on the thing they did wrong, at a price', stages: [
-    ['hides the wrong they did', ['[Not everything that went wrong here is somebody\'s fault|Some of what happened here was nobody\'s doing|You can\'t pin all of this on one person|Bad luck did most of it].', 'Leave it. [Some things are better as they are|Digging it up helps nobody now|What\'s buried out there can stay buried|Let the past keep its secrets].']],
+    ['hides the wrong they did', ['[Not everything that went wrong here is somebody\'s fault|Some of what happened here was nobody\'s doing|You can\'t pin all of this on one person|Bad luck did most of it].', 'Leave it. [Some things are better as they are|Digging it up helps nobody now|What\'s buried since {disaster} can stay buried|Let {disaster} keep its secrets|Not everything needs saying out loud].']],
     ['admits it, to one person', ['[I was there when it started|I was in the room the night it began|I saw the first of it, up close|I was one of the first to know]. [I have been pretending I wasn\'t|I\'ve let you all think otherwise|I\'ve kept quiet about it ever since].', '[You should know what I did before you trust me with anything else|Before you hand me anything else, hear what I did|There\'s something you ought to know before we go on].']],
     ['pays for it in full', ['[This one\'s mine to do. I owe it|Let me take this one. I owe it|Stand aside. This debt is mine].', 'Let me do this. [Let me have done one thing properly|Let me put one thing right before the end|I want one thing on my account that I\'m proud of].']],
   ] },
@@ -174,7 +174,7 @@ export const PATH_NAMES: Record<ArcPath, string> = {
 /** What brought the player here, and how the last mission answers it ({kin} {relation} as in the text). */
 export const STAKES: { text: string; kin: boolean; payoff: string }[] = [
   { text: 'Your {relation}, {kin}, was on the last list from {workplace}. Nobody has crossed the name out yet.', kin: true, payoff: 'You came for {kin}, and {kin} is beside you at the end. Nobody gets to cross that name out now.' },
-  { text: '{kin} is your {relation}, and the last letter you had from {settlement} was in {kin}\'s handwriting.', kin: true, payoff: '[{kin} writes another letter, after|{kin} sits down to write again, after|Afterwards, {kin} starts another letter]. [You are in it this time|This one has your name in it|It mentions you, twice].' },
+  { text: '{kin} is your {relation}, and the last letter you had from {settlement} was in {kin}\'s handwriting.', kin: true, payoff: '[{kin} writes another letter, after|{kin} sits down to write again, after|Afterwards, {kin} starts another letter|{kin} writes home again, the first letter since {disaster}]. [You are in it this time|It mentions you, twice|Half of it is about you|It ends with your name].' },
   { text: 'You signed the inspection that called {source} safe. You would like to know whether you were lied to or simply wrong.', kin: false, payoff: 'You came to learn whether you were lied to or simply wrong. Both, it turns out. You sign nothing on the way out.' },
   { text: 'You grew up within sight of {source}, and you are the only one they could find who still remembers the old way in.', kin: false, payoff: 'You knew the old way in. Now you know the way out, and you will not forget that either.' },
   { text: 'You are being paid, and well. That was supposed to be the whole reason.', kin: false, payoff: 'You were paid. It stopped being the reason a long time ago, and you are not sure when.' },
@@ -195,51 +195,51 @@ export const ARC_SHOWN: Record<ArcPath, { deed: string[]; calm: string[]; after:
   redemption: {
     calm: ['{name} [takes the worst job of the day, the one nobody wants, without being asked|spends the whole quiet day mending what {name} broke|goes round everyone {name} let down, one at a time, and says sorry].'],
     deed: ['{name} goes back into {place} alone to undo what {name} did, and comes out [with burned hands|grey with dust and silent|limping, and lighter somehow]. [{name} does not say what else it cost|Nobody asks what it cost|{name} never talks about it].', '{name} [gives up the one thing that would have kept {name} safe, so the others can go|hands over the last of what {name} had, so the others can go|trades {name}\'s own way out for everyone else\'s]. [Nobody asked {name} to|Nobody had to ask|It is not discussed].'],
-    after: ['{name} still takes the worst jobs first, without being asked. Nobody asks why any more.', 'When people talk about what went wrong, {name} stays in the room now, and answers.'],
+    after: ['{name} [still takes the worst jobs first, without being asked|is first to the hardest work every morning, unasked|volunteers for every job nobody wants]. [Nobody asks why any more|Nobody has to ask why|Everyone knows why, and nobody says].', '[When people talk about what went wrong, {name} stays in the room now, and answers|{name} no longer leaves the room when {disaster} comes up|{name} answers now, whenever anyone asks about {disaster}].'],
   },
   corruption: {
     calm: ['{name} [counts the stores twice, and quietly moves the best of it to one side|takes the warm corner and the extra blanket, and nobody says a word|starts keeping a list of who is worth feeding|eats first now, and nobody mentions it|keeps the key to the stores on a string round the neck].'],
     deed: ['{name} shares out {treat} meant for everyone, to the ones who are useful, and keeps the rest.', '{name} [keeps the gate shut on the people outside and does not look back at them|bars the door against the ones outside, and does not flinch|turns the late ones away without a word].'],
-    after: ['{name} decides who eats now. Nobody remembers agreeing to it.', 'People step aside when {name} comes in, and {name} has stopped noticing.'],
+    after: ['{name} [decides who eats now. Nobody remembers agreeing to it|holds the keys to the stores now, and nobody remembers handing them over|has the last say on rations now, and nobody quite knows how].', '[People step aside when {name} comes in, and {name} has stopped noticing|Conversations stop when {name} walks in|People lower their voices around {name} now].'],
   },
   growth: {
     calm: ['{name} [draws up the plan, and everyone listens|chalks the plan on the wall and talks everyone through it|sits the others down and gives everyone a job, and it works|settles the argument at supper with one sentence].'],
     deed: ['When it goes wrong, it is {name} who calls out where to go, and everyone goes.', '{name} [makes the call nobody else will make, out loud, and it holds|decides, in front of everyone, and nobody argues|takes the decision nobody wanted, and it stands].'],
-    after: ['People bring their questions to {name} now, and {name} answers every one, even the daft ones.', '{name} [keeps a list of everyone who still needs something, and works down it every morning|goes door to door every evening, asking who needs what|knows who is short of what, and fixes it before anyone asks|has started a rota, and somehow everyone follows it|is the one people come to now, with every small trouble].'],
+    after: ['[People bring their questions to {name} now, and {name} answers every one, even the daft ones|{name} is who people ask now, about everything from {threat} to the stove|When something needs deciding, people look to {name} first].', '{name} [keeps a list of everyone who still needs something, and works down it every morning|goes door to door every evening, asking who needs what|knows who is short of what, and fixes it before anyone asks|has started a rota, and somehow everyone follows it|is the one people come to now, with every small trouble].'],
   },
   disillusion: {
     calm: ['{name} [burns the letter from {authority} in the stove, unread|stops wearing the badge, and nobody asks why|takes down the notice from {authority} and uses the back for a shopping list].'],
     deed: ['{name} tears up the orders from {authority} and starts handing out what is in the stores.', '{name} stops answering {authority} and starts answering the door instead.'],
-    after: ['{name} has not worn the badge since. It is in a drawer somewhere, face down.', '{name} works for whoever knocks now, and keeps no record of it.'],
+    after: ['{name} [has not worn the badge since. It is in a drawer somewhere, face down|stopped wearing the uniform the day after|has put away every scrap of paper from {authority}, unread].', '{name} [works for whoever knocks now, and keeps no record of it|helps anyone who asks, and answers to nobody|has one rule now: people first, {authority} never].'],
   },
   acceptance: {
     calm: ['{name} [clears out a cupboard of things kept for people who are not coming back|sets one less place at supper, and says nothing|gives away a coat that belonged to somebody else].'],
     deed: ['{name} takes out {thing}, carried the whole way without a word to anyone, sits with it a long time, then puts it down and gets up.', '{name} stops saving a place by the fire for the ones who are not coming, and says nothing about it.'],
-    after: ['{name} talks about the ones who are gone now, out loud, and laughs at the right bits.', '{name} still has {thing}, carried all this way and never mentioned. It is all {name} kept, and it is enough.'],
+    after: ['{name} [talks about the ones who are gone now, out loud, and laughs at the right bits|says the names of the dead out loud now, at supper|tells stories about the ones lost to {disaster}, and laughs].', '{name} still has {thing}, carried all this way and never mentioned. [It is all {name} kept, and it is enough|It is the one thing {name} kept from before {disaster}|{name} turns it over sometimes, and smiles].'],
   },
   forgiveness: {
     calm: ['{name} [cooks for the one person {name} swore never to speak to again|mends the coat of the one person {name} had stopped speaking to|saves the one person {name} hated a seat by the fire].'],
     deed: ['{name} sits down beside the one person {name} swore never to speak to again, and passes them a cup.', '{name} tears a page out of the notebook, the one with the name on it, and lets the wind take it.'],
-    after: ['{name} has stopped keeping score. You can tell: {name} sleeps now.', '{name} shares a table with someone {name} once would not share a road with.'],
+    after: ['{name} [has stopped keeping score. You can tell: {name} sleeps now|sleeps through the night now, for the first time since {disaster}|has let the old grudge go, and looks years younger for it].', '{name} [shares a table with someone {name} once would not share a road with|eats beside an old enemy now, and passes the salt|has made peace with someone nobody thought {name} would].'],
   },
   hardening: {
     calm: ['{name} [rations the water without asking anyone|sets the watch rota alone, and puts the weakest on the worst hours|locks the stores and keeps the only key|decides who stays and who goes, and writes it on the wall].'],
     deed: ['{name} [gives the order to go before the last of them are in|calls time before the stragglers are in|closes the line with people still outside it]. Nobody argues. [{name} does not look back|{name} does not watch them go|{name} keeps walking].', '{name} shuts the door on the ones still outside, and holds it shut.'],
-    after: ['{name} gives the orders now, and does not look up from the map while giving them.', '{name} still checks the locks twice a night, and never says why.'],
+    after: ['{name} [gives the orders now, and does not look up from the map while giving them|runs things now, and runs them hard|gives the orders now. Nobody argues twice].', '{name} [still checks the locks twice a night, and never says why|sleeps by the door now, with a weapon in reach|trusts nobody new, and says so].'],
   },
   unchanged: {
     calm: ['{name} [does the same rounds as on the first day, in the same order|cleans the same rifle the same way, and hums the same tune|keeps the same hours as ever, as if none of it happened].'],
     deed: ['{name} does exactly what {name} said on the first day, and nothing else.', 'Everyone else is shaken. {name} is already sorting through the wreckage like a {job} on an ordinary shift.'],
-    after: ['{name} is the same as on the first day: first up, last to sleep, a {job} to the bone.', '{name} has not changed a hair, and some days that is what holds the place together.'],
+    after: ['{name} is the same as on the first day: [first up, last to sleep, a {job} to the bone|the same habits, the same jokes, the same {job}|still a {job} before anything else].', '{name} [has not changed a hair, and some days that is what holds the place together|is exactly who {name} was before {disaster}, which is a comfort|is the one fixed point left, and everyone leans on it].'],
   },
   sacrifice: {
     calm: ['{name} [quietly gives away everything {name} owns, one thing to each person|writes letters all afternoon, and gives them to someone to keep|spends the quiet day teaching someone else how to do {name}\'s job].'],
     deed: ['{name} [stays behind to hold {place} so the rest can get out|holds {place} while the rest get clear|keeps {place} shut behind the others, from the wrong side|takes the last post at {place}, and waves the others on|is the last one at {place}, by choice]. [Nobody sees the end of it|Nobody comes back with the end of the story|The noise stops a while later|Then it goes quiet at {place}|Nobody hears what happens next].', '{name} goes back for the others, alone, and the door closes behind {name}.'],
-    after: ['There is a space at the table where {name} sat. Nobody takes it.', 'People say {name}\'s name when they shut the gate at night.'],
+    after: ['[There is a space at the table where {name} sat. Nobody takes it|Nobody sits in {name}\'s chair|{name}\'s coat still hangs by the door].', '[People say {name}\'s name when they shut the gate at night|Someone has carved {name}\'s name by the gate|They tell the new ones about {name}, every time].'],
   },
   reconciliation: {
     calm: ['{name} [walks out to the one person {name} would not speak to, and they come back together|sits with an old enemy all afternoon, and they laugh once|says the thing that should have been said years ago, quietly, over supper].'],
     deed: ['{name} goes back for the one person {name} would not speak to, and they come out together.', '{name} says the thing that should have been said years ago, out loud, in front of everyone.'],
-    after: ['{name} and the one {name} would not speak to are hardly ever apart now.', '{name} writes every week to the one {name} fell out with, and gets an answer.'],
+    after: ['{name} and the one {name} would not speak to [are hardly ever apart now|are seen together everywhere now|argue every day now, like old friends].', '{name} [writes every week to the one {name} fell out with, and gets an answer|has made it up with an old friend, and visits every week|and an old friend have started over].'],
   },
 };

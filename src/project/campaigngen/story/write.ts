@@ -49,6 +49,7 @@ import {
 import { LEX, OUTBREAK_WORDS } from './genres';
 import {
   ACCUSE,
+  ANTAGONIST_LAST,
   ANTAGONIST_LINES,
   CALLBACKS,
   CONFRONT,
@@ -60,6 +61,9 @@ import {
   KNEW_HOW_UNSIGNED,
   LAST_WORDS,
   LIE_AFTER,
+  LIE_AFTER_MET,
+  LIE_AFTER_NEAR,
+  LIE_AFTER_RADIO,
   LINES,
   TRUTH_LEADS,
   TRUTH_TITLES,
@@ -131,7 +135,8 @@ export class Phrasing {
     const usable = (l: string) =>
       !/\{([A-Za-z]+)\}/.test(l) || [...l.matchAll(/\{([A-Za-z]+)\}/g)].every((m) => (ctx[m[1]] ?? ctx[m[1][0].toLowerCase() + m[1].slice(1)]) !== '');
     const fit = pool.filter((l) => fitsEra(l, this.era) && usable(l));
-    const list = (fit.length ? fit : pool).map((l) => fill(stripTag(l), ctx));
+    const tpl = (fit.length ? fit : pool).map((l) => stripTag(l));
+    const list = tpl.map((l) => fill(l, ctx));
     if (!list.length) return '';
     // A line with no sentence of four words or more leaves no trace between missions, so it would always look unused and
     // win every time: it counts as used as often as the most-used countable line of the pool.
@@ -142,7 +147,14 @@ export class Phrasing {
     const best = Math.min(...scores);
     if (best >= maxUses) return '';
     const ties = list.filter((_t, i) => scores[i] === best);
-    const got = this.rng.pick(ties);
+    let got = this.rng.pick(ties);
+    // A line used before comes back with other choices in its [a|b] parts, where that gives a sentence not yet said.
+    const t0 = tpl[list.indexOf(got)];
+    if (t0?.includes('[') && this.uses(got) > 0)
+      for (const k of [1, 2, 3]) {
+        const alt = fill(t0, { ...ctx, _v: `${ctx._v ?? ''}|${k}` });
+        if (this.uses(alt) < this.uses(got)) got = alt;
+      }
     for (const p of phrasesOf(got)) this.local[p] = (this.local[p] ?? 0) + 1;
     this.local[`=${got.toLowerCase()}`] = (this.local[`=${got.toLowerCase()}`] ?? 0) + 1;
     return got;
@@ -241,7 +253,9 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
     .filter((w) => !/[A-Z]/.test(w))
     .map((w) => w.toLowerCase());
   const isOwn = (t: string) => ownWords.some((w) => t.toLowerCase().includes(w));
-  const things = keptThingsFor(era).filter((x) => x !== craft.words.motif);
+  // Nobody else's keepsake: not the campaign's motif, and not a thing someone in the cast already carries.
+  const owned = new Set([craft.words.motif, ...craft.setups.map((x) => x.motif)].filter(Boolean).map((x) => String(x).toLowerCase()));
+  const things = keptThingsFor(era).filter((x) => !owned.has(x.toLowerCase()));
   /** The speaker's own life, fixed for the campaign: their job, someone of theirs who is not here, a thing they keep, where you met. */
   // No two people of one campaign miss the same relative or keep the same thing.
   const lifeOrder = [handler.id, ...craft.cast.map((c) => c.id).filter((id) => id !== handler.id)];
@@ -667,7 +681,15 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
         const ch = craft.choices.find((c) => c.id === chId);
         // The last choice is answered by the ending itself.
         if (!ch || (index === n - 1 && ch === craft.choices[craft.choices.length - 1])) continue;
-        const firstTime = ch.acknowledged.indexOf(index) === 0;
+        // A choice about a place's fate is not talked about while you are still there, or within a day of it (the same
+        // day, or the small hours after, is too soon for news of who moved in).
+        const chPlaces = [placeAt(ch.mission)?.name, craft.missions[ch.mission]?.placeName].filter((x): x is string => !!x);
+        const aboutPlace = ch.echoes.concat(ch.options.map((o) => o.consequence)).some((e) => chPlaces.some((pl) => e.includes(pl)));
+        const at = (j: number) => bible.outline?.[j]?.start ?? craft.missions[j]?.start ?? 0;
+        const tooSoon = (j: number) =>
+          aboutPlace && ([placeAt(j)?.name, craft.missions[j]?.placeName].some((pl) => !!pl && chPlaces.includes(pl)) || at(j) - at(ch.mission) < 1440);
+        if (tooSoon(index)) continue;
+        const firstTime = ch.acknowledged.filter((j) => !tooSoon(j)).indexOf(index) === 0;
         // One opener per choice, a different one each time, none more than twice in a campaign (then the news stands alone).
         const lead = firstTime ? '' : say(ECHO_LEADS, {}, 2);
         ch.options.forEach((o, oi) =>
@@ -691,6 +713,32 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
 
   // Who is here and can speak (the handler and the antagonist have scenes of their own).
   const presentIds = beat.present.filter((id) => canSpeak(id) && id !== handler.id && id !== craft.antagonist.character);
+  // The antagonist's last words: what they wanted all along, in their own words.
+  // A person's want is their own; a group's is the faction's purpose, said as "we".
+  const lastWords = (a: typeof craft.antagonist) => {
+    if (a.kind === 'force') return '';
+    const fac = a.kind === 'group' ? world?.factions?.find((f) => f.hostile && f.name === a.name) : undefined;
+    const raw = a.kind === 'group' ? (fac?.purpose ? `to ${fac.purpose}` : '') : fill(a.motive ?? '', ctx);
+    const w = raw.trim().replace(/[.!]+$/, '');
+    if (!w) return '';
+    const low = /^[A-Z][a-z]/.test(w) ? w[0].toLowerCase() + w.slice(1) : w;
+    const want =
+      a.kind === 'person'
+        ? low
+            .replace(/\bthey went in with\b/g, 'I went in with')
+            .replace(/\bleaves them behind\b/g, 'leaves me behind')
+            .replace(/\bof theirs\b/g, 'of mine')
+        : low
+            .replace(/\bitself\b/g, 'ourselves')
+            .replace(/\b(its|their)\b/g, 'our')
+            .replace(/\bthey\b/g, 'we')
+            .replace(/\bthem\b/g, 'us');
+    const why = (a.justification ?? '').trim().replace(/[.!]+$/, '');
+    return say(
+      ANTAGONIST_LAST[a.kind].filter((t) => why || !t.includes('{why}')),
+      { want, why },
+    );
+  };
   // The antagonist shows itself: in its own voice, or (a force) in what it does.
   if (mc.antagonist) {
     const a = craft.antagonist;
@@ -703,7 +751,7 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
         character: a.character,
         mode: inPerson ? 'person' : 'radio',
         when: isLast ? 'midway' : 'midway',
-        lines: [line(a.character, say(pool)), ...(answer ? [line(answer, voiced(answer, 'pushback'))] : [])],
+        lines: [line(a.character, (isLast ? lastWords(a) : '') || say(pool)), ...(answer ? [line(answer, voiced(answer, 'pushback'))] : [])],
       });
     } else if (a.kind === 'force') (isLast ? closing : narration).push(say(pool));
   }
@@ -932,7 +980,16 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
     (m) => m.layer === 'central' && m.revealAt === index - 1 && !!plan.characters.find((c) => c.id === m.revealer && !c.reliable),
   )) {
     const by = presentIds.find((x) => x !== my.revealer) ?? (hOk && my.revealer !== handler.id ? handler.id : '');
-    const text = by && P(my.revealer) ? say(LIE_AFTER, { culprit: P(my.revealer)!.short }) : '';
+    // "Sat with us" only for a companion who travelled with the group; someone met face to face before the reveal, and a
+    // voice on the radio (the handler, a remote voice, an antagonist heard but not yet confronted), each get their own lines.
+    const liar = craft.cast.find((c) => c.id === my.revealer);
+    const isAnt = my.revealer === craft.antagonist.character;
+    const met =
+      my.revealer !== handler.id &&
+      !liar?.remote &&
+      plan.beats.slice(0, index - 1).some((b, j) => b.present.includes(my.revealer) && (!isAnt || craft.missions[j]?.beat === 'confront'));
+    const how = met && liar?.role === 'companion' ? LIE_AFTER_NEAR : met ? LIE_AFTER_MET : LIE_AFTER_RADIO;
+    const text = by && P(my.revealer) ? say([...LIE_AFTER, ...how], { culprit: P(my.revealer)!.short }) : '';
     // Said first in their own scene, if they have one here; otherwise a scene of its own.
     const theirs = scenes.find((sc) => sc.character === by);
     if (text && theirs) theirs.lines.unshift(line(by, text));
@@ -1156,17 +1213,17 @@ function finalEnding(
     : v!.option === 0
       ? fill(
           rng.pick([
-            '{who} is beside you at the end. {who} did not have to be.',
-            '{who} walks out with you. Neither of you says much.',
-            'At the end it is {who} beside you, the way it was through the worst of it.',
+            '[{who} is beside you at the end. {who} did not have to be|{who} is beside you at the end, by choice|{who} stays at your side to the end, unasked].',
+            '{who} walks out of {place} with you. [Neither of you says much|You do not need to talk|Neither of you looks back].',
+            'At the end it is {who} beside you, the way it was through the worst of {disaster}.',
           ]),
-          { who: whoName },
+          { ...ctx, who: whoName },
         )
       : fill(
           rng.pick([
-            '{who} is not beside you at the end. {who} stayed at {place} to deal with what that choice left behind, and you let them.',
-            '{who} stays at {place}. Someone has to live with what was decided there, and {who} chose to.',
-            "You leave {who} at {place}, by {who}'s own choice. You look back once.",
+            '{who} is not beside you at the end. [{who} stayed at {place} to deal with what that choice left behind, and you let them|{who} stayed behind at {place}, to answer for that choice|{who} would not leave {place} after that choice, and you did not argue].',
+            '{who} stays at {place}. [Someone has to live with what was decided there, and {who} chose to|Somebody has to see the choice through, and {who} does|{who} means to make that choice come out right].',
+            "[You leave {who} at {place}, by {who}'s own choice. You look back once|{who} waves you off from {place} and turns back to the work|The last you see of {who} is at {place}, already busy].",
           ]),
           { ...ctx, who: whoName },
         );
@@ -1227,7 +1284,7 @@ function finalEnding(
   const motifLine = motif
     ? fill(
         rng.pick([
-          `You think of {motif}${owner ? `, ${P(owner.id)?.short ?? owner.short}'s` : ''}. You noticed it on the first days without knowing why. Now you know.`,
+          `You think of {motif}${owner ? `, ${P(owner.id)?.short ?? owner.short}'s` : ''}. [You noticed it on the first days without knowing why. Now you know|It meant nothing to you then. It means a great deal now|You did not know what it was worth when you first saw it].`,
           `At the end someone presses {motif}${owner ? `, ${P(owner.id)?.short ?? owner.short}'s,` : ''} into your hand. It weighs nothing. You carry it anyway.`,
           `{Motif}${owner ? `, ${P(owner.id)?.short ?? owner.short}'s,` : ''} turns up in the last of the packing, and it goes with you. [Some things are worth more than they look|It is small, and it outlasted {disaster}|You will keep it longer than you keep the memory of {disaster}].`,
         ]),

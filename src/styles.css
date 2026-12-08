@@ -11045,3 +11045,66 @@ p.music-style-note {
   opacity: 0.8;
   line-height: 1.35;
 }
+
+/* RECOV: Version History window (components/VersionHistory.tsx) */
+.vh-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+.vh-list {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  max-height: 52vh;
+  overflow: auto;
+}
+.vh-item {
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin-bottom: 6px;
+}
+.vh-row-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+.vh-row-head .vh-title {
+  flex: 1;
+}
+.vh-row-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 12px;
+  margin: 4px 0;
+}
+.vh-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.vh-ok {
+  color: #7fd18b;
+}
+.vh-bad {
+  color: #f0a35e;
+}
+.vh-confirm,
+.vh-compare {
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin: 8px 0;
+  background: rgba(255, 255, 255, 0.04);
+}
+.vh-compare h4 {
+  margin: 8px 0 2px;
+}
+.vh-details {
+  font-size: 12px;
+}

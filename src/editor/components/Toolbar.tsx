@@ -1,4 +1,6 @@
-import { FilePlus, FolderOpen, Package, Play, Redo2, Save, Search, Settings, Undo2, FileArchive, SquarePlay, MonitorPlay, Users } from 'lucide-react';
+import { FilePlus, FolderOpen, Package, Play, Redo2, Save, Search, Settings, Undo2, FileArchive, SquarePlay, MonitorPlay, Users, History } from 'lucide-react';
+import { useState } from 'react';
+import { ContextMenu, type MenuItem } from './ContextMenu';
 import { playTargetFor } from '../../project/campaign';
 import { store, useEditor } from '../store';
 import { playFromTitle, testMultiplayer, testableMode } from '../playModes';
@@ -28,6 +30,18 @@ export function Toolbar() {
   const status = savedLabel(dirty, saving, autosavedAt);
   const undoLabel = past.length ? `Undo ${past[past.length - 1].label}` : 'Nothing to undo';
   const redoLabel = future.length ? `Redo ${future[0].label}` : 'Nothing to redo';
+  // RECOV: the project's Version History menu.
+  const [historyMenu, setHistoryMenu] = useState<{ x: number; y: number } | null>(null);
+  const historyItems: MenuItem[] = [
+    { label: 'Version History…', action: () => store.openDialog({ kind: 'versions' }) },
+    {
+      label: 'Create Backup',
+      action: () => void store.versions.createManual().catch((e: Error) => store.log('error', `No backup was made: ${e.message}`, true)),
+    },
+    { label: 'Recover Project…', action: () => store.openDialog({ kind: 'versions', tab: 'recover' }) },
+    { separator: true },
+    { label: 'Backup and Storage Settings…', action: () => store.openDialog({ kind: 'versions', tab: 'storage' }) },
+  ];
 
   return (
     <header className="toolbar" data-testid="toolbar">
@@ -68,6 +82,20 @@ export function Toolbar() {
           <FileArchive size={17} />
           <span>Backup</span>
         </button>
+        <button
+          className="tb-btn"
+          data-tip="Version History: earlier versions of this project, Create Backup, Recover Project"
+          data-testid="history-button"
+          disabled={!project}
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            setHistoryMenu({ x: r.left, y: r.bottom + 4 });
+          }}
+        >
+          <History size={17} />
+          <span>History</span>
+        </button>
+        {historyMenu && <ContextMenu x={historyMenu.x} y={historyMenu.y} items={historyItems} onClose={() => setHistoryMenu(null)} />}
       </div>
 
       <div className="tb-group">

@@ -1020,11 +1020,25 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
       }
     }
     const past = (id: number) => (walked.get(id) ?? 0) > (walked.get(from) ?? 0);
+    // (And only past it: no way round the door's room as short, or a player takes that and finds the key first. QA2.)
+    const walkedRound = new Map<number, number>([[start, 0]]);
+    if (from !== start)
+      for (const q = [start]; q.length; ) {
+        const x = q.shift()!;
+        for (let li = 0; li < links.length - 1; li++) {
+          const l = links[li];
+          const y = l.a === x ? l.b : l.b === x ? l.a : -1;
+          if (y < 0 || y === from || walkedRound.has(y) || (l.kind !== 'open' && l.kind !== 'gate')) continue;
+          walkedRound.set(y, walkedRound.get(x)! + 1);
+          q.push(y);
+        }
+      }
+    const behind = (id: number) => from === start || !walkedRound.has(id) || walkedRound.get(id)! > (walked.get(id) ?? 0);
     const rank = (id: number) =>
       near.size < 2
         ? // (The door's room has no other room of its zone next to it: the key is in that room itself.)
           o.route === 'complex' || id === from ? 0 : 1
-        : near.get(id) === 1 && past(id) ? 0 : near.get(id) === 0 ? 1 : near.get(id) === 1 ? 3 : (near.get(id) ?? 97) + 2;
+        : near.get(id) === 1 && past(id) ? (behind(id) ? 0 : 2) : near.get(id) === 0 ? 1 : near.get(id) === 1 ? 3 : (near.get(id) ?? 97) + 2;
     const keyArea = [...pool].sort((p, q) => rank(p.id) - rank(q.id) || Number(deg(p.id) > 1) - Number(deg(q.id) > 1) || q.depth - p.depth || p.id - q.id)[0];
     keys.push({ key: color, area: keyArea.id, gate: links.length - 1 });
     if (keyArea.id !== start) keyArea.role = 'key';

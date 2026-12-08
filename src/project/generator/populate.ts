@@ -159,6 +159,8 @@ export function populate(i: PopulateInput): Placed {
   // Grids kept up to date as things go down (scanning every thing for every cell is far too slow on Huge maps).
   const H = f.height;
   const occ = new Uint8Array(W * H);
+  /** LVL: the quiet patches' cells (see `hushes`): nothing is put on them. */
+  const hushGrid = new Uint8Array(W * H);
   const solidGrid = new Uint8Array(W * H);
   const doorGrid = new Uint8Array(W * H);
   const mark = (t: Thing) => {
@@ -189,7 +191,7 @@ export function populate(i: PopulateInput): Placed {
     for (let y = a.rect.y; y < a.rect.y + a.rect.h; y++)
       for (let x = a.rect.x; x < Math.min(half, a.rect.x + a.rect.w); x++) {
         const k = y * W + x;
-        if (built.owner[k] !== area || !plain(cell(x, y)) || thingAt(x, y) || nearSolid(x, y) || nearOpening(x, y)) continue;
+        if (built.owner[k] !== area || !plain(cell(x, y)) || thingAt(x, y) || nearSolid(x, y) || nearOpening(x, y) || hushGrid[k]) continue;
         if (!o.lane && built.lane[k]) continue;
         if (o.edge && !N4.some(([dx, dy]) => cell(x + dx, y + dy)?.kind === 'wall')) continue;
         out.push({ x, y });
@@ -228,7 +230,7 @@ export function populate(i: PopulateInput): Placed {
     for (let y = p.y - 1; y <= p.y + 1; y++) for (let x = p.x - 1; x <= p.x + 1; x++) if (x >= 0 && y >= 0 && x < W && y < H) keep[y * W + x] = 1;
   };
   const put = (type: string, p: CellPos, angle = 0, props: Thing['props'] = {}, id = nid()): string | null => {
-    if (thingAt(p.x, p.y)) return null;
+    if (thingAt(p.x, p.y) || hushGrid[p.y * W + p.x]) return null;
     const before = f.things.length;
     f = placeThing(f, type as Exclude<ThingType, 'player_start'>, p, angle, id, props);
     if (f.things.length <= before) return null;
@@ -564,6 +566,23 @@ export function populate(i: PopulateInput): Placed {
       const share = Math.round((total * ws[a.id]) / sum);
       planned.set(a.id, Math.min(Math.floor((open.get(a.id) ?? 0) / 3), Math.max(least, b === 'climax' ? Math.min(share, Math.round(total * 0.2)) : share)));
     }
+    // LVL (DQA-28): a Straightforward way on is short (the goals close together), so its fights alone can leave the map
+    // near empty: the rest go to rooms off it, a guard and its reward each (quiet rooms on the way on stay quiet). Only
+    // up to near the floor (never-near-empty), not the whole total: the supplies follow the enemies, and a big top-up
+    // on Medium alone would leave Easy's supplies (already at their spacing limit) short of their lead.
+    if (i.guide) {
+      const room = (a: (typeof areas)[number]) => Math.floor((open.get(a.id) ?? 0) / 3) - (planned.get(a.id) ?? 0);
+      // (Easy too: fewer in each fight, but never a near-empty map, so its floor here is Medium's.)
+      const floorAll = enemyCap * 0.4 * Math.max(1, RULES.density[i.difficulty] / RULES.density.medium) * (tune?.enemies ?? 1);
+      let short = Math.round(Math.min(enemyCap, floorAll) * 0.8) - [...planned.values()].reduce((s2, n) => s2 + n, 0);
+      for (const a of areas.filter((x) => !x.main && x.id !== startArea && beats.get(x.id) === 'calm' && room(x) >= 1)) {
+        if (short <= 0) break;
+        beats.set(a.id, 'guard');
+        const n = Math.min(room(a), Math.max(1, Math.min(3, short)));
+        planned.set(a.id, n);
+        short -= n;
+      }
+    }
     // The quiet rooms are the calm and rest beats (people, notes and scenes look for them).
     quiet.clear();
     for (const [id, b] of beats) if (b === 'calm' || b === 'rest') quiet.add(id);
@@ -592,6 +611,162 @@ export function populate(i: PopulateInput): Placed {
       ),
     );
   };
+  // LVL (CKGEN, DQA-29, DQA-30; checkpoint spec: Normal's count on every map, and a safe spot before any boss): quiet
+  // patches on the main way where a checkpoint can go, as many as Normal's least for the size (the one before a boss
+  // arena first), spread along the way. Each on the line the player walks through a main room (way in to way on),
+  // not cramped (three of four cells beside it open), no doorway in its 3 by 3 and no water, hazard, lift or teleporter
+  // by it, out of the boss's sight, well clear of the start and the exit, 14 or more steps from the next; no thing
+  // goes on its 3 by 3, no foe near it or in sight of it, no hidden squad or trigger area over it. Campaign and
+  // co-op, always (not only with checkpoints on), so a map code gives the same map whatever the checkpoint choice.
+  const hushes = ((): { area: number; at: CellPos }[] => {
+    if (versus || (i.mode !== 'campaign' && i.mode !== 'coop') || (globalThis as { lvlNoHush?: boolean }).lvlNoHush) return [];
+    const want = ({ small: 1, medium: 2, large: 3, huge: 5 } as Record<string, number>)[i.size] ?? 2;
+    const bossTo = plan.boss ?? (i.boss || ((i.size === 'large' || i.size === 'huge') && !gentle) ? plan.exit : null);
+    /** Walking steps from some cells (doors open, windows shut). */
+    const walk = (from: number[]) => {
+      const dist = new Int32Array(W * H).fill(-1);
+      for (const k of from) dist[k] = 0;
+      const q = [...from];
+      for (let h = 0; h < q.length; h++) {
+        const x = q[h] % W;
+        const y = (q[h] - x) / W;
+        for (const [dx, dy] of N4) {
+          const n = (y + dy) * W + x + dx;
+          const c = x + dx >= 0 && y + dy >= 0 && x + dx < W && y + dy < H ? f.cells[n] : undefined;
+          if (!c || dist[n] >= 0 || c.kind !== 'floor' || c.window) continue;
+          dist[n] = dist[q[h]] + 1;
+          q.push(n);
+        }
+      }
+      return dist;
+    };
+    const cellsOf = (area: number) => {
+      const out: number[] = [];
+      for (let k = 0; k < W * H; k++) if (built.owner[k] === area && f.cells[k]?.kind === 'floor') out.push(k);
+      return out;
+    };
+    // The exit is not down yet: it goes far from the exit area's way in (see below), so that is where it is counted from.
+    const exitArea = plan.exit;
+    if (exitArea === null) return [];
+    const exitAt = byDist(spots(exitArea), entryOf(exitArea), true)[0] ?? entryOf(exitArea);
+    const fromStart = walk([start.y * W + start.x]);
+    const fromExit = walk([exitAt.y * W + exitAt.x]);
+    const fromBoss = bossTo !== null ? walk(cellsOf(bossTo)) : null;
+    const tele = new Set(f.things.filter((t) => t.type === 'teleporter').map((t) => Math.floor(t.y) * W + Math.floor(t.x)));
+    // Nothing that harms or moves the player touches a patch (water, a hazard, a lift, a teleporter).
+    const calm = (x: number, y: number) => {
+      const c = cell(x, y);
+      return !c || (!c.lift && !c.water && (!c.hazard || c.hazard === 'none') && !tele.has(y * W + x));
+    };
+    const fits = (a: (typeof areas)[number], x: number, y: number) => {
+      const k = y * W + x;
+      const c0 = cell(x, y);
+      if (built.owner[k] !== a.id || !plain(c0) || thingAt(x, y) || solidGrid[k]) return false;
+      // Not cramped: three of the four cells beside it are the room's own level open floor.
+      const side = N4.filter(([dx, dy]) => {
+        const n = (y + dy) * W + x + dx;
+        const c = cell(x + dx, y + dy);
+        return built.owner[n] === a.id && plain(c) && c.floorHeight === c0.floorHeight && !solidGrid[n] && !thingAt(x + dx, y + dy);
+      }).length;
+      if (side < 3) return false;
+      for (let yy = y - 2; yy <= y + 2; yy++)
+        for (let xx = x - 2; xx <= x + 2; xx++) {
+          if (!calm(xx, yy)) return false;
+          // No doorway in its 3 by 3, and nothing on it.
+          if (Math.abs(xx - x) <= 1 && Math.abs(yy - y) <= 1 && (doorGrid[yy * W + xx] || cell(xx, yy)?.door || thingAt(xx, yy))) return false;
+        }
+      return true;
+    };
+    // On the way through: within a cell of the straight line from the room's way in (the nearest to the start) to its
+    // way on (the nearest to the exit), where the player walks.
+    const lineOf = (area: number): [CellPos, CellPos] | null => {
+      let p = -1;
+      let q = -1;
+      for (let k = 0; k < W * H; k++)
+        if (built.owner[k] === area && fromStart[k] >= 0 && fromExit[k] >= 0) {
+          if (p < 0 || fromStart[k] < fromStart[p]) p = k;
+          if (q < 0 || fromExit[k] < fromExit[q]) q = k;
+        }
+      return p < 0 ? null : [
+        { x: p % W, y: (p / W) | 0 },
+        { x: q % W, y: (q / W) | 0 },
+      ];
+    };
+    const offLine = (x: number, y: number, [p, q]: [CellPos, CellPos]) => {
+      const vx = q.x - p.x;
+      const vy = q.y - p.y;
+      const l2 = vx * vx + vy * vy;
+      const t = l2 ? Math.max(0, Math.min(1, ((x - p.x) * vx + (y - p.y) * vy) / l2)) : 0;
+      return Math.hypot(x - (p.x + t * vx), y - (p.y + t * vy));
+    };
+    // Out of the boss's sight (the game's boss sees 40 cells): it stands by the middle of its arena.
+    const eyes: CellPos[] = [];
+    if (bossTo !== null) {
+      const mid = centreOf(bossTo);
+      for (const k of cellsOf(bossTo)) if (Math.hypot((k % W) + 0.5 - mid.x, ((k / W) | 0) + 0.5 - mid.y) <= 3) eyes.push({ x: k % W, y: (k / W) | 0 });
+    }
+    const inSight = (x: number, y: number) => eyes.some((e) => Math.hypot(e.x - x, e.y - y) <= 40 && sees(e, { x, y }));
+    type Spot = { area: number; at: CellPos; d: number; boss: number };
+    const can: Spot[] = [];
+    for (const a of areas) {
+      if (!a.main || a.id === startArea || a.id === plan.exit || a.id === bossTo) continue;
+      const line = lineOf(a.id);
+      if (!line) continue;
+      for (let y = Math.max(2, a.rect.y); y < Math.min(H - 2, a.rect.y + a.rect.h); y++)
+        for (let x = Math.max(2, a.rect.x); x < Math.min(W - 2, a.rect.x + a.rect.w); x++) {
+          const k = y * W + x;
+          if (fromStart[k] <= 10 || fromExit[k] <= 10 || Math.hypot(x - start.x, y - start.y) <= 6 || Math.hypot(x - exitAt.x, y - exitAt.y) <= 6) continue;
+          if (offLine(x, y, line) > 0.9 || !fits(a, x, y) || inSight(x, y)) continue;
+          can.push({ area: a.id, at: { x, y }, d: fromStart[k], boss: fromBoss ? fromBoss[k] : -1 });
+        }
+    }
+    const chosen: Spot[] = [];
+    const apart = (s: Spot, sameRoom: boolean) =>
+      chosen.every((c) => Math.abs(c.d - s.d) >= 14 && (c.area !== s.area || (sameRoom && Math.hypot(c.at.x - s.at.x, c.at.y - s.at.y) >= 20)));
+    // Before the boss: in the room joined to its arena, the nearest to the way on that is clear of the doorway.
+    if (bossTo !== null) {
+      const joined = (x: number) => plan.links.some((l) => (l.a === x && l.b === bossTo) || (l.b === x && l.a === bossTo));
+      const ante = areas.find((a) => a.main && a.depth < areas[bossTo].depth && joined(a.id));
+      const near = ante ? can.filter((s) => s.area === ante.id && s.boss >= 0) : [];
+      const way = Math.min(...near.map((s) => s.boss));
+      const best = near.filter((s) => s.boss >= way + 4).sort((p, q) => p.boss - q.boss || p.at.y - q.at.y || p.at.x - q.at.x)[0];
+      if (best) chosen.push(best);
+    }
+    // The rest: spread evenly along the way (by walking steps from the start), one room each, then in big rooms again.
+    const L = fromStart[exitAt.y * W + exitAt.x] > 0 ? fromStart[exitAt.y * W + exitAt.x] : Math.max(0, ...can.map((s) => s.d));
+    for (let n = 0; n < want && chosen.length < want; n++) {
+      const t = (L * (n + 1)) / (want + 1);
+      if (chosen.some((c) => Math.abs(c.d - t) < 7)) continue;
+      const pick = can.filter((s) => apart(s, false)).sort((p, q) => Math.abs(p.d - t) - Math.abs(q.d - t) || p.at.y - q.at.y || p.at.x - q.at.x)[0];
+      if (pick) chosen.push(pick);
+    }
+    for (const sameRoom of [false, true])
+      while (chosen.length < want) {
+        const gap = (s: Spot) => Math.min(...chosen.map((c) => Math.abs(c.d - s.d)));
+        const pick = can.filter((s) => apart(s, sameRoom)).sort((p, q) => gap(q) - gap(p) || p.at.y - q.at.y || p.at.x - q.at.x)[0];
+        if (!pick) break;
+        chosen.push(pick);
+      }
+    // Nothing goes on a patch, and no solid prop reaches into it or its ring.
+    for (const s of chosen)
+      for (let yy = s.at.y - 2; yy <= s.at.y + 2; yy++)
+        for (let xx = s.at.x - 2; xx <= s.at.x + 2; xx++) {
+          keep[yy * W + xx] = 1;
+          if (Math.abs(xx - s.at.x) <= 1 && Math.abs(yy - s.at.y) <= 1) hushGrid[yy * W + xx] = 1;
+        }
+    return chosen.map((s) => ({ area: s.area, at: s.at }));
+  })();
+  /** Spots for enemies, less those near a quiet patch or in sight of one (a key's room still gets its guard). */
+  const hushed = (ps: CellPos[], area: number) => {
+    if (!hushes.length) return ps;
+    const out = ps.filter((p) =>
+      hushes.every((h) => {
+        const d = Math.hypot(p.x - h.at.x, p.y - h.at.y);
+        return d >= 6 && (d >= 8.5 || !sees(h.at, p));
+      }),
+    );
+    return out.length >= 3 || !plan.keys.some((k) => k.area === area) ? out : ps;
+  };
   if (enemiesWanted) {
     const density = (versus ? RULES.versusDensity : RULES.density)[i.difficulty] * (coop ? RULES.coop.enemies : 1) * (versus ? 0.4 : 1) * i.personality.enemies * (tune?.enemies ?? 1);
     for (const a of [...areas].sort((p, q) => p.depth - q.depth || p.id - q.id)) {
@@ -600,7 +775,7 @@ export function populate(i: PopulateInput): Placed {
       const t = a.depth / maxDepth;
       const intensity = versus ? 0.5 : (a.main ? pacingAt(t) : 0.45) + (a.role === 'exit' ? 0.3 : 0);
       if (designed ? !planned.get(a.id) : intensity <= 0.02) continue;
-      const free = spots(a.id, { lane: true });
+      const free = hushed(spots(a.id, { lane: true }), a.id);
       const open = free.length;
       let count = designed ? planned.get(a.id)! : Math.round((density * open * intensity) / 100);
       if (!designed && (a.role === 'side' || a.role === 'key')) count = Math.max(count, 2);
@@ -609,7 +784,10 @@ export function populate(i: PopulateInput): Placed {
       const list = foesFor(a.id, t);
       // High ground: a balcony, or floor raised above the area's own.
       const high = [...(built.balconies.get(a.id) ?? []), ...free.filter((p) => cell(p.x, p.y).floorHeight >= a.floorHeight + 2)];
-      const enc = versus ? 'spread' : designed ? designedEncounter(a, high.length >= 2, beats.get(a.id) ?? 'skirmish') : encounterFor(a, high.length >= 2);
+      const enc0 = versus ? 'spread' : designed ? designedEncounter(a, high.length >= 2, beats.get(a.id) ?? 'skirmish') : encounterFor(a, high.length >= 2);
+      // (A room with a quiet patch: no holdout, whose cue is the middle of the room, and no ambush whose cue is the
+      // whole room; a designed ambush there is set off another way, see below. Hidden squads keep clear of it.)
+      const enc = hushes.some((h) => h.area === a.id) && (enc0 === 'holdout' || (!designed && enc0 === 'ambush')) ? 'open' : enc0;
       const e = ENCOUNTERS[enc as EncounterId] ?? ENCOUNTERS.open;
       stats.encounters.push({ area: a.id, encounter: enc as EncounterId });
       if (designed) usedEnc.set(enc as EncounterId, (usedEnc.get(enc as EncounterId) ?? 0) + 1);
@@ -656,7 +834,7 @@ export function populate(i: PopulateInput): Placed {
     // Never on Easy unless asked.
     if (!versus && bossArea !== null && (i.boss || ((i.size === 'large' || i.size === 'huge') && !gentle))) {
       const kit = kitOf(bossArea);
-      const spot = byDist(spots(bossArea, { lane: true }), centreOf(bossArea))[0];
+      const spot = byDist(hushed(spots(bossArea, { lane: true }), bossArea), centreOf(bossArea))[0];
       // The headroom where it stands (a cavern's ceiling rises and falls), not just the room's.
       const sc = spot ? cell(spot.x, spot.y) : null;
       const head = sc && sc.ceiling !== 'sky' ? sc.ceilingHeight - sc.floorHeight : 40;
@@ -1375,6 +1553,8 @@ export function populate(i: PopulateInput): Placed {
       return s0 ? s0[0] / s0[1] : 0;
     };
     const signedPlaces = new Set<number>();
+    /** Where the signs are, by place (a junction is marked only by a sign near its own way out). */
+    const signsAt: { z: number; p: CellPos }[] = [];
     /**
      * A sign in place `z` near the cell the walk leaves it by (`inside`, going `d`), on a wall, its arrow along the way
      * on: in a room on the wall beside the way out, in a corridor on a side wall. `theme` from area `ta`.
@@ -1394,6 +1574,17 @@ export function populate(i: PopulateInput): Placed {
           const rr = [-w[1], w[0]];
           spots0.push({ p: { x: inside.x - back * dx, y: inside.y - back * dy }, w, icon: rr[0] === dx && rr[1] === dy ? 'arrow_right' : 'arrow_left' });
         }
+      // Else any wall within two cells of it: beside the way out (the arrow to its side), or a side wall (along the way on).
+      for (let yy = -2; yy <= 2; yy++)
+        for (let xx = -2; xx <= 2; xx++) {
+          const p = { x: inside.x + xx, y: inside.y + yy };
+          const side = xx * right[0] + yy * right[1];
+          if (side) spots0.push({ p, w: d, icon: side > 0 ? 'arrow_left' : 'arrow_right' });
+          for (const sgn of [1, -1]) {
+            const w = [sgn * right[0], sgn * right[1]] as const;
+            spots0.push({ p, w, icon: -w[1] === dx && w[0] === dy ? 'arrow_right' : 'arrow_left' });
+          }
+        }
       for (const { p, w, icon } of spots0) {
         if (p.x < 1 || p.y < 1 || p.x >= W - 1 || p.y >= H - 1 || placeOf[p.y * W + p.x] !== z || !plain(cell(p.x, p.y)) || thingAt(p.x, p.y)) continue;
         if (Math.max(Math.abs(p.x - inside.x), Math.abs(p.y - inside.y)) > 3) continue;
@@ -1406,6 +1597,7 @@ export function populate(i: PopulateInput): Placed {
         const angle = w[0] === 1 ? 0 : w[1] === 1 ? 90 : w[0] === -1 ? 180 : 270;
         if (!put('sign', p, angle, { template, text: words, icon, size: 'medium' })) continue;
         signedPlaces.add(z);
+        signsAt.push({ z, p });
         if (z < CORRIDOR) signed.add(z);
         return true;
       }
@@ -1435,6 +1627,7 @@ export function populate(i: PopulateInput): Placed {
       if (plan.exit !== null) legGoals.push({ cells: thingCell('exit') ?? areaCells(plan.exit), held: plan.keys.length });
       const walkedCells = new Uint8Array(W * H);
       walkedCells[start.y * W + start.x] = 1;
+      const waysOf = new Map<number, Set<number>>();
       for (const g of legGoals) {
         const held = new Set(plan.keys.slice(0, g.held).map((k) => k.key));
         const open = (k: number) => {
@@ -1476,17 +1669,19 @@ export function populate(i: PopulateInput): Placed {
           else segs.push({ z, last: t });
         });
         const fresh = new Set(segs.map((sg) => sg.z).filter((z) => z >= 0 && z < CORRIDOR && !been.has(z)));
-        (globalThis as { lvlLegDbg?: string[] }).lvlLegDbg?.push(`leg held ${g.held} goal ${g.cells[0] % W},${(g.cells[0] / W) | 0} from ${from % W},${(from / W) | 0} fresh ${[...fresh].join(',')} segs ${segs.map((sg) => sg.z).join('>')}`);
         if (fresh.size <= 2) continue;
         const goalPlace = segs[segs.length - 1].z;
         const toExit = plan.exit !== null && g.cells.some((k) => built.owner[k] === plan.exit);
+        // (Every place next to it counts as a way out, open now or not, a step up or not: a junction is never missed,
+        // and the way on is called brighter only when it is brighter than all of them.)
         const waysOut = (z: number) => {
-          const ways = new Set<number>();
-          for (let k = 0; k < W * H; k++) {
-            if (placeOf[k] !== z || !open(k)) continue;
-            for (const n of near4(k)) if (placeOf[n] >= 0 && placeOf[n] !== z && open(n) && step(k, n)) ways.add(placeOf[n]);
+          let ways = waysOf.get(z);
+          if (!ways) {
+            ways = new Set<number>();
+            for (let k = 0; k < W * H; k++) if (placeOf[k] === z) for (const n of near4(k)) if (placeOf[n] >= 0 && placeOf[n] !== z) ways.add(placeOf[n]);
+            waysOf.set(z, ways);
           }
-          return ways;
+          return new Set(ways);
         };
         // The area a sign takes its look from: the place's own, else the last area walked through.
         let lastArea = built.owner[from] >= 0 ? built.owner[from] : startArea;
@@ -1508,10 +1703,9 @@ export function populate(i: PopulateInput): Placed {
             if (j > 0) ways.delete(segs[j - 1].z);
             const next = segs[j + 1].z;
             const others = [...ways].filter((w) => w !== next);
-            if (ways.size >= 2 && !others.every((o) => lightOf(next) > lightOf(o) + 2) && !signedPlaces.has(sg.z)) {
-              const ok = sign();
-              (globalThis as { lvlLegDbg?: string[] }).lvlLegDbg?.push(`  junction ${sg.z} ways ${[...ways].join(',')} next ${next} at ${inside.x},${inside.y} d ${d} signed ${ok}`);
-            } else if (ways.size >= 2) (globalThis as { lvlLegDbg?: string[] }).lvlLegDbg?.push(`  junction ${sg.z} marked: light ${lightOf(next)} vs ${others.map(lightOf).join(',')} or signed ${signedPlaces.has(sg.z)}`);
+            // (A sign the place already has for another way out does not mark this one: one within 3 of it does.)
+            const near = signsAt.some((s0) => s0.z === sg.z && Math.max(Math.abs(s0.p.x - inside.x), Math.abs(s0.p.y - inside.y)) <= 2);
+            if (ways.size >= 2 && !others.every((o) => lightOf(next) > lightOf(o) + 2) && !near) sign();
           }
           // No more than two new rooms in a row without a sign (one in a corridor counts for the next room).
           if (sg.z >= CORRIDOR) {
@@ -1524,6 +1718,33 @@ export function populate(i: PopulateInput): Placed {
           run = signedPlaces.has(sg.z) || pending ? 0 : run + 1;
           pending = false;
         });
+        // Not only this walk: every way about as short (a player, or the nav measure, can take another where two ways
+        // are as long) has the junctions on it marked too, at each way out towards the goal.
+        const fromD = new Int32Array(W * H).fill(-1);
+        fromD[from] = 0;
+        const q2 = [from];
+        for (let h = 0; h < q2.length; h++) for (const n of near4(q2[h])) if (fromD[n] < 0 && open(n) && step(q2[h], n)) (fromD[n] = fromD[q2[h]] + 1), q2.push(n);
+        const outs = new Map<string, { z: number; k0: number; k1: number }>();
+        for (let k = 0; k < W * H; k++) {
+          const z = placeOf[k];
+          if (z < 0 || z === goalPlace || fromD[k] < 0 || dist[k] < 0 || fromD[k] + dist[k] > dist[from] + 6) continue;
+          for (const n of near4(k)) {
+            if (dist[n] !== dist[k] - 1 || placeOf[n] < 0 || placeOf[n] === z || !step(k, n)) continue;
+            const tag = `${z}>${placeOf[n]}`;
+            const o = outs.get(tag);
+            if (!o || dist[k] < dist[o.k0]) outs.set(tag, { z, k0: k, k1: n });
+          }
+        }
+        for (const { z, k0, k1 } of outs.values()) {
+          const ways = waysOut(z);
+          if (ways.size < (placeOf[from] === z ? 2 : 3)) continue;
+          const next = placeOf[k1];
+          if ([...ways].every((o) => o === next || lightOf(next) > lightOf(o) + 2)) continue;
+          const inside = { x: k0 % W, y: (k0 / W) | 0 };
+          if (signsAt.some((s0) => s0.z === z && Math.max(Math.abs(s0.p.x - inside.x), Math.abs(s0.p.y - inside.y)) <= 2)) continue;
+          const d = [(k1 % W) - inside.x, ((k1 / W) | 0) - inside.y] as const;
+          hang(z, z < CORRIDOR ? z : ([...ways].find((w) => w < CORRIDOR) ?? startArea), inside, d, toExit && dist[k1] <= 40);
+        }
       }
     }
     let placed = 0;
@@ -1624,8 +1845,10 @@ export function populate(i: PopulateInput): Placed {
       const item = f.things.find((t) => inside(t, a.id) && /^(weapon_|pickup_|ammo_)/.test(t.type));
       const doc = f.things.find((t) => inside(t, a.id) && t.type === 'document');
       const door = built.openings.find((o) => o.area === a.id && cell(o.at.x, o.at.y)?.door);
+      // (LVL: never a trigger area over a quiet patch, when the room has another cue.)
+      const overPatch = hushes.some((h) => h.area === a.id && h.at.x + 1 >= mid.x && h.at.x - 1 < mid.x + mid.w && h.at.y + 1 >= mid.y && h.at.y - 1 < mid.y + mid.h);
       const ways: [string, number][] = [
-        ['middle', amb.enc === 'holdout' ? 4 : 1.5],
+        ['middle', overPatch && ((item && amb.enc !== 'holdout') || doc || (door && amb.enc !== 'holdout')) ? 0 : amb.enc === 'holdout' ? 4 : 1.5],
         ['item', item && amb.enc !== 'holdout' ? 2 : 0],
         ['read', doc ? 2.5 : 0],
         ['door', door && amb.enc !== 'holdout' ? 1.5 : 0],

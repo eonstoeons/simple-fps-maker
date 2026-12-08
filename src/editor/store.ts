@@ -64,6 +64,7 @@ import { readAnyProject } from '../export/game';
 import { applyImport, importSummary, planImport, type ImportPick, type ImportPlan, type ImportSource } from '../project/importing';
 import { readImportSource } from './importSource';
 import { ProjectLoadError, ProjectStore, type Autosave, type ProjectSummary } from '../project/storage';
+import { VersionKeeper } from './versionKeeper';
 import { buildTemplateLevel, createProjectFromTemplate, type TemplateId } from '../project/templates';
 import type { AssetMeta, Difficulty, Floor, GameSettings, Level, Project, Thing } from '../project/types';
 import { MAX_MAP_SIZE, MIN_MAP_SIZE } from '../project/types';
@@ -370,6 +371,8 @@ export class EditorStore {
   private storedAt: number | null = null;
   /** Other tabs of the app in this browser (BroadcastChannel) and the project each has open. */
   private readonly tabId = makeId('tab');
+  /** RECOV: Version History (src/editor/versionKeeper.ts): versions kept before risky changes, every few minutes, and on request. */
+  readonly versions = new VersionKeeper(this, { projects: () => this.db, fromScript: () => this.scriptCalls > 0 });
   private channel: BroadcastChannel | null = null;
   private readonly otherTabs = new Map<string, string | null>();
   /** Lets go of this tab's "project open here" lock (holdOpenLock). */
@@ -595,6 +598,7 @@ export class EditorStore {
     this.listenToOtherTabs();
     try {
       this.db = await ProjectStore.open(dbName);
+      this.versions.open(dbName); // RECOV: Version History's own database, next to it
       await this.refreshProjects();
     } catch (e) {
       this.log('error', `Browser storage is not available, so projects cannot be saved: ${(e as Error).message}`, true);
@@ -1431,6 +1435,18 @@ export class EditorStore {
     }
     this.loadIntoEditor(loaded.project);
     this.log('info', `Opened "${loaded.project.name}".`);
+    // RECOV: opening repaired or upgraded it: the stored project as it was found goes into Version History first;
+    // then the project as opened (when it differs from its newest version).
+    const opened = loaded.project;
+    void db
+      .loadRaw(id)
+      .then((raw) => {
+        const v = (raw as { version?: number } | null)?.version;
+        if (raw && (loaded.repairs.length || v !== opened.version))
+          this.versions.beforeMigration(raw, opened, loaded.repairs.length ? 'Before Repairs When Opening' : 'Before Upgrading to This Version');
+      })
+      .catch(() => {})
+      .finally(() => this.versions.opened(opened));
     // Unsaved changes left behind (the page was closed or crashed) are offered back, whatever
     // part of the project they are in: maps, name, settings, story, art or episodes. Each tab that
     // left some has a copy of its own, and each is offered; a tab still open with the project keeps its copy.
@@ -1453,6 +1469,7 @@ export class EditorStore {
         tab: a.tab,
         base: a.base,
         here: !!a.tab && a.tab === this.tabId,
+        ...(a.during ? { during: a.during } : {}),
         ...(next ? { next } : {}),
       }),
       null,
@@ -1509,10 +1526,12 @@ export class EditorStore {
   async discardRecovery(): Promise<void> {
     const d = this.state.dialog?.kind === 'recover' ? this.state.dialog : null;
     const p = this.state.project;
+    // RECOV: never gone for good: the copy is kept in Version History first (its clean-up keeps a few).
+    if (d) await this.versions.keep({ ...d.recovered, id: p?.id ?? d.recovered.id }, 'emergency', 'Unsaved Changes From an Interrupted Session', { unsaved: true });
     if (p) await this.db?.clearAutosave(p.id, d?.key ? { key: d.key } : { tab: this.tabId }).catch(() => {});
     if (d) this.closeDialogIf(d);
     else this.closeDialog();
-    this.log('info', 'Discarded the recovery copy.');
+    this.log('info', 'Opened the last saved version. The unsaved changes were kept in Version History (Recovery copy).');
     if (d?.next) this.openDialog(d.next);
   }
 
@@ -1547,6 +1566,38 @@ export class EditorStore {
       if (d.next) this.openDialog(d.next);
     }
     return copy.id;
+  }
+
+  /**
+   * RECOV: put a restored version (Version History, see versionKeeper.restore) in place of the open project and save
+   * it. Undo starts again from here, so undoing cannot mix the two versions. If it cannot be saved, the project is
+   * put back exactly as it was (its changes, undo steps and all). Resolves true when it is in and saved.
+   */
+  async putVersion(restored: Project): Promise<boolean> {
+    const s = this.state;
+    if (!s.project || s.project.id !== restored.id || this.batch) return false;
+    const before = { project: s.project, savedProject: s.savedProject, past: s.past, future: s.future, levelId: s.levelId, floorId: s.floorId };
+    const level = restored.levels.find((l) => l.id === s.levelId) ?? restored.levels.find((l) => l.id === restored.settings.startLevelId) ?? restored.levels[0];
+    const floorId = getFloor(level, s.floorId ?? '') ? s.floorId : defaultFloorId(level);
+    this.set({ project: restored, past: [], future: [], levelId: level.id, floorId, selection: { cells: [], things: [] } });
+    void this.loadArt(restored);
+    let ok = false;
+    try {
+      ok = await this.save();
+    } catch {
+      ok = false;
+    }
+    if (!ok && this.state.project?.id === before.project.id) this.set({ ...before, selection: { cells: [], things: [] } });
+    return ok;
+  }
+
+  /** RECOV: a saved project as it is stored (null when it cannot be read), e.g. to compare a version with. */
+  async storedProject(id: string): Promise<Project | null> {
+    try {
+      return (await (await this.storage()).load(id)).project;
+    } catch {
+      return null;
+    }
   }
 
   async openBackup(id: string): Promise<void> {
@@ -1702,7 +1753,11 @@ export class EditorStore {
       moreLabel: 'Keep mine (replace the other)',
       onMore: () => {
         this.closeDialog();
-        void this.save({ force: true });
+        // RECOV: the version saved there goes into Version History before it is replaced.
+        void this.versions
+          .keepStored(project.id, 'destructive', 'Before Replacing a Version Saved in Another Tab')
+          .then(() => this.save({ force: true }))
+          .catch((e: Error) => this.log('error', `Nothing was replaced: the other version could not be kept first (${e.message}).`, true));
       },
     });
   }
@@ -1741,6 +1796,9 @@ export class EditorStore {
 
   /** Drop the open project's unsaved changes and open what storage has now. */
   private async reloadTheirs(id: string): Promise<void> {
+    // RECOV: the unsaved changes dropped here go into Version History first.
+    const mine = this.state.project;
+    if (mine?.id === id && this.dirty) await this.versions.keep(mine, 'destructive', "Unsaved Changes Dropped for the Other Tab’s Version", { unsaved: true });
     if (this.state.project?.id === id) this.set({ savedProject: this.state.project });
     await this.db?.clearAutosave(id, { tab: this.tabId }).catch(() => {});
     await this.openProject(id);
@@ -1892,7 +1950,14 @@ export class EditorStore {
         this.openDialog({ kind: 'notice', title: 'This project is open in another tab', message: 'Close it in the other tab first, then delete it here.' });
         return;
       }
+      // RECOV: its last saved version goes into Version History first, so Recover Project can bring it back.
+      // (Deleting still goes ahead when it cannot be kept, e.g. with storage full: deleting is how space is freed. Said so.)
+      const kept = await this.versions.keepStored(id, 'destructive', 'Before Deleting the Project', true).then(
+        () => true,
+        () => false,
+      );
       await this.requireDb().delete(id);
+      if (!kept) this.log('warning', `"${src?.name ?? 'The project'}" could not be kept in Version History first, so it cannot be brought back.`, true);
       if (localStorage.getItem(LS_LAST) === id) localStorage.removeItem(LS_LAST);
       await this.refreshProjects();
       this.log('info', `Deleted "${src?.name ?? 'project'}".`, true);
@@ -1904,7 +1969,7 @@ export class EditorStore {
     this.openDialog({
       kind: 'confirm',
       title: 'Delete project?',
-      message: `"${src?.name}" will be removed from this browser. This cannot be undone. Export a backup first if you might want it later.`,
+      message: `"${src?.name}" will be removed from this browser. Its last version stays in Version History, so "Recover a project" on this screen can bring it back until you delete its versions there. To keep a copy outside this browser, export a backup file first.`,
       confirmLabel: 'Delete Project',
       danger: true,
       onConfirm: () => void run(),
@@ -1961,7 +2026,9 @@ export class EditorStore {
       await db.putFiles(project.id, pkg.files);
       await db.save(project, this.thumbnailer?.(project));
       await this.refreshProjects();
-      this.log('success', `Imported "${project.name}".`, true);
+      // EXPM: an older file brought up to date says so (not a repair: nothing was lost).
+      const migrated = pkg.migrations?.length ? ` ${pkg.migrations.join(' ')}` : '';
+      this.log('success', `Imported "${project.name}".${migrated}`, true);
       if (opts.open && !this.state.project) await this.openProject(project.id);
       if (pkg.repairs.length)
         this.openDialog({
@@ -1991,7 +2058,14 @@ export class EditorStore {
           return;
         }
         // Later than the copy it replaces: a tab with that project open is asked before saving over the import.
-        void finish({ ...pkg.project, updatedAt: Math.max(Date.now(), existing.updatedAt + 1) });
+        // RECOV: the project replaced goes into Version History first; nothing is replaced if it cannot be kept.
+        void this.versions
+          .keepStored(existing.id, 'destructive', 'Before Replacing With an Imported File')
+          .then(() => finish({ ...pkg.project, updatedAt: Math.max(Date.now(), existing.updatedAt + 1) }))
+          .catch((e: Error) => {
+            this.closeDialogIf(asked);
+            this.log('error', `Nothing was replaced: the project there now could not be kept first (${e.message}).`, true);
+          });
       },
     });
     asked = this.state.dialog;
@@ -2038,7 +2112,8 @@ export class EditorStore {
     if (!this.db || !project || !this.dirty || (!this.state.settings.autosave && !force)) return false;
     try {
       // This tab's own copy, marked with the saved version its changes began from.
-      const at = await this.db.saveAutosave(project, { tab: this.tabId, base: this.storedAt });
+      // RECOV: one written while an AI or script request still runs says so: it may hold only part of it.
+      const at = await this.db.saveAutosave(project, { tab: this.tabId, base: this.storedAt, during: this.asyncBatch });
       if (this.state.project === project) this.set({ autosavedAt: at });
       return true;
     } catch (e) {
@@ -2116,6 +2191,9 @@ export class EditorStore {
       this.set({ project: next });
       return true;
     }
+    // RECOV: a risky change (generating, every map, checkpoints, an import, deleting a map…) must pass its check,
+    // and the project from before it goes into Version History (versionKeeper.ts).
+    if (!this.versions.admit(label, project, next)) return false;
     const past = [...this.state.past, { project, levelId, floorId: this.state.floorId, label }].slice(-HISTORY_LIMIT);
     this.set({ project: next, past, future: [] });
     return true;

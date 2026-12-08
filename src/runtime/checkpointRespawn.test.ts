@@ -12,12 +12,12 @@ import { createLevel, createProject, defaultSettings } from '../project/defaults
 import { setMapPlayerStart } from '../project/maps';
 import { DEFAULT_MULTIPLAYER, type MatchMode, type TeamGoal } from '../project/multiplayer';
 import { normalizeProject } from '../project/normalize';
-import { createRoom, placeThing, updateCells } from '../project/ops';
+import { createRoom, placeDoor, placeThing, updateCells } from '../project/ops';
 import { headlessGame } from '../project/playable/headless';
 import { isMelee } from '../project/rules';
 import { newObjective } from '../project/story';
 import type { Floor, GameSettings, Level, Thing } from '../project/types';
-import { guestEvent, hostEvent, NET_PROTOCOL } from '../net/protocol';
+import { guestEvent, guestState, hostEvent, hostSnapshot, NET_PROTOCOL } from '../net/protocol';
 import { HudProbe } from '../player/hudProbe';
 import type { ActiveCheckpoint, Game } from './game';
 import type { MatchSetup, RosterEntry } from './match';
@@ -78,7 +78,12 @@ function emptyOut(g: Game): void {
 }
 
 describe('respawnTopUp (Prevent resource softlocks): a floor, never a gift', () => {
-  const rules = { startHealth: 100, startWeapons: ['knife', 'pistol'] as RespawnKit['owned'], magazine: (w: string) => (w === 'pistol' ? 12 : 0), maxAmmo: () => 300 };
+  const rules = {
+    startHealth: 100,
+    startWeapons: ['knife', 'pistol'] as RespawnKit['owned'],
+    magazine: (w: string) => (w === 'pistol' ? 12 : 0),
+    maxAmmo: () => 300,
+  };
   const kit = (patch: Partial<RespawnKit> = {}): RespawnKit => ({
     health: 5,
     owned: ['knife', 'pistol'],
@@ -105,7 +110,9 @@ describe('respawnTopUp (Prevent resource softlocks): a floor, never a gift', () 
     expect(r.kit).toEqual(plenty);
     expect(r.health + Object.keys(r.ammo).length).toBe(0);
     // Rounds already in the magazine count: 10 loaded + 5 spare tops up to 24 with 9 more spare.
-    expect(respawnTopUp(kit({ mags: { pistol: 10 } as RespawnKit['mags'], reserve: { bullets: 5 } as RespawnKit['reserve'] }), rules).kit.reserve.bullets).toBe(14);
+    expect(respawnTopUp(kit({ mags: { pistol: 10 } as RespawnKit['mags'], reserve: { bullets: 5 } as RespawnKit['reserve'] }), rules).kit.reserve.bullets).toBe(
+      14,
+    );
     expect(respawnTopUp(kit(), { ...rules, maxAmmo: () => 10 }).kit.reserve.bullets).toBe(10);
   });
 
@@ -188,7 +195,14 @@ describe('going back to a checkpoint (solo): the map as it was the moment it was
 
   it('CKP-3: the start of the map is checkpoint 0: dying with no checkpoint and restarting tops up too', () => {
     const level = hall();
-    const carry = { health: 3, armor: 0, owned: ['pistol' as const], mags: { pistol: 0 } as never, reserve: { bullets: 0 } as never, weapon: 'pistol' as const };
+    const carry = {
+      health: 3,
+      armor: 0,
+      owned: ['pistol' as const],
+      mags: { pistol: 0 } as never,
+      reserve: { bullets: 0 } as never,
+      weapon: 'pistol' as const,
+    };
     const g = headlessGame(level, { settings: settingsWith(level, true), carry });
     expect(g.state().health).toBe(3);
     g.damage(1000);
@@ -392,5 +406,164 @@ describe('co-op: the checkpoint message', () => {
     expect(guestEvent({ k: 'cp', id: 5 })).toBeNull();
     expect(hostEvent({ k: 'cp' })).toBeNull();
   });
+});
 
+/**
+ * QA2 (a forgiving trigger): a checkpoint counts within about 1.5 cells, not only on its pad, when the way to it is open,
+ * so walking down the side of a three-wide corridor reaches it. Never through a wall, a closed door or a corner.
+ *
+ * The "behind a wall" map: the hall's inside split by a wall along y = 6 (x 1..30), but for a notch at (9, 6) that is
+ * open to the top part, with a wall below it at (9, 7). Checkpoint 1 is in the bottom part, just behind the wall, at
+ * (20.5, 7.05): 1.3 from a player against the wall at (20.5, 5.75). Checkpoint 2 is at (10.5, 7.5), the far side of the
+ * notch's corner: 1.06 from a player in the notch's corner at (9.75, 6.75), the walls (10, 6) and (9, 7) between.
+ */
+function walled(): Level {
+  return hall((f) => {
+    const wall = (x: number, y: number) => y * f.width + x;
+    const cells = [
+      ...Array.from({ length: 30 }, (_, i) => i + 1)
+        .filter((x) => x !== 9)
+        .map((x) => wall(x, 6)),
+      wall(9, 7),
+    ];
+    f = updateCells(f, cells, (c) => ({ ...c, kind: 'wall' }));
+    const cp = (id: string, x: number, y: number, order: number): Thing => ({ id, type: 'checkpoint', x, y, angle: 0, props: { order } });
+    return { ...f, things: [...f.things.filter((t) => t.id !== 'cp1'), cp('behind', 20.5, 7.05, 1), cp('corner', 10.5, 7.5, 2)] };
+  });
+}
+
+/** Walk the player along y from x `from` to `to` in small steps (well under running speed), the game playing between. */
+function walkAlong(g: Game, y: number, from: number, to: number): void {
+  for (let x = from; x <= to + 1e-9; x += 0.25) stand(g, x, y, 0.05);
+}
+
+describe('QA2: a checkpoint is reached from up to about 1.5 cells away, never through a wall', () => {
+  it('walking past it one cell off to the side reaches it; two cells off does not', () => {
+    const level = hall();
+    const two = headlessGame(level, { settings: settingsWith(level, true) });
+    walkAlong(two, 6.5, 6.5, 14.5);
+    expect(two.state().checkpoint).toBe(0);
+    const one = headlessGame(level, { settings: settingsWith(level, true) });
+    walkAlong(one, 5.5, 6.5, 14.5);
+    expect(one.state().checkpoint).toBe(1);
+    // Kept as reached on the pad: coming back puts the player on it, facing its way (south), not where they walked.
+    one.damage(1000);
+    expect(one.backToCheckpoint()).toBe(true);
+    const p = one.state();
+    expect(Math.hypot(p.x - 10.5, p.y - 4.5)).toBeLessThan(0.05);
+    expect(Math.round(p.yaw)).toBe(90);
+  });
+
+  it('a checkpoint just behind a wall (1.3 cells away) or round a corner (1.06) is not reached', () => {
+    const level = walled();
+    const g = headlessGame(level, { settings: settingsWith(level, true) });
+    stand(g, 20.5, 5.75, 0.5);
+    walkAlong(g, 5.75, 18.5, 22.5);
+    expect(g.state().checkpoint).toBe(0);
+    stand(g, 9.75, 6.75, 0.5);
+    stand(g, 9.5, 6.5, 0.5);
+    expect(g.state().checkpoint).toBe(0);
+    // On the right side of the wall, the same 1.3 away: reached.
+    stand(g, 20.5, 8.35, 0.3);
+    expect(g.state().checkpoint).toBe(1);
+  });
+
+  it('a closed door between: not reached; the door open: reached', () => {
+    // A wall across the hall at x = 8 with a door in it at (8, 4); the checkpoint at (9.2, 4.5), 1.45 from (7.75, 4.5).
+    const level = hall((f) => {
+      const cells = Array.from({ length: 8 }, (_, i) => (i + 1) * f.width + 8);
+      f = updateCells(f, cells, (c) => ({ ...c, kind: 'wall' }));
+      f = placeDoor(f, { x: 8, y: 4 }, { texture: 'door_metal', key: null });
+      return { ...f, things: f.things.map((t) => (t.id === 'cp1' ? { ...t, x: 9.2, y: 4.5 } : t)) };
+    });
+    const g = headlessGame(level, { settings: settingsWith(level, true) });
+    stand(g, 7.75, 4.5, 0.5);
+    expect(g.state().checkpoint).toBe(0);
+    // Facing the door (east), open it, and wait at the same spot.
+    g.simulate({ use: true }, 0.05);
+    stand(g, 7.75, 4.5, 1.5);
+    expect(g.state().checkpoint).toBe(1);
+  });
+});
+
+/** A co-op host and one guest over an in-memory link (SIMULATED network: every message through JSON and the protocol's checks). */
+function coopPair(level: Level): { host: Game; guest: Game; run: (secs: number) => void } {
+  const roster = [person(0, 'Host'), person(1, 'Guest')];
+  const queue: (() => void)[] = [];
+  const clone = (v: unknown): unknown => JSON.parse(JSON.stringify(v));
+  const host = headlessGame(level, { match: { mode: 'coop', role: 'host', online: true, localSlot: 0, roster, settings: mpSettings() } });
+  const guest = headlessGame(level, { match: { mode: 'coop', role: 'guest', online: true, localSlot: 1, roster, settings: mpSettings() } });
+  host.net = {
+    role: 'host',
+    event: (ev) => {
+      const raw = clone(ev);
+      queue.push(() => {
+        const e = hostEvent(raw);
+        if (e) guest.onNetEvent(0, e);
+      });
+    },
+    state: () => {},
+    snapshot: (sn) => {
+      const raw = clone(sn);
+      queue.push(() => {
+        const s = hostSnapshot(raw);
+        if (s) guest.onNetSnapshot(s);
+      });
+    },
+  };
+  guest.net = {
+    role: 'guest',
+    event: (ev) => {
+      const raw = clone(ev);
+      queue.push(() => {
+        const e = guestEvent(raw);
+        if (e) host.onNetEvent(1, e);
+      });
+    },
+    state: (st) => {
+      const raw = clone(st);
+      queue.push(() => {
+        const s = guestState(raw);
+        if (s) host.onNetState(1, s);
+      });
+    },
+    snapshot: () => {},
+  };
+  const flush = () => {
+    for (let i = 0; i < 50 && queue.length; i++) for (const f of queue.splice(0)) f();
+  };
+  const run = (secs: number) => {
+    for (let t = 0; t < secs - 1e-9; t += 0.05) {
+      host.simulate({}, 0.05);
+      flush();
+      guest.simulate({}, 0.05);
+      flush();
+    }
+  };
+  return { host, guest, run };
+}
+
+describe('QA2 in co-op (SIMULATED network): the guest reaches it the same way, the host still deciding', () => {
+  it('the guest walking past one cell off to the side makes it the team checkpoint, at both ends', () => {
+    const { host, guest, run } = coopPair(hall());
+    run(0.5);
+    for (let x = 6.5; x <= 14.5; x += 0.25) {
+      guest.teleport(x, 5.5, 0);
+      run(0.05);
+    }
+    run(0.5);
+    expect([host.state().checkpoint, guest.state().checkpoint]).toEqual([1, 1]);
+  });
+
+  it('the guest against the wall with the checkpoint just behind it: no one reaches it', () => {
+    const { host, guest, run } = coopPair(walled());
+    run(0.5);
+    for (let x = 18.5; x <= 22.5; x += 0.25) {
+      guest.teleport(x, 5.75, 0);
+      run(0.05);
+    }
+    guest.teleport(9.75, 6.75, 0);
+    run(0.5);
+    expect([host.state().checkpoint, guest.state().checkpoint]).toEqual([0, 0]);
+  });
 });

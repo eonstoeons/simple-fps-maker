@@ -42,6 +42,23 @@ export interface GeneratedCheckpoints {
   report: CheckpointReport;
   /** Plain notes: fewer than aimed for and why, fixes made. */
   notes: string[];
+  /**
+   * The spec's "at least one before any boss": true when the handed-out map has a checkpoint on the way to its boss
+   * (within 60 steps before it, outside the arena), false when it has a boss and none, null when it has no boss (or
+   * checkpoints are off). The generator may try another variation on false.
+   */
+  beforeBoss: boolean | null;
+}
+
+/** Whether the map has a checkpoint just before its first boss on the main way (null: no boss, or no route). */
+export function checkpointBeforeBoss(an: ReturnType<typeof analyse>, level: Level): boolean | null {
+  const boss = an.ok ? an.milestones.find((m) => m.kind === 'boss') : undefined;
+  if (!boss) return null;
+  return checkpointsOf(level).some((c) => {
+    const node = nodeOfSpot(an.nav, c.floor, c.thing.x, c.thing.y);
+    const i = node >= 0 && an.reached[node] ? an.nearIdx[node] : -1;
+    return i >= boss.index - 60 && i < boss.index;
+  });
 }
 
 /**
@@ -50,15 +67,22 @@ export interface GeneratedCheckpoints {
  * no wall or other object moves, and the walking graph is the same (checkpoints are not solid).
  */
 export function placeGenerated(level: Level, o: PlaceOptions & { density: CheckpointDensity }): GeneratedCheckpoints {
-  if (o.density === 'off') return { level, placed: [], ok: true, report: checkCheckpoints(level, { ...o, generated: true }), notes: [] };
+  if (o.density === 'off') return { level, placed: [], ok: true, report: checkCheckpoints(level, { ...o, generated: true }), notes: [], beforeBoss: null };
   const an = analyse(level, o);
   const res = placeCheckpoints(level, { ...o, analysis: an });
   const notes = [...res.warnings, ...res.skipped.map((s) => s.reason)];
   const first = checkCheckpoints(res.level, { ...o, generated: true, analysis: an });
-  if (first.ok) return { level: res.level, placed: res.placed, ok: true, report: first, notes };
+  if (first.ok) return { level: res.level, placed: res.placed, ok: true, report: first, notes, beforeBoss: checkpointBeforeBoss(an, res.level) };
   const fixed = settleCheckpoints(res.level, { ...o, generated: true });
   const ids = new Set(checkpointsOf(fixed.level).map((c) => c.thing.id));
-  return { level: fixed.level, placed: res.placed.filter((p) => ids.has(p.id)), ok: fixed.ok, report: fixed.report, notes: [...notes, ...fixed.done] };
+  return {
+    level: fixed.level,
+    placed: res.placed.filter((p) => ids.has(p.id)),
+    ok: fixed.ok,
+    report: fixed.report,
+    notes: [...notes, ...fixed.done],
+    beforeBoss: checkpointBeforeBoss(an, fixed.level),
+  };
 }
 
 /** The generator's areas as a hint (plan.areas and built.owner), for floor 0. */
@@ -138,4 +162,3 @@ export function checkpointRoute(level: Level, o: AnalyseOptions = {}): Checkpoin
     progress: an.milestones.map((x) => ({ routeIndex: x.index, kind: x.kind, label: x.label })),
   };
 }
-

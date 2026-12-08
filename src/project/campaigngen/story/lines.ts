@@ -219,6 +219,19 @@ export const KNEW_HOW_UNSIGNED: string[] = [
   '[I will not sign this, but I was there, and I saw it|My name does not matter; I kept the books, and the books show it|Do not look for me; I carried the orders, and I read them]:',
   '[Whoever finds this: I was close enough to know|I am leaving this where it will be found, because I was there|I heard it from the one who did it]:',
 ];
+/** The antagonist's last words in the last mission, built from what they wanted ({want}). */
+export const ANTAGONIST_LAST: Record<'person' | 'group', string[]> = {
+  person: [
+    '[Write it down, then|Tell it however you like|You won, so you get to tell it]. Since {disaster}, all I ever wanted was {want}.',
+    "[I am not sorry|Don't wait for an apology|I won't pretend otherwise]. I wanted {want}, and at {place} I nearly had it.",
+    '{why}. [Remember that, when you tell it|Put that in, when you tell it|Nobody will say it but me]. I only ever wanted {want}.',
+  ],
+  group: [
+    '[Remember that we asked|Tell them we asked first|We did ask, once]. Since {disaster}, all we wanted was {want}.',
+    '[Take {place}, then|Have {place}, for what it is worth|{place} is yours]. We only ever wanted {want}.',
+    '{why}. [That is all we were|Remember that much|Write that down, at least]. We just wanted {want}.',
+  ],
+};
 /** The culprit, when nobody is there to put it to them, knowing you have found the account. */
 export const YOU_FOUND_IT: string[] = ["[So you found it|You've read it, then|I can hear you turning the pages|I know what you're holding]."];
 /** Why they did it, when the truth itself says why ({why}: "so that nobody would stop"). */
@@ -227,7 +240,18 @@ export const WHY_TRUTH: string[] = ['I did it {why}.', 'Why? {why}. That is all.
 export const LIE_AFTER: string[] = [
   "I keep going over everything {culprit} told us since {disaster}. [I don't know what's true any more.|Some of it kept us alive. That's the worst part.]",
   "[Every word {culprit} said about {disaster}, I'm checking again|I can't hear {culprit} say anything about {disaster} now without checking it]. I don't know whether to be angry or grateful.",
-  "[All that time, {culprit} knew more about {disaster} than any of us|{culprit} sat with us every night and talked about {disaster}, and knew]. [I can't stop thinking about it|I'd like to be angry. Mostly I'm tired].",
+];
+/** The same, when the liar travelled with the group. */
+export const LIE_AFTER_NEAR: string[] = [
+  "[{culprit} sat with us every night and talked about {disaster}, and knew|{culprit} ate at our table and looked us in the eye about {disaster}|We shared a fire with {culprit}, and all that time {culprit} knew]. [I can't stop thinking about it.|I'd like to be angry. Mostly I'm tired.|I keep seeing that face.]",
+];
+/** The same, when the group met the liar face to face but never travelled together. */
+export const LIE_AFTER_MET: string[] = [
+  "[{culprit} stood in front of us and talked about {disaster}, and knew|{culprit} told us to our faces about {disaster}, and knew better|We took {culprit}'s word about {disaster}, face to face]. [I can't stop thinking about it.|I'd like to be angry. Mostly I'm tired.|I should have looked harder.]",
+];
+/** The same, when the liar was only ever a voice on the radio (or a letter). */
+export const LIE_AFTER_RADIO: string[] = [
+  "[Every time {culprit} came on {comms}, {culprit} already knew about {disaster}|{culprit} talked to us over {comms} about {disaster}, and knew all along|All those calls on {comms}, and {culprit} knew the whole time]. [I can't listen to {comms} the same way now.|I keep hearing it, every word.|I want to switch the thing off, and I can't.]",
 ];
 
 /** The antagonist's end, as someone with you sees it in the last mission ({name} is the antagonist). */
@@ -266,23 +290,23 @@ export const TRUTH_TITLES = ['The true account', 'What really happened', 'Last e
 /** The last words of the last mission, by voice: said when it is over, at {place}. */
 // prettier-ignore
 export const LAST_WORDS: Record<VoiceId, string[]> = {
-  terse: ['It\'s done. {Place} is quiet. [Let\'s not be here when it stops being quiet|Let\'s be gone before that changes|Move before it remembers we\'re here].', 'That\'s the last of it. Count heads. Then we go.'],
-  warm: ['Come here. No, really, come here. We\'re still here, both of us.', 'Is everyone... are we all? Oh. Oh, thank goodness.'],
-  wry: ['So that was the end of the world. Smaller than I expected.', 'Somebody write this down. Nobody will believe the middle part.'],
-  formal: ['Let the record show it ended at {place}. I will write the rest when my hands are steady.', 'It is finished. I am not sure what we are, now, but it is finished.'],
-  nervous: ['Is it over? It\'s over. Say it\'s over. Okay. Okay.', '[I can\'t stop shaking. That\'s fine. That\'s allowed now, isn\'t it?|My hands won\'t keep still. Give them a minute.|I think I\'m going to be sick. No. No, I\'m all right.]'],
-  weathered: ['Seen a lot of endings. This one we earned.', 'Sit a minute. The road out will still be there. It always is.'],
+  terse: ['[It\'s done|That\'s it|Finished]. {Place} is quiet. [Let\'s not be here when it stops being quiet|Let\'s be gone before that changes|Move before it remembers we\'re here].', '[That\'s the last of it|That\'s the end of {threat}, for today|No more {threat} in sight]. [Count heads. Then we go|Get the wounded up. We leave in five|Check your ammunition and walk].'],
+  warm: ['[Come here. No, really, come here. We\'re still here, both of us|After {disaster}, after all of it, we\'re still here|Look at you. Filthy, and alive. Come here].', '[Is everyone... are we all? Oh. Oh, thank goodness|Who\'s missing? Nobody? Nobody. Oh, thank goodness|Count with me. All of us? All of us].'],
+  wry: ['[So that was the end of the world. Smaller than I expected|So that was {disaster}, finished. I thought there\'d be music|Well. {Place}. Two stars. Would not come back].', '[Somebody write this down. Nobody will believe the middle part|Someone get this on paper before we start improving it|If anyone asks, I was brave throughout. Especially the bit with {threat}].'],
+  formal: ['Let the record show it ended at {place}. [I will write the rest when my hands are steady|The report can wait until morning|Casualties and so on to follow].', '[It is finished. I am not sure what we are, now, but it is finished|For the record: {threat}, no longer a factor. I need a moment|That concludes it. I would like to sit down now].'],
+  nervous: ['[Is it over? It\'s over. Say it\'s over. Okay. Okay.|Is that it? After all of {disaster}, is that really it?|Somebody say something. Please. Is it done?|I keep waiting for {threat} to come back. They\'re not coming back, are they?]', '[I can\'t stop shaking. That\'s fine. That\'s allowed now, isn\'t it?|My hands won\'t keep still. Give them a minute.|I think I\'m going to be sick. No. No, I\'m all right.]'],
+  weathered: ['[Seen a lot of endings. This one we earned|I\'ve walked out of worse than {place}. Not many, mind|Long road. Good company. That\'s the most you get].', '[Sit a minute. The road out will still be there. It always is|Rest your legs. {Place} isn\'t going anywhere, and neither are we|No hurry now. First time since {disaster} I can say that].'],
 };
 
 /** Lines that bring a planted detail back. {motif} is the detail, {who} the person tied to it. */
 // prettier-ignore
 export const CALLBACKS: string[] = [
-  'You still have {motif}? Good. Keep it. [I don\'t know why I said that|Don\'t ask me why|Call it a feeling]. Keep it anyway.',
-  '{motif}. I\'d know it anywhere. Hold on to it.',
-  'Funny, the things that last. [{motif}, of all things|Of everything, {motif}|{motif} made it, when half of us didn\'t].',
+  'You still have {motif}? {who}\'s? Good. Keep it. [I don\'t know why I said that|Don\'t ask me why|Call it a feeling]. Keep it anyway.',
+  '{motif}. That was {who}\'s. I\'d know it anywhere. Hold on to it.',
+  'Funny, the things that last. [{motif}, of all things|Of everything, {motif}|{motif} made it, when half of us didn\'t]. [{who} would laugh|{who} would have liked that|{who} would want it kept].',
   'That\'s {who}\'s. That\'s {motif}. [They never went anywhere without it|They had it with them every day I knew them|They\'d have gone back into a fire for it|I never once saw them without it].',
-  'Put {motif} where I can see it. It helps. Don\'t ask me why it helps.',
-  'I remember the first time I saw {motif}. Feels like years. It\'s been days.',
+  'Put {motif} somewhere safe. It was {who}\'s, and {who} would want it looked after.',
+  'I remember the first time I saw {motif}, in {who}\'s hands. Feels like years. It\'s been days.',
 ];
 
 /** How a character addresses the player when the world gives no word for it. */

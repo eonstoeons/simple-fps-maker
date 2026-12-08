@@ -21,7 +21,9 @@ import { MOODS, MUSIC_GENRES } from '../music';
 import { MAX_MAP_SIZE, MIN_MAP_SIZE } from '../project/types';
 import { GENERATOR_HELP } from './generatorHelp';
 import { PACK_HELP } from './packHelp';
+import { BACKUPS_HELP } from './backupsHelp';
 import { CHECKPOINT_HELP } from './checkpointHelp';
+import { EXPORT_HELP } from './exportHelp';
 
 export interface HelpArg {
   name: string;
@@ -408,7 +410,7 @@ export const HELP: Record<string, HelpEntry> = {
     returns:
       "Promise<{ name, base64, bytes, summary, stuck: { mapId, map, mode, reason }[] } | null>: null when a check stops the export (sfm.lastError() lists the problems). stuck: maps a player could not finish (the playability check); they do not stop an ordinary export, but a game pack's preset refuses them.",
     example: "const f = await sfm.exportGame({ preset: 'itch demo' })   // in Node: fs.writeFileSync(f.name, Buffer.from(f.base64, 'base64'))",
-    notes: 'The page works offline on its own. Only the web page: the other systems (Windows, macOS, Linux, Android) are in the Export window.',
+    notes: 'The page works offline on its own. Only the web page: for the other systems, the editable project (.sfm) or a ZIP package, several at once, use sfm.exportFormats.',
     fails: 'null',
   },
   getProject: {
@@ -2405,10 +2407,14 @@ export const HELP: Record<string, HelpEntry> = {
   },
   // The map generator's calls (src/api/generatorHelp.ts).
   ...GENERATOR_HELP,
+  // RECOV: Version History (src/api/backupsHelp.ts).
+  ...BACKUPS_HELP,
   // Game packs (src/api/packHelp.ts).
   ...PACK_HELP,
   // CKGEN: checkpoints (src/api/checkpointHelp.ts).
   ...CHECKPOINT_HELP,
+  // EXPM: several formats in one export session (src/api/exportHelp.ts).
+  ...EXPORT_HELP,
 };
 
 // ---------------------------------------------------------------- reading the table

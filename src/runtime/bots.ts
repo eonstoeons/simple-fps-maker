@@ -9,11 +9,11 @@
  * Skill sets how quickly they react, how well they aim and how fast they turn.
  */
 import type { BotSkill, MatchMode } from '../project/multiplayer';
-import type { WeaponId } from '../project/types';
+import { PLAYER_HEIGHT, type WeaponId } from '../project/types';
 import type { Enemy } from './enemies';
 import type { Fighter } from './fighters';
 import { FAR, Nav } from './nav';
-import { EYE_HEIGHT } from './player';
+import { EYE_HEIGHT, PLAYER_RADIUS } from './player';
 import { columnIndex, type Space } from '../project/space';
 
 const SKILL = {
@@ -133,6 +133,9 @@ export interface BotState {
   skip: Map<string, number>;
   /** MPH (PT2-5): stuck on the way to the objective: wander elsewhere until this game time, then try again. */
   detourUntil: number;
+  /** MPH-15: stepping aside, until this game time, to pass someone in its way (side: which way, across its walk). */
+  passUntil: number;
+  passSide: number;
 }
 
 export function makeBot(skill: BotSkill, owned: Iterable<WeaponId>): BotState {
@@ -146,6 +149,8 @@ export function makeBot(skill: BotSkill, owned: Iterable<WeaponId>): BotState {
     goal: null,
     goalTimer: 0,
     detourUntil: 0,
+    passUntil: 0,
+    passSide: 1,
     nav: null,
     navKey: -1,
     navTimer: 0,
@@ -212,6 +217,7 @@ export function thinkBot(h: BotHost, f: Fighter, b: BotState, dt: number): void 
   let mx = 0;
   let my = 0;
   let obj: { x: number; y: number; z: number; r: number } | null = null;
+  let walking = false;
   b.goalTimer -= dt;
   if (mate && (!foe || dist > RESCUE_SAFE)) {
     const d = Math.hypot(mate.p.x - p.x, mate.p.y - p.y);
@@ -226,6 +232,7 @@ export function thinkBot(h: BotHost, f: Fighter, b: BotState, dt: number): void 
       }
       const step = nextStep(h, f, b);
       if (step) {
+        walking = true;
         mx = step.x - p.x;
         my = step.y - p.y;
         if (!foe) wantYaw = Math.atan2(my, mx);
@@ -240,6 +247,7 @@ export function thinkBot(h: BotHost, f: Fighter, b: BotState, dt: number): void 
     }
     const step = nextStep(h, f, b);
     if (step) {
+      walking = true;
       mx = step.x - p.x;
       my = step.y - p.y;
       h.openDoorAt(step.x, step.y);
@@ -273,12 +281,14 @@ export function thinkBot(h: BotHost, f: Fighter, b: BotState, dt: number): void 
     if (!b.goal || b.goalTimer <= 0 || Math.hypot(b.goal.x - p.x, b.goal.y - p.y) < 0.6) chooseGoal(h, f, b);
     const step = b.goal ? nextStep(h, f, b) : null;
     if (step) {
+      walking = true;
       mx = step.x - p.x;
       my = step.y - p.y;
       wantYaw = Math.atan2(my, mx);
       h.openDoorAt(step.x, step.y);
     }
   }
+  if (walking) [mx, my] = giveWay(h, f, b, mx, my);
   const len = Math.hypot(mx, my);
   const speed = 4.6;
   const x0 = p.x;
@@ -485,6 +495,33 @@ function stepOut(s: Space, nav: Nav, here: number): { x: number; y: number } | n
   return best;
 }
 
+/**
+ * MPH-15: held up by someone right in front (two bots meeting head on in a doorway, both walking the middle of the same
+ * cells, so neither slides past): step aside for a moment, away from them (to its left when dead in line, so two
+ * walking at each other always split). Only when it is already held up, so free walking is unchanged.
+ */
+function giveWay(h: BotHost, f: Fighter, b: BotState, mx: number, my: number): [number, number] {
+  const len = Math.hypot(mx, my);
+  if (len < 0.01) return [mx, my];
+  const ux = mx / len;
+  const uy = my / len;
+  if (b.passUntil <= h.time && b.stuck > 0.15) {
+    for (const o of h.fighters()) {
+      if (o === f || o.dead || o.left || Math.abs(o.p.z - f.p.z) >= PLAYER_HEIGHT) continue;
+      const dx = o.p.x - f.p.x;
+      const dy = o.p.y - f.p.y;
+      const ahead = dx * ux + dy * uy;
+      const side = dy * ux - dx * uy;
+      if (ahead > 0 && ahead < PLAYER_RADIUS * 2 + 0.4 && Math.abs(side) < PLAYER_RADIUS * 2 + 0.05) {
+        b.passSide = Math.abs(side) < 0.05 || side < 0 ? 1 : -1;
+        b.passUntil = h.time + 0.35;
+        break;
+      }
+    }
+  }
+  if (b.passUntil <= h.time) return [mx, my];
+  return [ux * 0.3 - uy * b.passSide, uy * 0.3 + ux * b.passSide];
+}
 function nextStep(h: BotHost, f: Fighter, b: BotState): { x: number; y: number } | null {
   const g = b.goal!;
   const p = f.p;

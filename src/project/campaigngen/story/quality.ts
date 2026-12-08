@@ -538,7 +538,12 @@ export function coherence(plan: StoryPlanX, stories: readonly MissionStory[], bi
         if (l.speaker && l.speaker !== sc.character && !['handler', 'companion'].includes(castRole(l.speaker) ?? ''))
           out.push(`mission ${i + 1}: ${chars.get(l.speaker)?.name ?? l.speaker} speaks inside ${chars.get(sc.character)?.name ?? sc.character}'s scene`);
         for (const f of factions)
-          if (l.text.includes(`for ${f.name}`) && castRole(l.speaker) !== 'authority' && chars.get(l.speaker)?.faction !== f.id)
+          // "Waiting for" someone is not speaking for them.
+          if (
+            new RegExp(`(?<!\\bwait(?:ing|ed)? )for ${escapeRe(f.name)}`).test(l.text) &&
+            castRole(l.speaker) !== 'authority' &&
+            chars.get(l.speaker)?.faction !== f.id
+          )
             out.push(`mission ${i + 1}: ${chars.get(l.speaker)?.name ?? l.speaker} speaks for ${f.name}, which they are not part of`);
       }
     // Time: "for weeks" or "for months" when the calendar says otherwise.
@@ -701,6 +706,21 @@ export function coherence(plan: StoryPlanX, stories: readonly MissionStory[], bi
     if (now !== undefined && next !== undefined && Math.floor(now / 1440) === Math.floor(next / 1440) && /\btomorrow\b/i.test(st.ending.text))
       out.push(`mission ${i + 1}: the ending says "tomorrow", but the next mission is the same day`);
   });
+  // A choice about a place's fate is not talked about while you are still in that place, or within a day of it.
+  {
+    const placeOf = (i: number) => bible?.world?.places?.find((p) => p.id === bible?.outline?.[i]?.place)?.name ?? craft.missions[i]?.placeName ?? '';
+    const startOf = (i: number) => bible?.outline?.[i]?.start ?? craft.missions[i]?.start ?? 0;
+    for (const c of craft.choices) {
+      const where = placeOf(c.mission);
+      const said = [...c.echoes, ...c.options.map((o) => o.consequence)].filter((e) => !!where && !!e && e.includes(where));
+      if (!said.length) continue;
+      stories.forEach((st, i) => {
+        if (i <= c.mission || (placeOf(i) !== where && startOf(i) - startOf(c.mission) >= 1440)) return;
+        if (st.scenes.some((sc) => sc.lines.some((l) => said.some((e) => l.text.includes(e)))))
+          out.push(`mission ${i + 1}: what became of ${where} is talked about while you are still there, or within a day`);
+      });
+    }
+  }
   // A quiet day ends quietly: no wreckage, no fighting in its ending.
   stories.forEach((st, i) => {
     if (

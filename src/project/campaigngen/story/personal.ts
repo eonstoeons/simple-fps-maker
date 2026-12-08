@@ -44,7 +44,7 @@ export const ANCHORS: Record<AnchorGroup, string[]> = {
     'The only plan I trust is one my {relation} would have signed.',
     'Every time I doubt it, I check I still have {thing}.',
     'My {relation} worked nights, and I learned from them to listen for footsteps.',
-    'If my {relation} could see me now, they would ask for their money back.',
+    "[My {relation} would not believe half of this|My {relation} would laugh to see me now, then put the kettle on|My {relation} always said I'd end up somewhere like this|My {relation} would have something to say about {disaster}, and say it twice].",
     'My {relation} would never let me hear the end of it.',
     'I said much the same to my {relation} once, and they did not listen either.',
     'I would have asked my {relation}, before {disaster}.',

@@ -100,6 +100,6 @@ for (const t of LOOKS) {
     const lit = await brightness(page);
     await page.getByTestId('play-canvas').screenshot({ path: `${SHOTS}/${t.look}-lit.png` });
     expect(lit.middle, `${t.look}: brighter once reached`).toBeGreaterThan(dark.middle + 0.01);
-    expect(errors()).toEqual([]);
+    expect(errors).toEqual([]);
   });
 }

@@ -128,10 +128,16 @@ test.runIf(process.env.RECQA_STRESS === '1')(
             restores.push(tR);
             if (!ok) errs.push(`restore ${c} refused`);
             if (strip(s.getState().project!) !== want1) errs.push(`restore ${c} content differs`);
-            const pre = (await r.list()).filter((x) => /restor/i.test(x.type + ' ' + x.words)).sort((a, b) => b.createdAt - a.createdAt)[0];
-            if (!pre) errs.push(`restore ${c}: no before-restore version`);
+            // The state just before (the changed one) must be kept as a version (a new one, or one that holds it already).
+            let pre: { id: string } | undefined;
+            for (const x of (await r.list()).filter((v) => v.restorable).sort((p, q) => q.createdAt - p.createdAt))
+              if (strip((await r.payload(x.id)) as Project) === changed) {
+                pre = x;
+                break;
+              }
+            if (!pre) errs.push(`restore ${c}: the state before it is in no version`);
             else {
-              const [ok2, tR2] = await ms(() => r.restore(pre.id));
+              const [ok2, tR2] = await ms(() => r.restore(pre!.id));
               restores.push(tR2);
               if (!ok2 || strip(s.getState().project!) !== changed) errs.push(`restore back ${c} differs`);
             }
@@ -166,8 +172,10 @@ test.runIf(process.env.RECQA_STRESS === '1')(
           (s3 as unknown as { db: ProjectStore }).db = db;
           const r3 = (await bind(s3))!;
           await s3.openProject(project.id);
-          const again = await r3.list();
-          if (again.length !== u.versions) errs.push(`reopen lists ${again.length} versions, before ${u.versions}`);
+          const before = new Set((await r.list()).map((v) => v.id));
+          const again = new Set((await r3.list()).map((v) => v.id));
+          const lost = [...before].filter((id) => !again.has(id));
+          if (lost.length) errs.push(`reopen lost ${lost.length} of ${before.size} versions`);
           const files2 = await db.getFiles(project.id);
           if (files2.size !== files.size) errs.push(`files ${files2.size}/${files.size} after restores`);
         }

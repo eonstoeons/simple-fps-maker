@@ -59,20 +59,20 @@ export const backupsApi = {
     try {
       return info(await store.versions.createManual(label));
     } catch (e) {
-      return failNull('backup_failed', (e as Error).message, 'Free some browser storage (delete old versions), then try again.');
+      return failNull('failed', (e as Error).message, 'Free some browser storage (delete old versions), then try again.');
     }
   },
   /** The periodic automatic backup, now (only when the project changed since the newest version). */
   async auto(): Promise<VersionInfo | null> {
     if (!openId()) return failNull('no_project', 'No project is open.', 'Open or create one first.');
     const made = await store.versions.autoNow();
-    if (!made) return failNull('backup_failed', store.versions.lastError ?? 'No backup was made.');
-    return made.skipped ? failNull('unchanged', 'Nothing changed since the newest version, so no new one was made.') : info(made.meta);
+    if (!made) return failNull('failed', store.versions.lastError ?? 'No backup was made.');
+    return made.skipped ? failNull('failed', 'Nothing changed since the newest version, so no new one was made.') : info(made.meta);
   },
   /** Restore a version into the open project (the current state is kept first). */
   async restore(versionId: string): Promise<boolean> {
     const r = await store.versions.restore(versionId);
-    return r.ok ? true : fail('restore_failed', r.message, 'sfm.backups.list() shows the versions; one marked restorable: false cannot be restored.');
+    return r.ok ? true : fail('failed', r.message, 'sfm.backups.list() shows the versions; one marked restorable: false cannot be restored.');
   },
   /** Compare two versions (or a version with 'now', the open project): a readable summary. */
   async compare(a: string, b: string): Promise<Comparison | null> {
@@ -83,7 +83,7 @@ export const backupsApi = {
       const pb = b === 'now' ? now! : await store.versions.projectOf(b);
       return compareProjects(pa, pb);
     } catch (e) {
-      return failNull('compare_failed', (e as Error).message);
+      return failNull('failed', (e as Error).message);
     }
   },
   /** Make a version into a project of its own. Returns its id. */
@@ -91,7 +91,7 @@ export const backupsApi = {
     try {
       return await store.versions.duplicate(versionId, name);
     } catch (e) {
-      return failNull('duplicate_failed', (e as Error).message);
+      return failNull('failed', (e as Error).message);
     }
   },
   /** Give a version a name of its own ('' takes it away). */
@@ -100,7 +100,7 @@ export const backupsApi = {
       await store.versions.rename(versionId, label);
       return true;
     } catch (e) {
-      return fail('rename_failed', (e as Error).message);
+      return fail('failed', (e as Error).message);
     }
   },
   /** Delete one version (the newest good version of a project is always kept). */
@@ -109,7 +109,7 @@ export const backupsApi = {
       await store.versions.remove(versionId);
       return true;
     } catch (e) {
-      return fail('delete_failed', (e as Error).message);
+      return fail('failed', (e as Error).message);
     }
   },
   /** How much storage Version History uses. */

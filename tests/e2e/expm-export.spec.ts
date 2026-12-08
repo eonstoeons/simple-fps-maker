@@ -8,13 +8,32 @@ import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { readSfm } from '../../src/project/sfm';
 import { listZip, readZip } from '../../src/project/zip';
-import { readPackage } from '../../src/project/package';
 import { collectErrors } from './helpers';
 
 const OUT = resolve(process.env.SFM_EXPM_OUT ?? 'test-results/expm-exports');
 const SHOTS = process.env.SFM_SHOTS ?? 'test-results/expm-shots';
+const dec = (b?: Uint8Array) => new TextDecoder().decode(b);
+
+/** Project data as an object (what a .sfm or a game holds is read the same way). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Data = any;
+
+/**
+ * An .sfm (or the package inside a game) read here in Node: readZip checks every file's checksum; the project and the
+ * manifest are read as data. (package.ts needs the app's built-in art lists, so the full check runs in the app: importBackup.)
+ */
+async function openSfm(bytes: Uint8Array): Promise<{ z: Map<string, Uint8Array>; project: Data; manifest: Data }> {
+  const z = await readZip(bytes);
+  expect(z.has('project.json'), 'the project is inside').toBe(true);
+  return { z, project: JSON.parse(dec(z.get('project.json'))), manifest: z.has('manifest.json') ? JSON.parse(dec(z.get('manifest.json'))) : null };
+}
+
+/** Project data to compare, cells left out (an .sfm packs them small; reopening it in the app compares them too). */
+const noCells = (p: Data) => JSON.parse(JSON.stringify({ ...p, updatedAt: 0 }, (k, v) => (k === 'cells' ? null : v)));
+/** The open project, to compare after reopening a copy of it (a copy has its own id, name and dates). */
+const openProjectData = (page: Page) =>
+  page.evaluate(() => JSON.parse(JSON.stringify({ ...window.sfm.getProject()!, id: 0, name: 0, createdAt: 0, updatedAt: 0 })));
 
 /** A small finished game: a room, a start, a checkpoint, an exit, an intro, Persistent World Respawn, and a second map in a campaign. */
 async function makeGame(page: Page, title: string): Promise<void> {
@@ -127,14 +146,13 @@ test('HTML + SFM + ZIP in one session: every file checked, the web page plays of
   );
 
   // The .sfm: a complete editable project.
-  const back = await readSfm(new Uint8Array(readFileSync(sfmFile)));
-  expect(back.check.ok).toBe(true);
-  expect(back.repairs).toEqual([]);
+  const back = await openSfm(new Uint8Array(readFileSync(sfmFile)));
+  expect(back.manifest.formatVersion).toBe(2);
+  expect(back.manifest.contents).toMatchObject({ maps: 2, checkpoints: 1, episodes: 1, campaigns: 1, sequences: 1, checkpointRespawn: 'persistent' });
   expect(back.project.settings.checkpointRespawn).toBe('persistent');
-  expect(back.check.contents?.checkpoints).toBe(1);
-  expect(back.project.campaigns.map((c) => c.name)).toEqual(['The Run']);
-  expect(back.project.episodes[0].levels).toEqual(back.project.levels.map((l) => l.id));
-  expect(JSON.parse(JSON.stringify({ ...back.project, updatedAt: 0 }))).toEqual(JSON.parse(before));
+  expect(back.project.campaigns.map((c: Data) => c.name)).toEqual(['The Run']);
+  expect(back.project.episodes[0].levels).toEqual(back.project.levels.map((l: Data) => l.id));
+  expect(noCells(back.project)).toEqual(noCells(JSON.parse(before)));
 
   // The zip: one folder, only folders with something in them, the project and the game inside, and no strays.
   const zbytes = new Uint8Array(readFileSync(zipFile));
@@ -150,17 +168,19 @@ test('HTML + SFM + ZIP in one session: every file checked, the web page plays of
   );
   expect(names.some((n) => /Windows|macOS|Assets\//.test(n))).toBe(false); // nothing ticked or owned for them
   const z = await readZip(zbytes);
-  const inner = await readSfm(z.get('Night Shift Run/Project/Night Shift Run.sfm')!);
-  expect(inner.check.ok).toBe(true);
+  expect(Buffer.from(z.get('Night Shift Run/Project/Night Shift Run.sfm')!).equals(readFileSync(sfmFile))).toBe(true);
   expect(Buffer.from(z.get('Night Shift Run/Builds/Night Shift Run.html')!).equals(readFileSync(html))).toBe(true);
   expect(new TextDecoder().decode(z.get('Night Shift Run/Documentation/Export-Information.txt'))).toContain('Episode 1: Episode One');
 
   // The .sfm opens again as a project, through the app.
+  const source = await openProjectData(page);
+  await page.keyboard.press('Escape');
   const id = await page.evaluate(async (b64) => window.sfm.importBackup(b64), readFileSync(sfmFile).toString('base64'));
   expect(id).toBeTruthy();
+  expect(await page.evaluate(() => window.sfm.lastError())).toBeNull();
+  expect(await openProjectData(page)).toEqual(source); // every cell, thing and setting, as a copy
 
   // The web page is the game on its own, offline.
-  await page.keyboard.press('Escape');
   const game = await ctx.newPage();
   const gameErrors = collectErrors(game);
   await ctx.setOffline(true);
@@ -249,10 +269,10 @@ test('batch: chosen maps each get their own files, a campaign stays whole and in
   const [d] = await Promise.all([page.waitForEvent('download'), two.getByTestId('export-job-download').click()]);
   const f = resolve(dir, d.suggestedFilename());
   await d.saveAs(f);
-  const one = await readSfm(new Uint8Array(readFileSync(f)));
-  expect(one.project.levels.map((l) => l.name)).toEqual(['Second Map']);
+  const one = await openSfm(new Uint8Array(readFileSync(f)));
+  expect(one.project.levels.map((l: Data) => l.name)).toEqual(['Second Map']);
   expect(one.project.levels[0].floors[0].things.length).toBe(before); // as it was when Export was clicked
-  expect(one.check.ok).toBe(true);
+  expect(one.manifest.contents.maps).toBe(1);
 
   // The whole campaign: one game, its maps in order.
   await page.getByTestId('export-new').click();
@@ -270,9 +290,9 @@ test('batch: chosen maps each get their own files, a campaign stays whole and in
   const text = readFileSync(html, 'utf8');
   const m = /<script[^>]*id="sfm-game"[^>]*data-play="([^"]+)"[^>]*>([^<]*)<\/script>/.exec(text)!;
   expect(m[1]).toMatch(/^campaign:/);
-  const inner = await readPackage(new Uint8Array(Buffer.from(m[2], 'base64')));
-  expect(inner.project.campaigns.map((c) => c.name)).toEqual(['The Run']);
-  expect(inner.project.episodes[0].levels.map((id) => inner.project.levels.find((l) => l.id === id)!.name)).toEqual(['Map 1', 'Second Map']);
+  const inner = await openSfm(new Uint8Array(Buffer.from(m[2], 'base64')));
+  expect(inner.project.campaigns.map((c: Data) => c.name)).toEqual(['The Run']);
+  expect(inner.project.episodes[0].levels.map((id: string) => inner.project.levels.find((l: Data) => l.id === id)!.name)).toEqual(['Map 1', 'Second Map']);
   expect(errors).toEqual([]);
 });
 
@@ -326,7 +346,7 @@ test('several projects get the same formats, and the API runs the same session (
   // Sizes and times, for the record (EXPM report).
   console.log('EXPM timings', JSON.stringify(r!.jobs.map((j) => ({ unit: j.unit, format: j.format, bytes: j.bytes, ms: j.ms }))));
   const firstSfm = r!.jobs.find((j) => j.unit === 'First Project' && j.format === 'sfm')!;
-  const back = await readSfm(new Uint8Array(Buffer.from(firstSfm.base64!, 'base64')));
+  const back = await openSfm(new Uint8Array(Buffer.from(firstSfm.base64!, 'base64')));
   expect(back.project.name).toBe('First Project');
   expect(back.project.levels.length).toBe(2);
   const z = listZip(new Uint8Array(Buffer.from(r!.jobs[2].base64!, 'base64'))).map((e) => e.name);

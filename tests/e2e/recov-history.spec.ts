@@ -12,6 +12,26 @@ async function home(page: Page) {
   await expect(page.getByTestId('home')).toBeVisible();
 }
 
+/** How many recovery copies of a project the browser holds. */
+function copies(page: Page, id: string): Promise<number> {
+  return page.evaluate(
+    (id) =>
+      new Promise<number>((resolve, reject) => {
+        const r = indexedDB.open('simple-fps-maker');
+        r.onsuccess = () => {
+          const q = r.result.transaction('autosave').objectStore('autosave').getAllKeys();
+          q.onsuccess = () => {
+            r.result.close();
+            resolve((q.result as string[]).filter((k) => k === id || k.startsWith(`${id}~`)).length);
+          };
+          q.onerror = () => reject(q.error);
+        };
+        r.onerror = () => reject(r.error);
+      }),
+    id,
+  );
+}
+
 const versions = (page: Page) => page.evaluate(async () => (await window.sfm.backups.list()) ?? []);
 
 test('Create Backup, Version History after a reload, and restore with confirmation', async ({ page }) => {
@@ -100,7 +120,8 @@ test('an interrupted session offers the four choices, and "Open the last saved v
   await other.goto('/');
   await expect(other.getByTestId('editor')).toBeVisible();
   await other.evaluate(() => window.sfm.createRoom(4, 4, 6, 6));
-  await other.waitForTimeout(4500); // the recovery copy is written a few seconds after the change
+  // The recovery copy is written a few seconds after the change.
+  await expect.poll(() => copies(other, id), { timeout: 30_000 }).toBe(1);
   await other.close();
   await page.reload();
   const d = page.getByTestId('recover-dialog');

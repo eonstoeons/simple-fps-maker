@@ -13,6 +13,7 @@ import { planCampaign } from './campaigngen/bible';
 import { buildCampaign } from './campaigngen/build';
 import { createProjectFromTemplate } from './templates';
 import { headlessGame } from './playable/headless';
+import { isEnemy } from './things';
 import type { GameEvent } from './story';
 import type { Level, Project } from './types';
 import type { Game } from '../runtime/game';
@@ -37,13 +38,27 @@ function campaign(i: number): { project: Project; maps: Level[] } {
   return b;
 }
 
+/**
+ * The map without the enemies its story does not name (so a player waiting for a timed line, or standing in a room,
+ * is not killed first): a test of the story, not of the fights. Enemies an event shows, or a kill triggers on, stay.
+ */
+function calm(level: Level): Level {
+  const named = new Set<string>();
+  for (const e of level.story.events) {
+    if (e.trigger.thing) named.add(e.trigger.thing);
+    for (const a of e.actions) if ('thing' in a && typeof a.thing === 'string') named.add(a.thing);
+  }
+  for (const o of level.story.objectives ?? []) if (o.thing) named.add(o.thing);
+  return { ...level, floors: level.floors.map((f) => ({ ...f, things: f.things.filter((t) => !isEnemy(t.type) || named.has(t.id)) })) };
+}
+
 function play(project: Project, level: Level, mode: Mode): { g: Game; messages: string[]; runs: string[] } {
   const settings = { ...project.settings };
   // The comeback top-up (a knife, some ammo) is its own feature (ckqa-world covers it); left out so gifts count only the story's.
   delete settings.preventResourceSoftlocks;
   if (mode === 'persistent') settings.checkpointRespawn = 'persistent';
   else delete settings.checkpointRespawn;
-  const g = headlessGame(level, { settings, story: project.story });
+  const g = headlessGame(calm(level), { settings, story: project.story });
   const messages: string[] = [];
   g.onMessage = (m) => messages.push(m);
   // Every time an event actually runs its actions (the fired list alone cannot show a second run).

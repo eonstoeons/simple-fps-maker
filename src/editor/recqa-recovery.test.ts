@@ -497,15 +497,16 @@ describe('RECQA crash recovery and transactions', () => {
     const r = await setup();
     room(r, 2);
     const v = (await r.manual())!;
+    // As sfm.batch runs an async request: its first part, then it waits (its calls are a script's).
     const h = r.s.beginBatch('AI: slow job');
+    r.s.runBatch(h, () => r.s.asScript(() => room(r, 9)));
     r.s.markBatchAsync(h);
-    r.s.runBatch(h, () => room(r, 9));
     const trace: string[] = [`p0=${cells(r.p0)}`, `before=${cells(st(r).project!)}`, `asyncBatch=${r.s.asyncBatch}`];
     const keeper = (r.s as unknown as { versions: { restore(id: string): Promise<{ ok: boolean; message: string }> } }).versions;
     const res = await keeper.restore(v.id);
     const ok = res.ok;
     trace.push(`restore=${JSON.stringify(res)}`, `afterRestore=${cells(st(r).project!)}`);
-    r.s.runBatch(h, () => room(r, 16));
+    r.s.runBatch(h, () => r.s.asScript(() => room(r, 16)));
     trace.push(`afterRoom16=${cells(st(r).project!)}`);
     r.s.endBatch(true, h);
     const c = cells(st(r).project!);
@@ -603,8 +604,16 @@ describe('RECQA adversarial data loss', () => {
     if (st(r).dialog) r.s.closeDialog();
     expect(await r.restore(v.id)).toBe(true);
     expect(st(r).project!.name).toBe(project.name);
-    const now = (await r.db.getFiles(project.id)).get(key)!;
+    // What the restored project shows: the file its asset points at now (the same asset, whatever key it is stored under).
+    const assetId = project.assets.find((a) => (a.file ?? a.id) === key)!.id;
+    const restoredAsset = st(r).project!.assets.find((a) => a.id === assetId)!;
+    const now = (await r.db.getFiles(project.id)).get(restoredAsset.file ?? restoredAsset.id)!;
     expect(Buffer.compare(Buffer.from(now), Buffer.from(original)), 'the restored version shows its own picture').toBe(0);
+    // And it stays so after a save and a reopen (the key it points at is really stored).
+    expect(await r.s.save()).toBe(true);
+    const reopened = (await r.db.load(project.id)).project.assets.find((a) => a.id === assetId)!;
+    const again = (await r.db.getFiles(project.id)).get(reopened.file ?? reopened.id)!;
+    expect(Buffer.compare(Buffer.from(again), Buffer.from(original))).toBe(0);
   });
 
   test('A12b a version made AFTER such an import, duplicated into its own project, carries the pictures it really had', async () => {
@@ -636,7 +645,7 @@ describe('RECQA adversarial data loss', () => {
     const aiBatch = (label: string, fn: () => void) => {
       keeper.beforeBatch(label);
       const h = r.s.beginBatch(label);
-      r.s.runBatch(h, fn);
+      r.s.runBatch(h, () => r.s.asScript(fn));
       r.s.endBatch(true, h);
     };
     aiBatch('AI: first room', () => room(r, 2));
@@ -647,6 +656,7 @@ describe('RECQA adversarial data loss', () => {
     // A second AI request that throws everything away.
     aiBatch('AI: start over', () => r.s.edit('AI wipe', (p) => ({ ...p, levels: p.levels.map((l) => ({ ...l, floors: l.floors.map((f) => ({ ...f, cells: f.cells.map(() => ({ kind: 'empty' }) as never) })) })) })));
     await (r.s as unknown as { versions: { settled(): Promise<void> } }).versions.settled();
+    expect(cells(st(r).project!), 'the second request really wiped the map').toBe(0);
     const list = await r.list();
     const held = await Promise.all(list.map(async (x) => strip((await r.payload(x.id)) as Project)));
     expect(held, 'the owner\'s hand-drawn rooms are in some version').toContain(owners);

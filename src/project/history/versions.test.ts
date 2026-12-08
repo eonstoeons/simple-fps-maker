@@ -308,4 +308,42 @@ describe('RECQA fixes', () => {
     expect(marked?.restorable).toBe(false);
     expect(marked?.problem).toMatch(/Damaged/);
   });
+
+  it('RQA-5: a version damaged after its check is listed as not restorable once its project is checked again', async () => {
+    const p = createProjectFromTemplate('Rot list', 'starter-room');
+    const good = await v.create({ project: p, kind: 'manual', reason: 'good' });
+    const bad = await v.create({ project: renamed(p, 'Rot list 2'), kind: 'manual', reason: 'bad' });
+    const db = await new Promise<IDBDatabase>((res, rej) => {
+      const r = factory.open('test-versions', 1);
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+    await new Promise<void>((res, rej) => {
+      const tx = db.transaction('blobs', 'readwrite');
+      const get = tx.objectStore('blobs').get(`p:${bad.meta.hash}`);
+      get.onsuccess = () => {
+        const data = new Uint8Array(get.result.data as Uint8Array);
+        for (let i = 10; i < 40 && i < data.length; i++) data[i] ^= 0x5a; // same length, different bytes
+        tx.objectStore('blobs').put({ ...get.result, data });
+      };
+      tx.oncomplete = () => res();
+      tx.onerror = () => rej(tx.error);
+    });
+    db.close();
+    expect(await v.recheck(p.id)).toBe(1);
+    const list = await v.list(p.id);
+    expect(list.find((x) => x.id === bad.meta.id)?.restorable).toBe(false);
+    expect(list.find((x) => x.id === good.meta.id)?.restorable).toBe(true);
+  });
+
+  it('RQA-1: the same project saved again later (only its save time differs) is the same version', async () => {
+    const p = createProjectFromTemplate('Times', 'starter-room');
+    const a = await v.create({ project: p, kind: 'manual', reason: 'a' });
+    const later = { ...p, updatedAt: p.updatedAt + 60_000 };
+    const again = await v.create({ project: later, kind: 'destructive', reason: 'Before Restoring a Version', reuseAny: true });
+    expect(again.skipped).toBe(true);
+    expect(again.meta.id).toBe(a.meta.id);
+    const changed = await v.create({ project: { ...later, name: 'Times changed' }, kind: 'destructive', reason: 'Before Restoring a Version', reuseAny: true });
+    expect(changed.skipped).toBe(false);
+  });
 });

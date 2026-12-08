@@ -246,7 +246,7 @@ const SPREAD: Record<Exclude<CheckpointDensity, 'off'>, number> = { few: 1.6, no
 /** How far from the main way (cells) the placer looks for a spot, by density. */
 // On a cell the main way runs through (QA2: the game lights a pad within 0.6 cells, so one beside the way can be
 // walked past); the gate allows one cell either side.
-const REACH: Record<Exclude<CheckpointDensity, 'off'>, number> = { few: 0, normal: 0, many: 0 };
+const REACH: Record<Exclude<CheckpointDensity, 'off'>, number> = { few: ON_WAY, normal: ON_WAY, many: ON_WAY };
 
 /** How strongly each kind of progress point anchors a checkpoint just after it (a door opened on the way on most). */
 const ANCHOR: Partial<Record<MilestoneKind, number>> = {
@@ -399,7 +399,10 @@ export function placeCheckpoints(level: Level, o: PlaceOptions = {}): PlaceResul
     let best: { i: number; s: Spot; v: number } | null = null;
     for (let i = Math.max(END_GAP, lo); i <= Math.min(L - END_GAP - 1, hi); i++) {
       const s = spotAt(i);
-      if (!s || !fits(s, i) || picks.some((p) => p.i >= 0 && Math.abs(p.i - i) < minGap)) continue;
+      // The half-spacing guard keeps fill-in pads apart; a pad just past a door or a long fight (an anchor) needs only
+      // the plain minimum (coordinator: progress points win over even spacing).
+      const gapHere = after[i] >= 1 ? minSteps : minGap;
+      if (!s || !fits(s, i) || picks.some((p) => p.i >= 0 && Math.abs(p.i - i) < gapHere)) continue;
       const v = -Math.abs(along(i) - ideal) / Math.max(1e-6, spacing) + 1.2 * after[i] + 0.25 * s.score + rng.next() * 0.01;
       if (!best || v > best.v) best = { i, s, v };
     }
@@ -407,8 +410,10 @@ export function placeCheckpoints(level: Level, o: PlaceOptions = {}): PlaceResul
   };
   // Before the boss first (spec: at least one before any boss), outside its arena.
   if (boss && want > 0 && !picks.some((p) => p.i < boss.index && p.i >= boss.index - 60)) {
-    const lo = Math.max(END_GAP, boss.index - 45);
-    const got = choose(lo, boss.index - 3, along(Math.max(0, boss.index - 8)), 20 / Math.max(1, L));
+    // Just before it; failing that, anywhere in the 60 steps before it (what "before the boss" is measured by).
+    const got =
+      choose(Math.max(END_GAP, boss.index - 45), boss.index - 3, along(Math.max(0, boss.index - 8)), 20 / Math.max(1, L)) ??
+      choose(Math.max(END_GAP, boss.index - 60), boss.index - 3, along(Math.max(0, boss.index - 8)), 20 / Math.max(1, L));
     if (got) picks.push({ floor: got.s.floor, x: got.s.x, y: got.s.y, i: got.i, spot: got.s, reason: 'just before the boss, out of its sight' });
     else skipped.push({ reason: 'No safe spot just before the boss (every place near its arena is in its sight or too cramped).', routeIndex: boss.index });
   }
@@ -430,7 +435,7 @@ export function placeCheckpoints(level: Level, o: PlaceOptions = {}): PlaceResul
     const a = marks[gapAt];
     const b = marks[gapAt + 1];
     const ideal = (along(a) + along(b)) / 2;
-    const got = choose(a + minGap, b - minGap, ideal, Math.max(10 / L, gap / 2));
+    const got = choose(a + minSteps, b - minSteps, ideal, Math.max(10 / L, gap / 2));
     if (!got) {
       // Nowhere in the biggest gap: try every gap before giving up.
       let any: { i: number; s: Spot } | null = null;
@@ -438,7 +443,7 @@ export function placeCheckpoints(level: Level, o: PlaceOptions = {}): PlaceResul
         if (j === gapAt) continue;
         const a2 = marks[j];
         const b2 = marks[j + 1];
-        any = choose(a2 + minGap, b2 - minGap, (along(a2) + along(b2)) / 2, Math.max(10 / L, (along(b2) - along(a2)) / 2));
+        any = choose(a2 + minSteps, b2 - minSteps, (along(a2) + along(b2)) / 2, Math.max(10 / L, (along(b2) - along(a2)) / 2));
       }
       if (!any) {
         skipped.push({

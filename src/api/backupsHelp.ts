@@ -30,7 +30,7 @@ export const BACKUPS_HELP: Record<string, HelpEntry> = {
     group: G,
     about: 'Make the automatic (periodic) backup now, instead of waiting for it.',
     args: [],
-    returns: `Promise<Version | null>: ${VERSION} (null when nothing changed since the newest version: lastError code 'unchanged')`,
+    returns: `Promise<Version | null>: ${VERSION} (null when nothing changed since the newest version, or it could not be kept: sfm.lastError() says which)`,
     example: 'await sfm.backups.auto()',
     fails: 'null',
   },

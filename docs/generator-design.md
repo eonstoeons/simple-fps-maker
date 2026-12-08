@@ -138,7 +138,8 @@ magic staffs shoot the ammunition of the gun they are built on (bullets, rockets
   boards in bases and towns, a scrawl in horror, zombie and wasteland ruins, carved stone in fantasy and ancient
   places, none in the wild; at most 2/3/4 on Small/Medium/Large. On a leg of the way on (to a key, its door or the
   exit) longer than three rooms the cap is lifted (DQA-28, owner spec Block 3: a longer way gets clear cues): every
-  junction on it gets a sign, and no two rooms in a row go without one (one a room at most; in the wild a carved
+  junction on it, on every way about as short as the shortest, gets a sign near its way out unless the way on is
+  clearly the brightest, and no two rooms in a row go without one (one a room for that rule; in the wild a carved
   TRAIL stone). A Straightforward map with no brief gets an objective naming the goal ("Find the exit", or the keys
   first), its marker on the exit. Straightforward zones are bands of depth from the start, each crossed by a direct
   way on from the door it is entered by to the door it is left by, so the legs are about even and the last (to the

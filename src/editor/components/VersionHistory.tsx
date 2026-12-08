@@ -87,6 +87,7 @@ export function VersionHistoryDialog({ projectId: given, tab: first }: { project
   useEffect(() => {
     let live = true;
     void (async () => {
+      if (projectId) await store.versions.check(projectId); // one damaged since it was made is not offered
       const everything = await store.versions.list();
       if (!live) return;
       setAll(everything);

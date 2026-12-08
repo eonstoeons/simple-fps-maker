@@ -359,11 +359,21 @@ export class VersionKeeper {
 
   // ------------------------------------------------------------ looking at versions
 
+  /** Read a project's versions back from storage: one damaged since it was made is no longer offered as restorable. */
+  async check(projectId: string): Promise<void> {
+    const v = await this.storage();
+    if (!v) return;
+    await this.settled();
+    await v.recheck(projectId).catch(() => 0);
+  }
+
   async list(projectId?: string): Promise<VersionMeta[]> {
     const v = await this.storage();
     if (!v) return [];
     await this.settled();
-    return projectId ? v.list(projectId) : v.listAll();
+    if (!projectId) return v.listAll();
+    await this.check(projectId);
+    return v.list(projectId);
   }
 
   async load(versionId: string): Promise<LoadedVersion> {

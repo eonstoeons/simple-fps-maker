@@ -70,6 +70,11 @@ export interface VersionMeta {
   assetBytes: number;
   /** SHA-256 of its project text. */
   hash: string;
+  /**
+   * SHA-256 of what it holds, leaving out when it was saved (a project restored and saved again is the same
+   * version), with its files' contents: two versions with the same one are duplicates.
+   */
+  same?: string;
   /** Blobs it uses ("p:…" its project, "a:…" its files), and their sizes (same order). */
   refs: string[];
   refSizes: number[];
@@ -237,6 +242,16 @@ export function projectFileKeys(project: Project): { key: string; name: string }
   return out;
 }
 
+/**
+ * What a version holds, as one hash: its project without the times it was made and saved, and its files' contents.
+ * A project restored and saved again gives the same one as the version it came from.
+ */
+export async function sameKey(project: Project, assets: readonly VersionAsset[], missing: readonly string[]): Promise<string> {
+  const text = serializeProject({ ...project, createdAt: 0, updatedAt: 0 });
+  const files = assets.map((a) => `${a.key}=${a.hash}`).join('\n');
+  return hashText(`${await hashText(text)}\n${files}\n${missing.join('\n')}`);
+}
+
 /** Collision-resistant version ids. */
 export function newVersionId(): string {
   const uuid = globalThis.crypto?.randomUUID?.();
@@ -319,6 +334,34 @@ export class VersionStore {
     return null;
   }
 
+  /**
+   * Read each restorable version of a project back and check its stored project against its hash (a project shared
+   * by several versions once). One damaged since it was made is marked so (RQA-5). Its files are checked when it is
+   * restored. Returns how many were found damaged.
+   */
+  recheck(projectId: string): Promise<number> {
+    return this.serial(async () => {
+      const seen = new Map<string, string | null>();
+      let damaged = 0;
+      for (const v of await this.list(projectId)) {
+        if (!v.restorable) continue;
+        let problem = seen.get(v.hash);
+        if (problem === undefined) {
+          problem = await this.readText(v).then(
+            () => null,
+            (e: Error) => e?.message ?? 'it cannot be read.',
+          );
+          seen.set(v.hash, problem);
+        }
+        if (problem) {
+          await this.markDamaged(v, problem);
+          damaged++;
+        }
+      }
+      return damaged;
+    });
+  }
+
   /** A version found damaged after its check: not restorable any more (and said why). */
   private async markDamaged(v: VersionMeta, problem: string): Promise<void> {
     const tx = this.db.transaction('versions', 'readwrite');
@@ -342,20 +385,6 @@ export class VersionStore {
     const { project } = input;
     const text = input.text ?? serializeProject(project);
     const hash = await hashText(text);
-    if (input.skipSame || input.skipSameManual || input.reuseAny) {
-      const all = await this.list(project.id);
-      const newest = all[0];
-      if (newest && newest.hash === hash && newest.validated && (input.skipSame || input.reuseAny || newest.kind === 'manual'))
-        return { meta: newest, skipped: true };
-      const same = input.reuseAny ? all.find((v) => v.hash === hash && v.validated && v.restorable) : undefined;
-      if (same) return { meta: same, skipped: true };
-    }
-    // It must load before it is kept at all.
-    const check = checkProjectText(text);
-    if (!check.ok) throw new VersionError(`This version could not be kept: ${check.problem ?? 'it does not load.'}`);
-    const packed = await packText(text);
-    if ((await unpackText(packed.data, packed.encoding)) !== text) throw new VersionError('This version could not be kept: compressing it changed it.');
-
     // Every file is read and hashed each time (a file key's bytes can be replaced: RQA-3); each is stored once by its hash.
     const wanted = projectFileKeys(project);
     const bytes = wanted.length
@@ -377,6 +406,21 @@ export class VersionStore {
       assets.push({ key: w.key, hash: h, size: data.length, name: w.name });
       fresh.set(`a:${h}`, data);
     }
+    const same = await sameKey(project, assets, missing);
+    if (input.skipSame || input.skipSameManual || input.reuseAny) {
+      const all = await this.list(project.id);
+      const holds = (v: VersionMeta) => (v.same ? v.same === same : v.hash === hash);
+      const newest = all[0];
+      if (newest && holds(newest) && newest.validated && (input.skipSame || input.reuseAny || newest.kind === 'manual')) return { meta: newest, skipped: true };
+      const found = input.reuseAny ? all.find((v) => holds(v) && v.validated && v.restorable) : undefined;
+      if (found) return { meta: found, skipped: true };
+    }
+    // It must load before it is kept at all.
+    const check = checkProjectText(text);
+    if (!check.ok) throw new VersionError(`This version could not be kept: ${check.problem ?? 'it does not load.'}`);
+    const packed = await packText(text);
+    if ((await unpackText(packed.data, packed.encoding)) !== text) throw new VersionError('This version could not be kept: compressing it changed it.');
+
     {
       const projectKey = `p:${hash}`;
       const refs = [projectKey, ...fresh.keys()];
@@ -393,6 +437,7 @@ export class VersionStore {
         projectBytes: packed.data.length,
         assetBytes: assets.reduce((n, a) => n + a.size, 0),
         hash,
+        same,
         refs,
         refSizes: refs.map((r) => (r === projectKey ? packed.data.length : fresh.get(r)!.length)),
         assets,
@@ -557,10 +602,11 @@ export class VersionStore {
       let over = members.length - limitOf(g);
       if (over <= 0) continue;
       // Duplicates first (oldest first): a version whose project another version still holds.
-      const holders = (hash: string) => sorted.filter((v) => v.hash === hash && !out.has(v.id)).length;
+      const key = (v: VersionMeta) => v.same ?? v.hash;
+      const holders = (k: string) => sorted.filter((v) => key(v) === k && !out.has(v.id)).length;
       for (const v of [...members].reverse()) {
         if (over <= 0) break;
-        if (v.hash && holders(v.hash) > 1) {
+        if (key(v) && holders(key(v)) > 1) {
           out.add(v.id);
           over--;
         }

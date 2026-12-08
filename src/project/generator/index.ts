@@ -868,7 +868,9 @@ export function buildOnce(
         check.failures.push(`the ${t.type.slice(4)} key opens no door`);
   // LVL (DQA-25): every lock holds for a jumping player too (PROG's jumpBypasses, the game's own jumps). One that a
   // jump gets round fails like any other check, so the next variation is made.
-  if (campaignLike && !check.failures.length)
+  // (Only when there is a lock: a key door or a switch door. The check builds its own space and two navs.)
+  const locked = level.floors.some((fl) => fl.cells.some((c) => !!c.door && (!!c.door.key || !!c.door.remote)));
+  if (campaignLike && locked && !check.failures.length)
     for (const b of jumpBypasses(level, { mode: o.mode === 'coop' ? 'coop' : 'campaign', story, difficulty: o.difficulty }))
       if (!b.walkAround) {
         const j = b.jumps[0];

@@ -119,10 +119,11 @@ export const BAD_WORDS: Record<BadReason, string> = {
 };
 
 /**
- * Generated maps: a checkpoint stands on a cell the main way runs through (the route passes within half a cell of the
- * pad), so the player walks over it (QA2-4/5, coordinator: the game lights a pad within 0.6 cells).
+ * Generated maps: a checkpoint stands on a cell the main way runs through or one walkable step from it, so a player
+ * on the way passes it within the game's reach (1.5 cells with a clear line, CKRT; QA2-4/5; coordinator's ruling:
+ * at most one cell, proved by PROG's plain-path count, every pad walked over on 95% of maps or more).
  */
-export const ON_WAY = 0;
+export const ON_WAY = 1;
 
 /** Distances (cells) the rules use. */
 export const NEAR = {

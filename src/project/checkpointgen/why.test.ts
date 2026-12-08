@@ -40,6 +40,8 @@ it.skipIf(!process.env.SFM_CK_WHY)(
     const mode = (process.env.SFM_CK_MODE ?? 'campaign') as 'campaign' | 'coop';
     const themes = allThemes().map((t) => t.id);
     const named = (process.env.SFM_CK_CODES ?? '').split(',').filter(Boolean);
+    // How far from the route step to look (SFM_CK_R, default 3; 0: the route's own cell, as the placer now does).
+    const R = Number(process.env.SFM_CK_R ?? 3);
     const tally = new Map<string, number>();
     let maps = 0;
     let short = 0;
@@ -79,7 +81,7 @@ it.skipIf(!process.env.SFM_CK_WHY)(
       const either = eitherOrderSections(an);
       for (let i = 10; i < an.route.length - 10; i++) {
         steps++;
-        if (spotNear(an, i, 3)) {
+        if (spotNear(an, i, R)) {
           open++;
           here++;
           if (either.some((e) => i > e.from && i <= e.to)) inEither++;
@@ -87,8 +89,8 @@ it.skipIf(!process.env.SFM_CK_WHY)(
         }
         const rs = an.route[i];
         const why = new Set<string>();
-        for (let dy = -3; dy <= 3; dy++)
-          for (let dx = -3; dx <= 3; dx++) {
+        for (let dy = -R; dy <= R; dy++)
+          for (let dx = -R; dx <= R; dx++) {
             const p = spotProblems(an, rs.floor, rs.x + dx, rs.y + dy, i);
             if (p.length === 1 && p[0] !== 'not on open floor' && p[0] !== 'off the map') why.add(`only: ${p[0]}`);
             else if (!p.length) why.add('only: faces a wall (no open way ahead)');

@@ -102,6 +102,7 @@ export const GROUPS = [
   'Play-testing (sfm.play)',
   'Title screens (sfm.shell)',
   'Map generator',
+  'Version History (backups)', // RECOV
 ] as const;
 
 /** Every code sfm.lastError() can give, and what it means (src/api/errors.test.ts checks the calls use no other). */

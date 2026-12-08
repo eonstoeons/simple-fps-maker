@@ -89,6 +89,8 @@ export interface Placed {
     encounters: { area: number; encounter: EncounterId }[];
     /** Designed combat: each main-route area's beat, in route order. */
     beats?: { area: number; beat: string }[];
+    /** LVL: the quiet patches kept for checkpoints (centre cell and area), see `hushes`. */
+    quiet?: { area: number; at: CellPos }[];
   };
 }
 
@@ -507,6 +509,8 @@ export function populate(i: PopulateInput): Placed {
   const beats = new Map<number, Beat>();
   const planned = new Map<number, number>();
   const usedEnc = new Map<EncounterId, number>();
+  /** Hidden squads (an ambush, a holdout, waves) in rooms with no key: what sets them off varies (see the cues below). */
+  let freeHidden = 0;
   const BEAT_WEIGHT: Record<Beat, number> = { calm: 0, rest: 0, skirmish: 0.55, guard: 0.45, set: 1, climax: 1 };
   if (designed && enemiesWanted) {
     const RHYTHMS: Beat[][] = [
@@ -595,9 +599,14 @@ export function populate(i: PopulateInput): Placed {
     const arch = a.archetype ? ROOM_ARCHETYPES[a.archetype] : undefined;
     const pool3: EncounterId[] =
       beat === 'skirmish' ? ['surprise', 'pressure', 'crossfire', 'elevated', 'ambush'] : ['open', 'waves', 'holdout', 'elevated', 'ambush', 'crossfire', 'pressure'];
-    const options = pool3.filter((id) => fitsNeeds(id, a, high));
+    // (No holdout where a quiet patch is: its cue is the middle of the room.)
+    const options = pool3.filter((id) => fitsNeeds(id, a, high) && !(id === 'holdout' && hushes.some((h) => h.area === a.id)));
     if (!options.length) return 'surprise';
     const keyRoom = plan.keys.some((x) => x.area === a.id);
+    // LVL: a short way on has few fights, and a key's room sets its squad off by the key: until one room with no key
+    // has a hidden squad, they are likelier, so the map has something else that sets a fight off (a door, a note, a
+    // weapon, the middle of a room, a leader falling).
+    const hidden = (id: EncounterId) => id === 'ambush' || id === 'holdout' || id === 'waves';
     return brng.weighted(
       options,
       options.map(
@@ -607,7 +616,8 @@ export function populate(i: PopulateInput): Placed {
           (keyRoom && id === 'ambush' ? 1.5 : 1) *
           (i.personality.encounters[id] ?? 1) *
           (tune?.encounters[id] ?? 1) *
-          Math.pow(0.3, usedEnc.get(id) ?? 0),
+          Math.pow(0.3, usedEnc.get(id) ?? 0) *
+          (!keyRoom && !freeHidden && hidden(id) ? 3 : 1),
       ),
     );
   };
@@ -619,7 +629,7 @@ export function populate(i: PopulateInput): Placed {
   // goes on its 3 by 3, no foe near it or in sight of it, no hidden squad or trigger area over it. Campaign and
   // co-op, always (not only with checkpoints on), so a map code gives the same map whatever the checkpoint choice.
   const hushes = ((): { area: number; at: CellPos }[] => {
-    if (versus || (i.mode !== 'campaign' && i.mode !== 'coop') || (globalThis as { lvlNoHush?: boolean }).lvlNoHush) return [];
+    if (versus || (i.mode !== 'campaign' && i.mode !== 'coop')) return [];
     const want = ({ small: 1, medium: 2, large: 3, huge: 5 } as Record<string, number>)[i.size] ?? 2;
     const bossTo = plan.boss ?? (i.boss || ((i.size === 'large' || i.size === 'huge') && !gentle) ? plan.exit : null);
     /** Walking steps from some cells (doors open, windows shut). */
@@ -737,13 +747,19 @@ export function populate(i: PopulateInput): Placed {
     for (let n = 0; n < want && chosen.length < want; n++) {
       const t = (L * (n + 1)) / (want + 1);
       if (chosen.some((c) => Math.abs(c.d - t) < 7)) continue;
-      const pick = can.filter((s) => apart(s, false)).sort((p, q) => Math.abs(p.d - t) - Math.abs(q.d - t) || p.at.y - q.at.y || p.at.x - q.at.x)[0];
+      const ok = can.filter((s) => apart(s, false));
+      const byT = (p: Spot, q: Spot) => Math.abs(p.d - t) - Math.abs(q.d - t) || p.at.y - q.at.y || p.at.x - q.at.x;
+      // A quiet room first, so the fight rooms keep their fights and what sets them off; a fight room only when no
+      // quiet one is about there.
+      const calm = ok.filter((s) => quiet.has(s.area)).sort(byT)[0];
+      const pick = calm && Math.abs(calm.d - t) <= Math.max(14, L / (want + 1) / 2) ? calm : ok.sort(byT)[0];
       if (pick) chosen.push(pick);
     }
     for (const sameRoom of [false, true])
       while (chosen.length < want) {
         const gap = (s: Spot) => Math.min(...chosen.map((c) => Math.abs(c.d - s.d)));
-        const pick = can.filter((s) => apart(s, sameRoom)).sort((p, q) => gap(q) - gap(p) || p.at.y - q.at.y || p.at.x - q.at.x)[0];
+        const fights = (s: Spot) => (quiet.has(s.area) ? 0 : 1);
+        const pick = can.filter((s) => apart(s, sameRoom)).sort((p, q) => fights(p) - fights(q) || gap(q) - gap(p) || p.at.y - q.at.y || p.at.x - q.at.x)[0];
         if (!pick) break;
         chosen.push(pick);
       }
@@ -756,6 +772,7 @@ export function populate(i: PopulateInput): Placed {
         }
     return chosen.map((s) => ({ area: s.area, at: s.at }));
   })();
+  if (hushes.length) stats.quiet = hushes;
   /** Spots for enemies, less those near a quiet patch or in sight of one (a key's room still gets its guard). */
   const hushed = (ps: CellPos[], area: number) => {
     if (!hushes.length) return ps;
@@ -791,6 +808,7 @@ export function populate(i: PopulateInput): Placed {
       const e = ENCOUNTERS[enc as EncounterId] ?? ENCOUNTERS.open;
       stats.encounters.push({ area: a.id, encounter: enc as EncounterId });
       if (designed) usedEnc.set(enc as EncounterId, (usedEnc.get(enc as EncounterId) ?? 0) + 1);
+      if (designed && (enc === 'ambush' || enc === 'holdout' || enc === 'waves') && !plan.keys.some((k) => k.area === a.id)) freeHidden++;
       const where = squadSpots(versus ? 'spread' : e.placement, a, free, count, high);
       let hp = 0;
       const ids: string[] = [];
@@ -1669,7 +1687,9 @@ export function populate(i: PopulateInput): Placed {
           else segs.push({ z, last: t });
         });
         const fresh = new Set(segs.map((sg) => sg.z).filter((z) => z >= 0 && z < CORRIDOR && !been.has(z)));
-        if (fresh.size <= 2) continue;
+        // (Two new rooms: its junctions are marked as well, the nav measure's walk can find three where this one finds two.)
+        if (fresh.size <= 1) continue;
+        const long = fresh.size > 2;
         const goalPlace = segs[segs.length - 1].z;
         const toExit = plan.exit !== null && g.cells.some((k) => built.owner[k] === plan.exit);
         // (Every place next to it counts as a way out, open now or not, a step up or not: a junction is never missed,
@@ -1714,7 +1734,7 @@ export function populate(i: PopulateInput): Placed {
           }
           if (been.has(sg.z) || counted.has(sg.z)) return;
           counted.add(sg.z);
-          if (!signedPlaces.has(sg.z) && !pending && run >= 1 && !isLast) sign();
+          if (long && !signedPlaces.has(sg.z) && !pending && run >= 1 && !isLast) sign();
           run = signedPlaces.has(sg.z) || pending ? 0 : run + 1;
           pending = false;
         });

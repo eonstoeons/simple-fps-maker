@@ -9783,7 +9783,8 @@ export class Game {
   /**
    * QA2: someone at (x, y, height `at`) reaches checkpoint `c` (its floor now at `z`): within CHECKPOINT_REACH of its
    * middle, or within `r` with the way straight there open (a line at knee and head height, and one a body's half-width
-   * to one side or the other: never through a wall, a closed door, a window or a corner), on its level.
+   * to one side or the other: never through a wall, a closed door, a window, a corner or a solid object such as a
+   * barricade), on its level.
    */
   private padInReach(c: CheckpointPad, z: number, x: number, y: number, at: number, r: number): boolean {
     const d = Math.hypot(c.x - x, c.y - y);
@@ -9793,6 +9794,14 @@ export class Game {
     const head = PLAYER_HEIGHT - 0.5;
     const open = (ox: number, oy: number, h: number) => this.lineClear(x + ox, y + oy, at + h, c.x + ox, c.y + oy, z + h);
     if (!open(0, 0, knee) || !open(0, 0, head)) return false;
+    const low = Math.min(at, z) + knee;
+    const high = Math.max(at, z) + head;
+    for (const s of this.decorations) {
+      const b = s.body;
+      if (!b?.solid || b.z >= high || b.z + b.h <= low) continue;
+      const t = Math.max(0, Math.min(1, ((b.x - x) * (c.x - x) + (b.y - y) * (c.y - y)) / (d * d)));
+      if (Math.hypot(x + (c.x - x) * t - b.x, y + (c.y - y) * t - b.y) < b.r) return false;
+    }
     const side = (PLAYER_RADIUS * 0.8) / d;
     const ox = -(c.y - y) * side;
     const oy = (c.x - x) * side;

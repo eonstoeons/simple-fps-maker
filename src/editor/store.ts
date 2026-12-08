@@ -1953,11 +1953,11 @@ export class EditorStore {
       // RECOV: its last saved version goes into Version History first, so Recover Project can bring it back.
       // (Deleting still goes ahead when it cannot be kept, e.g. with storage full: deleting is how space is freed. Said so.)
       const kept = await this.versions.keepStored(id, 'destructive', 'Before Deleting the Project', true).then(
-        () => true,
+        (m) => m !== null,
         () => false,
       );
       await this.requireDb().delete(id);
-      if (!kept) this.log('warning', `"${src?.name ?? 'The project'}" could not be kept in Version History first, so it cannot be brought back.`, true);
+      if (!kept) this.log('warning', `"${src?.name ?? 'The project'}" could not be kept in Version History first: only its older versions there, if it has any, can bring it back.`, true);
       if (localStorage.getItem(LS_LAST) === id) localStorage.removeItem(LS_LAST);
       await this.refreshProjects();
       this.log('info', `Deleted "${src?.name ?? 'project'}".`, true);

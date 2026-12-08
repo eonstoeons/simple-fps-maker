@@ -819,10 +819,44 @@ Export the game as one web page (.html), as Export does: everything, or what a s
 
 Returns: Promise<{ name, base64, bytes, summary, stuck: { mapId, map, mode, reason }[] } | null>: null when a check stops the export (sfm.lastError() lists the problems). stuck: maps a player could not finish (the playability check); they do not stop an ordinary export, but a game pack's preset refuses them.
 
-The page works offline on its own. Only the web page: the other systems (Windows, macOS, Linux, Android) are in the Export window.
+The page works offline on its own. Only the web page: for the other systems, the editable project (.sfm) or a ZIP package, several at once, use sfm.exportFormats.
 
 ```js
 const f = await sfm.exportGame({ preset: 'itch demo' })   // in Node: fs.writeFileSync(f.name, Buffer.from(f.base64, 'base64'))
+```
+
+#### `exportFormatList()`
+
+Every format the Export window lists, and whether this app can make it here (a .dmg cannot: it needs a Mac).
+
+Returns: { id, name, file, available, reason? }[]
+
+```js
+sfm.exportFormatList().filter((f) => f.available).map((f) => f.id)   // ['html', 'windows', 'mac', 'linux', 'android', 'sfm', 'zip']
+```
+
+#### `exportFormats(opts)`
+
+Make several formats in one export session, as Export selected does: one snapshot of the project for every file, each file checked before it counts as made, a failed one never losing the others.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `opts` | `{ … }` | required | What to make. |
+| `opts.formats` | `string[]` | required | Format ids: 'html', 'windows', 'mac', 'linux', 'android', 'sfm' (editable project), 'zip' (package). |
+| `opts.scope` | `'project' \| 'maps' \| 'campaigns' \| 'packs' \| 'projects'` | `'project'` | What to export: this project, or each chosen map, campaign, game pack or saved project as its own set of files. |
+| `opts.ids` | `string[]` | optional | The maps, campaigns, game packs or projects (by id) for those scopes. |
+| `opts.preset` | `string` | optional | Scope 'project': a saved export preset (name or id) for what the games include. |
+| `opts.androidKind` | `'apk' \| 'studio'` | `'apk'` | Android: a signed app, or an Android Studio project. |
+| `opts.zip` | `{ kind?, parts? }` | `{ kind: 'complete' }` | The package: kind 'playable' \| 'editable' \| 'complete' \| 'custom'; custom parts from 'project', 'assets', 'builtins', 'html', 'builds', 'docs', 'metadata'. |
+| `opts.sfmWithoutKey` | `boolean` | `false` | The editable project without the Android signing key. |
+| `opts.data` | `boolean` | `false` | Also return each made file's bytes as base64 (big: the game files are tens of MB). |
+
+Returns: Promise<{ summary, notes, jobs: { id, unit, format, status, step, file, bytes, error, checks, notes, attempts, ms, base64? }[] } | null>: status 'completed', 'failed' (error says why) or 'skipped' (step says why). Null when it cannot start (sfm.lastError()).
+
+Formats that cannot be made here (a .dmg) are refused with the reason. The Export window shows the same session: its files can be downloaded there too. Exporting never changes the project, except that the first Android app export keeps a new signing key in it.
+
+```js
+const r = await sfm.exportFormats({ formats: ['html', 'sfm', 'zip'], data: true })   // in Node: for (const j of r.jobs) if (j.base64) fs.writeFileSync(j.file, Buffer.from(j.base64, 'base64'))
 ```
 
 ### Maps and floors

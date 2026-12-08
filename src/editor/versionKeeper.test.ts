@@ -135,6 +135,43 @@ describe('restore', () => {
     expect(s.getState().savedProject).toBe(state.savedProject);
   });
 
+  it('RQA-1: restoring two versions back and forth adds one version, not one per restore', async () => {
+    const { s, p } = await setup();
+    room(s, 2);
+    const a = await s.versions.createManual();
+    room(s, 9);
+    const b = await s.versions.createManual();
+    room(s, 16);
+    const newest = s.getState().project!;
+    for (let i = 0; i < 8; i++) expect((await s.versions.restore(i % 2 ? b!.id : a!.id)).ok).toBe(true);
+    const list = await s.versions.list(p.id);
+    const before = list.filter((v) => v.reason === 'Before Restoring a Version');
+    expect(before).toHaveLength(1);
+    expect((await s.versions.load(before[0].id)).project.levels[0].floors[0].cells).toEqual(newest.levels[0].floors[0].cells);
+  });
+
+  it('RQA-2: a version whose picture was replaced under the same file key gets its own picture back', async () => {
+    const { s, db } = await setup();
+    const own = new Uint8Array([1, 2, 3, 4]);
+    const p2: Project = {
+      ...createProjectFromTemplate('With picture', 'starter-room'),
+      assets: [{ id: 'tex_own', name: 'Own', kind: 'texture', mime: 'image/png', size: 4, width: 8, height: 8, file: 'tex_own.1', category: 'wall' }],
+    };
+    await db.putFiles(p2.id, new Map([['tex_own.1', own]]));
+    await db.save(p2);
+    await s.openProject(p2.id);
+    if (s.getState().dialog) s.closeDialog();
+    const v = (await s.versions.createManual('mine'))!;
+    // An import (Replace) writes other bytes under the same key.
+    await db.putFiles(p2.id, new Map([['tex_own.1', new Uint8Array([9, 9, 9, 9, 9])]]));
+    s.edit('Rename project', (q) => ({ ...q, name: 'After import' }));
+    expect((await s.versions.restore(v.id)).ok).toBe(true);
+    const key = s.getState().project!.assets[0].file!;
+    expect([...(await db.getFilesByKey(p2.id, [key])).get(key)!]).toEqual([1, 2, 3, 4]);
+    // The bytes under the old key are left as they were (other saved states use them).
+    expect([...(await db.getFilesByKey(p2.id, ['tex_own.1'])).get('tex_own.1')!]).toEqual([9, 9, 9, 9, 9]);
+  });
+
   it('refuses a version of another project', async () => {
     const { s } = await setup();
     const other = createProjectFromTemplate('Other', 'starter-room');

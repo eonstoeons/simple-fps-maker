@@ -396,11 +396,27 @@ describe('generated maps: numbered by the rule, and the strict gate passes with 
 });
 
 describe('honest notes (DQA-29): a map with no safe spot says so, and the boss rule is measured', () => {
-  /** The long hall with enemies every 7 cells along it (no cell clear of them), and a boss near the exit if asked. */
+  /**
+   * The long hall with enemies every 7 cells along it (no cell clear of them). With a boss: the exit is in a boss room
+   * below the hall's east end, through a one-wide passage, so the boss (sight 40) cannot see the hall; crowded, the
+   * passage has an enemy too. Quiet: only the first two enemies, so the hall's east half is clear.
+   */
   function crowded(boss: boolean, quiet = false): Level {
-    hall();
-    for (let x = 10; x <= (boss ? 45 : 56); x += 7) if (!quiet || x < 20) sfm.placeThing(x, 5, 'enemy_zombie');
-    if (boss) sfm.placeThing(54, 5, 'enemy_boss');
+    sfm.createRoom(2, 2, 60, 8, { roomHeight: 16 });
+    sfm.placePlayerStart(4, 5, 0);
+    for (let x = 10; x <= 52; x += 7) if (!quiet || x < 20) sfm.placeThing(x, 5, 'enemy_zombie');
+    if (!boss) {
+      sfm.placeThing(59, 5, 'exit');
+      return level();
+    }
+    sfm.createRoom(50, 14, 12, 10, { roomHeight: 16 });
+    sfm.paint(
+      [9, 10, 11, 12, 13, 14].map((y) => ({ x: 58, y })),
+      'floor',
+    );
+    sfm.placeThing(53, 20, 'enemy_boss');
+    sfm.placeThing(59, 21, 'exit');
+    if (!quiet) sfm.placeThing(58, 12, 'enemy_zombie');
     return level();
   }
 
@@ -434,6 +450,8 @@ describe('honest notes (DQA-29): a map with no safe spot says so, and the boss r
     expect(r.beforeBoss).toBe(true);
     const boss = r.placed.find((p) => /before the boss/.test(p.reason));
     expect(boss, JSON.stringify(r.placed)).toBeDefined();
-    expect(boss!.x).toBeLessThan(54 - 7);
+    // In the hall or the passage, never in the boss room, and on the way itself.
+    expect(boss!.y).toBeLessThan(14);
+    expect(r.report.failed).toEqual([]);
   });
 });

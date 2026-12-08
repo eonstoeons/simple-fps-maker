@@ -166,7 +166,8 @@ export function GenerateDialog({ mode, episode }: { mode?: GenMode; episode?: st
     store.switchLevel(added.levelId);
     store.closeDialog();
     store.log('info', `Added generated map "${result.level.name}" (code ${result.options.code}).`, true);
-    if (play) store.startPlay({ kind: 'map', id: added.levelId });
+    // GF: the playtest starts at the difficulty chosen here (the map's enemies and supplies were made for it).
+    if (play) store.startPlay({ kind: 'map', id: added.levelId }, false, true, undefined, { difficulty: result.options.difficulty });
   };
   const makeRun = () =>
     run('Generating the run…', () => {
@@ -218,7 +219,7 @@ export function GenerateDialog({ mode, episode }: { mode?: GenMode; episode?: st
           <h4 className="gen-head">Theme</h4>
           <div className="gen-themes" role="radiogroup" aria-label="Theme">
             {themes.map((t) => (
-              <ThemeCard key={t.id} id={t.id} on={(o.theme ?? 'horror') === t.id} onPick={() => set({ theme: t.id })} />
+              <ThemeCard key={t.id} id={t.id} on={(o.theme ?? 'horror') === t.id} onPick={() => set({ theme: t.id, themeByChance: false })} />
             ))}
             <button
               role="radio"
@@ -291,7 +292,14 @@ export function GenerateDialog({ mode, episode }: { mode?: GenMode; episode?: st
               testId="gen-difficulty"
             />
           </Field>
-          <Field label="Weapons">
+          <Field
+            label="Weapons"
+            hint={
+              (o.weapons ?? 'theme') === 'theme' && (o.theme === 'random' || o.themeByChance)
+                ? 'The theme is left to chance, so the weapons are a random mix from any theme.'
+                : undefined
+            }
+          >
             <Segmented value={o.weapons ?? 'theme'} options={WEAPONS} onChange={(weapons) => set({ weapons })} testId="gen-weapons" />
           </Field>
           <Field label="Music" plain>

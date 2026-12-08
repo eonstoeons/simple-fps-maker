@@ -11,7 +11,7 @@ import { setMapTypes, type MapType } from '../mapTypes';
 import { SKY, type Difficulty, type Environment, type Level, type WeaponId, type WeatherKind } from '../types';
 import type { StoryDocument } from '../story';
 import type { MoodId } from '../../music/types';
-import { allThemes, themeById, themeKit, themeLoadout, type ThemeKit } from './catalog';
+import { allThemes, mixedArms, themeById, themeKit, themeLoadout, type ThemeKit } from './catalog';
 import { assignHeights, buildGeometry, capFeatures, mirrorFloor, placeRects, type AreaLook, type Built, type ZoneLook } from './geometry';
 import { planMap, type Plan } from './plan';
 import { populate, type Placed } from './populate';
@@ -59,6 +59,11 @@ export interface GenOptions {
   personality: string;
   /** Designer-guided: the major layout drawn as rows of letters (see PlanInput.sketch), or null. */
   sketch: string[] | null;
+  /**
+   * The theme was left to chance (Surprise me, Random map, Endless with any theme) rather than picked; theme 'random'
+   * counts too. With Weapons = Theme the weapons are then a random mix from every theme (mixedArms).
+   */
+  themeByChance?: boolean;
 }
 
 export const DEFAULT_OPTIONS: GenOptions = {
@@ -424,10 +429,12 @@ export function buildOnce(
     propCap: Math.round(RULES.sizes[o.size].props * 0.6),
   });
 
-  const arms = o.weapons === 'theme' ? kit.arms : o.weapons === 'any' ? allArms() : gameArms(ctx);
+  // GF: the theme left to chance: a mix of weapons from any theme, from the code alone (the same on every variation).
+  const mixed = o.weapons === 'theme' && (o.themeByChance || !themeById(o.theme)) ? mixedArms(allArms(), new Rng(hashString(`arms|${o.code}|${o.mode}`))) : null;
+  const arms = mixed ? mixed.arms : o.weapons === 'theme' ? kit.arms : o.weapons === 'any' ? allArms() : gameArms(ctx);
   // Theme weapons: the player starts with the theme's too (a sword and a bow on an ancient map, not a pistol), and a
   // mixed-in theme's strong weapon comes only when it shoots what the theme's weapons shoot.
-  const loadout = o.weapons === 'theme' ? themeLoadout(kit, ctx.startArms) : ctx.startArms;
+  const loadout = mixed ? mixed.loadout : o.weapons === 'theme' ? themeLoadout(kit, ctx.startArms) : ctx.startArms;
   const kitAmmo = new Set(kit.arms.map((a) => a.ammo));
   const mixArms = mixKit ? mixKit.arms.filter((a) => a.tier >= 3 && kitAmmo.has(a.ammo)).slice(0, 1) : [];
   const placed = populate({
@@ -437,7 +444,7 @@ export function buildOnce(
     difficulty: o.difficulty,
     complexity: o.complexity,
     size: o.size,
-    arms: o.weapons === 'theme' ? [...arms, ...mixArms.filter((a) => !arms.some((b) => b.id === a.id))] : arms,
+    arms: o.weapons === 'theme' && !mixed ? [...arms, ...mixArms.filter((a) => !arms.some((b) => b.id === a.id))] : arms,
     startArms: loadout,
     boss: o.boss,
     monsters: o.monsters,

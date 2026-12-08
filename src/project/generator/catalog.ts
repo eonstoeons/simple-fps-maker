@@ -205,6 +205,40 @@ export function themeLoadout(kit: ThemeKit, gameStart: readonly string[]): strin
   return out.length ? out : [...gameStart];
 }
 
+/** Ammunition a start weapon may use (not thrown things, grenades, rockets or heavy rounds). */
+const START_AMMO = new Set<string>(['bullets', 'cells', 'arrows', 'bolts']);
+/** How many weapons of each power (1 … 5) a mixed map gets, besides its start weapons. */
+const MIX_TIERS = [0, 1, 2, 2, 2, 1];
+
+/**
+ * The theme left to chance (Random, Surprise me, Random map, Endless with any theme) and Weapons = Theme: a random
+ * mix of weapons from every theme, picked by `rng` (the same code, the same mix). The owner: "if the entire generation
+ * is set to random including the theme just make the weapons random for that". Fair: the start is a melee weapon and
+ * an easy one that shoots; the map gets a few of each power, in at most three kinds of ammunition so there is enough
+ * of each (the map's ammunition follows the weapons, as on a themed map).
+ */
+export function mixedArms(pool: readonly Arm[], rng: { next(): number }): { arms: Arm[]; loadout: string[] } {
+  const shuffled = [...pool]
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .map((a) => ({ a, k: rng.next() }))
+    .sort((x, y) => x.k - y.k)
+    .map((x) => x.a);
+  const melee = shuffled.find((a) => a.tier === 0 && !a.ammo);
+  const starter = shuffled.find((a) => a.tier === 1 && !!a.ammo && START_AMMO.has(a.ammo)) ?? { id: 'pistol', tier: 1, ammo: 'bullets' as AmmoType };
+  const kinds = new Set<string>([starter.ammo!]);
+  for (const a of shuffled) if (kinds.size < 3 && a.tier >= 2 && a.ammo) kinds.add(a.ammo);
+  const chosen: Arm[] = [];
+  const free = (a: Arm) => a.id !== starter.id && !chosen.includes(a);
+  for (let tier = 1; tier <= 5; tier++) {
+    const fits = shuffled.filter((a) => a.tier === tier && !!a.ammo && kinds.has(a.ammo) && free(a));
+    // Too few in those kinds: any ammunition (except for the strongest, which is only ever a bonus).
+    const more = tier < 5 ? shuffled.filter((a) => a.tier === tier && !!a.ammo && !kinds.has(a.ammo) && free(a)) : [];
+    chosen.push(...[...fits, ...more].slice(0, MIX_TIERS[tier]));
+  }
+  const arms = [...(melee ? [melee] : []), starter, ...chosen].sort((a, b) => a.tier - b.tier || a.id.localeCompare(b.id));
+  return { arms, loadout: [...(melee ? [melee.id] : []), starter.id] };
+}
+
 /** Ids in the hand-made profiles that are not in the catalogs (for tests). */
 export function unknownIds(): string[] {
   const out: string[] = [];

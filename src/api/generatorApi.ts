@@ -33,6 +33,8 @@ import { bad, didYouMean, failNull, shown } from './errors';
 /** What each option means, in plain words (sfm.generator.options().explain). */
 export const OPTION_HELP: Record<keyof GenOptions, string> = {
   theme: "The look, enemies, weapons and music: a theme id from sfm.generator.themes(), or 'random'.",
+  themeByChance:
+    "True when the theme was left to chance (randomMap, Endless) rather than picked. With weapons 'theme' (as with theme 'random'), the weapons are then a random mix from any theme.",
   mode: 'What the map is for: campaign (start to exit), coop, horde (waves), deathmatch (everyone for themselves) or team (red against blue, mirrored).',
   setting: "The kind of place: indoor, town, wilderness, caves, fortress, ruins, arena, mixed, or 'random' (one that suits the theme).",
   size: 'small, medium, large or huge: how big the map is and how long it plays.',

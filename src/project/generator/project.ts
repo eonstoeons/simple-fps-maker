@@ -103,7 +103,9 @@ export function generateRun(raw: Partial<GenOptions>, run: RunOptions, ctx: GenC
     const step = k / (count - 1);
     const difficulty = LADDER[Math.min(LADDER.length - 1, startAt + Math.floor(step * 2))];
     const complexity = Math.min(5, o.complexity + Math.floor(step * 2));
-    const opts: GenOptions = { ...o, code, theme, difficulty, complexity, mode: o.mode === 'coop' ? 'coop' : 'campaign' };
+    // GF: a run from the Random theme keeps mixed weapons on every map, not only the first.
+    const byChance = o.themeByChance || !allThemes().some((t) => t.id === o.theme);
+    const opts: GenOptions = { ...o, code, theme, difficulty, complexity, mode: o.mode === 'coop' ? 'coop' : 'campaign', ...(byChance ? { themeByChance: true } : {}) };
     let r = generateMap(opts, ctx);
     if (k === 0) first = r.resolved.theme;
     // Music: no track twice in a row; one style across the run when asked (a made tune in that style if need be).

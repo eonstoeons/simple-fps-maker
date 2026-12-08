@@ -188,9 +188,22 @@ export interface ShellProps {
   multiplayer?: { mode: MatchMode; levelId: string; bots: number };
   /** The game as players get it (exported, or Play from Title Screen): with several campaigns, Campaign Select (spec 1 §6.2). */
   campaignSelect?: boolean;
+  /** GF: start at this difficulty (the editor's Keep and play on the Generate screen); absent: the game's default. */
+  difficulty?: Difficulty;
 }
 
-export function GameShell({ bundle, target, startLevel = null, intros = true, onExit, notReady, getPackage, multiplayer, campaignSelect }: ShellProps) {
+export function GameShell({
+  bundle,
+  target,
+  startLevel = null,
+  intros = true,
+  onExit,
+  notReady,
+  getPackage,
+  multiplayer,
+  campaignSelect,
+  difficulty: startDifficulty,
+}: ShellProps) {
   const project = bundle.project;
   const targetPlan = useMemo(() => makePlan(project, target), [project, target]);
   // Campaign Select (spec 1 §6.2): the campaign the player picked, when the game has several (absent: what it plays).
@@ -230,7 +243,7 @@ export function GameShell({ bundle, target, startLevel = null, intros = true, on
       }
     return { episode: 0, level: 0 };
   }, [plan, startLevel]);
-  const [difficulty, setDifficulty] = useState<Difficulty>(plan.difficulty.default);
+  const [difficulty, setDifficulty] = useState<Difficulty>(startDifficulty ?? plan.difficulty.default);
   const [run, setRun] = useState<Run>({ pos: startPos, carry: null, keep: null, n: 0 });
   const [steps, setSteps] = useState<Step[]>(() => {
     if (multiplayer) return [{ kind: 'multiplayer' }];

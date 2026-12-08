@@ -63,7 +63,7 @@ import { applyImport, importSummary, planImport, type ImportPick, type ImportPla
 import { readImportSource } from './importSource';
 import { ProjectLoadError, ProjectStore, type Autosave, type ProjectSummary } from '../project/storage';
 import { buildTemplateLevel, createProjectFromTemplate, type TemplateId } from '../project/templates';
-import type { AssetMeta, Floor, GameSettings, Level, Project, Thing } from '../project/types';
+import type { AssetMeta, Difficulty, Floor, GameSettings, Level, Project, Thing } from '../project/types';
 import { MAX_MAP_SIZE, MIN_MAP_SIZE } from '../project/types';
 import { MATCH_MODES, type MapModes, type MatchMode } from '../project/multiplayer';
 import { setMapTypes, titleModes, type MapTypes, type NewMapKind } from '../project/mapTypes';
@@ -120,6 +120,8 @@ export interface PlayState {
   mp?: { mode: MatchMode; levelId: string; bots: number };
   /** TIDY: Play from Title Screen: the game as exported (Campaign Select when it has several campaigns). */
   asGame?: boolean;
+  /** GF: start at this difficulty (Keep and play: the Generate screen's). Absent: the game's own, as before. */
+  difficulty?: Difficulty;
 }
 
 /** What "pick on the map" gave: a cell (and the exact point), an area, or an object. */
@@ -3171,7 +3173,13 @@ export class EditorStore {
    * Playtest. `from`: start there instead of at the player start (the 3D view's Play from here): the
    * game gets a copy of the project with the start moved; the project itself is not changed.
    */
-  startPlay(target?: PlayTarget, fromTitle = false, intros = true, from?: { floorId: string; x: number; y: number; angle: number }): boolean {
+  startPlay(
+    target?: PlayTarget,
+    fromTitle = false,
+    intros = true,
+    from?: { floorId: string; x: number; y: number; angle: number },
+    opts?: { difficulty?: Difficulty },
+  ): boolean {
     let level = this.level;
     let project = this.state.project;
     if (!level || !project || this.state.play) return false;
@@ -3201,7 +3209,7 @@ export class EditorStore {
     }
     void this.flushAutosave();
     this.previewSound(null);
-    this.set({ play: { level, bundle: this.bundle(project), target, fromTitle, intros } });
+    this.set({ play: { level, bundle: this.bundle(project), target, fromTitle, intros, ...(opts?.difficulty ? { difficulty: opts.difficulty } : {}) } });
     this.log(
       'info',
       fromTitle

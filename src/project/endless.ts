@@ -27,7 +27,8 @@ export function endlessStep(e: EndlessSettings, start: string, n: number) {
   const difficulty = LADDER[Math.min(3, Math.floor((up + 1) / 2))];
   const size = SIZES[Math.min(3, SIZES.indexOf(e.size) + Math.floor(up / 3))];
   const theme = pool[(hashString(`${start}|${n}`) >>> 0) % pool.length];
-  return { code, theme, complexity, difficulty, size };
+  // GF: no themes chosen: the theme is left to chance, so the weapons are a random mix from any theme.
+  return { code, theme, complexity, difficulty, size, themeByChance: !themes.length };
 }
 
 /** The n-th map of a run (from 0), never twice the same track in a row. */

@@ -40,6 +40,8 @@ export function randomOptions(base: Partial<GenOptions>, locks: readonly LockKey
   const themes = allThemes();
   const mode = keep('mode', () => rng.pick(GEN_MODES));
   const theme = keep('theme', () => rng.pick(themes).id);
+  // GF: a theme picked here is left to chance (Weapons = Theme then mixes weapons from any theme); a locked one stays as it was.
+  const themeByChance = lock.has('theme') ? !!b.themeByChance : true;
   const profile = themes.find((t) => t.id === theme) ?? themes[0];
   const versus = mode !== 'campaign' && mode !== 'coop';
   const sizes: SizeId[] = wild > 0.6 ? [...SIZE_IDS] : ['small', 'medium', 'medium', 'large'];
@@ -47,6 +49,7 @@ export function randomOptions(base: Partial<GenOptions>, locks: readonly LockKey
     ...b,
     mode,
     theme,
+    themeByChance,
     // Sensible: one of the theme's own settings. Wild: any.
     setting: keep('setting', () => (rng.chance(wild) ? rng.pick(SETTING_IDS) : rng.chance(0.5) ? rng.pick(profile.settings) : 'random')),
     size: keep('size', () => rng.pick(sizes)),

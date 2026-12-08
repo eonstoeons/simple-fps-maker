@@ -95,6 +95,9 @@ export interface ThemeProfile {
   notes: string[];
 }
 
+/** Ammunition of weapons from before guns (bows, crossbows, slings, javelins, darts): ancient, fantasy and prehistoric maps. */
+const OLD_WORLD_AMMO: AmmoType[] = ['arrows', 'bolts', 'rocks', 'javelins', 'stars', 'darts', 'blowdarts', 'harpoons'];
+
 // prettier-ignore
 export const THEMES: readonly ThemeProfile[] = [
   {
@@ -193,8 +196,8 @@ export const THEMES: readonly ThemeProfile[] = [
     creatures: { groups: ['fantasy', 'undead'], classic: ['demon'], boss: ['boss_dragon', 'boss_corrupted_guardian', 'fantasy_giant'], not: ['undead_hazmat', 'undead_scientist', 'undead_worker', 'undead_lost_clerk', 'undead_riot', 'undead_patient', 'undead_soldier', 'undead_runner'] },
     weapons: {
       classic: ['knife', 'axe', 'shortbow', 'longbow', 'recurve', 'crossbow', 'medievalxbow', 'fantasybow', 'fantasyxbow'],
-      kinds: ['melee', 'bow', 'crossbow', 'magic', 'thrown'],
-      not: ['cursed_revolver'],
+      kinds: ['melee', 'bow', 'crossbow', 'thrown'],
+      ammo: OLD_WORLD_AMMO,
       start: ['arming_sword', 'shortbow'],
     },
     light: { base: 50, fx: 'fire', tint: '#ffe8c8', ambient: 8 },
@@ -218,7 +221,7 @@ export const THEMES: readonly ThemeProfile[] = [
     },
     settings: ['ruins', 'town', 'fortress', 'indoor'],
     creatures: { groups: ['humans', 'undead', 'fantasy', 'animals'], classic: [], extra: ['crocodile', 'bug_giant_scorpion', 'bug_scorpion_swarm'], boss: ['boss_corrupted_guardian', 'fantasy_minotaur', 'fantasy_golem'] },
-    weapons: { classic: ['knife', 'axe', 'shortbow', 'longbow', 'recurve', 'crudebow'], kinds: ['melee', 'bow', 'thrown'], start: ['short_sword', 'shortbow'] },
+    weapons: { classic: ['knife', 'axe', 'shortbow', 'longbow', 'recurve', 'crudebow'], kinds: ['melee', 'bow', 'thrown'], ammo: OLD_WORLD_AMMO, start: ['short_sword', 'shortbow'] },
     light: { base: 58, fx: 'fire', tint: '#fff0d0', ambient: 12 },
     env: { skies: ['sunny', 'dusk'], fog: '#c8a870', fogDensity: 15, weather: ['none', 'sandstorm', 'heat', 'dust'], rain: 0 },
     hazards: ['lava'], water: ['clear', 'murky'],
@@ -240,7 +243,7 @@ export const THEMES: readonly ThemeProfile[] = [
     },
     settings: ['wilderness', 'caves', 'mixed'],
     creatures: { groups: ['dinosaurs', 'animals'], classic: [], boss: ['trex', 'giganotosaurus', 'spinosaurus'] },
-    weapons: { classic: ['knife', 'axe', 'shortbow', 'crudebow'], kinds: ['thrown', 'melee', 'bow'], start: ['spear', 'crudebow'] },
+    weapons: { classic: ['knife', 'axe', 'shortbow', 'crudebow'], kinds: ['thrown', 'melee', 'bow'], ammo: OLD_WORLD_AMMO, start: ['spear', 'crudebow'] },
     light: { base: 70, tint: '#f0ffe0', ambient: 18 },
     env: { skies: ['sunny', 'cloudy', 'dusk'], fog: '#506848', fogDensity: 25, weather: ['none', 'mist', 'pollen', 'ash', 'storm'], rain: 0.3 },
     hazards: ['lava'], water: ['murky', 'clear'],

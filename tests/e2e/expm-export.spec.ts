@@ -186,7 +186,8 @@ test('HTML + SFM + ZIP in one session: every file checked, the web page plays of
   await ctx.setOffline(true);
   await game.goto(pathToFileURL(html).href);
   await expect(game.getByTestId('title-screen')).toBeVisible();
-  await expect(game.getByTestId('title-name')).toHaveText('Night Shift Run');
+  // The game plays its campaign, so the title screen shows the campaign's name (as exported games always have).
+  await expect(game.getByTestId('title-name')).toHaveText('The Run');
   await game.getByTestId('title-new').click();
   // The map's intro plays first: the game started from the file alone.
   await expect(game.getByTestId('story-slide-title')).toHaveText('Welcome');
@@ -388,8 +389,10 @@ test('Select all: every format in one session, each completed and checked, the g
   delete want.settings.export.signingKey;
   expect(after).toEqual(want);
   // Sizes and times, for the record (EXPM report).
-  const rows = await page.getByTestId('export-job').evaluateAll((els) => els.map((e) => e.textContent?.replace(/\s+/g, ' ').trim()));
-  console.log('EXPM select-all', JSON.stringify(rows.map((r) => /^(.*?) Completed · ([^D]*).*Took ([\d.]+ s)/.exec(r ?? '')?.slice(1))));
+  const rows = await page.getByTestId('export-job').evaluateAll((els) =>
+    els.map((e) => [e.getAttribute('data-file'), e.querySelector('[data-testid="export-job-status"]')?.textContent, /Took [\d.]+ s/.exec(e.textContent ?? '')?.[0]]),
+  );
+  console.log('EXPM select-all', JSON.stringify(rows));
   expect(errors).toEqual([]);
 });
 

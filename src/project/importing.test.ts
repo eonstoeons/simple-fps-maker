@@ -188,7 +188,7 @@ describe('import from another project', () => {
     expect(plan.assets).toEqual([]);
     const raw = { levels: [{ name: 'Lab', floors: [{ things: [{ type: 'teleporter' }, { type: 'hover_tank' }, { type: 'hover_tank' }] }] }] };
     expect(unknownContent(raw, isThingType)).toEqual([
-      '"Lab" has 2 objects of a kind this version of Simple FPS Maker does not know (hover_tank), probably made with a newer version: they are left out.',
+      '"Lab" has 2 objects of a kind this version of Simple FPS Maker - Retro does not know (hover_tank), probably made with a newer version: they are left out.',
     ]);
   });
 

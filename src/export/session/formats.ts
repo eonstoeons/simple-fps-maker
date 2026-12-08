@@ -68,7 +68,7 @@ export const FORMATS: readonly FormatInfo[] = [
     file: '.sfm',
     kind: 'project',
     heavy: false,
-    note: 'The whole project with your own pictures and sounds, to open and keep editing in Simple FPS Maker (Open → Import). Not a game.',
+    note: 'The whole project with your own pictures and sounds, to open and keep editing in Simple FPS Maker - Retro (Open → Import). Not a game.',
   },
   {
     id: 'zip',
@@ -120,9 +120,9 @@ export const ZIP_KINDS: readonly { id: ZipKind; name: string; note: string }[] =
 ];
 
 export const ZIP_PARTS: readonly { id: ZipPart; name: string; note: string }[] = [
-  { id: 'project', name: 'Editable project (.sfm)', note: 'Opens in Simple FPS Maker; already holds your own pictures and sounds.' },
+  { id: 'project', name: 'Editable project (.sfm)', note: 'Opens in Simple FPS Maker - Retro; already holds your own pictures and sounds.' },
   { id: 'assets', name: 'Your own pictures and sounds', note: 'As separate files, to use elsewhere.' },
-  { id: 'builtins', name: 'List of built-in pictures and sounds used', note: 'They come with Simple FPS Maker and are inside every game file.' },
+  { id: 'builtins', name: 'List of built-in pictures and sounds used', note: 'They come with Simple FPS Maker - Retro and are inside every game file.' },
   { id: 'html', name: 'Playable web page (.html)', note: 'The game as one web page.' },
   { id: 'builds', name: 'The other game files ticked above', note: 'Windows, macOS, Linux and Android, when ticked.' },
   { id: 'docs', name: 'READ ME', note: 'What is in the package and how to use it.' },

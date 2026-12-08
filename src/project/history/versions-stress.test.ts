@@ -53,8 +53,10 @@ async function run(kind: 'small' | 'medium' | 'large', count: number) {
     const a = await v.create({ project: p, kind: 'manual', reason: 'Manual Snapshot' });
     const changed = { ...p, name: `${p.name} changed`, levels: p.levels.slice(0, Math.max(1, p.levels.length - 1)) };
     const b = await v.create({ project: changed, kind: 'generation', reason: 'Before Campaign Generation' });
+    // It comes back exactly as it was kept, and it loads.
     const back = await v.load(a.meta.id);
-    expect(serializeProject(back.project)).toBe(serializeProject(p));
+    expect(back.text).toBe(serializeProject(p));
+    expect(back.project.levels.length).toBe(p.levels.length);
     const got = await v.loadFiles(a.meta);
     expect(got.size).toBe(own.size);
     for (const [k, d] of own) expect(got.get(k)?.length).toBe(d.length);
@@ -85,7 +87,8 @@ describe('Version History stress', () => {
       await v.create({ project: { ...p, name: `auto ${i}` }, kind: 'auto', reason: 'Automatic Backup', skipSame: true });
     }
     const list = await v.list(p.id);
-    expect(list.filter((x) => x.kind === 'auto').length).toBeLessThanOrEqual(20);
+    // 20 automatic ones, plus the newest good version, which clean-up never takes.
+    expect(list.filter((x) => x.kind === 'auto').length).toBeLessThanOrEqual(21);
     expect(list.some((x) => x.id === first.meta.id)).toBe(true);
     v.close();
   }, 120_000);

@@ -96,7 +96,7 @@ describe('originality memory and credits in the project', () => {
     p.originality = remember(p.originality, { ...p.originality!.campaigns[0], campaignId: 'cmp1' });
     expect(gameCredits(p)).toContainEqual({
       what: 'Campaign "The Singing Brine"',
-      text: 'story and maps made by Simple FPS Maker\'s generator from seed "tallow-9"',
+      text: 'story and maps made by the Simple FPS Maker - Retro generator from seed "tallow-9"',
     });
   });
 });

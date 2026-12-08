@@ -2439,7 +2439,7 @@ function argLines(a: HelpArg, prefix = ''): string[] {
 export function helpText(name?: string): string {
   if (name === undefined) {
     const out = [
-      'window.sfm: Simple FPS Maker scripting API. sfm.help("name") shows one call in full.',
+      'window.sfm: Simple FPS Maker - Retro scripting API. sfm.help("name") shows one call in full.',
       'Wrong input throws an error. A call that cannot work here answers false or null; sfm.lastError() says why.',
       'Wrap one request in sfm.batch("AI: …", () => { … }) so it is one undo step.',
     ];

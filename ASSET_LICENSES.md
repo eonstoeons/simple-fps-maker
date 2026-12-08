@@ -1,6 +1,6 @@
 # Asset licences
 
-Everything bundled into Simple FPS Maker, and where it comes from. No art, sound or code
+Everything bundled into Simple FPS Maker - Retro, and where it comes from. No art, sound or code
 from Doom, Wolfenstein, RAYOFDOOM or any other commercial game is used.
 
 ## Textures (src/assets/builtin/textures/)
@@ -204,7 +204,7 @@ game). MIT License, like the rest.
 
 ## Max ammo box (src/assets/builtin/sprites/ammo_all.png)
 
-Made for Simple FPS Maker by its own scripts, MIT: `tools/art/max_ammo.py` builds an open
+Made for Simple FPS Maker - Retro by its own scripts, MIT: `tools/art/max_ammo.py` builds an open
 olive supply crate from Blender primitives (rounds, shells, a rocket, a grenade, energy cells,
 arrows and bolts inside; a white band with a red chevron on the front) and renders it with
 Blender; `tools/art/max_ammo_sprite.py` turns the render into the 64 x 64 pickup picture.

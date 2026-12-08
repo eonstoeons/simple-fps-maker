@@ -699,7 +699,7 @@ function SettingsDialog({ tab: first }: { tab?: 'editor' | 'keys' }) {
           <Toggle
             checked={settings.reopenLast}
             onChange={(reopenLast) => store.updateSettings({ reopenLast })}
-            label="Open the last project when Simple FPS Maker starts"
+            label="Open the last project when Simple FPS Maker - Retro starts"
           />
           <Toggle
             checked={settings.confirmDeletes}

@@ -1,6 +1,6 @@
 # Architecture
 
-This document explains how Simple FPS Maker is put together, so that a person or another
+This document explains how Simple FPS Maker - Retro is put together, so that a person or another
 AI coding agent can find their way around quickly. The product brief is
 [docs/MASTER_SPEC.md](docs/MASTER_SPEC.md) (version 3).
 

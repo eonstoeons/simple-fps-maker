@@ -8,7 +8,7 @@
  * intercom (Control) asks whether to open the door: "Open it" turns on the
  * door_open flag, and an event opens the door when it does. Dr. Vance talks
  * when you press E next to him, over the action. Control says goodbye at the
- * exit. Open the .sfm file in Simple FPS Maker with Open → Import.
+ * exit. Open the .sfm file in Simple FPS Maker - Retro with Open → Import.
  */
 import { chromium } from '@playwright/test';
 import { existsSync, writeFileSync } from 'node:fs';
@@ -110,7 +110,7 @@ console.log('Play test:', played);
 
 const file = await page.evaluate(() => window.sfm.backupFile());
 writeFileSync(out, Buffer.from(file.base64, 'base64'));
-console.log(`Saved ${out} (${file.bytes} bytes). Open it in Simple FPS Maker with Open → Import.`);
+console.log(`Saved ${out} (${file.bytes} bytes). Open it in Simple FPS Maker - Retro with Open → Import.`);
 
 await browser.close();
 if (report.problems.some((p) => p.startsWith('error')) || !played.finished) process.exit(1);

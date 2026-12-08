@@ -1,5 +1,5 @@
 /**
- * Simple FPS Maker's music generator: a small JSON recipe becomes a seamless
+ * Simple FPS Maker - Retro's music generator: a small JSON recipe becomes a seamless
  * looping stereo track, the same every time for the same recipe. Everything
  * is synthesised in code: no samples, no audio files, no music libraries.
  *

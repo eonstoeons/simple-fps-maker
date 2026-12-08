@@ -10,7 +10,7 @@
  * pool, where an armour vest has sunk to the bottom. Off that pool, a secret
  * underwater alcove holds an invulnerability sphere. A sewer pool of acid and
  * a shallow pool of blood sit by the walls. The exit is past the second pool.
- * Open the .sfm file in Simple FPS Maker with Open → Import.
+ * Open the .sfm file in Simple FPS Maker - Retro with Open → Import.
  */
 import { chromium } from '@playwright/test';
 import { existsSync, writeFileSync } from 'node:fs';
@@ -120,7 +120,7 @@ console.log('Play test:', played);
 
 const file = await page.evaluate(() => window.sfm.backupFile());
 writeFileSync(out, Buffer.from(file.base64, 'base64'));
-console.log(`Saved ${out} (${file.bytes} bytes). Open it in Simple FPS Maker with Open → Import.`);
+console.log(`Saved ${out} (${file.bytes} bytes). Open it in Simple FPS Maker - Retro with Open → Import.`);
 
 await browser.close();
 if (report.problems.some((p) => p.startsWith('error')) || !played.started || !played.passed || !played.secret) process.exit(1);

@@ -163,7 +163,7 @@ describe('the lobby and bad messages', () => {
     await until(() => said.length > 0);
     expect(said.map((m) => JSON.parse(m).t)).toEqual(['refuse']);
     expect(host.roster.map((r) => r.name)).toEqual(['Ana']);
-    expect(notes).toEqual(['Old Ben could not join: their copy of the game is another version. Both players need the same Simple FPS Maker version.']);
+    expect(notes).toEqual(['Old Ben could not join: their copy of the game is another version. Both players need the same Simple FPS Maker - Retro version.']);
   });
 
   it('malformed or host-only messages from a guest never reach the game, and never throw', async () => {

@@ -1,7 +1,7 @@
 /**
  * ORIG: where a picture came from travels with it. Import a picture in My files, write its source, creator and
  * license (right-click → Source and license…), export the game, open the exported file offline: the title screen's
- * Options list it under Credits. The window says Simple FPS Maker does not check licenses.
+ * Options list it under Credits. The window says Simple FPS Maker - Retro does not check licenses.
  */
 import { expect, test } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';

@@ -271,7 +271,7 @@ Version: ${o.version} (version code ${o.versionCode})
 The game runs in the phone's built-in web view, with on-screen controls. A
 phone's Back button pauses the game.
 
-Made with Simple FPS Maker.
+Made with Simple FPS Maker - Retro.
 `,
     ),
   ];

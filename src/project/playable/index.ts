@@ -77,6 +77,18 @@ export interface PlayableOptions {
   runSpeed?: number;
   /** Only these difficulties (default: every one whose things differ). */
   difficulties?: readonly Difficulty[];
+  /**
+   * Filled in by the check for a later check of the same map in the same mode to use (jumpBypasses' `reuse`): the space,
+   * and the walking-only nav of each difficulty it checked. Pass an empty object; leave out to keep nothing.
+   */
+  reuse?: PlayableReuse;
+}
+
+/** What one check of a map built that another check of the same map, in the same mode, can use (never edit the map in between). */
+export interface PlayableReuse {
+  space?: Space;
+  /** Walking only (no jumps), with the solid things in, per difficulty. */
+  navs?: Partial<Record<Difficulty, Nav>>;
 }
 
 /** Codes that fail only a generated map (strict); on a hand-made map they are warnings. */
@@ -130,6 +142,7 @@ export function checkPlayable(level0: Level, opts: PlayableOptions = {}): Playab
   const mode = opts.mode ?? 'campaign';
   const level = inMode(level0, mode);
   const space = buildSpace(level);
+  if (opts.reuse) opts.reuse.space = space;
   const byDiff = new Map<string, Difficulty[]>();
   for (const d of opts.difficulties ?? DIFFICULTIES) {
     const sig = signature(level, d);
@@ -142,6 +155,7 @@ export function checkPlayable(level0: Level, opts: PlayableOptions = {}): Playab
   let finishable = true;
   for (const diffs of byDiff.values()) {
     const nav = buildNav(level, space, diffs[0], true, !!opts.jump && !opts.strict, opts.runSpeed);
+    if (opts.reuse && !nav.jump) for (const d of diffs) (opts.reuse.navs ??= {})[d] = nav;
     let model = buildModel(nav, opts.story);
     // 'Every enemy defeated' can happen only if every enemy that counts can be got at (else solved without it).
     let noAllKilled = false;

@@ -3,7 +3,7 @@
  *
  * - An imported file can carry its source, creator and license (Library: right-click, "Source and license…"). They
  *   are kept through save, packages and export, and listed in the exported game's credits (title screen, Options).
- * - Generated content says so: "made by Simple FPS Maker's generator from seed X" (campaigns remembered in the
+ * - Generated content says so: "made by the Simple FPS Maker - Retro generator from seed X" (campaigns remembered in the
  *   originality memory, Pure Boomer Shooter maps).
  * Nothing here judges a license: it only keeps what the creator wrote and shows it.
  */
@@ -53,10 +53,10 @@ export function gameCredits(project: Pick<Project, 'assets' | 'levels' | 'campai
   const campaigns = new Map(project.campaigns.map((c) => [c.id, c.name]));
   for (const e of project.originality?.campaigns ?? [])
     if (e.campaignId && campaigns.has(e.campaignId))
-      out.push({ what: `Campaign "${campaigns.get(e.campaignId)}"`, text: `story and maps made by Simple FPS Maker's generator from seed "${e.seed}"` });
+      out.push({ what: `Campaign "${campaigns.get(e.campaignId)}"`, text: `story and maps made by the Simple FPS Maker - Retro generator from seed "${e.seed}"` });
   for (const l of project.levels) {
     const seed = l.generated?.settings?.seed;
-    if (seed) out.push({ what: `Map "${l.name}"`, text: `made by Simple FPS Maker's generator from seed "${seed}"` });
+    if (seed) out.push({ what: `Map "${l.name}"`, text: `made by the Simple FPS Maker - Retro generator from seed "${seed}"` });
   }
   return out;
 }

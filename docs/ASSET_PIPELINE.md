@@ -1,6 +1,6 @@
 # The built-in asset pipeline (for everyone adding built-in assets)
 
-Simple FPS Maker's built-in library is made by this project's own scripts. This
+Simple FPS Maker - Retro's built-in library is made by this project's own scripts. This
 page is the contract between the people (and agents) adding assets side by side:
 where files go, what the data looks like, and the rules everything keeps.
 
@@ -213,7 +213,7 @@ name repeats). References: `creature:<id>`, `prop:<id>`, `texture:<id>`,
 ## Licences
 
 Write one line per asset family to `docs/licenses/<pack>.md`: what it is, "made for
-Simple FPS Maker by its own scripts (<script>)", MIT. The coordinator merges these
+Simple FPS Maker - Retro by its own scripts (<script>)", MIT. The coordinator merges these
 into ASSET_LICENSES.md.
 
 ## Ownership (who edits what)

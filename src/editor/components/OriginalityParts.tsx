@@ -75,7 +75,7 @@ export function AssetCreditDialog({ asset, onClose }: { asset: AssetMeta; onClos
       }
     >
       <p className="panel-note">
-        Write down where this file came from. It is kept with the project and listed in your exported game's credits (title screen, Options). Simple FPS Maker
+        Write down where this file came from. It is kept with the project and listed in your exported game's credits (title screen, Options). Simple FPS Maker - Retro
         does not check licenses: make sure you may use the file.
       </p>
       {(['source', 'creator', 'license'] as const).map((k) => (

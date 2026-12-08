@@ -1,7 +1,7 @@
 # Building maps with a script
 
 This guide is for scripts and coding agents (such as Codex) that build maps for
-Simple FPS Maker. Everything goes through `window.sfm`, the app's automation API
+Simple FPS Maker - Retro. Everything goes through `window.sfm`, the app's automation API
 (version 12). It uses the same commands and undo history as the mouse. So a script
 cannot make a map the editor can't, and the owner can undo, edit and play
 whatever it builds.
@@ -36,7 +36,7 @@ same text is the Reference in [SFM_API.md](SFM_API.md#reference).
 ## How a script runs
 
 - The app is one HTML file, `release/Simple FPS Maker.html` (also at the root of
-  the repository as `Simple FPS Maker.html`). Open it in Chrome or Chromium with
+  the repository as `Simple FPS Maker - Retro.html`). Open it in Chrome or Chromium with
   Playwright, wait for `window.sfm`, and call it inside `page.evaluate`.
 - The project lives in that browser's storage. To hand a map to the owner, save
   a backup file: `await sfm.backupFile()` returns `{ name, base64, bytes }`. Write

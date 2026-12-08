@@ -1,6 +1,6 @@
 /**
  * The player's name and colour for multiplayer (spec 1 §6.8): chosen once, kept on this computer (localStorage),
- * changeable from the title screen and the multiplayer menus. Shared by every game made with Simple FPS Maker.
+ * changeable from the title screen and the multiplayer menus. Shared by every game made with Simple FPS Maker - Retro.
  */
 import { cleanName } from '../net/lobby';
 import { PLAYER_COLORS } from '../project/multiplayer';

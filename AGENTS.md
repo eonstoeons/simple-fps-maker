@@ -1,6 +1,6 @@
 # Notes for coding agents
 
-Simple FPS Maker is a browser studio for making retro first-person shooters
+Simple FPS Maker - Retro is a browser studio for making retro first-person shooters
 without code: a map editor, the game, and exports, all in one HTML file. The
 owner is not a programmer. Keep reports short, plain and honest.
 
@@ -26,7 +26,7 @@ Working for the owner on their map, by file (`npm run sfm -- run <script>`) or l
   asset sites or asset libraries, and no AI-generated assets.
 - Every map should pass `sfm.problems()` with no errors or warnings, and be
   play-tested with `sfm.play` from the start to the exit.
-- Don't edit `Simple FPS Maker.html` at the root by hand. `npm run ship` makes it.
+- Don't edit `Simple FPS Maker - Retro.html` at the root by hand. `npm run ship` makes it.
 
 ## Changing the code
 

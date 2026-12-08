@@ -162,7 +162,7 @@ export async function validateSfm(bytes: Uint8Array, expected?: { text?: string;
   else
     try {
       const m = JSON.parse(new TextDecoder().decode(mBytes)) as PackageManifest;
-      if (m?.kind !== PACKAGE_KIND) problems.push('Its manifest is not a Simple FPS Maker manifest.');
+      if (m?.kind !== PACKAGE_KIND) problems.push('Its manifest is not a Simple FPS Maker - Retro manifest.');
       else manifest = m;
     } catch {
       problems.push('Its manifest is damaged.');
@@ -170,7 +170,7 @@ export async function validateSfm(bytes: Uint8Array, expected?: { text?: string;
   const formatVersion = manifest ? (manifest.formatVersion ?? 1) : null;
   const pBytes = zip.get('project.json');
   if (!pBytes) {
-    problems.push('This file has no Simple FPS Maker project inside.');
+    problems.push('This file has no Simple FPS Maker - Retro project inside.');
     return out(null, formatVersion, manifest?.projectName ?? null);
   }
   const text = new TextDecoder().decode(pBytes);

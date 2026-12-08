@@ -540,7 +540,7 @@ class Runner {
     if (parts.has('project')) {
       const s = await this.sfm(u, ctx, snap);
       sfmContents = s.contents;
-      add(`Project/${u.base}.sfm`, s.blob, 'the editable project: open it in Simple FPS Maker (Open → Import)');
+      add(`Project/${u.base}.sfm`, s.blob, 'the editable project: open it in Simple FPS Maker - Retro (Open → Import)');
       checksOf.push(`${u.base}.sfm: ${s.checks[0]}`);
     }
     if (parts.has('assets')) {
@@ -579,7 +579,7 @@ class Runner {
               .map((x) => `  ${x}`)
               .join('\n')}\n`
           : '';
-      const text = `Built-in pictures and sounds this project uses\n${'='.repeat(46)}\n\nThey come with Simple FPS Maker, so the project names them instead of carrying them,\nand every game file made from it already has them inside.\n\n${list('Textures', b.textures)}${list('Sprites', b.sprites)}${list('Creatures', b.creatures)}${list('Props', b.props)}${list('Weapons', b.weapons)}`;
+      const text = `Built-in pictures and sounds this project uses\n${'='.repeat(46)}\n\nThey come with Simple FPS Maker - Retro, so the project names them instead of carrying them,\nand every game file made from it already has them inside.\n\n${list('Textures', b.textures)}${list('Sprites', b.sprites)}${list('Creatures', b.creatures)}${list('Props', b.props)}${list('Weapons', b.weapons)}`;
       add('Documentation/Built-in pictures and sounds.txt', enc.encode(text), 'the built-in pictures and sounds the project uses', true);
     }
     const now = new Date();
@@ -669,7 +669,7 @@ Project:        ${u.editable().name}
 Game title:     ${titleOf(u.source)}
 Version:        ${ex.version}
 Made by:        ${ex.author || '(not set)'}
-Made with:      Simple FPS Maker ${APP_VERSION}
+Made with:      Simple FPS Maker - Retro ${APP_VERSION}
 Exported:       ${now.toISOString()}
 Project as of:  ${new Date(snap.takenAt).toISOString()} (one snapshot for every file of this export)
 Part:           ${u.name}
@@ -706,7 +706,7 @@ function readMe(u: Unit, entries: (BlobZipEntry & { what: string })[], sections:
   return `${title}
 ${'='.repeat(Math.min(72, Array.from(title).length))}
 
-Made with Simple FPS Maker.
+Made with Simple FPS Maker - Retro.
 
 WHAT IS IN HERE
 
@@ -725,7 +725,7 @@ PLAYING THE GAME
       ? `
 EDITING THE PROJECT
 
-  Open Simple FPS Maker, choose Open, then Import, and pick the .sfm file. It holds the whole
+  Open Simple FPS Maker - Retro, choose Open, then Import, and pick the .sfm file. It holds the whole
   project: maps, campaigns and their order, checkpoints, game modes, story, settings and your own
   pictures and sounds.
 `

@@ -1,4 +1,4 @@
-# Simple FPS Maker
+# Simple FPS Maker - Retro
 
 A browser-based studio for making retro 2.5D first-person shooters without writing code.
 You draw rooms, corridors, stairs and doors on a grid, stack up to 64 floors, paint walls,
@@ -35,7 +35,7 @@ Earlier versions are in `docs/spec-history/`.
 | [Simple-FPS-Maker-Manual.html](https://github.com/eonstoeons/simple-fps-maker/releases/latest/download/Simple-FPS-Maker-Manual.html) | The user manual with its pictures, in one file you can read offline |
 | [simple-fps-maker.zip](https://github.com/eonstoeons/simple-fps-maker/releases/latest/download/simple-fps-maker.zip) | Every file of the project (source code, art, tools, documents) plus the HTML file |
 
-The same app file is also at the top of this repository: [Simple FPS Maker.html](Simple%20FPS%20Maker.html)
+The same app file is also at the top of this repository: [Simple FPS Maker - Retro.html](Simple%20FPS%20Maker%20-%20Retro.html)
 (GitHub shows it as code; use the **Download raw file** button). It is updated with every version.
 Older versions are on the [Releases](https://github.com/eonstoeons/simple-fps-maker/releases) page.
 On a phone, copy the HTML file to the phone and open it in Chrome.
@@ -177,7 +177,7 @@ Start with [ARCHITECTURE.md](ARCHITECTURE.md) for how the code fits together, th
 
 ## Licence
 
-Simple FPS Maker is released under the [MIT License](LICENSE): code, built-in textures,
+Simple FPS Maker - Retro is released under the [MIT License](LICENSE): code, built-in textures,
 models, sprites and sounds alike. All of them are original to this project (see
 [ASSET_LICENSES.md](ASSET_LICENSES.md)). The bundled fonts (Barlow, Big Shoulders Display,
 JetBrains Mono) keep their own SIL Open Font License. Games you make with it are yours.

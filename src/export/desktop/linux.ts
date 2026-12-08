@@ -40,7 +40,7 @@ export async function buildLinuxSh(html: Uint8Array, opts: DesktopOptions): Prom
     GAME_HEIGHT: String(o.height),
     GAME_FULLSCREEN: o.fullscreen ? '1' : '0',
     DESKTOP_NAME: shellQuote(desktopValue(o.title)),
-    DESKTOP_COMMENT: shellQuote(desktopValue(`${o.title} ${o.version}, made with Simple FPS Maker`)),
+    DESKTOP_COMMENT: shellQuote(desktopValue(`${o.title} ${o.version}, made with Simple FPS Maker - Retro`)),
     HTML_SIZE: String(html.length),
     HTML_CKSUM: shellQuote(posixCksum(html)),
   });

@@ -139,7 +139,7 @@ export async function buildApk(shell: Uint8Array, gameHtml: Uint8Array, o: ApkOp
       out.push(kind && size ? storedRecord(r.name, await icon(size.width, kind)) : r);
     } else out.push(r);
   }
-  if (!manifest || !page) throw new Error('The Android app template inside Simple FPS Maker is damaged.');
+  if (!manifest || !page) throw new Error('The Android app template inside Simple FPS Maker - Retro is damaged.');
 
   const signed = await signApk(writeApkZip(out).bytes, o.key);
   // Check our own work before handing it over.

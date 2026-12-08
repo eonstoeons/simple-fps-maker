@@ -783,7 +783,7 @@ export class Renderer {
       // Better a waiting game than a half-drawn one.
       this.lost = true;
       this.failed = true;
-      console.error('Simple FPS Maker: the game picture could not be made again after the graphics card was reset.', err);
+      console.error('Simple FPS Maker - Retro: the game picture could not be made again after the graphics card was reset.', err);
       return false;
     }
   }
@@ -961,7 +961,7 @@ export class Renderer {
     const room = BANKS * limit - 1;
     const { layers: kept, merged, dropped } = packLayers(small, room);
     if (dropped > 0)
-      console.warn(`Simple FPS Maker: this graphics card holds ${room} pictures for the world; ${dropped} of this map's pictures show as a checkerboard.`);
+      console.warn(`Simple FPS Maker - Retro: this graphics card holds ${room} pictures for the world; ${dropped} of this map's pictures show as a checkerboard.`);
     const total = kept.length + 1;
     const scratch = document.createElement('canvas');
     const g = scratch.getContext('2d', { willReadFrequently: true })!;
@@ -1054,7 +1054,7 @@ export class Renderer {
     // Shown as the checkerboard; said once in the console so a missing picture is easy to find.
     if (!this.missing.has(id)) {
       this.missing.add(id);
-      console.warn(`Simple FPS Maker: no picture called "${id}"; showing a checkerboard.`);
+      console.warn(`Simple FPS Maker - Retro: no picture called "${id}"; showing a checkerboard.`);
     }
     return 0;
   };
@@ -1508,7 +1508,7 @@ export class Renderer {
         // Said once in the console, like a missing world picture (layerOf), so a weapon picture that is not there is easy to find.
         if (!it.id.startsWith('own/') && !this.missing.has(it.id)) {
           this.missing.add(it.id);
-          console.warn(`Simple FPS Maker: no weapon picture called "${it.id}".`);
+          console.warn(`Simple FPS Maker - Retro: no weapon picture called "${it.id}".`);
         }
         continue;
       }

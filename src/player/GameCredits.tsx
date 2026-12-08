@@ -1,6 +1,6 @@
 /**
  * The game's credits list (title screen, Options): imported pictures, sounds and music with the source, creator and
- * license their maker wrote down, and what Simple FPS Maker's generator made from which seed. Nothing when there is
+ * license their maker wrote down, and what the Simple FPS Maker - Retro generator made from which seed. Nothing when there is
  * nothing to credit.
  */
 import { gameCredits } from '../project/originality/credits';

@@ -410,7 +410,7 @@ const ammoPickups = new Map<string, PackAmmo>();
     const r = parseWeaponPack(s.json, s.source, s.url, reserved);
     for (const p of r.problems) {
       WEAPON_PACK_PROBLEMS.push(p);
-      console.warn(`Simple FPS Maker: ${p.pack}${p.id ? `, "${p.id}"` : ''}: ${p.message}. It is left out.`);
+      console.warn(`Simple FPS Maker - Retro: ${p.pack}${p.id ? `, "${p.id}"` : ''}: ${p.message}. It is left out.`);
     }
     for (const l of r.leftOut) if (!reserved.has(l.id)) LEFT_OUT_WEAPONS.set(l.id, { name: l.name, pack: s.source, message: l.message });
     for (const w of r.weapons) {

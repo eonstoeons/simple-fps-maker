@@ -1,6 +1,6 @@
 /**
  * Import from Another Project: choose a project saved in this browser or a backup file (.sfm, or a game made with
- * Simple FPS Maker), tick what to bring in, see exactly what will come in (renamed names, pictures already here,
+ * Simple FPS Maker - Retro), tick what to bring in, see exactly what will come in (renamed names, pictures already here,
  * anything that cannot come in) and confirm. Nothing in this project is changed or replaced (project/importing.ts).
  */
 import { useEffect, useState } from 'react';
@@ -247,7 +247,7 @@ export function ImportSourceDialog() {
         ))}
       </ul>
       <h3 className="sub-head">A backup file</h3>
-      <label className="btn btn-small file-btn" data-testid="import-source-file-button" data-tip="A backup file (.sfm), or a game made with Simple FPS Maker.">
+      <label className="btn btn-small file-btn" data-testid="import-source-file-button" data-tip="A backup file (.sfm), or a game made with Simple FPS Maker - Retro.">
         Choose a file (.sfm)…
         <input
           type="file"

@@ -57,7 +57,7 @@ async function servedAppHtml(): Promise<string> {
   const external = /<script type="module"[^>]*\ssrc="([^"]+)"[^>]*><\/script>/.exec(html);
   if (!external) return html;
   if (!/^https?:$/.test(location.protocol))
-    throw new Error('This copy of Simple FPS Maker cannot export games. Use the single-file version (Simple FPS Maker.html).');
+    throw new Error('This copy of Simple FPS Maker - Retro cannot export games. Use the single-file version (Simple FPS Maker - Retro.html).');
   const text = async (url: string) => {
     // Not through the browser's cache: Chrome can fail to store a script this big (net::ERR_CACHE_WRITE_FAILURE).
     const r = await fetch(new URL(url, location.href), { cache: 'no-store' });
@@ -157,7 +157,7 @@ export async function readAnyProject(bytes: Uint8Array): Promise<ImportedPackage
   if (!looksJson) {
     const inner = await packageFromExport(bytes);
     if (inner) return readPackage(inner);
-    if (!looksZip) throw new ProjectError('This file is not a Simple FPS Maker project or a game made with it.');
+    if (!looksZip) throw new ProjectError('This file is not a Simple FPS Maker - Retro project or a game made with it.');
   }
   return readPackage(bytes);
 }

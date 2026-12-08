@@ -7,7 +7,7 @@ for a second one, change it by hand, and so on.
 
 The helper uses `window.sfm`, the editor's scripting API. Everything it does
 goes through the same undo history as your mouse, and each request becomes ONE
-undo step, so **Ctrl+Z takes a whole request back**. Simple FPS Maker has no AI
+undo step, so **Ctrl+Z takes a whole request back**. Simple FPS Maker - Retro has no AI
 inside it and needs no keys or accounts: the helper is a separate program you
 choose.
 
@@ -43,17 +43,17 @@ To change a map you have:
 
 The helper drives the editor in your own browser tab. You see each change
 appear at once, and you can undo it, change it, or carry on by hand. There is no
-server: the page is the file `Simple FPS Maker.html` on your computer.
+server: the page is the file `Simple FPS Maker - Retro.html` on your computer.
 
 ### With Claude in Chrome (a browser extension)
 
-1. Open `Simple FPS Maker.html` in Chrome and open your project.
+1. Open `Simple FPS Maker - Retro.html` in Chrome and open your project.
 2. The page is a file on your computer, so the extension needs permission for
    files: go to `chrome://extensions`, click **Details** under Claude, and turn
    on **Allow access to file URLs**.
 3. Ask Claude (in the extension) to build, using the prompt below.
 
-> In my open Simple FPS Maker tab, use `window.sfm` (run JavaScript in the
+> In my open Simple FPS Maker - Retro tab, use `window.sfm` (run JavaScript in the
 > page). Start with `sfm.help()` to see what it can do. Wrap each of my requests
 > in `sfm.batch('AI: <what it is>', () => { … })` so I can undo it in one step.
 > When a call returns false or null, read `sfm.lastError()` for the reason.
@@ -73,14 +73,14 @@ Backup), and make a Backup again when you are done.
    "C:\Program Files\Google\Chrome\Application\chrome.exe" --remote-debugging-port=9222 --user-data-dir="%LOCALAPPDATA%\sfm-chrome"
    ```
 
-2. In that window, open `Simple FPS Maker.html` and your project.
+2. In that window, open `Simple FPS Maker - Retro.html` and your project.
 3. Give the agent the prompt below. While the port is open, programs on your
    computer can control that Chrome window, so close it when you are done.
 
 > Connect to my Chrome with Playwright:
 > `const browser = await chromium.connectOverCDP('http://localhost:9222')`,
 > find my page with
-> `browser.contexts().flatMap((c) => c.pages()).find((p) => decodeURI(p.url()).endsWith('Simple FPS Maker.html'))`
+> `browser.contexts().flatMap((c) => c.pages()).find((p) => decodeURI(p.url()).endsWith('Simple FPS Maker - Retro.html'))`
 > (the URL spells the spaces as %20, so decode it first), and call `window.sfm`
 > in it with `page.evaluate`. Don't open a new browser and don't reload my page.
 > Read docs/AI_GUIDE.md and `sfm.help()` first. Wrap each request in

@@ -84,7 +84,7 @@ export function unpackCode(code: string): { kind: CodeKind; sdp: string; address
   const text = code.replace(/\s+/g, '');
   const m = text.match(/^SFM(\d+)-([IR])-([A-Za-z0-9_-]+)$/);
   if (!m) throw new Error('That is not a join code. Codes start with SFM1- (copy the whole code).');
-  if (m[1] !== '1') throw new Error('That code comes from a different version of Simple FPS Maker.');
+  if (m[1] !== '1') throw new Error('That code comes from a different version of Simple FPS Maker - Retro.');
   let packed: Packed;
   try {
     packed = JSON.parse(new TextDecoder().decode(unb64url(m[3]))) as Packed;

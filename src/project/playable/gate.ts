@@ -8,11 +8,11 @@
  */
 import type { Story } from '../story';
 import type { Level } from '../types';
-import { checkPlayable, type PlayableResult, type PlayMode } from './index';
+import { checkPlayable, type PlayableReuse, type PlayableResult, type PlayMode } from './index';
 
 /** The strict check for a generated map in the mode it will be played in ('coop' also covers playing it alone). */
-export function checkGenerated(level: Level, mode: PlayMode, story?: Story): PlayableResult {
-  return checkPlayable(level, { mode, story, strict: true });
+export function checkGenerated(level: Level, mode: PlayMode, story?: Story, reuse?: PlayableReuse): PlayableResult {
+  return checkPlayable(level, { mode, story, strict: true, ...(reuse ? { reuse } : {}) });
 }
 
 export interface Gated<T> {

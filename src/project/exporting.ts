@@ -297,10 +297,10 @@ export function exportProblems(
   if (platform === 'android') {
     const p = packageIdProblem(s.export.packageId);
     if (p) err(p);
-    if (!s.export.icon) warn('No app icon is chosen, so the game uses the standard Simple FPS Maker icon.');
+    if (!s.export.icon) warn('No app icon is chosen, so the game uses the standard Simple FPS Maker - Retro icon.');
   }
   if ((platform === 'windows' || platform === 'mac' || platform === 'linux') && !s.export.icon && platform !== 'windows')
-    warn('No app icon is chosen, so the game uses the standard Simple FPS Maker icon.');
+    warn('No app icon is chosen, so the game uses the standard Simple FPS Maker - Retro icon.');
   if (s.touch.mode === 'off' && platform === 'android') warn('On-screen controls are turned off, so the game cannot be played on a phone without a keyboard.');
   if (!(s.title || '').trim()) warn('The game has no title. Set one in Game settings.');
   return out;

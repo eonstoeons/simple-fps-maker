@@ -1,6 +1,6 @@
 # window.sfm reference
 
-`window.sfm` is Simple FPS Maker's scripting API (version 12). Scripts, tests and
+`window.sfm` is Simple FPS Maker - Retro's scripting API (version 12). Scripts, tests and
 AI helpers use it in the browser console or through a browser driver such as
 Playwright. Every change it makes goes through the editor's own commands, so
 **Ctrl+Z** undoes it.

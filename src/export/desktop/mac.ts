@@ -119,7 +119,7 @@ export function macReadMe(o: CleanOptions, appName: string): string {
   return `${heading}
 ${'='.repeat(Math.min(72, Array.from(heading).length))}
 
-Made with Simple FPS Maker.
+Made with Simple FPS Maker - Retro.
 
 WHAT IS IN HERE
 

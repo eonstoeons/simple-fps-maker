@@ -47,7 +47,7 @@ export const PACK_PROBLEMS: PackProblem[] = [];
 
 const warn = (p: PackProblem) => {
   PACK_PROBLEMS.push(p);
-  console.warn(`Simple FPS Maker: ${p.pack}${p.id ? `, "${p.id}"` : ''}: ${p.message}. It is left out.`);
+  console.warn(`Simple FPS Maker - Retro: ${p.pack}${p.id ? `, "${p.id}"` : ''}: ${p.message}. It is left out.`);
 };
 
 /** The picture for a pack file's picture name: in the folder named like the pack file, or like its "pack" name. */

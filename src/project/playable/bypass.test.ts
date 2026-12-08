@@ -1,7 +1,7 @@
 /** PROG (DQA-25): jumpBypasses finds a lock a jumping player can get round, and says where the jump is. */
 import { describe, expect, it } from 'vitest';
 import { jumpBypasses } from './bypass';
-import { checkPlayable } from './index';
+import { checkPlayable, type PlayableReuse } from './index';
 import type { Floor, Level } from '../types';
 import { createLevel } from '../defaults';
 import { createCorridor, createRoom, placeDoor, placeThing, updateCells } from '../ops';
@@ -89,5 +89,18 @@ describe('PROG jump reach (checkPlayable with jump on, as the game allows)', () 
       expect(checkPlayable(pit(gap), { jump: false }).finishable, `gap ${gap} walking`).toBe(false);
     }
     expect(checkPlayable(pit(4), { jump: true }).finishable).toBe(false);
+  });
+});
+
+describe('PROG jumpBypasses reuses the strict check of the same map', () => {
+  it('same answer with what checkPlayable built, and its walking nav is used, not built again', () => {
+    for (const h of [1, 3, 4, 5]) {
+      const level = levelOf(withLedge(locked(), h));
+      const reuse: PlayableReuse = {};
+      expect(checkPlayable(level, { strict: true, reuse }).ok).toBe(true);
+      expect(reuse.space).toBeDefined();
+      expect(reuse.navs?.medium?.jump).toBe(false);
+      expect(jumpBypasses(level, { reuse }), `ledge ${h}`).toEqual(jumpBypasses(level));
+    }
   });
 });

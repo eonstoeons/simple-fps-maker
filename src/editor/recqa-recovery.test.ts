@@ -20,6 +20,8 @@ import { ProjectStore } from '../project/storage';
 import { createRoom } from '../project/ops';
 import { createProjectFromTemplate } from '../project/templates';
 import { readPackage, buildPackage } from '../project/package';
+import { readZip } from '../project/zip';
+import { readFileSync } from 'node:fs';
 import { representativeGame, backupBytes } from '../../tests/fixtures/release-project';
 import { bindRecovery, type Rq } from './recqa-adapter';
 import type { Project } from '../project/types';
@@ -745,5 +747,58 @@ describe('RECQA storage and retention', () => {
       await r.s.save();
     }
     expect((await r.list()).length - n0).toBeLessThanOrEqual(2);
+  });
+});
+
+// ---------------------------------------------------------------- Agent 7: compatibility (legacy files, backup file)
+describe('RECQA compatibility with files', () => {
+  test.each(['old.sfm', 'rich.sfm', 'two.sfm', 'campaign-3-episodes.sfm', 'no-multiplayer-field.sfm'])(
+    'K2 legacy file %s: imports, backs up, and a restore brings it back unchanged (pictures too)',
+    async (file) => {
+      const r = await setup();
+      const bytes = readFileSync(`tests/fixtures/legacy/${file}`);
+      const res = await r.s.importPackage(new Blob([bytes]), file, { open: true });
+      expect(res, `imported: ${said(r)}`).not.toBeNull();
+      if (st(r).dialog) r.s.closeDialog();
+      const id = res!.id;
+      expect(st(r).project!.id).toBe(id);
+      const opened = strip(st(r).project!);
+      const filesOpened = await r.db.getFiles(id);
+      const v = (await r.manual(`K2 ${file}`))!;
+      expect(v, 'a manual backup of the imported project').not.toBeNull();
+      expect(r.s.edit('K2 change', (p) => ({ ...p, name: `${p.name} changed`, levels: p.levels.slice(0, 1) }))).toBe(true);
+      expect(await r.restore(v.id)).toBe(true);
+      expect(strip(st(r).project!), 'the restored project is the imported one').toBe(opened);
+      // Its pictures and sounds as imported: the bytes each asset points at now.
+      const now = await r.db.getFiles(id);
+      for (const a of st(r).project!.assets) {
+        const want = filesOpened.get(a.file ?? a.id);
+        if (!want) continue;
+        const got = now.get(a.file ?? a.id);
+        expect(got && Buffer.compare(Buffer.from(got), Buffer.from(want)), `asset ${a.name}`).toBe(0);
+      }
+      expect(await r.s.save()).toBe(true);
+      expect(strip((await r.db.load(id)).project), 'saved and reopened as restored').toBe(opened);
+    },
+  );
+
+  test('K6 the backup file (.sfm) still works with Version History on: it holds the project as open and no version history', async () => {
+    const { project, files } = await rep();
+    const r = await setup(project, files);
+    await r.manual('K6 manual');
+    room(r, 2);
+    await r.periodic();
+    const { bytes } = await r.s.packageBytes();
+    const pkg = await readPackage(bytes);
+    expect(strip(pkg.project)).toBe(strip(st(r).project!));
+    expect(pkg.files.size).toBe(files.size);
+    const all = await readZip(bytes);
+    const text = [...all.values()].map((b) => Buffer.from(b).toString('latin1')).join('\n');
+    expect(text, 'no version history inside the backup file').not.toMatch(/K6 manual|Manual Snapshot|Automatic Backup|Before Restoring/);
+    // And it opens again as a separate copy with the same content.
+    const back = await r.s.importPackage(new Blob([bytes]), 'k6.sfm', { open: false, asCopy: true });
+    expect(back).not.toBeNull();
+    const copy = (await r.db.load(back!.id)).project;
+    expect(copy.levels.length).toBe(st(r).project!.levels.length);
   });
 });

@@ -1,6 +1,6 @@
 /**
  * Importing from another project: a project saved in this browser, a backup file (.sfm) or a game made with
- * Simple FPS Maker. `planImport` works out everything that would come in without changing anything; the preview
+ * Simple FPS Maker - Retro. `planImport` works out everything that would come in without changing anything; the preview
  * the owner confirms (and sfm.importPreview) is made from it, and `applyImport` adds it to the project in one step.
  *
  * The rules (spec 1, §8.6–8.8):
@@ -458,7 +458,7 @@ export function unknownContent(raw: unknown, isKnownThing: (type: unknown) => bo
     if (kinds.size) {
       const n = [...kinds.values()].reduce((a, b) => a + b, 0);
       out.push(
-        `"${typeof l.name === 'string' ? l.name : 'A map'}" has ${plural(n, 'object')} of a kind this version of Simple FPS Maker does not know (${[...kinds.keys()].slice(0, 4).join(', ')}), probably made with a newer version: ${n === 1 ? 'it is' : 'they are'} left out.`,
+        `"${typeof l.name === 'string' ? l.name : 'A map'}" has ${plural(n, 'object')} of a kind this version of Simple FPS Maker - Retro does not know (${[...kinds.keys()].slice(0, 4).join(', ')}), probably made with a newer version: ${n === 1 ? 'it is' : 'they are'} left out.`,
       );
     }
   }

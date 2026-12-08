@@ -1,6 +1,6 @@
 # Export guide
 
-How Simple FPS Maker turns a project into a game players can run, for each system.
+How Simple FPS Maker - Retro turns a project into a game players can run, for each system.
 Built in 0.6.0 (Phase 10). For the steps a creator follows, see the
 [manual](MANUAL.md#15-exporting-your-game).
 
@@ -47,7 +47,7 @@ and can be put on any website as it is.
 (`node tools/launchers/build.mjs`). The prebuilt program is stored base64 in
 `windows-stub.gen.ts`. The export is that launcher with the game HTML and a short
 settings block (title, game id, version, full screen, window size) appended. The `.exe`
-has the standard Simple FPS Maker icon; the creator's own icon is used for the Mac,
+has the standard Simple FPS Maker - Retro icon; the creator's own icon is used for the Mac,
 Linux and Android versions. Putting it in the `.exe` too is on the list for later.
 
 When it runs, the launcher:

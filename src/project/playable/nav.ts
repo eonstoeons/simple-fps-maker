@@ -15,7 +15,7 @@
  * A node is a span, or a piece of a span cut by bodies. Edges are one way where the game is (drops).
  */
 import { canStepSpans, cellSpan, columnIndex, spanAt, standHeight, type Space } from '../space';
-import { Mover, PHYSICS_TICK, PLAYER_RADIUS, RUN_SPEED, type Blocker, type Body, type PlayerState } from '../../runtime/player';
+import { JUMP_HEIGHT, Mover, PHYSICS_TICK, PLAYER_RADIUS, RUN_SPEED, type Blocker, type Body, type PlayerState } from '../../runtime/player';
 import { enemyDef, UNIT } from '../../runtime/enemies';
 import { decorationSize } from '../../assets/builtin';
 import { getProp } from '../../assets/library';
@@ -160,6 +160,11 @@ function jumpEdges(
       for (let t = space.first[nc]; t < space.first[nc] + space.count[nc]; t++)
         if (Math.abs(space.bottom[t] - b) <= MAX_STEP_UP && canStepSpans(space, s, t)) level = true;
       if (level) continue;
+      // Nothing ahead low enough to land on or pass through (a wall's top under the sky, a high ledge): the jump comes
+      // back down where it started, so there is nothing to try (the same answer, without the run).
+      let reach = false;
+      for (let t = space.first[nc]; t < space.first[nc] + space.count[nc]; t++) if (space.bottom[t] <= b + JUMP_HEIGHT + MAX_STEP_UP + 0.5) reach = true;
+      if (!reach) continue;
       // Take off as far forward as the player can stand on this span: over the edge of a drop, short of a ledge.
       for (const o of [0.5 + PLAYER_RADIUS - 0.02, 0.5 - PLAYER_RADIUS - 0.01]) {
         const px = x0 + 0.5 + dx * o;

@@ -450,7 +450,7 @@ export function playCreatureVoice(ctx: BaseAudioContext, dest: AudioNode, preset
       play(ctx, dest, preset, kind, pitch, gain);
       return;
     } catch (err) {
-      console.warn(`Simple FPS Maker: the voice "${preset}" could not play (${String(err)}).`);
+      console.warn(`Simple FPS Maker - Retro: the voice "${preset}" could not play (${String(err)}).`);
     }
   standInVoice(ctx, dest, kind, pitch, gain);
 }

@@ -193,7 +193,7 @@ export function readProjectObject(raw: unknown): NormalizeResult & { migrations:
   const unknown = unknownProjectParts(raw, result.project);
   if (unknown.length)
     result.repairs.push(
-      `This file has ${unknown.length === 1 ? 'a part' : 'parts'} this version of Simple FPS Maker does not know (${unknown.map((k) => `"${k}"`).join(', ')}), probably from a newer version. ${unknown.length === 1 ? 'It was' : 'They were'} left out; keep the file to open it in a newer version.`,
+      `This file has ${unknown.length === 1 ? 'a part' : 'parts'} this version of Simple FPS Maker - Retro does not know (${unknown.map((k) => `"${k}"`).join(', ')}), probably from a newer version. ${unknown.length === 1 ? 'It was' : 'They were'} left out; keep the file to open it in a newer version.`,
     );
   const migrations: string[] = [];
   const v = typeof raw === 'object' && raw !== null && typeof (raw as Record<string, unknown>).version === 'number' ? (raw as { version: number }).version : null;
@@ -217,7 +217,7 @@ export async function readPackage(bytes: Uint8Array): Promise<ImportedPackage> {
     try {
       raw = JSON.parse(text);
     } catch {
-      throw new ProjectError('The project file is damaged: it is not a valid Simple FPS Maker project file.');
+      throw new ProjectError('The project file is damaged: it is not a valid Simple FPS Maker - Retro project file.');
     }
     return { ...readProjectObject(raw), files: new Map(), missing: [] };
   }
@@ -231,13 +231,13 @@ export async function readPackage(bytes: Uint8Array): Promise<ImportedPackage> {
   }
   // Allow packages that were re-zipped inside a folder.
   const projectKey = [...zip.keys()].find((k) => k === 'project.json' || k.endsWith('/project.json'));
-  if (!projectKey) throw new ProjectError('This file has no Simple FPS Maker project inside.');
+  if (!projectKey) throw new ProjectError('This file has no Simple FPS Maker - Retro project inside.');
   const prefix = projectKey.slice(0, -'project.json'.length);
   let raw: unknown;
   try {
     raw = JSON.parse(new TextDecoder().decode(zip.get(projectKey)!));
   } catch {
-    throw new ProjectError('The project inside this file is damaged: it is not a valid Simple FPS Maker project.');
+    throw new ProjectError('The project inside this file is damaged: it is not a valid Simple FPS Maker - Retro project.');
   }
   const result = readProjectObject(raw);
   let manifest: PackageManifest | undefined;

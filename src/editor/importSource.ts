@@ -1,5 +1,5 @@
 /**
- * Reading what to import from: a backup file (.sfm), a project.json, or a game made with Simple FPS Maker (.html,
+ * Reading what to import from: a backup file (.sfm), a project.json, or a game made with Simple FPS Maker - Retro (.html,
  * .exe, .sh, the Mac .zip, an Android .apk). Besides the project, it finds objects of kinds this version does not
  * know (made with a newer version), which reading the project leaves out, so the import preview can say so.
  */

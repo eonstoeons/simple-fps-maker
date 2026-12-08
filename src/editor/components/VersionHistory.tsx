@@ -294,7 +294,7 @@ export function VersionHistoryDialog({ projectId: given, tab: first }: { project
                   <li>Version id: {v.id}</li>
                   <li>Project id: {v.projectId}</li>
                   <li>
-                    Made by Simple FPS Maker {v.appVersion}, project format {v.formatVersion}
+                    Made by Simple FPS Maker - Retro {v.appVersion}, project format {v.formatVersion}
                   </li>
                   <li>
                     Size: {formatBytes(v.projectBytes)} for the project, {formatBytes(v.assetBytes)} of pictures and sounds (shared with other versions)
@@ -419,7 +419,7 @@ export function VersionHistoryDialog({ projectId: given, tab: first }: { project
           {use.failed > 0 && <li className="vh-bad">Versions that did not pass their check: {use.failed}</li>}
           {use.quota && (
             <li>
-              This browser's storage for Simple FPS Maker: {formatBytes(use.quota.usage)} used of about {formatBytes(use.quota.quota)}
+              This browser's storage for Simple FPS Maker - Retro: {formatBytes(use.quota.usage)} used of about {formatBytes(use.quota.quota)}
             </li>
           )}
         </ul>

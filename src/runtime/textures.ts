@@ -24,7 +24,7 @@ export function loadImage(url: string): Promise<HTMLImageElement | null> {
     if (!url) return resolve(null);
     if (isLeftOut(url)) {
       // An exported game keeps only the built-in pictures it uses (src/export/builtins.ts): this one should have been kept.
-      console.warn('Simple FPS Maker: a built-in picture this game needs was left out when it was exported.');
+      console.warn('Simple FPS Maker - Retro: a built-in picture this game needs was left out when it was exported.');
       return resolve(null);
     }
     const img = new Image();
@@ -151,7 +151,7 @@ export async function loadEnemyImages(ids: Iterable<EnemyId>, whole: ReadonlySet
       if (!sheet) return;
       const img = await loadImage(creatureSheetUrl(id) || enemySheetUrl(sheet.file));
       if (!img) {
-        console.warn(`Simple FPS Maker: the picture for the creature "${id}" did not load.`);
+        console.warn(`Simple FPS Maker - Retro: the picture for the creature "${id}" did not load.`);
         return;
       }
       const n = sheet.tiles ?? 1;
@@ -185,7 +185,7 @@ export async function loadPropImages(ids: Iterable<string>): Promise<GameImage[]
       if (!p) return;
       const img = await loadImage(p.url);
       if (!img) {
-        console.warn(`Simple FPS Maker: the picture for the prop "${id}" did not load.`);
+        console.warn(`Simple FPS Maker - Retro: the picture for the prop "${id}" did not load.`);
         return;
       }
       const n = p.tiles;

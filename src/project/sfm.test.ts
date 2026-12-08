@@ -123,7 +123,7 @@ describe('.sfm: complete editable project', () => {
     const badJson = await validateSfm(await rebuild((m) => m.set('project.json', enc.encode('{ nope'))));
     expect(badJson.problems.join(' ')).toMatch(/damaged/);
     const noProject = await validateSfm(await rebuild((m) => m.delete('project.json')));
-    expect(noProject.problems.join(' ')).toMatch(/no Simple FPS Maker project inside/);
+    expect(noProject.problems.join(' ')).toMatch(/no Simple FPS Maker - Retro project inside/);
     const extra = await validateSfm(await rebuild((m) => m.set('Thumbs.db', new Uint8Array([1]))));
     expect(extra.ok).toBe(true);
     expect(extra.warnings.join(' ')).toMatch(/Thumbs\.db/);

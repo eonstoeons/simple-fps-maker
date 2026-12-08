@@ -8,7 +8,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { collectErrors, newProject } from './helpers';
+import { collectErrors, newProject, openTab } from './helpers';
 
 const INTERRUPTED = 'An interrupted session was detected. A recoverable version of this project is available.';
 const JARGON = /indexeddb|json|serializ|snapshot id|hash|checksum|uuid|blob|quota|localstorage|transaction|schema|\bprj_|\bver_|\bbak_/i;
@@ -530,5 +530,69 @@ test.describe('RECQA two tabs', () => {
     await page.keyboard.press('Escape');
     const a = await ui.openHistory(page);
     await expect(a.getByTestId('vh-item').filter({ hasText: /before restor/i }).first()).toBeVisible();
+  });
+});
+
+test.describe('RECQA restore during generation', () => {
+  test('A3: a version restored while a game pack is being built: the project is the restored version, never the pack mixed into it', async ({ page }) => {
+    test.setTimeout(300_000);
+    const errors = await start(page, 'RQA Restore During Pack');
+    await sfm(page, 'save');
+    const before = await mapNames(page);
+    const v = await page.evaluate(() => window.sfm.backups.create('RQA before pack'));
+    expect(v, 'a manual backup was made').toBeTruthy();
+    await openTab(page, 'maps');
+    await page.getByTestId('generate-pack').click();
+    await expect(page.getByTestId('pack-dialog')).toBeVisible();
+    await page.getByTestId('pack-generate').click();
+    await expect(page.getByTestId('pack-progress')).toBeVisible();
+    // While it builds: a script restores the backup (the owner cannot reach the window while the pack window is open).
+    const restored = await page.evaluate((id) => window.sfm.backups.restore(id), (v as { id: string }).id);
+    const said = await page.evaluate(() => window.sfm.lastError());
+    console.log(`[A3] restore during pack build: ${restored} ${JSON.stringify(said)}`);
+    // Wait for the build to end either way (summary, or the window says nothing was added).
+    await expect(page.getByTestId('pack-progress')).toHaveCount(0, { timeout: 240_000 });
+    const names = await mapNames(page);
+    if (restored) {
+      // The restored version is what is open: the pack built from the old state is not added on top of it.
+      expect(names, 'restored, then the pack must not be added').toEqual(before);
+    } else {
+      // Refused: the pack goes in whole (or is refused whole); either way never half.
+      expect(names.length === before.length || names.length >= before.length + 2, `whole or nothing: ${names.join(', ')}`).toBe(true);
+      expect(String((said as { message?: string } | null)?.message ?? said)).toMatch(/running|wait|busy|generat/i);
+    }
+    expect(errors.filter((e) => !/changed while the pack/i.test(e))).toEqual([]);
+  });
+});
+
+test.describe('RECQA keyboard', () => {
+  test('U6: Version History works from the keyboard: Tab reaches its buttons, Esc closes it, focus is not trapped afterwards', async ({ page }) => {
+    const errors = await start(page, 'RQA Keyboard');
+    await sfm(page, 'save');
+    await ui.createBackup(page);
+    await page.keyboard.press('Escape');
+    const dlg = await ui.openHistory(page);
+    // Tab through the window: focus stays inside it and lands on its buttons (Restore… among them).
+    const seen: string[] = [];
+    for (let k = 0; k < 25; k++) {
+      await page.keyboard.press('Tab');
+      const f = await page.evaluate(() => {
+        const a = document.activeElement as HTMLElement | null;
+        return a ? { inside: !!a.closest('[role="dialog"]'), tag: a.tagName, text: (a.innerText || a.getAttribute('aria-label') || '').trim().slice(0, 40) } : null;
+      });
+      expect(f?.inside, `Tab ${k} stays in the window (${JSON.stringify(f)})`).toBe(true);
+      if (f?.tag === 'BUTTON') seen.push(f.text);
+    }
+    expect(seen.join(' | ')).toMatch(/restore/i);
+    await page.keyboard.press('Escape');
+    await expect(dlg).toBeHidden();
+    // After closing, the keyboard reaches the toolbar again (History button).
+    let back = false;
+    for (let k = 0; k < 40 && !back; k++) {
+      await page.keyboard.press('Tab');
+      back = await page.evaluate(() => document.activeElement?.getAttribute('data-testid') === 'history-button');
+    }
+    expect(back, 'Tab reaches the History button after the window closed').toBe(true);
+    expect(errors).toEqual([]);
   });
 });

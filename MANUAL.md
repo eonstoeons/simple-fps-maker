@@ -1,4 +1,4 @@
-# Simple FPS Maker: User Manual
+# Simple FPS Maker - Retro: User Manual
 
 Version 0.9.0. This manual covers everything in the app: building maps, filling them with enemies, items and story, lifts, secrets and power-ups, putting maps together into episodes and campaigns, testing, multiplayer (deathmatch, team, co-op and horde, with bots or online), and exporting the finished game for players.
 
@@ -35,7 +35,7 @@ All the pictures were taken from the app itself, with a small demo project calle
 
 ## 1. Getting started
 
-Simple FPS Maker is one file: **Simple FPS Maker.html**. Double-click it and it opens in your web browser (Chrome, Edge, Firefox or Safari). It doesn't need the internet or an install. Your projects are saved inside the browser on that computer.
+Simple FPS Maker - Retro is one file: **Simple FPS Maker - Retro.html**. Double-click it and it opens in your web browser (Chrome, Edge, Firefox or Safari). It doesn't need the internet or an install. Your projects are saved inside the browser on that computer.
 
 > Keep backups. Projects live in the browser's storage, so clearing the browser's data deletes them. Use **Backup** (top bar) now and then to save a `.sfm` file you can keep anywhere.
 
@@ -46,7 +46,7 @@ Simple FPS Maker is one file: **Simple FPS Maker.html**. Double-click it and it 
 - **New project** makes a project from a template.
 - **Start from a game, ready to play:** one click on Horror, Classic, Military, Sci-fi, Fantasy or Survival makes a small finished game in that style (see [A new project](#a-new-project)). Press **Play** to try it, then change anything.
 - **Make it with AI (optional)** explains how an AI assistant that can drive a web browser (Claude Code, Codex and the like) can build with you through the same commands as the editor, with a prompt to copy. The app itself never calls an AI and never sends your work anywhere. Each change an assistant makes is listed in the **Activity** panel in plain words ("AI: two rooms: 140 cells and 1 object on Map 1"), with a **Show** button, and one **Ctrl+Z** undoes all of it.
-- **Import project** opens a backup file (`.sfm`), or any game exported from Simple FPS Maker (`.html`, `.exe`, `.sh`, the Mac or Android `.zip`) as a project you can edit. It opens straight away.
+- **Import project** opens a backup file (`.sfm`), or any game exported from Simple FPS Maker - Retro (`.html`, `.exe`, `.sh`, the Mac or Android `.zip`) as a project you can edit. It opens straight away.
 - Each project card can be opened, backed up or deleted.
 
 ### A new project
@@ -78,7 +78,7 @@ Everything you do can be undone with **Ctrl+Z** and redone with **Ctrl+Y**. Pres
 
 ### Version History, backups and recovery
 
-Simple FPS Maker keeps earlier versions of your project in this browser, so one bad change can't cost you your work. Open them with **History** in the top bar, then **Version History**.
+Simple FPS Maker - Retro keeps earlier versions of your project in this browser, so one bad change can't cost you your work. Open them with **History** in the top bar, then **Version History**.
 
 **When a version is kept**
 - When you open a project.
@@ -326,7 +326,7 @@ Each change is one step for **Undo** and **Redo**, and the map shows it at once.
 ![Theme packs: only the sci-fi walls](docs/manual/images/library-packs.jpg)
 - **Draw one** opens the pixel art maker; **From a picture** turns any picture into a texture.
 - **My files** (it used to be called the Asset Library): your own pictures, sprites, sprite sheets (animated enemies) and sounds. You can record sounds with the microphone, and copy pictures and sounds from your other projects.
-- **Source and license** (right-click a picture or sound in My files): write down where a file came from, who made it and its license or terms. It is kept with the project and in exported games, where it is listed under **Credits** in the title screen's **Options**. Simple FPS Maker does not check licenses: make sure you may use the file.
+- **Source and license** (right-click a picture or sound in My files): write down where a file came from, who made it and its license or terms. It is kept with the project and in exported games, where it is listed under **Credits** in the title screen's **Options**. Simple FPS Maker - Retro does not check licenses: make sure you may use the file.
 - **Game settings → Sounds** replaces the game's sounds (shots, doors, pickups…) with your own; **Looks** gives enemies and weapons your own pictures.
 
 ### Music
@@ -822,7 +822,7 @@ Good to know:
 - **Windows** may say "Windows protected your PC" because the program is not signed (signing needs a paid certificate). Players choose **More info → Run anyway**. On some PCs, Smart App Control blocks unsigned programs completely; share the web page too, for them.
 - **macOS:** the first time, players right-click the app and choose **Open** (on macOS 15 and later: System Settings → Privacy & Security → **Open Anyway**). The READ ME explains it.
 - **Android:** the app id (like `com.yourname.yourgame`) can never change once the game is on a store. Raise the version number by one for every update. The .apk is signed with a key kept in your project: keep a backup (.sfm) of the project, or phones will not take a new version as an update to the old one.
-- Every exported game contains its project (all of it, or what you chose to include), so it can always be opened again as a project (see below). If you share a game, people can open it in Simple FPS Maker too.
+- Every exported game contains its project (all of it, or what you chose to include), so it can always be opened again as a project (see below). If you share a game, people can open it in Simple FPS Maker - Retro too.
 
 ### Several formats at once
 
@@ -941,7 +941,7 @@ Names never clash: a second file with the same name gets " (2)".
 
 ---
 
-*Simple FPS Maker is open source under the MIT licence. All built-in textures, sprites, sounds and icons are original and made for this project.*
+*Simple FPS Maker - Retro is open source under the MIT licence. All built-in textures, sprites, sounds and icons are original and made for this project.*
 
 ---
 
@@ -1023,7 +1023,7 @@ In the game, hold **Tab** for the scores; **M** opens the map. After dying, pres
 - Players can join a map that has already started (see **Joining during a game** below). A map that is over takes nobody in: they join for the next one.
 - In co-op, cutscenes are skipped and the map's events run on the host's computer. Notes, computers and artifacts open for the player who uses them.
 - In online co-op, dialogues show (and are read aloud) for everyone, but the game never stops for them: lines go on by themselves, and the host answers choices. Dialogues don't play in deathmatch, team deathmatch or horde.
-- Everyone needs the same version of Simple FPS Maker: a player with an older copy is told so plainly and cannot join.
+- Everyone needs the same version of Simple FPS Maker - Retro: a player with an older copy is told so plainly and cannot join.
 
 ### Joining during a game, reviving, and tougher enemies
 

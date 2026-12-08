@@ -1,5 +1,5 @@
 #!/bin/sh
-# @TITLE_COMMENT@ - a game made with Simple FPS Maker.
+# @TITLE_COMMENT@ - a game made with Simple FPS Maker - Retro.
 #
 # The program of the macOS app. It copies game.html from the app to
 # ~/Library/Application Support/<game id>/ and opens it as an app window in

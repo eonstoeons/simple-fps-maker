@@ -121,7 +121,7 @@ export class ProjectStore {
       };
       r.onsuccess = () => resolve(new ProjectStore(r.result));
       r.onerror = () => reject(r.error ?? new Error('Could not open browser storage.'));
-      r.onblocked = () => reject(new Error('Browser storage is busy in another tab. Close other Simple FPS Maker tabs and try again.'));
+      r.onblocked = () => reject(new Error('Browser storage is busy in another tab. Close other Simple FPS Maker - Retro tabs and try again.'));
     });
   }
 

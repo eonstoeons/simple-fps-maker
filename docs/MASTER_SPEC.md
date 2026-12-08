@@ -9,7 +9,7 @@
 
 # PROJECT MISSION
 
-Build **Simple FPS Maker**, an extremely easy-to-use, browser-based FPS creation studio for creating original retro 2.5D / raycast-style first-person shooter games.
+Build **Simple FPS Maker - Retro**, an extremely easy-to-use, browser-based FPS creation studio for creating original retro 2.5D / raycast-style first-person shooter games.
 
 The inspiration is the classic early-1990s FPS era, with original artwork, detailed environments, atmospheric audio, and modern usability.
 
@@ -78,7 +78,7 @@ Do not expose complicated internal systems when a simple visual control can acco
 
 # 2. THE THREE WAYS TO CREATE GAMES
 
-Simple FPS Maker should support three complementary creation methods.
+Simple FPS Maker - Retro should support three complementary creation methods.
 
 ## A. Visual point-and-click editing
 
@@ -2090,7 +2090,7 @@ Documentation must be understandable to beginners.
 
 A beginner should be able to:
 
-1. Open Simple FPS Maker on a computer or phone.
+1. Open Simple FPS Maker - Retro on a computer or phone.
 2. Create and name a project.
 3. Build rooms and corridors.
 4. Construct buildings with up to 64 floors.
@@ -2170,7 +2170,7 @@ If a feature proves technically difficult, explain the issue and propose the sim
 
 # FINAL PRODUCT VISION
 
-Simple FPS Maker should become an exceptionally easy way to create original retro FPS games.
+Simple FPS Maker - Retro should become an exceptionally easy way to create original retro FPS games.
 
 Someone should be able to sit at a desktop computer or open the editor on their phone, start a project, build a level, drag in assets, place enemies, create story interactions, use AI to make quick changes, playtest, and export a finished game.
 

@@ -48,7 +48,7 @@ export function Toolbar() {
       <div className="brand">
         <LogoMark />
         <div className="brand-text">
-          <span className="brand-name">Simple FPS Maker</span>
+          <span className="brand-name">Simple FPS Maker - Retro</span>
           <span className="brand-sub">Alpha · Prototype</span>
         </div>
       </div>

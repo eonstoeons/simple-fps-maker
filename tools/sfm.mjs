@@ -1,5 +1,5 @@
 /**
- * Run a map script against Simple FPS Maker without opening a window, and save
+ * Run a map script against Simple FPS Maker - Retro without opening a window, and save
  * the result as a .sfm file the owner opens with Open → Import.
  *
  *   npm run sfm -- run <script.js> [--in game.sfm] [--out game.sfm] [--check] [--play]
@@ -218,7 +218,7 @@ async function main(page) {
     const file = await page.evaluate(() => window.sfm.backupFile());
     mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, Buffer.from(file.base64, 'base64'));
-    console.log(`\nWrote ${out} (${Math.round(file.bytes / 1024)} KB). Open it in Simple FPS Maker with Open → Import.`);
+    console.log(`\nWrote ${out} (${Math.round(file.bytes / 1024)} KB). Open it in Simple FPS Maker - Retro with Open → Import.`);
   }
   if (args.check && serious) {
     console.error(`\n--check: the map checker found ${serious} error${serious === 1 ? '' : 's'} or warning${serious === 1 ? '' : 's'}.`);

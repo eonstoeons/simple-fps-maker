@@ -1,5 +1,5 @@
 #!/bin/sh
-# @TITLE_COMMENT@ - a game made with Simple FPS Maker.
+# @TITLE_COMMENT@ - a game made with Simple FPS Maker - Retro.
 #
 # To play on Linux, run:   sh @FILE_NAME@
 # or make this file executable (chmod +x, or tick "Allow executing file as

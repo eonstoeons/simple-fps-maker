@@ -100,7 +100,7 @@ console.log('Play test:', played);
 const file = await page.evaluate(() => window.sfm.backupFile());
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, Buffer.from(file.base64, 'base64'));
-console.log(`Saved ${out} (${file.bytes} bytes). Open it in Simple FPS Maker with Open → Import.`);
+console.log(`Saved ${out} (${file.bytes} bytes). Open it in Simple FPS Maker - Retro with Open → Import.`);
 
 await browser.close();
 if (report.problems.some((p) => p.startsWith('error')) || !played.finished) process.exit(1);

@@ -17,7 +17,7 @@ import type { Story } from '../story';
 import type { Difficulty, KeyColor, Level } from '../types';
 import { buildNav, nodeAt, nodeCell, type Nav } from './nav';
 import { buildModel, solve, type Model } from './solve';
-import { inMode, type Where } from './index';
+import { inMode, type PlayableReuse, type Where } from './index';
 
 export interface JumpBypass {
   /** The lock: every door of a key colour, or one switch-only door. */
@@ -37,14 +37,18 @@ export interface BypassOptions {
   difficulty?: Difficulty;
   /** The game's running speed (Game settings, Player): how far a running jump carries. Default: the default speed. */
   runSpeed?: number;
+  /** What checkPlayable built for the same map in the same mode (its `reuse` option): not built again. */
+  reuse?: PlayableReuse;
 }
 
 /** Locks a jumping player can get round (or that guard nothing). Empty when every lock holds, or the map can't be solved. */
 export function jumpBypasses(level0: Level, opts: BypassOptions = {}): JumpBypass[] {
   const level = inMode(level0, opts.mode ?? 'campaign');
-  const space = buildSpace(level);
+  const shared = opts.reuse?.space;
+  const space = shared ?? buildSpace(level);
   const d = opts.difficulty ?? 'medium';
-  const walkNav = buildNav(level, space, d, true, false);
+  const kept = opts.reuse?.navs?.[d];
+  const walkNav = shared && kept && !kept.jump && kept.space === space ? kept : buildNav(level, space, d, true, false);
   const jumpNav = buildNav(level, space, d, true, true, opts.runSpeed);
   const walk = buildModel(walkNav, opts.story);
   const jump = buildModel(jumpNav, opts.story);

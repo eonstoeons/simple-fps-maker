@@ -1,6 +1,6 @@
 # Sprite sheets: the exact format
 
-A sprite sheet is how Simple FPS Maker animates a picture: an enemy walking, a weapon firing
+A sprite sheet is how Simple FPS Maker - Retro animates a picture: an enemy walking, a weapon firing
 and reloading, a torch flickering. It is **two things**:
 
 1. **One picture** (PNG), with every frame on a grid.

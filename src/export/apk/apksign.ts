@@ -38,7 +38,7 @@ const own = (b: Uint8Array): Bytes =>
 function subtle(): SubtleCrypto {
   const s = globalThis.crypto?.subtle;
   if (!s)
-    throw new Error('This browser cannot sign apps from here. Open Simple FPS Maker from its file, or from an https:// address, in an up-to-date browser.');
+    throw new Error('This browser cannot sign apps from here. Open Simple FPS Maker - Retro from its file, or from an https:// address, in an up-to-date browser.');
   return s;
 }
 

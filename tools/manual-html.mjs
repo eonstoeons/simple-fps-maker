@@ -285,7 +285,7 @@ mkdirSync(dirname(outFile), { recursive: true });
 writeFileSync(outFile, page);
 console.log(`manual-html: wrote ${outFile} (${Math.round(page.length / 1024)} KB)`);
 if (process.argv.includes('--ship')) {
-  const target = join(homedir(), 'Downloads', 'Simple FPS Maker - Manual.html');
+  const target = join(homedir(), 'Downloads', 'Simple FPS Maker - Retro - Manual.html');
   copyFileSync(outFile, target);
   console.log(`manual-html: copied to ${target}`);
 }

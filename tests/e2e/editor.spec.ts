@@ -281,7 +281,7 @@ test('a damaged import is refused with a clear message', async ({ page }, info) 
   const file = info.outputPath('broken.sfm');
   writeFileSync(file, 'this is not a project');
   await page.getByTestId('import-input').setInputFiles(file);
-  await expect(page.getByTestId('notice-dialog')).toContainText(/not a project package|not valid|not a ZIP|not a Simple FPS Maker project/i);
+  await expect(page.getByTestId('notice-dialog')).toContainText(/not a project package|not valid|not a ZIP|not a Simple FPS Maker - Retro project/i);
 });
 
 test('the single-file build works straight from disk', async ({ browser }) => {

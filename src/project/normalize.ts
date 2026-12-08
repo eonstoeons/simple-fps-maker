@@ -469,12 +469,12 @@ function normAsset(raw: unknown, usedIds: Set<string>): AssetMeta | null {
 export function normalizeProject(raw: unknown): NormalizeResult {
   // Built-in creatures and weapons that were given new ids: old ones become new ones first (src/assets/renamed.ts).
   raw = renameOldIds(raw);
-  if (!isObj(raw)) throw new ProjectError('This file does not contain a Simple FPS Maker project.');
+  if (!isObj(raw)) throw new ProjectError('This file does not contain a Simple FPS Maker - Retro project.');
   const repairs: string[] = [];
-  if (raw.format !== undefined && raw.format !== PROJECT_FORMAT) throw new ProjectError('This file is not a Simple FPS Maker project.');
-  if (raw.format === undefined && !Array.isArray(raw.levels)) throw new ProjectError('This file does not contain a Simple FPS Maker project.');
+  if (raw.format !== undefined && raw.format !== PROJECT_FORMAT) throw new ProjectError('This file is not a Simple FPS Maker - Retro project.');
+  if (raw.format === undefined && !Array.isArray(raw.levels)) throw new ProjectError('This file does not contain a Simple FPS Maker - Retro project.');
   const version = num(raw.version, PROJECT_VERSION);
-  if (version > PROJECT_VERSION) throw new ProjectError('This project was made with a newer version of Simple FPS Maker. Update the app to open it.');
+  if (version > PROJECT_VERSION) throw new ProjectError('This project was made with a newer version of Simple FPS Maker - Retro. Update the app to open it.');
 
   const assets: AssetMeta[] = [];
   const assetIds = new Set<string>();
@@ -517,7 +517,7 @@ export function normalizeProject(raw: unknown): NormalizeResult {
   });
   if (leftOut)
     repairs.push(
-      `${leftOut} map${leftOut === 1 ? ' was' : 's were'} left out: this file has more maps than Simple FPS Maker can make (a project can have up to ${MAX_LEVELS} maps, and ${MAX_PROJECT_CELLS / MAX_TOTAL_CELLS} times the cells of the biggest map in all).`,
+      `${leftOut} map${leftOut === 1 ? ' was' : 's were'} left out: this file has more maps than Simple FPS Maker - Retro can make (a project can have up to ${MAX_LEVELS} maps, and ${MAX_PROJECT_CELLS / MAX_TOTAL_CELLS} times the cells of the biggest map in all).`,
     );
   if (!levels.length) {
     repairs.push('The project had no readable maps, so an empty map was added.');
@@ -632,7 +632,7 @@ export function parseProjectJson(text: string): NormalizeResult {
   try {
     raw = JSON.parse(text);
   } catch {
-    throw new ProjectError('The project file is damaged: it is not a valid Simple FPS Maker project file.');
+    throw new ProjectError('The project file is damaged: it is not a valid Simple FPS Maker - Retro project file.');
   }
   return normalizeProject(raw);
 }

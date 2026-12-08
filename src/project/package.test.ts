@@ -75,7 +75,7 @@ describe('project packages', () => {
     expect(back.project.name).toBe('Json');
     await expect(readPackage(enc.encode('PK? nope'))).rejects.toThrow(ProjectError);
     const zip = await createZip([{ name: 'readme.txt', data: enc.encode('hi') }]);
-    await expect(readPackage(zip)).rejects.toThrow(/no Simple FPS Maker project inside/);
+    await expect(readPackage(zip)).rejects.toThrow(/no Simple FPS Maker - Retro project inside/);
   });
 
   it('makes safe file names', () => {

@@ -17,7 +17,7 @@ const shell = new Uint8Array(readFileSync(new URL('./shell.apk', import.meta.url
 const SAMPLE_GAME = `<!doctype html>
 <html><head><meta charset="utf-8"><title>APK test</title></head>
 <body style="background:#123;color:#fff;font:20px sans-serif">
-<h1>Simple FPS Maker APK test</h1>
+<h1>Simple FPS Maker - Retro APK test</h1>
 <script>
 (async () => {
   const r = { secure: isSecureContext, origin: location.origin };

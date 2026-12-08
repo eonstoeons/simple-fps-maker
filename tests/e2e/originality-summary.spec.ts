@@ -68,7 +68,7 @@ test('Generate campaign: originality summary, the project remembers built campai
   const credits = game.getByTestId('game-credits');
   await expect(credits).toBeVisible();
   await expect(credits).toContainText(`Campaign "`);
-  await expect(credits).toContainText(`made by Simple FPS Maker's generator from seed "ORIGSUM1"`);
+  await expect(credits).toContainText(`made by the Simple FPS Maker - Retro generator from seed "ORIGSUM1"`);
   await credits.scrollIntoViewIfNeeded();
   await game.screenshot({ path: info.outputPath('generated-credits.png') });
   expect(gameErrors).toEqual([]);

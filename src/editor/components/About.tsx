@@ -1,4 +1,4 @@
-/** About Simple FPS Maker (in Settings): its version, and where its built-in art, sound and music come from (ASSETS.md). */
+/** About Simple FPS Maker - Retro (in Settings): its version, and where its built-in art, sound and music come from (ASSETS.md). */
 import { APP_VERSION } from '../../project/package';
 
 /** Where the built-in art, sound and music come from, in plain words (ASSETS.md says more). */
@@ -11,7 +11,7 @@ export function About() {
     <div className="field" data-testid="about">
       <span className="field-label">About</span>
       <p className="muted" data-testid="about-credits">
-        Simple FPS Maker {APP_VERSION}. {ASSET_CREDITS}
+        Simple FPS Maker - Retro {APP_VERSION}. {ASSET_CREDITS}
       </p>
     </div>
   );

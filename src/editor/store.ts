@@ -1237,7 +1237,7 @@ export class EditorStore {
       this.openDialog({
         kind: 'notice',
         title: 'No microphone',
-        message: 'The browser did not let Simple FPS Maker use a microphone. Check that one is connected, and allow it when the browser asks.',
+        message: 'The browser did not let Simple FPS Maker - Retro use a microphone. Check that one is connected, and allow it when the browser asks.',
       });
       return false;
     }

@@ -256,11 +256,11 @@ export class HostLobby {
         if (m.proto !== NET_PROTOCOL) {
           send({
             t: 'refuse',
-            why: 'Your copy of the game is too old or too new to play online with this host. Both players need a game made with the same Simple FPS Maker version.',
+            why: 'Your copy of the game is too old or too new to play online with this host. Both players need a game made with the same Simple FPS Maker - Retro version.',
           });
           // The host hears of it too (otherwise nothing seems to happen).
           const who = cleanName(typeof m.name === 'string' ? m.name : '') || 'A player';
-          this.onNote(`${who} could not join: their copy of the game is another version. Both players need the same Simple FPS Maker version.`);
+          this.onNote(`${who} could not join: their copy of the game is another version. Both players need the same Simple FPS Maker - Retro version.`);
           setTimeout(() => pipe.close(), 500);
           return;
         }

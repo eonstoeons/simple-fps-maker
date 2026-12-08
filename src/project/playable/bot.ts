@@ -680,6 +680,7 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
       }),
   ];
   const triedSpots = new Set<string>();
+  const padsTried = new Set<number>();
   let waits = 0;
   let again = false;
   let atExit = 0;
@@ -694,6 +695,24 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
   tick({}, 0.5);
   while (t < maxT && rounds++ < 600) {
     if (st().finished) break;
+    // The death test: every checkpoint is to be reached, so first the nearest one it can get to that is higher than the
+    // one the game has saved (each tried once; a checkpoint beside the way, not on it, is walked to).
+    if (o.deaths) {
+      let near: { path: number[]; c: (typeof pads)[number] } | null = null;
+      for (const c of pads) {
+        if (c.n <= cpNow() || padsTried.has(c.n)) continue;
+        const goal = spanOf(c.floor, c.x, c.y);
+        const p = goal >= 0 ? plan(new Set([goal])) : null;
+        if (p && (!near || p.length < near.path.length)) near = { path: p, c };
+      }
+      if (near) {
+        padsTried.add(near.c.n);
+        const out = follow(near.path, { x: near.c.x, y: near.c.y });
+        say(`went for checkpoint ${near.c.n} at (${near.c.x}, ${near.c.y}): ${out}`);
+        tick({}, 0.2);
+        continue;
+      }
+    }
     // The exit if it can plan a way there; else the nearest key it lacks or switch it has not used.
     const exits = exitsNow();
     let path = plan(spansOf(exits));

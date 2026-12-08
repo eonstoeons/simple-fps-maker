@@ -73,7 +73,7 @@ export function fitBudget(f: Floor, budget: number): Floor {
 
 /**
  * ARENA (MPH-15): no solid decoration where players and bots squeeze past it. A standing prop goes when it is beside
- * a stair, a lift or a door, or in line with one up to four cells off (in the way of whoever comes through), or when it leaves a slot of about one cell
+ * a stair, a lift or a door, or in line with one up to four cells off (in the way of whoever comes through), or when it leaves a slot of up to two cells
  * wide between itself and a wall, a raised edge or another prop (bots ran into such slots and stayed pinned there for
  * most of a match). Props flush against a wall, or with room all round, stay.
  */
@@ -117,7 +117,7 @@ export function clearWays(f: Floor): Floor {
     for (let a = 0; a < 8 && !near && !slot; a++) {
       const ux = Math.cos((a * Math.PI) / 4);
       const uy = Math.sin((a * Math.PI) / 4);
-      for (let d = r + 0.05; d <= r + 1.4; d += 0.1)
+      for (let d = r + 0.05; d <= r + 2.0; d += 0.1)
         if (blocked(t.x + ux * d, t.y + uy * d)) {
           if (d - r > 0.35) slot = true;
           break;

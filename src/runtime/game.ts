@@ -179,7 +179,6 @@ const EXIT_REACH = 0.42;
 /** How close to a checkpoint's middle the player walks to reach it (a little wider than its pad, so running past counts). */
 const CHECKPOINT_REACH = 0.6;
 /** CKRT (CKP-23): how far from a checkpoint reached during a conversation the player may be when it ends, for it to count. */
-const CHECKPOINT_WAIT = 1.5;
 /**
  * CKRT (Persistent World Respawn): what an event may do for it to go off again after the player died shut in by it (an
  * arena or a trap): all of it can happen twice with nothing given twice and nothing said or played twice by mistake.
@@ -1030,6 +1029,8 @@ export class Game {
   private checkpointNumbers: Map<string, number> | null = null;
   /** CKRT (CKP-5): a checkpoint reached while it could not be saved (a dialogue being said): taken once it can be. */
   private cpWaiting: CheckpointPad | null = null;
+  /** CKRT (CKP-25): when it was crossed: the world (worldMark), the player's health plus armor, and every door's target. */
+  private cpWaitMark: { mark: string; life: number; doors: number[] } | null = null;
   /** CKRT (CKP-1): online guest: when it last told the host it was on each checkpoint (game time, by id). */
   private cpAsked = new Map<string, number>();
   /** CKRT (blocks 5 and 6): what dying alone does in this playthrough: Normal Checkpoints or Persistent World Respawn. */
@@ -9113,6 +9114,8 @@ export class Game {
    * CKRT: co-op, where a player comes in or back at the team's checkpoint: on its pad facing its way, or beside it (within
    * 2.5 cells, where the host takes a guest's comeback) when someone or an enemy stands on it, so two players dying at
    * once do not come back inside each other. Null: no checkpoint reached yet.
+   * CKP-26: players down at the same time come back in slot order, each game working its own player's spot out alone
+   * (the others still look down in it): the lowest slot down on the pad, the next ones on the spots beside it, one each.
    */
   private checkpointSpot(f: Fighter): { x: number; y: number; z: number; floor: number; angle: number } | null {
     const cp = this.checkpoint && this.mode === 'coop' ? this.checkpoints.find((c) => c.id === this.checkpoint!.id) : undefined;
@@ -9120,12 +9123,43 @@ export class Game {
     const z = cp.lift ? cp.lift.pos : cp.z;
     // (This player's own body is not in its way: the local player's is playerBody.)
     const self = f === this.me ? this.playerBody : f.body;
-    if (!this.crowded(cp.x, cp.y, z, f, 0.8) && this.standClear(cp.x, cp.y, z, self)) return { x: cp.x, y: cp.y, z, floor: cp.floor, angle: cp.angle };
-    const s = this.spotNear(cp.x, cp.y, cp.floor, f, 0.8);
-    if (s && Math.hypot(s.x - cp.x, s.y - cp.y) <= 2.5 && this.standClear(s.x, s.y, s.z, self)) return { ...s, angle: cp.angle };
+    const rank = this.fighters.filter((o) => o !== f && o.dead && !o.left && o.slot < f.slot).length;
+    if (!rank && !this.crowded(cp.x, cp.y, z, f, 0.8) && this.standClear(cp.x, cp.y, z, self)) return { x: cp.x, y: cp.y, z, floor: cp.floor, angle: cp.angle };
+    // (Spot `rank` beside it, so the one before in slot order, finding the pad taken, has spot 0 to itself.)
+    const spots = this.spotsBeside(cp, f, self);
+    const s = spots[Math.min(rank, spots.length - 1)];
+    if (s) return { ...s, floor: cp.floor, angle: cp.angle };
     // (Block 3 part 2.4: nowhere free around it: the caller puts the player beside a team mate, never inside something.)
     const free = this.clearAround(cp, self);
     return free && Math.hypot(free.x - cp.x, free.y - cp.y) <= 2.5 ? { ...free, floor: cp.floor, angle: cp.angle } : null;
+  }
+
+  /**
+   * CKRT (CKP-26): free spots beside checkpoint `c` for player `f`: within 2.5 cells, in sight of it, not on a hurting floor
+   * or in a doorway, nobody and no enemy there; nearest first, in the same order in every game.
+   */
+  private spotsBeside(c: CheckpointPad, f: Fighter, self?: Body): { x: number; y: number; z: number }[] {
+    const floor = this.level.floors[c.floor];
+    if (!floor) return [];
+    const z0 = c.lift ? c.lift.pos : c.z;
+    const cx = Math.floor(c.x);
+    const cy = Math.floor(c.y);
+    const out: { x: number; y: number; z: number; d: number }[] = [];
+    for (let ty = cy - 2; ty <= cy + 2; ty++)
+      for (let tx = cx - 2; tx <= cx + 2; tx++) {
+        if ((tx === cx && ty === cy) || tx < 0 || ty < 0 || tx >= floor.width || ty >= floor.height) continue;
+        const cell = floor.cells[ty * floor.width + tx];
+        if (cell.kind !== 'floor' || floorHazard(cell) || cell.door || cell.window) continue;
+        const sx = tx + 0.5;
+        const sy = ty + 0.5;
+        const d = Math.hypot(sx - c.x, sy - c.y);
+        if (d > 2.5) continue;
+        const z = standHeight(this.space, c.floor, sx, sy);
+        if (!this.standClear(sx, sy, z, self) || this.crowded(sx, sy, z, f, 0.8)) continue;
+        if (!this.lineClear(c.x, c.y, z0 + EYE_HEIGHT, sx, sy, z + EYE_HEIGHT)) continue;
+        out.push({ x: sx, y: sy, z, d });
+      }
+    return out.sort((a, b) => a.d - b.d).map(({ x, y, z }) => ({ x, y, z }));
   }
 
   /**
@@ -9680,10 +9714,10 @@ export class Game {
     const p = this.player;
     // CKRT (CKP-5): one reached while the game could not be saved (a dialogue being said) waits; a higher one replaces it.
     if (this.cpWaiting && (this.mode !== 'single' || !checkpointWins(this.cpWaiting.n, this.checkpoint?.n ?? 0))) this.cpWaiting = null;
-    // CKRT (CKP-23): it waits only while the player stays by it. Gone on (into an arena that shut behind them, say), the
-    // game is no longer the game at the checkpoint: it is dropped (a checkpoint missed, never a trap to come back to).
-    const w = this.cpWaiting;
-    if (w && (this.dead || Math.hypot(w.x - p.x, w.y - p.y) > CHECKPOINT_WAIT || Math.abs((w.lift ? w.lift.pos : w.z) - p.z) > 1.5)) this.cpWaiting = null;
+    // CKRT (CKP-23, CKP-25): it waits while the world stays as it was when the player crossed it (walking on, picking
+    // things up are fine). Once anything happened (an event, a switch, a lock, a kill, the player hurt: an arena shutting
+    // behind them, say), the game is no longer the game at the checkpoint: it is dropped (missed, never a trap).
+    if (this.cpWaiting && this.waitBroken()) this.cpWaiting = null;
     for (const c of this.checkpoints) {
       if (!checkpointWins(c.n, this.checkpoint?.n ?? 0)) continue;
       const z = c.lift ? c.lift.pos : c.z;
@@ -9692,7 +9726,10 @@ export class Game {
       if (this.mode === 'single') {
         if (!mine) continue;
         // Not during a conversation: it is taken the moment the conversation is over (CKP-5: walking on used to miss it).
-        if (!this.takeCheckpoint(c) && (!this.cpWaiting || c.n > this.cpWaiting.n)) this.cpWaiting = c;
+        if (!this.takeCheckpoint(c) && (!this.cpWaiting || c.n > this.cpWaiting.n)) {
+          this.cpWaiting = c;
+          this.cpWaitMark = { mark: this.worldMark(), life: this.health + this.armor, doors: this.doors.map((d) => d.target) };
+        }
       } else if (this.isGuest) {
         // CKRT (CKP-1): online, the host keeps the team's checkpoint. A guest on one tells it (once a second while on it);
         // the host checks the guest is really there and tells everyone, this guest too.
@@ -9707,6 +9744,25 @@ export class Game {
       }
     }
     if (this.cpWaiting && !this.dead) this.takeCheckpoint(this.cpWaiting);
+  }
+
+  /** CKRT (CKP-25): how many times the map's events ran, the kills, and the switches. */
+  private worldMark(): string {
+    let m = `${this.storyRunner.count}:${this.kills}:`;
+    for (const w of this.switches) m += w.on ? '1' : '0';
+    return m;
+  }
+
+  /**
+   * CKRT (CKP-25): has the game moved on since the waiting checkpoint was crossed, so that taking it now would keep a
+   * world the player was never in on its pad? Yes after a death, an event, a kill, a switch, a door the player cannot open
+   * opening or shutting, or the player hurt. Not for walking on, a pickup (kept either way, never twice) or a door the
+   * player opens on the way.
+   */
+  private waitBroken(): boolean {
+    const w = this.cpWaitMark;
+    if (!w || this.dead || this.health + this.armor < w.life || this.worldMark() !== w.mark) return true;
+    return this.doors.some((d, i) => (d.remote || (!!d.key && !this.keys.has(d.key))) && (d.target > 0.5) !== ((w.doors[i] ?? d.target) > 0.5));
   }
 
   /**

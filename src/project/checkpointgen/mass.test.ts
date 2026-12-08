@@ -21,7 +21,8 @@ import { STUB_STORY } from '../campaigngen/storyEntry';
 import { GENRE_IDS } from '../campaigngen/types';
 import { checkGenerated } from '../playable/gate';
 import { checkpointsOf } from '../checkpoints';
-import { checkCheckpoints, checkpointOrder, sizeOfMap, TARGETS, type CheckpointDensity } from './index';
+import { analyse, checkCheckpoints, checkpointOrder, sizeOfMap, TARGETS, type CheckpointDensity } from './index';
+import { spotNear, spotProblems } from './place';
 import type { Story } from '../story';
 import type { Difficulty, Level } from '../types';
 
@@ -66,9 +67,11 @@ function checkOne(level: Level, mode: 'campaign' | 'coop', story: Story | undefi
   const t = performance.now();
   const size = sizeOfMap(level);
   const n = checkpointsOf(level).length;
-  const rep = checkCheckpoints(level, { mode, story, generated: true, density, size });
+  // One analysis (PROG's solver) for the checker and the order rule.
+  const an = analyse(level, { mode, story });
+  const rep = checkCheckpoints(level, { mode, story, generated: true, density, size, analysis: an });
   const gate = checkGenerated(level, mode, story);
-  const ord = checkpointOrder(level, { mode, story });
+  const ord = checkpointOrder(level, { mode, story, analysis: an });
   const order = !ord.ok ? `no way through: ${ord.why}` : ord.changed ? `${ord.changed} out of order` : 'ok';
   const target: readonly [number, number] = density === 'off' ? [0, 0] : TARGETS[density][size];
   return {
@@ -259,4 +262,59 @@ it.skipIf(!N)(
     }
   },
   6 * 3_600_000,
+);
+
+/**
+ * Why a density falls short (SFM_CK_WHY=<maps>, SFM_CK_DENSITY=many): on generated maps that got fewer checkpoints than
+ * the density's lowest, every route step with no spot within three cells, tallied by the reasons its cells give.
+ */
+it.skipIf(!process.env.SFM_CK_WHY)(
+  'checkpoint spots: why a density falls short',
+  () => {
+    const density = (process.env.SFM_CK_DENSITY ?? 'many') as Exclude<CheckpointDensity, 'off'>;
+    const themes = allThemes().map((t) => t.id);
+    const tally = new Map<string, number>();
+    let maps = 0;
+    let short = 0;
+    let steps = 0;
+    let open = 0;
+    for (let k = 0; k < Number(process.env.SFM_CK_WHY); k++) {
+      const rng = new Rng(hashString(`ckwhy|${k}`));
+      const size = rng.pick(['medium', 'large', 'huge'] as const);
+      const r = generateMap({
+        mode: 'campaign',
+        theme: rng.pick(themes),
+        size,
+        route: rng.pick(ROUTES),
+        difficulty: 'medium',
+        complexity: rng.int(1, 5),
+        checkpoints: density,
+        code: codeFrom(rng.u32()),
+        music: false,
+      });
+      if (!r.ok) continue;
+      maps++;
+      if (checkpointsOf(r.level).length >= TARGETS[density][size][0]) continue;
+      short++;
+      const an = analyse(r.level, { mode: 'campaign', story: storyOf(r) });
+      for (let i = 10; i < an.route.length - 10; i++) {
+        steps++;
+        if (spotNear(an, i, 3)) {
+          open++;
+          continue;
+        }
+        const rs = an.route[i];
+        const seen = new Set<string>();
+        for (let dy = -3; dy <= 3; dy++)
+          for (let dx = -3; dx <= 3; dx++) {
+            const p = spotProblems(an, rs.floor, rs.x + dx, rs.y + dy, i);
+            for (const w of p.length ? p : ['faces a wall (no open way ahead)']) seen.add(w);
+          }
+        for (const w of seen) tally.set(w, (tally.get(w) ?? 0) + 1);
+      }
+    }
+    console.log(`[ckwhy] ${density}: ${maps} maps, ${short} short; ${steps} route steps on those, ${open} with a spot`);
+    for (const [w, n] of [...tally].sort((a, b) => b[1] - a[1]).slice(0, 30)) console.log(`[ckwhy] ${String(n).padStart(6)} ${w}`);
+  },
+  3_600_000,
 );

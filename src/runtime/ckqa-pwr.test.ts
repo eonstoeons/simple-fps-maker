@@ -273,21 +273,30 @@ describe('CKQA PWR: never trapped, never farmed', () => {
     expect(JSON.parse(seen[0]).left).toBe(0);
   });
 
-  it('with the resource safeguard on: dying does not hand out ammo again and again (no farming)', () => {
+  it('with the resource safeguard on (coordinator decision 3: the floor on every comeback): ammo never builds up past one top-up, and nothing is given above the floor', () => {
     const level = hall((f) => push(f, cpAt('cp1', 10, 5, 1)));
     const g = game(level, 'persistent', true);
     stand(g, 10.5, 5.5);
-    let given = 0;
+    const mags = () => (g as unknown as { mags: Record<string, number> }).mags;
+    const held = () => ((g.state().reserve as Record<string, number>).bullets ?? 0) + (mags().pistol ?? 0);
+    let floor = -1;
     for (let d = 0; d < 5; d++) {
-      // Spend everything, then die.
+      // Spend everything, then die: back with the floor, the same each time.
       g.setReserve('bullets', 0);
-      (g as unknown as { mags: Record<string, number> }).mags.pistol = 0;
+      mags().pistol = 0;
       expect(die(g)).toBe(true);
-      const s = g.state();
-      given += ((s.reserve as Record<string, number>).bullets ?? 0) + ((g as unknown as { mags: Record<string, number> }).mags.pistol ?? 0);
+      if (floor < 0) floor = held();
+      expect({ d, held: held() }).toEqual({ d, held: floor });
     }
-    // At most one top-up's worth over five deaths (a floor, never a gift).
-    expect(given).toBeLessThanOrEqual(24);
+    expect(floor).toBeGreaterThan(0);
+    // Dying with more than the floor gives nothing.
+    g.setReserve('bullets', floor + 30);
+    const before = held();
+    expect(die(g)).toBe(true);
+    expect(held()).toBe(before);
+    // Dying again and again without spending: never more than before.
+    for (let d = 0; d < 5; d++) expect(die(g)).toBe(true);
+    expect(held()).toBe(before);
   });
 
   it('dying before any checkpoint: back at the start with the world kept', () => {
@@ -555,8 +564,14 @@ describe('CKQA PWR Block 6: switching during play', () => {
       expect(near(g, 10.5, 5.5)).toBe(true);
       // Wait for the lift to come back down by itself, then ride it up to the ledge.
       g.simulate({}, 12);
-      stand(g, 21.5, 5.5, 6);
-      expect({ to, up: g.state().z > 7, dead: g.dead }).toEqual({ to, up: true, dead: false });
+      // Ride it: the highest the player gets in 6 s (up in about 2 s, 3 s at the top, then down again with the rider).
+      g.teleport(21.5, 5.5, 0);
+      let top = g.state().z;
+      for (let t = 0; t < 6; t += 0.1) {
+        g.simulate({}, 0.1);
+        top = Math.max(top, g.state().z);
+      }
+      expect({ to, up: top > 7, dead: g.dead }).toEqual({ to, up: true, dead: false });
     }
   });
 });
@@ -668,14 +683,15 @@ describe('CKQA PWR: exploits and traps after dying', () => {
   });
 
   it('the same arena upstairs (the checkpoint downstairs): dying opens the way back in, never the way out past the guard', () => {
+    // Storeys are 10 high (FLOOR_SPACING): ceilings of 8 on both, so the floors do not overlap.
     // Ground: start, checkpoint at 10, a teleporter up at 30. Upstairs: arrival at 3 | door A at 10 | arena | door B at 30 | exit.
     let level = addFloor(
-      hall((f) => placeThing(push(f, cpAt('cp1', 10, 5, 1)), 'teleporter', { x: 30, y: 5 }, 0, 'up', { to: 'dest' })),
+      hall((f) => placeThing(push(f, cpAt('cp1', 10, 5, 1)), 'teleporter', { x: 30, y: 5 }, 0, 'up', { to: 'dest' }), 8),
       'top',
     ).level;
     const top = level.floors[1].id;
     level = editFloor(level, top, (f) => {
-      f = createRoom({ ...f, things: [] }, { x: 0, y: 0, w: 40, h: 12 }, { ...LOOK, ceilingHeight: 16 });
+      f = createRoom({ ...f, things: [] }, { x: 0, y: 0, w: 40, h: 12 }, { ...LOOK, ceilingHeight: 8 });
       for (const wx of [10, 30]) {
         const wall: [number, number][] = [];
         for (let y = 1; y <= 10; y++) if (y !== 5) wall.push([wx, y]);
@@ -723,7 +739,7 @@ describe('CKQA PWR: exploits and traps after dying', () => {
     expect(die(g)).toBe(true);
     g.simulate({}, 2);
     expect({ downstairs: g.state().z < zUp - 1, guardAlive: alive(g, 'guard'), wayOutShut: upDoor(30) < 0.1 }).toEqual({
-      floor: true,
+      downstairs: true,
       guardAlive: true,
       wayOutShut: true,
     });
@@ -861,7 +877,7 @@ describe('CKQA PWR: save, Continue, export and old projects', () => {
       else json.settings.checkpointRespawn = raw;
       const p = normalizeProject(json).project;
       expect({ raw, got: p.settings.checkpointRespawn }).toEqual({ raw, got: undefined });
-      const g = headlessGame(p.levels[0], { settings: p.settings, story: emptyStory() });
+      const g = headlessGame(hall(), { settings: p.settings, story: emptyStory() });
       expect(g.checkpointRespawn).toBe('normal');
     }
     const json = JSON.parse(JSON.stringify(base));
@@ -884,7 +900,7 @@ describe('CKQA PWR: save, Continue, export and old projects', () => {
       expect(inner).not.toBeNull();
       const again = await readPackage(inner!);
       expect(again.project.settings.checkpointRespawn).toBe(choice);
-      const g = headlessGame(again.project.levels[0], { settings: again.project.settings, story: emptyStory() });
+      const g = headlessGame(hall(), { settings: again.project.settings, story: emptyStory() });
       expect(g.checkpointRespawn).toBe(choice ?? 'normal');
     }
   });

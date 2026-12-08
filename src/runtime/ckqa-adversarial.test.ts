@@ -195,6 +195,76 @@ describe('CKQA adversarial: reaching checkpoints', () => {
   });
 });
 
+describe('CKQA adversarial: CKP-25 fix (a checkpoint crossed during a radio line waits while the world is the same)', () => {
+  const radioMap = (more: (f: Floor) => Floor) => {
+    const radio = newDialogue('Radio', { pause: false, lines: [newLine({ text: 'A long briefing that keeps talking while you walk on.' })] });
+    let level = hall((f) => more(push(f, cpAt('cp1', 8, 5, 1))));
+    const built = withStory(level, [ev('talk', { kind: 'start' }, [{ do: 'dialogue', id: radio.id }])], (s) => {
+      s.dialogues = [radio];
+    });
+    level = built.level;
+    return headlessGame(level, { story: built.story });
+  };
+  const walkOn = (g: Game, to = 20.5) => {
+    for (let x = 4.5; x <= to; x += 0.5) {
+      g.teleport(x, 5.5, 0);
+      g.simulate({}, 0.1);
+    }
+  };
+  const endLine = (g: Game) => {
+    for (let i = 0; i < 10 && g.talk.active; i++) g.talk.next();
+    g.simulate({}, 0.5);
+  };
+
+  it('a small health vial (a Breadcrumbs vial) picked up a few steps after the pad does not lose the checkpoint', () => {
+    const g = radioMap((f) => placeThing(f, 'pickup_vial', { x: 12, y: 5 }, 0, 'vial'));
+    g.simulate({}, 0.5);
+    g.setCondition(60);
+    walkOn(g);
+    expect(g.state().pickups.find((p) => p.type === 'pickup_vial')?.taken).toBe(true);
+    endLine(g);
+    expect(g.state().checkpoint).toBe(1);
+  });
+
+  it('a door the player opens on the way does not lose it; coming back there is safe', () => {
+    const g = radioMap((f) => {
+      const wall: [number, number][] = [];
+      for (let y = 1; y <= 10; y++) if (y !== 5) wall.push([14, y]);
+      f = setCells(f, wall, { kind: 'wall' } as Partial<Cell>);
+      return placeDoor(f, { x: 14, y: 5 }, { texture: 'door_metal', key: null });
+    });
+    g.simulate({}, 0.5);
+    walkOn(g, 12.5);
+    (g as unknown as { player: { yaw: number } }).player.yaw = 0;
+    g.simulate({ use: true }, 0.1);
+    g.simulate({}, 1.5);
+    walkOn(g, 20.5);
+    endLine(g);
+    expect(g.state().checkpoint).toBe(1);
+    g.damage(1000);
+    expect(g.backToCheckpoint()).toBe(true);
+    g.simulate({}, 1);
+    expect({ x: Math.round(g.state().x), dead: g.dead }).toEqual({ x: 9, dead: false });
+  });
+
+  it('a kill after the crossing drops it (the world changed): never a trap, and walking back over it takes it', () => {
+    const g = radioMap((f) => push(f, { id: 'z', type: 'enemy_zombie', x: 16.5, y: 5.5 }));
+    g.simulate({}, 0.5);
+    walkOn(g, 12.5);
+    const e = (g as unknown as { enemies: { id: string; health: number }[] }).enemies.find((q) => q.id === 'z')!;
+    e.health = 1;
+    for (let t = 0; t < 2 && g.state().enemies.find((q) => q.id === 'z')!.mode !== 'dead'; t += 0.1) {
+      (g as unknown as { player: { yaw: number; pitch: number } }).player.yaw = 0;
+      g.setCondition(100);
+      g.simulate({ fire: true }, 0.1);
+    }
+    endLine(g);
+    expect(g.state().checkpoint).toBe(0);
+    stand(g, 8.5, 5.5, 0.3);
+    expect(g.state().checkpoint).toBe(1);
+  });
+});
+
 describe('CKQA adversarial: dying while things move', () => {
   it('dying while a door opens (after the checkpoint): back at the checkpoint the door is as it was then and opens again', () => {
     const g = headlessGame(

@@ -10,6 +10,7 @@ import { resolve } from 'node:path';
 import type { Project } from '../../src/project/types';
 import { createZip, readZip } from '../../src/project/zip';
 import { collectErrors } from './helpers';
+import { toHome } from './qa-save-helpers';
 
 type Cp = { id: string; floor: string; x: number; y: number; order: unknown };
 const checkpointsOf = (p: Project): Cp[] =>
@@ -67,9 +68,8 @@ test('an older project with checkpoints numbered in placement order opens unchan
   const path = resolve(dir, 'older-checkpoints.sfm');
   writeFileSync(path, await createZip(entries));
 
-  // Open it as the owner would: Home, Import project.
-  await page.goto('/');
-  await expect(page.getByTestId('home')).toBeVisible();
+  // Open it as the owner would: Home (Open another project), Import project.
+  await toHome(page);
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByTestId('import-project').click()]);
   await chooser.setFiles(path);
   await expect(page.getByTestId('editor')).toBeVisible();

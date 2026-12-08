@@ -13,6 +13,7 @@
  * rest advice. Nothing here ever changes a hand-placed checkpoint unless the owner asks (fixCheckpoints).
  */
 import { checkpointsOf, storedOrder } from '../checkpoints';
+import { appearsInMode } from '../multiplayer';
 import type { Level, Thing } from '../types';
 import { analyse, nodeOfSpot, phaseIndex, progressWords, type AnalyseOptions, type Analysis } from './analyse';
 import { checkpointOrder } from './order';
@@ -20,7 +21,7 @@ import { maxCount, sizeOfMap, type CheckpointDensity } from './density';
 import { faceForward, opensAhead, spotNear, spotProblems, tooClose, type Spot } from './place';
 import type { SizeId } from '../generator/rules';
 
-export type CheckpointRule = 'unreachable' | 'softlock' | 'order' | 'backwards' | 'side' | 'spot' | 'facing' | 'close' | 'count' | 'unchecked';
+export type CheckpointRule = 'unreachable' | 'softlock' | 'order' | 'backwards' | 'side' | 'spot' | 'facing' | 'close' | 'count' | 'mode' | 'unchecked';
 
 export const RULE_WORDS: Record<CheckpointRule, string> = {
   unreachable: 'Every checkpoint can be reached from the start',
@@ -32,6 +33,7 @@ export const RULE_WORDS: Record<CheckpointRule, string> = {
   facing: 'Every checkpoint faces the way on, not a wall',
   close: 'No two checkpoints are in the same room or next to each other',
   count: 'The number of checkpoints suits the map',
+  mode: "Every checkpoint appears in this map's mode",
   unchecked: 'The way through the map could be followed',
 };
 
@@ -124,11 +126,32 @@ export function checkCheckpoints(level: Level, o: CheckOptions = {}): Checkpoint
       message: `Checkpoints could not be checked against the way through: ${an.why}`,
       fix: null,
     });
+  // "Appears in" set to other modes only: never used on this map (the game leaves it out). CKP-27.
+  const playMode = an.mode === 'coop' ? 'coop' : 'single';
+  const unused = new Set(list.filter((c) => !appearsInMode(c.thing, playMode)).map((c) => c.thing.id));
   for (const c of list) {
     const name = `Checkpoint ${c.n}${flr(c)}`;
+    if (unused.has(c.thing.id)) {
+      findings.push({
+        rule: 'mode',
+        severity: sev(false),
+        message: `${name} is set to appear only in other modes ("Appears in"), so it is never used on this ${an.mode === 'coop' ? 'Co-op' : 'Campaign'} map.`,
+        ...at(c),
+        fix: strict ? 'remove' : null,
+        suggestion: `Set its "Appears in" to include ${an.mode === 'coop' ? 'Co-op' : 'Single player'}, or remove it.`,
+      });
+      continue;
+    }
     if (c.node < 0 || !an.reached[c.node]) {
       if (an.solved.incomplete && c.node >= 0) continue;
-      findings.push({ rule: 'unreachable', severity: 'error', message: `${name} cannot be reached from the player start.`, ...at(c), fix: strict ? 'remove' : 'move', suggestion: 'Move it onto the way to the exit.' });
+      findings.push({
+        rule: 'unreachable',
+        severity: 'error',
+        message: `${name} cannot be reached from the player start.`,
+        ...at(c),
+        fix: strict ? 'remove' : 'move',
+        suggestion: 'Move it onto the way to the exit.',
+      });
       continue;
     }
     if (an.unsafe[c.node])
@@ -158,7 +181,7 @@ export function checkCheckpoints(level: Level, o: CheckOptions = {}): Checkpoint
       findings.push({ rule: 'side', severity: sev(false), message: `${name} is ${side[0]}.`, ...at(c), fix: 'move', suggestion: 'Move it onto the main way.' });
     if (back.length) {
       const near = an.nearIdx[c.node];
-      const lost = near >= 0 ? (an.route[near].state & an.monoMask & ~an.need[c.node]) : 0;
+      const lost = near >= 0 ? an.route[near].state & an.monoMask & ~an.need[c.node] : 0;
       const what = lost ? progressWords(an, lost) : 'progress it comes after';
       findings.push({
         rule: 'backwards',
@@ -170,10 +193,24 @@ export function checkCheckpoints(level: Level, o: CheckOptions = {}): Checkpoint
       });
     }
     if (spot.length)
-      findings.push({ rule: 'spot', severity: sev(false), message: `${name} is ${spot.slice(0, 2).join(', and ')}.`, ...at(c), fix: 'move', suggestion: 'Move it to clear, safe floor nearby.' });
+      findings.push({
+        rule: 'spot',
+        severity: sev(false),
+        message: `${name} is ${spot.slice(0, 2).join(', and ')}.`,
+        ...at(c),
+        fix: 'move',
+        suggestion: 'Move it to clear, safe floor nearby.',
+      });
     // Facing: the way on, not a wall.
     if (!opensAhead(an, c.floor, c.x, c.y, c.thing.angle)) {
-      findings.push({ rule: 'facing', severity: sev(false), message: `${name} faces a wall, so a player coming back there looks at the wall.`, ...at(c), fix: 'turn', suggestion: 'Turn it to face the way on.' });
+      findings.push({
+        rule: 'facing',
+        severity: sev(false),
+        message: `${name} faces a wall, so a player coming back there looks at the wall.`,
+        ...at(c),
+        fix: 'turn',
+        suggestion: 'Turn it to face the way on.',
+      });
     }
   }
   if (an.ok) {
@@ -194,12 +231,21 @@ export function checkCheckpoints(level: Level, o: CheckOptions = {}): Checkpoint
         suggestion: 'Renumber the checkpoints by player progression.',
       });
     }
+    // Two or more that can be reached in either order (coordinator ruling): said, never moved.
+    for (const w of path.warnings.filter((x) => x.includes('either order')))
+      findings.push({
+        rule: 'order',
+        severity: sev(false),
+        message: w,
+        fix: null,
+        suggestion: 'Keep one checkpoint after both steps, and remove the others in between.',
+      });
     // Close together.
     for (let k = 0; k < list.length; k++)
       for (let j = k + 1; j < list.length; j++) {
         const a = list[k];
         const b = list[j];
-        if (a.i < 0 || b.i < 0) continue;
+        if (a.i < 0 || b.i < 0 || unused.has(a.thing.id) || unused.has(b.thing.id)) continue;
         if (tooClose(an, a, b))
           findings.push({
             rule: 'close',
@@ -225,12 +271,25 @@ export function checkCheckpoints(level: Level, o: CheckOptions = {}): Checkpoint
   const failed = findings.filter((f) => f.severity === 'error');
   const warnings = findings.filter((f) => f.severity === 'warning');
   const bad = new Set(findings.map((f) => f.rule));
-  const rules: CheckpointRule[] = ['unreachable', 'softlock', 'order', 'backwards', 'side', 'spot', 'facing', 'close', ...(o.density ? (['count'] as const) : [])];
+  const rules: CheckpointRule[] = [
+    'unreachable',
+    'softlock',
+    'order',
+    'backwards',
+    'side',
+    'spot',
+    'facing',
+    'close',
+    'mode',
+    ...(o.density ? (['count'] as const) : []),
+  ];
   return {
     ok: !failed.length,
     safe: !failed.length,
     checked: list.length,
-    passed: an.ok ? rules.filter((r) => !bad.has(r)).map((r) => RULE_WORDS[r]) : rules.filter((r) => (r === 'unreachable' || r === 'softlock') && !bad.has(r)).map((r) => RULE_WORDS[r]),
+    passed: an.ok
+      ? rules.filter((r) => !bad.has(r)).map((r) => RULE_WORDS[r])
+      : rules.filter((r) => (r === 'unreachable' || r === 'softlock') && !bad.has(r)).map((r) => RULE_WORDS[r]),
     failed,
     warnings,
     routed: an.ok,
@@ -297,7 +356,13 @@ export function fixCheckpoints(level: Level, o: CheckOptions & { move?: boolean;
         changed = true;
       } else if (o.remove) {
         lv = { ...lv, floors: lv.floors.map((fl) => ({ ...fl, things: fl.things.filter((t) => t.id !== c.thing.id) })) };
-        done.push(`Removed checkpoint ${c.n}: ${f.message.replace(/^Checkpoints? [0-9 and]+(on [^ ]+ )?/, '').replace(/^is /, 'it was ')}`);
+        done.push(
+          `Removed checkpoint ${c.n}: ${f.message
+            .replace(/^Checkpoints? \d+(?:(?:, | and )\d+)*(?: on .+? (?=is |are |can |comes |faces ))? ?/, '')
+            .replace(/^is /, 'it was ')
+            .replace(/^are /, 'they were ')
+            .replace(/^can /, 'it could ')}`,
+        );
         changed = true;
       }
     }
@@ -372,7 +437,8 @@ function nearestSafe(an: Analysis, c: Cp, others: Cp[]): Spot | null {
  * checkpoint problem is left and the map must not be handed out (the generator then makes the next variation).
  */
 export function settleCheckpoints(level: Level, o: CheckOptions = {}): { level: Level; ok: boolean; done: string[]; report: CheckpointReport } {
-  if (!checkpointsOf(level).length) return { level, ok: true, done: [], report: { ok: true, safe: true, checked: 0, passed: [], failed: [], warnings: [], routed: true, order: [] } };
+  if (!checkpointsOf(level).length)
+    return { level, ok: true, done: [], report: { ok: true, safe: true, checked: 0, passed: [], failed: [], warnings: [], routed: true, order: [] } };
   const first = checkCheckpoints(level, { ...o, generated: true });
   if (first.ok) return { level, ok: true, done: [], report: first };
   const fix = fixCheckpoints(level, { ...o, generated: true, move: true, remove: true });

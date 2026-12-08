@@ -76,6 +76,24 @@
  *  - backtracking: the bot's longest run of steps over cells it had already walked <= 30 cells (about two rooms'
  *    width), and its revisit steps <= 25% of all its steps.
  *
+ * Block 3 (the coordinator's ruling on the next-goal limit: owner spec 7.2 "approximately two or three connected
+ * rooms... if a longer distance is necessary... provide clear navigation cues"), row.block3 and per leg:
+ *  - strict: rooms <= 2 (the rule above); pass3: rooms <= 3; passCued: rooms > 3, every junction marked and
+ *    signGap <= 2; pass: pass3 or passCued. A map passes when every leg after the first (exit leg included) passes;
+ *    strictPass when every such leg is strict.
+ *  - Areas for this walk: the rooms as above, plus each piece of walkable floor of no area (a corridor, 4-connected,
+ *    door cells left out) and each group of joined door cells of no area (a doorway).
+ *  - The leg's shortest path as a sequence of areas. A junction is an area on it (the one the leg starts in, or one it
+ *    passes through; never the goal's own area) with 2 or more ways out, not counting the area the path came in from.
+ *    A way out is a distinct neighbouring area reached by a step the bot's rules allow from a cell of the area, with
+ *    the doors as the game had them when the previous goal was done.
+ *  - A junction is marked when (a) brighter: the mean Cell.light of the area the path goes into next is strictly
+ *    greater than that of every other way out, or (b) sign: a 'sign' thing stands in the junction area within 3 cells
+ *    (Chebyshev) of the cell the path leaves it through. Both are recorded.
+ *  - signGap: the new (not yet visited) rooms on the path, in order, from the leg's start to the goal; the longest run
+ *    of them in a row with no sign in the room. A sign in a corridor or doorway on the path counts for the next new
+ *    room on the path.
+ *
  * Honest limits of the measurement: the bot is omniscient, so its visited set is the smallest a player could have,
  * which makes the next-goal distance an upper bound for a real player who looked round more; the explorer has no
  * guidance and goes to the nearest frontier, so its ratio is a pessimistic (unguided) estimate; sight is 2D; both
@@ -789,6 +807,184 @@ function explore(nav: NavM, R: number, maxSteps = 40000): ExploreResult {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// Block 3 (owner spec 7.2, as the coordinator ruled: "approximately two or three connected rooms... if a longer
+// distance is necessary... provide clear navigation cues"): a leg passes with at most 3 rooms, or with more when it is
+// cued (every junction on it marked, and no more than 2 new rooms in a row without a sign).
+
+/** Area ids at or above this are not rooms: corridor pieces and door cells. */
+const CORRIDOR = 100000;
+const DOORWAY = 200000;
+
+interface Cues {
+  /**
+   * The area of each cell of floor 0, rooms and corridors both: the generator's area id (owner) for its cells;
+   * CORRIDOR + k for the k-th piece of walkable floor that belongs to no area (4-connected, door cells left out);
+   * DOORWAY + k for the k-th group of joined door cells of no area; -1 for walls and windows.
+   */
+  zone: Int32Array;
+  /** Mean Cell.light of each zone. */
+  light: Map<number, number>;
+  /** Sign things (on 'medium', not hidden), by the zone of their cell. */
+  signs: Map<number, { x: number; y: number }[]>;
+  signCount: number;
+  /** The floor spans of each zone. */
+  spans: Map<number, number[]>;
+}
+
+function cueModel(level: Level, nav: NavM, owner: Int16Array): Cues {
+  const f = level.floors[0];
+  const W = f.width;
+  const H = f.height;
+  const zone = new Int32Array(W * H).fill(-1);
+  const walk = (c: number) => f.cells[c].kind === 'floor' && !f.cells[c].window;
+  for (let c = 0; c < W * H; c++) if (walk(c) && owner[c] >= 0) zone[c] = owner[c];
+  let corridors = 0;
+  let doorways = 0;
+  for (let c0 = 0; c0 < W * H; c0++) {
+    if (!walk(c0) || zone[c0] >= 0) continue;
+    const door = !!f.cells[c0].door;
+    const id = door ? DOORWAY + doorways++ : CORRIDOR + corridors++;
+    zone[c0] = id;
+    const stack = [c0];
+    while (stack.length) {
+      const c = stack.pop()!;
+      const x = c % W;
+      const y = (c - x) / W;
+      for (const [dx, dy] of N4) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+        const q = ny * W + nx;
+        if (zone[q] >= 0 || !walk(q) || owner[q] >= 0 || !!f.cells[q].door !== door) continue;
+        zone[q] = id;
+        stack.push(q);
+      }
+    }
+  }
+  const sum = new Map<number, [number, number]>();
+  const spans = new Map<number, number[]>();
+  for (let c = 0; c < W * H; c++) {
+    const z = zone[c];
+    if (z < 0) continue;
+    const s = sum.get(z) ?? [0, 0];
+    s[0] += f.cells[c].light;
+    s[1]++;
+    sum.set(z, s);
+    const sp = cellSpan(nav.space, 0, c % W, (c - (c % W)) / W);
+    if (sp >= 0) {
+      const l = spans.get(z) ?? [];
+      l.push(sp);
+      spans.set(z, l);
+    }
+  }
+  const light = new Map([...sum].map(([z, [a, n]]) => [z, a / n]));
+  const signs = new Map<number, { x: number; y: number }[]>();
+  let signCount = 0;
+  for (const t of f.things) {
+    if (t.type !== 'sign' || t.props.medium === false || t.props.hidden === true) continue;
+    const x = Math.floor(t.x);
+    const y = Math.floor(t.y);
+    if (x < 0 || y < 0 || x >= W || y >= H) continue;
+    signCount++;
+    const z = zone[y * W + x];
+    if (z < 0) continue;
+    const l = signs.get(z) ?? [];
+    l.push({ x, y });
+    signs.set(z, l);
+  }
+  return { zone, light, signs, signCount, spans };
+}
+
+interface Junction {
+  zone: number;
+  kind: 'room' | 'corridor' | 'doorway';
+  /** The cell the path leaves the area through. */
+  at: { x: number; y: number };
+  /** Ways out, not counting the one the path came in by. */
+  ways: number;
+  next: number;
+  nextLight: number;
+  otherLights: number[];
+  brighter: boolean;
+  sign: boolean;
+  marked: boolean;
+}
+
+/** A leg's junctions and sign gap (rules in the Block 3 note of the header). */
+function cueLeg(nav: NavM, cues: Cues, path: number[], st: DoorState, been: Set<number>): { junctions: Junction[]; signGap: number } {
+  const W = nav.W;
+  const zOf = (s: number) => cues.zone[colOf(nav, s)];
+  const segs: { z: number; last: number }[] = [];
+  path.forEach((s, i) => {
+    const z = zOf(s);
+    const top = segs[segs.length - 1];
+    if (top && top.z === z) top.last = i;
+    else segs.push({ z, last: i });
+  });
+  const goalZone = segs[segs.length - 1]?.z ?? -1;
+  const waysOut = (z: number) => {
+    const ways = new Set<number>();
+    for (const s of cues.spans.get(z) ?? []) {
+      if (!passable(nav, s, st)) continue;
+      for (let e = nav.adjStart[s]; e < nav.adjStart[s + 1]; e++) {
+        const t = nav.adjTo[e];
+        const zt = zOf(t);
+        if (zt >= 0 && zt !== z && passable(nav, t, st)) ways.add(zt);
+      }
+    }
+    return ways;
+  };
+  const r1 = (v: number) => Math.round(v * 10) / 10;
+  const junctions: Junction[] = [];
+  for (let j = 0; j < segs.length - 1; j++) {
+    const z = segs[j].z;
+    if (z < 0 || z === goalZone) continue;
+    const ways = waysOut(z);
+    if (j > 0) ways.delete(segs[j - 1].z);
+    if (ways.size < 2) continue;
+    const next = segs[j + 1].z;
+    const others = [...ways].filter((w) => w !== next);
+    const nextLight = cues.light.get(next) ?? 0;
+    const brighter = others.length > 0 && others.every((o) => nextLight > (cues.light.get(o) ?? 0));
+    const lc = colOf(nav, path[segs[j].last]);
+    const at = { x: lc % W, y: (lc - (lc % W)) / W };
+    const sign = (cues.signs.get(z) ?? []).some((p) => Math.max(Math.abs(p.x - at.x), Math.abs(p.y - at.y)) <= 3);
+    junctions.push({
+      zone: z,
+      kind: z >= DOORWAY ? 'doorway' : z >= CORRIDOR ? 'corridor' : 'room',
+      at,
+      ways: ways.size,
+      next,
+      nextLight: r1(nextLight),
+      otherLights: others.map((o) => r1(cues.light.get(o) ?? 0)),
+      brighter,
+      sign,
+      marked: brighter || sign,
+    });
+  }
+  // The longest run of new rooms in path order with no sign in them (a sign in a corridor or doorway counts towards
+  // the next new room on the path).
+  let pending = false;
+  let run = 0;
+  let signGap = 0;
+  const counted = new Set<number>();
+  for (const { z } of segs) {
+    if (z < 0) continue;
+    const here = (cues.signs.get(z)?.length ?? 0) > 0;
+    if (z >= CORRIDOR) {
+      if (here) pending = true;
+      continue;
+    }
+    if (been.has(z) || counted.has(z)) continue;
+    counted.add(z);
+    run = here || pending ? 0 : run + 1;
+    pending = false;
+    signGap = Math.max(signGap, run);
+  }
+  return { junctions, signGap };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // One map.
 
 const GOAL_KINDS = new Set<EvKind>(['key', 'keydoor', 'switch', 'button', 'exit']);
@@ -819,6 +1015,7 @@ function measure(e: Entry, i: number): Record<string, unknown> {
   const nav = navModel(level, rooms.owner, false);
   const W = nav.W;
   const areaOf = (s: number) => (s >= 0 ? rooms.owner[colOf(nav, s)] : -1);
+  const cues = cueModel(level, nav, rooms.owner);
 
   // Context.
   const placedKeys = level.floors.flatMap((fl) => fl.things.filter((t: Thing) => thingInfo(t.type)?.key && t.props.medium !== false));
@@ -960,6 +1157,16 @@ function measure(e: Entry, i: number): Record<string, unknown> {
       // Of those, the areas the generator did not put on the main way (side rooms).
       leg.sideRooms = fresh.filter((a) => rooms.areas.get(a)?.main === false).length;
       leg.areasOnPath = onPath.size;
+      // Block 3: strict (<= 2 rooms), pass3 (<= 3), or cued (> 3, every junction marked, sign gap <= 2).
+      const cue = cueLeg(nav, cues, path, st, beenAreas);
+      const unmarked = cue.junctions.filter((j) => !j.marked).length;
+      leg.strict = fresh.length <= 2;
+      leg.pass3 = fresh.length <= 3;
+      leg.passCued = fresh.length > 3 && unmarked === 0 && cue.signGap <= 2;
+      leg.pass = fresh.length <= 3 || (unmarked === 0 && cue.signGap <= 2);
+      leg.signGap = cue.signGap;
+      leg.unmarked = unmarked;
+      leg.junctions = cue.junctions;
     } else {
       leg.cells = null;
       leg.rooms = null;
@@ -1029,6 +1236,20 @@ function measure(e: Entry, i: number): Record<string, unknown> {
     backtrackOk,
     botFinished: b.finished,
     allOk: keysOk && nextGoalOk && backtrackOk && b.finished,
+  };
+  // Block 3, per map: judged on the legs after the first (the exit leg included).
+  const judged = after as { pass?: boolean; strict?: boolean; junctions?: Junction[] }[];
+  const js = judged.flatMap((l) => l.junctions ?? []);
+  row.block3 = {
+    judgedLegs: judged.length,
+    pass: judged.every((l) => l.pass === true),
+    strictPass: judged.every((l) => l.strict === true),
+    signs: cues.signCount,
+    junctions: js.length,
+    markedByLight: js.filter((j) => j.brighter && !j.sign).length,
+    markedBySign: js.filter((j) => j.sign && !j.brighter).length,
+    markedByBoth: js.filter((j) => j.sign && j.brighter).length,
+    unmarked: js.filter((j) => !j.marked).length,
   };
   row.totalMs = Math.round(performance.now() - t0);
   return row;

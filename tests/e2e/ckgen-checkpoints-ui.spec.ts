@@ -106,10 +106,10 @@ test('Place checkpoints for me, then the checkpoint behavior in the tool and Gam
   await page.evaluate(async () => {
     const sfm = window.sfm;
     await sfm.newProject('Checkpoint helper', 'empty');
-    // A long hall with a side door: start at the west end, the exit at the east end.
-    sfm.createRoom(2, 4, 50, 8, { roomHeight: 32 });
+    // A long hall (inside x 3..44 on the 48-cell map): start at the west end, the exit at the east end.
+    sfm.createRoom(2, 4, 44, 8, { roomHeight: 32 });
     sfm.placePlayerStart(4, 8, 0);
-    sfm.placeThing(49, 8, 'exit');
+    sfm.placeThing(43, 8, 'exit');
     sfm.select([]);
   });
   await expect(page.getByTestId('editor')).toBeVisible();
@@ -170,7 +170,8 @@ test('the map generator: checkpoint density and behavior; hidden for versus mode
   await page.getByTestId('generate-map').click();
   await expect(page.getByTestId('generate-dialog')).toBeVisible();
   await seg(page, 'gen-mode', 'Campaign').click();
-  await seg(page, 'gen-size', 'Small').click();
+  // Medium: a small map can be too tight for any safe spot (it then says so in its notes and has none).
+  await seg(page, 'gen-size', 'Medium').click();
   await page.getByTestId('gen-more').click();
   await expect(seg(page, 'gen-checkpoint-respawn', 'Normal Checkpoints')).toHaveAttribute('aria-checked', 'true');
   await seg(page, 'gen-checkpoint-respawn', 'Persistent World Respawn').click();
@@ -200,5 +201,45 @@ test('the map generator: checkpoint density and behavior; hidden for versus mode
   expect(await respawn(page)).toBe('persistent');
   const check = await page.evaluate(() => window.sfm.checkCheckpoints());
   expect(check?.failed ?? [], 'the kept map passes the checkpoint check').toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('the campaign generator and the game pack: checkpoints and behavior, Normal for every new one, co-op says it keeps the world', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.evaluate(async () => {
+    await window.sfm.newProject('Checkpoint campaign', 'empty');
+  });
+  await expect(page.getByTestId('editor')).toBeVisible();
+  await openTab(page, 'maps');
+
+  // Campaign generator: density and behavior, Normal by default.
+  await page.getByTestId('generate-campaign').click();
+  await expect(page.getByTestId('campaign-gen-dialog')).toBeVisible();
+  await expect(seg(page, 'cg-checkpoints', 'Normal')).toHaveAttribute('aria-checked', 'true');
+  await expect(seg(page, 'cg-checkpoint-respawn', 'Normal Checkpoints')).toHaveAttribute('aria-checked', 'true');
+  await seg(page, 'cg-checkpoint-respawn', 'Persistent World Respawn').click();
+  await expect(page.getByTestId('cg-checkpoint-respawn-note')).toContainText('remain preserved');
+  await seg(page, 'cg-checkpoints', 'Many').click();
+  await expect(seg(page, 'cg-checkpoints', 'Many')).toHaveAttribute('aria-checked', 'true');
+  await page.getByTestId('campaign-gen-dialog').screenshot({ path: `${SHOTS}/campaign-checkpoints.png` });
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('campaign-gen-dialog')).toHaveCount(0);
+  // Not built: the project is still Normal, and opening it again starts at Normal (never carried over).
+  expect(await respawn(page)).toBe('normal');
+  await page.getByTestId('generate-campaign').click();
+  await expect(seg(page, 'cg-checkpoint-respawn', 'Normal Checkpoints')).toHaveAttribute('aria-checked', 'true');
+  await page.keyboard.press('Escape');
+
+  // Game pack: the same choice under the campaign, with the co-op note when co-op is on.
+  await page.getByTestId('generate-pack').click();
+  await expect(page.getByTestId('pack-dialog')).toBeVisible();
+  const camp = page.getByTestId('pack-campaign');
+  if (!(await camp.isChecked())) await camp.locator('xpath=..').click();
+  await expect(seg(page, 'pack-checkpoint-respawn', 'Normal Checkpoints')).toHaveAttribute('aria-checked', 'true');
+  const coop = page.getByTestId('pack-coop');
+  if (!(await coop.isChecked())) await coop.locator('xpath=..').click();
+  await expect(page.getByTestId('pack-checkpoint-respawn-note')).toContainText('Co-op always keeps the world.');
+  await expect(page.getByTestId('pack-checkpoints')).toBeVisible();
+  await page.getByTestId('pack-close').click();
   expect(errors).toEqual([]);
 });

@@ -204,7 +204,7 @@ const FIXTURES: Fixture[] = [
     id: 'wrong-mode',
     reason: /mode|never|appear/,
     defect: 'a checkpoint set to appear only in deathmatch and team games (it never works anywhere)',
-    rules: ['spot', 'unreachable', 'side'],
+    rules: ['mode', 'spot', 'unreachable', 'side'],
     thing: 'm',
     repairable: false,
     build: () => base((f) => push(f, cp('m', 35, 5, 1, 0, { modes: 'deathmatch,team' }))),

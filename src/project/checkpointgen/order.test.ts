@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { store, type EditorState } from '../../editor/store';
 import { automation as sfm } from '../../api/automation';
 import { flushCheckpointOrder, orderStatus, startCheckpointOrdering } from '../../editor/checkpointOrder';
-import { createProjectFromTemplate } from '../templates';
+import { createLevel, createProject } from '../defaults';
 import { normalizeProject } from '../normalize';
 import { checkGenerated } from '../playable/gate';
 import { playBot } from '../playable/bot';
@@ -17,13 +17,15 @@ import { generateMap, type GenOptions } from '../generator';
 import { checkpointsOf } from '../checkpoints';
 import { checkpointOrder } from './order';
 import { placeCheckpoints } from './place';
+import { checkCheckpoints } from './check';
 import type { Level, Project } from '../types';
 
 const inner = () => store as unknown as { state: EditorState; set: (p: Partial<EditorState>) => void };
 (store as unknown as { syncArt: () => void }).syncArt = () => {};
 
 function fresh(): void {
-  const p = createProjectFromTemplate('Order', 'empty');
+  // 80 × 48 cells (the default 48 × 48 is too narrow for the long halls here).
+  const p = createProject('Order', createLevel('Map 1', 80, 48));
   inner().state = {
     ...inner().state,
     screen: 'editor',
@@ -114,9 +116,9 @@ describe('checkpointOrder: the rule', () => {
     expect(botOrder(r.level)).toEqual([1, 2]);
   });
 
-  it('two keys that can be got in either order: numbered by the shortest way, and the ambiguity is reported', () => {
-    // Hub (inside 23..36 × 13..18) with the start; west room with the blue key, east room with the red key; the exit
-    // room north, behind a blue door and then a red door.
+  /** Hub (inside 23..36 × 13..18) with the start; west room with the blue key, east room with the red key; the exit room
+   * north, behind a blue door and then a red door: the keys can be taken in either order. */
+  function twoKeys(): void {
     sfm.createRoom(22, 12, 16, 8, { roomHeight: 16 });
     sfm.createRoom(2, 12, 17, 8, { roomHeight: 16 });
     sfm.createRoom(40, 12, 20, 8, { roomHeight: 16 });
@@ -139,14 +141,50 @@ describe('checkpointOrder: the rule', () => {
     sfm.placeThing(5, 15, 'key_blue');
     sfm.placeThing(56, 15, 'key_red');
     sfm.placeThing(30, 5, 'exit');
+  }
+
+  it('two keys that can be got in either order: numbered by the shortest way, and the owner warning (nothing moved)', () => {
+    twoKeys();
     cp(50, 15);
     cp(10, 15);
     const r = checkpointOrder(level(), { mode: 'campaign', story: project().story });
     expect(r.ok).toBe(true);
     expect(Object.values(nums(r.level)).sort()).toEqual([1, 2]);
-    expect(r.warnings.join(' ')).toMatch(/either order/);
+    expect(r.warnings.join(' ')).toMatch(
+      /These checkpoints can be reached in either order: 1 and 2 .*A player who goes the other way can lose progress on death\. Put one checkpoint after both\./,
+    );
     // Deterministic: the same numbers again.
     expect(nums(checkpointOrder(level(), { mode: 'campaign', story: project().story }).level)).toEqual(nums(r.level));
+    // The checker says it too (a warning on a hand-made map), and its fix moves nothing.
+    const rep = checkCheckpoints(level(), { mode: 'campaign', story: project().story });
+    expect(rep.warnings.some((w) => w.rule === 'order' && /either order/.test(w.message) && w.fix === null)).toBe(true);
+  });
+
+  it('placing on that map: no checkpoint where the keys can be taken in either order (generated maps: never)', () => {
+    twoKeys();
+    for (const density of ['few', 'normal', 'many'] as const) {
+      const r = placeCheckpoints(level(), { mode: 'campaign', story: project().story, density, seed: 'TWOKEYS' });
+      expect(
+        r.placed.filter((p) => p.y >= 12),
+        density,
+      ).toEqual([]);
+      expect(checkpointOrder(r.level, { mode: 'campaign', story: project().story }).warnings.join(' ')).not.toMatch(/either order/);
+    }
+  });
+
+  it('a checkpoint set to appear only in Deathmatch and Team (CKP-27): numbered last, and the checker says so', () => {
+    hall();
+    const a = cp(40);
+    cp(14);
+    sfm.setThingProps(a, { modes: 'deathmatch,team' });
+    cp(26);
+    const r = checkpointOrder(level(), { mode: 'campaign', story: project().story });
+    expect(nums(r.level)).toEqual({ '14,5': 1, '26,5': 2, '40,5': 3 });
+    expect(r.order.find((o) => o.x === 40)?.place).toBe('unused');
+    expect(r.warnings.join(' ')).toMatch(/only in other modes/);
+    const rep = checkCheckpoints(r.level, { mode: 'campaign', story: project().story });
+    expect(rep.warnings.find((w) => w.rule === 'mode')?.n).toBe(3);
+    expect(checkCheckpoints(r.level, { mode: 'campaign', story: project().story, generated: true }).failed.some((f) => f.rule === 'mode')).toBe(true);
   });
 
   it('a side room: numbered where its branch leaves the way (not last), with an "on a side branch" warning', () => {

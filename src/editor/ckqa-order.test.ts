@@ -15,7 +15,7 @@ import { headlessGame } from '../project/playable/headless';
 import { normalizeProject } from '../project/normalize';
 import type { Level, Project } from '../project/types';
 import { addFloor, editFloor, setMapPlayerStart } from '../project/maps';
-import { createLevel } from '../project/defaults';
+import { createLevel, createProject } from '../project/defaults';
 import { createRoom, placeThing } from '../project/ops';
 import { checkpointsOf } from '../project/checkpoints';
 
@@ -75,7 +75,8 @@ const moveThing = (id: string, x: number, y: number) =>
   store.editFloor('Move object', (f) => ({ ...f, things: f.things.map((t) => (t.id === id ? { ...t, x: x + 0.5, y: y + 0.5 } : t)) }));
 
 beforeEach(() => {
-  load(createProjectFromTemplate('Order', 'empty'));
+  // A 72 × 24 map (the empty template's is 48 × 48: too narrow for the long halls here).
+  load(createProject('Order', createLevel('Map 1', 72, 24)));
   startCheckpointOrdering();
   flushCheckpointOrder();
 });
@@ -182,10 +183,12 @@ describe('CKQA Block 7: live renumbering after edits', () => {
     cp(10);
     cp(50);
     expect(agree()).toEqual({ '50,5': 1, '10,5': 2 });
-    // The key moves into the hub: the key room becomes a side room off the way; its checkpoint is no longer first.
+    expect(orderStatus(level().id)?.warnings.join(' ') ?? '').not.toMatch(/side branch/);
+    // The key moves into the hub: the key room becomes a side room off the way. Decision #3: its checkpoint keeps the
+    // number of the place its branch leaves the way (the hub, before the red door), and it now carries a side-branch warning.
     moveThing(k, 33, 7);
-    const after = agree();
-    expect(after['10,5']).toBe(1);
+    expect(agree()).toEqual({ '50,5': 1, '10,5': 2 });
+    expect(orderStatus(level().id)?.warnings.join(' ')).toMatch(/\(50, 5\) is on a side branch/);
   });
 });
 
@@ -380,5 +383,74 @@ describe('CKQA: the editor keeps the numbers a checkpoint tool gives (Place chec
     flushCheckpointOrder();
     const nums = Object.fromEntries(checkpointsOf(level()).map((c) => [c.thing.id, c.n]));
     expect(nums).toEqual({ cpTop: 1, cpGround: 2 });
+  });
+});
+
+describe('CKQA Block 7: cheap and plain (B7 §6, §9)', () => {
+  test('looks-only edits (light, light effect, ceiling and wall texture) leave the numbers settled; a real change does not', () => {
+    hall();
+    const far = cp(48);
+    cp(14);
+    cp(30);
+    agree();
+    const settled = () => orderStatus(level().id)?.state;
+    sfm.select([
+      { x: 20, y: 5 },
+      { x: 21, y: 5 },
+    ]);
+    expect(sfm.setLight(40)).toBe(true);
+    expect(settled()).toBe('ok');
+    expect(sfm.setLightEffect([{ x: 20, y: 5 }], 'flicker')).toBe(true);
+    expect(settled()).toBe('ok');
+    sfm.select([{ x: 20, y: 5 }]);
+    expect(sfm.setTexture('ceiling', 'ceil_concrete')).toBe(true);
+    expect(settled()).toBe('ok');
+    expect(sfm.paint([{ x: 2, y: 2 }], 'wall', 'wall_brick')).toBe(true);
+    expect(settled()).toBe('ok');
+    moveThing(far, 8, 5);
+    expect(settled()).toBe('pending');
+    expect(agree()).toEqual({ '8,5': 1, '14,5': 2, '30,5': 3 });
+  });
+
+  test('"Renumber by the way through" gives what the live numbering gives, keeps ids and places, and is one undo step', () => {
+    hall();
+    const ids = [cp(40), cp(12), cp(26)];
+    const auto = agree();
+    // Typed numbers: the map follows them now.
+    for (const [i, id] of ids.entries()) sfm.setThingProps(id, { order: i + 1 });
+    flushCheckpointOrder();
+    expect(orderStatus(level().id)?.state).toBe('manual');
+    expect(stored()).toEqual({ '40,5': 1, '12,5': 2, '26,5': 3 });
+    const things = () =>
+      level()
+        .floors.flatMap((f) => f.things)
+        .filter((t) => t.type === 'checkpoint')
+        .map((t) => `${t.id}@${t.x},${t.y}`)
+        .sort();
+    const before = things();
+    sfm.renumberCheckpoints();
+    flushCheckpointOrder();
+    expect(stored()).toEqual(auto);
+    expect(things()).toEqual(before);
+    expect(level().checkpointNumbers).toBeUndefined();
+    sfm.undo();
+    flushCheckpointOrder();
+    expect(stored()).toEqual({ '40,5': 1, '12,5': 2, '26,5': 3 });
+    expect(level().checkpointNumbers).toBe('manual');
+  });
+
+  test('ordering a big map with 24 checkpoints placed back to front stays quick (under 250 ms per run)', () => {
+    load(createProject('Big', createLevel('Big', 200, 40)));
+    startCheckpointOrdering();
+    sfm.createRoom(2, 2, 190, 30, { roomHeight: 16 });
+    sfm.placePlayerStart(4, 16, 0);
+    sfm.placeThing(190, 16, 'exit');
+    for (let i = 23; i >= 0; i--) cp(8 + i * 7, 5 + (i % 4) * 7);
+    const t0 = performance.now();
+    flushCheckpointOrder();
+    const ms = performance.now() - t0;
+    const nums = checkpointsOf(level()).map((c) => Math.floor(c.thing.x));
+    expect(nums).toEqual([...nums].sort((a, b) => a - b));
+    expect(ms).toBeLessThan(250);
   });
 });

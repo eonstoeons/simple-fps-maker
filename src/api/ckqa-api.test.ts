@@ -32,7 +32,7 @@ beforeEach(() => {
 });
 
 describe('CKQA API: checkpoint calls refuse wrong input plainly', () => {
-  const densities = /off, few, normal, many/;
+  const densities = /'off', 'few', 'normal' or 'many'/;
   test.each([
     ['Normal', densities],
     ['NORMAL', densities],
@@ -58,8 +58,8 @@ describe('CKQA API: checkpoint calls refuse wrong input plainly', () => {
   test.each(['placeCheckpoints', 'checkCheckpoints', 'renumberCheckpoints', 'fixCheckpoints'])(
     '%s: a map id that is not text, or no such map, is refused',
     (name) => {
-      expect(() => call(name, 42)).toThrow(/map id must be text/);
-      expect(() => call(name, { id: 'x' })).toThrow(/map id must be text/);
+      expect(() => call(name, 42)).toThrow(/map ?id must be (a string|text)/i);
+      expect(() => call(name, { id: 'x' })).toThrow(/map ?id must be (a string|text)/i);
       expect(() => call(name, 'no-such-map')).toThrow(/no map "no-such-map"/);
     },
   );
@@ -91,13 +91,13 @@ describe('CKQA API: checkpoint calls refuse wrong input plainly', () => {
 
 describe('CKQA API: the checkpoints option of the generator calls', () => {
   test.each([['Normal'], [3], [null], [['few']], ['lots']])('generateMap({ checkpoints: %j }) is refused', (v) => {
-    expect(() => call('generateMap', { mode: 'campaign', size: 'small', checkpoints: v })).toThrow(/off, few, normal, many/);
+    expect(() => call('generateMap', { mode: 'campaign', size: 'small', checkpoints: v })).toThrow(/'off', 'few', 'normal' or 'many'/);
   });
   test.each([['Normal'], [3], ['lots']])('randomMap({ checkpoints: %j }) is refused', (v) => {
-    expect(() => call('randomMap', { checkpoints: v })).toThrow(/off, few, normal, many/);
+    expect(() => call('randomMap', { checkpoints: v })).toThrow(/'off', 'few', 'normal' or 'many'/);
   });
   test.each([['Normal'], [3], ['lots']])('setEndless({ checkpoints: %j }) is refused', (v) => {
-    expect(() => call('setEndless', { checkpoints: v })).toThrow(/off, few, normal, many/);
+    expect(() => call('setEndless', { checkpoints: v })).toThrow(/'off', 'few', 'normal' or 'many'/);
   });
   test.each([['Normal'], [3], ['lots']])('generatePack({ campaign: { checkpoints: %j } }) is refused', (v) => {
     expect(() => call('generatePack', { campaign: { checkpoints: v } })).toThrow(/checkpoints/);

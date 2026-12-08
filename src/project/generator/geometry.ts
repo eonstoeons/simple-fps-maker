@@ -1325,7 +1325,8 @@ export function buildGeometry(floor: Floor, i: BuildInput): Built {
   // 10. LVL (DQA-25): no ledge a jump climbs but a walk cannot. Rolling outdoor ground and cavern floors could rise 3
   // or 4 steps from one cell to the next: a wall to the walking check, a way round a locked door to a jumping player.
   // Such a cell is brought to within a step-up of its neighbour (stairs, doors, lifts and water stay as they are).
-  {
+  // (Not in deathmatch and team arenas: they have no locks.)
+  if (!i.versus) {
     const cells = f.cells.slice();
     const H = f.height;
     const soft = (k: number) => {

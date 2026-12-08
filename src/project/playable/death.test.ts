@@ -82,6 +82,8 @@ it.skipIf(!N)(
           order: b.checkpointOrder,
           saved: b.checkpointSaved,
           deaths: b.respawns.length,
+          // Checkpoints on the main way it never stepped on (the game never saved them).
+          missed: (expected ?? []).filter((n) => !b.checkpointOrder.includes(n)),
           problems: b.respawns.filter((x) => x.problems.length).map((x) => ({ n: x.n, problems: x.problems, lit: x.lit, died: x.died, back: x.back })),
           // The deaths before it stopped (when it did not finish): the last checkpoint it came back to.
           lastDeath: b.respawns.length ? b.respawns[b.respawns.length - 1].n : 0,

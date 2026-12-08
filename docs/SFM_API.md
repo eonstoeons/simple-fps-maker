@@ -958,6 +958,73 @@ Returns: { ok, maps: { mapId, name, mode, ok, failures }[], problems: string[], 
 const r = sfm.checkCampaign(); if (!r.ok) console.log(r.problems)
 ```
 
+#### `placeCheckpoints(mapId?, opts?)`
+
+Place checkpoints on a Campaign or Co-op map, between the start and the exit along the way through, by the same rules as the map generator (one undo step: "Place checkpoints for me").
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `mapId` | `string` | `the open map` | The map (from sfm.maps()). |
+| `opts` | `{ … }` | `{}` | The options. |
+| `opts.density` | `'off' \| 'few' \| 'normal' \| 'many'` | `'normal'` | How many: Normal is about 1 on a small map, 2-3 medium, 3-5 large, 5-7 huge. |
+
+Returns: { mapId, placed: { id, n, floor, x, y, angle, reason }[], order: { id, n }[], target, skipped: string[], warnings: string[] } | null: the checkpoints added (reason: why there, such as "just past the red door"), every checkpoint's number after, how many were aimed for, places one was wanted but none could safely go, and warnings.
+
+Checkpoints go after keys, locked doors, switches, one-way drops and lifts, before the boss, and every so often on long stretches; never in fights, ambush areas, doorways, hazards, water, lifts, side rooms, dead ends or secrets, or next to the start or the exit. Each faces the way on. Checkpoints already on the map stay where they are and all are numbered in the order the player reaches them. Fails (null, not_here) on Deathmatch, Team and Horde maps.
+
+```js
+const r = sfm.placeCheckpoints(undefined, { density: 'normal' }); console.log(r.placed.map((c) => `${c.n}: ${c.reason}`))
+```
+
+#### `checkCheckpoints(mapId?)`
+
+Check a map's checkpoints, in plain words (it changes nothing).
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `mapId` | `string` | `the open map` | The map (from sfm.maps()). |
+
+Returns: { mapId, ok, safe, checked, passed: string[], failed: { rule, severity: 'error' | 'warning', message, id?, n?, at?: { floor, x, y }, fix: 'move' | 'remove' | 'turn' | 'renumber' | null, suggestion? }[], warnings: (same)[], suggestions: string[], numbering: { byPath, ok, why?, order: { id, n, was, place: 'main' | 'branch' | 'unreachable' | 'unused' }[], warnings: string[] } } | null: safe false when a checkpoint is unreachable or could leave a player unable to finish after dying; warnings are advice; numbering: the order by the player's path (n) against the numbers now (was), byPath false when the numbers were set by hand, ok false (why) when the map has no way through to number them by.
+
+Rules: every checkpoint can be reached; the exit can still be reached after coming back to it (co-op: also later); numbers go up along the way to the exit; none can be reached before the progress it comes after (a key, a door, a switch, a story step); on the main way; not in a doorway, hazard, water, lift, fight, trap or crowded spot or next to the start or exit; facing the way on; not two in one room.
+
+```js
+const r = sfm.checkCheckpoints(); if (!r.ok) console.log([...r.failed, ...r.warnings].map((f) => f.message))
+```
+
+#### `renumberCheckpoints(mapId?)`
+
+Number the checkpoints in the order the player reaches them (nothing moves; one undo step: "Renumber checkpoints by player progression"). A map whose numbers were set by hand goes back to path order.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `mapId` | `string` | `the open map` | The map (from sfm.maps()). |
+
+Returns: { mapId, ok, changed, order: { id, n }[], notes: string[] } | null: how many numbers changed, the order after, and notes (side branches, unreachable checkpoints); ok false: the map has no way through to number them by (the note says why) and the numbers stay.
+
+The editor does this by itself about half a second after any change that could alter the way through, on every Campaign and Co-op map (not on one whose numbers were set by hand). The rule: where the player first passes each checkpoint on the way from the start to the exit, keys, doors, switches, story steps, stairs and lifts included; one off the way is numbered where its branch leaves it; one that can't be reached goes last. Each map counts from 1.
+
+```js
+sfm.renumberCheckpoints()
+```
+
+#### `fixCheckpoints(mapId?, opts?)`
+
+Fix checkpoint problems (one undo step: "Fix checkpoint problems"): turn, renumber, and when asked move or remove.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `mapId` | `string` | `the open map` | The map (from sfm.maps()). |
+| `opts` | `{ … }` | `{}` | What it may do besides turning and renumbering. |
+| `opts.move` | `boolean` | `false` | Move a checkpoint in a bad spot to the nearest safe one. |
+| `opts.remove` | `boolean` | `false` | Remove a checkpoint with no safe spot nearby (the rest are renumbered). |
+
+Returns: { mapId, fixed: string[], left: string[], safe } | null: what was done, one sentence each, and what is left.
+
+```js
+console.log(sfm.fixCheckpoints(undefined, { move: true }).fixed)
+```
+
 ### Map types and modes
 
 #### `mapTypes(mapId?)`
@@ -1662,7 +1729,7 @@ Put an object on an open floor cell (one per cell: it replaces what is there).
 
 Returns: string | null: its id, or null when it cannot go there (a wall, empty space, no wall to hang on); sfm.lastError() says why.
 
-Enemies face the player start unless angle is given. Wall objects (switch, button, sign, terminal, charger, medic_station…) need a wall beside the cell. A 'checkpoint' gets the next number on the map by itself (props.order: 1, 2, 3…, across all floors); give props.order to put it at that number instead (the others move to make room).
+Enemies face the player start unless angle is given. Wall objects (switch, button, sign, terminal, charger, medic_station…) need a wall beside the cell. A 'checkpoint' is numbered by itself in the order the player reaches it (props.order: 1, 2, 3…, across all floors; on a Campaign or Co-op map with a way to the exit the numbers follow the player's path about half a second after the change, see sfm.renumberCheckpoints); give props.order to put it at that number instead (the others move to make room, and the map then keeps its numbers as set until sfm.renumberCheckpoints()).
 
 ```js
 const sw = sfm.placeThing(4, 3, 'switch', { angle: 270 })
@@ -1854,7 +1921,7 @@ Change game settings; the parts left out stay as they are. One undo step.
 
 | Argument | Type | Default | Means |
 | --- | --- | --- | --- |
-| `patch` | `{ … }` | required | Any of: difficulty, weapons, enemies, player, powerups, hazards, hazardEnemies, hands, barrels, multiplayer, flashlight, aim (the same shape as gameSettings()), stuckHelp (true or false: help for a player who is stuck, on unless turned off), and preventResourceSoftlocks (true or false: a player who dies alone in a campaign comes back, at a checkpoint or the start of the map, with at least half the start health, one pickup plus one magazine of ammo for each weapon they started the map with, and a knife if they have no melee weapon; it only tops up what is missing, so dying on purpose gains nothing; on for new projects and generated games, off for projects made before it; never in deathmatch, team or horde), and checkpointRespawn ('normal' or 'persistent': what dying alone does in the whole game. 'normal', the default, Normal Checkpoints: back to the latest checkpoint with the game as it was then. 'persistent', Persistent World Respawn: back to the latest checkpoint, or the start of the map before one, with the world as it is now; enemies defeated stay defeated, doors opened stay open, items taken stay taken and objectives done stay done; health goes back to the start health, weapons, keys and ammo stay as they are; an arena or trap that shut the player in opens and shuts again when they go back in. Co-op always keeps the world; deathmatch, team and horde have no checkpoints. Players can switch it for their own game in the pause menu). |
+| `patch` | `{ … }` | required | Any of: difficulty, weapons, enemies, player, powerups, hazards, hazardEnemies, hands, barrels, multiplayer, flashlight, aim (the same shape as gameSettings()), stuckHelp (true or false: help for a player who is stuck, on unless turned off), and preventResourceSoftlocks (true or false: a player who dies alone in a campaign comes back, at a checkpoint or the start of the map, with at least half the start health, one pickup plus one magazine of ammo for each weapon they started the map with, and a knife if they have no melee weapon; it only tops up what is missing, so dying on purpose gains nothing; on for new projects and generated games, off for projects made before it; never in deathmatch, team or horde), and checkpointRespawn ("normal" or "persistent": what dying alone does in the whole game. "normal", the default, Normal Checkpoints: back to the latest checkpoint with the game as it was then. "persistent", Persistent World Respawn: back to the latest checkpoint, or the start of the map before one, with the world as it is now; enemies defeated stay defeated, doors opened stay open, items taken stay taken and objectives done stay done; health goes back to the start health, weapons, keys and ammo stay as they are; an arena or trap that shut the player in opens and shuts again when they go back in. Co-op always keeps the world; deathmatch, team and horde have no checkpoints. Players can switch it for their own game in the pause menu). |
 
 Returns: void
 
@@ -1997,8 +2064,9 @@ Endless mode (Game settings → Endless): an Endless button on the title screen 
 | `patch.music` | `boolean` | optional | Music that fits each map. |
 | `patch.route` | `'straightforward' \| 'exploring' \| 'complex'` | optional | How easy the way round each map is (straightforward: the default). |
 | `patch.layout` | `'straightforward' \| 'exploring' \| 'complex'` | optional | The same as route. |
+| `patch.checkpoints` | `'off' \| 'few' \| 'normal' \| 'many'` | optional | How many checkpoints each map has ('normal': the default). How a player comes back at one is the game's Checkpoint behavior (sfm.setGameSettings({ checkpointRespawn })). |
 
-Returns: { on, randomMap, themes, size, complexity, climb, keepWeapons, music, route? }
+Returns: { on, randomMap, themes, size, complexity, climb, keepWeapons, music, route?, checkpoints? }
 
 ```js
 sfm.setEndless({ on: true, themes: ['zombie', 'hell'], climb: 2 })
@@ -3515,6 +3583,7 @@ The map some options make, checked and scored, without adding it.
 | `opts.placeName` | `string` | `none` | Deathmatch, team and horde: a proper name for the place (a campaign's own name for it), used in the map's name. |
 | `opts.route` | `'straightforward' \| 'exploring' \| 'complex'` | `'straightforward'` | Campaign and co-op: how easy the way round is. straightforward: one clear main way, 0-1 keys (2 on large maps) near it, short side rooms, no maze. exploring: more side rooms and keys, still clear. complex: every key the complexity allows, loops and backtracking. |
 | `opts.breadcrumbs` | `boolean` | `false` | Campaign and co-op: a trail of small health vials along the way on; the rest of the map stays the same. |
+| `opts.checkpoints` | `'off' \| 'few' \| 'normal' \| 'many'` | `'normal'` | Campaign and co-op: checkpoints on the way to the exit, after keys, locked doors and fights and before the boss, numbered in the order the player reaches them. Never in deathmatch, team or horde. |
 | `opts.form` | `string` | `'auto'` | Campaign and co-op places: the building's outline: 'L', 'T', 'U', 'H', 'comb', 'cross', 'cloister', 'linear', 'compound', 'stepped', 'block', 'scatter', or 'auto'. |
 | `opts.hordeStyle` | `'auto' \| 'arena' \| 'laststand' \| 'barricade' \| 'stages' \| 'boss'` | `'auto'` | Horde: the survival style: entries all round (arena), hold the middle with a fallback (laststand), many close entries (barricade), entries opening in later waves (stages), a boss entry (boss). |
 
@@ -3558,6 +3627,7 @@ Several maps for the same options (codes one after another), best hand-made feel
 | `opts.placeName` | `string` | `none` | Deathmatch, team and horde: a proper name for the place (a campaign's own name for it), used in the map's name. |
 | `opts.route` | `'straightforward' \| 'exploring' \| 'complex'` | `'straightforward'` | Campaign and co-op: how easy the way round is. straightforward: one clear main way, 0-1 keys (2 on large maps) near it, short side rooms, no maze. exploring: more side rooms and keys, still clear. complex: every key the complexity allows, loops and backtracking. |
 | `opts.breadcrumbs` | `boolean` | `false` | Campaign and co-op: a trail of small health vials along the way on; the rest of the map stays the same. |
+| `opts.checkpoints` | `'off' \| 'few' \| 'normal' \| 'many'` | `'normal'` | Campaign and co-op: checkpoints on the way to the exit, after keys, locked doors and fights and before the boss, numbered in the order the player reaches them. Never in deathmatch, team or horde. |
 | `opts.form` | `string` | `'auto'` | Campaign and co-op places: the building's outline: 'L', 'T', 'U', 'H', 'comb', 'cross', 'cloister', 'linear', 'compound', 'stepped', 'block', 'scatter', or 'auto'. |
 | `opts.hordeStyle` | `'auto' \| 'arena' \| 'laststand' \| 'barricade' \| 'stages' \| 'boss'` | `'auto'` | Horde: the survival style: entries all round (arena), hold the middle with a fallback (laststand), many close entries (barricade), entries opening in later waves (stages), a boss entry (boss). |
 | `count` | `integer` | `4` | How many, 1 to 12. |
@@ -3600,6 +3670,7 @@ The plan behind a map before its rooms are built: areas (job, archetype, zone, h
 | `opts.placeName` | `string` | `none` | Deathmatch, team and horde: a proper name for the place (a campaign's own name for it), used in the map's name. |
 | `opts.route` | `'straightforward' \| 'exploring' \| 'complex'` | `'straightforward'` | Campaign and co-op: how easy the way round is. straightforward: one clear main way, 0-1 keys (2 on large maps) near it, short side rooms, no maze. exploring: more side rooms and keys, still clear. complex: every key the complexity allows, loops and backtracking. |
 | `opts.breadcrumbs` | `boolean` | `false` | Campaign and co-op: a trail of small health vials along the way on; the rest of the map stays the same. |
+| `opts.checkpoints` | `'off' \| 'few' \| 'normal' \| 'many'` | `'normal'` | Campaign and co-op: checkpoints on the way to the exit, after keys, locked doors and fights and before the boss, numbered in the order the player reaches them. Never in deathmatch, team or horde. |
 | `opts.form` | `string` | `'auto'` | Campaign and co-op places: the building's outline: 'L', 'T', 'U', 'H', 'comb', 'cross', 'cloister', 'linear', 'compound', 'stepped', 'block', 'scatter', or 'auto'. |
 | `opts.hordeStyle` | `'auto' \| 'arena' \| 'laststand' \| 'barricade' \| 'stages' \| 'boss'` | `'auto'` | Horde: the survival style: entries all round (arena), hold the middle with a fallback (laststand), many close entries (barricade), entries opening in later waves (stages), a boss entry (boss). |
 
@@ -3643,8 +3714,10 @@ Generate a whole map and add it to the project (one undo step), then open it.
 | `opts.placeName` | `string` | `none` | Deathmatch, team and horde: a proper name for the place (a campaign's own name for it), used in the map's name. |
 | `opts.route` | `'straightforward' \| 'exploring' \| 'complex'` | `'straightforward'` | Campaign and co-op: how easy the way round is. straightforward: one clear main way, 0-1 keys (2 on large maps) near it, short side rooms, no maze. exploring: more side rooms and keys, still clear. complex: every key the complexity allows, loops and backtracking. |
 | `opts.breadcrumbs` | `boolean` | `false` | Campaign and co-op: a trail of small health vials along the way on; the rest of the map stays the same. |
+| `opts.checkpoints` | `'off' \| 'few' \| 'normal' \| 'many'` | `'normal'` | Campaign and co-op: checkpoints on the way to the exit, after keys, locked doors and fights and before the boss, numbered in the order the player reaches them. Never in deathmatch, team or horde. |
 | `opts.form` | `string` | `'auto'` | Campaign and co-op places: the building's outline: 'L', 'T', 'U', 'H', 'comb', 'cross', 'cloister', 'linear', 'compound', 'stepped', 'block', 'scatter', or 'auto'. |
 | `opts.hordeStyle` | `'auto' \| 'arena' \| 'laststand' \| 'barricade' \| 'stages' \| 'boss'` | `'auto'` | Horde: the survival style: entries all round (arena), hold the middle with a fallback (laststand), many close entries (barricade), entries opening in later waves (stages), a boss entry (boss). |
+| `opts.checkpointRespawn` | `'normal' \| 'persistent'` | optional | Campaign and co-op: how a player comes back at a checkpoint after dying, for the whole game (Game settings, Checkpoint behavior): 'normal' (Normal Checkpoints: the world as it was at the checkpoint) or 'persistent' (Persistent World Respawn: defeated enemies, opened doors, collected items and completed objectives stay so). Left out: the game's setting stays as it is. Not for deathmatch, team or horde. Checkpoints themselves are the same either way. |
 
 Returns: { mapId, ok, simplified, summary, score: { total, parts }, notes, failures, warnings, resolved, music, options, ms } (null when it cannot: sfm.lastError() says why). notes: plain words on the weak parts. resolved: what random and auto became. simplified: a note when the map had to be made simpler than asked so it can surely be finished, else null.
 
@@ -3686,12 +3759,14 @@ Generate a run of maps as a new episode, in order, harder as it goes.
 | `opts.placeName` | `string` | `none` | Deathmatch, team and horde: a proper name for the place (a campaign's own name for it), used in the map's name. |
 | `opts.route` | `'straightforward' \| 'exploring' \| 'complex'` | `'straightforward'` | Campaign and co-op: how easy the way round is. straightforward: one clear main way, 0-1 keys (2 on large maps) near it, short side rooms, no maze. exploring: more side rooms and keys, still clear. complex: every key the complexity allows, loops and backtracking. |
 | `opts.breadcrumbs` | `boolean` | `false` | Campaign and co-op: a trail of small health vials along the way on; the rest of the map stays the same. |
+| `opts.checkpoints` | `'off' \| 'few' \| 'normal' \| 'many'` | `'normal'` | Campaign and co-op: checkpoints on the way to the exit, after keys, locked doors and fights and before the boss, numbered in the order the player reaches them. Never in deathmatch, team or horde. |
 | `opts.form` | `string` | `'auto'` | Campaign and co-op places: the building's outline: 'L', 'T', 'U', 'H', 'comb', 'cross', 'cloister', 'linear', 'compound', 'stepped', 'block', 'scatter', or 'auto'. |
 | `opts.hordeStyle` | `'auto' \| 'arena' \| 'laststand' \| 'barricade' \| 'stages' \| 'boss'` | `'auto'` | Horde: the survival style: entries all round (arena), hold the middle with a fallback (laststand), many close entries (barricade), entries opening in later waves (stages), a boss entry (boss). |
 | `opts.count` | `integer` | `4` | How many maps, 2 to 20. |
 | `opts.varyThemes` | `boolean` | `false` | A different theme on each map. |
 | `opts.sameMusic` | `boolean` | `true` | One music style across the run. |
 | `opts.name` | `string` | `'Generated run <code>'` | The episode name. |
+| `opts.checkpointRespawn` | `'normal' \| 'persistent'` | optional | Campaign and co-op: how a player comes back at a checkpoint after dying, for the whole game (Game settings, Checkpoint behavior): 'normal' (Normal Checkpoints: the world as it was at the checkpoint) or 'persistent' (Persistent World Respawn: defeated enemies, opened doors, collected items and completed objectives stay so). Left out: the game's setting stays as it is. Not for deathmatch, team or horde. Checkpoints themselves are the same either way. |
 
 Returns: { episodeId, mapIds, summaries } (null when it cannot: sfm.lastError() says why)
 
@@ -3715,6 +3790,8 @@ A random map, always right for its mode, with any options locked to values you g
 | `opts.music` | `boolean` | optional | Music on or off. |
 | `opts.route` | `'straightforward' \| 'exploring' \| 'complex'` | `'straightforward'` | Campaign and co-op: how easy the way round is; never left to chance. |
 | `opts.layout` | `'straightforward' \| 'exploring' \| 'complex'` | optional | The same as route (the word the owner spec uses). |
+| `opts.checkpoints` | `'off' \| 'few' \| 'normal' \| 'many'` | optional | Campaign and co-op: how many checkpoints, kept as given (left out: the random choice may pick Few, Normal or Many). |
+| `opts.checkpointRespawn` | `'normal' \| 'persistent'` | optional | Campaign and co-op: how a player comes back at a checkpoint after dying, for the whole game (Game settings, Checkpoint behavior): 'normal' (Normal Checkpoints: the world as it was at the checkpoint) or 'persistent' (Persistent World Respawn: defeated enemies, opened doors, collected items and completed objectives stay so). Left out: the game's setting stays as it is. Not for deathmatch, team or horde. Checkpoints themselves are the same either way. |
 
 Returns: { mapId, ok, simplified, summary, score: { total, parts }, notes, failures, warnings, resolved, music, options, ms } (null when it cannot: sfm.lastError() says why). notes: plain words on the weak parts. resolved: what random and auto became. simplified: a note when the map had to be made simpler than asked so it can surely be finished, else null.
 
@@ -3737,7 +3814,7 @@ Generate a whole game: a campaign with episodes, horde, deathmatch and team maps
 | `opts.theme` | `string` | `'zombie'` | A theme: 'zombie', 'horror', 'military', 'scifi', 'fantasy', 'ancient', 'prehistoric', 'industrial', 'postapoc', 'urban', 'western', 'hell', 'wilderness', or 'random' (Random Everything). |
 | `opts.theme2` | `string \| null` | `null` | A second theme mixed into the campaign's world. |
 | `opts.themeMode` | `'one' \| 'matching' \| 'random'` | `'one'` | One theme for everything; the campaign's places reused as horde and arena maps, each in its own look; or a random theme per horde and arena map. |
-| `opts.campaign` | `boolean \| { … }` | `{ count: 5, story: true, layout: straightforward, coop: true }` | false: no campaign. Or { enabled, count (1-30), story (true/false), layout ('straightforward' \| 'exploring' \| 'complex'), difficulty, coop }. |
+| `opts.campaign` | `boolean \| { … }` | `{ count: 5, story: true, layout: straightforward, coop: true }` | false: no campaign. Or { enabled, count (1-30), story (true/false), layout ('straightforward' \| 'exploring' \| 'complex'), checkpoints ('off' \| 'few' \| 'normal' \| 'many', default 'normal'), difficulty, coop }. |
 | `opts.horde` | `integer \| { … }` | `2` | Horde maps (0-10), or { count, difficulty, waves }. |
 | `opts.arena` | `{ … }` | optional | Short form: { count, team }: count deathmatch maps, and team maps (true: as many, or a number). |
 | `opts.deathmatch` | `integer` | `2` | Deathmatch maps, 0 to 10. |
@@ -3748,6 +3825,7 @@ Generate a whole game: a campaign with episodes, horde, deathmatch and team maps
 | `opts.music` | `boolean` | `true` | Fitting music on every map. |
 | `opts.export` | `'full' \| 'demo' \| 'selected'` | `'full'` | Export presets made: the full game and a demo always; 'selected' adds one with the maps in selected. |
 | `opts.selected` | `string[]` | optional | Map ids for the 'selected' preset (default: every map of the pack). |
+| `opts.checkpointRespawn` | `'normal' \| 'persistent'` | optional | With a campaign: how a player comes back at a checkpoint after dying, for the whole game: 'normal' (Normal Checkpoints) or 'persistent' (Persistent World Respawn: defeated enemies, opened doors, collected items and completed objectives stay so). Left out: the game's setting stays as it is. Co-op always keeps the world. |
 
 Returns: { packId, title, campaignId, episodeIds, campaignMapIds, hordeMapIds, deathmatchMapIds, teamMapIds, music: { mapId: musicAssetId }, presets: { id, name }[], theme, modes, ok, summary, problems, leftOut } (null when it cannot or a check fails: sfm.lastError() says why)
 

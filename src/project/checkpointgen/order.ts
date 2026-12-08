@@ -19,6 +19,7 @@
  * Each map numbers its own checkpoints 1..N (all floors together), starting at 1 on every map.
  */
 import { checkpointsOf, storedOrder } from '../checkpoints';
+import { appearsInMode, MODE_NAMES } from '../multiplayer';
 import type { Level, Thing } from '../types';
 import { analyse, nodeOfSpot, phaseIndex, type AnalyseOptions, type Analysis } from './analyse';
 
@@ -34,8 +35,8 @@ export interface OrderedCheckpoint {
   floor: number;
   x: number;
   y: number;
-  /** On the main way, on a side branch, or not reachable from the start. */
-  place: 'main' | 'branch' | 'unreachable';
+  /** On the main way, on a side branch, not reachable from the start, or set not to appear in this map's mode. */
+  place: 'main' | 'branch' | 'unreachable' | 'unused';
   /** Where it comes on the route (-1: unreachable). */
   routeIndex: number;
 }
@@ -126,9 +127,11 @@ export function checkpointOrder(level: Level, o: OrderOptions = {}): CheckpointO
     const x = Math.floor(c.thing.x);
     const y = Math.floor(c.thing.y);
     const node = nodeOfSpot(an.nav, c.floor, x, y);
-    const reach = node >= 0 && !!an.reached[node] && idx[node] >= 0;
+    // Set by "Appears in" not to be on this map in its mode: never used here, so numbered last (CKP-27).
+    const used = appearsInMode(c.thing, an.mode === 'coop' ? 'coop' : 'single');
+    const reach = used && node >= 0 && !!an.reached[node] && idx[node] >= 0;
     const at = reach ? Math.max(idx[node], phaseIndex(an, an.need[node])) : -1;
-    const place: OrderedCheckpoint['place'] = !reach ? 'unreachable' : dist[node] > BRANCH ? 'branch' : 'main';
+    const place: OrderedCheckpoint['place'] = !used ? 'unused' : !reach ? 'unreachable' : dist[node] > BRANCH ? 'branch' : 'main';
     return { c, x, y, at, d: reach ? dist[node] : 0, place };
   });
   rows.sort(
@@ -157,6 +160,10 @@ export function checkpointOrder(level: Level, o: OrderOptions = {}): CheckpointO
       );
     if (r.place === 'unreachable')
       warnings.push(`Checkpoint ${r.n}${flr(r.floor)} at (${r.x}, ${r.y}) cannot be reached from the player start, so it is numbered last.`);
+    if (r.place === 'unused')
+      warnings.push(
+        `Checkpoint ${r.n}${flr(r.floor)} at (${r.x}, ${r.y}) is set to appear only in other modes ("Appears in"), so it is never used on this ${an.mode === 'coop' ? MODE_NAMES.coop : 'Campaign'} map: it is numbered last.`,
+      );
   }
   warnings.push(...ambiguities(an, order));
   const out: Level = !want.size
@@ -172,36 +179,56 @@ export function checkpointOrder(level: Level, o: OrderOptions = {}): CheckpointO
   return { ok: true, why: '', order, changed: want.size, level: out, warnings };
 }
 
+/** A stretch of the main route where two or more steps of progress can be done in either order (route indices from..to]. */
+export interface EitherOrder {
+  from: number;
+  to: number;
+  /** The steps, in plain words ("the blue key"). */
+  what: string[];
+}
+
 /**
- * Rule 7 (reported, not guessed): two steps of progress the main route takes one after the other (keys, switches,
- * story steps) that could be taken in either order: the second can be reached before the first is taken. Checkpoints
- * from the step before the first up to the second may then be met in either order; they keep the main route's order
- * (rule 2), and this says so.
+ * Rule 7 (reported, not guessed): steps of progress the main route takes one after the other (keys, switches, story
+ * steps) that could be done in either order: the next can be reached before the one before it is done. From the step
+ * before them up to the last of them, a player who goes the other way meets checkpoints in another order; in Normal
+ * Checkpoints a lower number met after a higher one does nothing, so dying could lose the progress in between. The
+ * placer puts no checkpoint in such a stretch (one goes after it); on a hand-made map the checker says so (coordinator
+ * ruling 2026-12-08). Overlapping stretches are joined.
  */
-function ambiguities(an: Analysis, order: OrderedCheckpoint[]): string[] {
+export function eitherOrderSections(an: Analysis): EitherOrder[] {
+  if (!an.ok) return [];
   const route = an.route;
   const gains: number[] = [];
   for (let i = 1; i < route.length; i++) if ((route[i].state & an.monoMask & ~route[i - 1].state) !== 0) gains.push(i);
-  const out: string[] = [];
-  const said = new Set<string>();
+  const what = (i: number) => {
+    const m = an.milestones.find((x) => Math.abs(x.index - i) <= 1 && (x.kind === 'key' || x.kind === 'lever' || x.kind === 'event'));
+    return m?.label ?? 'a step of progress';
+  };
+  const out: EitherOrder[] = [];
   for (let k = 0; k + 1 < gains.length; k++) {
     const g1 = gains[k];
     const g2 = gains[k + 1];
-    const before = route[g1 - 1].state;
-    if (!an.solved.reach.get(before)?.[route[g2].node]) continue;
+    if (!an.solved.reach.get(route[g1 - 1].state)?.[route[g2].node]) continue;
     const from = k > 0 ? gains[k - 1] : 0;
-    const met = order.filter((r) => r.routeIndex > from && r.routeIndex <= g2 && r.place !== 'unreachable');
+    const last = out[out.length - 1];
+    if (last && from < last.to) {
+      last.to = g2;
+      if (!last.what.includes(what(g2))) last.what.push(what(g2));
+    } else out.push({ from, to: g2, what: [...new Set([what(g1), what(g2)])] });
+  }
+  return out;
+}
+
+const words = (list: (string | number)[]) => (list.length < 2 ? String(list[0] ?? '') : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`);
+
+/** The either-order stretches with two or more checkpoints in them, in plain words (the owner's text). */
+function ambiguities(an: Analysis, order: OrderedCheckpoint[]): string[] {
+  const out: string[] = [];
+  for (const s of eitherOrderSections(an)) {
+    const met = order.filter((r) => r.routeIndex > s.from && r.routeIndex <= s.to && (r.place === 'main' || r.place === 'branch'));
     if (met.length < 2) continue;
-    const ns = met.map((r) => r.n);
-    const key = ns.join(',');
-    if (said.has(key)) continue;
-    said.add(key);
-    const what = (i: number) => {
-      const m = an.milestones.find((x) => Math.abs(x.index - i) <= 1 && (x.kind === 'key' || x.kind === 'lever' || x.kind === 'event'));
-      return m?.label ?? 'a step of progress';
-    };
     out.push(
-      `Checkpoints ${ns.slice(0, -1).join(', ')} and ${ns[ns.length - 1]} can be reached in either order (${what(g1)} and ${what(g2)} can be got in either order): they are numbered by the shortest way through.`,
+      `These checkpoints can be reached in either order: ${words(met.map((r) => r.n))} (${words(s.what)} can be done in either order). A player who goes the other way can lose progress on death. Put one checkpoint after ${s.what.length > 2 ? 'all of them' : 'both'}.`,
     );
   }
   return out;

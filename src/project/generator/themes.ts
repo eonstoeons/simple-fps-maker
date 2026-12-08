@@ -8,7 +8,7 @@ import type { CreatureGroup } from '../../assets/creatures';
 import type { PackWeaponKind } from '../../assets/weaponPacks';
 import type { GenreId, MoodId } from '../../music/types';
 import type { SkyId } from '../skies';
-import type { ClassicEnemyId, HazardKind, LightFx, WaterColor, WeaponId, WeatherKind } from '../types';
+import type { AmmoType, ClassicEnemyId, HazardKind, LightFx, WaterColor, WeaponId, WeatherKind } from '../types';
 
 export type SettingId = 'indoor' | 'town' | 'wilderness' | 'caves' | 'fortress' | 'ruins' | 'arena' | 'mixed';
 export const SETTING_IDS: readonly SettingId[] = ['indoor', 'town', 'wilderness', 'caves', 'fortress', 'ruins', 'arena', 'mixed'];
@@ -67,6 +67,14 @@ export interface ThemeProfile {
     classic: WeaponId[];
     /** Library weapon kinds that fit (with a pack of the theme). */
     kinds: PackWeaponKind[];
+    /** Library weapons that fit whatever their packs. */
+    extra?: string[];
+    /** Leave these out. */
+    not?: string[];
+    /** Only weapons that use this ammunition (melee weapons always fit). */
+    ammo?: AmmoType[];
+    /** What a player starts a map of this theme with (those the theme has; absent: the game's own, if they fit). */
+    start?: string[];
   };
   /** Light: a base level for rooms (0–100), the lights' effect, the map's tint and its darkest level. */
   light: { base: number; fx?: LightFx; tint: string; ambient: number };
@@ -162,7 +170,7 @@ export const THEMES: readonly ThemeProfile[] = [
     },
     settings: ['indoor', 'caves', 'mixed'],
     creatures: { groups: ['aliens', 'robots', 'mutants'], classic: ['alien', 'skitter'], boss: ['boss_alien_queen', 'boss_reactor', 'alien_colossus'] },
-    weapons: { classic: ['knife', 'pistol', 'shotgun', 'rifle', 'plasma', 'rocket'], kinds: ['energy', 'firearm', 'shotgun'] },
+    weapons: { classic: ['knife', 'plasma'], kinds: ['energy'], ammo: ['cells'], start: ['knife', 'energy_pistol'] },
     light: { base: 60, fx: 'pulse', tint: '#d8ecff', ambient: 10 },
     env: { skies: ['night', 'dusk'], fog: '#081018', fogDensity: 30, weather: ['none', 'spores'], rain: 0 },
     hazards: ['acid', 'slime'], water: ['clear', 'murky'],
@@ -183,7 +191,12 @@ export const THEMES: readonly ThemeProfile[] = [
     },
     settings: ['fortress', 'town', 'indoor', 'caves'],
     creatures: { groups: ['fantasy', 'undead'], classic: ['demon'], boss: ['boss_dragon', 'boss_corrupted_guardian', 'fantasy_giant'], not: ['undead_hazmat', 'undead_scientist', 'undead_worker', 'undead_lost_clerk', 'undead_riot', 'undead_patient', 'undead_soldier', 'undead_runner'] },
-    weapons: { classic: ['knife', 'axe', 'shortbow', 'longbow', 'recurve', 'crossbow', 'medievalxbow', 'fantasybow', 'fantasyxbow'], kinds: ['melee', 'bow', 'crossbow', 'magic', 'thrown'] },
+    weapons: {
+      classic: ['knife', 'axe', 'shortbow', 'longbow', 'recurve', 'crossbow', 'medievalxbow', 'fantasybow', 'fantasyxbow'],
+      kinds: ['melee', 'bow', 'crossbow', 'magic', 'thrown'],
+      not: ['cursed_revolver'],
+      start: ['arming_sword', 'shortbow'],
+    },
     light: { base: 50, fx: 'fire', tint: '#ffe8c8', ambient: 8 },
     env: { skies: ['dusk', 'night', 'cloudy'], fog: '#1a1410', fogDensity: 35, weather: ['none', 'mist', 'leaves', 'snow'], rain: 0.2 },
     hazards: ['lava'], water: ['clear', 'murky'],
@@ -205,7 +218,7 @@ export const THEMES: readonly ThemeProfile[] = [
     },
     settings: ['ruins', 'town', 'fortress', 'indoor'],
     creatures: { groups: ['humans', 'undead', 'fantasy', 'animals'], classic: [], extra: ['crocodile', 'bug_giant_scorpion', 'bug_scorpion_swarm'], boss: ['boss_corrupted_guardian', 'fantasy_minotaur', 'fantasy_golem'] },
-    weapons: { classic: ['knife', 'axe', 'shortbow', 'longbow', 'recurve', 'crudebow'], kinds: ['melee', 'bow', 'thrown'] },
+    weapons: { classic: ['knife', 'axe', 'shortbow', 'longbow', 'recurve', 'crudebow'], kinds: ['melee', 'bow', 'thrown'], start: ['short_sword', 'shortbow'] },
     light: { base: 58, fx: 'fire', tint: '#fff0d0', ambient: 12 },
     env: { skies: ['sunny', 'dusk'], fog: '#c8a870', fogDensity: 15, weather: ['none', 'sandstorm', 'heat', 'dust'], rain: 0 },
     hazards: ['lava'], water: ['clear', 'murky'],
@@ -227,7 +240,7 @@ export const THEMES: readonly ThemeProfile[] = [
     },
     settings: ['wilderness', 'caves', 'mixed'],
     creatures: { groups: ['dinosaurs', 'animals'], classic: [], boss: ['trex', 'giganotosaurus', 'spinosaurus'] },
-    weapons: { classic: ['knife', 'axe', 'shortbow', 'crudebow', 'rifle', 'shotgun'], kinds: ['thrown', 'melee', 'firearm'] },
+    weapons: { classic: ['knife', 'axe', 'shortbow', 'crudebow'], kinds: ['thrown', 'melee', 'bow'], start: ['spear', 'crudebow'] },
     light: { base: 70, tint: '#f0ffe0', ambient: 18 },
     env: { skies: ['sunny', 'cloudy', 'dusk'], fog: '#506848', fogDensity: 25, weather: ['none', 'mist', 'pollen', 'ash', 'storm'], rain: 0.3 },
     hazards: ['lava'], water: ['murky', 'clear'],
@@ -311,7 +324,12 @@ export const THEMES: readonly ThemeProfile[] = [
     },
     settings: ['town', 'wilderness', 'mixed'],
     creatures: { groups: [], classic: ['soldier'], extra: ['ppl_outlaw', 'ppl_bandit', 'ppl_raider', 'ppl_bounty_hunter', 'mountain_lion', 'giant_snake', 'rabid_wolf', 'bug_giant_scorpion'], boss: ['ppl_heavy_armored', 'maneater_bear'] },
-    weapons: { classic: ['knife', 'axe', 'pistol', 'magnum', 'double', 'rifle', 'huntbow'], kinds: [] },
+    weapons: {
+      classic: ['knife', 'axe', 'magnum', 'double', 'shotgun'],
+      kinds: [],
+      extra: ['bowie_knife', 'throwing_axe', 'antique_revolver', 'heavy_revolver', 'lever_rifle', 'lever_shotgun', 'hammer_double', 'gatling'],
+      start: ['bowie_knife', 'antique_revolver'],
+    },
     light: { base: 70, fx: 'fire', tint: '#ffe4b0', ambient: 18 },
     env: { skies: ['sunny', 'dusk'], fog: '#d0a060', fogDensity: 12, weather: ['none', 'dust', 'heat', 'wind'], rain: 0 },
     hazards: [], water: ['murky', 'clear'],

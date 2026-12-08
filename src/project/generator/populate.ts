@@ -420,7 +420,7 @@ export function populate(i: PopulateInput): Placed {
       .map((a) => a.id),
   );
   if (enemiesWanted) {
-    const density = RULES.density[i.difficulty] * (coop ? RULES.coop.enemies : 1) * (versus ? 0.4 : 1) * i.personality.enemies;
+    const density = (versus ? RULES.versusDensity : RULES.density)[i.difficulty] * (coop ? RULES.coop.enemies : 1) * (versus ? 0.4 : 1) * i.personality.enemies;
     for (const a of [...areas].sort((p, q) => p.depth - q.depth || p.id - q.id)) {
       if (a.id === startArea || stats.enemies >= enemyCap || (!versus && quiet.has(a.id))) continue;
       if (plan.mirrored && a.rect.x >= half) continue;

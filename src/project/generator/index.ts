@@ -8,10 +8,10 @@
 import { Rng, hashString } from '../../music/rng';
 import { createLevel } from '../defaults';
 import { setMapTypes, type MapType } from '../mapTypes';
-import { SKY, type Difficulty, type Environment, type Level, type WeatherKind } from '../types';
+import { SKY, type Difficulty, type Environment, type Level, type WeaponId, type WeatherKind } from '../types';
 import type { StoryDocument } from '../story';
 import type { MoodId } from '../../music/types';
-import { allThemes, themeById, themeKit, type ThemeKit } from './catalog';
+import { allThemes, themeById, themeKit, themeLoadout, type ThemeKit } from './catalog';
 import { assignHeights, buildGeometry, capFeatures, mirrorFloor, placeRects, type AreaLook, type Built, type ZoneLook } from './geometry';
 import { planMap, type Plan } from './plan';
 import { populate, type Placed } from './populate';
@@ -425,6 +425,11 @@ export function buildOnce(
   });
 
   const arms = o.weapons === 'theme' ? kit.arms : o.weapons === 'any' ? allArms() : gameArms(ctx);
+  // Theme weapons: the player starts with the theme's too (a sword and a bow on an ancient map, not a pistol), and a
+  // mixed-in theme's strong weapon comes only when it shoots what the theme's weapons shoot.
+  const loadout = o.weapons === 'theme' ? themeLoadout(kit, ctx.startArms) : ctx.startArms;
+  const kitAmmo = new Set(kit.arms.map((a) => a.ammo));
+  const mixArms = mixKit ? mixKit.arms.filter((a) => a.tier >= 3 && kitAmmo.has(a.ammo)).slice(0, 1) : [];
   const placed = populate({
     plan,
     built,
@@ -432,8 +437,8 @@ export function buildOnce(
     difficulty: o.difficulty,
     complexity: o.complexity,
     size: o.size,
-    arms: mixKit && o.weapons === 'theme' ? [...arms, ...mixKit.arms.filter((a) => a.tier >= 3).slice(0, 1)] : arms,
-    startArms: ctx.startArms,
+    arms: o.weapons === 'theme' ? [...arms, ...mixArms.filter((a) => !arms.some((b) => b.id === a.id))] : arms,
+    startArms: loadout,
     boss: o.boss,
     monsters: o.monsters,
     hybrid: o.hybrid,
@@ -445,6 +450,9 @@ export function buildOnce(
 
   const env = environmentFor(theme, o, rng.fork('environment'));
   level = { ...level, floors: [floor], environment: env, story: { ...level.story, events: placed.events } };
+  // The map's own start weapons, when the theme's differ from the game's.
+  const sameStart = loadout.length === ctx.startArms.length && loadout.every((w) => ctx.startArms.includes(w));
+  if (!sameStart) level = { ...level, startWeapons: loadout as WeaponId[] };
   const types = [
     ...MODE_TYPES[o.mode],
     ...(o.hybrid && o.mode === 'horde' ? ['deathmatch' as const] : o.hybrid && o.mode === 'deathmatch' ? ['horde' as const] : []),

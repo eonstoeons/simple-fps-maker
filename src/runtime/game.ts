@@ -1991,12 +1991,19 @@ export class Game {
 
   /** What a player starts a game with: from the game settings and difficulty. */
   private freshKit(): PlayerCarry {
-    const owned = startWeapons(this.settings);
+    // The map's own start weapons (a themed generated map: a sword and a bow on an ancient map), else the game's.
+    const own = (this.level.startWeapons ?? []).filter((w) => this.defs[w]);
+    const owned = own.length ? [...own] : startWeapons(this.settings);
     if (!owned.length) owned.push('knife');
     const mags = {} as Record<WeaponId, number>;
     for (const w of ALL_WEAPON_IDS) mags[w] = this.defs[w].magazine;
     const reserve = {} as Record<AmmoType, number>;
     for (const a of AMMO_TYPES) reserve[a] = Math.min(AMMO_MAX[a], Math.round((this.settings.player.startAmmo[a] * this.rules.startAmmo) / 100));
+    // And ammunition for them: at least two pickups' worth each.
+    for (const w of own) {
+      const a = WEAPON_AMMO[w];
+      if (a) reserve[a] = Math.min(AMMO_MAX[a], Math.max(reserve[a], Math.round(((WEAPON_PICKUP_AMMO[w] ?? 0) * 2 * this.rules.startAmmo) / 100)));
+    }
     const weapon = owned.includes('pistol') ? 'pistol' : (owned.find((w) => !isMelee(w)) ?? owned[0]);
     return this.matchKit({ health: this.rules.startHealth, armor: 0, owned, mags, reserve, weapon });
   }

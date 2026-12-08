@@ -96,6 +96,8 @@ export const RULES = {
   ] as [number, number][],
   /** Enemies per 100 open cells at full intensity, by difficulty. Easy has far fewer (the owner found Easy too hard). */
   density: { easy: 1.8, medium: 3, hard: 3.8, insane: 4.6 } as Record<Difficulty, number>,
+  /** Monsters on deathmatch and team maps: as they always were (the owner asked to keep deathmatch the same). */
+  versusDensity: { easy: 2.2, medium: 3, hard: 3.8, insane: 4.6 } as Record<Difficulty, number>,
   /**
    * Supplies by difficulty, on campaign, co-op and horde maps (deathmatch and team maps keep theirs). `amount`: the
    * ammunition, health and weapon pickups a map gets, as a share of Medium's on the same map. `gap`: the least gap, in

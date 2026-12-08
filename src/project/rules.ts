@@ -234,19 +234,22 @@ export const HEALTH_PACK = 25;
 /** Easy as it was built in before the owner asked for a much easier Easy: an Easy never changed from it is brought up to date. */
 const OLD_EASY = { description: 'For exploring. Enemies are weaker and slower, and supplies are generous.', enemyDamage: 60, enemyAggression: 70 };
 
-/** Horde, deathmatch and team (their monsters): Easy's enemy damage and aggression sit this far from Easy towards Medium. */
-export const VERSUS_EASY_TOWARD_MEDIUM = 0.35;
+/** Horde: Easy's enemy damage and aggression sit this far from Easy towards Medium. */
+export const HORDE_EASY_TOWARD_MEDIUM = 0.35;
 
 /**
- * The game settings a mode plays with. The owner asked for a much easier Easy in the campaign and an Easy "in the
- * middle" for horde: in horde, deathmatch and team, Easy's enemies hit and attack between Easy and Medium (about 55% of
- * Medium's damage with the built-in numbers). Players' own damage and pickups are the same in every mode.
+ * The game settings a mode plays with. The owner asked for a much easier Easy in the campaign, an Easy "in the middle"
+ * for horde, and deathmatch kept the same. Horde: Easy's enemies hit and attack between Easy and Medium (about 55% of
+ * Medium's damage with the built-in numbers). Deathmatch and team: their monsters keep Easy's old built-in damage and
+ * aggression (a creator's own numbers stay as they are). Players' own damage and pickups are the same in every mode.
  */
 export function settingsForMode(settings: GameSettings, mode: string): GameSettings {
   if (mode !== 'horde' && mode !== 'deathmatch' && mode !== 'team') return settings;
   const { easy, medium } = settings.difficulty.levels;
-  const mid = (k: 'enemyDamage' | 'enemyAggression') => Math.round(easy[k] + (medium[k] - easy[k]) * VERSUS_EASY_TOWARD_MEDIUM);
-  const levels = { ...settings.difficulty.levels, easy: { ...easy, enemyDamage: mid('enemyDamage'), enemyAggression: mid('enemyAggression') } };
+  const built = DEFAULT_DIFFICULTY_LEVELS.easy;
+  const pick = (k: 'enemyDamage' | 'enemyAggression') =>
+    mode === 'horde' ? Math.round(easy[k] + (medium[k] - easy[k]) * HORDE_EASY_TOWARD_MEDIUM) : easy[k] === built[k] ? OLD_EASY[k] : easy[k];
+  const levels = { ...settings.difficulty.levels, easy: { ...easy, enemyDamage: pick('enemyDamage'), enemyAggression: pick('enemyAggression') } };
   return { ...settings, difficulty: { ...settings.difficulty, levels } };
 }
 

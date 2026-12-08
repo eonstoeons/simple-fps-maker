@@ -147,10 +147,16 @@ export function themeKit(theme: ThemeProfile): ThemeKit {
   if (!bosses.length) bosses.push(classicFoe('boss'));
 
   const classicArms: Arm[] = theme.weapons.classic.map((id) => ({ id, tier: WEAPON_TIER[id] ?? 2, ammo: WEAPON_AMMO[id as WeaponId] ?? null }));
+  const extra = new Set(theme.weapons.extra ?? []);
   const packArms: Arm[] = PACK_WEAPON_LIST.filter(
-    (w) => !LEFT_OUT_WEAPONS.has(w.id) && theme.weapons.kinds.includes(w.kind) && w.packs.some((p) => packs.has(p)),
+    (w) => !LEFT_OUT_WEAPONS.has(w.id) && ((theme.weapons.kinds.includes(w.kind) && w.packs.some((p) => packs.has(p))) || extra.has(w.id)),
   ).map((w) => ({ id: w.id, tier: w.kind === 'melee' ? 0 : (WEAPON_TIER[w.base] ?? 2), ammo: WEAPON_AMMO[w.id as WeaponId] ?? null }));
-  const arms = [...classicArms, ...packArms].sort((a, b) => a.tier - b.tier || a.id.localeCompare(b.id));
+  // Only what fits the theme: none left out, and only the theme's ammunition (melee always fits).
+  const leftOut = new Set(theme.weapons.not ?? []);
+  const ammo = theme.weapons.ammo;
+  const arms = [...classicArms, ...packArms]
+    .filter((a) => !leftOut.has(a.id) && (!ammo || !a.ammo || ammo.includes(a.ammo)))
+    .sort((a, b) => a.tier - b.tier || a.id.localeCompare(b.id));
 
   const trims = BUILTIN_TEXTURES.filter((t) => t.category === 'trim' && (t.packs ?? []).some((p) => packs.has(p)));
   const step = trims.find((t) => t.id.startsWith('trim_stairs'))?.id ?? 'trim_step';
@@ -182,6 +188,23 @@ export function themeKit(theme: ThemeProfile): ThemeKit {
   return kit;
 }
 
+/**
+ * What a player starts a map of this theme with: the theme's start weapons (those it has); else the game's own when
+ * they fit the theme; else the theme's first melee weapon and its first weapon that shoots. The owner: "an ancient map
+ * starts with a melee weapon and a bow, not a pistol".
+ */
+export function themeLoadout(kit: ThemeKit, gameStart: readonly string[]): string[] {
+  const has = (id: string) => kit.arms.some((a) => a.id === id);
+  const own = (kit.theme.weapons.start ?? []).filter(has);
+  if (own.length) return own;
+  const fits = gameStart.filter(has);
+  const melee = kit.arms.find((a) => a.tier === 0 && !a.ammo);
+  const shoots = kit.arms.find((a) => a.tier >= 1 && a.ammo);
+  const out = fits.length ? [...fits] : melee ? [melee.id] : [];
+  if (shoots && !out.some((id) => kit.arms.find((a) => a.id === id)?.ammo)) out.push(shoots.id);
+  return out.length ? out : [...gameStart];
+}
+
 /** Ids in the hand-made profiles that are not in the catalogs (for tests). */
 export function unknownIds(): string[] {
   const out: string[] = [];
@@ -192,6 +215,8 @@ export function unknownIds(): string[] {
     if (!getTexture(t.outdoorWall)) out.push(`${t.id}: wall ${t.outdoorWall}`);
     for (const id of [...(t.creatures.extra ?? []), ...(t.creatures.boss ?? [])])
       if (!CREATURE_LIST.some((c) => c.id === id)) out.push(`${t.id}: creature ${id}`);
+    for (const id of [...(t.weapons.extra ?? []), ...(t.weapons.start ?? [])])
+      if (!PACK_WEAPON_LIST.some((w) => w.id === id) && !t.weapons.classic.includes(id as WeaponId)) out.push(`${t.id}: weapon ${id}`);
   }
   return out;
 }

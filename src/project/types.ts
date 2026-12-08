@@ -454,6 +454,11 @@ export interface Level {
   description?: string;
   /** The automatic picture of the map (a small JPEG data URL), made with the game's renderer for exported games and playtests only. */
   shot?: string;
+  /**
+   * The weapons a player starts this map with when starting it fresh (not carrying weapons from the map before): the map
+   * generator's theme weapons, e.g. a sword and a bow on an ancient map. Absent: the game's start weapons.
+   */
+  startWeapons?: WeaponId[];
 }
 
 export type AssetKind = 'texture' | 'sky' | 'sprite' | 'sound' | 'music';

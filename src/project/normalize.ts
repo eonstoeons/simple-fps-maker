@@ -14,7 +14,7 @@ import { makeId } from './ids';
 import { renameOldIds } from '../assets/renamed';
 import { maxFloorsFor } from './maps';
 import { clampHeight, normAngle } from './ops';
-import { normalizeRules } from './rules';
+import { ALL_WEAPON_IDS, normalizeRules } from './rules';
 import { normalizeMapCard, normalizeMapTypes } from './mapTypes';
 import { normalizeCampaigns, normalizeEpisodes, storyHolders } from './campaign';
 import { normalizeExportSettings } from './exporting';
@@ -66,6 +66,7 @@ import {
   type Water,
   type WaterColor,
   type WeatherKind,
+  type WeaponId,
   type Thing,
 } from './types';
 
@@ -402,6 +403,12 @@ function normLevel(raw: unknown, index: number, usedIds: Set<string>, repairs: s
   // What the map is for (absent in maps saved before map types: every type, as they played), and its menu card.
   const modes = normalizeMapTypes(raw.modes);
   if (modes) level.modes = modes;
+  // The map's own start weapons (themed generated maps); absent in older maps: the game's start weapons, as they played.
+  if (Array.isArray(raw.startWeapons)) {
+    const known = new Set<string>(ALL_WEAPON_IDS);
+    const ws = [...new Set(raw.startWeapons.filter((w): w is WeaponId => typeof w === 'string' && known.has(w)))];
+    if (ws.length) level.startWeapons = ws;
+  }
   Object.assign(level, normalizeMapCard(raw, (v) => asset(v, 'picture')));
   // Checkpoints numbered 1..N with no gaps (an edited file may have lost or repeated a number).
   return numberCheckpoints(level);

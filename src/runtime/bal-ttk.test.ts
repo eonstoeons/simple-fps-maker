@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { DEFAULT_ENEMIES, DIFFICULTIES, WEAPON_IDS, defaultRules, enemyStats, setBalance, weaponSettingsOf } from '../project/rules';
+import { DEFAULT_ENEMIES, DIFFICULTIES, WEAPON_IDS, enemyStats, setBalance, weaponSettingsOf } from '../project/rules';
+import { defaultSettings } from '../project/defaults';
 import { DEFAULT_MULTIPLAYER, enemyScale } from '../project/multiplayer';
 import { WEAPONS } from './weapons';
 import { CLASSIC_ROLE } from './hordeDirector';
 import type { EnemyId } from '../project/things';
 
 /** Hits and seconds to kill, from the game's own settings and damage numbers (average roll, every pellet lands, no misses). */
-export function ttk(health: number, w: (typeof WEAPON_IDS)[number], rules = defaultRules()) {
+export function ttk(health: number, w: (typeof WEAPON_IDS)[number], rules = defaultSettings('Bal', 'l0')) {
   const s = weaponSettingsOf(rules, w);
   const def = WEAPONS[w];
   const perShot = Math.max(1, Math.round(s.damage)) * def.pellets;
@@ -20,7 +21,7 @@ export function ttk(health: number, w: (typeof WEAPON_IDS)[number], rules = defa
 }
 
 export function ttkReport(title: string): string {
-  const rules = defaultRules();
+  const rules = defaultSettings('Bal', 'l0');
   const out: string[] = [`# ${title}`, '', 'Cells: shots / seconds to kill (average damage roll, all pellets hit, no misses, reloads counted).', ''];
   const ids = Object.keys(DEFAULT_ENEMIES) as EnemyId[];
   const classic = ids.filter((id) => id === 'boss' || id in CLASSIC_ROLE);

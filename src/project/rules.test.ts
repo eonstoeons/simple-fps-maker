@@ -79,13 +79,14 @@ describe('game rules', () => {
 
   it('scales enemies by difficulty and by their own numbers', () => {
     const s = settings();
-    expect(enemyStats(s, 'zombie', null, 'medium')).toEqual(DEFAULT_ENEMIES.zombie);
+    const k = (d: 'easy' | 'medium' | 'insane') => s.difficulty.levels[d].enemyHealth / 100;
+    expect(enemyStats(s, 'zombie', null, 'medium')).toEqual({ ...DEFAULT_ENEMIES.zombie, health: Math.round(DEFAULT_ENEMIES.zombie.health * k('medium')) });
     const insane = enemyStats(s, 'zombie', null, 'insane');
-    expect(insane.health).toBe(Math.round(DEFAULT_ENEMIES.zombie.health * 1.5));
+    expect(insane.health).toBe(Math.round(DEFAULT_ENEMIES.zombie.health * k('insane')));
     expect(insane.damage).toBeCloseTo(DEFAULT_ENEMIES.zombie.damage * 2);
     expect(insane.aggression).toBeLessThanOrEqual(100);
     const own = enemyStats(s, 'zombie', thing('z', { health: 200, speed: 99 }), 'easy');
-    expect(own.health).toBe(160);
+    expect(own.health).toBe(Math.round(200 * k('easy')));
     expect(own.speed).toBeCloseTo(12 * 0.9);
   });
 

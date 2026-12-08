@@ -4,23 +4,24 @@ import {
   DEFAULT_DIFFICULTY_LEVELS,
   DEFAULT_ENEMIES,
   CLASSIC_ENEMY_DEFAULTS,
-  defaultRules,
   enemyStats,
   libraryHealth,
   normalizeRules,
   setBalance,
 } from '../project/rules';
 import { enemyScale, DEFAULT_MULTIPLAYER } from '../project/multiplayer';
-import type { Thing } from '../project/things';
+import type { Thing } from '../project/types';
+import { defaultSettings } from '../project/defaults';
 
 afterEach(() => setBalance(BALANCE_ON));
 const lib = Object.keys(DEFAULT_ENEMIES).filter((id) => !(id in CLASSIC_ENEMY_DEFAULTS));
-const hp = (r: ReturnType<typeof defaultRules>, id: string, d: 'easy' | 'medium' | 'hard' | 'insane', t: Thing | null = null) => enemyStats(r, id, t, d).health;
+const hp = (r: ReturnType<typeof defaultSettings>, id: string, d: 'easy' | 'medium' | 'hard' | 'insane', t: Thing | null = null) =>
+  enemyStats(r, id, t, d).health;
 
 describe('bal: enemy health balance', () => {
   it('off: the old built-in numbers (80/100/120/150), library health untouched', () => {
     setBalance(false);
-    const r = defaultRules();
+    const r = defaultSettings('Bal', 'l0');
     expect(['easy', 'medium', 'hard', 'insane'].map((d) => r.difficulty.levels[d as 'easy'].enemyHealth)).toEqual([80, 100, 120, 150]);
     expect(hp(r, 'zombie', 'medium')).toBe(60);
     const big = lib.find((id) => DEFAULT_ENEMIES[id].health >= 1000)!;
@@ -28,14 +29,14 @@ describe('bal: enemy health balance', () => {
   });
   it('on: 55/80/100/120 and the Game settings reset row follows', () => {
     setBalance(true);
-    const r = defaultRules();
+    const r = defaultSettings('Bal', 'l0');
     expect(['easy', 'medium', 'hard', 'insane'].map((d) => r.difficulty.levels[d as 'easy'].enemyHealth)).toEqual([55, 80, 100, 120]);
     expect(DEFAULT_DIFFICULTY_LEVELS.medium.enemyHealth).toBe(80);
     expect([hp(r, 'soldier', 'easy'), hp(r, 'zombie', 'medium'), hp(r, 'demon', 'hard'), hp(r, 'boss', 'insane')]).toEqual([17, 48, 100, 1800]);
   });
   it('on: classic enemies keep their base numbers; difficulty orders health easy < medium < hard < insane for every enemy', () => {
     setBalance(true);
-    const r = defaultRules();
+    const r = defaultSettings('Bal', 'l0');
     for (const id of Object.keys(DEFAULT_ENEMIES)) {
       const h = (['easy', 'medium', 'hard', 'insane'] as const).map((d) => hp(r, id, d));
       for (let i = 1; i < 4; i++) expect(h[i]).toBeGreaterThanOrEqual(h[i - 1]);
@@ -56,7 +57,7 @@ describe('bal: enemy health balance', () => {
   });
   it('on: a library creature follows the curve, but its own number (placed override or Game settings) does not', () => {
     setBalance(true);
-    const r = defaultRules();
+    const r = defaultSettings('Bal', 'l0');
     const id = lib.find((i) => DEFAULT_ENEMIES[i].health === 420) ?? lib.find((i) => DEFAULT_ENEMIES[i].health > 250 && DEFAULT_ENEMIES[i].health < 1000)!;
     const base = DEFAULT_ENEMIES[id].health;
     expect(hp(r, id, 'hard')).toBe(libraryHealth(base));

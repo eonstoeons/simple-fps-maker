@@ -259,7 +259,7 @@ export function settingsForMode(settings: GameSettings, mode: string): GameSetti
  * row still holding the old built-in number (80 / 100 / 120 / 150) is read as the new one (read time only: nothing saved
  * is rewritten, a creator's own number stays), and built-in library creatures' health follows `libraryHealth`.
  */
-export const BALANCE_ON = false;
+export const BALANCE_ON = true;
 export const BALANCE = { on: BALANCE_ON };
 const LEGACY_ENEMY_HEALTH: Record<Difficulty, number> = { easy: 80, medium: 100, hard: 120, insane: 150 };
 const BALANCED_ENEMY_HEALTH: Record<Difficulty, number> = { easy: 55, medium: 80, hard: 100, insane: 120 };

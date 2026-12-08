@@ -66,12 +66,12 @@ export const PACK_HELP: Record<string, HelpEntry> = {
     example:
       "sfm.generatePack({ title: 'Dead Harbour', theme: 'zombie', themeMode: 'matching', campaign: { count: 5, story: true }, horde: { count: 2 }, arena: { count: 2, team: true } })",
     notes:
-      "Every map is checked (finishable, starts and entries in reach, music there) and the pack as a whole (campaign order, title-screen menus, the full export). Horde and arena maps are standalone maps with their own types. A new project's blank Map 1 makes way. It can take a few seconds per map.",
+      "Every map is checked (finishable, starts and entries in reach, music there) and the pack as a whole (campaign order, title-screen menus, the full export). Horde and arena maps are standalone maps with their own types. A new project's blank Map 1 makes way. Nothing is added when a check fails, when a campaign map cannot be made to pass, or when nothing is chosen (campaign off and no other maps). The same choices again make a new pack with its own campaign. It can take a few seconds per map.",
     fails: 'null',
   },
   packs: {
     group: G,
-    about: 'The game packs in the project (made with Generate game pack), newest last.',
+    about: 'The game packs in the project (made with Generate game pack), newest last. ok and problems are as of now: a map deleted since makes ok false and is named ("Campaign map 2 of 2 was deleted from the project.").',
     args: [],
     returns: `${PACK_REPORT}[]`,
     example: 'sfm.packs().map((p) => p.summary)',

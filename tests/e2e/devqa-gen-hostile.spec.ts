@@ -107,12 +107,10 @@ test('Generate pressed again and again, Esc and close straight after it: one map
   const dialogOpen = await page.getByTestId('generate-dialog').isVisible();
   const after = await projectText(page);
   const epsAfter = await eps();
-  test
-    .info()
-    .annotations.push({
-      type: 'run then Esc',
-      description: `dialog open: ${dialogOpen}; project changed: ${after !== before}; episodes ${epsBefore} -> ${epsAfter}`,
-    });
+  test.info().annotations.push({
+    type: 'run then Esc',
+    description: `dialog open: ${dialogOpen}; project changed: ${after !== before}; episodes ${epsBefore} -> ${epsAfter}`,
+  });
   if (after !== before) {
     const added = (await page.evaluate(() => window.sfm.getProject()!.levels.length)) - JSON.parse(before).length;
     expect(added, 'a whole run was added').toBeGreaterThan(1);
@@ -220,5 +218,42 @@ test('Keep, then Undo and Redo; the kept map in 3D; Keep while an AI batch works
   await page.getByTestId('gen-keep').click();
   await expect(page.getByTestId('generate-dialog')).toBeHidden({ timeout: 30_000 });
   expect((await levels(page)).split(',').length).toBe(kept.split(',').length + 1);
+  expect(errors, 'no page errors').toEqual([]);
+});
+
+test('DQA-7: the Generate button is on screen and clickable at 1600 x 940 without scrolling, also with the options scrolled', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  await fresh(page, 'DEVQA DQA-7');
+  await open(page);
+  await idle(page);
+  const onScreen = async (label: string) => {
+    const gen = page.getByTestId('gen-generate');
+    const box = (await gen.boundingBox())!;
+    const vp = page.viewportSize()!;
+    expect(box, `${label}: the Generate button has a box`).toBeTruthy();
+    expect(
+      box.y >= 0 && box.y + box.height <= vp.height && box.x >= 0 && box.x + box.width <= vp.width,
+      `${label}: inside the window (${JSON.stringify(box)})`,
+    ).toBe(true);
+    // Nothing covers its middle.
+    const top = await page.evaluate(
+      ([x, y]) => {
+        const el = document.elementFromPoint(x, y);
+        return !!el?.closest('[data-testid="gen-generate"]');
+      },
+      [box.x + box.width / 2, box.y + box.height / 2],
+    );
+    expect(top, `${label}: nothing covers it`).toBe(true);
+  };
+  await onScreen('as opened');
+  // Scroll every scrollable part of the window to the bottom, then the top: the button stays put.
+  for (const to of ['bottom', 'top'] as const) {
+    await page.getByTestId('generate-dialog').evaluate((d, where) => {
+      for (const el of [d, ...Array.from(d.querySelectorAll('*'))] as HTMLElement[])
+        if (el.scrollHeight > el.clientHeight + 4) el.scrollTop = where === 'bottom' ? el.scrollHeight : 0;
+    }, to);
+    await onScreen(`options scrolled to the ${to}`);
+  }
   expect(errors, 'no page errors').toEqual([]);
 });

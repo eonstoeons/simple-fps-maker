@@ -45,16 +45,25 @@ const BELT: Record<SizeId, number> = { small: 6, medium: 8, large: 10, huge: 12 
 
 type Side = Gate['side'];
 
-/** Gap cells joining region a to region b straight across (a one-cell wall between them), in runs. */
+/**
+ * Gap cells joining region a to region b straight across (a one-cell wall between them), in runs. The floors either
+ * side may differ by up to two steps (the doorway then holds a stair); along one run they stay the same.
+ */
 function crossings(b: Board, ra: number, rb: number): P[][] {
   const runs: P[][] = [];
-  const ok = (x: number, y: number, dx: number, dy: number) => {
-    if (!b.inside(x, y) || b.k[b.i(x, y)] === FLOOR) return false;
+  // The two heights across the gap ("lo,hi"), or null when it is no crossing.
+  const across = (x: number, y: number, dx: number, dy: number): string | null => {
+    if (!b.inside(x, y) || b.k[b.i(x, y)] === FLOOR) return null;
     const p = b.i(x - dx, y - dy);
     const q = b.i(x + dx, y + dy);
-    if (!b.isFloor(x - dx, y - dy) || !b.isFloor(x + dx, y + dy)) return false;
+    if (!b.isFloor(x - dx, y - dy) || !b.isFloor(x + dx, y + dy)) return null;
     const pair = (b.reg[p] === ra && b.reg[q] === rb) || (b.reg[p] === rb && b.reg[q] === ra);
-    return pair && b.h[p] === b.h[q] && !b.st[p] && !b.st[q];
+    if (!pair || b.st[p] || b.st[q] || Math.abs(b.h[p] - b.h[q]) > 2 * CLIMB) return null;
+    return `${b.h[p]},${b.h[q]}`;
+  };
+  const ok = (x: number, y: number, dx: number, dy: number, key?: string) => {
+    const k = across(x, y, dx, dy);
+    return k !== null && (key === undefined || k === key);
   };
   // Horizontal gaps (a wall row between a above and b below), then vertical ones.
   for (const [dx, dy] of [
@@ -66,9 +75,10 @@ function crossings(b: Board, ra: number, rb: number): P[][] {
       for (let x = 1; x < b.W - 1; x++) {
         if (seen.has(b.i(x, y)) || !ok(x, y, dx, dy)) continue;
         const run: P[] = [];
+        const key = across(x, y, dx, dy)!;
         let cx = x;
         let cy = y;
-        while (ok(cx, cy, dx, dy)) {
+        while (ok(cx, cy, dx, dy, key)) {
           run.push({ x: cx, y: cy });
           seen.add(b.i(cx, cy));
           cx += dy;
@@ -90,10 +100,7 @@ function connect(b: Board, ra: number, rb: number, width: number, rng: Rng): boo
   const lo = run.length - w >= 2 ? 1 : 0;
   const hi = run.length - w - lo;
   const s = rng.int(lo, Math.max(lo, hi));
-  const cells = run.slice(s, s + w);
-  const p = cells[0];
-  const h = Math.max(...[b.i(p.x - 1, p.y), b.i(p.x + 1, p.y), b.i(p.x, p.y - 1), b.i(p.x, p.y + 1)].filter((i) => b.k[i] === FLOOR).map((i) => b.h[i]));
-  b.door(cells, ra, h);
+  b.doorway(run.slice(s, s + w), ra);
   return true;
 }
 
@@ -205,7 +212,8 @@ function buttresses(b: Board, reg: number, rng: Rng, from: P): void {
   if (!cells.length) return;
   const near = busy(b, 2);
   const ground = (x: number, y: number) => b.isFloor(x, y) && b.reg[b.i(x, y)] === reg && !b.st[b.i(x, y)] && !near[b.i(x, y)] && !b.cov[b.i(x, y)];
-  const wall = (x: number, y: number) => b.inside(x, y) && b.k[b.i(x, y)] !== FLOOR;
+  // Any cell that is not floor, the map's border too.
+  const wall = (x: number, y: number) => x >= 0 && y >= 0 && x < b.W && y < b.H && b.k[b.i(x, y)] !== FLOOR;
   const x0 = Math.min(...cells.map((p) => p.x));
   const x1 = Math.max(...cells.map((p) => p.x));
   const y0 = Math.min(...cells.map((p) => p.y));
@@ -238,19 +246,19 @@ function buttresses(b: Board, reg: number, rng: Rng, from: P): void {
 }
 
 /** A raised platform (a tower or a dais) in a region, with stairs down on the sides asked for. Returns its cells. */
-function platform(b: Board, reg: number, x: number, y: number, w: number, h: number, height: number, sides: Side[], sw: number): P[] {
-  b.raise(x, y, w, h, height, reg);
+function platform(b: Board, reg: number, x: number, y: number, w: number, h: number, height: number, sides: Side[], sw: number, base = 0): P[] {
+  b.raise(x, y, w, h, base + height, reg);
   const run = height / CLIMB - 1;
   for (const s of sides) {
     // Stairs centred on the side, climbing towards the platform.
     if (s === 'north' || s === 'south') {
       const sx = x + Math.floor((w - sw) / 2);
       const sy = s === 'north' ? y - run : y + h + run - 1;
-      b.stairs(sx, sy, 0, s === 'north' ? 1 : -1, 0, height, sw, reg);
+      b.stairs(sx, sy, 0, s === 'north' ? 1 : -1, base, base + height, sw, reg);
     } else {
       const sy = y + Math.floor((h - sw) / 2);
       const sx = s === 'west' ? x - run : x + w + run - 1;
-      b.stairs(sx, sy, s === 'west' ? 1 : -1, 0, 0, height, sw, reg);
+      b.stairs(sx, sy, s === 'west' ? 1 : -1, 0, base, base + height, sw, reg);
     }
   }
   const out: P[] = [];
@@ -506,7 +514,18 @@ export function hubArena(i: LayoutInput): Layout {
     }
   }
 
-  // Raised and sunken parts of the middle, before the doorways (doorways only join level floors).
+  // Levels: belt rooms a step up or down from the middle and the loop (doorways between them hold a stair); open ground
+  // that runs on round the middle stays at one level all round.
+  // Each side's rooms or ground share one level (the rooms of a side join each other), corners stay level with the
+  // loop, so no two neighbours are more than two steps apart.
+  // Without the loop, a gate's passages run straight into the side's ground: that side stays level with them.
+  const groundLift = rng.pick([0, 4, -4]);
+  for (const s of sides) {
+    const dh = yardBelt ? (gateSides.length && !ring ? 0 : groundLift) : gateSides.includes(s) && !ring ? 0 : rng.pick([0, 0, 4, -4]);
+    if (dh) for (const r of sideRooms[s]) b.lift(r, dh);
+  }
+
+  // Raised and sunken parts of the middle, before the doorways.
   const core: Core = rng.pick(style.cores);
   const small = Math.min(hw, hh);
   const middle: P = { x: Math.round(ccx), y: Math.round(ccy) };
@@ -573,9 +592,9 @@ export function hubArena(i: LayoutInput): Layout {
       for (const run of crossings(b, r, hub)) {
         let k = rng.int(0, 2);
         while (k < run.length) {
-          const open = rng.int(3, 6);
-          b.door(run.slice(k, k + open), hub, 0);
-          k += open + rng.int(2, 4);
+          const open = rng.int(3, 5);
+          b.doorway(run.slice(k, k + open), hub);
+          k += open + rng.int(3, 6);
         }
       }
   }
@@ -588,8 +607,12 @@ export function hubArena(i: LayoutInput): Layout {
       if (!rng.chance(0.7)) continue;
       const cells = b.cellsOf(r);
       const near = busy(b, 2);
+      // The ground's own level (its most common height: not a doorway's stair).
+      const tally = new Map<number, number>();
+      for (const c of cells) tally.set(b.h[b.i(c.x, c.y)], (tally.get(b.h[b.i(c.x, c.y)]) ?? 0) + 1);
+      const g = [...tally].sort((p, q) => q[1] - p[1] || p[0] - q[0])[0][0];
       const fits = (x: number, y: number, w: number, h: number) => {
-        for (let yy = y - 1; yy <= y + h; yy++) for (let xx = x - 1; xx <= x + w; xx++) if (!b.isFloor(xx, yy) || b.reg[b.i(xx, yy)] !== r || b.h[b.i(xx, yy)] !== 0 || near[b.i(xx, yy)]) return false;
+        for (let yy = y - 1; yy <= y + h; yy++) for (let xx = x - 1; xx <= x + w; xx++) if (!b.isFloor(xx, yy) || b.reg[b.i(xx, yy)] !== r || b.h[b.i(xx, yy)] !== g || near[b.i(xx, yy)]) return false;
         return true;
       };
       const horiz = s === 'north' || s === 'south';
@@ -598,13 +621,13 @@ export function hubArena(i: LayoutInput): Layout {
       const cand = cells.filter((p) => fits(p.x - (horiz ? run : 0), p.y - (horiz ? 0 : run), w + (horiz ? 2 * run : 0), h + (horiz ? 0 : 2 * run)));
       if (!cand.length) continue;
       const p = cand[rng.int(0, cand.length - 1)];
-      const top = platform(b, r, p.x, p.y, w, h, STOREY, horiz ? ['west', 'east'] : ['north', 'south'], 2);
+      const top = platform(b, r, p.x, p.y, w, h, STOREY, horiz ? ['west', 'east'] : ['north', 'south'], 2, g);
       if (b.stranded(b.middle).length) {
         // Undo: never leave anything cut off.
         for (let yy = p.y - run; yy < p.y + h + run; yy++)
           for (let xx = p.x - run; xx < p.x + w + run; xx++)
             if (b.isFloor(xx, yy) && b.reg[b.i(xx, yy)] === r) {
-              b.h[b.i(xx, yy)] = 0;
+              b.h[b.i(xx, yy)] = g;
               b.st[b.i(xx, yy)] = 0;
               b.mat[b.i(xx, yy)] = MAT.main;
             }
@@ -625,7 +648,18 @@ export function hubArena(i: LayoutInput): Layout {
 
   // The start: a belt room on a side with doorways into the middle (two ways in at least).
   const startPool = doorSides.flatMap((s) => sideRooms[s]).filter((r) => b.cellsOf(r).length >= 12);
-  const start = startPool.length ? rng.pick(startPool) : beltRegs[0] ?? hub;
+  // With gates: the room furthest from every gate (enemies never come in beside the player's way in).
+  const far = (r: number) => {
+    const c = b.cellsOf(r);
+    const x = c.reduce((t, p) => t + p.x, 0) / c.length;
+    const y = c.reduce((t, p) => t + p.y, 0) / c.length;
+    return Math.min(...b.gates.map((g) => Math.hypot(g.x - x, g.y - y)));
+  };
+  const start = !startPool.length
+    ? (beltRegs[0] ?? hub)
+    : b.gates.length
+      ? [...startPool].sort((p, q) => far(q) - far(p) || p - q)[0]
+      : rng.pick(startPool);
   if (start !== hub) b.regions[start].role = 'start';
   b.close();
   return { board: b, start, hub, balconies, shape: `${style.id}/${shape}/${belt}/${core}${ring ? '/loop' : ''}${galleries.length ? `/gallery${galleries.length}` : ''}` };
@@ -729,6 +763,11 @@ export function teamArena(i: LayoutInput): Layout {
     crossRooms(inner0, cy - Math.floor(mw / 2) - 1, true, id);
     crossRooms(cy - Math.floor(mw / 2) + mw + 1, inner1, false, id);
   }
+  // Levels: the rooms between the lanes and the flanks a step up or down (their doorways hold a stair).
+  for (const r of blocks) {
+    const dh = rng.pick([0, 4, -4]);
+    if (dh) b.lift(r.id, dh);
+  }
   // Raised parts: the middle's platform on the centre line (+4, its stairs face the lanes), the base's perch (+8).
   const th = Math.max(4, Math.min(8, Math.floor((my1 - my0) / 3)));
   const tw = Math.min(3, mh - 3);
@@ -740,14 +779,13 @@ export function teamArena(i: LayoutInput): Layout {
   if (perch.length) balconies.set(base, perch);
   balconies.set(mid, top);
   // Doorways.
+  // Doorways three wide at most: each team's base stays its own room, never one space with the middle.
   for (const l of lanes) {
-    connect(b, base, l, lanes.length > 1 ? 3 : 4, rng);
-    connect(b, l, mid, lanes.length > 1 ? 3 : 4, rng);
+    connect(b, base, l, 3, rng);
+    connect(b, l, mid, 3, rng);
   }
   if (fieldKind === 'field') {
-    // An open field: a second way in from the base and to the middle, and doorways to both flanks.
-    connect(b, base, lanes[0], 3, rng);
-    connect(b, lanes[0], mid, 3, rng);
+    // An open field: doorways to both flanks too.
     connect(b, lanes[0], north, 3, rng);
     connect(b, lanes[0], south, 3, rng);
   }

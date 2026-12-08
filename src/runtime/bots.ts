@@ -133,7 +133,17 @@ export interface BotState {
   skip: Map<string, number>;
   /** MPH (PT2-5): stuck on the way to the objective: wander elsewhere until this game time, then try again. */
   detourUntil: number;
+  /** MPH (MPH-10): the cell it last stepped for, and cells it got stuck stepping into (column → game time to try again). */
+  step: { x: number; y: number } | null;
+  avoid: Map<number, number>;
 }
+
+/**
+ * MPH (MPH-10): a bot stuck stepping into a cell keeps out of that cell for a while (its way round it, if there is
+ * one), whatever held it there: a prop wider than its cell, a team mate in a narrow way, a ledge the map has wrong.
+ * A switch so the playtest sim can measure with and without it; the game always has it on.
+ */
+export const BOT_UNSTICK = { on: true, seconds: 12 };
 
 export function makeBot(skill: BotSkill, owned: Iterable<WeaponId>): BotState {
   return {
@@ -146,6 +156,8 @@ export function makeBot(skill: BotSkill, owned: Iterable<WeaponId>): BotState {
     goal: null,
     goalTimer: 0,
     detourUntil: 0,
+    step: null,
+    avoid: new Map(),
     nav: null,
     navKey: -1,
     navTimer: 0,
@@ -213,6 +225,8 @@ export function thinkBot(h: BotHost, f: Fighter, b: BotState, dt: number): void 
   let my = 0;
   let obj: { x: number; y: number; z: number; r: number } | null = null;
   b.goalTimer -= dt;
+  // The cell it steps for this time (set by nextStep; a fight's side-steps are not a way somewhere).
+  b.step = null;
   if (mate && (!foe || dist > RESCUE_SAFE)) {
     const d = Math.hypot(mate.p.x - p.x, mate.p.y - p.y);
     if (d <= RESCUE_REACH && Math.abs(mate.p.z - p.z) < 2) {
@@ -294,6 +308,19 @@ export function thinkBot(h: BotHost, f: Fighter, b: BotState, dt: number): void 
     b.stuck += dt;
     if (b.stuck > 0.6 && p.onGround) h.jump(f);
     if (b.stuck > 1.6) {
+      // (nextStep set b.step after it was cleared above: TypeScript cannot see that.) The cell it was pushing into: the
+      // step's, or (the step being the middle of its own cell, on a ledge's edge) the next one the way it pushes.
+      const step = b.step as { x: number; y: number } | null;
+      if (BOT_UNSTICK.on && step) {
+        const own = columnIndex(h.space, Math.floor(p.x), Math.floor(p.y));
+        let c = columnIndex(h.space, Math.floor(step.x), Math.floor(step.y));
+        if (c === own) c = columnIndex(h.space, Math.floor(p.x + (mx / len) * 0.8), Math.floor(p.y + (my / len) * 0.8));
+        if (c >= 0 && c !== own) {
+          for (const [k, t] of b.avoid) if (t <= h.time) b.avoid.delete(k);
+          b.avoid.set(c, h.time + BOT_UNSTICK.seconds);
+          b.navTimer = 0;
+        }
+      }
       if (b.goal?.id) b.skip.set(b.goal.id, h.time + 20);
       // Stuck on the way to the objective: somewhere else for a few seconds (else it picks the same way again).
       if (b.goal?.why === 'objective') b.detourUntil = h.time + 2 + h.rand() * 2;
@@ -495,7 +522,7 @@ function nextStep(h: BotHost, f: Fighter, b: BotState): { x: number; y: number }
   }
   if (!b.nav) b.nav = new Nav(h.space);
   if (goalSpan !== b.navKey || b.navTimer <= 0) {
-    b.nav.build(goalSpan, (c, k) => h.blocked(c, k), 600);
+    b.nav.build(goalSpan, (c, k) => h.blocked(c, k) || (b.avoid.size > 0 && (b.avoid.get(c) ?? 0) > h.time), 600);
     b.navKey = goalSpan;
     b.navTimer = 1;
   }
@@ -507,11 +534,15 @@ function nextStep(h: BotHost, f: Fighter, b: BotState): { x: number; y: number }
     const out = stepOut(h.space, b.nav, here);
     if (out) return out;
     if (g.id) b.skip.set(g.id, h.time + 15);
+    // No way to the objective (cells it got stuck in kept out): somewhere else for a moment rather than stand still.
+    if (BOT_UNSTICK.on && g.why === 'objective') b.detourUntil = h.time + 3;
     b.goal = null;
     return null;
   }
   // Its feet too: on the edge of a slab over a stairwell, it first steps into the middle of its cell and drops in.
-  return b.nav.next(here, p);
+  const next = b.nav.next(here, p);
+  b.step = next;
+  return next;
 }
 
 /** Eye height of a fighter standing at z. */

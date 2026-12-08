@@ -6,6 +6,7 @@
  */
 import type { Rng } from '../../../music/rng';
 import { EMPTY_CELL } from '../../defaults';
+import { furnishRoom, solidRadius } from '../../presets';
 import { SKY, type Cell, type CellPos, type Floor } from '../../types';
 import type { ThemeKit } from '../catalog';
 import type { AreaLook, Built, Opening, ZoneLook } from '../geometry';
@@ -76,7 +77,7 @@ export interface ArenaBuild {
 }
 
 /** Plan and looks for a drawn arena; `build` writes its cells. */
-export function arenaBuild(layout: Layout, kit: ThemeKit, setting: SettingId, rng: Rng, dark: number, mirrored: boolean): ArenaBuild {
+export function arenaBuild(layout: Layout, kit: ThemeKit, setting: SettingId, rng: Rng, dark: number, mirrored: boolean, propCap = 40): ArenaBuild {
   const b = layout.board;
   renumber(b, layout);
   const W = b.W;
@@ -212,16 +213,9 @@ export function arenaBuild(layout: Layout, kit: ThemeKit, setting: SettingId, rn
           const sky = reg.kind === 'yard';
           const raised = h > baseH[r];
           const mat = b.mat[i];
-          const floorTex =
-            mat === MAT.high || mat === MAT.alt
-              ? zone.alt === look.floor
-                ? zone.corridor
-                : zone.alt
-              : mat === MAT.gate
-                ? zone.cave.floor
-                : mat === MAT.path && reg.role === 'path' && !sky
-                  ? zone.corridor
-                  : look.floor;
+          // Raised and sunken parts keep their region's floor (one space to move about in; their sides carry the trim);
+          // gates take the floor of what they open to (set below).
+          const floorTex = mat === MAT.path && reg.role === 'path' && !sky ? zone.corridor : look.floor;
           const ceilTop = sky ? h + RULES.ceilings.yard : Math.max(baseH[r] + look.ceilingHeight, topH[r] + 8, h + 8);
           cells[i] = {
             ...EMPTY_CELL,
@@ -269,18 +263,69 @@ export function arenaBuild(layout: Layout, kit: ThemeKit, setting: SettingId, rn
           cells[i] = { ...EMPTY_CELL, kind: 'wall', wall: tex || zone.wall };
         }
       }
+    // Gates: the floor of the ground their passages open onto (spread from it), so a gate reads as part of the way in.
+    {
+      const q: number[] = [];
+      const done = new Uint8Array(W * H);
+      for (let i = 0; i < W * H; i++)
+        if (b.k[i] === FLOOR && !gateRegs.has(b.reg[i])) {
+          done[i] = 1;
+          q.push(i);
+        }
+      for (let h = 0; h < q.length; h++) {
+        const i = q[h];
+        const x = i % W;
+        const y = (i - x) / W;
+        for (const [dx, dy] of N4) {
+          const X = x + dx;
+          const Y = y + dy;
+          if (X < 0 || Y < 0 || X >= W || Y >= H) continue;
+          const j = Y * W + X;
+          if (done[j] || b.k[j] !== FLOOR) continue;
+          done[j] = 1;
+          cells[j] = { ...cells[j], floor: cells[i].floor };
+          q.push(j);
+        }
+      }
+    }
     // Keep the way clear: round every doorway, and where stairs start and end.
     const clearAround = (x: number, y: number, r: number) => {
       for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (x + dx >= 0 && y + dy >= 0 && x + dx < W && y + dy < H) lane[(y + dy) * W + x + dx] = 1;
     };
     for (const d of b.doors) for (const p of d) clearAround(p.x, p.y, 1);
     for (let i = 0; i < b.n; i++) if (b.st[i]) clearAround(i % W, Math.floor(i / W), 1);
+    // Furniture from each region's room preset (not in gates or on the loop), then anything solid in the way goes: in a
+    // lane (doorways, stairs, gates), on a raised walkway, or off its region's floor. Kept within the size's budget.
+    let fl: Floor = { ...floor, cells, things: [] };
+    if (propCap > 0) for (const a of areas) if (!gateRegs.has(a.id)) fl = furnishRoom(fl, a.rect, looks[a.id].preset);
+    const inWay = (t: Floor['things'][number]) => {
+      const x = Math.floor(t.x);
+      const y = Math.floor(t.y);
+      const i = y * W + x;
+      if (b.k[i] !== FLOOR || owner[i] < 0) return true;
+      if (solidRadius(t) <= 0) return false;
+      if (b.h[i] !== baseH[owner[i]]) return true;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (lane[(y + dy) * W + x + dx] || b.st[(y + dy) * W + x + dx]) return true;
+      return false;
+    };
+    let props = fl.things.filter((t) => !inWay(t));
+    if (props.length > propCap) {
+      const pr = rng.fork('props');
+      const order = props.map((t, k) => ({ k, r: pr.next() + (solidRadius(t) > 0 ? 0 : 0.35) }));
+      const keep = new Set(
+        order
+          .sort((p, q) => p.r - q.r || p.k - q.k)
+          .slice(0, propCap)
+          .map((o) => o.k),
+      );
+      props = props.filter((_, k) => keep.has(k));
+    }
     const openings: Opening[] = raw.map((l, k) => {
       const mid = l.cells[Math.floor(l.cells.length / 2)];
       return { link: k, at: { x: mid.x, y: mid.y }, area: l.a, corridor: [], door: 'none' };
     });
     return {
-      floor: { ...floor, cells },
+      floor: { ...floor, cells, things: [...floor.things, ...props] },
       looks,
       zoneLooks: [zone],
       openings,

@@ -55,6 +55,20 @@ async function reopen(page: Page, id: string): Promise<void> {
   expect(await page.evaluate(() => window.sfm.getProject()?.id)).toBe(id);
 }
 
+/** Where two values differ (paths, at most 12), key order ignored. */
+function diffPaths(a: unknown, b: unknown, path = '', out: string[] = []): string[] {
+  if (out.length >= 12) return out;
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null || Array.isArray(a) !== Array.isArray(b)) {
+    if (JSON.stringify(a) !== JSON.stringify(b))
+      out.push(`${path || '.'}: ${String(JSON.stringify(a)).slice(0, 90)} -> ${String(JSON.stringify(b)).slice(0, 90)}`);
+    return out;
+  }
+  const x = a as Record<string, unknown>;
+  const y = b as Record<string, unknown>;
+  for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) diffPaths(x[k], y[k], `${path}.${k}`, out);
+  return out;
+}
+
 async function setToggle(page: Page, id: string, on: boolean): Promise<void> {
   const box = page.getByTestId(id);
   if ((await box.isChecked()) !== on) await box.locator('xpath=..').click();
@@ -194,7 +208,7 @@ async function exportPreset(page: Page, preset: string | undefined, file: string
     const r = await window.sfm.exportGame(preset === undefined ? {} : { preset });
     return r ? { base64: r.base64, bytes: r.bytes } : { error: window.sfm.lastError() };
   }, preset);
-  if (!('base64' in out)) throw new Error(`export failed: ${JSON.stringify(out.error)}`);
+  if (!out.base64) throw new Error(`export failed: ${JSON.stringify(out.error)}`);
   const path = join(FILES, file);
   writeFileSync(path, Buffer.from(out.base64, 'base64'));
   log('exported', file, out.bytes, 'bytes');
@@ -323,8 +337,19 @@ test('PACKQA 1: a mixed pack from the window: one undo step, every map checked, 
     const p = window.sfm.getProject()!;
     return { packs: JSON.stringify(p.packs), maps: JSON.stringify(p.levels.filter((l) => ids.includes(l.id))) };
   }, allIds(r));
-  expect(after.packs === before.packs, 'pack record identical after reload').toBe(true);
-  expect(after.maps === before.maps, 'pack maps identical after reload').toBe(true);
+  const packDiff = diffPaths(JSON.parse(before.packs), JSON.parse(after.packs));
+  const mapDiff = diffPaths(JSON.parse(before.maps), JSON.parse(after.maps));
+  log(
+    'reload differences: pack',
+    JSON.stringify(packDiff),
+    'maps',
+    JSON.stringify(mapDiff),
+    'same text:',
+    after.packs === before.packs,
+    after.maps === before.maps,
+  );
+  expect.soft(packDiff, 'pack record identical after reload').toEqual([]);
+  expect.soft(mapDiff, 'pack maps identical after reload').toEqual([]);
   expect((await page.evaluate((id) => window.sfm.checkPack(id), r.packId))?.ok).toBe(true);
   const first = await shapes(page, allIds(r));
 
@@ -362,18 +387,24 @@ test('PACKQA 1: a mixed pack from the window: one undo step, every map checked, 
   await advancing(g.game);
   await g.game.screenshot({ path: join(SHOTS, '1-offline-campaign.png') });
 
+  const nameOf = new Map(allIds(r).map((id, i) => [id, first[i]?.name ?? id]));
   const mp = async (title: string, menu: string, mode: string, maps: string[]) => {
     await g.game.reload();
     await expect(g.game.getByTestId('title-screen')).toBeVisible({ timeout: 60_000 });
     await g.game.getByTestId(title).click();
     await g.game.getByTestId(menu).click();
     if (title === 'title-multiplayer') await g.game.getByTestId(`mp-mode-${mode}`).click();
-    const radios = g.game.getByTestId('mp-map').getByRole('radio');
-    if (await g.game.getByTestId('mp-map').count()) expect(await radios.count(), `${mode}: maps offered`).toBe(maps.length);
+    // Only this mode's pack maps are offered (by name).
+    const want = maps.map((id) => nameOf.get(id) ?? id);
+    let offered: string[] = [];
+    if (await g.game.getByTestId('mp-map').count()) {
+      offered = await g.game.getByTestId('mp-map').getByRole('radio').allTextContents();
+      expect(offered.length, `${mode}: maps offered ${offered.join(' | ')}`).toBe(maps.length);
+      for (const n of want) expect(offered.join(' | '), `${mode}: offers ${n}`).toContain(n);
+    }
     await startBots(g.game, mode);
     const m = await g.game.evaluate(() => window.sfm.play.match());
-    log(mode, 'offline match: map', await g.game.evaluate(() => window.sfm.shell.position()?.levelId), 'fighters', m?.fighters?.length);
-    expect(maps).toContain(await g.game.evaluate(() => window.sfm.shell.position()?.levelId));
+    log(mode, 'offline match: offered', JSON.stringify(offered), 'fighters', m?.fighters?.length);
     await g.game.screenshot({ path: join(SHOTS, `1-offline-${mode}.png`) });
   };
   await mp('title-horde', 'mp-solo-menu', 'horde', r.hordeMapIds);
@@ -593,17 +624,19 @@ test('PACKQA 3a: hostile script input: wrong counts and options refused plainly,
       levelIds: p2.levels.map((l) => l.id),
       firstUntouched: snap === snap2,
       check1: s.checkPack(a.packId)?.ok,
+      check1problems: s.checkPack(a.packId)?.problems,
+      firstMapsLeft: ids1.filter((id) => p2.levels.some((l) => l.id === id)).length + ' of ' + ids1.length,
       check2: b ? s.checkPack(b.packId)?.ok : null,
     };
   }, SMALL);
   log('twice →', JSON.stringify(twice));
   expect(twice.packIds[0]).not.toBe(twice.packIds[1]);
-  expect(twice.campaignIds[0]).not.toBe(twice.campaignIds[1]);
+  expect.soft(twice.campaignIds[0], 'a second pack gets its own campaign').not.toBe(twice.campaignIds[1]);
   expect(twice.shared).toEqual([]);
   expect(new Set(twice.levelIds).size).toBe(twice.levelIds.length);
   expect(new Set(twice.presetIds).size).toBe(twice.presetIds.length);
-  expect(twice.firstUntouched, 'the first pack, its maps and campaign unchanged').toBe(true);
-  expect(twice.check1).toBe(true);
+  expect.soft(twice.firstUntouched, 'the first pack, its maps and campaign unchanged').toBe(true);
+  expect.soft(twice.check1, 'the first pack still passes after the second').toBe(true);
   expect(twice.check2).toBe(true);
   expect.soft(new Set(twice.mapNames).size, `map names unique: ${twice.mapNames.join(' | ')}`).toBe(twice.mapNames.length);
   expect.soft(new Set(twice.presetNames).size, `export preset names unique: ${twice.presetNames.join(' | ')}`).toBe(twice.presetNames.length);
@@ -685,6 +718,36 @@ test('PACKQA 3b: the window: counts kept in range, nothing to make cannot start,
   expect(made.summary).toContain('It is in the project now');
   await page.getByTestId('pack-close').click();
   expect(await page.evaluate(() => window.sfm.packs()!.length)).toBe(1);
+
+  // The owner opens the window again and presses Generate (the same remembered choices and seed): a second pack,
+  // and the first one keeps its maps and still passes.
+  const one = await lastPack(page);
+  await page.getByTestId('generate-pack').click();
+  const again = await generateInWindow(page);
+  log('second pack, same choices:', again.summary);
+  await page.getByTestId('pack-close').click();
+  const two = await page.evaluate((first) => {
+    const s = window.sfm;
+    const p = s.getProject()!;
+    const ids = [...first.campaignMapIds, ...first.hordeMapIds, ...first.deathmatchMapIds, ...first.teamMapIds];
+    const c = s.checkPack(first.packId);
+    const last = s.packs()!.at(-1)!;
+    return {
+      packs: s.packs()!.length,
+      firstMapsLeft: ids.filter((id) => p.levels.some((l) => l.id === id)).length,
+      firstMaps: ids.length,
+      firstOk: c?.ok,
+      firstProblems: c?.problems,
+      sameCampaign: last.campaignId === first.campaignId,
+      maps: p.levels.map((l) => l.name),
+    };
+  }, one);
+  log('after a second pack in the window:', JSON.stringify(two));
+  await page.screenshot({ path: join(SHOTS, '3b-second-pack.png') });
+  expect(two.packs).toBe(2);
+  expect.soft(two.sameCampaign, 'the second pack gets its own campaign').toBe(false);
+  expect.soft(two.firstMapsLeft, 'the first pack keeps all its maps').toBe(two.firstMaps);
+  expect.soft(two.firstOk, 'the first pack still passes').toBe(true);
   expect(w.errors).toEqual([]);
   expect(w.failed).toEqual([]);
 });
@@ -778,6 +841,7 @@ test('PACKQA 3c: pack maps deleted in the editor: checkPack says so plainly, the
   log('after delete (deleted:', names.join(' + '), ')', JSON.stringify(after, null, 1));
   expect(after.check?.ok, 'checkPack after pack maps are deleted').toBe(false);
   expect(after.check?.problems.join(' ') ?? '', 'checkPack names the gone maps plainly').toMatch(/missing|gone|deleted|not in the project/i);
+  expect.soft(after.check?.problems.join(' ') ?? '', 'the problems name the maps, not internal ids').not.toMatch(/lvl_/);
   expect(after.exportFull, 'the full-game preset must not export a broken pack').toMatch(/^refused/);
   expect.soft(after.storedOk, 'sfm.packs() should not still say ok after its maps were deleted').toBe(false);
 
@@ -849,6 +913,8 @@ test('PACKQA 4: arenas from places in the Generate window (deathmatch, team, hor
       }
       log(mode, 'places offered:', opts.map((o) => o.t).join(' | '));
     }
+    // The choices take effect on Generate.
+    await page.getByTestId('gen-generate').click();
     await idle();
     const summary = (await page.getByTestId('gen-summary').textContent())?.trim();
     log(mode, 'arena from', picked, '→', summary);
@@ -932,8 +998,8 @@ test('PACKQA 4: arenas from places in the Generate window (deathmatch, team, hor
     if (goal === 'flag') expect(st.flags).toBe(2);
     else expect(st.zones).toBeGreaterThan(0);
     expect.soft(st.moved, `${goal}: the objectives change in 40 s with bots`).toBe(true);
-    const hud = page.locator('[data-testid^="match-objective-"]');
-    expect(await hud.count(), `${goal}: the HUD shows the objective`).toBeGreaterThan(0);
+    await expect(page.locator('[data-testid^="match-objective-"]').first(), `${goal}: the HUD shows the objective`).toBeVisible();
+    log(goal, 'HUD:', (await page.locator('[data-testid^="match-objective-"]').allTextContents()).join(' | '));
     await page.screenshot({ path: join(SHOTS, `4-goal-${goal}.png`) });
     await page.evaluate(() => window.sfm.play.stop());
     await expect(page.getByTestId('editor')).toBeVisible();

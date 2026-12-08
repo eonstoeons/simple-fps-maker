@@ -9,6 +9,10 @@
  * the two disagree one of them is wrong. It never moves itself by hand (no teleport nudges): when the game's own
  * walking cannot follow its plan it is stuck, and says where.
  *
+ * Dialogues: it reads every line (Next) and answers a question with its first answer (the next time it is asked, the
+ * second). When it has no way on, it walks into the places that set off story events and talks to people, then
+ * plans again.
+ *
  * Honest limits: hostile enemies are left out (it plays the level, not the fights; friendly people stay, they are in
  * the way like the game makes them); health is kept topped up (floors that hurt do not end the run). Turning is set
  * directly (aim), not by mouse.
@@ -101,7 +105,16 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
   const visited = new Set<number>();
   const maxT = o.maxSeconds ?? 900;
   let t = 0;
+  // A dialogue that holds the game: read on, or answer (the first answer, then the next one if asked again).
+  let asked = 0;
+  const answer = () => {
+    for (let i = 0; i < 80 && game.talk.holds; i++) {
+      if (game.talk.choose(asked % 2) || game.talk.choose(0)) asked++;
+      else game.talk.next();
+    }
+  };
   const tick = (input: Parameters<Game['simulate']>[0], s = STEP) => {
+    answer();
     game.simulate(input, s);
     game.setCondition(100, 100);
     t += s;
@@ -219,6 +232,25 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
   };
 
   const cells = (list: Thing[]) => new Set(list.map((q) => Math.floor(q.y) * W + Math.floor(q.x)));
+  // Story spots: the places that set off an event when walked into, and people to talk to (each tried once).
+  const floorId = f.id;
+  const spots: { id: string; goals: Set<number>; person?: Thing }[] = [
+    ...(level.story?.events ?? []).flatMap((e) => {
+      const a = e.trigger.kind === 'enter' ? e.trigger.area : undefined;
+      if (!a || a.floor !== floorId) return [];
+      const goals = new Set<number>();
+      for (let y = a.y; y < a.y + a.h; y++) for (let x = a.x; x < a.x + a.w; x++) if (cellOf(x, y)?.kind === 'floor') goals.add(y * W + x);
+      return [{ id: e.id, goals }];
+    }),
+    ...things
+      .filter((q) => canTalk(q) && typeof q.props.dialogue === 'string' && q.props.dialogue)
+      .map((q) => {
+        const cx = Math.floor(q.x);
+        const cy = Math.floor(q.y);
+        return { id: q.id, person: q, goals: new Set(N4.map(([dx, dy]) => (cy + dy) * W + cx + dx).filter((j) => cellOf(j % W, Math.floor(j / W))?.kind === 'floor')) };
+      }),
+  ];
+  const triedSpots = new Set<string>();
   let rounds = 0;
   while (t < maxT && rounds++ < 400) {
     if (st().finished) break;
@@ -234,7 +266,28 @@ export function playBot(level0: Level, o: BotOptions = {}): BotResult {
         if (p && (!best || p.length < best.path.length)) best = { path: p, t: w };
       }
       if (!best) {
-        res.reason = 'It could not find a way to the exit, a key it lacks or a switch it has not used.';
+        // No way on that it knows of: a story spot it has not tried yet (an event to set off, someone to talk to).
+        let near: { path: number[]; spot: (typeof spots)[number] } | null = null;
+        for (const sp of spots) {
+          if (triedSpots.has(sp.id)) continue;
+          const p = plan(sp.goals);
+          if (p && (!near || p.length < near.path.length)) near = { path: p, spot: sp };
+        }
+        if (near) {
+          triedSpots.add(near.spot.id);
+          if (follow(near.path) === 'stuck') {
+            res.reason = `The game's walking could not follow the way at (${res.stuckAt!.x}, ${res.stuckAt!.y}).`;
+            break;
+          }
+          const who = near.spot.person;
+          if (who) {
+            face(who.x, who.y);
+            tick({ use: true });
+          }
+          tick({}, 0.5);
+          continue;
+        }
+        res.reason = 'It could not find a way to the exit, a key it lacks, a switch it has not used, or a story event to set off.';
         break;
       }
       path = best.path;

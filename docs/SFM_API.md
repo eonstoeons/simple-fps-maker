@@ -118,8 +118,8 @@ Meanwhile:
 **Locked maps.** A map made by Pure Boomer Shooter Mode (`sfm.getLevel().generated.locked`
 is `true`) refuses every change to its content, from scripts too: rooms, cells,
 objects, light, weather, size, floors, and setting `generated` yourself. The call
-answers `false` (or `null`), and `sfm.lastError()` says `failed` with "… this map
-is made by the generator and locked". `replaceTexture(…, { map: 'all' })` leaves
+answers `false` (or `null`), and `sfm.lastError()` says `held` with "sfm.… was not
+done: this map is made by the generator and locked…". `replaceTexture(…, { map: 'all' })` leaves
 locked maps as they are. Renaming it, choosing what it is for, its music,
 duplicating and deleting it still work. To change it, make an editable copy
 in the editor (Make an editable copy on the map's strip).
@@ -920,7 +920,7 @@ Can this map be finished? The deep check of keys, switches, doors, story events,
 | --- | --- | --- | --- |
 | `mapId` | `string` | `the open map` | The map to check (from sfm.maps()). |
 
-Returns: { mapId, name, ok, modes: { mode, ok, failures: { code, message, at? }[], warnings: { code, message, at? }[] }[] } | null: ok false when it can't be finished (failures say why and where); warnings are advice.
+Returns: { mapId, name, ok, finishable, modes: { mode, ok, finishable, failures: { code, message, at? }[], warnings: { code, message, at? }[] }[] } | null: ok false when it can't be finished (failures say why and where); warnings are advice; finishable false with ok true: the checker couldn't prove it (too many switches and story steps): play it through.
 
 Checked in each mode the map is for (Campaign or Co-op, Deathmatch, Team, Horde). Jumping counts when the game allows it. Codes include key-behind-own-door, door-never-opens, switch-behind-door, blocked-by-object, trap (a place with no way out), door-to-nowhere, too-complex (it can't prove it: play it through).
 
@@ -936,7 +936,7 @@ Check the map and repair what stops it being finished, as one undo step (the "Ch
 | --- | --- | --- | --- |
 | `mapId` | `string` | `the open map` | The map to fix (from sfm.maps()). |
 
-Returns: { mapId, ok, fixed: string[], left: string[] } | null: what was done, one sentence each, and what is left to fix by hand.
+Returns: { mapId, ok, finishable, fixed: string[], left: string[] } | null: what was done, one sentence each, and what is left to fix by hand.
 
 Repairs: moves a key to before its door, puts in a switch for a door that has none (or moves one that is behind its door), takes away a solid object in the way, adds a teleporter out of a pit with no way back, puts a health pack in an empty sealed room, moves a start or item to where the player gets to. The map is not changed when there is nothing to fix. Ctrl+Z undoes it.
 
@@ -952,7 +952,7 @@ Check every map of a campaign, in order, as it is played: which can't be finishe
 | --- | --- | --- | --- |
 | `campaignId` | `string` | `the first campaign, else every episode, else the start map` | The campaign's id (what sfm.story.addCampaign returned, or sfm.getProject().campaigns). |
 
-Returns: { ok, maps: { mapId, name, mode, ok, failures }[], problems: string[] } | null: problems has one sentence for each map that can't be finished.
+Returns: { ok, maps: { mapId, name, mode, ok, failures }[], problems: string[], unproven: string[] } | null: problems has one sentence for each map that can't be finished; unproven, one for each the checker couldn't prove either way.
 
 ```js
 const r = sfm.checkCampaign(); if (!r.ok) console.log(r.problems)
@@ -1996,6 +1996,7 @@ Endless mode (Game settings → Endless): an Endless button on the title screen 
 | `patch.keepWeapons` | `boolean` | optional | Keep weapons, ammunition and health between maps. |
 | `patch.music` | `boolean` | optional | Music that fits each map. |
 | `patch.route` | `'straightforward' \| 'exploring' \| 'complex'` | optional | How easy the way round each map is (straightforward: the default). |
+| `patch.layout` | `'straightforward' \| 'exploring' \| 'complex'` | optional | The same as route. |
 
 Returns: { on, randomMap, themes, size, complexity, climb, keepWeapons, music, route? }
 
@@ -3507,7 +3508,7 @@ The map some options make, checked and scored, without adding it.
 | `opts.music` | `boolean` | `true` | Add music that fits the map (a built-in tune if one fits, else one made from the code). |
 | `opts.musicMood` | `string` | `'auto'` | A mood from sfm.musicStyles(), or 'auto' (fitted to the map). |
 | `opts.chaos` | `integer` | `20` | randomMap only: 0 (sensible) to 100 (wild). |
-| `opts.layout` | `'auto' \| 'branching' \| 'hub' \| 'ring' \| 'horseshoe' \| 'grid' \| 'lanes' \| 'line'` | `'auto'` | How the areas hang together (lanes: three routes, for team games). |
+| `opts.layout` | `'auto' \| 'branching' \| 'hub' \| 'ring' \| 'horseshoe' \| 'grid' \| 'lanes' \| 'line' \| 'straightforward' \| 'exploring' \| 'complex'` | `'auto'` | How the areas hang together (lanes: three routes, for team games). 'straightforward', 'exploring' and 'complex' are taken as route (the way round; an explicit route wins) and leave the floor plan to the map. |
 | `opts.personality` | `string` | `'auto'` | 'tactical', 'expansive', 'explorer', 'labyrinth', 'arena', 'hybrid', two joined with '+', or 'auto'. |
 | `opts.sketch` | `string[] \| null` | `null` | Designer-guided: rows of letters, one per area slot (R room, Y yard, C cave, S start, E exit, B boss, '.' none). |
 | `opts.place` | `string` | `'auto'` | What the map is of: a place kind id that fits the theme ('hospital', 'mall', 'monastery'…), or 'auto' (from the code). Deathmatch, team and horde maps rebuild it as an arena (its courtyard, its hub); 'none' for a plain arena. |
@@ -3549,7 +3550,7 @@ Several maps for the same options (codes one after another), best hand-made feel
 | `opts.music` | `boolean` | `true` | Add music that fits the map (a built-in tune if one fits, else one made from the code). |
 | `opts.musicMood` | `string` | `'auto'` | A mood from sfm.musicStyles(), or 'auto' (fitted to the map). |
 | `opts.chaos` | `integer` | `20` | randomMap only: 0 (sensible) to 100 (wild). |
-| `opts.layout` | `'auto' \| 'branching' \| 'hub' \| 'ring' \| 'horseshoe' \| 'grid' \| 'lanes' \| 'line'` | `'auto'` | How the areas hang together (lanes: three routes, for team games). |
+| `opts.layout` | `'auto' \| 'branching' \| 'hub' \| 'ring' \| 'horseshoe' \| 'grid' \| 'lanes' \| 'line' \| 'straightforward' \| 'exploring' \| 'complex'` | `'auto'` | How the areas hang together (lanes: three routes, for team games). 'straightforward', 'exploring' and 'complex' are taken as route (the way round; an explicit route wins) and leave the floor plan to the map. |
 | `opts.personality` | `string` | `'auto'` | 'tactical', 'expansive', 'explorer', 'labyrinth', 'arena', 'hybrid', two joined with '+', or 'auto'. |
 | `opts.sketch` | `string[] \| null` | `null` | Designer-guided: rows of letters, one per area slot (R room, Y yard, C cave, S start, E exit, B boss, '.' none). |
 | `opts.place` | `string` | `'auto'` | What the map is of: a place kind id that fits the theme ('hospital', 'mall', 'monastery'…), or 'auto' (from the code). Deathmatch, team and horde maps rebuild it as an arena (its courtyard, its hub); 'none' for a plain arena. |
@@ -3590,7 +3591,7 @@ The plan behind a map before its rooms are built: areas (job, archetype, zone, h
 | `opts.music` | `boolean` | `true` | Add music that fits the map (a built-in tune if one fits, else one made from the code). |
 | `opts.musicMood` | `string` | `'auto'` | A mood from sfm.musicStyles(), or 'auto' (fitted to the map). |
 | `opts.chaos` | `integer` | `20` | randomMap only: 0 (sensible) to 100 (wild). |
-| `opts.layout` | `'auto' \| 'branching' \| 'hub' \| 'ring' \| 'horseshoe' \| 'grid' \| 'lanes' \| 'line'` | `'auto'` | How the areas hang together (lanes: three routes, for team games). |
+| `opts.layout` | `'auto' \| 'branching' \| 'hub' \| 'ring' \| 'horseshoe' \| 'grid' \| 'lanes' \| 'line' \| 'straightforward' \| 'exploring' \| 'complex'` | `'auto'` | How the areas hang together (lanes: three routes, for team games). 'straightforward', 'exploring' and 'complex' are taken as route (the way round; an explicit route wins) and leave the floor plan to the map. |
 | `opts.personality` | `string` | `'auto'` | 'tactical', 'expansive', 'explorer', 'labyrinth', 'arena', 'hybrid', two joined with '+', or 'auto'. |
 | `opts.sketch` | `string[] \| null` | `null` | Designer-guided: rows of letters, one per area slot (R room, Y yard, C cave, S start, E exit, B boss, '.' none). |
 | `opts.place` | `string` | `'auto'` | What the map is of: a place kind id that fits the theme ('hospital', 'mall', 'monastery'…), or 'auto' (from the code). Deathmatch, team and horde maps rebuild it as an arena (its courtyard, its hub); 'none' for a plain arena. |
@@ -3632,7 +3633,7 @@ Generate a whole map and add it to the project (one undo step), then open it.
 | `opts.music` | `boolean` | `true` | Add music that fits the map (a built-in tune if one fits, else one made from the code). |
 | `opts.musicMood` | `string` | `'auto'` | A mood from sfm.musicStyles(), or 'auto' (fitted to the map). |
 | `opts.chaos` | `integer` | `20` | randomMap only: 0 (sensible) to 100 (wild). |
-| `opts.layout` | `'auto' \| 'branching' \| 'hub' \| 'ring' \| 'horseshoe' \| 'grid' \| 'lanes' \| 'line'` | `'auto'` | How the areas hang together (lanes: three routes, for team games). |
+| `opts.layout` | `'auto' \| 'branching' \| 'hub' \| 'ring' \| 'horseshoe' \| 'grid' \| 'lanes' \| 'line' \| 'straightforward' \| 'exploring' \| 'complex'` | `'auto'` | How the areas hang together (lanes: three routes, for team games). 'straightforward', 'exploring' and 'complex' are taken as route (the way round; an explicit route wins) and leave the floor plan to the map. |
 | `opts.personality` | `string` | `'auto'` | 'tactical', 'expansive', 'explorer', 'labyrinth', 'arena', 'hybrid', two joined with '+', or 'auto'. |
 | `opts.sketch` | `string[] \| null` | `null` | Designer-guided: rows of letters, one per area slot (R room, Y yard, C cave, S start, E exit, B boss, '.' none). |
 | `opts.place` | `string` | `'auto'` | What the map is of: a place kind id that fits the theme ('hospital', 'mall', 'monastery'…), or 'auto' (from the code). Deathmatch, team and horde maps rebuild it as an arena (its courtyard, its hub); 'none' for a plain arena. |
@@ -3674,7 +3675,7 @@ Generate a run of maps as a new episode, in order, harder as it goes.
 | `opts.music` | `boolean` | `true` | Add music that fits the map (a built-in tune if one fits, else one made from the code). |
 | `opts.musicMood` | `string` | `'auto'` | A mood from sfm.musicStyles(), or 'auto' (fitted to the map). |
 | `opts.chaos` | `integer` | `20` | randomMap only: 0 (sensible) to 100 (wild). |
-| `opts.layout` | `'auto' \| 'branching' \| 'hub' \| 'ring' \| 'horseshoe' \| 'grid' \| 'lanes' \| 'line'` | `'auto'` | How the areas hang together (lanes: three routes, for team games). |
+| `opts.layout` | `'auto' \| 'branching' \| 'hub' \| 'ring' \| 'horseshoe' \| 'grid' \| 'lanes' \| 'line' \| 'straightforward' \| 'exploring' \| 'complex'` | `'auto'` | How the areas hang together (lanes: three routes, for team games). 'straightforward', 'exploring' and 'complex' are taken as route (the way round; an explicit route wins) and leave the floor plan to the map. |
 | `opts.personality` | `string` | `'auto'` | 'tactical', 'expansive', 'explorer', 'labyrinth', 'arena', 'hybrid', two joined with '+', or 'auto'. |
 | `opts.sketch` | `string[] \| null` | `null` | Designer-guided: rows of letters, one per area slot (R room, Y yard, C cave, S start, E exit, B boss, '.' none). |
 | `opts.place` | `string` | `'auto'` | What the map is of: a place kind id that fits the theme ('hospital', 'mall', 'monastery'…), or 'auto' (from the code). Deathmatch, team and horde maps rebuild it as an arena (its courtyard, its hub); 'none' for a plain arena. |
@@ -3708,6 +3709,7 @@ A random map, always right for its mode, with any options locked to values you g
 | `opts.code` | `string` | optional | A code, for the same random map again. |
 | `opts.music` | `boolean` | optional | Music on or off. |
 | `opts.route` | `'straightforward' \| 'exploring' \| 'complex'` | `'straightforward'` | Campaign and co-op: how easy the way round is; never left to chance. |
+| `opts.layout` | `'straightforward' \| 'exploring' \| 'complex'` | optional | The same as route (the word the owner spec uses). |
 
 Returns: { mapId, ok, simplified, summary, score: { total, parts }, notes, failures, warnings, resolved, music, options, ms } (null when it cannot: sfm.lastError() says why). notes: plain words on the weak parts. resolved: what random and auto became. simplified: a note when the map had to be made simpler than asked so it can surely be finished, else null.
 

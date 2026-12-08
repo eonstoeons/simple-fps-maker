@@ -175,24 +175,19 @@ export function normalizePacks(raw: unknown): GamePack[] | undefined {
   return out.length ? out : undefined;
 }
 
-/** After the rest of the project is read: forget maps, episodes, the campaign and assets that are gone. */
+/**
+ * After the rest of the project is read. A pack keeps the ids of its maps, episodes, campaign and cover even when
+ * they were deleted: it is the record of what was made, so its check can say what is gone ("Campaign map 2 of 2 was
+ * deleted") instead of reading as complete (DQA-18). Only what it merely mentions is tidied: music no project
+ * asset has any more, and the choice of maps for a "selected maps" export.
+ */
 export function dropMissingPackRefs(
   packs: GamePack[],
   have: { levels: ReadonlySet<string>; episodes: ReadonlySet<string>; campaigns: ReadonlySet<string>; assets: ReadonlySet<string> },
 ): void {
   for (const p of packs) {
-    if (p.campaign) {
-      p.campaign.levels = p.campaign.levels.filter((x) => have.levels.has(x));
-      p.campaign.episodes = p.campaign.episodes.filter((x) => have.episodes.has(x));
-      if (!have.campaigns.has(p.campaign.campaignId)) p.campaign = null;
-    }
-    p.horde = p.horde.filter((m) => have.levels.has(m.levelId));
-    p.deathmatch = p.deathmatch.filter((m) => have.levels.has(m.levelId));
-    p.team = p.team.filter((m) => have.levels.has(m.levelId));
-    for (const k of Object.keys(p.music)) if (!have.levels.has(k)) delete p.music[k];
     for (const [k, v] of Object.entries(p.music)) if (v && !have.assets.has(v)) p.music[k] = null;
     p.assets = p.assets.filter((a) => have.assets.has(a));
-    if (p.cover && !have.assets.has(p.cover)) p.cover = null;
     p.options.selected = p.options.selected.filter((x) => have.levels.has(x));
   }
 }

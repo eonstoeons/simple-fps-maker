@@ -88,7 +88,10 @@ test('a game pack: made and checked in the window, saved and reopened, one map o
   await expect(page.getByTestId('pack-more')).not.toHaveAttribute('open', '');
   await page.getByTestId('pack-title').fill('Dead Harbour');
   await page.getByTestId('pack-theme').selectOption('zombie');
-  await page.getByTestId('pack-theme-mode').locator('[role=radio]', { hasText: /^Campaign places as arenas$/ }).click();
+  await page
+    .getByTestId('pack-theme-mode')
+    .locator('[role=radio]', { hasText: /^Campaign places as arenas$/ })
+    .click();
   const set = async (id: string, v: number) => {
     const box = page.getByTestId(id).locator('input');
     await box.fill(String(v));
@@ -145,7 +148,8 @@ test('a game pack: made and checked in the window, saved and reopened, one map o
   const before = await page.evaluate(() => JSON.stringify(window.sfm.getProject()!.packs));
   const id = await page.evaluate(() => window.sfm.getProject()!.id);
   await page.reload();
-  await expect(page.getByTestId('home')).toBeVisible();
+  // The home screen, or the editor straight away when "reopen last" is on.
+  await expect(page.locator('[data-testid="home"],[data-testid="editor"]').first()).toBeVisible();
   await page.evaluate(async (pid) => window.sfm.openProject(pid), id);
   await expect(page.getByTestId('editor')).toBeVisible();
   expect(await page.evaluate(() => JSON.stringify(window.sfm.getProject()!.packs))).toBe(before);

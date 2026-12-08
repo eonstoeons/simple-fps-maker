@@ -209,7 +209,7 @@ export const ARC_SHOWN: Record<ArcPath, { deed: string[]; after: string[] }> = {
     after: ['{name} has not worn the badge since. It is in a drawer somewhere, face down.', '{name} works for whoever knocks now, and keeps no record of it.'],
   },
   acceptance: {
-    deed: ['{name} sits a long time with {thing}, then puts it down, and gets up.', '{name} stops setting a place for {dead}, and says nothing about it.'],
+    deed: ['{name} sits a long time with {thing}, then puts it down, and gets up.', '{name} stops saving a place by the fire for the ones who are not coming, and says nothing about it.'],
     after: ['{name} talks about the ones who are gone now, out loud, and laughs at the right bits.', '{name} kept {thing}. It is all {name} kept, and it is enough.'],
   },
   forgiveness: {

@@ -30,6 +30,7 @@ export const REPAIRS: Record<string, string> = {
   'key-behind-own-door': 'Move the key to where the player gets to it before its door.',
   'key-behind-locked-door': 'Move the key to where the player gets to it before the locked door.',
   'key-unreachable': 'Move the key to where the player can walk to it.',
+  'key-hidden': 'Show the key from the start.',
   'key-in-wall': 'Move the key onto open floor the player gets to.',
   'door-never-opens': 'Put in a switch the player can reach, linked to this door.',
   'switch-behind-door': 'Move the switch to the side of the door the player comes from.',
@@ -132,6 +133,12 @@ function withFloor(level: Level, f: number, fn: (fl: Floor) => Floor): Level {
 function moveThing(level: Level, f: number, id: string, to: Where): Level {
   return withFloor(level, f, (fl) => ({ ...fl, things: fl.things.map((t) => (t.id === id ? { ...t, x: to.x + 0.5, y: to.y + 0.5 } : t)) }));
 }
+/** The same props with Hidden turned off (as the editor does it: no 'hidden' at all). */
+function shown(props: Thing['props']): Thing['props'] {
+  const out = { ...props };
+  delete out.hidden;
+  return out;
+}
 function thingAtWhere(level: Level, w: Where, test: (t: Thing) => boolean): Thing | undefined {
   return level.floors[w.floor]?.things.find((t) => Math.floor(t.x) === w.x && Math.floor(t.y) === w.y && test(t));
 }
@@ -189,6 +196,15 @@ function fixOne(level: Level, fd: Finding, c: Ctx): Fix {
       const sp = k ? keySpot(c, w.floor) : null;
       if (!k || !sp) return null;
       return { level: moveThing(level, w.floor, k.id, sp), said: `Moved the ${nameOf(k)} from ${xy(w)} to ${xy(sp)}, where the player gets to it before its door.` };
+    }
+    case 'key-hidden': {
+      if (!w) return null;
+      const k = thingAtWhere(level, w, (t) => !!thingInfo(t.type)?.key);
+      if (!k) return null;
+      return {
+        level: withFloor(level, w.floor, (fl) => ({ ...fl, things: fl.things.map((t) => (t.id === k.id ? { ...t, props: shown(t.props) } : t)) })),
+        said: `Made the ${nameOf(k)} at ${xy(w)} show from the start (nothing ever showed it).`,
+      };
     }
     case 'door-never-opens': {
       if (!w) return null;

@@ -12,6 +12,8 @@ export interface MapCheck {
   name: string;
   mode: PlayMode;
   ok: boolean;
+  /** Proven finishable on every difficulty (false with ok true: too many switches and story steps to be sure). */
+  finishable: boolean;
   failures: Finding[];
   warnings: Finding[];
 }
@@ -21,6 +23,8 @@ export interface ProjectCheck {
   maps: MapCheck[];
   /** Plain sentences, one per failed map ("Map 2 (campaign): …"). */
   problems: string[];
+  /** Plain sentences, one per hand-made map the checker could not prove either way (play it through to be sure). */
+  unproven: string[];
 }
 
 const has = (level: Level, ...types: string[]) => level.floors.some((f) => f.things.some((t) => types.includes(t.type)));
@@ -45,13 +49,16 @@ export function checkMapIn(project: Project, levelId: string, o: { strict?: bool
   if (!level) return [];
   return (o.only ?? modesOf(level)).map((mode) => {
     const r = checkPlayable(level, { mode, story: project.story, strict: o.strict, jump: project.settings.allowJump });
-    return { levelId, name: level.name, mode, ok: r.ok, failures: r.failures, warnings: r.warnings };
+    return { levelId, name: level.name, mode, ok: r.ok, finishable: r.finishable, failures: r.failures, warnings: r.warnings };
   });
 }
 
 function sum(maps: MapCheck[]): ProjectCheck {
   const problems = maps.filter((m) => !m.ok).map((m) => `${m.name} (${m.mode}): ${m.failures[0]?.message ?? 'it cannot be finished.'}`);
-  return { ok: problems.length === 0, maps, problems };
+  const unproven = maps
+    .filter((m) => m.ok && !m.finishable)
+    .map((m) => `${m.name} (${m.mode}): the checker couldn't prove it can be finished (too many switches and story steps to follow). Play it through to be sure.`);
+  return { ok: problems.length === 0, maps, problems, unproven };
 }
 
 /** The maps of a campaign (every episode in it, in order), or of every episode, or the start map: as campaign maps. */

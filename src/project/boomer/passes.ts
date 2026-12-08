@@ -380,11 +380,22 @@ function closets(level: Level, want: number, reward: string[], rng: Rng, r: numb
   // Indoors or out (outdoors, an open-air nook behind the wall).
   const plain = (c: Cell | undefined) => !!c && c.kind === 'floor' && !c.door && !c.window && !c.water && !c.lift && !c.secret && c.stairs === undefined;
   const textures = [...new Set(f.cells.filter((c) => c.kind === 'wall').map((c) => c.wall))];
+  // Wall cells something hangs on (a wall light, a sign): never made into a secret door, or it would hang in the air.
+  const hung = new Set<string>();
+  for (const t of f.things)
+    if (t.type === 'decoration' && typeof t.props.art === 'string' && getProp(t.props.art)?.mount === 'wall')
+      for (const [dx, dy] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ])
+        hung.add(`${Math.floor(t.x) + dx},${Math.floor(t.y) + dy}`);
   const cands: { x: number; y: number; dx: number; dy: number }[] = [];
   for (let y = 2; y < H - 2; y++)
     for (let x = 2; x < W - 2; x++) {
       const w = f.cells[y * W + x];
-      if (w.kind !== 'wall') continue;
+      if (w.kind !== 'wall' || hung.has(`${x},${y}`)) continue;
       for (const [dx, dy] of [
         [1, 0],
         [-1, 0],

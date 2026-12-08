@@ -26,6 +26,11 @@ export function checkOpenMap(): string {
     return said;
   }
   const bad = modes.filter((m) => !m.ok);
+  if (!bad.length && modes.some((m) => !m.finishable)) {
+    const said = "The checker couldn't prove this map can be finished: it has too many switches and story steps to follow. Play it through to be sure.";
+    store.log('warning', said, true);
+    return said;
+  }
   if (!bad.length) {
     const advice = modes.reduce((n, m) => n + m.warnings.length, 0);
     const said = `This map can be finished on every difficulty.${advice ? ` ${advice} piece${advice === 1 ? '' : 's'} of advice in the Problems list.` : ''}`;
@@ -53,6 +58,11 @@ export function checkAndFixMap(): string {
     return said;
   }
   const r = repairMap(level, { mode, story: p.story, jump: p.settings.allowJump });
+  if (!r.done.length && r.result.ok && !r.result.finishable) {
+    const said = "Nothing the fixer can repair, but the checker couldn't prove this map can be finished (too many switches and story steps to follow). Play it through to be sure.";
+    store.log('warning', said, true);
+    return said;
+  }
   if (!r.done.length) {
     const said = r.result.ok
       ? `Nothing to fix: this map can be finished on every difficulty.${r.result.warnings.length ? ` ${r.result.warnings.length} piece${r.result.warnings.length === 1 ? '' : 's'} of advice in the Problems list.` : ''}`
@@ -63,7 +73,9 @@ export function checkAndFixMap(): string {
   if (!store.edit('Check and fix map', (proj) => replaceLevel(proj, level.id, () => r.level))) return '';
   for (const d of r.done) store.log('success', d);
   const left = r.result.failures;
-  const said = left.length
+  const said = !left.length && !r.result.finishable
+    ? `Fixed ${r.done.length} thing${r.done.length === 1 ? '' : 's'} (see Activity), but the checker couldn't prove the map can be finished now: play it through to be sure. Ctrl+Z undoes it.`
+    : left.length
     ? `Fixed ${r.done.length} thing${r.done.length === 1 ? '' : 's'}; still to fix by hand: ${left[0].message} Ctrl+Z undoes the fixes.`
     : `Fixed ${r.done.length} thing${r.done.length === 1 ? '' : 's'} (see Activity): the map can be finished now. Ctrl+Z undoes it.`;
   store.log(left.length ? 'warning' : 'success', said, true);
@@ -76,6 +88,12 @@ export function checkWholeCampaign(): string {
   if (!p) return '';
   const r = checkCampaign(p, undefined, {});
   const n = r.maps.length;
+  if (r.ok && r.unproven.length) {
+    for (const line of r.unproven) store.log('warning', line);
+    const said = `No campaign map is stuck for sure, but ${r.unproven.length} of ${n} couldn't be proven finishable (see Activity): play ${r.unproven.length === 1 ? 'it' : 'them'} through to be sure.`;
+    store.log('warning', said, true);
+    return said;
+  }
   if (r.ok) {
     const said = `All ${n} campaign map${n === 1 ? '' : 's'} can be finished.`;
     store.log('success', said, true);

@@ -12,6 +12,10 @@ describe('PROG: templates and genre games pass the deep check', () => {
     it(`${t.id}: no problems from the deep check`, () => {
       const p = createProjectFromTemplate(`T ${t.id}`, t.id);
       for (const level of p.levels) expect(playableProblems(level, p.story, [], p.settings.allowJump).map((x) => `${x.severity}: ${x.message}`)).toEqual([]);
-      if (t.id !== 'empty' && t.id !== 'starter-room') expect(checkCampaign(p).problems).toEqual([]);
+      // Templates with no exit yet (a start to build on) are told just that, and nothing else.
+      const exits = p.levels.every((l) => l.floors.some((f) => f.things.some((x) => x.type === 'exit')));
+      const said = checkCampaign(p).problems;
+      if (exits) expect(said).toEqual([]);
+      else expect(said.every((x) => x.includes('The map has no exit'))).toBe(true);
     }, 60000);
 });

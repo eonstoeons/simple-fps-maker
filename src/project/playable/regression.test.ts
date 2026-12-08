@@ -5,7 +5,7 @@
  * playability check, and generateMap must say ok (the gate is part of its own check).
  */
 import { describe, expect, it } from 'vitest';
-import { generateMap, type GenOptions } from '../generator';
+import { buildOnce, DEFAULT_CONTEXT, generateMap, normalizeOptions, type GenOptions } from '../generator';
 import { checkGenerated } from './gate';
 
 const CASES: [Partial<GenOptions>, string][] = [
@@ -32,5 +32,20 @@ describe('PROG regression: codes that made broken maps', () => {
       const check = checkGenerated(r.level, r.options.mode, { sequences: r.sequences ?? [], documents: r.documents, speakers: r.speakers ?? [], dialogues: r.dialogues ?? [] });
       expect(check.failures.map((f) => `${f.code}: ${f.message}`)).toEqual([]);
       expect(r.ok).toBe(true);
+    }, 120000);
+});
+
+// LVL's gate cases (first try of each code): a door whose two sides join some other way round was taken for a door
+// onto an empty sealed room (the second side's walk stopped where the first side's had been).
+const LOOPS: Partial<GenOptions>[] = [
+  { mode: 'campaign', size: 'small', complexity: 2, theme: 'fantasy', code: 'GATE-0021', music: false },
+  { mode: 'campaign', size: 'medium', complexity: 4, theme: 'industrial', code: 'GATE-0028', music: false },
+];
+
+describe('PROG regression: a door on a loop is not a door to nowhere', () => {
+  for (const o of LOOPS)
+    it(`${o.code}`, () => {
+      const r = buildOnce(normalizeOptions(o), DEFAULT_CONTEXT, 0);
+      expect(checkGenerated(r.level, 'campaign').failures.filter((f) => f.code === 'door-to-nowhere')).toEqual([]);
     }, 120000);
 });

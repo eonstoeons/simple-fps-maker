@@ -211,6 +211,12 @@ export function generateBoomer(raw: Partial<BoomerSettings>, ctx: GenContext = D
   return best!;
 }
 
+/** One variation by number (0, 1, 2: the preferred layouts; 100 and up: the simpler fallback), for tests. */
+export function boomerVariation(raw: Partial<BoomerSettings>, v: number, ctx: GenContext = DEFAULT_CONTEXT): BoomerResult {
+  const s = normalizeBoomerSettings({ ...BOOMER_DEFAULTS, ...raw });
+  return buildVariation(s, resolveWorld(s), ctx, v, []);
+}
+
 function buildVariation(s: BoomerSettings, w: ResolvedWorld, ctx: GenContext, v: number, history: readonly GenerationHistoryEntry[]): BoomerResult {
   const simple = v >= 100;
   const gen = generateMap(simple ? simpleOptions(s, w, v) : optionsFor(s, w, v), ctx);

@@ -8,7 +8,7 @@
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { it } from 'vitest';
 import { Rng } from '../../music/rng';
-import { generateMap, codeFrom, GEN_MODES, SETTING_IDS, type GenOptions, type GenResult } from '../generator';
+import { generateMap, codeFrom, GEN_MODES, SETTING_IDS, SIZE_IDS, type GenOptions, type GenResult } from '../generator';
 import { allThemes } from '../generator/catalog';
 import { generateRun } from '../generator/project';
 import { endlessMap } from '../endless';
@@ -87,8 +87,17 @@ it.skipIf(!N)(`audit ${N} maps (${KIND})`, () => {
     code: codeFrom(rng.u32()),
   });
   const kinds = KIND === 'all' ? ['gen', 'gen', 'gen', 'run', 'endless', 'camp', 'boomer'] : [KIND];
+  // grid: every theme × mode × size × complexity in turn (the rest random), so no combination is left out.
+  const grid = KIND === 'grid' ? themes.flatMap((theme) => GEN_MODES.flatMap((mode) => SIZE_IDS.flatMap((size) => [1, 2, 3, 4, 5].map((complexity) => ({ theme, mode, size, complexity }))))) : [];
   let k = 0;
   while (made < N) {
+    if (KIND === 'grid') {
+      const o = { ...randomOpts(), ...grid[(Number(process.env.SFM_PROG_GRID_FROM ?? 0) + k++) % grid.length] };
+      const t = performance.now();
+      const r = generateMap(o);
+      check('grid', o, r.options.mode, r.level, null, r, performance.now() - t);
+      continue;
+    }
     const kind = kinds[k++ % kinds.length];
     if (kind === 'gen') {
       const o = randomOpts();

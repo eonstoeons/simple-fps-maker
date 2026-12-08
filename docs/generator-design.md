@@ -121,6 +121,26 @@ differ from the game's, the map gets its own `Level.startWeapons` (with two pick
 game uses them whenever the map starts fresh. Gaps in the library: the sci-fi laser pistols and rifles and the fantasy
 magic staffs shoot the ammunition of the gun they are built on (bullets, rockets), so they are left out.
 
+### Finishable by construction, and never handed out broken (owner spec Parts 5-7)
+
+- **Layout** (`route`, also accepted as `layout: 'straightforward' | 'exploring' | 'complex'`): Straightforward is the
+  default for maps, runs, story campaigns, packs and Endless. It has a spine as the way on, side branches at most two
+  rooms off it, at most one key on Small and Medium maps (two on Large) next to the room where its door is first seen,
+  the main rooms lit a little brighter, and no maze. Some exploring allows 2 or 3 keys. Complex ("Complex layouts with
+  backtracking and more exploration") allows every key the complexity has.
+- **Protected while placing** (`populate.ts`): keys and the exit go only on cells walkable from their room's way in
+  past the props already standing. The 8 cells round every key, exit, switch, weapon and the start take no solid
+  decoration later. No solid decoration reaches into a doorway, a secret door, a main-route lane, stairs or a lift. A
+  secret door is never carved behind a prop. A shortcut that gets no switch becomes a plain door.
+- **The gate**: every variation goes through the strict playability check (`../playable/gate.ts`, PROG) on the final
+  map, with its story. A failure counts like any other check failure: the next variation is tried, then simpler ones,
+  then a safe fallback (complexity 1, straightforward, a plain line of areas) that carries the note "Simplified this
+  map to ensure it is playable." When the gate proves a map, the old walk-only reach check cannot veto it, except for
+  thing-unreachable.
+- **Fail-closed delivery**: a map that is still not ok is never shown (the Generate window says it was held back), kept,
+  added to a run (`generateRun` tries more codes first), played in Endless or Random map (more codes first, then a
+  plain message), or added by `sfm.randomMap`.
+
 ## 3. Competitive multiplayer
 
 - No dead ends. Everything loops, and the middle is reached by more than one route.

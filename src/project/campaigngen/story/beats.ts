@@ -152,7 +152,7 @@ export const REASONS: Record<MissionType, string[]> = {
   investigation: ['Whatever happened at {place} happened there first. The answer is there or nowhere.', 'The {record} at {place} is the one record nobody has read since.'],
   evacuation: ['The people at {place} have hours, not days.', 'Nobody at {place} will leave unless someone comes and shows them the way.'],
   defense: ['If {place} falls, there is nothing between {threat} and everyone else.', 'Everyone you have met so far is sleeping behind {place}.'],
-  assault: ['{Place} is the one way through, and it has to be cleared before anyone else can use it.', 'While {place} is lost, nobody can get through to the others.'],
+  assault: ['{Place} is the one way through, and it has to be cleared before anyone else can use it.', 'While {place} is lost, the others are cut off.'],
   infiltration: ['Without {target}, the people waiting on you go without.', 'Whoever has {target} decides who lasts. Better it is you.'],
   exploration: ['The only way on is through {place}, and nobody has mapped it since {disaster}.', 'Somewhere in {place} is the way on. Nobody else is going to find it.'],
   recovery: ['Everyone is short of {target}, and the last of it is at {place}.', 'Without {target}, everything else you have done comes undone.'],

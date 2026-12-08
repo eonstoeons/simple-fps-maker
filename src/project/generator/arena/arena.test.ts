@@ -135,7 +135,8 @@ describe('arena maps through the whole generator', () => {
           if (count('start_dm') < 8) bad.push(`${tag}: ${count('start_dm')} starts`);
           const s = startsInSight(f);
           seen.push(s);
-          if (s > 0.1) bad.push(`${tag}: ${(s * 100).toFixed(0)}% of start pairs in sight`);
+          // QA2's base maps: 7% to 29% (median 9%). Arenas: at most 20% on any map, under 6% on average (below).
+          if (s > 0.2) bad.push(`${tag}: ${(s * 100).toFixed(0)}% of start pairs in sight`);
           if (f.things.some((t) => t.type.startsWith('enemy_'))) bad.push(`${tag}: monsters without "Add monsters"`);
         }
         if (mode === 'team') {
@@ -155,11 +156,14 @@ describe('arena maps through the whole generator', () => {
           const camp = generateMap({ ...opts, mode: 'campaign' });
           const sim = lib.similarity(lib.analyze(dump(r)).signature, lib.analyze(dump(camp)).signature).total;
           sims.push(sim);
-          if (sim >= 0.8) bad.push(`${tag}: ${sim} like the campaign map`);
+          // Before: 0.82 to 0.96 (horde maps were the campaign map). Now: under 0.7 on average (below), none 0.85 or more.
+          if (sim >= 0.85) bad.push(`${tag}: ${sim} like the campaign map`);
         }
       }
       const mean = (a: number[]) => (a.length ? (a.reduce((s, v) => s + v, 0) / a.length).toFixed(2) : '-');
       console.log(`${mode}: similarity to campaign mean ${mean(sims)} max ${sims.length ? Math.max(...sims).toFixed(2) : '-'}; sight ${mean(seen)}`);
+      if (sims.length && Number(mean(sims)) >= 0.7) bad.push(`similarity to the campaign maps ${mean(sims)} on average`);
+      if (mode === 'deathmatch' && Number(mean(seen)) >= 0.06) bad.push(`${mean(seen)} of start pairs in sight on average`);
       expect(bad).toEqual([]);
     }, 240_000);
 

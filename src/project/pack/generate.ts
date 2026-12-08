@@ -118,7 +118,9 @@ interface Planned {
 /** What each horde, deathmatch and team map will be: its theme, the place it reinterprets, its code. */
 export function planStandalone(o: PackOptions, b: Bible | null): Planned[] {
   const t = packThemes(o);
-  const places = worldPlaces(b);
+  // One theme for everything: only the world's places of that theme (a western pack has no horror monastery arena).
+  const all = worldPlaces(b);
+  const places = o.themeMode === 'one' ? all.filter((p) => themeOfPlace(p) === t.primary) : all;
   const out: Planned[] = [];
   const modes: [StandaloneMode, number][] = [
     ['horde', o.horde],
@@ -199,7 +201,10 @@ export function startPackBuild(project0: Project, raw: Partial<PackOptions> | un
   let planned: Planned[] = [];
   const made: Record<StandaloneMode, PackMap[]> = { horde: [], deathmatch: [], team: [] };
   const leftOut: string[] = [];
-  const recordId = planIdFor(campaignSettingsFor(o));
+  // A pack's campaign is always a new one: the same choices again must not build over the first pack's maps (DQA-17).
+  const planIds = new Set((project0.campaignPlans ?? []).map((r) => r.id));
+  let recordId = planIdFor(campaignSettingsFor(o));
+  for (let k = 2, base = recordId; planIds.has(recordId); k++) recordId = `${base}_${k}`;
 
   // The steps: plan, each campaign map, the campaign's episodes, each standalone map. finish() adds the rest.
   type Step = { label: string; run: () => void };
@@ -287,7 +292,9 @@ export function startPackBuild(project0: Project, raw: Partial<PackOptions> | un
         const taken = new Set(project.levels.map((l) => l.name.toLowerCase()));
         // The arena generator's own name for a campaign place ("Ashford Hospital: Courtyard"), unless the game has it.
         const own = p.place && r.level.name.startsWith(`${p.place.name}: `) && !taken.has(r.level.name.toLowerCase()) ? r.level.name : null;
-        const added = addGenerated(project, r, { name: own ?? standaloneName(p, taken) });
+        // A map name starts with a capital, even after a place called "the Bramton Heights subdivision".
+        const name = own ?? standaloneName(p, taken);
+        const added = addGenerated(project, r, { name: name.charAt(0).toUpperCase() + name.slice(1) });
         project = { ...added.project, levels: added.project.levels.map((l) => (l.id === added.levelId ? setMapTypes(l, TYPES[p.mode]) : l)) };
         results.set(added.levelId, r);
         made[p.mode].push({ levelId: added.levelId, theme: r.resolved.theme, place: p.place?.name ?? '', code: r.options.code });
@@ -315,7 +322,8 @@ export function startPackBuild(project0: Project, raw: Partial<PackOptions> | un
     ];
     const music: Record<string, string | null> = {};
     for (const id of levelIds) music[id] = project.levels.find((l) => l.id === id)?.environment.music ?? null;
-    const presets = packPresets(o.title, campaign, made, o.export === 'selected' ? (o.selected.length ? o.selected : levelIds) : null);
+    const presetNames = new Set((project.settings.export.presets ?? []).map((x) => x.name.toLowerCase()));
+    const presets = packPresets(o.title, campaign, made, o.export === 'selected' ? (o.selected.length ? o.selected : levelIds) : null, presetNames);
     project = {
       ...project,
       settings: { ...project.settings, export: { ...project.settings.export, presets: [...(project.settings.export.presets ?? []), ...presets] } },
@@ -347,7 +355,9 @@ export function startPackBuild(project0: Project, raw: Partial<PackOptions> | un
       validation: { ok: false, at: 0, summary: '', maps: [], problems: [], leftOut },
       options: { ...o, selected: o.selected.filter((id) => levelIds.includes(id)) },
     };
-    pack.validation = { ...checkPack(project, pack, results), leftOut, at: bo.createdAt ?? 0 };
+    // In the order a reopened project has it (save.ts), so the pack reads back byte for byte.
+    const v = checkPack(project, pack, results);
+    pack.validation = { ok: v.ok, at: bo.createdAt ?? 0, summary: v.summary, maps: v.maps, problems: v.problems, leftOut };
     project = { ...project, packs: [...(project.packs ?? []), pack] };
     return { project, pack, originality, ms: Math.max(0, now() - t0) };
   };
@@ -425,9 +435,16 @@ export function packPresets(
   campaign: GamePack['campaign'],
   made: Record<StandaloneMode, PackMap[]>,
   selected: string[] | null = null,
+  taken: ReadonlySet<string> = new Set(),
 ): ExportPreset[] {
   const standalone = [...made.horde, ...made.deathmatch, ...made.team].map((m) => m.levelId);
-  const name = (what: string) => `${title}: ${what}`.slice(0, 60);
+  // A second pack with the same title: "Dead Harbour: full game (2)", never two presets of one name.
+  const name = (what: string) => {
+    const base = `${title}: ${what}`.slice(0, 54);
+    let n = base;
+    for (let k = 2; taken.has(n.toLowerCase()); k++) n = `${base} (${k})`;
+    return n;
+  };
   const out = [newPreset(name('full game'), { campaigns: campaign ? [campaign.campaignId] : [], maps: standalone })];
   const demoMaps = [
     ...(campaign ? campaign.levels.slice(0, Math.min(2, campaign.levels.length)) : []),

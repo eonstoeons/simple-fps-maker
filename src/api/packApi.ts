@@ -7,9 +7,9 @@ import { store } from '../editor/store';
 import { GENRE_IDS } from '../project/campaigngen/types';
 import { contextOf } from '../project/generator/project';
 import { generatePack as makePack, packMaps } from '../project/pack/generate';
-import { DEFAULT_PACK_OPTIONS } from '../project/pack/save';
+import { DEFAULT_PACK_OPTIONS, normalizePackOptions } from '../project/pack/save';
 import { PACK_EXPORT_CHOICES, PACK_LAYOUTS, PACK_MAX_CAMPAIGN, PACK_MAX_EACH, PACK_THEME_MODES, type GamePack, type PackOptions } from '../project/pack/types';
-import { checkPack as recheck } from '../project/pack/validate';
+import { checkPack as recheck, packMissing, packSummary } from '../project/pack/validate';
 import { bad, didYouMean, failNull, isObject, shown } from './errors';
 
 const THEMES = [...GENRE_IDS, 'random'];
@@ -131,6 +131,9 @@ export function packOptionsOf(raw: unknown): { options: Partial<PackOptions> } {
 /** What scripts get back about a pack: the ids of everything in it, and how it was checked. */
 export function packReport(pack: GamePack, project = store.getState().project) {
   const presets = (project?.settings.export.presets ?? []).filter((p) => pack.export.presets.includes(p.id));
+  // As it is now: a pack whose maps were deleted since it was checked is not complete (DQA-21).
+  const missing = project ? packMissing(project, pack) : [];
+  const ok = pack.validation.ok && !missing.length;
   return {
     packId: pack.id,
     title: pack.title,
@@ -144,9 +147,9 @@ export function packReport(pack: GamePack, project = store.getState().project) {
     presets: presets.map((p) => ({ id: p.id, name: p.name })),
     theme: { ...pack.theme },
     modes: { ...pack.modes },
-    ok: pack.validation.ok,
-    summary: pack.validation.summary,
-    problems: [...pack.validation.problems],
+    ok,
+    summary: missing.length ? packSummary(pack, false, missing.length + pack.validation.problems.length) : pack.validation.summary,
+    problems: [...missing, ...pack.validation.problems],
     leftOut: [...pack.validation.leftOut],
   };
 }
@@ -159,6 +162,9 @@ export const packCalls = {
     const p = store.getState().project;
     if (!p) return noProject();
     const { options } = packOptionsOf(opts);
+    const o = normalizePackOptions(options);
+    if (!o.campaign.enabled && o.horde + o.deathmatch + o.team === 0)
+      return failNull('nothing_to_make', 'Nothing to make: the campaign is off and there are no horde, deathmatch or team maps.', 'Turn the campaign on or ask for at least one map, e.g. { horde: 1 }.');
     let r: ReturnType<typeof makePack>;
     try {
       r = makePack(p, options, { ctx: contextOf(p), createdAt: Date.now(), now: () => performance.now() });

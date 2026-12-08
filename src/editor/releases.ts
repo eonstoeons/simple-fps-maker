@@ -7,6 +7,7 @@ import { parseTarget, targetKey, type PlayTarget } from '../project/campaign';
 import { exportProblems, forGame, type ExportPlatform, type ExportProblem } from '../project/exporting';
 import { buildPackage } from '../project/package';
 import { newPreset, presetProblems, trimProject, withoutDeleted, type ExportPreset, type ExportSelection } from '../project/release';
+import { packMissing } from '../project/pack/validate';
 import type { Project } from '../project/types';
 import { buildGameHtml } from '../export/game';
 import { encodePng, makeCanvas, ctx2d } from './art';
@@ -108,6 +109,15 @@ export function exportChecks(project: Project, part: Project, target: PlayTarget
   const hasFile = (key: string) => store.art.has(key) || store.soundFiles.has(key);
   return [
     ...(preset ? presetProblems(project, preset).map((message) => ({ severity: 'error' as const, message })) : []),
+    // CMP (DQA-19): a game pack in this export that lost maps since it was made. A warning: deleting a map can be meant,
+    // and the pack's own presets refuse to export without it.
+    ...(project.packs ?? []).flatMap((pk) => {
+      const gone = packMissing(project, pk);
+      const ids = new Set([...(pk.campaign?.levels ?? []), ...[...pk.horde, ...pk.deathmatch, ...pk.team].map((m) => m.levelId)]);
+      if (!gone.length || !part.levels.some((l) => ids.has(l.id))) return [];
+      const more = gone.length > 1 ? ` (and ${gone.length - 1} more)` : '';
+      return [{ severity: 'warning' as const, message: `The game pack "${pk.title}" is not complete any more: ${gone[0].replace(/\.$/, '')}${more}. Generate it again to have every map.` }];
+    }),
     ...exportProblems(
       part,
       target,

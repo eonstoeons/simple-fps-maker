@@ -28,6 +28,7 @@ const HINTS: Record<string, string> = {
   'key-behind-own-door': 'Move the key to somewhere the player gets to before this door ("Check and fix map" can do it).',
   'key-behind-locked-door': 'Move the key to before the locked door, or give the player that door\'s key first.',
   'key-unreachable': 'Move the key to somewhere the player can walk to.',
+  'key-hidden': 'Turn off Hidden on the key, or have a story event show it.',
   'key-in-wall': 'Move the key onto open floor.',
   'door-no-key': 'Place a key of that colour before the door, or take the lock off the door.',
   'door-locked': 'Give the player a way to get this door\'s key before they need it.',

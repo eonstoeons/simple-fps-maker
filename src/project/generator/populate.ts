@@ -215,13 +215,43 @@ export function populate(i: PopulateInput): Placed {
     const a = (Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI;
     return (((Math.round(a / 45) * 45) % 360) + 360) % 360;
   };
+  // LVL (owner spec 5.2, DQA-16): the cells round what must be reached (keys, the exit, switches, weapons, the start);
+  // no solid decoration goes down on them later, so nothing can be walled in by props.
+  const keep = new Uint8Array(W * H);
+  const protect = (p: CellPos) => {
+    for (let y = p.y - 1; y <= p.y + 1; y++) for (let x = p.x - 1; x <= p.x + 1; x++) if (x >= 0 && y >= 0 && x < W && y < H) keep[y * W + x] = 1;
+  };
   const put = (type: string, p: CellPos, angle = 0, props: Thing['props'] = {}, id = nid()): string | null => {
     if (thingAt(p.x, p.y)) return null;
     const before = f.things.length;
     f = placeThing(f, type as Exclude<ThingType, 'player_start'>, p, angle, id, props);
     if (f.things.length <= before) return null;
     mark(f.things[f.things.length - 1]);
+    if (/^(key_|exit$|switch$|weapon_)/.test(type)) protect(p);
     return id;
+  };
+  /**
+   * The cells of an area a player can walk to from its way in past the props already standing (walls, solid props
+   * and windows stop it): a key or the exit goes only there, never into a corner closed off by furniture.
+   */
+  const walkIn = (area: number): Set<number> => {
+    const from = entryOf(area);
+    const seen = new Set<number>([from.y * W + from.x]);
+    const q = [from];
+    while (q.length) {
+      const p = q.pop()!;
+      for (const [dx, dy] of N4) {
+        const x = p.x + dx;
+        const y = p.y + dy;
+        if (x < 0 || y < 0 || x >= W || y >= H) continue;
+        const k = y * W + x;
+        const c = f.cells[k];
+        if (seen.has(k) || built.owner[k] !== area || !c || c.kind !== 'floor' || c.window || solidGrid[k]) continue;
+        seen.add(k);
+        q.push({ x, y });
+      }
+    }
+    return seen;
   };
   // LVL (owner spec 5.2): the protected ways. No solid decoration reaches into a doorway (or a secret door, once
   // carved), a main-route lane, a stair or a lift; a later pass cannot block the route by dressing it.
@@ -232,10 +262,11 @@ export function populate(i: PopulateInput): Placed {
   };
   const deco = (art: string, p: CellPos, angle = 0) => {
     const r = solidRadius({ type: 'decoration', props: decorationProps(art) });
+    if (r > 0 && keep[p.y * W + p.x]) return null;
     if (r > 0)
       for (let y = p.y - Math.ceil(r); y <= p.y + Math.ceil(r); y++)
         for (let x = p.x - Math.ceil(r); x <= p.x + Math.ceil(r); x++)
-          if (x >= 0 && y >= 0 && x < W && y < H && (x !== p.x || y !== p.y ? bodyReaches(p.x + 0.5, p.y + 0.5, r, { x, y }) : true) && guarded(x, y)) return null;
+          if (x >= 0 && y >= 0 && x < W && y < H && (x !== p.x || y !== p.y ? bodyReaches(p.x + 0.5, p.y + 0.5, r, { x, y }) : true) && (guarded(x, y) || keep[y * W + x])) return null;
     const prop = getProp(art);
     if (prop?.mount === 'wall') {
       const sides = wallSides(f, p);
@@ -261,6 +292,7 @@ export function populate(i: PopulateInput): Placed {
   // ---------------------------------------------------------------- the start
   const startSpots = byDist(spots(startArea, { lane: true }), plan.mirrored ? { x: W / 2 - 1, y: centreOf(startArea).y } : centreOf(startArea));
   const start = startSpots[0] ?? { x: Math.floor(centreOf(startArea).x), y: Math.floor(centreOf(startArea).y) };
+  protect(start);
   const firstOut = built.openings.find((o) => plan.links[o.link] && (plan.links[o.link].a === startArea || plan.links[o.link].b === startArea));
   // Facing the way on: the first doorway out, else (open ground has none) the next area, else the middle of the map.
   // Not straight at a wall close by: then the way with the longest clear view, the nearest to it first.
@@ -641,7 +673,9 @@ export function populate(i: PopulateInput): Placed {
   // ---------------------------------------------------------------- keys, gates and their ambushes
   const keyIds = new Map<string, string>();
   for (const k of plan.keys) {
-    const at = byDist(spots(k.area), entryOf(k.area), true)[0] ?? byDist(spots(k.area, { lane: true }), entryOf(k.area), true)[0];
+    const inn = walkIn(k.area);
+    const can = (ps: CellPos[]) => (inn.size > 1 ? ps.filter((p) => inn.has(p.y * W + p.x)) : ps);
+    const at = byDist(can(spots(k.area)), entryOf(k.area), true)[0] ?? byDist(can(spots(k.area, { lane: true })), entryOf(k.area), true)[0];
     if (!at) continue;
     const id = put(`key_${k.key}`, at);
     if (!id) continue;
@@ -709,8 +743,10 @@ export function populate(i: PopulateInput): Placed {
       return true;
     };
     // Off the way through first; then level floor matters most, then being out of sight.
-    const off = byDist(spots(plan.exit), entryOf(plan.exit), true);
-    const onLane = byDist(spots(plan.exit, { lane: true }), entryOf(plan.exit), true).filter((p) => !off.some((q) => q.x === p.x && q.y === p.y));
+    const inn = walkIn(plan.exit);
+    const can = (ps: CellPos[]) => (inn.size > 1 ? ps.filter((p) => inn.has(p.y * W + p.x)) : ps);
+    const off = byDist(can(spots(plan.exit)), entryOf(plan.exit), true);
+    const onLane = byDist(can(spots(plan.exit, { lane: true })), entryOf(plan.exit), true).filter((p) => !off.some((q) => q.x === p.x && q.y === p.y));
     const rank = (p: CellPos, k: number) => (level(p) ? 0 : 4) + (k >= off.length ? 2 : 0) + (sees(start, p) ? 1 : 0);
     const ex = [...off, ...onLane].map((p, k) => ({ p, k, r: rank(p, k) })).sort((a, b) => a.r - b.r || a.k - b.k)[0]?.p;
     if (ex) {

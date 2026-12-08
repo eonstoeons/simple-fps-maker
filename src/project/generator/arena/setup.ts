@@ -9,9 +9,9 @@ import { placeKit, type ThemeKit } from '../catalog';
 import type { AreaLook, Built, ZoneLook } from '../geometry';
 import type { Plan } from '../plan';
 import { placeKindById, placeKindsFor, type PlaceKind } from '../places';
-import type { SizeId } from '../rules';
 import type { SettingId, ThemeProfile } from '../themes';
 import { pickStyle } from '../horde';
+import { RULES, type SizeId } from '../rules';
 import { arenaBuild } from './build';
 import { hubArena, teamArena, type ArenaMode, type Layout } from './layouts';
 import { styleFor, type ArenaStyle } from './styles';
@@ -71,7 +71,8 @@ export function arenaSetup(i: ArenaSetupInput): ArenaSetup {
   const gates = i.mode === 'horde' || (i.mode === 'deathmatch' && i.hybrid) ? Math.min(6, ENTRIES[i.size] + (hordeStyle === 'barricade' ? 1 : 0) + 1) : 0;
   const input = { mode: i.mode, size: i.size, style, rng: rng.fork('layout'), gates, bigGate: hordeStyle === 'boss', ceil: enemyCeiling(kit) };
   const layout = i.mode === 'team' ? teamArena(input) : hubArena(input);
-  const made = arenaBuild(layout, kit, i.setting, rng.fork('build'), i.dark, i.mode === 'team');
+  // Furniture within the map's thing budget (team maps already carry two of everything, mirrored: none there).
+  const made = arenaBuild(layout, kit, i.setting, rng.fork('build'), i.dark, i.mode === 'team', Math.round(RULES.sizes[i.size].props * (i.mode === 'team' ? 0 : 0.3)));
   const piece = style.piece.charAt(0).toUpperCase() + style.piece.slice(1);
   const name = place ? `${(i.placeName?.trim() || place.name).slice(0, 50)}: ${piece}` : `${style.name} ${i.code}`;
   return { ...made, name, style, place, layout };

@@ -3,7 +3,7 @@
  * checked by the review passes and by the editor's own map checks, the same seed twice, different seeds compared,
  * and every id in the theme tables looked up in the library.
  */
-import { writeFileSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import { afterAll, describe, expect, test } from 'vitest';
 import { checkGenerated } from '../playable/gate';
 import { modesOf } from '../playable/project';
@@ -11,7 +11,7 @@ import { getTexture } from '../../assets/builtin';
 import { themeById } from '../generator/catalog';
 import { placeKindById } from '../generator/places';
 import { POWER_IDS } from '../powers';
-import { boomerIntoProject, generateBoomer, heldBackNote, pickNovelSeed, resolveWorld, type BoomerResult } from './generate';
+import { boomerIntoProject, boomerVariation, generateBoomer, heldBackNote, pickNovelSeed, resolveWorld, type BoomerResult } from './generate';
 import { similarity } from './history';
 import { foeInfo, reachOf, themeCast, themePowers } from './passes';
 import { computeSeal } from './record';
@@ -56,13 +56,12 @@ function expectPlayable(r: BoomerResult, label: string) {
 /** Which variation each map needed (written out for the report). */
 const gateStats: { label: string; variation: number; fallback: boolean }[] = [];
 afterAll(() => {
-  if (gateStats.length)
+  // Only where the builder's notes folder exists (never fails a run elsewhere).
+  if (gateStats.length && existsSync('.agents/pbs'))
     writeFileSync(
       '.agents/pbs/gate-stats.txt',
-      `${gateStats.length} maps; first try ${gateStats.filter((g) => g.variation === 0).length}; later variation ${gateStats.filter((g) => g.variation > 0 && !g.fallback).length}; fallback ${gateStats.filter((g) => g.fallback).length}
-` +
-        gateStats.map((g) => `${g.label}: v${g.variation}`).join('
-'),
+      `${gateStats.length} maps; first try ${gateStats.filter((g) => g.variation === 0).length}; later variation ${gateStats.filter((g) => g.variation > 0 && !g.fallback).length}; fallback ${gateStats.filter((g) => g.fallback).length}\n` +
+        gateStats.map((g) => `${g.label}: v${g.variation}`).join('\n'),
     );
 });
 
@@ -193,8 +192,34 @@ describe('PBS: a map that cannot be proved playable never reaches a player', () 
     const r = generateBoomer({ theme: 'military', seed: 'GATE-0001', size: 'small' });
     expect(r.ok).toBe(true);
     // The same map, as if the gate had failed: refused, with a plain reason.
-    const failed = { ...r, ok: false, review: { ...r.review, fatal: ['playable'], passes: r.review.passes.map((p) => (p.n === 3 ? { ...p, ok: false, notes: ['cannot be finished properly: the red key is behind its own door'] } : p)) } };
+    const failed = {
+      ...r,
+      ok: false,
+      review: {
+        ...r.review,
+        fatal: ['playable'],
+        passes: r.review.passes.map((p) => (p.n === 3 ? { ...p, ok: false, notes: ['cannot be finished properly: the red key is behind its own door'] } : p)),
+      },
+    };
     expect(heldBackNote(failed)).toContain("can't be finished properly: the red key is behind its own door");
     expect(() => boomerIntoProject(createProjectFromTemplate('PBS', 'empty'), failed)).toThrow(/held back/);
+  });
+
+  test('the simpler fallback is the same theme, simpler, deterministic, and passes the strict check', () => {
+    for (const s of [
+      { theme: 'hell', seed: 'FALL-0001', size: 'large' as const, intensity: 'intense' as const },
+      { theme: 'everything', seed: 'FALL-0002' },
+      { theme: 'swamp', seed: 'FALL-0003', size: 'medium' as const, mix: 'outdoor' as const },
+    ]) {
+      for (const v of [100, 101]) {
+        const r = boomerVariation(s, v);
+        expect(r.fallback).toBe(true);
+        expect(r.gen.options.complexity).toBe(1);
+        expect(r.gen.options.boss).toBe(false);
+        expect(r.world.theme.id).toBe(generateBoomer(s).world.theme.id);
+        expect(JSON.stringify(boomerVariation(s, v).level)).toBe(JSON.stringify(r.level));
+        expectPlayable(r, `fallback ${s.theme} ${s.seed} v${v}`);
+      }
+    }
   });
 });

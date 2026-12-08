@@ -53,24 +53,58 @@ export function checkPackMap(project: Project, level: Level, mode: MapType, o: {
 }
 
 /** The pack's maps and the pack as a whole. `results`: the generator's results for maps just made (their own checks). */
+/** The pack's maps, each with its mode and a label that still reads when the map is gone ("Horde map 2"). */
+function packList(pack: GamePack): { levelId: string; mode: MapType; label: string }[] {
+  const each = (mode: MapType, ids: string[], what: string) =>
+    ids.map((levelId, i) => ({ levelId, mode, label: `${what} map ${i + 1}${ids.length > 1 ? ` of ${ids.length}` : ''}` }));
+  return [
+    ...each('campaign', pack.campaign?.levels ?? [], 'Campaign'),
+    ...each(
+      'horde',
+      pack.horde.map((m) => m.levelId),
+      'Horde',
+    ),
+    ...each(
+      'deathmatch',
+      pack.deathmatch.map((m) => m.levelId),
+      'Deathmatch',
+    ),
+    ...each(
+      'team',
+      pack.team.map((m) => m.levelId),
+      'Team',
+    ),
+  ];
+}
+
+/**
+ * What of the pack is gone from the project since it was made (deleted maps, campaign or cover), in sentences. Quick:
+ * nothing is played; a pack with any of these is not complete any more (DQA-18).
+ */
+export function packMissing(project: Project, pack: GamePack): string[] {
+  const have = new Set(project.levels.map((l) => l.id));
+  const out = packList(pack)
+    .filter((x) => !have.has(x.levelId))
+    .map((x) => `${x.label} was deleted from the project.`);
+  if (pack.campaign && !project.campaigns.some((c) => c.id === pack.campaign!.campaignId)) out.push('The campaign was deleted from the project.');
+  if (pack.cover && !project.assets.some((a) => a.id === pack.cover)) out.push('The cover picture is missing from the project.');
+  return out;
+}
+
 export function checkPack(project: Project, pack: GamePack, results?: ReadonlyMap<string, GenResult>): Omit<PackValidation, 'leftOut' | 'at'> {
   const maps: PackMapCheck[] = [];
   const problems: string[] = [];
   const byId = new Map(project.levels.map((l) => [l.id, l]));
-  const list: { levelId: string; mode: MapType }[] = [
-    ...(pack.campaign?.levels ?? []).map((levelId) => ({ levelId, mode: 'campaign' as const })),
-    ...pack.horde.map((m) => ({ levelId: m.levelId, mode: 'horde' as const })),
-    ...pack.deathmatch.map((m) => ({ levelId: m.levelId, mode: 'deathmatch' as const })),
-    ...pack.team.map((m) => ({ levelId: m.levelId, mode: 'team' as const })),
-  ];
+  const list = packList(pack);
+  const label = new Map(list.map((x) => [x.levelId, x.label]));
   for (const { levelId, mode } of list) {
     const level = byId.get(levelId);
     const p = level
       ? checkPackMap(project, level, mode, { coop: pack.campaign?.coop, music: pack.options.music, result: results?.get(levelId) })
-      : ['The map is missing from the project.'];
+      : ['It was deleted from the project.'];
     maps.push({ levelId, mode, ok: !p.length, problems: p });
   }
-  const name = (id: string) => byId.get(id)?.name ?? id;
+  const name = (id: string) => byId.get(id)?.name ?? label.get(id) ?? 'A map';
   for (const m of maps) for (const p of m.problems) problems.push(`${name(m.levelId)}: ${p}`);
 
   // The campaign: its episodes and maps in the order the pack has them, and playable as one game.
@@ -86,8 +120,14 @@ export function checkPack(project: Project, pack: GamePack, results?: ReadonlyMa
   }
   // The title screen: every mode of the pack offered, with maps behind it.
   const offered = titleModes(project, pack.campaign?.levels.length ?? 0);
+  const left = (t: MapType) => list.filter((x) => (x.mode === t || (t === 'coop' && x.mode === 'campaign')) && byId.has(x.levelId)).length;
   for (const t of Object.keys(pack.modes) as MapType[])
-    if (pack.modes[t] && !offered[t]) problems.push(`The title screen would not offer ${MODE_NAME[t]}: turn it on in Game settings → Multiplayer.`);
+    if (pack.modes[t] && !offered[t])
+      problems.push(
+        left(t)
+          ? `The title screen would not offer ${MODE_NAME[t]}: turn it on in Game settings → Multiplayer.`
+          : `The title screen would not offer ${MODE_NAME[t]}: its maps were deleted from the project.`,
+      );
   if (pack.cover && !project.assets.some((a) => a.id === pack.cover)) problems.push('The cover picture is missing from the project.');
   // The full game as exported: every map and its music in it.
   const trimmed = trimProject(project, {

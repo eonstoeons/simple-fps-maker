@@ -42,7 +42,8 @@ export const playableCalls = {
       mapId: level.id,
       name: level.name,
       ok: modes.every((m) => m.ok),
-      modes: modes.map((m) => ({ mode: m.mode, ok: m.ok, failures: m.failures.map(plain), warnings: m.warnings.map(plain) })),
+      finishable: modes.every((m) => m.finishable),
+      modes: modes.map((m) => ({ mode: m.mode, ok: m.ok, finishable: m.finishable, failures: m.failures.map(plain), warnings: m.warnings.map(plain) })),
     };
   },
   /**
@@ -55,11 +56,11 @@ export const playableCalls = {
     if (!p) return noProject();
     const level = mapOf(p, mapId, 'fixMap');
     const mode = modesOf(level).find((m) => m === 'campaign' || m === 'coop') ?? modesOf(level)[0];
-    if (!mode) return { mapId: level.id, ok: true, fixed: [], left: [] };
+    if (!mode) return { mapId: level.id, ok: true, finishable: true, fixed: [], left: [] };
     const r = repairMap(level, { mode, story: p.story, jump: p.settings.allowJump });
     if (r.done.length && !store.edit('Check and fix map', (proj) => replaceLevel(proj, level.id, () => r.level)))
       return failNull('failed', 'The map could not be changed now.', 'Try again in a moment.');
-    return { mapId: level.id, ok: r.result.ok, fixed: r.done, left: r.result.failures.map((f) => f.message) };
+    return { mapId: level.id, ok: r.result.ok, finishable: r.result.finishable, fixed: r.done, left: r.result.failures.map((f) => f.message) };
   },
   /** Every map of a campaign (the first, or campaignId), in order, as it is played: ok false names each map that can't be finished. */
   checkCampaign(campaignId?: string) {
@@ -72,6 +73,7 @@ export const playableCalls = {
       ok: r.ok,
       maps: r.maps.map((m) => ({ mapId: m.levelId, name: m.name, mode: m.mode, ok: m.ok, failures: m.failures.map(plain) })),
       problems: r.problems,
+      unproven: r.unproven,
     };
   },
 };

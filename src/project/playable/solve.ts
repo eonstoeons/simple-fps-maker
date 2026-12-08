@@ -16,7 +16,7 @@ import { thingInfo } from '../things';
 import { flagName } from '../dialogue';
 import type { CutsceneStep, EventAction, GameEvent, Story } from '../story';
 import type { KeyColor, Level, Thing } from '../types';
-import { nodesTouching, type Nav } from './nav';
+import { nodesTouching, seesFrom, type Nav } from './nav';
 
 export const KEY_COLORS: readonly KeyColor[] = ['red', 'blue', 'yellow'];
 /** Walking distance (nodes, about cells) from a pressed button to its door that is still reached before it shuts. */
@@ -248,8 +248,8 @@ export function buildModel(nav: Nav, story?: Story, o: { noAllKilled?: boolean }
         }
         const h = byThing.get(tr.thing);
         if (!h) return null;
-        // An enemy can be shot from a little way off.
-        return tr.kind === 'kill' ? nodesTouching(nav, h.f, h.t.x, h.t.y, 3, 8, 8) : touchOf(nav, h.f, h.t);
+        // An enemy can be shot from a little way off, where the player can see it (no wall between).
+        return tr.kind === 'kill' ? nodesTouching(nav, h.f, h.t.x, h.t.y, 3, 8, 8).filter((a) => seesFrom(nav, a, h.f, h.t.x, h.t.y)) : touchOf(nav, h.f, h.t);
       }
       case 'door': {
         const k = tr.door ? doorIndex.get(`${level.floors.findIndex((fl) => fl.id === tr.door!.floor)}:${tr.door.x}:${tr.door.y}`) : undefined;
@@ -594,6 +594,76 @@ function backward(inn: Reverse, g: StateGraph, good: Uint8Array, seeds: number[]
 }
 
 // ------------------------------------------------------------------ the search
+
+/**
+ * The most a player could ever get to, assuming the best at every turn: every key, lever, button and story event in
+ * reach is used, nothing ever shuts or hides again, and hidden things count as shown. It only grows, so it is quick
+ * whatever the number of switches. If even this never reaches the goal, the map can't be finished: proven, when the
+ * full search is too big to run. `doors`: the doors still shut at its edge (the way on is behind one of them).
+ */
+export function optimisticReach(m: Model, start: number): { ever: Uint8Array; goal: boolean; doors: number[] } {
+  const nav = m.nav;
+  const free = <T extends { hideBy: number[] }>(x: T): T => ({ ...x, hideBy: [] });
+  const base: Model = { ...m, keys: m.keys.map(free), switches: m.switches.map(free), exits: m.exits.map(free), doors: m.doors.map((d) => ({ ...d, closedBy: [] })) };
+  // Levers past the search's budget have no bit (the full search counts them as pulled): here only once reached.
+  const pulled = new Set<number>();
+  const unbudgeted = (s: SwitchM) => s.bit < 0 && !s.button && !s.exit && s.doors.length > 0;
+  const modelNow = (): Model => ({
+    ...base,
+    switches: base.switches.map((s, i) => (unbudgeted(s) && !pulled.has(i) ? { ...s, thing: { ...s.thing, props: { ...s.thing.props, hidden: true } }, showBy: [] } : s)),
+  });
+  let mo = modelNow();
+  const inn = reverseOf(nav);
+  let c = startState(mo);
+  let ever = new Uint8Array(nav.n);
+  // Proof only when it settled (it always does: each round adds a key, a bit or a lever, or stops).
+  let settled = false;
+  for (let round = 0; round < 4 * (mo.events.length + mo.switches.length + 40); round++) {
+    mo = modelNow();
+    const g = stateGraph(mo, c, inn);
+    ever = new Uint8Array(nav.n);
+    if (g.blocked[start] && !g.gates.has(start)) break;
+    ever[start] = 1;
+    const q = [start];
+    for (let h = 0; h < q.length; h++) {
+      const a = q[h];
+      for (let e = nav.outStart[a]; e < nav.outStart[a + 1]; e++) {
+        const b = nav.outTo[e];
+        if (ever[b] || !canEnter(g, a, b)) continue;
+        ever[b] = 1;
+        q.push(b);
+      }
+    }
+    // The goal in this state (checked before going on: an event that ends the map no longer counts once it has).
+    const goalHere = goalNodes(mo, c);
+    if (goalHere === 'anywhere' || goalHere.some((a) => ever[a])) return { ever, goal: true, doors: [] };
+    let next = c;
+    for (const act of actionsIn(mo, c)) if (act.touch === 'anywhere' || act.touch.some((a) => ever[a])) next |= act.to;
+    // Story events past the search's budget have no bit (they count as happened): what they give still has to be got.
+    for (const e of mo.events)
+      if (e.bit < 0 && !e.atStart && (e.touch === 'anywhere' || (e.touch && e.touch.some((a) => ever[a])))) next |= afterEvent(mo, c, e);
+    const had = pulled.size;
+    base.switches.forEach((s, i) => {
+      if (unbudgeted(s) && !pulled.has(i) && visible(base, next, s) && s.touch.some((a) => ever[a])) pulled.add(i);
+    });
+    if (next === c && pulled.size === had) {
+      settled = true;
+      break;
+    }
+    c = next;
+  }
+  mo = modelNow();
+  const doors: number[] = [];
+  mo.doors.forEach((d, k) => {
+    if (doorState(mo, c, k) === 'open') return;
+    const atEdge = d.nodes.some((b) => {
+      for (let e = inn.inStart[b]; e < inn.inStart[b + 1]; e++) if (ever[inn.inFrom[e]]) return true;
+      return false;
+    });
+    if (atEdge && !d.nodes.some((b) => ever[b])) doors.push(k);
+  });
+  return { ever, goal: !settled, doors };
+}
 
 export interface Solved {
   model: Model;

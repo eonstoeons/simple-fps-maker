@@ -627,7 +627,7 @@ export const HELP: Record<string, HelpEntry> = {
     about: 'Can this map be finished? The deep check of keys, switches, doors, story events, solid objects and drops with no way back, on every difficulty.',
     args: [arg('mapId', 'string', 'The map to check (from sfm.maps()).', { default: 'the open map' })],
     returns:
-      "{ mapId, name, ok, modes: { mode, ok, failures: { code, message, at? }[], warnings: { code, message, at? }[] }[] } | null: ok false when it can't be finished (failures say why and where); warnings are advice.",
+      "{ mapId, name, ok, finishable, modes: { mode, ok, finishable, failures: { code, message, at? }[], warnings: { code, message, at? }[] }[] } | null: ok false when it can't be finished (failures say why and where); warnings are advice; finishable false with ok true: the checker couldn't prove it (too many switches and story steps): play it through.",
     example: "const r = sfm.checkMap(); if (!r.ok) console.log(r.modes[0].failures.map((f) => f.message))",
     notes:
       "Checked in each mode the map is for (Campaign or Co-op, Deathmatch, Team, Horde). Jumping counts when the game allows it. Codes include key-behind-own-door, door-never-opens, switch-behind-door, blocked-by-object, trap (a place with no way out), door-to-nowhere, too-complex (it can't prove it: play it through).",
@@ -637,7 +637,7 @@ export const HELP: Record<string, HelpEntry> = {
     group: 'Maps and floors',
     about: 'Check the map and repair what stops it being finished, as one undo step (the "Check and fix map" button).',
     args: [arg('mapId', 'string', 'The map to fix (from sfm.maps()).', { default: 'the open map' })],
-    returns: '{ mapId, ok, fixed: string[], left: string[] } | null: what was done, one sentence each, and what is left to fix by hand.',
+    returns: '{ mapId, ok, finishable, fixed: string[], left: string[] } | null: what was done, one sentence each, and what is left to fix by hand.',
     example: 'console.log(sfm.fixMap().fixed)',
     notes:
       'Repairs: moves a key to before its door, puts in a switch for a door that has none (or moves one that is behind its door), takes away a solid object in the way, adds a teleporter out of a pit with no way back, puts a health pack in an empty sealed room, moves a start or item to where the player gets to. The map is not changed when there is nothing to fix. Ctrl+Z undoes it.',
@@ -647,7 +647,8 @@ export const HELP: Record<string, HelpEntry> = {
     group: 'Maps and floors',
     about: 'Check every map of a campaign, in order, as it is played: which can\'t be finished.',
     args: [arg('campaignId', 'string', "The campaign's id (what sfm.story.addCampaign returned, or sfm.getProject().campaigns).", { default: 'the first campaign, else every episode, else the start map' })],
-    returns: '{ ok, maps: { mapId, name, mode, ok, failures }[], problems: string[] } | null: problems has one sentence for each map that can\'t be finished.',
+    returns:
+      "{ ok, maps: { mapId, name, mode, ok, failures }[], problems: string[], unproven: string[] } | null: problems has one sentence for each map that can't be finished; unproven, one for each the checker couldn't prove either way.",
     example: 'const r = sfm.checkCampaign(); if (!r.ok) console.log(r.problems)',
     fails: 'null',
   },

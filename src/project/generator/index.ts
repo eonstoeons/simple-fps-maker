@@ -771,7 +771,13 @@ export function buildOnce(
   // LVL + PROG (owner spec Part 6): the strict playability gate. A map it cannot prove finishable fails like any other
   // check, so generateMap tries again, then simpler, then the safe fallback, and never hands it out.
   const story = { sequences, documents: ids.docs, speakers, dialogues };
-  for (const f of checkGenerated(level, o.mode, story).failures) check.failures.push(`playable: ${f.message}`);
+  const gate = checkGenerated(level, o.mode, story);
+  // What the strict gate proves (every floor, keys people give, story events) the old walk-only reach check cannot
+  // veto (DQA-13): its reach failures count only when the gate fails too. (Not thing-unreachable: for an enemy shut in
+  // behind a wall it is still the only backstop for a kill-all objective, DQA-12.)
+  const REACH = /^(cannot reach the |locked-no-key: |exit-unreachable: |unreachable: )/;
+  if (gate.ok) check.failures = check.failures.filter((x) => !REACH.test(x));
+  for (const f of gate.failures) check.failures.push(`playable: ${f.message}`);
   check.ok = check.failures.length === 0;
   const score = scoreLevel(level, o.mode, o.difficulty);
   // Floor levels: whole storeys (8 steps) the areas and balconies stand on.

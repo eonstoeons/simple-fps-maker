@@ -341,6 +341,29 @@ export function nodesTouching(
   return out;
 }
 
+/**
+ * Can a player standing at node a see the spot (x, y) on storey f, to shoot what stands there? A straight line from
+ * the middle of the node's cell that crosses no wall (doors count as see-through: they open). Another storey: no.
+ */
+export function seesFrom(nav: Pick<Nav, 'space' | 'spanOf'>, a: number, f: number, x: number, y: number): boolean {
+  const space = nav.space;
+  const s = nav.spanOf[a];
+  if (space.floorOf[s] !== f) return false;
+  const floor = space.level.floors[f];
+  if (!floor) return false;
+  const c = space.column[s];
+  const x0 = (c % space.width) + 0.5;
+  const y0 = (c - (c % space.width)) / space.width + 0.5;
+  const steps = Math.ceil(Math.hypot(x - x0, y - y0) / 0.2);
+  for (let i = 1; i < steps; i++) {
+    const px = Math.floor(x0 + ((x - x0) * i) / steps);
+    const py = Math.floor(y0 + ((y - y0) * i) / steps);
+    const cell = floor.cells[py * floor.width + px];
+    if (!cell || cell.kind !== 'floor') return false;
+  }
+  return true;
+}
+
 /** Where a node is, for messages and the editor: its cell and floor. */
 export function nodeCell(nav: Nav, node: number): { floor: number; x: number; y: number } {
   const s = nav.spanOf[node];

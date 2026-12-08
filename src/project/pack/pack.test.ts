@@ -129,6 +129,8 @@ describe('generate a game pack', () => {
   it('survives save, close and reopen exactly', () => {
     const back = parseProjectJson(serializeProject(p)).project;
     expect(back.packs).toEqual(p.packs);
+    // Byte for byte too (the browser test compares the saved text).
+    expect(JSON.stringify(back.packs)).toBe(JSON.stringify(p.packs));
     expect(checkPack(back, back.packs![0]).ok).toBe(true);
   });
 

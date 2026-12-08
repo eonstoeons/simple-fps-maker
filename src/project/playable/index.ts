@@ -19,10 +19,11 @@ import { buildSpace, type Space } from '../space';
 import { DIFFICULTIES, isFoe } from '../rules';
 import { thingInfo } from '../things';
 import { flagName } from '../dialogue';
+import { triggerWords } from '../story-words';
 import type { EventAction, Story } from '../story';
 import type { Difficulty, Level, Thing } from '../types';
-import { buildNav, nodeAt, nodeCell, nodesTouching, type Nav, type NavBody } from './nav';
-import { buildModel, deepActions, KEY_COLORS, reachIn, solve, type Model, type Solved } from './solve';
+import { buildNav, nodeAt, nodeCell, nodesTouching, seesFrom, type Nav, type NavBody } from './nav';
+import { buildModel, deepActions, KEY_COLORS, optimisticReach, reachIn, solve, visible, type Model, type Solved } from './solve';
 
 export type PlayMode = 'campaign' | 'coop' | 'deathmatch' | 'team' | 'horde';
 export const PLAY_MODES: readonly PlayMode[] = ['campaign', 'coop', 'deathmatch', 'team', 'horde'];
@@ -85,6 +86,7 @@ function where(nav: Nav, node: number): Where {
 }
 const at = (f: number, t: Thing): Where => ({ floor: f, x: Math.floor(t.x), y: Math.floor(t.y) });
 const xy = (w: Where) => `(${w.x}, ${w.y})`;
+const lowerFirst = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
 const nameOf = (t: Thing): string => {
   if (t.type === 'decoration') {
     const art = typeof t.props.art === 'string' ? t.props.art : 'object';
@@ -149,16 +151,21 @@ export function checkPlayable(level0: Level, opts: PlayableOptions = {}): Playab
       }
       const item = { ...f, ...(byDiff.size > 1 ? { difficulties: [...diffs] } : {}) };
       seen.set(key, item);
-      (f.warn || (!opts.strict && STRICT_ONLY.has(f.code)) ? warnings : failures).push(strip(item));
+      (f.warn || (!opts.strict && STRICT_ONLY.has(f.code) && !f.blocks) ? warnings : failures).push(strip(item));
     }
   }
   // A finding on every difficulty needs no list of them.
   for (const f of [...failures, ...warnings]) if (f.difficulties && f.difficulties.length === (opts.difficulties ?? DIFFICULTIES).length) delete f.difficulties;
-  for (const f of [...failures, ...warnings]) if (f.difficulties) f.message += ` (on ${f.difficulties.map((d) => d).join(', ')})`;
+  for (const f of [...failures, ...warnings])
+    if (f.difficulties) {
+      f.difficulties = DIFFICULTIES.filter((d) => f.difficulties!.includes(d));
+      f.message += ` (on ${f.difficulties.join(', ')})`;
+    }
   return { ok: failures.length === 0, mode, finishable, failures, warnings, stats };
 }
 
-type Raw = Finding & { warn?: boolean };
+/** warn: advice only; blocks: it is why the exit can't be reached (a failure even on a hand-made map). */
+type Raw = Finding & { warn?: boolean; blocks?: boolean };
 
 /**
  * Every enemy that counts towards 'every enemy defeated' (as the game counts them: foes on this difficulty, hidden
@@ -166,20 +173,42 @@ type Raw = Finding & { warn?: boolean };
  * without that event, and a hidden one only if some story event shows it.
  */
 function allFoesReachable(level: Level, m: Model, story?: Story): boolean {
+  return foeOutOfReach(level, m, story) === null;
+}
+
+/** The first enemy the player can never get at (sealed in, behind a wall, hidden for good), 'unsure', or null. */
+function foeOutOfReach(level: Level, m: Model, story?: Story): { f: number; t: Thing } | 'unsure' | null {
   const nav = m.nav;
   const starts = level.floors.flatMap((fl, f) => fl.things.filter((t) => t.type === 'player_start').map((t) => nodeAt(nav, f, t.x, t.y)));
-  if (!starts.length || starts[0] < 0) return false;
+  if (!starts.length || starts[0] < 0) return 'unsure';
   const without = buildModel(nav, story, { noAllKilled: true });
   const s = solve(without, starts[0], 'exit');
-  if (s.incomplete) return false;
+  if (s.incomplete) return 'unsure';
   const shown = new Set((level.story?.events ?? []).flatMap((e) => deepActions(e.actions, level, story)).flatMap((a) => (a.do === 'show' ? [a.thing] : [])));
-  return level.floors.every((fl, f) =>
-    fl.things.every((t) => {
-      if (!isFoe(t) || t.props[nav.difficulty] === false) return true;
-      if (t.props.hidden === true && !shown.has(t.id)) return false;
-      return nodesTouching(nav, f, t.x, t.y, 6, 8, 8).some((a) => s.ever[a]);
-    }),
-  );
+  for (let f = 0; f < level.floors.length; f++)
+    for (const t of level.floors[f].things) {
+      if (!isFoe(t) || t.props[nav.difficulty] === false) continue;
+      if (t.props.hidden === true && !shown.has(t.id)) return { f, t };
+      if (!nodesTouching(nav, f, t.x, t.y, 6, 8, 8).some((a) => s.ever[a] && seesFrom(nav, a, f, t.x, t.y))) return { f, t };
+    }
+  return null;
+}
+
+/** The exit is out of reach even in the best case: name the shut door at the edge (the way on is behind it). */
+function surelyStuck(m: Model, best: { doors: number[] }): Raw[] {
+  const dr = best.doors.map((k) => m.doors[k]).find((d) => !d.secret) ?? (best.doors.length ? m.doors[best.doors[0]] : null);
+  if (!dr) return [{ code: 'no-way', message: "The exit can't be reached from the start, whatever the player does.", blocks: true }];
+  const w = { floor: dr.floor, x: dr.x, y: dr.y };
+  if (dr.key)
+    return [{ code: 'door-locked', message: `The ${KEY_WORD[dr.key]} door at ${xy(w)} is in the way to the exit, and the player can never get the ${KEY_WORD[dr.key]} key before it.`, at: w, blocks: true }];
+  if (dr.remote) {
+    const sw = [...dr.levers, ...dr.buttons].map((k) => m.switches[k]);
+    const says = sw.length
+      ? `its switch at ${xy(at(sw[0].floor, sw[0].thing))} can't be reached first`
+      : 'no switch or button is linked to it';
+    return [{ code: 'door-never-opens', message: `The switch-only door at ${xy(w)} is in the way to the exit, and ${says}.`, at: w, blocks: true }];
+  }
+  return [{ code: 'no-way', message: `The exit can't be reached: the way on is shut at the door at ${xy(w)}, and nothing the player can reach opens it.`, at: w, blocks: true }];
 }
 
 /** The check could not finish its search: never approved (a generated map with this fails), never guessed. */
@@ -188,7 +217,7 @@ const tooComplex = (m: Model): Raw => ({
   message: `The checker can't prove this map can be finished: it has too many switches, story events or ways through to follow${m.notes.length ? ` (${m.notes[0]})` : ''}. Play it through to be sure.`,
 });
 const strip = (f: Raw): Finding => {
-  const { warn: _w, ...rest } = f;
+  const { warn: _w, blocks: _b, ...rest } = f;
   return rest;
 };
 
@@ -212,8 +241,14 @@ function checkCampaign(level: Level, space: Space, m: Model, mode: PlayMode, opt
   const hasGoal = m.exits.length || m.switches.some((s) => s.exit) || m.events.some((e) => e.finishes);
   if (!hasGoal) out.push({ code: 'no-exit', message: 'The map has no exit (place an Exit, or a switch that finishes the map).' });
   const solved = solve(m, start, 'exit');
-  if (solved.incomplete) return { list: [tooComplex(m)], states: solved.reach.size, finishable: false };
-  if (hasGoal && !solved.finishable) out.push(...whyNotFinishable(level, space, m, solved));
+  if (solved.incomplete) {
+    // Too big to search in full: if even the best case never gets to the exit, it is stuck for sure (DQA-11).
+    const best = hasGoal ? optimisticReach(m, start) : null;
+    if (best && !best.goal) return { list: [...out, ...surelyStuck(m, best)], states: solved.reach.size, finishable: false };
+    return { list: [...out, tooComplex(m)], states: solved.reach.size, finishable: false };
+  }
+  // What keeps the player from the exit is a failure on every map, generated or hand-made (DQA-11).
+  if (hasGoal && !solved.finishable) out.push(...whyNotFinishable(level, space, m, solved).map((f) => ({ ...f, blocks: true })));
   if (solved.finishable) out.push(...hazardOnlyWay(m, start, solved));
   if (solved.finishable) out.push(...secretOnlyWay(m, start, solved));
   if (solved.finishable) out.push(...describeTraps(m, solved, 'exit'));
@@ -265,6 +300,29 @@ function whyNotFinishable(level: Level, space: Space, m: Model, s: Solved): Raw[
       }
       const behind = reachIn(m, s, s.c0, [s.start], [k]);
       const key = keys.find((x) => x.touch.some((a) => behind[a])) ?? keys.find((x) => x.touch.some((a) => allOpen[a])) ?? keys[0];
+      const states = [...s.reach.keys()];
+      const first = s.reach.get(s.c0);
+      // DQA-14: say what is really wrong. A key nothing ever shows; a key the player can get but not get back from.
+      if (key && key.thing.props.hidden === true && !states.some((c) => visible(m, c, key))) {
+        out.push({
+          code: 'key-hidden',
+          message: `The ${color} key at ${xy(at(key.floor, key.thing))} is hidden and nothing that happens ever shows it, so the ${color} door at ${xy(d)} can never open.`,
+          at: at(key.floor, key.thing),
+          cells: [d],
+          things: [key.thing.id],
+        });
+        continue;
+      }
+      if (key && first && key.touch.some((a) => first[a])) {
+        out.push({
+          code: 'key-unreachable',
+          message: `The ${color} key at ${xy(at(key.floor, key.thing))} can be picked up, but from there there is no way back to the ${color} door at ${xy(d)}.`,
+          at: at(key.floor, key.thing),
+          cells: [d],
+          things: [key.thing.id],
+        });
+        continue;
+      }
       if (key && !key.touch.length) {
         out.push({ code: 'key-in-wall', message: `The ${color} key at ${xy(at(key.floor, key.thing))} is inside a wall or a solid object, so the ${color} door at ${xy(d)} can never open.`, at: at(key.floor, key.thing), things: [key.thing.id] });
       } else if (key && key.touch.some((a) => behind[a])) {
@@ -310,6 +368,40 @@ function whyNotFinishable(level: Level, space: Space, m: Model, s: Solved): Raw[
     });
     return out;
   }
+  // An exit that never shows (hidden until a story event that never happens).
+  const states = [...s.reach.keys()];
+  const shownExit = m.exits.some((x) => states.some((c) => visible(m, c, x))) || m.switches.some((x) => x.exit) || m.events.some((e) => e.finishes);
+  if (m.exits.length && !shownExit) {
+    const w = at(m.exits[0].floor, m.exits[0].thing);
+    const killAll = (level.story?.events ?? []).some((e) => e.trigger.kind === 'all_killed');
+    const foe = killAll ? foeOutOfReach(level, m) : null;
+    if (foe && foe !== 'unsure')
+      out.push({
+        code: 'no-way',
+        message: `The exit at ${xy(w)} only shows when every enemy is defeated, and the ${nameOf(foe.t)} at ${xy(at(foe.f, foe.t))} can never be got at.`,
+        at: at(foe.f, foe.t),
+        cells: [w],
+        things: [foe.t.id],
+      });
+    else {
+      // Name the story event that would show it (it never happens), in the words the Story panel uses.
+      const exitId = m.exits[0].thing.id;
+      const ev = (level.story?.events ?? []).find((e) => deepActions(e.actions, level).some((a) => a.do === 'show' && a.thing === exitId));
+      const said = ev ? ` (the story event "${ev.name}" shows it, ${lowerFirst(triggerWords(ev.trigger, level))}, and that never happens)` : '';
+      out.push({ code: 'no-way', message: `The exit at ${xy(w)} is hidden, and nothing that happens ever shows it${said}.`, at: w });
+    }
+    return out;
+  }
+  // A teleporter the player can get to that leads nowhere (its destination is gone): name it.
+  const dests = new Set(level.floors.flatMap((fl) => fl.things.filter((t) => t.type === 'teleport_dest').map((t) => t.id)));
+  for (let f = 0; f < level.floors.length; f++)
+    for (const t of level.floors[f].things) {
+      if (t.type !== 'teleporter' || t.props[nav.difficulty] === false) continue;
+      if (typeof t.props.to === 'string' && dests.has(t.props.to)) continue;
+      if (!nodesTouching(nav, f, t.x, t.y, 0.6, 2, 2).some((a) => ever[a])) continue;
+      out.push({ code: 'no-way', message: `There is no way on to the exit: the teleporter at ${xy(at(f, t))} leads nowhere (it has no destination).`, at: at(f, t) });
+      return out;
+    }
   // The shape of the map: the nearest edge of where the player gets to, towards an exit.
   const ex = m.exits[0];
   const target = ex ? at(ex.floor, ex.thing) : null;
@@ -348,7 +440,10 @@ function whyNotFinishable(level: Level, space: Space, m: Model, s: Solved): Raw[
       }
     }
   }
-  if (best && best.up > 2)
+  const cellOf = (w: Where) => level.floors[w.floor]?.cells[w.y * level.floors[w.floor].width + w.x];
+  if (best && cellOf(best.b)?.window)
+    out.push({ code: 'no-way', message: `There is no way on towards the exit: the only opening that way is the window at ${xy(best.b)}, and windows can't be climbed through.`, at: best.b, cells: [best.a, best.b] });
+  else if (best && best.up > 2)
     out.push({ code: 'ledge-too-high', message: `There is no way on towards the exit: the ledge at ${xy(best.b)} is ${Math.round(best.up)} steps up, and the player can climb at most ${nav.jump ? '3 with a jump' : '2'}.`, at: best.b, cells: [best.a, best.b] });
   else if (best && best.low)
     out.push({ code: 'gap-too-low', message: `There is no way on towards the exit: the opening at ${xy(best.b)} is too low to walk through.`, at: best.b, cells: [best.a, best.b] });
@@ -495,7 +590,12 @@ function describeTraps(m: Model, s: Solved, goal: 'exit' | 'back'): Raw[] {
         const drop = nav.space.bottom[nav.spanOf[a]] - nav.space.bottom[nav.spanOf[b]];
         const tele = nav.tele.some((t) => t.from === a && t.to === b);
         const end = goal === 'exit' ? 'no way back and no way to the exit' : 'no way back to the rest of the map';
-        const message = tele
+        // A story event set off by walking in (it shuts the way back): one finding for its whole area, named.
+        const ev = g?.sink?.[b] ? m.events.find((x) => x.forced && x.touch !== 'anywhere' && x.touch.includes(b)) : undefined;
+        if (ev && ev.touch !== 'anywhere') for (const n of ev.touch) seen[n] = 1;
+        const message = ev
+          ? `Walking into ${xy(wb)} sets off the story event "${ev.name}", and after it there is ${end}.`
+          : tele
           ? `The teleporter at ${xy(wa)} sends the player to ${xy(wb)}, where there is ${end}.`
           : drop > 2
             ? `Dropping down at ${xy(wb)} (${Math.round(drop)} steps) leaves the player stuck: there is ${end}.`
@@ -630,6 +730,8 @@ function uselessDoors(level: Level, m: Model, s: Solved): Raw[] {
         const comp: number[] = [];
         const stack = [b0];
         mark[b0] = id;
+        // Meeting a side already walked: the two sides join some other way round (the door is on a loop), so neither is a dead end.
+        let joined = false;
         while (stack.length && comp.length < 400) {
           const a = stack.pop()!;
           comp.push(a);
@@ -637,12 +739,13 @@ function uselessDoors(level: Level, m: Model, s: Solved): Raw[] {
           for (let k = nav.outStart[a]; k < nav.outStart[a + 1]; k++) next.push(nav.outTo[k]);
           for (let k = s.inn.inStart[a]; k < s.inn.inStart[a + 1]; k++) next.push(s.inn.inFrom[k]);
           for (const b of next) {
+            if (mark[b] >= 0 && mark[b] !== id) joined = true;
             if (doorSet.has(b) || mark[b] >= 0 || m.doorOfNode[b] >= 0) continue;
             mark[b] = id;
             stack.push(b);
           }
         }
-        sides.push(stack.length ? [] : comp);
+        sides.push(stack.length || joined ? [] : comp);
       }
     for (const comp of sides) {
       if (!comp.length || comp.length > 60) continue;
@@ -664,6 +767,9 @@ function uselessDoors(level: Level, m: Model, s: Solved): Raw[] {
   return out;
 }
 
+/** Where an enemy can be shot from: a little way off, with no wall between (as the kill trigger in solve.ts). */
+const shootFrom = (nav: Nav, f: number, t: Thing): number[] => nodesTouching(nav, f, t.x, t.y, 3, 8, 8).filter((a) => seesFrom(nav, a, f, t.x, t.y));
+
 function checkObjectives(level: Level, m: Model, s: Solved, story?: Story): Raw[] {
   const nav = m.nav;
   const out: Raw[] = [];
@@ -681,13 +787,13 @@ function checkObjectives(level: Level, m: Model, s: Solved, story?: Story): Raw[
       }
       const w = at(h.f, h.t);
       const touch =
-        o.goal === 'kill' ? nodesTouching(nav, h.f, h.t.x, h.t.y, 3, 8, 8) : o.goal === 'reach' ? nodesTouching(nav, h.f, h.t.x, h.t.y, 2, 4, 8) : nodesTouching(nav, h.f, h.t.x, h.t.y, 1.2, 3, 6);
+        o.goal === 'kill' ? shootFrom(nav, h.f, h.t) : o.goal === 'reach' ? nodesTouching(nav, h.f, h.t.x, h.t.y, 2, 4, 8) : nodesTouching(nav, h.f, h.t.x, h.t.y, 1.2, 3, 6);
       if (!got(touch) && h.t.props.hidden !== true) out.push(say(`the ${nameOf(h.t)} at ${xy(w)} can't be reached`, w));
     } else if (o.goal === 'kill_all') {
       level.floors.forEach((fl, f) => {
         for (const t of fl.things) {
           if (!isFoe(t) || t.props[nav.difficulty] === false) continue;
-          if (!got(nodesTouching(nav, f, t.x, t.y, 3, 8, 8))) out.push(say(`the ${nameOf(t)} at ${xy(at(f, t))} can't be reached`, at(f, t)));
+          if (!got(shootFrom(nav, f, t))) out.push(say(`the ${nameOf(t)} at ${xy(at(f, t))} can't be reached`, at(f, t)));
         }
       });
     } else if (o.goal === 'flag') {

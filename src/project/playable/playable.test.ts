@@ -302,4 +302,76 @@ describe('PROG: can this map be finished?', () => {
     expect(alone.failures.map((x) => x.code)).toContain('door-no-key');
     expect(checkPlayable(level, { mode: 'coop' }).ok).toBe(true);
   });
+
+  it('on a hand-made map, what keeps the player from the exit is a failure, never advice (DQA-11)', () => {
+    const f = placeDoor(base(), { x: 16, y: 5 }, { texture: 'door_metal', key: null, remote: true });
+    const r = checkPlayable(levelOf(f));
+    expect(r.ok).toBe(false);
+    expect(r.finishable).toBe(false);
+    expect(r.failures.map((x) => x.code)).toEqual(['door-never-opens']);
+    // A switch-only door off to the side (not in the way): still only advice on a hand-made map.
+    let g = createRoom(base(), { x: 13, y: 6, w: 5, h: 4 }, LOOK);
+    g = placeDoor(g, { x: 15, y: 6 }, { texture: 'door_metal', key: null, remote: true });
+    const side = checkPlayable(levelOf(g));
+    expect(side.ok).toBe(true);
+    expect(side.warnings.map((x) => x.code)).toContain('door-never-opens');
+  });
+
+  it('too many switches to search: a map that is stuck even in the best case still fails, with the door named (DQA-11)', () => {
+    let f = placeDoor(base(), { x: 13, y: 5 }, { texture: 'door_metal', key: null });
+    f = placeDoor(f, { x: 16, y: 5 }, { texture: 'door_metal', key: null, remote: true });
+    const spots = [...[3, 4, 5, 6, 7, 8, 9, 10].map((x) => [x, 3]), ...[3, 4, 5, 6, 7, 8, 9, 10].map((x) => [x, 9]), [3, 5], [3, 6], [3, 7]];
+    spots.forEach(([x, y], i) => (f = linked(placeThing(f, 'switch', { x, y }, 270, `lv${i}`), `lv${i}`, 13, 5)));
+    // The lever for the switch-only door hangs in room B, behind it.
+    const stuck = linked(placeThing(f, 'switch', { x: 28, y: 3 }, 270, 'trap'), 'trap', 16, 5);
+    for (const strict of [true, false]) {
+      const r = check(stuck, 'campaign', strict);
+      expect(r.ok).toBe(false);
+      expect(r.finishable).toBe(false);
+      expect(r.failures.map((x) => x.code)).toEqual(['door-never-opens']);
+      expect(r.failures[0].message).toBe("The switch-only door at (16, 5) is in the way to the exit, and its switch at (28, 3) can't be reached first.");
+    }
+    // The same lever in room A: maybe fine, too big to prove. Advice on a hand-made map, a failure on a generated one.
+    const fine = linked(placeThing(f, 'switch', { x: 10, y: 6 }, 270, 'trap'), 'trap', 16, 5);
+    const soft = check(fine, 'campaign', false);
+    expect(soft.ok).toBe(true);
+    expect(soft.finishable).toBe(false);
+    expect(check(fine).failures.map((x) => x.code)).toEqual(['too-complex']);
+  });
+
+  it('kills: an enemy behind a wall, however near, can never be shot (DQA-12)', () => {
+    const storyOf = (events: GameEvent[]): Partial<Level> => ({ story: { ...emptyLevelStory(), events } });
+    // A closet below room A (inside y 12..13): no way in, under 3 cells from where the player stands.
+    let f = createRoom(base(), { x: 2, y: 11, w: 4, h: 4 }, LOOK);
+    f = placeThing(f, 'enemy_zombie', { x: 3, y: 12 }, 0, 'z');
+    f = { ...f, things: f.things.map((t) => (t.id === 'exit' ? { ...t, props: { ...t.props, hidden: true } } : t)) };
+    const show = { do: 'show' as const, thing: 'exit' };
+    const all: GameEvent = { ...newEvent('All dead', 'all_killed'), trigger: { kind: 'all_killed' }, actions: [show] };
+    const one: GameEvent = { ...newEvent('Zombie dead', 'kill'), trigger: { kind: 'kill', thing: 'z' }, actions: [show] };
+    for (const strict of [true, false]) {
+      const a = check(f, 'campaign', strict, storyOf([all]));
+      expect(a.ok).toBe(false);
+      expect(a.failures[0].message).toMatch(/^The exit at \(28, 7\) only shows when every enemy is defeated, and the .+ at \(3, 12\) can never be got at\.$/);
+      const b = check(f, 'campaign', strict, storyOf([one]));
+      expect(b.ok).toBe(false);
+      expect(b.failures[0].message).toContain('The exit at (28, 7) is hidden, and nothing that happens ever shows it (the story event "Zombie dead" shows it');
+    }
+    // The same zombie in room A: fine both ways.
+    const near = { ...f, things: f.things.map((t) => (t.id === 'z' ? { ...t, x: 8.5, y: 8.5 } : t)) };
+    expect(check(near, 'campaign', true, storyOf([all])).failures).toEqual([]);
+    expect(check(near, 'campaign', true, storyOf([one])).failures).toEqual([]);
+  });
+
+  it('a hidden key nothing shows, and a key past a one-way drop, are named for what they are (DQA-14)', () => {
+    let f = placeDoor(base(), { x: 16, y: 5 }, { texture: 'door_metal', key: 'red' });
+    f = placeThing(f, 'key_red', { x: 5, y: 7 }, 0, 'kr');
+    const hidden = { ...f, things: f.things.map((t) => (t.id === 'kr' ? { ...t, props: { ...t.props, hidden: true } } : t)) };
+    const r = check(hidden);
+    expect(r.failures.map((x) => x.code)).toEqual(['key-hidden']);
+    expect(r.failures[0].message).toBe('The red key at (5, 7) is hidden and nothing that happens ever shows it, so the red door at (16, 5) can never open.');
+    const fixed = repairMap(levelOf(hidden), { strict: true });
+    expect(fixed.done).toEqual(['Made the red key at (5, 7) show from the start (nothing ever showed it).']);
+    expect(fixed.result.ok).toBe(true);
+    expect(thing(fixed.level.floors[0], 'kr').props.hidden).toBeUndefined();
+  });
 });

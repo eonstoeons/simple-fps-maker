@@ -533,17 +533,34 @@ export function planMap(o: PlanInput, rng: Rng): Plan {
   // and leaves room for the locked zones (three areas each, and halls take two plots; DQA-8): it grows wings and
   // fills corners off its outline, inside the grid, until both fit.
   if (formed) {
-    // (Large and Huge only: on Small and Medium grids a full fill turns every outline into the same block.)
+    // (Large and Huge fill to the size; Medium to most of it; Small not at all: a full fill turns every outline on a
+    // small grid into the same block.)
     const large = o.size === 'large' || o.size === 'huge';
     const keysHere = Math.min(RULES.complexity[o.complexity - 1].keys, o.route === 'straightforward' ? (large ? 2 : 1) : o.route === 'exploring' ? (large ? 3 : 2) : 3);
-    const need = Math.max(large ? want : 0, keysHere * 3 + (o.complexity >= 2 ? 2 : 0) + (o.big ?? 0));
+    const need = Math.max(large ? want : o.size === 'medium' ? Math.round(want * 0.6) : 0, keysHere * 3 + (o.complexity >= 2 ? 2 : 0) + (o.big ?? 0));
     const at = (k: string) => ({ c: Number(k.split(',')[0]), r: Number(k.split(',')[1]) });
     while (used.size < need) {
       const free = [...new Set([...used].flatMap((k) => nbrs(at(k)).map(key)))].filter((k) => !used.has(k)).sort();
       if (!free.length) break;
-      // A new wing more often than a corner between two (keeps the outline's own silhouette), rarely a lump.
+      // A new wing a little more often than a corner between two (a corner closes a loop; wings keep the outline's own
+      // silhouette), rarely a lump.
       const touching = (k: string) => nbrs(at(k)).filter((n) => used.has(key(n))).length;
-      used.add(rng.weighted(free, free.map((k) => (touching(k) === 1 ? 3 : touching(k) === 2 ? 1 : 0.3))));
+      used.add(rng.weighted(free, free.map((k) => (touching(k) === 1 ? 3 : touching(k) === 2 ? 2 : 0.3))));
+    }
+    // A way round: an outline with no 2 × 2 block of plots cannot hold a loop, so one corner that completes a block
+    // goes in (QA2: a third of Medium places had no loop at all).
+    const block = (c: number, r: number) => [key({ c, r }), key({ c: c + 1, r }), key({ c, r: r + 1 }), key({ c: c + 1, r: r + 1 })];
+    const blocks = [...used].map(at).map((p) => block(p.c, p.r));
+    if (used.size >= 4 && !blocks.some((b) => b.every((k) => used.has(k)))) {
+      const fill = new Set<string>();
+      for (const p of [...used].map(at))
+        for (const [dc, dr] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) {
+          const b = block(p.c + dc, p.r + dr);
+          const missing = b.filter((k) => !used.has(k));
+          if (missing.length === 1 && inGrid(at(missing[0]))) fill.add(missing[0]);
+        }
+      const pick = [...fill].sort();
+      if (pick.length) used.add(rng.pick(pick));
     }
   }
   // A named place is buildings first: a village has houses, a research station has rooms. At least half its plots

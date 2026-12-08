@@ -182,16 +182,48 @@ export class Board {
     return out;
   }
 
-  /** Cut a doorway: floor cells through a gap, at the height of what is either side. */
-  door(cells: P[], reg: number, h = 0): void {
+  /** Cut a doorway: floor cells through a gap, at the height of what is either side (`step`: a stair between two levels). */
+  door(cells: P[], reg: number, h = 0, step = false): void {
     const got: P[] = [];
+    const id = step ? ++this.stairsN : 0;
     for (const p of cells) {
       if (!this.inside(p.x, p.y)) continue;
       if (this.k[this.i(p.x, p.y)] === FLOOR) continue;
       this.carve(p.x, p.y, reg, h, MAT.path);
+      if (id) this.st[this.i(p.x, p.y)] = id;
       got.push(p);
     }
     if (got.length) this.doors.push(got);
+  }
+
+  /** A doorway through a gap between two floors: level with them, one step up when they differ by a step, a stair cell between when they differ by two. */
+  doorway(cells: P[], reg: number): void {
+    if (!cells.length) return;
+    const p0 = cells[0];
+    // The two sides of the gap: across the run (for one cell, the way with floor on both sides).
+    const [sx, sy] =
+      cells.length > 1
+        ? [Math.abs(cells[1].y - p0.y), Math.abs(cells[1].x - p0.x)]
+        : this.isFloor(p0.x - 1, p0.y) && this.isFloor(p0.x + 1, p0.y)
+          ? [1, 0]
+          : [0, 1];
+    const hs: number[] = [];
+    for (const p of cells)
+      for (const k of [-1, 1]) {
+        const x = p.x + sx * k;
+        const y = p.y + sy * k;
+        if (this.isFloor(x, y) && !this.st[this.i(x, y)]) hs.push(this.h[this.i(x, y)]);
+      }
+    if (!hs.length) return;
+    const lo = Math.min(...hs);
+    const hi = Math.max(...hs);
+    if (hi - lo > CLIMB) this.door(cells, reg, (lo + hi) / 2, true);
+    else this.door(cells, reg, hi);
+  }
+
+  /** A whole region up or down (its floor, raised parts and stairs alike). */
+  lift(reg: number, dh: number): void {
+    for (let i = 0; i < this.n; i++) if (this.k[i] === FLOOR && this.reg[i] === reg) this.h[i] += dh;
   }
 
   /** Every empty cell touching floor (8 ways) becomes wall: the arena is closed. */

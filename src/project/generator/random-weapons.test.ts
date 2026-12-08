@@ -65,7 +65,11 @@ describe('GF: weapons when the theme is left to chance', () => {
       const plain = weaponsOf({ theme, code: 'K7QM-29XA' });
       const picked = weaponsOf({ theme, code: 'K7QM-29XA', themeByChance: false });
       expect(JSON.stringify(picked.r.level)).toBe(JSON.stringify(plain.r.level));
-      for (const w of plain.all) expect(kit.arms.some((a) => a.id === w), `${theme}: ${w}`).toBe(true);
+      for (const w of plain.all)
+        expect(
+          kit.arms.some((a) => a.id === w),
+          `${theme}: ${w}`,
+        ).toBe(true);
     }
     const chance = CODES.map((code) => weaponsOf({ theme: 'ancient', themeByChance: true, code }));
     const ancient = themeKit(THEMES.find((t) => t.id === 'ancient')!);

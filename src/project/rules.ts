@@ -231,14 +231,34 @@ for (const p of PACK_WEAPON_LIST) {
 /** A health pack gives this much on Medium. */
 export const HEALTH_PACK = 25;
 
+/** Easy as it was built in before the owner asked for a much easier Easy: an Easy never changed from it is brought up to date. */
+const OLD_EASY = { description: 'For exploring. Enemies are weaker and slower, and supplies are generous.', enemyDamage: 60, enemyAggression: 70 };
+
+/** Horde, deathmatch and team (their monsters): Easy's enemy damage and aggression sit this far from Easy towards Medium. */
+export const VERSUS_EASY_TOWARD_MEDIUM = 0.35;
+
+/**
+ * The game settings a mode plays with. The owner asked for a much easier Easy in the campaign and an Easy "in the
+ * middle" for horde: in horde, deathmatch and team, Easy's enemies hit and attack between Easy and Medium (about 55% of
+ * Medium's damage with the built-in numbers). Players' own damage and pickups are the same in every mode.
+ */
+export function settingsForMode(settings: GameSettings, mode: string): GameSettings {
+  if (mode !== 'horde' && mode !== 'deathmatch' && mode !== 'team') return settings;
+  const { easy, medium } = settings.difficulty.levels;
+  const mid = (k: 'enemyDamage' | 'enemyAggression') => Math.round(easy[k] + (medium[k] - easy[k]) * VERSUS_EASY_TOWARD_MEDIUM);
+  const levels = { ...settings.difficulty.levels, easy: { ...easy, enemyDamage: mid('enemyDamage'), enemyAggression: mid('enemyAggression') } };
+  return { ...settings, difficulty: { ...settings.difficulty, levels } };
+}
+
 export const DEFAULT_DIFFICULTY_LEVELS: Record<Difficulty, DifficultyRules> = {
+  // The owner found Easy far too hard ("two hits and I died"): enemies hit for under a third of Medium and attack less often.
   easy: {
     name: 'Easy',
-    description: 'For exploring. Enemies are weaker and slower, and supplies are generous.',
+    description: 'For learning and exploring. Enemies hit much softer, attack less often, and are weaker and slower. Supplies are generous.',
     enemyHealth: 80,
-    enemyDamage: 60,
+    enemyDamage: 30,
     enemySpeed: 90,
-    enemyAggression: 70,
+    enemyAggression: 50,
     enemySight: 80,
     enemyCount: 75,
     playerDamage: 100,
@@ -648,6 +668,9 @@ export function normalizeRules(raw: Record<string, unknown>): GameRules {
       const lim = key === 'enemyCount' || key === 'pickupCount' ? LIMITS.enemyCount : key === 'startHealth' ? LIMITS.startHealth : LIMITS.percent;
       (out as Record<string, number | string>)[key] = Math.round(clampNum(r[key], lim, base[key] as number));
     }
+    // An Easy never changed from the old built-in one gets the new, much easier numbers (the owner's request).
+    if (k === 'easy' && out.description === OLD_EASY.description && out.enemyDamage === OLD_EASY.enemyDamage && out.enemyAggression === OLD_EASY.enemyAggression)
+      Object.assign(out, { description: base.description, enemyDamage: base.enemyDamage, enemyAggression: base.enemyAggression });
     difficulty.levels[k] = out;
   }
   const weapons = d.weapons;

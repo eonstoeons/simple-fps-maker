@@ -7,10 +7,10 @@
 import { getTexture } from '../../assets/builtin';
 import { buildSpace, cellSpan } from '../space';
 import { progressReach, validateLevel, type Problem } from '../validate';
-import type { Level } from '../types';
+import type { Difficulty, Level } from '../types';
 import type { StoryDocument } from '../story';
 import type { Placed } from './populate';
-import { RULES, type GenMode, type SizeId } from './rules';
+import { RULES, ammoShareFor, type GenMode, type SizeId } from './rules';
 
 export interface CheckResult {
   ok: boolean;
@@ -52,6 +52,7 @@ export function checkMap(
   documents: StoryDocument[] = [],
   sizeId: SizeId = 'huge',
   hybrid = false,
+  difficulty: Difficulty = 'medium',
 ): CheckResult {
   const failures: string[] = [];
   const story = { sequences: [], documents, speakers: [], dialogues: [] };
@@ -86,11 +87,12 @@ export function checkMap(
   if (mode === 'team' && (count('start_red') < 2 || count('start_blue') < 2)) failures.push('team starts missing on one side');
   if ((mode === 'horde' || (mode === 'deathmatch' && hybrid)) && count('horde_spawn') < 2) failures.push(`only ${count('horde_spawn')} horde entries`);
 
-  // Supplies: enough ammunition for the enemies, but not a flood.
+  // Supplies: enough ammunition for the enemies, but not a flood (the range follows the difficulty's supplies).
   if ((mode === 'campaign' || mode === 'coop') && stats.enemyHealth > 0) {
     const share = stats.ammoDamage / stats.enemyHealth;
-    if (share < RULES.ammoRange[0]) failures.push(`too little ammunition (${share.toFixed(2)}× the enemies' health)`);
-    if (share > RULES.ammoRange[1] * (mode === 'coop' ? RULES.coop.supplies : 1))
+    const scale = ammoShareFor(mode, difficulty) / RULES.ammoShare;
+    if (share < RULES.ammoRange[0] * scale) failures.push(`too little ammunition (${share.toFixed(2)}× the enemies' health)`);
+    if (share > RULES.ammoRange[1] * scale * (mode === 'coop' ? RULES.coop.supplies : 1))
       failures.push(`too much ammunition (${share.toFixed(2)}× the enemies' health)`);
   }
 

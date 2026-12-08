@@ -94,13 +94,39 @@ export const RULES = {
     [0.8, 0.8],
     [1, 1],
   ] as [number, number][],
-  /** Enemies per 100 open cells at full intensity, by difficulty. */
-  density: { easy: 2.2, medium: 3, hard: 3.8, insane: 4.6 } as Record<Difficulty, number>,
-  /** Supplies: ammo damage the player can deal, as a share of the enemies' total health (slightly short of generous). */
-  ammoShare: { easy: 1.9, medium: 1.5, hard: 1.25, insane: 1.1 } as Record<Difficulty, number>,
-  /** Health: health pickups (25 each) per 100 points of damage the enemies could deal in their first seconds. */
-  healthPer: { easy: 0.9, medium: 0.7, hard: 0.55, insane: 0.45 } as Record<Difficulty, number>,
-  /** The accepted range of the supplies check (ammo damage ÷ enemy health). */
+  /** Enemies per 100 open cells at full intensity, by difficulty. Easy has far fewer (the owner found Easy too hard). */
+  density: { easy: 1.8, medium: 3, hard: 3.8, insane: 4.6 } as Record<Difficulty, number>,
+  /**
+   * Supplies by difficulty, on campaign, co-op and horde maps (deathmatch and team maps keep theirs). `amount`: the
+   * ammunition, health and weapon pickups a map gets, as a share of Medium's on the same map. `gap`: the least gap, in
+   * cells, between two supply pickups. Easy: much more, close together, and a weapon near the start (`starter`).
+   * Hard and Insane: fewer, further apart. The owner asked for supplies that follow the difficulty.
+   */
+  supplies: {
+    easy: { amount: 2.2, gap: 4, starter: true },
+    medium: { amount: 1, gap: 6, starter: false },
+    hard: { amount: 0.7, gap: 9, starter: false },
+    insane: { amount: 0.5, gap: 12, starter: false },
+  } as Record<Difficulty, { amount: number; gap: number; starter: boolean }>,
+  /**
+   * Horde arenas: the same, with smaller gaps (an arena holds many supplies). Easy is in the middle: more than Medium
+   * but less than the campaign's Easy.
+   */
+  hordeSupplies: {
+    easy: { amount: 1.5, gap: 3, starter: false },
+    medium: { amount: 1, gap: 4, starter: false },
+    hard: { amount: 0.7, gap: 7, starter: false },
+    insane: { amount: 0.5, gap: 10, starter: false },
+  } as Record<Difficulty, { amount: number; gap: number; starter: boolean }>,
+  /** Medium's ammunition: ammo damage the player can deal, as a share of the enemies' total health (slightly short of generous). */
+  ammoShare: 1.5,
+  /** Medium's health: health pickups (25 each) per 100 points of damage the enemies could deal in their first seconds. */
+  healthPer: 0.7,
+  /** Never less ammunition than this share of the enemies' health, whatever the difficulty: every map can be finished. */
+  ammoFloor: 0.65,
+  /** Easy: the strongest hit an enemy may have (Medium's damage), and the first fights (up to this far along) have no heavy enemies. */
+  easyFoes: { damage: 34, gentleUntil: 0.5, gentleDamage: 20 },
+  /** The accepted range of the supplies check (ammo damage ÷ enemy health) on Medium; other difficulties scale it by their share. */
   ammoRange: [0.9, 3.5] as [number, number],
   /** Co-op: more of everything. */
   coop: { enemies: 1.35, supplies: 1.5, starts: 3 },
@@ -139,3 +165,31 @@ export const RULES = {
   bar: 6,
   tries: 6,
 } as const;
+
+export interface Supplies {
+  amount: number;
+  gap: number;
+  starter: boolean;
+}
+
+/** A difficulty's supplies in a mode. Deathmatch and team: null (their supplies do not follow the difficulty). */
+export function suppliesFor(mode: GenMode, d: Difficulty): Supplies | null {
+  if (mode === 'deathmatch' || mode === 'team') return null;
+  const table = mode === 'horde' ? RULES.hordeSupplies : RULES.supplies;
+  return table[d] ?? table.medium;
+}
+
+/** How many more (or fewer) enemies than Medium a difficulty has: supplies per enemy make up for it. */
+const perFoe = (d: Difficulty) => RULES.density.medium / (RULES.density[d] ?? RULES.density.medium);
+
+/** Ammunition as a share of the enemies' health, so the whole map gets `amount` times Medium's (and never less than the floor). */
+export function ammoShareFor(mode: GenMode, d: Difficulty): number {
+  const s = suppliesFor(mode, d);
+  return s ? Math.max(RULES.ammoFloor, RULES.ammoShare * s.amount * perFoe(d)) : RULES.ammoShare;
+}
+
+/** Health pickups per enemy (see `healthPer`), so the whole map gets `amount` times Medium's. */
+export function healthRateFor(mode: GenMode, d: Difficulty): number {
+  const s = suppliesFor(mode, d);
+  return s ? RULES.healthPer * s.amount * perFoe(d) : RULES.healthPer;
+}

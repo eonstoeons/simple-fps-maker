@@ -19,7 +19,7 @@ import type { Arm, Foe, ThemeKit } from './catalog';
 import { ENCOUNTERS, ROOM_ARCHETYPES, type EncounterId, type Personality, type Placement } from './archetypes';
 import { plainWall, type Built } from './geometry';
 import type { Plan } from './plan';
-import { RULES, type GenMode } from './rules';
+import { RULES, ammoShareFor, healthRateFor, suppliesFor, type GenMode } from './rules';
 
 export interface PopulateInput {
   plan: Plan;
@@ -253,13 +253,20 @@ export function populate(i: PopulateInput): Placed {
 
   // ---------------------------------------------------------------- enemies
   const enemyCap = Math.round(RULES.sizes[i.size].enemies * (coop ? RULES.coop.enemies : 1));
+  const gentle = !versus && i.difficulty === 'easy';
   const foesFor = (area: number, step: number) => {
     const kit = kitOf(area);
     const a = areas[area];
     const room = a.kind === 'room' ? built.looks[area].ceilingHeight : a.kind === 'cave' ? 10 : 40;
     // Introduce, then combine: early areas use one or two types, later ones more.
     const fits = kit.foes.filter((x) => x.height + 1 <= room);
-    const pool2 = fits.length ? fits : kit.foes.filter((x) => x.height <= 7);
+    let pool2 = fits.length ? fits : kit.foes.filter((x) => x.height <= 7);
+    // Easy: no big hitters at all, and no heavy enemies in the first fights (the two weakest when a theme has nothing gentler).
+    if (gentle) {
+      const early = step < RULES.easyFoes.gentleUntil;
+      const ok = pool2.filter((x) => x.damage <= (early ? RULES.easyFoes.gentleDamage : RULES.easyFoes.damage) && (!early || x.tier !== 'heavy'));
+      pool2 = ok.length >= 2 ? ok : [...pool2].sort((p, q) => p.damage - q.damage || p.health - q.health || p.id.localeCompare(q.id)).slice(0, 2);
+    }
     const n = Math.max(1, Math.min(pool2.length, 1 + Math.floor(step * 4)));
     const shuffled = [...pool2].sort((p, q) => (hash(p.id + rngTag) % 997) - (hash(q.id + rngTag) % 997));
     return shuffled.slice(0, Math.max(n, 2));
@@ -471,7 +478,8 @@ export function populate(i: PopulateInput): Placed {
     }
     // The boss: in the boss room (or the exit area), on Large and Huge maps or when asked.
     const bossArea = plan.boss ?? plan.exit;
-    if (!versus && bossArea !== null && (i.boss || i.size === 'large' || i.size === 'huge')) {
+    // Never on Easy unless asked.
+    if (!versus && bossArea !== null && (i.boss || ((i.size === 'large' || i.size === 'huge') && !gentle))) {
       const kit = kitOf(bossArea);
       const spot = byDist(spots(bossArea, { lane: true }), centreOf(bossArea))[0];
       // The headroom where it stands (a cavern's ceiling rises and falls), not just the room's.
@@ -564,9 +572,27 @@ export function populate(i: PopulateInput): Placed {
   const arms = i.arms.filter((a) => !have.has(a.id));
   const ammoOf = (id: string): AmmoType | null => WEAPON_AMMO[id as WeaponId] ?? null;
   const given: Arm[] = i.arms.filter((a) => have.has(a.id));
+  // Supplies follow the difficulty (deathmatch and team: null, placed as they always were): how many, and the least gap
+  // between two of them (close together on Easy, far apart on Insane).
+  const sup = suppliesFor(i.mode, i.difficulty);
+  const supplyAt: CellPos[] = [];
+  const spaced = (p: CellPos) => !sup || supplyAt.every((q) => Math.hypot(q.x - p.x, q.y - p.y) >= sup.gap);
+  /** The first spot of a list that keeps the gap (taken out of the list). */
+  const takeSpot = (list: CellPos[]): CellPos | undefined => {
+    if (!sup) return list.shift();
+    const k = list.findIndex(spaced);
+    return k < 0 ? undefined : list.splice(k, 1)[0];
+  };
+  const putSupply = (type: string, p: CellPos) => {
+    const id = put(type, p);
+    if (id) supplyAt.push(p);
+    return id;
+  };
   if (!versus) {
-    // One weapon per stretch of the main path, stronger as it goes, just before the fights that need them.
-    const want = Math.min(arms.length, Math.max(1, Math.round(mainOrder.length / 2)), 1 + i.complexity);
+    // One weapon per stretch of the main path, stronger as it goes, just before the fights that need them. Fewer on
+    // Hard and Insane.
+    const ladderLength = Math.min(arms.length, Math.max(1, Math.round(mainOrder.length / 2)), 1 + i.complexity);
+    const want = Math.min(ladderLength, Math.max(1, Math.round(ladderLength * Math.min(1, sup?.amount ?? 1))));
     const ladder = [...arms].sort((a, b) => a.tier - b.tier || a.id.localeCompare(b.id));
     const chosen: Arm[] = [];
     for (let k = 0; k < want; k++) {
@@ -578,16 +604,32 @@ export function populate(i: PopulateInput): Placed {
       if (best) chosen.push(best);
     }
     chosen.sort((a, b) => a.tier - b.tier);
+    // Easy: the first weapon also lies near the start.
+    if (sup?.starter && chosen.length) {
+      const p = byDist(spots(startArea), start).find((q) => Math.hypot(q.x - start.x, q.y - start.y) >= 2 && spaced(q));
+      if (p && putSupply(`weapon_${chosen[0].id}`, p)) {
+        stats.weapons++;
+        given.push(chosen[0]);
+      }
+    }
     chosen.forEach((arm, k) => {
       const at = mainOrder[Math.min(mainOrder.length - 1, Math.floor(((k + 0.5) / chosen.length) * mainOrder.length * 0.85))];
       const area = at.id === startArea && mainOrder.length > 1 ? mainOrder[1].id : at.id;
-      const p = byDist(spots(area), entryOf(area))[0];
-      if (p && put(`weapon_${arm.id}`, p)) {
+      const p = takeSpot(byDist(spots(area), entryOf(area)));
+      if (p && putSupply(`weapon_${arm.id}`, p)) {
         stats.weapons++;
         given.push(arm);
         pool(p, 1, 10);
       }
     });
+    // Easy: second copies along the way (each brings its ammunition again).
+    const copies = Math.round(want * (sup?.amount ?? 1)) - want - (sup?.starter ? 1 : 0);
+    for (let k = 0; k < copies && chosen.length; k++) {
+      const at = mainOrder[Math.min(mainOrder.length - 1, Math.floor(((k + 1) / (copies + 1)) * mainOrder.length))];
+      if (at.id === startArea) continue;
+      const p = takeSpot(byDist(spots(at.id), entryOf(at.id)));
+      if (p && putSupply(`weapon_${chosen[k % chosen.length].id}`, p)) stats.weapons++;
+    }
   } else {
     // Versus: basic weapons near the starts; strong ones each in a different place that is fought over (the middle,
     // high ground, a far loop), never all in one spot that is easy to hold.
@@ -603,18 +645,22 @@ export function populate(i: PopulateInput): Placed {
       if (!area) return;
       const bal = (built.balconies.get(area.id) ?? []).filter((q) => !thingAt(q.x, q.y));
       const p = bal.length ? bal[bal.length - 1] : byDist(spots(area.id, { lane: true }), centreOf(area.id))[0];
-      if (p && put(`weapon_${arm.id}`, p)) {
+      if (p && putSupply(`weapon_${arm.id}`, p)) {
         stats.weapons++;
         given.push(arm);
         danger.push(p);
       }
     });
+    // Horde: as many as its difficulty's supplies (deathmatch and team: one each, as always).
+    let spare = 0;
     for (const [k, a] of outer.entries()) {
       const arm = basic[k % Math.max(1, basic.length)];
-      const p = spots(a.id)[0];
-      if (arm && p && put(`weapon_${arm.id}`, p)) {
-        stats.weapons++;
-        given.push(arm);
+      for (spare += sup?.amount ?? 1; spare >= 1 - 1e-9; spare--) {
+        const p = sup ? spots(a.id).find(spaced) : spots(a.id)[0];
+        if (arm && p && putSupply(`weapon_${arm.id}`, p)) {
+          stats.weapons++;
+          given.push(arm);
+        }
       }
     }
   }
@@ -622,10 +668,18 @@ export function populate(i: PopulateInput): Placed {
   // ---------------------------------------------------------------- ammo and health, from the budget
   const ammoTypes = [...new Set(given.map((a) => ammoOf(a.id)).filter((x): x is AmmoType => !!x))];
   const dmgPer = (t: AmmoType) => Math.max(...given.filter((a) => ammoOf(a.id) === t).map((a) => roundDamage(a.id)), 5);
-  const supplies = versus ? 1 : RULES.ammoShare[i.difficulty] * (coop ? RULES.coop.supplies : 1);
-  const healthRate = RULES.healthPer[i.difficulty] * (coop ? RULES.coop.supplies : 1);
+  const supplies = versus ? 1 : ammoShareFor(i.mode, i.difficulty) * (coop ? RULES.coop.supplies : 1);
+  const healthRate = healthRateFor(i.mode, i.difficulty) * (coop ? RULES.coop.supplies : 1);
+  // Horde: how many ammunition and health pickups each area gets follows the difficulty (deathmatch and team: as always).
+  const horde = i.mode === 'horde' && !!sup;
+  const versusAmount = sup?.amount ?? 1;
+  let spareAmmo = 0;
+  let spareHealth = 0;
   const ammoKinds = ammoTypes.map((t) => ({ t, d: AMMO_PICKUP[t] * dmgPer(t) })).sort((a, b) => a.d - b.d || a.t.localeCompare(b.t));
   let carry = 0;
+  // Supplies that found no room keeping the gap: placed at the end, wherever there is room (see below).
+  let owedAmmo = 0;
+  let owedHealth = 0;
   const supplyAreas = [...areas].filter((a) => !plan.mirrored || a.rect.x < half).sort((p, q) => p.depth - q.depth || p.id - q.id);
   for (const a of supplyAreas) {
     const hp = areaHealth.get(a.id) ?? 0;
@@ -633,30 +687,78 @@ export function populate(i: PopulateInput): Placed {
     if (!fight && !versus && a.role !== 'side' && a.role !== 'key') continue;
     // Supplies just before the fight: near the way in.
     const here = byDist(spots(a.id), entryOf(a.id));
-    // One budget for the whole map: what one area got too much of, the next gets less of.
-    let need = (versus ? 60 : hp * supplies) + carry;
-    let guard = 0;
-    // Small needs wait for the next fight (a pickup is not split): so many small fights do not add up to a flood.
-    const least = versus || !ammoKinds.length ? 0 : ammoKinds[0].d * 0.5;
-    while (need > least && here.length && ammoKinds.length && guard++ < 8) {
-      const fit = ammoKinds.filter((k) => k.d <= Math.max(need * 1.3, ammoKinds[0].d));
-      const k = fit[guard % fit.length];
-      const p = here.shift()!;
-      if (put(`ammo_${k.t}`, p)) {
-        stats.ammoDamage += k.d;
-        need -= k.d;
+    if (horde) {
+      const n = Math.floor((spareAmmo += versusAmount) + 1e-9);
+      spareAmmo -= n;
+      for (let k = 0; k < n && ammoKinds.length; k++) {
+        const p = takeSpot(here);
+        if (!p) {
+          owedAmmo += n - k;
+          break;
+        }
+        const kind = ammoKinds[(a.id + k) % ammoKinds.length];
+        if (putSupply(`ammo_${kind.t}`, p)) stats.ammoDamage += kind.d;
       }
+    } else {
+      // One budget for the whole map: what one area got too much of, the next gets less of.
+      let need = (versus ? 60 : hp * supplies) + carry;
+      let guard = 0;
+      // Small needs wait for the next fight (a pickup is not split): so many small fights do not add up to a flood.
+      const least = versus || !ammoKinds.length ? 0 : ammoKinds[0].d * 0.5;
+      while (need > least && here.length && ammoKinds.length && guard++ < 8) {
+        const fit = ammoKinds.filter((k) => k.d <= Math.max(need * 1.3, ammoKinds[0].d));
+        const k = fit[guard % fit.length];
+        const p = takeSpot(here);
+        if (!p) break;
+        if (putSupply(`ammo_${k.t}`, p)) {
+          stats.ammoDamage += k.d;
+          need -= k.d;
+        }
+      }
+      if (!versus) carry = need;
     }
-    if (!versus) carry = need;
     // Health: by how many enemies the fight has (what they can deal before they fall), a few at most per area.
     const foesHere = areaCount.get(a.id) ?? 0;
-    const packs = versus ? 1 : Math.min(5, Math.round(foesHere * healthRate * 0.55)) + (a.role === 'side' ? 1 : 0);
-    for (let k = 0; k < packs && here.length; k++) {
-      const p = here.shift()!;
-      const big = hp > 600 && k === 0;
-      if (put(big ? 'pickup_medkit' : 'pickup_health', p)) stats.health += big ? 50 : 25;
+    const most = Math.round(5 * Math.max(1, versusAmount));
+    const packs = versus
+      ? Math.floor((spareHealth += versusAmount) + 1e-9)
+      : Math.min(most, Math.round(foesHere * healthRate * 0.55)) + (a.role === 'side' ? 1 : 0);
+    if (versus) spareHealth -= packs;
+    let placed = 0;
+    for (; placed < packs && here.length; placed++) {
+      const p = takeSpot(here);
+      if (!p) break;
+      const big = hp > 600 && placed === 0;
+      if (putSupply(big ? 'pickup_medkit' : 'pickup_health', p)) stats.health += big ? 50 : 25;
     }
-    if ((a.role === 'side' || a.role === 'boss') && here.length) put('pickup_armor', here.shift()!);
+    if (sup) owedHealth += packs - placed;
+    if ((a.role === 'side' || a.role === 'boss') && here.length) {
+      const p = takeSpot(here);
+      if (p) putSupply('pickup_armor', p);
+    }
+  }
+  // What found no room keeping the gap (and the campaign budget's last part): in the first areas with room.
+  if (sup && ammoKinds.length) {
+    const least = horde ? 0 : ammoKinds[0].d * 0.5;
+    let need = horde ? 0 : carry;
+    for (const a of supplyAreas) {
+      if (need <= least && owedAmmo <= 0 && owedHealth <= 0) break;
+      const here = byDist(spots(a.id), entryOf(a.id));
+      for (let p = need > least || owedAmmo > 0 ? takeSpot(here) : undefined; p; p = need > least || owedAmmo > 0 ? takeSpot(here) : undefined) {
+        const fit = horde ? ammoKinds : ammoKinds.filter((k) => k.d <= Math.max(need * 1.3, ammoKinds[0].d));
+        const k = fit[(p.x + p.y) % fit.length];
+        if (putSupply(`ammo_${k.t}`, p)) {
+          stats.ammoDamage += k.d;
+          need -= k.d;
+          owedAmmo--;
+        }
+      }
+      for (let p = owedHealth > 0 ? takeSpot(here) : undefined; p; p = owedHealth > 0 ? takeSpot(here) : undefined)
+        if (putSupply('pickup_health', p)) {
+          stats.health += 25;
+          owedHealth--;
+        }
+    }
   }
   // Horde and deathmatch: a power-up somewhere exposed (risk and reward).
   if (versus) {
@@ -670,7 +772,7 @@ export function populate(i: PopulateInput): Placed {
       const l = plan.links[o.link];
       if (!l || !areas[l.a].main || !areas[l.b].main || o.corridor.length < 4) continue;
       const mid = o.corridor[Math.floor(o.corridor.length / 2)];
-      if (plain(cell(mid.x, mid.y)) && !thingAt(mid.x, mid.y) && rng.chance(0.5)) put('pickup_vial', mid);
+      if (plain(cell(mid.x, mid.y)) && !thingAt(mid.x, mid.y) && rng.chance(Math.min(1, 0.5 * (sup?.amount ?? 1))) && spaced(mid)) putSupply('pickup_vial', mid);
     }
 
   // ---------------------------------------------------------------- versus starts, horde entries

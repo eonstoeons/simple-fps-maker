@@ -498,10 +498,10 @@ export function buildOnce(
         avoid: [],
       })
     : null;
-  const check = checkMap(level, o.mode, placed.stats, ids.docs, o.size, o.hybrid);
+  const check = checkMap(level, o.mode, placed.stats, ids.docs, o.size, o.hybrid, o.difficulty);
   if (planProblems.length) check.failures.unshift(...planProblems.map((p) => `plan: ${p.message}`));
   check.ok = check.failures.length === 0;
-  const score = scoreLevel(level, o.mode);
+  const score = scoreLevel(level, o.mode, o.difficulty);
   // Floor levels: whole storeys (8 steps) the areas and balconies stand on.
   const storeys = new Set(plan.areas.map((a) => Math.round(a.floorHeight / 8)));
   for (const id of built.balconies.keys()) storeys.add(Math.round((plan.areas[id].floorHeight + 8) / 8));

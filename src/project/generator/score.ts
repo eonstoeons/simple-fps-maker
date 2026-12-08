@@ -6,8 +6,8 @@
  */
 import { canStep } from '../validate';
 import { isEnemy } from '../things';
-import type { Cell, Level } from '../types';
-import { RULES, type GenMode } from './rules';
+import type { Cell, Difficulty, Level } from '../types';
+import { RULES, ammoShareFor, suppliesFor, type GenMode } from './rules';
 
 export type ScorePart = keyof typeof RULES.score;
 
@@ -111,7 +111,7 @@ function distances(level: Level): Int32Array {
 const SUPPLY = /^(pickup_|ammo_|weapon_|power_)/;
 
 /** Score a map. `mode`: which rules it is judged by (versus maps have no pacing to judge). */
-export function scoreLevel(level: Level, mode: GenMode = 'campaign'): Score {
+export function scoreLevel(level: Level, mode: GenMode = 'campaign', difficulty: Difficulty = 'medium'): Score {
   const f = level.floors[0];
   const W = f.width;
   const versus = mode === 'deathmatch' || mode === 'team' || mode === 'horde';
@@ -214,13 +214,17 @@ export function scoreLevel(level: Level, mode: GenMode = 'campaign'): Score {
   const ammo = things.filter((t) => t.type.startsWith('ammo_') || t.type.startsWith('weapon_')).length;
   const health = things.filter((t) => t.type.startsWith('pickup_')).length;
   const ratio = foes.length ? (ammo + health) / foes.length : versus ? 1 : 0;
+  // Easy has many more supplies for each enemy by design: that is not a flood.
+  const plenty = Math.max(1, ammoShareFor(mode, difficulty) / RULES.ammoShare);
+  // Hard and Insane have fewer by design: that is not starving.
+  const lean = Math.min(1, suppliesFor(mode, difficulty)?.amount ?? 1);
   const supply = versus
-    ? clamp01((ammo + health) / Math.max(4, bigIds.length))
-    : ratio < 0.25
-      ? ratio / 0.25
-      : ratio <= 1.6
+    ? clamp01((ammo + health) / (Math.max(4, bigIds.length) * lean))
+    : ratio < 0.25 * lean
+      ? ratio / (0.25 * lean)
+      : ratio <= 1.6 * plenty
         ? 1
-        : clamp01(1 - (ratio - 1.6) / 2);
+        : clamp01(1 - (ratio - 1.6 * plenty) / 2);
 
   // Exploration: secrets, rewards off the main way, notes.
   const secretCells = f.cells.filter((c) => c.kind === 'floor' && c.secret).length;

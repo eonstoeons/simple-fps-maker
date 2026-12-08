@@ -28,6 +28,7 @@ import {
   startWeapons,
   weaponSettingsOf,
   enemyStats,
+  settingsForMode,
   keptByCount,
   isFoe,
   isFriendly,
@@ -1356,7 +1357,8 @@ export class Game {
   ) {
     this.renderer = renderer;
     for (const id of packIds) this.packLoaded.add(id);
-    this.settings = options.settings ?? defaultSettings('', level.id);
+    // Horde, deathmatch and team play Easy's enemies a little harder than the campaign's Easy (see settingsForMode).
+    this.settings = settingsForMode(options.settings ?? defaultSettings('', level.id), options.match?.mode ?? 'single');
     this.difficulty = options.difficulty && DIFFICULTIES.includes(options.difficulty) ? options.difficulty : this.settings.difficulty.default;
     this.rules = this.settings.difficulty.levels[this.difficulty];
     this.defs = weaponDefs(this.settings);

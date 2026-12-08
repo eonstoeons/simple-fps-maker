@@ -133,7 +133,8 @@ function texturesInUse(levels: readonly Level[], part: Part): [string, number][]
 
 export function ReplaceTextureDialog({ part: first, from: firstFrom, to: firstTo }: { part?: Part; from?: string; to?: string }) {
   const project = useEditor((s) => s.project);
-  const levelId = useEditor((s) => s.levelId);
+  // FXA: "This map" is the map the dialog was opened on (a script may switch map while it is open).
+  const [levelId] = useState(() => store.getState().levelId);
   const brush = useEditor((s) => s.brush);
   const [part, setPart] = useState<Part>(first ?? 'floor');
   const [all, setAll] = useState(false);
@@ -164,7 +165,7 @@ export function ReplaceTextureDialog({ part: first, from: firstFrom, to: firstTo
             disabled={!ok}
             onClick={() => {
               close();
-              commands.replaceTextureEverywhere(from, to, [part], all);
+              commands.replaceTextureEverywhere(from, to, [part], all, levelId);
             }}
           >
             Replace
@@ -220,7 +221,9 @@ export function ReplaceTextureDialog({ part: first, from: firstFrom, to: firstTo
 
 export function RestyleRoomsDialog() {
   const floor = useEditor(() => store.floor);
-  const cells = useEditor((s) => s.selection.cells);
+  // FXA: the rooms selected when the dialog opened, on that floor (API-41: a script may select others meanwhile).
+  const [opened] = useState(() => ({ floorId: store.floor?.id ?? null, selection: store.getState().selection }));
+  const cells = opened.selection.cells;
   const lastStyle = useEditor((s) => s.options.roomPreset);
   const rooms = useMemo(() => (floor ? roomsInSelection(floor, cells).filter((r) => r.area.length) : []), [floor, cells]);
   const [style, setStyle] = useState(getRoomPreset(lastStyle ?? '')?.id ?? ROOM_PRESETS[0].id);
@@ -245,6 +248,11 @@ export function RestyleRoomsDialog() {
             disabled={!rooms.length || (!chosen.length && !furniture)}
             onClick={() => {
               close();
+              if (store.floor?.id !== opened.floorId) {
+                store.log('info', 'The map changed while Restyle rooms was open, so nothing was restyled.', true);
+                return;
+              }
+              store.setSelection(opened.selection);
               commands.applyRoomStyleToRooms(style, chosen, furniture);
             }}
           >

@@ -328,4 +328,28 @@ for (const [mode, code, n] of [
       const arms = lv.things.filter((t) => t.type.startsWith('weapon_') && Math.abs(t.x - lv.W / 2) > 1);
       const left = arms.filter((t) => t.x < lv.W / 2).map((t) => t.type).sort();
       const right = arms.filter((t) => t.x >= lv.W / 2).map((t) => t.type).sort();
-      console.log('team weapons left', l
+      console.log('team weapons left', left, 'right', right);
+      expect(left).toEqual(right);
+    } else {
+      // Spread out: no two starts very close, and not many in each other's sight.
+      expect(Math.min(...flat)).toBeGreaterThanOrEqual(6);
+      expect(seen.length).toBeLessThanOrEqual(Math.ceil(starts.length / 4));
+    }
+    await bots(page, mode, n);
+    const fights = await page.evaluate(() => {
+      const p = window.sfm.play;
+      for (let t = 0; t < 90; t += 3) {
+        p.setCondition(300, 200);
+        p.simulate({}, 3);
+      }
+      const m = p.match()!;
+      return { scores: m.status!.scores.map((s) => ({ name: s.name, frags: s.frags, deaths: s.deaths, team: s.team })), team: m.status!.teamScores };
+    });
+    console.log(mode, 'after 90 s', JSON.stringify(fights));
+    await page.screenshot({ path: `${SHOTS}/play-${mode}.png` });
+    const frags = fights.scores.reduce((s, x) => s + x.frags, 0);
+    expect(frags, 'the bots fight').toBeGreaterThan(0);
+    await page.evaluate(() => window.sfm.play.stop());
+    expect(errors).toEqual([]);
+  });
+}

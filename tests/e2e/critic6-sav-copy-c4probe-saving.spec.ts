@@ -111,8 +111,17 @@ test('S2: a picture being imported decodes slowly; meanwhile the owner starts a 
   const name = windows ? await page.getByTestId('pa-name').inputValue() : null;
   const title = windows ? await page.getByTestId('pixel-art').locator('h2, .modal-title, header').first().innerText().catch(() => '?') : null;
   await page.screenshot({ path: '.agents/critic6-sav/shots/c4-s2-after-import.png' });
+  // Adapted (FXB): the import that finishes late is now refused with a notice (SAV-34 fix, critic approved:
+  // "The picture was not opened… so that the window you opened meanwhile stays as it is"); the owner reads it
+  // and presses OK. The window's own button for a new drawing is "Add to my textures" ("Save changes" only for
+  // art that is already there), so the probe's /^Save/ never matched it. The checks below are unchanged.
+  const told = page.getByTestId('notice-dialog');
+  if (await told.isVisible()) {
+    console.log('told:', await told.innerText());
+    await told.getByRole('button', { name: 'OK' }).click();
+  }
   // The owner saves the drawing they were making (a wall texture).
-  if (windows) await page.getByTestId('pixel-art').getByRole('button', { name: /^Save/ }).first().click();
+  if (windows) await page.getByTestId('pixel-art').getByRole('button', { name: /^(Save|Add to my)/ }).first().click();
   await page.waitForTimeout(1500);
   const saved = await page.evaluate(() => window.sfm.getProject()!.assets.map((a) => ({ name: a.name, kind: a.kind, category: a.category })));
   console.log(JSON.stringify({ windows, name, title, saved }));

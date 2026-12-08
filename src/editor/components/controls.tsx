@@ -215,15 +215,21 @@ export function Slider({
   const hold = () => {
     end.current?.();
     store.holdPointer(true, 'slider');
+    // FXA: a release the browser never reported (the mouse comes back with no button held) ends it too, as on the map.
+    const lost = (e: PointerEvent) => {
+      if (e.buttons === 0) off();
+    };
     const off = () => {
       store.holdPointer(false, 'slider');
       window.removeEventListener('pointerup', off, true);
       window.removeEventListener('pointercancel', off, true);
+      window.removeEventListener('pointermove', lost, true);
       window.removeEventListener('blur', off);
       end.current = null;
     };
     window.addEventListener('pointerup', off, true);
     window.addEventListener('pointercancel', off, true);
+    window.addEventListener('pointermove', lost, true);
     window.addEventListener('blur', off);
     end.current = off;
   };

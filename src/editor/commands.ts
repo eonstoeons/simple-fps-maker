@@ -82,6 +82,7 @@ import {
   removeStairs,
   stairCell,
   stairsCrossing,
+  stairsAt,
   stairsEnd,
   stairsUnderHole,
   stairsUpTo,
@@ -721,10 +722,17 @@ export const commands = {
   /**
    * Replace a texture wherever it is used on some surfaces (see replaceTextures), on this map or
    * on every map. One undo step. Returns how many places changed, on how many maps.
+   * `levelId` (FXA): "this map" is that one (the map the dialog was opened on, even if a script switched map meanwhile).
    */
-  replaceTextureEverywhere(from: string, to: string, surfaces: readonly Surface[], allMaps: boolean): { replaced: number; maps: number } {
+  replaceTextureEverywhere(
+    from: string,
+    to: string,
+    surfaces: readonly Surface[],
+    allMaps: boolean,
+    levelId?: string | null,
+  ): { replaced: number; maps: number } {
     const project = s().project;
-    const level = store.level;
+    const level = levelId ? (project?.levels.find((l) => l.id === levelId) ?? null) : store.level;
     if (!project || !level || from === to) return { replaced: 0, maps: 0 };
     let replaced = 0;
     let maps = 0;
@@ -847,6 +855,15 @@ export const commands = {
           ),
         );
       }
+      // FXA: only openings over stairs that come up from the floor below (Del on them on Floor 2): those
+      // stairs go and the opening closes, as the Erase tool does there, not a hole of empty space over them.
+      const lv = store.level;
+      const f = lv ? lv.floors.findIndex((x) => x.id === level.id) : -1;
+      const at = (i: number) => ({ x: i % level.width, y: Math.floor(i / level.width) });
+      const overStairs = (i: number) =>
+        level.cells[i].kind === 'floor' && level.cells[i].floor === OPEN && stairsAt(lv!, f, at(i)).some((x) => x.floor === f - 1);
+      if (lv && f > 0 && selection.cells.every(overStairs))
+        return store.editLevel('Remove stairs', (l) => eraseWithStairs(l, f, [], [], selection.cells.map(at)));
     }
     let changed = false;
     if (selection.cells.length) changed = store.editFloor('Erase', (l) => paintCells(l, indicesToPositions(l, selection.cells), { mode: 'erase' }));

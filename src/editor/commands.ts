@@ -80,6 +80,7 @@ import { clearNewDoorways, clearedWayMessage } from '../project/door-way';
 import {
   buildStairs,
   climbsUp,
+  endsLevelWithAbove,
   eraseWithStairs,
   findStairs,
   floorStairs,
@@ -199,15 +200,19 @@ export function handStairs(a: CellPos, b: CellPos) {
     a = { x: a.x + by.x, y: a.y + by.y };
     b = { x: b.x + by.x, y: b.y + by.y };
   }
-  const hand: ReturnType<typeof handStairsAsDragged> & { why?: string } = handStairsAsDragged(a, b);
+  let hand: ReturnType<typeof handStairsAsDragged> & { why?: string } = handStairsAsDragged(a, b);
   const level = store.level;
   const on = level?.floors[hand.on];
   const plan = hand.plan;
   if (!level || !on || !plan || plan.needs || !plan.cells.length) return hand;
-  // Stairs that stay on their floor under a solid floor above: a player has to fit under it on every stair.
-  const low = climbsUp(level, hand.on, plan, hand.opts) ? [] : stairsTooLow(level, hand.on, plan);
-  if (low.length) {
-    const up = level.floors[hand.on + 1]?.name ?? 'the floor above';
+  // Stairs that stay on their floor under a solid floor above: a player has to fit under it on every stair. Stairs
+  // that end level with it (Direction Up) are built as before, the floor above left whole for the owner to open.
+  const up = level.floors[hand.on + 1]?.name ?? 'the floor above';
+  const climbs = climbsUp(level, hand.on, plan, hand.opts);
+  const low = climbs ? [] : stairsTooLow(level, hand.on, plan);
+  if (low.length && endsLevelWithAbove(level, hand.on, plan))
+    hand = { ...hand, label: `${hand.label} · ${up}'s floor stays over them: erase it there to open the way up` };
+  else if (low.length) {
     const why = `Not enough headroom under ${up} at ${low[0].x}, ${low[0].y}: drag them on up to ${up} so they come up through it, or end them lower`;
     return { ...hand, why, label: why };
   }

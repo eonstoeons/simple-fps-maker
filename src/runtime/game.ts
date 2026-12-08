@@ -34,7 +34,19 @@ import {
   isFriendly,
   thinnedEnemies,
 } from '../project/rules';
-import { SPAN_ROOF, SPAN_SKY, bandAt, buildSpace, canStepSpans, columnIndex, reachableSpans, spanAt, standHeight, type Space } from '../project/space';
+import {
+  SPAN_ROOF,
+  SPAN_SKY,
+  bandAt,
+  buildSpace,
+  canStepSpans,
+  cellSpan,
+  columnIndex,
+  reachableSpans,
+  spanAt,
+  standHeight,
+  type Space,
+} from '../project/space';
 import { WEAPON_IDS, angleDir, isEnemy, isItem, isMarker, isPower, isThingType, npcCreature, thingInfo, type WeaponId } from '../project/things';
 import { canTalk, talkerName } from '../project/conversation';
 import { flagName } from '../project/dialogue';
@@ -1106,6 +1118,9 @@ export class Game {
   private respawnBehavior: CheckpointRespawn = 'normal';
   /** CKRT (CKP-7): co-op, every person in the team was down at once last step. */
   private teamWiped = false;
+  /** CKP-31: co-op host, each person up (alive and still in the game) last step, and where those down went down. */
+  private lockUp = new Map<Fighter, boolean>();
+  private lockDown = new Map<Fighter, SpawnAt>();
   /** CKRT (Persistent World Respawn): the doorways the player walked through lately ("floor:x:y"), the latest first. */
   private doorsPassed: string[] = [];
   private effects: Effect[] = [];
@@ -7760,14 +7775,20 @@ export class Game {
       }
     if (!area.length) return false;
     const open = (f: number, x: number, y: number) => this.doors.some((d) => d.floor === f && d.x === x && d.y === y && d.held && d.target === 1);
+    const fixed = this.liftsFixed();
+    const reach = walkRegion(this.spawnWorldNow(this.me), [from], { keys: this.keys, open, lift: (span) => fixed.get(span) ?? null });
+    return area.some((k) => reach[k]);
+  }
+
+  /** SPWN: the lifts nobody can call themselves (switch only, or held by a switch): where each can be (by span). */
+  private liftsFixed(): Map<number, readonly number[]> {
     const fixed = new Map<number, readonly number[]>();
     for (const l of this.lifts) {
       if (l.touch && !l.held) continue;
       const at = l.held ? [l.target] : l.pos === l.rest ? [l.rest] : [l.rest, l.pos];
       for (const cell of l.cells) fixed.set(cell.span, at);
     }
-    const reach = walkRegion(this.spawnWorldNow(this.me), [from], { keys: this.keys, open, lift: (span) => fixed.get(span) ?? null });
-    return area.some((k) => reach[k]);
+    return fixed;
   }
 
   /**
@@ -9388,6 +9409,7 @@ export class Game {
       const wiped = people.length > 0 && people.every((f) => f.dead);
       if (wiped && !this.teamWiped) this.reopenLockIns();
       this.teamWiped = wiped;
+      this.watchLockIns(wiped);
     }
     if (this.runsWorld) {
       this.tickItems();
@@ -10375,7 +10397,9 @@ export class Game {
     const spot = land?.spot ?? null;
     if (land && land.pad !== pad0 && cp)
       this.onMessage(
-        land.start ? `Checkpoint ${cp.n} is blocked, so you are back at the start of the map.` : `Checkpoint ${cp.n} is blocked, so you are back at checkpoint ${land.pad.n}.`,
+        land.start
+          ? `Checkpoint ${cp.n} is blocked, so you are back at the start of the map.`
+          : `Checkpoint ${cp.n} is blocked, so you are back at checkpoint ${land.pad.n}.`,
       );
     if (!pad || !spot) {
       this.restart();
@@ -10507,8 +10531,9 @@ export class Game {
    * floor: a door joining the two places; else the doorway they last walked in through), never the arena's way out.
    * Without them (co-op, the whole team down): every such door. A solid object (a barricade) such an event showed
    * across the way, alone and shut off by it, is taken away the same way.
+   * `only` (co-op, CKP-31): just these doors, as the whole team down does them (doors only, the events set to go again).
    */
-  private reopenLockIns(died?: { x: number; y: number; floor: number }, back?: { x: number; y: number; floor: number }): void {
+  private reopenLockIns(died?: { x: number; y: number; floor: number }, back?: { x: number; y: number; floor: number }, only?: ReadonlySet<DoorState>): void {
     const locked = (d: DoorState) => d.target !== 1 && (d.remote || (!!d.key && !this.keys.has(d.key)));
     const events = (this.level.story?.events ?? []).filter((e) => e.trigger.kind !== 'start' && this.storyRunner.fired.has(e.id));
     // Solid objects (not enemies) those events showed, still standing: where each stands.
@@ -10521,7 +10546,7 @@ export class Game {
         const at = d?.body ?? b?.body;
         if (at) blocks.set(a.thing, { x: Math.floor(at.x), y: Math.floor(at.y), floor: bandAt(this.level, at.z + 1) });
       }
-    let around: ((d: DoorState) => boolean) | null = null;
+    let around: ((d: DoorState) => boolean) | null = only ? (d) => only.has(d) : null;
     let barricade: ((id: string) => boolean) | null = null;
     if (died && back && Number.isFinite(died.x)) {
       // The way they came in: the latest doorway they walked through that such an event shut (used when the map alone
@@ -10616,6 +10641,114 @@ export class Game {
       if (opened && e.actions.every((a) => REARM_ACTIONS.has(a.do))) this.storyRunner.rearm(e.id);
     }
     this.updateBlockers();
+  }
+
+  /**
+   * CKP-31: co-op (the host), on every death, comeback and leaving. A door an event shut that nobody can open (as for
+   * CKP-7) opens again, and its event is set to go again, as soon as no living player is inside what it shut: someone
+   * went down on its far side (away from the team's checkpoint, or the starts before one), and nobody still up can walk
+   * there. Only the doors on the way from there back (the way back in), never the arena's way out; while a living player
+   * is inside, it stays shut; a door shut ahead of the team (nobody went down beyond it) stays shut. The whole team down:
+   * tickMatch opens every such door (CKP-7), the same rule with nobody up. Alone (single player): never called.
+   */
+  private watchLockIns(wiped: boolean): void {
+    let changed = false;
+    for (const f of this.fighters) {
+      if (f.kind === 'bot') continue;
+      const up = !f.dead && !f.left;
+      const was = this.lockUp.get(f);
+      this.lockUp.set(f, up);
+      if (was === undefined || was === up) continue;
+      changed = true;
+      if (!up) this.lockDown.set(f, this.lockSpot(f));
+    }
+    if (!changed) return;
+    if (!wiped) for (const at of this.lockDown.values()) this.freeLockIn(at);
+    // Each place is looked at again until they are back (or gone): only those still down are kept.
+    for (const f of [...this.lockDown.keys()]) if (!f.dead || f.left) this.lockDown.delete(f);
+  }
+
+  /** CKP-31: where a player is, as the host believes (what sets off areas). */
+  private lockSpot(f: Fighter): SpawnAt {
+    const p = f === this.me ? this.player : (this.netTrust.get(f) ?? f.p);
+    return { floor: bandAt(this.level, p.z + 1), x: p.x, y: p.y, z: p.z };
+  }
+
+  /**
+   * CKP-31: someone went down at `at`. The team's way back (the checkpoint, else the starts) can walk there, or someone
+   * up can (inside with it): nothing changes. Else the fewest event-shut doors from there to the way back, or to someone
+   * up nearer, open (reopenLockIns, `only`).
+   */
+  private freeLockIn(at: SpawnAt): void {
+    const living = this.fighters.filter((f) => f.kind !== 'bot' && !f.dead && !f.left);
+    if (!living.length || !Number.isFinite(at.x) || !Number.isFinite(at.y)) return;
+    const locked = (d: DoorState) => d.target !== 1 && (d.remote || (!!d.key && !this.keys.has(d.key)));
+    const shut = new Set<DoorState>();
+    for (const e of this.level.story?.events ?? []) {
+      if (e.trigger.kind === 'start' || !this.storyRunner.fired.has(e.id)) continue;
+      for (const a of e.actions) {
+        if (a.do !== 'door' || a.open) continue;
+        const f = this.level.floors.findIndex((q) => q.id === a.floor);
+        for (const d of this.doors) if (d.floor === f && d.x === a.x && d.y === a.y && locked(d)) shut.add(d);
+      }
+    }
+    if (!shut.size) return;
+    const space = this.space;
+    const k = spanAt(space, Math.floor(at.x), Math.floor(at.y), (at.z ?? 0) + 0.01);
+    if (k < 0) return;
+    const fixed = this.liftsFixed();
+    const o = {
+      keys: this.keys,
+      open: (f: number, x: number, y: number) => this.doors.some((d) => d.floor === f && d.x === x && d.y === y && d.target === 1),
+      lift: (span: number) => fixed.get(span) ?? null,
+    };
+    const world = this.spawnWorldNow(null);
+    const pad = this.checkpoint ? this.checkpoints.find((c) => c.id === this.checkpoint!.id) : undefined;
+    const homes: SpawnAt[] = pad ? [{ floor: pad.floor, x: pad.x, y: pad.y, z: pad.lift ? pad.lift.pos : pad.z }] : this.starts;
+    const home = walkRegion(world, homes, o);
+    const alive = living.map((f) => this.lockSpot(f));
+    const up = walkRegion(world, alive, o);
+    if (home[k] || up[k]) return;
+    // Each door's two sides: the floor next to it a step away (either way).
+    const sides = new Map<DoorState, number[]>();
+    for (const d of shut) {
+      const s = cellSpan(space, d.floor, d.x, d.y);
+      const list: number[] = [];
+      if (s >= 0)
+        for (const [dx, dy] of [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+        ]) {
+          const c = columnIndex(space, d.x + dx, d.y + dy);
+          if (c < 0) continue;
+          for (let t = space.first[c]; t < space.first[c] + space.count[c]; t++) if (canStepSpans(space, s, t) || canStepSpans(space, t, s)) list.push(t);
+        }
+      sides.set(d, list);
+    }
+    const spot = (t: number): SpawnAt => {
+      const c = space.column[t];
+      return { floor: space.floorOf[t], x: (c % space.width) + 0.5, y: Math.floor(c / space.width) + 0.5, z: space.bottom[t] };
+    };
+    // Door by door out from where they went down: the first door with the way back (or someone up) beyond it ends it.
+    let rings: { region: Uint8Array; path: DoorState[] }[] = [{ region: walkRegion(world, [at], o), path: [] }];
+    const tried = new Set<DoorState>();
+    while (rings.length) {
+      const next: typeof rings = [];
+      for (const { region, path } of rings)
+        for (const [d, list] of sides) {
+          if (tried.has(d) || !list.some((t) => region[t])) continue;
+          tried.add(d);
+          if (list.some((t) => home[t] || up[t])) {
+            this.reopenLockIns(undefined, undefined, new Set([...path, d]));
+            return;
+          }
+          const beyond = list.filter((t) => !region[t]);
+          if (beyond.length) next.push({ region: walkRegion(world, beyond.map(spot), o), path: [...path, d] });
+        }
+      rings = next;
+    }
   }
 
   /**

@@ -45,7 +45,7 @@ describe.skipIf(!LABEL)(`DEVQA same maps (${LABEL})`, () => {
         const complexity = (n % 5) + 1;
         const code = `DQSM-${String(n).padStart(4, '0')}`;
         const t0 = performance.now();
-        const g = generateMap({ theme, mode, size, complexity, code, music: false } as never) as unknown as { ok: boolean; level?: unknown };
+        const g = generateMap({ theme, mode, size, complexity, code, music: false } as never) as unknown as { ok: boolean; level?: unknown; attempt?: number };
         const ms = Math.round(performance.now() - t0);
         if (!g.ok || !g.level) {
           refused++;
@@ -54,7 +54,8 @@ describe.skipIf(!LABEL)(`DEVQA same maps (${LABEL})`, () => {
         }
         const text = JSON.stringify(g.level);
         const hash = createHash('sha256').update(text).digest('hex').slice(0, 16);
-        fs.appendFileSync(OUT, `${JSON.stringify({ code, theme, mode, size, complexity, ok: true, ms, hash, level: g.level })}\n`);
+        // (attempt: which try the map is; a stage that changes a map can also change how many tries it needs.)
+        fs.appendFileSync(OUT, `${JSON.stringify({ code, theme, mode, size, complexity, ok: true, ms, hash, attempt: g.attempt ?? null, level: g.level })}\n`);
       }
     expect(n).toBe(52);
     expect(refused).toBe(0);

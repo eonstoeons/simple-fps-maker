@@ -175,7 +175,8 @@ describe('STQA baseline: stairs between two floors', () => {
     const out = drag({ x: 5, y: 7 }, { x: 16, y: 7 });
     const l = level();
     const run = theStairs(l, 0, { x: 16, y: 7 });
-    const ghost = out.shown.at(-1)?.ghost as { label?: string; tone?: string } | null;
+    // The preview last shown before letting go (letting go clears it: the last call shows nothing).
+    const ghost = out.shown.filter((s) => s.ghost).at(-1)?.ghost as { label?: string; tone?: string } | undefined;
     console.log('STQA up-under-floor2', JSON.stringify({ changed: out.changed, ghost, log: store.getState().log.at(-1)?.message }));
     if (!out.changed) {
       expect(ghost?.tone, 'the preview is red').toBe('invalid');
@@ -473,7 +474,8 @@ describe('STQA baseline: adversarial drags', () => {
     store.setOptions({ stairsDirection: 'auto', stairsWidth: 1, stairsStep: 1 });
     const before = level();
     const out = drag({ x: 10, y: 7 }, { x: 19, y: 7 });
-    const label = (out.shown.at(-1)?.ghost as { label?: string } | null)?.label ?? '';
+    // The preview last shown before letting go (letting go clears it).
+    const label = (out.shown.filter((s) => s.ghost).at(-1)?.ghost as { label?: string } | undefined)?.label ?? '';
     // STAIR-4: the preview says the wall is cut.
     if (out.changed && [14, 15].some((x) => hAt(before.floors[0], x, 7) === 'wall')) expect(label).toMatch(/cuts through the wall at 1[45], 7/);
     const l = level();

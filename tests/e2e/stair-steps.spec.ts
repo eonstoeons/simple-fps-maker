@@ -7,10 +7,16 @@
 import { expect, test, type Page } from '@playwright/test';
 import { collectErrors } from './helpers';
 
+/** A new empty project (the second one in a test: New in the toolbar, saving the first; the app reopens the last one). */
 async function fresh(page: Page) {
-  await page.goto('/');
-  await expect(page.getByTestId('home')).toBeVisible();
-  await page.getByTestId('new-project').click();
+  if (await page.getByTestId('editor').isVisible()) {
+    await page.getByTestId('toolbar').getByRole('button', { name: 'New', exact: true }).click();
+    const save = page.getByRole('dialog', { name: 'Save changes?' });
+    if (await save.isVisible().catch(() => false)) await save.getByRole('button', { name: 'Save', exact: true }).click();
+  } else {
+    await page.goto('/');
+    await page.getByTestId('new-project').click();
+  }
   await page.getByTestId('project-name-input').fill('Steps');
   await page.getByTestId('template-empty').click();
   await page.getByTestId('create-project').click();

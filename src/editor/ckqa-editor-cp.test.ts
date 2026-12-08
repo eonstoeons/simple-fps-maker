@@ -216,7 +216,8 @@ describe('CKQA ED-04: Check and Fix checkpoint problems on a hand-made map', () 
       flushCheckpointOrder();
       const said = checkCheckpointsNow();
       note(`ED-04 check: ${said}`);
-      expect(checkpointMarks.bad.has(hot)).toBe(true);
+      // A hand-made map: a bad spot is advice (amber ring), not an error (red), by design (check.ts sev, strict only for generated maps).
+      expect(checkpointMarks.bad.has(hot) || checkpointMarks.warn.has(hot)).toBe(true);
       expect(checkpointMarks.bad.has(back) || checkpointMarks.warn.has(back)).toBe(true);
       const before = JSON.stringify(level());
       const depth = undoDepth();
@@ -249,7 +250,7 @@ describe('CKQA ED-04: Check and Fix checkpoint problems on a hand-made map', () 
       note(`ED-04 after move: ${moved ? `${moved.x},${moved.y}` : 'removed'}; marks bad=${[...checkpointMarks.bad]} warn=${[...checkpointMarks.warn]}`);
       if (moved) expect(under(moved)).not.toBe('floor_lava');
       expect(undoDepth()).toBe(d2 + 1);
-      expect(checkpointMarks.bad.has(hot)).toBe(false);
+      expect(checkpointMarks.bad.has(hot) || checkpointMarks.warn.has(hot)).toBe(false);
       sfm.undo();
       expect(Math.floor(byId(hot)!.x)).toBe(40);
       expect(under(byId(hot)!)).toBe('floor_lava');
@@ -342,14 +343,15 @@ describe('CKQA ED-05: what the map shows for a checkpoint', () => {
       const said = checkCheckpointsNow();
       note(`ED-05 check: ${said}; bad=${[...checkpointMarks.bad]} warn=${[...checkpointMarks.warn]}`);
       expect(checkpointMarks.bad.has(shut) || checkpointMarks.warn.has(shut)).toBe(true);
-      expect(checkpointMarks.bad.has(hot)).toBe(true);
+      // A hand-made map: a bad spot is advice (amber ring), not an error (red), by design (check.ts sev, strict only for generated maps).
+      expect(checkpointMarks.bad.has(hot) || checkpointMarks.warn.has(hot)).toBe(true);
       expect(checkpointMarks.bad.has(a) || checkpointMarks.warn.has(a)).toBe(false);
       // The rings belong to the last check: moving the lava one off the lava by hand and checking again clears its ring.
       moveThing(hot, 33, 5);
       flushCheckpointOrder();
       note(`ED-05 after a hand move, before checking again: hot ringed=${checkpointMarks.bad.has(hot)}`);
       checkCheckpointsNow();
-      expect(checkpointMarks.bad.has(hot)).toBe(false);
+      expect(checkpointMarks.bad.has(hot) || checkpointMarks.warn.has(hot)).toBe(false);
     },
   );
 });

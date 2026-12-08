@@ -11,19 +11,28 @@
  *   no-step     stands still and the distance map gives it no next step although it has a way (a nav failure).
  *   blocked     stands still with a next step it cannot take (collision against the map: a nav failure).
  *   dithering   walks but its distance does not fall (back and forth).
+ * And every woken enemy the game's own distance map gives NO way to the player (at the start of the run), split:
+ *   beyond-400   a way exists but is longer than the game's 400-step limit (game.ts rebuildNav: nav.build(..., 400)).
+ *   props        only solid props (navBlocked) close its way: with them gone there is a way.
+ *   key-door / switch-door / key+switch   behind a closed locked door, a door worked by a switch, or both.
+ *   deep-water   a non-swimmer with a way only through deep water.
+ *   one-way      no way to the player even with every door open, but the player can get to it (drops, teleporters).
+ *   cut-off      neither: nobody can get from one to the other.
  * Batch: VQA_STUCK=1 VQA_SRC=<enav jsonl> VQA_OUT=name [VQA_MAPS=8] [VQA_SECONDS=90]
  */
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { it } from 'vitest';
 import { generateMap, type GenOptions } from '../generator';
 import { headlessGame } from '../playable/headless';
-import { FAR, type Nav } from '../../runtime/nav';
+import { FAR, Nav } from '../../runtime/nav';
+import { spanAt, type Space } from '../space';
 import { isHostile, type Enemy } from '../../runtime/enemies';
 import { isFoe } from '../rules';
 import type { Game } from '../../runtime/game';
 import type { Story } from '../story';
 import type { Difficulty, Level } from '../types';
 import { navSpots } from './vqa-enav.test';
+import { stepsFrom, teleportEdges } from './vqa-floors.test';
 
 interface GameIn {
   enemies: Enemy[];
@@ -32,6 +41,11 @@ interface GameIn {
   dryNav?: Nav;
   player: { x: number; y: number; z: number };
   mover: { probe(x: number, y: number, z: number, r: number): { floor: number } | null };
+  space: Space;
+  hasWater: boolean;
+  doorsByColumn: Map<number, { key?: unknown; remote?: unknown; open: number; bottom: number }[]>;
+  navBlocked: (column: number, k: number) => boolean;
+  doorBlocked: (column: number, k: number) => boolean;
 }
 const gin = (g: Game) => g as unknown as GameIn;
 
@@ -49,6 +63,42 @@ interface Watch {
   ly: number;
 }
 
+const BIG = 1 << 20;
+function noWayCause(I: GameIn, level: Level, e: Enemy): { cause: string; dist?: number } {
+  const sp = I.space;
+  const p = I.player;
+  const src = spanAt(sp, Math.floor(p.x), Math.floor(p.y), p.z + 0.01);
+  const kind: boolean | 'dry' = e.def.moves === 'fly' ? true : !e.def.swims && I.hasWater ? 'dry' : false;
+  const reach = (k: boolean | 'dry', blocked: (c: number, s: number) => boolean) => {
+    const n = new Nav(sp, k);
+    n.build(src, blocked, BIG, true);
+    return n.dist[e.span];
+  };
+  const doorIs = (want: 'key' | 'remote' | 'both') => (c: number, k: number) => {
+    const list = I.doorsByColumn.get(c);
+    if (!list) return false;
+    for (const d of list) {
+      const hit = want === 'both' ? d.key || d.remote : want === 'key' ? d.key : d.remote && !d.key;
+      if (hit && d.open < 0.99 && Math.abs(sp.bottom[k] - d.bottom) < 0.5) return true;
+    }
+    return false;
+  };
+  const none = () => false;
+  const g = reach(kind, I.navBlocked);
+  if (g < FAR) return { cause: 'beyond-400', dist: g };
+  if (reach(kind, I.doorBlocked) < FAR) return { cause: 'props' };
+  if (reach(kind, none) < FAR) {
+    const keyOpen = reach(kind, doorIs('remote')) < FAR;
+    const remoteOpen = reach(kind, doorIs('key')) < FAR;
+    return { cause: keyOpen ? 'key-door' : remoteOpen ? 'switch-door' : 'key+switch' };
+  }
+  if (kind === 'dry' && reach(false, none) < FAR) return { cause: 'deep-water' };
+  const tele = teleportEdges(level, sp);
+  const fromPlayer = stepsFrom(sp, [src], tele);
+  if (fromPlayer[e.span] >= 0) return { cause: stepsFrom(sp, [src], new Map())[e.span] >= 0 ? 'one-way' : 'one-way-teleport' };
+  return { cause: 'cut-off' };
+}
+
 export function stuckDiagnosis(level: Level, story: Story | undefined, d: Difficulty, spot: { f: number; x: number; y: number } | null, seconds: number) {
   const g = headlessGame(level, { story, difficulty: d });
   const I = gin(g);
@@ -64,6 +114,12 @@ export function stuckDiagnosis(level: Level, story: Story | undefined, d: Diffic
     .map((e) => {
       const d0 = navOf(e).dist[e.span];
       return { e, d0, minD: d0, minD30: d0, saw30: false, saw: false, walked: 0, walkedLate: 0, dAt: [], lx: e.x, ly: e.y };
+    });
+  const noWay = ws
+    .filter((w) => w.d0 >= FAR)
+    .map((w) => {
+      const c = noWayCause(I, level, w.e);
+      return { ...c, id: w.e.id, type: w.e.def.id ?? '?', moves: w.e.def.moves ?? 'walk', at: [Math.round(w.e.x * 10) / 10, Math.round(w.e.y * 10) / 10, Math.round(w.e.z * 10) / 10] };
     });
   const step = 0.25;
   for (let t = 0; t < seconds; t += step) {
@@ -141,7 +197,7 @@ export function stuckDiagnosis(level: Level, story: Story | undefined, d: Diffic
   } catch {
     /* headless */
   }
-  return out;
+  return { stuck: out, noWay };
 }
 
 const ON = process.env.VQA_STUCK === '1';
@@ -166,9 +222,9 @@ it.skipIf(!ON || !SRC)(
     const src = readFileSync(SRC, 'utf8')
       .split('\n')
       .filter((l) => l.trim())
-      .map((l) => JSON.parse(l) as { i: number; opts: GenOptions; runs?: { spot: string; stuck: number }[] });
+      .map((l) => JSON.parse(l) as { i: number; opts: GenOptions; runs?: { spot: string; stuck: number; unreachable: number }[] });
     // Maps with stuck enemies, sizes in turn (small, medium, large, huge), the first MAPS of them.
-    const withStuck = src.filter((s) => s.runs?.some((r) => r.stuck > 0));
+    const withStuck = src.filter((s) => s.runs?.some((r) => r.stuck > 0 || r.unreachable > 0));
     const bySize = ['small', 'medium', 'large', 'huge'].map((z) => withStuck.filter((s) => s.opts.size === z));
     const pick: typeof src = [];
     for (let k = 0; pick.length < MAPS && k < 50; k++) for (const b of bySize) if (b[k] && pick.length < MAPS) pick.push(b[k]);
@@ -178,7 +234,7 @@ it.skipIf(!ON || !SRC)(
       const story = { sequences: r.sequences ?? [], documents: r.documents, speakers: r.speakers ?? [], dialogues: r.dialogues ?? [] } as Story;
       const spots = [null, ...navSpots(r.level)];
       for (const run of s.runs ?? []) {
-        if (!run.stuck) continue;
+        if (!run.stuck && !run.unreachable) continue;
         const key = `${s.i}/${run.spot}`;
         if (have.has(key)) continue;
         if (performance.now() - t0 > BUDGET) return;
@@ -188,10 +244,10 @@ it.skipIf(!ON || !SRC)(
           continue;
         }
         const t1 = performance.now();
-        const enemies = stuckDiagnosis(r.level, story, s.opts.difficulty!, sp ?? null, SECONDS);
+        const { stuck: enemies, noWay } = stuckDiagnosis(r.level, story, s.opts.difficulty!, sp ?? null, SECONDS);
         appendFileSync(
           OUT,
-          JSON.stringify({ key, i: s.i, code: s.opts.code, size: s.opts.size, mode: s.opts.mode, diff: s.opts.difficulty, spot: run.spot, stuck30Before: run.stuck, ms: Math.round(performance.now() - t1), enemies }) + '\n',
+          JSON.stringify({ key, i: s.i, code: s.opts.code, size: s.opts.size, mode: s.opts.mode, diff: s.opts.difficulty, spot: run.spot, stuck30Before: run.stuck, ms: Math.round(performance.now() - t1), enemies, noWay }) + '\n',
         );
       }
     }

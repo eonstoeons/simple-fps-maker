@@ -610,6 +610,17 @@ export function climbsUp(level: Level, f: number, plan: StairsPlan, o: StairsOpt
 }
 
 /**
+ * Stairs that end level with the floor above (their top stair at its height) and are not built to climb into it
+ * (Direction Up, not Auto or Next floor). The owner's stairs spec E–G: the floor above stays whole over them, for the
+ * owner to open by hand (the Eraser there makes it their opening), and their ceilings rise as they need, as before the
+ * overhaul: neither stopped under that floor nor refused for headroom.
+ */
+export function endsLevelWithAbove(level: Level, f: number, plan: Pick<StairsPlan, 'cells'>): boolean {
+  const rise = riseTo(level, f);
+  return rise !== null && plan.cells.length > 0 && Math.max(...plan.cells.map((c) => c.floorHeight)) === rise;
+}
+
+/**
  * Stairs that stay on their floor (they do not come up into the floor above): the stairs of `plan` that would
  * have less than a player's headroom under what is built over them upstairs (a solid floor, or a wall's foot).
  */
@@ -668,8 +679,9 @@ export function buildStairs(level: Level, f: number, a: CellPos, b: CellPos, o: 
   const rise = riseTo(level, f);
   // Up to the floor above: dragged there (Direction Auto), or built to climb exactly to it ("next floor").
   const toAbove = climbsUp(level, f, plan, o);
-  // Stairs that stay on this floor: their ceilings stop under a solid floor above (no unseen hole upstairs).
-  if (!toAbove) return { level: capUnderFloorAbove(level, next, f, plan.cells), plan };
+  // Stairs that stay on this floor: their ceilings stop under a solid floor above (no unseen hole upstairs). Stairs
+  // that end level with it are left for the owner to open it by hand (endsLevelWithAbove), as before.
+  if (!toAbove) return { level: endsLevelWithAbove(level, f, plan) ? next : capUnderFloorAbove(level, next, f, plan.cells), plan };
   if (!plan.cells.length || !above || rise === null) return { level: next, plan };
   const last = plan.cells.reduce((m, c) => Math.max(m, c.stepIndex), 0);
   const floors: number[] = [];

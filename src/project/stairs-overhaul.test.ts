@@ -8,7 +8,7 @@ import { createLevel } from './defaults';
 import { addFloor, editFloor, setMapPlayerStart } from './maps';
 import { cellAt, createRoom, updateCells, type StairsOptions } from './ops';
 import { buildSpace, spanAt, type Space } from './space';
-import { buildStairs, capUnderFloorAbove, findStairs, stairsTooLow } from './stairs';
+import { buildStairs, capUnderFloorAbove, endsLevelWithAbove, findStairs, stairsTooLow } from './stairs';
 import { changeStairs } from './stairsEdit';
 import { Mover, type PlayerState } from '../runtime/player';
 import type { Floor, Level } from './types';
@@ -110,5 +110,38 @@ describe('stairs under a solid floor above (S1)', () => {
     const l0 = underFloor2(4);
     const one = { ...l0, floors: [l0.floors[0]] };
     expect(capUnderFloorAbove(one, one, 0, [{ x: 5, y: 5 }])).toBe(one);
+  });
+});
+
+describe('Direction Up stairs that end level with Floor 2 (owner spec E–G, kept through S1)', () => {
+  it('are built as before: Floor 2 stays whole over them; opened there by hand, they are walked up onto Floor 2', () => {
+    const l0 = underFloor2(0);
+    const { level, plan } = buildStairs(l0, 0, { x: 4, y: 3 }, { x: 13, y: 3 }, S);
+    expect(plan.cells.map((c) => c.floorHeight)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(endsLevelWithAbove(l0, 0, plan)).toBe(true);
+    const g = level.floors[0];
+    // Not stopped under Floor 2 (a head needs the room once it is opened): each stair keeps a player's headroom.
+    for (let x = 4; x <= 13; x++) expect(cellAt(g, x, 3)!.ceilingHeight - cellAt(g, x, 3)!.floorHeight).toBeGreaterThanOrEqual(6);
+    // Floor 2 is left whole: no opening is cut for them.
+    expect(level.floors[1].cells.some((c) => c.kind === 'floor' && c.floor === 'open')).toBe(false);
+    // The owner opens Floor 2 over them (the Eraser there: "it becomes their opening"), not over the top stair.
+    const opened = on(level, 1, (f) =>
+      updateCells(
+        f,
+        [...Array(9)].map((_, k) => 3 * 30 + 4 + k),
+        (c) => ({ ...c, floor: 'open' }),
+      ),
+    );
+    expect(walk(opened, 2.5, 3.5, 0, 1, 4).z).toBe(10);
+  });
+
+  it('stairs that would go past Floor 2 under it, or stay under it with too little headroom, are still found', () => {
+    const l0 = underFloor2(0);
+    const past = buildStairs(l0, 0, { x: 4, y: 3 }, { x: 15, y: 3 }, S).plan;
+    expect(endsLevelWithAbove(l0, 0, past)).toBe(false);
+    expect(stairsTooLow(l0, 0, past).length).toBeGreaterThan(0);
+    const short = buildStairs(l0, 0, { x: 4, y: 3 }, { x: 11, y: 3 }, S).plan;
+    expect(endsLevelWithAbove(l0, 0, short)).toBe(false);
+    expect(stairsTooLow(l0, 0, short).length).toBeGreaterThan(0);
   });
 });

@@ -1,19 +1,20 @@
-/** The top-left brand reads "Alpha Prototype v1.0" and fits at 1280 and 900 px wide. */
+/** The top-left brand reads the version label ("Alpha Prototype v1.1") and fits at 1280 and 900 px wide. */
 import { expect, test } from '@playwright/test';
+import { APP_VERSION_LABEL } from '../../src/project/package';
 
 for (const w of [1440, 1280, 900]) {
   test(`brand fits at ${w}px`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: 700 });
     await page.goto('/');
     await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
-    await expect(page.getByTestId('app-version')).toContainText('Alpha Prototype v1.0').catch(() => undefined);
+    await expect(page.getByTestId('app-version')).toContainText(APP_VERSION_LABEL).catch(() => undefined);
     await page.evaluate(async () => {
       await window.sfm.newProject('Brand', 'empty');
     });
     const tb = page.getByTestId('toolbar');
     await expect(tb).toBeVisible();
     const sub = tb.locator('.brand-sub');
-    await expect(sub).toHaveText('Alpha Prototype v1.0');
+    await expect(sub).toHaveText(APP_VERSION_LABEL);
     const r = await page.evaluate(() => {
       const b = document.querySelector('.brand-text')!.getBoundingClientRect();
       const s = document.querySelector('.brand-sub')!;

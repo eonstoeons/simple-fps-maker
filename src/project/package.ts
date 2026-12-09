@@ -16,9 +16,9 @@ import { hasStoredFile } from './music';
 
 export const PACKAGE_EXTENSION = '.sfm';
 export const PACKAGE_KIND = 'simple-fps-maker/package';
-export const APP_VERSION = '1.0.0-alpha';
+export const APP_VERSION = '1.1.0-alpha';
 /** The version as people see it (the home screen, About). */
-export const APP_VERSION_LABEL = 'Alpha Prototype v1.0';
+export const APP_VERSION_LABEL = 'Alpha Prototype v1.1';
 
 /**
  * The .sfm container's own format. 1: the manifest had only kind, appVersion, exportedAt and projectName (0.9.0 and

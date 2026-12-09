@@ -5,6 +5,7 @@ import { playTargetFor } from '../../project/campaign';
 import { store, useEditor } from '../store';
 import { playFromTitle, testMultiplayer, testableMode } from '../playModes';
 import { LogoMark } from './icons';
+import { APP_VERSION_LABEL } from '../../project/package';
 
 function savedLabel(dirty: boolean, saving: boolean, autosavedAt: number | null): { text: string; tone: string; tip: string } {
   if (saving) return { text: 'Saving…', tone: 'busy', tip: 'Saving the project.' };
@@ -49,7 +50,7 @@ export function Toolbar() {
         <LogoMark />
         <div className="brand-text">
           <span className="brand-name">Simple FPS Maker - Retro</span>
-          <span className="brand-sub">Alpha Prototype v1.0</span>
+          <span className="brand-sub">{APP_VERSION_LABEL}</span>
         </div>
       </div>
 

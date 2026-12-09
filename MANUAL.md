@@ -76,6 +76,8 @@ Or start from a **small game, ready to play**, in a style: **Horror** (an abando
 
 Everything you do can be undone with **Ctrl+Z** and redone with **Ctrl+Y**. Press **Save** (or **Ctrl+S**) to save the project. Until you do, the top bar says **Unsaved** and a recovery copy of your changes is kept: if the browser closes or crashes, the app offers to bring them back next time.
 
+**Saving by itself.** A new project is saved as soon as it is made. After that, while **Save the project by itself every 15 minutes** is on (the default; the switch is in **Settings** and in the **New project** window), unsaved changes are saved for you 15 minutes after the last save, never during a playtest. Turn it off when you only want to try things out: nothing is then saved until you press **Save**. If the project was saved in another tab meanwhile, the timed save leaves it and tells you.
+
 ### Version History, backups and recovery
 
 Simple FPS Maker - Retro keeps earlier versions of your project in this browser, so one bad change can't cost you your work. Open them with **History** in the top bar, then **Version History**.

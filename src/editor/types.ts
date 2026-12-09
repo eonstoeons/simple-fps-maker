@@ -85,6 +85,11 @@ export interface Panels {
 export interface EditorSettings {
   /** Keep a recovery copy of unsaved changes. */
   autosave: boolean;
+  /**
+   * TSAVE (owner, 2026-12-09): save the open project by itself every 15 minutes (TIMED_SAVE_MINUTES) when it has unsaved
+   * changes; off for someone only trying things out. A new project is saved when it is made either way.
+   */
+  timedSave: boolean;
   /** Seconds after the last change before the recovery copy is written. */
   autosaveDelay: number;
   /** Ask before deleting maps and projects. */

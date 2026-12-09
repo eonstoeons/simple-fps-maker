@@ -236,8 +236,12 @@ function readViewMode(): ViewMode {
   }
 }
 
+/** TSAVE: minutes between timed saves (Settings → Save the project by itself). */
+export const TIMED_SAVE_MINUTES = 15;
+
 const DEFAULT_SETTINGS: EditorSettings = {
   autosave: true,
+  timedSave: true,
   autosaveDelay: 3,
   confirmDeletes: true,
   reopenLast: true,
@@ -484,6 +488,32 @@ export class EditorStore {
     for (const fn of this.listeners) fn();
   }
 
+  // ------------------------------------------------------------ TSAVE: saving by itself every 15 minutes
+
+  /** When the open project was last saved (or opened): the next timed save is TIMED_SAVE_MINUTES after it. */
+  private savedAt = Date.now();
+  private timedSaveClock: ReturnType<typeof setInterval> | null = null;
+
+  /** Look every half minute whether the open project is due a timed save (started once, when a project opens). */
+  private startTimedSave(): void {
+    if (this.timedSaveClock || typeof setInterval !== 'function') return;
+    this.timedSaveClock = setInterval(() => void this.timedSave(), 30_000);
+  }
+
+  /**
+   * Save the open project if the setting is on, it has unsaved changes and the last save was TIMED_SAVE_MINUTES ago.
+   * Never during a playtest, a save under way, or an AI or script request still running (it may hold only part of
+   * it). Saved in another tab meanwhile: nothing is asked (a timed save never interrupts), a note says so.
+   */
+  async timedSave(now = Date.now()): Promise<boolean> {
+    const s = this.state;
+    if (!s.settings.timedSave || !s.project || s.screen !== 'editor' || !this.dirty || s.saving || s.play || this.batch) return false;
+    if (now - this.savedAt < TIMED_SAVE_MINUTES * 60_000) return false;
+    const ok = await this.save({ quiet: true });
+    if (ok) this.log('info', `Saved "${this.state.project?.name ?? ''}" by itself (every ${TIMED_SAVE_MINUTES} minutes; turn it off in Settings).`, true);
+    return ok;
+  }
+
   get dirty(): boolean {
     return !!this.state.project && this.state.project !== this.state.savedProject;
   }
@@ -687,6 +717,9 @@ export class EditorStore {
       dialogBehind: null,
     });
     localStorage.setItem(LS_LAST, project.id);
+    // TSAVE: the timed save counts from when the project was opened (or made).
+    this.savedAt = Date.now();
+    this.startTimedSave();
     this.tell({ kind: 'open', id: project.id });
     this.holdOpenLock(project.id);
     void this.loadArt(project);
@@ -1637,7 +1670,7 @@ export class EditorStore {
    * was saved in another tab or window since this tab opened or saved it, nothing is replaced:
    * the owner is asked which version to keep (`force` keeps this one).
    */
-  save(opts: { force?: boolean } = {}): Promise<boolean> {
+  save(opts: { force?: boolean; quiet?: boolean } = {}): Promise<boolean> {
     if (!this.state.project) return Promise.resolve(false);
     this.settle();
     if (this.saveQueued) return this.saveQueued;
@@ -1659,7 +1692,7 @@ export class EditorStore {
   private saveRunning: Promise<boolean> | null = null;
   private saveQueued: Promise<boolean> | null = null;
 
-  private async saveNow(opts: { force?: boolean }): Promise<boolean> {
+  private async saveNow(opts: { force?: boolean; quiet?: boolean }): Promise<boolean> {
     const { project } = this.state;
     if (!project) return false;
     // The stored version these changes began from: only that one may be saved over (`force`: any),
@@ -1676,11 +1709,13 @@ export class EditorStore {
       const saved = await db.saveChecked(project, expect, thumbnail, this.tabId);
       if (!saved) {
         this.set({ saving: false });
-        if (this.state.project?.id === project.id) this.askAboutOtherSave(project);
+        if (opts.quiet) this.log('warning', `"${project.name}" was not saved by itself: it was saved in another tab or window meanwhile. Save it yourself to choose which to keep.`, true);
+        else if (this.state.project?.id === project.id) this.askAboutOtherSave(project);
         else this.log('warning', `"${project.name}" was not saved: it was saved in another tab or window meanwhile.`, true);
         return false;
       }
       this.wroteHere.add(`${saved.id}@${saved.updatedAt}`);
+      this.savedAt = Date.now();
       this.tell({ kind: 'saved', id: saved.id });
       const swap = () => this.remapHistory((e) => (e.project === project ? { ...e, project: saved } : e));
       if (this.state.project?.id !== project.id) {
@@ -1698,7 +1733,7 @@ export class EditorStore {
         this.set({ savedProject: saved, ...swap(), saving: false });
         if (this.dirty && this.state.settings.autosave) this.scheduleAutosave();
       }
-      this.log('success', `Saved "${saved.name}".`, true);
+      if (!opts.quiet) this.log('success', `Saved "${saved.name}".`, true);
       void this.refreshProjects();
       this.askToKeepStorage();
       return true;

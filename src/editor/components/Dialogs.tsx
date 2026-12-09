@@ -7,7 +7,7 @@ import { TEMPLATES, buildTemplateLevel, type TemplateId } from '../../project/te
 import type { NewMapKind } from '../../project/mapTypes';
 import { textureCache } from '../map/textureCache';
 import { drawThumbnail } from '../map/render';
-import { store, useEditor } from '../store';
+import { store, TIMED_SAVE_MINUTES, useEditor } from '../store';
 import type { DialogState } from '../types';
 import { commitTyping } from '../shortcuts';
 import { TOOLS } from '../tools';
@@ -424,6 +424,7 @@ function TemplatePicker({ value, onChange }: { value: TemplateId; onChange: (t: 
 }
 
 function NewProjectDialog() {
+  const timedSave = useEditor((s) => s.settings.timedSave);
   const [name, setName] = useState('My Game');
   const [template, setTemplate] = useState<TemplateId>('starter-room');
   const [busy, setBusy] = useState(false);
@@ -468,6 +469,13 @@ function NewProjectDialog() {
       </label>
       <span className="field-label">Start from</span>
       <TemplatePicker value={template} onChange={setTemplate} />
+      {/* TSAVE: the same setting as in Settings, asked here too (someone only trying things out turns it off). */}
+      <Toggle
+        checked={timedSave}
+        onChange={(v) => store.updateSettings({ timedSave: v })}
+        label={`Save it by itself every ${TIMED_SAVE_MINUTES} minutes (turn off to just try things out)`}
+        testId="new-project-timed-save"
+      />
     </Modal>
   );
 }
@@ -695,6 +703,17 @@ function SettingsDialog({ tab: first }: { tab?: 'editor' | 'keys' }) {
             <button className="link-btn" data-testid="settings-backups" onClick={() => store.openDialog({ kind: 'versions', tab: 'storage' })}>
               Backup and storage settings
             </button>
+          </p>
+          {/* TSAVE (owner, 2026-12-09): saving by itself, every 15 minutes; off for someone only trying things out. */}
+          <Toggle
+            checked={settings.timedSave}
+            onChange={(timedSave) => store.updateSettings({ timedSave })}
+            label={`Save the project by itself every ${TIMED_SAVE_MINUTES} minutes`}
+            testId="settings-timed-save"
+          />
+          <p className="muted indent">
+            When there are unsaved changes, the project is saved for you every {TIMED_SAVE_MINUTES} minutes (never during a playtest). Turn it off to try
+            things out without them being kept; Save (Ctrl+S) still saves when you want.
           </p>
           <Toggle
             checked={settings.reopenLast}

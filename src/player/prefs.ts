@@ -393,6 +393,23 @@ export function usePrefs(): PlayerPrefs {
   );
 }
 
+/**
+ * Is this a phone, a tablet or another touch device? Any of: a coarse pointer, the browser saying it is mobile, a phone or
+ * tablet user agent, an iPad asking for the desktop site (it says Macintosh but has touch points), or touch points with no
+ * fine pointer. A desktop with a mouse and a touch screen is not one (its controls show when the screen is touched).
+ */
+export function touchDevice(): boolean {
+  if (coarsePointer()) return true;
+  if (typeof navigator === 'undefined') return false;
+  const n = navigator as Navigator & { userAgentData?: { mobile?: boolean } };
+  if (n.userAgentData?.mobile) return true;
+  const ua = n.userAgent ?? '';
+  if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return true;
+  const points = n.maxTouchPoints ?? 0;
+  if (/Macintosh/i.test(ua) && points > 1) return true;
+  return points > 0 && typeof matchMedia !== 'undefined' && !matchMedia('(any-pointer: fine)').matches;
+}
+
 /** Is this a touch screen (no mouse)? */
 export function coarsePointer(): boolean {
   return typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;

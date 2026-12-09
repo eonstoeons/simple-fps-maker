@@ -60,7 +60,7 @@ import { padGameOn, setPadMenus } from './padNav';
 import {
   actionOfKey,
   bindingsOf,
-  coarsePointer,
+  touchDevice,
   HUD_SIZES,
   keyName,
   prefs,
@@ -122,7 +122,7 @@ export function touchWanted(bundle: GameBundle, test: boolean): boolean {
   if (!test && t.mode === 'off') return false;
   if (own !== null && (test || t.playerCanChange)) return own;
   if (t.mode === 'on') return true;
-  return coarsePointer();
+  return touchDevice();
 }
 
 /** The on-screen control layout in use: the player's own when allowed, else the creator's. */
@@ -309,6 +309,22 @@ export function Session(props: SessionProps) {
   const [rain, setRainState] = useState(level.environment.rain);
   const [touch, setTouchState] = useState(() => touchWanted(bundle, test));
   const layout = useTouchLayout(bundle, test);
+  // Auto mode: a touch on the screen during play (a touch laptop, a phone the checks missed) shows the controls, unless the player turned them off.
+  const touchAuto = settings.touch.mode === 'auto';
+  useEffect(() => {
+    if (!touchAuto || touch) return;
+    const onTouch = (e: Event) => {
+      if (e instanceof PointerEvent && e.pointerType !== 'touch') return;
+      if (prefs().touch === false && (test || settings.touch.playerCanChange)) return;
+      setTouchState(true);
+    };
+    window.addEventListener('pointerdown', onTouch, true);
+    window.addEventListener('touchstart', onTouch, true);
+    return () => {
+      window.removeEventListener('pointerdown', onTouch, true);
+      window.removeEventListener('touchstart', onTouch, true);
+    };
+  }, [touchAuto, touch, test, settings.touch.playerCanChange]);
   const [hint, setHint] = useState(true);
   const [done, setDone] = useState<LevelStats | null>(null);
   /** Words an event said as the map ended ("reaches the exit" → a message): the score screen shows them (it hides messages). */

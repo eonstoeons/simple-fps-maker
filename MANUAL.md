@@ -778,7 +778,7 @@ Exported games can be played on phones and tablets with on-screen controls: a st
 
 **Game settings → Phone controls** decides:
 
-- when they show: **on touch screens** (phones and tablets; not computers with a mouse), **always**, or **never**;
+- when they show: **on touch screens** (phones and tablets are found automatically, in Playtest and in exported games; a computer with a mouse and a touch screen shows them once the screen is touched, unless the player turned them off), **always**, or **never**;
 - whether players can turn them on or off and move them themselves;
 - their starting layout: **Arrange the controls…**
 

@@ -953,3 +953,11 @@ Found by measuring 324 campaign maps (3 themes x 3 sizes x 4 codes; complexity 1
 | ID | Severity | Bug | Status | Evidence |
 |----|----------|-----|--------|----------|
 | VOICE-1 | LOW | Pre-existing, found while testing: src/project/campaigngen/story/story.test.ts 'ancient: finished, original, cliché-free writing' fails with "mission 6: the intro repeats the end of mission 5". It fails the same on e281366 (before this round); not caused by voices | open (story writing, separate task) | base worktree run, same message |
+
+### FRESH (owner, 2026-12-09: "it should never be the same map twice")
+
+| ID | Severity | Bug | Status | Evidence |
+|----|----------|-----|--------|----------|
+| FRESH-1 | HIGH | Owner: "when generating a map with the same settings it just reproduces the same map". The Generate window's big Generate button (and Generate a run, and the preset buttons) reused the window's map code, so the same choices made the same map; only Regenerate picked a new code. The campaign window's Plan reused its remembered seed (default 'CAMPAIGN'), so the same choices made the same campaign | fixed: a new code / seed on every Generate and Plan; one typed into Map code / Seed is kept (that map again) until cleared or Regenerate / the dice | tests/e2e/fresh-generate.spec.ts (4 maps, 4 codes, 4 different pictures; typed code twice the same; 2 plans differ, typed seed twice the same) |
+| FRESH-2 | MEDIUM | Own regression while fixing FRESH-1, caught by tests/e2e/originality-summary.spec.ts: a seed typed in the campaign window was treated as not typed when the window opened again (the box still showed it), so Plan rolled a new one | fixed: whether the seed was typed is remembered with the choices (sfm.campaignGen.seedTyped) | originality-summary.spec.ts passes |
+| FRESH-3 | LOW | Pre-existing, found while testing: tests/e2e/dens-density-ui.spec.ts 'the kept map survives a reload' counts 0 enemies after the reload (expected 26). Fails the same on e281366. Likely the reopened editor shows Map 1 rather than the kept map (the test counts the open map); not investigated further | open | run against the e281366 build: same failure |

@@ -98,7 +98,20 @@ export function CampaignGenDialog({ record }: { record?: string }) {
     }, 30);
   };
 
-  const plan = (seed = s.seed) =>
+  // FRESH (owner, 2026-12-09): every Plan makes a new campaign with a new seed. Only a seed typed into Seed is kept (to
+  // make that campaign again) until the box is cleared or the dice pick a new one.
+  // (A campaign opened again from the project keeps its own seed: planning it again with other choices stays that campaign.)
+  // A seed typed last time (still in the box when the window opens again) is still kept.
+  const [seedPinned, setPinnedState] = useState(() => !!saved || localStorage.getItem(LS_PINNED) === '1');
+  const setSeedPinned = (v: boolean) => {
+    setPinnedState(v);
+    try {
+      if (!saved) localStorage.setItem(LS_PINNED, v ? '1' : '0');
+    } catch {
+      /* private mode: not remembered */
+    }
+  };
+  const plan = (seed = seedPinned && s.seed.trim() ? s.seed : newSeed()) =>
     run('Planning the campaign…', () => {
       // Through the originality check: a campaign too close to another work or an earlier one is planned again.
       const p = store.getState().project;
@@ -216,7 +229,7 @@ export function CampaignGenDialog({ record }: { record?: string }) {
       footer={footer}
     >
       {!bible ? (
-        <Choices s={s} set={set} respawn={respawn} setRespawn={setRespawn} />
+        <Choices s={s} set={set} respawn={respawn} setRespawn={setRespawn} seedPinned={seedPinned} setSeedPinned={setSeedPinned} />
       ) : (
         <div className="cg-plan" data-testid="cg-outline">
           <PlanHead b={bible} />
@@ -250,16 +263,26 @@ export function CampaignGenDialog({ record }: { record?: string }) {
   );
 }
 
+/** FRESH: whether the seed in the box was typed (kept by Plan), remembered with the choices. */
+const LS_PINNED = 'sfm.campaignGen.seedTyped';
+/** FRESH: a new campaign seed. */
+const newSeed = () => codeFrom(crypto.getRandomValues(new Uint32Array(1))[0]);
+
 function Choices({
   s,
   set,
   respawn,
   setRespawn,
+  seedPinned,
+  setSeedPinned,
 }: {
   s: CampaignSettings;
   set: (p: Partial<CampaignSettings>) => void;
   respawn: RespawnChoice;
   setRespawn: (r: RespawnChoice) => void;
+  /** FRESH: a seed typed into Seed is kept by Plan; otherwise Plan picks a new one. */
+  seedPinned: boolean;
+  setSeedPinned: (v: boolean) => void;
 }) {
   const showHorror = s.genre === 'horror' || s.genre2 === 'horror';
   const showOutbreak = s.genre === 'zombie' || s.genre2 === 'zombie';
@@ -395,13 +418,32 @@ function Choices({
       <Field label="Horror">
         <Slider value={pct(s.horror)} min={0} max={100} onChange={(v) => set({ horror: v / 100, preset: null })} testId="cg-horror" />
       </Field>
-      <Field label="Seed" hint="The same seed and choices make the same campaign again.">
+      <Field
+        label="Seed"
+        hint={
+          seedPinned
+            ? 'Kept: Plan makes the campaign of this seed again (the same seed and choices make the same campaign). Clear it, or roll the dice, for new campaigns.'
+            : 'Every Plan makes a new campaign with a new seed. Type a seed here to make that campaign again.'
+        }
+      >
         <div className="btn-row">
-          <input className="input" value={s.seed} maxLength={40} onChange={(e) => set({ seed: e.target.value })} data-testid="cg-seed" />
+          <input
+            className="input"
+            value={s.seed}
+            maxLength={40}
+            onChange={(e) => {
+              set({ seed: e.target.value });
+              setSeedPinned(!!e.target.value.trim());
+            }}
+            data-testid="cg-seed"
+          />
           <button
             className="btn btn-small"
             title="A new seed"
-            onClick={() => set({ seed: codeFrom((Math.random() * 2 ** 32) >>> 0) })}
+            onClick={() => {
+              set({ seed: newSeed() });
+              setSeedPinned(false);
+            }}
             data-testid="cg-seed-new"
           >
             <Dices size={14} />

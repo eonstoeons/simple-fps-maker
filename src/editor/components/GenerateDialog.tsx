@@ -117,6 +117,16 @@ export function GenerateDialog({ mode, episode }: { mode?: GenMode; episode?: st
     return mode ? { ...s, options: { ...s.options, mode } } : s;
   });
   const [code, setCode] = useState(newCode);
+  // FRESH (owner, 2026-12-09: "it should never be the same map twice … it needs to be the default"): every Generate makes
+  // a new map with a new code, as Regenerate does. Only a code typed into Map code is kept (to make that map again) until
+  // the box is cleared or Regenerate / Surprise me pick a new one.
+  const [pinned, setPinned] = useState(false);
+  const fresh = (): string => {
+    if (pinned) return code;
+    const c = newCode();
+    setCode(c);
+    return c;
+  };
   const [result, setResult] = useState<GenResult | null>(null);
   // CKGEN (Blocks 5-6): the checkpoint behavior for the game the map goes into (as the project has it now).
   const [respawn, setRespawn] = useState<RespawnChoice>(() => respawnOf(project));
@@ -161,11 +171,13 @@ export function GenerateDialog({ mode, episode }: { mode?: GenMode; episode?: st
   const regenerate = () => {
     const c = newCode();
     setCode(c);
+    setPinned(false);
     generate(c);
   };
   const surprise = () => {
     const c = newCode();
     setCode(c);
+    setPinned(false);
     const r = randomOptions(opts(c), saved.locks, saved.chaos);
     setSaved((s) => ({ ...s, options: { ...r, code: undefined, sketch: null } }));
     generate(c, r);
@@ -193,7 +205,7 @@ export function GenerateDialog({ mode, episode }: { mode?: GenMode; episode?: st
     run('Generating the run…', () => {
       const p = store.getState().project;
       if (!p) return;
-      const maps = generateRun(opts(), saved.run, ctx);
+      const maps = generateRun(opts(fresh()), saved.run, ctx);
       // Fail closed (owner spec Part 6): a run with a map that did not pass is never added.
       if (maps.some((m) => !m.ok)) {
         store.log('error', 'A map of the run did not pass the checks, so the run was not added. Try another code or simpler choices.', true);
@@ -293,7 +305,8 @@ export function GenerateDialog({ mode, episode }: { mode?: GenMode; episode?: st
                     onClick={() => {
                       const patch = campaignPresetOptions(p.id, o.mode ?? 'campaign');
                       set(patch);
-                      generate(code, { ...o, ...patch, code });
+                      const c = fresh();
+                      generate(c, { ...o, ...patch, code: c });
                     }}
                     data-testid={`gen-cpreset-${p.id}`}
                     data-tip={p.hint}
@@ -313,9 +326,10 @@ export function GenerateDialog({ mode, episode }: { mode?: GenMode; episode?: st
                     key={p.id}
                     className="gen-card gen-setting"
                     onClick={() => {
-                      const patch = presetOptions(p.id, code);
+                      const c = fresh();
+                      const patch = presetOptions(p.id, c);
                       set(patch);
-                      generate(code, { ...o, ...patch, code });
+                      generate(c, { ...o, ...patch, code: c });
                     }}
                     data-testid={`gen-preset-${p.id}`}
                     data-tip={p.hint}
@@ -551,13 +565,23 @@ export function GenerateDialog({ mode, episode }: { mode?: GenMode; episode?: st
                   testId="gen-music-mood"
                 />
               </Field>
-              <Field label="Map code" hint="The same code and choices make the same map again.">
+              <Field
+                label="Map code"
+                hint={
+                  pinned
+                    ? 'Kept: Generate makes the map of this code again (the same code and choices make the same map). Clear it, or press Regenerate, for new maps.'
+                    : 'Every Generate makes a new map with a new code. Type a code here to make that map again.'
+                }
+              >
                 <input
                   className="input gen-code"
                   value={code}
                   spellCheck={false}
-                  onChange={(e) => setCode(e.target.value.toUpperCase())}
-                  onBlur={() => setCode(cleanCode(code))}
+                  onChange={(e) => {
+                    setCode(e.target.value.toUpperCase());
+                    setPinned(!!e.target.value.trim());
+                  }}
+                  onBlur={() => setCode(code.trim() ? cleanCode(code) : newCode())}
                   data-testid="gen-code"
                 />
               </Field>
@@ -617,7 +641,7 @@ export function GenerateDialog({ mode, episode }: { mode?: GenMode; episode?: st
               </button>
             </div>
           )}
-          <button className="btn btn-primary gen-big" onClick={() => generate()} disabled={!!busy} data-testid="gen-generate">
+          <button className="btn btn-primary gen-big" onClick={() => generate(fresh())} disabled={!!busy} data-testid="gen-generate">
             {busy ? <LoaderCircle size={16} className="music-spin" /> : <Sparkles size={16} />} {busy ?? 'Generate'}
           </button>
         </div>

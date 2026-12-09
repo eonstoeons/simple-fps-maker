@@ -5,7 +5,7 @@
  */
 import { BUILTIN_DECORATIONS, BUILTIN_TEXTURES, getTexture } from '../../assets/builtin';
 import { CREATURE_LIST, PROP_LIST, getProp, type Creature } from '../../assets/library';
-import { LEFT_OUT_WEAPONS, PACK_WEAPON_LIST } from '../../assets/weaponPacks';
+import { LEFT_OUT_WEAPONS, PACK_WEAPON_LIST, type PackWeapon } from '../../assets/weaponPacks';
 import { getRoomPreset, type RoomPreset } from '../presets';
 import { CLASSIC_ENEMY_DEFAULTS, WEAPON_AMMO } from '../rules';
 import { CLASSIC_HEIGHTS } from '../validate';
@@ -85,6 +85,17 @@ const WEAPON_TIER: Record<string, number> = {
   rocket: 5,
 };
 
+/**
+ * A pack weapon's tier: its base's, except the energy weapons built on the plasma gun (WDIST-2). Those all shared the
+ * plasma gun's tier 4, so a sci-fi map had no weaker-to-stronger ladder and its energy pistol counted as heavy; they go
+ * by their own firepower instead (damage a second), from the energy pistol (1) up to the energy cannon (4).
+ */
+function packTier(w: PackWeapon): number {
+  if (w.base !== 'plasma') return WEAPON_TIER[w.base] ?? 2;
+  const dps = w.stats.damage * (w.stats.pellets ?? 1) * w.stats.shotsPerSecond;
+  return dps < 65 ? 1 : dps < 100 ? 2 : dps < 160 ? 3 : 4;
+}
+
 /** How many textures, props and creatures each pack has (for automatic themes and mix-ins). */
 export function packCounts(): PackCounts {
   const out: PackCounts = {};
@@ -156,7 +167,7 @@ export function themeKit(theme: ThemeProfile): ThemeKit {
   const extra = new Set(theme.weapons.extra ?? []);
   const packArms: Arm[] = PACK_WEAPON_LIST.filter(
     (w) => !LEFT_OUT_WEAPONS.has(w.id) && ((theme.weapons.kinds.includes(w.kind) && w.packs.some((p) => packs.has(p))) || extra.has(w.id)),
-  ).map((w) => ({ id: w.id, tier: w.kind === 'melee' ? 0 : (WEAPON_TIER[w.base] ?? 2), ammo: WEAPON_AMMO[w.id as WeaponId] ?? null }));
+  ).map((w) => ({ id: w.id, tier: w.kind === 'melee' ? 0 : packTier(w), ammo: WEAPON_AMMO[w.id as WeaponId] ?? null }));
   // Only what fits the theme: none left out, and only the theme's ammunition (melee always fits).
   const leftOut = new Set(theme.weapons.not ?? []);
   const ammo = theme.weapons.ammo;

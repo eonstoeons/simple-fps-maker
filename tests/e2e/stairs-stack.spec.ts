@@ -156,6 +156,7 @@ test('three staircases stacked in 3D; right-click: select and delete just the mi
   expect(await menu.getByRole('menuitem').allTextContents()).toEqual([
     'Select staircase',
     'Delete staircase',
+    'Turn staircase around',
     'Turn stairs 90° left',
     'Turn stairs 90° right',
     'Make stairs wider',

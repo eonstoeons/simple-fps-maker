@@ -21,7 +21,7 @@ import { textureCache } from '../map/textureCache';
 import { rightErases } from '../map/toolInput';
 import { EDGE_TEXT } from '../map/peel';
 import { contextItems } from '../map/MapCanvas';
-import { findStairs } from '../../project/stairs';
+import { findStairs, stairsJoin } from '../../project/stairs';
 import { thingAt } from '../../project/ops';
 import { commands } from '../commands';
 import { stairsMenuItems } from '../stairsEdit';
@@ -352,6 +352,11 @@ function staircaseItems(
         if (commands.removeStairs(m.cell, m.floor)) store.clearSelection();
       },
     },
+    // Turn it around, as the map's menu does (stacked stairs turn about the stair they stand on): on the floor being
+    // edited, and not for stairs joining two floors (those keep their way up).
+    ...(level.floors[m.floor] === store.floor && !stairsJoin(level, m.floor, run)
+      ? [{ label: 'Turn staircase around', action: () => commands.turnStairs(m.cell) }]
+      : []),
     { separator: true },
     ...stairsMenuItems(level, m.floor, run),
     { separator: true },

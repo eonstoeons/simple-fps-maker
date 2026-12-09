@@ -16,7 +16,18 @@ import { getPackWeapon } from '../../assets/weaponPacks';
 import { EMPTY_CELL } from '../defaults';
 import type { GameEvent } from '../story';
 import { NEAR } from '../checkpointgen/analyse';
-import { MAX_STEP_UP, type AmmoType, type Cell, type CellPos, type Difficulty, type EnemyId, type Floor, type Thing, type ThingType, type WeaponId } from '../types';
+import {
+  MAX_STEP_UP,
+  type AmmoType,
+  type Cell,
+  type CellPos,
+  type Difficulty,
+  type EnemyId,
+  type Floor,
+  type Thing,
+  type ThingType,
+  type WeaponId,
+} from '../types';
 import { enemyDef } from '../../runtime/enemies';
 import type { Arm, Foe, ThemeKit } from './catalog';
 import { ENCOUNTERS, ROOM_ARCHETYPES, type EncounterId, type Personality, type Placement } from './archetypes';
@@ -130,6 +141,24 @@ export const PLACE_SAFETY = { on: true };
  * turns it off for a whole run (tests and probes); a test may set it. A map without storeys never gets that far.
  */
 export const UPSTAIRS = { on: !(typeof process !== 'undefined' && process.env?.SFM_UPSTAIRS === '0') };
+/**
+ * WPN (owner spec, 2026-12-09): weapons on campaign and co-op maps by the map's rooms, fights and progress (the weapons
+ * section). SFM_WEAPONS=0 turns it off for a whole run (the placement before it); a test may set it. Deathmatch, team
+ * and horde maps never use it.
+ */
+export const WEAPONS_V2 = { on: !(typeof process !== 'undefined' && process.env?.SFM_WEAPONS === '0') };
+/**
+ * WPN: the weapon pickups a campaign or co-op map aims for (its secret's and its floor above's counted in), by how many
+ * areas it has (`from` … `to`): the fewest and the most. Where a map lands between them follows its rooms, its fights,
+ * the enemy density, the difficulty (`WEAPON_LEAN`) and how big its rooms are. Targets, not hard limits.
+ */
+const WEAPON_BANDS = [
+  { from: 1, to: 5, least: 2, most: 4 },
+  { from: 6, to: 12, least: 4, most: 7 },
+  { from: 13, to: 24, least: 7, most: 11 },
+  { from: 25, to: 60, least: 10, most: 16 },
+];
+const WEAPON_LEAN: Record<Difficulty, number> = { easy: 0.3, medium: 0, hard: -0.15, insane: -0.3 };
 
 /** The pacing curve's height at t (0 start … 1 exit). */
 export function pacingAt(t: number): number {
@@ -303,7 +332,15 @@ export function populate(i: PopulateInput): Placed {
     if (r > 0)
       for (let y = p.y - Math.ceil(r); y <= p.y + Math.ceil(r); y++)
         for (let x = p.x - Math.ceil(r); x <= p.x + Math.ceil(r); x++)
-          if (x >= 0 && y >= 0 && x < W && y < H && (x !== p.x || y !== p.y ? bodyReaches(p.x + 0.5, p.y + 0.5, r, { x, y }) : true) && (guarded(x, y) || keep[y * W + x])) return null;
+          if (
+            x >= 0 &&
+            y >= 0 &&
+            x < W &&
+            y < H &&
+            (x !== p.x || y !== p.y ? bodyReaches(p.x + 0.5, p.y + 0.5, r, { x, y }) : true) &&
+            (guarded(x, y) || keep[y * W + x])
+          )
+            return null;
     const prop = getProp(art);
     if (prop?.mount === 'wall') {
       const sides = wallSides(f, p);
@@ -582,8 +619,7 @@ export function populate(i: PopulateInput): Placed {
       if (a) beats.set(a.id, a === route[first] ? 'calm' : 'rest');
     }
     // Rooms off the route: some hold a guard and a reward, the others are quiet (exploring, not fighting).
-    for (const a of areas)
-      if (!a.main && a.id !== startArea) beats.set(a.id, plan.keys.some((x) => x.area === a.id) || brng.chance(0.35) ? 'guard' : 'calm');
+    for (const a of areas) if (!a.main && a.id !== startArea) beats.set(a.id, plan.keys.some((x) => x.area === a.id) || brng.chance(0.35) ? 'guard' : 'calm');
     // How many in all: about what the density would give, never a near-empty map, never over the cap.
     const density0 = RULES.density[i.difficulty] * (coop ? RULES.coop.enemies : 1) * i.personality.enemies * (tune?.enemies ?? 1) * dens.count;
     const open = new Map(areas.map((a) => [a.id, a.id === startArea ? 0 : spots(a.id, { lane: true }).length]));
@@ -629,7 +665,9 @@ export function populate(i: PopulateInput): Placed {
     if (beat === 'guard') return 'secret';
     const arch = a.archetype ? ROOM_ARCHETYPES[a.archetype] : undefined;
     const pool3: EncounterId[] =
-      beat === 'skirmish' ? ['surprise', 'pressure', 'crossfire', 'elevated', 'ambush'] : ['open', 'waves', 'holdout', 'elevated', 'ambush', 'crossfire', 'pressure'];
+      beat === 'skirmish'
+        ? ['surprise', 'pressure', 'crossfire', 'elevated', 'ambush']
+        : ['open', 'waves', 'holdout', 'elevated', 'ambush', 'crossfire', 'pressure'];
     // (No holdout where a quiet patch is: its cue is the middle of the room.)
     const options = pool3.filter((id) => fitsNeeds(id, a, high) && !(id === 'holdout' && hushes.some((h) => h.area === a.id)));
     if (!options.length) return 'surprise';
@@ -752,10 +790,12 @@ export function populate(i: PopulateInput): Placed {
           if (p < 0 || fromStart[k] < fromStart[p]) p = k;
           if (q < 0 || fromExit[k] < fromExit[q]) q = k;
         }
-      return p < 0 ? null : [
-        { x: p % W, y: (p / W) | 0 },
-        { x: q % W, y: (q / W) | 0 },
-      ];
+      return p < 0
+        ? null
+        : [
+            { x: p % W, y: (p / W) | 0 },
+            { x: q % W, y: (q / W) | 0 },
+          ];
     };
     const offLine = (x: number, y: number, [p, q]: [CellPos, CellPos]) => {
       const vx = q.x - p.x;
@@ -774,7 +814,14 @@ export function populate(i: PopulateInput): Placed {
       const line = lineOf(a.id);
       // (A key's room: the way goes in, to the key, which goes far from the way in, see below, and on.)
       const keyAt = plan.keys.some((k) => k.area === a.id) ? byDist(spots(a.id), entryOf(a.id), true)[0] : undefined;
-      const lines: [CellPos, CellPos][] = line ? (keyAt ? [[line[0], keyAt], [keyAt, line[1]]] : [line]) : [];
+      const lines: [CellPos, CellPos][] = line
+        ? keyAt
+          ? [
+              [line[0], keyAt],
+              [keyAt, line[1]],
+            ]
+          : [line]
+        : [];
       if (!line) continue;
       for (let y = Math.max(2, a.rect.y); y < Math.min(H - 2, a.rect.y + a.rect.h); y++)
         for (let x = Math.max(2, a.rect.x); x < Math.min(W - 2, a.rect.x + a.rect.w); x++) {
@@ -853,7 +900,16 @@ export function populate(i: PopulateInput): Placed {
     /** What is wrong with an enemy of body r standing in the middle of cell (x, y), needing `head` headroom (empty: nothing). */
     const why = (x: number, y: number, r: number, head: number): string => {
       const c = cell(x, y);
-      if (badFoeCell(c)) return c?.stairs !== undefined ? 'on stairs' : c?.door ? 'in a doorway' : c?.lift ? 'on a lift' : c?.window ? 'in a window' : 'on a floor it cannot stand on';
+      if (badFoeCell(c))
+        return c?.stairs !== undefined
+          ? 'on stairs'
+          : c?.door
+            ? 'in a doorway'
+            : c?.lift
+              ? 'on a lift'
+              : c?.window
+                ? 'in a window'
+                : 'on a floor it cannot stand on';
       if (headroom(c) < head) return 'no headroom';
       if (bodyBlocked(f, x + 0.5, y + 0.5, r)) return 'its body in a wall or over a ledge';
       if (inSolidProp(f.things, x + 0.5, y + 0.5, r)) return 'inside a prop';
@@ -895,7 +951,12 @@ export function populate(i: PopulateInput): Placed {
   };
   if (enemiesWanted) {
     const density =
-      (versus ? RULES.versusDensity : RULES.density)[i.difficulty] * (coop ? RULES.coop.enemies : 1) * (versus ? 0.4 : 1) * i.personality.enemies * (tune?.enemies ?? 1) * dens.count;
+      (versus ? RULES.versusDensity : RULES.density)[i.difficulty] *
+      (coop ? RULES.coop.enemies : 1) *
+      (versus ? 0.4 : 1) *
+      i.personality.enemies *
+      (tune?.enemies ?? 1) *
+      dens.count;
     for (const a of [...areas].sort((p, q) => p.depth - q.depth || p.id - q.id)) {
       if (a.id === startArea || stats.enemies >= enemyCap || (!versus && !designed && quiet.has(a.id))) continue;
       if (plan.mirrored && a.rect.x >= half) continue;
@@ -962,7 +1023,10 @@ export function populate(i: PopulateInput): Placed {
     // Never on Easy unless asked.
     if (!versus && bossArea !== null && (i.boss || ((i.size === 'large' || i.size === 'huge') && !gentle))) {
       const kit = kitOf(bossArea);
-      const spot = bossAt && bossArea === bossArea0 && !thingAt(bossAt.x, bossAt.y) ? bossAt : byDist(hushed(spots(bossArea, { lane: true }), bossArea), centreOf(bossArea))[0];
+      const spot =
+        bossAt && bossArea === bossArea0 && !thingAt(bossAt.x, bossAt.y)
+          ? bossAt
+          : byDist(hushed(spots(bossArea, { lane: true }), bossArea), centreOf(bossArea))[0];
       // The headroom where it stands (a cavern's ceiling rises and falls), not just the room's.
       const sc = spot ? cell(spot.x, spot.y) : null;
       const head = sc && sc.ceiling !== 'sky' ? sc.ceilingHeight - sc.floorHeight : 40;
@@ -970,7 +1034,9 @@ export function populate(i: PopulateInput): Placed {
       const fits0 = kit.bosses.filter((b) => b.height + 1 <= room);
       // A brief's enemy list: its boss if it names one, else its toughest that fits.
       const named = allowed.size ? fits0.filter((b) => allowed.has(b.id) || allowed.has(b.type)) : [];
-      const listedTough = allowed.size ? kit.foes.filter((x) => (allowed.has(x.id) || allowed.has(x.type)) && x.height + 1 <= room).sort((p, q) => q.health - p.health) : [];
+      const listedTough = allowed.size
+        ? kit.foes.filter((x) => (allowed.has(x.id) || allowed.has(x.type)) && x.height + 1 <= room).sort((p, q) => q.health - p.health)
+        : [];
       const fits = named.length ? named : allowed.size && listedTough.length ? [] : fits0;
       const tough = (listedTough.length ? listedTough : kit.foes.filter((x) => (x.tier === 'heavy' || x.tier === 'tough') && x.height + 1 <= room)).sort(
         (p, q) => q.health - p.health,
@@ -1060,7 +1126,13 @@ export function populate(i: PopulateInput): Placed {
       const n = fight ? Math.max(1, Math.round(Math.min(dens.count > 1 ? 3 : 2, Math.max(1, Math.round((cells.length / 16) * dens.count))) / part.floor)) : 1;
       const look = part.kind === 'gallery' ? centreOf(part.over ?? part.area) : landing;
       // (Galleries: anywhere along the edge, spread out; a floor above: the far part first, from the landing.)
-      const order = part.kind === 'gallery' ? from.map((p) => ({ p, r: urng.next() })).sort((a, b) => a.r - b.r).map((x) => x.p) : from;
+      const order =
+        part.kind === 'gallery'
+          ? from
+              .map((p) => ({ p, r: urng.next() }))
+              .sort((a, b) => a.r - b.r)
+              .map((x) => x.p)
+          : from;
       const ups: CellPos[] = [];
       let hp = 0;
       for (const p of order) {
@@ -1212,7 +1284,156 @@ export function populate(i: PopulateInput): Placed {
     if (id) supplyAt.push(p);
     return id;
   };
-  if (!versus) {
+  // Secrets (below): how many, and the strongest weapon, which the first closet holds (the weapons count it in).
+  const secretsWanted = versus
+    ? 0
+    : Math.round(
+        RULES.complexity[i.complexity - 1].secrets *
+          (i.size === 'small' ? 0.7 : i.size === 'huge' ? 1.6 : i.size === 'large' ? 1.3 : 1) *
+          i.personality.secrets *
+          (tune?.secrets ?? 1),
+      );
+  const strongest = [...i.arms].sort((a, b) => b.tier - a.tier)[0];
+  if (!versus && WEAPONS_V2.on) {
+    // WPN (owner spec 2026-12-09: "players can end up exploring substantial portions of a map with nothing but their
+    // starting pistol"). The ladder below gave one pickup per kind at most (capped by the complexity), its first a
+    // pistol like the one the player has, and on designed maps put them all in the last quiet room before each set
+    // piece: several in one room, where the supply gap turned all but the first away with no other room tried, and
+    // the first past a third of the way. Now: how many from the map's rooms, fights, density and difficulty; the first a
+    // real upgrade before the first hard fight, about a fifth of the way; the rest spread along the way on, one to a
+    // room (a second only in a big arena), stronger as it goes, heavy ones later; a room with no good spot passes its
+    // turn to the next best. No random draws: the same code, the same map.
+    const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+    const startTier = Math.max(0, ...given.map((a) => a.tier));
+    const shooters = arms.filter((a) => a.tier > 0);
+    const upgrades = shooters.filter((a) => a.tier > startTier);
+    const offer = upgrades.length ? upgrades : shooters;
+    const lastDepth = Math.max(1, ...mainOrder.map((a) => a.depth));
+    const progress = (id: number) => (id === startArea ? 0 : Math.min(1, areas[id].depth / lastDepth));
+    // The fights: the enemies in each area; the demanding ones are the set pieces and the climax (designed combat),
+    // else the biggest third of the fights on the way on.
+    const foes = f.things.filter((t) => isFoe(t));
+    const foesIn = new Map<number, number>();
+    for (const t of foes) {
+      const o = built.owner[Math.floor(t.y) * W + Math.floor(t.x)];
+      if (o >= 0) foesIn.set(o, (foesIn.get(o) ?? 0) + 1);
+    }
+    const fightSizes = mainOrder.map((a) => foesIn.get(a.id) ?? 0).sort((p, q) => q - p);
+    const bigFight = Math.max(3, fightSizes[Math.floor(fightSizes.length / 3)] ?? 0);
+    const demanding = (id: number) =>
+      id !== startArea && (designed && beats.size ? beats.get(id) === 'set' || beats.get(id) === 'climax' : (foesIn.get(id) ?? 0) >= bigFight);
+    const firstFight = mainOrder.findIndex((a) => demanding(a.id));
+    /** The last room on the way on before a demanding fight: where its weapon goes. */
+    const eve = new Set(mainOrder.filter((a, k) => k + 1 < mainOrder.length && demanding(mainOrder[k + 1].id) && !demanding(a.id)).map((a) => a.id));
+    // How many: the band for the map's rooms; where in it from the rooms, the fights, the density, the difficulty and
+    // how big the rooms are.
+    const band = WEAPON_BANDS.find((b) => areas.length <= b.to) ?? WEAPON_BANDS[WEAPON_BANDS.length - 1];
+    const open = new Map(areas.map((a) => [a.id, spots(a.id).length]));
+    const others = areas.filter((a) => a.id !== startArea);
+    const roomy = others.reduce((s, a) => s + (open.get(a.id) ?? 0), 0) / Math.max(1, others.length);
+    const lean =
+      0.2 +
+      0.4 * clamp((areas.length - band.from) / (band.to - band.from), 0, 1) +
+      WEAPON_LEAN[i.difficulty] +
+      (dens.count - 1) * 0.25 +
+      (coop ? 0.1 : 0) +
+      clamp((stats.enemies / Math.max(1, others.length) - 2.5) * 0.04, -0.1, 0.1) +
+      clamp((roomy - 50) / 500, -0.05, 0.1);
+    const total = Math.round(band.least + clamp(lean, 0, 1) * (band.most - band.least));
+    // The first secret closet holds the strongest weapon, and a floor above may get one more (below): counted in.
+    const later = (secretsWanted > 0 && strongest && strongest.tier >= 3 ? 1 : 0) + (UPSTAIRS.on && built.storeys?.length && built.upper?.length ? 1 : 0);
+    const want = offer.length ? Math.max(Math.min(2, total), total - later) : 0;
+    // Where: spots on the area's own floor that can be walked to from its way in, clear of enemies, the gap kept.
+    const arena = (id: number) => areas[id].big || (open.get(id) ?? 0) >= 80;
+    const used = new Map<number, number>();
+    const sites: { area: number; p: CellPos }[] = [];
+    const clearOfFoes = (p: CellPos) => foes.every((t) => Math.hypot(t.x - (p.x + 0.5), t.y - (p.y + 0.5)) >= 1.5);
+    const take = (id: number, from: CellPos, ok: (p: CellPos) => boolean = () => true) => {
+      const inn = walkIn(id);
+      const free = (ps: CellPos[]) => ps.filter((p) => (inn.size <= 1 || inn.has(p.y * W + p.x)) && clearOfFoes(p) && spaced(p) && ok(p));
+      const fits = free(spots(id));
+      const p = byDist(fits.length ? fits : free(spots(id, { lane: true })), from)[0];
+      if (!p) return false;
+      sites.push({ area: id, p });
+      supplyAt.push(p);
+      used.set(id, (used.get(id) ?? 0) + 1);
+      return true;
+    };
+    const awayFromStart = (d: number) => (p: CellPos) => Math.hypot(p.x - start.x, p.y - start.y) >= d;
+    // Easy: the first lies near the start (as before).
+    if (want && sup?.starter) take(startArea, start, awayFromStart(2));
+    // The first upgrade: about a fifth of the way, before the first demanding fight. A way too short to have a room
+    // that early, or a fight in its first room: in the start room, away from the start, towards the way on.
+    if (want && !sites.length) {
+      // (Closer to the start than that fight: a room as far in as it, by another way, may be reached after it.)
+      const early = mainOrder
+        .filter((a) => a.id !== startArea && progress(a.id) <= 0.34 && (firstFight < 0 || a.depth < mainOrder[firstFight].depth))
+        .sort((a, b) => Math.abs(progress(a.id) - 0.2) - Math.abs(progress(b.id) - 0.2) || a.depth - b.depth || a.id - b.id);
+      // (Else, a small start room: nearer the start; else the nearest room that is not a hard fight, then any.)
+      const near = [...others].sort((a, b) => Number(demanding(a.id)) - Number(demanding(b.id)) || a.depth - b.depth || a.id - b.id);
+      if (
+        !early.some((a) => take(a.id, entryOf(a.id))) &&
+        !take(startArea, firstOut?.at ?? start, awayFromStart(4)) &&
+        !take(startArea, firstOut?.at ?? start, awayFromStart(2.5))
+      )
+        near.some((a) => take(a.id, entryOf(a.id)));
+    }
+    // The rest: spread over the way on to near its end, each to the best room for its stretch (the one before a hard
+    // fight first, a side room now and then as a reward); one to a room, a second only in a big arena.
+    const from = sites.length ? progress(sites[sites.length - 1].area) : 0.1;
+    const rest = want - sites.length;
+    for (let k = 0; k < rest; k++) {
+      const aim = from + ((k + 1) / rest) * (0.95 - from);
+      const score = (a: (typeof areas)[number]) =>
+        Math.abs(progress(a.id) - aim) +
+        (used.get(a.id) ? 0.3 : 0) +
+        (a.main ? 0 : 0.1) +
+        (demanding(a.id) ? 0.12 : 0) -
+        (eve.has(a.id) ? 0.08 : 0) +
+        ((open.get(a.id) ?? 0) < 8 ? 0.25 : 0) +
+        (hash(`${a.id}w${k}${rngTag}`) % 100) / 2000;
+      const cands = others
+        .filter((a) => !used.get(a.id) || (arena(a.id) && used.get(a.id) === 1))
+        .map((a) => ({ a, s: score(a) }))
+        .sort((p, q) => p.s - q.s || p.a.id - q.a.id);
+      cands.some(({ a }) => take(a.id, entryOf(a.id)));
+    }
+    // What: a few kinds (not every map needs every one), the first a shotgun- or rifle-class upgrade, the strongest
+    // last; in the order the player reaches them. A pickup that brings no new kind repeats the one given longest ago
+    // (its ammunition again). On a bigger map a room off the way on may hold the next kind early, as a reward.
+    const order = sites.map((s, k) => ({ ...s, k })).sort((p, q) => progress(p.area) - progress(q.area) || p.k - q.k);
+    const n = order.length;
+    const kinds = Math.min(n, Math.max(Math.min(2, n), Math.min(5, Math.round(n * 0.45) + 1)));
+    const tiers = [...new Set(offer.map((a) => a.tier))].sort((p, q) => p - q);
+    const lowT = tiers.find((t) => t >= 2) ?? tiers[0] ?? 1;
+    const highT = Math.min(tiers[tiers.length - 1] ?? lowT, lowT + kinds);
+    const types: Arm[] = [];
+    for (let k = 0; k < kinds; k++) {
+      const tierWanted = lowT + Math.round((k / Math.max(1, kinds - 1)) * (highT - lowT));
+      const best = offer
+        .filter((a) => !types.includes(a))
+        .sort((a, b) => Math.abs(a.tier - tierWanted) - Math.abs(b.tier - tierWanted) || (hash(a.id + rngTag) % 101) - (hash(b.id + rngTag) % 101))[0];
+      if (best) types.push(best);
+    }
+    types.sort((a, b) => a.tier - b.tier || a.id.localeCompare(b.id));
+    // (The first two kinds one after the other, early; the others spread over the rest, the strongest at the last.)
+    const due = types.map((_, j) => (j < 2 ? j : 1 + Math.round(((j - 1) * (n - 2)) / Math.max(1, types.length - 2))));
+    const lastGiven = new Map<Arm, number>();
+    let next = 0;
+    order.forEach((s, k) => {
+      const reward = next > 0 && !areas[s.area].main && areas.length > 12;
+      // (A repeat: the kind given longest ago; once three kinds are out, not the weakest.)
+      const out = [...lastGiven.keys()].filter((a) => lastGiven.size < 3 || a !== types[0]);
+      const arm =
+        next < types.length && (k >= due[next] || reward) ? types[next++] : (out.sort((a, b) => lastGiven.get(a)! - lastGiven.get(b)!)[0] ?? types[0]);
+      if (arm && put(`weapon_${arm.id}`, s.p)) {
+        stats.weapons++;
+        if (!given.includes(arm)) given.push(arm);
+        lastGiven.set(arm, k);
+        pool(s.p, 1, 10);
+      }
+    });
+  } else if (!versus) {
     // One weapon per stretch of the main path, stronger as it goes, just before the fights that need them. Fewer on
     // Hard and Insane.
     const ladderLength = Math.min(arms.length, Math.max(1, Math.round(mainOrder.length / 2)), 1 + i.complexity);
@@ -1249,7 +1470,8 @@ export function populate(i: PopulateInput): Placed {
       return calm ?? mainOrder[Math.max(0, idx - 1)];
     };
     chosen.forEach((arm, k) => {
-      const at = designed && fights.length ? before(k) : mainOrder[Math.min(mainOrder.length - 1, Math.floor(((k + 0.5) / chosen.length) * mainOrder.length * 0.85))];
+      const at =
+        designed && fights.length ? before(k) : mainOrder[Math.min(mainOrder.length - 1, Math.floor(((k + 0.5) / chosen.length) * mainOrder.length * 0.85))];
       const area = at.id === startArea && mainOrder.length > 1 ? mainOrder[1].id : at.id;
       const p = takeSpot(byDist(spots(area), entryOf(area)));
       if (p && putSupply(`weapon_${arm.id}`, p)) {
@@ -1516,21 +1738,13 @@ export function populate(i: PopulateInput): Placed {
   }
 
   // ---------------------------------------------------------------- secrets: a closet behind a wall that looks a little different
-  const secretsWanted = versus
-    ? 0
-    : Math.round(
-        RULES.complexity[i.complexity - 1].secrets *
-          (i.size === 'small' ? 0.7 : i.size === 'huge' ? 1.6 : i.size === 'large' ? 1.3 : 1) *
-          i.personality.secrets *
-          (tune?.secrets ?? 1),
-      );
+  // (How many, and the strongest weapon the first may hold: worked out before the weapons, which count that one in.)
   const rewards = ['pickup_armor', 'power_mega', 'power_berserk', 'pickup_medkit', 'power_invuln'];
   /** The middle of each secret closet carved (a brief's optional documents may go there). */
   const closets: CellPos[] = [];
   const secretTag = designed && i.wallRng ? String(i.wallRng.u32()) : rngTag;
   /** The room each secret closet opens off (notes can point at it). */
   const closetRooms: number[] = [];
-  const strongest = [...i.arms].sort((a, b) => b.tier - a.tier)[0];
   for (let s = 0; s < secretsWanted; s++) {
     const done = carveSecret(s);
     if (!done) break;
@@ -1622,7 +1836,8 @@ export function populate(i: PopulateInput): Placed {
         // Designed maps: a visible clue, light spilling round the odd panel.
         if (designed) pool({ x: sd.wall.x - sd.dx, y: sd.wall.y - sd.dy }, 1, 12);
         // (Straightforward: the panel itself stays as dim as the closet: a side way is never lit brighter than the way on.)
-        if (i.guide) f = updateCells(f, [sd.wall.y * W + sd.wall.x], (c) => ({ ...c, light: Math.min(c.light, Math.max(10, look.light + RULES.light.secret)) }));
+        if (i.guide)
+          f = updateCells(f, [sd.wall.y * W + sd.wall.x], (c) => ({ ...c, light: Math.min(c.light, Math.max(10, look.light + RULES.light.secret)) }));
         return true;
       }
     }
@@ -1710,7 +1925,9 @@ export function populate(i: PopulateInput): Placed {
     return near.length ? near[nrng.int(0, near.length - 1)] : undefined;
   };
   const landmarkName = () => {
-    const t = landmarkAt.length ? f.things.find((x) => x.type === 'decoration' && Math.floor(x.x) === landmarkAt[0].at.x && Math.floor(x.y) === landmarkAt[0].at.y) : undefined;
+    const t = landmarkAt.length
+      ? f.things.find((x) => x.type === 'decoration' && Math.floor(x.x) === landmarkAt[0].at.x && Math.floor(x.y) === landmarkAt[0].at.y)
+      : undefined;
     const nm = t ? getProp(String(t.props.art ?? ''))?.name : undefined;
     return nm ? nm.toLowerCase() : undefined;
   };
@@ -1729,7 +1946,8 @@ export function populate(i: PopulateInput): Placed {
     const room0 = closetRooms[0];
     if (room0 !== undefined) {
       const sec = areas[room0];
-      const host = mainOrder.find((a) => a.id !== room0 && a.id !== startArea && a.depth <= sec.depth && quiet.has(a.id)) ?? mainOrder.find((a) => a.id !== room0);
+      const host =
+        mainOrder.find((a) => a.id !== room0 && a.id !== startArea && a.depth <= sec.depth && quiet.has(a.id)) ?? mainOrder.find((a) => a.id !== room0);
       if (host) lay(host, 'secret', sec);
     }
     const fight = mainOrder.find((a) => beats.get(a.id) === 'set');
@@ -1825,7 +2043,7 @@ export function populate(i: PopulateInput): Placed {
         const door = !!f.cells[k0].door;
         const id = door ? DOORWAY + doorways++ : CORRIDOR + corridors++;
         placeOf[k0] = id;
-        for (const stack = [k0]; stack.length; ) {
+        for (const stack = [k0]; stack.length;) {
           const k = stack.pop()!;
           const x = k % W;
           const y = (k / W) | 0;
@@ -1863,7 +2081,8 @@ export function populate(i: PopulateInput): Placed {
       const right = [-dy, dx];
       const spots0: { p: CellPos; w: readonly [number, number]; icon: string }[] = [];
       // Beside the way out, facing the wall it is in (rooms).
-      for (const k of [1, -1, 2, -2]) spots0.push({ p: { x: inside.x + k * right[0], y: inside.y + k * right[1] }, w: d, icon: k > 0 ? 'arrow_left' : 'arrow_right' });
+      for (const k of [1, -1, 2, -2])
+        spots0.push({ p: { x: inside.x + k * right[0], y: inside.y + k * right[1] }, w: d, icon: k > 0 ? 'arrow_left' : 'arrow_right' });
       // On a side wall a step or two before the way out (corridors and narrow rooms): the arrow along the way on.
       for (const back of [0, 1, 2])
         for (const sgn of [1, -1]) {
@@ -1892,7 +2111,17 @@ export function populate(i: PopulateInput): Placed {
         if (!wall || wall.kind === 'floor' || wall.door) continue;
         // (In the wild: a carved trail stone.)
         const stone = OLD.has(theme) || NONE.has(theme);
-        const words = NONE.has(theme) ? 'TRAIL' : OLD.has(theme) ? (last ? 'THE WAY OUT' : 'ONWARD') : last && !RUIN.has(theme) ? 'EXIT' : last ? 'OUT' : 'THIS WAY';
+        const words = NONE.has(theme)
+          ? 'TRAIL'
+          : OLD.has(theme)
+            ? last
+              ? 'THE WAY OUT'
+              : 'ONWARD'
+            : last && !RUIN.has(theme)
+              ? 'EXIT'
+              : last
+                ? 'OUT'
+                : 'THIS WAY';
         const template = stone ? 'stone' : RUIN.has(theme) ? 'scrawl' : last ? 'exit' : theme === 'scifi' ? 'sector' : 'arrow';
         const angle = w[0] === 1 ? 0 : w[1] === 1 ? 90 : w[0] === -1 ? 180 : 270;
         if (!put('sign', p, angle, { template, text: words, icon, size: 'medium' })) continue;
@@ -1941,7 +2170,8 @@ export function populate(i: PopulateInput): Placed {
           for (const n of [x + 1 < W ? k + 1 : -1, x > 0 ? k - 1 : -1, k + W < W * H ? k + W : -1, k >= W ? k - W : -1]) {
             if (n < 0 || d[n] >= 0) continue;
             const c = f.cells[n];
-            if (!c || c.kind !== 'floor' || c.window || c.secret || (c.door && ((c.door.remote && !opened.has(n)) || (c.door.key && !held.has(c.door.key))))) continue;
+            if (!c || c.kind !== 'floor' || c.window || c.secret || (c.door && ((c.door.remote && !opened.has(n)) || (c.door.key && !held.has(c.door.key)))))
+              continue;
             if (!f.cells[k].lift && !c.lift && c.floorHeight - f.cells[k].floorHeight > MAX_STEP_UP) continue;
             d[n] = d[k] + 1;
             q.push(n);
@@ -1979,10 +2209,13 @@ export function populate(i: PopulateInput): Placed {
         const held = new Set(plan.keys.slice(0, g.held).map((k) => k.key));
         const open = (k: number) => {
           const c = f.cells[k];
-          return !!c && c.kind === 'floor' && !c.window && !c.secret && (!c.door || ((!c.door.remote || g.opened.has(k)) && (!c.door.key || held.has(c.door.key))));
+          return (
+            !!c && c.kind === 'floor' && !c.window && !c.secret && (!c.door || ((!c.door.remote || g.opened.has(k)) && (!c.door.key || held.has(c.door.key))))
+          );
         };
         // (A step from one cell to the next: up at most a step-up, down any drop; lifts either way.)
-        const step = (from: number, to: number) => !!f.cells[from].lift || !!f.cells[to].lift || f.cells[to].floorHeight - f.cells[from].floorHeight <= MAX_STEP_UP;
+        const step = (from: number, to: number) =>
+          !!f.cells[from].lift || !!f.cells[to].lift || f.cells[to].floorHeight - f.cells[from].floorHeight <= MAX_STEP_UP;
         // (In N4's order. DQA-31: no arrays made per step, the walks here are hot.)
         const near4 = (k: number) => {
           const x = k % W;
@@ -1996,7 +2229,7 @@ export function populate(i: PopulateInput): Placed {
         const dist = new Int32Array(W * H).fill(-1);
         const q = [...g.cells];
         for (const k of q) dist[k] = 0;
-        for (let h = 0; h < q.length; h++) for (const n of near4(q[h])) if (dist[n] < 0 && open(n) && step(n, q[h])) (dist[n] = dist[q[h]] + 1), q.push(n);
+        for (let h = 0; h < q.length; h++) for (const n of near4(q[h])) if (dist[n] < 0 && open(n) && step(n, q[h])) ((dist[n] = dist[q[h]] + 1), q.push(n));
         const been = new Set<number>();
         let from = -1;
         for (let k = 0; k < W * H; k++)
@@ -2007,7 +2240,7 @@ export function populate(i: PopulateInput): Placed {
         if (from < 0) continue;
         // The walk, down the distances to the goal.
         const trail = [from];
-        for (let k = from; dist[k] > 0; ) {
+        for (let k = from; dist[k] > 0;) {
           const nx = near4(k).find((n) => dist[n] === dist[k] - 1 && step(k, n));
           if (nx === undefined) break;
           trail.push((k = nx));
@@ -2090,7 +2323,8 @@ export function populate(i: PopulateInput): Placed {
         const fromD = new Int32Array(W * H).fill(-1);
         fromD[from] = 0;
         const q2 = [from];
-        for (let h = 0; h < q2.length; h++) for (const n of near4(q2[h])) if (fromD[n] < 0 && open(n) && step(q2[h], n)) (fromD[n] = fromD[q2[h]] + 1), q2.push(n);
+        for (let h = 0; h < q2.length; h++)
+          for (const n of near4(q2[h])) if (fromD[n] < 0 && open(n) && step(q2[h], n)) ((fromD[n] = fromD[q2[h]] + 1), q2.push(n));
         const outs = new Map<string, { z: number; k0: number; k1: number }>();
         for (let k = 0; k < W * H; k++) {
           const z = placeOf[k];
@@ -2131,7 +2365,7 @@ export function populate(i: PopulateInput): Placed {
       };
       const dist = new Int32Array(W * H).fill(-1);
       const q: number[] = [];
-      for (let k = 0; k < W * H; k++) if (built.owner[k] === goal && open(k)) (dist[k] = 0), q.push(k);
+      for (let k = 0; k < W * H; k++) if (built.owner[k] === goal && open(k)) ((dist[k] = 0), q.push(k));
       for (let h = 0; h < q.length; h++) {
         const k = q[h];
         const x = k % W;
@@ -2209,12 +2443,20 @@ export function populate(i: PopulateInput): Placed {
       if (events.some((e) => e.actions.some((a) => a.do === 'show' && amb.ids.includes((a as { thing: string }).thing)))) continue;
       const a = areas[amb.area];
       const r = a.rect;
-      const mid = { floor: f.id, x: r.x + Math.floor(r.w / 4), y: r.y + Math.floor(r.h / 4), w: Math.max(1, Math.ceil(r.w / 2)), h: Math.max(1, Math.ceil(r.h / 2)) };
+      const mid = {
+        floor: f.id,
+        x: r.x + Math.floor(r.w / 4),
+        y: r.y + Math.floor(r.h / 4),
+        w: Math.max(1, Math.ceil(r.w / 2)),
+        h: Math.max(1, Math.ceil(r.h / 2)),
+      };
       const item = f.things.find((t) => inside(t, a.id) && /^(weapon_|pickup_|ammo_)/.test(t.type));
       const doc = f.things.find((t) => inside(t, a.id) && t.type === 'document');
       const door = built.openings.find((o) => o.area === a.id && cell(o.at.x, o.at.y)?.door);
       // (LVL: never a trigger area over a quiet patch, when the room has another cue.)
-      const overPatch = hushes.some((h) => h.area === a.id && h.at.x + 1 >= mid.x && h.at.x - 1 < mid.x + mid.w && h.at.y + 1 >= mid.y && h.at.y - 1 < mid.y + mid.h);
+      const overPatch = hushes.some(
+        (h) => h.area === a.id && h.at.x + 1 >= mid.x && h.at.x - 1 < mid.x + mid.w && h.at.y + 1 >= mid.y && h.at.y - 1 < mid.y + mid.h,
+      );
       const ways: [string, number][] = [
         ['middle', overPatch && ((item && amb.enc !== 'holdout') || doc || (door && amb.enc !== 'holdout')) ? 0 : amb.enc === 'holdout' ? 4 : 1.5],
         ['item', item && amb.enc !== 'holdout' ? 2 : 0],

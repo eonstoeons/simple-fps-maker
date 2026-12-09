@@ -7,7 +7,8 @@
  */
 import type { PadControl } from '../../player/padControls';
 
-export const PAD_BUILD_CONTROLS: readonly PadControl[] = [
+/** Build together (each player on their part of the screen): the D-pad steps the tool and the item. */
+export const PAD_TOGETHER_CONTROLS: readonly PadControl[] = [
   { button: 'Left stick', does: 'Fly around (click it [L3] to fly fast until you let go)' },
   { button: 'Right stick', does: 'Look around: the crosshair in the middle shows what you work on' },
   { button: 'RT [R2]', does: 'Use the tool at the crosshair. Hold it and move to drag (rooms, painting); let go to finish' },
@@ -24,5 +25,23 @@ export const PAD_BUILD_CONTROLS: readonly PadControl[] = [
   { button: 'View + A', does: 'Redo' },
   { button: 'View + Y', does: 'Build mode on / off' },
   { button: 'View + X', does: 'Play from here (building together: play this map together)' },
+  { button: 'Start [Options]', does: 'Controller menu: all of these, the buttons, and Close' },
+];
+
+/**
+ * Building on your own with a controller (PADC): as building together, but the D-pad brings up a cursor that works the
+ * whole editor (tabs, menus, windows, and an on-screen keyboard in a text box: PadCursor.tsx); the tool and item steps
+ * are View + D-pad.
+ */
+export const PAD_BUILD_CONTROLS: readonly PadControl[] = [
+  ...PAD_TOGETHER_CONTROLS.filter((c) => !c.button.startsWith('D-pad') && !c.button.startsWith('Start')),
+  { button: 'View + D-pad left / right', does: 'Previous / next tool' },
+  { button: 'View + D-pad up / down', does: 'Next / previous item for the tool (object, texture)' },
+  { button: 'D-pad', does: 'Show the cursor and move it (the left stick moves it faster): tabs, menus, buttons and windows anywhere in the editor' },
+  { button: 'With the cursor: A / X', does: 'Click / right-click what it points at (A on a text box brings up the on-screen keyboard)' },
+  { button: 'With the cursor: B', does: 'Back: closes the window or menu (as Esc)' },
+  { button: 'With the cursor: right stick', does: 'Scroll what it points at' },
+  { button: 'With the cursor: Y', does: 'Hide it and build at the crosshair again' },
+  { button: 'On-screen keyboard', does: 'D-pad picks a key, A types it, X deletes, Y is a space, LB / RB move along the text, LT is Shift, B or Start is Done' },
   { button: 'Start [Options]', does: 'Controller menu: all of these, the buttons, and Close' },
 ];

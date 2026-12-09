@@ -9,7 +9,7 @@ import { PadControlList } from '../../player/ControllerPrompt';
 import type { PadControl } from '../../player/padControls';
 import { MAX_LOCAL, connectedPads, padLabel, samePad } from '../../player/padSeats';
 import { useEditor } from '../store';
-import { PAD_BUILD_CONTROLS } from './padBuildControls';
+import { PAD_TOGETHER_CONTROLS } from './padBuildControls';
 import {
   attachPane,
   beginBuilding,
@@ -135,7 +135,7 @@ function PaneMenu({ player }: { player: Player }) {
       <h3>{player.seat.name}</h3>
       {menu.help ? (
         <div className="coop-help">
-          <PadControlList controls={pad ? PAD_BUILD_CONTROLS : KEYS_TOGETHER} testid={`coop-help-${player.seat.player + 1}`} />
+          <PadControlList controls={pad ? PAD_TOGETHER_CONTROLS : KEYS_TOGETHER} testid={`coop-help-${player.seat.player + 1}`} />
           <button className="coop-item" onClick={() => chooseMenu(player, 'help')}>
             Back to the menu
           </button>
@@ -195,7 +195,7 @@ function JoinScreen() {
       {pads.length === 0 && <p className="coop-join-note">No controller yet: plug one in and press a button on it, so the browser shows it.</p>}
       <details className="coop-join-buttons">
         <summary>Controller buttons</summary>
-        <PadControlList controls={PAD_BUILD_CONTROLS} testid="coop-join-controls" />
+        <PadControlList controls={PAD_TOGETHER_CONTROLS} testid="coop-join-controls" />
       </details>
       <div className="coop-join-actions">
         <button className="btn btn-primary" data-testid="coop-start" onClick={() => (joining ? closeJoin() : beginBuilding())}>

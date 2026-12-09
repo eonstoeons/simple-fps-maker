@@ -280,3 +280,122 @@
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+/* PADC: the controller's cursor, its list of choices and the on-screen keyboard (PadCursor.tsx). */
+.pad-cursor {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 20001;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.7));
+}
+.pad-choice {
+  position: fixed;
+  z-index: 20000;
+  min-width: 220px;
+  max-width: 300px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 6px;
+  background: #16181b;
+  border: 1px solid #4a4f57;
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+}
+.pad-choice-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 6px 8px;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  color: #e8e4da;
+  font: inherit;
+  cursor: pointer;
+}
+.pad-choice-item:hover,
+.pad-choice-item.on {
+  background: #2c3138;
+}
+.pad-keyboard {
+  position: fixed;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  z-index: 20000;
+  width: min(780px, calc(100vw - 16px));
+  padding: 10px;
+  background: #121417f2;
+  border: 1px solid #4a4f57;
+  border-radius: 8px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+  user-select: none;
+}
+.pad-kb-head {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  margin-bottom: 8px;
+  padding: 6px 8px;
+  background: #0a0b0d;
+  border-radius: 4px;
+  min-height: 2em;
+  overflow: hidden;
+}
+.pad-kb-name {
+  flex: none;
+  color: #9aa1aa;
+  font-size: 12px;
+}
+.pad-kb-text {
+  flex: 1;
+  color: #f1ede4;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 3.2em;
+  overflow: hidden;
+}
+.pad-kb-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.1em;
+  margin: 0 1px;
+  vertical-align: text-bottom;
+  background: #ffcf5a;
+}
+.pad-kb-row {
+  display: flex;
+  gap: 5px;
+  margin-top: 5px;
+}
+.pad-kb-key {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 9px 0;
+  background: #2a2e34;
+  border: 1px solid #3b4048;
+  border-radius: 5px;
+  color: #f1ede4;
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+.pad-kb-key:hover {
+  background: #353a42;
+}
+.pad-kb-key.on {
+  background: #ffcf5a;
+  border-color: #ffcf5a;
+  color: #111;
+}
+.pad-kb-key.lit {
+  border-color: #ffcf5a;
+}
+.pad-kb-help {
+  margin-top: 8px;
+  color: #9aa1aa;
+  font-size: 12px;
+  text-align: center;
+}

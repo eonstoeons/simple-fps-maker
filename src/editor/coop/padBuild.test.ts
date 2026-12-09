@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PAD_BUTTONS as B } from '../../player/gamepad';
 import { FLY_SPEED, PITCH_LIMIT, type ViewCamera } from '../view3d/camera';
-import { PAD_BUILD_CONTROLS } from './padBuildControls';
+import { PAD_BUILD_CONTROLS, PAD_TOGETHER_CONTROLS } from './padBuildControls';
 import { freshMemory, padCamera, padMoves, readBuildPad, readMenuPad, step, type PadMemory } from './padBuild';
 import { PAD_THINGS, PAD_TOOLS, itemLabel, nextItem, nextTool, textureIds, toolLabel } from './items';
 import type { Brush } from '../types';
@@ -42,6 +42,39 @@ describe('controller buttons → building jobs', () => {
       // Held: no second press.
       expect(press(mem, button).actions).toEqual([]);
     }
+  });
+
+  it('PADC: building on your own, the D-pad belongs to the cursor: alone it does no job; View + D-pad steps the tool and the item, and is not Undo', () => {
+    const o = { dpadCursor: true };
+    for (const button of [B.right, B.left, B.up, B.down]) {
+      const mem = ready();
+      expect(readBuildPad(down(button), AXES0, mem, 15, o).actions, `D-pad ${button} alone`).toEqual([]);
+    }
+    const steps: [number, string][] = [
+      [B.right, 'tool-next'],
+      [B.left, 'tool-prev'],
+      [B.up, 'item-next'],
+      [B.down, 'item-prev'],
+    ];
+    for (const [button, job] of steps) {
+      const mem = ready();
+      expect(readBuildPad(down(B.back), AXES0, mem, 15, o).actions).toEqual([]);
+      expect(readBuildPad(down(B.back, button), AXES0, mem, 15, o).actions, `View + ${button}`).toEqual([job]);
+      expect(readBuildPad(down(), AXES0, mem, 15, o).actions, 'letting go of View after a combination is not Undo').toEqual([]);
+    }
+    // The other buttons are as before.
+    const mem = ready();
+    expect(readBuildPad(down(B.rt), AXES0, mem, 15, o).actions).toEqual(['use']);
+  });
+
+  it('PADC: the controller lists: building on your own names the cursor and View + D-pad; building together keeps the D-pad steps', () => {
+    const solo = PAD_BUILD_CONTROLS.map((c) => `${c.button}: ${c.does}`).join(' | ');
+    expect(solo).toContain('View + D-pad left / right: Previous / next tool');
+    expect(solo).toMatch(/D-pad: Show the cursor/);
+    expect(solo).toMatch(/On-screen keyboard/);
+    const together = PAD_TOGETHER_CONTROLS.map((c) => `${c.button}: ${c.does}`).join(' | ');
+    expect(together).toContain('D-pad left / right: Previous / next tool');
+    expect(together).not.toMatch(/cursor/);
   });
 
   it('the first read is not a press (the button that showed the controller to the page)', () => {

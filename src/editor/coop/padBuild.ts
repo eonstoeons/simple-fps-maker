@@ -56,6 +56,9 @@ export interface PadRead {
 
 /** View + this button: its second job. */
 const WITH_VIEW: Partial<Record<number, BuildAction>> = { [B.a]: 'redo', [B.y]: 'build', [B.x]: 'play' };
+/** PADC: the tool and item steps, with View held, when the D-pad moves the cursor (building on your own). */
+const DPAD_STEPS: Partial<Record<number, BuildAction>> = { [B.right]: 'tool-next', [B.left]: 'tool-prev', [B.up]: 'item-next', [B.down]: 'item-prev' };
+const DPAD = new Set<number>([B.up, B.down, B.left, B.right]);
 /** Each button's own job when pressed. */
 const ON_PRESS: Partial<Record<number, BuildAction>> = {
   [B.rt]: 'use',
@@ -82,8 +85,10 @@ const curve = (v: { x: number; y: number; m: number }) => {
 /**
  * Read a controller once (a frame): `buttons` down now (triggers past half way count), `axes` its sticks.
  * `deadZone` in percent (the player's controller settings). Updates `mem`.
+ * `dpadCursor` (PADC, building on your own): the D-pad is the cursor's (PadCursor.tsx), so alone it does no job here;
+ * with View held it steps the tool and the item. Without it (Build together) the D-pad steps them, as before.
  */
-export function readBuildPad(buttons: readonly boolean[], axes: readonly number[], mem: PadMemory, deadZone: number): PadRead {
+export function readBuildPad(buttons: readonly boolean[], axes: readonly number[], mem: PadMemory, deadZone: number, opts: { dpadCursor?: boolean } = {}): PadRead {
   const first = mem.down.length === 0;
   const was = (i: number) => (first ? !!buttons[i] : !!mem.down[i]);
   const down = (i: number) => !!buttons[i];
@@ -95,13 +100,14 @@ export function readBuildPad(buttons: readonly boolean[], axes: readonly number[
   const viewHeld = down(B.back);
   for (let i = 0; i < Math.max(buttons.length, 17); i++) {
     if (!pressed(i) || i === B.back) continue;
-    const combo = viewHeld ? WITH_VIEW[i] : undefined;
+    const combo = viewHeld ? (WITH_VIEW[i] ?? (opts.dpadCursor ? DPAD_STEPS[i] : undefined)) : undefined;
     if (combo) {
       actions.push(combo);
       mem.viewUsed = true;
       continue;
     }
     if (viewHeld) mem.viewUsed = true;
+    if (opts.dpadCursor && DPAD.has(i)) continue;
     const job = ON_PRESS[i];
     if (job) actions.push(job);
   }

@@ -15,6 +15,7 @@ import { drawing, endDrawing, setBuild, toggleBuild } from '../view3d/build';
 import { view3d } from '../view3d/state';
 import { crosshairJob, dragTo, history, stepItem, stepTool, type BuildView } from './jobs';
 import { freshMemory, padCamera, padMoves, readBuildPad, readMenuPad, step, type BuildAction, type PadMemory } from './padBuild';
+import { padCursorOn, setPadCursor } from './padCursorState';
 
 /** The 3D view, as the controller drives it. */
 export interface PadViewHost extends BuildView {
@@ -74,15 +75,17 @@ export function padMenuItems(): PadMenuItem[] {
     { id: 'copy', label: 'Copy the object at the crosshair', keys: 'X', run: () => job('copy') },
     { id: 'turn', label: 'Turn it', keys: 'Y', run: () => job('turn') },
     { id: 'cancel', label: 'Put back / cancel', keys: 'B', run: () => job('cancel') },
-    { id: 'tool-next', label: 'Next tool', keys: 'D-pad right', run: () => stepTool(1) },
-    { id: 'tool-prev', label: 'Previous tool', keys: 'D-pad left', run: () => stepTool(-1) },
-    { id: 'item-next', label: 'Next item (object, texture)', keys: 'D-pad up', run: () => stepItem(1) },
-    { id: 'item-prev', label: 'Previous item', keys: 'D-pad down', run: () => stepItem(-1) },
+    { id: 'tool-next', label: 'Next tool', keys: 'View + D-pad right', run: () => stepTool(1) },
+    { id: 'tool-prev', label: 'Previous tool', keys: 'View + D-pad left', run: () => stepTool(-1) },
+    { id: 'item-next', label: 'Next item (object, texture)', keys: 'View + D-pad up', run: () => stepItem(1) },
+    { id: 'item-prev', label: 'Previous item', keys: 'View + D-pad down', run: () => stepItem(-1) },
     { id: 'undo', label: 'Undo', keys: 'View', run: () => history(false) },
     { id: 'redo', label: 'Redo', keys: 'View + A', run: () => history(true) },
     { id: 'build', label: b.on ? 'Build mode: turn off' : 'Build mode: turn on', keys: 'View + Y', run: () => buildSwitch() },
     { id: 'snap', label: b.snap ? 'Snap: grid (switch to free)' : 'Snap: free (switch to grid)', keys: 'R3', run: () => view3d.setSnap(!view3d.build.snap) },
     { id: 'play', label: 'Play from here', keys: 'View + X', run: () => host?.playFromHere() },
+    // PADC: the cursor, for the tabs, menus and windows (and the on-screen keyboard in a text box).
+    { id: 'cursor', label: 'Show the cursor (tabs, menus, windows, typing)', keys: 'D-pad', run: () => setPadCursor(true) },
   ];
   if (padViewLinks.together) items.push({ id: 'together', label: 'Build together (split-screen)…', run: () => padViewLinks.together?.() });
   items.push({ id: 'help', label: 'Controller buttons', run: () => setUi({ menu: { index: ui.menu?.index ?? 0, help: !ui.menu?.help } }) });
@@ -167,10 +170,28 @@ function act(a: BuildAction): void {
   }
 }
 
-/** The controller works here now: nothing else has it (a window, a playtest, the controller box, building together). */
+/** The controller works here now: nothing else has it (a window, a playtest, the controller box, building together, its cursor). */
 function free(): boolean {
   const s = store.getState();
-  return !s.dialog && !s.play && !pendingPad() && !localSeats() && !document.hidden;
+  return !s.dialog && !s.play && !pendingPad() && !localSeats() && !document.hidden && !padCursorOn();
+}
+
+/** PADC: the controller menu (Start) is open: its D-pad and A are the menu's. */
+export const padMenuOpen = (): boolean => !!ui.menu;
+
+/** PADC: the 3D view is open and reads the controller (the cursor's Y goes back to building at the crosshair here). */
+export const padViewShown = (): boolean => !!host;
+
+/** PADC: back to building at the crosshair (the cursor's Y): the cursor goes and the crosshair aims. */
+export function aimWithController(): void {
+  setPadCursor(false);
+  if (host) setUi({ aiming: true });
+}
+
+/** PADC: the cursor came up: the crosshair goes and a drag the controller had going stops. */
+export function padCursorShown(): void {
+  finishDrag(false);
+  if (ui.aiming) setUi({ aiming: false });
 }
 
 /**
@@ -211,7 +232,7 @@ export function attachPadView(h: PadViewHost): () => void {
       if (!mem) mems.set(key, (mem = freshMemory()));
       const before = mem.down;
       const buttons = p.buttons.map((_, i) => padDown(p, i));
-      const r = readBuildPad(buttons, p.axes, mem, settings.deadZone);
+      const r = readBuildPad(buttons, p.axes, mem, settings.deadZone, { dpadCursor: true });
       if (!ok) continue;
       if (ui.menu) {
         // The menu has the controller: the D-pad moves, A presses, B or Start closes.

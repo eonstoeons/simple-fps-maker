@@ -10,6 +10,7 @@ import { takeChosenPad, usePadPrompt } from '../../player/padPrompt';
 import { testSplitScreen } from '../playModes';
 import { useEditor } from '../store';
 import { BuildTogether } from './BuildTogether';
+import { PadCursor } from './PadCursor';
 import { PAD_BUILD_CONTROLS } from './padBuildControls';
 import { buildWithController, choosePadMenu, closePadMenu, padMenuItems, padViewLinks, usePadView } from './padView';
 import { startTogether } from './session';
@@ -21,7 +22,7 @@ const CHOICES: PromptChoice[] = [
     id: 'build',
     button: 'A',
     label: 'Build with this controller',
-    note: 'Fly round the 3D view and build there, with the keyboard and mouse still working.',
+    note: 'Fly round the 3D view and build there, with the keyboard and mouse still working. The D-pad brings up a cursor for the menus and windows, with an on-screen keyboard for typing.',
     icon: <Box size={15} />,
   },
   {
@@ -60,6 +61,8 @@ export function EditorPads() {
     <>
       <BuildTogether />
       {!together && <PadMenu />}
+      {/* PADC: the controller's cursor and on-screen keyboard, anywhere in the editor. */}
+      <PadCursor />
       {pad && !together && (
         <ControllerPrompt
           pad={pad}

@@ -313,8 +313,9 @@ A controller works in the editor too. The first time one shows up, a box asks ho
 | B | Put it back / cancel |
 | X | Copy the object |
 | Y | Turn what you hold |
-| D-pad left / right | Previous / next tool |
-| D-pad up / down | Next / previous item (object, texture) |
+| View + D-pad left / right | Previous / next tool (building together: the D-pad alone) |
+| View + D-pad up / down | Next / previous item (object, texture) (building together: the D-pad alone) |
+| D-pad | Show the **cursor** (see below) |
 | Right stick click | Snap to the grid on / off |
 | View | Undo; **View + A** redo |
 | View + Y | Build mode on / off |
@@ -324,6 +325,21 @@ A controller works in the editor too. The first time one shows up, a box asks ho
 **Build together** (the 3D view's button, or the box's X) splits the 3D view for 2 to 4 people: player 1 with the keyboard and mouse (WASD, E/Q up and down, mouse look, left click uses the tool, right click erases, the wheel or [ ] changes the item, , and . the tool, Ctrl+Z/Y), the others with controllers (A to join, B to leave). Everyone builds on the same map at once; Undo undoes the last change, whoever made it, and when two people use the same tool on the same spot one waits a moment ("Wait: Player 3 is drawing"). **View + X** plays the map together in split-screen with the same players; when you stop, building goes on. Esc leaves; the editor keeps everything, and its own Undo carries on.
 
 Players 2 to 4 build on the floor player 1 was on when they joined (no controller button changes floor yet).
+
+**The controller's cursor and on-screen keyboard.** Building on your own, the **D-pad** brings up a small cursor that works the whole editor with the controller: the tabs and panels, the toolbar, menus, every window (the story, notes and documents, the generators), the 2D map and the 3D view. It also comes up by itself when you touch the controller while a window is open or the 3D view is not showing.
+
+| Controller | With the cursor |
+|---|---|
+| D-pad / left stick | Move it (held: faster) |
+| A | Click (hold and move to drag) |
+| X | Right-click (a map's or an object's menu) |
+| B | Back: closes the window or menu (as Esc) |
+| Right stick | Scroll what it points at (over the map: zoom) |
+| Y | Hide it and build at the crosshair again (3D view) |
+| View | Undo; **View + A** redo |
+| Start | The controller menu (3D view) |
+
+**A** on a text box (a name, a note, a document, a story description…) brings up the **on-screen keyboard**: the D-pad picks a key and **A** types it, **X** deletes, **Y** is a space, **LB / RB** move along the text, **LT** is Shift, **B** or **Start** is Done (the box keeps what you typed). The mouse can click its keys too, and the real keyboard still types. **A** on a list opens its choices as buttons to pick from. Moving the mouse hides the cursor; the D-pad brings it back.
 
 ---
 

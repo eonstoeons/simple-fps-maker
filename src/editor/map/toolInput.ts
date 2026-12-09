@@ -428,10 +428,10 @@ export class ToolInput {
       });
       return;
     }
-    // Down to the floor below: this floor with the opening they come up through; heights as seen from here.
-    // Either way the preview is exactly what letting go builds (handStairsLevel, as commands.stairs builds it).
+    // Down to the floor below (or stacked on stairs up to the floor above): this floor as it will be; heights as seen
+    // from here. Either way the preview is exactly what letting go builds (handStairsLevel, as commands.stairs builds it).
     const f = all.floors.indexOf(level);
-    const lift = hand.down ? level.elevation - all.floors[hand.on].elevation : 0;
+    const lift = level.elevation - all.floors[hand.on].elevation;
     this.show(handStairsLevel(all, hand).floors[f], {
       cells: plan.cells,
       numbers: plan.cells.map((c) => ({ x: c.x, y: c.y, text: String(c.floorHeight - lift) })),

@@ -12,7 +12,20 @@ export type MenuItem =
       disabled?: boolean;
     };
 
-export function ContextMenu({ x, y, items, onClose }: { x: number; y: number; items: MenuItem[]; onClose: () => void }) {
+/** `bounds`: keep the menu inside this box (the 3D view's), as well as the window. Left out: the window only. */
+export function ContextMenu({
+  x,
+  y,
+  items,
+  onClose,
+  bounds,
+}: {
+  x: number;
+  y: number;
+  items: MenuItem[];
+  onClose: () => void;
+  bounds?: { left: number; top: number; right: number; bottom: number };
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: x, top: y });
   // FXA: a menu opened by holding a finger down, moved to fit the screen, can open under that finger: lifting
@@ -23,10 +36,16 @@ export function ContextMenu({ x, y, items, onClose }: { x: number; y: number; it
     const el = ref.current;
     if (!el) return;
     const r = el.getBoundingClientRect();
-    setPos({
-      left: Math.min(x, window.innerWidth - r.width - 6),
-      top: Math.min(y, window.innerHeight - r.height - 6),
-    });
+    const left = Math.min(x, window.innerWidth - r.width - 6);
+    const top = Math.min(y, window.innerHeight - r.height - 6);
+    setPos(
+      bounds
+        ? {
+            left: Math.max(0, Math.max(bounds.left, Math.min(left, bounds.right - r.width - 6))),
+            top: Math.max(0, Math.max(bounds.top, Math.min(top, bounds.bottom - r.height - 6))),
+          }
+        : { left, top },
+    );
   }, [x, y]);
 
   useEffect(() => {

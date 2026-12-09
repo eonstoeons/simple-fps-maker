@@ -22,6 +22,8 @@ import { rightErases } from '../map/toolInput';
 import { EDGE_TEXT } from '../map/peel';
 import { contextItems } from '../map/MapCanvas';
 import { findStairs } from '../../project/stairs';
+import { thingAt } from '../../project/ops';
+import { commands } from '../commands';
 import { stairsMenuItems } from '../stairsEdit';
 import { ContextMenu, type MenuItem } from '../components/ContextMenu';
 import {
@@ -302,7 +304,11 @@ function menuItems(floor: Floor, m: { floor: number; cell: CellPos; mx: number; 
     const last = items.reduce((k, it, i) => (!it.separator && /stairs/i.test(it.label) ? i : k), -1);
     items.splice(last + 1, 0, ...stairsMenuItems(level, m.floor, run));
   }
-  // What a menu item changes shows at once (a second click then meets what is there now).
+  return refreshed(items);
+}
+
+/** What a menu item changes shows at once (a second click then meets what is there now). */
+function refreshed(items: MenuItem[]): MenuItem[] {
   return items.map((it) =>
     !it.separator && it.action
       ? {
@@ -316,6 +322,37 @@ function menuItems(floor: Floor, m: { floor: number; cell: CellPos; mx: number; 
   );
 }
 
+/**
+ * A right-click on a staircase in 3D (STAIRS): a small menu for that staircase only. Select it (it is outlined, and
+ * Properties changes it), delete just it (rooms, floors, walls and other stairs stay; one undo step), turn it, make it
+ * wider or narrower or send it up, and More… for the map's whole menu there. Null where it is not a staircase's stair
+ * (an object on it, a ceiling, the edge of the level): the map's menu, as before.
+ */
+function staircaseItems(
+  floor: Floor,
+  m: { floor: number; cell: CellPos; mx: number; my: number; edge?: boolean; ceiling?: boolean },
+  more: () => void,
+): MenuItem[] | null {
+  const level = store.level;
+  if (!level || m.mx < 0 || m.edge || m.ceiling || thingAt(floor, m.mx, m.my)) return null;
+  const run = findStairs(floor, m.cell);
+  if (!run) return null;
+  return refreshed([
+    { label: 'Select staircase', action: () => store.setSelection({ cells: run.cells }) },
+    {
+      label: 'Delete staircase',
+      danger: true,
+      action: () => {
+        if (commands.removeStairs(m.cell, m.floor)) store.clearSelection();
+      },
+    },
+    { separator: true },
+    ...stairsMenuItems(level, m.floor, run),
+    { separator: true },
+    { label: 'More…', action: more },
+  ]);
+}
+
 /** The live picture: made when shown, let go when hidden. */
 function Live3D() {
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -323,7 +360,7 @@ function Live3D() {
   const overlayRef = useRef<HTMLCanvasElement>(null);
   const [failed, setFailed] = useState<string | null>(null);
   /** The map's right-click menu, opened in 3D on what is under the pointer. */
-  const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[]; full?: boolean } | null>(null);
   useEffect(() => {
     store.holdPointer(!!menu, 'menu3d');
     return () => store.holdPointer(false, 'menu3d');
@@ -902,7 +939,10 @@ function Live3D() {
           const id = level.floors[m.floor].id;
           if (store.floor?.id !== id) store.switchFloor(id);
           const floor = store.floor;
-          if (floor) setMenu({ x: e.clientX, y: e.clientY, items: menuItems(floor, m) });
+          const at = { x: e.clientX, y: e.clientY };
+          // On a staircase: its own small menu first (More… opens the map's whole menu there).
+          const more = () => floor && setMenu({ ...at, items: menuItems(floor, m), full: true });
+          if (floor) setMenu({ ...at, items: staircaseItems(floor, m, more) ?? menuItems(floor, m) });
         }
         return request();
       }
@@ -1055,7 +1095,16 @@ function Live3D() {
     <div className="view3d-wrap" ref={wrapRef} data-testid="view3d-wrap">
       <canvas ref={canvasRef} className="view3d-canvas" data-testid="view3d-canvas" tabIndex={0} aria-label="3D view of the map" />
       <canvas ref={overlayRef} className="view3d-overlay" data-testid="view3d-overlay" aria-hidden="true" />
-      {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} />}
+      {menu && (
+        <ContextMenu
+          key={menu.full ? 'full' : 'menu'}
+          x={menu.x}
+          y={menu.y}
+          items={menu.items}
+          bounds={wrapRef.current?.getBoundingClientRect()}
+          onClose={() => setMenu(null)}
+        />
+      )}
       {failed && (
         <div className="view3d-note" data-testid="view3d-failed">
           The 3D view cannot open here: {failed}

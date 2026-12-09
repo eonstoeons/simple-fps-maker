@@ -5,6 +5,7 @@
  */
 import {
   LIFT_DEFAULTS,
+  MAX_STEP_UP,
   MIN_HEIGHT,
   OPEN,
   PLAYER_HEIGHT,
@@ -27,6 +28,7 @@ import { copyArea, pasteArea } from '../project/clip';
 import { clipboard } from './clipboard';
 import type { Ghost } from './map/render';
 import { buildSteps, deleteStep, moveStep, planSteps, putStepBack, stepOf, stepProblemId, stepProblems, type StepsPlan } from '../project/stairSteps';
+import { stackedOn } from '../project/stairsEdit';
 import { isEnemy, isWallThing, thingInfo } from '../project/things';
 import {
   cellAt,
@@ -195,16 +197,20 @@ export function stairsOptions() {
 export function handStairs(a: CellPos, b: CellPos) {
   const alongX = Math.abs(b.x - a.x) >= Math.abs(b.y - a.y);
   const lean = alongX ? Math.sign(b.y - a.y) : Math.sign(b.x - a.x);
-  if (s().options.stairsWidth % 2 === 0 && lean < 0) {
-    const by = alongX ? { x: 0, y: -1 } : { x: -1, y: 0 };
+  const by = s().options.stairsWidth % 2 === 0 && lean < 0 ? (alongX ? { x: 0, y: -1 } : { x: -1, y: 0 }) : null;
+  // Pressed on a stair already built: the new stairs are stacked on it (stackedStairs). Otherwise a drag as before.
+  const at = store.level && store.floor ? store.level.floors.indexOf(store.floor) : -1;
+  const base = at >= 0 ? stackBase(store.level!, at, a) : null;
+  const drag = { a, b };
+  if (by) {
     a = { x: a.x + by.x, y: a.y + by.y };
     b = { x: b.x + by.x, y: b.y + by.y };
   }
-  let hand: ReturnType<typeof handStairsAsDragged> & { why?: string } = handStairsAsDragged(a, b);
+  let hand: HandStairs & { why?: string } = base ? stackedStairs(store.level!, at, drag.a, drag.b, base, by ?? { x: 0, y: 0 }) : handStairsAsDragged(a, b);
   const level = store.level;
   const on = level?.floors[hand.on];
   const plan = hand.plan;
-  if (!level || !on || !plan || plan.needs || !plan.cells.length) return hand;
+  if (hand.why || !level || !on || !plan || plan.needs || !plan.cells.length) return hand;
   // Stairs that stay on their floor under a solid floor above: a player has to fit under it on every stair. Stairs
   // that end level with it (Direction Up) are built, the floor above left whole for the owner to open (spec E–G).
   const up = level.floors[hand.on + 1]?.name ?? 'the floor above';
@@ -269,6 +275,90 @@ function handStairsAsDragged(a: CellPos, b: CellPos) {
     ? `Too short: drag ${dplan.short ?? 1} cell${(dplan.short ?? 1) === 1 ? '' : 's'} more to get down to ${lower.name}`
     : `${steps} (height ${dplan.endHeight - rise} → ${dplan.startHeight - rise})`;
   return { opts: dopts, plan: dplan, end: a, label: dlabel, on: f - 1, from: foot, to: a, down: true };
+}
+
+/** Stairs dragged by hand: where and how they are built (handStairs). */
+type HandStairs = ReturnType<typeof handStairsAsDragged> | ReturnType<typeof stackedStairs>;
+
+/**
+ * A Stairs drag pressed on a stair already built (STAIRS: stacked staircases): that stair on floor f, or floor f's
+ * floor level with the top stair of stairs coming up from the floor below (the landing they come up onto). `on`: the
+ * floor the next stairs are built on, `from`: the height they start at there. A stair level with the floor above's
+ * own floor over it (the top of stairs up to Floor 2) belongs to that floor: the next stairs go on it. null: the press
+ * is not on stairs (a drag as before).
+ */
+function stackBase(level: Level, f: number, a: CellPos): { on: number; from: number } | null {
+  const floor = level.floors[f];
+  const here = cellAt(floor, a.x, a.y);
+  if (!stairCell(here)) return null;
+  const i = a.y * floor.width + a.x;
+  const above = level.floors[f + 1];
+  if (findStairs(floor, a)?.cells.includes(i)) {
+    const up = above ? cellAt(above, a.x, a.y) : null;
+    if (above && stairCell(up) && above.elevation - floor.elevation + up.floorHeight === here.floorHeight) return { on: f + 1, from: up.floorHeight };
+    return { on: f, from: here.floorHeight };
+  }
+  const below = level.floors[f - 1];
+  const low = below ? cellAt(below, a.x, a.y) : null;
+  if (below && stairCell(low) && findStairs(below, a)?.cells.includes(i) && floor.elevation - below.elevation + here.floorHeight === low.floorHeight)
+    return { on: f, from: here.floorHeight };
+  return null;
+}
+
+/**
+ * Stairs stacked on the stair pressed at `a` (see stackBase), dragged towards b: they start in the next cell the way
+ * the drag goes, one step above that stair, and climb as a drag does (to a higher room where they end, or with
+ * Direction Auto up to the floor above, else a step a cell; Direction Down goes down). They are a staircase of their
+ * own and never cover another staircase or the opening over stairs below (refused, `why` says so). `shift`: the
+ * lane handStairs moves 2 or 4 wide stairs over by.
+ */
+function stackedStairs(level: Level, f: number, a: CellPos, b: CellPos, base: { on: number; from: number }, shift: CellPos) {
+  const g = base.on;
+  const floor = level.floors[g];
+  const alongX = Math.abs(b.x - a.x) >= Math.abs(b.y - a.y);
+  const step = alongX ? { x: Math.sign(b.x - a.x), y: 0 } : { x: 0, y: Math.sign(b.y - a.y) };
+  const from = { x: a.x + step.x + shift.x, y: a.y + step.y + shift.y };
+  const to = alongX ? { x: b.x + shift.x, y: a.y + shift.y } : { x: a.x + shift.x, y: b.y + shift.y };
+  const one = from.x === to.x && from.y === to.y;
+  const o = s().options;
+  const auto = o.stairsDirection === 'auto';
+  const next = level.floors[g + 1];
+  const end = auto && !one ? stairsEnd(level, g, from, to) : to;
+  // Direction Down over lower floor: down to that floor's height (the stairs stand on it, so there is no edge to meet).
+  const low = cellAt(floor, end.x, end.y);
+  const downTo = o.stairsDirection === 'down' && stairCell(low) && low.floorHeight < base.from ? low.floorHeight : undefined;
+  const opts = {
+    ...stairsOptions(),
+    targetHeight: o.stairsDirection === 'next-floor' && next ? next.elevation - floor.elevation : downTo,
+    meet: !one && downTo === undefined,
+    upTo: auto && !one ? stairsUpTo(level, g, from, end) : undefined,
+    from: base.from,
+  };
+  const plan = planStairs(floor, from, end, opts);
+  const aboveName = next?.name ?? 'the floor above';
+  const here = { opts, plan, end, label: '', on: g, from, to: end, down: false, why: undefined as string | undefined };
+  const at = (c: CellPos) => `${c.x}, ${c.y}`;
+  const refuse = (why: string) => ({ ...here, label: why, why });
+  if (!step.x && !step.y) return refuse('Drag from the stair the way the next stairs should go: they are stacked on it');
+  // One cell along y, two or more wide: planStairs would lay the lanes the wrong way round.
+  if (one && !alongX && opts.width > 1) return refuse('Too short: drag one cell more to stack these stairs');
+  if (plan.needs)
+    return refuse(
+      `Too short: drag ${plan.short ?? 1} cell${(plan.short ?? 1) === 1 ? '' : 's'} more to reach ${plan.above ? aboveName : `height ${plan.endHeight}`}`,
+    );
+  const { of } = floorStairs(floor);
+  const onStairs = plan.cells.find((c) => of[c.y * floor.width + c.x] >= 0);
+  if (onStairs) return refuse(`They would cover the stairs at ${at(onStairs)}: drag away from those stairs`);
+  const overHole = plan.cells.find((c) => {
+    const cell = cellAt(floor, c.x, c.y);
+    return cell?.kind === 'floor' && cell.floor === OPEN;
+  });
+  if (overHole) return refuse(`They would cover the opening at ${at(overHole)} over the stairs below: drag them another way`);
+  let label = stairsLabel(plan, aboveName);
+  if (!plan.above && stairsUnderHole(level, g, from, end)) label += `: they end under the opening in ${aboveName}, with no floor past it to step onto`;
+  if (plan.above && next) label += openingNote(level, g, buildStairs(level, g, from, end, opts).level);
+  label += ` · stacked on the stairs at ${at(a)}${g !== f ? ` (on ${floor.name})` : ''}`;
+  return { ...here, label };
 }
 
 /** " · opens Floor 2 above them: 1 × 7" — the cells of floor f + 1 that stairs on floor f open (none: ""). */
@@ -500,9 +590,11 @@ export const commands = {
     if (hand && !hand.down) a = hand.from;
     const opts = hand?.opts ?? stairsOptions();
     const end = hand?.end ?? b;
-    const crossed = hand?.plan ? stairsCrossing(hand.down ? store.level!.floors[hand.on] : floor, hand.plan) : null;
+    // Built on another floor: down to the floor below, or stacked on stairs that come up to the floor above.
+    const other = !!hand && hand.on !== store.level!.floors.indexOf(floor);
+    const crossed = hand?.plan ? stairsCrossing(other ? store.level!.floors[hand.on] : floor, hand.plan) : null;
     const ok = store.editLevel('Build stairs', (l) =>
-      hand?.down
+      other && hand
         ? handStairsLevel(l, hand)
         : buildStairs(
             l,
@@ -558,6 +650,18 @@ export const commands = {
     if (!run) return false;
     const ok = store.editLevel('Remove stairs', (l) => removeStairs(l, f, run));
     if (ok) store.setSelection({ cells: f === level.floors.indexOf(floor) ? run.cells : [] });
+    // Stairs stacked on these stay as they are (STAIRS): said, as they now start too high to step onto.
+    const now = ok ? store.level?.floors[f] : null;
+    const was = new Set(run.cells);
+    const left = now
+      ? floorStairs(now).runs.filter(
+          (r) => was.has(r.beforeBottom) && now.cells[r.rows[0][0]].floorHeight - now.cells[r.beforeBottom].floorHeight > MAX_STEP_UP,
+        )
+      : [];
+    if (left.length) {
+      const at = left.map((r) => `${r.rows[0][0] % now!.width}, ${Math.floor(r.rows[0][0] / now!.width)}`).join('; ');
+      store.log('info', `The stairs stacked on them stay, now with no way onto them at ${at}: build stairs up to them again, or Undo.`, true);
+    }
     return ok;
   },
   /** Turn the staircase at pos around: it climbs the other way, between the same heights. */
@@ -565,6 +669,16 @@ export const commands = {
     const floor = store.floor;
     const run = floor && findStairs(floor, pos);
     if (!run) return false;
+    // Stacked on other stairs (STAIRS): turned around, their top would be beside the stair they stand on.
+    const under = stackedOn(floor, run);
+    if (under) {
+      store.log(
+        'info',
+        `The stairs did not turn: they are stacked on the stairs at ${under.x}, ${under.y}. Delete them and drag them again from a stair.`,
+        true,
+      );
+      return false;
+    }
     return store.editFloor('Turn stairs around', (l) => turnStairs(l, run));
   },
   /** Select the whole staircase at pos (or add it to what is selected). False when pos is not on stairs. */

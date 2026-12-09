@@ -8,8 +8,8 @@
  */
 import { replaceFloor } from './maps';
 import { cellAt, updateCells, type StairsOptions } from './ops';
-import { buildStairs, capUnderFloorAbove, removeStairs, stairCell, stairsTooLow, stairsUpTo, type StairRun } from './stairs';
-import { MAX_STEP_UP, OPEN, PLAYER_HEIGHT, type CellPos, type Level } from './types';
+import { buildStairs, capUnderFloorAbove, findStairs, removeStairs, stairCell, stairsTooLow, stairsUpTo, type StairRun } from './stairs';
+import { MAX_STEP_UP, OPEN, PLAYER_HEIGHT, type CellPos, type Floor, type Level } from './types';
 
 /** A staircase as the editor changes it: one straight run climbing from its foot. */
 export interface StairsShape {
@@ -63,6 +63,25 @@ export function stairsShape(level: Level, f: number, run: StairRun): StairsShape
   return { foot, axis: run.axis, climb: run.climb, width, length, base: run.base, top };
 }
 
+/**
+ * The stair a staircase stands on when it is stacked on another staircase (the editor's Stairs drag from a stair):
+ * its bottom stair is more than a step above the floor it goes back to, and the cell before it is a stair of another
+ * staircase a step or two lower. Null for every other staircase.
+ */
+export function stackedOn(floor: Floor, run: StairRun): CellPos | null {
+  const first = run.rows[0]?.[0];
+  if (first === undefined) return null;
+  const at = {
+    x: (first % floor.width) - (run.axis === 'x' ? run.climb : 0),
+    y: Math.floor(first / floor.width) - (run.axis === 'y' ? run.climb : 0),
+  };
+  const low = cellAt(floor, at.x, at.y);
+  const bottom = floor.cells[first].floorHeight;
+  if (!stairCell(low) || bottom - run.base <= MAX_STEP_UP || bottom - low.floorHeight < 1 || bottom - low.floorHeight > MAX_STEP_UP) return null;
+  const other = findStairs(floor, at);
+  return other && !other.cells.includes(first) ? at : null;
+}
+
 /** The cells a shape covers, from the bottom stair to the top one, lane by lane. */
 export function shapeCells(s: StairsShape): CellPos[] {
   const out: CellPos[] = [];
@@ -98,6 +117,16 @@ export function changeStairs(level: Level, f: number, run: StairRun, change: Sta
       ok: false,
       why: 'These stairs are not one straight staircase (they cross other stairs, or their lanes differ): remove them and draw them again to change them.',
       shape: null,
+      cells: [],
+    };
+  // Stacked on other stairs (STAIRS): built again from here they would start from the floor round them and leave the
+  // stair they stand on. Refused, saying how to do it.
+  const under = stackedOn(level.floors[f], run);
+  if (under)
+    return {
+      ok: false,
+      why: `These stairs are stacked on the stairs at ${under.x}, ${under.y}: to turn, move or resize them, delete them and drag them again from a stair.`,
+      shape: was,
       cells: [],
     };
   const floor = level.floors[f];

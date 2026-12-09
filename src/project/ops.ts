@@ -366,6 +366,14 @@ export interface StairsOptions {
    * caller: see stairs.ts). Only used when it is higher than where they start.
    */
   upTo?: number;
+  /**
+   * Stairs stacked on a stair already built (the editor's Stairs drag from a
+   * stair): they start at this height, the stair's, not at the floor behind a.
+   * With `meet` they only meet an area the way they climb (higher, or lower
+   * with direction 'down'), never the floor round the stairs they go on from.
+   * Left out (every other caller), nothing changes.
+   */
+  from?: number;
 }
 
 export interface StairsPlan {
@@ -439,7 +447,7 @@ export function planStairs(floor: Floor, a: CellPos, b: CellPos, o: StairsOption
   const behind = axis === 'x' ? cellAt(floor, a.x - sign, a.y) : cellAt(floor, a.x, a.y - sign);
   const self = cellAt(floor, a.x, a.y);
   const ref = isOpen(behind) && !behind!.door ? behind : isOpen(self) ? self : null;
-  const startHeight = ref ? ref.floorHeight : DEFAULT_FLOOR_HEIGHT;
+  const startHeight = o.from ?? (ref ? ref.floorHeight : DEFAULT_FLOOR_HEIGHT);
   const baseCeiling = ref ? ref.ceilingHeight : startHeight + HEIGHT_STEPS_PER_WALL;
   const first = -Math.floor((width - 1) / 2);
   /** The cells of stair i (one per lane of the width). */
@@ -455,7 +463,9 @@ export function planStairs(floor: Floor, a: CellPos, b: CellPos, o: StairsOption
     }
   };
 
-  const met = o.meet && o.targetHeight === undefined ? stairsMeet(floor, a, axis, sign, Math.abs(delta) + 1, startHeight) : null;
+  const found = o.meet && o.targetHeight === undefined ? stairsMeet(floor, a, axis, sign, Math.abs(delta) + 1, startHeight) : null;
+  // Stacked (o.from): an area the other way is the floor round the stairs below, not where these go.
+  const met = found && o.from !== undefined && Math.sign(found.height - startHeight) !== (o.direction === 'down' ? -1 : 1) ? null : found;
   const up = !met && o.meet && o.targetHeight === undefined && o.upTo !== undefined && clampHeight(o.upTo) > startHeight;
   const meet = met ?? (up ? { height: o.upTo!, length: Math.abs(delta) + 1 } : null);
   if (meet) {
@@ -468,7 +478,7 @@ export function planStairs(floor: Floor, a: CellPos, b: CellPos, o: StairsOption
     // Down from the higher floor into the lower one the drag ends in: the stairs go on the lower floor,
     // from the edge of the higher one, as the same stairs dragged up the other way (never dug into it).
     const end = axis === 'x' ? cellAt(floor, a.x + delta, a.y) : cellAt(floor, a.x, a.y + delta);
-    if (turn && met && dir < 0 && end && end.kind === 'floor' && !end.window && end.floor !== OPEN && end.floorHeight === met.height) {
+    if (turn && o.from === undefined && met && dir < 0 && end && end.kind === 'floor' && !end.window && end.floor !== OPEN && end.floorHeight === met.height) {
       const back = planStairs(floor, axis === 'x' ? { x: a.x + delta, y: a.y } : { x: a.x, y: a.y + delta }, a, { ...o, upTo: undefined }, false);
       if (back.endHeight === startHeight && (back.cells.length || back.needs))
         // Too short: `room` is the free floor past where the drag ends (behind the turned stairs' start).

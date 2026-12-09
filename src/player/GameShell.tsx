@@ -10,7 +10,7 @@
 import { useMusicUrl } from './musicUrl';
 import { GameCredits } from './GameCredits';
 import { ArrowRight, Dices, Flag, Gauge, Link2, Play, Repeat, RotateCcw, Settings2, Skull, Swords, Undo2, Users, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   episodeAt,
   gotoPlace,
@@ -45,6 +45,11 @@ import { endlessOf } from '../project/endlessSettings';
 import { titleModes, type MapType, type MpMenu } from '../project/mapTypes';
 import { startPadNav } from './padNav';
 import type { MatchMode } from '../project/multiplayer';
+import { SplitScreen } from './SplitScreen';
+import type { Seat } from './padSeats';
+import { usePadPrompt } from './padPrompt';
+import { ControllerPrompt } from './ControllerPrompt';
+import { PAD_GAME_CONTROLS } from './padControls';
 
 type Step =
   | { kind: 'title' }
@@ -59,7 +64,9 @@ type Step =
   /** Campaign Select (spec 1 §6.2): a game with several campaigns, a card for each. */
   | { kind: 'campaigns' }
   /** Endless mode, or one Random map (src/player/EndlessRun.tsx). */
-  | { kind: 'endless'; once?: boolean };
+  | { kind: 'endless'; once?: boolean }
+  /** Split-screen (SplitScreen.tsx): the setup on this map (or the first), or straight in with these players (`go`). */
+  | { kind: 'split'; levelId: string | null; mode?: MatchMode; seats?: Seat[] | null; go?: boolean; back: 'title' | 'play' | 'exit' };
 
 interface Totals {
   kills: number;
@@ -195,6 +202,8 @@ export interface ShellProps {
   campaignSelect?: boolean;
   /** GF: start at this difficulty (the editor's Keep and play on the Generate screen); absent: the game's default. */
   difficulty?: Difficulty;
+  /** Split-screen from the editor (editor/playModes.ts testSplitScreen): its setup (or game) on this map first. */
+  split?: { levelId: string; mode: MatchMode; seats: Seat[] | null; go: boolean };
 }
 
 export function GameShell({
@@ -208,6 +217,7 @@ export function GameShell({
   multiplayer,
   campaignSelect,
   difficulty: startDifficulty,
+  split,
 }: ShellProps) {
   const project = bundle.project;
   const targetPlan = useMemo(() => makePlan(project, target), [project, target]);
@@ -256,6 +266,7 @@ export function GameShell({
   const [run, setRun] = useState<Run>({ pos: startPos, carry: null, keep: null, n: 0 });
   const [steps, setSteps] = useState<Step[]>(() => {
     if (multiplayer) return [{ kind: 'multiplayer' }];
+    if (split) return [{ kind: 'split', levelId: split.levelId, mode: split.mode, seats: split.seats, go: split.go, back: 'exit' }];
     if (!test) return [{ kind: 'title' }];
     // Play from the editor on the first map of an episode: what players see before it first (the campaign's intro on
     // its first map, the episode's title card and intro), each skippable as in the game. Further in, and "Play this map
@@ -412,6 +423,31 @@ export function GameShell({
 
   // A game controller works the menus as well as the game (padNav.ts): plugged in and a button pressed, it is detected.
   useEffect(() => startPadNav(), []);
+  // "Controller detected" on the title screen (a game being played asks for itself, in Session; split-screen seats new
+  // controllers itself; the other screens wait for the next of these).
+  const shellAsks = step.kind === 'title';
+  const padAsk = usePadPrompt(shellAsks);
+  /** Split-screen on a map (the one being played, or the first): its setup. */
+  const toSplit = (levelId: string | null, back: 'title' | 'play' | 'exit') => setSteps([{ kind: 'split', levelId, back }]);
+  const prompt = padAsk && (
+    <ControllerPrompt
+      pad={padAsk}
+      question="How do you want to play?"
+      controls={PAD_GAME_CONTROLS}
+      choices={[
+        { id: 'single', button: 'A', label: 'Play on my own with this controller', note: 'It works alongside the keyboard and mouse.' },
+        {
+          id: 'split',
+          button: 'X',
+          label: 'Split-screen multiplayer',
+          note: 'Up to 4 players on this screen: one on the keyboard and mouse, the others on controllers. Co-op or versus.',
+        },
+      ]}
+      onChoose={(id) => {
+        if (id === 'split') toSplit(test ? startLevel : null, test ? 'exit' : 'title');
+      }}
+    />
+  );
   // Hooks for the automation API.
   useEffect(() => {
     setDifficultyHook((d) => {
@@ -471,6 +507,27 @@ export function GameShell({
     return { name: l.name, problem: notReady ? notReady(l) : null };
   })();
 
+  if (step.kind === 'split') {
+    const back = step.back;
+    const leaveSplit = () => {
+      if (back === 'exit') exit();
+      else if (back === 'play') setSteps([{ kind: 'play' }]);
+      else setSteps([{ kind: 'title' }]);
+    };
+    return (
+      <SplitScreen
+        key={`split-${step.levelId ?? ''}`}
+        bundle={bundle}
+        plan={plan}
+        levelId={step.levelId}
+        mode={step.mode}
+        seats={step.seats}
+        go={step.go}
+        exitLabel={back === 'exit' && inEditor ? 'Back to the editor' : back === 'play' ? 'Back to the game' : 'Back to the title screen'}
+        onExit={leaveSplit}
+      />
+    );
+  }
   if (step.kind === 'title') {
     // Several campaigns: the game is saved in one of them, maybe not the one played now; Continue goes on in that one.
     const savedKey = chooser && !inEditor ? savedTargetKey(project.id) : null;
@@ -491,6 +548,8 @@ export function GameShell({
         onMultiplayer={hasMultiplayer(project) ? (menu: MpMenu) => setSteps([{ kind: 'multiplayer', menu }]) : undefined}
         saveTarget={savedKey && savedIn ? savedKey : targetKey(active)}
         onEndless={endlessOf(project.settings).on ? (once) => setSteps([{ kind: 'endless', once }]) : undefined}
+        onSplit={() => toSplit(null, 'title')}
+        prompt={prompt}
       />
     );
   }
@@ -612,6 +671,8 @@ export function GameShell({
       checkpointRespawn={respawn}
       onCheckpointRespawn={setRespawn}
       onExit={exit}
+      // The controller box's Split-screen: this map, together (a playtest goes back to the editor after; a game, to its title).
+      onSplitScreen={() => toSplit(level.id, test ? 'exit' : 'title')}
     />
   );
 }
@@ -705,6 +766,8 @@ function TitleScreen({
   onCampaigns,
   savePlan,
   onEndless,
+  onSplit,
+  prompt,
 }: {
   bundle: GameBundle;
   plan: GamePlan;
@@ -724,6 +787,10 @@ function TitleScreen({
   saveTarget: string;
   /** Endless mode is on (Game settings → Endless): its button, and Random map's (once). */
   onEndless?: (once: boolean) => void;
+  /** Split-screen: up to 4 players on this screen. */
+  onSplit?: () => void;
+  /** The "Controller detected" box, when it is up. */
+  prompt?: ReactNode;
 }) {
   const project = bundle.project;
   const c = plan.campaign;
@@ -777,6 +844,7 @@ function TitleScreen({
 
   return (
     <div className="play-view shell title-screen" data-testid="title-screen">
+      {prompt}
       <Backdrop bundle={bundle} id={c?.titleImage ?? firstEp?.titleImage ?? c?.cover ?? null} />
       <div className="title-panel">
         <h1 className="title-name" data-testid="title-name">
@@ -857,6 +925,11 @@ function TitleScreen({
               {onEndless && endlessOf(project.settings).randomMap && (
                 <button className="btn" data-testid="title-random-map" onClick={() => onEndless(true)}>
                   <Dices size={15} /> Random map
+                </button>
+              )}
+              {onSplit && (
+                <button className="btn" data-testid="title-split" onClick={onSplit}>
+                  <Users size={15} /> Split-screen
                 </button>
               )}
               <button className="btn" data-testid="title-options" onClick={() => setOptions(true)}>

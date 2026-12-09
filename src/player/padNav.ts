@@ -50,6 +50,28 @@ export function padName(id: string): string {
   return id.replace(/\s*\(.*\)\s*$/, '').trim() || 'Controller';
 }
 
+/** Screens that read the controllers themselves (the controller box, split-screen's setup): the menus leave them alone. */
+let holds = 0;
+/** The hold just ended: pick the screen's main button again. */
+let refocus = false;
+
+/** Hold the menus' controller while a screen reads the controllers itself. Returns what lets go (a useEffect's cleanup). */
+export function holdPadNav(): () => void {
+  holds++;
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    holds = Math.max(0, holds - 1);
+    // What the controllers hold as they are handed back is not a press in the menus; the screen's main button is picked
+    // again (the box that held them had the focus).
+    if (!holds) {
+      fresh = true;
+      refocus = true;
+    }
+  };
+}
+
 /** Session: whether the menus have the controller now (its pause menu is open) or the game does. */
 export function setPadMenus(on: boolean): void {
   if (on && !menus) {
@@ -119,7 +141,14 @@ function tick(now: number): void {
     return;
   }
   const down = p.buttons.map((b) => !!b && (b.pressed || b.value > 0.35));
-  if (menus && fresh) {
+  if (holds > 0) {
+    // A screen reads the controllers itself: nothing here, and what is held then is not a press once it lets go.
+    held = { dir: heldDir(p, down), next: now + FIRST_REPEAT };
+  } else if (menus && fresh) {
+    if (refocus) {
+      refocus = false;
+      requestAnimationFrame(() => pickDefault());
+    }
     fresh = false;
     held = { dir: heldDir(p, down), next: now + FIRST_REPEAT };
   } else if (menus) act(p, down, now);

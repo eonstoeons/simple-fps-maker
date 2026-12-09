@@ -69,7 +69,7 @@ function ColorPick({ color, onChange }: { color: number; onChange: (c: number) =
 }
 
 /** Maps that can be played in a mode, in play order. */
-function mapsFor(project: Project, plan: GamePlan | null, mode: MatchMode): Level[] {
+export function mapsFor(project: Project, plan: GamePlan | null, mode: MatchMode): Level[] {
   const order = plan ? plan.episodes.flatMap((e) => e.levels) : [];
   const levels = [...project.levels].sort((a, b) => {
     const ia = order.indexOf(a.id);
@@ -80,7 +80,7 @@ function mapsFor(project: Project, plan: GamePlan | null, mode: MatchMode): Leve
 }
 
 /** Co-op: the map a story "go to" action on `levelId` leads to (in the game's plan), if it is one co-op can play. */
-function gotoMap(project: Project, plan: GamePlan | null, levelId: string, to: GotoTarget): Level | null {
+export function gotoMap(project: Project, plan: GamePlan | null, levelId: string, to: GotoTarget): Level | null {
   if (!plan) return null;
   const e = plan.episodes.findIndex((x) => x.levels.includes(levelId));
   const dest = gotoPos(project, plan, { episode: Math.max(0, e), level: Math.max(0, plan.episodes[e]?.levels.indexOf(levelId) ?? 0) }, to);
@@ -89,7 +89,7 @@ function gotoMap(project: Project, plan: GamePlan | null, levelId: string, to: G
 }
 
 /** The map after this one in the mode's order (co-op campaign, or the next arena), or null at the end. */
-function nextMap(project: Project, plan: GamePlan | null, t: GameTarget): Level | null {
+export function nextMap(project: Project, plan: GamePlan | null, t: GameTarget): Level | null {
   const list = mapsFor(project, plan, t.mode);
   const i = list.findIndex((l) => l.id === t.levelId);
   if (t.mode === 'coop') return t.campaign && i >= 0 ? (list[i + 1] ?? null) : null;

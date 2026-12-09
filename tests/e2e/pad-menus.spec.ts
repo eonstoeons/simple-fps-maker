@@ -34,6 +34,8 @@ test('a controller works the title screen and the pause menu, not just the game'
     // A silent device listed first (Windows can list one): the controller in use is the one pressed.
     const ghost = { ...pad, id: 'Virtual Device', index: 0, mapping: '', axes: [0, 0, -1], buttons: Array.from({ length: 8 }, () => ({ pressed: false, touched: false, value: 0 })) };
     (window as unknown as { __pad: typeof pad }).__pad = pad;
+    // The "Controller detected" box (split-screen.spec.ts tests it) would pause the game here: off.
+    localStorage.setItem('sfm.padPrompt', 'off');
     Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [ghost, pad, null, null] });
     localStorage.setItem('sfm.play.touch', 'off');
   });

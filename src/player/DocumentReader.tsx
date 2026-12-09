@@ -8,10 +8,13 @@ import { useEffect, useRef, useState } from 'react';
 import type { StoryDocument } from '../project/story';
 import { isPixelArt, pictureUrl, soundUrl, type GameBundle } from './bundle';
 import { pressesFocused, screenKeys } from './focusKeys';
+import { useScreenOwner } from './paneContext';
 import { usePrefs } from './prefs';
 import { RichText } from './richText';
 
 export function DocumentReader({ bundle, doc, screen, onClose }: { bundle: GameBundle; doc: StoryDocument; screen: boolean; onClose: () => void }) {
+  /** Split-screen: the player whose part of the screen this is (their controller's keys only). */
+  const owner = useScreenOwner();
   const prefs = usePrefs();
   const [page, setPage] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -64,7 +67,7 @@ export function DocumentReader({ bundle, doc, screen, onClose }: { bundle: GameB
         setPage((n) => Math.max(0, n - 1));
       }
     };
-    return screenKeys(key);
+    return screenKeys(key, owner);
   }, [pages.length]);
 
   return (

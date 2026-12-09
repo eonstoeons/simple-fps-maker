@@ -5,9 +5,12 @@ import { BUILTIN_SPRITES } from '../assets/builtin';
 import type { ArtifactInfo } from '../project/story';
 import { isPixelArt, pictureUrl, type GameBundle } from './bundle';
 import { pressesFocused, screenKeys } from './focusKeys';
+import { useScreenOwner } from './paneContext';
 import { RichText } from './richText';
 
 export function ArtifactView({ bundle, info, onTake, onClose }: { bundle: GameBundle; info: ArtifactInfo; onTake: () => void; onClose: () => void }) {
+  /** Split-screen: the player whose part of the screen this is (their controller's keys only). */
+  const owner = useScreenOwner();
   const own = pictureUrl(bundle, info.image) ?? pictureUrl(bundle, info.art);
   const builtin = own ? null : (BUILTIN_SPRITES.find((s) => s.id === info.art)?.url ?? null);
   const pixel = own ? isPixelArt(bundle, info.image ?? info.art) : true;
@@ -29,7 +32,7 @@ export function ArtifactView({ bundle, info, onTake, onClose }: { bundle: GameBu
         else ref.current.onClose();
       }
     };
-    return screenKeys(key);
+    return screenKeys(key, owner);
   }, []);
   return (
     <div className="artifact-wrap" data-testid="artifact-view" role="dialog" aria-label={info.name} onClick={onClose}>

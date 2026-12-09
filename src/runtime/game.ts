@@ -7358,8 +7358,11 @@ export class Game {
     let list = this.mode === 'team' ? this.starts.filter((s) => s.team === f.team) : this.starts;
     if (!list.length) list = this.starts.filter((s) => s.team === -1);
     if (!list.length) list = this.starts;
+    // Who stands where: not those still to be placed at the start of a map (SPLIT: where a guest's own player stood
+    // before the match made its game place everyone differently from the host's, and a guest started inside another).
+    const standing = (o: Fighter) => o !== f && !o.dead && !o.left && !this.unplaced.has(o);
     // More players than the team has starts, all taken: the shared spots too, so nobody starts inside a team mate.
-    const taken = (s: { x: number; y: number }) => this.fighters.some((o) => o !== f && !o.dead && !o.left && Math.hypot(o.p.x - s.x, o.p.y - s.y) < 0.6);
+    const taken = (s: { x: number; y: number }) => this.fighters.some((o) => standing(o) && Math.hypot(o.p.x - s.x, o.p.y - s.y) < 0.6);
     if (this.mode === 'team' && list.every(taken)) list = [...list, ...this.starts.filter((s) => s.team === -1)];
     if (!list.length) {
       const found = findPlayerStart(this.level)!;
@@ -7370,8 +7373,7 @@ export class Game {
       // Each player their own start, in slot order; anyone else beside them.
       const order = this.fighters.indexOf(f);
       const s = list[Math.max(0, order) % list.length];
-      const busy = this.fighters.some((o) => o !== f && !o.dead && !o.left && Math.hypot(o.p.x - s.x, o.p.y - s.y) < 0.6);
-      if (!busy) return s;
+      if (!taken(s)) return s;
     }
     // MPH: deathmatch and team: a fair start (out of foes' sight, away from fights, not the same one again). Not at the
     // start of an online match: the host and every guest place everyone themselves and must agree (the old rule does).
@@ -7384,7 +7386,7 @@ export class Game {
     let bestScore = -Infinity;
     for (const s of list) {
       let near = Infinity;
-      for (const o of this.fighters) if (o !== f && !o.dead && !o.left) near = Math.min(near, Math.hypot(o.p.x - s.x, o.p.y - s.y));
+      for (const o of this.fighters) if (standing(o)) near = Math.min(near, Math.hypot(o.p.x - s.x, o.p.y - s.y));
       const score = Math.min(near, 40) + this.rand() * 3;
       if (score > bestScore) {
         bestScore = score;

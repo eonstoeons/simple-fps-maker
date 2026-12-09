@@ -43,3 +43,16 @@ export function getShell(): ShellHooks | null {
 export function setShell(h: ShellHooks | null): void {
   shellHook = h;
 }
+
+/** Split-screen: each player's game (player 0 is also the active game), for the automation API and tests. */
+const splitGames = new Map<number, Game>();
+
+export function setSplitGame(player: number, g: Game | null): void {
+  if (g) splitGames.set(player, g);
+  else splitGames.delete(player);
+}
+
+/** Split-screen's games by player (0 … 3), or an empty map when no split screen is on. */
+export function getSplitGames(): ReadonlyMap<number, Game> {
+  return splitGames;
+}

@@ -2014,6 +2014,29 @@ export const HELP: Record<string, HelpEntry> = {
     example: "await sfm.play.testMultiplayer({ mode: 'horde', bots: 2 })",
     fails: 'false',
   },
+  'play.splitScreen': {
+    group: 'Play-testing (sfm.play)',
+    about:
+      'Split-screen on a map: its setup screen, where up to 3 controllers join player 1 (keyboard and mouse) with A, and Start (or the Start button) starts. Co-op by default (any map); a versus mode needs a map made for it. Resolves when the setup shows.',
+    args: [
+      optsArg('What to play.', [
+        opt('mapId', 'string', 'The map (default: the current map).'),
+        opt('mode', "'coop' | 'deathmatch' | 'team' | 'horde'", 'The mode.', "'coop'"),
+      ]),
+      opt('timeoutMs', 'number', 'How long to wait.', '10000'),
+    ],
+    returns: 'Promise<boolean>: false if it cannot start; sfm.lastError() says why.',
+    example: "await sfm.play.splitScreen({ mode: 'coop' })",
+    fails: 'false',
+  },
+  'play.split': {
+    group: 'Play-testing (sfm.play)',
+    about:
+      "Split-screen: each player's game state (as sfm.play.state() gives it, with `player` 1 to 4, and `match` as sfm.play.match() gives it for that player's game), player 1 first. Empty when no split screen is being played.",
+    args: [],
+    returns: '(GameState & { player: number; match: MatchInfo | null })[]',
+    example: 'sfm.play.split().map((p) => p.health)',
+  },
   'play.stop': {
     group: 'Play-testing (sfm.play)',
     about: 'Stop playing and go back to the editor.',

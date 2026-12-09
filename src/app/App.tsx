@@ -16,6 +16,7 @@ import { ToolStrip } from '../editor/components/ToolStrip';
 import { TooltipLayer } from '../editor/components/Tooltips';
 import { MapCanvas } from '../editor/map/MapCanvas';
 import { View3D, ViewModeSwitch } from '../editor/view3d/View3D';
+import { EditorPads } from '../editor/coop/EditorPads';
 import { installShortcuts } from '../editor/shortcuts';
 import { COMPACT_QUERY, store, useEditor } from '../editor/store';
 import { studio } from '../studio/session';
@@ -110,6 +111,8 @@ function Editor() {
       </div>
       <BottomPanel />
       <Working />
+      {/* Game controllers in the editor: the "Controller detected" box, building with one, Build together. */}
+      <EditorPads />
     </div>
   );
 }

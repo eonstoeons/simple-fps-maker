@@ -26,7 +26,7 @@ import { LOOKS, normalizeSheet, SHEET_LIMITS, type LookId, type SpriteSheet } fr
 import { dataUrlBytes } from '../studio/bytes';
 import { commands, floorAbove } from '../editor/commands';
 import type { GameState } from '../editor/components/PlayView';
-import { getActiveGame, getShell, requestDifficulty } from '../player/active';
+import { getActiveGame, getShell, getSplitGames, requestDifficulty } from '../player/active';
 import { onlineControl } from '../net/control';
 import { copyEpisode, newCampaign, newEpisode, parseTarget, withoutEpisode, type Campaign, type Episode, type PlayTarget } from '../project/campaign';
 import { eventForMap } from '../project/story-maps';
@@ -93,7 +93,7 @@ import { store } from '../editor/store';
 import { MAP_TYPES, mapTypesOf, mapsByType, testModeFor, type MapType, type MapTypes } from '../project/mapTypes';
 import { NOT_CAMPAIGN, withEpisodeMaps } from '../editor/episodeMaps';
 import { MATCH_MODES, TEAM_GOALS, type MatchMode } from '../project/multiplayer';
-import { playFromTitle, testMultiplayer, testProblem } from '../editor/playModes';
+import { playFromTitle, testMultiplayer, testProblem, testSplitScreen } from '../editor/playModes';
 import { deletePreset, exportChecks, exportedProject, findPreset, gameHtmlFor, presetsOf, savePreset } from '../editor/releases';
 import { isPackExport, stuckMaps, stuckMessage } from '../editor/exportPlayable';
 import { readImportSource } from '../editor/importSource';
@@ -2715,6 +2715,31 @@ const api = {
         await new Promise((r) => setTimeout(r, 30));
       }
       return fail('timeout', `The multiplayer setup did not show within ${timeoutMs} ms.`, 'Try again with a longer timeout.');
+    },
+    /**
+     * Split-screen on a map (the current one when left out): its setup screen, where controllers join (A) and Start
+     * starts. Co-op by default; a versus mode needs a map made for it. Resolves when the setup shows.
+     */
+    async splitScreen(opts: { mapId?: string; mode?: MatchMode } = {}, timeoutMs = 10_000): Promise<boolean> {
+      if (!isObject(opts)) bad(`play.splitScreen: give an object like { mode: 'coop' }, not ${shown(opts)}.`);
+      onlyKeys(opts, ['mapId', 'mode'], 'play.splitScreen');
+      const level = typedMap(opts.mapId, 'play.splitScreen');
+      if (opts.mode !== undefined && !MATCH_MODES.includes(opts.mode))
+        bad(`play.splitScreen: mode ${shown(opts.mode)} is not a mode.${didYouMean(String(opts.mode), [...MATCH_MODES])} Modes: ${MATCH_MODES.join(', ')}.`);
+      if (store.getState().play) return fail('already_playing', 'A game is already running.', 'Stop it first with sfm.play.stop().');
+      const why = opts.mode && opts.mode !== 'coop' ? testProblem(needProject(), level.id, opts.mode) : null;
+      if (why) return fail('not_here', why, `sfm.setMapTypes('${level.id}', { ... }) marks what the map is for.`);
+      if (!(await testSplitScreen({ levelId: level.id, mode: opts.mode }))) return fail('cannot_play', 'The game cannot start now.', 'sfm.problems() lists what to fix.');
+      const until = Date.now() + timeoutMs;
+      while (Date.now() < until) {
+        if (getShell()?.screen() === 'split') return true;
+        await new Promise((r) => setTimeout(r, 30));
+      }
+      return fail('timeout', `The split-screen setup did not show within ${timeoutMs} ms.`, 'Try again with a longer timeout.');
+    },
+    /** Split-screen: each player's game (player 1 first), or [] when no split screen is being played. */
+    split() {
+      return [...getSplitGames()].sort((a, b) => a[0] - b[0]).map(([p, g]) => ({ ...g.state(), player: p + 1, match: g.matchInfo() }));
     },
     stop(): void {
       // QGN-4: the game and its screens go now, not at the next frame: a start straight after (play.start, startGame,

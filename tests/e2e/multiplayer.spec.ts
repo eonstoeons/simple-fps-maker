@@ -268,6 +268,9 @@ test('online: two browsers connect with codes, the guest gets the host’s versi
       { timeout: 10_000 },
     )
     .toBe(true);
+  // Deathmatch spawn protection (2 s from the start, Game settings → Multiplayer) is over first: shots before it do
+  // nothing, as they should. (This passed only by luck of timing before: SPLIT-4.)
+  await expect.poll(async () => (await page.evaluate(() => window.sfm.play.state()!)).stats.time, { timeout: 10_000 }).toBeGreaterThan(2.5);
   const before = (await page.evaluate(() => window.sfm.play.state()!)).health;
   await guest.evaluate(() => {
     window.sfm.play.face(180);

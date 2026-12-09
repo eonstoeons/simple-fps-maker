@@ -3026,6 +3026,33 @@ Returns: Promise<boolean>: false if it cannot start; sfm.lastError() says why.
 await sfm.play.testMultiplayer({ mode: 'horde', bots: 2 })
 ```
 
+#### `play.splitScreen(opts?, timeoutMs?)`
+
+Split-screen on a map: its setup screen, where up to 3 controllers join player 1 (keyboard and mouse) with A, and Start (or the Start button) starts. Co-op by default (any map); a versus mode needs a map made for it. Resolves when the setup shows.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `opts` | `{ … }` | `{}` | What to play. |
+| `opts.mapId` | `string` | optional | The map (default: the current map). |
+| `opts.mode` | `'coop' \| 'deathmatch' \| 'team' \| 'horde'` | `'coop'` | The mode. |
+| `timeoutMs` | `number` | `10000` | How long to wait. |
+
+Returns: Promise<boolean>: false if it cannot start; sfm.lastError() says why.
+
+```js
+await sfm.play.splitScreen({ mode: 'coop' })
+```
+
+#### `play.split()`
+
+Split-screen: each player's game state (as sfm.play.state() gives it, with `player` 1 to 4, and `match` as sfm.play.match() gives it for that player's game), player 1 first. Empty when no split screen is being played.
+
+Returns: (GameState & { player: number; match: MatchInfo | null })[]
+
+```js
+sfm.play.split().map((p) => p.health)
+```
+
 #### `play.stop()`
 
 Stop playing and go back to the editor.

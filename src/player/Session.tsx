@@ -57,6 +57,11 @@ import { DocVoice } from './DocVoice';
 import { BobOption, KeyboardOptions, PadOptions, PresetOptions, SoundOptions, TextOptions, TouchOptions } from './Options';
 import { Gamepads } from './gamepad';
 import { padGameOn, setPadMenus } from './padNav';
+import { padSourceFor, type PadRef } from './padSeats';
+import { ScreenOwner } from './paneContext';
+import { usePadPrompt } from './padPrompt';
+import { ControllerPrompt } from './ControllerPrompt';
+import { PAD_GAME_CONTROLS } from './padControls';
 import {
   actionOfKey,
   bindingsOf,
@@ -209,6 +214,41 @@ function checkpointFromText(text: string | null | undefined, levelId: string): A
   }
 }
 
+/**
+ * Split-screen: one player's part of the screen (SplitScreen.tsx). Their own controller plays it; only player 1's part
+ * takes the keyboard and mouse. Pausing is everyone's: Start, Esc or the pause button asks, and every part pauses.
+ */
+/** What can come after a match in split-screen (player 1's game decides, as the host does online). */
+export interface SplitOver {
+  title: string;
+  result: string | null;
+  again: (() => void) | null;
+  next: (() => void) | null;
+  nextName: string | null;
+}
+
+export interface PaneControl {
+  /** 0 … 3: player 1 … 4. */
+  player: number;
+  /** This player has the keyboard and mouse. */
+  keyboard: boolean;
+  /** The player's own controller (or none). */
+  pad: PadRef | null;
+  /** Everyone's game is paused (the shared pause menu is open). */
+  paused: boolean;
+  /** Start, Esc, the pause button, or the mouse let go: pause everyone (true), or go on (false). */
+  onPause: (on: boolean) => void;
+  /** The HUD's size on this part of the screen (1: as on the whole screen). */
+  hudScale: number;
+  /** "P2 · Sam", in the player's colour. */
+  label: string;
+  color: string;
+  /** The game of this part of the screen (null: it stopped). */
+  onGame?: (g: Game | null) => void;
+  /** The match is over on this part (its score screen is up): what comes next, for the shared menu (null: not over). */
+  onMatchOver?: (over: SplitOver | null) => void;
+}
+
 export interface SessionProps {
   bundle: GameBundle;
   level: Level;
@@ -248,6 +288,10 @@ export interface SessionProps {
   checkpointRespawn?: CheckpointRespawn;
   /** The player switched it in the pause menu (kept for Continue; never written to the project). */
   onCheckpointRespawn?: (mode: CheckpointRespawn) => void;
+  /** Split-screen: this is one player's part of the screen (absent: the whole screen, as always). */
+  pane?: PaneControl;
+  /** The controller box's "Split-screen multiplayer": go to split-screen's setup with this map (absent: not offered here). */
+  onSplitScreen?: () => void;
 }
 
 export interface MatchPlay {
@@ -279,6 +323,19 @@ export function Session(props: SessionProps) {
   const { bundle, level, test } = props;
   const match = props.match ?? null;
   const online = !!match?.setup.online;
+  /** Split-screen: this player's part of the screen (null: the whole screen). */
+  const pane = props.pane ?? null;
+  const paneRef = useRef(pane);
+  paneRef.current = pane;
+  /** This game takes the keyboard and mouse (always, except the parts of a split screen played with a controller). */
+  const ownsKeys = !pane || pane.keyboard;
+  /** Let go of the mouse (only the game that has it: another player's part of the screen never takes it away). */
+  const freeMouse = () => {
+    if (ownsKeys && document.pointerLockElement) document.exitPointerLock();
+  };
+  /** Split-screen: players 2 to 4 hear the game more softly and without music (player 1's game plays it for everyone). */
+  const sfxShare = pane && pane.player > 0 ? 0.5 : 1;
+  const musicHere = !pane || pane.player === 0;
   const matchRef = useRef(match);
   matchRef.current = match;
   const [matchSt, setMatchSt] = useState<MatchStatus | null>(null);
@@ -307,12 +364,12 @@ export function Session(props: SessionProps) {
   const [probe, setProbe] = useState<HudProbe | null>(null);
   const [flash, setFlash] = useState<{ kind: 'pickup' | 'hurt'; n: number } | null>(null);
   const [rain, setRainState] = useState(level.environment.rain);
-  const [touch, setTouchState] = useState(() => touchWanted(bundle, test));
+  const [touch, setTouchState] = useState(() => !props.pane && touchWanted(bundle, test));
   const layout = useTouchLayout(bundle, test);
   // Auto mode: a touch on the screen during play (a touch laptop, a phone the checks missed) shows the controls, unless the player turned them off.
   const touchAuto = settings.touch.mode === 'auto';
   useEffect(() => {
-    if (!touchAuto || touch) return;
+    if (!touchAuto || touch || props.pane) return;
     const onTouch = (e: Event) => {
       if (e instanceof PointerEvent && e.pointerType !== 'touch') return;
       if (prefs().touch === false && (test || settings.touch.playerCanChange)) return;
@@ -347,7 +404,8 @@ export function Session(props: SessionProps) {
   const [mapOpen, setMapOpen] = useState(false);
   /** A game controller, once one is connected (its name). */
   const pads = useRef<Gamepads | null>(null);
-  pads.current ??= new Gamepads();
+  // Split-screen: the player's own controller only (player 1 with the keyboard: theirs, if they have one).
+  pads.current ??= props.pane ? new Gamepads(padSourceFor(props.pane.pad), props.pane.player) : new Gamepads();
   const [pad, setPad] = useState<string | null>(null);
   // While this game is on screen the controller plays it; the menus get it back for the pause menu (setPadMenus).
   useEffect(() => padGameOn(), []);
@@ -370,11 +428,16 @@ export function Session(props: SessionProps) {
   useEffect(() => {
     const g = gameRef.current;
     if (g) g.timeHeld = held && !online;
-    if (held && document.pointerLockElement) document.exitPointerLock();
+    if (held) freeMouse();
   }, [held, status]);
 
   const pausedRef = useRef(false);
   const pause = (on: boolean) => {
+    // Split-screen: everyone pauses together, in the shared menu (SplitScreen.tsx); this part follows pane.paused.
+    if (paneRef.current) {
+      if (on !== pausedRef.current) paneRef.current.onPause(on);
+      return;
+    }
     // Never while a story screen, document, cutscene or a conversation that stops the game is up (whatever asks: a key,
     // a pause button, the controller, the journal or inventory): the menu would open under it.
     if (on && !pausedRef.current && heldRef.current) return;
@@ -391,8 +454,59 @@ export function Session(props: SessionProps) {
     // Back to play: a menu button left focused lets go, so Space jumps and Enter is the game's again.
     if (!on) blurControl();
     if (on) setMapOpen(false);
-    if (on && document.pointerLockElement) document.exitPointerLock();
+    if (on) freeMouse();
   };
+  // Split-screen: every part pauses and goes on together (the shared menu).
+  const panePaused = pane?.paused ?? false;
+  useEffect(() => {
+    if (!paneRef.current) return;
+    const g = gameRef.current;
+    setPaused(panePaused);
+    pausedRef.current = panePaused;
+    g?.setPaused(panePaused);
+    if (panePaused) {
+      if (g) {
+        g.controls.fire = false;
+        g.controls.forward = g.controls.strafe = g.controls.turn = 0;
+      }
+      setMapOpen(false);
+      freeMouse();
+    } else {
+      setPanel(null);
+      blurControl();
+      // Player 1 goes back to mouse-look (the browser may want a click first: "Click to look around").
+      if (ownsKeys && g && !g.dead && !g.finished) relockRef.current();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [panePaused, status]);
+  // Split-screen, a controller's part: its keyboard hint goes after a while (it never sees a key press).
+  useEffect(() => {
+    if (ownsKeys) return;
+    const t = setTimeout(() => setHint(false), 9000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // "Controller detected" (padPrompt.ts): the game waits while the box asks how to play, except online (the others play on).
+  const padAsk = usePadPrompt(!pane && status === 'ready');
+  const askPaused = useRef(false);
+  useEffect(() => {
+    if (!padAsk || online) return;
+    // Not over the death or score screen (nothing runs there to wait for).
+    const g = gameRef.current;
+    if (!pausedRef.current && g && !g.dead && !g.finished) {
+      pause(true);
+      askPaused.current = pausedRef.current;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [padAsk]);
+  const answerPad = (id: string) => {
+    const resume = askPaused.current;
+    askPaused.current = false;
+    if (id === 'split' && props.onSplitScreen) return props.onSplitScreen();
+    if (resume) pause(false);
+  };
+
   /** The view shakes a little when the player is hurt (more for a big hit), unless the game or the player turned it off. */
   const shakeView = (amount: number) => {
     const c = canvasRef.current;
@@ -502,6 +616,22 @@ export function Session(props: SessionProps) {
   const doneMain = !next && test && !props.endings ? props.onFromStart : goNext;
   /** Co-op: the host's "go to" takes every player to that map (deathmatch never has one: its story does not run). */
   const away = match && leaving && match.goto ? match.goto(leaving) : null;
+  // Split-screen: the score screen at the end of a match is up on this part: the shared menu shows what comes next.
+  useEffect(() => {
+    const m = matchRef.current;
+    paneRef.current?.onMatchOver?.(
+      m && matchOver
+        ? {
+            title: m.setup.mode === 'coop' && !matchSt?.result ? 'Map complete' : 'Match over',
+            result: matchSt?.result ?? null,
+            again: away ? null : m.onAgain,
+            next: away ? away.go : m.onNext,
+            nextName: away ? away.name : m.nextName,
+          }
+        : null,
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [matchOver, !!away, matchSt?.result]);
   const doneRef = useRef({ goNext: doneMain, restart, shown: false });
   doneRef.current = { goNext: doneMain, restart, shown: done !== null };
   /** Back to the checkpoint reached (the death screen's first button). */
@@ -558,7 +688,7 @@ export function Session(props: SessionProps) {
     const gpuFailed = () => {
       setGpuReset('failed');
       // The mouse is let go, for the buttons that say what to do.
-      if (document.pointerLockElement) document.exitPointerLock();
+      freeMouse();
     };
     const onGpuLost = () => {
       clearTimeout(resetTimer);
@@ -596,11 +726,11 @@ export function Session(props: SessionProps) {
       images: bundle.images,
       audio: bundle.audio,
       tunes: tuneRecipes(bundle.project),
-      music: p.music,
+      music: p.music && musicHere,
       textureScales: bundle.textureScales,
       sheets: bundle.sheets,
       story,
-      volumes: { music: p.volMusic, sfx: p.volSfx },
+      volumes: { music: p.volMusic, sfx: p.volSfx * sfxShare },
       bob: p.bob,
       ...(match ? { match: match.setup } : {}),
       ...(respawnStart.current ? { checkpointRespawn: respawnStart.current } : {}),
@@ -609,7 +739,9 @@ export function Session(props: SessionProps) {
         if (cancelled) return g.stop();
         game = g;
         gameRef.current = g;
-        setActiveGame(g);
+        // Split-screen: player 1's game is the one the automation API (window.sfm.play) works.
+        if (!paneRef.current || paneRef.current.player === 0) setActiveGame(g);
+        paneRef.current?.onGame?.(g);
         g.timeHeld = heldRef.current;
         g.onHud = setHud;
         setRespawnMode(g.checkpointRespawn);
@@ -632,12 +764,12 @@ export function Session(props: SessionProps) {
           const w = said.current;
           setLastWords(w && performance.now() - w.at < 500 ? w.text : null);
           if (matchRef.current) {
-            if (document.pointerLockElement) document.exitPointerLock();
+            freeMouse();
             setMatchSt(g.matchStatus());
             setMatchOver(true);
             return;
           }
-          if (document.pointerLockElement) document.exitPointerLock();
+          freeMouse();
           const outro = level.story.outro;
           if (outro && story.sequences.some((q) => q.id === outro)) {
             queue.current = [];
@@ -707,7 +839,7 @@ export function Session(props: SessionProps) {
               setPanel(null);
             }
             talkHeld = true;
-            if (document.pointerLockElement) document.exitPointerLock();
+            freeMouse();
           } else if (talkHeld) {
             talkHeld = false;
             relockRef.current();
@@ -719,7 +851,7 @@ export function Session(props: SessionProps) {
           if (v) {
             // Mark the game as held before letting go of the mouse, so losing mouse-look is not taken for Esc (a pause).
             heldRef.current = true;
-            if (document.pointerLockElement) {
+            if (ownsKeys && document.pointerLockElement) {
               cutFreed = true;
               document.exitPointerLock();
             }
@@ -737,7 +869,8 @@ export function Session(props: SessionProps) {
           hp.frame(() => g.state(), dt);
           const r = pads.current!.poll(pausedRef.current || heldRef.current ? null : g, dt);
           // The pause menu's buttons are the controller's menus (padNav.ts): D-pad to choose, A to press, B to go back.
-          setPadMenus(pausedRef.current && !heldRef.current && !g.dead && !(g.finished && doneRef.current.shown));
+          // (Split-screen: the shared menu gives the menus the controllers, SplitScreen.tsx.)
+          if (!paneRef.current) setPadMenus(pausedRef.current && !heldRef.current && !g.dead && !(g.finished && doneRef.current.shown));
           if (r.connected !== padName) {
             const was = padName;
             padName = r.connected;
@@ -756,7 +889,7 @@ export function Session(props: SessionProps) {
           for (const code of r.keys) {
             // A screen waiting for the player goes first, even in a cutscene (one the cutscene opened, or its conversation):
             // A goes on there as Enter does, rather than skipping the cutscene, which may not be skippable at all.
-            if (heldRef.current && sendPadKey(code)) continue;
+            if (heldRef.current && sendPadKey(code, paneRef.current ? paneRef.current.player : null)) continue;
             if (g.storyRunner.cutscene) {
               if (code === 'Enter' || code === 'Escape') g.skipCutscene();
             } else if (code === 'Enter' && !heldRef.current && !pausedRef.current && !matchRef.current) {
@@ -800,8 +933,9 @@ export function Session(props: SessionProps) {
       if (game) matchRef.current?.detach?.(game);
       game?.stop();
       if (getActiveGame() === game) setActiveGame(null);
+      if (game) paneRef.current?.onGame?.(null);
       gameRef.current = null;
-      if (document.pointerLockElement) document.exitPointerLock();
+      freeMouse();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.runKey]);
@@ -826,15 +960,17 @@ export function Session(props: SessionProps) {
 
   // Volumes follow the options.
   useEffect(() => {
-    gameRef.current?.setVolumes({ music: prefsNow.volMusic, sfx: prefsNow.volSfx });
+    gameRef.current?.setVolumes({ music: prefsNow.volMusic, sfx: prefsNow.volSfx * sfxShare });
     if (gameRef.current) gameRef.current.viewBobOn = prefsNow.bob;
-    gameRef.current?.setMusic(prefsNow.music);
+    gameRef.current?.setMusic(prefsNow.music && musicHere);
   }, [prefsNow.volMusic, prefsNow.volSfx, prefsNow.music, prefsNow.bob, status]);
 
   // Keyboard and mouse. Which key does what comes from the player's layout and their own keys (Options → Keys).
   const prefsRef = useRef(prefsNow);
   prefsRef.current = prefsNow;
   useEffect(() => {
+    // Split-screen: only player 1's part takes the keyboard and mouse.
+    if (!ownsKeys) return;
     const held = new Set<string>();
     const mouse = { fire: false, aim: false };
     /** Aiming down the sights: the right mouse button or the aim key (Q) while held, or pressed once with "press to aim". */
@@ -1097,7 +1233,7 @@ export function Session(props: SessionProps) {
     return () => clearTimeout(t);
   }, [deathScreen]);
   const lockMouse = () => {
-    if (touch || paused || done || held || cutscene || talkHolds || deathScreen) return;
+    if (!ownsKeys || touch || paused || done || held || cutscene || talkHolds || deathScreen) return;
     setHint(false);
     const c = canvasRef.current;
     if (c && document.pointerLockElement !== c) void Promise.resolve(c.requestPointerLock()).catch(() => {});
@@ -1106,7 +1242,7 @@ export function Session(props: SessionProps) {
   const lockAsked = useRef(false);
   /** After closing a story screen with a click, go back to mouse-look. */
   const relock = () => {
-    if (touch) return;
+    if (touch || !ownsKeys) return;
     // Not while something on screen still wants the mouse: another story screen or document (queued), a cutscene (its
     // Skip button), or a conversation the player clicks through or answers (a question left after Skip, say).
     const g = gameRef.current;
@@ -1137,7 +1273,7 @@ export function Session(props: SessionProps) {
   const freedAtDeath = useRef(false);
   useEffect(() => {
     if (!deathScreen) freedAtDeath.current = false;
-    else if (document.pointerLockElement) {
+    else if (ownsKeys && document.pointerLockElement) {
       freedAtDeath.current = true;
       document.exitPointerLock();
     }
@@ -1199,7 +1335,19 @@ export function Session(props: SessionProps) {
   const levels = settings.difficulty.levels;
 
   return (
-    <div className={viewClass} data-testid="play-view" data-hud={hudSet.style} style={{ '--hud-zoom': hudZoom } as CSSProperties}>
+    <ScreenOwner.Provider value={pane ? pane.player : null}>
+    <div
+      className={viewClass}
+      data-testid="play-view"
+      data-hud={hudSet.style}
+      data-player={pane ? pane.player + 1 : undefined}
+      style={{ '--hud-zoom': hudZoom * (pane?.hudScale ?? 1) } as CSSProperties}
+    >
+      {pane && (
+        <div className="split-tag" data-testid="split-tag" style={{ '--tag': pane.color } as CSSProperties}>
+          {pane.label}
+        </div>
+      )}
       {/* Brightness (the player's option): a gamma curve, so shadows lift without washing out the light. */}
       {gamma && (
         <svg className="play-filters" width="0" height="0" aria-hidden>
@@ -1403,7 +1551,7 @@ export function Session(props: SessionProps) {
             </div>
           )}
           {hint && !paused && !touch && !done && !held && (
-            <ControlsHint keys={bindingsOf(prefsNow)} allowJump={allowJump} match={!!match} torch={!!hud.torch} pad={!!pad} aim={hud.canAim} />
+            <ControlsHint keys={bindingsOf(prefsNow)} allowJump={allowJump} match={!!match} torch={!!hud.torch} pad={!!pad || !ownsKeys} aim={hud.canAim} />
           )}
           <button
             className="play-pause-btn"
@@ -1528,12 +1676,13 @@ export function Session(props: SessionProps) {
               st={matchSt}
               slot={match.setup.localSlot}
               title={match.setup.mode === 'coop' && !matchSt?.result ? 'Map complete' : 'Match over'}
-              onAgain={away ? null : match.onAgain}
-              onNext={away ? away.go : match.onNext}
+              // Split-screen: the shared menu over every part has the buttons (any controller works them there).
+              onAgain={pane ? null : away ? null : match.onAgain}
+              onNext={pane ? null : away ? away.go : match.onNext}
               nextName={away ? away.name : match.nextName}
-              waitNote={match.waitNote}
+              waitNote={pane ? null : match.waitNote}
               exitLabel={props.exitLabel}
-              onExit={props.onExit}
+              onExit={pane ? undefined : props.onExit}
             />
           )}
           {!match && hud.dead && !paused && !done && (
@@ -1573,7 +1722,7 @@ export function Session(props: SessionProps) {
               )}
             </div>
           )}
-          {paused && !panel && (
+          {paused && !panel && !pane && (
             <div className="play-menu-wrap">
               <div className="play-menu" role="dialog" aria-label="Paused" data-testid="play-menu">
                 <h2>{online ? 'Menu' : 'Paused'}</h2>
@@ -1721,7 +1870,7 @@ export function Session(props: SessionProps) {
               </div>
             </div>
           )}
-          {paused && panel === 'journal' && (
+          {paused && !pane && panel === 'journal' && (
             <JournalPanel
               journal={props.journal}
               docOf={docOf}
@@ -1730,7 +1879,7 @@ export function Session(props: SessionProps) {
               onClose={() => setPanel(null)}
             />
           )}
-          {paused && panel === 'inventory' && gameRef.current && (
+          {paused && !pane && panel === 'inventory' && gameRef.current && (
             <InventoryPanel state={gameRef.current.state()} hud={hud} level={level} probe={probe} onClose={() => setPanel(null)} />
           )}
         </>
@@ -1829,7 +1978,31 @@ export function Session(props: SessionProps) {
           title="Your on-screen controls"
         />
       )}
+      {padAsk && (
+        <ControllerPrompt
+          pad={padAsk}
+          question="How do you want to play?"
+          note={online ? 'The game goes on: you are playing online.' : 'The game is paused.'}
+          controls={PAD_GAME_CONTROLS}
+          choices={[
+            { id: 'single', button: 'A', label: 'Play on my own with this controller', note: 'It works alongside the keyboard and mouse.' },
+            {
+              id: 'split',
+              button: 'X',
+              label: 'Split-screen multiplayer',
+              note: 'Up to 4 players on this screen: one on the keyboard and mouse, the others on controllers. Co-op or versus.',
+              blocked: online
+                ? 'Not during an online game: leave it first.'
+                : !props.onSplitScreen
+                  ? 'Not from here: choose Split-screen on the title screen (or in the editor).'
+                  : null,
+            },
+          ]}
+          onChoose={answerPad}
+        />
+      )}
     </div>
+    </ScreenOwner.Provider>
   );
 }
 

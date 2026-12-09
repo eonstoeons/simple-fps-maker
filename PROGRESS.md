@@ -2,6 +2,57 @@
 
 Status of each phase against [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md). Newest first.
 
+## Controllers: "Controller detected" and split-screen for up to 4 players (v1.1 alpha). Built, waiting for the owner's review
+
+Date: 2026-12-09. On the feature branch after the v1.1 alpha checkpoint.
+
+The owner asked: when a controller is plugged in, a box that pauses (except online) and asks whether to play
+split-screen multiplayer or on your own; up to 4 players split-screen (co-op or versus), player 1 on the keyboard
+and mouse and the rest on controllers, for editing maps as well as playing games and tests, with controls for
+everything this needs.
+
+### What works
+
+- **"Controller detected"** (padPrompt.ts, ControllerPrompt.tsx): on the title screen and during any map, once per
+  controller while the page is open. **A** on my own, **X** split-screen, **B**/Esc not now, **Back** "Don't ask
+  again" (kept on this computer), D-pad shows the controller buttons. The game waits while it asks, except online,
+  where the game goes on and split-screen is not offered.
+- **Split-screen** (SplitScreen.tsx): a setup screen with four seats. Controllers join with A, leave with B, pick a
+  colour with the D-pad; Y changes the mode, X the map, Start starts. Co-op on any map; deathmatch, team and horde on
+  maps made for them, with bots. Two players side by side or one above the other; three: player 1 on top; four: a
+  quarter each. Each player has their own view and HUD and their own controller; the keyboard and mouse are player
+  1's; notes, computers and dialogues open for the player who used them.
+- **In the editor** (builder PADB, src/editor/coop/): the box offers A build with this controller (the 3D view,
+  flying with the stick, RT uses the tool, LT erases, A picks up, View undoes, Start the controller menu), X build
+  together, Y play this map split-screen. **Build together** splits the 3D view for 2 to 4 people (keyboard and mouse
+  plus controllers), all building the same map at once with one shared undo; View + X plays the map together and
+  building goes on after.
+- It runs the same game as online play, joined inside the page (splitLobby.ts), so co-op campaigns, revive, late join,
+  bots and every mode work as they do online.
+- **Pause:** Start on any controller (or Esc) pauses everyone, in one menu: Resume, the players (each can leave),
+  the controller buttons, change the game or map, leave. **Joining later:** Start on a controller not playing.
+  **End of a map:** one shared menu (next map, play again, change, leave).
+- Getting there: the title screen's **Split-screen** button, the box's X (playtests play the map being tested), and
+  `sfm.play.splitScreen()` / `sfm.play.split()` (API reference and help updated).
+- Manual: "Controller detected" under Controllers, and a new "Split-screen" part in section 20.
+
+### Fixed on the way
+
+- SPLIT-1 (pre-existing, online too): with 3+ players on a map with one start, guests' games placed everyone
+  differently from the host's, and a guest could start inside another player. Fixed in Game.pickStart.
+- SPLIT-2 (mine, before shipping): Start pressed to start or join split-screen paused everyone at once.
+
+### Tests
+
+- New: split.test.ts (7), match-start-agree.test.ts (6), editor/coop/padBuild.test.ts (18), pad-build.spec.ts (4), split-screen.spec.ts (5 browser tests with stand-in
+  controllers: the box pauses and resumes, Don't ask again, online, split from the box with 3 players and each
+  controller moving only its own player, the shared pause, joining a running game, the title screen).
+
+### Honest limits
+
+- Each extra player is another game running in the page: slower computers run fewer players more smoothly.
+- Not yet checked in an exported game file (it is part of the same game screens).
+
 ## Hands, arrows, floors that hurt, the asset catalog, and easier for beginners and AI (0.10, fourth part). Built, waiting for the owner's review
 
 Date: 2026-12-06. On `main` after 0.9.0 (commits ff291b4, e16fd93, 666af4b and after).

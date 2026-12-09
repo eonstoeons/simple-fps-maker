@@ -48,6 +48,8 @@ test('holding Q keeps aiming when a controller trigger is pulled and let go mean
     };
     const w = window as unknown as { __pad: typeof pad };
     w.__pad = pad;
+    // The "Controller detected" box (split-screen.spec.ts tests it) would pause the game here: off.
+    localStorage.setItem('sfm.padPrompt', 'off');
     Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad, null, null, null] });
     localStorage.setItem('sfm.play.touch', 'off');
   });

@@ -10,6 +10,7 @@ import type { StorySequence } from '../project/story';
 import { useMusicUrl } from './musicUrl';
 import { isPixelArt, pictureUrl, soundUrl, type GameBundle } from './bundle';
 import { pressesFocused, screenKeys } from './focusKeys';
+import { useScreenOwner } from './paneContext';
 import { usePrefs } from './prefs';
 import { RichText } from './richText';
 
@@ -51,6 +52,8 @@ export function speak(text: string, opts: { voice: string; rate: number; volume:
 }
 
 export function SequencePlayer({ bundle, sequence, onDone }: { bundle: GameBundle; sequence: StorySequence; onDone: () => void }) {
+  /** Split-screen: the player whose part of the screen this is (their controller's keys only). */
+  const owner = useScreenOwner();
   const prefs = usePrefs();
   const [index, setIndex] = useState(0);
   const [shown, setShown] = useState(false);
@@ -174,7 +177,7 @@ export function SequencePlayer({ bundle, sequence, onDone }: { bundle: GameBundl
         if (sequence.skippable) finish();
       }
     };
-    return screenKeys(key);
+    return screenKeys(key, owner);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sequence.id]);
 

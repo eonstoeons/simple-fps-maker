@@ -9,6 +9,7 @@ import { parseTarget, playTargetFor } from '../project/campaign';
 import { mapTypesOf, testModeFor } from '../project/mapTypes';
 import { MATCH_MODES, MAX_PLAYERS, type MatchMode } from '../project/multiplayer';
 import type { Project } from '../project/types';
+import type { Seat } from '../player/padSeats';
 import { withMapShots } from './mapShots';
 import { store } from './store';
 
@@ -78,4 +79,33 @@ export function testableMode(project: Project, levelId: string | null): MatchMod
   if (!level) return null;
   const t = mapTypesOf(level);
   return MATCH_MODES.some((m) => t[m]) ? testModeFor(level, project) : null;
+}
+
+export interface TestSplit {
+  levelId?: string;
+  /** Co-op (the default: every map can be played together), or a versus mode the map is made for. */
+  mode?: MatchMode;
+  /** The players and their controllers (building together hands them over); absent: they join on the setup screen. */
+  seats?: Seat[];
+  /** Straight into the game (the seats are given); false: the split-screen setup first. */
+  go?: boolean;
+}
+
+/** Split-screen on this map: the setup screen (players join with their controllers), or straight into the game. */
+export async function testSplitScreen(opts: TestSplit = {}): Promise<boolean> {
+  const s = store.getState();
+  const project = s.project;
+  const levelId = opts.levelId ?? s.levelId;
+  if (!project || !levelId || s.play) return false;
+  const level = project.levels.find((l) => l.id === levelId);
+  if (!level) return false;
+  const mode = opts.mode ?? 'coop';
+  const why = mode === 'coop' ? null : testProblem(project, levelId, mode);
+  if (why) {
+    store.openDialog({ kind: 'notice', title: 'Cannot play this map in split-screen yet', message: why });
+    return false;
+  }
+  if (!store.startPlay(playTargetFor(project, levelId), true)) return false;
+  store.patchPlay((play) => ({ ...play, split: { levelId, mode, seats: opts.seats ?? null, go: !!opts.go && !!opts.seats?.length } }));
+  return true;
 }

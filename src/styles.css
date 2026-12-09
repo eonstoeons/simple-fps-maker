@@ -11150,3 +11150,359 @@ p.music-style-note {
 .vh-details {
   font-size: 12px;
 }
+
+/* ---------- controllers: the "Controller detected" box (padPrompt.ts, ControllerPrompt.tsx) */
+.pad-prompt-wrap {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.62);
+}
+.pad-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(520px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  padding: 20px 22px;
+  border-radius: 8px;
+  border: 1px solid var(--accent);
+  background: var(--bg-1);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  font-family: var(--ui);
+}
+.pad-prompt h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font: 800 26px var(--display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.pad-prompt-name {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.pad-prompt-question {
+  margin: 4px 0 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.pad-prompt-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--warn);
+}
+.pad-prompt-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pad-prompt-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line-2);
+  background: var(--bg-2);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+.pad-prompt-choice:hover:not(:disabled),
+.pad-prompt-choice:focus-visible {
+  border-color: var(--accent);
+  background: var(--bg-3);
+}
+.pad-prompt-choice.main {
+  border-color: var(--accent);
+}
+.pad-prompt-choice:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.pad-prompt-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pad-prompt-text strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+}
+.pad-prompt-text small {
+  color: var(--text-2);
+  font-size: 12px;
+}
+.pad-btn {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  font: 800 14px var(--ui);
+  color: #111;
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.3);
+}
+.pad-btn-a {
+  background: #4fd16b;
+}
+.pad-btn-b {
+  background: #f25454;
+}
+.pad-btn-x {
+  background: #4f9bff;
+}
+.pad-btn-y {
+  background: #f5c935;
+}
+.pad-prompt-never {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.pad-prompt-never small {
+  color: var(--text-3);
+}
+.pad-prompt-controls .link-btn {
+  font-size: 13px;
+}
+.pad-controls {
+  display: grid;
+  gap: 3px;
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+.pad-controls > div {
+  display: grid;
+  grid-template-columns: minmax(120px, 42%) 1fr;
+  gap: 10px;
+}
+.pad-controls dt {
+  color: var(--accent-2);
+  font-weight: 600;
+}
+.pad-controls dd {
+  margin: 0;
+  color: var(--text);
+}
+
+/* ---------- split-screen (SplitScreen.tsx) */
+.split-panel {
+  width: min(820px, calc(100vw - 36px));
+}
+.split-panel .title-name {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.split-intro,
+.split-hint {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 14px;
+}
+.split-seats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+}
+.split-seat {
+  --seat: var(--accent);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-height: 150px;
+  padding: 10px;
+  border-radius: 8px;
+  border: 2px solid var(--seat);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--seat) 22%, transparent), rgba(0, 0, 0, 0.35));
+}
+.split-seat.empty {
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--line-2);
+  background: rgba(0, 0, 0, 0.3);
+  color: var(--text-3);
+  text-align: center;
+  font-size: 13px;
+}
+.split-seat-n {
+  font: 800 18px var(--display);
+  letter-spacing: 0.08em;
+  color: var(--text);
+}
+.split-seat input[type='text'],
+.split-seat > input {
+  width: 100%;
+  padding: 4px 6px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line-2);
+  background: var(--bg-0);
+  color: var(--text);
+  font: inherit;
+}
+.split-seat-input {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.split-colors {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.split-colors button {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+}
+.split-colors button.on {
+  border-color: #fff;
+}
+.split-colors button:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+.split-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.split-modes {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.split-row {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+.split-buttons h3 {
+  margin: 8px 0 0;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-2);
+}
+.split-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.split-note-inline {
+  margin: 0;
+  color: var(--warn);
+  font-size: 13px;
+}
+.split-view {
+  background: #000;
+}
+/* Each player's part: its own containing block, so the game screen inside (position: fixed) fills only it. */
+.split-pane {
+  position: absolute;
+  overflow: hidden;
+  transform: translateZ(0);
+  contain: strict;
+  outline: 1px solid #000;
+}
+.split-pane > .play-view {
+  z-index: 1;
+}
+.split-tag {
+  --tag: var(--accent);
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  top: 6px;
+  transform: translateX(-50%);
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.6);
+  border: 2px solid var(--tag);
+  color: #fff;
+  font: 700 12px var(--ui);
+  letter-spacing: 0.04em;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.split-view .split-menu-wrap,
+.split-over-wrap {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.55);
+}
+.split-over-wrap {
+  background: rgba(0, 0, 0, 0.25);
+}
+.split-menu h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.split-players {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+.split-players li {
+  --seat: var(--accent);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.split-players li > span:nth-child(2) {
+  flex: 1;
+}
+.split-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--seat);
+}
+.split-note {
+  position: absolute;
+  z-index: 40;
+  left: 50%;
+  bottom: 50%;
+  transform: translate(-50%, 50%);
+  padding: 6px 14px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.75);
+  border: 1px solid var(--accent);
+  color: #fff;
+  font-size: 14px;
+  pointer-events: none;
+}

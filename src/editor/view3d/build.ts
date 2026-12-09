@@ -6,6 +6,7 @@
  * makes the same change, with the same undo step, message and refusal. Moving objects is the 3D view's
  * own (they follow the pointer); every change is one undo step, on the floor it happens on.
  */
+import { decorationProps } from '../../assets/builtin';
 import { editFloor, findPlayerStart } from '../../project/maps';
 import { normAngle, removeThings, updateThing, wallSides } from '../../project/ops';
 import { SPAN_ROOF, spanAt, type Space } from '../../project/space';
@@ -20,7 +21,7 @@ import { climbsToward } from '../../project/stairsEdit';
 import { editStairs, selectedStairs, stairsPreview } from '../stairsEdit';
 import { store } from '../store';
 import { toolInfo } from '../tools';
-import type { ToolId } from '../types';
+import type { Brush, ToolId } from '../types';
 import type { ViewCamera } from './camera';
 import { pickFace, pickPillar, snapSpot, turnStep, wheelTurn, type FaceHit, type Pillar, type Ray } from './pick';
 import { view3d, type Held } from './state';
@@ -67,15 +68,45 @@ export interface Target {
 
 type Hand = { type: ThingType; props: Thing['props']; angle: number | null; name: string };
 
+/**
+ * Building together (editor/coop): what one player's crosshair is on is worked out with that player's own tool, brush,
+ * floor and hand (aimAs), leaving the editor's own as they are. Outside aimAs: the editor's own, as always.
+ */
+export interface AimContext {
+  tool: ToolId;
+  brush: Brush;
+  /** The floor that player is building on (null: the map's first). */
+  floorId: string | null;
+  build: { on: boolean; snap: boolean; held: Held | null; placeAngle: number | null };
+}
+let aimCtx: AimContext | null = null;
+
+/** Work out aim(), inHand() and handText() for a player's own tool, brush, floor and hand. */
+export function aimAs<T>(c: AimContext, fn: () => T): T {
+  const was = aimCtx;
+  aimCtx = c;
+  try {
+    return fn();
+  } finally {
+    aimCtx = was;
+  }
+}
+const toolNow = (): ToolId => aimCtx?.tool ?? store.getState().tool;
+const buildNow = (): AimContext['build'] => aimCtx?.build ?? view3d.build;
+const brushNow = (): Brush => aimCtx?.brush ?? store.getState().brush;
+/** The floor being edited (aimAs: that player's). */
+const floorNow = (level: Level): Floor | null =>
+  aimCtx ? (level.floors.find((f) => f.id === aimCtx!.floorId) ?? level.floors[0] ?? null) : store.floor;
+
 /** What a click puts down: the object picked up, a copy, or what the active tool places (null: the tool places nothing). */
 export function inHand(): Hand | null {
-  const b = view3d.build;
+  const b = buildNow();
   if (b.held) return { type: b.held.type, props: b.held.props, angle: b.held.angle, name: thingInfo(b.held.type).name };
-  const s = store.getState();
+  const s = { tool: toolNow(), brush: brushNow() };
   if (s.tool === 'thing')
     return {
       type: s.brush.thing,
-      props: brushProps() ?? {},
+      props: (aimCtx ? (s.brush.thing === 'decoration' && s.brush.art ? decorationProps(s.brush.art) : undefined) : brushProps()) ?? {},
       angle: b.placeAngle,
       name: s.brush.thing === 'decoration' ? 'Decoration' : thingInfo(s.brush.thing).name,
     };
@@ -89,11 +120,11 @@ export function inHand(): Hand | null {
 
 /** What the box over the 3D view says is in hand. */
 export function handText(): string {
-  const b = view3d.build;
+  const b = buildNow();
   const hand = inHand();
   if (b.held?.kind === 'move') return `Holding: ${hand!.name}`;
   if (b.held?.kind === 'copy') return `Copy of: ${hand!.name}`;
-  const tool = store.getState().tool;
+  const tool = toolNow();
   if (tool === 'thing') return `Placing: ${hand!.name}`;
   if (tool === 'hand') return 'Grab: drag to look round';
   return drawsWithDrag(tool) ? `${toolInfo(tool).name}: click or drag` : toolInfo(tool).name;
@@ -117,21 +148,21 @@ function wallAngle(level: Level, f: number, cell: CellPos, toward: number): numb
 /** What the ray under the pointer meets, and what a click would do there (the Eraser: which layer it takes). */
 export function aim(level: Level, space: Space, ray: Ray, pillars: readonly { id: string; floor: number; pillar: Pillar }[]): Target {
   const t = aimAt(level, space, ray, pillars);
-  const tool = store.getState().tool;
+  const tool = toolNow();
   // The edge of the level: the Eraser and Select say so, and never act there (other tools build on the empty cell, as on the map).
-  if (t.edge && !view3d.build.held && (tool === 'erase' || tool === 'select')) return { ...t, ok: false, act: false, why: EDGE_TEXT, does: EDGE_TEXT };
-  if (tool !== 'erase' || view3d.build.held || t.kind === 'none') return t;
+  if (t.edge && !buildNow().held && (tool === 'erase' || tool === 'select')) return { ...t, ok: false, act: false, why: EDGE_TEXT, does: EDGE_TEXT };
+  if (tool !== 'erase' || buildNow().held || t.kind === 'none') return t;
   const p = peel(level, t);
   if (!p) return { ...t, ok: false, act: false, why: 'Nothing to erase there.', does: null };
   return { ...t, ok: !p.refuse, act: !p.refuse, why: p.refuse ? p.text : null, does: p.text };
 }
 
 /** The storey being edited, as an index into `level`'s floors (-1: none). */
-const editingIn = (level: Level): number => level.floors.findIndex((f) => f.id === store.floor?.id);
+const editingIn = (level: Level): number => level.floors.findIndex((f) => f.id === (aimCtx ? floorNow(level)?.id : store.floor?.id));
 
 function aimAt(level: Level, space: Space, ray: Ray, pillars: readonly { id: string; floor: number; pillar: Pillar }[]): Target {
-  const b = view3d.build;
-  const tool = store.getState().tool;
+  const b = buildNow();
+  const tool = toolNow();
   const hit = pickFace(level, space, ray, undefined, editingIn(level));
   const none: Target = {
     kind: 'none',
@@ -164,7 +195,7 @@ function aimAt(level: Level, space: Space, ray: Ray, pillars: readonly { id: str
   const hand = inHand();
   if (!hit) {
     // Empty space: a drawing tool (a room, say) works on the plane of the floor being edited, as on the map.
-    const floor = store.floor;
+    const floor = floorNow(level);
     const f = floor ? level.floors.indexOf(floor) : -1;
     if (hand || b.held || tool === 'hand' || !floor || f < 0 || !(ray.d[1] < 0)) return none;
     const at = (floor.elevation * UNIT - ray.o[1]) / ray.d[1];
@@ -649,7 +680,7 @@ function peel(level: Level, t: Target): Peel | null {
   if (!t.cell) return null;
   if (t.edge) return { text: EDGE_TEXT, refuse: true };
   if (isCeiling(t)) return ceilingPeel(level, t.floor, t.cell);
-  return peelCell(level, t.floor, t.cell, store.getState().brush, t.face?.front ?? null, '3d');
+  return peelCell(level, t.floor, t.cell, brushNow(), t.face?.front ?? null, '3d');
 }
 
 /** A ceiling pointed at: from below, or a room's roof from above (the top of a wall is the wall). */

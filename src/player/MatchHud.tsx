@@ -285,7 +285,8 @@ export function MatchOver({
   nextName: string | null;
   waitNote: string | null;
   exitLabel: string;
-  onExit: () => void;
+  /** Absent: no leave button (split-screen's shared menu has it). */
+  onExit?: () => void;
 }) {
   // A moment before the buttons work, so a held fire button does not press one.
   const [armed, setArmed] = useState(false);
@@ -319,9 +320,11 @@ export function MatchOver({
             {waitNote}
           </p>
         )}
-        <button className="btn" data-testid="match-exit" onClick={onExit}>
-          <Undo2 size={15} /> {exitLabel}
-        </button>
+        {onExit && (
+          <button className="btn" data-testid="match-exit" onClick={onExit}>
+            <Undo2 size={15} /> {exitLabel}
+          </button>
+        )}
       </div>
     </div>
   );

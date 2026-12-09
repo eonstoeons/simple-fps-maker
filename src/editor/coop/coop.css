@@ -1,0 +1,282 @@
+/* Building with controllers in the editor (src/editor/coop): Build together's split screen and join screen, and the
+   controller menu of building with one in the 3D view. Over the editor, under windows, messages and the playtest. */
+
+.coop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  background: var(--bg-0);
+  color: var(--text);
+  font-family: var(--ui);
+}
+
+.coop-panes {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  gap: 3px;
+  background: #000;
+}
+.coop-panes.coop-n1 {
+  grid-template: 1fr / 1fr;
+}
+.coop-panes.coop-n2 {
+  grid-template: 1fr / 1fr 1fr;
+}
+/* Three: player 1 wide on top, two below. */
+.coop-panes.coop-n3 {
+  grid-template: 1fr 1fr / 1fr 1fr;
+}
+.coop-panes.coop-n3 > .coop-pane:first-child {
+  grid-column: 1 / 3;
+}
+.coop-panes.coop-n4 {
+  grid-template: 1fr 1fr / 1fr 1fr;
+}
+
+.coop-pane {
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+  min-height: 0;
+  outline: 2px solid color-mix(in srgb, var(--seat) 70%, transparent);
+  outline-offset: -2px;
+}
+.coop-canvas,
+.coop-overlay-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.coop-canvas {
+  cursor: crosshair;
+  image-rendering: pixelated;
+}
+.coop-overlay-canvas {
+  pointer-events: none;
+}
+
+.coop-label {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: var(--radius);
+  background: rgba(8, 9, 11, 0.82);
+  border-left: 4px solid var(--seat);
+  font-weight: 600;
+  font-size: 14px;
+  max-width: calc(100% - 16px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.coop-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--seat);
+  flex: none;
+}
+.coop-menu-btn {
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line-2);
+  background: var(--bg-3);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.coop-menu-btn:hover {
+  border-color: var(--seat);
+}
+
+.coop-note {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  max-width: calc(100% - 24px);
+  padding: 6px 12px;
+  border-radius: var(--radius);
+  background: rgba(8, 9, 11, 0.88);
+  border: 1px solid color-mix(in srgb, var(--seat) 60%, transparent);
+  font-size: 13px;
+  text-align: center;
+}
+.coop-gone {
+  position: absolute;
+  inset: auto 12px 50% 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: rgba(40, 10, 8, 0.9);
+  border: 1px solid var(--danger);
+  text-align: center;
+}
+
+.coop-menu {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  bottom: 10px;
+  width: min(340px, calc(100% - 20px));
+  overflow-y: auto;
+  padding: 10px;
+  border-radius: var(--radius);
+  background: rgba(16, 18, 21, 0.96);
+  border: 1px solid var(--line-2);
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.coop-menu h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+.coop-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 9px;
+  border-radius: var(--radius);
+  border: 1px solid transparent;
+  background: var(--bg-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.coop-item:hover,
+.coop-item.on {
+  border-color: var(--seat, var(--accent));
+  background: var(--bg-3);
+}
+.coop-item kbd {
+  flex: none;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-2);
+}
+.coop-help {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.coop-rest {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--text-2);
+  font-size: 16px;
+}
+
+/* The join screen. */
+.coop-join {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(760px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  overflow-y: auto;
+  padding: 20px 22px;
+  border-radius: 8px;
+  background: var(--bg-1);
+  border: 1px solid var(--line-2);
+  box-shadow: var(--shadow);
+}
+.coop-join h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-family: var(--display);
+  font-size: 26px;
+}
+.coop-join-lead,
+.coop-join-note {
+  color: var(--text-2);
+  margin: 0 0 12px;
+}
+.coop-seats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.coop-seat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 74px;
+  padding: 10px;
+  border-radius: var(--radius);
+  border: 1px dashed var(--line-2);
+  background: var(--bg-2);
+  font-size: 13px;
+}
+.coop-seat.in {
+  border: 2px solid var(--seat);
+}
+.coop-seat .coop-wait {
+  color: var(--text-3);
+}
+.coop-seat small {
+  color: var(--danger);
+}
+.coop-join-buttons {
+  margin-bottom: 14px;
+  font-size: 13px;
+}
+.coop-join-buttons summary {
+  cursor: pointer;
+  color: var(--text-2);
+  margin-bottom: 6px;
+}
+.coop-join-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.coop-join-actions small {
+  opacity: 0.7;
+  margin-left: 6px;
+}
+
+/* Building with one controller: its menu, over the editor. */
+.coop-padmenu-wrap {
+  position: fixed;
+  inset: 0;
+  z-index: 46;
+  background: rgba(0, 0, 0, 0.35);
+}
+.coop-padmenu {
+  left: auto;
+  right: 16px;
+  top: 64px;
+  bottom: auto;
+  max-height: calc(100% - 90px);
+}
+
+@media (max-width: 720px) {
+  .coop-seats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

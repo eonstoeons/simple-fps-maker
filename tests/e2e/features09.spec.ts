@@ -386,6 +386,8 @@ test('a controller works once connected: move, look, fire, flashlight; unpluggin
     const w = window as unknown as { __pad: typeof pad; __padOn: boolean };
     w.__pad = pad;
     w.__padOn = false;
+    // The "Controller detected" box (split-screen.spec.ts tests it) would pause the game here: off.
+    localStorage.setItem('sfm.padPrompt', 'off');
     Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => (w.__padOn ? [pad, null, null, null] : [null, null, null, null]) });
   });
   await arena(page, 'Pad', () => window.sfm.setGameSettings({ flashlight: { enabled: true } }));

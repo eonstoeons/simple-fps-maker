@@ -230,6 +230,8 @@ test('head bob off, and a controller gets its own look speed and invert', async 
       buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })),
       timestamp: 0,
     };
+    // The "Controller detected" box (split-screen.spec.ts tests it) would pause the game here: off.
+    localStorage.setItem('sfm.padPrompt', 'off');
     Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad, null, null, null] });
     localStorage.setItem('sfm.play.touch', 'off');
   });

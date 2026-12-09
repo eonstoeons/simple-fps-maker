@@ -71,6 +71,15 @@ export interface PadTarget {
 
 /** Buttons by their number in the standard layout. */
 const B = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, back: 8, start: 9, l3: 10, r3: 11, up: 12, down: 13, left: 14, right: 15 } as const;
+/** The standard layout's buttons by name (split-screen, the controller box and building with a controller read them too). */
+export const PAD_BUTTONS = B;
+/** How far a trigger goes before it counts as pressed. */
+export const PAD_TRIGGER = 0.35;
+/** Is button `i` of a controller down now (a trigger: pressed past PAD_TRIGGER)? */
+export function padDown(p: Gamepad | null | undefined, i: number): boolean {
+  const b = p?.buttons[i];
+  return !!b && (b.pressed || b.value > PAD_TRIGGER);
+}
 /** Pixels of mouse movement a second at full right-stick tilt (the game turns 0.0026 radians a pixel: about 160° a second). */
 const LOOK_SPEED = 1100;
 const TRIGGER = 0.35;
@@ -126,22 +135,45 @@ export function stick(x: number, y: number, deadZone: number): { x: number; y: n
  * from the score screen that started this map is not a new press here, so it can't also skip the map's first story slide.
  */
 let lastDown: boolean[] = [];
+/** The same for each split-screen player's own controller (by the player's number). */
+const lastDownOf = new Map<number, boolean[]>();
 
 export class Gamepads {
   settings: PadSettings = loadPadSettings();
   /** The controller in use (its name), or null. */
   connected: string | null = null;
-  private before: boolean[] = lastDown;
+  private before: boolean[];
+  /**
+   * Split-screen: this player's controller not read yet in any game: what it holds at the first read is not a press (the
+   * Start that started split-screen, or that joined the game, would pause everyone at once).
+   */
+  private firstRead: boolean;
   /** Which controls the controller is holding, so it lets go of them (and only them) when released. */
   private held = { move: false, fire: false, aim: false, run: false, rise: false };
 
   constructor(
     private source: () => readonly (Gamepad | null)[] = () => (typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : []),
-  ) {}
+    /**
+     * Split-screen: the number of the player whose own controller `source` gives (just it, or nothing). The one-player
+     * game's pick (pickPad, shared with the menus) is left alone, and the buttons held are remembered for this player only.
+     */
+    private readonly own: number | null = null,
+  ) {
+    this.firstRead = own !== null && !lastDownOf.has(own);
+    this.before = own === null ? lastDown : (lastDownOf.get(own) ?? []);
+  }
 
-  /** The controller in use (pickPad: the one last pressed when more than one is listed). */
+  /** The controller in use (pickPad: the one last pressed when more than one is listed; split-screen: the player's own). */
   private pad(): Gamepad | null {
+    if (this.own !== null) return this.source().find((p): p is Gamepad => !!p && p.connected) ?? null;
     return pickPad(this.source());
+  }
+
+  /** Remember the buttons down now, for the next read (and the next map's first read). */
+  private keep(down: boolean[]): void {
+    this.before = down;
+    if (this.own === null) lastDown = down;
+    else lastDownOf.set(this.own, down);
   }
 
   /**
@@ -154,7 +186,7 @@ export class Gamepads {
     if (!p) {
       if (this.connected) this.release(g);
       this.connected = null;
-      this.before = lastDown = [];
+      this.keep([]);
       return out;
     }
     this.connected = p.id;
@@ -162,6 +194,10 @@ export class Gamepads {
       const b = p.buttons[i];
       return !!b && (b.pressed || b.value > TRIGGER);
     };
+    if (this.firstRead) {
+      this.firstRead = false;
+      this.before = p.buttons.map((_, i) => down(i));
+    }
     const pressed = (i: number) => down(i) && !this.before[i];
     const s = this.settings;
     out.pause = pressed(B.start);
@@ -209,7 +245,7 @@ export class Gamepads {
       if (pressed(B.lb) || pressed(B.left)) g.cycleWeapon(-1);
       if (pressed(B.up)) g.toggleFlashlight();
     } else if (g) this.release(g);
-    this.before = lastDown = p.buttons.map((_, i) => down(i));
+    this.keep(p.buttons.map((_, i) => down(i)));
     return out;
   }
 

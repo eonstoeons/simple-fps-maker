@@ -9,7 +9,7 @@
  * objects right in the 3D view (build.ts); a flat layer over the picture shows where they would go.
  */
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Box, Columns2, Copy, Grid3x3, Hammer, LocateFixed, Map as MapIcon, Move, RotateCcw, RotateCw, Trash2, Undo2 } from 'lucide-react';
+import { Box, Columns2, Copy, Grid3x3, Hammer, LocateFixed, Map as MapIcon, Move, RotateCcw, RotateCw, Trash2, Undo2, Users } from 'lucide-react';
 import { standHeight } from '../../project/space';
 import { thingInfo } from '../../project/things';
 import { UNIT } from '../../runtime/mesh';
@@ -72,6 +72,9 @@ import {
 import { project, screenRay, type Vec3 } from './pick';
 import { Preview, type Ghost } from './preview';
 import { BUILD_KEY, COPY_KEY, PLAY_KEY, SNAP_KEY, cameraFor, frameGround, resetCamera, view3d, view3dOwnsKey } from './state';
+import { attachPadView, drawCrosshair, padAiming } from '../coop/padView';
+import { useTogetherOn } from '../coop/togetherState';
+import { startTogether } from '../coop/session';
 
 const MODES: { mode: ViewMode; label: string; tip: string; icon: ReactNode }[] = [
   { mode: 'map', label: 'Map', tip: 'Map: build on the map from above', icon: <MapIcon size={14} /> },
@@ -149,6 +152,8 @@ function tabFor(type: string): SidebarTab {
 
 export function View3D() {
   const playing = useEditor((s) => !!s.play);
+  // Building together (editor/coop) has its own pictures: this one gives its graphics context back meanwhile.
+  const together = useTogetherOn();
   const mode = useEditor((s) => s.viewMode);
   useView3d();
   useEditor((s) => s.brush);
@@ -165,9 +170,11 @@ export function View3D() {
   }, []);
   return (
     <div className={`view3d${b.on ? ' building' : ''}`} data-testid="view3d">
-      {playing ? (
+      {playing || together ? (
         <div className="view3d-note" data-testid="view3d-resting">
-          The 3D view rests while you play. It comes back when you return to the editor.
+          {playing
+            ? 'The 3D view rests while you play. It comes back when you return to the editor.'
+            : 'The 3D view rests while you build together. It comes back when you go back to the editor.'}
         </div>
       ) : (
         <Live3D />
@@ -215,6 +222,14 @@ export function View3D() {
           onClick={jumpToMapSpot}
         >
           <LocateFixed size={13} /> Jump to map spot
+        </button>
+        <button
+          className="mini-btn"
+          data-testid="view3d-together"
+          data-tip="Build together: the 3D view split for 2 to 4 people, one with the keyboard and mouse and the others with controllers"
+          onClick={() => startTogether()}
+        >
+          <Users size={13} /> Build together
         </button>
       </div>
       {b.on && (
@@ -455,6 +470,8 @@ function Live3D() {
         ghost = preview.ghost({ type: hand.type, props: hand.props, x: target.x, y: target.y, angle: target.angle }, Math.max(0, target.floor), target.z);
       preview.render(c, ghost);
       drawOverlay(c, ghost);
+      // A controller aims (editor/coop/padView.ts): its crosshair, in the middle.
+      if (view3d.build.on && padAiming()) drawCrosshair(overlay, canvas.clientWidth, canvas.clientHeight);
       wrap.dataset.aim = target?.kind ?? '';
       wrap.dataset.ok = target ? String(target.ok) : '';
       // What a click acts on, for tests and scripts: "floor:x,y", and a wall's face the way to it.
@@ -1056,6 +1073,28 @@ function Live3D() {
     document.addEventListener('visibilitychange', shown);
     const offs = [store.subscribe(check), view3d.subscribe(request), textureCache().onChange(picturesChanged)];
     view3d.canvas = canvas;
+    // A game controller flies and builds here too, alongside the mouse and keyboard (editor/coop/padView.ts).
+    const stopPad = attachPadView({
+      canvas,
+      camera: cameraNow,
+      setCamera: (c) => moveCamera(() => c),
+      space: () => preview.spaceNow,
+      pillars: () => preview.pillars(),
+      size: () => ({ w: canvas.clientWidth || 1, h: canvas.clientHeight || 1 }),
+      refresh: () => view3d.refresh?.(),
+      centre: () => {
+        const at = { x: (canvas.clientWidth || 1) / 2, y: (canvas.clientHeight || 1) / 2 };
+        if (pointer && pointer.x === at.x && pointer.y === at.y) return false;
+        pointer = at;
+        return true;
+      },
+      request,
+      playFromHere: () => {
+        const level = store.level;
+        const c = cameraNow();
+        if (level && c) playFromHere(level, preview.spaceNow, c);
+      },
+    });
     view3d.refresh = () => {
       if (disposed || store.level === built?.level) return;
       if (timer) clearTimeout(timer);
@@ -1098,6 +1137,7 @@ function Live3D() {
       view3d.canvas = null;
       view3d.refresh = null;
       view3d.hovered = false;
+      stopPad();
       preview.dispose();
     };
   }, []);

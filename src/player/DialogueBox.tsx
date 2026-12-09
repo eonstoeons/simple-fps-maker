@@ -14,6 +14,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { DialogueView } from '../runtime/talk';
 import { isPixelArt, pictureUrl, soundUrl, type GameBundle } from './bundle';
 import { pressesFocused, screenKeys } from './focusKeys';
+import { useScreenOwner } from './paneContext';
 import { TEXT_SPEEDS, usePrefs } from './prefs';
 import { canSpeak } from './SequencePlayer';
 import { playRecording, speakLine, type VoiceStop } from './voice';
@@ -48,6 +49,8 @@ export function DialogueBox({
   onChoose: (i: number) => void;
   onSkip: () => void;
 }) {
+  /** Split-screen: the player whose part of the screen this is (their controller's keys only). */
+  const owner = useScreenOwner();
   const prefs = usePrefs();
   const text = view.line.text;
   const [typed, setTyped] = useState(0);
@@ -217,7 +220,7 @@ export function DialogueBox({
         e.stopImmediatePropagation();
       }
     };
-    return screenKeys(key);
+    return screenKeys(key, owner);
   }, [view.holds, active]);
 
   const portrait = !radio ? pictureUrl(bundle, speaker?.portrait) : null;

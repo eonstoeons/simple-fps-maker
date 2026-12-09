@@ -296,6 +296,33 @@ Where you point, what a click acts on is outlined and tinted: the floor's cell, 
 
 Each change is one step for **Undo** and **Redo**, and the map shows it at once. With a click tool, dragging still looks round (right-drag always does); a click without moving places. On a phone, tap to place and to pick up; buttons for turning, copying, deleting and putting back appear while you hold something.
 
+### Building with a controller, and building together
+
+A controller works in the editor too. The first time one shows up, a box asks how to use it: **A** *Build with this controller* (the 3D view, flying round with the controller), **X** *Split-screen: build together*, or **Y** *Split-screen: play this map*. **B** not now; **Back** don't ask again.
+
+| Controller | In the 3D view |
+|---|---|
+| Left stick | Fly around (click it to fly fast until you let go) |
+| Right stick | Look around: the crosshair shows what you work on |
+| RT | Use the tool at the crosshair (hold and move to drag rooms or paint; let go to finish) |
+| LT | Erase what is at the crosshair |
+| RB / LB | Fly up / down |
+| A | Pick up the object at the crosshair; again to put it down |
+| B | Put it back / cancel |
+| X | Copy the object |
+| Y | Turn what you hold |
+| D-pad left / right | Previous / next tool |
+| D-pad up / down | Next / previous item (object, texture) |
+| Right stick click | Snap to the grid on / off |
+| View | Undo; **View + A** redo |
+| View + Y | Build mode on / off |
+| View + X | Play from here (building together: play this map together) |
+| Start | The controller menu, with this list |
+
+**Build together** (the 3D view's button, or the box's X) splits the 3D view for 2 to 4 people: player 1 with the keyboard and mouse (WASD, E/Q up and down, mouse look, left click uses the tool, right click erases, the wheel or [ ] changes the item, , and . the tool, Ctrl+Z/Y), the others with controllers (A to join, B to leave). Everyone builds on the same map at once; Undo undoes the last change, whoever made it, and when two people use the same tool on the same spot one waits a moment ("Wait: Player 3 is drawing"). **View + X** plays the map together in split-screen with the same players; when you stop, building goes on. Esc leaves; the editor keeps everything, and its own Undo carries on.
+
+Players 2 to 4 build on the floor player 1 was on when they joined (no controller button changes floor yet).
+
 ---
 
 ## 4. Doors and windows
@@ -548,6 +575,8 @@ In-game controls (standard layout; the **alternative layout**, chosen in the pau
 Players can turn **head bob** off in Options (on the title screen and in the pause menu).
 
 **Controllers.** Plug in a game controller (Xbox, PlayStation or similar) and press a button: it works straight away, alongside the keyboard and mouse, and the hints on screen change to controller buttons. Left stick: move (push it all the way, or click it, to run). Right stick: look. **RT** shoot, **LT** aim, **A** jump, **X** use, **B** reload, **Y**/**RB** next weapon, **LB** previous weapon, **D-pad up** flashlight, **Start** pause, **Back** the map. While a controller is connected, the pause menu has its settings: look speed, dead zone, invert up and down, and vibration. Unplugging it lets go of everything it was holding. During a map, story screens, documents, conversations and cutscenes take **A** to go on and **B** to close or skip (the D-pad turns pages and picks answers); after dying, **A** starts again, and on the score screen **A** does what its main button does. The title screen and the pause menu work with it too: a short note says the controller was detected, the **D-pad** or left stick moves between buttons, **A** presses the lit one and **B** goes back. The browser only shows a controller after one of its buttons is pressed, and it may still want one click or key press before sound plays or the mouse is captured.
+
+**"Controller detected".** The first time a controller shows up while the page is open (on the title screen, or during a map), a box asks how to play with it: **A** *Play on my own with this controller*, or **X** *Split-screen multiplayer* (see **Split-screen** in section 20). The game waits while the box is up, except in an online game, where the others play on (and split-screen is not offered there). **B** or **Esc** closes it (*Not now*); **Back** ticks *Don't ask again*, which turns the box off on this computer; the **D-pad** shows or hides the list of controller buttons. Each controller is asked about once while the page is open.
 
 ![The in-game map](docs/manual/images/game-automap.jpg)
 
@@ -1035,6 +1064,20 @@ In the game, hold **Tab** for the scores; **M** opens the map. After dying, pres
 - **Where a late player starts:** in co-op at the last checkpoint the team reached, or beside the host before one (with the team's keys), in deathmatch at a free start, in team deathmatch at their team's start (they join the smaller team), in horde at a start away from the enemies. Doors, switches, picked-up items and dead enemies are as the others left them.
 - **Down, not out (co-op and horde):** a player or bot who falls is **down** for 15 seconds, with a note on everyone's screen. A team mate who stands next to them and presses **Use** (**E**) revives them with half health; bots do it too (the nearest free bot goes, when no enemy is close). Nobody comes: in co-op they come back at the last checkpoint the team reached (or beside the host); in horde they are out until the wave is beaten. Everyone down at once still ends a horde. Playing alone without bots, death is as before. Game settings → Multiplayer → Co-op and → Horde (**Players can revive each other**) turn it off.
 - **Tougher enemies for more players (co-op and horde):** each extra person gives enemies 20% more health (2 players: 1.2×, 4 players: 1.6×), and horde waves get 15% more enemies each (a wave of 10 is 13 with three players). Bots do not count. Both numbers can be changed, or it can be turned off, in Game settings → Multiplayer → Co-op. Projects made before this keep both off.
+
+### Split-screen (up to 4 players on one screen)
+
+Up to four people can play on one computer: **player 1** with the keyboard and mouse, **players 2 to 4** each with a controller. It plays the same games as online play (co-op on any map, and deathmatch, team deathmatch and horde on maps made for them, with bots if you want), each player on their own part of the screen with their own view and HUD.
+
+- **Getting there:** the title screen's **Split-screen** button; the "Controller detected" box's **X** (in a playtest it plays the map being tested; in a game, the map being played); or, in the editor, the controller box's **Build together** / **Play** choices. The setup screen shows four seats.
+- **Joining:** a controller that is not playing presses **A** to take the next seat, **B** to leave it again. The **D-pad** left and right picks the player's colour (never one someone else has). Player 1 can tick **Also use a controller** and press A on theirs.
+- **Choosing the game:** **Y** goes through the modes, **X** through the maps (or use the mouse). Co-op asks for the difficulty and whether to go on to the next maps; versus modes and horde can add **bots**. With two players, pick **Side by side** or **One above the other**. Three players: player 1 gets the top half. Four: a quarter each.
+- **Start** (the button, or the Start button on a player's controller) starts once there are at least two players.
+- **Playing:** each controller works its own player (buttons as in **Controllers** above). The keyboard and mouse work player 1 only; notes, computers and dialogues open for the player who used them. Sound comes from everyone's game; the music from player 1's.
+- **Pausing:** **Start** on any player's controller, or **Esc**, pauses everyone, in one shared menu: **Resume**, the list of players (each can **Leave**), the controller buttons, **Change the game or map** (back to the setup, players kept) and leaving split-screen.
+- **Joining later:** a controller that is not playing presses **Start** during a game to join it, up to the mode's limit. A controller unplugged mid-game: the next controller pressed takes that player over.
+- **End of a map or match:** one menu for everyone: **Next map** or **Play again**, **Change the game or map**, or leave.
+- Split-screen is not available during an online game (leave it first). Each extra player is another game running on the computer: on a slow computer, fewer players run more smoothly.
 
 ### Match rules
 

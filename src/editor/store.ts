@@ -81,6 +81,7 @@ import { averageColor, cloneCanvas, decodeImage, encodePng, MAX_PICTURE_SIDE, pi
 import { textureCache } from './map/textureCache';
 import { resetProblems } from './problems';
 import type { GameImage } from '../runtime/textures';
+import type { Seat } from '../player/padSeats';
 import type { Problem } from '../project/validate';
 import { makeId } from '../project/ids';
 import { encodeLayers, sheetCanvas } from '../studio/browser';
@@ -121,6 +122,8 @@ export interface PlayState {
   intros: boolean;
   /** Test Multiplayer: the multiplayer setup opens first, with this map, mode and bots chosen (editor/playModes.ts). */
   mp?: { mode: MatchMode; levelId: string; bots: number };
+  /** Split-screen (editor/playModes.ts testSplitScreen): the split-screen setup (or game, `go`) on this map. */
+  split?: { levelId: string; mode: MatchMode; seats: Seat[] | null; go: boolean };
   /** TIDY: Play from Title Screen: the game as exported (Campaign Select when it has several campaigns). */
   asGame?: boolean;
   /** GF: start at this difficulty (Keep and play: the Generate screen's). Absent: the game's own, as before. */

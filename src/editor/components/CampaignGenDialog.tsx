@@ -268,6 +268,16 @@ const LS_PINNED = 'sfm.campaignGen.seedTyped';
 /** FRESH: a new campaign seed. */
 const newSeed = () => codeFrom(crypto.getRandomValues(new Uint32Array(1))[0]);
 
+/** LEN: the campaign lengths (missions): Short 3–5, Medium 6–10, Long 11–20 suit them; Custom is any from 1 to 100. */
+const LENGTHS = { short: 4, medium: 8, long: 15 } as const;
+type LengthKind = keyof typeof LENGTHS | 'custom';
+const LENGTH_HINT: Record<LengthKind, string> = {
+  short: 'Short: 4 missions. One complete story: the problem, what is behind it, and the end of it.',
+  medium: 'Medium: 8 missions in chapters, with a midpoint and a low point before the end.',
+  long: 'Long: 15 missions over several chapters: more places, people, turns and discoveries.',
+  custom: 'Custom: set the number of maps below. The story is planned for that many from the start.',
+};
+
 function Choices({
   s,
   set,
@@ -287,6 +297,11 @@ function Choices({
   const showHorror = s.genre === 'horror' || s.genre2 === 'horror';
   const showOutbreak = s.genre === 'zombie' || s.genre2 === 'zombie';
   const preset = CAMPAIGN_PRESETS.find((p) => p.id === s.preset);
+  // LEN: which length is shown as chosen: the preset whose number this is, else Custom (also when Custom was clicked).
+  const [customLength, setCustomLength] = useState(false);
+  const lengthKind: LengthKind = customLength
+    ? 'custom'
+    : ((Object.keys(LENGTHS) as (keyof typeof LENGTHS)[]).find((k) => LENGTHS[k] === s.length) ?? 'custom');
   return (
     <div className="cg-choices" data-testid="cg-choices">
       <Field label="Start from" hint="A preset sets the genre and the sliders together; change anything after.">
@@ -335,8 +350,51 @@ function Choices({
           />
         </Field>
       )}
+      {/* LEN (owner brief 2026-12-09, campaign length): Short, Medium, Long or any number; the story is planned for the
+          length from the start (one clear arc when short, chapters, a midpoint and a low point when longer). */}
+      <Field label="Length" hint={LENGTH_HINT[lengthKind]}>
+        <Segmented
+          value={lengthKind}
+          onChange={(k) => {
+            setCustomLength(k === 'custom');
+            if (k !== 'custom') set({ length: LENGTHS[k] });
+          }}
+          options={[
+            {
+              value: 'short',
+              label: 'Short',
+              tip: `${LENGTHS.short} missions: one complete story, start to finish.`,
+            },
+            {
+              value: 'medium',
+              label: 'Medium',
+              tip: `${LENGTHS.medium} missions: chapters, a midpoint and a low point before the end.`,
+            },
+            {
+              value: 'long',
+              label: 'Long',
+              tip: `${LENGTHS.long} missions: several chapters, more places, people and turns.`,
+            },
+            {
+              value: 'custom',
+              label: 'Custom',
+              tip: 'Any number of missions from 1 to 100.',
+            },
+          ]}
+          testId="cg-length-kind"
+        />
+      </Field>
       <Field label="Maps" hint="1 to 100. Long campaigns can be built a chapter at a time.">
-        <Stepper value={s.length} min={1} max={100} onChange={(v) => set({ length: v })} testId="cg-length" />
+        <Stepper
+          value={s.length}
+          min={1}
+          max={100}
+          onChange={(v) => {
+            set({ length: v });
+            setCustomLength(!(Object.values(LENGTHS) as number[]).includes(v));
+          }}
+          testId="cg-length"
+        />
       </Field>
       <Field label="Map size">
         <Segmented

@@ -106,26 +106,26 @@ export const BEATS: Record<Beat, BeatInfo> = {
 /** Mission kinds as objectives: the goal kinds the game has, with plain words. {target} is a thing or person, {place} the place. */
 // prettier-ignore
 export const OBJECTIVES: Record<MissionType, { goal: GoalKind; text: string[] }[]> = {
-  recon: [{ goal: 'reach', text: ['Get eyes on {landmark}', 'Scout {place} as far as {landmark}'] }, { goal: 'exit', text: ['Get back out and report'] }],
+  recon: [{ goal: 'reach', text: ['Get eyes on {landmark}', 'Scout {place} as far as {landmark}'] }, { goal: 'exit', text: ['Get back out and report', 'Get back and tell them what you saw', 'Report back'] }],
   rescue: [{ goal: 'reach', text: ['Find {target}', 'Reach {target} at {place}'] }, { goal: 'exit', text: ['Get {target} out', 'Bring {target} back'] }],
-  investigation: [{ goal: 'read', text: ['Find out what happened at {place}', 'Find the {record} at {place}'] }, { goal: 'exit', text: ['Get out with what you found'] }],
-  evacuation: [{ goal: 'reach', text: ['Reach the people at {landmark}'] }, { goal: 'exit', text: ['Lead the way out', 'Get everyone to the exit'] }],
-  defense: [{ goal: 'kill_all', text: ['Hold {place}', 'Hold {landmark} until it is clear'] }, { goal: 'exit', text: ['Fall back to the exit'] }],
-  assault: [{ goal: 'kill_all', text: ['Take {place} back', 'Clear {place}'] }, { goal: 'exit', text: ['Get to the far side'] }],
-  infiltration: [{ goal: 'take', text: ['Get {target} without being stopped', 'Take {target} from {place}'] }, { goal: 'exit', text: ['Get out the way you came, or any way'] }],
-  exploration: [{ goal: 'reach', text: ['Find a way through {place}', 'Reach {landmark}'] }, { goal: 'secrets', text: ['Look around: there may be more here'] }, { goal: 'exit', text: ['Find the way on'] }],
-  recovery: [{ goal: 'take', text: ['Recover {target}', 'Bring back {target}'] }, { goal: 'exit', text: ['Get it back safely'] }],
-  escort: [{ goal: 'reach', text: ['Meet {target} at {landmark}'] }, { goal: 'exit', text: ['Clear the road out for {target}'] }],
-  survival: [{ goal: 'kill_all', text: ['Survive until it is over', 'Last the night at {place}'] }, { goal: 'exit', text: ['Get clear when you can'] }],
-  sabotage: [{ goal: 'reach', text: ['Get to {landmark}', 'Reach {landmark} and wreck it'] }, { goal: 'exit', text: ['Get out before anyone works out what you did'] }],
-  pursuit: [{ goal: 'reach', text: ['Catch up with {target}', 'Follow the trail to {landmark}'] }, { goal: 'exit', text: ['Keep going'] }],
-  containment: [{ goal: 'reach', text: ['Close {seal}', 'Get to {landmark} and shut it'] }, { goal: 'kill_all', text: ['Clear whatever got out'] }, { goal: 'exit', text: ['Get out before it opens again'] }],
+  investigation: [{ goal: 'read', text: ['Find out what happened at {place}', 'Find the {record} at {place}'] }, { goal: 'exit', text: ['Get out with what you found', 'Take what you learn back out', 'Leave with the answer'] }],
+  evacuation: [{ goal: 'reach', text: ['Reach the people at {landmark}'] }, { goal: 'exit', text: ['Lead the way out', 'Get everyone to the exit', 'Bring them all out'] }],
+  defense: [{ goal: 'kill_all', text: ['Hold {place}', 'Hold {landmark} until it is clear'] }, { goal: 'exit', text: ['Fall back to the exit', 'Pull out when it holds', 'Get out once it is quiet'] }],
+  assault: [{ goal: 'kill_all', text: ['Take {place} back', 'Clear {place}'] }, { goal: 'exit', text: ['Get to the far side', 'Push through to the way out', 'Break out the other end'] }],
+  infiltration: [{ goal: 'take', text: ['Get {target} without being stopped', 'Take {target} from {place}'] }, { goal: 'exit', text: ['Get out the way you came, or any way', 'Slip back out', 'Get clear before the alarm goes up'] }],
+  exploration: [{ goal: 'reach', text: ['Find a way through {place}', 'Reach {landmark}'] }, { goal: 'secrets', text: ['Look around: there may be more here', 'Search the corners: something may be hidden', 'Look for anything worth keeping'] }, { goal: 'exit', text: ['Find the way on', 'Find a way through', 'Find where it goes next'] }],
+  recovery: [{ goal: 'take', text: ['Recover {target}', 'Bring back {target}'] }, { goal: 'exit', text: ['Get it back safely', 'Carry it out', 'Bring it home in one piece'] }],
+  escort: [{ goal: 'reach', text: ['Meet {target} at {landmark}'] }, { goal: 'exit', text: ['Clear the road out for {target}', 'See {target} out safely', 'Get {target} to the way out'] }],
+  survival: [{ goal: 'kill_all', text: ['Survive until it is over', 'Last the night at {place}'] }, { goal: 'exit', text: ['Get clear when you can', 'Get out at first chance', 'Leave when it lets up'] }],
+  sabotage: [{ goal: 'reach', text: ['Get to {landmark}', 'Reach {landmark} and wreck it'] }, { goal: 'exit', text: ['Get out before anyone works out what you did', 'Get away before they notice', 'Slip out before the smoke'] }],
+  pursuit: [{ goal: 'reach', text: ['Catch up with {target}', 'Follow the trail to {landmark}'] }, { goal: 'exit', text: ['Keep going', 'Stay on the trail', 'Do not lose them now'] }],
+  containment: [{ goal: 'reach', text: ['Close {seal}', 'Get to {landmark} and shut it'] }, { goal: 'kill_all', text: ['Clear whatever got out'] }, { goal: 'exit', text: ['Get out before it opens again', 'Leave before it gives way', 'Get clear of it'] }],
   escape: [{ goal: 'exit', text: ['Get out of {place}', 'Find any way out'] }],
-  'abandoned-site': [{ goal: 'read', text: ['Find out where everyone went', 'Find the last {record} entry'] }, { goal: 'exit', text: ['Leave the way they did not'] }],
-  settlement: [{ goal: 'reach', text: ['Find the people in charge at {place}', 'Find out who still lives at {place}'] }, { goal: 'exit', text: ['Go on when you are ready'] }],
-  'missing-person': [{ goal: 'read', text: ['Find a trace of {target}'] }, { goal: 'reach', text: ['Find {target}'] }, { goal: 'exit', text: ['Get out'] }],
-  siege: [{ goal: 'kill_all', text: ['Break the siege at {place}'] }, { goal: 'exit', text: ['Get through to the other side'] }],
-  final: [{ goal: 'kill', text: ['End it at {landmark}', 'Face what is waiting at {landmark}'] }, { goal: 'exit', text: ['Walk out'] }],
+  'abandoned-site': [{ goal: 'read', text: ['Find out where everyone went', 'Find the last {record} entry'] }, { goal: 'exit', text: ['Leave the way they did not', 'Get out while you still can', 'Find your own way out'] }],
+  settlement: [{ goal: 'reach', text: ['Find the people in charge at {place}', 'Find out who still lives at {place}'] }, { goal: 'exit', text: ['Go on when you are ready', 'Move on', 'Head out on the road again'] }],
+  'missing-person': [{ goal: 'read', text: ['Find a trace of {target}'] }, { goal: 'reach', text: ['Find {target}'] }, { goal: 'exit', text: ['Get out', 'Get back out', 'Get clear'] }],
+  siege: [{ goal: 'kill_all', text: ['Break the siege at {place}'] }, { goal: 'exit', text: ['Get through to the other side', 'Break through', 'Cut a way out'] }],
+  final: [{ goal: 'kill', text: ['End it at {landmark}', 'Face what is waiting at {landmark}'] }, { goal: 'exit', text: ['Walk out', 'Walk out of it', 'Leave it behind'] }],
 };
 
 /** How a mission follows the last one, as the first words of its intro. */
@@ -153,7 +153,7 @@ export const REASONS: Record<MissionType, string[]> = {
   evacuation: ['The people at {place} have hours, not days.', 'Nobody at {place} will leave unless someone comes and shows them the way.'],
   defense: ['If {place} falls, there is nothing between {threat} and everyone else.', 'Everyone you have met so far is sleeping behind {place}.'],
   assault: ['{Place} is the one way through, and it has to be cleared before anyone else can use it.', 'While {place} is lost, the others are cut off.'],
-  infiltration: ['Without {target}, the people waiting on you go without.', 'Whoever has {target} decides who lasts. Better it is you.'],
+  infiltration: ['Without {target}, [the people waiting on you go without|nobody back home lasts the month|the others go short, or worse].', 'Whoever has {target} decides who lasts. Better it is you.'],
   exploration: ['The only way on is through {place}, and nobody has mapped it since {disaster}.', 'Somewhere in {place} is the way on. Nobody else is going to find it.'],
   recovery: ['Everyone is short of {target}, and the last of it is at {place}.', 'Without {target}, everything else you have done comes undone.'],
   escort: ['{Target} cannot make the road alone.', '{Target} is the only one who knows the way, and the only one who cannot defend it.'],
@@ -172,7 +172,7 @@ export const REASONS: Record<MissionType, string[]> = {
 /** The situation at the start, by beat. */
 // prettier-ignore
 export const SITUATIONS: Record<Beat, string[]> = {
-  arrival: ['{opening} {place} is where it started, or where people think it did.', '{opening} Nobody from outside has come to {place} since {disaster}. You are the first stranger they have seen.', '{opening} You have been sent to {place} to find out what everyone else is too busy to ask.'],
+  arrival: ['{opening} [{place} is where it started, or where people think it did|Ask anyone and they will tell you it started at {place}|Every story about it begins at {place}|It began at {place}, if you believe what people say].', '{opening} Nobody from outside has come to {place} since {disaster}. You are the first stranger they have seen.', '{opening} You have been sent to {place} to find out what everyone else is too busy to ask.'],
   introduce: ['[Someone at {place} has been holding out alone|Someone has held out at {place}, alone, since {disaster}|There is one person left at {place}, and they have not given up].', '[There is a survivor at {place}, and survivors know things|Somebody lived through {disaster} at {place}. They will know things|A survivor at {place} has seen {threat} up close].', '[There is someone at {place} who says they will only talk to you|Someone at {place} will talk, but only to you|A voice from {place} asked for you by name].'],
   investigate: ['[There are papers at {place} that somebody did not have time to burn|Somebody at {place} left papers behind when {disaster} came|{place} still has its records. Nobody had time to burn them].', '[{place} was abandoned in a hurry. Hurry leaves things behind|Whoever ran {place} left in a hurry, and left things|{place} was emptied the day {disaster} came, and badly].', '[If anyone wrote down what happened, it was at {place}|If there is a record of {disaster}, it is at {place}|The records from before {disaster} ended up at {place}].'],
   escalate: ['[{threat} are coming in greater numbers now, and they are coming to {place}|More {threat} every day, and today they are heading for {place}|The numbers have changed. {place} is where {threat} are gathering].', '[It is getting worse. {place} is where worse arrives next|{disaster} is getting worse, and {place} is next|Worse is coming, and it is coming to {place}].', '[{place} has gone quiet. Quiet is never good any more|Nobody has heard from {place} since yesterday|{place} stopped answering. Since {disaster}, silence means trouble].'],

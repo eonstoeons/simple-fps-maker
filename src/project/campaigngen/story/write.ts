@@ -21,7 +21,7 @@
 import { Rng, hashString } from '../../../music/rng';
 import type { DocKind } from '../../story';
 import { fitDocKind } from '../compat';
-import { phrasesOf } from '../state';
+import { phrasesOf, shortsOf } from '../state';
 import type { Bible, CampaignState, Character, MissionStory, WriteMissionOptions, WrittenDoc, WrittenLine, WrittenScene } from '../types';
 import { CAN_SPEAK, MINUTES_PER_DAY } from '../types';
 import { OBJECTIVES, REASONS, RESULTS, SITUATIONS, TRANSITIONS } from './beats';
@@ -93,22 +93,23 @@ interface Person {
 
 /** How the handler brings an old choice back up, before saying what came of it. */
 const ECHO_LEADS = [
-  'I keep coming back to it.',
-  'I still think about that day.',
-  'It comes back to me at odd hours.',
-  'I went over it again last night.',
-  'People still talk about it here.',
-  'It came up again over supper.',
-  'Somebody brought it up again today.',
-  'The new arrivals have all heard about it.',
-  'We are still living with that choice.',
-  'That choice still follows us about.',
-  'What you chose then is still with us.',
-  'Nobody here has forgotten it.',
-  'It has not gone away, you know.',
-  'Some things stay with a place.',
-  'I heard two people arguing about it.',
-  'You can still feel it in the place.',
+  // REP: each with other wordings, chosen by the campaign, so two campaigns do not share the same lead word for word.
+  '[I keep coming back to it|I keep turning it over|It keeps coming back to me].',
+  '[I still think about that day|That day is still with me|I think about that day more than I should].',
+  '[It comes back to me at odd hours|It wakes me some nights|It finds me when I least want it].',
+  '[I went over it again last night|I lay awake going over it again|I was turning it over half the night].',
+  '[People still talk about it here|It still gets talked about here|They still talk about it round here].',
+  '[It came up again over supper|Somebody raised it again over supper|It came up again while we ate].',
+  '[Somebody brought it up again today|Someone mentioned it again today|It got brought up again today].',
+  '[The new arrivals have all heard about it|Everyone new here has heard the story|Even the newcomers know about it].',
+  '[We are still living with that choice|We live with that choice every day|That choice is with us every day].',
+  '[That choice still follows us about|That choice follows us around still|We have not got out from under that choice].',
+  '[What you chose then is still with us|What you decided then is with us yet|Your choice then is still with us].',
+  '[Nobody here has forgotten it|Nobody here forgets it|It has not been forgotten here].',
+  "[It has not gone away, you know|It hasn't gone anywhere, you know|It did not go away, you know].",
+  '[Some things stay with a place|Some things stay in a place|A place holds on to some things].',
+  '[I heard two people arguing about it|Two people were arguing about it this morning|I heard it argued over again].',
+  '[You can still feel it in the place|You can still feel it here|The place still feels it].',
 ];
 
 /** Quiet talk, where a person may say something of their own life. Never a briefing, a confession, grief or a goodbye. */
@@ -128,7 +129,7 @@ export class Phrasing {
   ) {}
   /** How many times this text (its most-used sentence opening) was used before, here or in earlier missions. */
   uses(t: string): number {
-    const ph = phrasesOf(t);
+    const ph = [...phrasesOf(t), ...shortsOf(t)];
     return Math.max(this.local[`=${t.toLowerCase()}`] ?? 0, ...ph.map((p) => (this.used[p] ?? 0) + (this.local[p] ?? 0)));
   }
   /**
@@ -146,7 +147,7 @@ export class Phrasing {
     // A line with no sentence of four words or more leaves no trace between missions, so it would always look unused and
     // win every time: it counts as used as often as the most-used countable line of the pool.
     const raw = list.map((t) => this.uses(t));
-    const seen = list.map((t) => phrasesOf(t).length > 0);
+    const seen = list.map((t) => phrasesOf(t).length > 0 || shortsOf(t).length > 0);
     const top = Math.max(0, ...raw.filter((_s, i) => seen[i]));
     const scores = raw.map((s, i) => (seen[i] ? s : Math.max(s, top)));
     const best = Math.min(...scores);
@@ -160,7 +161,7 @@ export class Phrasing {
         const alt = fill(t0, { ...ctx, _v: `${ctx._v ?? ''}|${k}` });
         if (this.uses(alt) < this.uses(got)) got = alt;
       }
-    for (const p of phrasesOf(got)) this.local[p] = (this.local[p] ?? 0) + 1;
+    for (const p of [...phrasesOf(got), ...shortsOf(got)]) this.local[p] = (this.local[p] ?? 0) + 1;
     this.local[`=${got.toLowerCase()}`] = (this.local[`=${got.toLowerCase()}`] ?? 0) + 1;
     return got;
   }
@@ -331,8 +332,10 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
   const targetName =
     rescueTarget?.name ?? (forPeople ? 'the survivors' : type === 'recovery' || type === 'infiltration' ? cargoFor() : (craft.words.record ?? 'the records'));
   const objCtx = { ...ctx, landmark: landmark || 'the far end', target: targetName, seal: craft.words.seal ?? 'the door' };
+  // REP: the least-used wording through the campaign (was a plain random pick, so two missions of one kind often had
+  // word for word the same objective).
   const objectives = (OBJECTIVES[type] ?? OBJECTIVES.recon).map((o) => ({
-    text: fill(rng.pick(o.text), objCtx),
+    text: phr.pick(o.text, objCtx) || fill(o.text[0], objCtx),
     goal: o.goal,
     optional: o.goal === 'secrets',
   }));
@@ -1097,7 +1100,7 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
               say(
                 [
                   'You are still at {place}.',
-                  'You have not left {place}. It has not finished with you.',
+                  '[You have not left {place}. It has not finished with you|{place} again. It is not done with you yet|You never got clear of {place}, and now you know why].',
                   '[Still {place}. It feels bigger than it did|Still {place}. It has changed since this morning|Still at {place}, and it feels less like shelter now].',
                 ],
                 {},

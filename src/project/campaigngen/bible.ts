@@ -6,6 +6,7 @@
  *
  * Also: regenerating one mission or one chapter while keeping every other mission as it is.
  */
+import { repeatsAgainst } from './repeats';
 import { hashString } from '../../music/rng';
 import { auditMission, auditOutline, isConfirmed } from './continuity';
 import { CONDITION_RANK, laterToReview, makeOutline, outlineOne, retimeToOutline } from './outline';
@@ -116,17 +117,37 @@ export function auditAndFix(b: Bible, story: StoryFns = STORY): Finding[] {
 }
 
 /** Write one mission, audit it, and write it again (or leave out what contradicts canon) until it is clean. */
-export function writeChecked(b: Bible, s: CampaignState, index: number, story: StoryFns = STORY): { story: MissionStory; findings: Finding[] } {
+export function writeChecked(
+  b: Bible,
+  s: CampaignState,
+  index: number,
+  story: StoryFns = STORY,
+  before: readonly MissionStory[] = [],
+): { story: MissionStory; findings: Finding[] } {
   let last: { story: MissionStory; findings: Finding[] } | null = null;
   const rewritten: Finding[] = [];
+  // REP: a mission that says again what an earlier one said (word for word or nearly) is written again too; of the
+  // versions with no contradiction, the one with the fewest repeats is kept (three attempts in all, as before).
+  let best: {
+    story: MissionStory;
+    findings: Finding[];
+    repeats: number;
+  } | null = null;
   for (let attempt = 0; attempt < 3; attempt++) {
     const st = story.writeMission(b, s, index, { attempt, avoid: last?.findings.filter(isConfirmed) ?? [] });
     applyEdits(b, index, st);
     const findings = auditMission(b, s, index, st);
-    if (!findings.some(isConfirmed)) return { story: st, findings: [...rewritten, ...findings] };
+    if (!findings.some(isConfirmed)) {
+      const repeats = before.length ? repeatsAgainst(b, before, st, index).length : 0;
+      if (!best || repeats < best.repeats) best = { story: st, findings: [...rewritten, ...findings], repeats };
+      if (repeats === 0 || b.outline[index]?.edits) return { story: best.story, findings: best.findings };
+      last = { story: st, findings };
+      continue;
+    }
     for (const f of findings.filter(isConfirmed)) rewritten.push({ ...f, fixed: `Written again (attempt ${attempt + 2}).` });
     last = { story: st, findings };
   }
+  if (best) return { story: best.story, findings: best.findings };
   // Still contradicting: leave out the documents and scenes the findings are about.
   const bad = new Set(last!.findings.filter(isConfirmed).map((f) => f.subject));
   const st = {
@@ -163,7 +184,7 @@ export function writeAll(
   let s = withStory(b, initialState(b), story);
   for (let i = 0; i < upTo; i++) {
     states.push(s);
-    const w = writeChecked(b, s, i, story);
+    const w = writeChecked(b, s, i, story, stories);
     stories.push(w.story);
     findings.push(...w.findings);
     s = advanceState(b, s, i, w.story);

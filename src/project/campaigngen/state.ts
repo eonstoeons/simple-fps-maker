@@ -52,6 +52,24 @@ function knowsAt(b: Bible, who: string, at: number): string[] {
   return b.plan.facts.filter((f) => f.knownBy.some((k) => k.who === who && k.from <= at) || (f.public !== undefined && f.public <= at)).map((f) => f.id);
 }
 
+/**
+ * REP: short sentences (two or three words: "Now you know.", "Take your time.") as keys of their own ("~now you know"),
+ * so the writer can avoid saying them again too (phrasesOf counts sentences of four words or more).
+ */
+export function shortsOf(text: string): string[] {
+  return text
+    .split(/(?<=[.!?])\s+/)
+    .map((s) =>
+      s
+        .toLowerCase()
+        .replace(/[^a-z' ]/g, ' ')
+        .split(/\s+/)
+        .filter(Boolean),
+    )
+    .filter((w) => w.length >= 2 && w.length <= 3)
+    .map((w) => `~${w.join(' ')}`);
+}
+
 /** Phrases that count as a repeat: the first five words of each sentence. */
 export function phrasesOf(text: string): string[] {
   return text
@@ -99,6 +117,12 @@ export function advanceState(b: Bible, s: CampaignState, index: number, story?: 
   if (story) {
     for (const d of story.documents) for (const p of phrasesOf(d.text)) used.phrases[p] = (used.phrases[p] ?? 0) + 1;
     for (const sc of story.scenes) for (const l of sc.lines) for (const p of phrasesOf(l.text)) used.phrases[p] = (used.phrases[p] ?? 0) + 1;
+    // REP: the intro card, objectives and ending count too, and short sentences (shortsOf), so the next missions say
+    // them differently.
+    const rest = [...story.intro.map((x) => x.text), ...(story.objectives ?? []).map((o) => o.text), story.ending.text];
+    for (const t of rest) for (const p of phrasesOf(t)) used.phrases[p] = (used.phrases[p] ?? 0) + 1;
+    for (const t of [...rest, ...story.scenes.flatMap((sc) => sc.lines.map((l) => l.text))])
+      for (const p of shortsOf(t)) used.phrases[p] = (used.phrases[p] ?? 0) + 1;
   }
   for (const p of m.purposes) used.patterns[p] = (used.patterns[p] ?? 0) + 1;
   return {

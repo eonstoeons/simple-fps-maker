@@ -164,7 +164,7 @@ export const ANTAGONIST_LINES: Record<'person' | 'group' | 'force', { first: str
     argue: [
       'You call it a crime. [We call it the only plan anyone made|We call it getting on with it|We call it the work nobody else would do].', '[Every one of us lost someone to {disaster}|All of us buried someone after {disaster}|Not one of us came through {disaster} whole|Ask anyone here who they lost to {disaster}]. [What did you lose, that gives you the right?|And you come here to judge us?|Who did you lose, to talk to me like that?|Where were you when it mattered?]', 'Join us or go. There is no third road. [There used to be. It was called {authority}, and it ran|{authority} was the third road, and it fled|The third road was {authority}, and it left first].',
       'We kept {settlement} fed while {authority} kept minutes. [Ask who ate last winter.|Ask anyone who ate this week.|Ask who brought the water.]',
-      'You shoot at us and call it law. [We shoot back and call it supper.|We call it the same thing you do.|We call it staying alive.]',
+      '[You shoot at us and call it law|You fire on us and call it the law|You shoot at us and call it order]. [We shoot back and call it supper.|We call it the same thing you do.|We call it staying alive.]',
       '[You had {place} for a year and did nothing with it|{place} had its chance with your people|Your people had their chance at {place}]. Now it is ours.',
       'Every wall in {settlement} we built ourselves, after {disaster}. [You want them, climb them.|Come and take one.|You will not get them by asking.]',
     ],
@@ -274,7 +274,7 @@ export const YOU_FOUND_IT: string[] = ["[So you found it|You've read it, then|I 
 export const WHY_TRUTH: string[] = ['I did it {why}.', 'Why? {why}. That is all.', 'All of it was {why}. I would do it again.'];
 /** The next mission, from someone who heard the truth: the lie is not forgotten ({culprit}). */
 export const LIE_AFTER: string[] = [
-  "I keep going over everything {culprit} told us since {disaster}. [I don't know what's true any more.|Some of it kept us alive. That's the worst part.]",
+  "[I keep going over everything {culprit} told us since {disaster}|I keep turning over every word {culprit} said since {disaster}|Everything {culprit} told us since {disaster}, I keep going back over it]. [I don't know what's true any more.|Some of it kept us alive. That's the worst part.]",
   "[Every word {culprit} said about {disaster}, I'm checking again|I can't hear {culprit} say anything about {disaster} now without checking it]. I don't know whether to be angry or grateful.",
 ];
 /** The same, when the liar travelled with the group. */

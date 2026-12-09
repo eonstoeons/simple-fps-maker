@@ -1093,7 +1093,8 @@ export function planStory(
     world.bridge?.text ?? '',
     opening || (threat?.initial ? sentence(threat.initial) : ''),
     player.stake,
-    `The question nobody will answer: ${mysteries[0].question[0].toLowerCase()}${mysteries[0].question.slice(1)}`,
+    // REP: the lead-in to the central question in several wordings (was the same in every campaign).
+    `${['The question nobody will answer', 'What nobody will say out loud', 'The thing nobody asks in company', 'The question under all of it', 'What you keep coming back to'][hashString(`${seed}|q`) % 5]}: ${mysteries[0].question[0].toLowerCase()}${mysteries[0].question.slice(1)}`,
   ]
     .filter(Boolean)
     .join(' ');

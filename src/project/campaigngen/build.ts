@@ -200,22 +200,67 @@ function sceneLines(mission: string, sceneKey: string, sc: WrittenScene, speaker
 
 /** How word reaches the player from far away: radio, else the best the world has (spec §52: nothing out of its era). */
 export type Carrier = 'radio' | 'telegram' | 'letter' | 'runner';
-const CARRIER: Record<Carrier, { word: string; start: (name: string) => string; later: (name: string) => string }> = {
-  radio: { word: 'radio', start: () => '', later: () => '' },
+// REP (owner, 2026-12-09: "the campaign generator … seems to repeat a lot of the same phrasing"): each way has several
+// phrasings, taken in turn through the campaign (carrierLine: by 11 a mission, which shares no factor with 5, 6 or 7, so
+// every phrasing comes once before any comes again), so the same words do not come every mission.
+const CARRIER: Record<Carrier, { word: string; start: ((name: string) => string)[]; later: ((name: string) => string)[] }> = {
+  radio: { word: 'radio', start: [() => ''], later: [() => ''] },
   telegram: {
     word: 'telegram',
-    start: (n) => `A telegram from ${n} is waiting for you.`,
-    later: (n) => `A runner catches up with you, a telegram from ${n} in hand.`,
+    start: [
+      (n) => `A telegram from ${n} is waiting for you.`,
+      (n) => `There is a telegram for you, from ${n}.`,
+      (n) => `The telegraph clerk hands you a telegram form with ${n}'s name at the bottom.`,
+      (n) => `A telegram from ${n} got here before you did.`,
+      (n) => `${n} has wired ahead. The telegram is waiting.`,
+      (n) => `Word from ${n} is waiting for you, in a telegram.`,
+      (n) => `The wire office has kept a telegram back for you. It is from ${n}.`,
+    ],
+    later: [
+      (n) => `A runner catches up with you, a telegram from ${n} in hand.`,
+      (n) => `A telegram from ${n} reaches you on the way.`,
+      (n) => `Someone has run a telegram out to you. It is from ${n}.`,
+      (n) => `A folded telegram is pressed into your hand. ${n} sent it.`,
+      (n) => `A boy on a bicycle finds you with a telegram from ${n}.`,
+      (n) => `${n} has wired, and the telegram catches up with you here.`,
+      (n) => `The telegram from ${n} finds you halfway in.`,
+    ],
   },
   letter: {
     word: 'letter',
-    start: (n) => `A letter from ${n} was left for you.`,
-    later: (n) => `A messenger finds you with a letter from ${n}.`,
+    start: [
+      (n) => `A letter from ${n} was left for you.`,
+      (n) => `There is a letter waiting, in ${n}'s hand.`,
+      (n) => `Someone has left a letter for you. It is from ${n}.`,
+      (n) => `A sealed letter from ${n} is waiting where you stop.`,
+      (n) => `${n} has written ahead. The letter is waiting.`,
+      (n) => `A letter in ${n}'s writing was left where you would find it.`,
+    ],
+    later: [
+      (n) => `A messenger finds you with a letter from ${n}.`,
+      (n) => `A letter from ${n} catches up with you.`,
+      (n) => `A rider brings a letter from ${n}.`,
+      (n) => `A folded letter reaches you on the way. It is from ${n}.`,
+      (n) => `Someone presses a letter into your hand: ${n} has written.`,
+      (n) => `A letter from ${n} is handed to you, the seal still warm from someone's pocket.`,
+    ],
   },
   runner: {
     word: 'message',
-    start: (n) => `A runner is waiting for you with word from ${n}.`,
-    later: (n) => `A runner finds you, out of breath, with word from ${n}.`,
+    start: [
+      (n) => `A runner is waiting for you with word from ${n}.`,
+      (n) => `Word from ${n} is waiting for you, carried by a runner.`,
+      (n) => `A runner has been waiting for you. ${n} sent them.`,
+      (n) => `Someone sent by ${n} is waiting, with a message for you.`,
+      (n) => `${n} has sent word ahead with a runner.`,
+    ],
+    later: [
+      (n) => `A runner finds you, out of breath, with word from ${n}.`,
+      (n) => `Someone catches up with you, sent by ${n}.`,
+      (n) => `A runner reaches you with a message from ${n}.`,
+      (n) => `Word from ${n} catches up with you, carried at a run.`,
+      (n) => `A messenger, still breathing hard, brings word from ${n}.`,
+    ],
   },
 };
 
@@ -224,13 +269,17 @@ export function carrierOf(b: Bible): Carrier {
   return tags.has('radio') ? 'radio' : tags.has('telegraph') ? 'telegram' : tags.has('writing') ? 'letter' : 'runner';
 }
 
-/** The narrator's line that says how a distant scene's words came, before them. */
-function carrierLine(id: string, carrier: Carrier, sc: WrittenScene, name: string): DialogueLine {
+/**
+ * The narrator's line that says how a distant scene's words came, before them: the phrasing taken in turn by `turn`
+ * (the mission and the scene, offset by the campaign), so the next missions say it differently.
+ */
+function carrierLine(id: string, carrier: Carrier, sc: WrittenScene, name: string, turn: number): DialogueLine {
   const c = CARRIER[carrier];
+  const pool = sc.when === 'start' ? c.start : c.later;
   return {
     id,
     speaker: null,
-    text: (sc.when === 'start' ? c.start(name) : c.later(name)).slice(0, 400),
+    text: pool[((turn % pool.length) + pool.length) % pool.length](name).slice(0, 400),
     audio: null,
     voiced: true,
     when: null,
@@ -258,6 +307,8 @@ function addStory(project: Project, b: Bible, index: number, st: MissionStory, l
   // A distant voice: a radio where the world has radio; before radios the same words come by telegram, by letter
   // or by a runner, and the scene says so first.
   const carrier = carrierOf(b);
+  // (Where the campaign starts in the courier phrasings: from its seed, so campaigns differ too.)
+  const turnBase = [...String(b.settings.seed || b.plan.title)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % 97;
   const speakerOf = (id: string, distant: boolean): string | null => {
     const radio = distant && carrier === 'radio';
     const c = chars.get(id);
@@ -312,6 +363,8 @@ function addStory(project: Project, b: Bible, index: number, st: MissionStory, l
   let dlgs = [...story.dialogues];
   // A person the generator placed is talked to once: their first scene; a second scene of theirs plays by itself.
   const talked = new Set<string>();
+  // (REP: how many words-from-afar lines this mission has had, for the turn of their phrasing.)
+  let via = 0;
   st.scenes.forEach((sc, k) => {
     const key = `${idPart(sc.character)}${k}`;
     const placedId = `dlg_b_${mid}_${idPart(personKey(b, sc.character))}`;
@@ -320,7 +373,7 @@ function addStory(project: Project, b: Bible, index: number, st: MissionStory, l
     const lines = sceneLines(mid, key, sc, (id) => speakerOf(id, sc.mode === 'radio'));
     if (!lines.length) return;
     if (sc.mode === 'radio' && carrier !== 'radio')
-      lines.unshift(carrierLine(lineId(mid, key, 'via'), carrier, sc, chars.get(sc.character)?.name ?? 'someone'));
+      lines.unshift(carrierLine(lineId(mid, key, 'via'), carrier, sc, chars.get(sc.character)?.name ?? 'someone', turnBase + index * 11 + via++));
     if (placed) {
       talked.add(placedId);
       dlgs = dlgs.map((d) => (d.id === placedId ? { ...d, lines } : d));

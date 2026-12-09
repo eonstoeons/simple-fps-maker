@@ -15,6 +15,7 @@
  * Findings are classified as in §39 pass 6: confirmed contradictions are fixed or regenerated before building;
  * intentional mysteries and unreliable claims are kept.
  */
+import { callbacksOf, findRepeats, saidOf } from './repeats';
 import { allProvides, docKindFits } from './compat';
 import { forbiddenInText } from './names';
 import { CONDITION_RANK } from './outline';
@@ -303,6 +304,18 @@ export function auditCampaign(b: Bible, stories: readonly (MissionStory | undefi
       else seen.set(key, i);
     }
   });
+  // REP: what a mission says again from an earlier one, word for word or nearly (callbacks to the central questions aside).
+  const said = stories.flatMap((st, i) => (st ? saidOf(st, i) : []));
+  for (const r of findRepeats(said, callbacksOf(b)))
+    out.push(
+      find(
+        'campaign',
+        'minor',
+        r.again.mission,
+        `repeat:${r.again.kind}`,
+        `Mission ${r.again.mission + 1} ${r.how === 'exact' ? 'repeats' : 'nearly repeats'} what mission ${r.first.mission + 1} said: "${r.again.text.slice(0, 80)}".`,
+      ),
+    );
   for (const ch of b.plan.chapters) {
     const beats = b.plan.beats.slice(ch.from, ch.to + 1);
     if (beats.length >= 3 && !beats.some((x) => x.reveals.length || x.purposes.includes('develop-character') || x.purposes.includes('introduce-character')))

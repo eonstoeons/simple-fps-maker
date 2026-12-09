@@ -42,6 +42,7 @@ import { jumpBypasses } from '../playable/bypass';
 import type { PlayableReuse } from '../playable';
 import { areaHint, DEFAULT_DENSITY, isDensity, placeGenerated, type CheckpointDensity } from '../checkpointgen';
 import { checkpointsOf } from '../checkpoints';
+import { tooRoundabout } from './route';
 
 export type { GenMode, SizeId, SettingId };
 export type WeaponChoice = 'theme' | 'game' | 'any';
@@ -1046,14 +1047,24 @@ export function generateMap(raw: Partial<GenOptions>, ctx: GenContext = DEFAULT_
     o.checkpoints !== 'off' &&
     !!r.built.storeys?.length &&
     checkpointsOf(r.level).length === 0;
+  // LVX (owner's level-design brief: a clear main way, no needless backtracking): a variation whose keys send the player
+  // far off the way to the exit, for its Layout setting (route.ts), is not good enough while another may do better; the
+  // next is tried (none: the best kept, as above).
+  const roundabout = (r: ReturnType<typeof buildOnce>) => (o.mode === 'campaign' || o.mode === 'coop') && tooRoundabout(r.level, o.route);
   // A budget of variations, by work rather than by the clock (so the same code makes the same map on any machine):
   // smaller maps are quicker to make, so they get more tries.
   const tries = RULES.tries + (o.mode !== 'campaign' && o.mode !== 'coop' ? 0 : o.size === 'small' ? 4 : o.size === 'medium' ? 2 : 0);
+  // (Of those kept when none is good, one that is not roundabout before one that is: LVX.)
+  let bestRoundabout = false;
   for (let attempt = 0; attempt < tries; attempt++) {
     const r = buildOnce(o, ctx, attempt);
-    const good = r.check.ok && r.score.total >= RULES.bar && (!avoid || alikeOf(r) < RULES.alike) && !padsLost(r);
+    const rb = roundabout(r);
+    const good = r.check.ok && r.score.total >= RULES.bar && (!avoid || alikeOf(r) < RULES.alike) && !padsLost(r) && !rb;
     if (good) return finish(r, attempt, true);
-    if (!best || (r.check.ok && !best.check.ok) || (r.check.ok === best.check.ok && worth(r) > worth(best))) best = { ...r, attempt };
+    if (!best || (r.check.ok && !best.check.ok) || (r.check.ok === best.check.ok && (rb !== bestRoundabout ? !rb : worth(r) > worth(best)))) {
+      best = { ...r, attempt };
+      bestRoundabout = rb;
+    }
   }
   // None passed: simpler variations (fewer levels and keys, no maze), still from the same code, until one does.
   for (let k = 0; !best!.check.ok && k < 4; k++) {

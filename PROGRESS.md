@@ -2,6 +2,64 @@
 
 Status of each phase against [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md). Newest first.
 
+## Level design: complexity shapes the map, the way to the exit stays clear, floors follow complexity. Built, waiting for the owner's review
+
+Date: 2026-12-09. On the feature branch after the split-screen round.
+
+The owner sent two briefs: level design, navigation, flow and adjustable complexity (a clear main way at every
+setting, optional complexity off it, dead ends with a purpose, no needless backtracking), and floors by complexity
+(Normal 2-3 floors, Complex 3-4, Very Complex 4-5, Simple at most 2; small maps, the setting and the mode keep it
+sensible). Both ask to improve the existing generator, not rebuild it.
+
+### What was there already (kept)
+
+- Complexity 1-5 (Simple, Standard, Layered, Complex, Epic): keys, loops, height levels, shapes, secrets, balconies.
+- Layout (Straightforward, Some exploring, Complex): how many keys and how far off the way; Straightforward is the default.
+- Pacing curve, designed combat beats, signs, breadcrumbs, checkpoints, the strict playability gate, repairs, the score.
+- Storeys: floors above rooms, galleries, buildings up to five floors, capped by size and setting.
+
+### What changed
+
+- route.ts: how far the keys take a player off the way to the exit. generateMap passes over a variation over the
+  Layout's limit (Straightforward 30 cells and 1.5x the direct walk, Exploring 60 and 2x, Complex no limit) for the
+  next one, as it does for other shortfalls (LVX-1).
+- populate.ts: a side room with one way in, or a part of a floor above, that holds nothing gets one small reward at
+  its far end, from its own random stream after everything else (LVX-2).
+- storeys.ts: a building's height follows the complexity (3: two or three floors, 4: three or four, 5: four or five)
+  under the same size and setting caps; complexity 2 now and then gets one room with a floor above on Medium maps and
+  bigger; complexity 1 stays on one floor (LVX-3).
+- rules.ts hints and MANUAL.md say what each complexity does to floors.
+
+### Measured (324 maps before and after, same codes)
+
+- Keys too far off the way: 7 of 180 default and 4 of 72 Exploring maps before, 0 after. Every map passed its checks
+  before and after; scores unchanged.
+- Floors (average, complexity 1-5): medium 1.0, 1.25, 1.75, 2.4, 2.7 (before 1.0, 1.0, 1.8, 2.3, 2.3); large 1.0,
+  1.3, 2.6, 2.75, 3.25 (before 1.0, 1.0, 3.0, 2.5, 2.8); small at most 3. Indoor, fortress, town and mixed maps at
+  complexity 5 mostly four or five; caves, ruins and the wilds mostly one.
+
+### Not done
+
+- A second way between floors (LVX-4): each storey has one flight; the bridges that would join floors are still off.
+- Floors above are optional only (keys and exit stay on the ground floor), by design for a clear main way.
+
+### Tests
+
+- New: src/project/generator/complexity-design.test.ts 8/8 (90 maps over complexity 1-5, three sizes and themes; the
+  roundabout maps from before; rewards in dead ends and floors above; floors by complexity; the same map again; save
+  and load with every floor; the bot plays a map of each complexity and a four-floor one to the exit).
+- Generator, storeys, checkpoints, playability and devqa unit tests (174 files): 513 passed, 167 skipped (measurement
+  runs), 22 failed: 21 in devqa-adv-maps (the same 21 fail on e281366: pre-existing), 1 generator.test timeout under
+  load (passes alone, 3.1 s new and old: LVX-7).
+- Browser: generator, campaign generation, Endless, places, Keep and play, Generate screen, accessibility: 22 of 23
+  (genfix-keep-play needed its stale health numbers fixed, LVX-5; pbs-mode fails the same on e281366, LVX-6).
+
+### Also fixed this round (owner reports)
+
+- The Generate window opens at the top on the theme (it scrolled to the settings on a short screen): GENTOP-1.
+- Move up and Move down in the Maps panel move a map past the one shown next to it in its own section (an imported
+  map seemed not to move): MOVE-1. Maps-list browser tests 30/30.
+
 ## Controllers: "Controller detected" and split-screen for up to 4 players (v1.1 alpha). Built, waiting for the owner's review
 
 Date: 2026-12-09. On the feature branch after the v1.1 alpha checkpoint.

@@ -264,6 +264,7 @@ export function GenerateDialog({ mode, episode }: { mode?: GenMode; episode?: st
               aria-checked={o.theme === 'random'}
               className={`gen-card gen-theme${o.theme === 'random' ? ' on' : ''}`}
               onClick={() => set({ theme: 'random' })}
+              data-autofocus={o.theme === 'random' || undefined}
               data-testid="gen-theme-random"
               data-tip="A theme picked by the map code."
             >
@@ -636,6 +637,9 @@ function ThemeCard({ id, on, onPick }: { id: string; on: boolean; onPick: () => 
       aria-checked={on}
       className={`gen-card gen-theme${on ? ' on' : ''}`}
       onClick={onPick}
+      // (The window opens with the chosen theme in focus, so it opens at the top: the first box further down would
+      // scroll it to the settings on a short screen. Owner, 2026-12-09.)
+      data-autofocus={on || undefined}
       data-testid={`gen-theme-${id}`}
       data-tip={t.description}
     >

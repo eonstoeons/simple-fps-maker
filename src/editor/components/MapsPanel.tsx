@@ -50,13 +50,20 @@ const rename = (id: string, name: string) =>
 /** Where a row is: in an episode (its place there), or in a plain list. */
 interface RowPlace {
   episode?: Episode;
+  /** The ids of the list the row is shown in, in that order: Move up and down go past the map shown next to it. */
+  list?: readonly string[];
+  /** The list starts with the start map, which stays first (the play-order list). */
+  startFirst?: boolean;
 }
 
 function MapRow({ level, project, place, mp, onMenu }: { level: Level; project: Project; place: RowPlace; mp: boolean; onMenu: (e: { x: number; y: number }, items: MenuItem[]) => void }) {
   const levelId = useEditor((s) => s.levelId);
   const problems = levelProblems(level).filter((p) => p.severity !== 'info').length;
   const isStart = project.settings.startLevelId === level.id;
-  const index = project.levels.indexOf(level);
+  // (Its place in the list it is shown in: Move up and down go past the map shown next to it there.)
+  const shown = place.list ?? project.levels.map((l) => l.id);
+  const index = shown.indexOf(level.id);
+  const first = place.startFirst ? 1 : 0;
   const types = mapTypesOf(level);
   const ep = place.episode;
   const items = (): MenuItem[] => [
@@ -71,8 +78,8 @@ function MapRow({ level, project, place, mp, onMenu }: { level: Level; project: 
           { label: `Take out of ${ep.name} (the map stays)`, action: () => removeMapFromEpisode(ep.id, level.id) },
         ] as MenuItem[])
       : ([
-          { label: 'Move up', disabled: index === 0, action: () => store.moveLevel(level.id, -1) },
-          { label: 'Move down', disabled: index === project.levels.length - 1, action: () => store.moveLevel(level.id, 1) },
+          { label: 'Move up', disabled: index <= first, action: () => store.moveLevel(level.id, -1, shown) },
+          { label: 'Move down', disabled: index < first || index >= shown.length - 1, action: () => store.moveLevel(level.id, 1, shown) },
         ] as MenuItem[])),
     ...project.episodes
       .filter((e) => !e.levels.includes(level.id))
@@ -190,11 +197,14 @@ export function MapsPanel() {
   const is = (l: Level, t: MapType) => types.get(l.id)![t];
   const onMenu = (at: { x: number; y: number }, items: MenuItem[]) => setMenu({ ...at, items });
   const row = (l: Level, place: RowPlace = {}, key = l.id) => <MapRow key={key} level={l} project={project} place={place} mp={mp} onMenu={onMenu} />;
-  const list = (levels: Level[], place: RowPlace = {}) => (
-    <ul className="map-list" data-testid="map-list">
-      {levels.map((l, i) => row(l, place, `${l.id}:${i}`))}
-    </ul>
-  );
+  const list = (levels: Level[], place: RowPlace = {}) => {
+    const ids = levels.map((l) => l.id);
+    return (
+      <ul className="map-list" data-testid="map-list">
+        {levels.map((l, i) => row(l, { ...place, list: ids }, `${l.id}:${i}`))}
+      </ul>
+    );
+  };
 
   // Campaign: each campaign's episodes, then episodes in no campaign, then Campaign maps in no episode.
   const inEpisode = new Set(project.episodes.flatMap((e) => e.levels));
@@ -262,7 +272,7 @@ export function MapsPanel() {
         {project.episodes.filter((e) => !epInCampaign.has(e.id)).map((e) => episodeBlock(e, e.id))}
         {project.episodes.length > 0 && looseCampaign.length > 0 && <p className="panel-note map-sub-note">Not in an episode yet:</p>}
         {!project.episodes.length && ordered.length > 1 && <p className="panel-note map-sub-note">Every map in order (the start map first):</p>}
-        {list(ordered)}
+        {list(ordered, { startFirst: !project.episodes.length && ordered[0]?.id === project.settings.startLevelId })}
         <div className="btn-row map-group-new">
           <NewMapButton kind="campaign" testId="add-map" />
           <GenerateButton mode="campaign" testId="generate-map-campaign" />

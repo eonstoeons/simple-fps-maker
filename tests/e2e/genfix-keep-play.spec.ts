@@ -133,7 +133,10 @@ test('Keep and play starts at the Generate screen difficulty: Easy, then Hard; p
   expect(med.hits.length, JSON.stringify(med)).toBeGreaterThanOrEqual(3);
   const easyRatio = mean(easy.hits) / mean(med.hits);
   log.push(`easy ${JSON.stringify(easy)} medium ${JSON.stringify(med)} ratio ${easyRatio.toFixed(2)}`);
-  expect(Math.round((easy.hp / med.hp) * 100)).toBe(80);
+  // (Easy health against Medium's, as the game's balance has them since BAL-1: 55% and 80% of the base, 68.75%; each
+  // is rounded to a whole number, so one enemy's comes out 68-71%. The old Easy, 80%, and Medium's own are well outside.)
+  const easyHp = (easy.hp / med.hp) * 100;
+  expect(Math.abs(easyHp - (55 / 80) * 100), `Easy health ${easyHp.toFixed(1)}% of Medium's`).toBeLessThanOrEqual(3);
   expect(easyRatio).toBeGreaterThan(0.1);
   expect(easyRatio).toBeLessThan(0.55);
   await page.evaluate(() => window.sfm.play.stop());
@@ -159,7 +162,9 @@ test('Keep and play starts at the Generate screen difficulty: Easy, then Hard; p
   const hardRatio = mean(hard.hits) / mean(med2.hits);
   log.push(`hard ${JSON.stringify(hard)} medium ${JSON.stringify(med2)} ratio ${hardRatio.toFixed(2)}`);
   writeFileSync(`${SHOTS}/keep-play.txt`, log.join('\n'));
-  expect(Math.round((hard.hp / med2.hp) * 100)).toBe(120);
+  // (Hard against Medium since BAL-1: 100% and 80% of the base, 125%, each rounded to a whole number.)
+  const hardHp = (hard.hp / med2.hp) * 100;
+  expect(Math.abs(hardHp - (100 / 80) * 100), `Hard health ${hardHp.toFixed(1)}% of Medium's`).toBeLessThanOrEqual(3);
   expect(hardRatio).toBeGreaterThan(1.12);
   expect(hardRatio).toBeLessThan(1.8);
   await page.evaluate(() => window.sfm.play.stop());

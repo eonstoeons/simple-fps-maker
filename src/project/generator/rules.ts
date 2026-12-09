@@ -40,7 +40,7 @@ export const RULES = {
     },
     {
       name: 'Standard',
-      hint: 'Some height changes, a few loops, one key and door.',
+      hint: 'Some height changes, a few loops, one key and door; now and then a room with a floor above (Medium maps and bigger).',
       keys: 1,
       loops: 0.25,
       heights: [0, 2, 4],
@@ -51,7 +51,7 @@ export const RULES = {
     },
     {
       name: 'Layered',
-      hint: 'Two floor levels, stairs, balconies over rooms, up to two keys (Layout: one on a Straightforward Small or Medium map).',
+      hint: 'Two floor levels, stairs, balconies over rooms, buildings of two or three floors, up to two keys (Layout: one on a Straightforward Small or Medium map).',
       keys: 2,
       loops: 0.35,
       heights: [0, 4, 8],
@@ -62,7 +62,7 @@ export const RULES = {
     },
     {
       name: 'Complex',
-      hint: 'Buildings on several levels, big outdoor areas, secrets, up to three keys (Straightforward: one, two on Large maps).',
+      hint: 'Buildings of three or four floors, big outdoor areas, secrets, up to three keys (Straightforward: one, two on Large maps).',
       keys: 3,
       loops: 0.45,
       heights: [-4, 0, 4, 8],
@@ -73,7 +73,7 @@ export const RULES = {
     },
     {
       name: 'Epic',
-      hint: 'Large mixed areas, three or more levels, many secrets, optional areas; three keys with Complex layouts.',
+      hint: 'Large mixed areas, three or more levels, buildings of four or five floors, many secrets, optional areas; three keys with Complex layouts.',
       keys: 3,
       loops: 0.5,
       heights: [-8, 0, 8, 16],

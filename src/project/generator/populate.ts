@@ -115,6 +115,8 @@ export interface Placed {
     moved?: string[];
     /** DENS (S2): enemies that failed a safety rule and had no free spot of their own area that passes: left where they were. */
     stuck?: number;
+    /** LVX: small rewards put in dead ends and floors above that held nothing worth finding. */
+    sideRewards?: number;
   };
   /** DENS (S7): the floors above the ground (built.upper) with what was put on them; absent: none, or UPSTAIRS off. */
   upper?: Floor[];
@@ -2005,6 +2007,57 @@ export function populate(i: PopulateInput): Placed {
       for (let p = takeSpot(here) ?? here.shift(); p && stats.ammoDamage < want; p = takeSpot(here) ?? here.shift())
         if (putSupply(`ammo_${k.t}`, p)) stats.ammoDamage += k.d;
     }
+  }
+  // LVX (owner's level-design brief: a dead end has a reason to go there; floors above are never left empty): a room off
+  // the way on with only one way in that still holds nothing worth finding gets one small reward at its far end
+  // (ammunition for a weapon the player has, a health vial or a helmet, in turn), and so does a part of a floor above
+  // with nothing on it. From their own random stream, after everything else, so nothing else on the map moves.
+  if (!versus) {
+    const sr = rng.fork('side-rewards');
+    const WORTH = /^(pickup_|ammo_|weapon_|power_|key_|document$|artifact$|charger$|medic_station$|npc$|terminal$)/;
+    const kinds = ['ammo', 'pickup_vial', 'pickup_helmet'];
+    let turn = sr.int(0, kinds.length - 1);
+    const nextReward = () => {
+      const k = kinds[turn++ % kinds.length];
+      return k !== 'ammo' ? k : ammoKinds.length ? `ammo_${sr.pick(ammoKinds).t}` : 'pickup_vial';
+    };
+    const account = (type: string) => {
+      stats.sideRewards = (stats.sideRewards ?? 0) + 1;
+      if (type === 'pickup_vial') stats.health += 10;
+      else if (type.startsWith('ammo_')) stats.ammoDamage += ammoKinds.find((k) => `ammo_${k.t}` === type)?.d ?? 0;
+    };
+    const ways = (id: number) => plan.links.filter((l) => l.a === id || l.b === id).length;
+    const held = new Set<number>();
+    for (const t of f.things) if (WORTH.test(t.type)) held.add(built.owner[Math.floor(t.y) * W + Math.floor(t.x)]);
+    for (const a of areas) {
+      if (a.main || a.id === startArea || a.id === plan.exit || a.role === 'boss' || ways(a.id) !== 1 || held.has(a.id)) continue;
+      const here = byDist(spots(a.id), entryOf(a.id), true);
+      const p = takeSpot(here) ?? here[0];
+      if (!p) continue;
+      const type = nextReward();
+      if (putSupply(type, p)) account(type);
+    }
+    if (upper && built.storeys)
+      for (const part of built.storeys) {
+        const uf = upper[part.floor - 1];
+        if (!uf || !part.cells.length) continue;
+        const mine = new Set(part.cells);
+        if (uf.things.some((t) => WORTH.test(t.type) && mine.has(Math.floor(t.y) * W + Math.floor(t.x)))) continue;
+        const near = byKeep(part.keep);
+        const taken = new Set<number>(uf.things.map((t) => Math.floor(t.y) * W + Math.floor(t.x)));
+        const at = byDist(
+          part.cells.filter((k) => !near.has(k) && !taken.has(k)).map((k) => ({ x: k % W, y: Math.floor(k / W) })),
+          landingOf(part),
+          true,
+        )[0];
+        if (!at) continue;
+        const type = nextReward();
+        const before = uf.things.length;
+        const nf = placeThing(uf, type as Exclude<ThingType, 'player_start'>, at, 0, nid(), {});
+        if (nf.things.length <= before) continue;
+        upper[part.floor - 1] = nf;
+        account(type);
+      }
   }
   if (i.crumbs && !versus) dropCrumbs();
   // DENS (S2): the safety pass once more at the end: a solid prop put down after it (a scene, a landmark, a secret's

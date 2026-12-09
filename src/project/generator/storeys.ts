@@ -134,6 +134,32 @@ const HEIGHT_MIX: readonly [number, number][] = [
   [4, 20],
   [5, 8],
 ];
+/**
+ * LVX (owner's floors brief: the complexity sets how tall the buildings are; targets, not rules: Normal two or three
+ * floors, Complex three or four, Very Complex four or five, Simple at most two): the mix by complexity. The size and
+ * setting caps below still hold (a small map, the caves, the wilds stay low), and a floor that does not fit is left out.
+ */
+const HEIGHT_BY_COMPLEXITY: Record<number, readonly [number, number][]> = {
+  2: [[2, 1]],
+  3: [
+    [2, 50],
+    [3, 40],
+    [4, 10],
+  ],
+  4: [
+    [2, 10],
+    [3, 45],
+    [4, 35],
+    [5, 10],
+  ],
+  5: [
+    [3, 20],
+    [4, 45],
+    [5, 35],
+  ],
+};
+/** LVX: Standard (complexity 2): now and then one room with a floor above on a medium map or bigger, never on a small one. */
+const CHANCE_SIMPLE: Record<SizeId, number> = { small: 0, medium: 0.35, large: 0.5, huge: 0.6 };
 /** S1: the most floors a building gets, by map size and by setting (caves and the wilds stay low). */
 const MOST_FLOORS: Record<SizeId, number> = { small: 3, medium: 4, large: 5, huge: 5 };
 const SETTING_FLOORS: Record<SettingId, number> = { indoor: 5, fortress: 5, town: 4, mixed: 4, ruins: 3, wilderness: 2, caves: 2, arena: 1 };
@@ -192,23 +218,25 @@ function wallBeside(r: Inside, side: number, u: number): CellPos {
 const alongRange = (r: Inside, side: number): [number, number] => (side < 2 ? [r.x0, r.x1] : [r.y0, r.y1]);
 
 /**
- * Storeys for a generated map (campaign and co-op; complexity 3 and up; more and likelier on bigger maps). Returns the
+ * Storeys for a generated map (campaign and co-op; complexity 3 and up, and now and then one on complexity 2: LVX; more
+ * and likelier on bigger maps, taller with the complexity). Returns the
  * ground unchanged and no floors above when the map gets none.
  */
 export function buildStoreys(i: StoreyInput): StoreyResult {
   const { plan, built, rng } = i;
   const none: StoreyResult = { ground: built.floor, upper: [], parts: [], space: null, notes: [], lane: built.lane };
   const tr = i.trace;
-  if (!STOREY_SWITCH.on || (i.mode !== 'campaign' && i.mode !== 'coop') || plan.mirrored || i.complexity < 3) {
+  if (!STOREY_SWITCH.on || (i.mode !== 'campaign' && i.mode !== 'coop') || plan.mirrored || i.complexity < 2) {
     tr?.push('not this map (switch, mode, mirrored or complexity)');
     return none;
   }
-  const chance = (STOREY_SWITCH.stack ? CHANCE_S2 : CHANCE)[i.size];
-  if (!rng.chance(Math.min(0.97, chance + 0.1 * (i.complexity - 3)) * SETTING_SHARE[i.setting ?? 'indoor'])) {
+  const simple = i.complexity < 3;
+  const chance = simple ? CHANCE_SIMPLE[i.size] : Math.min(0.97, (STOREY_SWITCH.stack ? CHANCE_S2 : CHANCE)[i.size] + 0.1 * (i.complexity - 3));
+  if (!rng.chance(chance * SETTING_SHARE[i.setting ?? 'indoor'])) {
     tr?.push('chance said no');
     return none;
   }
-  const want = rng.int(1, Math.max(1, MOST[i.size] - (i.complexity < 4 ? 1 : 0)));
+  const want = simple ? 1 : rng.int(1, Math.max(1, MOST[i.size] - (i.complexity < 4 ? 1 : 0)));
   const W = built.floor.width;
   const H = built.floor.height;
   const startCell = cellOfArea(built, plan.start, built.floor);
@@ -360,7 +388,10 @@ const floorName = (k: number) => `Floor ${k + 1}`;
  */
 function buildingHeight(i: StoreyInput, rng: Rng): number {
   const cap = Math.min(MOST_FLOORS[i.size], SETTING_FLOORS[i.setting ?? 'indoor']);
-  const mix = HEIGHT_MIX.filter(([h]) => h <= cap);
+  const own = HEIGHT_BY_COMPLEXITY[Math.max(2, Math.min(5, Math.round(i.complexity)))] ?? HEIGHT_MIX;
+  // (A cap below the complexity's whole mix: its lowest height that fits, else the cap itself.)
+  const fits = own.filter(([h]) => h <= cap);
+  const mix = fits.length ? fits : ([[Math.max(2, cap), 1]] as [number, number][]);
   let t = rng.next() * mix.reduce((s, [, w]) => s + w, 0);
   for (const [h, w] of mix) if ((t -= w) < 0) return h;
   return 2;

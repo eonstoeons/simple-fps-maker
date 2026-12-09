@@ -3283,12 +3283,19 @@ export class EditorStore {
     });
   }
 
-  moveLevel(id: string, delta: number): void {
+  /**
+   * Move a map up or down: past its neighbour in the whole list, or, with `among` (the ids of the list it is shown in,
+   * in that order: a section of the Maps panel), past the map shown next to it there, the two swapping places in the
+   * project (a map imported last stood next to maps of other sections, so moving it seemed to do nothing).
+   */
+  moveLevel(id: string, delta: number, among?: readonly string[]): void {
     this.edit(
       'Reorder maps',
       (p) => {
         const i = p.levels.findIndex((l) => l.id === id);
-        const j = i + delta;
+        const k = among ? among.indexOf(id) : -1;
+        const other = among ? (k < 0 ? undefined : among[k + delta]) : undefined;
+        const j = among ? (other === undefined ? -1 : p.levels.findIndex((l) => l.id === other)) : i + delta;
         if (i < 0 || j < 0 || j >= p.levels.length) return p;
         const levels = [...p.levels];
         [levels[i], levels[j]] = [levels[j], levels[i]];

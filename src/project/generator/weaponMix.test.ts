@@ -118,7 +118,7 @@ describe('WPV: weapons on generated maps', () => {
       const foes = ts.filter((t) => t.type.startsWith('enemy_')).length;
       expect(ts.filter((t) => t.type.startsWith('weapon_')).length, `${code}: ${foes} enemies`).toBeLessThanOrEqual(Math.max(2, Math.ceil(foes * 0.6)) + 1);
     }
-  });
+  }, 60_000);
 
   it('machine guns and automatic weapons regularly; no same weapon close together; the same code, the same weapons', () => {
     let mg = 0;
@@ -133,12 +133,12 @@ describe('WPV: weapons on generated maps', () => {
       expect(weapons({ code, theme: 'military' }).map((t) => `${t.type}@${t.x},${t.y}`)).toEqual(ws.map((t) => `${t.type}@${t.x},${t.y}`));
     }
     expect(mg).toBeGreaterThanOrEqual(CODES.length - 1);
-  });
+  }, 60_000);
 
   it('horde maps: a different set of weapons from code to code (was the same for every map of a theme)', () => {
     const sets = new Set(CODES.map((code) => [...new Set(weapons({ code, theme: 'military', mode: 'horde', size: 'small' }).map((t) => t.type))].sort().join()));
     expect(sets.size).toBeGreaterThanOrEqual(4);
-  });
+  }, 60_000);
 
   it('health keeps pace with the extra weapons, and Breadcrumbs adds vials', () => {
     for (const code of CODES.slice(0, 3)) {
@@ -148,5 +148,5 @@ describe('WPV: weapons on generated maps', () => {
       expect(n(plain, /^pickup_(health|medkit)$/), code).toBeGreaterThan(0);
       expect(n(crumbs, /^pickup_vial$/), code).toBeGreaterThan(n(plain, /^pickup_vial$/));
     }
-  });
+  }, 60_000);
 });

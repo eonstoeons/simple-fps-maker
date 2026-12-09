@@ -98,11 +98,14 @@ describe('generated supplies follow the difficulty', () => {
   // ARENA 2026-12-08: deathmatch and team maps are arenas made for the mode (generator/arena/): the pins were made again.
   // ARENA 2026-12-08 (later): grid arena forms and outlines, and the things budget (generator/arena/budget.ts): made again.
   // ARENA 2026-12-08 (MPH-15): clearWays takes standing props from beside stairs and doorways and the wide ones that spill into the way (bots got pinned): fewer things.
+  // WPV 2026-12-09 (owner: "especially machine guns"): the urban theme's arsenal gained a light machine gun, which is now
+  // one of the urban team map's three strong weapons (the same places and count): its pin was made again. The others
+  // are unchanged.
   it('deathmatch and team maps are the same as before', () => {
     const CASES = [
       [{ mode: 'deathmatch', difficulty: 'easy', theme: 'military', code: 'K7QM-29XA', monsters: true }, '87951868', 103],
       [{ mode: 'deathmatch', difficulty: 'insane', theme: 'horror', code: 'AAAA-AAAA' }, '6aaeab46', 113],
-      [{ mode: 'team', difficulty: 'easy', theme: 'urban', code: 'BCDE-2345' }, '2556a587', 103],
+      [{ mode: 'team', difficulty: 'easy', theme: 'urban', code: 'BCDE-2345' }, '48a1e667', 103],
       [{ mode: 'team', difficulty: 'hard', theme: 'military', code: 'ZZZZ-9999', monsters: true }, '312fc597', 122],
     ] as const;
     const fnv = (s: string) => {

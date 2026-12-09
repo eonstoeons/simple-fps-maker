@@ -283,3 +283,35 @@ test('menus: the title options, volumes, the flashlight status, quick save and l
   await expect(page.getByTestId('play-status')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('look sensitivity: a slider first in the title options (what an exported game opens with) and the pause menu, kept for next time', async ({ page }) => {
+  const errors = collectErrors(page);
+  await arena(page, 'Look sensitivity');
+  const y = async (id: string) => (await page.getByTestId(id).first().boundingBox())!.y;
+  // The title screen's Options.
+  expect(await page.evaluate(() => window.sfm.play.startGame('maps'))).toBe(true);
+  await expect(page.getByTestId('title-screen')).toBeVisible();
+  await page.getByTestId('title-options').click();
+  const panel = page.getByTestId('title-options-panel');
+  await expect(panel.getByTestId('play-mouse')).toHaveCount(1);
+  await expect(panel.locator('label.play-option', { has: page.getByTestId('play-mouse') })).toContainText('Look sensitivity');
+  expect(await y('play-mouse')).toBeLessThan(await y('play-vol-music'));
+  await panel.getByTestId('play-mouse').fill('250');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sfm.play.access') ?? '{}').mouse)).toBe(250);
+  await page.getByTestId('title-options-done').click();
+  await page.getByTestId('title-new').click();
+  await expect(page.getByTestId('play-status')).toBeVisible();
+  // The pause menu: the same slider, once, near the top, with the value chosen on the title screen.
+  await menu(page);
+  const slider = page.getByTestId('play-mouse');
+  await expect(slider).toHaveCount(1);
+  const row = page.locator('label.play-option', { has: slider });
+  await expect(row).toContainText('Look sensitivity');
+  await expect(row).toContainText('250%');
+  expect(await y('play-mouse')).toBeLessThan(await y('play-vol-music'));
+  expect(await y('play-mouse')).toBeLessThan(await y('play-keys-open'));
+  await slider.fill('60');
+  await expect(row).toContainText('60%');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sfm.play.access') ?? '{}').mouse)).toBe(60);
+  expect(errors).toEqual([]);
+});

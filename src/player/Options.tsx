@@ -284,21 +284,34 @@ function Switch({
   );
 }
 
-/** Mouse speed, invert up and down, turning with keys, press-to-aim and press-to-run. */
+/**
+ * LOOK (owner, 2026-12-09: "an option in the pause menu and in the exported game to adjust look sensitivity with a
+ * slider bar"): how fast the mouse turns the view, first in the pause menu and the title screen's Options (an exported
+ * game has both). It was "Mouse speed" at the foot of the keyboard section; the same setting, so a choice made before
+ * is kept. (A controller's look speed is in its own section below; the touch controls' in their layout.)
+ */
+export function LookSensitivity() {
+  const p = usePrefs();
+  return (
+    <Range
+      icon={<Mouse size={15} />}
+      label="Look sensitivity"
+      value={p.mouse}
+      min={10}
+      max={400}
+      step={5}
+      unit="%"
+      testId="play-mouse"
+      onChange={(v) => setPrefs({ mouse: v })}
+    />
+  );
+}
+
+/** Invert up and down, turning with keys, press-to-aim and press-to-run (look sensitivity: LookSensitivity, above). */
 export function LookOptions() {
   const p = usePrefs();
   return (
     <>
-      <Range
-        icon={<Mouse size={15} />}
-        label="Mouse speed"
-        value={p.mouse}
-        min={10}
-        max={400}
-        step={5}
-        testId="play-mouse"
-        onChange={(v) => setPrefs({ mouse: v })}
-      />
       <Switch
         icon={<ArrowUpDown size={15} />}
         label="Invert mouse up and down"

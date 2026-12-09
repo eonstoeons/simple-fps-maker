@@ -54,7 +54,7 @@ import type { GameBundle } from './bundle';
 import { DialogueBox } from './DialogueBox';
 import { DocumentReader } from './DocumentReader';
 import { DocVoice } from './DocVoice';
-import { BobOption, KeyboardOptions, PadOptions, PresetOptions, SoundOptions, TextOptions, TouchOptions } from './Options';
+import { BobOption, KeyboardOptions, LookSensitivity, PadOptions, PresetOptions, SoundOptions, TextOptions, TouchOptions } from './Options';
 import { Gamepads } from './gamepad';
 import { padGameOn, setPadMenus } from './padNav';
 import { padSourceFor, type PadRef } from './padSeats';
@@ -1848,6 +1848,7 @@ export function Session(props: SessionProps) {
                       </p>
                     </div>
                   )}
+                  <LookSensitivity />
                   <label className="play-option">
                     <CloudRain size={15} />
                     <span>Rain</span>

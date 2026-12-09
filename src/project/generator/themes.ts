@@ -131,7 +131,8 @@ export const THEMES: readonly ThemeProfile[] = [
     },
     settings: ['town', 'mixed', 'indoor'],
     creatures: { groups: ['undead'], classic: ['zombie', 'bloater', 'hound'], extra: ['feral_dog', 'plague_rat', 'mutant_rat'], boss: ['undead_brute', 'boss_mutant_titan'], not: ['undead_knight', 'undead_paladin', 'undead_lich', 'undead_ghost_knight', 'undead_rustbound_knight', 'undead_skeleton', 'undead_skeleton_archer', 'undead_skeleton_brute', 'undead_skeleton_mage', 'undead_skeleton_warrior', 'undead_shroud', 'undead_warden', 'undead_executioner', 'undead_ghost', 'undead_wraith'] },
-    weapons: { classic: ['knife', 'axe', 'pistol', 'shotgun', 'double', 'rifle', 'smg'], kinds: ['firearm', 'shotgun', 'melee'] },
+    // WPV (owner: "especially machine guns"): a light machine gun, military gear left behind in the outbreak.
+    weapons: { classic: ['knife', 'axe', 'pistol', 'shotgun', 'double', 'rifle', 'smg'], kinds: ['firearm', 'shotgun', 'melee'], extra: ['lmg'] },
     light: { base: 55, tint: '#f0e6d0', ambient: 10 },
     env: { skies: ['cloudy', 'dusk', 'night'], fog: '#2a2a28', fogDensity: 35, weather: ['none', 'wind', 'dust', 'storm'], rain: 0.3 },
     hazards: ['acid'], water: ['murky', 'sewer'],
@@ -285,7 +286,8 @@ export const THEMES: readonly ThemeProfile[] = [
     },
     settings: ['town', 'wilderness', 'ruins'],
     creatures: { groups: ['humans', 'mutants', 'robots'], classic: ['soldier', 'hound', 'bloater'], extra: ['rabid_wolf', 'feral_dog', 'razorback'], boss: ['mutant_brute', 'robot_miner', 'boss_mutant_titan'], not: ['ppl_corp_security', 'ppl_police_hostile'] },
-    weapons: { classic: ['knife', 'axe', 'pistol', 'shotgun', 'double', 'rifle', 'crudebow'], kinds: ['firearm', 'shotgun', 'melee', 'thrown'] },
+    // WPV (owner: "especially machine guns"): scavenged military machine guns.
+    weapons: { classic: ['knife', 'axe', 'pistol', 'shotgun', 'double', 'rifle', 'crudebow'], kinds: ['firearm', 'shotgun', 'melee', 'thrown'], extra: ['lmg', 'hmg'] },
     light: { base: 60, tint: '#f8e0b8', ambient: 14 },
     env: { skies: ['dusk', 'cloudy', 'sunny'], fog: '#706048', fogDensity: 30, weather: ['dust', 'wind', 'sandstorm', 'ash'], rain: 0 },
     hazards: ['acid', 'slime'], water: ['murky', 'sewer'],
@@ -306,7 +308,8 @@ export const THEMES: readonly ThemeProfile[] = [
     },
     settings: ['town', 'indoor', 'mixed'],
     creatures: { groups: ['humans', 'robots'], classic: ['soldier', 'gunner'], boss: ['robot_factory', 'ppl_heavy_armored', 'robot_heavy'], not: ['ppl_ancient_warrior', 'ppl_bronze_raider', 'ppl_legion_enemy', 'ppl_ronin', 'ppl_berserker', 'ppl_tomb_guardian', 'ppl_dark_archer', 'ppl_dark_halberdier', 'ppl_dark_knight', 'ppl_dark_mage', 'ppl_turret_operator'] },
-    weapons: { classic: ['knife', 'pistol', 'magnum', 'shotgun', 'smg', 'rifle'], kinds: ['firearm', 'shotgun', 'melee'] },
+    // WPV (owner: "especially machine guns"): a light machine gun.
+    weapons: { classic: ['knife', 'pistol', 'magnum', 'shotgun', 'smg', 'rifle'], kinds: ['firearm', 'shotgun', 'melee'], extra: ['lmg'] },
     light: { base: 68, tint: '#f0f0ff', ambient: 14 },
     env: { skies: ['night', 'cloudy', 'dusk'], fog: '#202830', fogDensity: 20, weather: ['none', 'storm', 'wind'], rain: 0.4 },
     hazards: ['acid'], water: ['murky', 'sewer'],

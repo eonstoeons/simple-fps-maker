@@ -34,7 +34,7 @@ import type { CheckpointRespawn, Difficulty, Level } from '../project/types';
 import type { LevelStats, PlayerCarry } from '../runtime/game';
 import { setDifficultyHook, setShell } from './active';
 import { isPixelArt, pictureUrl, type GameBundle } from './bundle';
-import { BobOption, KeyboardOptions, PresetOptions, SoundOptions, TouchOptions } from './Options';
+import { BobOption, KeyboardOptions, LookSensitivity, PresetOptions, SoundOptions, TouchOptions } from './Options';
 import { prefs, setPrefs, usePrefs } from './prefs';
 import { SequencePlayer } from './SequencePlayer';
 import { Session, formatTime, touchWanted, useTouchLayout } from './Session';
@@ -945,6 +945,7 @@ function TitleScreen({
         )}
         {options && (
           <div className="play-options title-options" data-testid="title-options-panel">
+            <LookSensitivity />
             <SoundOptions hasMusic={true} />
             <BobOption />
             <TouchOptions

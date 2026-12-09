@@ -148,6 +148,16 @@ export function normalizeHands(raw: unknown): HandSettings {
   };
 }
 
+/**
+ * The hands to draw during play: the saved settings, with the sleeves in `colour` ('#rrggbb') when given.
+ * Multiplayer deathmatch and team games pass the player's colour (the team's, or their own); everything else
+ * passes null and gets the saved settings back unchanged. Never alters the saved settings.
+ */
+export function handsFor(hands: HandSettings | undefined, colour: string | null): HandSettings | undefined {
+  if (!colour || !HEX.test(colour)) return hands;
+  return { ...(hands ?? DEFAULT_HANDS), sleeve: colour };
+}
+
 export function hexToRgb(hex: string): RGB {
   const n = parseInt(hex.slice(1), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];

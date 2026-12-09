@@ -63,6 +63,7 @@ export function HandsTab({ settings }: { settings: GameSettings }) {
         How the player's hands look in first person, holding every weapon. Pick a skin for a person, a machine or a creature, or any colour of your own; add
         gloves and choose the sleeves.
       </p>
+      <p className="muted">In multiplayer deathmatch and team games, sleeves take your player or team colour.</p>
       <HandsPreview hands={h} />
 
       <h4 className="gs-sub">Skin</h4>

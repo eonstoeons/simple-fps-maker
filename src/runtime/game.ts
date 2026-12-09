@@ -124,7 +124,8 @@ import { pickSpawn, SPAWN_MEMORY, type SpawnSpot, type SpawnUse } from './spawnP
 import { CLASSIC_ROLE, pickEntry, roleFrom, type EntrySpot, type Role } from './hordeDirector';
 import { botObjective, makeObjectives, type ObjSpot } from './objectives';
 import type { SpawnHint } from './match';
-import { appearsInMode, type MatchMode, type PlayMode } from '../project/multiplayer';
+import { handsFor } from '../project/hands';
+import { PLAYER_COLORS, appearsInMode, type MatchMode, type PlayMode } from '../project/multiplayer';
 import { GUEST_EVENTS, HOST_EVENTS, r2, r3, type NetEnemy, type NetEvent, type NetLink, type NetSnapshot, type NetState } from '../net/protocol';
 import { DOWNED_SECONDS, REVIVE_HEALTH, enemyScale } from '../project/multiplayer';
 import { PLAYER_CAP } from '../project/mapTypes';
@@ -1076,6 +1077,13 @@ const hash01 = (n: number): number => {
   return x - Math.floor(x);
 };
 
+/** Sleeve colour for deathmatch and team games: the colour the others see this player in (team's, or own). Null elsewhere. */
+function sleeveColour(setup: { mode: string; localSlot: number; roster: { slot: number; color: number; team: number }[] } | null | undefined): string | null {
+  if (!setup || (setup.mode !== 'deathmatch' && setup.mode !== 'team')) return null;
+  const mine = setup.roster.find((r) => r.slot === setup.localSlot);
+  return PLAYER_COLORS[fighterColor({ team: mine?.team ?? -1, color: mine?.color ?? 0 } as Fighter)];
+}
+
 export class Game {
   readonly space: Space;
   readonly renderer: Renderer;
@@ -1622,7 +1630,7 @@ export class Game {
       // Built-in sprites: every kind the game shows by itself (pickups, effects…), and the decorations and documents this map places.
       loadGameImages(used, placedSprites),
       loadEnemyImages(enemyIds),
-      loadWeaponImages(options.settings?.hands, packIds),
+      loadWeaponImages(handsFor(options.settings?.hands, sleeveColour(setup)), packIds),
       colors.length ? loadFighterImages(colors) : Promise.resolve([]),
       loadPropImages(propIds),
       loadPackWeaponSprites(packIds, placedSprites),
@@ -4716,7 +4724,14 @@ export class Game {
     if (!fresh.length) return;
     for (const w of fresh) this.packLoaded.add(w);
     this.picturesLoading++;
-    void Promise.all([loadWeaponImages(this.settings.hands, fresh, true), loadPackWeaponSprites(fresh)])
+    void Promise.all([
+      loadWeaponImages(
+        handsFor(this.settings.hands, this.mode === 'deathmatch' || this.mode === 'team' ? PLAYER_COLORS[fighterColor(this.me)] : null),
+        fresh,
+        true,
+      ),
+      loadPackWeaponSprites(fresh),
+    ])
       .then(([overlay, world]) => {
         this.renderer.addOverlayImages(overlay);
         this.renderer.addTextures(world);

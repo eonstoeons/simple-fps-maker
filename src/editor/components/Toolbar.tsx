@@ -49,7 +49,7 @@ export function Toolbar() {
         <LogoMark />
         <div className="brand-text">
           <span className="brand-name">Simple FPS Maker - Retro</span>
-          <span className="brand-sub">Alpha · Prototype</span>
+          <span className="brand-sub">Alpha Prototype v1.0</span>
         </div>
       </div>
 

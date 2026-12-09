@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_HANDS, GLOVES, HAND_CODES, SKINS, SLEEVES, handColors, normalizeHands, paintHands, skinOf } from './hands';
+import { DEFAULT_HANDS, GLOVES, HAND_CODES, SKINS, SLEEVES, handColors, handsFor, normalizeHands, paintHands, skinOf } from './hands';
 import { floorHazard } from './powers';
 import { defaultRules, normalizeRules } from './rules';
 import type { Cell } from './types';
@@ -98,5 +98,24 @@ describe('floors that hurt', () => {
     expect(defaultRules().hazardEnemies).toBe(true);
     expect(normalizeRules({ hazardEnemies: false }).hazardEnemies).toBe(false);
     expect(normalizeRules({}).hazardEnemies).toBe(true);
+  });
+});
+
+describe('handsFor', () => {
+  it('puts team and free-for-all colours on the sleeves only', async () => {
+    const { PLAYER_COLORS, TEAM_COLOR } = await import('./multiplayer');
+    const base = { ...DEFAULT_HANDS, skin: 'skin2', gloves: 'military', size: 90 };
+    const team = handsFor(base, PLAYER_COLORS[TEAM_COLOR[0]])!;
+    expect(team.sleeve).toBe(PLAYER_COLORS[TEAM_COLOR[0]]);
+    expect({ ...team, sleeve: base.sleeve }).toEqual(base);
+    expect(handsFor(base, PLAYER_COLORS[4])!.sleeve).toBe(PLAYER_COLORS[4]);
+    expect(base.sleeve).toBe(DEFAULT_HANDS.sleeve);
+    expect(normalizeHands(team).sleeve).toBe(PLAYER_COLORS[TEAM_COLOR[0]]);
+  });
+  it('gives the settings back unchanged with no colour', () => {
+    expect(handsFor(DEFAULT_HANDS, null)).toBe(DEFAULT_HANDS);
+    expect(handsFor(undefined, null)).toBeUndefined();
+    // No saved hands yet: the defaults, with the colour on the sleeves.
+    expect(handsFor(undefined, '#ff4d4d')).toEqual({ ...DEFAULT_HANDS, sleeve: '#ff4d4d' });
   });
 });

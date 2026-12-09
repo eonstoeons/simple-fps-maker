@@ -91,3 +91,37 @@ test('Plan makes a new campaign each time; a typed seed makes it again', async (
   expect(`${d.title}|${d.m0}`).toBe(`${c.title}|${c.m0}`);
   expect(errors).toEqual([]);
 });
+
+test('a kept generated map never changes by itself: switching away and back, more generating, a reload', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto('/');
+  await page.evaluate(async () => window.sfm.newProject('Kept maps', 'empty'));
+  await expect(page.getByTestId('editor')).toBeVisible();
+  await openTab(page, 'maps');
+  await page.getByTestId('generate-map').click();
+  await page.getByTestId('gen-size').getByText('Small').click();
+  await idle(page);
+  await page.getByTestId('gen-keep').click();
+  await expect(page.getByTestId('generate-dialog')).toHaveCount(0);
+  const shape = () =>
+    page.evaluate(() => {
+      const l = window.sfm.getLevel()!;
+      return { id: l.id, json: JSON.stringify(l.floors.map((f) => [f.cells, f.things.map((t) => [t.type, t.x, t.y])])) };
+    });
+  const kept = await shape();
+  // More maps generated (each a new one), then back to the kept one: the same as it was.
+  await page.getByTestId('generate-map').click();
+  await idle(page);
+  await page.getByTestId('gen-keep').click();
+  await expect(page.getByTestId('generate-dialog')).toHaveCount(0);
+  expect((await shape()).json, 'the second map is another map').not.toBe(kept.json);
+  await page.evaluate((id) => window.sfm.switchMap(id), kept.id);
+  expect(await shape()).toEqual(kept);
+  // Saved and opened again: still the same.
+  expect(await page.evaluate(() => window.sfm.save())).toBe(true);
+  await page.reload();
+  await expect(page.getByTestId('editor')).toBeVisible({ timeout: 60_000 });
+  await page.evaluate((id) => window.sfm.switchMap(id), kept.id);
+  expect(await shape()).toEqual(kept);
+  expect(errors).toEqual([]);
+});

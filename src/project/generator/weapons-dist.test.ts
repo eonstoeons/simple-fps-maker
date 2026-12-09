@@ -5,6 +5,11 @@
  * and before the first hard fight, the rest spread room to room along the way, stronger as it goes, every one on walkable
  * floor, reachable, clear of other pickups and enemies. SFM_WEAPONS=0 (WEAPONS_V2) puts back the placement before it.
  * Deathmatch, team and horde maps are not touched.
+ * WPV (owner, 2026-12-09: "make it spawn and generate more weapons … especially machine guns but keep it balanced", and
+ * the overhaul brief: "Weapon availability should scale with the amount of combat"): the bands are now 1–5: 3–5, 6–12:
+ * 5–9, 13–24: 9–14, 25+: 13–20, and the count the middle way between the rooms' and one for every 2.5 enemies, up to half
+ * 1.3 times the band's most on a map with heavy fighting (fewer than its least with very few enemies). Horde and deathmatch: the same counts and places, the weapons by
+ * weight (weaponMix.ts), so switching WEAPONS_V2 still leaves them alone.
  */
 import { describe, expect, it, vi } from 'vitest';
 import type { Placed, PopulateInput } from './populate';
@@ -28,10 +33,10 @@ import { WEAPONS_V2 } from './populate';
 const CODES = ['AAAA-AAAA', 'K7QM-29XA', 'BCDE-2345', 'MNPQ-RSTU', 'WPN1-0001', 'WPN2-0002', 'WPN3-0003', 'WPN4-0004'];
 const THEMES = ['horror', 'military', 'scifi', 'fantasy', 'zombie', 'industrial', 'urban', 'hell'];
 const BANDS = [
-  { to: 5, least: 2, most: 4 },
-  { to: 12, least: 4, most: 7 },
-  { to: 24, least: 7, most: 11 },
-  { to: Infinity, least: 10, most: 16 },
+  { to: 5, least: 3, most: 5 },
+  { to: 12, least: 5, most: 9 },
+  { to: 24, least: 9, most: 14 },
+  { to: Infinity, least: 13, most: 20 },
 ];
 
 interface Pickup {
@@ -82,10 +87,12 @@ function checkMap(o: Partial<GenOptions>) {
   ).toEqual([]);
   const ws = weaponsOf(r, i);
   const plan = i.plan;
-  // How many: in the band for the map's rooms (a target: one either side allowed).
+  // How many: in the band for the map's rooms (a target: one either side allowed; up to 1.3 times its most with heavy
+  // fighting, fewer than its least on a map with very few enemies: about one for two).
   const band = BANDS.find((b) => plan.areas.length <= b.to)!;
-  expect(ws.length, `${what}: ${plan.areas.length} areas`).toBeGreaterThanOrEqual(band.least - 1);
-  expect(ws.length, `${what}: ${plan.areas.length} areas`).toBeLessThanOrEqual(band.most + 1);
+  const foes = r.level.floors.flatMap((fl) => fl.things).filter((t) => t.type.startsWith('enemy_')).length;
+  expect(ws.length, `${what}: ${plan.areas.length} areas`).toBeGreaterThanOrEqual(Math.min(band.least, Math.max(2, Math.ceil(foes / 2))) - 1);
+  expect(ws.length, `${what}: ${plan.areas.length} areas`).toBeLessThanOrEqual(Math.ceil(band.most * 1.3) + 1);
   // Every one on walkable floor, clear of other pickups and enemies.
   for (const fl of r.level.floors)
     for (const t of fl.things.filter((x) => x.type.startsWith('weapon_'))) {

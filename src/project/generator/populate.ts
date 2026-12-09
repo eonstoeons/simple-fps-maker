@@ -13,6 +13,7 @@ import { ROOM_PRESETS, bodyReaches, solidRadius } from '../presets';
 import { AMMO_PICKUP, DEFAULT_WEAPONS, WEAPON_AMMO, isFoe, packWeaponSettings } from '../rules';
 import { badFoeCell, bodyBlocked, foeGap, foeRadius, inSolidProp, nearAStart, START_NEAR } from './enemyCheck';
 import { getPackWeapon } from '../../assets/weaponPacks';
+import { chooseKinds, chooseSecretArm, REPEAT_GAP, spreadArms, weaponCategory, type MixLeanings } from './weaponMix';
 import { EMPTY_CELL } from '../defaults';
 import type { GameEvent } from '../story';
 import { NEAR } from '../checkpointgen/analyse';
@@ -155,6 +156,17 @@ export const WEAPONS_V2 = { on: !(typeof process !== 'undefined' && process.env?
  * the enemy density, the difficulty (`WEAPON_LEAN`) and how big its rooms are. Targets, not hard limits.
  */
 const WEAPON_BANDS = [
+  { from: 1, to: 5, least: 3, most: 5 },
+  { from: 6, to: 12, least: 5, most: 9 },
+  { from: 13, to: 24, least: 9, most: 14 },
+  { from: 25, to: 60, least: 13, most: 20 },
+];
+/**
+ * WPV (owner, 2026-12-09: "make it spawn and generate more weapons … but keep it balanced"): the bands above are about a
+ * quarter more than these, the bands before. Each pickup over what these would give brings a health pack in its room
+ * (and a vial with Breadcrumbs on), so health keeps pace with the ammunition the extra weapons carry.
+ */
+const WEAPON_BANDS_BEFORE = [
   { from: 1, to: 5, least: 2, most: 4 },
   { from: 6, to: 12, least: 4, most: 7 },
   { from: 13, to: 24, least: 7, most: 11 },
@@ -1295,7 +1307,11 @@ export function populate(i: PopulateInput): Placed {
           i.personality.secrets *
           (tune?.secrets ?? 1),
       );
-  const strongest = [...i.arms].sort((a, b) => b.tier - a.tier)[0];
+  // WPV: weapon pickups over the bands before (health keeps pace with them, below), and where the weapons went.
+  let bonusWeapons = 0;
+  const weaponSites: { area: number; p: CellPos }[] = [];
+  // (WPV: on campaign and co-op maps, chosen again below once the map's weapons are known: a strong one not handed out.)
+  let strongest = [...i.arms].sort((a, b) => b.tier - a.tier)[0];
   if (!versus && WEAPONS_V2.on) {
     // WPN (owner spec 2026-12-09: "players can end up exploring substantial portions of a map with nothing but their
     // starting pistol"). The ladder below gave one pickup per kind at most (capped by the complexity), its first a
@@ -1330,6 +1346,13 @@ export function populate(i: PopulateInput): Placed {
     // How many: the band for the map's rooms; where in it from the rooms, the fights, the density, the difficulty and
     // how big the rooms are.
     const band = WEAPON_BANDS.find((b) => areas.length <= b.to) ?? WEAPON_BANDS[WEAPON_BANDS.length - 1];
+    // (How tough a typical enemy is: the middle of the areas' health per enemy, so the boss does not count; 60 is a
+    // zombie's, 160 a gunner's.)
+    const perFoe = areas
+      .filter((a) => (areaCount.get(a.id) ?? 0) > 0)
+      .map((a) => (areaHealth.get(a.id) ?? 0) / areaCount.get(a.id)!)
+      .sort((p, q) => p - q);
+    const tough = clamp(((perFoe[Math.floor(perFoe.length / 2)] ?? 60) - 60) / 80, 0, 1);
     const open = new Map(areas.map((a) => [a.id, spots(a.id).length]));
     const others = areas.filter((a) => a.id !== startArea);
     const roomy = others.reduce((s, a) => s + (open.get(a.id) ?? 0), 0) / Math.max(1, others.length);
@@ -1340,8 +1363,24 @@ export function populate(i: PopulateInput): Placed {
       (dens.count - 1) * 0.25 +
       (coop ? 0.1 : 0) +
       clamp((stats.enemies / Math.max(1, others.length) - 2.5) * 0.04, -0.1, 0.1) +
+      // WPV: and the hard fights (set pieces, the climax, the biggest fights).
+      clamp((others.filter((a) => demanding(a.id)).length - 2) * 0.03, -0.03, 0.1) +
       clamp((roomy - 50) / 500, -0.05, 0.1);
-    const total = Math.round(band.least + clamp(lean, 0, 1) * (band.most - band.least));
+    // WPV (owner brief 2026-12-09: weapons "scale with the amount of combat the player is expected to face"; a small map
+    // with few enemies not overloaded, a big one with many substantially more): the middle way (geometric mean) between
+    // the count for the rooms and one weapon for every 2.5 enemies (a tough one counting up to half again), from the
+    // band's least (fewer on a map with very few enemies: about one for two, and at most six for ten) to 1.3 times its most.
+    const byRooms = band.least + clamp(lean, 0, 1) * (band.most - band.least);
+    // (The difficulty counts here too, twice over, since harder maps have more enemies: Easy more, Hard and Insane fewer
+    // and further apart, as the owner asked for supplies.)
+    const level = (1 + WEAPON_LEAN[i.difficulty]) ** 2;
+    const byFights = ((stats.enemies * (1 + 0.5 * tough)) / 2.5) * level;
+    const fewest = Math.min(band.least, Math.max(2, Math.ceil(stats.enemies / 2)));
+    const most = Math.max(fewest, Math.min(band.most * 1.3 * Math.max(1, level), Math.ceil(stats.enemies * 0.6 * level)));
+    // (Easy: "much more" than Medium, as the owner asked for supplies: 30% again.)
+    const total = Math.round(clamp(Math.sqrt(byRooms * Math.max(1, byFights)) * (1 + Math.max(0, WEAPON_LEAN[i.difficulty])), fewest, most));
+    const was = WEAPON_BANDS_BEFORE[WEAPON_BANDS.indexOf(band)];
+    bonusWeapons = Math.max(0, total - Math.round(was.least + clamp(lean, 0, 1) * (was.most - was.least)));
     // The first secret closet holds the strongest weapon, and a floor above may get one more (below): counted in.
     const later = (secretsWanted > 0 && strongest && strongest.tier >= 3 ? 1 : 0) + (UPSTAIRS.on && built.storeys?.length && built.upper?.length ? 1 : 0);
     const want = offer.length ? Math.max(Math.min(2, total), total - later) : 0;
@@ -1405,33 +1444,47 @@ export function populate(i: PopulateInput): Placed {
     // (its ammunition again). On a bigger map a room off the way on may hold the next kind early, as a reward.
     const order = sites.map((s, k) => ({ ...s, k })).sort((p, q) => progress(p.area) - progress(q.area) || p.k - q.k);
     const n = order.length;
-    const kinds = Math.min(n, Math.max(Math.min(2, n), Math.min(5, Math.round(n * 0.45) + 1)));
-    const tiers = [...new Set(offer.map((a) => a.tier))].sort((p, q) => p - q);
-    const lowT = tiers.find((t) => t >= 2) ?? tiers[0] ?? 1;
-    const highT = Math.min(tiers[tiers.length - 1] ?? lowT, lowT + kinds);
-    const types: Arm[] = [];
-    for (let k = 0; k < kinds; k++) {
-      const tierWanted = lowT + Math.round((k / Math.max(1, kinds - 1)) * (highT - lowT));
-      const best = offer
-        .filter((a) => !types.includes(a))
-        .sort((a, b) => Math.abs(a.tier - tierWanted) - Math.abs(b.tier - tierWanted) || (hash(a.id + rngTag) % 101) - (hash(b.id + rngTag) % 101))[0];
-      if (best) types.push(best);
-    }
-    types.sort((a, b) => a.tier - b.tier || a.id.localeCompare(b.id));
+    // WPV (owner brief 2026-12-09, weapon variety): the kinds by category and weight along the ladder of strength
+    // (weaponMix.ts): automatic weapons regularly, one explosive at most and late, precision rifles on open maps,
+    // shotguns on close ones, few repeats of a category; up to 6 kinds on a big map (was 5). Before: the nearest tier
+    // only, so the top tier (the launcher) came on nearly every map and machine guns hardly ever.
+    const kinds = Math.min(n, Math.max(Math.min(2, n), Math.min(6, Math.round(n * 0.55) + 1)));
+    const mix: MixLeanings = {
+      seed: (key) => hash(`${key}w${rngTag}`),
+      open: others.filter((a) => arena(a.id)).length / Math.max(1, others.length),
+      crowd: dens.count - 1 + clamp(stats.enemies / Math.max(1, others.length) / 4 - 0.5, 0, 1),
+      tough,
+    };
+    const types = chooseKinds(offer, kinds, mix);
+    // The secret closet's weapon: a strong one the way on does not hand out (a find), not always the strongest.
+    if (strongest && strongest.tier >= 3) strongest = chooseSecretArm(i.arms, types, strongest, mix) ?? strongest;
     // (The first two kinds one after the other, early; the others spread over the rest, the strongest at the last.)
     const due = types.map((_, j) => (j < 2 ? j : 1 + Math.round(((j - 1) * (n - 2)) / Math.max(1, types.length - 2))));
     const lastGiven = new Map<Arm, number>();
+    const lastAt = new Map<Arm, CellPos>();
+    const placedOf = new Map<string, number>();
     let next = 0;
     order.forEach((s, k) => {
       const reward = next > 0 && !areas[s.area].main && areas.length > 12;
-      // (A repeat: the kind given longest ago; once three kinds are out, not the weakest.)
-      const out = [...lastGiven.keys()].filter((a) => lastGiven.size < 3 || a !== types[0]);
-      const arm =
-        next < types.length && (k >= due[next] || reward) ? types[next++] : (out.sort((a, b) => lastGiven.get(a)! - lastGiven.get(b)!)[0] ?? types[0]);
+      // (A repeat: the kind given longest ago; once three kinds are out, not the weakest. WPV: never an explosive (its
+      // ammunition stays scarce) nor a sidearm (pistols do not take over), and not within REPEAT_GAP of the last one like it.)
+      const again = (a: Arm) => weaponCategory(a.id) !== 'explosive' && weaponCategory(a.id) !== 'sidearm';
+      const far = (a: Arm) => {
+        const q = lastAt.get(a);
+        return !q || Math.hypot(q.x - s.p.x, q.y - s.p.y) >= REPEAT_GAP;
+      };
+      // (Of those, the category handed out least so far first, so no one kind of weapon takes over the repeats.)
+      const out = [...lastGiven.keys()]
+        .filter((a) => (lastGiven.size < 3 || a !== types[0]) && again(a))
+        .sort((a, b) => (placedOf.get(weaponCategory(a.id)) ?? 0) - (placedOf.get(weaponCategory(b.id)) ?? 0) || lastGiven.get(a)! - lastGiven.get(b)!);
+      const arm = next < types.length && (k >= due[next] || reward) ? types[next++] : (out.find(far) ?? out[0] ?? types.find(again) ?? types[0]);
       if (arm && put(`weapon_${arm.id}`, s.p)) {
         stats.weapons++;
         if (!given.includes(arm)) given.push(arm);
         lastGiven.set(arm, k);
+        lastAt.set(arm, s.p);
+        placedOf.set(weaponCategory(arm.id), (placedOf.get(weaponCategory(arm.id)) ?? 0) + 1);
+        weaponSites.push(s);
         pool(s.p, 1, 10);
       }
     });
@@ -1495,8 +1548,14 @@ export function populate(i: PopulateInput): Placed {
     // high ground, a far loop), never all in one spot that is easy to hold.
     const middle = areas.filter((a) => a.role === 'hub' || a.role === 'mid' || a.role === 'start');
     const outer = areas.filter((a) => !middle.includes(a));
-    const strong = arms.filter((a) => a.tier >= 3).slice(0, 3);
-    const basic = arms.filter((a) => a.tier >= 1 && a.tier <= 2);
+    // WPV, horde: which ones by weight and category, seeded by the map's code (was the theme's first three strong ones
+    // and its basic ones in list order: the same set on every horde map of a theme). Deathmatch and team: as before.
+    const vmix: MixLeanings = { seed: (key) => hash(`${key}v${rngTag}`), open: 0, crowd: 1 };
+    const horde = i.mode === 'horde';
+    const strongAll = arms.filter((a) => a.tier >= 3);
+    const strong = horde ? spreadArms(strongAll, 3, vmix, 'strong') : strongAll.slice(0, 3);
+    const basicAll = arms.filter((a) => a.tier >= 1 && a.tier <= 2);
+    const basic = horde ? spreadArms(basicAll, basicAll.length, vmix, 'basic') : basicAll;
     const high = areas.filter((a) => (built.balconies.get(a.id)?.length ?? 0) > 0 && !middle.includes(a));
     const far = [...outer].sort((p, q) => q.depth - p.depth || p.id - q.id);
     const places = [...new Set([...middle.slice(0, 1), ...high, ...far, ...middle.slice(1)])].filter((a) => !plan.mirrored || a.rect.x < half);
@@ -1621,6 +1680,23 @@ export function populate(i: PopulateInput): Placed {
         }
     }
   }
+  // WPV: health for the extra weapons (their ammunition): a health pack in the room of each of the last ones placed (the
+  // later, harder part of the way), and a small vial beside it with Breadcrumbs on.
+  if (!versus && bonusWeapons > 0)
+    for (const s of weaponSites.slice(-bonusWeapons)) {
+      const here = byDist(spots(s.area), s.p);
+      // (The supply gap first; a small room with no such spot: the nearest free one a step or more from the weapon.)
+      const near = () => {
+        const k = here.findIndex((q) => Math.hypot(q.x - s.p.x, q.y - s.p.y) >= 1.5 && !thingAt(q.x, q.y));
+        return k < 0 ? undefined : here.splice(k, 1)[0];
+      };
+      const p = takeSpot(here) ?? near();
+      if (p && putSupply('pickup_health', p)) stats.health += 25;
+      if (i.crumbs) {
+        const q = takeSpot(here) ?? near();
+        if (q && putSupply('pickup_vial', q)) stats.health += 10;
+      }
+    }
   // Horde and deathmatch: a power-up somewhere exposed (risk and reward).
   if (versus) {
     const hub = areas.find((a) => a.role === 'hub' || a.role === 'start')!;

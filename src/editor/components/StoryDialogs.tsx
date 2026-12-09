@@ -39,6 +39,7 @@ import { findPlayerStart } from '../../project/maps';
 import { makeId } from '../../project/ids';
 import { DocumentReader } from '../../player/DocumentReader';
 import { SequencePlayer, canSpeak, deviceVoices } from '../../player/SequencePlayer';
+import { VoiceSelect, VOICE_HINT } from './VoiceSelect';
 import { getActiveGame } from '../../player/active';
 import { store, useEditor, type PickResult } from '../store';
 import type { DialogState } from '../types';
@@ -318,15 +319,8 @@ export function SequenceDialog({ id, back }: { id: string; back?: DialogState })
         </div>
         {seq.speak && (
           <div className="story-grid">
-            <Field label="Voice" stacked hint="Voices differ from device to device; this one is used where it exists.">
-              <select className="select" value={seq.voice} data-testid="seq-voice" onChange={(e) => set('Change voice', { voice: e.target.value })}>
-                <option value="">The device's usual voice</option>
-                {voices.map((v) => (
-                  <option key={v.name} value={v.name}>
-                    {v.name} ({v.lang})
-                  </option>
-                ))}
-              </select>
+            <Field label="Voice" stacked hint={VOICE_HINT}>
+              <VoiceSelect value={seq.voice} voices={voices} testId="seq-voice" onChange={(v) => set('Change voice', { voice: v })} />
             </Field>
             <Field label="Speed" stacked>
               <CommitNumber

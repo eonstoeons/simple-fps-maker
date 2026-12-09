@@ -28,7 +28,7 @@ export interface Speaker {
   style: SpeakerStyle;
   /** Read their lines aloud with the player's device voice (when a line has no recording). */
   speak: boolean;
-  /** Device voice name ('' = the device's default). */
+  /** Device voice name ('' = the device's default), or a voice type matched on the player's device: '@female', '@male', '@female:2'… (voices.ts). */
   voice: string;
   /** 0 to 2 (1 = normal). */
   pitch: number;

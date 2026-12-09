@@ -1124,13 +1124,13 @@ A speaker is someone who talks. **New speaker** opens their window:
 
 - **Name** and **Name colour**;
 - **Looks:** a **Dialogue box** with a **Portrait** (one of your own pictures), or a **Radio or intercom** with no face (a green screen with a signal meter);
-- **Voice:** read their lines aloud with the device's voice, and pick the **Device voice**, **Pitch** and **Speed**. **Gritty radio sound** adds radio static and clicks. **Hear the voice** tries it.
+- **Voice:** read their lines aloud with the device's voice, and pick the **Voice**, **Pitch** and **Speed**. **Female voice** and **Male voice** (1 to 3) work on any device: the player hears their own device's voice of that kind, so a game made on one computer still has a woman's voice on another. Below them are this device's own voices by name, marked female or male where the name tells. **Gritty radio sound** adds radio static and clicks. **Hear the voice** tries it.
 
 **Add an intercom voice** makes a ready-made radio speaker in one click.
 
 ![The speaker window](docs/manual/images/speaker-editor.jpg)
 
-> Voices come from the device, so they sound different on each computer or phone, and some devices have none. Then players still see the words. Browsers don't let the game change the device voice's sound, so the radio sound adds static and clicks around it; a line with its own recording gets a real radio filter.
+> Voices come from the device, so they sound different on each computer or phone, and some devices have none. Browsers don't say which voices are female or male, so the game tells by the voice's name (the names Windows, Edge, Chrome, macOS and phones use); on a device with no voice it recognises, a female voice is its usual voice raised a little and a male one lowered, which is only an approximation. Then players still see the words. Browsers don't let the game change the device voice's sound, so the radio sound adds static and clicks around it; a line with its own recording gets a real radio filter.
 
 ### Dialogues
 

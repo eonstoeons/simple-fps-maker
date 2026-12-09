@@ -27,6 +27,7 @@ import { allProvides } from './compat';
 import { auditCampaign } from './continuity';
 import { STORY, type StoryFns } from './storyEntry';
 import { normalizeSettings } from './settings';
+import { characterVoice, voiceSpec, VOICE_VARIANTS } from '../voices';
 import type { Bible, CampaignPlanRecord, CampaignSettings, Finding, FlagCheck, MissionStory, WrittenScene } from './types';
 
 const LADDER: Difficulty[] = ['easy', 'medium', 'hard', 'insane'];
@@ -36,7 +37,20 @@ const LADDER: Difficulty[] = ['easy', 'medium', 'hard', 'insane'];
  * campaigns in one project never share a document, a speaker or a dialogue. The same campaign built again keeps it.
  */
 export function campaignKey(b: Bible): string {
-  return `k${hashString(JSON.stringify(b.settings)).toString(36)}`;
+  // (The narrator is left out: it changes how the story is read, not the campaign; without one this is as before.)
+  return `k${hashString(JSON.stringify({ ...b.settings, narrator: undefined })).toString(36)}`;
+}
+
+/**
+ * VOICE: the campaign's narrator voice (its Narrator setting), or null for none. 'auto' narrates a story-rich campaign
+ * only (Story at least half), female or male from the seed; which voice of the kind is from the seed too.
+ */
+export function narratorOf(b: Bible): string | null {
+  const n = b.settings.narrator;
+  if (!n) return null;
+  const h = hashString(`${b.settings.seed}|narrator`);
+  if (n === 'auto') return b.settings.story >= 0.5 ? voiceSpec(h % 2 === 0 ? 'female' : 'male', (h >>> 1) % VOICE_VARIANTS) : null;
+  return voiceSpec(n, h % VOICE_VARIANTS);
 }
 /**
  * The id of the plan made from these choices (the record's id once built). The same choices and seed give the same
@@ -44,7 +58,7 @@ export function campaignKey(b: Bible): string {
  * compared with itself (and comes out the same), while other campaigns in the project still steer it.
  */
 export function planIdFor(settings: Partial<CampaignSettings>): string {
-  return `cgp_k${hashString(JSON.stringify(normalizeSettings(settings))).toString(36)}`;
+  return `cgp_k${hashString(JSON.stringify({ ...normalizeSettings(settings), narrator: undefined })).toString(36)}`;
 }
 
 const missionKey = (b: Bible, index: number) => `${campaignKey(b)}_${b.outline[index].id}`;
@@ -103,6 +117,7 @@ export function missionBrief(b: Bible, index: number, st: MissionStory): Mission
     documents,
     characters,
     ending: [st.ending.text, st.transition].filter(Boolean).join('\n\n'),
+    ...(narratorOf(b) ? { narrator: narratorOf(b)! } : {}),
   };
 }
 
@@ -256,7 +271,8 @@ function addStory(project: Project, b: Bible, index: number, st: MissionStory, l
         portrait: null,
         style: radio ? 'radio' : 'box',
         speak: true,
-        voice: '',
+        // VOICE: the person's own voice, the same in every mission and on the radio (voices.ts).
+        voice: characterVoice(personKey(b, c.id)),
         pitch: 1,
         rate: 1,
         radio,
@@ -283,8 +299,9 @@ function addStory(project: Project, b: Bible, index: number, st: MissionStory, l
     music: null,
     narration: null,
     advance: 'click',
-    speak: false,
-    voice: '',
+    // VOICE: read aloud by the campaign's narrator, if it has one.
+    speak: !!narratorOf(b),
+    voice: narratorOf(b) ?? '',
     rate: 1,
     skippable: true,
   };
@@ -495,15 +512,16 @@ const slide = (id: string, title: string, text: string, subtext = '') => ({
   seconds: 8,
   fade: true,
 });
-const sequence = (id: string, name: string, slides: StorySequence['slides']): StorySequence => ({
+const sequence = (id: string, name: string, slides: StorySequence['slides'], narrator: string | null = null): StorySequence => ({
   id,
   name: name.slice(0, 80),
   slides,
   music: null,
   narration: null,
   advance: 'click',
-  speak: false,
-  voice: '',
+  // VOICE: read aloud by the campaign's narrator, if it has one.
+  speak: !!narrator,
+  voice: narrator ?? '',
   rate: 1,
   skippable: true,
 });
@@ -649,7 +667,7 @@ export function startCampaignBuild(project0: Project, b: Bible, o: BuildOptions 
       if (!levels.length) continue;
       const had = old?.episodes[ch.index] ? episodes.findIndex((e) => e.id === old.episodes[ch.index]) : -1;
       const seqId = `seq_c_${idPart(recordId)}_chp${ch.index}`;
-      sequences.push(sequence(seqId, `${ch.name}: intro`, [slide(`sld_c_${idPart(recordId)}_chp${ch.index}`, ch.name, ch.summary, `Chapter ${ch.index + 1}`)]));
+      sequences.push(sequence(seqId, `${ch.name}: intro`, [slide(`sld_c_${idPart(recordId)}_chp${ch.index}`, ch.name, ch.summary, `Chapter ${ch.index + 1}`)], narratorOf(b)));
       const name = b.plan.chapters.length > 1 ? `${ch.index + 1}. ${ch.name}` : b.plan.title;
       if (had >= 0) {
         episodes[had] = { ...episodes[had], name: name.slice(0, 80), levels, intro: seqId };
@@ -664,10 +682,10 @@ export function startCampaignBuild(project0: Project, b: Bible, o: BuildOptions 
     const intro = sequence(`seq_c_${idPart(recordId)}_intro`, `${b.plan.title}: intro`, [
       slide(`sld_c_${idPart(recordId)}_intro0`, b.plan.title, b.plan.premise),
       slide(`sld_c_${idPart(recordId)}_intro1`, 'What you must do', b.plan.primaryObjective),
-    ]);
+    ], narratorOf(b));
     const ending = sequence(`seq_c_${idPart(recordId)}_end`, `${b.plan.title}: ending`, [
       slide(`sld_c_${idPart(recordId)}_end0`, 'The End', b.plan.ending.text),
-    ]);
+    ], narratorOf(b));
     sequences.push(intro, ending);
     const order = b.plan.chapters.map((c) => episodeIds[c.index]).filter((x): x is string => !!x);
     let campaigns = [...project.campaigns];

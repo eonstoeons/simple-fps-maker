@@ -43,6 +43,7 @@ import type { PlayableReuse } from '../playable';
 import { areaHint, DEFAULT_DENSITY, isDensity, placeGenerated, type CheckpointDensity } from '../checkpointgen';
 import { checkpointsOf } from '../checkpoints';
 import { tooRoundabout } from './route';
+import { characterVoice } from '../voices';
 
 export type { GenMode, SizeId, SettingId };
 export type WeaponChoice = 'theme' | 'game' | 'any';
@@ -773,7 +774,8 @@ export function buildOnce(
     const c = pp.character;
     const spk = `spk_b_${idPart(c.id)}`;
     const dlg = `dlg_b_${mission}_${idPart(c.id)}`;
-    speakers.push({ id: spk, name: c.name.slice(0, 40), color: '#ffcf5a', portrait: null, style: 'box', speak: true, voice: '', pitch: 1, rate: 1, radio: false });
+    // (VOICE: the person's own voice, from their id: the same one the campaign gives them everywhere else.)
+    speakers.push({ id: spk, name: c.name.slice(0, 40), color: '#ffcf5a', portrait: null, style: 'box', speak: true, voice: characterVoice(c.id), pitch: 1, rate: 1, radio: false });
     dialogues.push({
       id: dlg,
       name: `${c.name} (${c.role})`.slice(0, 80),
@@ -803,8 +805,9 @@ export function buildOnce(
           music: null,
           narration: null,
           advance: 'click',
-          speak: false,
-          voice: '',
+          // VOICE: read aloud by the campaign's narrator, if it has one.
+          speak: !!brief.narrator,
+          voice: brief.narrator ?? '',
           rate: 1,
           skippable: true,
         },

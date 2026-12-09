@@ -26,6 +26,7 @@ import { ACTIONS, blankStep, type ActionKind, type EventAction } from '../../pro
 import { makeId } from '../../project/ids';
 import { DialogueBox } from '../../player/DialogueBox';
 import { canSpeak, deviceVoices } from '../../player/SequencePlayer';
+import { VoiceSelect, VOICE_HINT } from './VoiceSelect';
 import { speakLine } from '../../player/voice';
 import { usePrefs } from '../../player/prefs';
 import { Talk, type DialogueView } from '../../runtime/talk';
@@ -124,15 +125,8 @@ export function SpeakerDialog({ id }: { id: string }) {
         </div>
         {sp.speak && (
           <div className="story-grid">
-            <Field label="Device voice" stacked hint="Voices differ from device to device; this one is used where it exists.">
-              <select className="select" value={sp.voice} data-testid="speaker-voice" onChange={(e) => set('Change voice', { voice: e.target.value })}>
-                <option value="">The device's usual voice</option>
-                {voices.map((v) => (
-                  <option key={v.name} value={v.name}>
-                    {v.name} ({v.lang})
-                  </option>
-                ))}
-              </select>
+            <Field label="Voice" stacked hint={VOICE_HINT}>
+              <VoiceSelect value={sp.voice} voices={voices} testId="speaker-voice" onChange={(v) => set('Change voice', { voice: v })} />
             </Field>
             <Field label="Pitch" stacked>
               <CommitNumber

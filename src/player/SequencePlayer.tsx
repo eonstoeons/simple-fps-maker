@@ -13,6 +13,8 @@ import { pressesFocused, screenKeys } from './focusKeys';
 import { useScreenOwner } from './paneContext';
 import { usePrefs } from './prefs';
 import { RichText } from './richText';
+import { pickVoice } from '../project/voices';
+import { logVoice } from './voice';
 
 /** Can this device read text aloud? */
 export function canSpeak(): boolean {
@@ -26,13 +28,16 @@ export function deviceVoices(): SpeechSynthesisVoice[] {
 
 /** Read text aloud with the device voice. Returns a function that stops it. */
 export function speak(text: string, opts: { voice: string; rate: number; volume: number }, onEnd: () => void): () => void {
+  // VOICE: a device voice by name, or a voice type ('@female', '@male:2') matched on this device (project/voices.ts).
+  const picked = canSpeak() ? pickVoice(opts.voice, speechSynthesis.getVoices()) : { voice: null, pitch: 1 };
+  if (text.trim()) logVoice({ kind: 'speech', text, voice: opts.voice, pitch: 1, rate: opts.rate, radio: false, device: picked.voice?.name ?? '' });
   if (!canSpeak() || !text.trim()) {
     onEnd();
     return () => {};
   }
   const u = new SpeechSynthesisUtterance(text);
-  const v = speechSynthesis.getVoices().find((x) => x.name === opts.voice);
-  if (v) u.voice = v;
+  if (picked.voice) u.voice = picked.voice;
+  u.pitch = Math.max(0, Math.min(2, picked.pitch));
   u.rate = Math.max(0.5, Math.min(2, opts.rate || 1));
   u.volume = Math.max(0, Math.min(1, opts.volume));
   let done = false;

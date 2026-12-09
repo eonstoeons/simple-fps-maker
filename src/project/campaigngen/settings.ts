@@ -61,5 +61,7 @@ export function normalizeSettings(raw: unknown): CampaignSettings {
     ...(r.checkpoints === 'off' || r.checkpoints === 'few' || r.checkpoints === 'many' ? { checkpoints: r.checkpoints } : {}),
     // DENS: the enemy density (only when not normal).
     ...(r.enemyDensity === 'sparse' || r.enemyDensity === 'increased' || r.enemyDensity === 'heavy' ? { enemyDensity: r.enemyDensity } : {}),
+    // VOICE: the narrator (only when there is one).
+    ...(r.narrator === 'female' || r.narrator === 'male' || r.narrator === 'auto' ? { narrator: r.narrator } : {}),
   };
 }

@@ -229,7 +229,7 @@ export interface StorySequence {
   advance: Advance;
   /** Read slide text aloud with the player's device voice where there is no recording. */
   speak: boolean;
-  /** Device voice name ('' = the device's default). */
+  /** Device voice name ('' = the device's default), or a voice type matched on the player's device: '@female', '@male', '@female:2'… (voices.ts). */
   voice: string;
   /** Speaking speed, 0.5 to 2. */
   rate: number;

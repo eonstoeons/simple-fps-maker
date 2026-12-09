@@ -8,6 +8,7 @@
  * distortion) as well.
  */
 import { canSpeak } from './SequencePlayer';
+import { pickVoice } from '../project/voices';
 
 export interface SpeechOpts {
   voice: string;
@@ -25,13 +26,16 @@ export interface VoiceRecord {
   pitch: number;
   rate: number;
   radio: boolean;
+  /** VOICE: the device voice used ('' : the device's usual one), for a voice type the one the device matched. */
+  device?: string;
 }
 
 /** The last lines read aloud or played (newest last): a long game keeps only the last VOICE_LOG_SIZE. */
 export const voiceLog: VoiceRecord[] = [];
 export const VOICE_LOG_SIZE = 200;
 
-function logVoice(r: VoiceRecord): void {
+/** Note a line read aloud or played (narration notes its slides here too). */
+export function logVoice(r: VoiceRecord): void {
   voiceLog.push(r);
   if (voiceLog.length > VOICE_LOG_SIZE) voiceLog.splice(0, voiceLog.length - VOICE_LOG_SIZE);
 }
@@ -111,16 +115,17 @@ function holdSound(on: boolean): void {
  * over, with false when nothing could be heard (no voice on this device, or it failed).
  */
 export function speakLine(text: string, o: SpeechOpts, onEnd: (heard: boolean) => void): VoiceStop {
-  logVoice({ kind: 'speech', text, voice: o.voice, pitch: o.pitch, rate: o.rate, radio: o.radio });
+  // VOICE: a device voice by name, or a voice type ('@female', '@male:2') matched on this device (project/voices.ts).
+  const picked = canSpeak() ? pickVoice(o.voice, speechSynthesis.getVoices()) : { voice: null, pitch: 1 };
+  logVoice({ kind: 'speech', text, voice: o.voice, pitch: o.pitch, rate: o.rate, radio: o.radio, device: picked.voice?.name ?? '' });
   if (!canSpeak() || !text.trim()) {
     onEnd(false);
     return () => {};
   }
   const u = new SpeechSynthesisUtterance(text);
-  const v = speechSynthesis.getVoices().find((x) => x.name === o.voice);
-  if (v) u.voice = v;
+  if (picked.voice) u.voice = picked.voice;
   // A radio voice sounds a little thinner and quicker.
-  u.pitch = Math.max(0, Math.min(2, (o.pitch || 1) * (o.radio ? 1.08 : 1)));
+  u.pitch = Math.max(0, Math.min(2, (o.pitch || 1) * picked.pitch * (o.radio ? 1.08 : 1)));
   u.rate = Math.max(0.5, Math.min(2, o.rate || 1));
   u.volume = Math.max(0, Math.min(1, o.volume));
   const stopStatic = o.radio ? staticNoise(o.volume) : () => {};

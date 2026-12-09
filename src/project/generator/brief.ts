@@ -63,6 +63,8 @@ export interface MissionBrief {
   exploration?: number;
   documents?: BriefDocument[];
   characters?: BriefCharacter[];
+  /** VOICE: the campaign's narrator voice for the ending (a voice setting: voices.ts), or absent for none. */
+  narrator?: string;
   /** Text shown when the map ends, leading into the next one. */
   ending?: string;
 }

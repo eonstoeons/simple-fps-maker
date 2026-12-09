@@ -357,6 +357,28 @@ function Choices({
           testId="cg-checkpoints"
         />
       </Field>
+      <Field
+        label="Narrator"
+        hint={
+          s.narrator === 'auto'
+            ? 'A narrator reads the intro, chapter cards and ending aloud when the campaign has plenty of story (Story at least half); female or male, picked by the seed.'
+            : s.narrator
+              ? `A ${s.narrator} voice reads the intro, chapter cards and ending aloud (the player's own device voice of that kind; which one, by the seed). People in the story always speak in their own voices. Players can turn narration off in Options.`
+              : 'No narration: the intro, chapter cards and ending are read, not spoken. People in the story still speak in their own voices.'
+        }
+      >
+        <Segmented
+          value={s.narrator ?? 'off'}
+          onChange={(v) => set({ narrator: v === 'off' ? undefined : v })}
+          options={[
+            { value: 'off', label: 'Off' },
+            { value: 'female', label: 'Female' },
+            { value: 'male', label: 'Male' },
+            { value: 'auto', label: 'Auto' },
+          ]}
+          testId="cg-narrator"
+        />
+      </Field>
       <CheckpointRespawnChoice value={respawn} onChange={setRespawn} testId="cg-checkpoint-respawn" />
       <Field label="Story" hint="How much story: people, secrets, scenes.">
         <Slider value={pct(s.story)} min={0} max={100} onChange={(v) => set({ story: v / 100, preset: null })} testId="cg-story" />

@@ -95,6 +95,13 @@ export interface CampaignSettings {
   checkpoints?: 'off' | 'few' | 'many';
   /** DENS: enemy density on every mission's map (generator GenOptions.enemyDensity; absent: normal, so older plans read back unchanged). */
   enemyDensity?: 'sparse' | 'increased' | 'heavy';
+  /**
+   * VOICE: who reads the campaign's intro, chapter cards and endings aloud: a female or male narrator ('auto': one only
+   * when the campaign is story-rich, its kind from the seed). Absent: no narration (as before). Its voice is one of the
+   * kind matched on the player's device (voices.ts), which one from the seed, so campaigns do not all sound alike. It
+   * changes nothing else: not the maps, not the ids (campaignKey leaves it out).
+   */
+  narrator?: 'female' | 'male' | 'auto';
 }
 
 // ---------------------------------------------------------------- time

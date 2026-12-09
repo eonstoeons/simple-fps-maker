@@ -71,7 +71,7 @@ import {
 } from './camera';
 import { project, screenRay, type Vec3 } from './pick';
 import { Preview, type Ghost } from './preview';
-import { BUILD_KEY, COPY_KEY, PLAY_KEY, SNAP_KEY, cameraFor, resetCamera, view3d, view3dOwnsKey } from './state';
+import { BUILD_KEY, COPY_KEY, PLAY_KEY, SNAP_KEY, cameraFor, frameGround, resetCamera, view3d, view3dOwnsKey } from './state';
 
 const MODES: { mode: ViewMode; label: string; tip: string; icon: ReactNode }[] = [
   { mode: 'map', label: 'Map', tip: 'Map: build on the map from above', icon: <MapIcon size={14} /> },
@@ -105,7 +105,7 @@ export function ViewModeSwitch() {
 /** The camera of the map being edited: over the whole map the first time, and back there if it is ever off the map. */
 function cameraNow(): ViewCamera | null {
   const level = store.level;
-  return level ? cameraFor(level) : null;
+  return level ? cameraFor(level, store.floor ? level.floors.indexOf(store.floor) : 0) : null;
 }
 
 /** Reset view: back over the middle of the map, high up, looking down on it. */
@@ -157,6 +157,12 @@ export function View3D() {
   const hand = b.on ? inHand() : null;
   // In the 3D view any tool but Grab is Build mode: a tool picked in the strip works there at once.
   useEffect(() => followTool(), [mode, tool]);
+  // Each time the 3D view comes up (Map + 3D or 3D, from the map; it stays up between those two): the camera over the
+  // middle of what is built on the floor being edited, close (the owner: not far away or up in the sky).
+  useEffect(() => {
+    const level = store.level;
+    if (level && store.floor) frameGround(level, level.floors.indexOf(store.floor));
+  }, []);
   return (
     <div className={`view3d${b.on ? ' building' : ''}`} data-testid="view3d">
       {playing ? (

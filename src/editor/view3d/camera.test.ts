@@ -14,6 +14,7 @@ import {
   clampCamera,
   flyStep,
   groundAt,
+  groundCamera,
   lookBy,
   nextViewMode,
   outsideMap,
@@ -27,6 +28,8 @@ import {
   wheelStep,
   type ViewCamera,
 } from './camera';
+import { cameraFor, frameGround, view3d } from './state';
+import { HEIGHT_STEPS_PER_WALL } from '../../project/types';
 
 const at = (over: Partial<ViewCamera> = {}): ViewCamera => ({ x: 10, y: 10, z: 5, yaw: 0, pitch: 0, ...over });
 const near = (a: number, b: number) => expect(a).toBeCloseTo(b, 6);
@@ -225,5 +228,80 @@ describe('when to build again', () => {
     expect(waitEnds(1000, 1500, 200)).toBe(1700);
     // A long stroke still shows as it goes.
     expect(waitEnds(1000, 1900, 200)).toBe(1800);
+  });
+});
+
+describe('the 3D view coming up: over the middle of what is built on the floor being edited, close', () => {
+  const room = (level: Level, rect: { x: number; y: number; w: number; h: number }, f = 0, floorHeight = 0): Level => ({
+    ...level,
+    floors: level.floors.map((fl, i) => (i === f ? createRoom(fl, rect, { ...DEFAULT_TEXTURES, floorHeight }) : fl)),
+  });
+  /** Where the camera's line of sight meets the floor at height `base` (it looks north, along -y). */
+  const lookingAt = (c: ViewCamera, base: number) => ({ x: c.x, y: c.y - (c.z - base) / HEIGHT_STEPS_PER_WALL / Math.tan(-c.pitch) });
+
+  test('one room off to a side of a big map: over the middle of its floor, a few walls up, looking at it a little down; far closer than Reset view', () => {
+    // Floor cells x 21..28, y 5..10 of a 60 x 50 map: their middle is 25, 8 (the map's is 30, 25).
+    const level = room(createLevel('A', 60, 50), { x: 20, y: 4, w: 10, h: 8 });
+    const c = groundCamera(level, 0)!;
+    const sees = lookingAt(c, 0);
+    near(sees.x, 25);
+    near(sees.y, 8);
+    near(c.yaw, (3 * Math.PI) / 2);
+    // A little down (not straight down from the sky), two to four walls over the floor, a few cells off.
+    expect(c.pitch).toBeLessThan(-0.3);
+    expect(c.pitch).toBeGreaterThan(-0.8);
+    expect(c.z).toBeGreaterThanOrEqual(2 * HEIGHT_STEPS_PER_WALL);
+    expect(c.z).toBeLessThanOrEqual(4 * HEIGHT_STEPS_PER_WALL);
+    expect(Math.hypot(c.x - 25, c.y - 8)).toBeLessThan(8);
+    const far = overviewCamera(level);
+    expect(c.z).toBeLessThan(far.z);
+    expect(outsideMap(c, level)).toBe(false);
+  });
+
+  test('the middle between two rooms is empty space: over the floor cell nearest it instead; on a raised floor, from that floor', () => {
+    // Floor x 2..7, y 2..5 (at height 4) and x 31..34, y 21..24: the middle (18.5, 13.5) is empty; 7, 5 is the nearest floor.
+    const level = room(room(createLevel('B', 40, 30), { x: 1, y: 1, w: 8, h: 6 }, 0, 4), { x: 30, y: 20, w: 6, h: 6 });
+    const c = groundCamera(level, 0)!;
+    const sees = lookingAt(c, 4);
+    near(sees.x, 7.5);
+    near(sees.y, 5.5);
+    // A bigger built area: a little higher (four walls at most) over that floor's height.
+    expect(c.z - 4).toBeLessThanOrEqual(4 * HEIGHT_STEPS_PER_WALL);
+    expect(c.z - 4).toBeGreaterThan(2 * HEIGHT_STEPS_PER_WALL);
+  });
+
+  test('a floor with another above it: framed under that floor; the upper floor framed on its own', () => {
+    const one = room(createLevel('C', 30, 20), { x: 2, y: 2, w: 8, h: 6 });
+    const level: Level = { ...one, floors: [one.floors[0], { ...one.floors[0], id: 'up', elevation: 10 }] };
+    const low = groundCamera(level, 0)!;
+    expect(low.z).toBeLessThan(10);
+    expect(low.z).toBeGreaterThanOrEqual(2);
+    near(lookingAt(low, 0).x, 6);
+    near(lookingAt(low, 0).y, 5);
+    // Still a little down (closer instead of flatter).
+    expect(low.pitch).toBeLessThan(-0.3);
+    // A floor above with nothing built over that spot: the usual few walls up.
+    const open: Level = { ...one, floors: [one.floors[0], { ...createLevel('D', 30, 20).floors[0], id: 'up', elevation: 10 }] };
+    expect(groundCamera(open, 0)).toEqual(groundCamera(one, 0));
+    const up = groundCamera(level, 1)!;
+    expect(up.z).toBeGreaterThanOrEqual(10 + 2 * HEIGHT_STEPS_PER_WALL);
+    near(lookingAt(up, 10).y, 5);
+  });
+
+  test('a floor with no floor: no framing, the camera stays as it was (the first look is Reset view, as before)', () => {
+    const empty = createLevel('E', 30, 20);
+    expect(groundCamera(empty, 0)).toBeNull();
+    expect(groundCamera(empty, 3)).toBeNull();
+    const kept = at({ x: 3, y: 4, z: 20 });
+    view3d.setCamera(empty.id, kept);
+    expect(frameGround(empty, 0)).toBeNull();
+    expect(view3d.camera(empty.id)).toEqual(kept);
+    expect(cameraFor(createLevel('E2', 30, 20))).toEqual(overviewCamera(createLevel('E3', 30, 20)));
+    // With floor built: the first look and each time the view comes up are the framing (not the overview).
+    const level = room(createLevel('F', 60, 50), { x: 20, y: 4, w: 10, h: 8 });
+    expect(cameraFor(level, 0)).toEqual(groundCamera(level, 0));
+    view3d.setCamera(level.id, overviewCamera(level));
+    expect(frameGround(level, 0)).toEqual(groundCamera(level, 0));
+    expect(view3d.camera(level.id)).toEqual(groundCamera(level, 0));
   });
 });

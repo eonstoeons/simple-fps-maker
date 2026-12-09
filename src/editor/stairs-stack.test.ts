@@ -11,7 +11,8 @@ import { store } from './store';
 import { commands } from './commands';
 import { climbRun, drag, gameAt, geometryProblems, hAt, level, loadLevel, makeLevel, project, walkTo } from './stqa-lib.test';
 import { floorStairs, findStairs } from '../project/stairs';
-import { changeStairs, stackedOn } from '../project/stairsEdit';
+import { stackedOn, type StairsChange } from '../project/stairsEdit';
+import { editStairs } from './stairsEdit';
 import { normalizeProject, serializeProject } from '../project/normalize';
 import { forGame } from '../project/exporting';
 import type { Level } from '../project/types';
@@ -43,6 +44,27 @@ const start = (l: Level, o: Partial<{ stairsStep: number; stairsWidth: number; s
   store.setOptions({ stairsMode: 'drag', stairsDirection: 'auto', stairsWidth: 1, stairsStep: 1, ...o });
   store.setTool('stairs');
 };
+const ground = () => level().floors[0];
+/** Change the staircase at `at` as the editor does (Properties, the 3D menu, a Select drag in 3D): selected, then changed. */
+function edit(at: { x: number; y: number }, c: StairsChange): boolean {
+  store.setSelection({ cells: findStairs(ground(), at)!.cells });
+  return editStairs(c);
+}
+/** Every staircase on the ground (or just `only`) drawn as walked, with headroom, and climbed up and down without a stop. */
+function sound(only?: ReturnType<typeof findStairs>): void {
+  for (const r of only ? [only] : floorStairs(ground()).runs) {
+    expect(geometryProblems(level(), 0, r)).toEqual([]);
+    expect(climbRun(level(), 0, r).flatMap((c) => c.problems)).toEqual([]);
+  }
+}
+/** The game's player from `from` walked to each point in turn, there at the height given. */
+function walk(from: [number, number], ...path: [number, number, number][]): void {
+  const g = gameAt(level(), ...from);
+  for (const [x, y, z] of path) {
+    const r = walkTo(g, x, y);
+    expect(r.reached && Math.abs(r.z - z) < 0.05, `to ${x}, ${y}: ${JSON.stringify(r)}`).toBe(true);
+  }
+}
 /** Three flights, each stacked on the top of the one before: east 0 → 6, south 6 → 12, west 12 → 18. */
 function switchback(): void {
   start(room());
@@ -179,27 +201,126 @@ describe('STAIRS: stacked staircases', () => {
     expect(row(0, 6, 4, 10)).toEqual([0, 0, 0, 0, 0, 0, 0]);
   });
 
-  it('turning a stacked flight is refused with how to do it; the bottom one still turns', () => {
+  it('a stacked flight turns about the stair it stands on (90° either way, and around): still stacked, a step above that stair; refused, changing nothing, where it would run onto stairs; one undo step each', () => {
+    start(room());
+    drag({ x: 5, y: 7 }, { x: 10, y: 7 });
+    const two = drag({ x: 10, y: 7 }, { x: 10, y: 12 });
+    expect(lastLabel(two)).toBe('5 steps up (height 6 → 11) · stacked on the stairs at 10, 7');
+    const built = cellsJson();
+    expect(stackedOn(ground(), findStairs(ground(), { x: 10, y: 9 })!)).toEqual({ x: 10, y: 7 });
+    // Right (clockwise, south → west) would run onto the stairs it stands on: refused, saying where; nothing changes.
+    expect(edit({ x: 10, y: 9 }, { turn: 1 })).toBe(false);
+    expect(lastLog()).toBe('The stairs did not change: Other stairs are in the way at 9, 7.');
+    expect(cellsJson()).toBe(built);
+    // Left (anticlockwise, south → east): on from that stair, 7 → 11; its old cells are the room's floor again.
+    const n = store.getState().past.length;
+    expect(edit({ x: 10, y: 9 }, { turn: -1 })).toBe(true);
+    expect(store.getState().past.length).toBe(n + 1);
+    expect(row(0, 7, 4, 16)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 0]);
+    expect(col(0, 10, 8, 13)).toEqual([0, 0, 0, 0, 0, 0]);
+    expect(stackedOn(ground(), findStairs(ground(), { x: 12, y: 7 })!)).toEqual({ x: 10, y: 7 });
+    sound();
+    walk([4.5, 7.5], [10.5, 7.5, 6], [15.5, 7.5, 11]);
+    store.undo();
+    expect(cellsJson()).toBe(built);
+    // Turned around (the map's menu, Properties in the map): north from that stair, 7 → 11, as one undo step.
+    expect(commands.turnStairs({ x: 10, y: 9 })).toBe(true);
+    expect(store.getState().past.length).toBe(n + 1);
+    expect(col(0, 10, 1, 13)).toEqual(['wall', 11, 10, 9, 8, 7, 6, 0, 0, 0, 0, 0, 0]);
+    expect(stackedOn(ground(), findStairs(ground(), { x: 10, y: 4 })!)).toEqual({ x: 10, y: 7 });
+    sound();
+    walk([4.5, 7.5], [10.5, 7.5, 6], [10.5, 2.5, 11]);
+    // Around again: back south, as it was.
+    expect(commands.turnStairs({ x: 10, y: 4 })).toBe(true);
+    expect(cellsJson()).toBe(built);
+    // The flight it stands on (from the floor) still turns about its own bottom stair; the stacked one stays, and it says
+    // that it has no way onto it now.
+    expect(edit({ x: 7, y: 7 }, { turn: -1 })).toBe(true);
+    expect(col(0, 5, 2, 7)).toEqual([6, 5, 4, 3, 2, 1]);
+    expect(col(0, 10, 7, 12)).toEqual([0, 7, 8, 9, 10, 11]);
+    expect(lastLog()).toBe('The stairs stacked on them stay, now with no way onto them at 10, 8: build stairs up to them again, or Undo.');
+  });
+
+  it('a stacked flight moved: beside the stair it stood on it stands on that one, its start recomputed from it (the same top); off the stairs it is a flight from the floor there; onto another stair it is stacked again; refused onto stairs', () => {
     start(room());
     drag({ x: 5, y: 6 }, { x: 10, y: 6 });
     drag({ x: 10, y: 6 }, { x: 10, y: 12 });
-    const f = level().floors[0];
-    const second = findStairs(f, { x: 10, y: 9 })!;
-    expect(stackedOn(f, second)).toEqual({ x: 10, y: 6 });
-    const t = changeStairs(level(), 0, second, { turn: 1 }, 'wall_concrete');
-    expect(t.ok).toBe(false);
-    expect(t.ok ? '' : t.why).toBe(
-      'These stairs are stacked on the stairs at 10, 6: to turn, move or resize them, delete them and drag them again from a stair.',
-    );
-    const bottom = findStairs(f, { x: 7, y: 6 })!;
-    expect(stackedOn(f, bottom)).toBeNull();
-    const turned = changeStairs(level(), 0, bottom, { turn: 1 }, 'wall_concrete');
-    expect(turned.ok, turned.ok ? '' : turned.why).toBe(true);
-    // Turn around (the map's menu, Properties): refused too, with the same advice; nothing changes.
-    const before = cellsJson();
-    expect(commands.turnStairs({ x: 10, y: 9 })).toBe(false);
-    expect(lastLog()).toBe('The stairs did not turn: they are stacked on the stairs at 10, 6. Delete them and drag them again from a stair.');
-    expect(cellsJson()).toBe(before);
+    // One west: on the first flight's stair at 5 (not its top, 6): 6 → 12 in the same six stairs, evenly.
+    const n = store.getState().past.length;
+    expect(edit({ x: 10, y: 9 }, { move: { x: -1, y: 0 } })).toBe(true);
+    expect(store.getState().past.length).toBe(n + 1);
+    expect(col(0, 9, 6, 13)).toEqual([5, 6, 7, 9, 10, 11, 12, 0]);
+    expect(col(0, 10, 7, 13)).toEqual([0, 0, 0, 0, 0, 0, 0]);
+    expect(stackedOn(ground(), findStairs(ground(), { x: 9, y: 9 })!)).toEqual({ x: 9, y: 6 });
+    sound();
+    walk([4.5, 6.5], [9.5, 6.5, 5], [9.5, 12.5, 12]);
+    // Two more west (as a Select drag in 3D moves them): on the stair at 3, 5 → 12, never more than a step up.
+    expect(edit({ x: 9, y: 9 }, { move: { x: -2, y: 0 } })).toBe(true);
+    expect(col(0, 7, 6, 13)).toEqual([3, 5, 6, 8, 9, 11, 12, 0]);
+    sound();
+    walk([4.5, 6.5], [7.5, 6.5, 3], [7.5, 12.5, 12]);
+    // Four east, off the stairs: a flight from the floor there, up to the same top (steeper, still climbable).
+    expect(edit({ x: 7, y: 9 }, { move: { x: 4, y: 0 } })).toBe(true);
+    expect(col(0, 11, 6, 13)).toEqual([0, 2, 4, 6, 8, 10, 12, 0]);
+    expect(stackedOn(ground(), findStairs(ground(), { x: 11, y: 9 })!)).toBeNull();
+    expect(row(0, 6, 4, 11)).toEqual([0, 1, 2, 3, 4, 5, 6, 0]);
+    sound();
+    walk([11.5, 5.5], [11.5, 12.5, 12]);
+
+    // A switchback of three: the middle one moved west would cover the third one's stairs. Refused, nothing changes.
+    switchback();
+    const built = cellsJson();
+    expect(edit({ x: 10, y: 9 }, { move: { x: -1, y: 0 } })).toBe(false);
+    expect(lastLog()).toBe('The stairs did not change: Other stairs are in the way at 9, 12.');
+    expect(cellsJson()).toBe(built);
+    // East, off the stairs: the third flight stays where it is, and it says it has no way onto it now.
+    expect(edit({ x: 10, y: 9 }, { move: { x: 1, y: 0 } })).toBe(true);
+    expect(col(0, 11, 6, 13)).toEqual([0, 2, 4, 6, 8, 10, 12, 0]);
+    expect(row(0, 12, 3, 10)).toEqual([0, 18, 17, 16, 15, 14, 13, 0]);
+    expect(lastLog()).toBe('The stairs stacked on them stay, now with no way onto them at 9, 12: build stairs up to them again, or Undo.');
+    // The third moved east too: its bottom stair is beside the middle one's top again, so it stands on it, 13 → 18.
+    expect(edit({ x: 7, y: 12 }, { move: { x: 1, y: 0 } })).toBe(true);
+    expect(row(0, 12, 4, 11)).toEqual([0, 18, 17, 16, 15, 14, 13, 12]);
+    expect(stackedOn(ground(), findStairs(ground(), { x: 8, y: 12 })!)).toEqual({ x: 11, y: 12 });
+    sound();
+    walk([11.5, 5.5], [11.5, 12.5, 12], [5.5, 12.5, 18]);
+  });
+
+  it('a stacked flight resized (wider, narrower, fewer or more stairs, another top): still on the stair it stands on, its climb counted from that stair; the flight on its top stays on it, or is said to have no way on', () => {
+    switchback();
+    const built = cellsJson();
+    // Wider: two lanes (x 10 and 11), 7 → 12 on the stair at 10, 6; the third flight still steps on from its top.
+    expect(edit({ x: 10, y: 9 }, { width: 2 })).toBe(true);
+    expect(col(0, 10, 6, 13)).toEqual([6, 7, 8, 9, 10, 11, 12, 0]);
+    expect(col(0, 11, 6, 13)).toEqual([0, 7, 8, 9, 10, 11, 12, 0]);
+    expect(stackedOn(ground(), findStairs(ground(), { x: 10, y: 9 })!)).toEqual({ x: 10, y: 6 });
+    // Climbed from the stair it stands on (lane x 10); lane x 11 starts beside the room's floor, as wide stairs dragged
+    // from a stair do, and is stepped onto from lane x 10.
+    for (const r of floorStairs(ground()).runs) expect(geometryProblems(level(), 0, r)).toEqual([]);
+    walk([4.5, 6.5], [10.5, 6.5, 6], [10.5, 7.5, 7], [11.5, 7.5, 7], [11.5, 12.5, 12], [4.5, 12.5, 18]);
+    // Three wide would cover the third flight's stairs; narrower again is as it was.
+    expect(edit({ x: 10, y: 9 }, { width: 3 })).toBe(false);
+    expect(lastLog()).toBe('The stairs did not change: Other stairs are in the way at 9, 12.');
+    expect(edit({ x: 10, y: 9 }, { width: 1 })).toBe(true);
+    expect(cellsJson()).toBe(built);
+    // Its climb is 6 (from the stair at 6 to 12), not 12 from the floor: at most six stairs, at least three.
+    expect(edit({ x: 10, y: 9 }, { length: 7 })).toBe(false);
+    expect(lastLog()).toBe('The stairs did not change: Longer would leave stairs with no step up: a climb of 6 has at most 6 stairs.');
+    expect(edit({ x: 10, y: 9 }, { top: 6 })).toBe(false);
+    expect(lastLog()).toBe('The stairs did not change: The top must be higher than where the stairs start (height 6).');
+    // Five stairs: steeper, still from 6 to 12; its top moves off the third flight's start, which stays and is said.
+    expect(edit({ x: 10, y: 9 }, { length: 5 })).toBe(true);
+    expect(col(0, 10, 6, 13)).toEqual([6, 7, 8, 10, 11, 12, 0, 0]);
+    expect(row(0, 12, 3, 10)).toEqual([0, 18, 17, 16, 15, 14, 13, 0]);
+    expect(lastLog()).toBe('The stairs stacked on them stay, now with no way onto them at 9, 12: build stairs up to them again, or Undo.');
+    sound(findStairs(ground(), { x: 10, y: 9 })!);
+    store.undo();
+    expect(cellsJson()).toBe(built);
+    // Up to 13: the same six stairs, 7 → 13; the third flight steps on from it.
+    expect(edit({ x: 10, y: 9 }, { top: 13 })).toBe(true);
+    expect(col(0, 10, 6, 13)).toEqual([6, 7, 8, 10, 11, 12, 13, 0]);
+    sound();
+    walk([4.5, 6.5], [10.5, 6.5, 6], [10.5, 12.5, 13], [4.5, 12.5, 18]);
   });
 
   it('saved and opened again, and in the exported game: the same stacked stairs, walked up to the top', () => {

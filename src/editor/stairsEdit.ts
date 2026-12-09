@@ -7,7 +7,7 @@ import { changeStairs, stairsShape, type StairsChange, type StairsResult } from 
 import type { MenuItem } from './components/ContextMenu';
 import { findStairs, floorStairs, type StairRun } from '../project/stairs';
 import type { Level } from '../project/types';
-import { stairsOptions } from './commands';
+import { stairsOptions, strandedNote } from './commands';
 import { store } from './store';
 
 /** The staircase selected on the floor being edited (all of its cells and nothing else), or null. */
@@ -38,6 +38,8 @@ export function editStairs(change: StairsChange): boolean {
   }
   const ok = store.editLevel(r.text, () => r.level);
   const floor = store.level?.floors[on.f];
+  // Stairs stacked on these stay where they are; said when they are left with no way onto them.
+  if (ok && floor) strandedNote(on.level.floors[on.f], floor, on.run.cells);
   const run = ok && floor ? findStairs(floor, r.shape.foot) : null;
   if (run) store.setSelection({ cells: run.cells });
   return ok;

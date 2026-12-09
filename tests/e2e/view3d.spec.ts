@@ -319,7 +319,7 @@ test('the arrow keys turn the 3D camera in Map + 3D and in 3D; not while typing;
   expect(errors).toEqual([]);
 });
 
-test('never lost: the camera stays over the map and above the lowest floor; Reset view (button and R) puts it back over the map, as the first look does', async ({
+test('never lost: the camera stays over the map and above the lowest floor; the first look is close over what is built; Reset view (button and R) puts it back high over the map', async ({
   page,
 }) => {
   const errors = collectErrors(page);
@@ -327,14 +327,19 @@ test('never lost: the camera stays over the map and above the lowest floor; Rese
   await page.getByTestId('view-mode-3d').click();
   await ready(page);
 
-  // ---- the first look is the overview: over the map, high up, looking down
-  const first = await camera(page);
+  // ---- the first look (the owner, 2026-12-09): over the middle of what is built, a few walls up, a little down, not far
+  // away or up in the sky; Reset view is the overview: over the map, high up, looking down
+  const start = await camera(page);
+  expect(start.z).toBeLessThanOrEqual(32);
+  expect(start.pitch).toBeLessThan(-15);
+  expect(start.pitch).toBeGreaterThan(-45);
+  const first = await page.evaluate(() => window.sfm.view.reset());
   expect(first.pitch).toBeLessThan(-20);
   expect(first.z).toBeGreaterThan(60);
   expect(first.x).toBeGreaterThan(0);
   expect(first.x).toBeLessThan(48);
   expect(first.y).toBeLessThanOrEqual(52);
-  expect(await page.evaluate(() => window.sfm.view.reset())).toEqual(first);
+  expect(await camera(page)).toEqual(first);
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${SHOTS}/reset-view.png` });
 

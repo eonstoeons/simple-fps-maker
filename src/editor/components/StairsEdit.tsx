@@ -42,7 +42,7 @@ export function StairsEdit({ map, floor, run }: { map: Level; floor: Floor; run:
       <p className="prop-summary">
         {shape.width} wide, {shape.length} long, climbing {climbsToward(shape)}
       </p>
-      <Field plain label="Turn 90°" hint="A quarter turn about the bottom stair.">
+      <Field plain label="Turn 90°" hint="A quarter turn about the bottom stair (stairs stacked on a stair: about that stair).">
         <div className="prop-row-buttons">
           {btn('turn-left', { turn: -1 }, 'Turn the stairs 90° left', <RotateCcw size={14} />, ' Left')}
           {btn('turn-right', { turn: 1 }, 'Turn the stairs 90° right', <RotateCw size={14} />, ' Right')}

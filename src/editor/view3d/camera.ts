@@ -5,7 +5,7 @@
  * Units are the map's: x and y in cells (x east, y south), z the eye's height in height steps
  * (8 steps are one wall, as floor heights are). yaw: 0 looks east, π/2 south. pitch: up is +.
  */
-import type { Floor, Level } from '../../project/types';
+import { HEIGHT_STEPS_PER_WALL, OPEN, type Floor, type Level } from '../../project/types';
 import { EYE_HEIGHT } from '../../runtime/player';
 import { UNIT } from '../../runtime/mesh';
 import type { Camera } from '../../runtime/renderer';
@@ -164,6 +164,64 @@ export function overviewCamera(level: Level): ViewCamera {
   const dist = clamp(0.75 * Math.max(x1 - x0 + 1, y1 - y0 + 1), 10, 120);
   const back = dist * Math.cos(pitch);
   return clampCamera({ x: cx, y: cy + back, z: groundAt(level, cx, cy) + (dist * Math.sin(-pitch)) / UNIT, yaw: (3 * Math.PI) / 2, pitch }, level);
+}
+
+/**
+ * Each time the 3D view comes up (Map + 3D or 3D, from the map) and the first look at a map: over the middle of what is
+ * built on floor f (the middle of its floor cells, or the floor cell nearest it when that is a wall or empty space),
+ * a few walls above that floor and a little south, looking north at it and a little down, close enough that its rooms
+ * fill the view (the owner: not far away or up in the sky). Under a floor above built there, it stays below that floor.
+ * Null when the floor has no floor: the camera is as it was.
+ */
+export function groundCamera(level: Level, f: number): ViewCamera | null {
+  const floor = level.floors[f];
+  if (!floor) return null;
+  const W = floor.width;
+  const ground = (i: number) => floor.cells[i].kind === 'floor' && floor.cells[i].floor !== OPEN;
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (let i = 0; i < floor.cells.length; i++) {
+    if (!ground(i)) continue;
+    const x = i % W;
+    const y = (i - x) / W;
+    x0 = Math.min(x0, x);
+    x1 = Math.max(x1, x);
+    y0 = Math.min(y0, y);
+    y1 = Math.max(y1, y);
+  }
+  if (x0 > x1) return null;
+  let tx = (x0 + x1 + 1) / 2;
+  let ty = (y0 + y1 + 1) / 2;
+  let at = Math.floor(ty) * W + Math.floor(tx);
+  if (!ground(at)) {
+    let best = Infinity;
+    for (let i = 0; i < floor.cells.length; i++) {
+      if (!ground(i)) continue;
+      const d = Math.hypot((i % W) + 0.5 - tx, Math.floor(i / W) + 0.5 - ty);
+      if (d < best) {
+        best = d;
+        at = i;
+      }
+    }
+    tx = (at % W) + 0.5;
+    ty = Math.floor(at / W) + 0.5;
+  }
+  const base = floor.elevation + floor.cells[at].floorHeight;
+  // A few walls up (more over a bigger area); under a floor above that is built over that spot or where the camera
+  // would be, just under it (closer then, still looking a little down).
+  const walls = clamp(Math.max(x1 - x0 + 1, y1 - y0 + 1) / 8, 2, 4);
+  const built = (o: Floor, x: number, y: number) => {
+    const c = x >= 0 && y >= 0 && x < o.width && y < o.height ? o.cells[Math.floor(y) * o.width + Math.floor(x)] : undefined;
+    return !!c && c.kind !== 'empty';
+  };
+  let z = base + walls * HEIGHT_STEPS_PER_WALL;
+  for (const o of level.floors)
+    if (o.elevation > floor.elevation && o.elevation - 1 < z && (built(o, tx, ty) || built(o, tx, ty + walls * 1.75))) z = o.elevation - 1;
+  z = Math.max(base + 2, z);
+  const back = (z - base) * UNIT * 1.75;
+  return clampCamera({ x: tx, y: ty + back, z, yaw: (3 * Math.PI) / 2, pitch: -Math.atan2((z - base) * UNIT, back) }, level);
 }
 
 /** Move the camera for `dt` seconds of held keys: forward and back the way it looks, sideways level, Q and E straight down and up; the arrows turn it. */

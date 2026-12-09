@@ -226,6 +226,9 @@ function needLevel(): Level {
   return l;
 }
 
+/** The 3D camera of a map, framed on the floor being edited the first time (view3d/state.ts cameraFor). */
+const cameraOf = (level: Level) => cameraFor(level, store.floor ? Math.max(0, level.floors.indexOf(store.floor)) : 0);
+
 function needFloor(): Floor {
   needLevel();
   return store.floor!;
@@ -2611,11 +2614,11 @@ const api = {
     },
     camera(): { x: number; y: number; z: number; yaw: number; pitch: number } | null {
       const level = store.level;
-      return level ? cameraForApi(cameraFor(level)) : null;
+      return level ? cameraForApi(cameraOf(level)) : null;
     },
     setCamera(cam: { x?: number; y?: number; z?: number; yaw?: number; pitch?: number }): { x: number; y: number; z: number; yaw: number; pitch: number } {
       const level = needLevel();
-      const now = cameraFor(level);
+      const now = cameraOf(level);
       const rad = (deg: number | undefined, had: number) => (deg === undefined ? had : (deg * Math.PI) / 180);
       const next = clampCamera(
         { x: cam.x ?? now.x, y: cam.y ?? now.y, z: cam.z ?? now.z, yaw: rad(cam.yaw, now.yaw), pitch: rad(cam.pitch, now.pitch) },
@@ -2632,7 +2635,7 @@ const api = {
       const canvas = view3d.canvas;
       if (!canvas || !view3d.live) return null;
       const r = canvas.getBoundingClientRect();
-      const p = projectPoint(cameraFor(level), [x, (z ?? groundAt(level, x, y)) * UNIT, y], r.width, r.height);
+      const p = projectPoint(cameraOf(level), [x, (z ?? groundAt(level, x, y)) * UNIT, y], r.width, r.height);
       if (!p || p.x < 0 || p.y < 0 || p.x > r.width || p.y > r.height) return null;
       return { x: Math.round((r.left + p.x) * 10) / 10, y: Math.round((r.top + p.y) * 10) / 10 };
     },

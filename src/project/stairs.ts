@@ -423,6 +423,32 @@ function dropLeftNumber(was: Floor, now: Floor, run: StairRun, keep: ReadonlySet
 }
 
 /**
+ * Stairs stacked on other stairs (STAIRS: the cell before their bottom stair is a stair of another staircase, higher
+ * than the floor round them): the ceiling of that floor round them (the most common one beside them), which their cells
+ * go back to when they are removed, not the high ceiling over the stair they stood on. Null for every other staircase.
+ */
+function stackedCeiling(floor: Floor, run: StairRun): number | null {
+  const W = floor.width;
+  const on = (run.rows[0] ?? []).some((first) => {
+    const low = cellAt(floor, (first % W) - (run.axis === 'x' ? run.climb : 0), Math.floor(first / W) - (run.axis === 'y' ? run.climb : 0));
+    return stairCell(low) && !!low.stairs && low.stairs !== floor.cells[first].stairs && low.floorHeight > run.base;
+  });
+  if (!on) return null;
+  const mine = new Set(run.cells);
+  const count = new Map<number, number>();
+  for (const i of run.cells)
+    for (const [dx, dy] of N4) {
+      const x = (i % W) + dx;
+      const y = Math.floor(i / W) + dy;
+      const n = cellAt(floor, x, y);
+      if (!n || n.kind !== 'floor' || n.stairs || n.floorHeight !== run.base || mine.has(y * W + x)) continue;
+      count.set(n.ceilingHeight, (count.get(n.ceilingHeight) ?? 0) + 1);
+    }
+  const best = [...count].sort((a, b) => b[1] - a[1])[0]?.[0];
+  return best === undefined ? null : Math.max(best, run.base + PLAYER_HEIGHT);
+}
+
+/**
  * Remove a staircase on floor f: its cells become plain floor at the height of the floor the stairs start
  * from. Textures, the rooms round them and objects on them stay. An opening in the floor above that is
  * there only for these stairs (it lies over them and nowhere else, and they climb up into it) is closed
@@ -447,7 +473,8 @@ export function removeStairs(level: Level, f: number, run: StairRun): Level {
   }
   const orphans = run.over.filter((i) => !ownStairs(floor, i));
   const flat = [...run.cells.filter((i) => !keep.has(i)), ...orphans];
-  const flatFloor = updateCells(floor, flat, ({ stairs: _s, ...c }) => ({ ...c, floorHeight: run.base, ceilingHeight: run.ceiling }));
+  const ceilingHeight = stackedCeiling(floor, run) ?? run.ceiling;
+  const flatFloor = updateCells(floor, flat, ({ stairs: _s, ...c }) => ({ ...c, floorHeight: run.base, ceilingHeight }));
   let next = replaceFloor(level, dropLeftNumber(floor, flatFloor, run, keep));
   const above = level.floors[f + 1];
   const rise = riseTo(level, f);

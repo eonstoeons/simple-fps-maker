@@ -3,8 +3,12 @@
  * of the one before (a switchback, 0 → 6 → 12 → 18); a right-click on the middle one gives a small staircase menu
  * (inside the 3D view), Select staircase outlines it and Properties shows it, Delete staircase takes only it (the
  * flights below and above stay exactly as they were); a right-click on plain floor has no staircase items. Dragged
- * again from the first flight's top it joins the stack once more; saved and opened again it is the same; in Playtest
- * and in the exported game (one HTML file) the player walks up all three flights. sfm only lays out the room.
+ * again from the first flight's top it joins the stack once more. Then stacked flights are changed like any other
+ * (STAIRS-2): the top one turned 90° from its menu (about the stair it stands on), the middle one dragged a cell west
+ * with Select (it stands on the first flight's stair there, its start recomputed), the top one moved west from
+ * Properties (onto the middle one's new top: stacked again), the middle one made wider from its menu. Saved and opened
+ * again it is the same; in Playtest and in the exported game (one HTML file) the player walks up all three flights.
+ * sfm only lays out the room.
  */
 import { writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
@@ -82,6 +86,14 @@ const FLIGHT1 = line(6, 8, 1, 0, 6); // x 6..11, y 8: 1..6
 const FLIGHT2 = line(11, 9, 0, 1, 6); // x 11, y 9..14: 7..12
 const FLIGHT3 = line(10, 14, -1, 0, 6); // x 10..5, y 14: 13..18
 const UP = [1, 2, 3, 4, 5, 6];
+// After the changes: the top flight turned south (x 11, then moved to x 10, y 15..20: 13..18), the middle one moved to
+// x 10 (on the first flight's stair at 5: 6 → 12 in six stairs) and made two wide (x 10 and 11).
+const TURNED = line(11, 15, 0, 1, 6);
+const TOP = line(10, 15, 0, 1, 6);
+const MIDDLE = line(10, 9, 0, 1, 6);
+const MIDDLE_WIDE = line(11, 9, 0, 1, 6);
+const MOVED = [6, 7, 9, 10, 11, 12];
+const FLAT = [0, 0, 0, 0, 0, 0];
 
 /** Walk the player (Playtest or the exported game) from the foot of the stack up all three flights: the heights reached. */
 const walkUp = (page: Page) =>
@@ -92,8 +104,8 @@ const walkUp = (page: Page) =>
     const reached: number[] = [];
     for (const [tx, ty] of [
       [11.5, 8.5],
-      [11.5, 14.5],
-      [5.5, 14.5],
+      [10.5, 14.5],
+      [10.5, 20.5],
     ]) {
       for (let i = 0; i < 400; i++) {
         const d = Math.hypot(tx - s.x, ty - s.y);
@@ -107,7 +119,7 @@ const walkUp = (page: Page) =>
     return reached;
   });
 
-test('three staircases stacked in 3D; right-click: select and delete just the middle one, the others stay; stacked again, saved, reopened, walked up in Playtest and in the exported game', async ({
+test('three staircases stacked in 3D; right-click: select and delete just the middle one, the others stay; stacked again; the top one turned, the middle one moved and widened, the top one moved back onto it; saved, reopened, walked up in Playtest and in the exported game', async ({
   page,
   browser,
 }) => {
@@ -156,13 +168,15 @@ test('three staircases stacked in 3D; right-click: select and delete just the mi
     box.x >= view.x && box.y >= view.y && box.x + box.width <= view.x + view.width && box.y + box.height <= view.y + view.height,
     'the menu is inside the 3D view',
   ).toBe(true);
-  // Select staircase: Properties shows that staircase (stacked: turning it is greyed out and says why).
+  // Select staircase: Properties shows that staircase. Stacked, it turns about the stair it stands on: right would run
+  // onto the first flight (greyed out, saying where), left is free.
   await menu.getByRole('menuitem', { name: 'Select staircase' }).click();
   await expect(menu).toBeHidden();
   const edit = page.getByTestId('stairs-edit');
   await expect(edit).toContainText('1 wide, 6 long, climbing south');
   await expect(page.getByTestId('stairs-turn-right')).toBeDisabled();
-  await expect(page.getByTestId('stairs-turn-right')).toHaveAttribute('data-tip', /stacked on the stairs at 11, 8/);
+  await expect(page.getByTestId('stairs-turn-right')).toHaveAttribute('data-tip', 'Other stairs are in the way at 10, 8.');
+  await expect(page.getByTestId('stairs-turn-left')).toBeEnabled();
   await page.screenshot({ path: test.info().outputPath('stack-selected.png') });
   expect(await cellsOf(page), 'selecting changes nothing').toBe(stacked);
 
@@ -196,6 +210,57 @@ test('three staircases stacked in 3D; right-click: select and delete just the mi
   await stairsDrag(page, [11, 8, 6], [11, 14, 0], '6 steps up (height 6 → 12) · stacked on the stairs at 11, 8');
   expect(await heights(page, FLIGHT2)).toEqual(UP.map((h) => h + 6));
   expect(await heights(page, FLIGHT3)).toEqual(UP.map((h) => h + 12));
+
+  // ---- The top flight turned 90° left from its menu: about the stair it stands on (the middle one's top), now
+  // climbing south from it, 13 → 18. Right would run onto the middle flight: greyed out.
+  let at = await pointAt(page, 8, 14, 15);
+  await page.mouse.click(at.x, at.y, { button: 'right' });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Turn stairs 90° right' })).toBeDisabled();
+  await menu.getByRole('menuitem', { name: 'Turn stairs 90° left' }).click();
+  await expect.poll(() => heights(page, TURNED)).toEqual(UP.map((h) => h + 12));
+  expect(await heights(page, FLIGHT3)).toEqual(FLAT);
+  expect(await heights(page, FLIGHT2)).toEqual(UP.map((h) => h + 6));
+
+  // ---- The middle flight dragged a cell west with Select: it stands on the first flight's stair there (height 5),
+  // its start recomputed from it, up to the same top in its six stairs.
+  await page.locator('.tool-btn[data-tool="select"]').click();
+  at = await pointAt(page, 11, 11, 9);
+  await page.mouse.click(at.x, at.y);
+  await expect(edit).toContainText('1 wide, 6 long, climbing south');
+  await page.mouse.move(at.x + 2, at.y);
+  await page.mouse.move(at.x, at.y);
+  await expect.poll(async () => (await wrapData(page)).cell).toBe('0:11,11');
+  await page.mouse.down();
+  const west = await screen(page, 10.5, 11.5, 9);
+  await page.mouse.move(west.x, west.y, { steps: 10 });
+  await expect.poll(async () => (await wrapData(page)).preview).toBe('Move stairs 1 west (still climbing south)');
+  await page.mouse.up();
+  await expect.poll(() => heights(page, MIDDLE)).toEqual(MOVED);
+  expect(await heights(page, FLIGHT2)).toEqual(FLAT);
+  expect(await heights(page, FLIGHT1)).toEqual(UP);
+  await page.screenshot({ path: test.info().outputPath('stack-moved.png') });
+
+  // ---- The top flight (left with no way onto it) moved a cell west from Properties: beside the middle one's new top,
+  // it stands on it again, 13 → 18.
+  at = await pointAt(page, 11, 16, 14);
+  await page.mouse.click(at.x, at.y);
+  await expect(edit).toContainText('1 wide, 6 long, climbing south');
+  await page.getByTestId('stairs-move-west').click();
+  await expect.poll(() => heights(page, TOP)).toEqual(UP.map((h) => h + 12));
+  expect(await heights(page, TURNED)).toEqual(FLAT);
+
+  // ---- The middle flight made wider from its menu: two lanes, still on the stair at 10, 8; the top one still on it.
+  at = await pointAt(page, 10, 11, 9);
+  await page.mouse.click(at.x, at.y, { button: 'right' });
+  await menu.getByRole('menuitem', { name: 'Make stairs wider' }).click();
+  await expect.poll(() => heights(page, MIDDLE_WIDE)).toEqual(MOVED);
+  expect(await heights(page, MIDDLE)).toEqual(MOVED);
+  expect(await heights(page, TOP)).toEqual(UP.map((h) => h + 12));
+  expect(await heights(page, FLIGHT1)).toEqual(UP);
+  await page.mouse.move(5, 5);
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: test.info().outputPath('stack-changed.png') });
   const final = await cellsOf(page);
 
   // ---- Saved and opened again: the same stairs.

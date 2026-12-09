@@ -4,7 +4,7 @@
  * and the live picture while it is open (sfm.view.sample). Nothing here touches the graphics card.
  */
 import type { CellPos, Level, ThingType } from '../../project/types';
-import { FLY_KEYS, RESET_KEY, overviewCamera, settleCamera, type ViewCamera } from './camera';
+import { FLY_KEYS, RESET_KEY, groundCamera, overviewCamera, settleCamera, type ViewCamera } from './camera';
 
 /** The picture while the 3D view is open. */
 export interface LivePreview {
@@ -102,11 +102,21 @@ export const view3d = {
   },
 };
 
-/** A map's camera: the overview the first time, back to it when it is off the map, and never in the ground. */
-export function cameraFor(level: Level): ViewCamera {
+/**
+ * A map's camera: the first time over the middle of what is built on floor f (the floor being edited), close
+ * (groundCamera; the overview on a floor with no floor), back to the overview when it is off the map, and never in the ground.
+ */
+export function cameraFor(level: Level, f = 0): ViewCamera {
   const had = view3d.camera(level.id);
-  const c = settleCamera(had, level);
+  const c = had ? settleCamera(had, level) : (groundCamera(level, f) ?? settleCamera(null, level));
   if (!had || had.x !== c.x || had.y !== c.y || had.z !== c.z || had.yaw !== c.yaw || had.pitch !== c.pitch) view3d.setCamera(level.id, c);
+  return c;
+}
+
+/** The 3D view coming up (Map + 3D or 3D, from the map): its camera over the middle of what is built on floor f, close. A floor with no floor keeps the camera it had. */
+export function frameGround(level: Level, f: number): ViewCamera | null {
+  const c = groundCamera(level, f);
+  if (c) view3d.setCamera(level.id, c);
   return c;
 }
 

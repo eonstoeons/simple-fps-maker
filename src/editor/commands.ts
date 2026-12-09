@@ -28,7 +28,7 @@ import { copyArea, pasteArea } from '../project/clip';
 import { clipboard } from './clipboard';
 import type { Ghost } from './map/render';
 import { buildSteps, deleteStep, moveStep, planSteps, putStepBack, stepOf, stepProblemId, stepProblems, type StepsPlan } from '../project/stairSteps';
-import { stackedOn } from '../project/stairsEdit';
+import { changeStairs, stackedOn, strandedBy } from '../project/stairsEdit';
 import { isEnemy, isWallThing, thingInfo } from '../project/things';
 import {
   cellAt,
@@ -387,6 +387,13 @@ function openingNote(before: Level, f: number, after: Level): string {
  * edited: a click puts down one step, or the next step in front of the top step of a staircase; a drag adds a step
  * a cell. `why`: refused, nothing is built.
  */
+/** Stairs stacked on the stairs changed (`cells` of `before`) that `after` leaves with no way onto them (STAIRS-2): they stay as they are, and it says so. */
+export function strandedNote(before: Floor, after: Floor, cells: readonly number[]): void {
+  const left = strandedBy(before, after, cells);
+  if (!left.length) return;
+  const at = left.map((p) => `${p.x}, ${p.y}`).join('; ');
+  store.log('info', `The stairs stacked on them stay, now with no way onto them at ${at}: build stairs up to them again, or Undo.`, true);
+}
 export function handSteps(a: CellPos, b: CellPos): StepsPlan {
   const level = store.level!;
   return planSteps(level, level.floors.indexOf(store.floor!), a, b, stairsOptions());
@@ -666,18 +673,22 @@ export const commands = {
   },
   /** Turn the staircase at pos around: it climbs the other way, between the same heights. */
   turnStairs(pos: CellPos): boolean {
+    const level = store.level;
     const floor = store.floor;
     const run = floor && findStairs(floor, pos);
-    if (!run) return false;
-    // Stacked on other stairs (STAIRS): turned around, their top would be beside the stair they stand on.
-    const under = stackedOn(floor, run);
-    if (under) {
-      store.log(
-        'info',
-        `The stairs did not turn: they are stacked on the stairs at ${under.x}, ${under.y}. Delete them and drag them again from a stair.`,
-        true,
-      );
-      return false;
+    if (!level || !floor || !run) return false;
+    // Stacked on other stairs (STAIRS-2): turned around where they are, their top would be beside the stair they stand
+    // on; they turn about that stair instead (a half turn: their bottom stair stays beside it), or say why they cannot.
+    if (stackedOn(floor, run)) {
+      const f = level.floors.indexOf(floor);
+      const r = changeStairs(level, f, run, { turn: 2 }, stairsOptions().wall);
+      if (!r.ok) {
+        store.log('info', `The stairs did not turn: ${r.why}`, true);
+        return false;
+      }
+      const ok = store.editLevel(r.text, () => r.level);
+      if (ok) strandedNote(floor, store.level!.floors[f], run.cells);
+      return ok;
     }
     return store.editFloor('Turn stairs around', (l) => turnStairs(l, run));
   },

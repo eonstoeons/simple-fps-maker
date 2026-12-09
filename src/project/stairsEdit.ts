@@ -8,7 +8,7 @@
  */
 import { replaceFloor } from './maps';
 import { cellAt, updateCells, type StairsOptions } from './ops';
-import { buildStairs, capUnderFloorAbove, findStairs, removeStairs, stairCell, stairsTooLow, stairsUpTo, type StairRun } from './stairs';
+import { buildStairs, capUnderFloorAbove, findStairs, floorStairs, removeStairs, stairCell, stairsTooLow, stairsUpTo, type StairRun } from './stairs';
 import { MAX_STEP_UP, OPEN, PLAYER_HEIGHT, type CellPos, type Floor, type Level } from './types';
 
 /** A staircase as the editor changes it: one straight run climbing from its foot. */
@@ -28,7 +28,7 @@ export interface StairsShape {
 }
 
 export type StairsChange =
-  | { turn: 1 | -1 } // 1: a quarter turn clockwise (seen from above, north up), -1: anticlockwise
+  | { turn: 1 | -1 | 2 } // 1: a quarter turn clockwise (seen from above, north up), -1: anticlockwise, 2: a half turn (stacked stairs turned around)
   | { width: number }
   | { length: number }
   | { top: number | 'above' }
@@ -65,21 +65,50 @@ export function stairsShape(level: Level, f: number, run: StairRun): StairsShape
 
 /**
  * The stair a staircase stands on when it is stacked on another staircase (the editor's Stairs drag from a stair):
- * its bottom stair is more than a step above the floor it goes back to, and the cell before it is a stair of another
- * staircase a step or two lower. Null for every other staircase.
+ * the cell before one of its bottom stairs is a stair of another staircase, a step or two lower and higher than the
+ * floor the staircase goes back to. Null for every other staircase.
  */
 export function stackedOn(floor: Floor, run: StairRun): CellPos | null {
-  const first = run.rows[0]?.[0];
-  if (first === undefined) return null;
-  const at = {
+  for (const first of run.rows[0] ?? []) {
+    const at = behind(floor, run, first);
+    const low = cellAt(floor, at.x, at.y);
+    const bottom = floor.cells[first].floorHeight;
+    if (!stairCell(low) || low.floorHeight <= run.base || bottom - low.floorHeight < 1 || bottom - low.floorHeight > MAX_STEP_UP) continue;
+    const other = findStairs(floor, at);
+    if (other && !other.cells.includes(first)) return at;
+  }
+  return null;
+}
+
+/** The cell before the bottom stair `first` of `run`, back along its climb. */
+function behind(floor: Floor, run: StairRun, first: number): CellPos {
+  return {
     x: (first % floor.width) - (run.axis === 'x' ? run.climb : 0),
     y: Math.floor(first / floor.width) - (run.axis === 'y' ? run.climb : 0),
   };
-  const low = cellAt(floor, at.x, at.y);
-  const bottom = floor.cells[first].floorHeight;
-  if (!stairCell(low) || bottom - run.base <= MAX_STEP_UP || bottom - low.floorHeight < 1 || bottom - low.floorHeight > MAX_STEP_UP) return null;
-  const other = findStairs(floor, at);
-  return other && !other.cells.includes(first) ? at : null;
+}
+
+/**
+ * Stairs stacked on the cells `cells` of `before` (stairs changed or removed) that `after` leaves with no way onto
+ * them: no cell before their bottom stairs a step or two lower any more. Their bottom stairs, for the editor to say so.
+ */
+export function strandedBy(before: Floor, after: Floor, cells: Iterable<number>): CellPos[] {
+  const mine = new Set(cells);
+  const out: CellPos[] = [];
+  for (const r of floorStairs(before).runs) {
+    const on = stackedOn(before, r);
+    if (!on || !mine.has(on.y * before.width + on.x)) continue;
+    const first = r.rows[0][0];
+    const pos = { x: first % before.width, y: Math.floor(first / before.width) };
+    const now = findStairs(after, pos);
+    const reached = now?.rows[0].some((i) => {
+      const at = behind(after, now, i);
+      const c = cellAt(after, at.x, at.y);
+      return stairCell(c) && after.cells[i].floorHeight - c.floorHeight <= MAX_STEP_UP;
+    });
+    if (!reached) out.push(pos);
+  }
+  return out;
 }
 
 /** The cells a shape covers, from the bottom stair to the top one, lane by lane. */
@@ -102,6 +131,47 @@ export function lengthRange(climb: number): { least: number; most: number } {
 const COMPASS: Record<string, string> = { '1,0': 'east', '-1,0': 'west', '0,1': 'south', '0,-1': 'north' };
 const dirOf = (s: StairsShape) => (s.axis === 'x' ? { x: s.climb, y: 0 } : { x: 0, y: s.climb });
 export const climbsToward = (s: StairsShape): string => COMPASS[`${dirOf(s).x},${dirOf(s).y}`];
+/** A direction turned a quarter clockwise (1), anticlockwise (-1) or half (2), seen from above, north up. */
+const rotate = (v: CellPos, q: 1 | -1 | 2): CellPos => (q === 2 ? { x: -v.x, y: -v.y } : q > 0 ? { x: -v.y, y: v.x } : { x: v.y, y: -v.x });
+
+/** Stairs stacked on the stair `about` turned about it: their bottom stairs stay beside it, as a drag from it lays them. */
+function turnedAbout(s: StairsShape, about: CellPos, q: 1 | -1 | 2): StairsShape {
+  const d = rotate(dirOf(s), q);
+  const axis = d.x ? 'x' : 'y';
+  const row = shapeCells({ ...s, length: 1 }).map((p) => {
+    const r = rotate({ x: p.x - about.x, y: p.y - about.y }, q);
+    return { x: about.x + r.x, y: about.y + r.y };
+  });
+  const mid = Math.min(...row.map((p) => (axis === 'x' ? p.y : p.x))) - firstLane(s.width);
+  const along = axis === 'x' ? row[0].x : row[0].y;
+  return { ...s, axis, climb: (d.x || d.y) as 1 | -1, foot: axis === 'x' ? { x: along, y: mid } : { x: mid, y: along } };
+}
+
+/** Lanes moved across so that the stair `on` stays before one of the bottom stairs (stacked stairs made narrower). */
+function keepOn(s: StairsShape, on: CellPos): StairsShape {
+  const low = firstLane(s.width);
+  const across = s.axis === 'x' ? 'y' : 'x';
+  const mid = Math.min(Math.max(s.foot[across], on[across] - low - s.width + 1), on[across] - low);
+  return { ...s, foot: { ...s.foot, [across]: mid } };
+}
+
+/**
+ * What a shape's bottom stairs would stand on in `floor` (the stairs being changed already taken away): a stair of
+ * other stairs (or raised floor) right before them, higher than the floor under them; `prefer` (the stair they stood
+ * on, moved with them) first, else the highest. Null where nothing raised is there: they start from the floor.
+ */
+function standsOn(floor: Floor, s: StairsShape, prefer: CellPos): { at: CellPos; height: number } | null {
+  const d = dirOf(s);
+  let best: { at: CellPos; height: number } | null = null;
+  for (const p of shapeCells({ ...s, length: 1 })) {
+    const at = { x: p.x - d.x, y: p.y - d.y };
+    const c = cellAt(floor, at.x, at.y);
+    if (!stairCell(c) || c.floorHeight <= s.base) continue;
+    if (at.x === prefer.x && at.y === prefer.y) return { at, height: c.floorHeight };
+    if (!best || c.floorHeight > best.height) best = { at, height: c.floorHeight };
+  }
+  return best;
+}
 
 export type StairsResult =
   { ok: true; level: Level; shape: StairsShape; cells: CellPos[]; text: string } | { ok: false; why: string; shape: StairsShape | null; cells: CellPos[] };
@@ -119,37 +189,43 @@ export function changeStairs(level: Level, f: number, run: StairRun, change: Sta
       shape: null,
       cells: [],
     };
-  // Stacked on other stairs (STAIRS): built again from here they would start from the floor round them and leave the
-  // stair they stand on. Refused, saying how to do it.
-  const under = stackedOn(level.floors[f], run);
-  if (under)
-    return {
-      ok: false,
-      why: `These stairs are stacked on the stairs at ${under.x}, ${under.y}: to turn, move or resize them, delete them and drag them again from a stair.`,
-      shape: was,
-      cells: [],
-    };
   const floor = level.floors[f];
   const above = level.floors[f + 1];
   const rise = above ? above.elevation - floor.elevation : null;
+  // Stacked on other stairs (STAIRS-2): they start from the stair they stand on (`start`), not from the floor round
+  // them (was.base, still the floor under them). Turned, they turn about that stair; changed, they stand on the stair
+  // before their bottom stairs as a Stairs drag from it lays them, or start from the floor where none is (below).
+  // Stairs high over the floor round them with no stair under them (left with no way onto them when the stair they stood
+  // on was changed or removed, or built from raised floor) count as standing on the cell before their bottom stair.
+  const stacked = stackedOn(floor, run);
+  const bottom = floor.cells[run.rows[0][0]].floorHeight;
+  const lost = !stacked && bottom - was.base > MAX_STEP_UP;
+  const under = stacked ?? (lost ? { x: was.foot.x - dirOf(was).x, y: was.foot.y - dirOf(was).y } : null);
+  const back = under && cellAt(floor, under.x, under.y);
+  const start =
+    back && (stacked || (stairCell(back) && bottom - back.floorHeight >= 1 && bottom - back.floorHeight <= MAX_STEP_UP))
+      ? back.floorHeight
+      : lost
+        ? bottom - 1
+        : was.base;
   // Taken away first: the new stairs may use the old ones' cells.
   const cleared = clearStairs(level, f, run);
   let s: StairsShape = { ...was };
   let text = '';
   if ('turn' in change) {
-    const d = dirOf(was);
-    const n = change.turn > 0 ? { x: -d.y, y: d.x } : { x: d.y, y: -d.x };
-    s = { ...s, axis: n.x ? 'x' : 'y', climb: (n.x || n.y) as 1 | -1 };
-    text = `Turn stairs ${change.turn > 0 ? 'right' : 'left'}`;
+    const n = rotate(dirOf(was), change.turn);
+    s = under ? turnedAbout(was, under, change.turn) : { ...s, axis: n.x ? 'x' : 'y', climb: (n.x || n.y) as 1 | -1 };
+    text = change.turn === 2 ? 'Turn stairs around' : `Turn stairs ${change.turn > 0 ? 'right' : 'left'}`;
   } else if ('width' in change) {
     if (change.width < 1) return refuse('Stairs are at least one cell wide.', s);
     if (change.width > MAX_STAIRS_WIDTH) return refuse(`Stairs are at most ${MAX_STAIRS_WIDTH} cells wide.`, s);
     s = { ...s, width: change.width };
+    if (under) s = keepOn(s, under);
     text = change.width > was.width ? 'Widen stairs' : 'Narrow stairs';
   } else if ('length' in change) {
-    const { least, most } = lengthRange(was.top - was.base);
-    if (change.length < least) return refuse(`Shorter would be too steep to climb: a climb of ${was.top - was.base} needs at least ${least} stairs.`, s);
-    if (change.length > most) return refuse(`Longer would leave stairs with no step up: a climb of ${was.top - was.base} has at most ${most} stairs.`, s);
+    const { least, most } = lengthRange(was.top - start);
+    if (change.length < least) return refuse(`Shorter would be too steep to climb: a climb of ${was.top - start} needs at least ${least} stairs.`, s);
+    if (change.length > most) return refuse(`Longer would leave stairs with no step up: a climb of ${was.top - start} has at most ${most} stairs.`, s);
     s = { ...s, length: change.length };
     text = change.length > was.length ? 'Lengthen stairs' : 'Shorten stairs';
   } else if ('top' in change) {
@@ -161,13 +237,26 @@ export function changeStairs(level: Level, f: number, run: StairRun, change: Sta
         return refuse(above ? `${above.name} has no floor over the top of these stairs to step onto.` : 'There is no floor above this one.', s);
       top = up;
     } else top = change.top;
-    if (top <= was.base) return refuse(`The top must be higher than where the stairs start (height ${was.base}).`, s);
-    const { least, most } = lengthRange(top - was.base);
+    if (top <= start) return refuse(`The top must be higher than where the stairs start (height ${start}).`, s);
+    const { least, most } = lengthRange(top - start);
     s = { ...s, top, length: Math.max(least, Math.min(most, was.length)) };
     text = 'Change where stairs go';
   } else {
     s = { ...s, foot: { x: was.foot.x + change.move.x, y: was.foot.y + change.move.y } };
     text = 'Move stairs';
+  }
+  let from: number | undefined;
+  if (under) {
+    // What they stand on now (moved, the stair beside the one they stood on, or another): the same top, reached in as
+    // many stairs as they have where that still climbs evenly, else in the fewest or most that do. Nothing there: moved,
+    // they start from the floor; left with no way onto them and changed where they are, they stay as high as they were.
+    const moved = 'move' in change ? { x: under.x + change.move.x, y: under.y + change.move.y } : under;
+    const on = standsOn(cleared.floors[f], s, moved);
+    if (on && s.top <= on.height)
+      return refuse(`The stairs at ${on.at.x}, ${on.at.y} they would stand on are at height ${on.height}, as high as their top (${s.top}).`, s);
+    from = on ? on.height : lost && !('move' in change) ? start : undefined;
+    const { least, most } = lengthRange(s.top - (from ?? s.base));
+    s = { ...s, length: Math.max(least, Math.min(most, s.length)) };
   }
   const cells = shapeCells(s);
   const target = cleared.floors[f];
@@ -195,11 +284,12 @@ export function changeStairs(level: Level, f: number, run: StairRun, change: Sta
     step: first.wall,
     meet: true,
     upTo: s.top,
+    ...(from === undefined ? {} : { from }),
   };
   const end = cells[(s.length - 1) * s.width - firstLane(s.width)];
   const built = buildStairs(cleared, f, s.foot, end, opts);
   const plan = built.plan;
-  if (plan.startHeight !== was.base)
+  if (plan.startHeight !== (from ?? was.base))
     return refuse(`The floor behind the bottom stair is at height ${plan.startHeight}: the stairs would start from there.`, s, cells);
   if (plan.endHeight !== s.top)
     return refuse(`Past the top stair the floor is at height ${plan.endHeight}: stairs there have to end at that height.`, s, cells);

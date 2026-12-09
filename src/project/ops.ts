@@ -614,6 +614,70 @@ export function placeDoor(grid: Floor, pos: CellPos, o: DoorOptions): Floor {
   return w.result();
 }
 
+/**
+ * ARCH-4 (owner, 2026-12-09, the architectural editor brief: doors "not recognized as being attached to walls", "explain
+ * why instead of silently refusing"): where a door put down by hand (the Door tool, on the map or in 3D) can go.
+ *   - A door already there: it is changed (key, look).
+ *   - A wall (or a window) with open floor on two opposite sides: the wall becomes the doorway.
+ *   - A wall two cells thick (open floor, this wall, one more wall, open floor): the door goes here and the cell behind
+ *     is opened too (`through`), so the door never opens onto a wall.
+ *   - Open floor with a wall or a door on at least one side and open floor on two opposite sides: a gap (a corridor's
+ *     end, a wide opening, side by side doors).
+ *   - A wall with open floor on one side only (an outer wall): the door goes in, as it always did (a locked or a
+ *     false door at the edge of a map is a fair choice), with a `note` that it leads nowhere yet.
+ * Refused, with why: empty space, a wall with no open floor beside it, open floor with no wall round it (the middle of
+ * a room), and open floor with no way through. placeDoor itself (scripts, generators) is unchanged.
+ */
+export type DoorSpot = { ok: true; through: CellPos | null; change: boolean; note?: string } | { ok: false; why: string };
+
+export function doorSpot(grid: Floor, pos: CellPos): DoorSpot {
+  const cell = cellAt(grid, pos.x, pos.y);
+  if (!cell) return { ok: false, why: "That's outside the map. Click a wall between two open spaces." };
+  if (cell.kind === 'floor' && cell.door) return { ok: true, through: null, change: true };
+  const at = (dx: number, dy: number) => cellAt(grid, pos.x + dx, pos.y + dy);
+  const passable = (c: Cell | null) => !!c && c.kind === 'floor' && !c.window;
+  const axes: [number, number][] = [
+    [1, 0],
+    [0, 1],
+  ];
+  const across = axes.some(([dx, dy]) => passable(at(dx, dy)) && passable(at(-dx, -dy)));
+  if (cell.kind === 'empty') return { ok: false, why: 'Nothing is built there. A door goes in a wall between two open spaces.' };
+  if (cell.kind === 'wall' || cell.window) {
+    if (across) return { ok: true, through: null, change: false };
+    for (const [dx, dy] of axes)
+      for (const s of [1, -1]) {
+        const behind = at(s * dx, s * dy);
+        if (passable(at(-s * dx, -s * dy)) && behind?.kind === 'wall' && passable(at(2 * s * dx, 2 * s * dy)))
+          return { ok: true, through: { x: pos.x + s * dx, y: pos.y + s * dy }, change: false };
+      }
+    if (N4.some(([dx, dy]) => passable(at(dx, dy))))
+      return { ok: true, through: null, change: false, note: 'It leads nowhere yet: this wall has open floor on one side only.' };
+    return { ok: false, why: 'A door needs open floor beside the wall, and there is none beside this one.' };
+  }
+  const closedSides = N4.filter(([dx, dy]) => !passable(at(dx, dy))).length;
+  if (closedSides === 0) return { ok: false, why: 'That is open floor in the middle of a room. A door goes in a wall, or in a gap in a wall.' };
+  if (!across) return { ok: false, why: 'A door here would lead nowhere: it needs open floor on two opposite sides.' };
+  return { ok: true, through: null, change: false };
+}
+
+/** Open the cell behind a door put in a wall two cells thick (doorSpot's `through`): floor as the doorway's, no door. */
+export function openBehindDoor(grid: Floor, door: CellPos, through: CellPos): Floor {
+  const d = cellAt(grid, door.x, door.y);
+  const c = cellAt(grid, through.x, through.y);
+  if (!d || !c || c.kind !== 'wall') return grid;
+  const w = new CellWriter(grid);
+  w.set(through.x, through.y, {
+    ...c,
+    kind: 'floor',
+    floor: d.floor,
+    ceiling: d.ceiling,
+    floorHeight: d.floorHeight,
+    ceilingHeight: d.ceilingHeight,
+    door: null,
+  });
+  return w.result();
+}
+
 // ---------------------------------------------------------------- windows
 
 export type WindowSize = 'small' | 'large';

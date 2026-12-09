@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 import { brushFootprint, cellAt, roomArea, roomWalls, floodRegion, thingAt, indicesToPositions } from '../../project/ops';
 import { OPEN, type CellPos, type Floor, type ThingType } from '../../project/types';
 import { thingInfo } from '../../project/things';
-import { commands } from '../commands';
+import { commands, wayToolSpot } from '../commands';
 import { stairsAt, stairsJoin } from '../../project/stairs';
 import { hoverStore } from '../hover';
 import { keyState } from '../keys';
@@ -176,10 +176,14 @@ export function MapCanvas() {
     // The Eraser says what a click takes from the cell under the pointer, as in the 3D view (map/peel.ts);
     // the last layer, bare floor to solid empty space, in red. Tests read it from data-does.
     const peel = h && !busy() && s.tool === 'erase' ? erasePeel(h) : null;
+    // ARCH-4: the Door and Window tools say what a click would do there, or why not (red), as the 3D view does.
+    const way = h && !busy() && (s.tool === 'door' || s.tool === 'window') && store.floor && inMap(store.floor, h) ? wayToolSpot(s.tool, store.floor, h) : null;
     const canvas = canvasRef.current;
     if (peel) canvas?.setAttribute('data-does', peel.text);
+    else if (way) canvas?.setAttribute('data-does', way.text);
     else canvas?.removeAttribute('data-does');
     if (!h || busy()) return null;
+    if (way) return { cells: way.cells, label: way.text, labelAt: h, tone: way.ok ? 'normal' : 'invalid' };
     const cells = s.brush.size > 1 ? brushFootprint(h, s.brush.size) : null;
     if (peel) {
       const w = store.floor!.width;

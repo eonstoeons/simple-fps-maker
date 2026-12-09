@@ -33,6 +33,7 @@ import { commands, selectedStep } from '../commands';
 import { deleteHere } from '../view3d/build';
 import { floorStairs, stairsJoin, type StairRun } from '../../project/stairs';
 import { store, useEditor } from '../store';
+import type { Brush } from '../types';
 import { Field, Segmented, Slider, Stepper, Toggle, escPutsBack, useBoxText } from './controls';
 import { TexturePicker } from './TexturePicker';
 import { StairsEdit } from './StairsEdit';
@@ -246,6 +247,32 @@ function StepProps({ floor, step }: { floor: Floor; step: NonNullable<ReturnType
   );
 }
 
+/**
+ * ARCH-2: under a locked door's key, whether that key is on the map (any floor), and a button that takes the Place Object
+ * tool with that key in hand. A key given by the story (a person, an event) counts too, as the map check says.
+ */
+function KeyNote({ color }: { color: KeyColor | null }) {
+  const level = useEditor((s) => s.project?.levels.find((l) => l.id === s.levelId) ?? null);
+  if (!color || !level) return null;
+  const name = color[0].toUpperCase() + color.slice(1);
+  const onMap = level.floors.some((f) => f.things.some((t) => t.type === `key_${color}`));
+  const place = () => {
+    store.setBrush({ thing: `key_${color}` as Brush['thing'] });
+    store.setTool('thing');
+    store.log('info', `Click the map where the ${color} key goes: somewhere the player reaches before this door.`, true);
+  };
+  return (
+    <div className="prop-row" data-testid="prop-door-keynote">
+      <p className="prop-summary">
+        {onMap ? `The ${color} key is on this map.` : `No ${color} key on this map yet (unless the story gives one): the player can't open this door.`}
+      </p>
+      <button type="button" className="btn btn-small" data-testid="prop-door-place-key" onClick={place}>
+        {onMap ? `Place another ${name.toLowerCase()} key` : `Place the ${color} key`}
+      </button>
+    </div>
+  );
+}
+
 function CellProps({ cells, level }: { cells: Cell[]; level: Floor }) {
   const walls = cells.filter((c) => c.kind === 'wall').length;
   const floors = cells.filter((c) => c.kind === 'floor');
@@ -253,6 +280,73 @@ function CellProps({ cells, level }: { cells: Cell[]; level: Floor }) {
   const kind = common(cells, (c) => c.kind);
   const doors = floors.filter((c) => c.door);
   const allDoors = floors.length > 0 && doors.length === floors.length;
+  // ARCH-2 (owner, 2026-12-09: "when you pick a door you need the option to add a keycard … the layout is a bit
+  // confusing"): a door selected shows what a door has (its look, the key that locks it, a switch) straight after the
+  // cell's type, not below the textures, heights and light; a selection with other cells keeps it where it was.
+  const doorOnly = doors.length > 0 && allDoors && walls === 0 && empty === 0;
+  const doorSection = floors.length > 0 && (
+    <section className="prop-section" data-testid="prop-door-section">
+      <h3>Door</h3>
+      <Field label="Door">
+        <Segmented
+          value={allDoors ? 'yes' : doors.length ? null : 'no'}
+          testId="prop-door"
+          options={[
+            { value: 'no', label: 'No door' },
+            { value: 'yes', label: 'Door' },
+          ]}
+          onChange={(v) => commands.setSelectionDoor(v === 'yes' ? { texture: store.getState().brush.door, key: null } : null)}
+        />
+      </Field>
+      {doors.length > 0 && (
+        <>
+          <Field label="Door texture">
+            <TexturePicker
+              use="door"
+              value={common(doors, (c) => c.door!.texture)}
+              onChange={(texture) => commands.setSelectionDoor({ texture, key: common(doors, (c) => c.door!.key) ?? null })}
+            />
+          </Field>
+          <Field
+            label="Locked with"
+            stacked
+            hint="A locked door opens only for a player carrying that key (a keycard in some looks). None: anyone can open it."
+          >
+            <Segmented<KeyColor | 'none'>
+              testId="prop-door-key"
+              value={common(doors, (c) => c.door!.key ?? 'none')}
+              options={[
+                { value: 'none', label: 'None' },
+                ...KEY_COLORS.map((k) => ({ value: k, label: <span className={`key-dot ${k}`}>{k[0].toUpperCase() + k.slice(1)}</span> })),
+              ]}
+              onChange={(k) =>
+                commands.setSelectionDoor({ texture: common(doors, (c) => c.door!.texture) ?? store.getState().brush.door, key: k === 'none' ? null : k })
+              }
+            />
+          </Field>
+          <KeyNote color={common(doors, (c) => c.door!.key ?? null)} />
+          <Field
+            plain
+            label="Opens only with a switch"
+            hint="The player cannot open it by hand. Link it to a switch or button: select the switch and press Pick doors on the map."
+          >
+            <Toggle
+              checked={common(doors, (c) => !!c.door!.remote) === true}
+              onChange={(remote) =>
+                commands.setSelectionDoor({
+                  texture: common(doors, (c) => c.door!.texture) ?? store.getState().brush.door,
+                  key: common(doors, (c) => c.door!.key) ?? null,
+                  remote,
+                })
+              }
+              label={common(doors, (c) => !!c.door!.remote) === null ? 'Mixed' : common(doors, (c) => !!c.door!.remote) ? 'Yes' : 'No'}
+              testId="prop-door-remote"
+            />
+          </Field>
+        </>
+      )}
+    </section>
+  );
   const selection = store.getState().selection.cells;
   const first = selection.length === 1 ? { x: selection[0] % level.width, y: Math.floor(selection[0] / level.width) } : null;
 
@@ -282,6 +376,8 @@ function CellProps({ cells, level }: { cells: Cell[]; level: Floor }) {
           />
         </Field>
       </section>
+
+      {doorOnly && doorSection}
 
       {(walls > 0 || floors.length > 0) && (
         <section className="prop-section">
@@ -367,67 +463,7 @@ function CellProps({ cells, level }: { cells: Cell[]; level: Floor }) {
         </section>
       )}
 
-      {floors.length > 0 && (
-        <section className="prop-section">
-          <h3>Door</h3>
-          <Field label="Door">
-            <Segmented
-              value={allDoors ? 'yes' : doors.length ? null : 'no'}
-              testId="prop-door"
-              options={[
-                { value: 'no', label: 'No door' },
-                { value: 'yes', label: 'Door' },
-              ]}
-              onChange={(v) => commands.setSelectionDoor(v === 'yes' ? { texture: store.getState().brush.door, key: null } : null)}
-            />
-          </Field>
-          {doors.length > 0 && (
-            <>
-              <Field label="Door texture">
-                <TexturePicker
-                  use="door"
-                  value={common(doors, (c) => c.door!.texture)}
-                  onChange={(texture) => commands.setSelectionDoor({ texture, key: common(doors, (c) => c.door!.key) ?? null })}
-                />
-              </Field>
-              <Field
-                label="Needs key"
-                stacked
-                hint="A locked door opens only for a player carrying that key. Place the key somewhere the player can reach first."
-              >
-                <Segmented<KeyColor | 'none'>
-                  value={common(doors, (c) => c.door!.key ?? 'none')}
-                  options={[
-                    { value: 'none', label: 'None' },
-                    ...KEY_COLORS.map((k) => ({ value: k, label: <span className={`key-dot ${k}`}>{k[0].toUpperCase() + k.slice(1)}</span> })),
-                  ]}
-                  onChange={(k) =>
-                    commands.setSelectionDoor({ texture: common(doors, (c) => c.door!.texture) ?? store.getState().brush.door, key: k === 'none' ? null : k })
-                  }
-                />
-              </Field>
-              <Field
-                plain
-                label="Opens only with a switch"
-                hint="The player cannot open it by hand. Link it to a switch or button: select the switch and press Pick doors on the map."
-              >
-                <Toggle
-                  checked={common(doors, (c) => !!c.door!.remote) === true}
-                  onChange={(remote) =>
-                    commands.setSelectionDoor({
-                      texture: common(doors, (c) => c.door!.texture) ?? store.getState().brush.door,
-                      key: common(doors, (c) => c.door!.key) ?? null,
-                      remote,
-                    })
-                  }
-                  label={common(doors, (c) => !!c.door!.remote) === null ? 'Mixed' : common(doors, (c) => !!c.door!.remote) ? 'Yes' : 'No'}
-                  testId="prop-door-remote"
-                />
-              </Field>
-            </>
-          )}
-        </section>
-      )}
+      {!doorOnly && doorSection}
 
       {floors.length > 0 && <SpecialProps floors={floors} />}
       {floors.some((c) => !c.door && !c.window && !c.lift) && <WaterProps floors={floors.filter((c) => !c.door && !c.window && !c.lift)} />}

@@ -44,6 +44,9 @@ import {
   paintRoom,
   paintRoomWalls,
   placeDoor,
+  doorSpot,
+  openBehindDoor,
+  windowSpot,
   roomArea,
   roomWalls,
   placeThing,
@@ -557,6 +560,25 @@ function cutWay(label: string, fn: (f: Floor) => Floor): boolean {
   return ok;
 }
 
+/**
+ * ARCH-4: what a click of the Door or Window tool would do on this cell, before the click: the map's hover and the 3D
+ * view's aim say it (green, or red with why), from the same rules the click uses (doorSpot, windowSpot).
+ */
+export function wayToolSpot(tool: 'door' | 'window', floor: Floor, pos: CellPos): { ok: boolean; text: string; cells: CellPos[] } {
+  if (tool === 'door') {
+    const spot = doorSpot(floor, pos);
+    if (!spot.ok) return { ok: false, text: spot.why, cells: [pos] };
+    if (spot.change) return { ok: true, text: 'Click: give this door the key and look chosen above', cells: [pos] };
+    if (spot.through) return { ok: true, text: 'Door here (the wall behind it is opened too)', cells: [pos, spot.through] };
+    if (spot.note) return { ok: true, text: `Door here. ${spot.note}`, cells: [pos] };
+    return { ok: true, text: 'Door here', cells: [pos] };
+  }
+  const cell = cellAt(floor, pos.x, pos.y);
+  if (cell?.kind === 'floor' && cell.window) return { ok: true, text: 'Click: fill this window in', cells: [pos] };
+  const spot = windowSpot(floor, pos);
+  return typeof spot === 'string' ? { ok: false, text: spot, cells: [pos] } : { ok: true, text: 'Window here', cells: [pos] };
+}
+
 /** What changed when the Door tool clicks a door that already exists. */
 function doorChange(old: { key: KeyColor | null; texture: string }, next: { key: KeyColor | null; texture: string }): string {
   const key = next.key ? `needs the ${next.key} key` : 'no longer needs a key';
@@ -768,7 +790,21 @@ export const commands = {
       if (ok) tell(o, doorChange(old, want), 'success');
       return ok;
     }
-    return cutWay('Place door', (l) => placeDoor(l, pos, want));
+    // ARCH-4: by hand, where a door can go is checked first (doorSpot), and why not is said; a wall two cells thick is
+    // opened right through. Scripts place it as asked, as before.
+    const spot = o.hand ? doorSpot(floor, pos) : null;
+    if (spot && !spot.ok) {
+      tell(o, spot.why);
+      return false;
+    }
+    const through = spot?.ok ? spot.through : null;
+    const ok = cutWay('Place door', (l) => {
+      const next = placeDoor(l, pos, want);
+      return through ? openBehindDoor(next, pos, through) : next;
+    });
+    if (ok && through) tell(o, 'The wall is two cells thick here: the door was put in and the wall behind it opened.', 'success');
+    else if (ok && spot?.ok && spot.note) tell(o, `Door put in. ${spot.note}`);
+    return ok;
   },
   /** Cut a window into the wall at pos (or fill a window there back in). */
   window(pos: CellPos): boolean {

@@ -13,7 +13,7 @@ import { SPAN_ROOF, spanAt, type Space } from '../../project/space';
 import { UNIT } from '../../runtime/mesh';
 import { isEnemy, isWallThing, thingInfo } from '../../project/things';
 import type { CellPos, Floor, Level, Thing, ThingType } from '../../project/types';
-import { commands, placeRefusal, selectedStep } from '../commands';
+import { commands, placeRefusal, selectedStep, wayToolSpot } from '../commands';
 import type { Ghost as MapGhost } from '../map/render';
 import { brushProps, exitAt, inMap, placeExactly, START_ON_EXIT, ToolInput, towardFrom, type ToolKeys, type ToolPoint } from '../map/toolInput';
 import { EDGE_TEXT, peelCeiling, peelCell } from '../map/peel';
@@ -248,6 +248,11 @@ function aimAt(level: Level, space: Space, ray: Ray, pillars: readonly { id: str
     // Any other tool: the cell pointed at (a wall's own cell), as clicking it on the map.
     const floor = level.floors[hit.floor];
     const inside = !!floor && inMap(floor, hit.cell);
+    // ARCH-4: the Door and Window tools: green where the click puts one, red with why not (the map's rules).
+    if (inside && (tool === 'door' || tool === 'window')) {
+      const v = wayToolSpot(tool, floor, hit.cell);
+      return { ...base, ok: v.ok, why: v.ok ? null : v.text, does: v.text, act: v.ok };
+    }
     return { ...base, ok: inside, why: inside ? null : "That's outside the map.", act: inside };
   }
   // Putting something down: on a floor; a switch or a sign also on the wall pointed at (on the floor in front of it).
@@ -428,7 +433,9 @@ export function drawTo(level: Level, space: Space, ray: Ray, keys: ToolKeys): vo
   }
   if (!tools3d.active || !floor) return;
   const tool = store.getState().tool;
-  let hit = PAINT_TOOLS.has(tool) || tool === 'stairs' ? pickFace(level, space, ray, undefined, editingIn(level)) : null;
+  // (ARCH-1: a Select drag follows the surface under the pointer too, not the plane of the face pressed: from a door or a
+  // wall, that plane, the wall's foot, is met far behind it.)
+  let hit = PAINT_TOOLS.has(tool) || tool === 'stairs' || tool === 'select' ? pickFace(level, space, ray, undefined, editingIn(level)) : null;
   // Stairs end on the floor under the pointer (a raised platform, the far end of a room), not where the pointer's line
   // meets the plane they start on, which lies beyond anything higher; off a floor of that storey, that plane.
   if (tool === 'stairs' && hit && hit.face !== 'floor') hit = null;

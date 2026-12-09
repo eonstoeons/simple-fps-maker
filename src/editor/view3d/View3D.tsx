@@ -914,6 +914,11 @@ function Live3D() {
         return;
       }
       if (drag.draw) {
+        // ARCH-1 (owner, 2026-12-09: "sometimes it will highlight the door sometimes everything around it"): a Select
+        // press is a click until it moves as far as a click may (6 px): a hand's wobble of a pixel or two made a box from
+        // the door to cells behind it. Past that it is a drag, as before.
+        if (!drag.moved && store.getState().tool === 'select' && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6) return request();
+        drag.moved = true;
         const c = cameraNow();
         const level = store.level;
         if (c && level && preview.spaceNow)

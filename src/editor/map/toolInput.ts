@@ -216,10 +216,13 @@ export class ToolInput {
       case 'door': {
         const c = cellAt(level, cell.x, cell.y);
         // On a door that is already there: give it the chosen key and texture, and show it in Properties.
-        commands.door(cell, { hand: true });
+        const placed = commands.door(cell, { hand: true });
         if (c?.door) {
           store.setSelection({ cells: [cell.y * level.width + cell.x] });
           store.focusProperties();
+        } else if (placed) {
+          // ARCH-2: a new door is selected too, so Properties shows it (its key, its look) without looking for it.
+          store.setSelection({ cells: [cell.y * level.width + cell.x] });
         }
         return;
       }

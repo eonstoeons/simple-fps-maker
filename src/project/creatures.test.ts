@@ -128,8 +128,13 @@ describe('library creatures in projects', () => {
   it('a placed creature uses its numbers, its own overrides and the difficulty', () => {
     const s = settingsOf();
     const thing = { id: 't', type: 'enemy_test_deer' as const, x: 1.5, y: 1.5, angle: 0, props: { health: 55 } };
-    expect(enemyStats(s, 'test_deer', thing, 'medium').health).toBe(55);
-    expect(enemyStats(s, 'test_deer', null, 'medium')).toEqual(enemyDefaults('test_deer'));
+    // Its own number, times the difficulty's enemy health (BALANCE, 2026-12-08: Normal is 80%, so 55 is 44).
+    expect(enemyStats(s, 'test_deer', thing, 'medium').health).toBe(Math.round((55 * s.difficulty.levels.medium.enemyHealth) / 100));
+    expect(s.difficulty.levels.medium.enemyHealth).toBe(80);
+    // No overrides: the pack's numbers, with health at the difficulty's share (Normal 80%).
+    const plain = enemyStats(s, 'test_deer', null, 'medium');
+    expect({ ...plain, health: enemyDefaults('test_deer').health }).toEqual(enemyDefaults('test_deer'));
+    expect(plain.health).toBe(Math.round((enemyDefaults('test_deer').health * s.difficulty.levels.medium.enemyHealth) / 100));
     expect(enemyStats(s, 'test_deer', null, 'insane').health).toBeGreaterThan(30);
     // Weak, Normal and Strong work from the pack's numbers.
     expect(enemyAt('test_deer', 'normal')).toEqual(enemyDefaults('test_deer'));

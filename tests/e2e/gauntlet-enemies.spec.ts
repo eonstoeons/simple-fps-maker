@@ -381,6 +381,43 @@ test.describe('finding the way', () => {
 });
 
 test.describe('bodies and events', () => {
+  // ENM-15: a chasing enemy held up on a lift rides it, whether the lift starts when stepped on or only when used
+  // (the player can use any lift by standing on it; an enemy now can too).
+  for (const touch of [true, false])
+    test(`ENM-15: a hunting zombie rides a lift ${touch ? 'that goes when stepped on' : 'that only goes when used'} up to the player on a high ledge`, async ({ page }) => {
+      const errors = collectErrors(page);
+      await page.goto('/');
+      await expect(page.getByTestId('home')).toBeVisible();
+      await page.evaluate(async (touch) => {
+        const sfm = window.sfm;
+        await sfm.newProject('Lift chase', 'empty');
+        sfm.createRoom(4, 4, 20, 10, { roomHeight: 16 }); // inside x 5..22, y 5..12
+        // A ledge 8 steps up along the left wall (too high to climb or hit from below); one lift cell beside it.
+        const ledge: { x: number; y: number }[] = [];
+        for (let y = 5; y <= 12; y++) for (let x = 5; x <= 8; x++) ledge.push({ x, y });
+        sfm.select(ledge);
+        sfm.setHeights({ floorHeight: 8 });
+        sfm.setLift([{ x: 9, y: 8 }], { to: 8, wait: 3, speed: 8, touch });
+        sfm.placePlayerStart(6, 8, 0);
+        sfm.placeThing(18, 9, 'enemy_zombie', { angle: 180 });
+      }, touch);
+      await start(page);
+      const r = await page.evaluate(() => {
+        const p = window.sfm.play;
+        p.wakeAll();
+        let s = p.simulate({}, 0.1);
+        let high = -Infinity;
+        for (let t = 0; t < 40 && high < 7; t += 0.5) {
+          s = p.simulate({}, 0.5);
+          high = Math.max(high, s.enemies[0].z);
+        }
+        return { z: s.z, high: +high.toFixed(2), x: +s.enemies[0].x.toFixed(2), y: +s.enemies[0].y.toFixed(2) };
+      });
+      expect(r.z, 'the player is on the ledge').toBe(8);
+      expect(r.high, `the zombie rode the lift up (it ended at ${r.x}, ${r.y})`).toBeGreaterThanOrEqual(7);
+      expect(errors).toEqual([]);
+    });
+
   test('a body (and its ammo) falls to the floor when the enemy is killed in mid-air', async ({ page }) => {
     const errors = collectErrors(page);
     await page.goto('/');

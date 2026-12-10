@@ -6,7 +6,9 @@
  * cell. The light spreads from the lamp's own open space (its span, see project/space.ts) to the
  * spans of the cells beside it that overlap it in height, as far as it shines. So a wall (no open
  * space) or the floor between two storeys (spans that only touch) stops it, while a doorway, a
- * window, a stairwell or the open sky lets it through. Doors count as open.
+ * window, a stairwell or the open sky lets it through. A closed door (RND-17) is lit itself, on both faces, but the
+ * light goes no further: `blocked` says which spans a closed door fills, and `invalidate` forgets the kept windows
+ * when a door opens or closes.
  *
  * As far as it shines counts the way the light went (RND-10): the shortest way from the lamp's
  * own space (steps across and diagonally), plus the height between the lamp and the space it gets to. So a storey joined to the
@@ -46,8 +48,17 @@ export class LightReach {
   private z = 0;
   private stamp = 0;
 
-  constructor(private readonly space: Space) {
+  constructor(
+    private readonly space: Space,
+    /** RND-17: whether a closed door fills this span (the light reaches it, but does not spread on from it). */
+    private readonly blocked?: (span: number) => boolean,
+  ) {
     this.seen = new Int32Array(space.spanCount);
+  }
+
+  /** RND-17: forget every kept window (a door opened or closed). */
+  invalidate(): void {
+    this.cache.clear();
   }
 
   /**
@@ -186,6 +197,8 @@ export class LightReach {
       const d0 = heapD[0];
       const s = pop();
       if (d0 > dist[s]) continue; // a longer way to it, already bettered
+      // RND-17: a closed door is lit, but the light stops there (unless the lamp is in the doorway itself).
+      if (d0 > 0 && this.blocked?.(s)) continue;
       const c = sp.column[s];
       const cx = c % sp.width;
       const cy = (c - cx) / sp.width;

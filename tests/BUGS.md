@@ -243,7 +243,7 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | ENM-12 | LOW | a creature with speed 0 can still leap (found real by the builder) | critic approved | enemy-paths.test.ts |
 | ENM-13 | LOW | enemy ammo drops ignore the difficulty's ammo setting (found real by the builder) | critic approved | gauntlet-enemies.spec.ts |
 | ENM-14 | MEDIUM | explosions wake enemies near the player instead of near the blast (found real by the builder) | critic approved | gauntlet-enemies.spec.ts |
-| ENM-15 | MEDIUM | a chasing enemy standing on a lift never calls it; lifts worked only by a switch are still not handled | partly fixed | gauntlet-enemies.spec.ts |
+| ENM-15 | MEDIUM | a chasing enemy standing on a lift never calls it; lifts worked only by a switch are still not handled | fixed (AUDIT round, 2026-12-10): a hunting enemy held up on any lift uses it, as the player can use any lift by standing on it (stepOnLift `uses`); lifts that go when stepped on as before; the player's and guests' stepping unchanged | gauntlet-enemies.spec.ts "ENM-15 …" x2 (the "only goes when used" case failed on the build before: the zombie stayed at height 0); gauntlet-enemies 56/56, gauntlet-world 26/26 |
 | ENM-16 | MEDIUM | quick save forgets that an enemy was killed and then hidden | open | needs a test |
 | ENM-17 | LOW | cutscene walkers move with the full body radius (the Warlord can stick in doorways in cutscenes) | open | needs a test |
 | ENM-18 | CRITICAL | softlock: Easy leaves out enemies a dialogue line waits for (`when: { if: 'killed' }`) (enemies critic) | critic approved | gauntlet-enemies.spec.ts, enemy-paths.test.ts |
@@ -281,7 +281,7 @@ Status: open · with builder · fixed, awaiting critic · critic approved · reo
 | RND-14 | MEDIUM | regression from the RND-10 fix: a size-2 Work light in a default room lights only the room upstairs, or nothing with no storey above (old build lit it) | critic approved (critic 5 rcw) | critic2-cr-heldout.spec.ts CR2-7 |
 | RND-15 | LOW | if the browser never gives the graphics context back, "restoring…" stays on screen for ever (render builder) | critic approved (critic 5 rcw) | needs a test |
 | RND-16 | MEDIUM | in a room two walls high (roomHeight 16) the plaster ceiling renders dark sky-blue at night; a one-wall room is fine (likely the roof span top sits at the ceiling height, lit as outdoors, drawn both sides) | critic approved (critic 5 rcw) | textures agent, ceiling-marks spec |
-| RND-17 | MEDIUM | lamp light goes through a closed door (lightReach "doors count as open"): dark room behind 0.054 → 0.129 | open | critic5-rcw-heldout HO2 |
+| RND-17 | MEDIUM | lamp light goes through a closed door (lightReach "doors count as open"): dark room behind 0.054 → 0.129 | fixed (AUDIT round, 2026-12-10): a closed door (open < 25%) is lit itself but the light goes no further (LightReach `blocked`); the kept windows are forgotten when a door opens or closes (a signature of closed doors each frame, so loading and scripts are covered too); no door closed: the same windows as before | src/runtime/ob-rnd17.test.ts (4: open = unchanged data, closed stops at the door, invalidate); lightReach + ob-rnd10 15/15; gauntlet-world 26/26 on the build |
 | RND-18 | LOW | the "graphics failed" panel text overlaps the pause menu text, no backdrop of its own | open | critic5-rcw shot render-R2-paused-lost-forever.png |
 
 ### SH: player shell and exported games
@@ -1023,4 +1023,12 @@ Found by measuring 324 campaign maps (3 themes x 3 sizes x 4 codes; complexity 1
 | DESC-1 | MEDIUM | Found while building: the era filter would have taken a world's own weapons away in its own era (industrial in the age of steam lost its grenades and rocket launchers; a gothic hell its plasma gun and rocket launcher) | fixed before shipping: a world's own theme's weapons always fit its own era; only borrowed ones are filtered (all of them only when the description asks outright) | pack-era.test.ts "every genre's own weapons are kept in every era of its own" |
 | DESC-2 | LOW | Found while building: a late (black-powder) fantasy campaign got a sporting rifle from a place of another theme | fixed before shipping: a borrowed weapon must also use ammunition the world's own weapons use | pack-era.test.ts fantasy campaign built end to end |
 | DESC-3 | LOW | Found while testing: a stale preview server (an earlier QA agent's, port 5490, serving .agents/qa2/dist) answered Playwright with an old build; stopping it was refused by the permission system | open (environment, not the app): tests ran on a fresh preview at 5197 with --bypass-lock | the owner can stop PID 16936 |
+
+### AUDIT (owner, 2026-12-10: audit, repair and restore existing features)
+
+Baseline (vitest, whole suite, 2 workers, the tree after a305e12/c118386): 909 files, 3663 tests: 3440 passed, 24 failed, 199 skipped. Failing: devqa-adv-maps.test.ts (20: DQA-12/13, the checker's messages and four finishable maps judged stuck), creatures.test.ts (1: AUD-1), spwnqa-variants.test.ts (1: SPW-18), boomer.test.ts (1: SPWED-1). All four fail alone too (not load).
+
+| ID | Severity | Bug | Status | Evidence |
+|----|----------|-----|--------|----------|
+| AUD-1 | LOW | Two tests still expected Normal difficulty to leave enemy health as placed (55 → 55, a zombie's 5 → 5); BALANCE (1f5ee35, 2026-12-08) made Normal 80% on purpose, so they failed (creatures.test.ts; gauntlet-world.spec.ts "a floor that hurts does not hurt an enemy standing on a lift", where the zombie in fact takes no lava damage) | fixed: the creatures test derives the number from the difficulty table (and pins Normal at 80%); the lava-lift test checks the health is unchanged from the start (what it claims) | creatures.test.ts 8/8; gauntlet-world 26/26; a probe showed health 4 from the first step to 3 s (no damage) |
 

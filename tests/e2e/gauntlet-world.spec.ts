@@ -646,9 +646,13 @@ test('a floor that hurts does not hurt an enemy standing on a lift, as it does n
     sfm.placeThing(4, 9, 'exit');
   });
   await play(page);
+  // Placed health is scaled by the difficulty's enemy health (5 is 4 on the default level): what counts is that the
+  // lava takes none of it while the zombie stands on the lift.
+  const s0 = await sim(page, {}, 0.05);
   const s = await sim(page, {}, 3);
   expect(s.enemies[0].mode).not.toBe('dead');
-  expect(s.enemies[0].health).toBe(5);
+  expect(s0.enemies[0].health).toBeGreaterThan(0);
+  expect(s.enemies[0].health).toBe(s0.enemies[0].health);
   expect(errors).toEqual([]);
 });
 

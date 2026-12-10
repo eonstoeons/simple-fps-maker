@@ -346,6 +346,9 @@ export interface Hud {
   checkpoint?: number;
 }
 
+/** RND-17: a door open less than this much (of its height) stops lamp light. */
+const DOOR_LIGHT_GAP = 0.25;
+
 interface DoorState {
   x: number;
   y: number;
@@ -2685,8 +2688,9 @@ export class Game {
         // Anything that did not walk this step still falls (off a ledge, after a leap, when killed in the air).
         if (!this.enemyMoved) this.settleEnemy(e, dt);
         this.enemyFloor(e, dt);
-        // A hunting enemy held up on a lift that goes when stepped on rides it (rather than waiting on it for good).
-        if (this.lifts.length && e.awake && e.mode === 'chase' && e.onGround && Math.abs(e.x - x0) + Math.abs(e.y - y0) < 1e-3) this.stepOnLift(e.x, e.y, e.z);
+        // A hunting enemy held up on a lift rides it (rather than waiting on it for good). ENM-15: also a lift that only
+        // goes when used, as the player can use any lift by standing on it.
+        if (this.lifts.length && e.awake && e.mode === 'chase' && e.onGround && Math.abs(e.x - x0) + Math.abs(e.y - y0) < 1e-3) this.stepOnLift(e.x, e.y, e.z, true);
       }
     }
     // Switches, doors and the exit.
@@ -6248,10 +6252,25 @@ export class Game {
     for (const e of this.effects) if (e.kind === 'blast' && e.age < 0.5) add(e.x, e.y, e.z + 0.5, 5, [1, 0.6, 0.3], 1.4 * (1 - e.age / 0.5));
     out.sort((a, b) => a.d - b.d);
     // Each light only reaches the open space round it: not through walls, or the floor of the storey above.
-    const reach = (this.lightReach ??= new LightReach(this.space));
+    // RND-17: closed doors stop the light; when one opens or closes, the kept windows are forgotten.
+    const reach = (this.lightReach ??= new LightReach(this.space, (s) => this.closedDoorIn(s)));
+    let sig = 0;
+    for (const d of this.doors) if (d.open < DOOR_LIGHT_GAP) sig = (Math.imul(sig, 31) + d.column + 7) | 0;
+    if (sig !== this.lightDoorSig) {
+      this.lightDoorSig = sig;
+      reach.invalidate();
+    }
     return out.slice(0, 16).map(({ pos, radius, color }) => ({ pos, radius, color, reach: reach.at(pos[0], pos[2], pos[1], radius) }));
   }
   private lightReach: LightReach | null = null;
+  /** RND-17: which doors were closed when the light windows were last worked out. */
+  private lightDoorSig = 0;
+  /** RND-17: whether a closed door fills a span of the space model. */
+  private closedDoorIn(s: number): boolean {
+    const sp = this.space;
+    const list = this.doorsByColumn.get(sp.column[s]);
+    return !!list?.some((d) => d.open < DOOR_LIGHT_GAP && d.bottom < sp.top[s] && d.top > sp.bottom[s]);
+  }
 
   /**
    * A lamp's light height (world units) kept inside the open space it stands in: a lamp taller
@@ -8230,12 +8249,13 @@ export class Game {
   }
 
   /** Host: a lift that goes when stepped on, for a bot or another player standing at (x, y, z). */
-  private stepOnLift(x: number, y: number, z: number): void {
+  private stepOnLift(x: number, y: number, z: number, uses = false): void {
     if (!this.lifts.length) return;
     const under = this.cellUnder(x, y, z);
     if (!under) return;
     const l = liftAt(this.lifts, under.f, Math.floor(x), Math.floor(y));
-    if (!l || !l.touch || l.pos !== l.rest || l.target !== l.rest || Math.abs(z - l.pos) >= 0.4) return;
+    // `uses`: a hunting enemy held up on it uses it as the player can (any lift); otherwise only one set to go when stepped on.
+    if (!l || (!l.touch && !uses) || l.pos !== l.rest || l.target !== l.rest || Math.abs(z - l.pos) >= 0.4) return;
     if (startLift(l, (q, next) => this.liftSqueezes(q, next))) this.playAt('lift', x, y);
   }
 

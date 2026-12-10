@@ -52,6 +52,22 @@ const nameOf = (t: Thing): string =>
   t.type === 'decoration' ? String(t.props.art ?? 'object').replace(/_/g, ' ') : (thingInfo(t.type)?.name ?? t.type.replace(/_/g, ' ')).toLowerCase();
 let seq = 0;
 const newId = (kind: string) => `fix_${kind}_${Date.now().toString(36)}_${(seq++).toString(36)}`;
+/**
+ * VQA-4: ids for what a repair adds. A generated map (strict) gets ids from the map itself (`fix_<kind>_<n>`, the first n
+ * no thing on the map has), so one map code always makes the same map; a hand-made map keeps ids unique by time.
+ */
+function idMaker(level: Level, strict: boolean | undefined): (kind: string) => string {
+  if (!strict) return newId;
+  const used = new Set<string>();
+  for (const fl of level.floors) for (const th of fl.things) used.add(th.id);
+  return (kind) => {
+    let n = 0;
+    while (used.has(`fix_${kind}_${n}`)) n++;
+    const id = `fix_${kind}_${n}`;
+    used.add(id);
+    return id;
+  };
+}
 
 /** Plain floor a thing can stand on: no door, window, water, lift, stairs or hurting floor, nothing on it. */
 function free(f: Floor, x: number, y: number): boolean {
@@ -69,6 +85,8 @@ interface Ctx {
   early: Map<string, number>;
   /** Cells the player can ever get to. */
   ever: Set<string>;
+  /** A new id for a thing a repair adds (see idMaker). */
+  newId: (kind: string) => string;
 }
 const key = (f: number, x: number, y: number) => `${f}:${x}:${y}`;
 
@@ -111,7 +129,7 @@ function context(level: Level, opts: PlayableOptions): Ctx | null {
       const w = nodeCell(nav, a);
       ever.add(key(w.floor, w.x, w.y));
     }
-  return { level, nav, s, early, ever };
+  return { level, nav, s, early, ever, newId: idMaker(level, opts.strict) };
 }
 
 /** Free cells in `cells` (keys "f:x:y") on floor f, as positions. */
@@ -165,7 +183,7 @@ function addSwitch(level: Level, c: Ctx, d: Where, reuse?: Thing): { level: Leve
   cands.sort((p, q) => (c.early.has(key(q.floor, q.x, q.y)) ? 1 : 0) - (c.early.has(key(p.floor, p.x, p.y)) ? 1 : 0) || near(d)(p, q));
   const at = cands[0];
   if (!at) return null;
-  const id = reuse?.id ?? newId('switch');
+  const id = reuse?.id ?? c.newId('switch');
   let out = withFloor(level, d.floor, (f) => (reuse ? { ...f, things: f.things.filter((t) => t.id !== reuse.id) } : f));
   out = withFloor(out, d.floor, (f) => placeThing(f, reuse?.type === 'button' ? 'button' : 'switch', at, 0, id, reuse ? { ...reuse.props } : {}));
   out = withFloor(out, d.floor, (f) => ({
@@ -187,7 +205,7 @@ function fixOne(level: Level, fd: Finding, c: Ctx): Fix {
       const sp = color ? keySpot(c, w.floor) : null;
       if (!color || !sp) return null;
       return {
-        level: withFloor(level, w.floor, (f) => placeThing(f, `key_${color}`, sp, 0, newId('key'))),
+        level: withFloor(level, w.floor, (f) => placeThing(f, `key_${color}`, sp, 0, c.newId('key'))),
         said: `Put a ${color} key at ${xy(sp)} for the ${color} door at ${xy(w)}.`,
       };
     }
@@ -271,9 +289,9 @@ function fixOne(level: Level, fd: Finding, c: Ctx): Fix {
       const pad = pads.find((p) => p.x !== w.x || p.y !== w.y) ?? pads[0];
       const dest = good.sort(near(w))[0];
       if (!pad || !dest) return null;
-      const destId = newId('dest');
+      const destId = c.newId('dest');
       let out = withFloor(level, dest.floor, (f) => placeThing(f, 'teleport_dest', dest, 0, destId));
-      out = withFloor(out, pad.floor, (f) => placeThing(f, 'teleporter', pad, 0, newId('pad'), { to: destId }));
+      out = withFloor(out, pad.floor, (f) => placeThing(f, 'teleporter', pad, 0, c.newId('pad'), { to: destId }));
       return { level: out, said: `Put a teleporter at ${xy(pad)} in the place with no way out (by ${xy(w)}) that takes the player back to ${xy(dest)}.` };
     }
     case 'door-to-nowhere': {
@@ -286,7 +304,7 @@ function fixOne(level: Level, fd: Finding, c: Ctx): Fix {
         .pop();
       if (!sp) return null;
       return {
-        level: withFloor(level, sp.floor, (f) => placeThing(f, 'pickup_health', sp, 0, newId('health'))),
+        level: withFloor(level, sp.floor, (f) => placeThing(f, 'pickup_health', sp, 0, c.newId('health'))),
         said: `Put a health pack at ${xy(sp)} in the empty room behind the door at ${xy(w)}, so it is worth opening.`,
       };
     }
@@ -311,7 +329,7 @@ function fixOne(level: Level, fd: Finding, c: Ctx): Fix {
         if (ex) return { level: moveThing(level, w.floor, ex.id, sp), said: `Moved the exit from ${xy(w)} to ${xy(sp)}, where the player can reach it.` };
       }
       return {
-        level: withFloor(level, sp.floor, (f) => placeThing(f, 'exit', sp, 0, newId('exit'))),
+        level: withFloor(level, sp.floor, (f) => placeThing(f, 'exit', sp, 0, c.newId('exit'))),
         said: `Put a level exit at ${xy(sp)}, the farthest spot the player can reach.`,
       };
     }

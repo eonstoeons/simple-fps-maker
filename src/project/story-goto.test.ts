@@ -192,7 +192,8 @@ describe('old projects', () => {
   it('every template and the released example open the same, play every map in order and get no new warnings', async () => {
     for (const [name, p] of await opened()) {
       const once = serializeProject(p);
-      expect(JSON.parse(serializeProject(normalizeProject(JSON.parse(once)).project)), name).toEqual(JSON.parse(once));
+      // SAV-36: re-saving is byte for byte the same (the strict check is back; it had been loosened to deep-equal).
+      expect(serializeProject(normalizeProject(JSON.parse(once)).project), name).toBe(once);
       // No episodes: the Play button plays every map in order, as before.
       expect(playTargetFor(p, p.levels[0].id), name).toEqual({ kind: 'maps' });
       expect(makePlan(p, playTargetFor(p, p.levels[0].id)), name).toEqual(makePlan(p, { kind: 'maps' }));

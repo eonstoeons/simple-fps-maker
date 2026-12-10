@@ -242,34 +242,43 @@ test('Pure Boomer Shooter Mode: generate, the lock in 2D and 3D, regenerate, pla
   await expect(page.getByTestId('view3d-canvas')).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.sfm.view.sample()?.builds ?? 0)).toBeGreaterThan(0);
   const start = f.things.find((t) => t.type === 'player_start')!;
-  // Stand at the start, looking down at a bare floor cell 2 or 3 cells away (no object on it, the same height).
+  // Look down at a bare floor cell (nothing on it or next to it, the start marker included) from 2 cells away, over
+  // bare floor of the same height: the nearest such spot to the start. (LVX-6: it looked only in a straight line out
+  // from the start, and some maps, e.g. this seed's, have a weapon, decorations or a doorway in each direction.)
   const sx = Math.floor(start.x);
   const sy = Math.floor(start.y);
-  const ground = f.cells[sy * f.width + sx].floorHeight;
-  const bare = (x: number, y: number) => {
+  const bare = (x: number, y: number, h: number) => {
     const c = f.cells[y * f.width + x];
     return (
+      x >= 0 &&
+      x < f.width &&
       !!c &&
       c.kind === 'floor' &&
       !c.door &&
       !c.water &&
-      c.floorHeight === ground &&
-      !f.things.some((t) => Math.abs(Math.floor(t.x) - x) <= 1 && Math.abs(Math.floor(t.y) - y) <= 1 && t.type !== 'player_start')
+      c.floorHeight === h &&
+      !f.things.some((t) => Math.abs(Math.floor(t.x) - x) <= 1 && Math.abs(Math.floor(t.y) - y) <= 1)
     );
   };
-  let aim: { x: number; y: number; yaw: number; cx: number; cy: number } | null = null;
-  for (const [dx, dy, yaw] of [
-    [1, 0, 0],
-    [0, 1, 90],
-    [-1, 0, 180],
-    [0, -1, 270],
-  ])
-    // The camera 2 cells short of the spot, past the start (whose marker would be in the way), nothing between.
-    for (const k of [3, 4, 5])
-      if (!aim && bare(sx + dx * k, sy + dy * k) && bare(sx + dx * (k - 1), sy + dy * (k - 1)) && bare(sx + dx * (k - 2), sy + dy * (k - 2)))
-        aim = { x: sx + dx * k + 0.5, y: sy + dy * k + 0.5, yaw, cx: sx + dx * (k - 2) + 0.5, cy: sy + dy * (k - 2) + 0.5 };
+  let aim: { x: number; y: number; yaw: number; cx: number; cy: number; z: number } | null = null;
+  const spots = Array.from({ length: f.width * f.height }, (_, i) => ({ x: i % f.width, y: Math.floor(i / f.width) })).sort(
+    (p, q) => Math.hypot(p.x - sx, p.y - sy) - Math.hypot(q.x - sx, q.y - sy),
+  );
+  for (const { x, y } of spots) {
+    const h = f.cells[y * f.width + x].floorHeight;
+    for (const [dx, dy, yaw] of [
+      [1, 0, 0],
+      [0, 1, 90],
+      [-1, 0, 180],
+      [0, -1, 270],
+    ])
+      // The camera 2 cells short of the spot, looking along (dx, dy), nothing between.
+      if (!aim && bare(x, y, h) && bare(x - dx, y - dy, h) && bare(x - 2 * dx, y - 2 * dy, h))
+        aim = { x: x + 0.5, y: y + 0.5, yaw, cx: x - 2 * dx + 0.5, cy: y - 2 * dy + 0.5, z: h };
+    if (aim) break;
+  }
   expect(aim, 'a bare floor cell near the start').not.toBeNull();
-  await page.evaluate(([x, y, z, yaw]) => window.sfm.view.setCamera({ x, y, z, yaw, pitch: -35 }), [aim!.cx, aim!.cy, ground + 4, aim!.yaw] as const);
+  await page.evaluate(([x, y, z, yaw]) => window.sfm.view.setCamera({ x, y, z, yaw, pitch: -35 }), [aim!.cx, aim!.cy, aim!.z + 4, aim!.yaw] as const);
   await page.waitForTimeout(400);
   const sp = await page.evaluate(([x, y]) => window.sfm.view.screenPoint(x, y), [aim!.x, aim!.y] as const);
   expect(sp, 'the floor near the start shows in the 3D view').not.toBeNull();

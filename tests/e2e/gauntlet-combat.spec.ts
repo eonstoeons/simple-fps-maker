@@ -1016,12 +1016,19 @@ test('online: a guest’s plasma with a damage boost hits as hard at the host; f
   await expect(guest.getByTestId('play-view')).toBeVisible({ timeout: 30_000 });
   await expect.poll(async () => (await guest.evaluate(() => window.sfm.play.match()))?.online, { timeout: 20_000 }).toBe('guest');
 
-  // The guest walks south onto the damage power-up, a little at a time (so the host sees it walk there), and takes it.
+  // The guest walks onto the damage power-up, a little at a time (so the host sees it walk there), and takes it. It
+  // comes in beside the host (spec §7.2), which can be on the host's far side: it goes round the host, as a player would.
   await page.waitForTimeout(1000);
-  await guest.evaluate(() => window.sfm.play.face(90));
-  for (let i = 0; i < 40 && (await guest.evaluate(() => window.sfm.play.state()!.y)) < 9.4; i++) {
-    await guest.evaluate(() => window.sfm.play.simulate({ forward: 1 }, 0.05));
-    await guest.waitForTimeout(120);
+  for (const [wx, wy] of [[7.6, null], [7.6, 9.5], [6.5, 9.5]] as const) {
+    for (let i = 0; i < 40; i++) {
+      const at = await guest.evaluate(() => window.sfm.play.state()!);
+      const ty = wy ?? at.y;
+      if (Math.hypot(wx - at.x, ty - at.y) < 0.15) break;
+      const angle = (Math.atan2(ty - at.y, wx - at.x) * 180) / Math.PI;
+      await guest.evaluate((a) => window.sfm.play.face(a), angle);
+      await guest.evaluate(() => window.sfm.play.simulate({ forward: 1 }, 0.05));
+      await guest.waitForTimeout(120);
+    }
   }
   await expect
     .poll(async () => (await guest.evaluate(() => window.sfm.play.state()!.pickups.find((p) => p.type === 'power_damage')?.taken)) ?? false, {

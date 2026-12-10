@@ -4567,7 +4567,9 @@ export class Game {
     }
     if (this.anim) {
       this.anim.t += dt;
-      while (this.anim && this.anim.t >= this.anim.frames[this.anim.i][1]) {
+      // WPN-20: the same rounding allowance as the swing's own countdown (1e-9), so a hit due exactly on a tick
+      // (6 ticks of 1/60 add up to 0.0999…) lands on its hit picture, not on the one before it.
+      while (this.anim && this.anim.t >= this.anim.frames[this.anim.i][1] - 1e-9) {
         this.anim.t -= this.anim.frames[this.anim.i][1];
         this.anim.i++;
         if (this.anim.i >= this.anim.frames.length) this.anim = null;

@@ -219,4 +219,25 @@ describe('found in the browser test (asset-studio.spec.ts)', () => {
   it('"a mutated laboratory creature" is a creature, not a laboratory wall', () => {
     expect(readAssetRequest('a mutated laboratory creature, 64 px').picks.map((p) => p.item.id)).toEqual(['A/mutant']);
   });
+  it('AUD-14: everyday names of what the built-in drawers make are read as those items, not as a general request', () => {
+    const read = (s: string) => readAssetRequest(s).picks.map((p) => p.item.id);
+    const cases: [string, string][] = [
+      ['a gem', 'D/collectible'], ['a spinning gem', 'D/collectible'], ['three rubies', 'D/collectible'], ['a crystal', 'D/collectible'],
+      ['a gold bar', 'D/collectible'], ['an idol', 'D/quest'], ['a scroll', 'D/quest'], ['a battery', 'D/battery'],
+      ['a bottle', 'D/consumable'], ['a potion', 'D/consumable'], ['a candle', 'O/light'], ['a chandelier', 'O/light'], ['an orb', 'D/powerup'],
+      // "pack" and "kit" in an item's own name name that item, not a pack of assets
+      ['a health pack', 'D/health'], ['3 health kits', 'D/health'], ['a first aid kit', 'D/medkit'], ['a medieval health pack', 'D/health'],
+    ];
+    for (const [words, id] of cases) {
+      expect(read(words), words).toEqual([id]);
+      expect(builtInRoute(itemById(id)!), id).not.toBeNull();
+    }
+    expect(readAssetRequest('a medieval health pack').mode).not.toBe('pack');
+    // Unchanged: a texture is still a texture, and a themed pack still a pack.
+    expect(read('crystal cave walls')).toEqual(['E/interior-wall']);
+    expect(read('a diamond plate floor')).toEqual(['E/floor-tiles']);
+    const pack = readAssetRequest('a complete sci-fi asset collection with health packs and keycards');
+    expect(pack.mode).toBe('pack');
+    expect(pack.picks.map((p) => p.item.id)).toEqual(expect.arrayContaining(['D/health', 'D/keycard', 'E/wall-panels']));
+  });
 });

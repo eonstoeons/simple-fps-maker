@@ -151,34 +151,34 @@
     "idle": {
      "file": "energy_pistol_idle.png",
      "x": 294,
-     "y": 177,
+     "y": 212,
      "w": 218,
      "h": 223,
      "muzzle": [
       309,
-      216
+      251
      ]
     },
     "fire1": {
      "file": "energy_pistol_fire1.png",
      "x": 261,
-     "y": 136,
+     "y": 171,
      "w": 287,
      "h": 264,
      "muzzle": [
       314,
-      232
+      267
      ]
     },
     "fire2": {
      "file": "energy_pistol_fire2.png",
      "x": 297,
-     "y": 159,
+     "y": 194,
      "w": 231,
      "h": 241,
      "muzzle": [
       311,
-      224
+      259
      ]
     },
     "aim": {
@@ -214,34 +214,34 @@
     "reload1": {
      "file": "energy_pistol_reload1.png",
      "x": 213,
-     "y": 44,
+     "y": 79,
      "w": 222,
      "h": 356,
      "muzzle": [
       256,
-      111
+      146
      ]
     },
     "reload2": {
      "file": "energy_pistol_reload2.png",
      "x": 91,
-     "y": 7,
+     "y": 42,
      "w": 379,
      "h": 393,
      "muzzle": [
       252,
-      93
+      128
      ]
     },
     "reload3": {
      "file": "energy_pistol_reload3.png",
      "x": 0,
-     "y": 140,
+     "y": 175,
      "w": 500,
      "h": 260,
      "muzzle": [
       155,
-      193
+      228
      ]
     }
    },
@@ -909,7 +909,8 @@
     "shotsPerSecond": 0.75,
     "magazine": 5,
     "reload": 2.4,
-    "range": 140
+    "range": 140,
+    "scope": 4
    },
    "frames": {
     "idle": {

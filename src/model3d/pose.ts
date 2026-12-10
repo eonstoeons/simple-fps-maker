@@ -270,6 +270,26 @@ export function posedVertices(
   return { positions: pos, normals: nrm, flipped };
 }
 
+/**
+ * How far the model reaches out from the upright line through `centre` (x, z) at each height of a pose: `out[b]` is the
+ * farthest sideways reach of the vertices in band b of `bands` equal bands from `bottom` up over `height` (kept if
+ * larger). Vertices outside the bands count in the nearest one.
+ */
+export function poseGround(m: ModelData, pose: Pose, centre: [number, number], bottom: number, height: number, out: number[]): void {
+  const bands = out.length;
+  for (const prim of m.meshes) {
+    if (!prim.indices.length) continue;
+    const { positions } = posedVertices(m, pose, prim, false);
+    const idx = prim.indices;
+    for (let k = 0; k < idx.length; k++) {
+      const o = idx[k] * 3;
+      const b = Math.max(0, Math.min(bands - 1, Math.floor(((positions[o + 1] - bottom) / height) * bands)));
+      const reach = Math.hypot(positions[o] - centre[0], positions[o + 2] - centre[1]);
+      if (reach > out[b]) out[b] = reach;
+    }
+  }
+}
+
 /** The box round every piece of the model in a pose, or null when it has nothing to draw. */
 export function poseBounds(m: ModelData, pose: Pose): { min: [number, number, number]; max: [number, number, number] } | null {
   const min: [number, number, number] = [Infinity, Infinity, Infinity];

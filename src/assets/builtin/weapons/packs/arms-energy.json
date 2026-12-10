@@ -21,7 +21,8 @@
     "shotsPerSecond": 0.9,
     "magazine": 6,
     "reload": 2.4,
-    "range": 120
+    "range": 120,
+    "scope": 3
    },
    "frames": {
     "idle": {
@@ -764,34 +765,34 @@
     "idle": {
      "file": "nail_gun_idle.png",
      "x": 286,
-     "y": 166,
+     "y": 206,
      "w": 195,
      "h": 234,
      "muzzle": [
       315,
-      234
+      274
      ]
     },
     "fire1": {
      "file": "nail_gun_fire1.png",
      "x": 286,
-     "y": 157,
+     "y": 197,
      "w": 202,
      "h": 243,
      "muzzle": [
       314,
-      225
+      265
      ]
     },
     "fire2": {
      "file": "nail_gun_fire2.png",
      "x": 286,
-     "y": 162,
+     "y": 202,
      "w": 199,
      "h": 238,
      "muzzle": [
       314,
-      230
+      270
      ]
     },
     "aim": {
@@ -827,34 +828,34 @@
     "reload1": {
      "file": "nail_gun_reload1.png",
      "x": 134,
-     "y": 25,
+     "y": 65,
      "w": 330,
      "h": 375,
      "muzzle": [
       270,
-      140
+      180
      ]
     },
     "reload2": {
      "file": "nail_gun_reload2.png",
      "x": 126,
-     "y": 25,
+     "y": 65,
      "w": 338,
      "h": 375,
      "muzzle": [
       270,
-      140
+      180
      ]
     },
     "reload3": {
      "file": "nail_gun_reload3.png",
      "x": 48,
-     "y": 79,
+     "y": 119,
      "w": 446,
      "h": 321,
      "muzzle": [
       260,
-      204
+      244
      ]
     }
    },

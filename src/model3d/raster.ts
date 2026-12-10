@@ -21,7 +21,7 @@
  * - The light's `dir` (towards the light) is relative to the camera: x right, y up,
  *   z towards the viewer. So every direction of a sprite is lit the same way.
  */
-import { poseAt, poseBounds, posedVertices, type Pose } from './pose';
+import { poseAt, poseBounds, posedVertices, poseGround, type Pose } from './pose';
 import type { ModelData, ModelMaterial, RGBAImage, Vec3 } from './types';
 
 export interface RenderLight {
@@ -59,8 +59,13 @@ export interface RenderView {
    * The box to frame (model units). Give the same box to every frame of a model so all of
    * them share one scale and position (framingBox works it out over all its poses). Default:
    * the box round this pose.
+   *
+   * `ground` (framingBox and boundsOver give it): the model's sideways reach from the box's upright middle line, in
+   * equal height bands from the bottom up. With it, groundAlign stands the model's own lowest point on the bottom row
+   * when the camera looks down; without it, the box's footprint circle, which leaves a standing figure with wide arms
+   * a few pixels above the floor (AUD-13). Scale is the same either way.
    */
-  fit?: { min: Vec3; max: Vec3 };
+  fit?: { min: Vec3; max: Vec3; ground?: readonly number[] };
   /** Feet on the bottom edge (for things standing on the floor) instead of centred. */
   groundAlign?: boolean;
   /** Draw at 2 or 3 times the size and shrink (smoother edges). Default 1 (hard pixel edges). */
@@ -90,7 +95,7 @@ for (let i = 0; i <= SRGB_STEPS; i++) {
 const srgb = (linear: number) => TO_SRGB[linear <= 0 ? 0 : linear >= 1 ? SRGB_STEPS : (linear * SRGB_STEPS + 0.5) | 0];
 
 /** The box round a model over several poses: every animation listed (null: the rest pose), sampled `samples` times along its length. */
-export function framingBox(m: ModelData, anims: (number | null)[] | 'all' = 'all', samples = 24): { min: Vec3; max: Vec3 } {
+export function framingBox(m: ModelData, anims: (number | null)[] | 'all' = 'all', samples = 24): { min: Vec3; max: Vec3; ground?: number[] } {
   const list = anims === 'all' ? (m.animations.length ? m.animations.map((_, i) => i) : [null]) : anims.length ? anims : [null];
   const pairs: [number | null, number][] = [];
   for (const a of list) {
@@ -101,19 +106,40 @@ export function framingBox(m: ModelData, anims: (number | null)[] | 'all' = 'all
   return boundsOver(m, pairs);
 }
 
-/** The box round a model over the given (animation, time) poses. */
-export function boundsOver(m: ModelData, pairs: [number | null, number][]): { min: Vec3; max: Vec3 } {
+/** Height bands of a framing box's ground profile (fit.ground). */
+const GROUND_BANDS = 64;
+
+/** The box round a model over the given (animation, time) poses, with its ground profile (see RenderView.fit). */
+export function boundsOver(m: ModelData, pairs: [number | null, number][]): { min: Vec3; max: Vec3; ground?: number[] } {
   const min: Vec3 = [Infinity, Infinity, Infinity];
   const max: Vec3 = [-Infinity, -Infinity, -Infinity];
-  for (const [a, t] of pairs) {
-    const b = poseBounds(m, poseAt(m, a, t));
+  const poses = pairs.map(([a, t]) => poseAt(m, a, t));
+  for (const pose of poses) {
+    const b = poseBounds(m, pose);
     if (!b) continue;
     for (let c = 0; c < 3; c++) {
       min[c] = Math.min(min[c], b.min[c]);
       max[c] = Math.max(max[c], b.max[c]);
     }
   }
-  return Number.isFinite(min[0]) ? { min, max } : { min: [...m.bounds.min], max: [...m.bounds.max] };
+  if (!Number.isFinite(min[0])) return { min: [...m.bounds.min], max: [...m.bounds.max] };
+  const height = max[1] - min[1];
+  if (!(height > 0)) return { min, max };
+  const ground = new Array<number>(GROUND_BANDS).fill(0);
+  const centre: [number, number] = [(min[0] + max[0]) / 2, (min[2] + max[2]) / 2];
+  for (const pose of poses) poseGround(m, pose, centre, min[1], height, ground);
+  return { min, max, ground };
+}
+
+/**
+ * The lowest the model reaches below its box's bottom centre on screen, in model units at scale 1 (orthographic): the
+ * most any band's reach towards the camera drops it, less its height (each band counted at its lowest height, so
+ * nothing is ever lower). Never more than the footprint circle's `rad * |sin pitch|`.
+ */
+function groundDrop(ground: readonly number[], height: number, sp: number, cp: number, rad: number): number {
+  let drop = 0;
+  for (let b = 0; b < ground.length; b++) drop = Math.max(drop, ground[b] * Math.abs(sp) - ((b * height) / ground.length) * Math.abs(cp));
+  return Math.min(drop, rad * Math.abs(sp));
 }
 
 interface Camera {
@@ -132,7 +158,7 @@ interface Camera {
   cy: number;
 }
 
-function makeCamera(view: RenderView, box: { min: Vec3; max: Vec3 }, W: number, H: number, S: number): Camera {
+function makeCamera(view: RenderView, box: { min: Vec3; max: Vec3; ground?: readonly number[] }, W: number, H: number, S: number): Camera {
   const yaw = ((view.yaw ?? 0) * Math.PI) / 180;
   const pitch = (Math.max(-89.9, Math.min(89.9, view.pitch ?? 0)) * Math.PI) / 180;
   const cp = Math.cos(pitch),
@@ -166,7 +192,19 @@ function makeCamera(view: RenderView, box: { min: Vec3; max: Vec3 }, W: number, 
       const gz = g[0] * d[0] + g[1] * d[1] + g[2] * d[2];
       const yg = gy / (D - gz);
       s = Math.min(s, Math.max(1e-6, H - padBottom - pad) / (tanA - yg));
-      cy = H - padBottom + yg * s;
+      // The scale stays the circle's; the model's own lowest point (towards the camera, each band at its lowest
+      // height) goes on the bottom row (AUD-13).
+      let low = yg;
+      if (box.ground?.length) {
+        low = Infinity;
+        box.ground.forEach((reach, b) => {
+          if (b > 0 && !(reach > 0)) return;
+          const p: Vec3 = [-Math.sin(yaw) * reach, -hy + (b * 2 * hy) / box.ground!.length, Math.cos(yaw) * reach];
+          low = Math.min(low, (p[0] * u[0] + p[1] * u[1] + p[2] * u[2]) / (D - (p[0] * d[0] + p[1] * d[1] + p[2] * d[2])));
+        });
+        low = Math.max(yg, low);
+      }
+      cy = H - padBottom + low * s;
     } else s = Math.min(s, Math.max(1e-6, H / 2 - pad) / tanA);
     return { persp: true, r, u, d, c, s, D, cx: W / 2, cy };
   }
@@ -175,7 +213,9 @@ function makeCamera(view: RenderView, box: { min: Vec3; max: Vec3 }, W: number, 
   let cy = H / 2;
   if (view.groundAlign) {
     s = Math.min(s, Math.max(1e-6, H - padBottom - pad) / (2 * V));
-    cy = H - padBottom - V * s;
+    // The scale stays the circle's; the model's own lowest point goes on the bottom row (AUD-13).
+    const below = box.ground?.length ? hy * Math.abs(cp) + groundDrop(box.ground, 2 * hy, sp, cp, rad) : V;
+    cy = H - padBottom - below * s;
   } else s = Math.min(s, Math.max(1e-6, H / 2 - pad) / V);
   return { persp: false, r, u, d, c, s, D: 0, cx: W / 2, cy };
 }

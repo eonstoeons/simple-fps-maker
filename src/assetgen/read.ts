@@ -282,6 +282,20 @@ function subjectOf(text: string): string {
     .slice(0, 120);
 }
 
+/**
+ * The words with every item name that has "pack" or "kit" in it ("a health pack", "a first aid kit") taken out: those
+ * name an asset, not a pack of assets (AUD-14).
+ */
+function withoutItemPacks(s: string, items: readonly AssetItem[]): string {
+  let out = s;
+  for (const it of items)
+    for (const k of it.keywords)
+      if (k.includes(' ') && /\b(pack|kit)s?$/.test(k))
+        for (const form of new Set([k, k.replace(/([a-z]+)$/, (m) => plural(m)), singular(k)]))
+          out = out.replace(new RegExp(`(^|[^a-z0-9])${esc(form)}(?=$|[^a-z0-9])`, 'g'), '$1 ');
+  return out;
+}
+
 /** Read a description. `custom`: the user's own categories, searched too. */
 export function readAssetRequest(text: string, o: { custom?: readonly AssetCategory[] } = {}): AssetReading {
   const out: AssetReading = { text, mode: 'single', theme: null, picks: [], settings: {}, settingNotes: [], subject: subjectOf(text), avoid: [], notes: [], unsupported: [], changes: [] };
@@ -308,7 +322,7 @@ export function readAssetRequest(text: string, o: { custom?: readonly AssetCateg
   };
   for (const c of clauses(low)) {
     // The opening ("a complete … asset collection", "a 1990s horror aesthetic") names the scene, not an asset.
-    if (/\b(collection|pack|kit|aesthetic|style|look|vibe|feel|theme)\b/.test(c) || /^(?:please )?(?:create|make|generate|build|design|give me|i want|i need)\b/.test(c)) continue;
+    if (/\b(collection|pack|kit|aesthetic|style|look|vibe|feel|theme)\b/.test(withoutItemPacks(c, items)) ||/^(?:please )?(?:create|make|generate|build|design|give me|i want|i need)\b/.test(c)) continue;
     const n = /^(?:about |around |roughly |some )?(\d{1,3})\s+(.*)$/.exec(c);
     const count = n ? Math.min(64, Math.max(1, +n[1])) : 0;
     const phrase = n ? n[2] : c;
@@ -344,7 +358,7 @@ export function readAssetRequest(text: string, o: { custom?: readonly AssetCateg
       for (const [id, k] of per) add(itemById(id)!, k, `${phrase.replace(group.re, '').replace(/\b(variations?|variants?|kinds?|types?)\b/g, '').trim()} ${itemById(id)!.name.toLowerCase()}`.trim(), c, !!count);
     }
   }
-  const wantsPack = /\b(complete|full|whole|entire|every|all the)\b.*\b(collection|pack|set|kit|assets?|library)\b|\b(asset )?(collection|pack|kit)\b/.test(low);
+  const wantsPack = /\b(complete|full|whole|entire|every|all the)\b.*\b(collection|pack|set|kit|assets?|library)\b|\b(asset )?(collection|pack|kit)\b/.test(withoutItemPacks(low, items));
   if (out.theme && (wantsPack || !out.picks.length)) {
     out.mode = 'pack';
     for (const p of out.theme.picks) {

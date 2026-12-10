@@ -1640,45 +1640,45 @@
    "idle": {
     "file": "heavyxbow_idle.png",
     "x": 117,
-    "y": 182,
+    "y": 210,
     "w": 506,
     "h": 218,
     "muzzle": [
      313,
-     213
+     241
     ]
    },
    "fire1": {
     "file": "heavyxbow_fire1.png",
     "x": 63,
-    "y": 189,
+    "y": 217,
     "w": 577,
     "h": 211,
     "muzzle": [
      319,
-     235
+     263
     ]
    },
    "reload1": {
     "file": "heavyxbow_reload1.png",
     "x": 128,
-    "y": 75,
+    "y": 103,
     "w": 512,
     "h": 325,
     "muzzle": [
      369,
-     111
+     139
     ]
    },
    "reload2": {
     "file": "heavyxbow_reload2.png",
     "x": 143,
-    "y": 124,
+    "y": 152,
     "w": 439,
     "h": 276,
     "muzzle": [
      341,
-     157
+     185
     ]
    },
    "aim": {
@@ -1716,45 +1716,45 @@
    "idle": {
     "file": "repeater_idle.png",
     "x": 146,
-    "y": 164,
+    "y": 209,
     "w": 426,
     "h": 236,
     "muzzle": [
      323,
-     225
+     270
     ]
    },
    "fire1": {
     "file": "repeater_fire1.png",
     "x": 103,
-    "y": 165,
+    "y": 210,
     "w": 537,
     "h": 235,
     "muzzle": [
      328,
-     244
+     289
     ]
    },
    "reload1": {
     "file": "repeater_reload1.png",
     "x": 161,
-    "y": 93,
+    "y": 138,
     "w": 479,
     "h": 307,
     "muzzle": [
      365,
-     216
+     261
     ]
    },
    "reload2": {
     "file": "repeater_reload2.png",
     "x": 166,
-    "y": 40,
+    "y": 85,
     "w": 434,
     "h": 360,
     "muzzle": [
      344,
-     180
+     225
     ]
    },
    "aim": {
@@ -1944,45 +1944,45 @@
    "idle": {
     "file": "huntxbow_idle.png",
     "x": 218,
-    "y": 164,
+    "y": 212,
     "w": 410,
     "h": 236,
     "muzzle": [
      315,
-     217
+     265
     ]
    },
    "fire1": {
     "file": "huntxbow_fire1.png",
     "x": 212,
-    "y": 159,
+    "y": 207,
     "w": 428,
     "h": 241,
     "muzzle": [
      320,
-     239
+     287
     ]
    },
    "reload1": {
     "file": "huntxbow_reload1.png",
     "x": 159,
-    "y": 69,
+    "y": 117,
     "w": 481,
     "h": 331,
     "muzzle": [
      369,
-     116
+     164
     ]
    },
    "reload2": {
     "file": "huntxbow_reload2.png",
     "x": 204,
-    "y": 125,
+    "y": 173,
     "w": 373,
     "h": 275,
     "muzzle": [
      341,
-     163
+     211
     ]
    },
    "aim": {

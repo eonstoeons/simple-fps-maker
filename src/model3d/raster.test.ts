@@ -232,6 +232,37 @@ describe('animation and framing', () => {
     expect(new Set(dirs.map((d) => opaqueBox(d.image)![3])).size).toBe(1);
   });
 
+  it('AUD-13: looking down, a figure with its arms out stands on the bottom row (it floated 3-8 px), same size, nothing cut off', () => {
+    const box = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, base: number) =>
+      [
+        ...[[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]].map((p) => `v ${p.join(' ')}`),
+        ...[[1, 2, 3, 4], [5, 8, 7, 6], [1, 5, 6, 2], [2, 6, 7, 3], [3, 7, 8, 4], [4, 8, 5, 1]].map((q) => `f ${q.map((i) => i + base).join(' ')}`),
+      ].join('\n');
+    // A body 1.8 tall with arms out to 0.8 either side (a T-pose), as the model importer draws it by default.
+    const figure = parseOBJ([box(-0.15, 0, -0.1, 0.15, 1.8, 0.1, 0), box(-0.8, 1.3, -0.05, 0.8, 1.4, 0.05, 8)].join('\n'));
+    for (const projection of ['orthographic', 'perspective'] as const) {
+      const frames = renderDirections(figure, [], { directions: 8, size: 64, pitch: 10, groundAlign: true, supersample: 2, projection });
+      for (const f of frames) expect(opaqueBox(f.image)![3], `${projection} ${f.angle}°`).toBeGreaterThanOrEqual(62);
+    }
+    // The same scale as the footprint circle's framing (only the ground line moved): the same height, lower down.
+    const fit = framingBox(figure);
+    expect(fit.ground?.length).toBeGreaterThan(0);
+    const view = { width: 64, height: 64, yaw: 45, pitch: 10, groundAlign: true, light: FLAT };
+    const now = opaqueBox(renderModel(figure, [], { ...view, fit }))!;
+    const circle = opaqueBox(renderModel(figure, [], { ...view, fit: { min: fit.min, max: fit.max } }))!;
+    expect(Math.abs(now[3] - now[1] - (circle[3] - circle[1]))).toBeLessThanOrEqual(1); // a sub-pixel move rounds either way
+    expect(now[3] - circle[3]).toBeGreaterThanOrEqual(3);
+    // A model that does reach the ground at its footprint's corners (a slab with a post) is framed as before: its
+    // nearest corner was already on the bottom row, so nothing new can be cut off.
+    const slab = parseOBJ([box(-1, 0, -1, 1, 0.1, 1, 0), box(-0.1, 0.1, -0.1, 0.1, 1.5, 0.1, 8)].join('\n'));
+    const slabFit = framingBox(slab);
+    for (const yaw of [0, 30, 45, 90]) {
+      const a = renderModel(slab, [], { ...view, yaw, fit: slabFit });
+      const b = renderModel(slab, [], { ...view, yaw, fit: { min: slabFit.min, max: slabFit.max } });
+      expect(differing(a, b), `slab ${yaw}°`).toBe(0);
+    }
+  });
+
   it('renders every animation, ordered animation → direction → frame', () => {
     const frames = renderDirections(strip, [], { directions: 4, frames: 2, size: 24 });
     expect(frames).toHaveLength(3 * 4 * 2);

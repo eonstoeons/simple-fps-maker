@@ -11,6 +11,9 @@ import { createRoom } from '../project/ops';
 import { headlessGame } from '../project/playable/headless';
 import type { GameSettings, Level, WeaponId } from '../project/types';
 import type { Game, GameOptions } from './game';
+import { CASE_EFFECTS, CASE_SOUNDS } from './effects';
+import { isSoundPreset } from './sound';
+import { CASING_KINDS } from '../project/feel';
 
 const LOOK = { wall: 'wall_concrete', floor: 'floor_concrete', ceiling: 'ceil_panels' };
 const TICK = 1 / 60;
@@ -95,6 +98,22 @@ describe('the view kicks with each shot and settles', () => {
     expect(g.state().recoil.up).toBe(0);
   });
 
+  it('shots stray more in the air when its feel says so; as every weapon comes, not at all', () => {
+    // The same game and the same shot, jumping: where it lands on the far wall (the rifle's spread, its own random numbers).
+    const shot = (feel?: { recoil: { air: number } }) => {
+      const g = game('rifle', (s) => (feel ? { ...s, weapons: { ...s.weapons, rifle: { ...s.weapons.rifle, feel } } } : s));
+      g.simulate({ jump: true }, 0.15);
+      g.simulate({ fire: true }, TICK);
+      const h = g.state().lastHit!;
+      return { y: h.y, z: h.z };
+    };
+    const plain = shot();
+    expect(shot({ recoil: { air: 0 } })).toEqual(plain);
+    const wild = shot({ recoil: { air: 500 } });
+    const off = (h: { y: number; z: number }) => Math.hypot(h.y - plain.y, h.z - plain.z);
+    expect(off(wild)).toBeGreaterThan(0.01);
+  });
+
   it('kicks less while aiming down the sights', () => {
     const hip = game('rifle');
     hip.simulate({ fire: true }, TICK);
@@ -109,6 +128,17 @@ describe('the view kicks with each shot and settles', () => {
 });
 
 describe('cases come out as the weapon works', () => {
+  it('each case lands with a sound the game has (WPN-25: brass played "casing-drop", which does not exist)', () => {
+    expect(isSoundPreset('casing-drop')).toBe(false);
+    for (const k of CASING_KINDS) {
+      if (k === 'none') continue;
+      const fx = CASE_EFFECTS[k];
+      for (const id of CASE_SOUNDS[fx] ?? []) expect(isSoundPreset(id), `${k}: ${id}`).toBe(true);
+      // Every case but an alien fragment clinks.
+      if (k !== 'shard') expect(CASE_SOUNDS[fx]?.length, k).toBeGreaterThan(0);
+    }
+  });
+
   it('a pistol: one brass case on each shot, at once', () => {
     const g = game('pistol');
     g.simulate({ fire: true }, TICK);

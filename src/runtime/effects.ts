@@ -298,7 +298,7 @@ export const CASE_EFFECTS: Readonly<Record<Exclude<CasingKind, 'none'>, string>>
 /** Effects that are thrown-out cases: they tumble, land with a sound, and lie still on the floor. */
 const CASES: ReadonlySet<string> = new Set(Object.values(CASE_EFFECTS));
 /** Their landing sounds (the first that exists; none for alien fragments). */
-const CASE_SOUNDS: Readonly<Record<string, string[]>> = {
+export const CASE_SOUNDS: Readonly<Record<string, string[]>> = {
   casing: ['shell-eject'],
   bigcase: ['shell-eject'],
   shell: ['shotgun-shell-drop'],

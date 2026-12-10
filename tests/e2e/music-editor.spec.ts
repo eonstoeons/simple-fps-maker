@@ -116,7 +116,7 @@ test('Music window: browse, listen, make a tune, use it on the map and the title
   await expect(page.getByTestId('music-name')).toHaveValue('Space Hero (variation 1)');
   await expect(makerListen).toHaveText(/Listen/); // the old tune stopped
   await page.getByTestId('music-maker-keep').click();
-  await expect(page.getByTestId('music-maker-keep')).toContainText('In My files');
+  await expect(page.getByTestId('music-maker-keep')).toContainText('In your files');
   const kept = (await tunes(page)).find((t) => t.name === 'Space Hero (variation 1)');
   expect(kept).toBeDefined();
   expect(kept).toMatchObject({ mood: 'heroic', genre: 'scifi', intensity: 0.7 });

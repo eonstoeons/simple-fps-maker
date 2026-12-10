@@ -24,7 +24,7 @@ import { NPC_CREATURES, creatureHint, creatureOf, npcCreature, thingInfo } from 
 import { CREATURE_GROUPS } from '../../assets/creatures';
 import { PROP_LIST, getProp, type Creature, type Prop } from '../../assets/library';
 import { LIMITS, enemySettingsOf } from '../../project/rules';
-import { WEATHER_KINDS, WEATHER_NAMES, type EnemySettings, type Thing, type WeatherKind } from '../../project/types';
+import { WEATHER_KINDS, WEATHER_NAMES, type AssetMeta, type EnemySettings, type Thing, type WeatherKind } from '../../project/types';
 import { MapTypesSection } from './MapTypesSection';
 import { AppearsInModes, AppearsOn, Compass, DeleteButton, FriendlyToggle, HiddenToggle, Position, ThingBody } from './ThingProps';
 import { LibThumb } from './Sidebar';
@@ -703,6 +703,52 @@ function TextInput({ value, onCommit, testId }: { value: string; onCommit: (v: s
   );
 }
 
+/**
+ * The map's own sky picture instead of the drawn sky: the project's sky pictures (the Asset Studio makes them) and any
+ * wide picture (twice as wide as tall, or more). The light still comes from the sky chosen above.
+ */
+function SkyPictureField({ env, assets }: { env: Level['environment']; assets: readonly AssetMeta[] }) {
+  const skies = assets.filter((a) => a.kind === 'sky');
+  const wide = assets.filter((a) => (a.kind === 'texture' || a.kind === 'sprite') && !a.sheet && (a.width ?? 0) >= (a.height ?? 1) * 2);
+  const gone = !!env.skyPicture && !assets.some((a) => a.id === env.skyPicture);
+  return (
+    <Field
+      label="Sky picture"
+      hint="A picture all the way round instead of the drawn sky, its horizon about two thirds of the way down (make one in the Asset Studio: Skies). The light under the open sky still comes from the sky above."
+    >
+      <select
+        className="select"
+        value={env.skyPicture ?? ''}
+        onChange={(e) => store.setEnvironment({ skyPicture: e.target.value || undefined })}
+        data-testid="prop-sky-picture"
+        aria-label="Sky picture"
+      >
+        <option value="">None: the drawn sky</option>
+        {skies.length > 0 && (
+          <optgroup label="Sky pictures">
+            {skies.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </optgroup>
+        )}
+        {wide.length > 0 && (
+          <optgroup label="Wide pictures">
+            {wide.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </optgroup>
+        )}
+        {gone && <option value={env.skyPicture}>(a picture no longer in the project)</option>}
+      </select>
+      {gone && <p className="panel-note">That picture is no longer in the project: the drawn sky shows.</p>}
+    </Field>
+  );
+}
+
 function LevelProps({ level, floor }: { level: Level; floor: Floor }) {
   const project = useEditor((s) => s.project)!;
   const found = findPlayerStart(level);
@@ -805,6 +851,7 @@ function LevelProps({ level, floor }: { level: Level; floor: Floor }) {
             ))}
           </div>
         </Field>
+        <SkyPictureField env={env} assets={project.assets} />
         <Field plain label="Rain" hint="Rain falls wherever the ceiling is open to the sky. Players can still turn it off in the game's pause menu.">
           <Toggle checked={env.rain} onChange={(rain) => store.setEnvironment({ rain })} label={env.rain ? 'On' : 'Off'} testId="prop-rain" />
         </Field>
@@ -841,7 +888,7 @@ function LevelProps({ level, floor }: { level: Level; floor: Floor }) {
         )}
         <Field
           label="Music"
-          hint="Played over and over while this map is played. Pick one of the built-in tunes or make your own with Music…, or import a sound in My files."
+          hint="Played over and over while this map is played. Pick one of the built-in tunes or make your own with Music…, or import a sound in Files / Creation Studio."
         >
           <div className="music-field">
             <div className="music-pick">

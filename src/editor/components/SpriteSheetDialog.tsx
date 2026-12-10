@@ -1,16 +1,19 @@
 /**
  * The sprite sheet window: say how big one frame is, click frames in the
  * order they play, group them into named animations (idle, walk, attack…)
- * with a speed and looping, and watch them play before saving.
+ * with a speed and looping, and watch them play before saving. "Find frames and directions" reads the
+ * picture (assetgen/sheetread.ts): the frame size, and which rows are the sides a character is seen from.
  */
-import { ArrowLeft, ArrowRight, Pause, Play, Plus, Trash2, Wand2, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Pause, Play, Plus, ScanSearch, Trash2, Undo2, Wand2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ANIMATION_NAMES, SHEET_LIMITS, frameRect, sheetGrid, type SheetAnimation, type SpriteSheet } from '../../project/media';
+import { fromCanvas, toCanvas } from '../../assetgen/browser';
+import { readSheet, sheetAnimations, SHEET_VIEWS, withoutBackground, type LineRole, type SheetReading } from '../../assetgen/sheetread';
 import { emptyFrames, guessFrameSize } from '../adjust';
 import { ctx2d } from '../art';
 import { store, useEditor } from '../store';
 import { Modal } from './Dialogs';
-import { Field, Stepper, Toggle } from './controls';
+import { Field, Segmented, Stepper, Toggle } from './controls';
 import { CloseQuestion } from './CloseQuestion';
 import { useCloseGuard } from '../unsavedWork';
 
@@ -83,6 +86,11 @@ export function SpriteSheetDialog({
   const w = img?.width ?? 1;
   const h = img?.height ?? 1;
   const { cols, rows, count } = sheetGrid(w, h, { frameW, frameH });
+  // A new picture with a solid background colour (found by Find frames and directions) can be saved with that colour
+  // see-through; only a picture not saved yet (a sheet already in your files keeps its picture).
+  const [seeThrough, setSeeThrough] = useState<{ canvas: HTMLCanvasElement; share: number } | null>(null);
+  const [useSeeThrough, setUseSeeThrough] = useState(true);
+  const pic = seeThrough && useSeeThrough ? seeThrough.canvas : img;
   const empty = useMemo(
     () => (img && count <= SHEET_LIMITS.maxFrames * 4 ? emptyFrames(img, { frameW, frameH }) : new Set<number>()),
     [img, frameW, frameH, count],
@@ -104,7 +112,7 @@ export function SpriteSheetDialog({
     const g = ctx2d(c);
     g.imageSmoothingEnabled = false;
     g.clearRect(0, 0, c.width, c.height);
-    g.drawImage(img, 0, 0, c.width, c.height);
+    g.drawImage(pic ?? img, 0, 0, c.width, c.height);
     if (count > SHEET_LIMITS.maxFrames * 4) return;
     const order = new Map<number, number[]>();
     anim?.frames.forEach((f, i) => order.set(f, [...(order.get(f) ?? []), i + 1]));
@@ -135,7 +143,7 @@ export function SpriteSheetDialog({
         g.strokeRect(x + 0.5, y + 0.5, fw - 1, fh - 1);
       }
     }
-  }, [img, w, h, shown, frameW, frameH, cols, count, anim, empty]);
+  }, [img, pic, w, h, shown, frameW, frameH, cols, count, anim, empty]);
 
   // The animation playing at its own speed.
   useEffect(() => {
@@ -155,13 +163,13 @@ export function SpriteSheetDialog({
       const [x, y, fw, fh] = frameRect({ frameW, frameH }, Math.max(1, cols), n);
       const k = Math.min(c.width / fw, c.height / fh);
       g.clearRect(0, 0, c.width, c.height);
-      g.drawImage(img, x, y, fw, fh, (c.width - fw * k) / 2, c.height - fh * k, fw * k, fh * k);
+      g.drawImage(pic ?? img, x, y, fw, fh, (c.width - fw * k) / 2, c.height - fh * k, fw * k, fh * k);
       c.dataset.frame = String(n);
       raf = requestAnimationFrame(draw);
     };
     draw();
     return () => cancelAnimationFrame(raf);
-  }, [img, anim, playing, frameW, frameH, cols]);
+  }, [img, pic, anim, playing, frameW, frameH, cols]);
 
   if (!img) {
     return (
@@ -194,6 +202,80 @@ export function SpriteSheetDialog({
     [f[i], f[j]] = [f[j], f[i]];
     setFrames(f);
   };
+  // What "Find frames and directions" read from the picture, the names given to what it found, and the setup before it.
+  const [reading, setReading] = useState<SheetReading | null>(null);
+  const [readNames, setReadNames] = useState<string[]>([]);
+  const [readNotes, setReadNotes] = useState<string[]>([]);
+  const [before, setBefore] = useState<{ frameW: number; frameH: number; anims: SheetAnimation[] } | null>(null);
+  const applyReading = (r: SheetReading, names: string[]) => {
+    const out = sheetAnimations(r, names, anim?.fps ?? 8, anim?.loop ?? true);
+    setReading(r);
+    setReadNames(names);
+    setReadNotes(out.notes);
+    setFrameW(r.frameW);
+    setFrameH(r.frameH);
+    if (out.animations.length) {
+      setAnims(out.animations);
+      setActive(0);
+    }
+  };
+  const findFrames = () => {
+    if (!img) return;
+    const picture = fromCanvas(img);
+    const r = readSheet(picture);
+    if (source && !seeThrough) {
+      const keyed = withoutBackground(picture);
+      let n = 0;
+      for (let i = 3; i < keyed.data.length; i += 4) if (keyed.data[i] !== picture.data[i]) n++;
+      if (n) setSeeThrough({ canvas: toCanvas(keyed), share: n / (picture.width * picture.height) });
+    }
+    if (!before) setBefore({ frameW, frameH, anims: structuredClone(anims) });
+    const named = anims.filter((a) => a.frames.length).map((a) => a.name);
+    const names =
+      r.mode === 'directions'
+        ? Array.from({ length: Math.ceil(r.lines.length / r.block) }, (_, b) => (b === 0 ? 'walk' : `anim${b + 1}`))
+        : r.lines.map((_, i) => named[i] ?? (i === 0 ? (anims[0]?.name ?? 'idle') : `anim${i + 1}`));
+    applyReading(r, names);
+  };
+  const setRole = (i: number, role: LineRole) => reading && applyReading({ ...reading, roles: reading.roles.map((x, k) => (k === i ? role : x)) }, readNames);
+  const setMode = (mode: SheetReading['mode']) => {
+    if (!reading || mode === reading.mode) return;
+    const n = reading.lines.length;
+    if (mode === 'animations')
+      return applyReading(
+        { ...reading, mode, block: 1 },
+        reading.lines.map((_, i) => (i === 0 ? 'idle' : `anim${i + 1}`)),
+      );
+    const block = reading.block > 1 ? reading.block : n;
+    const roles: LineRole[] =
+      reading.block > 1
+        ? reading.roles
+        : n === 3
+          ? ['front', 'side', 'back']
+          : n === 5
+            ? [...SHEET_VIEWS]
+            : reading.lines.map((_, i) => (i === 0 ? 'front' : 'skip'));
+    applyReading(
+      { ...reading, mode, block, roles },
+      Array.from({ length: Math.ceil(n / block) }, (_, b) => (b === 0 ? 'walk' : `anim${b + 1}`)),
+    );
+  };
+  // A frame size changed by hand no longer fits what was read: the reading goes (Put back stays).
+  useEffect(() => {
+    if (reading && (frameW !== reading.frameW || frameH !== reading.frameH)) setReading(null);
+  }, [frameW, frameH, reading]);
+  const putBack = () => {
+    if (!before) return;
+    setFrameW(before.frameW);
+    setFrameH(before.frameH);
+    setAnims(before.anims);
+    setActive(0);
+    setReading(null);
+    setBefore(null);
+    setReadNotes([]);
+    setSeeThrough(null);
+  };
+
   const addAnim = () => {
     if (anims.length >= SHEET_LIMITS.maxAnimations) return;
     const used = new Set(anims.map((a) => a.name));
@@ -210,7 +292,7 @@ export function SpriteSheetDialog({
     const mine = store.getState().dialog;
     setSaving(true);
     const sheet: SpriteSheet = { frameW, frameH, animations: anims.map((a) => ({ ...a, name: a.name.trim() })) };
-    const id = await store.saveSheet({ id: assetId, name, canvas: source, sheet });
+    const id = await store.saveSheet({ id: assetId, name, canvas: source && seeThrough && useSeeThrough ? seeThrough.canvas : source, sheet });
     setSaving(false);
     // Only this window, if it is still open: never one opened while the work was going on.
     if (id) store.closeDialogIf(mine);
@@ -296,6 +378,110 @@ export function SpriteSheetDialog({
           >
             <Wand2 size={13} /> Guess frame size
           </button>
+          <button
+            className="mini-btn"
+            data-tip="Read the picture: the frame size from the gaps between drawings, and which rows are the sides a character is seen from (left- and right-facing rows are mirror images)"
+            onClick={findFrames}
+            disabled={!img}
+            data-testid="sheet-find"
+          >
+            <ScanSearch size={13} /> Find frames and directions
+          </button>
+          {reading && (
+            <div className="sheet-reading" data-testid="sheet-reading" style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 6 }}>
+              <p className="panel-note" data-testid="sheet-reading-notes" style={{ margin: 0 }}>
+                {[...reading.notes, ...readNotes].join(' ')}
+              </p>
+              <Segmented
+                value={reading.mode}
+                options={[
+                  { value: 'directions', label: `Each ${reading.across ? 'row' : 'column'} is a side` },
+                  { value: 'animations', label: 'Each is an animation' },
+                ]}
+                onChange={setMode}
+                testId="sheet-reading-mode"
+              />
+              {reading.mode === 'directions' &&
+                readNames.map((n, b) => (
+                  <label key={b} className="panel-note" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                    {readNames.length > 1 ? `Animation ${b + 1}` : 'Animation'}
+                    <input
+                      className="text-input"
+                      list="sheet-anim-names"
+                      value={n}
+                      maxLength={24}
+                      onChange={(e) =>
+                        reading &&
+                        applyReading(
+                          reading,
+                          readNames.map((x, k) => (k === b ? e.target.value.replace(/[^\w-]/g, '') : x)),
+                        )
+                      }
+                      data-testid={`sheet-reading-name-${b}`}
+                    />
+                  </label>
+                ))}
+              {reading.lines.map((l, i) =>
+                l.length ? (
+                  <label key={i} className="panel-note" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                    <span style={{ whiteSpace: 'nowrap', minWidth: 76 }}>
+                      {reading.across ? 'Row' : 'Column'} {i + 1} <small>({l.length})</small>
+                    </span>
+                    {reading.mode === 'directions' ? (
+                      <select
+                        className="select"
+                        value={reading.roles[i]}
+                        onChange={(e) => setRole(i, e.target.value as LineRole)}
+                        data-testid={`sheet-reading-role-${i}`}
+                      >
+                        {SHEET_VIEWS.map((v) => (
+                          <option key={v} value={v}>
+                            {v === 'side'
+                              ? 'side (facing right)'
+                              : v === 'front-side'
+                                ? 'front-side (facing right)'
+                                : v === 'back-side'
+                                  ? 'back-side (facing right)'
+                                  : v}
+                          </option>
+                        ))}
+                        <option value="mirror">the other side (left out: the game mirrors)</option>
+                        <option value="skip">not used</option>
+                      </select>
+                    ) : (
+                      <input
+                        className="text-input"
+                        list="sheet-anim-names"
+                        value={readNames[i] ?? ''}
+                        maxLength={24}
+                        onChange={(e) =>
+                          reading &&
+                          applyReading(
+                            reading,
+                            reading.lines.map((_, k) => (k === i ? e.target.value.replace(/[^\w-]/g, '') : (readNames[k] ?? ''))),
+                          )
+                        }
+                        data-testid={`sheet-reading-name-${i}`}
+                      />
+                    )}
+                  </label>
+                ) : null,
+              )}
+            </div>
+          )}
+          {seeThrough && (
+            <Toggle
+              checked={useSeeThrough}
+              onChange={setUseSeeThrough}
+              label={`Make its background colour see-through (${Math.round(seeThrough.share * 100)}% of the picture)`}
+              testId="sheet-see-through"
+            />
+          )}
+          {before && (
+            <button className="mini-btn" onClick={putBack} data-testid="sheet-reading-undo" data-tip="The frame size and animations as they were before">
+              <Undo2 size={13} /> Put back what was here
+            </button>
+          )}
 
           <h4 className="sheet-head">Animations</h4>
           <div className="sheet-anims" role="tablist">

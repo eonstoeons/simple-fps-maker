@@ -390,6 +390,7 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
   /** Bows and crossbows whose arrow or bolt settings are open. */
   const [more, setMore] = useState<Set<WeaponId>>(() => new Set());
   const settings = useEditor((s) => s.project?.settings);
+  const studioWeapons = useEditor((s) => s.project?.weapons) ?? [];
   const basics = useEditor((s) => s.settings.basics);
   const [tab, setTab] = useState<Tab>(first ?? 'difficulty');
   const [diff, setDiff] = useState<Difficulty>(settings?.difficulty.default ?? 'medium');
@@ -603,6 +604,16 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
 
       {tab === 'weapons' && (
         <div className="gs-body" data-testid="gs-weapons">
+          <div className="gs-weapons-own" data-testid="gs-your-weapons">
+            <span className="muted">
+              {studioWeapons.length
+                ? `Your weapons (made in the Weapon Studio, their numbers set there): ${studioWeapons.map((w) => w.name).join(', ')}`
+                : 'Make a weapon of your own: describe it or pick a kind, then set its numbers, firing, aiming, look and sound.'}
+            </span>
+            <button className="btn btn-small" onClick={() => store.openDialog({ kind: 'weapon-studio' })} data-testid="gs-weapon-studio">
+              Weapon Studio…
+            </button>
+          </div>
           <div className="gs-weapons-find">
             <label className="lib-search">
               <Search size={14} />

@@ -130,7 +130,9 @@ test('floors that hurt: a lava texture hurts by itself, can be made harmless, an
     }
     return p.state()!;
   });
-  expect(s.enemies[0].health).toBeLessThanOrEqual(200 - 60);
+  // Its health at the start is 200 times the difficulty's enemy health (Medium 80% since the balance, BAL-1).
+  const full = Math.round((200 * (await page.evaluate(() => window.sfm.gameSettings().difficulty.levels.medium.enemyHealth))) / 100);
+  expect(s.enemies[0].health).toBeLessThanOrEqual(full - 60);
   await page.evaluate(() => window.sfm.play.stop());
 
   // Turned off in Game settings, floors leave enemies alone.
@@ -151,7 +153,7 @@ test('floors that hurt: a lava texture hurts by itself, can be made harmless, an
     }
     return p.state()!;
   });
-  expect(s.enemies[0].health).toBe(200);
+  expect(s.enemies[0].health).toBe(full);
   expect(errors).toEqual([]);
 });
 

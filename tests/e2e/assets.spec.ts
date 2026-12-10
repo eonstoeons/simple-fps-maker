@@ -351,6 +351,78 @@ test('sprite sheets: frames, animations, preview, animated decorations and enemy
   expect(errors).toEqual([]);
 });
 
+test('sprite sheets: Find frames and directions reads the frame size and the sides, can be corrected and put back', async ({ page }) => {
+  const errors = collectErrors(page);
+  await room(page, 'Sheet directions');
+  await openTab(page, 'library');
+  // 4 rows of 4 frames on magenta: a front (symmetric), a figure facing left, the same facing right, a back (symmetric).
+  const url = await page.evaluate(() => {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const g = c.getContext('2d')!;
+    g.fillStyle = '#ff00ff';
+    g.fillRect(0, 0, 128, 128);
+    for (let f = 0; f < 4; f++) {
+      const x = f * 32;
+      g.fillStyle = '#3060c0';
+      g.fillRect(x + 10, 6 + f, 12, 24 - f);
+      g.fillStyle = '#c03030';
+      g.fillRect(x + 10, 32 + 6, 12, 22);
+      g.fillRect(x + 2, 32 + 10, 10, 4);
+      g.fillStyle = '#30a040';
+      g.fillRect(x + 10, 64 + 6, 12, 22);
+      g.fillRect(x + 20, 64 + 10, 10, 4);
+      g.fillStyle = '#806020';
+      g.fillRect(x + 8, 96 + 6, 16, 22);
+    }
+    // The right-facing row is the left-facing one mirrored, colours included.
+    const left = g.getImageData(0, 32, 128, 32);
+    const right = g.createImageData(128, 32);
+    for (let f = 0; f < 4; f++)
+      for (let y = 0; y < 32; y++)
+        for (let xx = 0; xx < 32; xx++) {
+          const s = (y * 128 + f * 32 + xx) * 4;
+          const d = (y * 128 + f * 32 + 31 - xx) * 4;
+          right.data.set(left.data.subarray(s, s + 4), d);
+        }
+    g.putImageData(right, 0, 64);
+    return c.toDataURL('image/png');
+  });
+  await chooseFiles(page, 'lib-import-sheet', [{ name: 'Turning.png', mimeType: 'image/png', buffer: Buffer.from(url.split(',')[1], 'base64') }]);
+  await expect(page.getByTestId('sprite-sheet')).toBeVisible();
+  // The first guess is as before; reading the picture finds 32 × 32 frames and the four sides.
+  await expect(page.getByTestId('sheet-frame-w').locator('input')).toHaveValue('64');
+  await page.getByTestId('sheet-find').click();
+  await expect(page.getByTestId('sheet-frame-w').locator('input')).toHaveValue('32');
+  await expect(page.getByTestId('sheet-frame-h').locator('input')).toHaveValue('32');
+  await expect(page.getByTestId('sheet-reading-notes')).toContainText('mirror images');
+  await expect(page.getByTestId('sheet-reading-role-0')).toHaveValue('front');
+  await expect(page.getByTestId('sheet-reading-role-1')).toHaveValue('mirror');
+  await expect(page.getByTestId('sheet-reading-role-2')).toHaveValue('side');
+  await expect(page.getByTestId('sheet-reading-role-3')).toHaveValue('back');
+  await expect(page.getByTestId('sheet-see-through')).toBeVisible();
+  // Corrected by hand: row 2 is the side the game shows, row 3 left out.
+  await page.getByTestId('sheet-reading-role-1').selectOption('side');
+  await page.getByTestId('sheet-reading-role-2').selectOption('mirror');
+  // Put back, then read again and save.
+  await page.getByTestId('sheet-reading-undo').click();
+  await expect(page.getByTestId('sheet-frame-w').locator('input')).toHaveValue('64');
+  await expect(page.getByTestId('sheet-reading')).toBeHidden();
+  await page.getByTestId('sheet-find').click();
+  await page.getByTestId('sheet-reading-name-0').fill('walk');
+  await page.getByTestId('sheet-save').click();
+  await expect(page.getByTestId('sprite-sheet')).toBeHidden();
+  const sheet = await page.evaluate(() => window.sfm.art().find((a) => a.name === 'Turning')!.sheet!);
+  expect([sheet.frameW, sheet.frameH]).toEqual([32, 32]);
+  expect(sheet.animations.map((a) => [a.name, a.frames])).toEqual([
+    ['walk', [0, 1, 2, 3]],
+    ['walk-side', [8, 9, 10, 11]],
+    ['walk-back', [12, 13, 14, 15]],
+  ]);
+  expect(errors).toEqual([]);
+});
+
 // ---------------------------------------------------------------- texture adjustments
 
 test('adjusting a texture: colours, turn, scale, and it paints like any texture', async ({ page }) => {

@@ -13,6 +13,7 @@ import { store } from '../store';
 import { Segmented, Toggle } from './controls';
 import { NumBox } from './GameSettingsDialog';
 import { SpriteThumb } from './SpriteThumb';
+import { ControllerAssistSection } from './ControllerAssistSection';
 
 const MODES: { value: AimMode; label: string }[] = [
   { value: 'off', label: 'Hip-fire only' },
@@ -154,6 +155,7 @@ export function AimingTab({ settings }: { settings: GameSettings }) {
           </table>
         </>
       )}
+      <ControllerAssistSection settings={settings} />
       <button
         className="mini-btn"
         data-testid="gs-aim-reset"

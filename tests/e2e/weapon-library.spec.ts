@@ -588,6 +588,13 @@ test('online: a guest picks up a pack weapon and the host takes its hits', async
   await expect.poll(async () => (await guest.evaluate(() => window.sfm.play.match()))?.online, { timeout: 20_000 }).toBe('guest');
 
   await page.waitForTimeout(1000);
+  // Players are solid to each other, and with one player start the guest starts beside the host (COOP-1): the host
+  // steps a cell west, out of the guest's way south (and further than the guest from the zombie, which goes for the guest).
+  await page.evaluate(() => window.sfm.play.face(180));
+  for (let i = 0; i < 40 && (await page.evaluate(() => window.sfm.play.state()!.x)) > 5.6; i++) {
+    await page.evaluate(() => window.sfm.play.simulate({ forward: 1 }, 0.05));
+    await page.waitForTimeout(60);
+  }
   await guest.evaluate(() => window.sfm.play.face(90));
   for (let i = 0; i < 40 && (await guest.evaluate(() => window.sfm.play.state()!.y)) < 9.4; i++) {
     await guest.evaluate(() => window.sfm.play.simulate({ forward: 1 }, 0.05));

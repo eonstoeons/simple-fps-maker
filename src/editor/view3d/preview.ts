@@ -19,6 +19,7 @@ import { fitSquare, loadEnemyImages, loadImage } from '../../runtime/textures';
 import { buildWaterMesh, waterImages } from '../../runtime/water';
 import { textureCache } from '../map/textureCache';
 import { renderCamera, sameCells, type ViewCamera } from './camera';
+import { builtBox } from './fit';
 import type { Pillar } from './pick';
 
 /** A picture standing on the floor, turned to face the camera. */
@@ -171,8 +172,21 @@ function markerImages(): LayerImage[] {
       g.lineWidth = 2;
       g.strokeRect(1, 1, 62, 62);
     }),
+    // The ground while building (owner, 2026-12-10): where nothing is built yet, a dark grid at the ground floor's 0,
+    // one square a cell, so the map's footprint and where to build show (Preview.edges; never in the game).
+    make(GROUND_LOOK, (g) => {
+      g.fillStyle = '#15191f';
+      g.fillRect(0, 0, 64, 64);
+      g.strokeStyle = '#2f3a46';
+      g.lineWidth = 2;
+      g.strokeRect(1, 1, 62, 62);
+      g.fillStyle = '#3c4a58';
+      g.fillRect(30, 30, 4, 4);
+    }),
   ];
 }
+/** The picture the empty ground of the map gets while building (Preview.edges). */
+const GROUND_LOOK = 'v3d/ground';
 /** The picture the edge of the level gets while building (Preview.edges). */
 const EDGE_LOOK = 'v3d/edge';
 let markers: LayerImage[] | null = null;
@@ -356,6 +370,7 @@ export class Preview {
       buildMapMesh(space, this.layerOf, mesh, (id) => scales[id] ?? 1, this.edges && this.renderer.hasLayer(EDGE_LOOK) ? this.layerOf(EDGE_LOOK) : undefined);
       this.addDoors(level, mesh);
       this.addLifts(level, space, mesh);
+      if (this.edges && this.renderer.hasLayer(GROUND_LOOK)) this.addGround(level, mesh);
       this.renderer.setStaticMesh(mesh);
       const water = new MeshBuilder(64);
       buildWaterMesh(space, this.layerOf, water);
@@ -536,6 +551,15 @@ export class Preview {
   }
 
   /** Lifts at rest (the game draws them as they move). */
+  /** The ground grid: every cell of the map with nothing built on any floor, flat at the ground floor's 0. */
+  private addGround(level: Level, mesh: MeshBuilder): void {
+    const ground = builtBox(level).ground * UNIT;
+    const layer = this.layerOf(GROUND_LOOK);
+    for (let y = 0; y < level.height; y++)
+      for (let x = 0; x < level.width; x++)
+        if (level.floors.every((f) => x >= f.width || y >= f.height || f.cells[y * f.width + x].kind === 'empty')) mesh.flat(x, y, ground, layer, 0.9);
+  }
+
   private addLifts(level: Level, space: Space, mesh: MeshBuilder): void {
     for (const l of collectLifts(level, space)) {
       const top = l.pos * UNIT;

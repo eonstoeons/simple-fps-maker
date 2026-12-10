@@ -399,7 +399,7 @@ export function CutsceneWords({ id, onLink, testPrefix }: { id: string; onLink: 
 
 /**
  * "Play music": the project's own sounds and tunes, and the built-in tunes as well (a new project has none of its own,
- * which left only "Silence"). A built-in tune picked here joins the project (My files) and is used, as one undo step.
+ * which left only "Silence"). A built-in tune picked here joins the project (Files / Creation Studio) and is used, as one undo step.
  */
 export function MusicPick({ value, onPick, testId }: { value: string | null; onPick: (id: string | null, label: string) => void; testId: string }) {
   const assets = useEditor((s) => s.project?.assets ?? []);

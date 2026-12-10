@@ -354,7 +354,8 @@ test('horde, through the sfm API: invite, join, accept the reply, players, kick;
   // Not on top of an enemy.
   const foes = (await state(page)).enemies.filter((e) => e.mode !== 'dead');
   for (const e of foes) expect(Math.hypot(e.x - g.x, e.y - g.y)).toBeGreaterThan(1.5);
-  expect((await info(page))!.enemyScale).toBeCloseTo(1.2);
+  // Tougher for two once the host counts the guest in (a moment after the guest's game shows: waited for, as below).
+  await expect.poll(async () => (await info(page))!.enemyScale, { timeout: 15_000 }).toBeCloseTo(1.2);
   // sfm.play.players(): both, the host marked, the guest's ping measured.
   await expect
     .poll(async () => (await page.evaluate(() => window.sfm.play.players())).map((p) => [p.name, p.host, p.ping !== null || p.host]), { timeout: 15_000 })

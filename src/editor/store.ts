@@ -76,6 +76,9 @@ import type { AndroidSigningKey } from '../project/exporting';
 import type { LevelStory, Story } from '../project/story';
 import { dropMissingStoryRefs } from '../project/story';
 import { makeBundle, releaseSounds, type GameBundle } from '../player/bundle';
+import { registerProjectWeapons } from '../weaponstudio/engine';
+import type { WeaponDesign } from '../weaponstudio/def';
+import { weaponArtSource } from '../weaponstudio/browser';
 import { setProjectTextures } from '../assets/builtin';
 import { averageColor, cloneCanvas, decodeImage, encodePng, MAX_PICTURE_SIDE, pictureTooBig } from './art';
 import { textureCache } from './map/textureCache';
@@ -481,6 +484,8 @@ export class EditorStore {
     if (patch.dialog === null && prev.dialogBehind && !('dialogBehind' in patch)) this.state = { ...this.state, dialog: prev.dialogBehind, dialogBehind: null };
     if (patch.project !== undefined && patch.project !== prev.project) {
       if (patch.project?.assets !== prev.project?.assets || patch.project?.id !== prev.project?.id) this.syncArt();
+      // The project's Weapon Studio weapons are the game's before anything reads the weapons (nothing when unchanged).
+      this.syncWeapons();
       this.onProjectChanged(prev);
     }
     // Panel choices made on a small screen are not kept for the big layout.
@@ -737,7 +742,8 @@ export class EditorStore {
 
   /** Read and decode the project's pixel art (and fetch its sounds) from browser storage. */
   private async loadArt(project: Project): Promise<void> {
-    const isPicture = (a: AssetMeta) => a.kind === 'texture' || a.kind === 'sprite';
+    // A sky picture is a picture too (it was fetched as a sound before: never shown, never playable).
+    const isPicture = (a: AssetMeta) => a.kind === 'texture' || a.kind === 'sprite' || a.kind === 'sky';
     const failed = (a: AssetMeta) => this.artFailed.has(`${project.id}/${a.file ?? a.id}`);
     // (Tunes made in the app have no file: their recipe is all there is.)
     const wanted = project.assets.filter(
@@ -779,7 +785,7 @@ export class EditorStore {
     const ids = new Set<string>();
     const missing: AssetMeta[] = [];
     for (const a of p?.assets ?? []) {
-      if (a.kind !== 'texture' && a.kind !== 'sprite') continue;
+      if (a.kind !== 'texture' && a.kind !== 'sprite' && a.kind !== 'sky') continue;
       ids.add(a.id);
       const full = this.art.get(a.file ?? a.id) ?? null;
       if (!full) missing.push(a);
@@ -791,6 +797,14 @@ export class EditorStore {
     if (setProjectTextures((p?.assets ?? []).filter((a) => a.kind === 'texture').map((a) => a.id))) resetProblems();
     const soundsMissing = (p?.assets ?? []).some((a) => (a.kind === 'sound' || a.kind === 'music') && hasStoredFile(a) && !this.soundFiles.has(a.file ?? a.id));
     if (p && (missing.length || soundsMissing)) void this.loadArt(p);
+    // Pictures loaded or changed: the Weapon Studio weapons drawn with them too.
+    this.syncWeapons();
+  }
+
+  private weaponArt = weaponArtSource((a) => this.art.get(a.file ?? a.id) ?? null);
+  /** Make the open project's Weapon Studio weapons the game's (src/weaponstudio/engine.ts); cheap when nothing changed. */
+  private syncWeapons(): void {
+    registerProjectWeapons(this.state.project, this.weaponArt);
   }
 
   /** One frame of a sprite sheet (cut once, then kept). */
@@ -1346,17 +1360,17 @@ export class EditorStore {
   async saveArt(o: {
     id?: string;
     name: string;
-    kind: 'texture' | 'sprite';
+    kind: 'texture' | 'sprite' | 'sky';
     category?: 'wall' | 'floor' | 'ceiling';
     canvas: HTMLCanvasElement;
-    /** Sprite sheet, adjustments, scale; absent fields are dropped, except a texture keeps its scale. */
-    extra?: Pick<AssetMeta, 'sheet' | 'adjust' | 'scale' | 'pixelArt' | 'studio'>;
+    /** Sprite sheet, adjustments, scale, how the Asset Studio made it; absent fields are dropped, except a texture keeps its scale. */
+    extra?: Pick<AssetMeta, 'sheet' | 'adjust' | 'scale' | 'pixelArt' | 'studio' | 'gen'>;
   }): Promise<string | null> {
     const p = this.state.project;
     if (!p) return null;
     const asCaller = this.caller();
     const db = this.requireDb();
-    const id = o.id ?? makeId(o.kind === 'texture' ? 'tex' : 'spr');
+    const id = o.id ?? makeId(o.kind === 'texture' ? 'tex' : o.kind === 'sky' ? 'sky' : 'spr');
     const bytes = await encodePng(o.canvas);
     const file = `${id}.${Date.now().toString(36)}`;
     await db.putFiles(p.id, new Map([[file, bytes]]));
@@ -1364,7 +1378,7 @@ export class EditorStore {
     this.art.set(file, cloneCanvas(o.canvas));
     const meta: AssetMeta = {
       id,
-      name: o.name.trim().slice(0, 80) || (o.kind === 'texture' ? 'My texture' : 'My sprite'),
+      name: o.name.trim().slice(0, 80) || (o.kind === 'texture' ? 'My texture' : o.kind === 'sky' ? 'My sky' : 'My sprite'),
       kind: o.kind,
       mime: 'image/png',
       size: bytes.length,
@@ -3572,6 +3586,8 @@ export class EditorStore {
   stopPlay(): void {
     const play = this.state.play;
     if (!play) return;
+    // A game of another project (an online guest) may have put its weapons in: the open project's again.
+    this.syncWeapons();
     this.set({ play: null });
     // Its sounds' URLs are freed (the next playtest makes its own).
     releaseSounds(play.bundle);
@@ -3636,6 +3652,29 @@ export class EditorStore {
 
   /** The creator's "Players can jump" setting (for the whole game). */
   /** Change the game settings (difficulty, weapons, enemies, starting ammo) as one undoable step. */
+  /**
+   * The project's Weapon Studio weapons (src/weaponstudio), changed as one undoable step. The game knows them as soon as
+   * the project changes (see syncWeapons).
+   */
+  setStudioWeapons(label: string, list: readonly WeaponDesign[]): void {
+    this.edit(label, (p) => {
+      if (JSON.stringify(p.weapons ?? []) === JSON.stringify(list)) return p;
+      const { weapons: _old, ...rest } = p;
+      return list.length ? { ...rest, weapons: list.map((w) => structuredClone(w)) } : rest;
+    });
+  }
+
+  /** Hear a weapon sound preset (src/runtime/sound.ts WEAPON_SOUNDS) at a pitch. */
+  previewWeaponSound(preset: string, pitch = 1): void {
+    try {
+      this.previewCtx ??= new AudioContext();
+      if (this.previewCtx.state === 'suspended') void this.previewCtx.resume();
+      new Sounds(this.previewCtx).weapon(preset, { pitch });
+    } catch {
+      /* no sound in this browser */
+    }
+  }
+
   updateGameSettings(label: string, fn: (s: GameSettings) => GameSettings): void {
     this.edit(label, (p) => {
       const settings = fn(p.settings);

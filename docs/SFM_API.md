@@ -832,7 +832,7 @@ Every format the Export window lists, and whether this app can make it here (a .
 Returns: { id, name, file, available, reason? }[]
 
 ```js
-sfm.exportFormatList().filter((f) => f.available).map((f) => f.id)   // ['html', 'windows', 'mac', 'linux', 'android', 'sfm', 'zip']
+sfm.exportFormatList().filter((f) => f.available).map((f) => f.id)   // ['html', 'windows', 'mac', 'linux', 'android', 'sfm', 'zip', 'itch', 'steam']
 ```
 
 #### `exportFormats(opts)`
@@ -842,7 +842,7 @@ Make several formats in one export session, as Export selected does: one snapsho
 | Argument | Type | Default | Means |
 | --- | --- | --- | --- |
 | `opts` | `{ … }` | required | What to make. |
-| `opts.formats` | `string[]` | required | Format ids: 'html', 'windows', 'mac', 'linux', 'android', 'sfm' (editable project), 'zip' (package). |
+| `opts.formats` | `string[]` | required | Format ids: 'html', 'windows', 'mac', 'linux', 'android', 'sfm' (editable project), 'zip' (package), 'itch' (itch.io upload folders and butler commands), 'steam' (SteamPipe content folders and app build script). Nothing is uploaded. |
 | `opts.scope` | `'project' \| 'maps' \| 'campaigns' \| 'packs' \| 'projects'` | `'project'` | What to export: this project, or each chosen map, campaign, game pack or saved project as its own set of files. |
 | `opts.ids` | `string[]` | optional | The maps, campaigns, game packs or projects (by id) for those scopes. |
 | `opts.preset` | `string` | optional | Scope 'project': a saved export preset (name or id) for what the games include. |
@@ -3096,6 +3096,16 @@ Returns: GameState | null (null: not playing)
 
 ```js
 const s = sfm.play.state(); s.health; s.enemies.filter((e) => e.health > 0).length; s.finished
+```
+
+#### `play.aimAssist()`
+
+The enemy controller aim assist would help with now: one in front, in sight and near enough that counts as an enemy (null: none). It says what the game sees, whether or not the game or the player has aim assist on (Game settings → Aiming).
+
+Returns: { id, q } | null: the id of the enemy and how far off its middle the crosshair is (0 on it, 1 at the edge of the help)
+
+```js
+sfm.play.face(0); sfm.play.aimAssist()
 ```
 
 #### `play.holdTime(on?)`

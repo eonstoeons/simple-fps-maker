@@ -18,10 +18,14 @@ import { SpriteSheetDialog } from './SpriteSheetDialog';
 import { GameSettingsDialog } from './GameSettingsDialog';
 import { PixelArtDialog } from './PixelArtDialog';
 import { StudioDialog } from './StudioDialog';
+import { AssetStudioDialog } from './AssetStudioDialog';
+import { WeaponStudioDialog } from './WeaponStudioDialog';
+import { ModelImportDialog } from './ModelImportDialog';
 import { CutsceneDialog, DocumentDialog, EventDialog, SequenceDialog } from './StoryDialogs';
 import { DialogueDialog, SpeakerDialog } from './DialogueDialogs';
 import { CampaignDialog, EpisodeDialog } from './CampaignDialogs';
 import { ExportDialog } from './ExportDialog';
+import { AssetExportDialog } from './AssetExportDialog';
 import { ImportPartsDialog, ImportSourceDialog } from './ImportPartsDialog';
 import { MusicDialog } from './MusicDialog';
 import { GenerateDialog } from './GenerateDialog';
@@ -151,12 +155,20 @@ function OneDialog({ d }: { d: DialogState }) {
       return <CampaignDialog key={d.id} id={d.id} />;
     case 'export':
       return <ExportDialog />;
+    case 'asset-export':
+      return <AssetExportDialog assetId={d.assetId} />;
     case 'import-parts':
       return <ImportPartsDialog source={d.source} fileName={d.fileName} />;
     case 'import-source':
       return <ImportSourceDialog />;
     case 'studio':
       return <StudioDialog />;
+    case 'asset-studio':
+      return <AssetStudioDialog />;
+    case 'weapon-studio':
+      return <WeaponStudioDialog id={d.id} />;
+    case 'model-import':
+      return <ModelImportDialog />;
     case 'pixel-art':
       return <PixelArtDialog key={d.assetId ?? 'new'} assetId={d.assetId} art={d.art} size={d.size} source={d.source} name={d.name} category={d.category} />;
     case 'new-project':

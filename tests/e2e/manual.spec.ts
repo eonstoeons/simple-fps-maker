@@ -766,3 +766,82 @@ test('manual pictures: water', async ({ page }) => {
   });
   await shot(page, 'game-underwater');
 });
+
+test('manual pictures: Asset Studio characters, Weapon Studio, controller settings, store packages', async ({ page }) => {
+  test.setTimeout(300_000);
+  // A test controller (as tests/e2e/controller-support.spec.ts): the pause menu shows its settings only with one.
+  await page.addInitScript(() => {
+    const pad = {
+      id: 'Controller (STANDARD GAMEPAD)',
+      index: 0,
+      connected: true,
+      mapping: 'standard',
+      axes: [0, 0, 0, 0],
+      buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })),
+      timestamp: 0,
+    };
+    (window as unknown as { __press: (i: number, on: boolean) => void }).__press = (i, on) => (pad.buttons[i] = { pressed: on, touched: on, value: on ? 1 : 0 });
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad, null, null, null] });
+    localStorage.setItem('sfm.padPrompt', 'off');
+    localStorage.setItem('sfm.play.touch', 'off');
+    localStorage.removeItem('sfm.gamepad');
+    localStorage.removeItem('sfm.charstudio.last');
+  });
+  await page.goto('/');
+  await expect(page.getByTestId('home')).toBeVisible();
+  await page.evaluate(async () => {
+    const s = window.sfm;
+    await s.newProject('Relay Station', 'empty');
+    s.createRoom(2, 2, 16, 10);
+    s.placePlayerStart(4, 7, 0);
+    s.placeThing(12, 7, 'enemy_zombie', { angle: 180 });
+  });
+
+  // Asset Studio → Characters: a character drawn from a description.
+  await openTab(page, 'library');
+  await page.getByTestId('lib-asset-studio').click();
+  await page.getByTestId('as-tab-characters').click();
+  await page.getByTestId('cs-describe').fill('a zombie in a lab coat');
+  await page.getByTestId('cs-read').click();
+  await page.getByTestId('cs-draw').click();
+  await expect(page.getByTestId('cs-again-anim')).toBeVisible({ timeout: 60_000 });
+  await shot(page, 'asset-studio-characters', page.getByTestId('asset-studio'));
+  await page.getByTestId('as-close').click();
+
+  // Weapon Studio: described, read, added, its pictures made.
+  await page.getByTestId('lib-weapon-studio').click();
+  await page.getByTestId('wst-describe').fill('A black tactical submachine gun, full auto, 12 shots a second, 30 round magazine');
+  await page.getByTestId('wst-read').click();
+  await page.getByTestId('wst-create').click();
+  await expect(page.getByTestId('wst-numbers')).toBeVisible();
+  await shot(page, 'weapon-studio');
+  await page.keyboard.press('Escape');
+
+  // Game settings → Aiming: the creator's controller aim assist.
+  await page.getByTestId('open-game-settings').click();
+  await page.getByTestId('game-settings-tabs').getByText('Aiming', { exact: true }).click();
+  await page.getByTestId('gs-controller').scrollIntoViewIfNeeded();
+  await shot(page, 'controller-assist', page.getByTestId('game-settings'));
+  await page.keyboard.press('Escape');
+
+  // The pause menu with a controller: its settings, the more settings open.
+  expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+  await expect(page.getByTestId('play-status')).toBeVisible();
+  const press = (i: number, on: boolean) => page.evaluate(([i, on]) => (window as unknown as { __press: (i: number, on: boolean) => void }).__press(i as number, on as boolean), [i, on] as const);
+  await press(9, true);
+  await page.waitForTimeout(150);
+  await press(9, false);
+  await expect(page.getByTestId('play-menu')).toBeVisible();
+  await page.getByTestId('play-pad-more-open').click();
+  await page.getByTestId('play-pad-status').scrollIntoViewIfNeeded();
+  await shot(page, 'pause-controller');
+  await page.evaluate(() => window.sfm.play.stop());
+  await expect(page.getByTestId('editor')).toBeVisible();
+
+  // Export → For stores: itch.io and Steam ticked, the Publishing section.
+  await page.getByTestId('export-button').click();
+  await page.getByTestId('export-format-itch').check();
+  await page.getByTestId('export-format-steam').check();
+  await page.getByTestId('export-settings-publishing').scrollIntoViewIfNeeded();
+  await shot(page, 'export-stores');
+});

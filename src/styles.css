@@ -6154,6 +6154,16 @@ body.sfm-player {
   margin-top: 12px;
 }
 /* Game settings → Weapons: search every weapon, or pick which to show. */
+.gs-weapons-own {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.gs-weapons-own .muted {
+  flex: 1;
+  min-width: 0;
+}
 .gs-weapons-find {
   display: flex;
   flex-wrap: wrap;
@@ -7272,7 +7282,10 @@ body.sfm-player {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  /* One line each; a longer name ("Files / Creation Studio") breaks where its short name says. */
+  white-space: pre;
+  text-align: center;
+  line-height: 1.1;
   font: 700 10px/1 var(--display);
   letter-spacing: 0.04em;
   text-transform: uppercase;

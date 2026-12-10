@@ -121,12 +121,32 @@ export function MapCanvas() {
       if (!raf.current) raf.current = requestAnimationFrame(draw);
     };
     redraw.current = request;
+    // Map + 3D coming up or going (owner, 2026-12-10): the map pane changes width; the map stays centred where it was
+    // (before, it kept its left edge, so half of it went under the 3D view). Other resizes behave as before.
+    let modeSeen = store.getState().viewMode;
     const ro = new ResizeObserver(() => {
-      store.canvasSize = { w: wrap.clientWidth, h: wrap.clientHeight };
+      const was = store.canvasSize;
+      const now = { w: wrap.clientWidth, h: wrap.clientHeight };
+      store.canvasSize = now;
+      const mode = store.getState().viewMode;
+      if (mode !== modeSeen && was.w > 0 && now.w > 0 && (was.w !== now.w || was.h !== now.h)) {
+        const v = store.view;
+        store.setView({ ...v, x: v.x + (now.w - was.w) / 2, y: v.y + (now.h - was.h) / 2 });
+      }
+      modeSeen = mode;
       request();
     });
     ro.observe(wrap);
-    store.canvasSize = { w: wrap.clientWidth, h: wrap.clientHeight };
+    {
+      // Back from the 3D view (the map pane was gone) at another size: the map stays centred where it was.
+      const was = store.canvasSize;
+      const now = { w: wrap.clientWidth, h: wrap.clientHeight };
+      if (was.w > 0 && now.w > 0 && (was.w !== now.w || was.h !== now.h) && store.level && store.getState().views[store.level.id]) {
+        const v = store.view;
+        store.setView({ ...v, x: v.x + (now.w - was.w) / 2, y: v.y + (now.h - was.h) / 2 });
+      }
+      store.canvasSize = now;
+    }
     // SPWN-ED: the spawn check's rings (spawnMarks.ts) redraw the map when they change.
     const offs = [store.subscribe(request), hoverStore.subscribe(request), textures.onChange(request), clipboard.subscribe(request), view3d.subscribe(request), onSpawnMarks(request)];
     request();

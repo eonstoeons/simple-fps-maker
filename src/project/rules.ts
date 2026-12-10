@@ -12,8 +12,8 @@ import { DEFAULT_FLASHLIGHT, normalizeFlashlight } from './flashlight';
 import { DEFAULT_HANDS, normalizeHands } from './hands';
 import { DEFAULT_AIM, defaultWeaponAim, normalizeAim, normalizeWeaponAim } from './aiming';
 import { CREATURE_LIST, getCreature } from '../assets/library';
-import { LEFT_OUT_WEAPONS, PACK_WEAPON_LIST, getPackWeapon, weaponBase, type PackWeapon } from '../assets/weaponPacks';
-import type { WeaponAim } from './aiming';
+import { LEFT_OUT_WEAPONS, PACK_WEAPON_LIST, getPackWeapon, onProjectWeapons, weaponBase, type PackWeapon } from '../assets/weaponPacks';
+import type { AimStyle, WeaponAim } from './aiming';
 import type {
   AmmoType,
   ArcherySettings,
@@ -522,22 +522,51 @@ export function packWeaponSettings(p: PackWeapon): WeaponSettings {
   if (known) return known;
   const base = DEFAULT_WEAPONS[p.base as WeaponId];
   const melee = isMelee(p.base);
+  const st = p.studio;
   const s: WeaponSettings = {
     damage: clampNum(p.stats.damage, LIMITS.weapon.damage, base.damage),
     shotsPerSecond: clampNum(p.stats.shotsPerSecond, LIMITS.weapon.shotsPerSecond, base.shotsPerSecond),
     magazine: melee ? 0 : Math.round(clampNum(p.stats.magazine, LIMITS.weapon.magazine, base.magazine)),
     reload: melee ? 0 : clampNum(p.stats.reload, LIMITS.weapon.reload, base.reload),
     range: clampNum(p.stats.range, LIMITS.weapon.range, base.range),
-    start: false,
-    aim: packWeaponAim(p),
+    // A Weapon Studio weapon: started with and aimed as its design says.
+    start: !!st?.start,
+    aim: st ? { on: st.aim.on, style: st.aim.style as AimStyle, zoom: Math.max(1.1, Math.min(10, st.aim.zoom)) } : packWeaponAim(p),
   };
-  if (base.archery) s.archery = { ...base.archery, ...(p.projectile && !p.projectile.rest && !p.projectile.stuck ? { recover: 0 } : {}) };
+  if (st?.archery) s.archery = { ...st.archery };
+  else if (base.archery) s.archery = { ...base.archery, ...(p.projectile && !p.projectile.rest && !p.projectile.stuck ? { recover: 0 } : {}) };
   packDefaults.set(p.id, s);
   return s;
 }
 
+// The open project's Weapon Studio weapons: their base's ammunition, after every other weapon in project order
+// (online games send a weapon as its place in ALL_WEAPON_IDS: every computer registers the same project's).
+onProjectWeapons((now, gone) => {
+  const ammo = WEAPON_AMMO as Record<string, AmmoType | null>;
+  const pickup = WEAPON_PICKUP_AMMO as Record<string, number>;
+  for (const id of gone) {
+    delete ammo[id];
+    delete pickup[id];
+    packDefaults.delete(id);
+  }
+  const all = ALL_WEAPON_IDS as WeaponId[];
+  const keep = all.filter((w) => !w.startsWith('ws_'));
+  all.length = 0;
+  all.push(...keep, ...now.map((p) => p.id as WeaponId));
+  for (const p of now) {
+    ammo[p.id] = WEAPON_AMMO[p.base as WeaponId];
+    pickup[p.id] = WEAPON_PICKUP_AMMO[p.base as WeaponId];
+    packDefaults.delete(p.id);
+  }
+});
+
 /** A weapon's Game settings: the creator's, or (a pack weapon nobody changed) its pack's numbers. Never change the object returned. */
 export function weaponSettingsOf(settings: Pick<GameSettings, 'weapons'>, w: WeaponRef): WeaponSettings {
+  // A Weapon Studio weapon's numbers are its design's alone (changed in the studio, never kept twice).
+  if (w.startsWith('ws_')) {
+    const p = getPackWeapon(w);
+    if (p?.studio) return packWeaponSettings(p);
+  }
   const own = settings.weapons[w];
   if (own) return own;
   const p = getPackWeapon(w);
@@ -546,6 +575,12 @@ export function weaponSettingsOf(settings: Pick<GameSettings, 'weapons'>, w: Wea
 
 /** Settings' weapons with one weapon's settings changed (a pack weapon back as it comes is not stored). */
 export function withWeaponSettings(weapons: GameSettings['weapons'], w: WeaponRef, value: WeaponSettings): GameSettings['weapons'] {
+  if (w.startsWith('ws_')) {
+    // Weapon Studio weapons keep their numbers in their design (see weaponSettingsOf).
+    const rest = { ...weapons };
+    delete rest[w];
+    return rest;
+  }
   const out = { ...weapons, [w]: value };
   const p = isClassicWeapon(w) ? undefined : getPackWeapon(w);
   if (p && JSON.stringify(value) === JSON.stringify(packWeaponSettings(p))) delete out[w];
@@ -564,13 +599,15 @@ export const holdsOneRound = (w: WeaponId, ws: WeaponSettings): boolean => !isMe
  * How many shots a second a weapon really fires with the trigger held, reloads included (a bow drawn fully
  * each time). It fires Shots / s while its magazine has rounds; after the last one, the reload takes its
  * Reload time on top. So with Magazine 1 it fires once every 1 ÷ Shots/s + Reload seconds, and a bow also
- * takes its draw time. Knives and axes never reload.
+ * takes its draw time. Knives and axes never reload. Held fire always empties the magazine, so a Weapon Studio weapon
+ * with its own reload-from-empty time takes that one.
  */
 export function shotsWithReloads(w: WeaponId, ws: WeaponSettings): number {
   if (isMelee(w)) return ws.shotsPerSecond;
   const draw = ws.archery?.draw ?? 0;
   const rounds = draw > 0 ? 1 : Math.max(1, ws.magazine);
-  return rounds / (rounds / ws.shotsPerSecond + ws.reload + rounds * draw);
+  const empty = w.startsWith('ws_') ? getPackWeapon(w)?.studio?.reloadEmpty : undefined;
+  return rounds / (rounds / ws.shotsPerSecond + (empty ?? ws.reload) + rounds * draw);
 }
 
 /** The nine classic enemies' built-in numbers: every project's Game settings start with these. */

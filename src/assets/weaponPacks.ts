@@ -97,6 +97,40 @@ export interface PackWeapon {
   quiet?: boolean;
   /** Works under water. */
   underwater?: boolean;
+  /** A weapon made in this project's Weapon Studio (src/weaponstudio): what it sets beyond a pack weapon's numbers. */
+  studio?: StudioWeaponExtras;
+}
+
+/** What a Weapon Studio weapon sets that a pack weapon takes from its base (see src/weaponstudio/engine.ts). */
+export interface StudioWeaponExtras {
+  /** The player has it from the start. */
+  start: boolean;
+  /** How far shots stray, in radians (its base's when absent). */
+  spread?: number;
+  /** One shot a press of fire (holding fire does not keep shooting). */
+  semi?: boolean;
+  /** Seconds a reload from an empty magazine takes (it chambers a round too); the tactical reload is stats.reload. */
+  reloadEmpty?: number;
+  /** Headshots, critical hits, damage falling off with distance, knockback, stagger and damage over time (bullets, pellets, swings and energy shots). */
+  hit?: { headshot: number; crit: number; critMult: number; falloff?: { start: number; end: number; min: number }; knockback?: number; stagger?: number; dot?: { dps: number; seconds: number; kind: 'fire' | 'poison' | 'shock' } };
+  /** Rounds each shot uses (more than 1). */
+  ammoPerShot?: number;
+  /** It never runs out and never reloads. */
+  infinite?: boolean;
+  /** Melee: seconds from the start of a swing to when it lands. */
+  hitAt?: number;
+  /** Melee: seconds a heavy attack takes. */
+  heavyTime?: number;
+  /** Bows and crossbows: how they shoot (its base's arrows or bolts). */
+  archery?: { draw: number; minPower: number; speed: number; drop: number; spread: number; headshot: number; crit: number; critMult: number; pierce: number; recover: number };
+  /** Aiming down the sights: on, its style and how much closer. */
+  aim: { on: boolean; style: string; zoom: number };
+  /** How much the muzzle flash lights the room (0: none). */
+  flash: number;
+  /** Spent cases and tracers: the game weapon whose it shows, or null for none. */
+  fx: string | null;
+  /** It has its own first-person pictures (else it shows its base's). */
+  ownFrames: boolean;
 }
 
 /** An ammunition pickup from a pack: it refills one of the game's own kinds of ammunition. */
@@ -421,10 +455,50 @@ const ammoPickups = new Map<string, PackAmmo>();
   }
 }
 
-/** Every pack weapon, by id. */
+/** Every pack weapon, by id (and the open project's Weapon Studio weapons). */
 export const PACK_WEAPONS: ReadonlyMap<string, PackWeapon> = weapons;
-/** Every pack weapon, in pack-file order (as the packs list them). */
+/** Every pack weapon of the weapon library, in pack-file order (as the packs list them). Never the project's own. */
 export const PACK_WEAPON_LIST: readonly PackWeapon[] = [...weapons.values()];
+
+// ---------------------------------------------------------------- the open project's own weapons (Weapon Studio)
+
+/** The open project's Weapon Studio weapons, in project order (ids "ws_…"). Changed only by setProjectWeapons. */
+export const PROJECT_WEAPON_LIST: readonly PackWeapon[] = [];
+type ProjectWeaponsListener = (now: readonly PackWeapon[], gone: readonly string[]) => void;
+const projectListeners: ProjectWeaponsListener[] = [];
+let projectWeaponsVersion = 0;
+/** Goes up each time the project's weapons change (for lists that are worked out once). */
+export const projectWeaponsRevision = (): number => projectWeaponsVersion;
+
+/**
+ * The modules that keep tables of weapons (WEAPONS, WEAPON_FRAMES, WEAPON_AMMO, things…) put the project's
+ * weapons in theirs here: called at once with the weapons there are, then on every change.
+ */
+export function onProjectWeapons(fn: ProjectWeaponsListener): void {
+  projectListeners.push(fn);
+  if (PROJECT_WEAPON_LIST.length) fn(PROJECT_WEAPON_LIST, []);
+}
+
+/**
+ * The open project's Weapon Studio weapons become weapons of the game everywhere (placing, starting with, playing,
+ * exporting) until the next call: the editor calls it when the project changes, a game before it starts. Weapons with
+ * an id that is not "ws_…" or that the game or its library already has are left out.
+ */
+export function setProjectWeapons(list: readonly PackWeapon[]): void {
+  const mine = PROJECT_WEAPON_LIST as PackWeapon[];
+  const before = mine.map((p) => p.id);
+  for (const id of before) weapons.delete(id);
+  mine.length = 0;
+  const reserved = new Set(CLASSIC_WEAPON_IDS);
+  for (const p of list) {
+    if (!/^ws_[\w-]+$/.test(p.id) || reserved.has(p.id) || weapons.has(p.id)) continue;
+    weapons.set(p.id, p);
+    mine.push(p);
+  }
+  const now = new Set(mine.map((p) => p.id));
+  projectWeaponsVersion++;
+  for (const fn of projectListeners) fn(mine, before.filter((id) => !now.has(id)));
+}
 /** A pack weapon by id (undefined for the game's own weapons and unknown ids; an old id of a renamed one finds it: src/assets/renamed.ts). */
 export const getPackWeapon = (id: string): PackWeapon | undefined => weapons.get(weaponId(id));
 /** Every pack ammunition pickup, by id (ammo_revolver…). */

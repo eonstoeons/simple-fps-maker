@@ -277,7 +277,7 @@ let copied: MapClip | null = null;
 let quickSaved: QuickSave | null = null;
 const batches: BatchRecord[] = [];
 
-const ENV_KEYS = ['sky', 'fogColor', 'fogDensity', 'ambientLight', 'lightTint', 'music', 'rain', 'weather', 'weatherStrength'] as const;
+const ENV_KEYS = ['sky', 'fogColor', 'fogDensity', 'ambientLight', 'lightTint', 'music', 'rain', 'weather', 'weatherStrength', 'skyPicture'] as const;
 const HEX = /^#[0-9a-f]{6}$/i;
 const SETTINGS_KEYS = [
   'difficulty',
@@ -2763,6 +2763,10 @@ const api = {
     state(): GameState | null {
       return getActiveGame()?.state() ?? null;
     },
+    /** The enemy controller aim assist would help with now (its id; q: 0 on its middle, 1 at the edge), or null. */
+    aimAssist(): { id: string | null; q: number } | null {
+      return getActiveGame()?.assistTarget() ?? null;
+    },
     /** The dialogue line on screen (null: none), with its speaker and choices. */
     dialogue() {
       return getActiveGame()?.talk.view() ?? null;
@@ -3264,6 +3268,11 @@ function environmentPatch(patch: unknown, call: string): Partial<Environment> {
   for (const k of ['fogDensity', 'ambientLight', 'weatherStrength'] as const) if (p[k] !== undefined) num(p[k], `${call}: ${k}`, [0, 100]);
   if (p.rain !== undefined && typeof p.rain !== 'boolean') bad(`${call}: rain must be true or false, not ${shown(p.rain)}.`);
   if (p.weather !== undefined) oneOfOr(p.weather, WEATHER_KINDS, `${call}: weather`);
+  if (p.skyPicture != null) {
+    const pics = needProject().assets.filter((a) => a.kind === 'sky' || ((a.kind === 'texture' || a.kind === 'sprite') && !a.sheet));
+    if (!pics.some((a) => a.id === p.skyPicture))
+      bad(`${call}: skyPicture ${shown(p.skyPicture)} is not one of the project's pictures.${didYouMean(String(p.skyPicture), pics.map((a) => a.id))} null shows the drawn sky again.`);
+  }
   if (p.music != null) {
     const sounds = needProject().assets.filter((a) => a.kind === 'sound' || a.kind === 'music');
     if (!sounds.some((a) => a.id === p.music))
@@ -3275,6 +3284,7 @@ function environmentPatch(patch: unknown, call: string): Partial<Environment> {
       );
   }
   let full: Partial<Environment> = p.sky !== undefined && p.fogColor === undefined ? { ...p, fogColor: SKIES[p.sky].fog } : { ...p };
+  if ((full.skyPicture as unknown) === null) full = { ...full, skyPicture: undefined };
   if (full.weather === 'none') full = { ...full, weather: undefined };
   else if (full.weather === 'storm' && full.rain === undefined) full = { ...full, rain: true };
   return full;

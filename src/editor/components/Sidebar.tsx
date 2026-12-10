@@ -75,7 +75,8 @@ const TABS: TabInfo[] = [
   { id: 'story', label: 'Story', short: 'Story', tip: 'Events, dialogues, documents, signs and computers', icon: <BookOpen size={17} /> },
   { id: 'campaigns', label: 'Episodes & campaigns', short: 'Episodes', tip: 'Episodes & campaigns', icon: <Layers size={17} /> },
   { id: 'multiplayer', label: 'Multiplayer', short: 'Multiplayer', icon: <Users size={17} /> },
-  { id: 'library', label: 'My files', short: 'My files', tip: 'Your own pictures and sounds', icon: <Library size={17} /> },
+  // Renamed from "My files" (owner, 2026-12-10): your own pictures and sounds, and the studios that make them.
+  { id: 'library', label: 'Files / Creation Studio', short: 'Files /\nCreation\nStudio', tip: 'Your own pictures and sounds, and the studios that make them', icon: <Library size={17} /> },
 ];
 
 export function Sidebar() {

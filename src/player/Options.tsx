@@ -19,7 +19,21 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { CROSSHAIRS } from '../project/hud';
-import { savePadSettings, type Gamepads, type PadSettings } from './gamepad';
+import {
+  BUTTON_NAMES,
+  DEFAULT_BUTTONS,
+  DEFAULT_PAD,
+  MAPPABLE_BUTTONS,
+  PAD_ACTIONS,
+  PAD_CURVES,
+  savePadSettings,
+  swapButton,
+  type Gamepads,
+  type PadCurve,
+  type PadSettings,
+} from './gamepad';
+import { padGameControls } from './padControls';
+import { assistFor, DEFAULT_CONTROLLER, type ControllerSettings } from '../project/controller';
 import { PRESETS } from '../runtime/renderer';
 import {
   GAME_ACTIONS,
@@ -347,27 +361,101 @@ export function LookOptions() {
   );
 }
 
-/** A connected controller's settings (kept on this device). Shown only while a controller is connected. */
-export function PadOptions({ pads, name }: { pads: Gamepads; name: string }) {
+/** The controller's settings, kept in step between the pause menu's sections and the game (pads.settings). */
+function usePadSettings(pads: Gamepads): [PadSettings, (patch: Partial<PadSettings>) => void] {
   const [s, setS] = useState<PadSettings>(pads.settings);
   const set = (patch: Partial<PadSettings>) => {
-    const next = { ...s, ...patch };
+    const next = { ...pads.settings, ...patch };
     pads.settings = next;
     savePadSettings(next);
     setS(next);
   };
+  return [s, set];
+}
+
+/** Aim assist on or off and its strength (the creator decides whether the game has it: Game settings → Aiming). */
+function AssistOptions({ s, set, controller, mouse }: { s: PadSettings; set: (p: Partial<PadSettings>) => void; controller: ControllerSettings; mouse?: boolean }) {
+  if (controller.aimAssist === 'off')
+    return (
+      <p className="play-option-note" data-testid="play-pad-assist-none">
+        This game has no aim assist.
+      </p>
+    );
+  const now = assistFor(controller, { on: s.aimAssist, strength: s.assistStrength });
+  const on = s.aimAssist ?? controller.aimAssist === 'on';
+  return (
+    <>
+      <Switch
+        icon={<Crosshair size={15} />}
+        label={mouse ? 'Aim assist (also for the mouse in this game)' : 'Aim assist'}
+        checked={on}
+        testId={mouse ? 'play-mouse-assist' : 'play-pad-assist'}
+        onChange={(v) => set({ aimAssist: v })}
+      />
+      {on && (
+        <Range
+          label="Aim assist strength"
+          value={Math.round(now.strength * 100)}
+          min={0}
+          max={100}
+          step={5}
+          testId={mouse ? 'play-mouse-assist-strength' : 'play-pad-assist-strength'}
+          onChange={(v) => set({ assistStrength: v })}
+        />
+      )}
+    </>
+  );
+}
+
+/** Mouse players' aim assist switch, when the creator gave the mouse aim assist (and no controller is connected: then it is in the controller's section). */
+export function MouseAssistOption({ pads, controller }: { pads: Gamepads; controller?: ControllerSettings }) {
+  const [s, set] = usePadSettings(pads);
+  const c = controller ?? DEFAULT_CONTROLLER;
+  if (!c.mouse || c.aimAssist === 'off') return null;
+  return <AssistOptions s={s} set={set} controller={c} mouse />;
+}
+
+/** Shown when no controller is connected: that one can be (it works as soon as a button is pressed). */
+export function PadStatus() {
+  return (
+    <div className="play-option" data-testid="play-pad-none">
+      <Gamepad2 size={15} /> <span>Controller: none connected. Connect one and press any button to use it.</span>
+    </div>
+  );
+}
+
+/**
+ * A connected controller's settings (kept on this device): look speeds, aim assist, dead zones, inversion, rumble;
+ * "More controller settings" opens the rest (up and down look speed, aiming speed, the curve, the buttons, reset).
+ * Shown only while a controller is connected (PadStatus otherwise). The game reads them at once (pads.settings).
+ */
+export function PadOptions({ pads, name, controller, aiming = true }: { pads: Gamepads; name: string; controller?: ControllerSettings; aiming?: boolean }) {
+  const [s, set] = usePadSettings(pads);
+  // One speed and one dead zone, as before, until the player sets the other apart (More controller settings).
+  const lookLinked = s.lookY === s.look;
+  const deadLinked = s.deadZoneLook === s.deadZone;
+  const pct = (v: number) => `${v}%`;
   return (
     <div className="play-option column" data-testid="play-pad">
-      <span>
+      <span data-testid="play-pad-status">
         <Gamepad2 size={15} /> Controller: {name.replace(/\s*\(.*\)\s*$/, '') || 'connected'}
       </span>
       <label className="play-option volume">
-        <span>Look speed</span>
-        <input type="range" min={20} max={300} step={10} value={s.look} data-testid="play-pad-look" onChange={(e) => set({ look: Number(e.target.value) })} />
-        <span className="play-volume-value">{s.look}%</span>
+        <span>{lookLinked ? 'Look speed' : 'Look speed left and right'}</span>
+        <input
+          type="range"
+          min={20}
+          max={300}
+          step={10}
+          value={s.look}
+          data-testid="play-pad-look"
+          onChange={(e) => set({ look: Number(e.target.value), ...(lookLinked ? { lookY: Number(e.target.value) } : {}) })}
+        />
+        <span className="play-volume-value">{pct(s.look)}</span>
       </label>
+      <AssistOptions s={s} set={set} controller={controller ?? DEFAULT_CONTROLLER} />
       <label className="play-option volume">
-        <span>Dead zone</span>
+        <span>{deadLinked ? 'Dead zone' : 'Left stick dead zone'}</span>
         <input
           type="range"
           min={0}
@@ -375,9 +463,9 @@ export function PadOptions({ pads, name }: { pads: Gamepads; name: string }) {
           step={1}
           value={s.deadZone}
           data-testid="play-pad-dead"
-          onChange={(e) => set({ deadZone: Number(e.target.value) })}
+          onChange={(e) => set({ deadZone: Number(e.target.value), ...(deadLinked ? { deadZoneLook: Number(e.target.value) } : {}) })}
         />
-        <span className="play-volume-value">{s.deadZone}%</span>
+        <span className="play-volume-value">{pct(s.deadZone)}</span>
       </label>
       <label className="play-option">
         <span>Invert look up and down</span>
@@ -389,9 +477,56 @@ export function PadOptions({ pads, name }: { pads: Gamepads; name: string }) {
         <input type="checkbox" checked={s.vibrate} data-testid="play-pad-rumble" onChange={(e) => set({ vibrate: e.target.checked })} />
         <span className="play-switch" aria-hidden />
       </label>
-      <p className="play-option-note">
-        Left stick move (click to run) · right stick look · RT fire · LT aim · A jump · X use · B reload · Y, RB or D-pad right next weapon · LB or D-pad left
-        previous · D-pad up flashlight · Start pause · Back map.
+      <details className="play-pad-more" data-testid="play-pad-more">
+        {/* Focusable, so the controller's menu navigation (padNav.ts) can reach it and A opens it. */}
+        <summary tabIndex={0} data-testid="play-pad-more-open">
+          More controller settings
+        </summary>
+        <Range label="Look speed up and down" value={s.lookY} min={20} max={300} step={10} testId="play-pad-look-y" onChange={(v) => set({ lookY: v })} />
+        {aiming && <Range label="Look speed while aiming down the sights" value={s.ads} min={20} max={200} step={5} testId="play-pad-ads" onChange={(v) => set({ ads: v })} />}
+        <Range label="Right stick (look) dead zone" value={s.deadZoneLook} min={0} max={50} step={1} testId="play-pad-dead-look" onChange={(v) => set({ deadZoneLook: v })} />
+        <label className="play-option">
+          <span>Look response</span>
+          <select value={s.curve} data-testid="play-pad-curve" onChange={(e) => set({ curve: e.target.value as PadCurve })}>
+            {PAD_CURVES.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <Switch label="Invert look left and right" checked={s.invertX} testId="play-pad-invert-x" onChange={(v) => set({ invertX: v })} />
+        <div className="play-pad-buttons" data-testid="play-pad-buttons">
+          {PAD_ACTIONS.map((a) => (
+            <label key={a.id} className="play-option">
+              <span>{a.name}</span>
+              <select
+                value={s.buttons[a.id]}
+                data-testid={`play-pad-button-${a.id}`}
+                onChange={(e) => set({ buttons: swapButton(s.buttons, a.id, Number(e.target.value)) })}
+              >
+                {MAPPABLE_BUTTONS.map((b) => (
+                  <option key={b} value={b}>
+                    {BUTTON_NAMES[b]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+        </div>
+        <button
+          className="btn"
+          data-testid="play-pad-reset"
+          onClick={() => set({ ...DEFAULT_PAD, buttons: { ...DEFAULT_BUTTONS } })}
+        >
+          <RotateCw size={15} /> Reset the controller settings
+        </button>
+      </details>
+      <p className="play-option-note" data-testid="play-pad-controls">
+        {padGameControls(s.buttons)
+          .map((c) => `${c.button}: ${c.does.charAt(0).toLowerCase()}${c.does.slice(1)}`)
+          .join(' · ')}
+        .
       </p>
     </div>
   );

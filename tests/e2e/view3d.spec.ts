@@ -58,7 +58,9 @@ test('the Map, Map + 3D and 3D buttons and the 3 key switch the view; 3 does not
   expect(await mode(page)).toBe('split');
   await expect(page.getByTestId('map-canvas')).toBeVisible();
   const first = await ready(page);
-  expect(first.coverage).toBeGreaterThan(0.9);
+  // AUD-12 (owner, 2026-12-10): the first look frames everything built with sky round it, so less of the view is the
+  // map than with the old close-up (about 0.7 here): still most of it.
+  expect(first.coverage).toBeGreaterThan(0.5);
   expect(first.brightness).toBeGreaterThan(0.05);
   await expect(page.getByTestId('view-mode-split')).toHaveAttribute('aria-pressed', 'true');
   // Side by side on a wide screen.
@@ -319,7 +321,7 @@ test('the arrow keys turn the 3D camera in Map + 3D and in 3D; not while typing;
   expect(errors).toEqual([]);
 });
 
-test('never lost: the camera stays over the map and above the lowest floor; the first look is close over what is built; Reset view (button and R) puts it back high over the map', async ({
+test('never lost: the camera stays over the map and above the lowest floor; the first look frames what is built; Reset view (button and R) puts it back high over the map', async ({
   page,
 }) => {
   const errors = collectErrors(page);
@@ -327,13 +329,14 @@ test('never lost: the camera stays over the map and above the lowest floor; the 
   await page.getByTestId('view-mode-3d').click();
   await ready(page);
 
-  // ---- the first look (the owner, 2026-12-09): over the middle of what is built, a few walls up, a little down, not far
-  // away or up in the sky; Reset view is the overview: over the map, high up, looking down
+  // ---- the first look (AUD-12, owner 2026-12-10, replacing the 2026-12-09 close-up): everything built framed from the
+  // south and above, looking at its middle at ground level (view3d-start-camera.spec.ts checks the framing itself);
+  // Reset view is the same with a little more room: over the map, high up, looking down
   const start = await camera(page);
-  expect(start.z).toBeLessThanOrEqual(32);
   expect(start.pitch).toBeLessThan(-15);
-  expect(start.pitch).toBeGreaterThan(-45);
+  expect(start.pitch).toBeGreaterThan(-60);
   const first = await page.evaluate(() => window.sfm.view.reset());
+  expect(start.z).toBeLessThanOrEqual(first.z);
   expect(first.pitch).toBeLessThan(-20);
   expect(first.z).toBeGreaterThan(60);
   expect(first.x).toBeGreaterThan(0);
@@ -407,7 +410,7 @@ test('the choice is kept after a reload but not in the project; turning 3D off f
   await page.evaluate(() => window.sfm.play.stop());
   await expect(page.getByTestId('play-view')).toHaveCount(0);
   const back = await ready(page);
-  expect(back.coverage).toBeGreaterThan(0.9);
+  expect(back.coverage).toBeGreaterThan(0.5); // (AUD-12 framing, as above)
 
   // ---- turning it off: no canvas left and its WebGL context is lost (freed)
   await page.evaluate(() => {

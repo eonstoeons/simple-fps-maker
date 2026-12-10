@@ -11,7 +11,7 @@ import spriteManifest from './builtin/sprites/sprites.json';
 import weaponManifest from './builtin/weapons/weapons.json';
 import { OPEN, SKY } from '../project/types';
 import { creatureThumbCell, getCreature, getProp } from './library';
-import { PACK_AMMO, PACK_WEAPON_LIST, getPackWeapon } from './weaponPacks';
+import { PACK_AMMO, PACK_WEAPON_LIST, getPackWeapon, onProjectWeapons } from './weaponPacks';
 
 export type TextureCategory = 'wall' | 'door' | 'floor' | 'ceiling' | 'trim' | 'sky';
 
@@ -296,6 +296,17 @@ export const WEAPON_FRAMES: Record<string, Record<string, WeaponFrame>> = Object
 );
 // The weapon library's weapons (src/assets/weaponPacks.ts): their pictures are placed the same way, with the same hands.
 for (const w of PACK_WEAPON_LIST) WEAPON_FRAMES[w.id] = w.frames;
+// The open project's Weapon Studio weapons: their own pictures, or (none drawn yet) their base's.
+onProjectWeapons((now, gone) => {
+  for (const id of gone) {
+    delete WEAPON_FRAMES[id];
+    librarySprites.delete(`weapon_${id}`);
+  }
+  for (const w of now) {
+    WEAPON_FRAMES[w.id] = w.studio?.ownFrames === false ? (WEAPON_FRAMES[w.base] ?? {}) : w.frames;
+    librarySprites.delete(`weapon_${w.id}`);
+  }
+});
 
 /** How tall a decoration stands when its size is not set: a built-in picture's own size, otherwise 1 map cell. */
 export function decorationSize(art: string): number {

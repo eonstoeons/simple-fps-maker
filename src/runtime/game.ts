@@ -164,6 +164,8 @@ import { usedPackWeapons, usedPictures } from '../assets/used';
 import { getPackWeapon } from '../assets/weaponPacks';
 import { SWITCH_TIME, WEAPONS, type WeaponDef } from './weapons';
 import { nextGoal, type StuckRoute } from './stuckHelp';
+import { ASSIST_RANGE, assistFollow, assistScale, pickAssistTarget, type AssistPick, type AssistTarget, type AssistView } from './aimassist';
+import { assistFor, controllerOf } from '../project/controller';
 import { nextGoal as solverNextGoal } from '../project/playable/nextGoal';
 
 const TICK = PHYSICS_TICK;
@@ -233,6 +235,8 @@ const GRENADE_BOUNCE = 0.5;
 /** The top part of a body that counts as the head, for arrow and bolt headshots. */
 const HEAD_SHARE = 0.2;
 const ZAP_TIME = 0.25;
+/** Damage over time (Weapon Studio weapons) bites this often, in seconds. */
+const DOT_EVERY = 0.5;
 /** Health from a vial and a medkit (on Medium), armor from a helmet, and what a health station holds. */
 const VIAL = 10;
 const MEDKIT = 50;
@@ -845,6 +849,8 @@ export interface GameOptions {
   carry?: PlayerCarry | null;
   /** Extra pictures: the creator's own pixel art (textures and decorations). */
   images?: GameImage[];
+  /** The creator's sky pictures by asset id (Environment.skyPicture): the map's one replaces the drawn sky. */
+  skies?: GameImage[];
   /** The creator's own sound files, by asset id: replacements for game sounds and map music. */
   audio?: ReadonlyMap<string, Uint8Array>;
   /** Music made in the app, by asset id: recipes rendered when they are needed. */
@@ -1182,6 +1188,9 @@ export class Game {
   /** Game time when each weapon put away during its wait between shots is ready again (switching back is no quicker). */
   private restUntil = new Map<WeaponId, number>();
   private reloadLeft = 0;
+  /** The reload under way: its whole time (the reload pictures are spread over it), and whether the magazine was empty. */
+  private reloadTotal = 0;
+  private reloadEmpty = false;
   private dryFired = false;
   private switchTo: WeaponId | null = null;
   /** 0 = weapon up, 1 = fully lowered (while switching). */
@@ -1189,6 +1198,8 @@ export class Game {
   private anim: { frames: readonly [string, number][]; i: number; t: number } | null = null;
   /** Shots left in the burst being fired (weapon library weapons that fire bursts). */
   private burstLeft = 0;
+  /** A semi-automatic weapon fired while fire is still held from that shot: it waits for fire to be let go. */
+  private semiHeld = false;
   /** A melee swing on its way (weapon library weapons): seconds until it lands. */
   /** A melee swing on its way: seconds to its next strike, and the gaps between any after it (a dual weapon's other hand). */
   private swing: { left: number; def: WeaponDef; more: number[] } | null = null;
@@ -1262,6 +1273,8 @@ export class Game {
   readonly ownImages = new Map<string, [number, number]>();
   /** The own picture each enemy with a Look showed last frame. */
   private drawnLooks = new Map<string, string>();
+  /** The person the player is talking to (their own sprite plays its "talk" animation while the dialogue is on). */
+  private talkingTo: string | null = null;
   /** Enemies whose own picture is drawn mirrored (a side view seen from the other side). */
   private drawnFlips = new Set<string>();
   private music: {
@@ -1372,6 +1385,11 @@ export class Game {
   /** On-screen control helpers (set by the touch controls). */
   assist = { autoFire: false, aim: false };
   private assistFire = false;
+  /** Controller aim assist (padLook): what it helps with, worked out once a tick; where things were, for how they move. */
+  private assistMemo: { t: number; view: AssistView; targets: AssistTarget[]; pick: AssistPick | null } | null = null;
+  private assistSeen = new WeakMap<object, { x: number; y: number; t: number }>();
+  /** The turn aim assist's following adds this frame (radians), applied with the look. */
+  private assistYaw = 0;
   private hudKey = '';
   // Lifts, secrets, floors that hurt, barrels, teleporters, power-ups, the automap.
   private lifts: LiftState[] = [];
@@ -1695,6 +1713,9 @@ export class Game {
     const hands = new Set(Object.entries(options.settings?.looks ?? {}).flatMap(([k, v]) => (k.startsWith('hand_') && v ? [v] : [])));
     const handImages = own.filter((i) => hands.has(i.id.split('#')[0])).map((i) => ({ id: `own/${i.id}`, source: i.source }));
     renderer.setOverlayImages([...weapons, ...handImages]);
+    // The map's own sky picture, if it has one and the picture is there (else the drawn sky).
+    const skyPic = level.environment.skyPicture ? options.skies?.find((s) => s.id === level.environment.skyPicture) : undefined;
+    renderer.setSkyPicture(skyPic?.source ?? null);
     const game = new Game(canvas, level, renderer, options, signPrefix, packIds);
     for (const id of whole) game.wholeSheets.set(id, { ...enemySheet(id)!, tiles: 1 });
     for (const i of own) {
@@ -2596,11 +2617,12 @@ export class Game {
     this.tickAim(dt, !!scene);
     if (!this.dead && !scene) {
       const k = this.lookScale();
-      p.yaw += (this.look.x * 0.0026 + c.turn * TURN_SPEED * dt) * k;
+      p.yaw += (this.look.x * 0.0026 + c.turn * TURN_SPEED * dt) * k + this.assistYaw;
       p.pitch = Math.max(-1.15, Math.min(1.15, p.pitch + (-this.look.y * 0.0026 + (c.pitch ?? 0) * PITCH_SPEED * dt) * k));
     }
     this.look.x = 0;
     this.look.y = 0;
+    this.assistYaw = 0;
     // Water: wading slows the player; in deep water they swim.
     const wet = this.hasWater ? waterIn(this.space, p.x, p.y, p.z) : null;
     const swimming = !!wet?.deep && p.z <= wet.swimTop + 0.05 && p.vz <= LEAP_VZ;
@@ -2688,6 +2710,7 @@ export class Game {
         // Anything that did not walk this step still falls (off a ledge, after a leap, when killed in the air).
         if (!this.enemyMoved) this.settleEnemy(e, dt);
         this.enemyFloor(e, dt);
+        this.enemyDot(e, dt);
         // A hunting enemy held up on a lift rides it (rather than waiting on it for good). ENM-15: also a lift that only
         // goes when used, as the player can use any lift by standing on it.
         if (this.lifts.length && e.awake && e.mode === 'chase' && e.onGround && Math.abs(e.x - x0) + Math.abs(e.y - y0) < 1e-3) this.stepOnLift(e.x, e.y, e.z, true);
@@ -2765,6 +2788,85 @@ export class Game {
     if (!best) return;
     if (this.assist.aim && Math.abs(best.a) < 0.16) p.yaw += Math.max(-1.1 * dt, Math.min(1.1 * dt, best.a * 0.5));
     if (this.assist.autoFire && Math.abs(best.a) < Math.max(0.04, 0.35 / best.d)) this.assistFire = true;
+  }
+
+  /**
+   * Controller look (gamepad.ts gives it once a frame while playing): slower while aiming down the sights (the player's
+   * ADS speed), and aim assist when the game has it and the player has it on. Aim assist only ever slows the player's
+   * own turning near an enemy and, when the creator chose it, follows part of a moving enemy while the player moves or
+   * turns: it never turns the view by itself and never snaps.
+   */
+  padLook(dx: number, dy: number, dt: number, o: { ads: number; assist: { on: boolean | null; strength: number | null }; active: boolean }): void {
+    const e = this.aimEase();
+    const ads = e > 0 ? 1 + e * (o.ads - 1) : 1;
+    const c = controllerOf(this.settings);
+    const a = assistFor(c, o.assist);
+    let scale = 1;
+    if (a.on && (dx || dy || o.active) && this.assistOk()) {
+      const opts = { strength: a.strength, slowdown: c.slowdown, friction: c.friction, rotation: c.rotation };
+      const now = this.assistNow();
+      scale = assistScale(now.pick, opts);
+      if (now.pick) this.assistYaw += assistFollow(now.view, now.targets[now.pick.index], now.pick, opts, o.active, dt);
+    }
+    if (dx || dy) this.addLook(dx * ads * scale, dy * ads * scale);
+  }
+
+  /** Mouse look: aim assist's slowdown and friction too, only when the creator gave them to the mouse (never the following). */
+  mouseLook(dx: number, dy: number, assist: { on: boolean | null; strength: number | null }): void {
+    const c = controllerOf(this.settings);
+    let scale = 1;
+    if (c.mouse) {
+      const a = assistFor(c, assist);
+      if (a.on && this.assistOk()) scale = assistScale(this.assistNow().pick, { strength: a.strength, slowdown: c.slowdown, friction: c.friction, rotation: false });
+    }
+    this.addLook(dx * scale, dy * scale);
+  }
+
+  /** The enemy aim assist helps with now, if any (tests, the controller check). */
+  assistTarget(): { id: string | null; q: number } | null {
+    if (!this.assistOk()) return null;
+    const now = this.assistNow();
+    return now.pick ? { id: (now.targets[now.pick.index] as AssistTarget & { id?: string }).id ?? null, q: now.pick.q } : null;
+  }
+
+  private assistOk(): boolean {
+    return !this.dead && !this.finished && !this.storyRunner.cutscene;
+  }
+
+  /**
+   * What aim assist can help with now (once a tick): enemies that count as enemies (not friends, animals, pickups or
+   * scenery) and, in a match, players and bots this player can hurt; alive, in front, within ASSIST_RANGE and in sight
+   * (walls and closed doors hide them).
+   */
+  private assistNow(): { view: AssistView; targets: AssistTarget[]; pick: AssistPick | null } {
+    const p = this.player;
+    const m = this.assistMemo;
+    // Once a tick, unless the view moved since (a teleport, a cutscene's end, a test).
+    if (m && m.t === this.time && m.view.x === p.x && m.view.y === p.y && m.view.yaw === p.yaw && m.view.pitch === p.pitch && m.view.z === p.eyeZ) return m;
+    const vel = (o: object, x: number, y: number) => {
+      const was = this.assistSeen.get(o);
+      this.assistSeen.set(o, { x, y, t: this.time });
+      const span = was ? this.time - was.t : 0;
+      return was && span > 0 && span < 0.5 ? { vx: (x - was.x) / span, vy: (y - was.y) / span } : { vx: 0, vy: 0 };
+    };
+    const view: AssistView = { x: p.x, y: p.y, z: p.eyeZ, yaw: p.yaw, pitch: p.pitch, ...vel(p, p.x, p.y) };
+    const eye = { x: p.x, y: p.y, z: p.eyeZ };
+    const targets: (AssistTarget & { id?: string })[] = [];
+    const consider = (o: object, id: string | undefined, x: number, y: number, z: number, h: number, r: number) => {
+      const v = vel(o, x, y);
+      const d = Math.hypot(x - p.x, y - p.y);
+      if (d > ASSIST_RANGE || d < 0.05) return;
+      const a = Math.atan2(y - p.y, x - p.x) - p.yaw;
+      if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) > 0.7) return;
+      if (!this.inSight(eye, x, y, z, h, r)) return;
+      targets.push({ x, y, z, h, r, ...v, ...(id ? { id } : {}) });
+    };
+    for (const e of this.enemies) if (e.mode !== 'dead' && countsAsFoe(e.def)) consider(e, e.id, e.x, e.y, e.z, e.def.height, shotRadius(e));
+    if (this.match)
+      for (const f of this.fighters)
+        if (f !== this.me && !f.dead && !f.left && this.match.canHurt(this.me, f)) consider(f, undefined, f.p.x, f.p.y, f.p.z, PLAYER_HEIGHT, PLAYER_RADIUS + 0.04);
+    this.assistMemo = { t: this.time, view, targets, pick: pickAssistTarget(view, targets) };
+    return this.assistMemo;
   }
 
   /** Tell the shell when the cutscene's fade or caption changes. */
@@ -2897,6 +2999,8 @@ export class Game {
   startDialogue(id: string): boolean {
     // Online, the host's game runs the story; other players see its dialogues.
     if ((this.match && this.match.mode !== 'coop') || this.isGuest) return false;
+    // Who is talking is set again by useThing when the player started it by talking to someone.
+    this.talkingTo = null;
     return this.talk.start(id);
   }
 
@@ -4092,6 +4196,7 @@ export class Game {
         e.restFor = Math.max(e.restFor, 8);
       }
       if (!n.dialogue || !this.startDialogue(n.dialogue)) this.onMessage(`${n.name} has nothing to say.`);
+      else this.talkingTo = u.id;
       return;
     }
     if ('kind' in u && (u.kind === 'charger' || u.kind === 'medic')) {
@@ -4504,6 +4609,7 @@ export class Game {
       if (this.reloadLeft > 0) return;
     }
     if (!c.fire) this.dryFired = false;
+    if (!c.fire) this.semiHeld = false;
     if (def.magazine && this.mags[w] === 0) this.burstLeft = 0;
     if (def.magazine && this.mags[w] === 0 && this.cooldown <= 1e-9) {
       // An empty magazine reloads by itself once the last shot is done: from that moment, part way through this tick
@@ -4556,12 +4662,15 @@ export class Game {
       this.spin = c.fire ? Math.min(1, this.spin + dt / def.spinUp) : Math.max(0, this.spin - dt / (def.spinUp * 2));
       if (this.spin < 1) return;
     }
+    // A semi-automatic weapon (Weapon Studio) fires once a press: held fire waits to be let go (not with aim help, which holds it).
+    if (def.semi && this.semiHeld && this.burstLeft === 0 && !(this.assistFire && !this.controls.fire)) return;
     // A burst goes on by itself once started (weapon library weapons that fire bursts).
     if ((c.fire || this.burstLeft > 0) && this.cooldown <= 1e-9) {
       // Carry over only the part of this tick past the moment it was ready (not a longer wait, such as a reload).
       const over = this.cooldown > -dt ? Math.min(0, this.cooldown) : 0;
       this.fire(def);
       this.cooldown += over;
+      if (def.semi && c.fire) this.semiHeld = true;
     }
   }
 
@@ -4602,7 +4711,12 @@ export class Game {
     const def = this.defs[this.weapon];
     const a = WEAPON_AMMO[this.weapon];
     if (!def.magazine || !a || this.mags[this.weapon] >= def.magazine || this.reserve[a] <= 0) return;
-    this.reloadLeft = from === undefined ? Math.max(TICK, def.reload) : def.reload + from;
+    // An empty magazine takes the weapon's empty reload (chambering a round as well) when it has one; a tactical
+    // reload (rounds still in it) the normal one.
+    this.reloadEmpty = this.mags[this.weapon] <= 0;
+    const time = this.reloadEmpty && def.reloadEmpty && def.reloadEmpty > 0 ? def.reloadEmpty : def.reload;
+    this.reloadTotal = time;
+    this.reloadLeft = from === undefined ? Math.max(TICK, time) : time + from;
     this.anim = null;
     // A bow just nocks the next arrow, quietly; a crossbow winds and loads; a thrown weapon takes the next one in hand.
     if (def.archery?.draw || (def.thrown && def.reload < 0.3)) return;
@@ -4611,7 +4725,8 @@ export class Game {
 
   /** Fire once. `drawn`: how far a bow was drawn (0 to 1; everything else fires at full strength). */
   private fire(def: WeaponDef, drawn = 1): void {
-    if (def.magazine) this.mags[def.id]--;
+    // A Weapon Studio weapon may use several rounds a shot (the last ones still fire), or never run out.
+    if (def.magazine && !def.infinite) this.mags[def.id] = Math.max(0, this.mags[def.id] - (def.ammoPerShot ?? 1));
     this.cooldown = def.rate;
     if (def.burst) {
       this.burstLeft = this.burstLeft > 0 ? this.burstLeft - 1 : def.burst - 1;
@@ -4788,29 +4903,80 @@ export class Game {
         const hit = { x: eye.x + d.x * at, y: eye.y + d.y * at, z: hz };
         if (mine) this.lastHit = { ...hit, dist: at, sky: false };
         this.effects.push({ kind: 'blood', x: hit.x - d.x * 0.1, y: hit.y - d.y * 0.1, z: hit.z * UNIT, age: 0 });
-        this.hurtFighter(foe, amount, shooter, this.defs[def.id].name.toLowerCase());
+        const h = this.studioHit(def, amount, at, eye.z + d.z * at, foe.p.z + PLAYER_HEIGHT, PLAYER_HEIGHT, mine);
+        this.hurtFighter(foe, h, shooter, this.defs[def.id].name.toLowerCase());
         return;
       }
       if (barrel) {
         const hit = { x: eye.x + d.x * at, y: eye.y + d.y * at, z: eye.z + d.z * at, dist: at, sky: false };
         if (mine) this.lastHit = hit;
         this.addPuff(hit, d);
-        if (this.isGuest) this.net!.event({ k: 'hit', what: 'barrel', id: barrel.id, a: amount, how: '', w: def.id, s: this.shots });
-        else this.hurtBarrel(barrel, amount, false, shooter.slot);
+        const h = this.studioHit(def, amount, at, 0, null, 0, mine);
+        if (this.isGuest) this.net!.event({ k: 'hit', what: 'barrel', id: barrel.id, a: h, how: '', w: def.id, s: this.shots });
+        else this.hurtBarrel(barrel, h, false, shooter.slot);
         return;
       }
       if (target) {
         const hit = { x: eye.x + d.x * at, y: eye.y + d.y * at, z: Math.max(target.z + 0.5, Math.min(target.z + target.def.height - 0.5, eye.z + d.z * at)) };
         if (mine) this.lastHit = { ...hit, dist: at, sky: false, enemy: target.id };
         if (target.def.blood !== 'none') this.effects.push({ kind: target.def.blood, x: hit.x - d.x * 0.1, y: hit.y - d.y * 0.1, z: hit.z * UNIT, age: 0 });
-        if (this.isGuest) this.net!.event({ k: 'hit', what: 'enemy', id: target.id, a: amount, how: '', w: def.id, s: this.shots });
-        else this.hurtEnemy(target, amount, shooter);
+        const h = this.studioHit(def, amount, at, eye.z + d.z * at, target.z + target.def.height, target.def.height, mine);
+        if (this.isGuest) this.net!.event({ k: 'hit', what: 'enemy', id: target.id, a: h, how: '', w: def.id, s: this.shots });
+        else {
+          this.hurtEnemy(target, h, shooter);
+          this.studioImpact(def, target, d.x, d.y, shooter);
+        }
         return;
       }
       if (!wall) return;
       if (mine) this.lastHit = wall;
       if (!wall.sky) this.addPuff(wall, d);
     }
+  }
+
+  /**
+   * A Weapon Studio weapon's hit (def.hit): less damage far away (falloff), more on the head and on a critical hit. `z`:
+   * where the shot crossed the body; `top` and `height`: the body's (null: a barrel, no head). Other weapons: as it was.
+   */
+  private studioHit(def: WeaponDef, amount: number, dist: number, z: number, top: number | null, height: number, mine: boolean): number {
+    const h = def.hit;
+    if (!h) return amount;
+    let a = amount;
+    const f = h.falloff;
+    if (f && f.end > f.start && dist > f.start) a *= 1 - (1 - f.min / 100) * Math.min(1, (dist - f.start) / (f.end - f.start));
+    // A shot just over the head (aim help) hits the body, not the head.
+    const head = top !== null && h.headshot > 1 && z >= top - height * HEAD_SHARE && z <= top;
+    if (head) a *= h.headshot;
+    const crit = h.crit > 0 && this.rand() * 100 < h.crit;
+    if (crit) a *= h.critMult;
+    if (mine) this.noteShot(head, crit);
+    return amount > 0 ? Math.max(1, Math.round(a)) : 0;
+  }
+
+  /**
+   * A Weapon Studio weapon's hit on an enemy still standing (host): it may flinch (Stagger) and is pushed back along
+   * (dx, dy) (Knockback), both shared between the pellets of one shot. Other weapons: nothing (and no chance rolled).
+   */
+  private studioImpact(def: WeaponDef | undefined, e: Enemy, dx: number, dy: number, by: Fighter | null = this.me): void {
+    const h = def?.hit;
+    if (!h || e.mode === 'dead') return;
+    // Set burning, poisoned or shocked: a new hit starts it again (the stronger of the two keeps going).
+    if (h.dot && h.dot.dps > 0 && h.dot.seconds > 0) {
+      const bites = Math.max(1, Math.round(h.dot.seconds / DOT_EVERY));
+      const was = e.dot;
+      if (!was || was.dps <= h.dot.dps) e.dot = { dps: h.dot.dps, bites, next: was?.next ?? DOT_EVERY, kind: h.dot.kind, by: by?.slot ?? -1 };
+      else was.bites = Math.max(was.bites, bites);
+    }
+    const n = Math.max(1, def!.pellets);
+    if (h.stagger && h.stagger > 0 && this.rand() * 100 < h.stagger / n) this.brain.flinch(e);
+    if (h.knockback && h.knockback > 0) this.brain.knock(e, dx, dy, h.knockback / n);
+  }
+
+  /** "Headshot!", "Critical hit!": what the player's own shot did. */
+  private noteShot(head: boolean, crit: boolean): void {
+    if (!head && !crit) return;
+    this.onMessage(head && crit ? 'Critical headshot!' : head ? 'Headshot!' : 'Critical hit!');
+    this.lastShotNote = head ? 'head' : 'crit';
   }
 
   private hurtEnemy(e: Enemy, amount: number, by: Fighter | null = this.me): void {
@@ -5127,7 +5293,7 @@ export class Game {
 
   /** An arrow, bolt or plasma shot hits a body or a barrel. Arrows and bolts can hit the head, and hit critically. */
   private shotHits(r: Rocket, def: WeaponDef, s: { enemy?: Enemy; barrel?: Barrel; fighter?: Fighter }, x: number, y: number, z: number): void {
-    const ar = def.archery;
+    const ar = def.archery ?? (def.hit ? { headshot: def.hit.headshot, crit: def.hit.crit, critMult: def.hit.critMult } : undefined);
     let amount = r.damage ?? def.damage;
     let head = false;
     let crit = false;
@@ -5151,6 +5317,7 @@ export class Game {
       const blood = s.enemy.def.blood;
       if (plasma || blood !== 'none') this.effects.push({ kind: plasma ? 'zap' : blood, x, y, z: z * UNIT, age: 0 });
       this.hurtEnemy(s.enemy, amount, owner);
+      this.studioImpact(def, s.enemy, r.vx, r.vy, owner);
     } else if (s.barrel) {
       this.effects.push({ kind: plasma ? 'zap' : 'splinter', x, y, z: z * UNIT, age: 0 });
       this.hurtBarrel(s.barrel, amount, false, r.owner);
@@ -5159,10 +5326,7 @@ export class Game {
       this.hurtFighter(s.fighter, amount, owner, def.name.toLowerCase());
     }
     this.playAt(plasma ? 'zap' : 'arrow_hit', x, y);
-    if (owner === this.me && (head || crit)) {
-      this.onMessage(head && crit ? 'Critical headshot!' : head ? 'Headshot!' : 'Critical hit!');
-      this.lastShotNote = head ? 'head' : 'crit';
-    }
+    if (owner === this.me) this.noteShot(head, crit);
   }
 
   /** An arrow, bolt or plasma shot hits a wall, floor or ceiling. Arrows and bolts may fall where they hit, to be picked up again. */
@@ -6985,13 +7149,18 @@ export class Game {
     let name = 'idle';
     const def = this.defs[this.weapon];
     // Weapons with their own reload pictures (reload1, reload2, …) play them over the reload time instead of dipping out of sight.
-    let reloadCount = 0;
-    while (frames[`reload${reloadCount + 1}`]) reloadCount++;
+    // An empty reload plays its own pictures (reloadempty1, …) when the weapon has them.
+    let emptyCount = 0;
+    if (this.reloadEmpty) while (frames[`reloadempty${emptyCount + 1}`]) emptyCount++;
+    const reloadName = emptyCount > 0 ? 'reloadempty' : 'reload';
+    let reloadCount = emptyCount;
+    if (!emptyCount) while (frames[`reload${reloadCount + 1}`]) reloadCount++;
     const reloadFrames = reloadCount > 0;
-    const reloadT = this.reloadLeft > 0 && def.reload > 0 ? 1 - this.reloadLeft / def.reload : -1;
+    const reloadTime = this.reloadTotal > 0 ? this.reloadTotal : def.reload;
+    const reloadT = this.reloadLeft > 0 && reloadTime > 0 ? 1 - this.reloadLeft / reloadTime : -1;
     if (this.anim) name = this.anim.frames[this.anim.i][0];
     else if (this.drawing) name = this.drawn < 0.55 ? 'draw1' : 'draw2';
-    else if (reloadT >= 0 && reloadFrames) name = `reload${Math.min(reloadCount, Math.floor(reloadT * reloadCount) + 1)}`;
+    else if (reloadT >= 0 && reloadFrames) name = `${reloadName}${Math.min(reloadCount, Math.floor(reloadT * reloadCount) + 1)}`;
     else if (def.spinUp && this.spin > 0 && this.spin < 1) name = Math.floor(this.time * 24) % 2 ? 'fire2' : 'idle';
     // Aiming: the weapon's aim picture, or the weapon moved towards the middle.
     const aimE = this.aimEase();
@@ -7044,10 +7213,16 @@ export class Game {
     const sheet = this.sheets[assetId];
     let tex: string = assetId;
     const def = this.defs[this.weapon];
-    const reloadAnim = sheet && this.reloadLeft > 0 && def.reload > 0 ? sheet.animations.find((a) => a.name === 'reload' && a.frames.length) : undefined;
+    const reloadTime = this.reloadTotal > 0 ? this.reloadTotal : def.reload;
+    // An empty reload plays the sheet's 'reloadempty' animation when it has one, else its 'reload'.
+    const reloadAnim =
+      sheet && this.reloadLeft > 0 && reloadTime > 0
+        ? ((this.reloadEmpty ? sheet.animations.find((a) => a.name === 'reloadempty' && a.frames.length) : undefined) ??
+          sheet.animations.find((a) => a.name === 'reload' && a.frames.length))
+        : undefined;
     if (sheet && reloadAnim) {
       // A reload animation is spread over the weapon's reload time.
-      const progress = 1 - this.reloadLeft / def.reload;
+      const progress = 1 - this.reloadLeft / reloadTime;
       const id = frameId(assetId, reloadAnim.frames[Math.min(reloadAnim.frames.length - 1, Math.floor(progress * reloadAnim.frames.length))]);
       if (this.ownImages.has(id)) tex = id;
     } else if (sheet) {
@@ -7063,8 +7238,8 @@ export class Game {
     const b = this.bob;
     let dx = Math.sin(b.phase) * 9 * b.amount;
     let dy = Math.abs(Math.cos(b.phase)) * 7 * b.amount + this.lowered * 300;
-    if (this.reloadLeft > 0 && def.reload > 0 && !reloadAnim) {
-      const t = 1 - this.reloadLeft / def.reload;
+    if (this.reloadLeft > 0 && reloadTime > 0 && !reloadAnim) {
+      const t = 1 - this.reloadLeft / reloadTime;
       dy += Math.sin(t * Math.PI) * 190;
       dx += Math.sin(t * Math.PI) * 30;
     }
@@ -7393,6 +7568,12 @@ export class Game {
       const order = this.fighters.indexOf(f);
       const s = list[Math.max(0, order) % list.length];
       if (!taken(s)) return s;
+      // COOP-1: co-op, every start taken (a map with one player start): beside it, not inside the player standing there.
+      // (Not horde: its players joining later have their own place, lateSpawn, and its online count of players with it.)
+      if (this.mode === 'coop' && list.every(taken)) {
+        const beside = this.besideStart(s, standing);
+        if (beside) return beside;
+      }
     }
     // MPH: deathmatch and team: a fair start (out of foes' sight, away from fights, not the same one again). Not at the
     // start of an online match: the host and every guest place everyone themselves and must agree (the old rule does).
@@ -7881,6 +8062,48 @@ export class Game {
       b.foe = null;
       b.goal = null;
     }
+  }
+
+  /**
+   * COOP-1: the nearest open floor beside start `s` (within 3 cells, in sight of it, about level with it) that no one
+   * already placed stands on and no enemy, barrel or other solid thing is in. The host and every guest place everyone
+   * themselves and must agree (MPH): no random numbers, and only players already placed count (never where a player
+   * stood before the map). Null: nowhere (the start itself is used, as before).
+   */
+  private besideStart(
+    s: { x: number; y: number; z: number; floor: number; angle: number },
+    placed: (o: Fighter) => boolean,
+  ): { x: number; y: number; z: number; floor: number; angle: number } | null {
+    const floor = this.level.floors[s.floor];
+    if (!floor) return null;
+    const cx = Math.floor(s.x);
+    const cy = Math.floor(s.y);
+    for (let r = 1; r <= 3; r++) {
+      let best: { x: number; y: number; z: number; floor: number; angle: number } | null = null;
+      let bestD = Infinity;
+      for (let ty = cy - r; ty <= cy + r; ty++)
+        for (let tx = cx - r; tx <= cx + r; tx++) {
+          if (Math.max(Math.abs(tx - cx), Math.abs(ty - cy)) !== r || tx < 0 || ty < 0 || tx >= floor.width || ty >= floor.height) continue;
+          const c = floor.cells[ty * floor.width + tx];
+          if (c.kind !== 'floor' || floorHazard(c) || c.window || c.door) continue;
+          const sx = tx + 0.5;
+          const sy = ty + 0.5;
+          const z = standHeight(this.space, s.floor, sx, sy);
+          if (!Number.isFinite(z) || Math.abs(z - s.z) > 1 || !this.mover.probe(sx, sy, z)) continue;
+          const blocked = this.bodies.some(
+            (b) => b.solid && !b.fighter && Math.hypot(b.x - sx, b.y - sy) < b.r + PLAYER_RADIUS && b.z < z + PLAYER_HEIGHT && b.z + b.h > z,
+          );
+          if (blocked || this.fighters.some((o) => placed(o) && Math.hypot(o.p.x - sx, o.p.y - sy) < 0.6)) continue;
+          if (!this.lineClear(s.x, s.y, s.z + EYE_HEIGHT, sx, sy, z + EYE_HEIGHT)) continue;
+          const d = Math.hypot(sx - s.x, sy - s.y);
+          if (d < bestD) {
+            bestD = d;
+            best = { x: sx, y: sy, z, floor: s.floor, angle: s.angle };
+          }
+        }
+      if (best) return best;
+    }
+    return null;
   }
 
   /** Bring a fighter back after dying. */
@@ -8572,7 +8795,10 @@ export class Game {
   private guestHitMost(t: NetTrust, def: WeaponDef): number {
     const boost = this.guestHas(t, 'damage') ? Math.max(1, this.settings.powerups.damage.amount) : 1;
     const berserk = isMelee(def.id) && this.guestHas(t, 'berserk') ? Math.max(1, this.settings.powerups.berserk.amount) : 1;
-    return def.damage * 1.15 * boost * berserk + 1;
+    // A Weapon Studio weapon's headshot and critical hit can do more (falloff only less): a critical headshot at most.
+    const h = def.hit;
+    const studio = h ? Math.max(1, h.headshot) * (h.crit > 0 ? Math.max(1, h.critMult) : 1) : 1;
+    return def.damage * 1.15 * boost * berserk * studio + 1;
   }
 
   /**
@@ -8805,6 +9031,26 @@ export class Game {
       f.body.y = p.y;
       f.body.z = p.z;
     }
+  }
+
+  /** Burning, poisoned or shocked by a Weapon Studio weapon: a bite every half second until it wears off. */
+  private enemyDot(e: Enemy, dt: number): void {
+    const d = e.dot;
+    if (!d) return;
+    // A bite can kill it (read afresh each time).
+    const dead = () => e.mode === 'dead';
+    if (dead()) {
+      e.dot = undefined;
+      return;
+    }
+    d.next -= dt;
+    while (d.next <= 0 && d.bites > 0 && !dead()) {
+      d.next += DOT_EVERY;
+      d.bites--;
+      this.effects.push({ kind: d.kind === 'fire' ? 'flame' : d.kind === 'poison' ? 'acid' : 'arc', x: e.x, y: e.y, z: (e.z + e.def.height * 0.6) * UNIT, age: 0 });
+      this.hurtEnemy(e, Math.max(1, Math.round(d.dps * DOT_EVERY)), d.by >= 0 ? this.fighter(d.by) : null);
+    }
+    if (d.bites <= 0 || dead()) e.dot = undefined;
   }
 
   /** Lava, acid and slime hurt enemies standing (or swimming) in them too, once a second. */
@@ -9175,8 +9421,11 @@ export class Game {
         const a = this.guestHit(f, ev.w, ev.s, ev.a, (e ?? b ?? t)!, at.x, at.y, at.z, at.h, at.r);
         if (a < 0) return this.holdEvent(f, ev, heldAt);
         if (!a) return;
-        if (e) this.hurtEnemy(e, a, f);
-        else if (b) this.hurtBarrel(b, a, false, f.slot);
+        if (e) {
+          this.hurtEnemy(e, a, f);
+          // A guest's Weapon Studio weapon pushes and staggers on the host, as the host's own do.
+          this.studioImpact(ALL_WEAPON_IDS.includes(ev.w as WeaponId) ? this.defs[ev.w as WeaponId] : undefined, e, e.x - f.p.x, e.y - f.p.y, f);
+        } else if (b) this.hurtBarrel(b, a, false, f.slot);
         else if (t) this.hurtFighter(t, a, f, ev.how);
         return;
       }
@@ -9939,14 +10188,19 @@ export class Game {
   private drawNpc(u: Usable): void {
     const n = u.npc!;
     const light = Math.max(u.light, 0.35);
-    if (n.own) {
-      this.billboard(u.x, u.y, u.z * UNIT, u.size, this.ownFrame(n.own, IDLE, this.time) ?? n.own, light);
-      return;
-    }
     // The side of them the camera sees (the player's eyes, or a cutscene camera).
     const toViewer = Math.atan2(this.view.y - u.y, this.view.x - u.x);
     const rel = Math.atan2(Math.sin(n.yaw - toViewer), Math.cos(n.yaw - toViewer));
     const k = Math.min(4, Math.round(Math.abs(rel) / (Math.PI / 4)));
+    if (n.own) {
+      // Their own picture (2026-12-10): a sheet with views (a Character Studio character) shows the side the camera sees,
+      // mirrored for the other side, and talks while the player talks to them; a single picture or a sheet with no
+      // views draws as before (its idle, front on).
+      const talking = this.talk.active && this.talkingTo === u.id;
+      const f = this.ownViewFrame(n.own, talking ? ['talk', ...IDLE] : IDLE, k, rel > 0, this.time);
+      this.billboard(u.x, u.y, u.z * UNIT, u.size, f.tex ?? n.own, light, f.flip);
+      return;
+    }
     const frame = `idle_r${k}`;
     const look = n.creature ? (this.wholeSheets.get(n.creature) ?? enemySheet(n.creature)) : undefined;
     if (look && n.creature) {

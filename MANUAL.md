@@ -8,6 +8,8 @@ All the pictures were taken from the app itself, with a small demo project calle
 
 ## Contents
 
+**[Quick start](#quick-start):** from nothing to a game you can share, in six steps.
+
 1. [Getting started](#1-getting-started)
 2. [The editor at a glance](#2-the-editor-at-a-glance)
 3. [Building a map](#3-building-a-map)
@@ -30,6 +32,17 @@ All the pictures were taken from the app itself, with a small demo project calle
 20. [Multiplayer and map types](#20-multiplayer-and-map-types)
 21. [Dialogue and narration](#21-dialogue-and-narration)
 22. [Water](#22-water)
+
+---
+
+## Quick start
+
+1. Double-click **Simple FPS Maker - Retro.html**. It opens in your web browser, works offline and needs no install.
+2. On the home screen, press **New project**, give it a name and choose **an empty map** or **one starter room**. An empty map opens centred on its ground floor, in the 2D map and in the 3D view. Or click a style under **Start from a game, ready to play** for a small finished game to change.
+3. Build: the **Room** tool (**R**) makes a room when you drag a rectangle, **Corridor** (**H**) joins two rooms, and **Player Start** (**P**) is where the player begins. Pick an enemy on the **Enemies** tab and click the map to put it down.
+4. Press **Play** (or **F5**) to try it. **Esc** pauses; **Back to the editor** comes back.
+5. Press **Export**, leave **Web page** ticked and press **Export**: you get one `.html` file that anyone can double-click to play, offline.
+6. Press **Backup** in the top bar now and then. Projects live in this browser's storage, and a backup file is your safe copy.
 
 ---
 
@@ -64,7 +77,7 @@ Or start from a **small game, ready to play**, in a style: **Horror** (an abando
 ![The editor](docs/manual/images/editor.jpg)
 
 - **Top bar:** New, Open, Save, Backup, Undo and Redo, **Play** and **Export**. The project's name and its save state are on the right.
-- **Left rail:** the library tabs: Maps, Textures, Floors, Ceilings, Enemies, Weapons, Objects, Decorations, **Story**, **Episodes & campaigns**, and **My files**. Each icon has a short label under it.
+- **Left rail:** the library tabs: Maps, Textures, Floors, Ceilings, Enemies, Weapons, Objects, Decorations, **Story**, **Episodes & campaigns**, and **Files / Creation Studio**. Each icon has a short label under it.
 - **Tool strip:** the map tools (see below).
 - **The map** in the middle, with **scroll bars** along its bottom and right side. Scroll the mouse wheel to zoom. See [Moving around the map](#moving-around-the-map).
 - **Right panel:** the properties of whatever is selected. With nothing selected it shows the map's settings: size, sky, rain, music, fog, darkness, the game title, and the button for **Game settings**.
@@ -208,7 +221,7 @@ After planning, the **Your description** tab checks the plan against every requi
 
 **Generate game pack** at the top of the Maps panel makes a whole game in one go: a campaign, horde maps, deathmatch maps and team maps that belong to one world, with music, the title-screen menus and export choices. It works offline, and the same choices and seed make the same pack.
 
-- **Choose** the game title, a line about it, a cover picture from My files, and a theme (or **Random Everything**). **Themes across the maps:** one theme for everything (the default), **Campaign places as arenas** (the horde and arena maps are the campaign's own places, like "Ashford Hospital: Last Stand", each in its own look), or a random theme per horde and arena map.
+- **Choose** the game title, a line about it, a cover picture from Files / Creation Studio, and a theme (or **Random Everything**). **Themes across the maps:** one theme for everything (the default), **Campaign places as arenas** (the horde and arena maps are the campaign's own places, like "Ashford Hospital: Last Stand", each in its own look), or a random theme per horde and arena map.
 - **Campaign:** on or off, how many maps (1 to 30), story on or off, the layout (**Straightforward** is the default; Some exploring; Complex) and **Co-op** (co-op starts next to the start on every campaign map, and the Co-op menu).
 - **Horde, Deathmatch and Team maps:** 0 to 10 of each. **Music on every map** and what **Export** makes (the full game, a smaller demo, or maps you choose) are below. **More choices** holds a second theme, the map size, the difficulties, the horde waves and the seed.
 
@@ -401,16 +414,16 @@ Players 2 to 4 build on the floor player 1 was on when they joined (no controlle
 
 ![Theme packs: only the sci-fi walls](docs/manual/images/library-packs.jpg)
 - **Draw one** opens the pixel art maker; **From a picture** turns any picture into a texture.
-- **My files** (it used to be called the Asset Library): your own pictures, sprites, sprite sheets (animated enemies) and sounds. You can record sounds with the microphone, and copy pictures and sounds from your other projects.
-- **Source and license** (right-click a picture or sound in My files): write down where a file came from, who made it and its license or terms. It is kept with the project and in exported games, where it is listed under **Credits** in the title screen's **Options**. Simple FPS Maker - Retro does not check licenses: make sure you may use the file.
+- **Files / Creation Studio** (called My files before, and the Asset Library before that): your own pictures, sprites, sprite sheets (animated enemies) and sounds. You can record sounds with the microphone, and copy pictures and sounds from your other projects.
+- **Source and license** (right-click a picture or sound in Files / Creation Studio): write down where a file came from, who made it and its license or terms. It is kept with the project and in exported games, where it is listed under **Credits** in the title screen's **Options**. Simple FPS Maker - Retro does not check licenses: make sure you may use the file.
 - **Game settings → Sounds** replaces the game's sounds (shots, doors, pickups…) with your own; **Looks** gives enemies and weapons your own pictures.
 
 ### Music
 
-The app makes its own music, so a game needs no music files. Open the **Music** window with **Music…** beside the map's Music setting (right panel, nothing selected), with **My files → Make music**, or with **Ctrl+K** and "music".
+The app makes its own music, so a game needs no music files. Open the **Music** window with **Music…** beside the map's Music setting (right panel, nothing selected), with **Files / Creation Studio → Make music**, or with **Ctrl+K** and "music".
 
 - **Built-in tunes:** 40 of them, in nine styles (horror, industrial, action, military, sci-fi, retro, fantasy, survival, menu). **Listen** plays one (it takes a moment to make); **Use on this map** puts it on the map you have open.
-- **Make your own:** pick a **Mood**, a **Style** and how much **Energy** it has, then **New tune**. **Another like this** makes a different tune in the same style. Name it, then **Use on this map**, **Use for the title screen** or **Keep in My files**.
+- **Make your own:** pick a **Mood**, a **Style** and how much **Energy** it has, then **New tune**. **Another like this** makes a different tune in the same style. Name it, then **Use on this map**, **Use for the title screen** or **Keep in Files / Creation Studio**.
 - **Hear the layers:** every tune has three: **Calm**, **Tension** and **Fight**.
 
 In the game the music follows the action by itself: calm while you explore, tense when enemies are awake, and the fight layer when one is close, a boss appears or you are hurt. It settles again after a few quiet seconds. Short stings in the tune's key mark a secret, a key, a boss, the exit and dying. Tunes work everywhere music does: maps, the title screen, music between maps, story sequences and the "change the music" event.
@@ -419,7 +432,7 @@ In the game the music follows the action by itself: calm while you explore, tens
 
 ### The Animation studio
 
-The studio draws pictures that move: an enemy that walks, attacks and dies, a gun that fires and reloads, a torch that flickers. Open it with **My files → Animation studio…**, with **Animate…** in the pixel art maker, or by right-clicking one of your sprites.
+The studio draws pictures that move: an enemy that walks, attacks and dies, a gun that fires and reloads, a torch that flickers. Open it with **Files / Creation Studio → Animation studio…**, with **Animate…** in the pixel art maker, or by right-clicking one of your sprites.
 
 ![Starting a drawing in the Animation studio](docs/manual/images/studio-start.jpg)
 
@@ -442,6 +455,25 @@ An animation you have not drawn yet (say, the attack) is left out of the game: t
 ![The studio's robot in the game](docs/manual/images/studio-game.jpg)
 
 The exact sprite sheet format is in [docs/SPRITE_SHEETS.md](docs/SPRITE_SHEETS.md). Scripts and AI tools can draw with `window.studio`: see [docs/STUDIO_API.md](docs/STUDIO_API.md).
+
+### The Asset Studio
+
+**Files / Creation Studio → Asset Studio…** makes pictures for your game: textures, skies, effects, decals, HUD pieces, signs, props and more.
+
+- Describe what you want ("rusty metal wall", "a stormy night sky") and press **Read it**: the studio says what it understood and what it will make. Or choose what to make on **Categories**. **Look** sets the colours and style, and **Style Lock** keeps everything you make in one look.
+- **Generate** makes them. Keep the ones you like and press **Add to the library**: they are added to Files / Creation Studio as new files. Nothing already there is replaced.
+- **Image providers (optional).** None is set up at first: pictures then come from the app's own generators, offline, with no account and no key, and the studio never claims to draw any picture you describe. To draw from any description with an image AI, add your own provider under **Image providers**: a program on your computer (a Stable Diffusion web UI with its API turned on) or a service with an OpenAI-style images endpoint and your own key. Its settings and key are kept in this browser only, never in a project, a backup or an exported game. Nothing is sent until you press **Generate**, and a batch says first how many pictures it will ask for.
+
+### Characters: people and creatures that move
+
+![The Asset Studio's Characters tab](docs/manual/images/asset-studio-characters.jpg)
+
+The Asset Studio's **Characters** tab draws people and creatures that walk, attack, die and talk, offline, built from 3D parts. Describe one ("a man", "a woman in a red coat", "a zombie in a lab coat", "a soldier") and press **Read it**, or start from a template. Then choose the skin tone, hair, clothes, what they hold, how worn they look, how many sides they are drawn from (1, 4 or 8) and which animations. The preview shows the character from five sides as you change things.
+
+- **Draw it** makes the sprite sheet. **Draw "…" again** redraws one animation and leaves every other frame exactly as it was; you can also draw one side again, or **Draw only what is missing**. **Save as my template** keeps the choices to start from next time.
+- **Add to the library** keeps it as a new file, never over another. Then **Use it in the game**: as an enemy's look (the game draws that enemy from the side the player sees) or as a person's picture (people play their talk animation while they talk).
+- Open a character again to change it: a new skin tone can keep your hand edits, and it is added as a second file, the first left as it was. It can be edited frame by frame in the Animation studio.
+- **A sprite sheet someone else made:** in the Sprite sheet window, **Find frames and directions** works out the frame size and which row is which side (RPG, LPC and 8-direction layouts, in rows or columns). Correct any row by hand, or **Put back** the first guess.
 
 ---
 
@@ -487,6 +519,18 @@ An enemy can have its own health, damage and speed, wait in ambush, appear only 
 
 ![Arrow settings for the longbow](docs/manual/images/archery-settings.jpg)
 - **Game settings → Weapons → Arrows… / Bolts…** changes each one: draw time (0 makes a bow shoot at once), how weak a quick shot is (100 = always full damage), how fast and how much they drop, how much they wander, head-shot and critical-hit damage, how many enemies they go through, and how often they can be picked up again.
+
+### The Weapon Studio
+
+![The Weapon Studio](docs/manual/images/weapon-studio.jpg)
+
+**Files / Creation Studio → Weapon Studio…** makes weapons of your own. Describe one ("a black tactical submachine gun, full auto, 12 shots a second, 30 round magazine") and press **Read it**: it says what it understood, how it fires and what your words changed from the usual numbers for that kind of weapon. **Add this weapon** puts it in the project as a new weapon; the game's own weapons are never changed. Your weapons are listed on the left (**New weapon** starts another). Change anything, then **Save**. **Place on the map** puts a pickup of it down, and **The player starts with it** hands it out at the start.
+
+- **Numbers:** the kind of weapon (**Usual numbers** puts back that kind's numbers), damage, critical hits, headshots, damage that falls off with distance, knockback and stagger, firing (**Full auto**, **Semi-automatic** or **Burst**), shots a second, magazine, reload times (a reload from empty can take longer than topping up), infinite ammunition, rounds used per shot, setting enemies burning, poisoned or shocked, and aiming down the sights.
+- **Look:** **Make its pictures** draws the weapon in first person, with hands, and its pickup, as new pictures. Nothing is replaced.
+- **Sound & flash:** the shot sound (**Listen** to it), its pitch, and the muzzle flash light.
+- **Change in words:** type a change ("faster reload", "empty reload 3 seconds"); you see what would change and accept or reject it.
+- **Balance lab:** **Try it in the lab** fires the weapon in the real game, with no screen, at targets near, mid-range and far, one walking across and one wearing armour, and shows the shots, hits and damage. It never changes your project.
 
 ---
 
@@ -593,6 +637,10 @@ Open them from the right panel (with nothing selected) → **Difficulty, weapons
 
 ![Game settings → Aiming](docs/manual/images/aiming-settings.jpg)
 
+**Controller aim assist** (at the bottom of **Aiming**) helps players on a controller: the turn slows a little as the crosshair comes near an enemy in sight. It never snaps or turns the view by itself, and only enemies count (not friends, animals, pickups or scenery, and never through a wall). Choose **On (players can turn it off)**, **Off (players can turn it on)** or **None in this game**, its **Strength**, and what it does: **Slow down near an enemy**, **Gentle friction while on an enemy**, **Follow moving enemies a little (while the player moves or turns)**, and **Give mouse aiming the slowdown and friction too**. **Reset aim assist** puts these back. Exported games keep them.
+
+![Game settings → Aiming: controller aim assist](docs/manual/images/controller-assist.jpg)
+
 ![Looking through the sniper rifle's scope](docs/manual/images/game-scope.jpg)
 
 ![Game settings → Flashlight](docs/manual/images/flashlight-settings.jpg)
@@ -621,6 +669,10 @@ In-game controls (standard layout; the **alternative layout**, chosen in the pau
 Players can turn **head bob** off in Options (on the title screen and in the pause menu).
 
 **Controllers.** Plug in a game controller (Xbox, PlayStation or similar) and press a button: it works straight away, alongside the keyboard and mouse, and the hints on screen change to controller buttons. Left stick: move (push it all the way, or click it, to run). Right stick: look. **RT** shoot, **LT** aim, **A** jump, **X** use, **B** reload, **Y**/**RB** next weapon, **LB** previous weapon, **D-pad up** flashlight, **Start** pause, **Back** the map. While a controller is connected, the pause menu has its settings: look speed, dead zone, invert up and down, and vibration. Unplugging it lets go of everything it was holding. During a map, story screens, documents, conversations and cutscenes take **A** to go on and **B** to close or skip (the D-pad turns pages and picks answers); after dying, **A** starts again, and on the score screen **A** does what its main button does. The title screen and the pause menu work with it too: a short note says the controller was detected, the **D-pad** or left stick moves between buttons, **A** presses the lit one and **B** goes back. The browser only shows a controller after one of its buttons is pressed, and it may still want one click or key press before sound plays or the mouse is captured.
+
+**Controller settings** (the pause menu, while a controller is connected): **Look speed**, **Aim assist** and its **strength** (when the game has aim assist; see Game settings → Aiming), **Dead zone**, **Invert look up and down** and **Rumble when hurt**. **More controller settings** adds **Look speed up and down** on its own, **Look speed while aiming down the sights**, the **Right stick (look) dead zone**, **Look response** (**Even**, **Standard** or **Precise**: how fine the turn is near the middle of the stick), **Invert look left and right**, a button for each action (give an action another one's button and the two swap; the hints on screen follow), and **Reset the controller settings**. These are kept on that computer for the next game. Without a controller, the pause menu offers aim assist for the mouse only when the game allows it.
+
+![The pause menu with a controller](docs/manual/images/pause-controller.jpg)
 
 **"Controller detected".** The first time a controller shows up while the page is open (on the title screen, or during a map), a box asks how to play with it: **A** *Play on my own with this controller*, or **X** *Split-screen multiplayer* (see **Split-screen** in section 20). The game waits while the box is up, except in an online game, where the others play on (and split-screen is not offered there). **B** or **Esc** closes it (*Not now*); **Back** ticks *Don't ask again*, which turns the box off on this computer; the **D-pad** shows or hides the list of controller buttons. Each controller is asked about once while the page is open.
 
@@ -934,6 +986,21 @@ What each file is checked for:
 
 Names never clash: a second file with the same name gets " (2)".
 
+### Store packages: itch.io and Steam
+
+![Export → For stores, with the Publishing section](docs/manual/images/export-stores.jpg)
+
+The Export window's **For stores** group makes the files a store asks for, from the same builds. **Select all** leaves them out: tick them yourself.
+
+- **itch.io upload:** `html5.zip` (the web game with `index.html` at its top, for itch.io's "playable in the browser"; itch.io's limits are checked), the Windows, macOS and Linux files you ticked in their own folders, a README with the **butler** commands to upload each one, and `store-page.txt`.
+- **Steam build folders:** `content/windows`, `content/macos` and `content/linux` (Windows alone when no desktop format is ticked), `scripts/app_build_<AppID>.vdf` with one depot per folder, a README with the SteamCMD steps, launch options and Steam's picture sizes, and `store-page.txt`.
+
+When one is ticked, a **Publishing** section asks for the itch.io name and game page, the Steam App ID and depot IDs, the store line, short description, description, tags, content warnings and pictures. Ids you have not entered stay clear placeholders (like `YOUR_APP_ID`): nothing is made up. With no store text written, `store-page.txt` holds a draft made from what the game holds, marked DRAFT for you to check. These details are kept with the project and never put in an exported game. **The app never uploads anything and never signs in to a store:** you upload with butler or SteamCMD yourself, with your own account, as the README says.
+
+### Export history
+
+**Export history** in the Export window lists your past exports: name, project, date, version, formats, what was included, and each file's result and size. It says when the project has changed since, and compares an export with the one before. **Repeat** ticks the same choices again (you still press **Export**, and every check runs as usual); **Forget** removes one. The list is kept in this browser only, never in the project or a game.
+
 ---
 
 ## 17. Importing
@@ -1014,7 +1081,10 @@ Names never clash: a second file with the same name gets " (2)".
 - **A lift won't go up:** it needs room at the top: its ceiling must be at least 6 above its top height. Problems says so.
 - **A teleporter does nothing:** select it and choose a destination under **Sends to**.
 - **The story text isn't read aloud:** the device has no voice for it, or the browser blocks speech; recordings always work.
-- **Exported game is big:** pictures and sounds make most of the size. Use My files to remove ones you don't use.
+- **Exported game is big:** pictures and sounds make most of the size. Use Files / Creation Studio to remove ones you don't use.
+- **A controller does nothing:** press one of its buttons. Browsers only show a controller after a button is pressed. Its settings are in the pause menu.
+- **The Asset Studio won't draw what I described:** with no image provider set up, it makes only what its own generators can (textures, skies, effects, decals, HUD pieces, signs, props). For people and creatures, use the **Characters** tab. To draw anything from words, add your own provider under **Image providers**.
+- **Uploading to itch.io or Steam:** the app makes the files but never uploads. Use butler (itch.io) or SteamCMD (Steam) with your own account, as the README in each package says.
 - **Back up** before big changes: **Backup** in the top bar.
 
 ---

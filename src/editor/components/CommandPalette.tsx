@@ -41,7 +41,7 @@ const GAME_TABS: [GameTab, string, string[]][] = [
   ['touch', 'Phone controls', ['touch', 'mobile', 'buttons']],
   ['multiplayer', 'Multiplayer', ['online', 'deathmatch', 'co-op', 'bots', 'horde']],
   ['flashlight', 'Flashlight', ['torch', 'light', 'battery']],
-  ['aiming', 'Aiming', ['aim down sights', 'scope', 'zoom', 'ads']],
+  ['aiming', 'Aiming', ['aim down sights', 'scope', 'zoom', 'ads', 'aim assist', 'controller', 'gamepad']],
   ['hud', 'HUD', ['crosshair', 'health bar', 'objectives', 'minimap', 'compass', 'boss bar', 'credits']],
 ];
 
@@ -58,7 +58,7 @@ const LIBRARY_TABS: [SidebarTab, string, string[]][] = [
   ['story', 'Story', ['events', 'dialogue', 'documents', 'cutscenes', 'signs']],
   ['multiplayer', 'Multiplayer', ['online']],
   ['campaigns', 'Episodes and campaigns', ['title screen', 'episodes']],
-  ['library', 'My files', ['asset library', 'sounds', 'sprites', 'import', 'record']],
+  ['library', 'Files / Creation Studio', ['my files', 'creation studio', 'studio', 'asset library', 'sounds', 'sprites', 'import', 'record']],
 ];
 
 /** Every command (exported for the check that no two share a name: the list is keyed by name). */
@@ -86,6 +86,12 @@ export function allCommands(): Command[] {
       group: 'Project',
       tags: ['html', 'download', 'share', 'publish', 'exe', 'android', 'windows', 'mac'],
       run: () => store.openDialog({ kind: 'export' }),
+    },
+    {
+      name: 'Export pictures and animations (sprite sheets, GIF, BMP, JSON)',
+      group: 'Project',
+      tags: ['sprite sheet', 'gif', 'bmp', 'png', 'aseprite', 'json', 'frames', 'download'],
+      run: () => store.openDialog({ kind: 'asset-export' }),
     },
     { name: 'Download a backup file (.sfm)', group: 'Project', tags: ['backup', 'save file'], run: then(() => void store.exportPackage()) },
     // RECOV: Version History.
@@ -119,6 +125,24 @@ export function allCommands(): Command[] {
     { name: 'Show or hide ceilings', group: 'View', tags: ['roof'], keys: 'Shift+C', run: then(() => store.toggleLayer('ceilings')) },
     { name: 'Game settings', group: 'Game', tags: ['rules', 'options'], run: () => store.openDialog({ kind: 'game-settings' }) },
     { name: 'Animation studio', group: 'Art', tags: ['animate', 'sprite', 'frames', 'draw'], run: () => store.openDialog({ kind: 'studio' }) },
+    {
+      name: '3D model to sprites',
+      group: 'Art',
+      tags: ['import', 'glb', 'gltf', 'obj', 'stl', 'blender', 'model', 'render', 'directions'],
+      run: () => store.openDialog({ kind: 'model-import' }),
+    },
+    {
+      name: 'Weapon Studio',
+      group: 'Art',
+      tags: ['weapon', 'gun', 'make', 'design', 'full auto', 'semi', 'burst', 'aim', 'scope', 'reload', 'melee', 'bow', 'crossbow'],
+      run: () => store.openDialog({ kind: 'weapon-studio' }),
+    },
+    {
+      name: 'Asset Studio',
+      group: 'Art',
+      tags: ['generate', 'texture', 'sprite', 'effect', 'sky', 'sign', 'hud', 'assets', 'ai'],
+      run: () => store.openDialog({ kind: 'asset-studio' }),
+    },
     {
       name: 'Music: listen to and make tunes',
       group: 'Sound',

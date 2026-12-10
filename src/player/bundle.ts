@@ -8,6 +8,8 @@ import { decodeImage } from '../editor/art';
 import { frameId, pickAnimation, type SpriteSheet } from '../project/media';
 import type { AssetMeta, Project } from '../project/types';
 import type { GameImage } from '../runtime/textures';
+import { registerProjectWeapons } from '../weaponstudio/engine';
+import { weaponArtSource } from '../weaponstudio/browser';
 
 export interface GameBundle {
   project: Project;
@@ -19,6 +21,8 @@ export interface GameBundle {
   audio: Map<string, Uint8Array>;
   textureScales: Record<string, number>;
   sheets: Record<string, SpriteSheet>;
+  /** The sky pictures the maps use (Environment.skyPicture), by asset id; not in the texture array. */
+  skies: GameImage[];
 }
 
 const firstFrame = (sheet: SpriteSheet) => pickAnimation(sheet, ['idle'])?.frames[0] ?? 0;
@@ -33,6 +37,8 @@ export function makeBundle(
   sound: (a: AssetMeta) => Uint8Array | null,
   frame: (a: AssetMeta, img: HTMLCanvasElement, n: number) => HTMLCanvasElement = (a, img, n) => cutFrame(img, a.sheet!, n),
 ): GameBundle {
+  // The project's Weapon Studio weapons become the game's before it starts (an exported game, an online guest).
+  registerProjectWeapons(project, weaponArtSource(picture));
   const images: GameImage[] = [];
   const pictures = new Map<string, HTMLCanvasElement>();
   const audio = new Map<string, Uint8Array>();
@@ -60,7 +66,14 @@ export function makeBundle(
     pictures.set(a.id, first);
     for (const n of new Set(a.sheet.animations.flatMap((x) => x.frames))) images.push({ id: frameId(a.id, n), source: frame(a, img, n) });
   }
-  return { project, images, pictures, audio, textureScales, sheets };
+  // Sky pictures (usually 'sky' assets, made in the Asset Studio): whole, for the sky shader.
+  const skies: GameImage[] = [];
+  for (const id of new Set(project.levels.map((l) => l.environment.skyPicture).filter((x): x is string => !!x))) {
+    const a = project.assets.find((x) => x.id === id && (x.kind === 'sky' || x.kind === 'texture' || x.kind === 'sprite'));
+    const img = a ? picture(a) : null;
+    if (img) skies.push({ id, source: img });
+  }
+  return { project, images, pictures, audio, textureScales, sheets, skies };
 }
 
 /** A bundle from a project and its files (an exported game, or an imported package). */
@@ -68,7 +81,7 @@ export async function bundleFromFiles(project: Project, files: Map<string, Uint8
   const decoded = new Map<string, HTMLCanvasElement>();
   await Promise.all(
     project.assets
-      .filter((a) => a.kind === 'texture' || a.kind === 'sprite')
+      .filter((a) => a.kind === 'texture' || a.kind === 'sprite' || a.kind === 'sky')
       .map(async (a) => {
         const bytes = files.get(a.file ?? a.id);
         const img = bytes ? await decodeImage(bytes, a.mime) : null;

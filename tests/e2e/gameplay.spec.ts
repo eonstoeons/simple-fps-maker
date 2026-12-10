@@ -453,11 +453,15 @@ test('every difficulty plays differently, as set in Game settings', async ({ pag
   const zombies = things.filter((t) => t.type === 'enemy_zombie').map((t) => t.id);
   const packs = things.filter((t) => t.type === 'pickup_health').map((t) => t.id);
   const count = (ids: string[], pct: number) => ids.filter((id) => kept(id, pct)).length;
+  // Enemy health per difficulty comes from the difficulty table (the balance, BAL-1: 55/80/100/120 %), as AUD-1 did.
+  const pct = gs.difficulty.levels;
+  expect([pct.easy.enemyHealth, pct.medium.enemyHealth, pct.hard.enemyHealth, pct.insane.enemyHealth]).toEqual([55, 80, 100, 120]);
+  const hpAt = (d: 'easy' | 'medium' | 'hard' | 'insane') => Math.round((50 * pct[d].enemyHealth) / 100);
   const expected = {
-    easy: { hp: 40, start: 100, bullets: 75, count: count(zombies, 75), health: 8, hurt: 10 },
-    medium: { hp: 50, start: 100, bullets: 50, count: 8, health: 8, hurt: 10 },
-    hard: { hp: 60, start: 80, bullets: 50, count: 8, health: count(packs, 90), hurt: 15 },
-    insane: { hp: 75, start: 100, bullets: 35, count: 8, health: count(packs, 75), hurt: 10 },
+    easy: { hp: hpAt('easy'), start: 100, bullets: 75, count: count(zombies, 75), health: 8, hurt: 10 },
+    medium: { hp: hpAt('medium'), start: 100, bullets: 50, count: 8, health: 8, hurt: 10 },
+    hard: { hp: hpAt('hard'), start: 80, bullets: 50, count: 8, health: count(packs, 90), hurt: 15 },
+    insane: { hp: hpAt('insane'), start: 100, bullets: 35, count: 8, health: count(packs, 75), hurt: 10 },
   };
   await play(page);
   const seen: Record<string, unknown> = {};
@@ -515,7 +519,10 @@ test('a placed enemy can have its own numbers, and appear only on some difficult
   expect(props).toEqual({ health: 300, ambush: true, easy: false });
 
   let s = await play(page);
-  expect(s.enemies[0].health).toBe(300);
+  // Its own 300, times the difficulty's enemy health (Medium 80% since the balance, BAL-1; AUD-1 precedent).
+  const medium = await page.evaluate(() => window.sfm.gameSettings().difficulty.levels.medium.enemyHealth);
+  expect(medium).toBe(80);
+  expect(s.enemies[0].health).toBe(Math.round((300 * medium) / 100));
   expect(await page.evaluate(() => window.sfm.play.setDifficulty('easy'))).toBe(true);
   s = await state(page);
   expect(s.enemies).toHaveLength(0);

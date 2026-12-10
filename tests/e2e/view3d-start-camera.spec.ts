@@ -1,10 +1,11 @@
 /**
- * The 3D view coming up (the owner: "when the player switches to 3D preview or 3D map it puts the camera in the center
- * of the ground portion of the map, not way far away or up in the sky"). A 48 x 48 map with two rooms off in its
- * north-east: switched to Map + 3D, and again (from the map) to 3D, the camera is over what is built on the floor
- * being edited, a few walls up and a few cells off, looking at its floor a little down, far closer than Reset view.
- * Between Map + 3D and 3D (the 3D view stays up) the camera is kept; Reset view still gives the overview. Real clicks
- * on the view buttons; the camera is read with sfm.view.camera(). sfm only lays out the rooms.
+ * The 3D view coming up. The owner, 2026-12-10 (replacing the earlier close-up of the floor being edited): the map
+ * centred on its footprint with the ground floor as its foundation, the camera at a useful elevated angle that shows the
+ * floor and its boundaries, adapted to the map's size, never looking at empty space. A 48 x 48 map with two rooms off
+ * in its north-east: switched to Map + 3D, and again (from the map) to 3D, the camera looks at the rooms at ground
+ * level from the south and above, and every corner of what is built (ground to ceiling) is on screen. Between Map + 3D
+ * and 3D (the 3D view stays up) the camera is kept; Reset view frames it with a little more room. Real clicks on the
+ * view buttons; the camera is read with sfm.view.camera(), corners with sfm.view.screenPoint(). sfm only lays out the rooms.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { collectErrors } from './helpers';
@@ -24,26 +25,31 @@ const looksAt = (page: Page) =>
     return { x: c.x, y, kind: cell?.kind ?? 'off the map', height: cell?.floorHeight ?? -1, off: Math.hypot(c.z / 8, c.y - y) };
   });
 
-/** The camera is the close framing over the rooms: over their floor, looking at a floor cell a little down, a few walls up. */
+/** The camera frames the rooms: looking north and down at their middle at ground level, every built corner on screen. */
 async function framed(page: Page, what: string) {
   const c = await camera(page);
   const sees = await looksAt(page);
   expect(Math.round(c.yaw), `${what}: looking north`).toBe(270);
-  expect(c.pitch, `${what}: a little down, not from the sky`).toBeLessThan(-15);
-  expect(c.pitch, `${what}: a little down, not from the sky`).toBeGreaterThan(-45);
-  expect(c.z, `${what}: two to four walls up`).toBeGreaterThanOrEqual(16);
-  expect(c.z, `${what}: two to four walls up`).toBeLessThanOrEqual(32);
-  expect(sees.kind, `${what}: it looks at the rooms' floor ${JSON.stringify(sees)}`).toBe('floor');
-  // The rooms' floor is x 31..44, y 5..21: the camera looks into it, from a few cells off.
-  expect(sees.x).toBeGreaterThan(31);
+  expect(c.pitch, `${what}: well down, never straight down`).toBeLessThan(-35);
+  expect(c.pitch, `${what}: well down, never straight down`).toBeGreaterThan(-76);
+  // It looks at the rooms (x 30..45, y 4..22), not the map's empty middle (24, 24).
+  expect(sees.x, `${what} ${JSON.stringify(sees)}`).toBeGreaterThan(31);
   expect(sees.x).toBeLessThan(45);
-  expect(sees.y).toBeGreaterThan(5);
+  expect(sees.y).toBeGreaterThan(4);
   expect(sees.y).toBeLessThan(22);
-  expect(sees.off, `${what}: close (cells from the camera to what it looks at)`).toBeLessThan(10);
+  // Every corner of what is built, on the ground and at the ceiling (8 steps), is on screen.
+  const off = await page.evaluate(() => {
+    const miss: string[] = [];
+    for (const x of [30, 46]) for (const y of [4, 23]) for (const z of [0, 8]) if (!window.sfm.view.screenPoint(x, y, z)) miss.push(`${x},${y},${z}`);
+    return miss;
+  });
+  expect(off, `${what}: corners off screen`).toEqual([]);
+  // Only as far as it takes: a 16 x 19 area is seen from well under 40 cells away.
+  expect(sees.off, `${what}: not far away`).toBeLessThan(40);
   return c;
 }
 
-test('switched to Map + 3D and to 3D, the camera starts over the middle of what is built, close; kept between the two; Reset view is still the overview', async ({
+test('switched to Map + 3D and to 3D, the camera frames what is built on the ground floor, all of it on screen; kept between the two; Reset view a little further', async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -68,28 +74,31 @@ test('switched to Map + 3D and to 3D, the camera starts over the middle of what 
   });
   expect(size).toEqual([48, 48, 'empty']);
 
-  // ---- Map + 3D: the 3D view comes up over the rooms, close.
+  // ---- Map + 3D: the 3D view comes up framing the rooms.
   await page.getByTestId('view-mode-split').click();
   await expect.poll(() => page.evaluate(() => window.sfm.view.sample()?.builds ?? 0)).toBeGreaterThan(0);
   const split = await framed(page, 'Map + 3D');
   await page.screenshot({ path: test.info().outputPath('split-start.png') });
 
-  // ---- Reset view: the overview (high over the whole of it), as before; far higher than the start.
+  // ---- Reset view: the same framing with a little more room (at least as high), everything still on screen.
   await page.getByTestId('view3d-reset').click();
   const far = await camera(page);
-  expect(far.z).toBeGreaterThan(split.z + 8);
+  expect(far.z).toBeGreaterThanOrEqual(split.z);
+  await framed(page, 'Reset view');
   // ---- 3D from Map + 3D: the 3D view was up already, the camera is kept.
   await page.getByTestId('view-mode-3d').click();
   await expect(page.getByTestId('view-mode-3d')).toHaveAttribute('aria-pressed', 'true');
   expect(await camera(page)).toEqual(far);
 
-  // ---- Back to the map, then 3D: it comes up over the rooms again, close.
+  // ---- Back to the map, then 3D: it comes up framing the rooms again, for the wider 3D canvas.
   await page.getByTestId('view-mode-map').click();
   await expect(page.getByTestId('view3d')).toHaveCount(0);
   await page.getByTestId('view-mode-3d').click();
   await expect.poll(() => page.evaluate(() => window.sfm.view.sample()?.builds ?? 0)).toBeGreaterThan(0);
   const full = await framed(page, '3D');
-  expect(full).toEqual(split);
+  // The same look point and angle; nearer, since the 3D canvas is wider than half the screen.
+  expect(full.x).toBeCloseTo(split.x, 1);
+  expect(full.z).toBeLessThanOrEqual(split.z + 0.5);
   await page.waitForTimeout(300);
   await page.screenshot({ path: test.info().outputPath('3d-start.png') });
   expect(errors).toEqual([]);

@@ -538,6 +538,11 @@ export interface Enemy {
   foeCheck?: number;
   /** Seconds until a floor (or water) that hurts hurts it again. */
   burnIn?: number;
+  /**
+   * Burning, poisoned or shocked by a Weapon Studio weapon (host): damage a second, bites left (one every half second),
+   * seconds to the next, and whose it is (a fighter's slot, so a quick save keeps plain numbers).
+   */
+  dot?: { dps: number; bites: number; next: number; kind: 'fire' | 'poison' | 'shock'; by: number };
   /** Where it was placed: calm creatures wander near it. */
   homeX: number;
   homeY: number;
@@ -796,6 +801,35 @@ export class EnemyBrain {
       this.say(e, 'pain');
     } else if (e.mode === 'idle' || e.mode === 'wander' || e.mode === 'flee') this.setMode(e, 'chase');
     return false;
+  }
+
+  /** A hit that staggers (a Weapon Studio weapon's Stagger): it flinches, unless dead, in mid-leap or a calm creature. */
+  flinch(e: Enemy): void {
+    if (e.mode === 'dead' || e.leap || !isHostile(e)) return;
+    this.setMode(e, 'pain');
+    this.say(e, 'pain');
+  }
+
+  /**
+   * A hit that knocks it back `dist` cells along (dx, dy): in small steps through the same mover as its walking, so walls,
+   * ledges and other bodies stop it as they would. A boss stands its ground.
+   */
+  knock(e: Enemy, dx: number, dy: number, dist: number): void {
+    const len = Math.hypot(dx, dy);
+    if (e.mode === 'dead' || e.def.boss || !(dist > 0) || len < 1e-6) return;
+    let left = Math.min(dist, 5);
+    while (left > 1e-3) {
+      const s = Math.min(0.2, left);
+      const x0 = e.x;
+      const y0 = e.y;
+      this.host.moveEnemy(e, (dx / len) * s, (dy / len) * s, 0, false);
+      left -= s;
+      // Against a wall or another body: it stops there.
+      if (Math.hypot(e.x - x0, e.y - y0) < s * 0.25) break;
+    }
+    e.body.x = e.x;
+    e.body.y = e.y;
+    e.body.z = e.z;
   }
 
   private setMode(e: Enemy, mode: EnemyMode): void {

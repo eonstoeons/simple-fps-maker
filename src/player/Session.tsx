@@ -54,14 +54,15 @@ import type { GameBundle } from './bundle';
 import { DialogueBox } from './DialogueBox';
 import { DocumentReader } from './DocumentReader';
 import { DocVoice } from './DocVoice';
-import { BobOption, KeyboardOptions, LookSensitivity, PadOptions, PresetOptions, SoundOptions, TextOptions, TouchOptions } from './Options';
-import { Gamepads } from './gamepad';
+import { BobOption, KeyboardOptions, LookSensitivity, MouseAssistOption, PadOptions, PadStatus, PresetOptions, SoundOptions, TextOptions, TouchOptions } from './Options';
+import { BUTTON_SHORT, Gamepads, loadPadSettings, type PadAction } from './gamepad';
+import { controllerOf } from '../project/controller';
 import { padGameOn, setPadMenus } from './padNav';
 import { padSourceFor, type PadRef } from './padSeats';
 import { ScreenOwner } from './paneContext';
 import { usePadPrompt } from './padPrompt';
 import { ControllerPrompt } from './ControllerPrompt';
-import { PAD_GAME_CONTROLS } from './padControls';
+import { padGameControls } from './padControls';
 import {
   actionOfKey,
   bindingsOf,
@@ -724,6 +725,7 @@ export function Session(props: SessionProps) {
       carry: props.carry,
       keep: props.keep ?? undefined,
       images: bundle.images,
+      skies: bundle.skies,
       audio: bundle.audio,
       tunes: tuneRecipes(bundle.project),
       music: p.music && musicHere,
@@ -1148,7 +1150,9 @@ export function Session(props: SessionProps) {
       // The player's mouse speed and "invert up and down".
       const p = prefsRef.current;
       const k = p.mouse / 100;
-      gameRef.current?.addLook(e.movementX * k, e.movementY * k * (p.invertY ? -1 : 1));
+      // Aim assist for the mouse only when the creator gave it the mouse (Game settings → Aiming); the player's switch is the controller's.
+      const s = pads.current?.settings;
+      gameRef.current?.mouseLook(e.movementX * k, e.movementY * k * (p.invertY ? -1 : 1), { on: s?.aimAssist ?? null, strength: s?.assistStrength ?? null });
     };
     const mouseDown = (e: MouseEvent) => {
       if (e.button === 0 && locked()) {
@@ -1541,7 +1545,7 @@ export function Session(props: SessionProps) {
           {/* Not under a dialogue box that waits for the player (its E goes on with the talk). */}
           {hud.prompt && !paused && !held && !talk?.holds && (
             <div className="play-prompt" data-testid="play-prompt">
-              {touch ? <Hand size={14} /> : <kbd>E</kbd>} {hud.prompt}
+              {touch ? <Hand size={14} /> : <kbd>{pad ? BUTTON_SHORT[pads.current!.settings.buttons.use] : 'E'}</kbd>} {hud.prompt}
             </div>
           )}
           {!paused && !done && <Warnings health={lowHealth} ammo={lowAmmo} />}
@@ -1551,7 +1555,7 @@ export function Session(props: SessionProps) {
             </div>
           )}
           {hint && !paused && !touch && !done && !held && (
-            <ControlsHint keys={bindingsOf(prefsNow)} allowJump={allowJump} match={!!match} torch={!!hud.torch} pad={!!pad || !ownsKeys} aim={hud.canAim} />
+            <ControlsHint keys={bindingsOf(prefsNow)} allowJump={allowJump} match={!!match} torch={!!hud.torch} pad={!!pad || !ownsKeys} aim={hud.canAim} buttons={pads.current!.settings.buttons} />
           )}
           <button
             className="play-pause-btn"
@@ -1860,7 +1864,14 @@ export function Session(props: SessionProps) {
                   <BobOption />
                   <TouchOptions touch={touch} onTouch={setTouch} canChange={canChangeTouch} onLayout={() => setOverlayNow({ kind: 'layout' })} />
                   <KeyboardOptions allowJump={allowJump} />
-                  {pad && <PadOptions pads={pads.current} name={pad} />}
+                  {pad ? (
+                    <PadOptions pads={pads.current} name={pad} controller={controllerOf(settings)} aiming={settings.aim.mode !== 'off'} />
+                  ) : (
+                    <>
+                      <PadStatus />
+                      <MouseAssistOption pads={pads.current} controller={settings.controller} />
+                    </>
+                  )}
                   <PresetOptions onPreset={(p) => gameRef.current?.setPreset(p)} />
                 </div>
                 {!test && (
@@ -1984,7 +1995,7 @@ export function Session(props: SessionProps) {
           pad={padAsk}
           question="How do you want to play?"
           note={online ? 'The game goes on: you are playing online.' : 'The game is paused.'}
-          controls={PAD_GAME_CONTROLS}
+          controls={padGameControls(pads.current?.settings.buttons ?? loadPadSettings().buttons)}
           choices={[
             { id: 'single', button: 'A', label: 'Play on my own with this controller', note: 'It works alongside the keyboard and mouse.' },
             {
@@ -2029,6 +2040,7 @@ function ControlsHint({
   torch,
   pad,
   aim,
+  buttons,
 }: {
   keys: KeyBindings;
   allowJump: boolean;
@@ -2036,25 +2048,21 @@ function ControlsHint({
   torch: boolean;
   pad: boolean;
   aim: boolean;
+  /** The controller's buttons (the player can set them: More controller settings). */
+  buttons: Record<PadAction, number>;
 }) {
-  if (pad)
+  if (pad) {
+    const b = (a: PadAction) => <kbd>{BUTTON_SHORT[buttons[a]]}</kbd>;
     return (
       <div className="play-hint" data-testid="play-hint">
-        Controller: <kbd>L stick</kbd> move · <kbd>R stick</kbd> look · <kbd>RT</kbd> shoot ·{' '}
-        {aim && (
-          <>
-            <kbd>LT</kbd> aim ·{' '}
-          </>
-        )}
-        <kbd>A</kbd> jump · <kbd>X</kbd> use · <kbd>B</kbd> reload · <kbd>Y</kbd> weapon ·{' '}
-        {torch && (
-          <>
-            <kbd>D-pad ↑</kbd> flashlight ·{' '}
-          </>
-        )}
+        Controller: <kbd>L stick</kbd> move · <kbd>R stick</kbd> look · {b('fire')} shoot ·{' '}
+        {aim && <>{b('aim')} aim · </>}
+        {b('jump')} jump · {b('use')} use · {b('reload')} reload · {b('next')} weapon ·{' '}
+        {torch && <>{b('light')} flashlight · </>}
         <kbd>Start</kbd> pause
       </div>
     );
+  }
   // Each key stays on one line with what it does.
   const items: React.ReactNode[] = [
     'Click to look around',

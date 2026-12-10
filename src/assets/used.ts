@@ -5,7 +5,7 @@
 import type { Level } from '../project/types';
 import { isHordeCreature } from '../project/multiplayer';
 import { CLASSIC_ENEMY_IDS, getCreature, getProp } from './library';
-import { getPackWeapon } from './weaponPacks';
+import { getPackWeapon, PROJECT_WEAPON_LIST } from './weaponPacks';
 
 export interface UsedPictures {
   /** Enemy ids (the classic nine and library creatures) whose frames are needed. */
@@ -59,6 +59,8 @@ export function usedPackWeapons(data: unknown, weapons: Partial<Record<string, {
   };
   walk(data);
   for (const [id, w] of Object.entries(weapons)) if (w?.start && getPackWeapon(id)) out.add(id);
+  // Weapon Studio weapons the game starts with (their design says so, not Game settings).
+  for (const p of PROJECT_WEAPON_LIST) if (p.studio?.start) out.add(p.id);
   for (const id of also) if (getPackWeapon(id)) out.add(id);
   return [...out].sort();
 }

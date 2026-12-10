@@ -300,6 +300,11 @@ uniform float uClouds;
 uniform vec3 uCloudColor;
 uniform float uStars;
 uniform float uDither;
+// The map's own sky picture (Environment.skyPicture): a panorama all the way round, its horizon 68% of the way down.
+uniform sampler2D uSkyPic;
+uniform float uHasPic;
+uniform float uPicHaze;
+uniform float uPicFlash;
 out vec4 outColor;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float hash3(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
@@ -337,6 +342,12 @@ void main() {
   float st = step(0.94, hash3(g)) * step(length(fract(sp) - pos), 0.3) * (0.45 + 0.55 * hash3(g + 9.1));
   st *= (1.0 - cl) * uStars * smoothstep(0.02, 0.25, up) * (1.0 - smoothstep(0.1, 0.28, dot(c, vec3(0.3, 0.55, 0.15))));
   c += vec3(0.78, 0.82, 0.95) * st;
+  if (uHasPic > 0.5) {
+    float e = asin(clamp(dir.y, -1.0, 1.0)) / 1.5707963;
+    vec2 puv = vec2(atan(dir.z, dir.x) / 6.2831853 + 0.5, clamp(0.68 * (1.0 - e), 0.0, 0.999));
+    // Rain, weather and lightning change it as they change the drawn skies.
+    c = mix(texture(uSkyPic, puv).rgb, uHorizon, uPicHaze) + uPicFlash * vec3(0.7, 0.74, 0.86);
+  }
   if (uDither > 0.0) c = floor(c * 20.0 + bayer4(gl_FragCoord.xy)) / 20.0;
   outColor = vec4(c, 1.0);
 }`;
@@ -483,6 +494,10 @@ const SKY_UNIFORMS = [
   'uCloudColor',
   'uStars',
   'uDither',
+  'uSkyPic',
+  'uHasPic',
+  'uPicHaze',
+  'uPicFlash',
 ] as const;
 const LINE_UNIFORMS = ['uViewProj', 'uColor', 'uEye', 'uFogColor', 'uFogDensity', 'uAmbient', 'uTint', 'uDither', 'uFlash'] as const;
 const POINT_UNIFORMS = ['uViewProj', 'uPixels', 'uEye', 'uFogColor', 'uFogDensity', 'uAmbient', 'uTint', 'uDither', 'uFlash'] as const;
@@ -692,6 +707,11 @@ export class Renderer {
   private lines!: WebGLProgram;
   private linesU!: Record<(typeof LINE_UNIFORMS)[number], WebGLUniformLocation | null>;
   private sky!: WebGLProgram;
+  /** The map's own sky picture (null: the drawn sky), kept to upload again after the graphics card is reset. */
+  private skySource: TexImageSource | null = null;
+  private skyTex: WebGLTexture | null = null;
+  /** 1 × 1, bound when there is no sky picture: the sky shader always has its own texture on unit 0. */
+  private skyBlank: WebGLTexture | null = null;
   private skyU!: Record<(typeof SKY_UNIFORMS)[number], WebGLUniformLocation | null>;
   private blit!: WebGLProgram;
   private blitU!: Record<(typeof BLIT_UNIFORMS)[number], WebGLUniformLocation | null>;
@@ -775,6 +795,7 @@ export class Renderer {
       this.lost = false;
       this.uploadTextures();
       this.uploadOverlays();
+      this.uploadSky();
       if (this.staticSource) this.setStaticMesh(this.staticSource);
       if (this.waterSource) this.setWaterMesh(this.waterSource);
       this.failed = false;
@@ -835,6 +856,11 @@ export class Renderer {
     this.lines = compile(gl, LINE_VS, LINE_FS);
     this.linesU = uniforms(gl, this.lines, LINE_UNIFORMS);
     this.sky = compile(gl, SKY_VS, SKY_FS);
+    this.skyBlank = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.skyBlank);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     this.skyU = uniforms(gl, this.sky, SKY_UNIFORMS);
     this.blit = compile(gl, BLIT_VS, BLIT_FS);
     this.blitU = uniforms(gl, this.blit, BLIT_UNIFORMS);
@@ -1061,6 +1087,33 @@ export class Renderer {
   private missing = new Set<string>();
   /** Is there a picture with this id (built-in or the creator's)? */
   hasLayer = (id: string): boolean => this.layers.has(id);
+
+  /** The map's own sky picture (a panorama, see Environment.skyPicture), or null for the drawn sky. */
+  setSkyPicture(source: TexImageSource | null): void {
+    this.skySource = source;
+    this.uploadSky();
+  }
+
+  private uploadSky(): void {
+    const gl = this.gl;
+    if (this.skyTex) gl.deleteTexture(this.skyTex);
+    this.skyTex = null;
+    if (this.gone || !this.skySource) return;
+    const tex = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.skySource);
+    // All the way round: the left and right edges meet. Big pixels, like the rest of the game.
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    this.skyTex = tex;
+  }
+
+  /** Is a sky picture showing instead of the drawn sky? */
+  get hasSkyPicture(): boolean {
+    return !!this.skyTex;
+  }
 
   /** Upload the screen pictures (weapon frames), each as its own texture. */
   setOverlayImages(images: { id: string; source: TexImageSource }[]): void {
@@ -1481,6 +1534,13 @@ export class Renderer {
     gl.uniform3fv(this.skyU.uCloudColor, look.cloudColor);
     gl.uniform1f(this.skyU.uStars, look.stars);
     gl.uniform1f(this.skyU.uDither, this.preset === 'dos' ? 1 : 0);
+    // Always a texture of its own on unit 0: what was left there may be the picture being drawn into.
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.skyTex ?? this.skyBlank);
+    gl.uniform1i(this.skyU.uSkyPic, 0);
+    gl.uniform1f(this.skyU.uHasPic, this.skyTex ? 1 : 0);
+    gl.uniform1f(this.skyU.uPicHaze, Math.max(f.rain || f.overcast ? 0.35 : 0, f.skyTint ? Math.min(1, f.skyTint.amount) : 0));
+    gl.uniform1f(this.skyU.uPicFlash, f.skyFlash ? Math.min(1, f.skyFlash) * 0.55 : 0);
     gl.bindVertexArray(this.emptyVao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }

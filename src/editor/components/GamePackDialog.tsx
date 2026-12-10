@@ -333,7 +333,7 @@ function Choices({
       <Field label="Description" hint="Optional: a line about the game, for the campaign card and the export.">
         <input className="input" value={o.description} maxLength={300} onChange={(e) => set({ description: e.target.value })} data-testid="pack-description" />
       </Field>
-      <Field label="Cover" hint="A picture from My files for the campaign card and its title screen.">
+      <Field label="Cover" hint="A picture from Files / Creation Studio for the campaign card and its title screen.">
         <PicturePick value={o.cover} onChange={(v) => set({ cover: v })} testId="pack-cover" />
       </Field>
       <Field label="Theme">

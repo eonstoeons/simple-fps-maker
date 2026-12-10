@@ -9,7 +9,7 @@ export const EXPORT_HELP: Record<string, HelpEntry> = {
     about: 'Every format the Export window lists, and whether this app can make it here (a .dmg cannot: it needs a Mac).',
     args: [],
     returns: '{ id, name, file, available, reason? }[]',
-    example: "sfm.exportFormatList().filter((f) => f.available).map((f) => f.id)   // ['html', 'windows', 'mac', 'linux', 'android', 'sfm', 'zip']",
+    example: "sfm.exportFormatList().filter((f) => f.available).map((f) => f.id)   // ['html', 'windows', 'mac', 'linux', 'android', 'sfm', 'zip', 'itch', 'steam']",
   },
   exportFormats: {
     group: G,
@@ -21,7 +21,7 @@ export const EXPORT_HELP: Record<string, HelpEntry> = {
         type: '{ … }',
         about: 'What to make.',
         fields: [
-          { name: 'formats', type: 'string[]', about: "Format ids: 'html', 'windows', 'mac', 'linux', 'android', 'sfm' (editable project), 'zip' (package)." },
+          { name: 'formats', type: 'string[]', about: "Format ids: 'html', 'windows', 'mac', 'linux', 'android', 'sfm' (editable project), 'zip' (package), 'itch' (itch.io upload folders and butler commands), 'steam' (SteamPipe content folders and app build script). Nothing is uploaded." },
           {
             name: 'scope',
             type: "'project' | 'maps' | 'campaigns' | 'packs' | 'projects'",

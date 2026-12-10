@@ -49,7 +49,8 @@ import { SplitScreen } from './SplitScreen';
 import type { Seat } from './padSeats';
 import { usePadPrompt } from './padPrompt';
 import { ControllerPrompt } from './ControllerPrompt';
-import { PAD_GAME_CONTROLS } from './padControls';
+import { padGameControls } from './padControls';
+import { loadPadSettings } from './gamepad';
 
 type Step =
   | { kind: 'title' }
@@ -433,7 +434,7 @@ export function GameShell({
     <ControllerPrompt
       pad={padAsk}
       question="How do you want to play?"
-      controls={PAD_GAME_CONTROLS}
+      controls={padGameControls(loadPadSettings().buttons)}
       choices={[
         { id: 'single', button: 'A', label: 'Play on my own with this controller', note: 'It works alongside the keyboard and mouse.' },
         {

@@ -6,7 +6,7 @@
  */
 import type { WeaponId } from '../project/things';
 import type { ArcherySettings } from '../project/types';
-import { PACK_WEAPON_LIST, type PackWeapon } from '../assets/weaponPacks';
+import { onProjectWeapons, PACK_WEAPON_LIST, type PackWeapon } from '../assets/weaponPacks';
 
 export interface WeaponDef {
   id: WeaponId;
@@ -66,6 +66,25 @@ export interface WeaponDef {
   thrown?: { flying: string[]; rest?: string; stuck?: string; size: number; shaft: boolean };
   /** Makes no noise that wakes enemies (a blowgun). */
   quiet?: boolean;
+  /** One shot a press of fire: holding fire does not keep shooting (Weapon Studio weapons set semi-automatic). */
+  semi?: boolean;
+  /**
+   * Seconds a reload from an empty magazine takes (it chambers a round as well); `reload` is then the tactical reload,
+   * with rounds still in it. Absent: every reload takes `reload`. Weapon Studio weapons set it.
+   */
+  reloadEmpty?: number;
+  /**
+   * Weapon Studio weapons: damage times `headshot` on the top fifth of a body, a `crit` percent chance of a critical hit
+   * (damage times `critMult`), and bullets that lose damage with distance (`falloff`: full up to `start` cells, down to
+   * `min` percent at `end`), pushing an enemy back `knockback` cells and making it flinch `stagger` percent of the
+   * time (both shared between the pellets of one shot), and setting it burning, poisoned or shocked: `dot.dps` damage a
+   * second for `dot.seconds`. Bows and crossbows keep theirs in `archery`.
+   */
+  hit?: { headshot: number; crit: number; critMult: number; falloff?: { start: number; end: number; min: number }; knockback?: number; stagger?: number; dot?: { dps: number; seconds: number; kind: 'fire' | 'poison' | 'shock' } };
+  /** Weapon Studio: rounds each shot uses (1 when absent; the last rounds still fire). */
+  ammoPerShot?: number;
+  /** Weapon Studio: it never runs out (its magazine stays full, so it never reloads). */
+  infinite?: boolean;
 }
 
 export const WEAPONS: Record<WeaponId, WeaponDef> = {
@@ -265,3 +284,36 @@ export function packWeaponDef(p: PackWeapon, base: WeaponDef): WeaponDef {
 
 // Every pack weapon of the weapon library, made from its base (their ids are carried as WeaponId).
 for (const p of PACK_WEAPON_LIST) WEAPONS[p.id as WeaponId] = packWeaponDef(p, WEAPONS[p.base as WeaponId]);
+
+/** A Weapon Studio weapon's WeaponDef: a pack weapon's, with what the studio sets (src/weaponstudio/engine.ts). */
+export function studioWeaponDef(p: PackWeapon, base: WeaponDef): WeaponDef {
+  const def = packWeaponDef(p, base);
+  const st = p.studio;
+  if (!st) return def;
+  // No pictures of its own: its base's, as its base shows them.
+  if (!st.ownFrames) {
+    def.frames = base.frames;
+    def.viewScale = base.viewScale;
+  } else def.viewScale = 1;
+  if (st.spread !== undefined) def.spread = st.spread;
+  if (st.semi) def.semi = true;
+  if (st.reloadEmpty !== undefined && st.reloadEmpty > 0) def.reloadEmpty = st.reloadEmpty;
+  if (st.hit) def.hit = st.hit;
+  else delete def.hit;
+  if (st.ammoPerShot && st.ammoPerShot > 1) def.ammoPerShot = Math.round(st.ammoPerShot);
+  if (st.infinite) def.infinite = true;
+  if (st.hitAt !== undefined) def.hitAt = st.hitAt;
+  if (def.heavy && st.heavyTime) def.heavy = { ...def.heavy, rate: Math.max(def.heavy.rate, st.heavyTime) };
+  def.flash = st.flash;
+  def.fx = st.fx ?? 'plasma';
+  def.aims = st.aim.on;
+  if (st.aim.on && p.stats.scope) def.scope = p.stats.scope;
+  else delete def.scope;
+  return def;
+}
+
+// The open project's Weapon Studio weapons, the same way (they come and go with the project).
+onProjectWeapons((now, gone) => {
+  for (const id of gone) delete (WEAPONS as Record<string, WeaponDef>)[id];
+  for (const p of now) WEAPONS[p.id as WeaponId] = studioWeaponDef(p, WEAPONS[p.base as WeaponId]);
+});

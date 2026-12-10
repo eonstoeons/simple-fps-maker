@@ -18,3 +18,8 @@ docs/OWNER_NOTES.md
 
 # Helper agents: their own builds and test output
 .agents/
+
+# Local secrets (provider keys live in the browser, never in files; keep any local env files out of the repo)
+.env
+.env.*
+!.env.example

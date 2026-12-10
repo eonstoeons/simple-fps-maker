@@ -127,7 +127,8 @@ test('a scripted change (sfm.batch) is listed in Activity in plain words, with S
   });
   await expect(page.getByTestId('toasts')).toContainText('AI: two rooms');
   await page.getByTestId('bottom-panel').getByRole('tab', { name: 'Activity' }).click();
-  const item = page.getByTestId('activity-list').locator('li').first();
+  // The change's own entry (Version History's 'kept Before AI or Script Change' note can land above it: RECOV).
+  const item = page.getByTestId('activity-list').locator('li').filter({ hasText: /^.*AI: two rooms:/ }).first();
   await expect(item).toContainText(/AI: two rooms: \d+ cells and 1 object on Map 1, Ground floor\. Ctrl\+Z undoes all of it\./);
   await item.getByTestId('activity-show').click();
   await page.screenshot({ path: `${SHOTS}/b-activity.png` });

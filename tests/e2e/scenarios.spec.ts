@@ -305,7 +305,8 @@ test('D. AI and hands together: the AI builds, the owner edits by hand, the AI a
 
   // Activity says in plain words what the AI did; one Ctrl+Z takes only the AI's last step back.
   await page.getByTestId('bottom-tab-activity').click();
-  await expect(page.getByTestId('activity-list').locator('li').first()).toContainText('AI: more to fight: 2 objects on Research wing');
+  // The change's own entry (Version History's 'kept Before AI or Script Change' note can land above it: RECOV).
+  await expect(page.getByTestId('activity-list').locator('li').filter({ hasText: 'AI: more to fight: 2 objects on Research wing' })).toHaveCount(1);
   await page.screenshot({ path: `${SHOTS}/s-d-together.png` });
   await page.keyboard.press('Control+z');
   const undone = await page.evaluate(() => {

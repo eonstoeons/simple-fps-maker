@@ -5,7 +5,7 @@
  * game all read this one list.
  */
 import { CREATURE_LIST, getCreature, type Creature } from '../assets/library';
-import { LEFT_OUT_WEAPONS, PACK_AMMO, PACK_WEAPON_LIST, type PackWeapon } from '../assets/weaponPacks';
+import { LEFT_OUT_WEAPONS, PACK_AMMO, PACK_WEAPON_LIST, onProjectWeapons, type PackWeapon } from '../assets/weaponPacks';
 import { POWERS } from './powers';
 import { AMMO_NAMES, ENEMY_IDS, WEAPON_AMMO, WEAPON_IDS } from './rules';
 import type { AmmoType, EnemyId, KeyColor, ThingType, WeaponId } from './types';
@@ -574,6 +574,20 @@ const BROKEN_THINGS: readonly ThingInfo[] = [...LEFT_OUT_WEAPONS].map(([id, l]) 
 }));
 
 const byType = new Map([...THINGS, ...CREATURE_THINGS, ...PACK_WEAPON_THINGS, ...PACK_AMMO_THINGS, ...BROKEN_THINGS].map((t) => [t.type, t]));
+
+// The open project's Weapon Studio weapons, placed as weapon_<id>. One no longer in the project stays known (a map that
+// places it gets a problem in the map check), as a weapon left out of the library does.
+onProjectWeapons((now, gone) => {
+  for (const id of gone) {
+    const type = `weapon_${id}` as ThingType;
+    byType.set(type, { type, name: 'Weapon not in this project', tab: null, sprite: '', hint: 'A Weapon Studio weapon that is not in this project (deleted, or from another project).', broken: 'Weapon Studio: this weapon is not in this project' });
+  }
+  for (const p of now) {
+    const type = `weapon_${p.id}` as ThingType;
+    const base = weaponThing(p.base as WeaponId);
+    byType.set(type, { type, name: p.name, tab: 'weapons', sprite: p.pickupUrl ? type : (base?.sprite ?? ''), weapon: p.id as WeaponId, hint: `Made in the Weapon Studio. ${packWeaponHint(p)}` });
+  }
+});
 
 export function thingInfo(type: ThingType): ThingInfo {
   return byType.get(type)!;

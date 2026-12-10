@@ -146,7 +146,8 @@ describe('export session', () => {
 
 describe('formats and names', () => {
   it('lists only real formats; .dmg is unavailable with a reason and never selected', () => {
-    expect(FORMATS.map((f) => f.id)).toEqual(['html', 'windows', 'mac', 'linux', 'android', 'sfm', 'zip']);
+    // itch.io and Steam packages added 2026-12-10 (Export & Publishing Center).
+    expect(FORMATS.map((f) => f.id)).toEqual(['html', 'windows', 'mac', 'linux', 'android', 'sfm', 'zip', 'itch', 'steam']);
     expect(UNAVAILABLE_FORMATS[0].id).toBe('dmg');
     expect(UNAVAILABLE_FORMATS[0].reason).toMatch(/Mac/);
     expect(cleanFormats(['dmg', 'sfm', 'html', 'html', 'nope', 3])).toEqual(['html', 'sfm']);

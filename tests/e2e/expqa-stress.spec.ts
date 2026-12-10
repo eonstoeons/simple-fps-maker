@@ -11,10 +11,11 @@
  * - responsiveness: no single main-thread freeze longer than 5 s during an export.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { statSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { ensureFixture, openExport, openSource, runSession, tick, validate, type Format } from './expqa-driver';
 import { fingerprint, OUT, record, richProject } from './expqa-lib';
+import { readSfm } from '../../src/project/sfm';
 
 test.use({ launchOptions: { args: ['--js-flags=--expose-gc'] } });
 
@@ -96,8 +97,12 @@ test.describe('EXPQA stress', () => {
     const audio = await page.evaluate(() => window.sfm.sounds().filter((a) => !a.recipe).length);
     expect(audio).toBe(8);
     const r = await measured(page, browser, ['html', 'sfm', 'zip'], 'big-audio', { buildMs: Date.now() - t0, audio });
-    // The .sfm carries every sound (about 1.9 MB each).
-    expect(statSync(r.files.get('sfm')!).size).toBeGreaterThan(8 * 1_500_000);
+    // The .sfm carries every sound whole (about 1.9 MB each). The file deflates them (d82f689), and these test tones
+    // pack down to almost nothing, so its size says nothing: read it back instead (AUD-7; src/project/sfm-sounds.test.ts).
+    const back = await readSfm(new Uint8Array(readFileSync(r.files.get('sfm')!)));
+    const sounds = back.project.assets.filter((a) => a.kind === 'sound' && !a.recipe);
+    expect(sounds).toHaveLength(8);
+    for (const a of sounds) expect(back.files.get(a.file ?? a.id)?.length ?? 0, a.name).toBeGreaterThan(1_500_000);
     expect(r.freeze).toBeLessThanOrEqual(5000);
   });
 

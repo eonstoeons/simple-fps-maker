@@ -2066,6 +2066,14 @@ export const HELP: Record<string, HelpEntry> = {
     returns: 'GameState | null (null: not playing)',
     example: 'const s = sfm.play.state(); s.health; s.enemies.filter((e) => e.health > 0).length; s.finished',
   },
+  'play.aimAssist': {
+    group: 'Play-testing (sfm.play)',
+    about:
+      'The enemy controller aim assist would help with now: one in front, in sight and near enough that counts as an enemy (null: none). It says what the game sees, whether or not the game or the player has aim assist on (Game settings → Aiming).',
+    args: [],
+    returns: '{ id, q } | null: the id of the enemy and how far off its middle the crosshair is (0 on it, 1 at the edge of the help)',
+    example: 'sfm.play.face(0); sfm.play.aimAssist()',
+  },
   'play.holdTime': {
     group: 'Play-testing (sfm.play)',
     about: 'Stop game time running by itself, so only simulate() and fire() move it: tests give the same result on any computer.',

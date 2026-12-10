@@ -40,6 +40,19 @@ import {
   type ZipSettings,
 } from '../export/session/formats';
 import { checkApk, checkGameHtml, checkLinux, checkMac, checkPackage, checkStudio, checkWindows, type Checked } from '../export/session/validate';
+import {
+  itchHtmlProblems,
+  itchReadme,
+  STEAM_FOLDER,
+  steamAppBuild,
+  steamReadme,
+  steamScriptName,
+  storePage,
+  type DesktopPlatform,
+} from '../export/session/publish';
+import { steamProblem } from '../project/publishing';
+import { fitPlan, fitWords, ITCH_ART, publishingChecks, STEAM_ART } from '../export/session/storeart';
+import { fingerprint, keptChecks, loadHistory, markDownloaded, saveHistory, withEntry, type HistoryEntry } from '../export/session/history';
 import { ctx2d, encodePng, makeCanvas } from './art';
 import { isPackExport, stuckMaps, stuckMessage } from './exportPlayable';
 import { levelProblems } from './problems';
@@ -109,6 +122,8 @@ export interface ActiveExport {
   notes: string[];
   /** What the window shows when it ends: `Saved "…"` for one file, else a summary. */
   summary: string | null;
+  /** Its entry in this browser's export history (written when it ends; a retry updates the same entry). */
+  historyId: string;
 }
 
 // ---------------------------------------------------------------- the active session
@@ -604,8 +619,193 @@ class Runner {
     };
   }
 
+  /** The desktop files ticked in the window, for the itch.io and Steam packages (Steam: Windows alone when none is). */
+  private desktops(steam: boolean): DesktopPlatform[] {
+    const ticked = (['windows', 'mac', 'linux'] as const).filter((p) => this.req.formats.includes(p));
+    return ticked.length || !steam ? ticked : ['windows'];
+  }
+
+  /**
+   * The store pictures, made only from the pictures the person chose under Publishing: the cover (itch.io cover, Steam
+   * capsules), the logo (Steam library logo) and, for Steam, their screenshots as they are. Plus what to look at.
+   */
+  private async storeArt(u: Unit, which: 'itch' | 'steam', title: string): Promise<{ files: { name: string; data: Uint8Array }[]; words: string[]; checks: string[] }> {
+    const ex = u.source.settings.export;
+    const info = ex.publishing;
+    const files: { name: string; data: Uint8Array }[] = [];
+    const words: string[] = [];
+    const pics = new Map<string, { name: string; bmp: ImageBitmap }>();
+    const ids = [info?.art.cover, info?.art.logo, ...(which === 'steam' ? (info?.art.screenshots ?? []) : [])].filter((x): x is string => !!x);
+    for (const id of new Set(ids)) {
+      const a = u.source.assets.find((x) => x.id === id);
+      const bytes = a ? u.files.get(a.file ?? a.id) : undefined;
+      if (!a || !bytes) continue;
+      try {
+        pics.set(id, { name: a.name, bmp: await createImageBitmap(new Blob([bytes as BlobPart], { type: a.mime || 'image/png' })) });
+      } catch {
+        words.push(`"${a.name}" could not be read as a picture, so nothing was made from it.`);
+      }
+    }
+    const draw = async (bmp: ImageBitmap, p: { w: number; h: number; x: number; y: number; dw: number; dh: number; sharp: boolean }, clear: boolean) => {
+      const c = makeCanvas(p.w, p.h);
+      const g = ctx2d(c);
+      if (!clear) {
+        g.fillStyle = '#000';
+        g.fillRect(0, 0, p.w, p.h);
+      }
+      g.imageSmoothingEnabled = !p.sharp;
+      g.drawImage(bmp, p.x, p.y, p.dw, p.dh);
+      return encodePng(c);
+    };
+    for (const t of which === 'itch' ? ITCH_ART : STEAM_ART) {
+      const id = t.from === 'cover' ? info?.art.cover : info?.art.logo;
+      const src = id ? pics.get(id) : undefined;
+      if (!src) continue;
+      const p = fitPlan(src.bmp.width, src.bmp.height, t);
+      files.push({ name: `store-art/${t.file}`, data: await draw(src.bmp, p, !!t.clear) });
+      words.push(fitWords(t, { name: src.name, w: src.bmp.width, h: src.bmp.height }, p));
+    }
+    if (which === 'steam')
+      for (const [i, id] of (info?.art.screenshots ?? []).entries()) {
+        const src = pics.get(id);
+        if (!src) continue;
+        const n = `store-art/screenshots/${String(i + 1).padStart(2, '0')}.png`;
+        files.push({ name: n, data: await draw(src.bmp, { w: src.bmp.width, h: src.bmp.height, x: 0, y: 0, dw: src.bmp.width, dh: src.bmp.height, sharp: true }, true) });
+        words.push(`${n.slice(10)}: "${src.name}" (${src.bmp.width} × ${src.bmp.height}), as it is.`);
+      }
+    // Sizes first: a closed bitmap reports 0 × 0.
+    const sizes = Object.fromEntries([...pics].map(([id, v]) => [id, { w: v.bmp.width, h: v.bmp.height }]));
+    for (const { bmp } of pics.values()) bmp.close();
+    const checks = publishingChecks(info, { title, description: ex.description, store: which, art: sizes });
+    return { files, words, checks };
+  }
+
+  /** The store page's words, or a draft from what the game holds. */
+  private storeText(u: Unit, title: string): string {
+    const p = u.editable();
+    const c = projectContents(p);
+    const n = (k: number, one: string, many = `${one}s`) => `${k} ${k === 1 ? one : many}`;
+    const facts = [
+      n(c.maps, 'map'),
+      ...(c.campaigns ? [n(c.campaigns, 'campaign')] : []),
+      ...(c.episodes ? [n(c.episodes, 'episode')] : []),
+      ...(c.modes.length ? [`Modes: ${c.modes.join(', ')}`] : []),
+    ];
+    const ex = p.settings.export;
+    return storePage(title, ex.author, ex.publishing?.store, facts, ex.description, ex.publishing?.license ?? '');
+  }
+
+  /** A package for itch.io: the web game as an HTML upload and as a folder, the desktop downloads, the butler commands. */
+  async itch(u: Unit, job: Readonly<ExportJob>, ctx: JobContext): Promise<JobOutput> {
+    const root = u.base;
+    const ex = u.source.settings.export;
+    const info = ex.publishing;
+    const entries: BlobZipEntry[] = [];
+    const checksOf: string[] = [];
+    const add = (name: string, data: Blob | Uint8Array, compress = false, mode?: number) =>
+      entries.push({ name: `${root}/${name}`, data, compress, ...(mode ? { mode } : {}) });
+    const web = await this.build(u, 'html', ctx);
+    const made = await this.game(u, ctx);
+    await ctx.step('packaging', 'Making the HTML upload (index.html at its top).');
+    const html5 = await createZipBlob([{ name: 'index.html', data: web.blob, compress: true }], ctx.signal);
+    const limits = itchHtmlProblems([{ name: 'index.html', bytes: web.blob.size }]);
+    add('html5.zip', html5);
+    add('html5/index.html', web.blob, true);
+    checksOf.push(`index.html: ${web.checks.join(' ')}`);
+    const platforms = this.desktops(false);
+    const files = {} as Record<DesktopPlatform, string>;
+    for (const p of platforms) {
+      const b = await this.build(u, p, ctx);
+      files[p] = outputName(u.base, p);
+      add(`${p}/${files[p]}`, b.blob, p !== 'mac', p === 'linux' ? 0o755 : undefined);
+      checksOf.push(`${files[p]}: ${b.checks.join(' ')}`);
+    }
+    const enc = new TextEncoder();
+    const now = new Date();
+    await ctx.step('packaging', 'Making the store pictures from the ones chosen.');
+    const art = await this.storeArt(u, 'itch', made.title);
+    for (const f of art.files) add(f.name, f.data);
+    add('README.txt', enc.encode(itchReadme({ title: made.title, version: ex.version, info, platforms, files, htmlBytes: web.blob.size, made: now, art: art.words, checks: art.checks })), true);
+    add('store-page.txt', enc.encode(this.storeText(u, made.title)), true);
+    await ctx.step('packaging', `Putting ${entries.length} files into the zip.`);
+    const blob = await createZipBlob(entries, ctx.signal);
+    await ctx.step('validating', 'Checking the zip and the HTML upload inside it.');
+    const checked = await checkPackage(
+      new Uint8Array(await blob.arrayBuffer()),
+      entries.map((e) => ({ name: e.name, bytes: e.data instanceof Blob ? e.data.size : e.data.length })),
+    );
+    const inner = await checkPackage(new Uint8Array(await html5.arrayBuffer()), [{ name: 'index.html', bytes: web.blob.size }]);
+    const named = !!(info?.itch.user && info.itch.game);
+    return {
+      data: blob,
+      mime: MIME.itch,
+      checks: [...checked.checks, `html5.zip: ${inner.checks.join(' ')}`, ...checksOf.map((c) => `Inside: ${c}`)],
+      notes: [
+        `${job.file} holds the folder "${root}" with a READ ME. Nothing was uploaded.`,
+        ...limits,
+        ...(named ? [] : ['The butler commands have placeholders for your itch.io name and game page: enter them under Publishing, or edit the READ ME.']),
+        ...(platforms.length ? [] : ['No desktop downloads: tick Windows, macOS or Linux above to add them.']),
+        ...(art.files.length ? [`${art.files.length} store picture${art.files.length === 1 ? '' : 's'} made from the ones chosen (see the READ ME).`] : []),
+        ...art.checks,
+        ...web.notes,
+      ],
+    };
+  }
+
+  /** SteamPipe's folders: content for each desktop depot and the app build script. */
+  async steam(u: Unit, job: Readonly<ExportJob>, ctx: JobContext): Promise<JobOutput> {
+    const root = u.base;
+    const ex = u.source.settings.export;
+    const info = ex.publishing;
+    const entries: BlobZipEntry[] = [];
+    const checksOf: string[] = [];
+    const add = (name: string, data: Blob | Uint8Array, compress = false, mode?: number) =>
+      entries.push({ name: `${root}/${name}`, data, compress, ...(mode ? { mode } : {}) });
+    const made = await this.game(u, ctx);
+    const platforms = this.desktops(true);
+    const files = {} as Record<DesktopPlatform, string>;
+    for (const p of platforms) {
+      const b = await this.build(u, p, ctx);
+      files[p] = outputName(u.base, p);
+      add(`content/${STEAM_FOLDER[p]}/${files[p]}`, b.blob, p !== 'mac', p === 'linux' ? 0o755 : undefined);
+      checksOf.push(`${files[p]}: ${b.checks.join(' ')}`);
+    }
+    const problem = steamProblem({ steam: info?.steam ?? { appId: '', depots: { windows: '', mac: '', linux: '' } } }, platforms);
+    const enc = new TextEncoder();
+    const now = new Date();
+    add(`scripts/${steamScriptName(info)}`, enc.encode(steamAppBuild(info, platforms, `${made.title} ${ex.version}`)), true);
+    await ctx.step('packaging', 'Making the store pictures from the ones chosen.');
+    const art = await this.storeArt(u, 'steam', made.title);
+    for (const f of art.files) add(f.name, f.data);
+    add('README.txt', enc.encode(steamReadme({ title: made.title, info, platforms, files, problem, made: now, art: art.words, checks: art.checks })), true);
+    add('store-page.txt', enc.encode(this.storeText(u, made.title)), true);
+    await ctx.step('packaging', `Putting ${entries.length} files into the zip.`);
+    const blob = await createZipBlob(entries, ctx.signal);
+    await ctx.step('validating', 'Checking the zip.');
+    const checked = await checkPackage(
+      new Uint8Array(await blob.arrayBuffer()),
+      entries.map((e) => ({ name: e.name, bytes: e.data instanceof Blob ? e.data.size : e.data.length })),
+    );
+    return {
+      data: blob,
+      mime: MIME.steam,
+      checks: [...checked.checks, ...checksOf.map((c) => `Inside: ${c}`)],
+      notes: [
+        `${job.file} holds the folder "${root}" with a READ ME. Nothing was uploaded.`,
+        ...(problem ? [problem] : []),
+        ...(art.files.length ? [`${art.files.length} store picture${art.files.length === 1 ? '' : 's'} made from the ones chosen (see the READ ME).`] : []),
+        ...art.checks,
+        ...(this.req.formats.some((f) => f === 'windows' || f === 'mac' || f === 'linux')
+          ? []
+          : ['No desktop file was ticked, so it has the Windows program.']),
+      ],
+    };
+  }
+
   async run(job: Readonly<ExportJob>, ctx: JobContext, snap: ExportSnapshot): Promise<JobOutput> {
     const u = this.units.get(job.unitId)!;
+    if (job.format === 'itch') return this.itch(u, job, ctx);
+    if (job.format === 'steam') return this.steam(u, job, ctx);
     if (job.format === 'sfm') {
       const s = await this.sfm(u, ctx, snap);
       return { data: s.blob, mime: s.mime, checks: s.checks, notes: s.notes };
@@ -761,6 +961,7 @@ export async function startExport(req: ExportRequest): Promise<ActiveExport> {
       finishedAt: null,
       notes: [],
       summary: null,
+      historyId: `x${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`,
     };
     active = exp;
     session.subscribe(changed);
@@ -797,7 +998,54 @@ async function runSession(exp: ActiveExport, retry?: string[]): Promise<void> {
         : `${c.failed || c.cancelled ? 'Export finished' : 'Export complete'}: ${bits.join(', ')}.${c.completed ? ' Download them below.' : ''}`;
     store.log(c.failed ? 'warning' : c.completed ? 'success' : 'info', exp.summary, true);
   }
+  remember(exp);
   changed();
+}
+
+/** Write (or update, after a retry) the session's entry in this browser's export history. Never fails the export. */
+function remember(exp: ActiveExport): void {
+  try {
+    const p = exp.snapshot.project;
+    const req = exp.request;
+    const single = exp.session.jobs.length === 1 && !req.noDownload;
+    const entry: HistoryEntry = {
+      id: exp.historyId,
+      at: new Date(exp.finishedAt ?? Date.now()).toISOString(),
+      name: exp.base,
+      project: {
+        id: p.id,
+        title: titleOf(p),
+        // Saved projects exported from the list are not the open one: no fingerprint, so no "changed since" for them.
+        fingerprint: req.scope === 'projects' ? '' : fingerprint(exp.snapshot.text),
+        savedAt: p.updatedAt,
+      },
+      version: p.settings.export.version,
+      config: {
+        formats: [...req.formats],
+        scope: req.scope,
+        ids: [...req.ids],
+        choice: req.preset ? req.preset.id : req.selection ? 'custom' : 'all',
+        preset: req.preset?.name ?? null,
+        selection: req.preset ? null : req.selection,
+        androidKind: req.androidKind,
+        zip: req.zip,
+        sfmWithoutKey: req.sfmWithoutKey,
+      },
+      files: exp.session.jobs.map((j) => ({
+        format: j.format,
+        file: j.file,
+        status: j.status === 'completed' || j.status === 'failed' || j.status === 'skipped' ? j.status : 'cancelled',
+        bytes: j.bytes ?? null,
+        checks: keptChecks(j.checks),
+        error: j.error ?? null,
+        downloaded: single && j.status === 'completed',
+      })),
+      notes: [...exp.notes],
+    };
+    saveHistory(withEntry(loadHistory(), entry));
+  } catch {
+    // The history is a convenience: an export never fails because of it.
+  }
 }
 
 /** Retry the failed and cancelled jobs (or only `ids`), keeping every finished file. */
@@ -814,6 +1062,8 @@ export function cancelExport(): void {
 
 /** Save a finished file to the downloads. */
 export function downloadBlob(blob: Blob, file: string): void {
+  if (active && (file === `${active.base} - all exports.zip` || active.session.jobs.some((j) => j.file === file)))
+    saveHistory(markDownloaded(loadHistory(), active.historyId, file));
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

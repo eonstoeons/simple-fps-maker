@@ -15,36 +15,170 @@
  *   On screens that wait for a key (story screens, documents, dialogues, cutscenes): A is Enter, B is Esc, the D-pad
  *   the arrow keys; after death and on the score screen, A is Enter (Session sends those keys).
  *
- * The player's settings (dead zone, look speed, invert, vibration) are kept on
- * this device, like the volume.
+ * The player's settings (dead zones, look speeds, curve, invert, aim assist, buttons, vibration) are kept on this
+ * device, like the volume. Aim assist exists only when the game's creator allows it (project/controller.ts).
  */
 
+/** What a button can be set to do (the rest stay as they are: sticks, Start, Back, L3 run, R3 swim down). */
+export type PadAction = 'fire' | 'aim' | 'jump' | 'use' | 'reload' | 'next' | 'prev' | 'light';
+export const PAD_ACTIONS: readonly { id: PadAction; name: string }[] = [
+  { id: 'fire', name: 'Fire' },
+  { id: 'aim', name: 'Aim down the sights' },
+  { id: 'jump', name: 'Jump (in deep water: swim up)' },
+  { id: 'use', name: 'Use' },
+  { id: 'reload', name: 'Reload' },
+  { id: 'next', name: 'Next weapon' },
+  { id: 'prev', name: 'Previous weapon' },
+  { id: 'light', name: 'Flashlight' },
+];
+/** How the right stick's tilt becomes turning speed. */
+export type PadCurve = 'linear' | 'standard' | 'precise';
+export const PAD_CURVES: readonly { id: PadCurve; name: string; power: number }[] = [
+  { id: 'linear', name: 'Even (speed follows the tilt)', power: 1 },
+  { id: 'standard', name: 'Standard (fine near the middle)', power: 1.6 },
+  { id: 'precise', name: 'Precise (very fine near the middle)', power: 2.2 },
+];
+
 export interface PadSettings {
-  /** Stick movement ignored near the middle, in percent (stops drift). */
+  /** Left stick: movement ignored near the middle, in percent (stops drift). */
   deadZone: number;
-  /** How fast the right stick turns, in percent. */
+  /** Right stick: the same for looking. */
+  deadZoneLook: number;
+  /** How fast the right stick turns left and right, in percent. */
   look: number;
+  /** How fast it looks up and down, in percent. */
+  lookY: number;
+  /** Turning while aiming down the sights, in percent of normal (on top of the game's own aiming speed). */
+  ads: number;
+  curve: PadCurve;
+  /** Push right to look left. */
+  invertX: boolean;
   /** Push up to look down. */
   invertY: boolean;
   /** Rumble when hurt (controllers that can). */
   vibrate: boolean;
+  /** Aim assist: the player's choice (null: as the game starts it). */
+  aimAssist: boolean | null;
+  /** Its strength in percent (null: the game's). */
+  assistStrength: number | null;
+  /** Which button does what (standard layout numbers). */
+  buttons: Record<PadAction, number>;
 }
 
-export const DEFAULT_PAD: PadSettings = { deadZone: 15, look: 100, invertY: false, vibrate: true };
+export const DEFAULT_BUTTONS: Readonly<Record<PadAction, number>> = { fire: 7, aim: 6, jump: 0, use: 2, reload: 1, next: 3, prev: 4, light: 12 };
+/** Buttons that also do something unless set to do something else: RB and D-pad right next weapon, D-pad left previous, D-pad down reload. */
+export const PAD_EXTRAS: readonly (readonly [number, PadAction])[] = [
+  [5, 'next'],
+  [15, 'next'],
+  [14, 'prev'],
+  [13, 'reload'],
+];
+/** The buttons an action can be set to (not the sticks' clicks, Start or Back). */
+export const MAPPABLE_BUTTONS: readonly number[] = [0, 1, 2, 3, 4, 5, 6, 7, 12, 13, 14, 15];
+export const BUTTON_NAMES: Readonly<Record<number, string>> = {
+  0: 'A [Cross]',
+  1: 'B [Circle]',
+  2: 'X [Square]',
+  3: 'Y [Triangle]',
+  4: 'LB [L1]',
+  5: 'RB [R1]',
+  6: 'LT [L2]',
+  7: 'RT [R2]',
+  12: 'D-pad up',
+  13: 'D-pad down',
+  14: 'D-pad left',
+  15: 'D-pad right',
+};
+
+/** Short names for prompts on screen (Xbox names). */
+export const BUTTON_SHORT: Readonly<Record<number, string>> = {
+  0: 'A',
+  1: 'B',
+  2: 'X',
+  3: 'Y',
+  4: 'LB',
+  5: 'RB',
+  6: 'LT',
+  7: 'RT',
+  12: 'D-pad ↑',
+  13: 'D-pad ↓',
+  14: 'D-pad ←',
+  15: 'D-pad →',
+};
+
+export const DEFAULT_PAD: PadSettings = {
+  deadZone: 15,
+  deadZoneLook: 15,
+  look: 100,
+  lookY: 100,
+  ads: 100,
+  curve: 'standard',
+  invertX: false,
+  invertY: false,
+  vibrate: true,
+  aimAssist: null,
+  assistStrength: null,
+  buttons: { ...DEFAULT_BUTTONS },
+};
 const KEY = 'sfm.gamepad';
+
+/** Each action on its own allowed button; anything else (or two on one button) gives the standard buttons. */
+export function normalizeButtons(raw: unknown): Record<PadAction, number> {
+  if (typeof raw !== 'object' || raw === null) return { ...DEFAULT_BUTTONS };
+  const r = raw as Record<string, unknown>;
+  const out = { ...DEFAULT_BUTTONS };
+  for (const a of PAD_ACTIONS) {
+    const v = r[a.id];
+    if (typeof v === 'number' && MAPPABLE_BUTTONS.includes(v)) out[a.id] = v;
+  }
+  const used = Object.values(out);
+  return new Set(used).size === used.length ? out : { ...DEFAULT_BUTTONS };
+}
+
+/** Repair stored settings. Settings saved before (one dead zone, one look speed) carry over to both sticks and both directions. */
+export function normalizePadSettings(raw: unknown): PadSettings {
+  const r = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
+  const num = (v: unknown, lo: number, hi: number, def: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : def);
+  const bool = (v: unknown, def: boolean) => (typeof v === 'boolean' ? v : def);
+  const deadZone = num(r.deadZone, 0, 50, DEFAULT_PAD.deadZone);
+  const look = num(r.look, 20, 300, DEFAULT_PAD.look);
+  return {
+    deadZone,
+    deadZoneLook: num(r.deadZoneLook, 0, 50, deadZone),
+    look,
+    lookY: num(r.lookY, 20, 300, look),
+    ads: num(r.ads, 20, 200, DEFAULT_PAD.ads),
+    curve: PAD_CURVES.some((c) => c.id === r.curve) ? (r.curve as PadCurve) : DEFAULT_PAD.curve,
+    invertX: bool(r.invertX, false),
+    invertY: bool(r.invertY, DEFAULT_PAD.invertY),
+    vibrate: bool(r.vibrate, DEFAULT_PAD.vibrate),
+    aimAssist: typeof r.aimAssist === 'boolean' ? r.aimAssist : null,
+    assistStrength: typeof r.assistStrength === 'number' && Number.isFinite(r.assistStrength) ? Math.max(0, Math.min(100, Math.round(r.assistStrength))) : null,
+    buttons: normalizeButtons(r.buttons),
+  };
+}
 
 export function loadPadSettings(): PadSettings {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<PadSettings>;
-    return {
-      deadZone: typeof raw.deadZone === 'number' ? Math.max(0, Math.min(50, raw.deadZone)) : DEFAULT_PAD.deadZone,
-      look: typeof raw.look === 'number' ? Math.max(20, Math.min(300, raw.look)) : DEFAULT_PAD.look,
-      invertY: typeof raw.invertY === 'boolean' ? raw.invertY : DEFAULT_PAD.invertY,
-      vibrate: typeof raw.vibrate === 'boolean' ? raw.vibrate : DEFAULT_PAD.vibrate,
-    };
+    return normalizePadSettings(JSON.parse(localStorage.getItem(KEY) ?? '{}'));
   } catch {
-    return { ...DEFAULT_PAD };
+    return { ...DEFAULT_PAD, buttons: { ...DEFAULT_BUTTONS } };
   }
+}
+
+/** Set `action` to `button`; the action that had that button takes this one's old button (never two on one). */
+export function swapButton(buttons: Record<PadAction, number>, action: PadAction, button: number): Record<PadAction, number> {
+  const next = { ...buttons };
+  const other = (Object.keys(next) as PadAction[]).find((a) => a !== action && next[a] === button);
+  if (other) next[other] = next[action];
+  next[action] = button;
+  return next;
+}
+
+/** The buttons that do `action`: its own, then the extras not set to something else. */
+export function buttonsFor(buttons: Record<PadAction, number>, action: PadAction): number[] {
+  const set = new Set(Object.values(buttons));
+  return [buttons[action], ...PAD_EXTRAS.filter(([b, a]) => a === action && !set.has(b)).map(([b]) => b)];
 }
 
 export function savePadSettings(s: PadSettings): void {
@@ -67,6 +201,13 @@ export interface PadTarget {
   toggleFlashlight(): void;
   /** Aim down the sights from this input; the game keeps aiming while any input (keys, mouse, touch) still does. */
   setAim(source: string, on: boolean): void;
+  /**
+   * Controller look, once a frame while playing (zero when the stick rests): the game slows it while aiming down the
+   * sights (`ads`, a share) and applies aim assist (`assist`: the player's choice; the game's creator decides whether
+   * it exists). `active`: the player is moving or turning (aim assist only follows a moving enemy then).
+   * Without it, the controller's look goes to addLook as before.
+   */
+  padLook?(dx: number, dy: number, dt: number, o: { ads: number; assist: { on: boolean | null; strength: number | null }; active: boolean }): void;
 }
 
 /** Buttons by their number in the standard layout. */
@@ -216,34 +357,39 @@ export class Gamepads {
         c.run = run;
         this.held.run = run;
       }
-      const fire = down(B.rt);
+      const map = s.buttons;
+      const any = (a: PadAction) => buttonsFor(map, a).some((i) => down(i));
+      const hit = (a: PadAction) => buttonsFor(map, a).some((i) => pressed(i));
+      const fire = down(map.fire);
       if (fire || this.held.fire) {
         c.fire = fire;
         this.held.fire = fire;
       }
-      const aim = down(B.lt);
+      const aim = any('aim');
       if (aim || this.held.aim) {
         g.setAim('pad', aim); // Q or the right mouse button held at the same time keeps aiming
         this.held.aim = aim;
       }
       // Deep water: A swims up, R3 swims down.
-      const rise = (down(B.a) ? 1 : 0) - (down(B.r3) ? 1 : 0);
+      const rise = (down(map.jump) ? 1 : 0) - (down(B.r3) ? 1 : 0);
       if (rise || this.held.rise) {
         c.rise = rise;
         this.held.rise = rise !== 0;
       }
-      const look = stick(p.axes[2] ?? 0, p.axes[3] ?? 0, s.deadZone);
-      if (look.m > 0) {
-        // A curve: small tilts turn finely, full tilt turns fast.
-        const k = (LOOK_SPEED * (s.look / 100) * dt * Math.pow(look.m, 1.6)) / look.m;
-        g.addLook(look.x * k, look.y * k * (s.invertY ? -1 : 1));
-      }
-      if (pressed(B.a)) g.jump();
-      if (pressed(B.x)) g.use();
-      if (pressed(B.b) || pressed(B.down)) g.reload();
-      if (pressed(B.y) || pressed(B.rb) || pressed(B.right)) g.cycleWeapon(1);
-      if (pressed(B.lb) || pressed(B.left)) g.cycleWeapon(-1);
-      if (pressed(B.up)) g.toggleFlashlight();
+      const look = stick(p.axes[2] ?? 0, p.axes[3] ?? 0, s.deadZoneLook);
+      // A curve: small tilts turn finely, full tilt turns fast (how much: the player's choice).
+      const power = PAD_CURVES.find((c) => c.id === s.curve)?.power ?? 1.6;
+      const k = look.m > 0 ? (LOOK_SPEED * dt * Math.pow(look.m, power)) / look.m : 0;
+      const lx = look.x * k * (s.look / 100) * (s.invertX ? -1 : 1);
+      const ly = look.y * k * (s.lookY / 100) * (s.invertY ? -1 : 1);
+      if (g.padLook) g.padLook(lx, ly, dt, { ads: s.ads / 100, assist: { on: s.aimAssist, strength: s.assistStrength }, active: look.m > 0 || move.m > 0 });
+      else if (look.m > 0) g.addLook(lx, ly);
+      if (pressed(map.jump)) g.jump();
+      if (hit('use')) g.use();
+      if (hit('reload')) g.reload();
+      if (hit('next')) g.cycleWeapon(1);
+      if (hit('prev')) g.cycleWeapon(-1);
+      if (hit('light')) g.toggleFlashlight();
     } else if (g) this.release(g);
     this.keep(p.buttons.map((_, i) => down(i)));
     return out;

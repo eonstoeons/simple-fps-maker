@@ -4,7 +4,14 @@
  * and the live picture while it is open (sfm.view.sample). Nothing here touches the graphics card.
  */
 import type { CellPos, Level, ThingType } from '../../project/types';
-import { FLY_KEYS, RESET_KEY, groundCamera, overviewCamera, settleCamera, type ViewCamera } from './camera';
+import { FLY_KEYS, RESET_KEY, settleCamera, type ViewCamera } from './camera';
+import { DEFAULT_FIT_VIEW, fitCamera, type FitView } from './fit';
+
+/** The 3D view's canvas as last measured (its size, and the bands its toolbar and help cover), for framing the map. */
+let fitView: FitView = DEFAULT_FIT_VIEW;
+export function setFitView(v: FitView): void {
+  if (v.w > 0 && v.h > 0) fitView = v;
+}
 
 /** The picture while the 3D view is open. */
 export interface LivePreview {
@@ -103,26 +110,30 @@ export const view3d = {
 };
 
 /**
- * A map's camera: the first time over the middle of what is built on floor f (the floor being edited), close
- * (groundCamera; the overview on a floor with no floor), back to the overview when it is off the map, and never in the ground.
+ * A map's camera: the first time the whole map framed on its ground floor (fitCamera; owner, 2026-12-10), back to the
+ * overview when it is off the map, and never in the ground. `_f` (the floor being edited) no longer moves it.
  */
-export function cameraFor(level: Level, f = 0): ViewCamera {
+export function cameraFor(level: Level, _f = 0): ViewCamera {
   const had = view3d.camera(level.id);
-  const c = had ? settleCamera(had, level) : (groundCamera(level, f) ?? settleCamera(null, level));
+  const c = had ? settleCamera(had, level) : fitCamera(level, fitView);
   if (!had || had.x !== c.x || had.y !== c.y || had.z !== c.z || had.yaw !== c.yaw || had.pitch !== c.pitch) view3d.setCamera(level.id, c);
   return c;
 }
 
-/** The 3D view coming up (Map + 3D or 3D, from the map): its camera over the middle of what is built on floor f, close. A floor with no floor keeps the camera it had. */
-export function frameGround(level: Level, f: number): ViewCamera | null {
-  const c = groundCamera(level, f);
-  if (c) view3d.setCamera(level.id, c);
+/**
+ * The 3D view coming up (Map + 3D or 3D, from the map): the map framed whole on its ground floor, centred on what is
+ * built, in the canvas as it is (owner, 2026-12-10: "centered within the map footprint", "ground floor as the
+ * foundation", not empty space). `_f` (the floor being edited) is kept for callers; every floor is in the picture.
+ */
+export function frameGround(level: Level, _f: number, view: FitView = fitView): ViewCamera {
+  const c = fitCamera(level, view);
+  view3d.setCamera(level.id, c);
   return c;
 }
 
-/** Reset view: high over the middle of the map, looking down on it. */
-export function resetCamera(level: Level): ViewCamera {
-  const c = overviewCamera(level);
+/** Reset view: the same framing with a little more room round the map. */
+export function resetCamera(level: Level, view: FitView = fitView): ViewCamera {
+  const c = fitCamera(level, view, 1.12);
   view3d.setCamera(level.id, c);
   return c;
 }

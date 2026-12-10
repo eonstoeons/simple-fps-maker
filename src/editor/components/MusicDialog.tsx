@@ -319,8 +319,8 @@ export function MusicDialog() {
     const name = r.name;
     const had = findTune(p.assets, r);
     if (where === 'keep') {
-      if (had) return setNote(`"${had.name}" is already in My files.`);
-      if (store.addMadeMusic(r, name)) setNote(`"${name}" is in My files now, with your sounds.`);
+      if (had) return setNote(`"${had.name}" is already in your files (Files / Creation Studio).`);
+      if (store.addMadeMusic(r, name)) setNote(`"${name}" is in your files now (Files / Creation Studio), with your sounds.`);
       return;
     }
     store.beginBatch(where === 'map' ? `Music: ${name}` : `Title music: ${name}`);
@@ -594,7 +594,7 @@ export function MusicDialog() {
               data-testid="music-maker-keep"
               onClick={() => put('keep', recipe)}
             >
-              {made ? <Check size={15} /> : <FolderPlus size={15} />} {made ? 'In My files' : 'Keep in My files'}
+              {made ? <Check size={15} /> : <FolderPlus size={15} />} {made ? 'In your files' : 'Keep in your files'}
             </button>
           </div>
 

@@ -1,6 +1,10 @@
-/** The top-left brand reads the version label ("Alpha Prototype v1.1") and fits at 1280 and 900 px wide. */
+/** The top-left brand reads the version label (APP_VERSION_LABEL in src/project/package.ts) and fits at 1280 and 900 px wide. */
 import { expect, test } from '@playwright/test';
-import { APP_VERSION_LABEL } from '../../src/project/package';
+import { readFileSync } from 'node:fs';
+
+// The label as package.ts sets it, read as text: importing package.ts pulls in the built-in art's JSON, which Node will
+// not load without an import attribute, and that stopped every spec from loading when this file was run with others.
+const APP_VERSION_LABEL = /export const APP_VERSION_LABEL = '([^']+)'/.exec(readFileSync(new URL('../../src/project/package.ts', import.meta.url), 'utf8'))![1];
 
 for (const w of [1440, 1280, 900]) {
   test(`brand fits at ${w}px`, async ({ page }) => {

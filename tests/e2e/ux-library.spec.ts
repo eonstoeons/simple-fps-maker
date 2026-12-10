@@ -95,7 +95,7 @@ test('library search: every word, plurals, other words and the closest matches, 
   expect(errors).toEqual([]);
 });
 
-test('sidebar: words under the rail icons fit at 1280 × 720, "My files", and the Story tab starts with events', async ({ page }) => {
+test('sidebar: words under the rail icons fit at 1280 × 720, "Files / Creation Studio", and the Story tab starts with events', async ({ page }) => {
   const errors = collectErrors(page);
   await page.setViewportSize({ width: 1280, height: 720 });
   await oneRoom(page, 'Rail');
@@ -103,7 +103,8 @@ test('sidebar: words under the rail icons fit at 1280 × 720, "My files", and th
   await page.evaluate(() => window.sfm.setGameSettings({ multiplayer: { enabled: true } }));
   const tabs = page.getByTestId('sidebar').locator('.rail-btn');
   await expect(tabs).toHaveCount(13);
-  await expect(page.getByTestId('tab-library')).toHaveText('My files');
+  // The rail breaks it over three lines; the words read the same.
+  await expect(page.getByTestId('tab-library')).toHaveText('Files / Creation Studio');
   await expect(page.getByTestId('tab-campaigns')).toHaveText('Episodes');
   await expect(page.getByTestId('tab-walls')).toHaveText('Textures');
   // Every tab is on screen, nothing cut off, the rail does not need scrolling.
@@ -118,7 +119,7 @@ test('sidebar: words under the rail icons fit at 1280 × 720, "My files", and th
   await page.screenshot({ path: `${SHOTS}/ul-rail-1280x720.png` });
 
   await openTab(page, 'library');
-  await expect(page.getByTestId('sidebar').locator('.panel-head h2')).toHaveText('My files');
+  await expect(page.getByTestId('sidebar').locator('.panel-head h2')).toHaveText('Files / Creation Studio');
 
   // Story: events and dialogues come before the story objects; "New event" shows without scrolling.
   await openTab(page, 'story');

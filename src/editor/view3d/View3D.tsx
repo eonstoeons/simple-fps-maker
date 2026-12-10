@@ -17,6 +17,7 @@ import { isTextEntry } from '../shortcuts';
 import { store, useEditor } from '../store';
 import type { SidebarTab } from '../types';
 import type { CellPos, Floor } from '../../project/types';
+import type { FitView } from './fit';
 import { textureCache } from '../map/textureCache';
 import { rightErases } from '../map/toolInput';
 import { EDGE_TEXT } from '../map/peel';
@@ -71,7 +72,7 @@ import {
 } from './camera';
 import { project, screenRay, type Vec3 } from './pick';
 import { Preview, type Ghost } from './preview';
-import { BUILD_KEY, COPY_KEY, PLAY_KEY, SNAP_KEY, cameraFor, frameGround, resetCamera, view3d, view3dOwnsKey } from './state';
+import { BUILD_KEY, COPY_KEY, PLAY_KEY, SNAP_KEY, cameraFor, frameGround, resetCamera, setFitView, view3d, view3dOwnsKey } from './state';
 import { attachPadView, drawCrosshair, padAiming } from '../coop/padView';
 import { useTogetherOn } from '../coop/togetherState';
 import { startTogether } from '../coop/session';
@@ -111,7 +112,25 @@ function cameraNow(): ViewCamera | null {
   return level ? cameraFor(level, store.floor ? level.floors.indexOf(store.floor) : 0) : null;
 }
 
-/** Reset view: back over the middle of the map, high up, looking down on it. */
+/**
+ * The canvas as the camera framing needs it: its size, and how much of its top and bottom the view's toolbar and help
+ * cover (overlays in its upper half count against the top, in its lower half against the bottom).
+ */
+function measureFitView(wrap: HTMLElement): FitView {
+  const r = wrap.getBoundingClientRect();
+  let top = 0;
+  let bottom = 0;
+  const root = wrap.closest('[data-testid="view3d"]');
+  for (const el of root ? Array.from(root.querySelectorAll<HTMLElement>('.view3d-bar, .view3d-help')) : []) {
+    const b = el.getBoundingClientRect();
+    if (!b.width || !b.height || b.bottom <= r.top || b.top >= r.bottom) continue;
+    if (b.top + b.height / 2 < r.top + r.height / 2) top = Math.max(top, b.bottom - r.top);
+    else bottom = Math.max(bottom, r.bottom - b.top);
+  }
+  return { w: r.width, h: r.height, top: Math.min(r.height * 0.4, top + 8), bottom: Math.min(r.height * 0.3, bottom + 8) };
+}
+
+/** Reset view: the whole map framed on its ground floor, a little more room round it. */
 function resetView(): void {
   const level = store.level;
   if (level) resetCamera(level);
@@ -162,11 +181,12 @@ export function View3D() {
   const hand = b.on ? inHand() : null;
   // In the 3D view any tool but Grab is Build mode: a tool picked in the strip works there at once.
   useEffect(() => followTool(), [mode, tool]);
-  // Each time the 3D view comes up (Map + 3D or 3D, from the map; it stays up between those two): the camera over the
-  // middle of what is built on the floor being edited, close (the owner: not far away or up in the sky).
+  // Each time the 3D view comes up (Map + 3D or 3D, from the map; it stays up between those two): the whole map framed
+  // on its ground floor, centred on what is built, in the canvas as it is (owner, 2026-12-10; earlier "not far away or up
+  // in the sky": it is only as far back as it takes to show it all).
   useEffect(() => {
     const level = store.level;
-    if (level && store.floor) frameGround(level, level.floors.indexOf(store.floor));
+    if (level) frameGround(level, store.floor ? level.floors.indexOf(store.floor) : 0);
   }, []);
   return (
     <div className={`view3d${b.on ? ' building' : ''}`} data-testid="view3d">
@@ -858,6 +878,7 @@ function Live3D() {
         overlay.width = w;
         overlay.height = h;
       }
+      setFitView(measureFitView(wrap));
       request();
     };
     const ro = new ResizeObserver(fit);

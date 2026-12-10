@@ -144,6 +144,8 @@ export type DialogState =
   | { kind: 'episode'; id: string }
   | { kind: 'campaign'; id: string }
   | { kind: 'export' }
+  /** Export pictures and animations: sprite sheets, frames, GIF, BMP, JSON (assetId: the one to start with). */
+  | { kind: 'asset-export'; assetId?: string }
   /** Take maps, episodes and story from another project or exported game. */
   | { kind: 'import-parts'; source: import('../project/importing').ImportSource; fileName: string }
   /** Import from Another Project: choose a project saved in this browser or a backup file (.sfm). */
@@ -168,6 +170,11 @@ export type DialogState =
   | { kind: 'copy-assets' }
   /** The Animation studio: draw sprites, enemies and weapons frame by frame. What it shows is in studio/session.ts. */
   | { kind: 'studio' }
+  /** The Asset Studio: describe or pick assets, make them (built-in generators or the user's image provider), approve, add. */
+  | { kind: 'asset-studio' }
+  | { kind: 'weapon-studio'; id?: string }
+  /** A 3D model (GLB/glTF, OBJ, STL) drawn into sprite frames from the chosen views, added as a sprite sheet. */
+  | { kind: 'model-import' }
   | {
       kind: 'pixel-art';
       /** Edit this picture of the project's; absent for a new one. */

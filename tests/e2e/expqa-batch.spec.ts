@@ -98,7 +98,8 @@ test.describe('EXPQA batch', () => {
     const allFile = join(dir, all.suggestedFilename());
     await all.saveAs(allFile);
     const title = String(p.settings.title || p.name);
-    expect(all.suggestedFilename()).toBe(`${title} - exports.zip`);
+    // Named "all exports" since d82f689 (as expm-export.spec.ts expects).
+    expect(all.suggestedFilename()).toBe(`${title} - all exports.zip`);
     const t = await zipTree(allFile);
     expect(t.junk).toEqual([]);
     const inside = t.names.filter((n) => !n.endsWith('/'));

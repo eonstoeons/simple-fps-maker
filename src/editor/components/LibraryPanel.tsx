@@ -1,11 +1,14 @@
 /**
- * The My files tab (it used to be called the Asset Library): the project's own pictures (textures, sprites,
+ * The Files / Creation Studio tab (called My files until 2026-12-10, and the Asset Library before that): the project's own pictures (textures, sprites,
  * sprite sheets, adjusted textures) and sounds. Import, record, listen,
  * rename, download, delete, search, and copy from other projects.
  * Files can also be dropped onto the panel.
  */
 import {
   Clapperboard,
+  Crosshair,
+  Sparkles,
+  Box,
   Copy,
   Download,
   Film,
@@ -213,7 +216,7 @@ export function LibraryPanel() {
   const [dropping, setDropping] = useState(false);
   const q = query.trim().toLowerCase();
   const all = (assets ?? []).filter((a) => !q || a.name.toLowerCase().includes(q));
-  const pictures = all.filter((a) => a.kind === 'texture' || a.kind === 'sprite');
+  const pictures = all.filter((a) => a.kind === 'texture' || a.kind === 'sprite' || a.kind === 'sky');
   const sounds = all.filter((a) => a.kind === 'sound' || a.kind === 'music');
 
   const rename = (a: AssetMeta) =>
@@ -244,15 +247,19 @@ export function LibraryPanel() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   const edit = (a: AssetMeta) => {
-    if (a.studio) void editInStudio(a.id).catch((e) => store.log('error', String(e?.message ?? e), true));
+    // A sky picture is not drawn in the pixel art maker: it is put up as the map's sky.
+    if (a.kind === 'sky') store.setEnvironment({ skyPicture: a.id });
+    else if (a.studio) void editInStudio(a.id).catch((e) => store.log('error', String(e?.message ?? e), true));
     else if (a.sheet) store.openDialog({ kind: 'sprite-sheet', assetId: a.id });
     else if (a.adjust) store.openDialog({ kind: 'adjust-texture', assetId: a.id });
     else openMaker({ art: a.kind as 'texture' | 'sprite', assetId: a.id });
   };
   const editTip = (a: AssetMeta) =>
-    a.studio ? 'Edit in the Animation studio' : a.sheet ? 'Edit frames and animations' : a.adjust ? 'Change the adjustments' : 'Edit in the pixel art maker';
+    a.kind === 'sky'
+      ? "Use as this map's sky"
+      : a.studio ? 'Edit in the Animation studio' : a.sheet ? 'Edit frames and animations' : a.adjust ? 'Change the adjustments' : 'Edit in the pixel art maker';
   const pictureItems = (a: AssetMeta): MenuItem[] => [
-    { label: 'Edit…', action: () => edit(a) },
+    a.kind === 'sky' ? { label: "Use as this map's sky", action: () => edit(a) } : { label: 'Edit…', action: () => edit(a) },
     ...(a.kind === 'sprite' && !a.studio
       ? [{ label: 'Open in the Animation studio…', action: () => void editInStudio(a.id).catch((e) => store.log('error', String(e?.message ?? e), true)) }]
       : []),
@@ -283,6 +290,7 @@ export function LibraryPanel() {
       return `sprite sheet · ${a.sheet.animations.length} animation${a.sheet.animations.length === 1 ? '' : 's'}, ${frames} frame${frames === 1 ? '' : 's'}`;
     }
     const size = `${a.width} × ${a.height}`;
+    if (a.kind === 'sky') return `${size} · sky picture`;
     if (a.kind !== 'texture') return size;
     return `${size} · ${a.category ?? 'wall'}${a.adjust ? ' · adjusted' : ''}${a.scale && a.scale !== 1 ? ` · ${a.scale}×` : ''}`;
   };
@@ -384,6 +392,30 @@ export function LibraryPanel() {
       >
         <Clapperboard size={14} /> Animation studio…
       </button>
+      <button
+        className="btn btn-small btn-block"
+        data-testid="lib-asset-studio"
+        data-tip="Describe or pick textures, skies, effects, signs and more; make them, check them, add the ones you keep"
+        onClick={() => store.openDialog({ kind: 'asset-studio' })}
+      >
+        <Sparkles size={14} /> Asset Studio…
+      </button>
+      <button
+        className="btn btn-small btn-block"
+        data-testid="lib-weapon-studio"
+        data-tip="Describe or build a weapon of your own: its numbers, firing (full auto, semi-automatic, bursts), aiming, look and sound"
+        onClick={() => store.openDialog({ kind: 'weapon-studio' })}
+      >
+        <Crosshair size={14} /> Weapon Studio…
+      </button>
+      <button
+        className="btn btn-small btn-block"
+        data-testid="lib-import-model"
+        data-tip="A 3D model (GLB, glTF, OBJ, STL) drawn into sprite frames: enemies, people, decorations"
+        onClick={() => store.openDialog({ kind: 'model-import' })}
+      >
+        <Box size={14} /> 3D model to sprites…
+      </button>
       <div className="btn-row">
         <button
           className="btn btn-small"
@@ -422,6 +454,10 @@ export function LibraryPanel() {
       {pictureGroup(
         'Sprite sheets',
         pictures.filter((a) => a.kind === 'sprite' && a.sheet),
+      )}
+      {pictureGroup(
+        'Skies',
+        pictures.filter((a) => a.kind === 'sky'),
       )}
 
       <h3 className="sub-head">Sounds</h3>

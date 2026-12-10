@@ -9,6 +9,7 @@ import { MATCH_MODES } from './multiplayer';
 import type { Project } from './types';
 import { hasStoredFile } from './music';
 import { normalizePresets, type ExportPreset } from './release';
+import { normalizePublishing, type PublishingInfo } from './publishing';
 
 export type ExportPlatform = 'html' | 'windows' | 'mac' | 'linux' | 'android';
 
@@ -67,6 +68,8 @@ export interface ExportSettings {
   signingKey: AndroidSigningKey | null;
   /** Named choices of what to include (release.ts), by stable ids. Absent: none (one-click Export includes everything). */
   presets?: ExportPreset[];
+  /** itch.io and Steam details, store words, art and licence (publishing.ts). Absent until something is filled in; never in a game. */
+  publishing?: PublishingInfo;
 }
 
 export function slug(s: string): string {
@@ -125,11 +128,11 @@ export function withoutSigningKey(project: Project): Project {
   return ex.signingKey ? { ...project, settings: { ...project.settings, export: { ...ex, signingKey: null } } } : project;
 }
 
-/** What goes inside an exported game: no signing key, no export presets, and no Animation studio layers (the game only needs the sheets). */
+/** What goes inside an exported game: no signing key, no export presets or publishing details, and no Animation studio layers (the game only needs the sheets). */
 export function forGame(project: Project): Project {
   let p = withoutSigningKey(project);
-  if (p.settings.export.presets) {
-    const { presets: _presets, ...ex } = p.settings.export;
+  if (p.settings.export.presets || p.settings.export.publishing) {
+    const { presets: _presets, publishing: _publishing, ...ex } = p.settings.export;
     p = { ...p, settings: { ...p.settings, export: ex } };
   }
   if (!p.assets.some((a) => a.studio)) return p;
@@ -154,6 +157,8 @@ export function normalizeExportSettings(raw: unknown, title: string, picture: (v
     signingKey: normalizeSigningKey(raw.signingKey),
     // Only written when there are some, so projects without presets read back exactly as they were.
     ...(Array.isArray(raw.presets) && normalizePresets(raw.presets).length ? { presets: normalizePresets(raw.presets) } : {}),
+    // The same for publishing details (only when something is filled in).
+    ...((pub) => (pub ? { publishing: pub } : {}))(normalizePublishing(raw.publishing, picture)),
   };
 }
 

@@ -23,6 +23,7 @@ import type { LookId, SoundId, SpriteSheet, StudioLayers, TextureAdjust } from '
 import type { SkyId } from './skies';
 import type { LevelStory, Story } from './story';
 import type { TouchSettings } from './touch';
+import type { ControllerSettings } from './controller';
 import type { MusicRecipe } from '../music/types';
 
 export const PROJECT_FORMAT = 'simple-fps-maker/project';
@@ -388,6 +389,12 @@ export interface Environment {
   weather?: WeatherKind;
   /** How strong the weather is, 0 to 100 (absent: 50). */
   weatherStrength?: number;
+  /**
+   * The project's own sky picture (an asset id) shown instead of the drawn sky: a panorama all the way round, its
+   * horizon about two thirds of the way down (the Asset Studio's skies). The light under the open sky still comes
+   * from `sky`. Absent: the drawn sky.
+   */
+  skyPicture?: string;
 }
 
 /**
@@ -504,6 +511,26 @@ export interface AssetMeta {
   recipe?: MusicRecipe;
   /** ORIG: where an imported file came from (source, creator, license), listed in the exported game's credits. Absent: not given. */
   credit?: import('./originality/credits').AssetCredit;
+  /** Made in the Asset Studio: how, and the collection it belongs to (absent: not made there). */
+  gen?: AssetGenInfo;
+}
+
+/** How an asset was made in the Asset Studio. */
+export interface AssetGenInfo {
+  /** The collection (a themed pack, or the user's own name) it was made in. */
+  collection?: string;
+  /** The built-in generator ('material', 'effect'…) or 'provider'. */
+  route: string;
+  /** The image provider's name, when one drew it. */
+  provider?: string;
+  /** The words it was made from (the provider's prompt, or the generator's words). */
+  prompt?: string;
+  /** The category library item ('E/concrete'). */
+  item?: string;
+  /** When it was made (ms since 1970). */
+  at?: number;
+  /** Drawn by the built-in character drawer: its settings, to draw it again with something changed (absent otherwise). */
+  character?: import('../charstudio/spec').CharacterSpec;
 }
 
 export type Difficulty = 'easy' | 'medium' | 'hard' | 'insane';
@@ -650,6 +677,8 @@ export interface GameSettings {
   aim: AimSettings;
   /** On-screen controls for players on phones and tablets. */
   touch: TouchSettings;
+  /** Controller aim assist as the creator sets it (Game settings → Aiming). Missing in older projects: controllerOf() gives the defaults. */
+  controller?: ControllerSettings;
   /** What the last export used (what to play, version, app id, icon…). */
   export: ExportSettings;
   /** The HUD: its style, crosshair and helpers, and the end credits (Game settings → HUD). Missing in older projects: hudOf() gives the defaults. */
@@ -748,6 +777,8 @@ export interface Project {
   campaignPlans?: import('./campaigngen/types').CampaignPlanRecord[];
   /** CMP: game packs made with Generate a game pack: what belongs to each game (campaign, horde and arena maps, music, checks). Absent: none. */
   packs?: import('./pack/types').GamePack[];
+  /** Weapons made in the Weapon Studio (src/weaponstudio), placed and played as weapon_<id> (ids "ws_…"). Absent: none. */
+  weapons?: import('../weaponstudio/def').WeaponDesign[];
 }
 
 export interface CellPos {

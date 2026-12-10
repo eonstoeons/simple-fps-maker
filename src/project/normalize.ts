@@ -6,6 +6,7 @@
  * happened instead of failing or silently changing their work. It throws
  * ProjectError only when there is nothing recognisable to recover.
  */
+import { normalizeSpec } from '../charstudio/templates';
 import { normalizeEndless } from './endlessSettings';
 import { TEXTURE_SCALES, normalizeAdjust, normalizeSheet, normalizeStudioLayers } from './media';
 import { normalizeSky } from './skies';
@@ -30,9 +31,19 @@ import {
   type AssetCheck,
 } from './story';
 import { normalizeTouchSettings } from './touch';
+import { normalizeController } from './controller';
 import { normalizeHud } from './hud';
 import { readRecipe } from './music';
 import { isThingType, npcCreature } from './things';
+import { normalizeWeapons } from '../weaponstudio/engine';
+import { CLASSIC_WEAPON_IDS } from '../assets/weaponPacks';
+
+/**
+ * While a file is read: its own Weapon Studio weapons' ids. Its maps' pickups of them and its start weapons are kept
+ * whatever project the game has registered (the file may not be the open one: an import, a backup).
+ */
+let fileWeapons: ReadonlySet<string> = new Set();
+const isFileWeaponThing = (t: unknown): boolean => typeof t === 'string' && t.startsWith('weapon_ws_') && fileWeapons.has(t.slice(7));
 import { numberCheckpoints } from './checkpoints';
 import { normalizeHistory, withGeneratedRecord } from './boomer/record';
 import { normalizeOriginalityMemory } from './originality/memory';
@@ -253,12 +264,14 @@ function normEnvironment(raw: unknown): Environment {
     ...(typeof raw.weatherStrength === 'number' && Number.isFinite(raw.weatherStrength)
       ? { weatherStrength: clamp(Math.round(raw.weatherStrength), 0, 100) }
       : {}),
+    // Kept only when set (older maps stay as they were); a picture since deleted just shows the drawn sky.
+    ...(typeof raw.skyPicture === 'string' && raw.skyPicture.trim() ? { skyPicture: raw.skyPicture.trim().slice(0, 120) } : {}),
   };
 }
 
 function normThing(raw: unknown, level: { width: number; height: number }, usedIds: Set<string>): Thing | null {
   if (!isObj(raw)) return null;
-  if (!isThingType(raw.type)) return null; // unknown (newer) object types are dropped
+  if (!isThingType(raw.type) && !isFileWeaponThing(raw.type)) return null; // unknown (newer) object types are dropped
   const x = num(raw.x, NaN);
   const y = num(raw.y, NaN);
   if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
@@ -269,7 +282,7 @@ function normThing(raw: unknown, level: { width: number; height: number }, usedI
   const props: Thing['props'] = {};
   if (isObj(raw.props))
     for (const [k, v] of Object.entries(raw.props)) if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') props[k] = v;
-  const thing: Thing = { id, type: raw.type, x, y, angle: normAngle(num(raw.angle, 0)), props };
+  const thing: Thing = { id, type: raw.type as Thing['type'], x, y, angle: normAngle(num(raw.angle, 0)), props };
   if (Array.isArray(raw.links)) {
     const links: Thing['links'] = [];
     const seen = new Set<string>();
@@ -409,7 +422,7 @@ function normLevel(raw: unknown, index: number, usedIds: Set<string>, repairs: s
   if (modes) level.modes = modes;
   // The map's own start weapons (themed generated maps); absent in older maps: the game's start weapons, as they played.
   if (Array.isArray(raw.startWeapons)) {
-    const known = new Set<string>(ALL_WEAPON_IDS);
+    const known = new Set<string>([...ALL_WEAPON_IDS, ...fileWeapons]);
     const ws = [...new Set(raw.startWeapons.filter((w): w is WeaponId => typeof w === 'string' && known.has(w)))];
     if (ws.length) level.startWeapons = ws;
   }
@@ -463,10 +476,28 @@ function normAsset(raw: unknown, usedIds: Set<string>): AssetMeta | null {
   // ORIG: source, creator and license of an imported file (absent in older projects: not given).
   const credit = normalizeCredit(raw.credit);
   if (credit) meta.credit = credit;
+  // Asset Studio: how it was made (absent in older projects).
+  if (isObj(raw.gen) && typeof raw.gen.route === 'string' && raw.gen.route) {
+    const g = raw.gen;
+    const short = (v: unknown, n: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : undefined);
+    meta.gen = { route: String(g.route).slice(0, 20) };
+    const collection = short(g.collection, 80);
+    if (collection) meta.gen.collection = collection;
+    const provider = short(g.provider, 80);
+    if (provider) meta.gen.provider = provider;
+    const prompt = short(g.prompt, 600);
+    if (prompt) meta.gen.prompt = prompt;
+    const item = short(g.item, 60);
+    if (item) meta.gen.item = item;
+    if (typeof g.at === 'number' && Number.isFinite(g.at) && g.at > 0) meta.gen.at = Math.round(g.at);
+    // Character Studio settings: repaired field by field (an older or edited file never breaks loading).
+    if (isObj(g.character)) meta.gen.character = normalizeSpec(g.character);
+  }
   return meta;
 }
 
 export function normalizeProject(raw: unknown): NormalizeResult {
+  fileWeapons = new Set();
   // Built-in creatures and weapons that were given new ids: old ones become new ones first (src/assets/renamed.ts).
   raw = renameOldIds(raw);
   if (!isObj(raw)) throw new ProjectError('This file does not contain a Simple FPS Maker - Retro project.');
@@ -485,6 +516,17 @@ export function normalizeProject(raw: unknown): NormalizeResult {
       else repairs.push('An unreadable imported-asset entry was removed.');
     }
   const kindOf = new Map(assets.map((a) => [a.id, a.kind]));
+  // Weapon Studio weapons, read before the maps that place them; pictures and sounds since deleted are let go.
+  const weapons = normalizeWeapons(raw.weapons, CLASSIC_WEAPON_IDS);
+  for (const w of weapons) {
+    const pic = (id: string | undefined, sheetOnly = false) => !!id && (kindOf.get(id) === 'sprite' || (!sheetOnly && kindOf.get(id) === 'texture'));
+    if (!pic(w.look.sheet, true)) delete w.look.sheet;
+    if (!pic(w.look.pickup)) delete w.look.pickup;
+    if (!pic(w.effects.muzzle, true)) delete w.effects.muzzle;
+    if (!pic(w.effects.impact, true)) delete w.effects.impact;
+    for (const [k, s] of Object.entries(w.sounds)) if (s?.asset && kindOf.get(s.asset) !== 'sound') delete w.sounds[k as keyof typeof w.sounds];
+  }
+  fileWeapons = new Set(weapons.map((w) => w.id));
   /** An own picture or sound reference, kept only when it points at an asset of that kind. */
   const asset: AssetCheck = (v, want) => {
     if (typeof v !== 'string' || !v) return null;
@@ -588,6 +630,8 @@ export function normalizeProject(raw: unknown): NormalizeResult {
       allowJump: settingsRaw.allowJump !== false,
       ...rules,
       touch: normalizeTouchSettings(settingsRaw.touch),
+      // Controller aim assist: kept only when the creator set it (missing: the defaults, as before it existed).
+      ...((c) => (c ? { controller: c } : {}))(normalizeController(settingsRaw.controller)),
       export: normalizeExportSettings(settingsRaw.export, str(settingsRaw.title, name), refs.picture),
       ...(settingsRaw.hud !== undefined ? { hud: normalizeHud(settingsRaw.hud) } : {}),
       ...(settingsRaw.endless !== undefined ? { endless: normalizeEndless(settingsRaw.endless) } : {}),
@@ -616,6 +660,9 @@ export function normalizeProject(raw: unknown): NormalizeResult {
     dropMissingCampaignRefs(campaignPlans, new Set(levels.map((l) => l.id)), new Set(episodes.map((e) => e.id)), new Set(campaigns.map((c) => c.id)));
     project.campaignPlans = campaignPlans;
   }
+  // Weapon Studio weapons (absent in older projects: none).
+  if (weapons.length) project.weapons = weapons;
+  fileWeapons = new Set();
   // CMP: game packs (absent in older projects: none).
   const packs = normalizePacks(raw.packs);
   if (packs) {

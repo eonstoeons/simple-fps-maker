@@ -25,6 +25,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { targetKey } from '../../project/campaign';
 import { defaultPackageId, packageIdProblem, forGame, type ExportPlatform, type ExportSettings } from '../../project/exporting';
 import { EMPTY_SELECTION, type ExportSelection } from '../../project/release';
+import { emptyPublishing, isEmptyPublishing, itchPart, itchProblem, steamId, steamProblem, type PublishingInfo } from '../../project/publishing';
+import { LICENSES, publishingChecks } from '../../export/session/storeart';
 import type { Project } from '../../project/types';
 import { appHtml, gameAppHtml } from '../../export/game';
 import { STATUS_NAMES, isFinished, type ExportJob } from '../../export/session/engine';
@@ -33,6 +35,7 @@ import {
   DEFAULT_ZIP,
   FORMATS,
   GAME_FORMATS,
+  isStoreFormat,
   UNAVAILABLE_FORMATS,
   ZIP_KINDS,
   ZIP_PARTS,
@@ -47,6 +50,8 @@ import { exportChecks, exportedProject } from '../releases';
 import { isPackExport, stuckMaps, stuckMessage } from '../exportPlayable';
 import { cancelExport, clearExport, downloadAll, downloadBlob, exportBusy, retryExport, startExport, useActiveExport, type ScopeKind } from '../exportSession';
 import { ExportInclude, ExportSummaryTable, type IncludeChoice } from './ExportInclude';
+import { ExportHistory } from './ExportHistory';
+import type { HistoryEntry } from '../../export/session/history';
 import { Field, Segmented, Toggle } from './controls';
 import { Modal } from './Dialogs';
 import { CommitNumber, CommitText, PicturePick } from './storyControls';
@@ -311,7 +316,25 @@ export function ExportDialog() {
   const set = (label: string, patch: Partial<ExportSettings>) => store.updateGameSettings(label, (s) => ({ ...s, export: { ...s.export, ...patch } }));
   const preset = (ex.presets ?? []).find((x) => x.id === choice);
   const platform: ExportPlatform = formats.includes('android') ? 'android' : formats.includes('mac') ? 'mac' : formats.includes('linux') ? 'linux' : 'html';
-  const checksOn = scope === 'project' && (games.length > 0 || formats.includes('zip'));
+  // The itch.io and Steam packages hold the game too, so they need what a game needs.
+  const publishes = formats.includes('itch') || formats.includes('steam');
+  const pub = ex.publishing ?? emptyPublishing();
+  const setPub = (label: string, change: (p: PublishingInfo) => PublishingInfo) => {
+    const next = change(structuredClone(pub));
+    set(label, { publishing: isEmptyPublishing(next) ? undefined : next });
+  };
+  const steamPlatforms = (['windows', 'mac', 'linux'] as const).filter((p) => formats.includes(p));
+  // What to look at before a store page goes up (the packages say the same; sizes unknown here are not judged).
+  const artSizes = Object.fromEntries(project.assets.map((a) => [a.id, { w: a.width ?? Infinity, h: a.height ?? Infinity }]));
+  const storeChecks = [
+    ...new Set(
+      (['itch', 'steam'] as const)
+        .filter((s) => formats.includes(s))
+        .flatMap((s) => publishingChecks(ex.publishing, { title: project.settings.title || project.name, description: ex.description, store: s, art: artSizes })),
+    ),
+  ];
+  const listedLicense = LICENSES.some((l) => l.id === pub.license);
+  const checksOn = scope === 'project' && (games.length > 0 || formats.includes('zip') || publishes);
   const problems = checksOn ? exportChecks(project, part, target, platform, preset) : [];
   const errors = problems.filter((p) => p.severity === 'error');
   // Maps a player would be stuck on: a game pack's preset refuses them (errors above); the creator's own export lists
@@ -322,7 +345,7 @@ export function ExportDialog() {
   const tick = (f: FormatId, on: boolean) => setPrefs({ formats: cleanFormats(on ? [...formats, f] : formats.filter((x) => x !== f)) });
   const scopeIds = ids[scope];
   const needIds = scope !== 'project' && scopeIds.length === 0;
-  const gameBlocked = errors.length > 0 && (games.length > 0 || (formats.includes('zip') && prefs.zip.kind !== 'editable'));
+  const gameBlocked = errors.length > 0 && (games.length > 0 || publishes || (formats.includes('zip') && prefs.zip.kind !== 'editable'));
   const canGo = !busy && formats.length > 0 && !needIds && !gameBlocked;
   const zipHas = zipParts(prefs.zip);
   const count = formats.length * (scope === 'project' ? 1 : scopeIds.length);
@@ -350,6 +373,26 @@ export function ExportDialog() {
     } finally {
       setStarting(false);
     }
+  };
+
+  // Export history: Repeat ticks the same choices again (the person then presses Export, with every check as usual).
+  const repeat = (e: HistoryEntry): string => {
+    const c = e.config;
+    setPrefs({ formats: c.formats, zip: c.zip, androidKind: c.androidKind, sfmWithoutKey: c.sfmWithoutKey });
+    const sc = SCOPES.find((s) => s.id === c.scope)?.id ?? 'project';
+    setScope(sc);
+    const gone: string[] = [];
+    if (sc !== 'project') setIds((m) => ({ ...m, [sc]: c.ids }));
+    else if (c.choice === 'custom' && c.selection) {
+      setChoice('custom');
+      setSel(c.selection);
+    } else {
+      const p = c.choice === 'all' ? undefined : (ex.presets ?? []).find((x) => x.id === c.choice);
+      if (c.choice !== 'all' && !p) gone.push(`the preset "${c.preset ?? c.choice}" no longer exists, so everything is included`);
+      setChoice(p ? p.id : 'all');
+      setSel(p ? { campaigns: p.campaigns, episodes: p.episodes, maps: p.maps, horde: p.horde, arena: p.arena } : EMPTY_SELECTION);
+    }
+    return `The same choices are ticked again${gone.length ? ` (${gone.join('; ')})` : ''}. Press Export to make them from the project as it is now.`;
   };
 
   const toggleId = (id: string, on: boolean) =>
@@ -416,7 +459,7 @@ export function ExportDialog() {
         <fieldset className="export-form" disabled={busy}>
           <h3 className="sub-head">Formats</h3>
           <ul className="export-formats" data-testid="export-formats">
-            {FORMATS.map((f) => (
+            {FORMATS.filter((f) => !isStoreFormat(f.id)).map((f) => (
               <li key={f.id} className={formats.includes(f.id) ? 'on' : ''}>
                 <label className="export-format">
                   <input
@@ -454,8 +497,46 @@ export function ExportDialog() {
               </li>
             ))}
           </ul>
+          <p className="panel-note">
+            Pictures and animations on their own (sprite sheets, frames, GIF, BMP, JSON):{' '}
+            <button className="btn btn-small" data-testid="export-pictures" onClick={() => store.openDialog({ kind: 'asset-export' })}>
+              Export pictures…
+            </button>
+          </p>
+          <h3 className="sub-head">For stores</h3>
+          <p className="panel-note">Packages to upload yourself, with the builds ticked above inside. Select all leaves these out.</p>
+          <ul className="export-formats" data-testid="export-store-formats">
+            {FORMATS.filter((f) => isStoreFormat(f.id)).map((f) => (
+              <li key={f.id} className={formats.includes(f.id) ? 'on' : ''}>
+                <label className="export-format">
+                  <input
+                    type="checkbox"
+                    checked={formats.includes(f.id)}
+                    data-testid={`export-format-${f.id}`}
+                    onChange={(e) => tick(f.id, e.target.checked)}
+                  />
+                  <span className="export-format-name">
+                    <strong>{f.name}</strong> <code>{f.file}</code>
+                  </span>
+                  <span className="export-format-note">{f.note}</span>
+                </label>
+                <button
+                  className="btn btn-small export-only"
+                  data-testid={`export-platform-${f.id}`}
+                  data-tip={`Tick only ${f.name}`}
+                  onClick={() => setPrefs({ formats: [f.id] })}
+                >
+                  Only this
+                </button>
+              </li>
+            ))}
+          </ul>
           <div className="story-row export-format-buttons">
-            <button className="btn btn-small" data-testid="export-select-all" onClick={() => setPrefs({ formats: FORMATS.map((f) => f.id) })}>
+            <button
+              className="btn btn-small"
+              data-testid="export-select-all"
+              onClick={() => setPrefs({ formats: FORMATS.map((f) => f.id).filter((id) => !isStoreFormat(id)) })}
+            >
               Select all
             </button>
             <button className="btn btn-small" data-testid="export-clear" onClick={() => setPrefs({ formats: [] })}>
@@ -548,7 +629,7 @@ export function ExportDialog() {
             </>
           )}
 
-          {(games.length > 0 || formats.includes('zip')) && (
+          {(games.length > 0 || formats.includes('zip') || publishes) && (
             <section data-testid="export-settings-game">
               <h3 className="sub-head">Game details</h3>
               <div className="story-grid">
@@ -703,6 +784,195 @@ export function ExportDialog() {
               )}
             </section>
           )}
+          {publishes && (
+            <section data-testid="export-settings-publishing">
+              <h3 className="sub-head">Publishing</h3>
+              <p className="panel-note">
+                Kept with the project, never inside the game. Nothing is uploaded from here: the packages hold the files and the commands (butler for itch.io,
+                SteamCMD for Steam), which keep their own logins on your computer.
+              </p>
+              {formats.includes('itch') && (
+                <>
+                  <Field label="itch.io name" hint="Your page address: NAME.itch.io">
+                    <CommitText
+                      value={pub.itch.user}
+                      maxLength={80}
+                      testId="export-itch-user"
+                      onCommit={(v) => setPub('Change itch.io name', (p) => ({ ...p, itch: { ...p.itch, user: itchPart(v) } }))}
+                    />
+                  </Field>
+                  <Field label="Game page" hint="The last part of its address: NAME.itch.io/GAME">
+                    <CommitText
+                      value={pub.itch.game}
+                      maxLength={80}
+                      testId="export-itch-game"
+                      onCommit={(v) => setPub('Change itch.io game page', (p) => ({ ...p, itch: { ...p.itch, game: itchPart(v) } }))}
+                    />
+                  </Field>
+                  {itchProblem(pub) && (
+                    <p className="panel-note" data-testid="export-itch-problem">
+                      {itchProblem(pub)}
+                    </p>
+                  )}
+                </>
+              )}
+              {formats.includes('steam') && (
+                <>
+                  <Field label="Steam App ID" hint="From your app's page on Steamworks (a number)">
+                    <CommitText
+                      value={pub.steam.appId}
+                      maxLength={12}
+                      testId="export-steam-app"
+                      onCommit={(v) => setPub('Change Steam App ID', (p) => ({ ...p, steam: { ...p.steam, appId: steamId(v) } }))}
+                    />
+                  </Field>
+                  {(steamPlatforms.length ? steamPlatforms : (['windows'] as const)).map((k) => (
+                    <Field
+                      key={k}
+                      label={`${k === 'mac' ? 'macOS' : k === 'linux' ? 'Linux' : 'Windows'} depot ID`}
+                      hint="From the app's Depots page on Steamworks"
+                    >
+                      <CommitText
+                        value={pub.steam.depots[k]}
+                        maxLength={12}
+                        testId={`export-steam-depot-${k}`}
+                        onCommit={(v) =>
+                          setPub('Change Steam depot ID', (p) => ({ ...p, steam: { ...p.steam, depots: { ...p.steam.depots, [k]: steamId(v) } } }))
+                        }
+                      />
+                    </Field>
+                  ))}
+                  <p className="panel-note" data-testid="export-steam-problem">
+                    {steamProblem(pub, steamPlatforms.length ? steamPlatforms : ['windows']) ||
+                      'The build script is made with these ids. Steam needs at least one desktop file: tick Windows, macOS or Linux above (Windows is used when none is).'}
+                  </p>
+                </>
+              )}
+              <Field label="Store page: one line" hint="Under the title on the store page">
+                <CommitText
+                  value={pub.store.subtitle}
+                  maxLength={160}
+                  testId="export-store-subtitle"
+                  onCommit={(v) => setPub('Change store line', (p) => ({ ...p, store: { ...p.store, subtitle: v.trim() } }))}
+                />
+              </Field>
+              <Field label="Short description" stacked>
+                <CommitText
+                  value={pub.store.short}
+                  multiline
+                  rows={2}
+                  maxLength={600}
+                  testId="export-store-short"
+                  onCommit={(v) => setPub('Change short description', (p) => ({ ...p, store: { ...p.store, short: v.trim() } }))}
+                />
+              </Field>
+              <Field label="Description" stacked hint="Left empty, the packages carry a draft from what the game holds, marked as a draft">
+                <CommitText
+                  value={pub.store.description}
+                  multiline
+                  rows={5}
+                  maxLength={12000}
+                  testId="export-store-description"
+                  onCommit={(v) => setPub('Change store description', (p) => ({ ...p, store: { ...p.store, description: v.trim() } }))}
+                />
+              </Field>
+              <Field label="Tags" hint="Separated by commas">
+                <CommitText
+                  value={pub.store.tags.join(', ')}
+                  maxLength={600}
+                  testId="export-store-tags"
+                  onCommit={(v) =>
+                    setPub('Change store tags', (p) => ({
+                      ...p,
+                      store: {
+                        ...p.store,
+                        tags: [
+                          ...new Set(
+                            v
+                              .split(',')
+                              .map((t) => t.trim().slice(0, 40))
+                              .filter(Boolean),
+                          ),
+                        ].slice(0, 20),
+                      },
+                    }))
+                  }
+                />
+              </Field>
+              <Field label="Content warnings" hint="In plain words: violence, blood, flashing lights…">
+                <CommitText
+                  value={pub.store.warnings}
+                  maxLength={1000}
+                  testId="export-store-warnings"
+                  onCommit={(v) => setPub('Change content warnings', (p) => ({ ...p, store: { ...p.store, warnings: v.trim() } }))}
+                />
+              </Field>
+              <Field
+                label="Cover picture"
+                hint={`${formats.includes('itch') ? 'The itch.io cover (630 × 500)' : ''}${formats.includes('itch') && formats.includes('steam') ? ' and the' : ''}${formats.includes('steam') ? `${formats.includes('itch') ? '' : 'The'} Steam capsules` : ''} are made from it: whole, with bars where the shape differs`}
+              >
+                <PicturePick value={pub.art.cover} testId="export-store-cover" onChange={(v) => setPub('Change cover picture', (p) => ({ ...p, art: { ...p.art, cover: v } }))} />
+              </Field>
+              {formats.includes('steam') && (
+                <>
+                  <Field label="Logo" hint="The Steam library logo is made from it, on a clear background">
+                    <PicturePick value={pub.art.logo} testId="export-store-logo" onChange={(v) => setPub('Change logo', (p) => ({ ...p, art: { ...p.art, logo: v } }))} />
+                  </Field>
+                  <Field label="Screenshots" stacked hint="Your own pictures of the game, in order (Steam asks for 1920 × 1080 or larger); none are made up">
+                    {pub.art.screenshots.map((id, i) => (
+                      <PicturePick
+                        key={`${id}-${i}`}
+                        value={id}
+                        none="Remove"
+                        testId={`export-store-shot-${i}`}
+                        onChange={(v) =>
+                          setPub(v ? 'Change screenshot' : 'Remove screenshot', (p) => ({
+                            ...p,
+                            art: { ...p.art, screenshots: v ? p.art.screenshots.map((x, j) => (j === i ? v : x)) : p.art.screenshots.filter((_, j) => j !== i) },
+                          }))
+                        }
+                      />
+                    ))}
+                    <PicturePick
+                      value={null}
+                      none="Add a screenshot…"
+                      testId="export-store-shot-add"
+                      onChange={(v) => v && setPub('Add screenshot', (p) => ({ ...p, art: { ...p.art, screenshots: [...p.art.screenshots, v] } }))}
+                    />
+                  </Field>
+                </>
+              )}
+              <Field label="Licence" stacked hint="What players may do with the game. Nothing is assumed: choose one, or write your own terms">
+                <select
+                  className="select"
+                  data-testid="export-store-license"
+                  value={listedLicense ? pub.license : ''}
+                  onChange={(e) => setPub('Change licence', (p) => ({ ...p, license: e.target.value }))}
+                >
+                  <option value="">{pub.license && !listedLicense ? 'Your own terms (below)' : 'Not chosen'}</option>
+                  {LICENSES.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.name}
+                    </option>
+                  ))}
+                </select>
+                <CommitText
+                  value={listedLicense ? '' : pub.license}
+                  maxLength={200}
+                  placeholder="Or write your own terms"
+                  testId="export-store-license-own"
+                  onCommit={(v) => v.trim() !== (listedLicense ? '' : pub.license) && setPub('Change licence', (p) => ({ ...p, license: v.trim() }))}
+                />
+              </Field>
+              {storeChecks.length > 0 && (
+                <ul className="panel-note" data-testid="export-store-checks">
+                  {storeChecks.map((c) => (
+                    <li key={c}>{c}</li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
           {formats.includes('zip') && (
             <section data-testid="export-settings-zip">
               <h3 className="sub-head">ZIP package</h3>
@@ -810,6 +1080,7 @@ export function ExportDialog() {
             </p>
           )}
         </fieldset>
+        <ExportHistory project={project} busy={busy} refresh={`${exp?.finishedAt ?? ''}${exp?.summary ?? ''}`} onRepeat={repeat} />
       </div>
     </Modal>
   );

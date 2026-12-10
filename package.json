@@ -1,6 +1,6 @@
 {
   "name": "simple-fps-maker",
-  "version": "1.1.0-alpha",
+  "version": "1.0.0-alpha",
   "private": true,
   "description": "Simple FPS Maker - Retro: a browser-based studio for making retro 2.5D first-person shooters without writing code.",
   "license": "MIT",

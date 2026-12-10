@@ -328,7 +328,8 @@ test('several projects get the same formats, and the API runs the same session (
   const firstId = await page.evaluate(() => window.sfm.getProject()!.id);
   await makeGameInPlace(page, 'Second Project');
   const list = await page.evaluate(() => window.sfm.exportFormatList());
-  expect(list.filter((f) => f.available).map((f) => f.id)).toEqual(['html', 'windows', 'mac', 'linux', 'android', 'sfm', 'zip']);
+  // The two store packages (itch.io, Steam: PUB, 2026-12-10) are formats too; Select all still leaves them out (below).
+  expect(list.filter((f) => f.available).map((f) => f.id)).toEqual(['html', 'windows', 'mac', 'linux', 'android', 'sfm', 'zip', 'itch', 'steam']);
   expect(list.find((f) => f.id === 'dmg')).toMatchObject({ available: false });
   expect(await page.evaluate(() => window.sfm.exportFormats({ formats: ['html', 'dmg'] }))).toBeNull();
   expect((await page.evaluate(() => window.sfm.lastError()))?.message).toMatch(/only be made on a Mac/);
@@ -391,9 +392,15 @@ test('Select all: every format in one session, each completed and checked, the g
   delete want.settings.export.signingKey;
   expect(after).toEqual(want);
   // Sizes and times, for the record (EXPM report).
-  const rows = await page.getByTestId('export-job').evaluateAll((els) =>
-    els.map((e) => [e.getAttribute('data-file'), e.querySelector('[data-testid="export-job-status"]')?.textContent, /Took [\d.]+ s/.exec(e.textContent ?? '')?.[0]]),
-  );
+  const rows = await page
+    .getByTestId('export-job')
+    .evaluateAll((els) =>
+      els.map((e) => [
+        e.getAttribute('data-file'),
+        e.querySelector('[data-testid="export-job-status"]')?.textContent,
+        /Took [\d.]+ s/.exec(e.textContent ?? '')?.[0],
+      ]),
+    );
   console.log('EXPM select-all', JSON.stringify(rows));
   expect(errors).toEqual([]);
 });
@@ -409,3 +416,179 @@ async function makeGameInPlace(page: Page, title: string): Promise<void> {
     await sfm.save();
   }, title);
 }
+
+test('store packages (itch.io, Steam) from the Publishing section, and the export history: out of date after a change, Repeat, compare', async ({ page }) => {
+  test.setTimeout(420_000);
+  const errors = collectErrors(page);
+  const dir = resolve(OUT, 'stores');
+  mkdirSync(dir, { recursive: true });
+  await makeGame(page, 'Store Game');
+  await openExport(page);
+  // Select all leaves the store packages out (the same seven formats as before).
+  await page.getByTestId('export-select-all').click();
+  await expect(page.getByTestId('export-format-itch')).not.toBeChecked();
+  await expect(page.getByTestId('export-format-steam')).not.toBeChecked();
+  await tick(page, ['windows', 'itch', 'steam']);
+  await expect(page.getByTestId('export-settings-publishing')).toBeVisible();
+  const fill = async (id: string, v: string) => {
+    await page.getByTestId(id).fill(v);
+    await page.getByTestId(id).press('Tab');
+  };
+  await fill('export-itch-user', 'Store Dev');
+  await fill('export-itch-game', 'store-game');
+  await fill('export-steam-app', '480');
+  await expect(page.getByTestId('export-steam-problem')).toContainText('Windows depot ID');
+  await fill('export-steam-depot-windows', '481');
+  await expect(page.getByTestId('export-steam-problem')).not.toContainText('Enter');
+  const pub = await page.evaluate(() => window.sfm.getProject()!.settings.export.publishing);
+  expect(pub!.itch).toEqual({ user: 'store-dev', game: 'store-game' });
+  expect(pub!.steam.appId).toBe('480');
+  await page.getByTestId('export-go').click();
+  await finished(page);
+  expect((await jobsBy(page)).map((j) => [j.format, j.status, j.file])).toEqual([
+    ['windows', 'completed', 'Store Game.exe'],
+    ['itch', 'completed', 'Store Game (itch.io).zip'],
+    ['steam', 'completed', 'Store Game (Steam).zip'],
+  ]);
+  const itch = await readZip(readFileSync(await downloadJob(page, 'itch', dir)));
+  expect([...itch.keys()].sort()).toEqual(
+    ['README.txt', 'html5.zip', 'html5/index.html', 'store-page.txt', 'windows/Store Game.exe'].map((n) => `Store Game/${n}`).sort(),
+  );
+  expect([...(await readZip(itch.get('Store Game/html5.zip')!)).keys()]).toEqual(['index.html']);
+  expect(dec(itch.get('Store Game/README.txt'))).toContain('butler push "windows" store-dev/store-game:windows');
+  const steam = await readZip(readFileSync(await downloadJob(page, 'steam', dir)));
+  const vdf = dec(steam.get('Store Game/scripts/app_build_480.vdf'));
+  expect(vdf).toContain('"AppID" "480"');
+  expect(vdf).toContain('"481" // Windows');
+  expect(steam.has('Store Game/content/windows/Store Game.exe')).toBe(true);
+  // Never in the game: the web page inside holds no publishing details.
+  expect(dec(itch.get('Store Game/html5/index.html'))).not.toContain('store-dev');
+  // The history: this export, same as the project now; a change makes it out of date; Repeat ticks it again.
+  await page.getByTestId('export-history').locator('summary').first().click();
+  await expect(page.getByTestId('export-history-entry').first()).toHaveAttribute('data-stale', 'same');
+  await expect(page.getByTestId('export-history-file')).toHaveCount(3);
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => window.sfm.placeThing(8, 8, 'pickup_health'));
+  await openExport(page);
+  await page.getByTestId('export-history').locator('summary').first().click();
+  await expect(page.getByTestId('export-history-entry').first()).toHaveAttribute('data-stale', 'changed');
+  await page.getByTestId('export-clear').click();
+  await page.getByTestId('export-history-repeat').first().click();
+  for (const f of ['windows', 'itch', 'steam']) await expect(page.getByTestId(`export-format-${f}`)).toBeChecked();
+  await expect(page.getByTestId('export-format-html')).not.toBeChecked();
+  await tick(page, ['html']);
+  await page.getByTestId('export-go').click();
+  await expect(page.getByTestId('export-history-entry')).toHaveCount(2, { timeout: 120_000 });
+  await expect(page.getByTestId('export-history-diff').first()).toContainText('the project changed in between');
+  expect(errors).toEqual([]);
+});
+
+test('pictures and animations: a sprite sheet as every kind of file in one zip, or the sheet alone as one PNG', async ({ page }) => {
+  test.setTimeout(180_000);
+  const errors = collectErrors(page);
+  const dir = resolve(OUT, 'pictures');
+  mkdirSync(dir, { recursive: true });
+  await makeGame(page, 'Pictures Game');
+  await page.evaluate(async () => {
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 32;
+    const g = c.getContext('2d')!;
+    ['#c33', '#3c3', '#33c'].forEach((col, i) => {
+      g.fillStyle = col;
+      g.fillRect(i * 16 + 4, 8, 8, 20);
+    });
+    await window.sfm.addSheet('Guard', c.toDataURL('image/png'), { frameW: 16, frameH: 32, animations: [{ name: 'walk', frames: [0, 1, 2], fps: 8, loop: true }] });
+  });
+  await openExport(page);
+  await page.getByTestId('export-pictures').click();
+  await expect(page.getByTestId('asset-export-dialog')).toBeVisible();
+  for (const t of ['asset-export-frames', 'asset-export-gif', 'asset-export-bmp']) await page.getByTestId(t).setChecked(true, { force: true });
+  await page.getByTestId('asset-export-aseprite').getByText('Array').click();
+  await page.getByTestId('asset-export-layout').getByText('In a row').click();
+  await expect(page.getByTestId('asset-export-size')).toContainText('Sheet 48 × 32 pixels, 3 frames, 1 animation. 11 files in one zip.');
+  await expect(page.getByTestId('asset-export-note').first()).toContainText('1 empty frame');
+  const [d] = await Promise.all([page.waitForEvent('download'), page.getByTestId('asset-export-go').click()]);
+  expect(d.suggestedFilename()).toBe('Guard (pictures).zip');
+  const file = resolve(dir, d.suggestedFilename());
+  await d.saveAs(file);
+  const z = await readZip(readFileSync(file));
+  expect([...z.keys()]).toEqual([
+    'Guard.png',
+    'Guard.bmp',
+    'Guard.sfm-sheet.json',
+    'Guard.aseprite.json',
+    'frames/Guard_0.png',
+    'frames/Guard_0.bmp',
+    'frames/Guard_1.png',
+    'frames/Guard_1.bmp',
+    'frames/Guard_2.png',
+    'frames/Guard_2.bmp',
+    'gif/Guard-walk.gif',
+  ]);
+  const sheet = JSON.parse(dec(z.get('Guard.sfm-sheet.json')));
+  expect(sheet.animations[0]).toMatchObject({ name: 'walk', fps: 8, frames: [0, 1, 2] });
+  expect(dec(z.get('gif/Guard-walk.gif')!.subarray(0, 6))).toBe('GIF89a');
+  // The sheet alone is one PNG, not a zip.
+  for (const t of ['asset-export-frames', 'asset-export-gif', 'asset-export-bmp', 'asset-export-sfmjson']) await page.getByTestId(t).setChecked(false, { force: true });
+  await page.getByTestId('asset-export-aseprite').getByText('None').click();
+  await expect(page.getByTestId('asset-export-size')).toContainText('1 file.');
+  const [one] = await Promise.all([page.waitForEvent('download'), page.getByTestId('asset-export-go').click()]);
+  expect(one.suggestedFilename()).toBe('Guard.png');
+  await page.getByTestId('asset-export-back').click();
+  await expect(page.getByTestId('export-dialog')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('store pictures: made from the chosen cover, logo and screenshots at the stores sizes, with the checks and the licence', async ({ page }) => {
+  test.setTimeout(420_000);
+  const errors = collectErrors(page);
+  const dir = resolve(OUT, 'store-art');
+  mkdirSync(dir, { recursive: true });
+  await makeGame(page, 'Art Game');
+  const ids = await page.evaluate(async () => {
+    const pic = (w: number, h: number, col: string) => {
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const g = c.getContext('2d')!;
+      g.fillStyle = col;
+      g.fillRect(2, 2, w - 4, h - 4);
+      return c.toDataURL('image/png');
+    };
+    return {
+      cover: await window.sfm.addSheet('Cover art', pic(64, 48, '#c80'), { frameW: 64, frameH: 48, animations: [] }),
+      logo: await window.sfm.addSheet('Logo art', pic(100, 20, '#fff'), { frameW: 100, frameH: 20, animations: [] }),
+      shot: await window.sfm.addSheet('Screenshot one', pic(640, 360, '#357'), { frameW: 320, frameH: 180, animations: [] }),
+    };
+  });
+  await openExport(page);
+  await tick(page, ['windows', 'itch', 'steam']);
+  await expect(page.getByTestId('export-store-checks')).toContainText('No screenshots chosen');
+  await page.getByTestId('export-store-cover').selectOption(ids.cover);
+  await page.getByTestId('export-store-logo').selectOption(ids.logo);
+  await page.getByTestId('export-store-shot-add').selectOption(ids.shot);
+  await page.getByTestId('export-store-license').selectOption('CC BY 4.0');
+  await expect(page.getByTestId('export-store-checks')).toContainText('A screenshot is 640 × 360');
+  await expect(page.getByTestId('export-store-checks')).not.toContainText('No licence chosen');
+  await page.getByTestId('export-go').click();
+  await finished(page);
+  const steam = await readZip(readFileSync(await downloadJob(page, 'steam', dir)));
+  const size = (b: Uint8Array) => {
+    const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+    return [v.getUint32(16), v.getUint32(20)];
+  };
+  const art = (n: string) => size(steam.get(`Art Game/store-art/${n}`)!);
+  expect(art('header_capsule_920x430.png')).toEqual([920, 430]);
+  expect(art('library_hero_3840x1240.png')).toEqual([3840, 1240]);
+  expect(art('library_logo.png')).toEqual([1200, 240]);
+  expect(art('screenshots/01.png')).toEqual([640, 360]);
+  const readme = dec(steam.get('Art Game/README.txt'));
+  expect(readme).toContain('from "Cover art" (64 × 48), enlarged 8× with sharp pixels');
+  expect(readme).toContain('A screenshot is 640 × 360: Steam asks for 1920 × 1080 or larger.');
+  expect(dec(steam.get('Art Game/store-page.txt'))).toContain('Licence: CC BY 4.0');
+  const itch = await readZip(readFileSync(await downloadJob(page, 'itch', dir)));
+  expect(size(itch.get('Art Game/store-art/cover_630x500.png')!)).toEqual([630, 500]);
+  expect([...itch.keys()].some((k) => k.includes('screenshots/'))).toBe(false);
+  expect(errors).toEqual([]);
+});

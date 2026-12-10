@@ -3,7 +3,7 @@
  * are selectable; the rest are listed as unavailable with the reason (never faked).
  */
 
-export type FormatId = 'html' | 'windows' | 'mac' | 'linux' | 'android' | 'sfm' | 'zip';
+export type FormatId = 'html' | 'windows' | 'mac' | 'linux' | 'android' | 'sfm' | 'zip' | 'itch' | 'steam';
 
 /** game: a playable build; project: the editable project; package: a ZIP of chosen parts. */
 export type FormatKind = 'game' | 'project' | 'package';
@@ -78,6 +78,22 @@ export const FORMATS: readonly FormatInfo[] = [
     heavy: true,
     note: 'One organised zip: the playable builds, the editable project, or both, with a READ ME.',
   },
+  {
+    id: 'itch',
+    name: 'itch.io upload',
+    file: '.zip',
+    kind: 'package',
+    heavy: true,
+    note: 'Ready for itch.io: the web game as an HTML upload (index.html at its top), the Windows, macOS and Linux files ticked above as downloads, and the butler commands to push them. Nothing is uploaded from here.',
+  },
+  {
+    id: 'steam',
+    name: 'Steam build folders',
+    file: '.zip',
+    kind: 'package',
+    heavy: true,
+    note: "SteamPipe's folders: content for each desktop depot (the Windows, macOS and Linux files ticked above, or Windows alone) and the app build script for SteamCMD, with your App and depot IDs. Nothing is uploaded from here.",
+  },
 ];
 
 /** Formats listed but not selectable here, and why. */
@@ -93,6 +109,9 @@ export const UNAVAILABLE_FORMATS: readonly { id: string; name: string; file: str
 export const FORMAT_IDS: readonly FormatId[] = FORMATS.map((f) => f.id);
 export const GAME_FORMATS: readonly FormatId[] = FORMATS.filter((f) => f.kind === 'game').map((f) => f.id);
 export const DEFAULT_FORMATS: readonly FormatId[] = ['html'];
+/** Packages for stores (2026-12-10): ticked on purpose, so Select all leaves them out (they repeat the builds above). */
+export const STORE_FORMATS: readonly FormatId[] = ['itch', 'steam'];
+export const isStoreFormat = (id: FormatId) => STORE_FORMATS.includes(id);
 
 export const formatInfo = (id: FormatId): FormatInfo => FORMATS.find((f) => f.id === id)!;
 export const isFormat = (v: unknown): v is FormatId => typeof v === 'string' && (FORMAT_IDS as readonly string[]).includes(v);
@@ -192,6 +211,10 @@ export function outputName(base: string, format: FormatId, androidKind: 'apk' | 
       return `${base}.sfm`;
     case 'zip':
       return `${base} (package).zip`;
+    case 'itch':
+      return `${base} (itch.io).zip`;
+    case 'steam':
+      return `${base} (Steam).zip`;
   }
 }
 
@@ -214,4 +237,6 @@ export const MIME: Record<FormatId, string> = {
   android: 'application/vnd.android.package-archive',
   sfm: 'application/zip',
   zip: 'application/zip',
+  itch: 'application/zip',
+  steam: 'application/zip',
 };

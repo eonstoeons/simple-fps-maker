@@ -151,6 +151,33 @@ describe.runIf(RUN.includes('horde'))('horde tables', () => {
   }, 3_600_000);
 });
 
+// MPH-8: creatures the stuck rescue keeps bringing back (it was 13-18 times a run on one map, waves 50-123 s instead of
+// about 30). MPH_SIM=stuck: 24 codes (every theme, small and medium), medium and hard, 1 and 4 bots, 4 waves.
+describe.runIf(RUN.includes('stuck'))('horde: creatures do not keep getting stuck', () => {
+  it('few stuck rescues and no long waves over many maps', () => {
+    let runs = 0;
+    let rescues = 0;
+    const bad: string[] = [];
+    for (let i = 0; i < 24; i++) {
+      const code = `MPH${String.fromCharCode(65 + (i % 26))}-${(1000 + i * 137).toString(36).toUpperCase()}`;
+      for (const difficulty of ['medium', 'hard'] as const) {
+        const map = loadMap({ mode: 'horde', size: i % 2 ? 'medium' : 'small', theme: THEMES[(i + 3) % THEMES.length] as never, complexity: 3, difficulty, code });
+        for (const bots of [1, 4]) {
+          const r = runHorde(map, { bots, waves: 4, seconds: 900, dt: DT });
+          runs++;
+          const res = r.waves.reduce((s, w) => s + w.rescued, 0);
+          rescues += res;
+          const long = r.waves.filter((w) => w.seconds > 120);
+          if (res > 4 || long.length) bad.push(`${map.label} ${difficulty} ${bots} bots: rescued ${res}, waves ${r.waves.map((w) => `${w.seconds}s`).join(' ')}`);
+        }
+      }
+    }
+    console.log(`MPH-8 sweep: ${runs} runs, ${rescues} rescues`);
+    expect(bad).toEqual([]);
+    expect(rescues, 'stuck rescues over every run').toBeLessThanOrEqual(12);
+  }, 3_600_000);
+});
+
 describe.runIf(RUN.includes('audit'))('map audit', () => {
   it('starts, reachability, power weapons, perches and one-door pockets', () => {
     const lines: string[] = [];

@@ -46,6 +46,8 @@ test('HUD styles: Game settings → HUD picks one of eight looks; every one show
     const sfm = window.sfm;
     sfm.placeThing(14, 8, 'enemy_zombie', { angle: 180 });
     sfm.setHud({ objectives: true });
+    // HUD-1: an exit to reach (play refuses an objective the map cannot have, and this one is about the exit).
+    sfm.placeThing(21, 8, 'exit');
     sfm.story.addObjective('Reach the far wall', 'exit');
   });
 

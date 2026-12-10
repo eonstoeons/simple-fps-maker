@@ -324,6 +324,8 @@ test('if the browser never gives the picture back after a graphics card reset, t
   await expect(failed).toHaveCount(0);
   await expect(failed).toBeVisible({ timeout: 15_000 });
   await expect(failed).toContainText('The graphics card stopped working');
+  // RND-18: the message sits on its own solid card, so a menu under it never shows through its words.
+  expect(await failed.locator('.play-gpu-failed-card').evaluate((e) => getComputedStyle(e).backgroundColor)).toMatch(/^rgb\(/);
   await expect(page.getByTestId('play-gpu-reset')).toHaveCount(0);
   await expect(page.getByTestId('play-gpu-reload')).toBeVisible();
   // Trying again while there is still no picture to draw on: still told.

@@ -2259,8 +2259,21 @@ kbd {
   background: rgba(0, 0, 0, 0.88);
   justify-items: center;
 }
+.play-gpu-failed-card {
+  display: grid;
+  gap: 14px;
+  justify-items: center;
+  max-width: min(520px, calc(100vw - 32px));
+  padding: 20px 22px;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+}
 .play-gpu-failed-buttons {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 10px;
 }
 .play-hud-top {
@@ -2328,12 +2341,27 @@ kbd {
   bottom: 22px;
   color: var(--text-2);
   font-weight: 500;
-  /* Between the health and ammo boxes: wraps on narrower screens instead of covering them. */
-  max-width: calc(100% - 480px);
+  /* Between the health and ammo boxes: wraps on narrower screens instead of covering them. GEN-13: the weapon box
+     reaches up to ~270 px in from the right edge, so keep 290 px clear on each side (it is centred). */
+  max-width: calc(100% - 580px);
   flex-wrap: wrap;
   justify-content: center;
   row-gap: 4px;
   white-space: normal;
+}
+/* GEN-13: too narrow for a useful line between the corner boxes (tablets, phones with touch controls off): the hint
+   goes above both boxes, across the window, instead of a one-word column over the ammo box. */
+@media (max-width: 1000px) {
+  .play-hint {
+    /* Centred between 16 px margins (not left 50%, which would let it use only half the window). */
+    left: 16px;
+    right: 16px;
+    transform: none;
+    width: fit-content;
+    margin: 0 auto;
+    bottom: 136px;
+    max-width: none;
+  }
 }
 .play-prompt kbd,
 .play-hint kbd {
@@ -8507,6 +8535,12 @@ p.music-style-note {
 }
 .hud-boomer:not(.touch) .play-hint {
   bottom: 92px;
+}
+/* GEN-13: in a narrow window the hint goes above the boomer bar's taller weapon box and its ammo warning. */
+@media (max-width: 1000px) {
+  .hud-boomer:not(.touch) .play-hint {
+    bottom: 156px;
+  }
 }
 .hud-boomer:not(.touch) .play-warning.health {
   bottom: 94px;

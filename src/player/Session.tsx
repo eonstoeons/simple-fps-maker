@@ -1394,15 +1394,18 @@ export function Session(props: SessionProps) {
       )}
       {gpuReset === 'failed' && status === 'ready' && (
         <div className="play-center play-error play-gpu-failed" data-testid="play-gpu-failed" role="alert">
-          <span>The graphics card stopped working</span>
-          <p>The game could not be drawn again. Your game is paused and kept: try again, or reload the page and then load it with {touch ? 'Load' : 'F9'}.</p>
-          <div className="play-gpu-failed-buttons">
-            <button className="btn" data-testid="play-gpu-retry" onClick={retryGpu}>
-              Try again
-            </button>
-            <button className="btn btn-primary" data-testid="play-gpu-reload" onClick={reloadKeepingGame}>
-              Reload the page
-            </button>
+          {/* RND-18: its own card, so its words never sit on the (dimmed) pause menu's. */}
+          <div className="play-gpu-failed-card">
+            <span>The graphics card stopped working</span>
+            <p>The game could not be drawn again. Your game is paused and kept: try again, or reload the page and then load it with {touch ? 'Load' : 'F9'}.</p>
+            <div className="play-gpu-failed-buttons">
+              <button className="btn" data-testid="play-gpu-retry" onClick={retryGpu}>
+                Try again
+              </button>
+              <button className="btn btn-primary" data-testid="play-gpu-reload" onClick={reloadKeepingGame}>
+                Reload the page
+              </button>
+            </div>
           </div>
         </div>
       )}

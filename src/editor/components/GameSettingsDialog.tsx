@@ -31,10 +31,13 @@ import {
   withEnemySettings,
   withWeaponSettings,
 } from '../../project/rules';
-import { PACK_WEAPON_LIST, findPackWeapons, type PackWeapon } from '../../assets/weaponPacks';
+import { PACK_WEAPON_LIST, findPackWeapons, getPackWeapon, type PackWeapon } from '../../assets/weaponPacks';
 import { CREATURE_GROUPS } from '../../assets/creatures';
 import { CREATURE_LIST, type Creature } from '../../assets/library';
 import { LibThumb } from './Sidebar';
+import { FeelEditor } from './FeelEditor';
+import { feelKindOf } from '../../project/feel';
+import { WEAPONS, feelSourceOf, type WeaponDef } from '../../runtime/weapons';
 import { enemyThing, weaponThing } from '../../project/things';
 import { enemyAt, enemyStrength, STRENGTHS, weaponAt, weaponStrength, type Strength } from '../../project/strength';
 import type { ArcherySettings, Difficulty, DifficultyRules, EnemyId, EnemySettings, GameSettings, WeaponId, WeaponSettings } from '../../project/types';
@@ -389,6 +392,8 @@ function CreatureNumbers({
 export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
   /** Bows and crossbows whose arrow or bolt settings are open. */
   const [more, setMore] = useState<Set<WeaponId>>(() => new Set());
+  /** Weapons whose feel (recoil, cases, handling) is open. */
+  const [feelOpen, setFeelOpen] = useState<Set<WeaponId>>(() => new Set());
   const settings = useEditor((s) => s.project?.settings);
   const studioWeapons = useEditor((s) => s.project?.weapons) ?? [];
   const basics = useEditor((s) => s.settings.basics);
@@ -648,6 +653,23 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
               </optgroup>
             </select>
           </div>
+          <div className="gs-row">
+            <Toggle
+              checked={settings.viewKick !== false}
+              onChange={(on) =>
+                update(on ? 'Shots kick the view' : 'Shots do not kick the view', (s) => {
+                  const { viewKick: _was, ...rest } = s;
+                  return on ? rest : { ...rest, viewKick: false };
+                })
+              }
+              label="Shots kick the view (recoil)"
+              testId="gs-view-kick"
+            />
+          </div>
+          <p className="muted">
+            Each weapon kicks as its kind does (Feel… under its name: recoil, cases and how it moves in the hands). Off, the view and the aim stay still; the
+            weapon picture still kicks. Players can calm it further for themselves (Options: Calm screen, Head bob).
+          </p>
           <p className="muted" data-testid="gs-start-weapons">
             Starts with:{' '}
             {startWeapons(settings)
@@ -702,6 +724,10 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
                   const bow = isBow(w);
                   const ar = ws.archery;
                   const open = more.has(w);
+                  // Its feel: Weapon Studio weapons' is set in the studio (their numbers are kept in their design).
+                  const wdef = (WEAPONS as unknown as Record<string, WeaponDef>)[w];
+                  const feels = !knife && !!wdef?.feel && !w.startsWith('ws_');
+                  const feelShown = feels && feelOpen.has(w);
                   const row = (
                     <tr key={w} data-testid={`gs-weapon-${w}`}>
                       <th>
@@ -726,6 +752,24 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
                               }
                             >
                               {open ? 'Less' : bow ? 'Arrows…' : 'Bolts…'}
+                            </button>
+                          )}
+                          {feels && (
+                            <button
+                              className="link-btn gs-more"
+                              data-testid={`gs-weapon-${w}-feel`}
+                              aria-expanded={feelShown}
+                              data-tip="How it kicks, what it throws out and how it moves in the hands."
+                              onClick={() =>
+                                setFeelOpen((m) => {
+                                  const n = new Set(m);
+                                  if (feelShown) n.delete(w);
+                                  else n.add(w);
+                                  return n;
+                                })
+                              }
+                            >
+                              {feelShown ? 'Less' : ws.feel ? 'Feel… (changed)' : 'Feel…'}
                             </button>
                           )}
                         </small>
@@ -803,9 +847,34 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
                       </td>
                     </tr>
                   );
-                  if (!ar || !open) return [row];
+                  const feelRow = feelShown ? (
+                    <tr key={`${w}-feel`} className="gs-archery" data-testid={`gs-feel-${w}`}>
+                      <td colSpan={8}>
+                        <FeelEditor
+                          base={wdef.feel!}
+                          over={ws.feel}
+                          kind={feelKindOf(feelSourceOf(wdef, getPackWeapon(w)))}
+                          rate={1 / Math.max(0.05, ws.shotsPerSecond)}
+                          auto={!wdef.semi && !ar && ws.shotsPerSecond >= 4}
+                          archery={!!ar}
+                          testId={`gs-feel-${w}-editor`}
+                          onChange={(next, what) =>
+                            update(`Change ${info.name.toLowerCase()} ${what}`, (s) => {
+                              const { feel: _was, ...rest } = weaponSettingsOf(s, w);
+                              return { ...s, weapons: withWeaponSettings(s.weapons, w, next ? { ...rest, feel: next } : rest) };
+                            })
+                          }
+                        />
+                        <button className="btn btn-small" onClick={() => store.tryWeapon(w, info.name.toLowerCase())} data-testid={`gs-feel-${w}-try`}>
+                          Try it in a test range
+                        </button>
+                      </td>
+                    </tr>
+                  ) : null;
+                  if (!ar || !open) return feelRow ? [row, feelRow] : [row];
                   return [
                     row,
+                    ...(feelRow ? [feelRow] : []),
                     <tr key={`${w}-archery`} className="gs-archery" data-testid={`gs-archery-${w}`}>
                       <td colSpan={8}>
                         <div className="gs-archery-grid">

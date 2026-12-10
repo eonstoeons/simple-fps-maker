@@ -12,7 +12,10 @@ import { headlessGame } from '../project/playable/headless';
 import type { Level, WeaponId } from '../project/types';
 import { WEAPONS, type WeaponDef } from '../runtime/weapons';
 import { fieldsFor, newDesign, normalizeDesign, type WeaponDesign } from './def';
-import { registerProjectWeapons, studioFeel, type WeaponArtSource } from './engine';
+import { designFeelBase, registerProjectWeapons, studioFeel, type WeaponArtSource } from './engine';
+import { testRange } from './range';
+import { levelProblems } from '../editor/problems';
+import { resolveFeel } from '../project/feel';
 
 const art: WeaponArtSource = { frame: () => null, version: () => '' };
 afterEach(() => registerProjectWeapons(null, art));
@@ -100,5 +103,28 @@ describe('a Weapon Studio weapon’s feel', () => {
     expect(def('ws_r1').feel!.casing.when).toBe('reload');
     expect(['cell', 'core', 'none', 'shard']).toContain(def('ws_e1').feel!.casing.kind);
     expect(def('ws_x1').feel!.casing.kind).toBe('none');
+  });
+
+  it('the Feel tab starts from what the game plays, and with its changes shows what the game plays', () => {
+    for (const c of ['pistol', 'revolver', 'shotgun', 'assault-rifle', 'sniper', 'minigun', 'energy', 'crossbow', 'bow']) {
+      const d = newDesign(c, c, `ws_${c}`);
+      d.stats = { ...d.stats, recoil: 2.5 };
+      const mine = { ...d, feel: { handling: { weight: 130 } } };
+      registerProjectWeapons({ weapons: [mine], assets: [] }, art);
+      const { base } = designFeelBase(mine, []);
+      expect(resolveFeel(base, mine.feel), c).toEqual(def(`ws_${c}`).feel);
+    }
+  });
+
+  it('the test range is a playable map with the weapon in hand', () => {
+    const l = testRange('ws_kick' as WeaponId, 'kicker');
+    expect(levelProblems(l).filter((p) => p.severity === 'error')).toEqual([]);
+    expect(l.startWeapons).toEqual(['ws_kick']);
+    const d = newDesign('pistol', 'Kicker', 'ws_kick');
+    registerProjectWeapons({ weapons: [d], assets: [] }, art);
+    const g = headlessGame(l, { settings: defaultSettings('', l.id), story: emptyStory() });
+    g.simulate({}, 1);
+    expect(g.state().weapon).toBe('ws_kick');
+    expect(g.state().enemies.length).toBeGreaterThanOrEqual(3);
   });
 });

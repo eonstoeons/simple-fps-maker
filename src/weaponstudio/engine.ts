@@ -13,7 +13,8 @@ import type { WeaponFrame } from '../assets/builtin';
 import { pickAnimation, type SheetAnimation } from '../project/media';
 import type { AssetMeta } from '../project/types';
 import { categoryOf, normalizeDesign, type WeaponDesign, type WeaponFamily, type WeaponStats } from './def';
-import { FEEL_GROUPS, normalizeFeel, type FeelOverrides } from '../project/feel';
+import { FEEL_GROUPS, feelKindOf, normalizeFeel, type FeelKind, type FeelOverrides, type WeaponFeel } from '../project/feel';
+import { WEAPONS, feelSourceOf, studioWeaponDef } from '../runtime/weapons';
 
 /** Where the project's pictures come from (the editor's loaded art, or an exported game's decoded files). */
 export interface WeaponArtSource {
@@ -149,6 +150,19 @@ export function studioFeel(d: WeaponDesign): FeelOverrides | undefined {
     if (own) (out as Record<string, unknown>)[g] = { ...(out[g] ?? {}), ...own };
   }
   return normalizeFeel(out);
+}
+
+/**
+ * A design's feel before the Feel tab's changes (its kind's, scaled by its numbers, with its recoil numbers and cases
+ * switch), and the category it comes from: what the Feel tab starts from. Worked out the way the game does it
+ * (runtime/weapons.ts studioWeaponDef) from the design as the game gets it; `assets`: the project's (its own pictures'
+ * timing, which sets when a worked action throws its case).
+ */
+export function designFeelBase(d: WeaponDesign, assets: readonly AssetMeta[]): { base: WeaponFeel; kind: FeelKind } {
+  const timing: WeaponArtSource = { frame: () => 'about:blank', version: () => '' };
+  const p = designToWeapon({ ...d, feel: undefined }, assets, timing);
+  const def = studioWeaponDef(p, WEAPONS[d.base] ?? WEAPONS.pistol);
+  return { base: def.feel!, kind: feelKindOf(feelSourceOf(def, p)) };
 }
 
 /** A design as a weapon the game knows. `assets`: the project's, to find its pictures. */

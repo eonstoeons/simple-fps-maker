@@ -14,7 +14,10 @@ import { WEAPON_SOUNDS } from '../../runtime/sound';
 import { editInStudio } from '../../studio/files';
 import { makeWeaponArt, animationParts } from '../../weaponstudio/art';
 import { CATEGORIES, categoryOf, fieldsFor, LIMITS, newDesign, RARITIES, statsFor, type WeaponDesign, type WeaponStats } from '../../weaponstudio/def';
-import { placeFrame } from '../../weaponstudio/engine';
+import { designFeelBase, placeFrame } from '../../weaponstudio/engine';
+import type { FeelOverrides } from '../../project/feel';
+import type { WeaponId } from '../../project/types';
+import { FeelEditor } from './FeelEditor';
 import { LAB_ARMOR, LAB_HEALTH, LAB_HOW, runBalanceLab, type LabResult } from '../../weaponstudio/lab';
 import { applyChanges, readEdit, readWeapon, type WeaponChange, type WeaponReading } from '../../weaponstudio/read';
 import { uniqueName } from '../../assetgen/library';
@@ -22,7 +25,7 @@ import { store, useEditor } from '../store';
 import { Modal } from './Dialogs';
 import { Field, Segmented, Stepper, Toggle } from './controls';
 
-type Tab = 'numbers' | 'look' | 'sound' | 'words' | 'lab';
+type Tab = 'numbers' | 'look' | 'sound' | 'feel' | 'words' | 'lab';
 
 /** How each firing mode reads in the window. */
 const FIRING: Record<WeaponStats['fireMode'], string> = { auto: 'full auto (holding fire keeps shooting)', semi: 'semi-automatic (one shot a press)', burst: 'bursts' };
@@ -61,6 +64,8 @@ const FIELD_INFO: Partial<Record<keyof WeaponStats, { label: string; unit?: stri
   pierce: { label: 'Goes through', unit: 'enemies' },
   recover: { label: 'Picked up again', unit: '%' },
   tier: { label: 'Tier' },
+  recoil: { label: 'Recoil', unit: '°', step: 0.1, hint: 'Degrees the muzzle rises each shot; the view follows part of it. The Feel tab has the rest of how it kicks.' },
+  recoilRecovery: { label: 'Recoil settles in', unit: 's', step: 0.01, hint: 'Seconds to settle back after a shot.' },
 };
 
 const clone = (d: WeaponDesign): WeaponDesign => structuredClone(d);
@@ -481,6 +486,64 @@ export function WeaponStudioDialog({ id }: { id?: string }) {
     </div>
   );
 
+  // Its feel (recoil, cases, handling): a gun's muzzle rise, settle time and kick while aiming are its numbers (stats.recoil,
+  // recoilRecovery, ads.recoil, also on the Numbers tab); the rest is kept in design.feel, only what differs from its kind's.
+  const feelBase = useMemo(() => (draft ? designFeelBase(draft, project?.assets ?? []) : null), [draft, project?.assets]);
+  const fam = draft ? categoryOf(draft.category).family : 'firearm';
+  const gun = fam === 'firearm' || fam === 'shotgun' || fam === 'launcher' || fam === 'energy';
+  const setFeel = (next: FeelOverrides | undefined) =>
+    set((d) => {
+      const feel: FeelOverrides = structuredClone(next ?? {});
+      let stats = d.stats;
+      if (gun) {
+        // A change, else as they are; "As it comes" (no changes): its kind's numbers, as a new design has them.
+        const k = next ? null : newDesign(d.category, d.name, d.id).stats;
+        const r = feel.recoil ?? {};
+        stats = {
+          ...d.stats,
+          recoil: r.up ?? k?.recoil ?? d.stats.recoil,
+          recoilRecovery: r.recover ?? k?.recoilRecovery ?? d.stats.recoilRecovery,
+          ads: { ...d.stats.ads, recoil: r.ads ?? k?.ads.recoil ?? d.stats.ads.recoil },
+        };
+        delete r.up;
+        delete r.recover;
+        delete r.ads;
+        if (Object.keys(r).length) feel.recoil = r;
+        else delete feel.recoil;
+      }
+      const { feel: _was, ...rest } = d;
+      return { ...rest, stats, ...(Object.keys(feel).length ? { feel } : {}) };
+    });
+  const feel$ = draft && feelBase && (
+    <div data-testid="wst-feel">
+      {fam === 'melee' ? (
+        <p className="muted">Swings do not kick: a melee weapon has no recoil or cases.</p>
+      ) : (
+        <>
+          <FeelEditor
+            base={feelBase.base}
+            over={draft.feel}
+            kind={feelBase.kind}
+            rate={1 / Math.max(0.1, draft.stats.shotsPerSecond)}
+            auto={draft.stats.fireMode !== 'semi' && fam !== 'bow' && fam !== 'crossbow' && draft.stats.shotsPerSecond >= 4}
+            archery={fam === 'bow' || fam === 'crossbow'}
+            testId="wst-feel-editor"
+            onChange={(next) => setFeel(next)}
+          />
+          <button
+            className="btn"
+            disabled={dirty || !saved}
+            title={dirty ? 'Save first' : 'Play it in the real game, on a range of its own (your maps are not changed)'}
+            onClick={() => store.tryWeapon(draft.id as WeaponId, draft.name)}
+            data-testid="wst-try"
+          >
+            <Play size={13} /> Try it in a test range
+          </button>
+        </>
+      )}
+    </div>
+  );
+
   // The balance lab: the weapon tried in the real game (src/weaponstudio/lab.ts); numbers only, its pictures untouched.
   const labKey = draft ? JSON.stringify([draft.category, draft.base, draft.stats]) : '';
   const tryInLab = () => {
@@ -599,6 +662,7 @@ export function WeaponStudioDialog({ id }: { id?: string }) {
           { value: 'numbers', label: 'Numbers' },
           { value: 'look', label: 'Look' },
           { value: 'sound', label: 'Sound & flash' },
+          { value: 'feel', label: 'Feel' },
           { value: 'words', label: 'Change in words' },
           { value: 'lab', label: 'Balance lab' },
         ]}
@@ -609,6 +673,7 @@ export function WeaponStudioDialog({ id }: { id?: string }) {
         {tab === 'numbers' && numbers}
         {tab === 'look' && look}
         {tab === 'sound' && sound}
+        {tab === 'feel' && feel$}
         {tab === 'words' && words$}
         {tab === 'lab' && lab$}
       </div>

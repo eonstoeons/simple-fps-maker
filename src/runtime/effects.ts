@@ -17,6 +17,7 @@ import { BUILTIN_TEXTURES } from '../assets/builtin';
 import { SPAN_SKY, columnIndex, spanAt, type Space } from '../project/space';
 import type { Thing } from '../project/types';
 import { UNIT } from './mesh';
+import type { CasingKind, Discharge, FeelCasing } from '../project/feel';
 
 /** An effect in the game's list (game.ts Effect): world units, y up. */
 export interface FxParticle {
@@ -32,6 +33,13 @@ export interface FxParticle {
   life?: number;
   land?: number;
   r?: number;
+  /** A thrown-out case (src/project/feel.ts): its gravity and bounce (instead of its kind's), how fast it tumbles, silent on landing. */
+  g?: number;
+  b?: number;
+  sp?: number;
+  q?: boolean;
+  /** It has made its landing sound. */
+  k?: boolean;
 }
 
 /**
@@ -72,6 +80,10 @@ export const FX_LOOKS: Readonly<Record<string, FxLook>> = {
   blast: { frames: 6, time: 0.9, size: 2.4, anchor: 0.7, light: 1.9 },
   casing: { frames: 4, time: 3, size: 0.04, anchor: 0.5, light: 1.05, loop: 14, gravity: 7, bounce: 0.35, rest: true },
   shell: { frames: 4, time: 3, size: 0.055, anchor: 0.5, light: 1.05, loop: 11, gravity: 7, bounce: 0.3, rest: true },
+  bigcase: { frames: 4, time: 3, size: 0.055, anchor: 0.5, light: 1.05, loop: 12, gravity: 7, bounce: 0.3, rest: true },
+  cell: { frames: 4, time: 3, size: 0.055, anchor: 0.5, light: 2.1, loop: 9, gravity: 7, bounce: 0.3, rest: true },
+  core: { frames: 4, time: 3, size: 0.07, anchor: 0.5, light: 2.2, loop: 8, gravity: 7, bounce: 0.25, rest: true },
+  shard: { frames: 4, time: 2, size: 0.06, anchor: 0.5, light: 2, loop: 16, gravity: 6, bounce: 0.2, rest: true },
   arc: { frames: 3, time: 0.3, size: 0.6, anchor: 0.5, light: 3, loop: 18 },
   flame: { frames: 4, time: 0.6, size: 0.6, anchor: 1, light: 2.1, loop: 10 },
   steam: { frames: 4, time: 1.3, size: 0.7, anchor: 0.72, light: 1.1, drag: 0.5 },
@@ -110,6 +122,10 @@ export const FX_PICTURES = [
   'fx_blast',
   'fx_casing',
   'fx_shell',
+  'fx_bigcase',
+  'fx_cell',
+  'fx_core',
+  'fx_shard',
   'fx_arc',
   'fx_flame',
   'fx_steam',
@@ -269,6 +285,26 @@ export function casingOf(weapon: string, ammo: string | null | undefined): 'casi
   if (ammo === 'bullets' || ammo === 'heavy') return 'casing';
   return weapon === 'pistol' || weapon === 'magnum' || weapon === 'rifle' || weapon === 'smg' || weapon === 'minigun' || weapon === 'sniper' ? 'casing' : null;
 }
+
+/** The effect each kind of thrown-out case is drawn as (src/project/feel.ts CasingKind). */
+export const CASE_EFFECTS: Readonly<Record<Exclude<CasingKind, 'none'>, string>> = {
+  brass: 'casing',
+  big: 'bigcase',
+  shell: 'shell',
+  cell: 'cell',
+  core: 'core',
+  shard: 'shard',
+};
+/** Effects that are thrown-out cases: they tumble, land with a sound, and lie still on the floor. */
+const CASES: ReadonlySet<string> = new Set(Object.values(CASE_EFFECTS));
+/** Their landing sounds (the first that exists; none for alien fragments). */
+const CASE_SOUNDS: Readonly<Record<string, string[]>> = {
+  casing: ['shell-eject'],
+  bigcase: ['shell-eject'],
+  shell: ['shotgun-shell-drop'],
+  cell: ['mag-drop'],
+  core: ['mag-drop'],
+};
 
 /** Every how many shots a weapon shows a tracer (0: never). */
 export function tracerEvery(weapon: string): number {
@@ -478,6 +514,10 @@ export class Effects {
   /** Counts for tests: impacts by kind, casings thrown, tracers drawn. */
   readonly made: Record<string, number> = {};
   private shots = 0;
+  /** When a case last clinked (a minigun's stream of cases does not make a hundred sounds). */
+  private clinkAt = -1;
+  /** Each weapon's cases still about, oldest first (each keeps at most its feel's `max`). */
+  private cases = new Map<string, FxParticle[]>();
 
   constructor(private host: FxHost) {}
 
@@ -510,7 +550,9 @@ export class Effects {
     let vx = e.vx ?? 0;
     let vy = e.vy ?? 0;
     let vz = e.vz ?? 0;
-    if (look.gravity) vy -= look.gravity * dt;
+    const gravity = (look.gravity ?? 0) * (e.g ?? 1);
+    const bounce = e.b ?? look.bounce ?? 0;
+    if (gravity) vy -= gravity * dt;
     if (look.drag) {
       const k = Math.max(0, 1 - look.drag * dt);
       vx *= k;
@@ -533,8 +575,8 @@ export class Effects {
     if (c < 0 || !space.count[c]) {
       nx = e.x;
       ny = e.y;
-      vx = -vx * (look.bounce ?? 0);
-      vz = -vz * (look.bounce ?? 0);
+      vx = -vx * bounce;
+      vz = -vz * bounce;
     }
     const s = spanAt(space, Math.floor(nx), Math.floor(ny), nz / UNIT);
     const floor = s >= 0 ? space.bottom[s] * UNIT : -Infinity;
@@ -548,15 +590,24 @@ export class Effects {
       if (e.kind === 'drip' || e.kind === 'bleed') {
         e.land = e.age;
         this.host.sound(e.kind === 'drip' ? ['drip'] : ['blood-drip', 'drip'], nx, ny, 0.35);
-      } else if (look.rest && Math.abs(vy) > 0.6 && look.bounce) {
-        vy = -vy * look.bounce;
+      } else if (look.rest && Math.abs(vy) > 0.6 && bounce) {
+        vy = -vy * bounce;
         vx *= 0.6;
         vz *= 0.6;
-        if (e.kind === 'casing' || e.kind === 'shell') this.host.sound(e.kind === 'shell' ? ['shotgun-shell-drop'] : ['casing-drop'], nx, ny, 0.5);
+        // A case clinks once as it first lands (its sound has its own little bounces), a few at most at once.
+        if (CASES.has(e.kind) && !e.k) {
+          e.k = true;
+          const t = this.host.time();
+          const ids = CASE_SOUNDS[e.kind];
+          if (ids && !e.q && t - this.clinkAt > 0.06) {
+            this.clinkAt = t;
+            this.host.sound(ids, nx, ny, 0.5);
+          }
+        }
       } else if (look.rest || e.kind === 'leaf') {
         e.land = e.age;
         vx = vy = vz = 0;
-      } else if (look.gravity) {
+      } else if (gravity) {
         // Sparks and lava blobs die where they land.
         e.life = e.age;
       }
@@ -588,8 +639,10 @@ export class Effects {
         return;
       }
     } else if (look.loop) {
-      const still = e.land !== undefined && (e.kind === 'casing' || e.kind === 'shell' || e.kind === 'debris' || e.kind === 'leaf');
-      f = still ? Math.floor((e.r ?? 0) * look.frames) : ((Math.floor(e.age * look.loop + (e.r ?? 0) * 7) % look.frames) + look.frames) % look.frames;
+      const still = e.land !== undefined && (CASES.has(e.kind) || e.kind === 'debris' || e.kind === 'leaf');
+      // A case tumbles as fast as its weapon throws it (sp: 1 as its kind).
+      const spin = look.loop * (e.sp ?? 1);
+      f = still ? Math.floor((e.r ?? 0) * look.frames) : ((Math.floor(e.age * spin + (e.r ?? 0) * 7) % look.frames) + look.frames) % look.frames;
     } else if (e.kind === 'mist' || e.kind === 'gas' || e.kind === 'gloom') f = Math.floor((e.r ?? 0) * look.frames) % look.frames;
     else f = Math.min(look.frames - 1, Math.floor((e.age / (e.life ?? look.time)) * look.frames));
     const tex = `fx_${e.kind}${f}`;
@@ -638,6 +691,104 @@ export class Effects {
       r: Math.random(),
     });
     this.note(kind);
+  }
+
+  /** A shot was fired (tracers count shots). Its cases come out by its feel (eject); `fired` is the older way, both count. */
+  shot(): void {
+    this.shots++;
+  }
+
+  /**
+   * Cases thrown out of a weapon's ejection port (src/project/feel.ts FeelCasing): `n` of them (a revolver's cylinder
+   * emptied at once), from the right of the view (the left for a left-handed player). `key`: the weapon, whose cases
+   * are kept to its `max` (the oldest goes); they are ordinary effects, under the game's cap on effects as well.
+   */
+  eject(c: FeelCasing, left: boolean, key: string, n = 1): number {
+    if (c.kind === 'none' || n <= 0) return 0;
+    const kind = CASE_EFFECTS[c.kind];
+    const p = this.host.eye();
+    const side = left ? -1 : 1;
+    const rx = -Math.sin(p.yaw) * side;
+    const ry = Math.cos(p.yaw) * side;
+    const fx = Math.cos(p.yaw);
+    const fy = Math.sin(p.yaw);
+    // Out to the side, turned back past the shoulder (dir > 0) or forward (dir < 0).
+    const a = (c.dir * Math.PI) / 180;
+    const ox = rx * Math.cos(a) - fx * Math.sin(a);
+    const oy = ry * Math.cos(a) - fy * Math.sin(a);
+    const list = (this.cases.get(key) ?? []).filter((e) => e.age < (e.life ?? 3));
+    let made = 0;
+    for (let i = 0; i < Math.min(n, 12); i++) {
+      // At most `max` about: the oldest goes.
+      while (list.length >= c.max) {
+        const old = list.shift()!;
+        old.life = old.age;
+      }
+      const sp = c.speed * (0.82 + Math.random() * 0.36);
+      const spread = n > 1 ? (Math.random() - 0.5) * 0.06 : 0;
+      const e: FxParticle = {
+        kind,
+        x: p.x + fx * c.z + rx * c.x + fx * spread,
+        y: p.y + fy * c.z + ry * c.x + fy * spread,
+        z: p.z - c.y,
+        age: 0,
+        vx: ox * sp + (n > 1 ? (Math.random() - 0.5) * 0.4 : 0),
+        vz: oy * sp + (n > 1 ? (Math.random() - 0.5) * 0.4 : 0),
+        vy: c.lift * (0.83 + Math.random() * 0.34),
+        r: Math.random(),
+        life: c.life,
+      };
+      if (c.gravity !== 100) e.g = c.gravity / 100;
+      if (c.bounce !== Math.round((FX_LOOKS[kind].bounce ?? 0) * 100)) e.b = c.bounce / 100;
+      if (c.spin !== 100) e.sp = c.spin / 100;
+      if (!c.sound) e.q = true;
+      this.host.push(e);
+      list.push(e);
+      this.note(kind);
+      made++;
+    }
+    this.cases.set(key, list);
+    // Weapons no longer fired are forgotten once their cases are gone.
+    if (this.cases.size > 8) for (const [k, l] of this.cases) if (k !== key && !l.some((e) => e.age < (e.life ?? 3))) this.cases.delete(k);
+    return made;
+  }
+
+  /** What a shot gives off besides a case: sparks or embers from a vent, a hiss of steam, magic sparkles, powder smoke at the muzzle. */
+  discharge(kind: Discharge, left: boolean): void {
+    if (kind === 'none' || this.host.count() > MAX_EFFECTS - 40) return;
+    const p = this.host.eye();
+    const side = left ? -1 : 1;
+    const rx = -Math.sin(p.yaw) * side;
+    const ry = Math.cos(p.yaw) * side;
+    const fx = Math.cos(p.yaw);
+    const fy = Math.sin(p.yaw);
+    const at = (fwd: number, right: number, down: number) => ({ x: p.x + fx * fwd + rx * right, y: p.y + fy * fwd + ry * right, z: p.z - down });
+    if (kind === 'smoke') {
+      this.host.push({ kind: 'smoke', ...at(0.7, 0.08, 0.1), age: 0, s: 0.45, vx: fx * 0.25, vz: fy * 0.25, vy: 0.25, r: Math.random() });
+      this.note('smoke');
+      return;
+    }
+    if (kind === 'steam') {
+      this.host.push({ kind: 'steam', ...at(0.3, 0.16, 0.12), age: 0, s: 0.3, life: 0.8, vx: rx * 0.5, vz: ry * 0.5, vy: 0.45, r: Math.random() });
+      this.note('steam');
+      return;
+    }
+    const fxKind = kind === 'sparks' ? 'spark' : kind === 'embers' ? 'ember' : 'sparkle';
+    const count = kind === 'magic' ? 2 : 3;
+    for (let i = 0; i < count; i++) {
+      const sp = 0.5 + Math.random() * 0.7;
+      this.host.push({
+        kind: fxKind,
+        ...at(0.32, 0.14, 0.1),
+        age: 0,
+        s: kind === 'magic' ? 0.25 : 1,
+        vx: rx * sp + (Math.random() - 0.5) * 0.5,
+        vz: ry * sp + (Math.random() - 0.5) * 0.5,
+        vy: 0.6 + Math.random() * 0.8,
+        r: Math.random(),
+      });
+      this.note(fxKind);
+    }
   }
 
   /** A shot of the player's went from the gun to `to` (map position, height in steps): a tracer on some of them. */

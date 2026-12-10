@@ -734,6 +734,7 @@ export function Session(props: SessionProps) {
       story,
       volumes: { music: p.volMusic, sfx: p.volSfx * sfxShare },
       bob: p.bob,
+      calm: p.calm,
       ...(match ? { match: match.setup } : {}),
       ...(respawnStart.current ? { checkpointRespawn: respawnStart.current } : {}),
     })
@@ -963,9 +964,12 @@ export function Session(props: SessionProps) {
   // Volumes follow the options.
   useEffect(() => {
     gameRef.current?.setVolumes({ music: prefsNow.volMusic, sfx: prefsNow.volSfx * sfxShare });
-    if (gameRef.current) gameRef.current.viewBobOn = prefsNow.bob;
+    if (gameRef.current) {
+      gameRef.current.viewBobOn = prefsNow.bob;
+      gameRef.current.calmOn = prefsNow.calm;
+    }
     gameRef.current?.setMusic(prefsNow.music && musicHere);
-  }, [prefsNow.volMusic, prefsNow.volSfx, prefsNow.music, prefsNow.bob, status]);
+  }, [prefsNow.volMusic, prefsNow.volSfx, prefsNow.music, prefsNow.bob, prefsNow.calm, status]);
 
   // Keyboard and mouse. Which key does what comes from the player's layout and their own keys (Options → Keys).
   const prefsRef = useRef(prefsNow);

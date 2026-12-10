@@ -13,6 +13,7 @@ import type { WeaponFrame } from '../assets/builtin';
 import { pickAnimation, type SheetAnimation } from '../project/media';
 import type { AssetMeta } from '../project/types';
 import { categoryOf, normalizeDesign, type WeaponDesign, type WeaponFamily, type WeaponStats } from './def';
+import { FEEL_GROUPS, normalizeFeel, type FeelOverrides } from '../project/feel';
 
 /** Where the project's pictures come from (the editor's loaded art, or an exported game's decoded files). */
 export interface WeaponArtSource {
@@ -132,6 +133,24 @@ function hitOf(fam: WeaponFamily, s: WeaponStats): Pick<StudioWeaponExtras, 'hit
   };
 }
 
+/**
+ * A design's feel, as changes from its kind's (src/project/feel.ts): its recoil numbers (a gun's: muzzle rise, settle
+ * time, kick while aiming), no cases when they are turned off, and whatever the Feel tab changed on top.
+ */
+export function studioFeel(d: WeaponDesign): FeelOverrides | undefined {
+  const fam = categoryOf(d.category).family;
+  const s = d.stats;
+  const out: FeelOverrides = {};
+  if (fam === 'firearm' || fam === 'shotgun' || fam === 'launcher' || fam === 'energy')
+    out.recoil = { up: s.recoil, recover: s.recoilRecovery, ads: s.ads.recoil };
+  if (!d.effects.casings) out.casing = { kind: 'none' };
+  for (const g of FEEL_GROUPS) {
+    const own = d.feel?.[g];
+    if (own) (out as Record<string, unknown>)[g] = { ...(out[g] ?? {}), ...own };
+  }
+  return normalizeFeel(out);
+}
+
 /** A design as a weapon the game knows. `assets`: the project's, to find its pictures. */
 export function designToWeapon(d: WeaponDesign, assets: readonly AssetMeta[], art: WeaponArtSource): PackWeapon {
   const cat = categoryOf(d.category);
@@ -175,6 +194,8 @@ export function designToWeapon(d: WeaponDesign, assets: readonly AssetMeta[], ar
     flash: d.effects.flash,
     fx: d.effects.casings || d.effects.tracers ? d.base : null,
     ownFrames: !!own,
+    category: cat.id,
+    ...((feel) => (feel ? { feel } : {}))(studioFeel(d)),
   };
   return {
     id: d.id,

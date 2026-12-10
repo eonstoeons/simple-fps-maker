@@ -7,6 +7,7 @@
  * a lie, so a field is listed there only once the game reads it.
  */
 import { AIM_STYLES, type AimStyle } from '../project/aiming';
+import { normalizeFeel, type FeelOverrides } from '../project/feel';
 import type { WeaponId } from '../project/types';
 
 export const DESIGN_VERSION = 1;
@@ -69,7 +70,10 @@ export interface WeaponStats {
   pellets: number;
   /** How far shots stray, in degrees. */
   spread: number;
-  /** Degrees the view kicks up each shot, and seconds to settle. */
+  /**
+   * Degrees the muzzle rises each shot (the view follows part of it: its Feel), and seconds to settle back.
+   * The game applies both (src/project/feel.ts, through the design's feel).
+   */
   recoil: number;
   recoilRecovery: number;
   /** Seconds the barrels spin before the first shot. */
@@ -170,6 +174,8 @@ export interface WeaponDesign {
   start: boolean;
   /** Notes the creator keeps (and what the reader understood when it was described). */
   notes: string;
+  /** Its feel as changed in the Feel tab, from its kind's (recoil, cases, handling: src/project/feel.ts). Absent: as it comes. */
+  feel?: FeelOverrides;
 }
 
 export interface CategoryInfo {
@@ -339,11 +345,13 @@ export const ENGINE_READS: Record<WeaponFamily, ReadonlySet<keyof WeaponStats>> 
   const ammo: (keyof WeaponStats)[] = ['infiniteAmmo', 'ammoPerShot'];
   // dotDamage, dotSeconds, dotKind: def.hit.dot (runtime/game.ts studioImpact and enemyDot), for swings and energy shots.
   const dot: (keyof WeaponStats)[] = ['dotDamage', 'dotSeconds', 'dotKind'];
+  // recoil, recoilRecovery (and ads.recoil): the weapon's feel (engine.ts studioFeel → runtime/game.ts shotFeel).
+  const kick: (keyof WeaponStats)[] = ['recoil', 'recoilRecovery'];
   return {
-    firearm: set('pellets', 'spread', 'burst', 'spinUp', 'fireMode', 'ads', 'reloadEmpty', ...hits, ...falloff, ...ammo),
-    shotgun: set('pellets', 'spread', 'fireMode', 'ads', 'reloadEmpty', ...hits, ...falloff, ...ammo),
-    launcher: set('ads', 'reloadEmpty', ...ammo),
-    energy: set('spread', 'burst', 'spinUp', 'fireMode', 'ads', 'reloadEmpty', ...hits, ...ammo, ...dot),
+    firearm: set('pellets', 'spread', 'burst', 'spinUp', 'fireMode', 'ads', 'reloadEmpty', ...hits, ...falloff, ...ammo, ...kick),
+    shotgun: set('pellets', 'spread', 'fireMode', 'ads', 'reloadEmpty', ...hits, ...falloff, ...ammo, ...kick),
+    launcher: set('ads', 'reloadEmpty', ...ammo, ...kick),
+    energy: set('spread', 'burst', 'spinUp', 'fireMode', 'ads', 'reloadEmpty', ...hits, ...ammo, ...dot, ...kick),
     melee: set('hitAt', 'heavyDamage', 'heavyTime', ...hits, ...dot),
     bow: set(...archery, 'ads'),
     crossbow: set(...archery, 'ads'),
@@ -494,5 +502,6 @@ export function normalizeDesign(raw: unknown, bases: readonly string[]): WeaponD
     },
     start: raw.start === true,
     notes: str(raw.notes, 2000),
+    ...((feel) => (feel ? { feel } : {}))(normalizeFeel(raw.feel)),
   };
 }

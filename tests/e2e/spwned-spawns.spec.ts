@@ -8,7 +8,7 @@
  */
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { cellPoint, collectErrors } from './helpers';
+import { cellPoint, clickCell, collectErrors } from './helpers';
 
 const SHOTS = process.env.SFM_SHOTS ?? '.agents/spwned/shots';
 mkdirSync(SHOTS, { recursive: true });
@@ -141,7 +141,14 @@ test('a start Alt-dragged against a wall: flagged, explained, ringed, fixed afte
   expect(errors).toEqual([]);
 });
 
-test('a co-op start made unsafe by a ceiling lowered over it: said at once, Fix it moves it, Ctrl+Z puts it back', async ({ page }) => {
+// SPWED-2 (2026-12-10): this test lowered the ceiling to 3 steps over the co-op start with sfm.setHeights, but every
+// editor tool keeps a ceiling at least the player's height (6) above its floor (ops.setHeights), so the start stayed safe
+// and nothing was said (a set-up the editor cannot make). It also hid a real bug: an edit made within the recheck delay
+// of a map opening was taken as how the map opened, so it was never said (fixed in spawnWatch.ts; this test acts that
+// fast). A ceiling too low (a raw edit) is checked at store
+// level (src/editor/spwned-editor.test.ts). A wall drawn ON the start removes the start with the cell, so here the start
+// is Alt-placed on its cell's left edge (safe: the cell beside it is floor) and the edit is a wall drawn in that cell.
+test('a co-op start made unsafe by a wall drawn beside it: said at once, Fix it moves it, Ctrl+Z puts it back', async ({ page }) => {
   test.setTimeout(120_000);
   const errors = collectErrors(page);
   const coop = await page.evaluate(async () => {
@@ -160,29 +167,41 @@ test('a co-op start made unsafe by a ceiling lowered over it: said at once, Fix 
   expect(await page.evaluate(() => window.sfm.checkSpawns()!.ok)).toBe(true);
   await expect(page.locator('[data-testid="problem-spawn-unsafe"]')).toHaveCount(0);
 
-  // A geometry change: the ceiling over the co-op start lowered to 3 steps above its floor.
-  await page.evaluate(() => {
-    const sfm = window.sfm;
-    const c = sfm.getCell(14, 8)!;
-    sfm.select([{ x: 14, y: 8 }]);
-    sfm.setHeights({ ceilingHeight: (c as { floorHeight: number }).floorHeight + 3 });
-    sfm.select([]);
-  });
+  // The owner's fine placement: the Select tool, Alt held, the co-op start dragged onto the left edge of its cell.
+  await page.locator('[data-tool="select"]').click();
+  const zoom = (await page.evaluate(() => window.sfm.getView())).zoom;
+  const from = await cellPoint(page, 14, 8);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.keyboard.down('Alt');
+  await page.mouse.move(from.x - zoom * 0.48, from.y, { steps: 10 });
+  await page.mouse.up();
+  await page.keyboard.up('Alt');
+  const edge = await thingAt(page, coop);
+  expect(edge.x).toBeLessThan(14.2);
+  expect(await page.evaluate(() => window.sfm.checkSpawns()!.ok)).toBe(true);
+  await expect(page.locator('[data-testid="problem-spawn-unsafe"]')).toHaveCount(0);
+
+  // A geometry change: a wall drawn in the cell beside it with the Wall tool.
+  await page.evaluate(() => window.sfm.setTool('wall'));
+  await clickCell(page, 13, 8);
+  await page.evaluate(() => window.sfm.setTool('select'));
+  expect(await page.evaluate(() => window.sfm.getCell(13, 8)!.kind)).toBe('wall');
   // Rechecked shortly after the change (not every frame), and said at once.
   await expect(page.locator('.toast').filter({ hasText: 'A co-op start at (14, 8) is not safe.' })).toBeVisible({ timeout: 5_000 });
   await expect(page.locator('.toast').filter({ hasText: 'This changed with your last edit.' })).toBeVisible();
   const problem = page.locator('[data-testid="problem-spawn-unsafe"]');
-  await expect(problem).toContainText('ceiling');
+  await expect(problem).toContainText('wall');
 
   // Its Fix it moves it to the safe spot named (one undo step).
   await problem.getByTestId('fix-spawn-unsafe').click();
   const to = await thingAt(page, coop);
-  expect(to).not.toEqual({ x: 14.5, y: 8.5 });
+  expect(to).not.toEqual(edge);
   expect(await page.evaluate(() => window.sfm.checkSpawns()!.ok)).toBe(true);
   await page.getByTestId('map-canvas').click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('Escape');
   await page.keyboard.press('Control+z');
-  await expect.poll(() => thingAt(page, coop)).toEqual({ x: 14.5, y: 8.5 });
+  await expect.poll(() => thingAt(page, coop)).toEqual(edge);
   expect(errors).toEqual([]);
 });
 

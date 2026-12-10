@@ -5,7 +5,7 @@ You draw rooms, corridors, stairs and doors on a grid, stack up to 64 floors, pa
 floors and ceilings, and press Play to walk around what you built. It works on a computer
 and on a phone.
 
-**Status: Alpha, version 1.1 alpha (1.1.0-alpha)** (editor, 64 floors, playtesting, four skies,
+**Version: V1.0 (1.0.0), the first full release** (editor, 64 floors, playtesting, four skies,
 rain, phone layout, 28 weapons (13 guns and close-combat weapons, 7 bows, 8 crossbows), nine enemies including a boss, ammunition, keys and locked doors, switches,
 windows, level exit, four difficulty levels, a pixel art maker, 120 textures and 56 props, your own
 sounds, music, sprite sheets and adjusted textures; story sequences, notes, computers,
@@ -20,7 +20,15 @@ player speed and head bob, and better hands on the guns; new in 0.9: bows (hold 
 crossbows with arrows and bolts that fly, drop, go through enemies and can be picked up again, seven
 more guns, four more enemies, a flashlight, optional aiming down the sights with sniper scopes,
 game controller support, lamps that light the room, recharge and health stations, and a library
-sorted into theme packs with a "recently used" row). See [PROGRESS.md](PROGRESS.md) for what works today and what comes next.
+sorted into theme packs with a "recently used" row; also in 1.0: a **map generator** and a **campaign generator**
+(enemy density from sparse to heavy, buildings several storeys high, story, intro cards and people to talk to),
+**Characters** (describe a person or creature in plain words and it is drawn for you, offline, with walk, attack, die
+and talk animations from 1, 4 or 8 sides), the **Weapon Studio** (describe a weapon in plain words: full auto,
+semi-auto or bursts, damage, reloads, headshots; first-person pictures with hands; a balance lab that tries it in the
+real game), controller **aim assist** that you set and players can adjust, controller settings (remap buttons, look
+speeds, dead zones), Persistent World Respawn, and **itch.io and Steam packages** ready for you to upload).
+See [PROGRESS.md](PROGRESS.md) for what works today and what comes next. V1.0 does not mean bug-free: the problems
+still open are listed in [tests/BUGS.md](tests/BUGS.md).
 
 **New here? Read the [user manual](MANUAL.md)**: every part of the app, with pictures.
 
@@ -127,6 +135,25 @@ properties (the button at the top right of the map) slide over the map. In the g
 on the left half to walk and on the right half to look. Buttons on the right fire (hold
 it), jump, reload, switch weapons and open doors (the hand). The creator sets the controls'
 starting layout (Game settings → Phone controls); players can move and resize them in Options.
+
+### Playing and building together
+
+- **Multiplayer** (Game settings → Multiplayer → Advanced mode): co-op campaigns and missions, horde, deathmatch and
+  team deathmatch, against computer players (bots) or **online with up to 8 players**. Online games need no server and
+  no account: the host sends an **invite code**, the other player pastes it and sends back a **reply code** (chat,
+  e-mail, anything). In co-op, a player who dies comes back at the highest checkpoint the team reached.
+- **Split-screen:** up to **4 players on one screen**, one with the keyboard and mouse and the others with game
+  controllers (the title screen's **Split-screen** button, or **X** in the "Controller detected" box). Start on any
+  controller pauses everyone. Not during an online game.
+- **Game controllers:** plug one in and play: remappable buttons, look speeds, dead zones, vibration, and **aim assist**
+  that the creator sets and each player can turn down or off.
+- **Building with a controller:** fly through the 3D view and build with the controller (rooms, painting, objects), with
+  an on-screen cursor and keyboard for the rest of the editor. **Build together** splits the 3D view so **2 to 4 people
+  build the same map at once on one computer** (keyboard and mouse plus controllers). Building together is on one
+  computer only; there is no online editing.
+
+The [user manual](MANUAL.md) has the details: sections 20 (Multiplayer), Split-screen and "Building with a controller,
+and building together".
 
 ## For developers
 

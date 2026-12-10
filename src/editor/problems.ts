@@ -10,7 +10,7 @@ import type { Level, Project } from '../project/types';
 import { validateGame, validateLevel, validateStory, type Problem, type Severity } from '../project/validate';
 import { modeProblems } from '../project/modeChecks';
 import { mapTypesOf } from '../project/mapTypes';
-import { playableProblems } from '../project/playable/problems';
+import { keepBeside, playableCheck } from '../project/playable/problems';
 // SPWN-ED: unsafe spawn points (spawnCheck.ts, on the shared spawn validator).
 import { spawnProblems } from './spawnCheck';
 // The store imports this file too; the store is only read inside functions, never while the files load.
@@ -55,13 +55,13 @@ function mapIds(levels: readonly Level[]): string {
 }
 
 /** PROG: can the map be finished (the deep check), per map, story and jump setting. */
-const playCache = new WeakMap<Level, { story: Story | undefined; jump: boolean; taken: Problem[]; problems: Problem[] }>();
-function playProblems(level: Level, story: Story | undefined, jump: boolean, taken: Problem[]): Problem[] {
+const playCache = new WeakMap<Level, { story: Story | undefined; jump: boolean; taken: Problem[]; problems: Problem[]; finishable: boolean | null }>();
+function playProblems(level: Level, story: Story | undefined, jump: boolean, taken: Problem[]): { problems: Problem[]; finishable: boolean | null } {
   const hit = playCache.get(level);
-  if (hit && hit.story === story && hit.jump === jump && hit.taken === taken) return hit.problems;
-  const problems = playableProblems(level, story, taken, jump);
-  playCache.set(level, { story, jump, taken, problems });
-  return problems;
+  if (hit && hit.story === story && hit.jump === jump && hit.taken === taken) return hit;
+  const { problems, finishable } = playableCheck(level, story, taken, jump);
+  playCache.set(level, { story, jump, taken, problems, finishable });
+  return { problems, finishable };
 }
 
 /** Forget every cached result (the project's own textures changed). */
@@ -108,10 +108,14 @@ function compute(level: Level): Entry {
   const types = mapTypesOf(level);
   const noExitSaid = modes.some((m) => m.id === 'campaign-no-exit') || (!types.campaign && !types.coop);
   const said = noExitSaid ? base.filter((m) => m.id !== 'no-exit') : base;
-  const play = playProblems(level, story, !!project?.settings.allowJump, base);
+  const deep = playProblems(level, story, !!project?.settings.allowJump, base);
+  const play = deep.problems;
+  // DQA-13/14: the walk-only "no way to the exit" is not said when the deep check proves the map can be finished (a
+  // jump, a key a person gives, a story event); where it says the map cannot be finished, its error is said, not a lesser one.
+  const shown = keepBeside(said, deep);
   // SPWN-ED: every spawn point checked with the game's own collision (a place already named above is not named again).
-  const spawns = spawnProblems(level, [...said, ...play]);
-  const problems = [...said, ...play, ...spawns, ...validateStory(level, story), ...(project ? validateGame(level, project) : []), ...modes].sort(
+  const spawns = spawnProblems(level, [...shown, ...play]);
+  const problems = [...shown, ...play, ...spawns, ...validateStory(level, story), ...(project ? validateGame(level, project) : []), ...modes].sort(
     (a, b) => ORDER[a.severity] - ORDER[b.severity],
   );
   const cells = new Map<string, Uint8Array>();

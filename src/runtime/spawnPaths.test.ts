@@ -503,10 +503,15 @@ describe("SPWNQA fixes: out of a bad patch (SPW-15), the author's lava at a tele
     const open = playTo2(doorMap('never'), true);
     expect(open.said).toContain('Checkpoint 2 is blocked, so you are back at checkpoint 1.');
     expect(Math.hypot(open.g.state().x - 8.5, open.g.state().y - 4.5)).toBeLessThan(0.05);
-    // The cave-in also shut the door (switch only): not checkpoint 1 nor the map's start (both behind it): the map starts again.
+    // The cave-in also shut the door (switch only): not checkpoint 1 nor the map's start (both behind it). SPW-18 (owner's
+    // fallback order: a safe place in the same part of the map first): out of the rocks on checkpoint 2's own side of the
+    // door, the world kept, not the map starting again.
     const shut = playTo2(doorMap('cave-in'), true);
-    expect(shut.said).toContain('Checkpoint 2 is blocked, so the map starts again.');
+    expect(shut.said).not.toContain('the map starts again');
     expect(shut.said).not.toContain('back at checkpoint 1');
+    const out = shut.g.state();
+    expect(out.x).toBeGreaterThan(11.5); // this side of the shut door
+    expect(Math.hypot(out.x - 14.5, out.y - 4.5)).toBeLessThan(3.5);
     // Normal: checkpoint 2's own events shut the door behind the player, and they run again on coming back: checked
     // again after them, so not left at checkpoint 1 shut off from checkpoint 2.
     const level = doorMap('cp2');

@@ -133,6 +133,12 @@ export interface SpawnSearchOptions extends SpawnCheckOptions {
   maxDistance?: number;
   /** Extra rule for each candidate (e.g. in sight of a checkpoint). */
   accept?: (x: number, y: number, z: number) => boolean;
+  /**
+   * SPW-18, a last resort only: a cell beside the spot (or the spot's own) that a solid thing stands in is walked through
+   * like a bad patch, so a spot buried with all 8 cells round it can still be walked out of. Cells further off keep the
+   * rule (the walk goes round solid things), so it never goes through a barricade into another part of the map.
+   */
+  outOfPile?: { x: number; y: number };
 }
 
 export interface SpawnFound extends SpawnVerdict {
@@ -318,9 +324,10 @@ function walkKind(world: SpawnWorld, t: number, o: SpawnSearchOptions, statics: 
   const y = Math.floor(c / space.width) + 0.5;
   const z = space.bottom[t];
   // A solid object that never moves standing in the middle of the cell: the walk goes round it (it may be a barricade).
+  const pile = !!o.outOfPile && Math.abs(Math.floor(x) - Math.floor(o.outOfPile.x)) <= 1 && Math.abs(Math.floor(y) - Math.floor(o.outOfPile.y)) <= 1;
   for (const b of statics)
     if (b.z < z + PLAYER_HEIGHT && b.z + b.h > z && Math.hypot(b.x - x, b.y - y) < b.r + PLAYER_RADIUS && !(o.ignoreThingId && b.id === o.ignoreThingId))
-      return WALK_NO;
+      return pile && space.top[t] - z >= THROUGH_ROOM ? WALK_THROUGH : WALK_NO;
   if (cell && ((!cell.lift && floorHazard(cell)) || cell.water?.hazard)) return WALK_THROUGH;
   if (!Number.isNaN(space.swimTop[t])) return WALK_THROUGH;
   if (!world.mover.probe(x, y, z)) return space.top[t] - z >= THROUGH_ROOM ? WALK_THROUGH : WALK_NO;

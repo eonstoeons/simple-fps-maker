@@ -864,6 +864,25 @@ export const ADV_FIXTURES: AdvFixture[] = [
     ],
   },
   {
+    id: 'guard-behind-his-own-door',
+    title: 'STY-57: the guard who gives the red key stands behind the red door',
+    expect: 'stuck',
+    why: 'No red key is placed; the only person who gives it stands in room B, behind the red door it opens: never reached.',
+    build: () => {
+      const talk = newDialogue('Guard', { lines: [newLine({ text: 'Take my key.', actions: [giveRed] })] });
+      const story = { ...emptyStory(), dialogues: [talk] };
+      const level = onFloor(twoRooms(), 0, (f) =>
+        put(put(door(f, 10, 4, 'red'), 'npc', 14, 4, 'guard', { dialogue: talk.id, name: 'Guard' }), 'exit', 18, 5, 'exit'),
+      );
+      return { level, story };
+    },
+    claims: (b) => [
+      ['no red key placed', !typesOn(b.level).includes('key_red')],
+      ['the guard cannot be reached without the red key', !reachesThing(b.level, 'guard')],
+      ['their dialogue gives the red key', giveActions(b).some((a) => a.do === 'give' && a.item === 'key_red')],
+    ],
+  },
+  {
     id: 'lift-up-to-exit',
     title: 'A lift up to a high ledge with the exit',
     expect: 'finishable',

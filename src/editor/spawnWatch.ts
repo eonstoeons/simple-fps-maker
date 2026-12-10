@@ -96,6 +96,10 @@ function onChange(): void {
   const level = store.level;
   if (level === seen) return;
   seen = level;
+  // SPWED-2: a map seen for the first time is checked at once, so its spawns as it opens are the baseline. Taken at the
+  // first recheck instead (after the delay), an edit made sooner (a quick creator, a script) became part of "as it
+  // opens" and a spawn it made unsafe was never said.
+  if (level && !said.has(level.id)) said.set(level.id, new Set(spawnCheckOf(level).bad.map((b) => b.id)));
   schedule();
 }
 
@@ -125,6 +129,16 @@ function run(): void {
   const keepMoved = movedKey && movedKey.levelId === level.id && movedKey.key === spawnKey(level);
   if (!keepMoved) movedKey = null;
   setSpawnMarks(level.id, new Map(check.bad.map((b) => [b.id, b.why] as const)), keepMoved ? spawnMarks.moved : new Set());
+}
+
+/**
+ * SPWED-3: the spawns a fix moved that are still amber (the map has not changed shape since), for a check that
+ * re-rings the map: a check changes nothing, so it keeps them amber rather than wiping them.
+ */
+export function movedStill(level: Level): Set<string> {
+  return movedKey && movedKey.levelId === level.id && movedKey.key === spawnKey(level) && spawnMarks.levelId === level.id
+    ? new Set(spawnMarks.moved)
+    : new Set();
 }
 
 /** The spawn buttons: these spawns were just moved (amber rings until the map changes shape). */

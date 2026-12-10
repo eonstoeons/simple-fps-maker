@@ -1,6 +1,6 @@
 # Simple FPS Maker - Retro: User Manual
 
-Version 0.9.0. This manual covers everything in the app: building maps, filling them with enemies, items and story, lifts, secrets and power-ups, putting maps together into episodes and campaigns, testing, multiplayer (deathmatch, team, co-op and horde, with bots or online), and exporting the finished game for players.
+Version V1.0 (1.0.0). This manual covers everything in the app: building maps, filling them with enemies, items and story, lifts, secrets and power-ups, putting maps together into episodes and campaigns, testing, multiplayer (deathmatch, team, co-op and horde, with bots, online with up to 8 players through invite codes, or split-screen for up to 4 on one computer), game controllers (playing, and building with one: on your own or up to 4 people together on one screen), and exporting the finished game for players.
 
 All the pictures were taken from the app itself, with a small demo project called *Relay Station*.
 

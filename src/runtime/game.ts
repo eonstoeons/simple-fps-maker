@@ -781,6 +781,8 @@ export interface QuickSave {
   ambient: number | null;
   hidden: string[];
   enemies: Omit<Enemy, 'def' | 'stats' | 'body' | 'attack' | 'leap'>[];
+  /** ENM-16: enemies an event hid, as they were when hidden (dead, hurt, where they stood). Older saves: none. */
+  hiddenEnemies?: Omit<Enemy, 'def' | 'stats' | 'body' | 'attack' | 'leap'>[];
   pickups: (Omit<Pickup, 'lift'> & { lift: number })[];
   /** CKRT: each door with its place (floor index, cell) to find it by; older saves: by its place in the list. */
   doors: { floor?: number; x?: number; y?: number; open: number; target: 0 | 1; wait: number; held: boolean }[];
@@ -2400,7 +2402,8 @@ export class Game {
     this.last = performance.now();
     const loop = (now: number) => {
       this.raf = requestAnimationFrame(loop);
-      const dt = Math.min(0.1, (now - this.last) / 1000);
+      // GEN-1: the first frame's time can be a moment before start() read the clock: never a step back in time.
+      const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
       this.last = now;
       this.onFrame?.(dt);
       // While the graphics card is being reset nothing can be seen, so the game waits.
@@ -10264,6 +10267,7 @@ export class Game {
       ambient: this.ambient,
       hidden: [...this.hiddenThings.keys()],
       enemies: this.enemies.map((e) => ({ ...enemyFields(e), mode: e.mode === 'attack' ? 'chase' : e.mode })),
+      hiddenEnemies: [...this.hiddenThings.values()].flatMap((h) => (h.enemy ? [{ ...enemyFields(h.enemy), mode: h.enemy.mode === 'attack' ? 'chase' : h.enemy.mode }] : [])),
       pickups: this.pickups.map((pk) => ({ ...pk, lift: pk.lift?.index ?? -1 })),
       doors: this.doors.map((d) => ({ floor: d.floor, x: d.x, y: d.y, open: d.open, target: d.target, wait: d.wait, held: d.held })),
       switches: this.switches.map((s) => ({ id: s.id, on: s.on })),
@@ -10305,6 +10309,17 @@ export class Game {
         this.spawn(h.thing, h.floor, true);
       }
     for (const id of save.hidden) this.hideThing(id);
+    // ENM-16: an enemy an event hid comes back from the save as it was hidden (a body stays a body when shown again).
+    for (const s of save.hiddenEnemies ?? []) {
+      const e = this.hiddenThings.get(s.id)?.enemy;
+      if (!e) continue;
+      Object.assign(e, s);
+      e.attack = null;
+      e.leap = null;
+      e.body.x = e.x;
+      e.body.y = e.y;
+      e.body.z = e.z;
+    }
     const p = this.player;
     Object.assign(p, save.player);
     this.time = save.time;
@@ -10683,7 +10698,14 @@ export class Game {
     const pad0 = (cp && (this.checkpoints.find((c) => c.id === cp.id) ?? this.recordPad(cp))) || this.startPad();
     // SPWN: the universal check and a walk from the pad (checkpointLanding); an earlier pad only when it can walk back to it.
     // Then the map's start, the world as it is (SPW-16); then the map starts again.
-    const land = pad0 ? this.checkpointLanding(pad0, 'persistent', !!cp) : null;
+    let land = pad0 ? this.checkpointLanding(pad0, 'persistent', !!cp) : null;
+    // SPW-18: the pad buried by solid things on it and all round it, and no earlier pad or the start to go back to: out
+    // of the pile to the nearest open floor by the pad, before starting the map again (that would lose the world).
+    if (!land && pad0) {
+      const z0 = pad0.lift ? pad0.lift.pos : pad0.z;
+      const out = this.safeSpot('persistent', { floor: pad0.floor, x: pad0.x, y: pad0.y, z: z0 }, this.me, { maxSteps: 4, outOfPile: { x: pad0.x, y: pad0.y } });
+      if (out) land = { spot: out, pad: pad0 };
+    }
     const pad = land?.pad ?? pad0;
     const spot = land?.spot ?? null;
     if (land && land.pad !== pad0 && cp)

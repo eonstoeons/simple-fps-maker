@@ -14,7 +14,7 @@
 import { onFloorText, repairSpawns, safeSpotText, type SpawnCheck, type SpawnMove, type SpawnVerdict } from '../project/playable/spawnGate';
 import type { Level } from '../project/types';
 import type { Problem } from '../project/validate';
-import { noteSpawnsMoved, spawnCheckOf } from './spawnWatch';
+import { movedStill, noteSpawnsMoved, spawnCheckOf } from './spawnWatch';
 import { setSpawnMarks } from './spawnMarks';
 import { replaceLevel, store } from './store';
 
@@ -90,7 +90,7 @@ export function checkSpawnPoints(): string {
   const level = store.level;
   if (!level) return '';
   const check = spawnCheckOf(level);
-  setSpawnMarks(level.id, new Map(check.bad.map((b) => [b.id, b.why] as const)), new Set());
+  setSpawnMarks(level.id, new Map(check.bad.map((b) => [b.id, b.why] as const)), movedStill(level));
   logBad(level, check.bad);
   const said = summary(check);
   store.log(check.ok ? 'success' : 'warning', said, true);

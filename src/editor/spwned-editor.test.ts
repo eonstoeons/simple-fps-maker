@@ -178,4 +178,38 @@ describe('SPWN-ED editor: recheck after a change of shape', () => {
     flushSpawnWatch();
     expect(spawnMarks.bad.has(coop.id)).toBe(false);
   });
+
+  test('SPWED-2: an edit made before the first recheck (a quick creator, a script) is still said', () => {
+    startSpawnWatch();
+    // No recheck in between: the co-op start placed and its ceiling lowered straight after the map opened.
+    sfm.placeThing(14, 8, 'start_coop');
+    const cell = level().floors[0].cells[8 * 32 + 14];
+    store.editFloor('Lower ceiling', (f) => ({
+      ...f,
+      cells: f.cells.map((c, i) => (i === 8 * f.width + 14 ? { ...c, ceilingHeight: cell.floorHeight + 1 } : c)),
+    }));
+    flushSpawnWatch();
+    const warned = logText().filter((m) => m.startsWith('A co-op start at (14, 8) is not safe.') && m.includes('This changed with your last edit.'));
+    expect(warned).toHaveLength(1);
+  });
+
+  test('SPWED-3: a check (the button or sfm.checkSpawns) keeps the amber rings of a fix; a change of shape clears them', () => {
+    startSpawnWatch();
+    moveStart(5.0, 8.5);
+    flushSpawnWatch();
+    expect(fixSpawnPoints()).toBe('asked');
+    (store.getState().dialog as { onConfirm: () => void }).onConfirm();
+    const s = start();
+    expect(spawnMarks.moved.has(s.id)).toBe(true);
+    flushSpawnWatch();
+    expect(spawnMarks.moved.has(s.id)).toBe(true);
+    checkSpawnPoints();
+    expect(spawnMarks.moved.has(s.id)).toBe(true);
+    expect(sfm.checkSpawns()!.ok).toBe(true);
+    expect(spawnMarks.moved.has(s.id)).toBe(true);
+    // The map changes shape: the amber goes.
+    store.editFloor('Raise floor', (f) => ({ ...f, cells: f.cells.map((c, i) => (i === 11 * f.width + 16 ? { ...c, floorHeight: c.floorHeight + 2 } : c)) }));
+    flushSpawnWatch();
+    expect(spawnMarks.moved.has(s.id)).toBe(false);
+  });
 });

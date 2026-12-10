@@ -1508,6 +1508,10 @@ export class EditorStore {
     let left = autos.filter((a) => !same.includes(a));
     if (left.some((a) => a.tab && a.tab !== this.tabId)) {
       const alive = await this.tabsWith(id);
+      // DQA-32: a tab that did not answer but whose lock is still held may have only just closed (the browser lets its
+      // lock go a moment later): its copy is offered when the lock goes, not skipped until the project is next opened.
+      const answered = new Set([...this.otherTabs].filter(([, open]) => open === id).map(([tab]) => tab));
+      for (const a of left) if (a.tab && a.tab !== this.tabId && alive.has(a.tab) && !answered.has(a.tab)) this.offerWhenGone(id, a.tab, a.key, saved);
       left = left.filter((a) => !a.tab || !alive.has(a.tab));
     }
     const recover = left.reduceRight<DialogState | null>(
@@ -1927,6 +1931,37 @@ export class EditorStore {
     if (!id || !locks?.request) return;
     const held = new Promise<void>((r) => (this.openLock = r));
     locks.request(`sfm-open~${id}~${this.tabId}`, () => held).catch(() => {});
+  }
+
+  /**
+   * DQA-32: when the tab that left recovery copy `key` really goes (the browser grants its lock), offer the copy, if
+   * this project is still open here, nothing else is being asked, and the copy still differs from the saved project.
+   */
+  private offerWhenGone(id: string, tab: string, key: string, saved: string): void {
+    const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+    if (!locks?.request) return;
+    locks
+      .request(`sfm-open~${id}~${tab}`, async () => {})
+      .then(async () => {
+        const open = this.state.project;
+        if (open?.id !== id || this.state.dialog) return;
+        const db = this.db;
+        if (!db) return;
+        const a = (await db.getAutosaves(id).catch((): Autosave[] => [])).find((x: Autosave) => x.key === key);
+        if (!a || projectFingerprint(a.project) === saved || this.state.project?.id !== id || this.state.dialog) return;
+        this.openDialog({
+          kind: 'recover',
+          projectName: open.name,
+          savedAt: a.savedAt,
+          recovered: a.project,
+          key: a.key,
+          tab: a.tab,
+          base: a.base,
+          here: false,
+          ...(a.during ? { during: a.during } : {}),
+        });
+      })
+      .catch(() => {});
   }
 
   /** The other tabs that have this project open now. (Asks them, as a tab that closed may not have said so.) */

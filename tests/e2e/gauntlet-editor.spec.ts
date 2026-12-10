@@ -37,6 +37,21 @@ async function drawStrokes(page: Page) {
   }
 }
 
+// ---------------------------------------------------------------- EDT-26: no Ctrl+O / Ctrl+N under a drawing window
+
+test('EDT-26: Ctrl+O and Ctrl+N do nothing while a drawing window is open (the project stays open under it)', async ({ page }) => {
+  await start(page);
+  await command(page, 'draw a sprite');
+  await expect(page.getByTestId('pixel-art')).toBeVisible();
+  await drawStrokes(page);
+  await page.keyboard.press('Control+o');
+  await page.keyboard.press('Control+n');
+  await expect(page.getByTestId('pixel-art')).toBeVisible();
+  await expect(page.getByTestId('editor')).toBeVisible();
+  await expect(page.getByTestId('home')).toBeHidden();
+  expect(await page.evaluate(() => !!window.sfm.getProject())).toBe(true);
+});
+
 // ---------------------------------------------------------------- the pixel art maker asks first
 
 test('pixel art maker: Esc, a click outside and Cancel ask before a drawing is thrown away', async ({ page }) => {

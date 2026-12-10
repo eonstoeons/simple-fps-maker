@@ -7,7 +7,7 @@
 import { flushCheckpointOrder } from '../editor/checkpointOrder';
 import { canUndoSpawnFix, fixSpawnsOf, undoSpawnFix as undoFix } from '../editor/spawnCheck';
 import { setSpawnMarks } from '../editor/spawnMarks';
-import { spawnCheckOf } from '../editor/spawnWatch';
+import { movedStill, spawnCheckOf } from '../editor/spawnWatch';
 import { store } from '../editor/store';
 import type { SpawnMove, SpawnVerdict } from '../project/playable/spawnGate';
 import type { Level, Project } from '../project/types';
@@ -72,7 +72,7 @@ export const spawnCalls = {
     if (!p) return noProject();
     const level = mapOf(p, mapId, 'checkSpawns');
     const c = spawnCheckOf(level);
-    if (level.id === store.getState().levelId) setSpawnMarks(level.id, new Map(c.bad.map((b) => [b.id, b.why] as const)), new Set());
+    if (level.id === store.getState().levelId) setSpawnMarks(level.id, new Map(c.bad.map((b) => [b.id, b.why] as const)), movedStill(level));
     return {
       mapId: level.id,
       ok: c.ok,

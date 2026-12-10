@@ -62,29 +62,53 @@ export function playableProblems(
   taken: readonly { floorId?: string; at?: { x: number; y: number } }[],
   jump = false,
 ): PlayProblem[] {
+  return playableCheck(level, story, taken, jump).problems;
+}
+
+/**
+ * The map check's walk-only reach problems (validate.ts): they do not count jumps, keys people give or story events,
+ * so they are not said when the deep check, with the same story and jump setting, proves the map can be finished
+ * (DQA-13; the generator does the same with its strict gate, generator/index.ts).
+ */
+export const WALK_ONLY_REACH: ReadonlySet<string> = new Set(['exit-unreachable']);
+
+/** playableProblems, and whether the deep check proved the map can be finished (null: it did not run on this map). */
+export function playableCheck(
+  level: Level,
+  story: Story | undefined,
+  taken: readonly { floorId?: string; at?: { x: number; y: number }; severity?: string }[],
+  jump = false,
+): { problems: PlayProblem[]; finishable: boolean | null } {
   // Campaign and co-op maps (Deathmatch, Team and Horde maps have their own checks, modeChecks.ts).
   const mode = modesOf(level).find((m) => m === 'campaign' || m === 'coop');
-  if (!mode) return [];
+  if (!mode) return { problems: [], finishable: null };
   let r;
   try {
     r = checkPlayable(level, { mode, story, jump });
   } catch {
     // Never silent: say the deep check did not run (the other checks still did).
-    return [
-      {
-        id: 'play-error',
-        levelId: level.id,
-        severity: 'info',
-        message: "The check for whether this map can be finished couldn't run on it. Play it through to be sure.",
-      },
-    ];
+    return {
+      problems: [
+        {
+          id: 'play-error',
+          levelId: level.id,
+          severity: 'info',
+          message: "The check for whether this map can be finished couldn't run on it. Play it through to be sure.",
+        },
+      ],
+      finishable: null,
+    };
   }
-  const placed = new Set(taken.filter((p) => p.at).map((p) => `${p.floorId ?? ''}:${p.at!.x}:${p.at!.y}`));
+  const where = (p: { floorId?: string; at?: { x: number; y: number } }) => `${p.floorId ?? ''}:${p.at!.x}:${p.at!.y}`;
+  const placed = new Set(taken.filter((p) => p.at).map(where));
+  // DQA-13/14: a failure (the map cannot be finished) is left out only where an error is already said: a warning or a
+  // note at the same place must not hide it (keepBeside leaves the lesser one out instead).
+  const failed = new Set(taken.filter((p) => p.at && (p.severity === undefined || p.severity === 'error')).map(where));
   const out: PlayProblem[] = [];
   const add = (f: Finding, severity: PlayProblem['severity']) => {
     if (SAID.has(f.code)) return;
     const floor = f.at ? level.floors[f.at.floor] : undefined;
-    if (f.at && placed.has(`${floor?.id ?? ''}:${f.at.x}:${f.at.y}`)) return;
+    if (f.at && (severity === 'error' ? failed : placed).has(`${floor?.id ?? ''}:${f.at.x}:${f.at.y}`)) return;
     const cells = floor
       ? [f.at!, ...(f.cells ?? [])]
           .filter((w) => w.floor === f.at!.floor && w.x >= 0 && w.y >= 0 && w.x < floor.width && w.y < floor.height)
@@ -104,5 +128,17 @@ export function playableProblems(
   for (const p of out) if (p.at) placed.add(`${p.floorId ?? ''}:${p.at.x}:${p.at.y}`);
   // "Too many switches and story steps to be sure" is a note on a hand-made map: the author plays it to check.
   for (const f of r.warnings) add(f, f.code === 'too-complex' ? 'info' : 'warning');
-  return out;
+  return { problems: out, finishable: r.ok };
+}
+
+/**
+ * The map check's problems the editor shows beside the deep check's (DQA-13): the walk-only "no way to the exit" goes
+ * when the deep check proves the map can be finished. Everything else stays, also a warning at the place of a deep
+ * error (DQA-14: the error says how serious it is; the warning keeps its one-click Fix, as "Place a red key").
+ */
+export function keepBeside<P extends { id: string; severity: string; floorId?: string; at?: { x: number; y: number } }>(
+  said: readonly P[],
+  deep: { problems: readonly PlayProblem[]; finishable: boolean | null },
+): P[] {
+  return said.filter((p) => !(deep.finishable === true && WALK_ONLY_REACH.has(p.id.split(':')[0])));
 }

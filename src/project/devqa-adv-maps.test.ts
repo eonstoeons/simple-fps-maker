@@ -4,16 +4,26 @@
  *    progress problem (no exit, exit unreachable or blocked, a key door or switch door that never opens…), at any
  *    severity; error-level ones are counted apart;
  *  - the generator's checkMap (campaign mode): "says stuck" when it fails the map (its reasons are listed);
- *  - PROG's checkPlayable (src/project/playable), when that module has it: "says stuck" when ok is false.
+ *  - PROG's checkPlayable (src/project/playable), when that module has it: "says stuck" when ok is false;
+ *  - editor: what the editor's Problems list says (src/editor/problems.ts): validateLevel plus the deep check, with
+ *    jumping on (Game settings, on by default);
+ *  - gen.gate: what the generator accepts (generator/index.ts buildOnce): checkMap, whose walk-only reach failures the
+ *    strict deep check vetoes when it proves the map, plus the strict check's own failures.
  * A stuck map judged finishable is a MISSED DEFECT; a finishable map judged stuck is a FALSE POSITIVE. The tests on the
  * fixtures themselves are hard; the ones on the checks are soft, so the whole matrix is seen. The matrix is written to
  * .agents/devqa/adv-results.txt (and .json).
+ * DQA-13 (2026-12-10): validateLevel, validateAll and checkMap are fast parts of those two checks, walk-only by design
+ * (no story events, kill-all objectives, teleports or difficulties): the editor and the generator lay the deep check on
+ * top. So the graded columns are the checks people and the generator get (editor, gen.gate) and the deep check itself;
+ * the parts are still run and written to the matrix. A few cells differ from the fixture on purpose (BY_DESIGN).
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { textureExists } from '../assets/builtin';
 import { checkMap } from './generator/check';
+import { GEN_WALK_ONLY_REACH } from './generator/index';
+import { keepBeside, playableCheck } from './playable/problems';
 import type { Placed } from './generator/populate';
 import { validateAll, validateLevel, type Problem } from './validate';
 import type { Story } from './story';
@@ -60,6 +70,7 @@ const MUST_NAME: Record<string, RegExp> = {
   'teleport-trap': /teleport/i,
   'teleport-to-nowhere-only-route': /teleport/i,
   'story-key-never-given': /(red|event)/i,
+  'guard-behind-his-own-door': /(red|guard|key)/i,
   'key-hidden-never-shown': /(hidden|never (shows|appears))/i,
   'key-not-on-medium': /(medium|difficult)/i,
   'key-upstairs-no-way-up': /(red|floor 2)/i,
@@ -70,10 +81,37 @@ const MUST_NAME: Record<string, RegExp> = {
   'twenty-levers-trap-last': /(too many|complex|switch|lever)/i,
 };
 
-type Col = 'validateLevel' | 'validateAll' | 'gen.checkMap' | 'prog.checkPlayable' | 'prog.strict' | 'prog.bot';
+type Col = 'editor' | 'gen.gate' | 'validateLevel' | 'validateAll' | 'gen.checkMap' | 'prog.checkPlayable' | 'prog.strict' | 'prog.bot';
 /** The bot plays each map in the real game: slow, so only with ADV_BOT=1 in the environment. */
 const BOT = process.env.ADV_BOT === '1';
-const COLS: Col[] = ['validateLevel', 'validateAll', 'gen.checkMap', 'prog.checkPlayable', 'prog.strict', ...(BOT ? (['prog.bot'] as Col[]) : [])];
+const COLS: Col[] = [
+  'editor',
+  'gen.gate',
+  'prog.checkPlayable',
+  'prog.strict',
+  'validateLevel',
+  'validateAll',
+  'gen.checkMap',
+  ...(BOT ? (['prog.bot'] as Col[]) : []),
+];
+/** The graded columns: the checks people and the generator get, and the deep check (the parts are written out only). */
+const GRADED = new Set<Col>(['editor', 'gen.gate', 'prog.checkPlayable', 'prog.strict', 'prog.bot']);
+/** Cells that differ from the fixture on purpose, with the reason (written to the matrix, not graded). */
+const BY_DESIGN: Record<string, Partial<Record<Col, string>>> = {
+  'jump-needed-ledge': {
+    'prog.checkPlayable': 'run here without jumping; the editor passes Game settings > jumping (the editor column)',
+    'prog.strict': 'a generated map must never need a jump',
+    'gen.gate': 'a generated map must never need a jump',
+  },
+  // With jumping on (Game settings, the default) the deep check finds the jump out (stuck without it: the prog columns).
+  'drop-into-sealed-room': { editor: 'with jumping on, a jump gets out of the room' },
+  'stairs-too-steep': { editor: 'with jumping on, the steps can be jumped (the editor says a jump is needed)' },
+  'key-at-bottom-of-drop': { editor: 'with jumping on, a jump gets back out with the key (the editor says a jump is needed)' },
+  'secret-door-only-route': {
+    'prog.strict': 'a generated map must never need a hidden secret door (on a hand-made map it is advice)',
+    'gen.gate': 'a generated map must never need a hidden secret door',
+  },
+};
 
 interface Cell {
   verdict: Verdict | 'skipped' | 'error';
@@ -131,17 +169,37 @@ function editorCheck(problems: Problem[]): Cell {
   return { verdict: stuck.length ? 'stuck' : 'finishable', said: stuck.map(fmt), hints, errorLevel: stuck.some((p) => p.severity === 'error') };
 }
 
+function genCheck(b: Built) {
+  const stats = { enemyHealth: 0, ammoDamage: 0 } as unknown as Placed['stats'];
+  return checkMap(b.level, 'campaign', stats, b.story?.documents ?? [], 'huge', false, 'medium', {
+    dialogues: b.story?.dialogues,
+    speakers: b.story?.speakers,
+    sequences: b.story?.sequences,
+  });
+}
+
 function run(col: Col, b: Built): Cell {
   try {
+    if (col === 'editor') {
+      const base = validateLevel(b.level, textureExists, b.story);
+      const deep = playableCheck(b.level, b.story, base, true);
+      const shown = keepBeside(base, deep);
+      const cell = editorCheck(shown);
+      const deepStuck = deep.problems.filter((p) => p.severity === 'error');
+      return deepStuck.length ? { ...cell, verdict: 'stuck', said: [...cell.said, ...deepStuck.map(fmt)], errorLevel: true } : cell;
+    }
+    if (col === 'gen.gate') {
+      if (!prog) return { verdict: 'skipped', said: [progNote], hints: [] };
+      const gate = prog(b.level, { mode: 'campaign', story: b.story, strict: true });
+      const r = genCheck(b);
+      const kept = gate.ok ? r.failures.filter((m) => !GEN_WALK_ONLY_REACH.test(m)) : r.failures;
+      const said = [...kept, ...gate.failures.map((f) => `playable: ${f.code}: ${f.message}`)];
+      return { verdict: said.length ? 'stuck' : 'finishable', said, hints: [] };
+    }
     if (col === 'validateLevel') return editorCheck(validateLevel(b.level, textureExists, b.story));
     if (col === 'validateAll') return editorCheck(validateAll(b.level, textureExists, b.story));
     if (col === 'gen.checkMap') {
-      const stats = { enemyHealth: 0, ammoDamage: 0 } as unknown as Placed['stats'];
-      const r = checkMap(b.level, 'campaign', stats, b.story?.documents ?? [], 'huge', false, 'medium', {
-        dialogues: b.story?.dialogues,
-        speakers: b.story?.speakers,
-        sequences: b.story?.sequences,
-      });
+      const r = genCheck(b);
       const progress = r.failures.filter((m) => GEN_PROGRESS.test(m));
       const incidental = !!progress.length && progress.every((m) => /^(unreachable|thing-unreachable):/.test(m));
       return { verdict: r.ok ? 'finishable' : 'stuck', said: r.failures, hints: [], otherOnly: !r.ok && !progress.length, incidental };
@@ -216,6 +274,12 @@ describe('ADV: each check on each fixture (soft: the whole matrix is written out
         const vague = g === 'CAUGHT' && !!re && !cell.said.some((m) => re.test(m));
         rows.push({ fixture: f, col, cell, grade: g, vague });
         if (g === 'SKIPPED') continue;
+        const why = BY_DESIGN[f.id]?.[col];
+        if (why) {
+          cell.hints.push(`(by design: ${why})`);
+          continue;
+        }
+        if (!GRADED.has(col)) continue;
         expect.soft(g, `${col} on ${f.id}: ${g}${cell.said.length ? ` (${cell.said.join(' | ')})` : ''}`).toMatch(/^(CAUGHT|CLEAR)$/);
         if (g === 'CAUGHT' && re) expect.soft(cell.said.join(' | '), `${col} on ${f.id}: the message should name ${re}`).toMatch(re);
       }

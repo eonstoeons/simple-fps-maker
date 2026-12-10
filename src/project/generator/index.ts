@@ -949,8 +949,7 @@ export function buildOnce(
   // What the strict gate proves (every floor, keys people give, story events) the old walk-only reach check cannot
   // veto (DQA-13): its reach failures count only when the gate fails too. (Not thing-unreachable: for an enemy shut in
   // behind a wall it is still the only backstop for a kill-all objective, DQA-12.)
-  const REACH = /^(cannot reach the |locked-no-key: |exit-unreachable: |unreachable: )/;
-  if (gate.ok) check.failures = check.failures.filter((x) => !REACH.test(x));
+  if (gate.ok) check.failures = check.failures.filter((x) => !GEN_WALK_ONLY_REACH.test(x));
   for (const f of gate.failures) check.failures.push(`playable: ${f.message}`);
   // A key must open something (QA2-2): a key with no door of its colour is a fake goal.
   for (const fl of level.floors)
@@ -1146,3 +1145,6 @@ export function withMusic(r: GenResult, m: MusicPick | null): GenResult {
 export { allThemes, themeById } from './catalog';
 export { SETTING_IDS, SETTING_INFO, THEMES } from './themes';
 export { GEN_MODES, MODE_INFO, RULES, SIZE_IDS } from './rules';
+
+/** The old check's walk-only reach failures (checkMap): the strict gate vetoes them when it proves the map (DQA-13). */
+export const GEN_WALK_ONLY_REACH = /^(cannot reach the |locked-no-key: |exit-unreachable: |unreachable: )/;

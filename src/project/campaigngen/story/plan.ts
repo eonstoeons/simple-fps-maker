@@ -311,13 +311,25 @@ export function planStory(
   const ending: EndingKind = options.ending ?? rs.pick(structure.endings);
   const patterns = PATTERNS.filter((p) => p.layers.includes('central') && !p.not?.includes(genre));
   const fitting = patterns.filter((p) => p.endings.includes(ending));
-  const pattern: Pattern = rs.pick(fitting.length ? fitting : patterns);
+  // DESC: a description that names who is behind it picks a mystery with that culprit (the same draw otherwise).
+  const steer = options.steer;
+  const byCulprit = (l: Pattern[]) => (steer?.culprit ? l.filter((p) => p.culprit === steer.culprit) : l);
+  const pattern: Pattern = rs.pick(
+    byCulprit(fitting).length ? byCulprit(fitting) : byCulprit(patterns).length ? byCulprit(patterns) : fitting.length ? fitting : patterns,
+  );
 
   // ------------------------------------------------------------ chapters and beats
-  const k = chapterCount(n);
+  const k = steer?.chapters ? clamp(Math.round(steer.chapters), 1, n) : chapterCount(n);
   const chapterSpans = splitChapters(n, k);
   const beats = layoutBeats(n, structure, chapterSpans, root.fork('beats'));
   const firstOf = (b: Beat, from = 0) => beats.findIndex((x, i) => i >= from && x === b);
+  // DESC: the villain held back: the reveal moves to the first mission it may happen in (swapped, so no beat is lost).
+  if (steer?.revealFrom !== undefined && n >= 3) {
+    const want = clamp(Math.round(steer.revealFrom), 1, n - 2);
+    const r = firstOf('reveal');
+    if (r >= 0 && r < want) [beats[r], beats[want]] = [beats[want], beats[r]];
+    else if (r < 0) beats[want] = 'reveal';
+  }
   const revealAt = n === 1 ? 0 : Math.max(firstOf('reveal'), 0) || n - 1;
 
   // Estimated start of each mission (minutes from day 1, 00:00); CAMP's outline holds the real times.
@@ -340,9 +352,12 @@ export function planStory(
   // ------------------------------------------------------------ cast
   const rc = root.fork('cast');
   const namer = new NameMaker(rc.fork('names'), era, genre);
-  const stake = rc.pick(n >= 3 ? STAKES : STAKES.filter((s) => !s.kin));
+  const stakeDrawn = rc.pick(n >= 3 ? STAKES : STAKES.filter((s) => !s.kin));
+  // DESC: someone the description makes kin to the player: a kin stake (they are the one being looked for).
+  const kinStakes = STAKES.filter((s) => s.kin);
+  const stake = steer?.people?.some((p) => p.kin) && n >= 3 ? kinStakes[hashString(`${seed}|kin`) % kinStakes.length] : stakeDrawn;
   const roleIndex = rc.int(0, lex.roles.length - 1);
-  const player: StoryCraft['player'] = { role: lex.roles[roleIndex], stake: '', payoff: '' };
+  const player: StoryCraft['player'] = { role: steer?.player || lex.roles[roleIndex], stake: '', payoff: '' };
   const call = (CALLS[genre] ?? [])[roleIndex] ?? 'you';
 
   const wanted: CastRole[] = ['handler', 'witness'];
@@ -400,7 +415,24 @@ export function planStory(
     };
     return { craft, name: nm.name, temper, kin: '', history: '' };
   };
+  for (const p of steer?.people ?? []) if (p.role !== 'antagonist' && !wanted.includes(p.role)) wanted.push(p.role);
   for (const role of wanted) cast.push(makeChar(role, cast.filter((c) => c.craft.role === role).length));
+  // DESC: the people the description names take the roles it gives them (a second one of a role is added).
+  const named = new Set<Built>();
+  for (const p of steer?.people ?? []) {
+    const role = p.role === 'antagonist' ? 'authority' : p.role;
+    let c = cast.find((x) => x.craft.role === role && !named.has(x) && !x.craft.id.startsWith('guest'));
+    if (!c) {
+      c = makeChar(role, cast.filter((x) => x.craft.role === role).length);
+      cast.push(c);
+    }
+    named.add(c);
+    c.name = p.name;
+    const parts = p.name.split(/\s+/);
+    c.craft.short = p.title && parts.length > 1 && !p.kin ? `${p.title} ${parts[parts.length - 1]}` : parts[0];
+    if (p.title) c.name = `${p.title} ${p.name}`;
+    if (p.kin) c.kin = p.kin;
+  }
   const byRole = (r: CastRole) => cast.find((c) => c.craft.role === r);
   const culprit = pattern.culprit ? byRole(pattern.culprit) : undefined;
   let suspect = byRole(pattern.suspect);
@@ -409,8 +441,9 @@ export function planStory(
   const handler = byRole('handler')!;
 
   // The player's stake; a kin stake makes the witness someone the player loves, missing until found.
-  const relation = rc.pick(RELATIONS);
-  if (stake.kin) witness.kin = relation;
+  const kinSteer = cast.find((c) => named.has(c) && c.kin);
+  const relation = kinSteer ? (rc.pick(RELATIONS), kinSteer.kin) : rc.pick(RELATIONS);
+  if (stake.kin && !kinSteer) witness.kin = relation;
   // Chapter guests in long campaigns: someone new in each chapter, so a hundred missions are not the same faces.
   if (n >= 30)
     chapterSpans.slice(1, -1).forEach((_c, i) => {
@@ -420,7 +453,7 @@ export function planStory(
     });
 
   // Text context for the plan (people and words).
-  const ctxBase: Ctx = { ...words, _v: seed, call, relation, kin: witness.name.split(' ')[0], span: spanAt(revealAt) };
+  const ctxBase: Ctx = { ...words, _v: seed, call, relation, kin: named.has(witness) ? witness.craft.short : witness.name.split(' ')[0], span: spanAt(revealAt) };
   for (const c of cast) {
     ctxBase[c.craft.role] ??= c.craft.short;
     ctxBase[`${c.craft.role}Full`] ??= c.name;

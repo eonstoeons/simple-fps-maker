@@ -57,6 +57,9 @@ export interface MissionBrief {
   objective?: string;
   /** Creature ids allowed on this map, roughly in order of introduction. */
   enemies?: string[];
+  /** DESC: creature ids the owner's description leaves out (never placed), and the ones it asks for instead. */
+  avoidFoes?: string[];
+  preferFoes?: string[];
   /** 0..1: how much fighting. */
   combat?: number;
   /** 0..1: how much exploring and how many secrets. */

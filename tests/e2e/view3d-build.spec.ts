@@ -319,7 +319,10 @@ test('Play from here starts at the camera, facing its way, and comes back to Bui
   // ---- P over the view: play from the camera's spot
   const here: Cam = { x: 12.3, y: 20.7, z: 5, yaw: 0, pitch: 0 };
   await setCamera(page, here);
-  await page.mouse.click(box.x + box.width / 2, box.y + 30);
+  // ARCH-3: out of the search box and the pointer over the view (P needs no click; a click near the top of the view
+  // now lands on the Build together button, whose window then holds the keys by design).
+  await search.blur();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.keyboard.press('p');
   await expect(page.getByTestId('play-view')).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0)).toBeGreaterThan(1);

@@ -1869,8 +1869,9 @@ test('stairs dragged between two rooms fit themselves; right-click → Remove st
   await expect(menu.locator('button').first()).toHaveText(/^Remove stairs/);
   await page.screenshot({ path: `${STAIR_SHOTS}/after-2-menu-on-stair.png` });
   await menu.getByRole('menuitem', { name: /^Remove stairs/ }).click();
-  // Plain floor at the low room's height: nothing turned into empty space.
-  expect(await stairRow(page, 7, 12, 20)).toEqual([0, 0, 0, 0, 0, 0, 0, 4, 4]);
+  // Plain floor at the low room's height: nothing turned into empty space. ARCH-5: the top stair (x 19, drawn level
+  // with the high room) goes back to 0 too since GEO-4 (no one-cell ledge in the corridor), as the next test says.
+  expect(await stairRow(page, 7, 12, 20)).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 4]);
   await page.screenshot({ path: `${STAIR_SHOTS}/after-3-removed.png` });
   await page.keyboard.press('Control+z');
   expect(await stairRow(page, 7, 12, 20)).toEqual([0, 0, 0, 0, 1, 2, 3, 4, 4]);

@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 import { brushFootprint, cellAt, roomArea, roomWalls, floodRegion, thingAt, indicesToPositions } from '../../project/ops';
 import { OPEN, type CellPos, type Floor, type ThingType } from '../../project/types';
 import { thingInfo } from '../../project/things';
-import { commands, wayToolSpot } from '../commands';
+import { commands, selectedStep, wayToolSpot } from '../commands';
 import { stairsAt, stairsJoin } from '../../project/stairs';
 import { hoverStore } from '../hover';
 import { keyState } from '../keys';
@@ -671,6 +671,10 @@ export function contextItems(level: Floor, cell: CellPos, mx: number, my: number
         ? { label: inSel ? `Delete ${what}` : erase3d.label, danger: true, shortcut: 'Del', action: () => (target(), erase3d.run!()) }
         : { label: erase3d.label, disabled: true },
     );
-  else items.push({ separator: true }, { label: `Erase ${what}`, danger: true, shortcut: 'Del', action: () => (target(), commands.eraseSelection()) });
+  else {
+    // ARCH-5: a step the owner picked (a second click) stays one step; otherwise a stair here means the staircase.
+    const stepPicked = s.selection.cells.includes(idx) && !!selectedStep(level, s.selection.cells);
+    items.push({ separator: true }, { label: `Erase ${what}`, danger: true, shortcut: 'Del', action: () => (target(), commands.eraseSelection(false, !stepPicked)) });
+  }
   return items;
 }

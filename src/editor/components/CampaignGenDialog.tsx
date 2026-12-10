@@ -29,8 +29,23 @@ import { CHECKPOINT_DENSITIES, DENSITY_INFO } from '../../project/checkpointgen/
 import { ENEMY_DENSITIES, ENEMY_DENSITY } from '../../project/generator/rules';
 import { respawnOf, withRespawn, type RespawnChoice } from '../../project/checkpointgen/respawn';
 import { CheckpointRespawnChoice } from './CheckpointPanel';
+import { interpret } from '../../project/request/interpret';
+import { applyToSettings, lengthFor, type Applied } from '../../project/request/apply';
+import { checkRequest, scanLevels, type CheckLine } from '../../project/request/check';
+import type { CampaignPart, Interpretation } from '../../project/request/types';
+import { DescribeBox, RequestReport, Understood } from './DescribeParts';
+import { extraCampaign } from '../../project/request/extra';
 
 const LS = 'sfm.campaigngen.last';
+/** DESC: the description last written (remembered like the choices). */
+const LS_DESC = 'sfm.campaigngen.desc';
+const DESC_EXAMPLE =
+  'Example: A psychological horror campaign about a scientist trapped in an underground research facility. The people helping him are secretly responsible for the outbreak. Tell it through recordings and conversations. 8 missions with two boss fights, a tragic ending, and a mystery left for a sequel.';
+/** The settings without a description's brief. */
+const withoutBrief = (x: CampaignSettings): CampaignSettings => {
+  const { brief: _b, ...rest } = x;
+  return rest;
+};
 function loadSettings(): CampaignSettings {
   try {
     return normalizeSettings(JSON.parse(localStorage.getItem(LS) ?? '{}'));
@@ -63,7 +78,28 @@ export function CampaignGenDialog({ record }: { record?: string }) {
   const [orig, setOrig] = useState<OriginalityResult | null>(null);
   // The plan's id: a saved plan's own, else made from the choices (see planIdFor).
   const [planId, setPlanId] = useState<string | undefined>(saved?.id);
-  const [tab, setTab] = useState<'outline' | 'bible' | 'checks'>('outline');
+  const [tab, setTab] = useState<'outline' | 'bible' | 'checks' | 'request'>('outline');
+  // DESC: the description, what was understood from it, and what of it the owner unticked.
+  const [desc, setDescState] = useState(() => saved?.bible.settings.brief?.text ?? (() => {
+    try {
+      return localStorage.getItem(LS_DESC) ?? '';
+    } catch {
+      return '';
+    }
+  })());
+  const setDesc = (t: string) => {
+    setDescState(t);
+    try {
+      if (!saved) localStorage.setItem(LS_DESC, t);
+    } catch {
+      /* private mode: not remembered */
+    }
+  };
+  const [reading, setReading] = useState<{ it: Interpretation; applied: Applied; base: CampaignSettings } | null>(null);
+  const [dropped, setDropped] = useState<Set<string>>(() => new Set());
+  const [report, setReport] = useState<CheckLine[]>([]);
+  // Choices the owner made in this window: they win over the description.
+  const touched = useRef(new Set<string>());
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState('');
   // A build in progress stops when the window is closed (nothing is added then).
@@ -84,6 +120,50 @@ export function CampaignGenDialog({ record }: { record?: string }) {
       }
       return n;
     });
+
+  /** A choice made in the window by the owner (it then wins over the description). */
+  const userSet = (patch: Partial<CampaignSettings>) => {
+    for (const k of Object.keys(patch)) if (k !== 'preset') touched.current.add(k);
+    set(patch);
+  };
+  const remember = (n: CampaignSettings) => {
+    setS(n);
+    try {
+      localStorage.setItem(LS, JSON.stringify(n));
+    } catch {
+      /* private mode: not remembered */
+    }
+  };
+  /** DESC: read the description and apply it to the choices (the owner's own choices win). Returns the settings to plan. */
+  const readDesc = (dr: ReadonlySet<string> = dropped): { settings: CampaignSettings; extra: CampaignPart[] } => {
+    if (!desc.trim()) {
+      setReading(null);
+      const plain = withoutBrief(s);
+      if (s.brief) remember(plain);
+      return { settings: plain, extra: [] };
+    }
+    const same = reading && reading.it.text === desc;
+    const it = same ? reading.it : interpret(desc, { mode: 'campaign' });
+    const base: CampaignSettings = same ? { ...reading.base } : withoutBrief(s);
+    // Choices made since the last reading stay as they are.
+    if (same) for (const k of touched.current) (base as unknown as Record<string, unknown>)[k] = (s as unknown as Record<string, unknown>)[k];
+    const applied = applyToSettings(base, it, { touched: touched.current, dropped: dr });
+    setReading({ it, applied, base });
+    remember(applied.settings);
+    return { settings: applied.settings, extra: applied.extra };
+  };
+  const toggleReq = (id: string) => {
+    const next = new Set(dropped);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setDropped(next);
+    readDesc(next);
+  };
+  /** The requirements to check (the unticked ones left out). */
+  const requirements = () => {
+    const it = reading?.it ?? (bible?.settings.brief ? interpret(bible.settings.brief.text, { mode: 'campaign' }) : null);
+    return it ? it.requirements.filter((r) => !dropped.has(r.id)) : [];
+  };
 
   const run = (label: string, fn: () => void) => {
     setBusy(label);
@@ -115,11 +195,13 @@ export function CampaignGenDialog({ record }: { record?: string }) {
     run('Planning the campaign…', () => {
       // Through the originality check: a campaign too close to another work or an earlier one is planned again.
       const p = store.getState().project;
+      // DESC: the description is read (again, if it changed) before planning; the owner's own choices win.
+      const cur = desc.trim() ? (reading && reading.it.text === desc ? s : readDesc().settings) : s.brief ? readDesc().settings : s;
       if (seed !== s.seed) set({ seed });
       // Compared with the other campaigns this project remembers, never with this plan's own earlier build.
-      const id = saved?.id ?? planIdFor({ ...s, seed });
+      const id = saved?.id ?? planIdFor({ ...cur, seed });
       const checked = planWithCheck(
-        (sd) => planCampaign({ ...s, seed: sd }),
+        (sd) => planCampaign({ ...cur, seed: sd }),
         (m) => m.bible,
         seed,
         { memory: p?.originality ?? null, id },
@@ -131,6 +213,9 @@ export function CampaignGenDialog({ record }: { record?: string }) {
       setOrig(checked.result);
       setTab('outline');
       setNote('');
+      // DESC: the plan checked against the description.
+      const it = desc.trim() ? (reading && reading.it.text === desc ? reading.it : interpret(desc, { mode: 'campaign' })) : null;
+      setReport(it ? checkRequest(it.requirements.filter((x) => !dropped.has(x.id)), r.bible) : []);
     });
 
   // A map at a time, the window saying how far it is ("Building map 12 of 100…"); one undo step at the end.
@@ -159,12 +244,39 @@ export function CampaignGenDialog({ record }: { record?: string }) {
         return;
       }
       const first = r.record.built[0]?.levelId;
-      const kept = withRespawn(rememberCampaign(r.project, bible, r.record.id, r.record.campaignId, Date.now()), respawn);
+      let proj = rememberCampaign(r.project, bible, r.record.id, r.record.campaignId, Date.now());
+      // DESC: further campaigns the description asked for (a bonus or survival campaign after the main one).
+      const extra = reading && reading.it.text === desc ? reading.applied.extra : [];
+      const extraTitles: string[] = [];
+      for (const [k, part] of extra.entries()) {
+        const eb = extraCampaign(bible, part, k);
+        const er = await buildCampaignAsync(proj, eb, {
+          ctx: contextOf(proj),
+          recordId: planIdFor(eb.settings),
+          createdAt: Date.now(),
+          now: () => performance.now(),
+          onProgress: (done, total) => setBusy(`Building ${eb.plan.title}: map ${Math.min(done + 1, total)} of ${total}…`),
+          pause: () => new Promise<void>((ok) => requestAnimationFrame(() => setTimeout(ok, 0))),
+          cancelled: () => closed.current,
+        });
+        if (!er) return;
+        proj = rememberCampaign(er.project, eb, er.record.id, er.record.campaignId, Date.now());
+        extraTitles.push(`"${eb.plan.title}" (${eb.outline.length} maps)`);
+      }
+      const kept = withRespawn(proj, respawn);
+      // DESC: the built maps checked against the description (what was done, and what was not).
+      const reqs = requirements();
+      const lines = reqs.length ? checkRequest(reqs, bible, scanLevels(r.project, r.record.built.map((x) => x.levelId))) : [];
       if (!store.edit('Generate campaign', (now) => ({ ...kept, updatedAt: now.updatedAt }), first)) return;
       if (first) store.switchLevel(first);
       store.closeDialog();
       const secs = ((performance.now() - t0) / 1000).toFixed(1);
-      store.log('info', `Built "${bible.plan.title}": ${r.built} maps in ${secs} s, ${bible.plan.chapters.length} episode(s) in one campaign.`, true);
+      store.log('info', `Built "${bible.plan.title}": ${r.built} maps in ${secs} s, ${bible.plan.chapters.length} episode(s) in one campaign.${extraTitles.length ? ` Also built ${extraTitles.join(' and ')} as separate campaigns.` : ''}`, true);
+      if (lines.length) {
+        const done = lines.filter((l) => l.status === 'done').length;
+        store.log('info', `Your description: ${done} of ${lines.length} done.`, true);
+        for (const l of lines.filter((x) => x.status === 'partly' || x.status === 'not')) store.log('warning', `Your description: ${l.label}: ${l.status === 'not' ? 'not done' : 'only partly'}. ${l.how}`, true);
+      }
     } catch (e) {
       store.log('error', `Could not make the campaign: ${(e as Error).message}`, true);
     } finally {
@@ -229,7 +341,19 @@ export function CampaignGenDialog({ record }: { record?: string }) {
       footer={footer}
     >
       {!bible ? (
-        <Choices s={s} set={set} respawn={respawn} setRespawn={setRespawn} seedPinned={seedPinned} setSeedPinned={setSeedPinned} />
+        <>
+          {/* DESC: describe it in your own words (optional); the choices below work as before. */}
+          <DescribeBox
+            text={desc}
+            setText={setDesc}
+            onRead={() => readDesc()}
+            stale={!reading || reading.it.text !== desc}
+            testPrefix="cg"
+            placeholder={DESC_EXAMPLE}
+          />
+          {reading && reading.it.text === desc && <Understood it={reading.it} applied={reading.applied} dropped={dropped} toggle={toggleReq} testPrefix="cg" />}
+          <Choices s={s} set={userSet} respawn={respawn} setRespawn={setRespawn} seedPinned={seedPinned} setSeedPinned={setSeedPinned} />
+        </>
       ) : (
         <div className="cg-plan" data-testid="cg-outline">
           <PlanHead b={bible} />
@@ -241,6 +365,7 @@ export function CampaignGenDialog({ record }: { record?: string }) {
               { value: 'outline', label: 'Missions' },
               { value: 'bible', label: 'World and people' },
               { value: 'checks', label: `Checks${open.length ? ` (${open.length})` : ''}` },
+              ...(report.length || bible.settings.brief ? [{ value: 'request' as const, label: 'Your description' }] : []),
             ]}
           />
           {note && (
@@ -257,6 +382,22 @@ export function CampaignGenDialog({ record }: { record?: string }) {
           {tab === 'outline' && <Outline b={bible} edit={edit} newMission={newMission} newChapter={newChapter} built={built} />}
           {tab === 'bible' && <BibleView b={bible} />}
           {tab === 'checks' && <Checks findings={findings} orig={orig} />}
+          {tab === 'request' && (
+            <>
+              {bible.settings.brief && (
+                <p className="panel-note" style={{ whiteSpace: 'pre-wrap' }}>
+                  “{bible.settings.brief.text}”
+                </p>
+              )}
+              <RequestReport lines={report.length ? report : checkRequest(requirements(), bible)} testId="cg-request-report" />
+              {reading && reading.applied.extra.length > 0 && (
+                <p className="panel-note">
+                  Build also makes {reading.applied.extra.length === 1 ? 'a separate campaign' : `${reading.applied.extra.length} separate campaigns`} after this one:{' '}
+                  {reading.applied.extra.map((c) => `${lengthFor(c.maps, bible.settings.length)} maps (${c.role})`).join(', ')}.
+                </p>
+              )}
+            </>
+          )}
         </div>
       )}
     </Modal>

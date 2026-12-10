@@ -13,6 +13,7 @@ import type { StoryDocument, StorySequence } from '../story';
 import type { Dialogue, Speaker } from '../dialogue';
 import type { MoodId } from '../../music/types';
 import { allThemes, mixedArms, placeKit, themeById, themeKit, themeLoadout, type ThemeKit } from './catalog';
+import { armsForEra, fitsEra, loadoutForEra, type ArmsEra } from './eraArms';
 import type { MissionBrief } from './brief';
 import { briefKey, briefTune, idPart } from './briefing';
 import { layoutSignature, mostAlike, type LayoutSignature } from './signature';
@@ -88,6 +89,17 @@ export interface GenOptions {
   themeByChance?: boolean;
   /** A mission from the campaign planner (brief.ts): the place, its condition and mood, its story. Absent: as always. */
   brief?: MissionBrief;
+  /**
+   * ERA (campaigns): the world's weapons era; 'old' hands out no firearms or explosives, 'powder' no explosives or
+   * energy weapons (eraArms.ts). Absent or 'modern': the theme's weapons, as always.
+   */
+  armsEra?: ArmsEra;
+  /** ERA: the world's own theme, whose ranged weapons are used when the place's theme has none of the era. */
+  armsTheme?: string;
+  /** ERA: the era was asked for outright (a description's "no guns"): the world's own theme's weapons are filtered too. */
+  armsEraStrict?: boolean;
+  /** DESC: weapons that grow stronger through a campaign: the strongest power (1 … 5) this map hands out. Absent: all. */
+  armsTierCap?: number;
   /** Campaign and co-op: what the map is a map of, a place kind id (places.ts), or 'auto' (one of the theme's, from the code). */
   place?: string;
   /** Campaign and co-op: the place's outline (plan.ts FORM_IDS: 'L', 'H', 'comb', 'cloister'…), or 'auto' (one that suits the place). */
@@ -676,12 +688,20 @@ export function buildOnce(
 
   // GF: the theme left to chance: a mix of weapons from any theme, from the code alone (the same on every variation).
   const mixed = o.weapons === 'theme' && (o.themeByChance || !themeById(o.theme)) ? mixedArms(allArms(), new Rng(hashString(`arms|${o.code}|${o.mode}`))) : null;
-  const arms = mixed ? mixed.arms : o.weapons === 'theme' ? kit.arms : o.weapons === 'any' ? allArms() : gameArms(ctx);
+  const arms0 = mixed ? mixed.arms : o.weapons === 'theme' ? kit.arms : o.weapons === 'any' ? allArms() : gameArms(ctx);
   // Theme weapons: the player starts with the theme's too (a sword and a bow on an ancient map, not a pistol), and a
   // mixed-in theme's strong weapon comes only when it shoots what the theme's weapons shoot.
-  const loadout = mixed ? mixed.loadout : o.weapons === 'theme' ? themeLoadout(kit, ctx.startArms) : ctx.startArms;
+  const loadout0 = mixed ? mixed.loadout : o.weapons === 'theme' ? themeLoadout(kit, ctx.startArms) : ctx.startArms;
+  // ERA: a campaign in an old world: only the weapons of its era (the world's own theme's when the place has none).
+  const eraTheme = o.armsEra && o.armsEra !== 'modern' && o.armsTheme ? themeById(o.armsTheme) : undefined;
+  const ownArms = eraTheme && !o.armsEraStrict ? new Set(themeKit(eraTheme).arms.map((a) => a.id)) : undefined;
+  const arms1 = o.armsEra && o.armsEra !== 'modern' ? armsForEra(arms0, o.armsEra, eraTheme ? themeKit(eraTheme).arms : [], ownArms) : arms0;
+  const loadout = o.armsEra && o.armsEra !== 'modern' ? loadoutForEra(loadout0, arms1, o.armsEra) : loadout0;
+  // DESC: a campaign whose weapons grow stronger: this map's strongest power (kept if it would leave nothing that shoots).
+  const capped = o.armsTierCap ? arms1.filter((a) => a.tier <= o.armsTierCap!) : arms1;
+  const arms = capped.some((a) => a.tier > 0 && !!a.ammo) ? capped : arms1;
   const kitAmmo = new Set(kit.arms.map((a) => a.ammo));
-  const mixArms = mixKit ? mixKit.arms.filter((a) => a.tier >= 3 && kitAmmo.has(a.ammo)).slice(0, 1) : [];
+  const mixArms = mixKit ? mixKit.arms.filter((a) => a.tier >= 3 && kitAmmo.has(a.ammo) && (ownArms?.has(a.id) || (fitsEra(a.ammo, o.armsEra) && (!ownArms || !eraTheme || themeKit(eraTheme).arms.some((b) => b.ammo === a.ammo))))).slice(0, 1) : [];
   const placed = populate({
     plan,
     built,

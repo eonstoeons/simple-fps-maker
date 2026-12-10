@@ -23,8 +23,20 @@ import { CHECKPOINT_DENSITIES, DENSITY_INFO } from '../../project/checkpointgen/
 import { PicturePick, PlainSelect } from './storyControls';
 import { withRespawn, type RespawnChoice } from '../../project/checkpointgen/respawn';
 import { CheckpointRespawnChoice } from './CheckpointPanel';
+import { interpret } from '../../project/request/interpret';
+import { applyToPack, type AppliedPack } from '../../project/request/apply';
+import { checkPackParts, checkRequest, scanLevels, type CheckLine } from '../../project/request/check';
+import { extraCampaign } from '../../project/request/extra';
+import type { Interpretation } from '../../project/request/types';
+import { buildCampaignAsync, planIdFor } from '../../project/campaigngen/build';
+import { rememberCampaign } from '../../project/originality';
+import { DescribeBox, RequestReport, Understood } from './DescribeParts';
 
 const LS = 'sfm.pack.last';
+/** DESC: the description last written for a pack. */
+const LS_DESC = 'sfm.pack.desc';
+const DESC_EXAMPLE =
+  'Example: A complete sci-fi horror game called "Deep Signal": a 6-map campaign about a crew stranded on a mining station, two boss fights, co-op, 3 horde maps and 2 deathmatch arenas, music on every map, no zombies.';
 function loadOptions(): PackOptions {
   try {
     // The cover and the maps chosen belong to one project: never carried over.
@@ -51,6 +63,27 @@ export function GamePackDialog() {
   const [busy, setBusy] = useState<string | null>(null);
   const [made, setMade] = useState<PackResult | null>(null);
   const [added, setAdded] = useState(false);
+  // DESC: the description, what was understood, what was unticked, and the owner's own choices (they win).
+  const [desc, setDescState] = useState(() => {
+    try {
+      return localStorage.getItem(LS_DESC) ?? '';
+    } catch {
+      return '';
+    }
+  });
+  const setDesc = (t: string) => {
+    setDescState(t);
+    try {
+      localStorage.setItem(LS_DESC, t);
+    } catch {
+      /* private mode: not remembered */
+    }
+  };
+  const [reading, setReading] = useState<{ it: Interpretation; applied: AppliedPack; base: PackOptions } | null>(null);
+  const [dropped, setDropped] = useState<Set<string>>(() => new Set());
+  const [report, setReport] = useState<CheckLine[]>([]);
+  const [extraNote, setExtraNote] = useState<string[]>([]);
+  const touched = useRef(new Set<string>());
   const closed = useRef(false);
   useEffect(
     () => () => {
@@ -69,6 +102,52 @@ export function GamePackDialog() {
       return n;
     });
   const setC = (patch: Partial<PackOptions['campaign']>) => set({ campaign: { ...o.campaign, ...patch } });
+  /** Choices made by the owner in the window: they win over the description. */
+  const userSet = (patch: Partial<PackOptions>) => {
+    for (const k of Object.keys(patch)) if (k !== 'campaign') touched.current.add(k);
+    set(patch);
+  };
+  const userSetC = (patch: Partial<PackOptions['campaign']>) => {
+    for (const k of Object.keys(patch)) touched.current.add(`campaign.${k}`);
+    setC(patch);
+  };
+  const withoutDesc = (x: PackOptions): PackOptions => {
+    const { brief: _b, tune: _t, ...rest } = x;
+    return rest;
+  };
+  /** DESC: read the description and apply it to the choices. Returns the options to generate with. */
+  const readDesc = (dr: ReadonlySet<string> = dropped): PackOptions => {
+    if (!desc.trim()) {
+      setReading(null);
+      const plain = withoutDesc(o);
+      if (o.brief || o.tune) set({ ...plain, brief: undefined, tune: undefined });
+      return normalizePackOptions(plain);
+    }
+    const same = reading && reading.it.text === desc;
+    const it = same ? reading.it : interpret(desc, { mode: 'pack' });
+    const base: PackOptions = same ? { ...reading.base, campaign: { ...reading.base.campaign } } : withoutDesc(o);
+    if (same)
+      for (const k of touched.current) {
+        if (k.startsWith('campaign.')) (base.campaign as unknown as Record<string, unknown>)[k.slice(9)] = (o.campaign as unknown as Record<string, unknown>)[k.slice(9)];
+        else (base as unknown as Record<string, unknown>)[k] = (o as unknown as Record<string, unknown>)[k];
+      }
+    const applied = applyToPack(base, it, { touched: touched.current, dropped: dr });
+    setReading({ it, applied, base });
+    setO(applied.options);
+    try {
+      localStorage.setItem(LS, JSON.stringify(applied.options));
+    } catch {
+      /* private mode: not remembered */
+    }
+    return applied.options;
+  };
+  const toggleReq = (id: string) => {
+    const next = new Set(dropped);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setDropped(next);
+    readDesc(next);
+  };
   const total = (o.campaign.enabled ? o.campaign.count : 0) + o.horde + o.deathmatch + o.team;
 
   /** Into the project, one undo step; false when the project changed meanwhile (nothing added then). */
@@ -84,6 +163,7 @@ export function GamePackDialog() {
     if (!store.edit('Generate game pack', (now) => ({ ...out, updatedAt: now.updatedAt }), first)) return false;
     if (first) store.switchLevel(first);
     store.log('info', `Game pack "${r.pack.title}": ${r.pack.validation.summary}`, true);
+    for (const n of extraNote) store.log('info', n, true);
     setAdded(true);
     return true;
   };
@@ -91,7 +171,11 @@ export function GamePackDialog() {
   const generate = async (seed = o.seed) => {
     const p = store.getState().project;
     if (!p || busy) return;
-    const opts = { ...o, seed };
+    // DESC: the description is read (again, if it changed) before generating; the owner's own choices win.
+    const cur = desc.trim() || o.brief || o.tune ? (reading && reading.it.text === desc && desc.trim() ? o : readDesc()) : o;
+    const it = desc.trim() ? (reading && reading.it.text === desc ? reading.it : interpret(desc, { mode: 'pack' })) : null;
+    const extra = it ? (reading && reading.it.text === desc ? reading.applied.extra : applyToPack(withoutDesc(o), it, { touched: touched.current, dropped }).extra) : [];
+    const opts = { ...cur, seed };
     if (seed !== o.seed) set({ seed });
     setMade(null);
     setAdded(false);
@@ -106,6 +190,38 @@ export function GamePackDialog() {
         cancelled: () => closed.current,
       });
       if (!r || closed.current) return;
+      // DESC: further campaigns the description asked for, built into the same project (the same undo step).
+      const bible = r.pack.campaign ? r.project.campaignPlans?.find((x) => x.id === r.pack.campaign!.planId)?.bible : undefined;
+      const notes: string[] = [];
+      if (r.pack.validation.ok && bible && extra.length) {
+        for (const [k, part] of extra.entries()) {
+          const eb = extraCampaign(bible, part, k);
+          setBusy(`Building ${eb.plan.title}…`);
+          const er = await buildCampaignAsync(r.project, eb, {
+            ctx: contextOf(r.project),
+            recordId: planIdFor(eb.settings),
+            createdAt: Date.now(),
+            now: () => performance.now(),
+            onProgress: (done, total) => setBusy(`Building ${eb.plan.title}: map ${Math.min(done + 1, total)} of ${total}…`),
+            pause: () => new Promise<void>((ok) => requestAnimationFrame(() => setTimeout(ok, 0))),
+            cancelled: () => closed.current,
+          });
+          if (!er || closed.current) return;
+          r.project = rememberCampaign(er.project, eb, er.record.id, er.record.campaignId, Date.now());
+          notes.push(`Also built "${eb.plan.title}" (${er.built} maps) as a separate campaign.`);
+        }
+      } else if (extra.length && !bible) notes.push('The description asked for more campaigns; they are made only when the pack has a campaign.');
+      setExtraNote(notes);
+      // DESC: the pack checked against the description (what was done, and what was not).
+      if (it) {
+        const reqs = it.requirements.filter((x) => !dropped.has(x.id));
+        const levels = r.pack.campaign?.levels ?? [];
+        // No campaign: only the pack's own parts can be checked; the rest asked of a campaign is said as not done.
+        const lines: CheckLine[] = bible
+          ? checkRequest(reqs, bible, scanLevels(r.project, levels))
+          : reqs.map((x) => ({ id: x.id, label: x.label, status: x.id.startsWith('pack:') ? ('unchecked' as const) : ('not' as const), how: x.id.startsWith('pack:') ? '' : 'The pack has no campaign.' }));
+        setReport(checkPackParts(lines, r.pack));
+      } else setReport([]);
       setMade(r);
       // Passed every check: in the project now. Otherwise only what is wrong (a failed map is never added).
       if (r.pack.validation.ok) add(r, p);
@@ -145,7 +261,49 @@ export function GamePackDialog() {
           {busy} Closing the window stops it (nothing is added).
         </p>
       )}
-      {made ? <Made r={made} added={added} /> : <Choices o={o} set={set} setC={setC} respawn={respawn} setRespawn={setRespawn} />}
+      {made ? (
+        <>
+          <Made r={made} added={added} />
+          {extraNote.map((n, i) => (
+            <p key={i} className="panel-note" data-testid="pack-extra-campaign">
+              {n}
+            </p>
+          ))}
+          {report.length > 0 && (
+            <>
+              <h4 className="gs-sub">Your description</h4>
+              <RequestReport lines={report} testId="pack-request-report" />
+            </>
+          )}
+        </>
+      ) : (
+        <>
+          {/* DESC: describe the whole game in your own words (optional); the choices below work as before. */}
+          <DescribeBox
+            text={desc}
+            setText={setDesc}
+            onRead={() => readDesc()}
+            stale={!reading || reading.it.text !== desc}
+            testPrefix="pack"
+            placeholder={DESC_EXAMPLE}
+          />
+          {reading && reading.it.text === desc && <Understood it={reading.it} applied={null} dropped={dropped} toggle={toggleReq} testPrefix="pack" />}
+          {reading && reading.it.text === desc && (reading.applied.changed.length > 0 || reading.applied.kept.length > 0) && (
+            <details open data-testid="pack-changed">
+              <summary>Choices changed by the description ({reading.applied.changed.length})</summary>
+              <ul>
+                {reading.applied.changed.map((c, k) => (
+                  <li key={k}>{c}</li>
+                ))}
+                {reading.applied.kept.map((c, k) => (
+                  <li key={`k${k}`}>{c}</li>
+                ))}
+              </ul>
+            </details>
+          )}
+          <Choices o={o} set={userSet} setC={userSetC} respawn={respawn} setRespawn={setRespawn} />
+        </>
+      )}
     </Modal>
   );
 }

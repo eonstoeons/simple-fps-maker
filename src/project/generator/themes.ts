@@ -50,6 +50,8 @@ export interface ThemeProfile {
   presets: ThemeRooms;
   /** Settings that fit, the first the usual one ("Random" picks among them). */
   settings: SettingId[];
+  /** ERA: times the usual ammunition on the floor (a wasteland's is scarce); absent: 1. */
+  scarceAmmo?: number;
   creatures: {
     /** Creature groups that fit (with a pack of the theme). */
     groups: CreatureGroup[];
@@ -198,6 +200,8 @@ export const THEMES: readonly ThemeProfile[] = [
     weapons: {
       classic: ['knife', 'axe', 'shortbow', 'longbow', 'recurve', 'crossbow', 'medievalxbow', 'fantasybow', 'fantasyxbow'],
       kinds: ['melee', 'bow', 'crossbow', 'thrown'],
+      // ERA: the old world's simplest ranged weapons too (a sling, a thrown stone, a javelin); their packs are not fantasy's.
+      extra: ['shepherds_sling', 'throwing_rock', 'bronze_javelin'],
       ammo: OLD_WORLD_AMMO,
       start: ['arming_sword', 'shortbow'],
     },
@@ -288,6 +292,8 @@ export const THEMES: readonly ThemeProfile[] = [
     creatures: { groups: ['humans', 'mutants', 'robots'], classic: ['soldier', 'hound', 'bloater'], extra: ['rabid_wolf', 'feral_dog', 'razorback'], boss: ['mutant_brute', 'robot_miner', 'boss_mutant_titan'], not: ['ppl_corp_security', 'ppl_police_hostile'] },
     // WPV (owner: "especially machine guns"): scavenged military machine guns.
     weapons: { classic: ['knife', 'axe', 'pistol', 'shotgun', 'double', 'rifle', 'crudebow'], kinds: ['firearm', 'shotgun', 'melee', 'thrown'], extra: ['lmg', 'hmg'] },
+    // ERA: a wasteland's ammunition is scarce (less of it on the floor; never less than the map check's minimum).
+    scarceAmmo: 0.8,
     light: { base: 60, tint: '#f8e0b8', ambient: 14 },
     env: { skies: ['dusk', 'cloudy', 'sunny'], fog: '#706048', fogDensity: 30, weather: ['dust', 'wind', 'sandstorm', 'ash'], rain: 0 },
     hazards: ['acid', 'slime'], water: ['murky', 'sewer'],

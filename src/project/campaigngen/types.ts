@@ -13,6 +13,7 @@
  *
  * Owner: the Campaign Director (CAMP). Change only additively; STORY builds on these types.
  */
+import type { CampaignBrief } from '../request/types';
 import type { DocKind, GoalKind } from '../story';
 import type { Atmosphere, PlaceCondition } from '../generator/brief';
 import type { SettingId } from '../generator/themes';
@@ -102,6 +103,11 @@ export interface CampaignSettings {
    * changes nothing else: not the maps, not the ids (campaignKey leaves it out).
    */
   narrator?: 'female' | 'male' | 'auto';
+  /**
+   * DESC: what the owner's description asked for (request/interpret.ts): the people, events, twist, bosses, enemies
+   * and weapons it named. Absent: a campaign from the choices alone, exactly as before (ids and maps unchanged).
+   */
+  brief?: CampaignBrief;
 }
 
 // ---------------------------------------------------------------- time
@@ -664,6 +670,19 @@ export interface MissionOutline {
   review: string[];
   /** Owner edits that survive regenerating: title, objective, ending, intro. */
   edits?: { title?: string; objective?: string; ending?: string; intro?: string };
+  /**
+   * DESC: what the owner's description puts in this mission (request/steer.ts): intro slides, documents and
+   * recordings, lines spoken over the radio, and words added to the ending. Absent: the writer's own, as before.
+   */
+  extra?: MissionExtra;
+}
+
+/** DESC: a description's additions to one mission (kept when the mission is regenerated). */
+export interface MissionExtra {
+  intro?: { title: string; text: string }[];
+  docs?: { title: string; text: string; kind: 'audio' | 'note' | 'research' | 'journal'; author: string }[];
+  lines?: { speaker: string; text: string }[];
+  ending?: string[];
 }
 
 /** The campaign bible: the one source of truth. */

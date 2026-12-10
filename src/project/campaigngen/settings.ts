@@ -1,5 +1,6 @@
 /** The campaign generator's settings: defaults, and reading them back safely (light: no generator code, for normalize.ts). */
 import type { CampaignSettings } from './types';
+import { normalizeBrief } from '../request/types';
 
 export const GEN_VERSION = 1;
 
@@ -63,5 +64,10 @@ export function normalizeSettings(raw: unknown): CampaignSettings {
     ...(r.enemyDensity === 'sparse' || r.enemyDensity === 'increased' || r.enemyDensity === 'heavy' ? { enemyDensity: r.enemyDensity } : {}),
     // VOICE: the narrator (only when there is one).
     ...(r.narrator === 'female' || r.narrator === 'male' || r.narrator === 'auto' ? { narrator: r.narrator } : {}),
+    // DESC: the description's brief (only when there is one, so older plans read back unchanged).
+    ...(() => {
+      const brief = normalizeBrief(r.brief);
+      return brief ? { brief } : {};
+    })(),
   };
 }

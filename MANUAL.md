@@ -184,6 +184,26 @@ The preview shows the map from above and from the start, a one-line summary, the
 
 The plan is saved in the project: **Campaign plan** under the campaign in the Maps panel opens it again, to change missions and build again (the maps of the chapters you build again are replaced, not added).
 
+### Describe exactly what you want
+
+At the top of **Generate campaign** and **Generate game pack** is a box, **Describe exactly what you want**. It is optional: the choices below it work as before. Write in plain sentences what the campaign should be, for example:
+
+> Create an original psychological horror campaign about a scientist trapped in an underground research facility. The people helping him are secretly responsible for the outbreak. Tell the story through recordings, environmental clues and conversations. There should be 8 missions, two major boss fights, a tragic ending and an unresolved mystery for a sequel. Do not reveal the villain until the final three missions.
+
+The description is read on your computer by a rule-based reader: no internet and no AI service, so plain sentences work best. It understands:
+
+- **Numbers:** exact counts ("8 missions", "eight maps"), at least and at most ("at least 6 maps", "no more than 10"), ranges ("between 6 and 8"), boss fights ("two major boss fights", "the last three being boss fights", "a boss in mission 4"), and several campaigns ("a 6-map campaign, then a separate 3-map bonus campaign"). Enemy counts are not mistaken for map counts.
+- **Kind and feel:** the genre and a second one ("military sci-fi", "industrial horror"), the kind of horror, difficulty, map size, enemy density, checkpoints, a narrator, the seed. Words like "dark", "action-packed", "story-heavy" or "lots of notes" nudge the sliders you have not moved yourself.
+- **What to leave out or use:** "no zombies", "avoid robots", "use mutants instead", "no guns" (old weapons only), "modern weapons", "weapons that get stronger".
+- **The story:** who you are, named people and what they are to you, a betrayal or a secret ("the helpers are secretly responsible"), when it is revealed ("not until the final three missions"), events in a mission, lines in quotes, how it is told (recordings, notes, conversations), the ending (tragic, hopeful, bittersweet, open), a sequel hook, the title and the setting.
+- **In a game pack also:** horde maps, deathmatch arenas, team maps, co-op, music, the waves and the game's title ("called Deep Signal").
+
+Press **Read it** to see **What I understood**: every requirement with a tick (untick anything it got wrong: it is left out), the choices it changed, **Your own choices kept** (a choice you made in the window always wins over the description, and the clash is said), clashes in the description and how each was settled, and **What cannot be done** (things the generator cannot make, such as vehicles, an open world or voice acting, said plainly instead of ignored). Things the description does not mention keep their values. **Plan** reads the description too if you did not press Read it.
+
+After planning, the **Your description** tab checks the plan against every requirement (✔ done, ◐ partly, ✘ not done, … checked once the maps are built). After building, the built maps are checked as well (bosses, enemies left out, weapons, documents and recordings), and the result is in Activity: "Your description: 9 of 10 done" and a line for each one not fully done. A game pack is checked the same way, including its horde maps, arenas, co-op and music. Further campaigns the description asks for (a bonus or survival campaign) are built after the main one, each a campaign of its own.
+
+**Weapons fit the world.** A campaign in an old world (stone, bronze or iron age: fantasy, ancient, prehistoric) hands out no firearms, explosives or energy weapons, even on a map whose place belongs to a modern theme; a black-powder or steam world keeps early firearms but no rockets or energy weapons. A world's own weapons always fit its own era (a gothic hell keeps its rocket launcher), and a borrowed weapon must use ammunition the world's own weapons use. Fantasy now has slings, throwing rocks and javelins. Post-apocalyptic maps have a little less ammunition (scarce, never below the map check's minimum). Maps without a campaign are not changed.
+
 ### Generating a game pack
 
 **Generate game pack** at the top of the Maps panel makes a whole game in one go: a campaign, horde maps, deathmatch maps and team maps that belong to one world, with music, the title-screen menus and export choices. It works offline, and the same choices and seed make the same pack.

@@ -97,7 +97,12 @@ export function makeWorld(s: CampaignSettings): World {
   const g = WORLDS[primary];
 
   // Era and technology first (the bridge and every check depend on them).
-  const era = rng.fork('era').pick(g.eras);
+  const era0 = rng.fork('era').pick(g.eras);
+  // DESC: a description set somewhere modern ("a research facility", "a bunker") is not set in an age without
+  // electricity: one of the genre's modern eras then, when it has one. No description: as before.
+  const modernSetting = /research|laborator|lab|facility|station|bunker|reactor|power plant|hospital|subway|office|space|colony|military base|complex/.test(s.brief?.setting ?? '');
+  const modernEras = g.eras.filter((e) => e.tech === 'modern' || e.tech === 'near-future' || e.tech === 'far-future');
+  const era = modernSetting && !modernEras.includes(era0) && modernEras.length ? modernEras[hashString(`${s.seed}|era`) % modernEras.length] : era0;
   const tech = { level: era.tech, notes: [TECH_NOTES[era.tech]], provides: [] as string[] };
   let secondary: GenreId | null = null;
   let bridge: World['bridge'] = null;
@@ -143,6 +148,20 @@ export function makeWorld(s: CampaignSettings): World {
   const perRegion = Math.ceil(total / regionCount);
   const used = new Map<PlaceSeed, number>();
   const places: Place[] = [];
+  // DESC: a description that names the kind of place ("an underground research facility"): the world's places lean
+  // to the ones that fit, and the campaign starts in one. No description: chosen exactly as before.
+  const setWords = (s.brief?.setting ?? '')
+    .toLowerCase()
+    .split(/[^a-z]+/)
+    .filter((w) => w.length > 3 && !['abandoned', 'remote', 'secret', 'old', 'isolated', 'deep'].includes(w));
+  const fit = (p: { seed: PlaceSeed }) =>
+    setWords.reduce(
+      (n, w) =>
+        n +
+        (`${p.seed.what} ${p.seed.kind}`.toLowerCase().includes(w.replace(/ies$/, 'y').replace(/s$/, '')) ? 2 : 0) +
+        (w === 'underground' && (p.seed.under || p.seed.spaces.includes('tunnel')) ? 1 : 0),
+      0,
+    );
   regions.forEach((region, ri) => {
     const here: Place[] = [];
     for (let k = 0; k < perRegion && places.length + here.length < total + 2; k++) {
@@ -152,7 +171,11 @@ export function makeWorld(s: CampaignSettings): World {
       const fromSec = sg && placeRng.chance(secShare);
       let cands = pool.filter((p) => (fromSec ? p.genre === secondary : p.genre === primary));
       if (!cands.length) cands = pool;
-      if (want) {
+      const best = setWords.length ? Math.max(0, ...pool.map(fit)) : 0;
+      if (best >= 2 && ((ri === 0 && k === 0) || placeRng.chance(0.6))) {
+        const fits = (cands.some((p) => fit(p) === best) ? cands : pool).filter((p) => fit(p) === best);
+        if (fits.length) cands = fits;
+      } else if (want) {
         const r = cands.filter((p) => p.seed.role === want);
         if (r.length) cands = r;
       }

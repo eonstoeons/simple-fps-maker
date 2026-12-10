@@ -7,6 +7,7 @@
  */
 import type { Atmosphere, MissionBrief, PlaceCondition } from './brief';
 import type { EncounterId } from './archetypes';
+import { foesByIds, type Foe } from './catalog';
 
 export interface BriefTune {
   /** Added to every room's light. */
@@ -30,6 +31,9 @@ export interface BriefTune {
   lamps: number;
   /** Creature ids allowed (empty: the theme's). */
   foes: string[];
+  /** DESC: creature ids never placed, and the creatures placed instead (any theme's). Absent: as before. */
+  avoid?: string[];
+  prefer?: Foe[];
 }
 
 const CONDITION: Record<PlaceCondition, Pick<BriefTune, 'light' | 'decay' | 'decayPerRoom' | 'noBodies' | 'lamps'>> = {
@@ -75,6 +79,8 @@ export function briefTune(b: MissionBrief | undefined): BriefTune | null {
     noBodies: c.noBodies,
     lamps: c.lamps,
     foes: (b.enemies ?? []).filter((x) => typeof x === 'string' && !!x),
+    ...(b.avoidFoes?.length ? { avoid: b.avoidFoes.filter((x) => typeof x === 'string') } : {}),
+    ...(b.preferFoes?.length ? { prefer: foesByIds(b.preferFoes) } : {}),
   };
 }
 
@@ -104,5 +110,7 @@ export function briefKey(b: MissionBrief): string {
     b.enemies ?? [],
     (b.documents ?? []).length,
     (b.characters ?? []).filter((c) => c.friendly).length,
+    // DESC: only when a description changed the enemies (older briefs keep their key, so their maps).
+    ...(b.avoidFoes?.length || b.preferFoes?.length ? [b.avoidFoes ?? [], b.preferFoes ?? []] : []),
   ]);
 }

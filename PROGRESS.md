@@ -2,6 +2,40 @@
 
 Status of each phase against [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md). Newest first.
 
+## Describe exactly what you want; weapons that fit the era; four old bugs. Built
+
+Date: 2026-12-10. On the feature branch.
+
+The owner asked for natural-language instructions in the Campaign Generator and the Full Game Generator (offline, no
+pretending to be an LLM; controls only, text only or both; explicit numbers beat defaults, the owner's own choices are
+kept, clashes are said, nothing is silently ignored; a "what I understood" summary; the result checked against the
+request), weapons and items that fit the theme's era, and fixes for ARCH-3, ARCH-5, LEN-2 and VOICE-1.
+
+### What was there already (kept)
+
+- Every choice, preset, slider and seed of both windows, the plan tabs, chapter and mission regeneration, building.
+- Theme weapons, weapon mixes, supplies by difficulty, enemy density, campaign weapons (WPV).
+- Plans and packs saved before read back the same (`brief` and `tune` only exist when a description asked for something).
+
+### What changed
+
+- `src/project/request/` (new): reader, apply, steering, checks, further campaigns. `DescribeParts.tsx` (new): the box,
+  What I understood, the report. Both windows use them; the campaign window has a "Your description" tab.
+- Story planner: an optional steer (culprit, reveal, chapters, named people, the player). World: the stated setting
+  is the first place; a modern setting picks a modern era.
+- Map generator: enemies to avoid or prefer, weapons by era (`eraArms.ts`), a weapon power cap for campaigns whose
+  weapons grow stronger; fantasy slings and javelins; scarcer post-apocalyptic ammunition.
+- Bugs: VOICE-1 (an intro repeating the last ending when a place's name is four words), LEN-2 (a field around a
+  Segmented named its first button with the whole label), ARCH-3 (the test's click spot), ARCH-5 (one stale
+  expectation after GEO-4; Erase this cell on a stair now flattens the staircase like the eraser and Del).
+
+### Tests
+
+- New: `request/interpret.test.ts` (22), `request/pack-era.test.ts` (11), `tests/e2e/describe-request.spec.ts` (3).
+- Passed: campaigngen 95/95 (VOICE-1 fixed), pack, weapons and supplies suites, generator core and API 123/123,
+  stairs unit 37/37, stairs e2e 6/6, campaign-length, game-pack, campaign-gen, view3d-build Play from here,
+  gauntlet-editor stairs (ARCH-5).
+
 ## Level design: complexity shapes the map, the way to the exit stays clear, floors follow complexity. Built, waiting for the owner's review
 
 Date: 2026-12-09. On the feature branch after the split-screen round.

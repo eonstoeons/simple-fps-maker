@@ -87,6 +87,9 @@ export function campaignSettingsFor(o: PackOptions): Partial<CampaignSettings> {
     documents: o.campaign.story ? 0.5 : 0,
     mapSize: o.size,
     difficulty: o.campaign.difficulty,
+    // DESC: what a description asked of the campaign (sliders it set, its story); nothing when there was none.
+    ...((o.tune ?? {}) as Partial<CampaignSettings>),
+    ...(o.brief ? { brief: o.brief } : {}),
   };
 }
 

@@ -1077,7 +1077,13 @@ export function writeMission(bible: Bible, state: CampaignState, index: number, 
   const situations = SITUATIONS[mc.beat].filter((l) => !clash(fill(l, ctx)));
   const picked = turn(situations.length ? situations : SITUATIONS[mc.beat], `s|${mc.beat}`, sameBeat);
   const wordings = (pool: readonly string[]) => pool.flatMap((l) => [0, 1, 2, 3, 4, 5].map((k) => fill(l, k ? { ...ctx, _v: `${ctx._v ?? ''}|${k}` } : ctx)));
-  const situation = !clash(picked) ? picked : (wordings(SITUATIONS[mc.beat]).find((t) => !clash(t)) ?? picked);
+  // VOICE-1: a place's own name can be four words ("the House of Aresh"), so every wording naming it can trip the strict
+  // check against the hook; then one that repeats neither the hook nor the ending (names aside, five words) is used,
+  // never the echo itself.
+  const echoes = (t: string) => sharesRun(unnamed(t), unnamed(prevHook), 5) || (!!prevEnd && sharesRun(unnamed(t), unnamed(prevEnd), 5));
+  const situation = !clash(picked)
+    ? picked
+    : (wordings(SITUATIONS[mc.beat]).find((t) => !clash(t)) ?? (echoes(picked) ? wordings(SITUATIONS[mc.beat]).find((t) => !echoes(t)) : undefined) ?? picked);
   // Why this mission: what is lost if nobody goes.
   const reason = phr.pick(REASONS[type] ?? REASONS.recon, objCtx);
   if (index === 0) {

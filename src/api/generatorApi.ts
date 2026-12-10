@@ -77,6 +77,11 @@ export const OPTION_HELP: Record<keyof GenOptions, string> = {
     'Campaigns only: where this mission sits in its campaign, 0 (the first) to 1 (the last). The enemy density’s extra fights grow smoothly over the campaign. Leave it out for a single map.',
   hordeStyle:
     "Horde maps: 'arena' (entries all round an open middle), 'laststand' (hold the middle, a fallback on the quiet side), 'barricade' (many entries close in), 'stages' (more entries open in waves 3 and 6), 'boss' (a boss entry in a big open space), or 'auto'.",
+  armsEra:
+    "Weapons that fit an era: 'old' (no firearms, explosives or energy weapons), 'powder' (early firearms, no explosives or energy weapons) or 'modern' (all). Campaigns set it from the world's era; leave it out for a single map.",
+  armsTheme: "With armsEra: the world's own theme (its weapons always fit its own era, and are used when the place's theme has none that fit).",
+  armsEraStrict: "With armsEra: true when the era was asked for outright (a description's 'no guns'): the world's own theme's weapons are filtered too.",
+  armsTierCap: 'Campaigns whose weapons grow stronger: the strongest weapon power (1 to 5) this map hands out. Leave it out for all.',
 };
 
 const options = (raw: unknown, call: string): Partial<GenOptions> => {

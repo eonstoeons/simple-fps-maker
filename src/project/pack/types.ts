@@ -7,6 +7,22 @@
 import type { Difficulty } from '../types';
 import type { MapType } from '../mapTypes';
 import type { CheckpointDensity } from '../checkpointgen/density';
+import type { CampaignBrief } from '../request/types';
+
+/** DESC: campaign choices a description set that the pack window has no control for (sliders, narrator…). */
+export interface PackTune {
+  story?: number;
+  combat?: number;
+  exploration?: number;
+  documents?: number;
+  horror?: number;
+  enemyDensity?: string;
+  narrator?: string;
+  horrorKind?: string;
+  outbreakStart?: string;
+}
+export const PACK_TUNE_NUMBERS = ['story', 'combat', 'exploration', 'documents', 'horror'] as const;
+export const PACK_TUNE_WORDS = ['enemyDensity', 'narrator', 'horrorKind', 'outbreakStart'] as const;
 
 /** How the maps share a look: one theme for everything (default), the campaign's places reused, or one per map. */
 export type PackThemeMode = 'one' | 'matching' | 'random';
@@ -67,6 +83,10 @@ export interface PackOptions {
   export: PackExportChoice;
   /** Export 'selected': the maps chosen (map ids after building; before: none). */
   selected: string[];
+  /** DESC: what the owner's description asked of the campaign (absent: none; packs made before read the same). */
+  brief?: CampaignBrief;
+  /** DESC: campaign choices the description set that the window has no control for (absent: none). */
+  tune?: PackTune;
 }
 
 /** One standalone map of the pack: its map, its theme, and the campaign place it was made from (if any). */

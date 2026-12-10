@@ -1208,12 +1208,14 @@ export const commands = {
    * staircase, Erase on a stair cell): the stairs go back to plain floor first, like taking away the
    * top thing, and stay selected; erasing again makes empty space. `plain`: always erase (Cut).
    */
-  eraseSelection(plain = false): boolean {
+  eraseSelection(plain = false, wholeStairs = false): boolean {
     const level = store.floor;
     const { selection } = s();
     if (!level) return false;
-    // One step selected (a second click on stairs): only that step goes (STAIR S5).
-    if (!plain && !selection.things.length && selectedStep(level, selection.cells)) return commands.deleteStep();
+    // One step selected (a second click on stairs): only that step goes (STAIR S5). ARCH-5: not for the right-click
+    // menu's "Erase this cell" on a stair nobody picked a step of (wholeStairs): that takes the stairs back to plain
+    // floor first, as the right-click eraser and Del on a staircase do.
+    if (!plain && !wholeStairs && !selection.things.length && selectedStep(level, selection.cells)) return commands.deleteStep();
     if (!plain && selection.cells.length && !selection.things.length) {
       const { runs, of } = floorStairs(level);
       if (selection.cells.every((i) => of[i] >= 0)) {

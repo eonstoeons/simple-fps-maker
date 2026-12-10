@@ -208,6 +208,20 @@ export function populate(i: PopulateInput): Placed {
   const people: Placed['people'] = [];
   const tune = i.tune ?? null;
   const allowed = new Set(tune?.foes ?? []);
+  // DESC: a description's enemy wishes: the ones left out never come; the ones asked for come instead (any theme's).
+  const avoid = new Set(tune?.avoid ?? []);
+  const preferIds = new Set((tune?.prefer ?? []).map((x) => x.id));
+  const wished = (list: readonly Foe[], kitFoes: readonly Foe[]): Foe[] => {
+    if (!avoid.size && !preferIds.size) return [...list];
+    const ok = (x: Foe) => !avoid.has(x.id) && !avoid.has(x.type.replace(/^enemy_/, ''));
+    const fromKit = kitFoes.filter((x) => preferIds.has(x.id) && ok(x));
+    const preferred = fromKit.length ? fromKit : (tune?.prefer ?? []).filter(ok);
+    if (preferred.length) return preferred;
+    const kept = list.filter(ok);
+    if (kept.length) return kept;
+    const kitOk = kitFoes.filter(ok);
+    return kitOk.length ? kitOk : [...list];
+  };
   // An intact place has no dead yet: room furniture that shows death (a morgue's body bags) stays out too.
   if (tune?.noBodies) f = { ...f, things: f.things.filter((t) => !/body|corpse|bones|blood|skull/.test(String(t.props.art ?? ''))) };
   const stats: Placed['stats'] = {
@@ -423,7 +437,7 @@ export function populate(i: PopulateInput): Placed {
     // Introduce, then combine: early areas use one or two types, later ones more.
     // A brief's enemy list: only those (when any of them fits here).
     const listed = allowed.size ? kit.foes.filter((x) => allowed.has(x.id) || allowed.has(x.type)) : [];
-    const foes = listed.length ? listed : kit.foes;
+    const foes = wished(listed.length ? listed : kit.foes, kit.foes);
     const fits = foes.filter((x) => x.height + 1 <= room);
     let pool2 = fits.length ? fits : foes.filter((x) => x.height <= 7);
     // Easy: no big hitters at all, and no heavy enemies in the first fights (the two weakest when a theme has nothing gentler).
@@ -1045,14 +1059,14 @@ export function populate(i: PopulateInput): Placed {
       const sc = spot ? cell(spot.x, spot.y) : null;
       const head = sc && sc.ceiling !== 'sky' ? sc.ceilingHeight - sc.floorHeight : 40;
       const room = Math.min(head, areas[bossArea].kind === 'room' ? built.looks[bossArea].ceilingHeight : 40);
-      const fits0 = kit.bosses.filter((b) => b.height + 1 <= room);
+      const fits0 = kit.bosses.filter((b) => b.height + 1 <= room && !avoid.has(b.id) && !avoid.has(b.type.replace(/^enemy_/, '')));
       // A brief's enemy list: its boss if it names one, else its toughest that fits.
       const named = allowed.size ? fits0.filter((b) => allowed.has(b.id) || allowed.has(b.type)) : [];
       const listedTough = allowed.size
         ? kit.foes.filter((x) => (allowed.has(x.id) || allowed.has(x.type)) && x.height + 1 <= room).sort((p, q) => q.health - p.health)
         : [];
       const fits = named.length ? named : allowed.size && listedTough.length ? [] : fits0;
-      const tough = (listedTough.length ? listedTough : kit.foes.filter((x) => (x.tier === 'heavy' || x.tier === 'tough') && x.height + 1 <= room)).sort(
+      const tough = (listedTough.length ? listedTough : wished(kit.foes, kit.foes).filter((x) => (x.tier === 'heavy' || x.tier === 'tough' || avoid.size > 0) && x.height + 1 <= room)).sort(
         (p, q) => q.health - p.health,
       );
       const foe = fits.length ? rng.pick(fits) : tough[0];
@@ -1587,7 +1601,9 @@ export function populate(i: PopulateInput): Placed {
   // ---------------------------------------------------------------- ammo and health, from the budget
   const ammoTypes = [...new Set(given.map((a) => ammoOf(a.id)).filter((x): x is AmmoType => !!x))];
   const dmgPer = (t: AmmoType) => Math.max(...given.filter((a) => ammoOf(a.id) === t).map((a) => roundDamage(a.id)), 5);
-  const supplies = versus ? 1 : ammoShareFor(i.mode, i.difficulty) * (coop ? RULES.coop.supplies : 1);
+  // ERA: a theme whose ammunition is scarce (post-apocalyptic) gets less of it (never below the map check's minimum).
+  const scarce = Math.max(0.7, Math.min(1, built.zoneLooks[0]?.kit.theme.scarceAmmo ?? 1));
+  const supplies = versus ? 1 : ammoShareFor(i.mode, i.difficulty) * (coop ? RULES.coop.supplies : 1) * scarce;
   const healthRate = healthRateFor(i.mode, i.difficulty) * (coop ? RULES.coop.supplies : 1);
   // Horde: how many ammunition and health pickups each area gets follows the difficulty (deathmatch and team: as always).
   const horde = i.mode === 'horde' && !!sup;

@@ -124,6 +124,38 @@ function foeOf(c: Creature): Foe {
   return { type: `enemy_${c.id}`, id: c.id, health: c.stats.health, damage, height: c.def.height, ranged, flies: c.moves === 'fly', tier };
 }
 
+/** DESC: the creatures with these ids (library or classic), as the map generator places them; unknown ids are skipped. */
+export function foesByIds(ids: readonly string[]): Foe[] {
+  const out: Foe[] = [];
+  for (const id of ids) {
+    if (id in CLASSIC_ENEMY_DEFAULTS) {
+      if (id !== 'boss') out.push(classicFoe(id as ClassicEnemyId));
+      continue;
+    }
+    const c = CREATURE_LIST.find((x) => x.id === id);
+    if (c && !c.boss && c.temper === 'hostile' && (c.moves === 'walk' || c.moves === 'fly')) out.push(foeOf(c));
+  }
+  return out;
+}
+
+/** DESC: the classic enemies' creature groups (a description that leaves out "zombies" leaves out the classic zombie too). */
+export const CLASSIC_GROUP: Record<string, string> = {
+  zombie: 'undead',
+  bloater: 'undead',
+  skitter: 'insects',
+  hound: 'animals',
+  demon: 'demons',
+  alien: 'aliens',
+  soldier: 'humans',
+  gunner: 'humans',
+};
+
+/** DESC: every creature id (library and classic) in these groups. */
+export function creatureIdsIn(groups: readonly string[]): string[] {
+  const g = new Set(groups);
+  return [...Object.keys(CLASSIC_GROUP).filter((id) => g.has(CLASSIC_GROUP[id]) || g.has(id)), ...CREATURE_LIST.filter((c) => g.has(c.group)).map((c) => c.id)];
+}
+
 function classicFoe(id: ClassicEnemyId): Foe {
   const s = CLASSIC_ENEMY_DEFAULTS[id];
   const tier = id === 'boss' ? 'boss' : s.health < 80 ? 'common' : s.health < 250 ? 'tough' : 'heavy';

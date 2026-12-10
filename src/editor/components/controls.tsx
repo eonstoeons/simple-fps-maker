@@ -1,5 +1,5 @@
 /** Small shared form controls. */
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { cloneElement, isValidElement, useEffect, useRef, useState, type KeyboardEvent, type ReactElement, type ReactNode, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { Minus, Plus } from 'lucide-react';
 import { store } from '../store';
@@ -57,13 +57,19 @@ export function Field({
   plain?: boolean;
   children: ReactNode;
 }) {
-  const Tag = plain ? 'div' : 'label';
+  // LEN-2: a <label> names its first button, so a field around a Segmented gave the first choice the whole label as
+  // its name ("Length Short Medium Long Custom" for Short) and a click on the label pressed it. Such a field is a plain
+  // group, and the choices' radiogroup is named by the label instead.
+  const seg = isValidElement(children) && children.type === Segmented;
+  const Tag = plain || seg ? 'div' : 'label';
   return (
     <Tag className={stacked ? 'field stacked' : 'field'}>
       <span className="field-label" data-tip={hint}>
         {label}
       </span>
-      <div className="field-control">{children}</div>
+      <div className="field-control">
+        {seg ? cloneElement(children as ReactElement<{ ariaLabel?: string }>, { ariaLabel: (children.props as { ariaLabel?: string }).ariaLabel ?? label }) : children}
+      </div>
     </Tag>
   );
 }
@@ -152,14 +158,17 @@ export function Segmented<T extends string | number>({
   options,
   onChange,
   testId,
+  ariaLabel,
 }: {
   value: T | null;
   options: { value: T; label: ReactNode; tip?: string }[];
   onChange: (v: T) => void;
   testId?: string;
+  /** The choices' name for screen readers (a Field gives its label). */
+  ariaLabel?: string;
 }) {
   return (
-    <div className="seg" role="radiogroup" data-testid={testId}>
+    <div className="seg" role="radiogroup" aria-label={ariaLabel} data-testid={testId}>
       {options.map((o) => (
         <button
           type="button"

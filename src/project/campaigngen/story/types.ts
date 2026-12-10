@@ -49,6 +49,22 @@ export interface CraftOptions {
   choices?: boolean;
   /** Most review passes (default 4). */
   reviewPasses?: number;
+  /** DESC: the owner's description steering the plan (request/steer.ts); absent: planned exactly as before. */
+  steer?: StorySteer;
+}
+
+/** DESC: what a description asks of the story plan. Every field optional; an empty steer changes nothing. */
+export interface StorySteer {
+  /** Who is behind it all (the central mystery's culprit role). */
+  culprit?: CastRole;
+  /** The villain is not revealed before this mission (0-based). */
+  revealFrom?: number;
+  /** How many chapters. */
+  chapters?: number;
+  /** People named in the description, each in a role: their name, how they are addressed, and kin to the player. */
+  people?: { role: CastRole; name: string; title?: string; kin?: string }[];
+  /** What the player is, in the second person's words ("a scientist trapped in the facility"). */
+  player?: string;
 }
 
 export interface ArcStage {

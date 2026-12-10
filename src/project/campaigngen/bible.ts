@@ -14,7 +14,8 @@ import { advanceState, initialState } from './state';
 import { STORY, type StoryFns } from './storyEntry';
 import { GEN_VERSION, normalizeSettings } from './settings';
 import { makeWorld } from './world';
-import type { Bible, CampaignSettings, CampaignState, Finding, MissionStory, PlaceCondition } from './types';
+import type { Bible, CampaignSettings, CampaignState, Finding, MissionStory, PlaceCondition, PlanStoryOptions } from './types';
+import { steerOutline, steerPlan, storySteer, withExtras } from '../request/steer';
 
 export { DEFAULT_SETTINGS, GEN_VERSION, normalizeSettings } from './settings';
 
@@ -90,11 +91,25 @@ export function fixOutline(b: Bible, findings: Finding[]): Finding[] {
 export function planCampaign(raw: Partial<CampaignSettings>, story: StoryFns = STORY): { bible: Bible; findings: Finding[] } {
   const settings = normalizeSettings(raw);
   const world = makeWorld(settings);
-  const plan = story.planStory(world, settings.length, settings.seed, { story: settings.story, horror: settings.horror, documents: settings.documents });
+  // DESC: a description steers the planner (who is behind it, when, the people's names, chapters, ending, structure).
+  const brief = settings.brief;
+  const steer = storySteer(brief, settings.length);
+  const options = {
+    story: settings.story,
+    horror: settings.horror,
+    documents: settings.documents,
+    ...(steer ? { steer } : {}),
+    ...(brief?.structure ? { structure: brief.structure } : {}),
+    ...(brief?.ending ? { ending: brief.ending } : brief?.playerFate === 'dies' ? { ending: 'tragic' } : {}),
+  } as PlanStoryOptions;
+  const plan = story.planStory(world, settings.length, settings.seed, options);
+  steerPlan(plan, brief);
   const outline = makeOutline(world, plan, settings);
   const bible: Bible = { settings, world, plan, outline, locks: [], version: GEN_VERSION };
   retime(bible, story);
-  return { bible, findings: auditAndFix(bible, story) };
+  const findings = auditAndFix(bible, story);
+  steerOutline(bible);
+  return { bible, findings };
 }
 
 function retime(b: Bible, story: StoryFns): void {
@@ -140,14 +155,14 @@ export function writeChecked(
     if (!findings.some(isConfirmed)) {
       const repeats = before.length ? repeatsAgainst(b, before, st, index).length : 0;
       if (!best || repeats < best.repeats) best = { story: st, findings: [...rewritten, ...findings], repeats };
-      if (repeats === 0 || b.outline[index]?.edits) return { story: best.story, findings: best.findings };
+      if (repeats === 0 || b.outline[index]?.edits) return { story: withExtras(b, index, best.story), findings: best.findings };
       last = { story: st, findings };
       continue;
     }
     for (const f of findings.filter(isConfirmed)) rewritten.push({ ...f, fixed: `Written again (attempt ${attempt + 2}).` });
     last = { story: st, findings };
   }
-  if (best) return { story: best.story, findings: best.findings };
+  if (best) return { story: withExtras(b, index, best.story), findings: best.findings };
   // Still contradicting: leave out the documents and scenes the findings are about.
   const bad = new Set(last!.findings.filter(isConfirmed).map((f) => f.subject));
   const st = {
@@ -156,7 +171,7 @@ export function writeChecked(
     scenes: last!.story.scenes.filter((sc) => !bad.has(sc.character) && !sc.lines.some((l) => bad.has(l.speaker))),
   };
   const findings = auditMission(b, s, index, st);
-  return { story: st, findings: [...rewritten, ...last!.findings.filter(isConfirmed).map((f) => ({ ...f, fixed: 'Left out.' })), ...findings] };
+  return { story: withExtras(b, index, st), findings: [...rewritten, ...last!.findings.filter(isConfirmed).map((f) => ({ ...f, fixed: 'Left out.' })), ...findings] };
 }
 
 /** The owner's edits to a mission win over the writer's text. */
@@ -254,6 +269,8 @@ export function regenerateMission(b0: Bible, index: number, o: { newPlace?: bool
     fresh.tiers = old.tiers;
   }
   fresh.edits = old.edits;
+  // DESC: the description's additions stay with the mission.
+  if (old.extra) fresh.extra = old.extra;
   b.outline[index] = fresh;
   // The story's beat goes where the mission went (STORY writes it at the outline's place).
   if (b.plan.beats[index].place) b.plan.beats[index].place = fresh.place;

@@ -15,7 +15,8 @@ import type { Difficulty, Level, Project } from '../types';
 import type { BriefCharacter, BriefDocument, MissionBrief } from '../generator/brief';
 import { hashString } from '../../music/rng';
 import { idPart } from '../generator/briefing';
-import { themeById, themeKit } from '../generator/catalog';
+import { creatureIdsIn, themeById, themeKit } from '../generator/catalog';
+import { eraOfTech, type ArmsEra } from '../generator/eraArms';
 import { DEFAULT_CONTEXT, generateMap, nextCode, type GenContext, type GenOptions, type GenResult } from '../generator';
 import { addGenerated } from '../generator/project';
 import { placeKindById } from '../generator/places';
@@ -64,13 +65,49 @@ export function planIdFor(settings: Partial<CampaignSettings>): string {
 const missionKey = (b: Bible, index: number) => `${campaignKey(b)}_${b.outline[index].id}`;
 const personKey = (b: Bible, id: string) => `${campaignKey(b)}_${id}`;
 
-/** Creature ids for a mission: the map theme's creatures of the tiers the threat has reached. */
-function enemiesFor(theme: string, tiers: readonly string[]): string[] {
+/** Creature ids for a mission: the map theme's creatures of the tiers the threat has reached (none the description left out). */
+function enemiesFor(theme: string, tiers: readonly string[], avoid: ReadonlySet<string> = new Set()): string[] {
   const t = themeById(theme);
   if (!t) return [];
   const kit = themeKit(t);
-  const ids = [...kit.foes, ...(tiers.includes('boss') ? kit.bosses : [])].filter((f) => tiers.includes(f.tier)).map((f) => f.id);
+  const ids = [...kit.foes, ...(tiers.includes('boss') ? kit.bosses : [])].filter((f) => tiers.includes(f.tier) && !avoid.has(f.id)).map((f) => f.id);
   return [...new Set(ids)];
+}
+
+/** DESC: the creature ids a description leaves out and asks for (empty without a description: nothing changes). */
+export function enemyWishes(b: Bible): { avoid: string[]; prefer: string[] } {
+  const e = b.settings.brief?.enemies;
+  if (!e) return { avoid: [], prefer: [] };
+  const had = WISHES.get(b);
+  if (had) return had;
+  const avoid = e.avoid.length ? creatureIdsIn(e.avoid) : [];
+  let prefer = e.prefer.length ? creatureIdsIn(e.prefer).filter((id) => !avoid.includes(id)) : [];
+  // "Five kinds of enemy": the campaign's first kinds (those asked for first, then in the order the missions meet them).
+  if (e.kinds) {
+    const seen: string[] = [];
+    const notBoss = (id: string) => !/^boss/.test(id);
+    for (const id of prefer) if (!seen.includes(id) && notBoss(id)) seen.push(id);
+    if (!prefer.length)
+      for (let i = 0; i < b.outline.length; i++)
+        for (const id of enemiesFor(placeTheme(b, i), b.outline[i].tiers.filter((t) => t !== 'boss'), new Set(avoid))) if (!seen.includes(id)) seen.push(id);
+    prefer = seen.slice(0, e.kinds);
+  }
+  const out = { avoid, prefer };
+  WISHES.set(b, out);
+  return out;
+}
+const WISHES = new WeakMap<Bible, { avoid: string[]; prefer: string[] }>();
+
+/**
+ * ERA: the weapons era of a campaign's maps: the description's ("no guns": old; "modern weapons": modern), else the
+ * world's technology. A campaign mixing two genres asked for the mix, so nothing is filtered then.
+ */
+export function campaignArmsEra(b: Bible): ArmsEra | undefined {
+  const asked = b.settings.brief?.weapons?.era;
+  if (asked) return asked === 'old' ? 'old' : 'modern';
+  if (b.settings.genre2) return undefined;
+  const era = eraOfTech(b.world.tech?.level);
+  return era === 'modern' ? undefined : era;
 }
 
 /** The map theme of a mission's place (its place kind's theme, which the generator knows). */
@@ -111,7 +148,9 @@ export function missionBrief(b: Bible, index: number, st: MissionStory): Mission
     atmosphere: m.atmosphere,
     landmark: p.landmark,
     objective: st.objective,
-    enemies: enemiesFor(placeTheme(b, index), m.tiers),
+    enemies: enemiesFor(placeTheme(b, index), m.tiers, new Set(enemyWishes(b).avoid)),
+    ...(enemyWishes(b).avoid.length ? { avoidFoes: enemyWishes(b).avoid } : {}),
+    ...(enemyWishes(b).prefer.length ? { preferFoes: enemyWishes(b).prefer } : {}),
     combat: m.combat,
     exploration: m.exploration,
     documents,
@@ -147,6 +186,12 @@ export function missionOptions(b: Bible, index: number, brief: MissionBrief): Pa
     ...(b.settings.checkpoints ? { checkpoints: b.settings.checkpoints } : {}),
     // DENS: the campaign's enemy density (Normal unless changed).
     ...(b.settings.enemyDensity ? { enemyDensity: b.settings.enemyDensity } : {}),
+    // ERA: weapons of the world's era (an old world's maps hand out no guns), the world's own theme's when the place has none.
+    ...(campaignArmsEra(b)
+      ? { armsEra: campaignArmsEra(b), armsTheme: themeById(b.world.primary) ? b.world.primary : undefined, ...(b.settings.brief?.weapons?.era ? { armsEraStrict: true } : {}) }
+      : {}),
+    // DESC: weapons that grow stronger through the campaign: basic ones first, the strongest only in the last missions.
+    ...(b.settings.brief?.weapons?.progression && n > 1 ? { armsTierCap: Math.min(5, 2 + Math.round(step * 3)) } : {}),
   };
 }
 

@@ -6,6 +6,7 @@
 import type { Difficulty } from '../types';
 import { MAP_TYPES, type MapType } from '../mapTypes';
 import { isDensity } from '../checkpointgen/density';
+import { normalizeBrief } from '../request/types';
 import {
   PACK_EXPORT_CHOICES,
   PACK_LAYOUTS,
@@ -17,6 +18,9 @@ import {
   type PackMapCheck,
   type PackOptions,
   type PackValidation,
+  PACK_TUNE_NUMBERS,
+  PACK_TUNE_WORDS,
+  type PackTune,
 } from './types';
 
 const DIFFS: readonly Difficulty[] = ['easy', 'medium', 'hard', 'insane'];
@@ -84,6 +88,18 @@ export function normalizePackOptions(raw: unknown): PackOptions {
     music: bool(r.music, d.music),
     export: oneOf(r.export, PACK_EXPORT_CHOICES, d.export),
     selected: ids(r.selected),
+    // DESC: only written when a description asked for something, so packs saved before read back the same.
+    ...(() => {
+      const brief = normalizeBrief(r.brief);
+      return brief ? { brief } : {};
+    })(),
+    ...(() => {
+      const t = isObj(r.tune) ? r.tune : {};
+      const tune: PackTune = {};
+      for (const k of PACK_TUNE_NUMBERS) if (typeof t[k] === 'number' && Number.isFinite(t[k])) tune[k] = Math.max(0, Math.min(1, t[k] as number));
+      for (const k of PACK_TUNE_WORDS) if (typeof t[k] === 'string' && t[k]) tune[k] = (t[k] as string).slice(0, 30);
+      return Object.keys(tune).length ? { tune } : {};
+    })(),
   };
 }
 

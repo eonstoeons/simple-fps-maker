@@ -129,6 +129,33 @@ Generate a game pack (owner spec Part 12) builds a whole game on top of the camp
   maps that keep failing are left out and named; a pack that fails is never added (fail closed, spec 6.4). A campaign
   map that cannot be made to pass (four codes, `buildMission`) stops the build with the mission's name.
 
+## Descriptions (`src/project/request/`)
+
+"Describe exactly what you want" (owner spec, 2026-12-10) puts a plain-language description on top of the windows'
+choices. Offline and rule-based; it never pretends to be an LLM.
+
+- `words.ts`: the word lists (numbers, genres, enemy words to creature groups, roles, kin, endings, structures).
+- `interpret.ts`: `interpret(text, { mode })` → `Interpretation`: settings to change (explicit or style nudges), the
+  campaigns asked for (`Count`: exact, min, max, range), pack parts, the `CampaignBrief` (people, events, twist and its
+  culprit, reveal, ending, sequel, mediums, spans such as "the last three being boss fights", enemies to avoid or
+  prefer, weapons era and progression, title, setting), `requirements` (what is checked later), conflicts,
+  unsupported things and notes.
+- `apply.ts`: `applyToSettings` / `applyToPack`: touched choices win (said in `kept`), explicit values beat defaults,
+  style words only nudge untouched sliders, unticked requirements are dropped, everything unmentioned keeps its value.
+- `steer.ts`: `storySteer` (culprit, reveal mission, chapters, named people, the player) goes into the story planner
+  (`CraftOptions.steer`; unsteered plans make the same random draws as before); `steerPlan` (title, premise, boss
+  missions) and `steerOutline` (calm intro missions, events, the twist as a document at the reveal mission, quoted
+  lines, deaths, the sequel line), kept in `MissionOutline.extra` and added by `withExtras` after the writer.
+- `check.ts`: `checkRequest(reqs, bible, scanLevels(...))` → a line per requirement (done, partly, not, unchecked);
+  `checkPackParts` for horde maps, arenas, co-op and music.
+- `extra.ts`: `extraCampaign` plans a further campaign (bonus, survival) from the main one.
+- The brief is kept in `CampaignSettings.brief` and `PackOptions.brief` / `tune`, only when there is one: older plans
+  and packs read back the same. `makeWorld` puts the stated setting first among the places, and a setting that needs
+  electricity (a facility, a station, a bunker) picks one of the genre's modern eras.
+- Weapons by era: `generator/eraArms.ts`. `campaignArmsEra` gives the world's era (or the one asked for); the world's
+  own theme's weapons always fit, borrowed ones must fit the era and use the world's own ammunition; asked outright
+  (`armsEraStrict`), everything is filtered.
+
 ## Tests
 
 - `campaigngen/campaigngen.test.ts`: worlds for every genre and Random Everything (deterministic, valid place kinds,

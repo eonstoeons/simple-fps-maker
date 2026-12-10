@@ -21,8 +21,10 @@ test('campaign length: Short, Medium, Long and Custom set and show the number of
 
   const kind = page.getByTestId('cg-length-kind');
   const len = page.getByTestId('cg-length').locator('input');
-  // (By the button's text: the field's <label> wraps the buttons, so the first one's accessible name is the whole label.)
   const opt = (name: string) => kind.locator('button[role="radio"]', { hasText: new RegExp(`^${name}$`) });
+  // LEN-2: each choice is named by its own text, and the group by the field's label (it was "Length Short Medium…").
+  await expect(page.getByRole('radio', { name: 'Short', exact: true })).toHaveCount(1);
+  await expect(page.getByRole('radiogroup', { name: 'Length', exact: true })).toHaveCount(1);
   const chosen = (name: string) => expect(opt(name)).toHaveAttribute('aria-checked', 'true');
 
   await opt('Medium').click();

@@ -30,7 +30,7 @@ import {
   type WeaponId,
 } from '../types';
 import { enemyDef } from '../../runtime/enemies';
-import type { Arm, Foe, ThemeKit } from './catalog';
+import { leadFirst, type Arm, type Foe, type ThemeKit } from './catalog';
 import { ENCOUNTERS, ROOM_ARCHETYPES, type EncounterId, type Personality, type Placement } from './archetypes';
 import { plainWall, type Built } from './geometry';
 import type { Plan } from './plan';
@@ -206,6 +206,8 @@ export function populate(i: PopulateInput): Placed {
   let f = built.floor;
   const W = f.width;
   const versus = i.mode === 'deathmatch' || i.mode === 'team' || i.mode === 'horde';
+  /** THEMEV: deathmatch and team maps (their monsters keep the roster they had). */
+  const arena = i.mode === 'deathmatch' || i.mode === 'team';
   const coop = i.mode === 'coop';
   const events: GameEvent[] = [];
   const notes: Placed['notes'] = [];
@@ -450,12 +452,18 @@ export function populate(i: PopulateInput): Placed {
       const ok = pool2.filter((x) => x.damage <= (early ? RULES.easyFoes.gentleDamage : RULES.easyFoes.damage) && (!early || x.tier !== 'heavy'));
       pool2 = ok.length >= 2 ? ok : [...pool2].sort((p, q) => p.damage - q.damage || p.health - q.health || p.id.localeCompare(q.id)).slice(0, 2);
     }
-    const n = Math.max(1, Math.min(pool2.length, 1 + Math.floor(step * 4)));
-    const shuffled = [...pool2].sort((p, q) => (hash(p.id + rngTag) % 997) - (hash(q.id + rngTag) % 997));
+    // THEMEV (owner, 2026-12-11: more variety, relevant to the theme): up to seven kinds by the end (it was five), and
+    // the theme's own creatures lead (a sci-fi map's aliens first, then about two of every three kinds). Deathmatch and
+    // team maps' monsters stay as they were (their maps are kept the same).
+    const n = Math.max(1, Math.min(pool2.length, arena ? 1 + Math.floor(step * 4) : 2 + Math.floor(step * 5)));
+    const sorted = [...pool2].sort((p, q) => (hash(p.id + rngTag) % 997) - (hash(q.id + rngTag) % 997));
+    const shuffled = arena ? sorted : leadFirst(sorted, kit.theme.creatures.lead);
     return shuffled.slice(0, Math.max(n, 2));
   };
   const rngTag = String(rng.u32());
-  const pick = (list: Foe[], tier: string): Foe | null => {
+  /** THEMEV: how many of each kind the map's squads have so far. */
+  const usedKinds = new Map<string, number>();
+  const pick = (list: Foe[], tier: string, lead?: readonly string[]): Foe | null => {
     const want =
       tier === 'ranged'
         ? list.filter((x) => x.ranged)
@@ -463,7 +471,18 @@ export function populate(i: PopulateInput): Placed {
           ? list.filter((x) => x.tier === 'tough' || x.tier === 'heavy')
           : list.filter((x) => x.tier === 'common');
     const from = want.length ? want : list;
-    return from.length ? rng.pick(from) : null;
+    if (!from.length) return null;
+    if (arena) return rng.pick(from);
+    // THEMEV (owner, 2026-12-11): more variety: a kind the map has used less is likelier (one used three times is a
+    // quarter as likely as a new one), and the theme's own creatures (a sci-fi map's aliens) twice as likely as the rest.
+    const isLead = (x: Foe) => !!lead?.length && !!x.group && lead.includes(x.group);
+    const leads = from.some(isLead) && from.some((x) => !isLead(x));
+    const foe = rng.weighted(
+      from,
+      from.map((x) => (leads && isLead(x) ? 2 : 1) / (1 + (usedKinds.get(x.id) ?? 0))),
+    );
+    usedKinds.set(foe.id, (usedKinds.get(foe.id) ?? 0) + 1);
+    return foe;
   };
   /** Does an area have what an encounter needs (a big floor, high ground, a long shape)? */
   const fitsNeeds = (id: EncounterId, a: (typeof areas)[number], high: boolean) => {
@@ -1008,7 +1027,7 @@ export function populate(i: PopulateInput): Placed {
       let leader: string | null = null;
       where.forEach((p, k) => {
         const tier = e.squad[k % e.squad.length];
-        const foe = pick(list, tier);
+        const foe = pick(list, tier, kitOf(a.id).theme.creatures.lead);
         if (!foe) return;
         // (Designed: a holdout's enemies come in through the doorways once the player is in the room.)
         const hidden = (e.placement === 'hidden' || (designed && enc === 'holdout')) && k < Math.max(2, Math.ceil(where.length * 0.7));
@@ -1322,6 +1341,8 @@ export function populate(i: PopulateInput): Placed {
   // WPV: weapon pickups over the bands before (health keeps pace with them, below), and where the weapons went.
   let bonusWeapons = 0;
   const weaponSites: { area: number; p: CellPos }[] = [];
+  /** Breadcrumbs: the extra weapons' health spots that get a vial beside them, last (crumbVials). */
+  const crumbSites: { area: number; p: CellPos }[] = [];
   // (WPV: on campaign and co-op maps, chosen again below once the map's weapons are known: a strong one not handed out.)
   let strongest = [...i.arms].sort((a, b) => b.tier - a.tier)[0];
   if (!versus && WEAPONS_V2.on) {
@@ -1706,10 +1727,8 @@ export function populate(i: PopulateInput): Placed {
       };
       const p = takeSpot(here) ?? near();
       if (p && putSupply('pickup_health', p)) stats.health += 25;
-      if (i.crumbs) {
-        const q = takeSpot(here) ?? near();
-        if (q && putSupply('pickup_vial', q)) stats.health += 10;
-      }
+      // (Breadcrumbs: its vial is put down last, crumbVials below, so turning Breadcrumbs on moves nothing else.)
+      if (i.crumbs) crumbSites.push(s);
     }
   // Horde and deathmatch: a power-up somewhere exposed (risk and reward).
   if (versus) {
@@ -2149,7 +2168,10 @@ export function populate(i: PopulateInput): Placed {
         account(type);
       }
   }
-  if (i.crumbs && !versus) dropCrumbs();
+  if (i.crumbs && !versus) {
+    crumbVials();
+    dropCrumbs();
+  }
   // DENS (S2): the safety pass once more at the end: a solid prop put down after it (a scene, a landmark, a secret's
   // reward) may stand where an enemy's body is. As above, only an enemy that now fails a rule moves.
   if (PLACE_SAFETY.on && enemiesWanted) settleFoes();
@@ -2575,6 +2597,18 @@ export function populate(i: PopulateInput): Placed {
    * LVL (owner spec 7, the Breadcrumbs option): a trail to follow: a small health vial just inside each room on the way
    * on, and halfway along a long corridor to it. No dice: the rest of the map is the same with it or without.
    */
+  /**
+   * THEMEV (found 2026-12-11: Breadcrumbs "changes nothing else" failed when a vial took a cell a decoration would
+   * have had): the small vial beside each extra weapon's health pack, put down after everything else, beside it.
+   */
+  function crumbVials(): void {
+    for (const s of crumbSites) {
+      const here = byDist(spots(s.area), s.p);
+      const q = takeSpot(here) ?? here.find((r) => Math.hypot(r.x - s.p.x, r.y - s.p.y) >= 1.5 && !thingAt(r.x, r.y));
+      if (q && putSupply('pickup_vial', q)) stats.health += 10;
+    }
+  }
+
   function dropCrumbs(): void {
     let left = 12;
     for (const b of mainOrder) {

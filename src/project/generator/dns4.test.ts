@@ -21,7 +21,9 @@ describe('DNS-4: no generated enemy is left in a wall or a prop', () => {
       expect(r.ok).toBe(true);
       const f = enemyFindings(r.level);
       expect({ inProp: f.inProp, wall: f.wall, badCell: f.badCell }).toEqual({ inProp: 0, wall: 0, badCell: 0 });
-      // Moved, not removed: as many enemies as before the fix (79 and 85).
-      expect(r.level.floors.flatMap((fl) => fl.things.filter((t) => isFoe(t))).length).toBe(name === 'DNRM-0023' ? 79 : 85);
+      // Moved, not removed: as many enemies as before the fix (79 and 85). THEMEV (2026-12-11): DNRM-0046's squads now mix
+      // more kinds of dinosaur and animal, and one more of them fits on the map: 86 (the safety pass, settleFoes, moves
+      // an enemy or leaves it, never removes one).
+      expect(r.level.floors.flatMap((fl) => fl.things.filter((t) => isFoe(t))).length).toBe(name === 'DNRM-0023' ? 79 : 86);
     }, 300_000);
 });

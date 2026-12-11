@@ -4,6 +4,7 @@
  * Results are cached per theme. Unknown ids in a profile are skipped, so a renamed asset never breaks a map.
  */
 import { BUILTIN_DECORATIONS, BUILTIN_TEXTURES, getTexture } from '../../assets/builtin';
+import type { CreatureGroup } from '../../assets/creatures';
 import { CREATURE_LIST, PROP_LIST, getProp, type Creature } from '../../assets/library';
 import { LEFT_OUT_WEAPONS, PACK_WEAPON_LIST, type PackWeapon } from '../../assets/weaponPacks';
 import { getRoomPreset, type RoomPreset } from '../presets';
@@ -24,6 +25,8 @@ export interface Foe {
   ranged: boolean;
   flies: boolean;
   tier: 'common' | 'tough' | 'heavy' | 'boss';
+  /** THEMEV: its creature group (a theme's lead groups lead a map's roster, leadFirst). */
+  group?: CreatureGroup;
 }
 
 export interface Arm {
@@ -121,7 +124,27 @@ function foeOf(c: Creature): Foe {
   const ranged = c.def.attacks.some((a) => a.kind === 'burst' || a.kind === 'fireball' || a.kind === 'volley');
   const tier = c.boss ? 'boss' : c.stats.health < 80 ? 'common' : c.stats.health < 250 ? 'tough' : 'heavy';
   const damage = Math.max(1, ...c.def.attacks.map(() => c.stats.damage));
-  return { type: `enemy_${c.id}`, id: c.id, health: c.stats.health, damage, height: c.def.height, ranged, flies: c.moves === 'fly', tier };
+  return { type: `enemy_${c.id}`, id: c.id, health: c.stats.health, damage, height: c.def.height, ranged, flies: c.moves === 'fly', tier, group: c.group };
+}
+
+/**
+ * THEMEV (owner, 2026-12-11: "on scifi maps more variation like aliens and just more character variation in general
+ * relevant to the themes"): a map's roster, in the order it brings kinds in, led by the theme's own creatures (a
+ * sci-fi map's aliens): one of them first, then about two of every three kinds. The order within each side is kept;
+ * nothing is added or left out. With no lead groups, or none of them (or nothing else) here, the list as it is.
+ */
+export function leadFirst(foes: readonly Foe[], lead: readonly CreatureGroup[] | undefined): Foe[] {
+  if (!lead?.length) return [...foes];
+  const isLead = (f: Foe) => !!f.group && lead.includes(f.group);
+  const mine = foes.filter(isLead);
+  const rest = foes.filter((f) => !isLead(f));
+  if (!mine.length || !rest.length) return [...foes];
+  const out: Foe[] = [];
+  for (let k = 0; mine.length || rest.length; k++) {
+    const want = k % 3 === 1 ? rest : mine;
+    out.push((want.length ? want : want === mine ? rest : mine).shift()!);
+  }
+  return out;
 }
 
 /** DESC: the creatures with these ids (library or classic), as the map generator places them; unknown ids are skipped. */
@@ -168,6 +191,7 @@ function classicFoe(id: ClassicEnemyId): Foe {
     ranged: !!CLASSIC_RANGED[id],
     flies: false,
     tier,
+    group: (CLASSIC_GROUP[id] as CreatureGroup | undefined) ?? (id === 'boss' ? 'bosses' : undefined),
   };
 }
 

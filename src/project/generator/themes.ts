@@ -63,6 +63,11 @@ export interface ThemeProfile {
     boss?: string[];
     /** Leave these out. */
     not?: string[];
+    /**
+     * THEMEV: the groups that make the theme (a sci-fi map's aliens): a map's roster leads with them and they make about
+     * two of every three of its kinds (catalog.ts leadFirst); the other groups add variety. Absent: no lead.
+     */
+    lead?: CreatureGroup[];
   };
   weapons: {
     /** The game's own weapons that fit. */
@@ -154,7 +159,7 @@ export const THEMES: readonly ThemeProfile[] = [
       outdoor: ['checkpoint', 'motor_pool', 'extraction', 'trench'], caves: ['bunker', 'maintenance'], boss: ['hangar', 'arena'],
     },
     settings: ['indoor', 'mixed', 'fortress', 'wilderness'],
-    creatures: { groups: ['humans', 'robots'], classic: ['soldier', 'gunner', 'hound'], boss: ['boss_giant_mech', 'robot_heavy', 'ppl_heavy_armored'], not: ['ppl_turret_operator'] },
+    creatures: { groups: ['humans', 'robots'], classic: ['soldier', 'gunner', 'hound'], boss: ['boss_giant_mech', 'robot_heavy', 'ppl_heavy_armored'], not: ['ppl_turret_operator'], lead: ['humans'] },
     weapons: { classic: ['knife', 'pistol', 'shotgun', 'rifle', 'smg', 'minigun', 'rocket', 'grenade', 'sniper'], kinds: ['firearm', 'shotgun', 'launcher'] },
     light: { base: 62, tint: '#e8f0e0', ambient: 14 },
     env: { skies: ['cloudy', 'sunny', 'dusk'], fog: '#3a4030', fogDensity: 20, weather: ['none', 'dust', 'wind', 'storm'], rain: 0.2 },
@@ -175,7 +180,7 @@ export const THEMES: readonly ThemeProfile[] = [
       outdoor: ['alien_world', 'terraform'], caves: ['hive', 'alien_facility'], boss: ['hive', 'reactor', 'alien_facility'],
     },
     settings: ['indoor', 'caves', 'mixed'],
-    creatures: { groups: ['aliens', 'robots', 'mutants'], classic: ['alien', 'skitter'], boss: ['boss_alien_queen', 'boss_reactor', 'alien_colossus'] },
+    creatures: { groups: ['aliens', 'robots', 'mutants'], classic: ['alien', 'skitter'], boss: ['boss_alien_queen', 'boss_reactor', 'alien_colossus'], lead: ['aliens'] },
     weapons: { classic: ['knife', 'plasma'], kinds: ['energy'], ammo: ['cells'], start: ['knife', 'energy_pistol'] },
     light: { base: 60, fx: 'pulse', tint: '#d8ecff', ambient: 10 },
     env: { skies: ['night', 'dusk'], fog: '#081018', fogDensity: 30, weather: ['none', 'spores'], rain: 0 },
@@ -247,7 +252,7 @@ export const THEMES: readonly ThemeProfile[] = [
       caves: ['dino_cave', 'cave', 'volcanic_cave'], boss: ['volcanic_island', 'nesting'],
     },
     settings: ['wilderness', 'caves', 'mixed'],
-    creatures: { groups: ['dinosaurs', 'animals'], classic: [], boss: ['trex', 'giganotosaurus', 'spinosaurus'] },
+    creatures: { groups: ['dinosaurs', 'animals'], classic: [], boss: ['trex', 'giganotosaurus', 'spinosaurus'], lead: ['dinosaurs'] },
     weapons: { classic: ['knife', 'axe', 'shortbow', 'crudebow'], kinds: ['thrown', 'melee', 'bow'], ammo: OLD_WORLD_AMMO, start: ['spear', 'crudebow'] },
     light: { base: 70, tint: '#f0ffe0', ambient: 18 },
     env: { skies: ['sunny', 'cloudy', 'dusk'], fog: '#506848', fogDensity: 25, weather: ['none', 'mist', 'pollen', 'ash', 'storm'], rain: 0.3 },
@@ -268,7 +273,7 @@ export const THEMES: readonly ThemeProfile[] = [
       outdoor: ['scaffold_yard', 'motor_pool', 'walkway'], caves: ['mine', 'copper_mine'], boss: ['factory', 'engine'],
     },
     settings: ['indoor', 'caves', 'mixed'],
-    creatures: { groups: ['robots', 'mutants', 'humans'], classic: ['soldier', 'gunner', 'bloater'], boss: ['boss_giant_mech', 'robot_heavy', 'robot_miner'] },
+    creatures: { groups: ['robots', 'mutants', 'humans'], classic: ['soldier', 'gunner', 'bloater'], boss: ['boss_giant_mech', 'robot_heavy', 'robot_miner'], lead: ['robots'] },
     weapons: { classic: ['knife', 'axe', 'pistol', 'shotgun', 'smg', 'rifle', 'grenade', 'minigun'], kinds: ['firearm', 'shotgun', 'melee', 'launcher'] },
     light: { base: 55, fx: 'flicker', tint: '#ffe8c0', ambient: 10 },
     env: { skies: ['cloudy', 'dusk'], fog: '#2a2018', fogDensity: 35, weather: ['none', 'dust', 'ash'], rain: 0.2 },
@@ -361,7 +366,7 @@ export const THEMES: readonly ThemeProfile[] = [
       outdoor: ['volcanic', 'lava_field'], caves: ['volcanic_cave', 'flesh_pit'], boss: ['boss_arena', 'flesh_pit', 'ritual'],
     },
     settings: ['indoor', 'caves', 'arena', 'fortress'],
-    creatures: { groups: ['demons'], classic: ['demon', 'skitter', 'soldier', 'zombie'], boss: ['boss_demon_lord', 'boss_hell_beast', 'demon_brute'] },
+    creatures: { groups: ['demons'], classic: ['demon', 'skitter', 'soldier', 'zombie'], boss: ['boss_demon_lord', 'boss_hell_beast', 'demon_brute'], lead: ['demons'] },
     weapons: { classic: ['knife', 'pistol', 'shotgun', 'double', 'minigun', 'rocket', 'plasma'], kinds: ['firearm', 'shotgun', 'launcher'] },
     light: { base: 55, fx: 'fire', tint: '#ffd0b0', ambient: 10 },
     env: { skies: ['dusk', 'night'], fog: '#300808', fogDensity: 30, weather: ['embers', 'ash', 'none'], rain: 0 },

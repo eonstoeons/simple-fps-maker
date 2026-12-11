@@ -286,7 +286,7 @@ The themes are Military, Science fiction, Fantasy and medieval, Ancient civiliza
 **Generate** makes everything:
 
 - the buildings, rooms, corridors and outdoor areas, with decorations;
-- creatures of the theme only, a boss on bigger maps;
+- creatures of the theme only, a boss on bigger maps. The first fights bring in two kinds and later ones add more, up to seven by the end, and the map spreads its squads across them so no one kind takes over. The theme's own creatures lead: aliens on a Science fiction map (with the station's robots and mutants among them), demons in Hell, dinosaurs in Prehistoric, soldiers in Military, robots in Industrial;
 - weapons that fit the theme, with the strongest kept for later;
 - ammunition to match the creatures, and health and armour;
 - power-ups, including a risky one in the middle of the biggest fight;

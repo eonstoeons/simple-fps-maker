@@ -210,6 +210,19 @@ export function surfaceOf(texture: string): Surface {
   return SURFACE_OF.get(texture) ?? 'other';
 }
 
+/**
+ * Disable Gore (player option, Options; off by default): what an effect shows as. Blood and ichor show as a plain puff (the
+ * hit still shows), falling blood as a water drop; everything else as it is (machines' oil, sparks, smoke, blasts, and paint:
+ * paint is not gore). Only the look: the game makes the same effects either way.
+ */
+export const GORE_SHOWN: Readonly<Record<string, string>> = { blood: 'puff', ichor: 'puff', bleed: 'drip' };
+export const shownKind = (kind: string, noGore: boolean): string => (noGore ? (GORE_SHOWN[kind] ?? kind) : kind);
+
+/** Paintball Mode (player option; off by default): the paint colours, blue and green (a splat), and each one's ball in flight. */
+export const PAINTS = ['paintb', 'paintg'] as const;
+export type Paint = (typeof PAINTS)[number];
+export const ballOf = (p: Paint): 'pballb' | 'pballg' => (p === 'paintb' ? 'pballb' : 'pballg');
+
 /** The effect a bullet makes on each surface. */
 export const IMPACTS: Readonly<Record<Surface, string>> = {
   metal: 'sparks',
@@ -812,6 +825,33 @@ export class Effects {
     this.note('tracer');
   }
 
+  /**
+   * Paintball Mode: a paint ball flies from the gun (or `from`: another shooter's eye, height in world units) to where the
+   * shot went (`to`, height in height steps). It moves as it is drawn (the game draws it) and lasts only the flight.
+   */
+  paintball(kind: 'pballb' | 'pballg', to: { x: number; y: number; z: number }, from?: { x: number; y: number; h: number }): void {
+    if (this.host.count() > MAX_EFFECTS - 40) return;
+    let x0: number;
+    let y0: number;
+    let h0: number;
+    if (from) ({ x: x0, y: y0, h: h0 } = from);
+    else {
+      // From where a tracer starts: a little in front of the gun, low and to the right.
+      const p = this.host.eye();
+      x0 = p.x + Math.cos(p.yaw) * 0.5 - Math.sin(p.yaw) * 0.06;
+      y0 = p.y + Math.sin(p.yaw) * 0.5 + Math.cos(p.yaw) * 0.06;
+      h0 = p.z - 0.1;
+    }
+    const dx = to.x - x0;
+    const dy = to.y - y0;
+    const dh = to.z * UNIT - h0;
+    const dist = Math.hypot(dx, dy, dh);
+    if (dist < 0.4) return;
+    const life = Math.min(0.16, dist / 45);
+    this.host.push({ kind, x: x0, y: y0, z: h0, age: 0, life, vx: dx / life, vz: dy / life, vy: dh / life });
+    this.note(kind);
+  }
+
   /** Smoke behind rockets, sparks behind plasma, embers behind fireballs (positions in map units, height in steps). */
   trail(kind: 'rocket' | 'plasma' | 'fire' | 'bolt', x: number, y: number, z: number, dt: number): void {
     const rate = kind === 'rocket' ? 34 : 14;
@@ -1378,7 +1418,7 @@ export class Effects {
   }
 
   /** Draw the placed effects near the player, and their specks of light (fireflies, motes, spores…). */
-  drawEmitters(): void {
+  drawEmitters(noGore = false): void {
     const h = this.host;
     const p = h.eye();
     const t = h.time();
@@ -1537,6 +1577,8 @@ export class Effects {
         }
         case 'emit_bleedwall':
         case 'emit_flesh': {
+          // Disable Gore (player option): bleeding and breathing flesh walls are not shown.
+          if (noGore) break;
           const bleed = em.art === 'emit_bleedwall';
           const since = em.seen < 0 ? -1 : t - em.seen;
           let f: string;

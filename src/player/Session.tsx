@@ -738,6 +738,8 @@ export function Session(props: SessionProps) {
       volumes: { music: p.volMusic * p.volMaster, sfx: p.volSfx * p.volMaster * sfxShare },
       bob: p.bob,
       calm: p.calm,
+      noGore: p.noGore,
+      paintball: p.paintball,
       ...(match ? { match: match.setup } : {}),
       ...(respawnStart.current ? { checkpointRespawn: respawnStart.current } : {}),
     })
@@ -970,6 +972,8 @@ export function Session(props: SessionProps) {
     if (gameRef.current) {
       gameRef.current.viewBobOn = prefsNow.bob;
       gameRef.current.calmOn = prefsNow.calm;
+      gameRef.current.noGoreOn = prefsNow.noGore;
+      gameRef.current.paintballOn = prefsNow.paintball;
       // Environmental audio: the player's reverb, 3D sound, quality and ambience (Options → Sound).
       gameRef.current.setAudioPrefs(audioPrefsOf(prefsNow));
     }
@@ -985,6 +989,8 @@ export function Session(props: SessionProps) {
     prefsNow.music,
     prefsNow.bob,
     prefsNow.calm,
+    prefsNow.noGore,
+    prefsNow.paintball,
     status,
   ]);
 

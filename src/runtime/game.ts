@@ -97,7 +97,7 @@ import {
   type EnemyMode,
 } from './enemies';
 import { MeshBuilder, UNIT, buildMapMesh } from './mesh';
-import { Effects, FX_LOOKS, SURFACE_IMPACTS, countKinds, impactKind, surfaceHit, type FxHost, type FxLight } from './effects';
+import { Effects, FX_LOOKS, PAINTS, SURFACE_IMPACTS, ballOf, countKinds, impactKind, shownKind, surfaceHit, type FxHost, type FxLight, type Paint } from './effects';
 import { Weather, type WeatherHost } from './weather';
 import { FAR, Nav } from './nav';
 import { EYE_HEIGHT, JUMP_HEIGHT, JUMP_SPEED, Mover, PHYSICS_TICK, PLAYER_RADIUS, type Blocker, type Body, type Moving, type PlayerState } from './player';
@@ -258,6 +258,8 @@ const VIAL = 10;
 const MEDKIT = 50;
 const HELMET = 25;
 const MEDIC_CHARGE = 100;
+/** Disable Gore: props tagged with one of these are not drawn (unless in the way). */
+const GORE_TAGS = ['blood', 'gore'];
 /** How each flying shot looks: its picture (with frame numbers when it has more than one), size and brightness. */
 const SHOT_LOOKS: Record<ShotKind, { tex: string; frames: number; size: number; light: number }> = {
   rocket: { tex: 'fx_rocket', frames: 1, size: 0.24, light: 2.2 },
@@ -573,7 +575,7 @@ interface TeleportDest {
  */
 interface Effect {
   // prettier-ignore
-  kind: 'puff' | 'boom' | 'blood' | 'ichor' | 'oil' | 'fire' | 'tele' | 'splinter' | 'zap' | 'splash' | 'ripple' | 'bubble' | 'none' | 'sparks' | 'dust' | 'dirt' | 'glass' | 'powder' | 'acid' | 'frost' | 'magic' | 'shield' | 'smoke' | 'debris' | 'ember' | 'blast' | 'trail' | 'casing' | 'shell' | 'bigcase' | 'cell' | 'core' | 'shard' | 'arc' | 'flame' | 'steam' | 'drip' | 'bleed' | 'heal' | 'sparkle' | 'leaf' | 'mist' | 'gas' | 'gloom' | 'lava' | 'spark' | 'ghost' | 'shade' | 'wisp' | 'curse' | 'holy';
+  kind: 'puff' | 'boom' | 'blood' | 'ichor' | 'oil' | 'paintb' | 'paintg' | 'pballb' | 'pballg' | 'fire' | 'tele' | 'splinter' | 'zap' | 'splash' | 'ripple' | 'bubble' | 'none' | 'sparks' | 'dust' | 'dirt' | 'glass' | 'powder' | 'acid' | 'frost' | 'magic' | 'shield' | 'smoke' | 'debris' | 'ember' | 'blast' | 'trail' | 'casing' | 'shell' | 'bigcase' | 'cell' | 'core' | 'shard' | 'arc' | 'flame' | 'steam' | 'drip' | 'bleed' | 'heal' | 'sparkle' | 'leaf' | 'mist' | 'gas' | 'gloom' | 'lava' | 'spark' | 'ghost' | 'shade' | 'wisp' | 'curse' | 'holy';
   x: number;
   y: number;
   z: number;
@@ -903,6 +905,10 @@ export interface GameOptions {
   bob?: boolean;
   /** The player's Calm screen choice (default off): shots never kick the view and the weapon moves less. */
   calm?: boolean;
+  /** The player's Disable Gore choice (default off): no blood shows (a hit shows as a puff), nor blood decorations and walls. */
+  noGore?: boolean;
+  /** The player's Paintball Mode choice (default off): guns, bows, crossbows and plasma shoot blue and green paint balls (only the look). */
+  paintball?: boolean;
   /** A multiplayer game (deathmatch, team, co-op, horde), offline with bots or online. */
   match?: MatchSetup;
   /** CKRT: this playthrough's checkpoint behavior (the pause menu's choice, kept for Continue); missing: the game settings'. */
@@ -1269,6 +1275,19 @@ export class Game {
   viewBobOn = true;
   /** The player's Calm screen choice: shots never kick the view, and the weapon moves less. */
   calmOn = false;
+  /**
+   * The player's Disable Gore choice (Options; default off): blood and ichor show as a plain puff, falling blood as water, and
+   * blood decorations (not in the way) and bleeding or flesh walls are not drawn. Only the look: damage and deaths as they are.
+   */
+  noGoreOn = false;
+  /**
+   * The player's Paintball Mode choice (Options; default off): shots from guns, bows, crossbows and plasma fly as blue and green
+   * paint balls and splat paint. Only the look: damage, speed, spread, ammo and hits as they are; rockets, grenades and melee
+   * weapons as they are.
+   */
+  paintballOn = false;
+  /** Paintball Mode: which colour the next bullet's ball is (blue and green in turn). */
+  private paintNext = 0;
   /**
    * Weapon feel (src/project/feel.ts, each weapon's def.feel): the view's kick (recoil) and the weapon picture's
    * movement. Moved only by game ticks, so it holds still while the game is paused.
@@ -1665,6 +1684,8 @@ export class Game {
     this.musicOn = options.music !== false;
     this.viewBobOn = options.bob !== false;
     this.calmOn = options.calm === true;
+    this.noGoreOn = options.noGore === true;
+    this.paintballOn = options.paintball === true;
     this.resetTorch();
     renderer.setPreset(options.preset);
     const mesh = new MeshBuilder(8192);
@@ -5199,6 +5220,8 @@ export class Game {
   private resolveShot(shooter: Fighter, def: WeaponDef, eye: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }): void {
     const mine = shooter === this.me;
     if (mine) this.firedWith = def.id;
+    // Paintball Mode: a gun's shot is a paint ball (blue and green in turn), and it splats paint where it hits.
+    const paint: Paint | null = this.paintballOn && !isMelee(def.id) ? PAINTS[this.paintNext++ % 2] : null;
     {
       const wall = this.trace(eye, d, def.range);
       const reach = wall ? wall.dist : def.range;
@@ -5238,7 +5261,8 @@ export class Game {
         const hz = Math.max(foe.p.z + 0.5, Math.min(foe.p.z + PLAYER_HEIGHT - 0.5, eye.z + d.z * at));
         const hit = { x: eye.x + d.x * at, y: eye.y + d.y * at, z: hz };
         if (mine) this.lastHit = { ...hit, dist: at, sky: false };
-        this.effects.push({ kind: 'blood', x: hit.x - d.x * 0.1, y: hit.y - d.y * 0.1, z: hit.z * UNIT, age: 0 });
+        if (paint) this.paintShot(shooter, eye, hit, paint);
+        this.effects.push({ kind: paint ?? 'blood', x: hit.x - d.x * 0.1, y: hit.y - d.y * 0.1, z: hit.z * UNIT, age: 0 });
         const h = this.studioHit(def, amount, at, eye.z + d.z * at, foe.p.z + PLAYER_HEIGHT, PLAYER_HEIGHT, mine);
         this.hurtFighter(foe, h, shooter, this.defs[def.id].name.toLowerCase());
         return;
@@ -5246,7 +5270,8 @@ export class Game {
       if (barrel) {
         const hit = { x: eye.x + d.x * at, y: eye.y + d.y * at, z: eye.z + d.z * at, dist: at, sky: false };
         if (mine) this.lastHit = hit;
-        this.addPuff(hit, d);
+        if (paint) this.paintShot(shooter, eye, hit, paint);
+        this.addPuff(hit, d, paint);
         const h = this.studioHit(def, amount, at, 0, null, 0, mine);
         if (this.isGuest) this.net!.event({ k: 'hit', what: 'barrel', id: barrel.id, a: h, how: '', w: def.id, s: this.shots });
         else this.hurtBarrel(barrel, h, false, shooter.slot);
@@ -5255,7 +5280,9 @@ export class Game {
       if (target) {
         const hit = { x: eye.x + d.x * at, y: eye.y + d.y * at, z: Math.max(target.z + 0.5, Math.min(target.z + target.def.height - 0.5, eye.z + d.z * at)) };
         if (mine) this.lastHit = { ...hit, dist: at, sky: false, enemy: target.id };
-        if (target.def.blood !== 'none') this.effects.push({ kind: target.def.blood, x: hit.x - d.x * 0.1, y: hit.y - d.y * 0.1, z: hit.z * UNIT, age: 0 });
+        if (paint) this.paintShot(shooter, eye, hit, paint);
+        if (paint || target.def.blood !== 'none')
+          this.effects.push({ kind: paint ?? target.def.blood, x: hit.x - d.x * 0.1, y: hit.y - d.y * 0.1, z: hit.z * UNIT, age: 0 });
         const h = this.studioHit(def, amount, at, eye.z + d.z * at, target.z + target.def.height, target.def.height, mine);
         if (this.isGuest) this.net!.event({ k: 'hit', what: 'enemy', id: target.id, a: h, how: '', w: def.id, s: this.shots });
         else {
@@ -5264,10 +5291,28 @@ export class Game {
         }
         return;
       }
-      if (!wall) return;
+      if (!wall) {
+        if (paint) this.paintShot(shooter, eye, { x: eye.x + d.x * reach, y: eye.y + d.y * reach, z: eye.z + d.z * reach }, paint);
+        return;
+      }
       if (mine) this.lastHit = wall;
-      if (!wall.sky) this.addPuff(wall, d);
+      if (paint) this.paintShot(shooter, eye, wall, paint);
+      if (!wall.sky) this.addPuff(wall, d, paint);
     }
+  }
+
+  /** Paintball Mode: a shot's paint ball, from the shooter's gun (another's: their eye) to `to` (height in height steps). */
+  private paintShot(shooter: Fighter, eye: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }, paint: Paint): void {
+    this.fx.paintball(ballOf(paint), to, shooter === this.me ? undefined : { x: eye.x, y: eye.y, h: eye.z * UNIT - 0.1 });
+  }
+
+  /**
+   * Paintball Mode: a flying shot's paint colour, or null (off; rockets and grenades: they explode as they do). Arrows, bolts,
+   * plasma and thrown weapons; the same all its flight (from the way it flies), so its splat matches its ball.
+   */
+  private shotPaint(r: Rocket): Paint | null {
+    if (!this.paintballOn || !(r.kind === 'arrow' || r.kind === 'quarrel' || r.kind === 'plasma')) return null;
+    return PAINTS[Math.floor(Math.abs(Math.atan2(r.vy, r.vx)) * 1000) % 2];
   }
 
   /**
@@ -5366,7 +5411,7 @@ export class Game {
     return { x: Math.cos(yaw) * cp, y: Math.sin(yaw) * cp, z: Math.sin(pitch) / UNIT };
   }
 
-  private addPuff(hit: Hit, d: { x: number; y: number; z: number }): void {
+  private addPuff(hit: Hit, d: { x: number; y: number; z: number }, paint: Paint | null = null): void {
     // Step back towards the shooter so the puff sits in front of the surface.
     const back = 0.06;
     const x = hit.x - d.x * back;
@@ -5383,7 +5428,8 @@ export class Game {
       }
     }
     // What it struck: sparks off metal, dust off stone, chips off wood, earth, glass, snow, ice…
-    const kind = impactKind(surfaceHit(this.space, hit.x, hit.y, hit.z, d)) as Effect['kind'];
+    // (Paintball Mode: paint, whatever it struck.)
+    const kind = (paint ?? impactKind(surfaceHit(this.space, hit.x, hit.y, hit.z, d))) as Effect['kind'];
     this.effects.push({ kind, x, y, z: z * UNIT, age: 0 });
     this.fx.note(kind);
     if (kind === 'sparks' && Math.random() < 0.3) {
@@ -5652,16 +5698,17 @@ export class Game {
     amount = Math.round(amount);
     const owner = this.fighter(r.owner);
     const plasma = r.kind === 'plasma';
+    const paint = this.shotPaint(r);
     if (s.enemy) {
       const blood = s.enemy.def.blood;
-      if (plasma || blood !== 'none') this.effects.push({ kind: plasma ? 'zap' : blood, x, y, z: z * UNIT, age: 0 });
+      if (paint || plasma || blood !== 'none') this.effects.push({ kind: paint ?? (plasma ? 'zap' : blood), x, y, z: z * UNIT, age: 0 });
       this.hurtEnemy(s.enemy, amount, owner);
       this.studioImpact(def, s.enemy, r.vx, r.vy, owner);
     } else if (s.barrel) {
-      this.effects.push({ kind: plasma ? 'zap' : 'splinter', x, y, z: z * UNIT, age: 0 });
+      this.effects.push({ kind: paint ?? (plasma ? 'zap' : 'splinter'), x, y, z: z * UNIT, age: 0 });
       this.hurtBarrel(s.barrel, amount, false, r.owner);
     } else if (s.fighter) {
-      this.effects.push({ kind: plasma ? 'zap' : 'blood', x, y, z: z * UNIT, age: 0 });
+      this.effects.push({ kind: paint ?? (plasma ? 'zap' : 'blood'), x, y, z: z * UNIT, age: 0 });
       this.hurtFighter(s.fighter, amount, owner, def.name.toLowerCase());
     }
     this.playAt(plasma ? 'zap' : 'arrow_hit', x, y, true, z);
@@ -5675,7 +5722,7 @@ export class Game {
     // Step back out of the wall, towards where it came from.
     const x = r.x - (r.vx / sp) * 0.08;
     const y = r.y - (r.vy / sp) * 0.08;
-    this.effects.push({ kind: plasma ? 'zap' : 'splinter', x, y, z: r.z * UNIT, age: 0 });
+    this.effects.push({ kind: this.shotPaint(r) ?? (plasma ? 'zap' : 'splinter'), x, y, z: r.z * UNIT, age: 0 });
     this.playAt(plasma ? 'zap' : 'arrow_hit', x, y, true, r.z);
     const ar = def.archery;
     if (!ar || ar.recover <= 0 || this.rand() * 100 >= ar.recover || !this.runsWorld) return;
@@ -6099,7 +6146,7 @@ export class Game {
     this.fx.tick(dt);
     for (const r of this.rockets)
       if (!r.kind || r.kind === 'rocket' || r.kind === 'grenade') this.fx.trail('rocket', r.x, r.y, r.z, dt);
-      else if (r.kind === 'plasma') this.fx.trail('plasma', r.x, r.y, r.z, dt);
+      else if (r.kind === 'plasma' && !this.shotPaint(r)) this.fx.trail('plasma', r.x, r.y, r.z, dt);
     for (const f of this.fireballs) this.fx.trail(f.rocket ? 'rocket' : f.bolt ? 'bolt' : 'fire', f.x, f.y, f.z, dt);
   }
 
@@ -6741,8 +6788,11 @@ export class Game {
         );
     for (const s of this.sprites) this.billboard(s.x, s.y, s.z * UNIT, s.size, s.texture, s.light);
     for (const s of this.decorations)
-      if (s.prop) this.drawProp(s, s.prop);
-      else this.billboard(s.x, s.y, s.z * UNIT, s.size, this.ownFrame(s.texture, IDLE, this.time) ?? s.texture, s.light);
+      if (s.prop) {
+        // Disable Gore: blood and gore props (decals, stains) are not drawn; one that is in the way still is (it blocks).
+        if (this.noGoreOn && !s.body && GORE_TAGS.some((g) => s.prop!.def.tags.includes(g))) this.fx.note('gore-hidden');
+        else this.drawProp(s, s.prop);
+      } else this.billboard(s.x, s.y, s.z * UNIT, s.size, this.ownFrame(s.texture, IDLE, this.time) ?? s.texture, s.light);
     for (const pk of this.pickups) {
       if (pk.taken) continue;
       const own = this.lookOf(pk.type);
@@ -6751,8 +6801,12 @@ export class Game {
     for (const e of this.enemies) this.drawEnemy(e);
     if (this.fighters.length > 1) this.drawFighters();
     // Placed effects (fires, portals, bleeding walls…), then every effect in flight.
-    this.fx.drawEmitters();
-    for (const e of this.effects) {
+    this.fx.drawEmitters(this.noGoreOn);
+    for (const made of this.effects) {
+      // Disable Gore: blood shows as a puff, falling blood as water (the same effect, another look).
+      const shown = shownKind(made.kind, this.noGoreOn) as Effect['kind'];
+      if (shown !== made.kind) this.fx.note('gore-hidden');
+      const e = shown === made.kind ? made : { ...made, kind: shown };
       if (FX_LOOKS[e.kind]) this.fx.draw(e, this.lightAt(e.x, e.y, e.z / UNIT));
       else if (e.kind === 'puff') {
         const f = Math.min(3, Math.floor((e.age / PUFF_TIME) * 4));
@@ -6785,12 +6839,28 @@ export class Game {
         const f = Math.floor(e.age * 6) % 3;
         const z = Math.min(e.z + e.age * 0.55, (e.top ?? Infinity) - 0.2);
         if (this.renderer.hasLayer(`fx_bubble${f}`)) this.billboard(e.x, e.y, z, 0.3, `fx_bubble${f}`, 1.3);
+      } else if (e.kind === 'pballb' || e.kind === 'pballg') {
+        // Paintball Mode: a ball in flight, where it is now.
+        const tex = `fx_${e.kind}`;
+        const t = e.age;
+        if (this.renderer.hasLayer(tex)) this.billboard(e.x + (e.vx ?? 0) * t, e.y + (e.vz ?? 0) * t, e.z + (e.vy ?? 0) * t - 0.04, 0.08, tex, 1.8);
+      } else if (e.kind === 'paintb' || e.kind === 'paintg') {
+        // Paintball Mode: a paint splat (brighter than blood: paint does not sit in the dark).
+        const f = Math.min(2, Math.floor((e.age / BLOOD_TIME) * 3));
+        const tex = this.renderer.hasLayer(`fx_${e.kind}${f}`) ? `fx_${e.kind}${f}` : `fx_puff${f}`;
+        this.billboard(e.x, e.y, e.z - 0.2, 0.4, tex, 1.3);
       } else {
         const f = Math.min(2, Math.floor((e.age / BLOOD_TIME) * 3));
         this.billboard(e.x, e.y, e.z - 0.18, 0.36, `fx_${e.kind}${f}`, 1);
       }
     }
     for (const r of this.rockets) {
+      // Paintball Mode: arrows, bolts, plasma and thrown weapons fly as paint balls (rockets and grenades as they are).
+      const paint = this.shotPaint(r);
+      if (paint && this.renderer.hasLayer(`fx_${ballOf(paint)}`)) {
+        this.billboard(r.x, r.y, r.z * UNIT - 0.05, 0.1, `fx_${ballOf(paint)}`, 1.8);
+        continue;
+      }
       const look = SHOT_LOOKS[r.kind ?? 'rocket'];
       // What a thrown weapon (weapon library) throws: a shaft (javelins, darts) or turning as it flies (rocks, stars).
       const th = r.weapon ? this.defs[r.weapon]?.thrown : undefined;
@@ -9817,7 +9887,8 @@ export class Game {
     });
     const fx: NetSnapshot['fx'] = [];
     for (const x of this.effects)
-      if (!this.fxSent.has(x)) {
+      // (Paintball Mode's balls in flight stay on the shooter's screen: a guest would see them stand still.)
+      if (!this.fxSent.has(x) && x.kind !== 'pballb' && x.kind !== 'pballg') {
         this.fxSent.add(x);
         fx.push([x.kind, r2(x.x), r2(x.y), r2(x.z)]);
       }

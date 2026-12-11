@@ -116,8 +116,55 @@ export async function loadGameImages(textures?: ReadonlySet<string>, sprites?: R
   for (let i = 0; i < 3; i++) {
     const blood = loaded.find((l) => l.id === `fx_blood${i}`)?.img;
     if (blood) out.push({ id: `fx_oil${i}`, source: oilSplash(blood) });
+    // Paintball Mode (player option): the same splashes in blue and green paint.
+    if (blood) for (const [id, rgb] of PAINT_RGB) out.push({ id: `fx_${id}${i}`, source: paintSplash(blood, rgb) });
   }
+  // ...and a paint ball of each colour, in flight.
+  for (const [id, rgb] of PAINT_RGB) out.push({ id: `fx_pball${id.slice(-1)}`, source: paintBall(rgb) });
   return out;
+}
+
+/** Paintball Mode's two paints: blue and green. */
+const PAINT_RGB: [string, [number, number, number]][] = [
+  ['paintb', [40, 125, 255]],
+  ['paintg', [55, 225, 70]],
+];
+
+/** A blood splash in bright paint: its shape and shading, the paint's colour. */
+function paintSplash(img: HTMLImageElement, rgb: [number, number, number]): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = img.naturalWidth || img.width || TEX_SIZE;
+  c.height = img.naturalHeight || img.height || TEX_SIZE;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
+  g.drawImage(img, 0, 0);
+  const data = g.getImageData(0, 0, c.width, c.height);
+  const d = data.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const k = Math.min(1.15, 0.5 + (Math.max(d[i], d[i + 1], d[i + 2]) / 255) * 0.9);
+    d[i] = Math.min(255, rgb[0] * k);
+    d[i + 1] = Math.min(255, rgb[1] * k);
+    d[i + 2] = Math.min(255, rgb[2] * k);
+  }
+  g.putImageData(data, 0, 0);
+  return c;
+}
+
+/** A round paint ball with a shine. */
+function paintBall(rgb: [number, number, number]): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = TEX_SIZE;
+  c.height = TEX_SIZE;
+  const g = c.getContext('2d')!;
+  const r = TEX_SIZE * 0.42;
+  const grad = g.createRadialGradient(TEX_SIZE * 0.4, TEX_SIZE * 0.38, r * 0.1, TEX_SIZE / 2, TEX_SIZE / 2, r);
+  grad.addColorStop(0, '#ffffff');
+  grad.addColorStop(0.25, `rgb(${rgb.map((v) => Math.min(255, v + 70)).join(',')})`);
+  grad.addColorStop(1, `rgb(${rgb.map((v) => Math.round(v * 0.45)).join(',')})`);
+  g.fillStyle = grad;
+  g.beginPath();
+  g.arc(TEX_SIZE / 2, TEX_SIZE / 2, r, 0, Math.PI * 2);
+  g.fill();
+  return c;
 }
 
 /** A blood splash turned to dark oil with a faint blue sheen. */

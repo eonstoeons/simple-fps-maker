@@ -238,6 +238,10 @@ export interface PlayerPrefs {
   contrast: boolean;
   /** Calmer screen: no shaking, softer flashes and tints. */
   calm: boolean;
+  /** Disable Gore: no blood or gore effects (family-friendly; off by default). */
+  noGore: boolean;
+  /** Paintball Mode: guns, bows and plasma shoot blue and green paint balls, only the look (family-friendly; off by default). */
+  paintball: boolean;
   /** Press to aim, press again to stop (instead of holding). */
   toggleAim: boolean;
   /** Press to run, press again to walk (instead of holding). */
@@ -343,6 +347,8 @@ function read(): PlayerPrefs {
     hudColors: HUD_COLORS.some((h) => h.id === acc.hudColors) ? (acc.hudColors as HudColors) : 'normal',
     contrast: acc.contrast === true,
     calm: acc.calm === true,
+    noGore: acc.noGore === true,
+    paintball: acc.paintball === true,
     toggleAim: acc.toggleAim === true,
     toggleRun: acc.toggleRun === true,
     crosshair: acc.crosshair === 'game' || CROSSHAIRS.some((c) => c.id === acc.crosshair) ? (acc.crosshair as PlayerPrefs['crosshair']) : 'game',
@@ -378,6 +384,8 @@ const ACCESS_KEYS = [
   'hudColors',
   'contrast',
   'calm',
+  'noGore',
+  'paintball',
   'toggleAim',
   'toggleRun',
   'crosshair',

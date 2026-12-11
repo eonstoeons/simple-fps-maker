@@ -12,6 +12,8 @@ import {
   Mic,
   Mouse,
   Music,
+  Palette,
+  ShieldCheck,
   RotateCw,
   ScanEye,
   Sun,
@@ -319,20 +321,30 @@ function Switch({
   checked,
   testId,
   onChange,
+  hint,
 }: {
   icon?: React.ReactNode;
   label: string;
   checked: boolean;
   testId: string;
   onChange: (v: boolean) => void;
+  /** A short line under it saying what it does. */
+  hint?: string;
 }) {
-  return (
+  const sw = (
     <label className="play-option">
       {icon}
       <span>{label}</span>
       <input type="checkbox" checked={checked} data-testid={testId} onChange={(e) => onChange(e.target.checked)} />
       <span className="play-switch" aria-hidden />
     </label>
+  );
+  if (!hint) return sw;
+  return (
+    <>
+      {sw}
+      <p className="play-option-note">{hint}</p>
+    </>
   );
 }
 
@@ -645,6 +657,22 @@ export function BobOption() {
         checked={p.calm}
         testId="play-calm"
         onChange={(v) => setPrefs({ calm: v })}
+      />
+      <Switch
+        icon={<ShieldCheck size={15} />}
+        label="Disable Gore"
+        hint="Removes blood and gore-related visual effects."
+        checked={p.noGore}
+        testId="play-no-gore"
+        onChange={(v) => setPrefs({ noGore: v })}
+      />
+      <Switch
+        icon={<Palette size={15} />}
+        label="Paintball Mode"
+        hint="Replaces conventional ranged ammunition with blue and green paintballs."
+        checked={p.paintball}
+        testId="play-paintball"
+        onChange={(v) => setPrefs({ paintball: v })}
       />
     </>
   );

@@ -368,6 +368,10 @@ interface TabNote {
 
 export type Thumbnailer = (project: Project) => string | undefined;
 
+/** RECOV-LOOP: the copies offered after a newer one was recovered: kept as projects of their own, never recovered over it. */
+const afterRecovered = (x: DialogState): DialogState =>
+  x.kind === 'recover' ? { ...x, after: true, ...(x.next ? { next: afterRecovered(x.next) } : {}) } : x;
+
 export class EditorStore {
   private state: EditorState;
   private listeners = new Set<() => void>();
@@ -1556,7 +1560,7 @@ export class EditorStore {
       left = left.filter((a) => !a.tab || !alive.has(a.tab));
     }
     const recover = left.reduceRight<DialogState | null>(
-      (next, a) => ({
+      (next, a, i) => ({
         kind: 'recover',
         projectName: loaded.project.name,
         savedAt: a.savedAt,
@@ -1566,6 +1570,7 @@ export class EditorStore {
         base: a.base,
         here: !!a.tab && a.tab === this.tabId,
         ...(a.during ? { during: a.during } : {}),
+        ...(left.length > 1 ? { n: i + 1, of: left.length } : {}),
         ...(next ? { next } : {}),
       }),
       null,
@@ -1609,25 +1614,60 @@ export class EditorStore {
     // A save of them must still find out whether the project was saved elsewhere since they began
     // (the copy may be older than the saved project): then the owner is asked, nothing is replaced.
     this.storedAt = d?.base ?? recovered.updatedAt;
-    this.log('success', 'Recovered your unsaved changes. Save to keep them.', true);
-    // This tab's own recovery copy holds them now; then the copy they came from can go.
+    // This tab's own recovery copy holds them now (or the save does); then the copy they came from can go.
     const from = d && d.tab !== this.tabId ? d.key : undefined;
-    if (from)
-      void this.flushAutosave(true)
-        .then((ok) => (ok ? this.db?.clearAutosave(current.id, { key: from }) : undefined))
-        .catch(() => {});
-    if (d?.next) this.openDialog(d.next);
+    // RECOV-LOOP (owner P0, 2026-12-11: Recover showed the same window again at every start): recovering saves them at
+    // once, so the project opens with them next time. The saved version they replace goes into Version History first;
+    // when it cannot, or the copy may hold only part of a request (`during`), they stay unsaved, as before. A project
+    // saved elsewhere since they began is asked about by the save itself (nothing is replaced without asking).
+    const keptSaved = d?.during ? Promise.resolve(null) : this.versions.keep(current, 'destructive', 'Before Recovering Unsaved Changes', { skipSame: true });
+    void keptSaved
+      .then(async (kept) => {
+        if (kept && this.state.project?.id === current.id && (await this.save())) {
+          this.log('success', 'Recovered your unsaved changes and saved them.', true);
+          return true;
+        }
+        this.log('success', 'Recovered your unsaved changes. Save to keep them.', true);
+        return from ? this.flushAutosave(true) : false;
+      })
+      .then((ok) => (ok && from ? this.db?.clearAutosave(current.id, { key: from }) : undefined))
+      .catch(() => {});
+    if (d?.next) this.openDialog(afterRecovered(d.next));
+  }
+
+  /**
+   * RECOV-LOOP (owner P0, 2026-12-11): the projects with unsaved work left behind (a recovery copy that differs from
+   * the saved project), newest first, for the home screen's Recover window. Opening one offers the work back.
+   */
+  async unsavedWork(): Promise<{ id: string; name: string; savedAt: number }[]> {
+    const db = this.db;
+    if (!db) return [];
+    const out: { id: string; name: string; savedAt: number }[] = [];
+    for (const p of this.state.projects) {
+      try {
+        const copies = await db.getAutosaves(p.id);
+        if (!copies.length) continue;
+        const saved = projectFingerprint((await db.load(p.id)).project);
+        const left = copies.filter((a) => projectFingerprint(a.project) !== saved);
+        if (left.length) out.push({ id: p.id, name: p.name, savedAt: left[0].savedAt });
+      } catch {
+        // A project that cannot be read is listed by the project list itself (with its own message).
+      }
+    }
+    return out.sort((a, b) => b.savedAt - a.savedAt);
   }
 
   async discardRecovery(): Promise<void> {
     const d = this.state.dialog?.kind === 'recover' ? this.state.dialog : null;
     const p = this.state.project;
     // RECOV: never gone for good: the copy is kept in Version History first (its clean-up keeps a few).
-    if (d) await this.versions.keep({ ...d.recovered, id: p?.id ?? d.recovered.id }, 'emergency', 'Unsaved Changes From an Interrupted Session', { unsaved: true });
-    if (p) await this.db?.clearAutosave(p.id, d?.key ? { key: d.key } : { tab: this.tabId }).catch(() => {});
+    // RECOV-R1: and it goes only when it was kept there (before, it went even when Version History could not keep it).
+    const kept = d ? (await this.versions.keep({ ...d.recovered, id: p?.id ?? d.recovered.id }, 'emergency', 'Unsaved Changes From an Interrupted Session', { unsaved: true })) !== null : true;
+    if (p && kept) await this.db?.clearAutosave(p.id, d?.key ? { key: d.key } : { tab: this.tabId }).catch(() => {});
     if (d) this.closeDialogIf(d);
     else this.closeDialog();
-    this.log('info', 'Opened the last saved version. The unsaved changes were kept in Version History (Recovery copy).');
+    if (kept) this.log('info', 'Opened the last saved version. The unsaved changes were kept in Version History (Recovery copy).');
+    else this.log('warning', 'Opened the last saved version. The unsaved changes could not be kept in Version History, so their recovery copy stays: they are offered again next time.', true);
     if (d?.next) this.openDialog(d.next);
   }
 
@@ -1896,9 +1936,10 @@ export class EditorStore {
   private async reloadTheirs(id: string): Promise<void> {
     // RECOV: the unsaved changes dropped here go into Version History first.
     const mine = this.state.project;
-    if (mine?.id === id && this.dirty) await this.versions.keep(mine, 'destructive', "Unsaved Changes Dropped for the Other Tab’s Version", { unsaved: true });
+    // RECOV-R1: when they cannot be kept there, this tab's recovery copy of them stays (offered again, not deleted).
+    const kept = mine?.id === id && this.dirty ? (await this.versions.keep(mine, 'destructive', "Unsaved Changes Dropped for the Other Tab’s Version", { unsaved: true })) !== null : true;
     if (this.state.project?.id === id) this.set({ savedProject: this.state.project });
-    await this.db?.clearAutosave(id, { tab: this.tabId }).catch(() => {});
+    if (kept) await this.db?.clearAutosave(id, { tab: this.tabId }).catch(() => {});
     await this.openProject(id);
   }
 
@@ -2081,6 +2122,9 @@ export class EditorStore {
       }
       // RECOV: its last saved version goes into Version History first, so Recover Project can bring it back.
       // (Deleting still goes ahead when it cannot be kept, e.g. with storage full: deleting is how space is freed. Said so.)
+      // RECOV-R9: and its unsaved recovery copies too (deleting the project deletes them; before, they were simply gone).
+      for (const a of await this.requireDb().getAutosaves(id).catch((): Autosave[] => []))
+        await this.versions.keep({ ...a.project, id }, 'emergency', 'Unsaved Changes Before Deleting the Project', { unsaved: true });
       const kept = await this.versions.keepStored(id, 'destructive', 'Before Deleting the Project', true).then(
         (m) => m !== null,
         () => false,

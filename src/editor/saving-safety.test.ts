@@ -662,12 +662,18 @@ describe('recovery copies from more than one tab', () => {
     const second = c.getState().dialog;
     if (second?.kind !== 'recover') throw new Error('the other copy was not offered');
     expect(rooms(second.recovered)).toBe('wall empty');
+    // RECOV-LOOP (owner P0, 2026-12-11): each says which of how many it is; the older one, offered after the newer was
+    // recovered, can only be kept as a project of its own (never recovered over it).
+    expect([first.n, first.of, second.n, second.of, !!first.after, second.after]).toEqual([1, 2, 2, 2, false, true]);
     const kept = await c.keepRecoveryAsCopy();
     expect(rooms((await db.load(kept!)).project)).toBe('wall empty');
     // The open project has the recovered changes, untouched by the copy kept.
-    expect([c.getState().project!.id, rooms(c.getState().project!), c.dirty]).toEqual([p.id, 'empty wall', true]);
-    // Left over: only this tab's own copy of the changes it recovered.
-    await vi.waitFor(async () => expect((await db.getAutosaves(p.id)).map((x) => rooms(x.project))).toEqual(['empty wall']));
+    expect([c.getState().project!.id, rooms(c.getState().project!)]).toEqual([p.id, 'empty wall']);
+    // RECOV-LOOP: and they are saved (before, they stayed unsaved, so the same window came back at every start).
+    await vi.waitFor(() => expect(c.dirty).toBe(false));
+    expect(rooms((await db.load(p.id)).project)).toBe('empty wall');
+    // Nothing is left to offer again: both copies were answered (one saved, one kept as a project).
+    await vi.waitFor(async () => expect((await db.getAutosaves(p.id)).map((x) => rooms(x.project))).toEqual([]));
   });
 
   test('discarding one copy offers the next; each is kept until it is answered', async () => {

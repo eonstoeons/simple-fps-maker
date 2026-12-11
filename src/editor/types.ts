@@ -244,6 +244,11 @@ export type DialogState =
       here?: boolean;
       /** RECOV: copied while this AI or script request was still running (it may hold only part of it). */
       during?: string;
+      /** RECOV-LOOP: which copy of how many (only when more than one is offered). */
+      n?: number;
+      of?: number;
+      /** RECOV-LOOP: offered after a newer copy was recovered: it can be kept as a project of its own, not recovered over it. */
+      after?: boolean;
       next?: DialogState;
     }
   /** `next`: the window shown when this one is closed (e.g. the recovery offer after the repairs). */

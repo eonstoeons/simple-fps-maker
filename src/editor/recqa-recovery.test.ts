@@ -834,3 +834,125 @@ describe('RECQA compatibility with files', () => {
     expect(copy.levels.length).toBe(st(r).project!.levels.length);
   });
 });
+
+// ---------------------------------------------------------------- owner P0 (2026-12-11): "Recover shows the same window again"
+describe('RECOV-LOOP, R1, R9: recovered work stays recovered; a copy is never lost', () => {
+  const at = (p: Project, x: number) => {
+    const f = p.levels[0].floors[0];
+    return f.cells[4 * f.width + x].kind;
+  };
+  /** The app started again on the same storage (a new tab), with the same Version History. */
+  async function restart(r: Rq, id: string): Promise<Rq> {
+    const s = new EditorStore();
+    (s as unknown as { db: ProjectStore }).db = r.db;
+    const rq = await bindRecovery(s, r.db, { factory, name: `recqa-${n}` });
+    await s.openProject(id);
+    return rq;
+  }
+  const offered = (r: Rq) => {
+    const d = r.s.getState().dialog;
+    if (d?.kind !== 'recover') throw new Error(`no recovery offered (${d?.kind ?? 'no window'})`);
+    return d;
+  };
+  /** The versions of a project, each as the project it holds. */
+  async function versionsOf(r: Rq, id: string): Promise<{ words: string; project: Project }[]> {
+    const out: { words: string; project: Project }[] = [];
+    for (const v of await r.list(id)) {
+      const copy = await r.duplicate(v.id);
+      if (copy) out.push({ words: v.words, project: (await r.db.load(copy)).project });
+    }
+    return out;
+  }
+
+  test('recover, start again: nothing is offered and the work is there; edit, save, start again; interrupted again: recovered again', async () => {
+    const r = await setup(createProjectFromTemplate('Loop', 'empty'));
+    const id = r.p0.id;
+    room(r, 2);
+    await r.s.flushAutosave(true); // the page closed before Save
+    const a = await restart(r, id);
+    a.s.acceptRecovery(offered(a).recovered);
+    expect(at(a.s.getState().project!, 2)).toBe('wall');
+    // Saved at once (before: left unsaved, so the same window came back at every start).
+    await vi.waitFor(() => expect(a.s.dirty).toBe(false));
+    expect(at((await r.db.load(id)).project, 2)).toBe('wall');
+    await vi.waitFor(async () => expect(await r.db.getAutosaves(id)).toEqual([]));
+    // The saved version it replaced can still be brought back from Version History.
+    expect((await versionsOf(a, id)).some((v) => at(v.project, 2) === 'empty')).toBe(true);
+    const b = await restart(r, id);
+    expect(b.s.getState().dialog).toBeNull();
+    expect(at(b.s.getState().project!, 2)).toBe('wall');
+    room(b, 12);
+    expect(await b.s.save()).toBe(true);
+    const c = await restart(r, id);
+    expect(c.s.getState().dialog).toBeNull();
+    expect([at(c.s.getState().project!, 2), at(c.s.getState().project!, 12)]).toEqual(['wall', 'wall']);
+    room(c, 22);
+    await c.s.flushAutosave(true); // interrupted again
+    const e = await restart(r, id);
+    e.s.acceptRecovery(offered(e).recovered);
+    await vi.waitFor(() => expect(e.s.dirty).toBe(false));
+    const saved = (await r.db.load(id)).project;
+    expect([at(saved, 2), at(saved, 12), at(saved, 22)]).toEqual(['wall', 'wall', 'wall']);
+    expect((await restart(r, id)).s.getState().dialog).toBeNull();
+  });
+
+  test('Version History cannot keep the saved version first: recovering opens the work unsaved, as before, and a copy of it stays', async () => {
+    const r = await setup(createProjectFromTemplate('No history', 'empty'));
+    const id = r.p0.id;
+    room(r, 2);
+    await r.s.flushAutosave(true);
+    const a = await restart(r, id);
+    const d = offered(a);
+    let on = true;
+    const undo = failWrites(() => on, (store) => !OLD_STORES.has(store));
+    try {
+      a.s.acceptRecovery(d.recovered);
+      await vi.waitFor(async () => {
+        const copies = await r.db.getAutosaves(id);
+        expect(copies.map((x) => [x.key === d.key, at(x.project, 2)])).toEqual([[false, 'wall']]);
+      });
+    } finally {
+      on = false;
+      undo();
+    }
+    expect(a.s.dirty).toBe(true);
+    expect(at((await r.db.load(id)).project, 2)).toBe('empty');
+  });
+
+  test('R1: "Open the last saved version" when Version History cannot keep the copy: the copy stays and is offered again', async () => {
+    const r = await setup(createProjectFromTemplate('R1', 'empty'));
+    const id = r.p0.id;
+    room(r, 2);
+    await r.s.flushAutosave(true);
+    const a = await restart(r, id);
+    offered(a);
+    let on = true;
+    const undo = failWrites(() => on, (store) => !OLD_STORES.has(store));
+    try {
+      await a.s.discardRecovery();
+    } finally {
+      on = false;
+      undo();
+    }
+    expect(a.s.getState().dialog).toBeNull();
+    expect((await r.db.getAutosaves(id)).map((x) => at(x.project, 2))).toEqual(['wall']);
+    expect(at(offered(await restart(r, id)).recovered, 2)).toBe('wall');
+  });
+
+  test('R9: deleting a project keeps its unsaved recovery copy in Version History, whole', async () => {
+    const r = await setup(createProjectFromTemplate('R9', 'empty'));
+    const id = r.p0.id;
+    room(r, 2);
+    await r.s.flushAutosave(true); // unsaved work, left by a closed page
+    const h = new EditorStore();
+    (h as unknown as { db: ProjectStore }).db = r.db;
+    const hq = await bindRecovery(h, r.db, { factory, name: `recqa-${n}` });
+    await h.refreshProjects();
+    h.updateSettings({ confirmDeletes: false });
+    h.deleteStoredProject(id);
+    for (let i = 0; i < 200 && (await r.db.exists(id)); i++) await new Promise((res) => setTimeout(res, 10));
+    expect(await r.db.exists(id)).toBe(false);
+    const kept = await versionsOf(hq, id);
+    expect(kept.some((v) => /Unsaved Changes Before Deleting/.test(v.words) && at(v.project, 2) === 'wall')).toBe(true);
+  });
+});

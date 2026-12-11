@@ -296,10 +296,11 @@ function OneDialog({ d }: { d: DialogState }) {
     }
     case 'recover': {
       // More than one tab can leave unsaved changes: once one set is open here, the others can be kept as projects of their own.
-      const busy = store.dirty;
+      // RECOV-LOOP: an older copy offered after a newer one was recovered is never recovered over it (each says which of how many it is).
+      const busy = store.dirty || !!d.after;
       return (
         <Modal
-          title="Recover unsaved changes?"
+          title={d.of ? `Recover unsaved changes? (${d.n} of ${d.of})` : 'Recover unsaved changes?'}
           testId="recover-dialog"
           wide
           footer={
@@ -329,7 +330,11 @@ function OneDialog({ d }: { d: DialogState }) {
           }
         >
           <p data-testid="recover-headline">
-            <strong>An interrupted session was detected. A recoverable version of this project is available.</strong>
+            <strong>
+              {d.after
+                ? 'Another, older interrupted session was found too.'
+                : 'An interrupted session was detected. A recoverable version of this project is available.'}
+            </strong>
           </p>
           <p>
             "{d.projectName}" has changes from <strong>{new Date(d.savedAt).toLocaleString()}</strong> that were never saved,{' '}
@@ -343,11 +348,14 @@ function OneDialog({ d }: { d: DialogState }) {
           )}
           <RecoverComparison d={d} />
           {busy ? (
-            <p className="muted">Other unsaved changes are open here already. Keep these as a new project, so nothing is lost, or discard them.</p>
+            <p className="muted">
+              {d.after ? 'The newer unsaved changes are recovered and open now.' : 'Other unsaved changes are open here already.'} Keep these as a new
+              project, so nothing is lost, or discard them.
+            </p>
           ) : (
             <p className="muted">
-              Recovering opens them as unsaved changes. Your saved copy is not touched until you press Save. "Keep as a new project" leaves this project as it
-              is.
+              Recovering opens them and saves them, so the project opens with them next time. The saved version they replace is kept in Version History.
+              "Keep as a new project" leaves this project as it is.
             </p>
           )}
         </Modal>

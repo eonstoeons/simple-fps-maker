@@ -241,7 +241,9 @@ test('unsaved changes are offered back after the page is refreshed', async ({ pa
   await expect(page.getByTestId('recover-dialog')).toBeVisible();
   await page.getByTestId('recover-accept').click();
   expect((await cell(page, 22, 20))!.kind).toBe('wall');
-  await expect(page.getByTestId('save-status')).toHaveText(/Unsaved/);
+  // RECOV-LOOP (owner P0, 2026-12-11): recovering saves them at once (before: left unsaved, so the same offer came back
+  // at every start until Save was pressed).
+  await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
   // Saving clears the recovery copy, so another reload asks nothing.
   await page.keyboard.press('Control+s');
   await expect(page.getByTestId('save-status')).toHaveText('All changes saved');

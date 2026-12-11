@@ -14,6 +14,51 @@ import { Segmented, Stepper } from './controls';
 type Tab = 'versions' | 'recover' | 'storage';
 
 const when = (t: number) => new Date(t).toLocaleString();
+
+/**
+ * RECOV-LOOP (owner P0, 2026-12-11: "Recover a project" on the home screen only listed deleted projects, so unsaved work
+ * left in a project could not be found from there): the projects with unsaved work left behind; opening one offers it back.
+ */
+function UnsavedWork() {
+  const [list, setList] = useState<{ id: string; name: string; savedAt: number }[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    void store.unsavedWork().then((l) => live && setList(l));
+    return () => {
+      live = false;
+    };
+  }, []);
+  return (
+    <>
+      <h4>Unsaved work left behind</h4>
+      {list === null ? (
+        <p className="muted">Looking…</p>
+      ) : list.length ? (
+        <ul className="vh-list">
+          {list.map((u) => (
+            <li key={u.id} className="vh-item" data-testid="vh-unsaved">
+              <strong>{u.name}</strong> <span className="muted">unsaved changes from {when(u.savedAt)}</span>{' '}
+              <button
+                className="btn btn-small btn-primary"
+                data-testid="vh-unsaved-open"
+                onClick={() => {
+                  store.closeDialog();
+                  void store.openProject(u.id);
+                }}
+              >
+                Open and recover…
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="muted" data-testid="vh-unsaved-none">
+          No project has unsaved work left behind. Open a project from the list to go on with it; its earlier versions are in Version History.
+        </p>
+      )}
+    </>
+  );
+}
 const close = () => store.closeDialog();
 
 /** The name shown for a version: the owner's label, else why it was made. */
@@ -351,6 +396,7 @@ export function VersionHistoryDialog({ projectId: given, tab: first }: { project
           </p>
         </>
       )}
+      {!projectId && <UnsavedWork />}
       <h4>Deleted projects</h4>
       {deleted.length ? (
         <ul className="vh-list">

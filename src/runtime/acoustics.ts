@@ -580,6 +580,12 @@ export class AcousticMap {
     return stepSurfaceOf(texture, this.own, this.names);
   }
 
+  /** The texture of the floor under feet at height z at (x, y) (null: none there). */
+  floorTexture(x: number, y: number, z: number): string | null {
+    const k = this.spanOf(x, y, z);
+    return k >= 0 ? this.spanTextures(k).floor : null;
+  }
+
   private refreshBlockers(): void {
     const list = this.blockers();
     let key = '';
@@ -1099,12 +1105,12 @@ export class AcousticMap {
   }
 
   /**
-   * How a sound at `src` (feet height z) reaches a listener at `lis` (ear height z): `distGain` its distance law (1 at
+   * How a sound at `src` (its height z, in steps: a creature's mouth, a shot, an explosion) reaches a listener at `lis` (ear height z): `distGain` its distance law (1 at
    * the listener, 0 out of range). `occl` scales how much walls muffle it (the creator's occlusion setting).
    */
   hear(src: { x: number; y: number; z: number }, lis: { x: number; y: number; z: number; feet: number }, distGain: (cells: number) => number, occl = 1): Heard {
     const sp = this.space;
-    const srcEar = src.z + 3;
+    const srcEar = src.z;
     // A sound on the listener's floor counts as level with them (as the game always had it); on another floor, the height counts.
     const d = Math.hypot(src.x - lis.x, src.y - lis.y, Math.max(0, Math.abs(srcEar - lis.z) - 4) / 8);
     const g0 = distGain(d);
@@ -1112,10 +1118,17 @@ export class AcousticMap {
     const base: Heard = { vol: g0, dist: d, path: d, occlusion: 0, lowpass: air, from: { x: src.x, y: src.y }, via: 'direct', lossDb: 0 };
     if (g0 <= 0 || occl <= 0) return base;
     const L = this.spanOf(lis.x, lis.y, lis.feet);
-    const S = this.spanOf(src.x, src.y, src.z);
+    const S = this.spanOf(src.x, src.y, src.z - 0.25);
     if (L < 0 || S < 0) return base;
     this.refreshBlockers();
-    const direct = this.line(src.x, src.y, Math.min(srcEar, Number.isFinite(sp.top[S]) ? sp.top[S] - 0.5 : srcEar), lis.x, lis.y, lis.z);
+    const direct = this.line(
+      src.x,
+      src.y,
+      Math.max(sp.bottom[S] + 0.25, Math.min(srcEar, Number.isFinite(sp.top[S]) ? sp.top[S] - 0.5 : srcEar)),
+      lis.x,
+      lis.y,
+      lis.z,
+    );
     if (!direct.blocked) return base;
     this.field(L);
     // Through what is in the way.

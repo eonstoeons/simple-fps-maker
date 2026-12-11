@@ -268,11 +268,11 @@ describe('hearing through walls, doors and floors', () => {
     return l;
   }
   const lis = { x: 7.5, y: 6.5, z: 5.5, feet: 0 };
-  const src = { x: 17.5, y: 6.5, z: 0 };
+  const src = { x: 17.5, y: 6.5, z: 3 };
 
   it('scenario 7: through an open doorway it is clearer than through a wall, from the doorway', () => {
     const wall = map(twoRooms('none')).hear(src, lis, law(24));
-    const door = map(twoRooms('open')).hear({ x: 17.5, y: 9.5, z: 0 }, lis, law(24));
+    const door = map(twoRooms('open')).hear({ x: 17.5, y: 9.5, z: 3 }, lis, law(24));
     expect(wall.via).toBe('wall');
     expect(wall.occlusion).toBeGreaterThan(0.5);
     expect(wall.lowpass).toBeLessThan(3000);
@@ -301,7 +301,7 @@ describe('hearing through walls, doors and floors', () => {
     const added = addFloor(l, 'top');
     l = editFloor(added.level, added.floor!.id, (f) => createRoom(f, { x: 2, y: 2, w: 12, h: 12 }, CONCRETE));
     const below = { x: 5.5, y: 5.5, z: 5.5, feet: 0 };
-    const above = { x: 5.5, y: 6.5, z: 10 };
+    const above = { x: 5.5, y: 6.5, z: 13 };
     const slab = map(l).hear(above, below, law(24));
     expect(slab.via).toBe('floor');
     expect(slab.occlusion).toBeGreaterThan(0.5);
@@ -314,14 +314,14 @@ describe('hearing through walls, doors and floors', () => {
       [9, 9],
     ])
       holed = setCell(holed, 1, x, y, (c) => ({ ...c, floor: OPEN }));
-    const hole = map(holed).hear({ x: 8.5, y: 10.5, z: 10 }, below, law(24));
-    const solid = map(l).hear({ x: 8.5, y: 10.5, z: 10 }, below, law(24));
+    const hole = map(holed).hear({ x: 8.5, y: 10.5, z: 13 }, below, law(24));
+    const solid = map(l).hear({ x: 8.5, y: 10.5, z: 13 }, below, law(24));
     expect(hole.vol).toBeGreaterThan(solid.vol);
   });
 
   it('runs the path search once per listener cell and door state', () => {
     const m = map(twoRooms('none'));
-    for (let i = 0; i < 20; i++) m.hear({ x: 14.5 + (i % 5), y: 4.5 + (i % 3), z: 0 }, lis, law(24));
+    for (let i = 0; i < 20; i++) m.hear({ x: 14.5 + (i % 5), y: 4.5 + (i % 3), z: 3 }, lis, law(24));
     expect(m.searches).toBe(1);
     m.hear(src, { ...lis, x: 5.5 }, law(24));
     expect(m.searches).toBe(2);
@@ -340,9 +340,9 @@ describe('hearing through walls, doors and floors', () => {
 
   it('hears nothing beyond its range, and an unoccluded sound as the old distance law', () => {
     const m = map(rooms(60, [[2, 2, 50, 10, CONCRETE]]));
-    const near = m.hear({ x: 12.5, y: 6.5, z: 0 }, { x: 5.5, y: 6.5, z: 5.5, feet: 0 }, law(24));
+    const near = m.hear({ x: 12.5, y: 6.5, z: 3 }, { x: 5.5, y: 6.5, z: 5.5, feet: 0 }, law(24));
     expect(near.occlusion).toBe(0);
     expect(near.vol).toBeCloseTo(law(24)(near.dist), 6);
-    expect(m.hear({ x: 45.5, y: 6.5, z: 0 }, { x: 5.5, y: 6.5, z: 5.5, feet: 0 }, law(24)).vol).toBe(0);
+    expect(m.hear({ x: 45.5, y: 6.5, z: 3 }, { x: 5.5, y: 6.5, z: 5.5, feet: 0 }, law(24)).vol).toBe(0);
   });
 });

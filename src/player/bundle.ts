@@ -20,6 +20,8 @@ export interface GameBundle {
   /** Own sound files by asset id. */
   audio: Map<string, Uint8Array>;
   textureScales: Record<string, number>;
+  /** Texture names by asset id: the environmental audio guesses what an own texture is made of from its name. */
+  textureNames?: Record<string, string>;
   sheets: Record<string, SpriteSheet>;
   /** The sky pictures the maps use (Environment.skyPicture), by asset id; not in the texture array. */
   skies: GameImage[];
@@ -43,9 +45,11 @@ export function makeBundle(
   const pictures = new Map<string, HTMLCanvasElement>();
   const audio = new Map<string, Uint8Array>();
   const textureScales: Record<string, number> = {};
+  const textureNames: Record<string, string> = {};
   const sheets: Record<string, SpriteSheet> = {};
   for (const a of project.assets) {
     if (a.kind === 'texture' && a.scale && a.scale !== 1) textureScales[a.id] = a.scale;
+    if (a.kind === 'texture' && a.name) textureNames[a.id] = a.name;
     if (a.sheet) sheets[a.id] = a.sheet;
     if (a.kind === 'sound' || a.kind === 'music') {
       const bytes = sound(a);
@@ -73,7 +77,7 @@ export function makeBundle(
     const img = a ? picture(a) : null;
     if (img) skies.push({ id, source: img });
   }
-  return { project, images, pictures, audio, textureScales, sheets, skies };
+  return { project, images, pictures, audio, textureScales, textureNames, sheets, skies };
 }
 
 /** A bundle from a project and its files (an exported game, or an imported package). */

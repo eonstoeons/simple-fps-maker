@@ -133,7 +133,10 @@ import type { NetSync } from '../net/protocol';
 import { Renderer, TEX_SIZE, skyLook, type FrameInput, type OverlayItem, type Preset } from './renderer';
 import { LightReach } from './lightReach';
 import { hexToRgb } from './gl';
-import { Sounds, isSoundPreset, isWeaponSound, type SoundId } from './sound';
+import { Sounds, isSoundPreset, isWeaponSound, type SoundId, type SoundPlace } from './sound';
+import { ENV_PREFS, GameAudioEnv, type EnvPrefs } from './envaudio';
+import type { SoundCategory } from '../project/audioSettings';
+import type { SoundTweak } from '../project/types';
 import { renderLayer, renderSting, toBuffer } from './tunes';
 import type { MusicRecipe, StingerId } from '../music';
 import { frameAt, frameId, pickAnimation, pickViewAnimation, type SpriteSheet } from '../project/media';
@@ -888,6 +891,10 @@ export interface GameOptions {
   keep?: CarryRules;
   /** Music and sound-effect volume, 0 to 1 (default 1). */
   volumes?: { music: number; sfx: number };
+  /** The player's environmental audio choices (Options → Sound): reverb, 3D sound, quality, ambience. */
+  audioPrefs?: Partial<EnvPrefs>;
+  /** The creator's own textures' names, by asset id (what they are made of, for the environmental audio). */
+  textureNames?: Readonly<Record<string, string>>;
   /** The player's Head bob switch (default on). Off, shots kick the view half as much. */
   bob?: boolean;
   /** The player's Calm screen choice (default off): shots never kick the view and the weapon moves less. */
@@ -1004,6 +1011,8 @@ export interface GameState {
     musicLayer: -1 | 0 | 1 | 2;
     layersReady: boolean;
     stings: StingerId[];
+    /** Environmental audio: the room the player is in, its reverb, the last sounds placed (null: no sound yet). */
+    env: ReturnType<GameAudioEnv['probe']> | null;
   };
   /** The weapon picture drawn last frame, e.g. "pistol/fire1" (null when none). */
   viewFrame: string | null;
@@ -1317,7 +1326,16 @@ export class Game {
   private rainVerts = new Float32Array(RAIN_DROPS * 8);
   private rainCount = 0;
   /** Sound: the rain's volume, and a filter everything goes through (it muffles sound underwater). */
-  private audio: { ctx: AudioContext; gain: GainNode; muffle: BiquadFilterNode } | null = null;
+  private audio: { ctx: AudioContext; gain: GainNode; muffle: BiquadFilterNode; rain?: BiquadFilterNode } | null = null;
+  /** Environmental audio (reverb, reflections and echoes from the map, walls and doors in the way): made with the sound. */
+  private env: GameAudioEnv | null = null;
+  private envPrefs: EnvPrefs = { ...ENV_PREFS };
+  private textureNames: Readonly<Record<string, string>> = {};
+  /** Footsteps: the walk's last step (half swings of the bob), the fastest fall since leaving the ground. */
+  private footStep = 0;
+  private stepFall = 0;
+  /** Under a roof (the rain is heard through it). */
+  private underRoof = false;
   private audioFiles: ReadonlyMap<string, Uint8Array>;
   private sheets: Readonly<Record<string, SpriteSheet>>;
   /** The creator's pictures the game has, with their sizes in pixels. */
@@ -1594,6 +1612,8 @@ export class Game {
     this.story = options.story ?? { sequences: [], documents: [], speakers: [], dialogues: [] };
     this.keep = options.keep ?? null;
     if (options.volumes) this.volumes = { ...options.volumes };
+    if (options.audioPrefs) this.envPrefs = { ...ENV_PREFS, ...options.audioPrefs };
+    if (options.textureNames) this.textureNames = options.textureNames;
     // Map events run on one computer only: alone, or the host of a co-op game.
     const m = options.match;
     this.guest = m?.role === 'guest';
@@ -2134,7 +2154,7 @@ export class Game {
     const e = this.enemies.find((q) => q.id === id);
     if (e && e.mode !== 'dead') {
       this.effects.push({ kind: 'fire', x: e.x, y: e.y, z: e.z * UNIT + 0.35, age: 0 });
-      this.playAt('fireball_hit', e.x, e.y);
+      this.playAt('fireball_hit', e.x, e.y, true, enemyMiddle(e));
       this.brain.wake(e);
     }
     this.updateBodies();
@@ -2472,6 +2492,8 @@ export class Game {
   stop(): void {
     cancelAnimationFrame(this.raf);
     this.raf = 0;
+    this.env?.dispose();
+    this.env = null;
     void this.audio?.ctx.close();
     this.audio = null;
     this.sounds = null;
@@ -2482,6 +2504,7 @@ export class Game {
   setPaused(paused: boolean): void {
     this.paused = paused;
     if (paused) this.controls.fire = false;
+    this.env?.setPaused(paused);
     this.updateAudio();
   }
 
@@ -2739,6 +2762,7 @@ export class Game {
     this.bob.amount += ((walking ? Math.min(1, stride / 4.4) : 0) - this.bob.amount) * Math.min(1, dt * 8);
     if (walking) this.bob.phase += dt * Math.max(6, Math.min(13, 4 + stride * 1.25));
     if (this.hasWater) this.tickWater(dt, !!scene, walking);
+    this.tickSound(walking, stride);
     // Weapons, rockets, effects, pickups.
     this.assistFire = false;
     if (!this.dead && !scene && (this.assist.aim || this.assist.autoFire)) this.applyAssist(dt);
@@ -2790,6 +2814,7 @@ export class Game {
         }
         const goal = d.target;
         if (d.open === 0 && goal === 1) this.storyRunner.notify('door', { door: { floor: this.level.floors[d.floor].id, x: d.x, y: d.y } });
+        if ((d.open === 0 && goal === 1) || (d.open === 1 && goal === 0)) this.doorSound(d, goal === 1);
         if (d.open !== goal) {
           const step = DOOR_SPEED * dt * (goal ? 1 : -1);
           let next = Math.max(0, Math.min(1, d.open + step));
@@ -4078,7 +4103,7 @@ export class Game {
       bullet: (e, t, hit) => game.enemyBullet(e, (t as Fighter).p, hit),
       throwFireball: (e, t, spread, missile) => game.throwFireball(e, (t as Fighter).p, spread, missile),
       missChance: (t) => (t === game.me && game.powers.has('invis') ? game.settings.powerups.invis.amount / 100 : 0),
-      sound: (id, x, y) => game.playAt(id as SoundId, x, y),
+      sound: (id, x, y, z) => game.playAt(id as SoundId, x, y, true, z),
       voice: (e, kind) => game.creatureVoice(e, kind),
     };
   }
@@ -4098,6 +4123,18 @@ export class Game {
     const dist = Math.hypot(dx, dy);
     const vol = Math.pow(Math.max(0, 1 - dist / 24), 1.6);
     if (vol < 0.02) return;
+    if (this.env) {
+      // Made at its distance's level as before; the environment adds walls in the way, the room and its direction.
+      const lp = e.leap;
+      const place = this.env.place({ x: e.x, y: e.y, z: enemyMiddle(e) + 1, vx: lp?.vx, vy: lp?.vy }, `${e.def.id}_${kind}`, {
+        category: kind === 'step' ? 'footstep' : 'voice',
+        prescaled: vol,
+      });
+      if (!place) return;
+      if (a.ctx.state === 'suspended') void a.ctx.resume();
+      playCreatureVoice(a.ctx, this.sounds.placed(place, 3), v.preset, kind, v.pitch, vol);
+      return;
+    }
     if (a.ctx.state === 'suspended') void a.ctx.resume();
     const pan = a.ctx.createStereoPanner();
     pan.pan.value = dist > 0.01 ? ((dx * -Math.sin(p.yaw) + dy * Math.cos(p.yaw)) / dist) * 0.8 : 0;
@@ -5005,21 +5042,30 @@ export class Game {
    * A weapon's shot sound: a weapon library weapon's sound preset at its pitch (its base's sound when the
    * preset is not one the game has), else the weapon's own. `at`: from there (another player's shot).
    */
-  private playShot(w: WeaponId, at?: { x: number; y: number }): void {
+  private playShot(w: WeaponId, at?: { x: number; y: number; z?: number; eyeZ?: number }): void {
     const def = this.defs[w];
     const s = def?.sound;
+    // The weapon's own sound tweak (Game settings → Weapons → Sound): reverb, volume, reach…
+    const tweak = this.settings.weapons[w]?.sound;
+    const muzzle = at?.eyeZ !== undefined ? at.eyeZ - 0.5 : at?.z;
     if (!s || !isWeaponSound(s.preset)) {
       const own = (s && isSoundPreset(s.preset) ? s.preset : (def?.base ?? w)) as SoundId;
-      if (at) this.playAt(own, at.x, at.y, false);
-      else this.play(own);
+      if (at) this.playAt(own, at.x, at.y, false, muzzle, tweak);
+      else this.play(own, tweak);
       return;
     }
     this.shotSounds.push(s.preset);
     if (this.shotSounds.length > 8) this.shotSounds.shift();
     const a = this.audio;
     if (!a || !this.sounds || a.ctx.state === 'closed') return;
-    let place: { vol: number; pan: number } | undefined;
-    if (at) {
+    let place: SoundPlace | undefined;
+    if (this.env) {
+      if (at) {
+        const pl = this.env.place({ x: at.x, y: at.y, z: muzzle }, s.preset, { tweak });
+        if (!pl) return;
+        place = pl;
+      } else place = this.env.near(s.preset, undefined, tweak);
+    } else if (at) {
       const p = this.player;
       const dx = at.x - p.x;
       const dy = at.y - p.y;
@@ -5490,7 +5536,7 @@ export class Game {
       r.vx *= 0.7;
       r.vy *= 0.7;
     }
-    if (Math.hypot(r.vx, r.vy, r.vz * UNIT) > 1.2) this.playAt('arrow_hit', r.x, r.y);
+    if (Math.hypot(r.vx, r.vy, r.vz * UNIT) > 1.2) this.playAt('arrow_hit', r.x, r.y, true, r.z);
   }
 
   /** An arrow, bolt or plasma shot hits a body or a barrel. Arrows and bolts can hit the head, and hit critically. */
@@ -5527,7 +5573,7 @@ export class Game {
       this.effects.push({ kind: plasma ? 'zap' : 'blood', x, y, z: z * UNIT, age: 0 });
       this.hurtFighter(s.fighter, amount, owner, def.name.toLowerCase());
     }
-    this.playAt(plasma ? 'zap' : 'arrow_hit', x, y);
+    this.playAt(plasma ? 'zap' : 'arrow_hit', x, y, true, z);
     if (owner === this.me) this.noteShot(head, crit);
   }
 
@@ -5539,7 +5585,7 @@ export class Game {
     const x = r.x - (r.vx / sp) * 0.08;
     const y = r.y - (r.vy / sp) * 0.08;
     this.effects.push({ kind: plasma ? 'zap' : 'splinter', x, y, z: r.z * UNIT, age: 0 });
-    this.playAt(plasma ? 'zap' : 'arrow_hit', x, y);
+    this.playAt(plasma ? 'zap' : 'arrow_hit', x, y, true, r.z);
     const ar = def.archery;
     if (!ar || ar.recover <= 0 || this.rand() * 100 >= ar.recover || !this.runsWorld) return;
     const s = spanAt(this.space, Math.floor(x), Math.floor(y), r.z);
@@ -5578,7 +5624,9 @@ export class Game {
     // Debris, embers and smoke (a big blast also a second, larger fireball).
     this.fx.explosion(x, y, z, r);
     this.lastHit = { x, y, z, dist: 0, sky: false };
-    this.play('explosion');
+    // With environmental audio, an explosion comes from where it is (and carries far); without, as it always was.
+    if (this.env?.on) this.playAt('explosion', x, y, false, z);
+    else this.play('explosion');
     // Enemies near the blast hear it (not those near the player, if it went off far away).
     if (this.runsWorld && this.noisesAt.length < 16) this.noisesAt.push({ x, y, z });
     const p = this.player;
@@ -5706,7 +5754,7 @@ export class Game {
           if (barrel) this.hurtBarrel(barrel, f.damage);
           if (what !== 'sky') {
             this.effects.push({ kind: f.bolt ? 'zap' : 'fire', x: f.x, y: f.y, z: f.z * UNIT, age: 0 });
-            this.playAt(f.bolt ? 'zap' : 'fireball_hit', f.x, f.y);
+            this.playAt(f.bolt ? 'zap' : 'fireball_hit', f.x, f.y, true, f.z);
           }
         } else {
           f.x = nx;
@@ -6007,7 +6055,7 @@ export class Game {
         );
       },
       hasLayer: (id) => game.renderer.hasLayer(id),
-      sound: (ids, x, y, gain) => game.presetAt(ids, x, y, gain),
+      sound: (ids, x, y, gain, category, z) => game.presetAt(ids, x, y, gain, 0, category, z),
       decorationsNear: (x, y, r) => game.decorations.filter((d) => Math.hypot(d.x - x, d.y - y) <= r),
       heal: (n) => {
         if (game.dead || game.health >= MAX_HEALTH) return false;
@@ -6025,18 +6073,25 @@ export class Game {
       eye: () => ({ x: game.player.x, y: game.player.y, z: game.player.eyeZ * UNIT, yaw: game.player.yaw }),
       push: (e) => game.effects.push(e as Effect),
       count: () => game.effects.length,
-      sound: (ids, gain, delay) => game.presetAt(ids, 0, null, gain, delay),
+      sound: (ids, gain, delay) => game.presetAt(ids, 0, null, gain, delay, 'ambience'),
     };
   }
 
   /** A sound preset (the first of `ids` the game has) from a place in the world, or from nowhere when `y` is null. */
-  private presetAt(ids: string[], x: number, y: number | null, gain = 1, delay = 0): void {
+  private presetAt(ids: string[], x: number, y: number | null, gain = 1, delay = 0, category?: SoundCategory, z?: number): void {
     const a = this.audio;
     if (!a || !this.sounds || a.ctx.state === 'closed') return;
     const id = ids.find(isSoundPreset);
     if (!id) return;
-    let place: { vol: number; pan: number } | undefined;
-    if (y !== null) {
+    let place: SoundPlace | undefined;
+    if (this.env) {
+      // Environmental audio: from its place through what is in the way (category: casings, doors…), or near the player.
+      if (y !== null) {
+        const pl = this.env.place({ x, y, z }, id, { range: 20, category });
+        if (!pl) return;
+        place = pl;
+      } else place = this.env.near(id, category);
+    } else if (y !== null) {
       const p = this.player;
       const dx = x - p.x;
       const dy = y - p.y;
@@ -6081,7 +6136,7 @@ export class Game {
     if (kind === 'explosion') {
       this.effects.push({ kind: 'boom', x, y, z: z * UNIT, age: 0 });
       this.fx.explosion(x, y, z, 2);
-      this.playAt('explosion', x, y);
+      this.playAt('explosion', x, y, true, z);
       return true;
     }
     const classic = ['puff', 'boom', 'blood', 'ichor', 'oil', 'fire', 'tele', 'splinter', 'zap', 'splash', 'ripple', 'bubble'];
@@ -6129,8 +6184,9 @@ export class Game {
       muffle.connect(ctx.destination);
       src.connect(lp).connect(gain).connect(muffle);
       src.start();
-      this.audio = { ctx, gain, muffle };
+      this.audio = { ctx, gain, muffle, rain: lp };
       this.sounds = new Sounds(ctx, muffle);
+      this.startEnv(ctx);
       this.updateAudio();
       void this.loadAudio(ctx);
     } catch {
@@ -6138,18 +6194,131 @@ export class Game {
     }
   }
 
-  private play(id: SoundId): void {
+  /** Environmental audio for this map (once the sound has started): the room, walls and doors, the player's choices. */
+  private startEnv(ctx: AudioContext): void {
+    if (!this.sounds) return;
+    try {
+      const env = new GameAudioEnv(
+        ctx,
+        this.sounds.out,
+        this.space,
+        this.level.environment.acoustics,
+        this.settings.audio,
+        this.textureNames,
+        () => this.blockers,
+      );
+      env.setPrefs(this.envPrefs);
+      this.env = env;
+      this.sounds.env = env.sink;
+      const p = this.player;
+      env.listen(p.x, p.y, p.z, p.eyeZ, p.yaw, this.muffled);
+      this.underRoof = !env.room.outdoor;
+    } catch (err) {
+      // Sounds play as they always did.
+      console.warn(`Simple FPS Maker - Retro: environmental audio is off (${String(err)}).`);
+      this.env = null;
+    }
+  }
+
+  /** The player's environmental audio choices (Options → Sound), while playing. */
+  setAudioPrefs(p: Partial<EnvPrefs>): void {
+    this.envPrefs = { ...this.envPrefs, ...p };
+    if (!this.env) return;
+    this.env.setPrefs(this.envPrefs);
+    if (this.sounds) this.sounds.env = this.env.sink;
+    this.updateAudio();
+  }
+
+  /** How a sound at (x, y) would reach the player now (`z` its height in steps; absent: chest high on the floor there). */
+  hearAt(x: number, y: number, z?: number): { vol: number; occlusion: number; lowpass: number; via: string; path: number } | null {
+    const env = this.env;
+    if (!env) return null;
+    const p = this.player;
+    const h = z ?? this.floorBelow(x, y, p.z + 3) + 3;
+    const r = env.map.hear({ x, y, z: h }, { x: p.x, y: p.y, z: p.eyeZ, feet: p.z }, (d) => Math.pow(Math.max(0, 1 - d / 24), 1.6));
+    return { vol: r.vol, occlusion: r.occlusion, lowpass: Math.round(r.lowpass), via: r.via, path: Math.round(r.path * 100) / 100 };
+  }
+
+  /** The room the player is in, as the environmental audio hears it (null: no sound yet). */
+  acoustics(): ReturnType<GameAudioEnv['probe']> | null {
+    return this.env ? this.env.probe() : null;
+  }
+
+  /**
+   * Every frame: the environmental audio follows the player; footsteps on the floor's surface, a landing after a
+   * fall (Game settings → Sounds → Footsteps); rain duller under a roof.
+   */
+  private tickSound(walking: boolean, stride: number): void {
+    const env = this.env;
+    if (!env || !this.sounds || !this.audio || this.audio.ctx.state === 'closed') return;
+    const p = this.player;
+    env.listen(p.x, p.y, p.z, p.eyeZ, p.yaw, this.muffled);
+    const roof = !env.room.outdoor;
+    if (roof !== this.underRoof) {
+      this.underRoof = roof;
+      this.updateAudio();
+    }
+    if (!env.settings.footsteps || this.dead || this.paused) return;
+    if (!p.onGround) {
+      this.stepFall = Math.min(this.stepFall, p.vz);
+      return;
+    }
+    const fell = this.stepFall;
+    this.stepFall = 0;
+    // In water the wading splashes are the steps.
+    if (this.wetNow) return;
+    const surface = () => env.map.stepSurface(env.map.floorTexture(p.x, p.y, p.z));
+    if (fell < -24) {
+      const s = surface();
+      this.sounds.step(s, { land: true, gain: Math.min(1, 0.5 + (-fell - 24) / 60), place: env.near(`step-${s}`, 'footstep') });
+      this.footStep = Math.floor(this.bob.phase / Math.PI);
+      return;
+    }
+    const step = Math.floor(this.bob.phase / Math.PI);
+    if (!walking || step === this.footStep) return;
+    this.footStep = step;
+    const s = surface();
+    const run = stride > 5.5;
+    this.sounds.step(s, { run, gain: run ? 0.75 : 0.55, place: env.near(`step-${s}`, 'footstep') });
+  }
+
+  /** A door starts to open or close: its sound, by what it is made of (Game settings → Sounds → Doors). */
+  private doorSound(d: DoorState, opening: boolean): void {
+    const env = this.env;
+    if (!env?.settings.doors) return;
+    const m = env.map.material(d.texture);
+    const words = d.texture.toLowerCase();
+    const kind = /scifi|security|lab|airlock|slide|hatch|blast/.test(words) ? 'slide' : m === 'metal' || m === 'grate' ? 'metal' : 'plain';
+    const ids =
+      kind === 'slide'
+        ? [opening ? 'door-slide-open' : 'door-slide-close']
+        : kind === 'metal'
+          ? [opening ? 'door-metal-open' : 'door-metal-close', opening ? 'door-open' : 'door-close']
+          : [opening ? 'door-open' : 'door-close'];
+    this.presetAt(ids, d.x + 0.5, d.y + 0.5, 0.8, 0, 'door', d.bottom + 3);
+  }
+
+  private play(id: SoundId, tweak?: SoundTweak): void {
     const a = this.audio;
     if (!a || !this.sounds) return;
     if (a.ctx.state === 'suspended') void a.ctx.resume();
-    if (a.ctx.state !== 'closed') this.sounds.play(id);
+    // The player's own sound: the room answers it (environmental audio), otherwise as it always was.
+    if (a.ctx.state !== 'closed') this.sounds.play(id, 0, this.env?.near(id, undefined, tweak));
   }
 
-  /** A sound from a place in the world: quieter further off, and from its side. */
-  private playAt(id: SoundId, x: number, y: number, share = true): void {
+  /** A sound from a place in the world: quieter further off, and from its side. `z`: its height (steps), when known. */
+  private playAt(id: SoundId, x: number, y: number, share = true, z?: number, tweak?: SoundTweak): void {
     if (share && this.net?.role === 'host' && this.netSounds.length < 60) this.netSounds.push([id, r2(x), r2(y)]);
     const a = this.audio;
     if (!a || !this.sounds || a.ctx.state === 'closed') return;
+    if (this.env) {
+      // Environmental audio: through walls, doors and openings, the room's reverb and reflections, its direction.
+      const place = this.env.place({ x, y, z }, id, { tweak });
+      if (!place) return;
+      if (a.ctx.state === 'suspended') void a.ctx.resume();
+      this.sounds.play(id, 0, place);
+      return;
+    }
     const p = this.player;
     const dx = x - p.x;
     const dy = y - p.y;
@@ -6165,7 +6334,11 @@ export class Game {
   private updateAudio(): void {
     if (!this.audio) return;
     const on = this.rain && !this.paused;
-    this.audio.gain.gain.setTargetAtTime(on ? 0.22 : 0, this.audio.ctx.currentTime, 0.3);
+    // Environmental audio: rain is quieter and duller under a roof, and follows the ambience volume.
+    const roof = this.underRoof && !!this.env?.on;
+    const rain = 0.22 * (this.env ? this.env.ambience : 1) * (roof ? 0.55 : 1);
+    this.audio.gain.gain.setTargetAtTime(on ? rain : 0, this.audio.ctx.currentTime, 0.3);
+    this.audio.rain?.frequency.setTargetAtTime(roof ? 650 : 1800, this.audio.ctx.currentTime, 0.4);
     // Music keeps playing quietly in the pause menu, and dips under a sting.
     if (this.music) {
       const now = this.audio.ctx.currentTime;
@@ -7739,7 +7912,7 @@ export class Game {
     f.health = 0;
     f.deadTime = 0;
     f.body.solid = false;
-    this.playAt('death', f.p.x, f.p.y);
+    this.playAt('death', f.p.x, f.p.y, true, f.p.eyeZ - 1);
     this.match?.died(f, by, by === f ? 'blew themselves up' : how);
   }
 
@@ -11564,6 +11737,7 @@ export class Game {
         musicLayer: this.music?.tune ? this.musicLevel : -1,
         layersReady: this.music?.tune?.layers.length === 2,
         stings: [...this.stingsPlayed],
+        env: this.env ? this.env.probe() : null,
       },
       viewFrame: this.viewFrame,
       viewFrameLoaded: this.viewFrame ? this.viewFrame === 'scope' || this.renderer.hasOverlay(this.viewFrame) : null,

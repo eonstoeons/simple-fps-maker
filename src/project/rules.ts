@@ -585,9 +585,12 @@ export function withWeaponSettings(weapons: GameSettings['weapons'], w: WeaponRe
   }
   // Feel changes are kept only while there are some (none: the weapon's own feel, as it comes).
   const feel = normalizeFeel(value.feel);
-  const { feel: _was, ...rest } = value;
+  // Its sound tweak (environmental audio) likewise: kept only while it changes something.
+  const sound = normalizeSoundTweak(value.sound);
+  const { feel: _was, sound: _sound, ...rest } = value;
   void _was;
-  const out = { ...weapons, [w]: feel ? { ...rest, feel } : rest };
+  void _sound;
+  const out = { ...weapons, [w]: { ...rest, ...(feel ? { feel } : {}), ...(sound ? { sound } : {}) } };
   const p = isClassicWeapon(w) ? undefined : getPackWeapon(w);
   if (p && JSON.stringify(out[w]) === JSON.stringify(packWeaponSettings(p))) delete out[w];
   return out;

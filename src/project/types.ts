@@ -500,8 +500,10 @@ export interface AudioSettings {
   spatial?: boolean;
   /** Walls, floors and closed doors muffle sounds behind them (default on). */
   occlusion?: boolean;
-  /** Footsteps of the player and the creatures, by what the floor is made of (default on). */
+  /** The player's footsteps and landings, by what the floor is made of (default on). */
   footsteps?: boolean;
+  /** Doors sound as they open and close, by what they are made of (default on). */
+  doors?: boolean;
   /** Rain, weather and other ambience, percent (default 100). */
   ambience?: number;
   /** The game's audio quality (players can change it in Options): fewer reflections on 'low'. Default 'medium'. */

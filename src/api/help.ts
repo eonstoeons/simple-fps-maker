@@ -570,6 +570,11 @@ export const HELP: Record<string, HelpEntry> = {
           opt('rain', 'boolean', 'Rain falls wherever the ceiling is open to the sky.'),
           opt('weather', 'string', "Weather besides the rain: an id from sfm.weatherKinds() ('none' takes it away). A storm turns the rain on too."),
           opt('weatherStrength', 'number', 'How strong the weather is, 0 to 100 (50 when not set).'),
+          opt(
+            'acoustics',
+            '{ … } | null',
+            'How the map sounds (environmental audio), replacing what it had: { room, size, decay, reflections, absorption, materials }. room: a kind of place from sfm.audioSettings().rooms (missing: worked out from the map); size, decay, reflections and absorption in percent (100: as found); materials: texture id → material from sfm.audioSettings().materials. null: all automatic.',
+          ),
         ],
       }),
     ],
@@ -1398,6 +1403,61 @@ export const HELP: Record<string, HelpEntry> = {
     returns: 'void',
     example: "sfm.setHud({ style: 'scifi', crosshair: 'cross', crosshairColor: '#7ff6ff', compass: true })",
   },
+  audioSettings: {
+    group: 'Game settings',
+    about:
+      'The environmental audio settings (Game settings → Sounds) with the defaults filled in, and what each can be: kinds of place, materials, kinds of sound, qualities and ranges.',
+    args: [],
+    returns: '{ environment, reverb, spatial, occlusion, footsteps, doors, ambience, quality, sounds, rooms, materials, categories, qualities, limits }',
+    example: 'sfm.audioSettings().rooms',
+  },
+  setAudio: {
+    group: 'Game settings',
+    about:
+      'The environmental audio: reverb, reflections and echoes from each map, walls and doors muffling sounds behind them, direction, footsteps, door sounds, ambience and quality. Only what is given changes; null puts a setting back to its default.',
+    args: [
+      arg('patch', '{ … }', 'What to change.', {
+        fields: [
+          opt('environment', 'boolean | null', 'Reverb, reflections and echoes worked out from each map (default true).'),
+          opt('reverb', 'number | null', 'Their strength, 0 to 200 percent (default 100).'),
+          opt('spatial', 'boolean | null', 'Direction: round corners from the opening, duller from behind, passing sounds change pitch (default true).'),
+          opt('occlusion', 'boolean | null', 'Walls, floors and closed doors muffle sounds behind them (default true).'),
+          opt('footsteps', 'boolean | null', "The player's footsteps and landings, by what the floor is made of (default true)."),
+          opt('doors', 'boolean | null', 'Doors sound as they open and close (default true).'),
+          opt('ambience', 'number | null', 'Rain, weather and other ambience, 0 to 200 percent (default 100).'),
+          opt('quality', "'low' | 'medium' | 'high' | null", "Fewer reflections and a shorter reverb on 'low' (default 'medium'); players can change it."),
+        ],
+      }),
+    ],
+    returns: 'the environmental audio settings now (as audioSettings() without the lists)',
+    example: 'sfm.setAudio({ reverb: 150, footsteps: false })',
+  },
+  setSoundTweak: {
+    group: 'Game settings',
+    about:
+      "How one kind of sound or one sound plays in the environment: its volume, reverb, reach, muffling by walls, direction, pitch variation and stereo width. A weapon's own is in setGameSettings({ weapons: { pistol: { sound: { … } } } }).",
+    args: [
+      arg(
+        'key',
+        'string',
+        "'cat:' and a kind from audioSettings().categories ('cat:gunshot', 'cat:footstep'…), or a sound id ('pistol', 'step-metal', 'door-open').",
+      ),
+      arg('tweak', '{ … } | null', 'How it plays; null: as it comes.', {
+        fields: [
+          opt('volume', 'number', '0 to 200 percent.'),
+          opt('reverb', 'number', 'Its reverb, reflections and echoes, 0 to 300 percent.'),
+          opt('range', 'number', 'How far it carries, 2 to 96 cells (the game: 24).'),
+          opt('occlusion', 'number', 'How much walls muffle it, 0 to 200 percent.'),
+          opt('spatial', 'boolean', 'false: plain distance and side, as the game always had.'),
+          opt('environment', 'boolean', 'false: no reverb, reflections or echoes.'),
+          opt('pitchVar', 'number', 'Random pitch change each time, 0 to 20 percent.'),
+          opt('width', 'number', 'How wide its reflections spread, 0 to 100 percent.'),
+        ],
+      }),
+    ],
+    returns: 'boolean: true when done.',
+    example: "sfm.setSoundTweak('cat:footstep', { volume: 80, reverb: 50 })",
+  },
   handLooks: {
     group: 'Game settings',
     about: "The looks the player's hands can have: skins, gloves, sleeves, finishes, size limits, and the current hands.",
@@ -2073,6 +2133,43 @@ export const HELP: Record<string, HelpEntry> = {
     args: [],
     returns: '{ id, q } | null: the id of the enemy and how far off its middle the crosshair is (0 on it, 1 at the edge of the help)',
     example: 'sfm.play.face(0); sfm.play.aimAssist()',
+  },
+  'play.hear': {
+    group: 'Play-testing (sfm.play)',
+    about:
+      'How a sound at a place would reach the player now (environmental audio): its level, how muffled it is by walls, doors and floors, and the way it came. Null before the sound has started (after the first click or key).',
+    args: [
+      arg('x', 'number', 'Map x (cells).'),
+      arg('y', 'number', 'Map y (cells).'),
+      opt('z', 'number', 'Its height in height steps (8 a storey); missing: chest high on the floor there nearest the player.'),
+    ],
+    returns:
+      "{ vol, occlusion, lowpass, via, path } | null: vol 0 … 1, occlusion 0 (clear) … 1, lowpass in Hz, via 'direct' | 'opening' | 'door' | 'wall' | 'floor', path in cells",
+    example: 'sfm.play.hear(12.5, 6.5).via',
+  },
+  'play.acoustics': {
+    group: 'Play-testing (sfm.play)',
+    about:
+      'The place the player is in as the environmental audio hears it: its kind (small-room, corridor, warehouse, outdoor…), reverb time, reflections and echoes, and the last sounds placed with their muffling. Null before the sound has started.',
+    args: [],
+    returns: '{ on, room, outdoor, material, rt60, wetDb, early, echoes, size, quality, last, … } | null',
+    example: 'sfm.play.acoustics()?.room',
+  },
+  'play.setAudioPrefs': {
+    group: 'Play-testing (sfm.play)',
+    about: "The player's own environmental audio choices in the running game, as Options → Sound sets them.",
+    args: [
+      arg('prefs', '{ … }', 'What to change.', {
+        fields: [
+          opt('reverb', 'number', 'Reverb, reflections and echoes, 0 to 1.5 (1: as the game has them).'),
+          opt('spatial', 'boolean', '3D sound: direction round corners, duller from behind, passing sounds change pitch.'),
+          opt('quality', "'auto' | 'low' | 'medium' | 'high'", "The audio quality ('auto': the game's)."),
+          opt('ambience', 'number', 'Rain, weather and other ambience, 0 to 1.5.'),
+        ],
+      }),
+    ],
+    returns: 'boolean: true when done.',
+    example: "sfm.play.setAudioPrefs({ reverb: 0.5, quality: 'low' })",
   },
   'play.holdTime': {
     group: 'Play-testing (sfm.play)',

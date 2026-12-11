@@ -31,7 +31,7 @@ import {
   type Tap,
 } from './acoustics';
 import type { Blocker } from './player';
-import type { EnvSink, EnvTap, PlaceEnv, SoundPlace } from './sound';
+import { SOUND_PRESETS, WEAPON_SOUNDS, type EnvSink, type EnvTap, type PlaceEnv, type SoundPlace } from './sound';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -428,7 +428,10 @@ export interface EnvPrefs {
 
 export const ENV_PREFS: EnvPrefs = { reverb: 1, spatial: true, quality: 'auto', ambience: 1 };
 
-/** A sound's source: where (cells), feet height (steps; unknown: the floor nearest the listener), how it moves (cells a second). */
+/**
+ * A sound's source: where (cells), the height of the sound itself (steps: a creature's mouth, a muzzle, an explosion;
+ * unknown: chest high over the floor nearest the listener's), how it moves (cells a second).
+ */
 export interface EnvSource {
   x: number;
   y: number;
@@ -449,8 +452,22 @@ export interface PlacedInfo {
   taps: number;
 }
 
+let catalog: SoundCatalog | null = null;
+/** The sound library's groups (weapon sounds and presets), for telling kinds of sound apart. */
+export function soundCatalog(): SoundCatalog {
+  if (!catalog) {
+    const w = new Map<string, string>(WEAPON_SOUNDS.map((x) => [x.id, x.group]));
+    const p = new Map<string, string>(SOUND_PRESETS.map((x) => [x.id, x.group]));
+    catalog = { weaponGroup: (id) => w.get(id) ?? null, presetGroup: (id) => p.get(id) ?? null };
+  }
+  return catalog;
+}
+
 /** The distance law the game has always used: full at the listener, nothing at `range` cells. */
 export const distanceLaw = (range: number) => (d: number) => Math.pow(Math.max(0, 1 - d / range), 1.6);
+
+/** Kinds of sound that carry further than the game's usual reach (an explosion is heard across the map). */
+const REACH: Partial<Record<SoundCategory, number>> = { explosion: 2, heavy: 1.5 };
 
 /**
  * The game's environmental audio: build one per game (map) once the audio context exists, call listen() every
@@ -478,7 +495,7 @@ export class GameAudioEnv {
     settings: AudioSettings | undefined,
     names: Readonly<Record<string, string>> = {},
     blockers: () => readonly Blocker[] = () => [],
-    private readonly catalog?: SoundCatalog,
+    private readonly catalog: SoundCatalog = soundCatalog(),
   ) {
     this.s = audioOf({ audio: settings });
     this.map = new AcousticMap(space, acoustics, names, blockers);
@@ -488,6 +505,16 @@ export class GameAudioEnv {
   /** The reverb, reflections and echoes are on (the creator's switch). */
   get on(): boolean {
     return this.s.environment && !this.disposed;
+  }
+
+  /** How loud ambience is (the creator's and the player's ambience volume), 0 … 2.25. */
+  get ambience(): number {
+    return (this.s.ambience / 100) * this.prefs.ambience;
+  }
+
+  /** The creator's settings, defaults filled in (footsteps, doors…). */
+  get settings(): FullAudioSettings {
+    return this.s;
   }
 
   get quality(): AudioQuality {
@@ -567,11 +594,11 @@ export class GameAudioEnv {
     this.chain?.setPaused(on);
   }
 
-  /** The creator's tweak for a sound: its kind's, then its own on top. */
-  private tweak(id: string, cat: SoundCategory): SoundTweak {
+  /** The creator's tweak for a sound: its kind's, then its own on top, then its weapon's (Game settings → Weapons). */
+  private tweak(id: string, cat: SoundCategory, own?: SoundTweak): SoundTweak {
     const t = this.s.sounds;
-    if (!t) return {};
-    return { ...t[`cat:${cat}`], ...t[id] };
+    if (!t && !own) return {};
+    return { ...t?.[`cat:${cat}`], ...t?.[id], ...own };
   }
 
   /** Same-kind sounds in the last moment (automatic fire): their sends duck a little. */
@@ -599,12 +626,12 @@ export class GameAudioEnv {
    * The player's own sound (a shot, a footstep, a reload): no distance, but the room answers it. Undefined: play it
    * as before (nothing to add).
    */
-  near(id: string, category?: SoundCategory): SoundPlace | undefined {
+  near(id: string, category?: SoundCategory, own?: SoundTweak): SoundPlace | undefined {
     if (this.disposed) return undefined;
     const cat = category ?? soundCategory(id, this.catalog);
     const prof = CATEGORY[cat];
-    const tw = this.tweak(id, cat);
-    const vol = ((tw.volume ?? 100) / 100) * (cat === 'ambience' ? (this.s.ambience / 100) * this.prefs.ambience : 1);
+    const tw = this.tweak(id, cat, own);
+    const vol = ((tw.volume ?? 100) / 100) * (cat === 'ambience' ? this.ambience : 1);
     const rate = this.pitch(tw);
     const wantEnv = this.chain && tw.environment !== false && prof.reverb + prof.early + prof.echo > 0;
     if (!wantEnv) {
@@ -627,28 +654,31 @@ export class GameAudioEnv {
 
   /**
    * A sound somewhere in the world, `range` cells its reach (the game's 24, or 20 for objects and weather). Null:
-   * too far to hear (as before). `prescaled`: the sound is already made at `vol` (creature voices), so the place
-   * keeps vol 1 and only adds the room.
+   * too far to hear (as before). `prescaled`: the level the sound is already made at (creature voices are made at
+   * their distance's level), so the place carries only what is on top of it. `tweak`: its weapon's own.
    */
-  place(src: EnvSource, id: string, o: { range?: number; category?: SoundCategory; prescaled?: boolean } = {}): SoundPlace | null {
+  place(src: EnvSource, id: string, o: { range?: number; category?: SoundCategory; prescaled?: number; tweak?: SoundTweak } = {}): SoundPlace | null {
     const l = this.lis;
     const cat = o.category ?? soundCategory(id, this.catalog);
     const prof = CATEGORY[cat];
-    const tw = this.tweak(id, cat);
-    const range = clamp(tw.range ?? o.range ?? 24, 2, 96);
+    const tw = this.tweak(id, cat, o.tweak);
+    const on = !this.disposed && l.set && tw.spatial !== false;
+    const range = clamp(tw.range ?? (o.range ?? 24) * (on && this.on ? (REACH[cat] ?? 1) : 1), 2, 96);
+    const pre = o.prescaled && o.prescaled > 0 ? o.prescaled : 1;
     const dx = src.x - l.x;
     const dy = src.y - l.y;
     const flat = Math.hypot(dx, dy);
     const law = distanceLaw(range);
     // The old way (and the way when all of this is off): flat distance, the side it is on.
     const oldPan = flat > 0.01 ? ((dx * -Math.sin(l.yaw) + dy * Math.cos(l.yaw)) / flat) * 0.8 : 0;
-    const volume = ((tw.volume ?? 100) / 100) * (cat === 'ambience' ? (this.s.ambience / 100) * this.prefs.ambience : 1);
+    const volume = ((tw.volume ?? 100) / 100) * (cat === 'ambience' ? this.ambience : 1);
     const plain = (): SoundPlace | null => {
       const v = law(flat);
       if (v < 0.02) return null;
-      return volume === 1 ? { vol: v, pan: oldPan } : { vol: v * volume, pan: oldPan };
+      const vol = pre !== 1 ? (v * volume) / pre : v * volume;
+      return volume === 1 && pre === 1 ? { vol: v, pan: oldPan } : { vol, pan: oldPan };
     };
-    if (this.disposed || !l.set || tw.spatial === false) return plain();
+    if (!on) return plain();
     const occl = this.s.occlusion ? ((tw.occlusion ?? 100) / 100) * prof.occlusion : 0;
     const wantEnv = !!this.chain && tw.environment !== false;
     const spatial = this.prefs.spatial && this.s.spatial;
@@ -656,7 +686,7 @@ export class GameAudioEnv {
     // Height: a sound on the same floor counts as level (as before); on another floor, the height counts too.
     const z = src.z ?? this.guessZ(src.x, src.y);
     const lisFeet = l.feet;
-    const dzCells = Math.max(0, Math.abs(z + 3 - l.ear) - 4) / 8;
+    const dzCells = Math.max(0, Math.abs(z - l.ear) - 4) / 8;
     const d = Math.hypot(flat, dzCells);
     const g0 = law(d);
     if (g0 < 0.02) return null;
@@ -667,7 +697,7 @@ export class GameAudioEnv {
     let vol = heard.vol * volume;
     // Where it seems to come from: round a corner, the opening it comes through.
     let pan = oldPan;
-    let rear = 1;
+    let rear = 0;
     if (spatial) {
       const fx = heard.from.x - l.x;
       const fy = heard.from.y - l.y;
@@ -699,7 +729,7 @@ export class GameAudioEnv {
       env.echo = prof.echo * k * duck * Math.pow(Math.max(1e-4, vol), 0.75);
       const most = QUALITY_TAPS[this.quality].source;
       if (heard.via === 'direct' && most > 0 && prof.early > 0 && duck > 0.7) {
-        const ts = sourceTaps(this.room, { x: src.x, y: src.y, z: z + 3 }, { x: l.x, y: l.y, z: l.ear }, most);
+        const ts = sourceTaps(this.room, { x: src.x, y: src.y, z }, { x: l.x, y: l.y, z: l.ear }, most);
         const width = (tw.width ?? 100) / 100;
         taps = ts.map((t) => ({
           delay: t.delay,
@@ -712,24 +742,24 @@ export class GameAudioEnv {
       if (taps?.length) env.taps = taps;
     }
     this.note({ id, category: cat, vol, occlusion: heard.occlusion, lowpass, via: heard.via, reverb: env.reverb, taps: taps?.length ?? 0 });
-    if (o.prescaled) {
-      // The sound is made at vol already: keep the dry level, scale the sends to match.
-      const inv = vol > 1e-4 ? 1 / vol : 0;
+    if (pre !== 1) {
+      // The sound comes in at `pre` already: everything here is relative to that.
+      const inv = 1 / pre;
       env.reverb *= inv;
       env.early *= inv;
       env.echo *= inv;
       if (env.taps) env.taps = env.taps.map((t) => ({ ...t, gain: t.gain * inv }));
-      return { vol: 1, pan, env };
+      return { vol: vol * inv, pan, env };
     }
     return { vol, pan, env };
   }
 
-  /** The feet height of a sound given without one: the floor nearest the listener's in that column. */
+  /** The height of a sound given without one: chest high over the floor nearest the listener's in that column. */
   private guessZ(x: number, y: number): number {
     const sp = this.map.space;
     const cx = Math.floor(x);
     const cy = Math.floor(y);
-    if (cx < 0 || cy < 0 || cx >= sp.width || cy >= sp.height) return this.lis.feet;
+    if (cx < 0 || cy < 0 || cx >= sp.width || cy >= sp.height) return this.lis.feet + 3;
     const c = cy * sp.width + cx;
     let best = this.lis.feet;
     let gap = Infinity;
@@ -741,7 +771,7 @@ export class GameAudioEnv {
         best = f;
       }
     }
-    return best;
+    return best + 3;
   }
 
   /** What the environment is doing now (tests, the automation API, the debug panel). */

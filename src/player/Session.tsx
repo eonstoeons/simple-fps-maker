@@ -65,6 +65,7 @@ import { ControllerPrompt } from './ControllerPrompt';
 import { padGameControls } from './padControls';
 import {
   actionOfKey,
+  audioPrefsOf,
   bindingsOf,
   touchDevice,
   HUD_SIZES,
@@ -730,9 +731,11 @@ export function Session(props: SessionProps) {
       tunes: tuneRecipes(bundle.project),
       music: p.music && musicHere,
       textureScales: bundle.textureScales,
+      textureNames: bundle.textureNames,
+      audioPrefs: audioPrefsOf(p),
       sheets: bundle.sheets,
       story,
-      volumes: { music: p.volMusic, sfx: p.volSfx * sfxShare },
+      volumes: { music: p.volMusic * p.volMaster, sfx: p.volSfx * p.volMaster * sfxShare },
       bob: p.bob,
       calm: p.calm,
       ...(match ? { match: match.setup } : {}),
@@ -963,13 +966,27 @@ export function Session(props: SessionProps) {
 
   // Volumes follow the options.
   useEffect(() => {
-    gameRef.current?.setVolumes({ music: prefsNow.volMusic, sfx: prefsNow.volSfx * sfxShare });
+    gameRef.current?.setVolumes({ music: prefsNow.volMusic * prefsNow.volMaster, sfx: prefsNow.volSfx * prefsNow.volMaster * sfxShare });
     if (gameRef.current) {
       gameRef.current.viewBobOn = prefsNow.bob;
       gameRef.current.calmOn = prefsNow.calm;
+      // Environmental audio: the player's reverb, 3D sound, quality and ambience (Options → Sound).
+      gameRef.current.setAudioPrefs(audioPrefsOf(prefsNow));
     }
     gameRef.current?.setMusic(prefsNow.music && musicHere);
-  }, [prefsNow.volMusic, prefsNow.volSfx, prefsNow.music, prefsNow.bob, prefsNow.calm, status]);
+  }, [
+    prefsNow.volMusic,
+    prefsNow.volSfx,
+    prefsNow.volMaster,
+    prefsNow.volAmbience,
+    prefsNow.audioReverb,
+    prefsNow.audio3d,
+    prefsNow.audioQuality,
+    prefsNow.music,
+    prefsNow.bob,
+    prefsNow.calm,
+    status,
+  ]);
 
   // Keyboard and mouse. Which key does what comes from the player's layout and their own keys (Options → Keys).
   const prefsRef = useRef(prefsNow);

@@ -103,6 +103,7 @@ export const AUDIO_DEFAULTS = {
   spatial: true,
   occlusion: true,
   footsteps: true,
+  doors: true,
   ambience: 100,
   quality: 'medium' as AudioQuality,
 };
@@ -118,6 +119,7 @@ export function audioOf(s: Pick<GameSettings, 'audio'> | null | undefined): Full
     spatial: a?.spatial ?? AUDIO_DEFAULTS.spatial,
     occlusion: a?.occlusion ?? AUDIO_DEFAULTS.occlusion,
     footsteps: a?.footsteps ?? AUDIO_DEFAULTS.footsteps,
+    doors: a?.doors ?? AUDIO_DEFAULTS.doors,
     ambience: a?.ambience ?? AUDIO_DEFAULTS.ambience,
     quality: a?.quality ?? AUDIO_DEFAULTS.quality,
     sounds: a?.sounds ?? {},
@@ -168,7 +170,7 @@ export function normalizeSoundTweak(raw: unknown): SoundTweak | undefined {
 export function normalizeAudioSettings(raw: unknown): AudioSettings | undefined {
   if (!isObj(raw)) return undefined;
   const out: AudioSettings = {};
-  for (const k of ['environment', 'spatial', 'occlusion', 'footsteps'] as const) if (typeof raw[k] === 'boolean') out[k] = raw[k] as boolean;
+  for (const k of ['environment', 'spatial', 'occlusion', 'footsteps', 'doors'] as const) if (typeof raw[k] === 'boolean') out[k] = raw[k] as boolean;
   const reverb = numIn(raw.reverb, AUDIO_LIMITS.reverb);
   if (reverb !== undefined) out.reverb = Math.round(reverb);
   const ambience = numIn(raw.ambience, AUDIO_LIMITS.ambience);

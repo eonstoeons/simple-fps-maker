@@ -790,6 +790,7 @@ Place a **Document** (or a computer) and type its title and text right in its Pr
 - **Recording:** an audio log the player can play while reading.
 - Formatting: start a line with `# ` for a heading; `**bold**`; `*italic*`; a blank line starts a new paragraph.
 - **See it as players will** shows it straight away.
+- **Deleting a document** (the bin in Story → Documents) also deletes the notes on every map that showed it, the map generator's and your own, in the same step (Activity says how many; Ctrl+Z brings them back). A computer or terminal that showed it stays, showing nothing until you choose another document.
 
 In the game, walking up to it shows **E Read: …**:
 

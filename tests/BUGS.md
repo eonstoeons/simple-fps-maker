@@ -1154,3 +1154,9 @@ Measured on the offline renderer as the game plays each sound (src/runtime/sound
 | --- | --- | --- | --- | --- |
 | SW-1 | INFO | What was there: the Start with column (which weapons the player has); the weapon in hand was always the pistol, else the first gun. Added: player.startWeapon (absent in older projects: they start exactly as before), always carried (also on a map with its own start weapons, by bots in co-op, and in exports), held at the start and after a respawn; the Weapons tab's Starting weapon list; setGameSettings accepts it (a weapon id or null), anything else is refused | done | startWeapon.test (5), start-weapon.spec (1) |
 | SW-2 | INFO | Not regressions, seen during the checks under load: ckqa-order "under 250 ms" (619 ms while tsc ran; passes alone) and an api test at 6.5 s over the 5 s default (passes with a longer timeout) | load timing | vitest |
+
+### NOTES (owner, 2026-12-11: deleting a generated map's notes should delete the notes on the map too)
+
+| id | sev | bug | status | test |
+| --- | --- | --- | --- | --- |
+| DN-1 | MEDIUM | Pre-existing: deleting a document in Story → Documents left the note objects that showed it on the maps (empty notes; the map check said "its document was deleted"). Generated documents have ordinary ids, so older generated maps cannot be told apart: the rule covers every floor note | fixed (c0edbcc): store.editStory deletes the 'document' objects whose document was deleted, in the same undo step, and says how many; computers and terminals stay (machines, not notes) | delete-notes.test (2), delete-notes.spec (1) |

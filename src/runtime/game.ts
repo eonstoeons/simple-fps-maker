@@ -4804,7 +4804,8 @@ export class Game {
     }
     // A bow just nocks the next arrow, quietly; a crossbow winds and loads; a thrown weapon takes the next one in hand.
     if (def.archery?.draw || (def.thrown && def.reload < 0.3)) return;
-    this.play(def.archery ? 'crossbow_reload' : 'reload', { reload: reloadCue(def, time, Math.min(def.magazine - this.mags[this.weapon], this.reserve[a]), this.reloadEmpty) });
+    // Its sound fitted to the weapon and to the time this reload takes (over before the reload is).
+    this.play(def.archery ? 'crossbow_reload' : 'reload', { reload: reloadCue(def, this.reloadLeft, Math.min(def.magazine - this.mags[this.weapon], this.reserve[a]), this.reloadEmpty) });
   }
 
   /** Fire once. `drawn`: how far a bow was drawn (0 to 1; everything else fires at full strength). */

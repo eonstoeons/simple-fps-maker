@@ -822,8 +822,9 @@
    ],
    "pickup": "suppressed_pistol",
    "sound": {
-    "preset": "pistol",
-    "pitch": 1.7
+    "preset": "suppressed",
+    "pitch": 1,
+    "recording": "pistol"
    },
    "notes": "Quiet shots (a muffled sound would suit it)."
   },
@@ -1648,8 +1649,9 @@
    ],
    "pickup": "flare_pistol",
    "sound": {
-    "preset": "grenade",
-    "pitch": 1.3
+    "preset": "flare",
+    "pitch": 1,
+    "recording": "grenade"
    },
    "notes": "Fires its flare with the grenade launcher's arcing shot; a glowing flare round would need a flare projectile in the weapons engine."
   },

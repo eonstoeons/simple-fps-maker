@@ -607,8 +607,9 @@
    ],
    "pickup": "combat_shotgun",
    "sound": {
-    "preset": "shotgun",
-    "pitch": 1.0
+    "preset": "auto-shotgun",
+    "pitch": 1,
+    "recording": "shotgun"
    },
    "notes": "Self-loading: the bolt handle kicks back after each shot."
   },
@@ -760,8 +761,9 @@
    ],
    "pickup": "semi_shotgun",
    "sound": {
-    "preset": "shotgun",
-    "pitch": 1.1
+    "preset": "auto-shotgun",
+    "pitch": 1.1,
+    "recording": "shotgun"
    },
    "notes": ""
   },
@@ -912,8 +914,9 @@
    ],
    "pickup": "heavy_shotgun",
    "sound": {
-    "preset": "shotgun",
-    "pitch": 0.85
+    "preset": "auto-shotgun",
+    "pitch": 0.85,
+    "recording": "shotgun"
    },
    "notes": "Fully automatic, fed from a box magazine."
   },
@@ -1064,8 +1067,9 @@
    ],
    "pickup": "drum_shotgun",
    "sound": {
-    "preset": "shotgun",
-    "pitch": 0.95
+    "preset": "auto-shotgun",
+    "pitch": 0.95,
+    "recording": "shotgun"
    },
    "notes": "Fully automatic, fed from a twenty-round drum."
   },

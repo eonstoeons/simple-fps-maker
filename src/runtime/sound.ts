@@ -546,6 +546,126 @@ const ARCHERY_SOUNDS: Record<string, { pitch: number; thump: number; crossbow: b
   crudexbow: { pitch: 0.8, thump: 0.8, crossbow: true, crude: true },
 };
 
+/** How a weapon is reloaded, for its reload sound: magazines, shells, a cylinder, a break action, a bolt, a belt, a cell, a crank… */
+export type ReloadStyle =
+  | 'pistol'
+  | 'smg'
+  | 'rifle'
+  | 'lmg'
+  | 'minigun'
+  | 'pump'
+  | 'autoshotgun'
+  | 'break'
+  | 'revolver'
+  | 'grenade'
+  | 'auto-grenade'
+  | 'bolt'
+  | 'lever'
+  | 'flintlock'
+  | 'rocket'
+  | 'energy'
+  | 'magic'
+  | 'crossbow'
+  | 'repeater';
+
+/** A reload, as the game starts it: the weapon's design and the reload's time (reloadCue makes one). */
+export interface ReloadCue {
+  style: ReloadStyle;
+  /** The reload's length in seconds: every part of the sound is over before it. */
+  seconds: number;
+  /** Rounds going in (shells and cartridges loaded one by one are heard, up to four). */
+  rounds: number;
+  /** The magazine was empty: the action is worked to chamber a round (a slide released, a pump or lever worked). */
+  empty: boolean;
+  /** Seconds in when the spent cases are thrown out (revolvers, break actions), when the weapon does that. */
+  eject?: number;
+}
+
+/** What the game knows about one of its own sounds as it plays it: an explosion's size, a reload's weapon and time. */
+export interface SoundCue {
+  /** An explosion's size (blastSize): 1 a grenade or rocket, 0.4 the smallest, 2 the largest. */
+  size?: number;
+  reload?: ReloadCue;
+  /** Set by the Sounds player: a level 0 … 1 for an explosion going off on top of others (crowded blasts). */
+  crowd?: number;
+}
+
+/** The parts of a weapon (src/runtime/weapons.ts WeaponDef) its reload sound is worked out from. */
+export interface ReloadSource {
+  /** Its own id (the game's own weapons) and the game's weapon it works like (library and studio weapons). */
+  id?: string;
+  base?: string;
+  magazine: number;
+  archery?: unknown;
+  feel?: { action: { action: string; reload?: string }; casing: { kind: string; when: string; delay: number; discharge?: string } };
+}
+
+/**
+ * A reload's sound cue for a weapon: its style from how its action works (its weapon feel), fitted to the
+ * reload's time. `rounds`: how many go in; `empty`: the magazine was empty (an empty reload).
+ */
+export function reloadCue(w: ReloadSource, seconds: number, rounds: number, empty: boolean): ReloadCue {
+  const action = w.feel?.action.action ?? 'slide';
+  const base = w.base ?? w.id ?? '';
+  const style = ((): ReloadStyle => {
+    if (w.archery) return action === 'lever' || w.feel?.action.reload === 'pull' ? 'repeater' : 'crossbow';
+    // Staffs, wands and relics (their shots leave a magic trail) gather their power again.
+    if (w.feel?.casing.discharge === 'magic') return 'magic';
+    switch (action) {
+      case 'pump':
+        return 'pump';
+      case 'break':
+        return 'break';
+      case 'cylinder':
+        return base === 'grenade' ? 'grenade' : 'revolver';
+      case 'bolt':
+        return 'bolt';
+      case 'lever':
+        return 'lever';
+      case 'spin':
+        return 'minigun';
+      case 'charge':
+      case 'beam':
+        return 'energy';
+      case 'none':
+        return base === 'rocket' ? 'rocket' : base === 'grenade' ? 'grenade' : base === 'magnum' || base === 'pistol' ? 'flintlock' : 'magic';
+    }
+    switch (base) {
+      case 'pistol':
+      case 'magnum':
+        return 'pistol';
+      case 'smg':
+        return 'smg';
+      case 'shotgun':
+      case 'double':
+        return 'autoshotgun';
+      case 'grenade':
+        return 'auto-grenade';
+      case 'minigun':
+        return 'minigun';
+      case 'plasma':
+        return 'energy';
+      case 'rifle':
+        return w.magazine >= 90 ? 'lmg' : 'rifle';
+      default:
+        return 'rifle';
+    }
+  })();
+  const c = w.feel?.casing;
+  const eject = c && c.kind !== 'none' && c.when === 'reload' ? Math.min(c.delay, seconds * 0.9) : undefined;
+  return { style, seconds, rounds: Math.max(1, Math.round(Number.isFinite(rounds) ? rounds : 1)), empty, ...(eject !== undefined ? { eject } : {}) };
+}
+
+/**
+ * How big an explosion sounds, from its damage and reach (map cells): 1 for the game's grenades and
+ * rockets (80–90 damage, 1.8–2.2 cells), smaller for weak or tight blasts, up to 2 for huge ones.
+ */
+export function blastSize(damage: number, radius: number): number {
+  const d = Number.isFinite(damage) && damage > 0 ? damage : 85;
+  const r = Number.isFinite(radius) && radius > 0 ? radius : 2;
+  return Math.max(0.4, Math.min(2, Math.sqrt(d / 85) * Math.sqrt(r / 2)));
+}
+
 /**
  * The original recipes' building blocks (a burst of filtered noise, a falling
  * tone, a creature's voice). `pitch` raises or lowers every frequency (1 = as
@@ -570,12 +690,30 @@ class Classic {
     }
   }
 
+  /**
+   * The library's building blocks (Fx) into this sound's output, at its pitch: the extra layers the game's
+   * own weapons and explosions were polished with (2026-12-10), on top of their original recipe.
+   */
+  private layer(): Fx {
+    const f = new Fx(this.ctx, this.dest, this.rnd);
+    f.pitch = this.pitch;
+    return f;
+  }
+
+  /** 1 ± `amt`, fresh each call: shot-to-shot variation (a held trigger never repeats one shot exactly). */
+  private vary(amt: number): number {
+    return 1 + (this.rnd() * 2 - 1) * amt;
+  }
+
   /** A burst of filtered noise. */
   burst(at: number, { len, type, freq, to, q = 0.8, vol }: { len: number; type: BiquadFilterType; freq: number; to?: number; q?: number; vol: number }): void {
     const { ctx } = this;
     const p = this.pitch;
     const src = ctx.createBufferSource();
     src.buffer = this.noise;
+    // Looped: the game's noise buffer is one second long, so a long burst (an explosion's rumble, the sniper's
+    // echo) used to stop dead part way through its decay when it ran off the end.
+    src.loop = true;
     src.playbackRate.value = 0.8 + this.rnd() * 0.4;
     const f = ctx.createBiquadFilter();
     f.type = type;
@@ -652,6 +790,227 @@ class Classic {
     if (rough > 0) this.burst(at, { len, type: 'bandpass', freq: formant * 1.4, to: formant * 0.8, q: 1.5, vol: vol * rough });
   }
 
+  /**
+   * An explosion. Its original rumble (low-passed noise) and boom (a falling sine) are kept; polished
+   * (2026-12-10) with a sharp front, the mid blast, a deep body, debris rattling down and a secondary thump or
+   * two, all varied each time. The boom is a little lower than before and starts a few milliseconds apart each
+   * time, so blasts that go off together do not stack into one clipping peak. Dry: no room in it (the
+   * game's surroundings add that). `size` 1: a grenade or rocket; below it shorter with less low end (0.4 the
+   * smallest), above it longer and deeper with more debris and a rolling rumble (2 the largest).
+   */
+  private blast(t: number, size: number, gain = 1): void {
+    const s = Math.max(0.4, Math.min(2, Number.isFinite(size) ? size : 1));
+    const long = 0.55 + 0.45 * s;
+    // Bigger is deeper and longer, not much louder at its peak.
+    const low = Math.min(1.25, Math.pow(s, 0.7));
+    const g = Math.max(0, Math.min(1, gain));
+    const fx = this.layer().bus(0, g);
+    const was = this.dest;
+    this.dest = fx.dest;
+    const k = this.vary(0.06);
+    // The front: a crack and the mid blast.
+    fx.noise(t, { len: 0.03, f: 2400, type: 'highpass', q: 0.6, vol: 0.26, a: 0.0005 });
+    fx.noise(t, { len: 0.3 * long, f: [1100, 380], q: 0.8, vol: 0.36, a: 0.002 });
+    // The original rumble and boom.
+    this.burst(t, { len: 1.3 * long, type: 'lowpass', freq: 1400, to: 120, q: 0.4, vol: 1.2 * Math.min(1, 0.8 + 0.2 * s) });
+    // (The boom is the part that adds up when several go off together: a crowded one has less of it.)
+    this.tone(t + this.rnd() * (g < 1 ? 0.015 : 0.006), { len: 0.6 * long, type: 'sine', from: 80 * k, to: 28 * k, vol: 0.7 * Math.min(1.1, low) * g });
+    this.dest = was;
+    // The deep body (noise, so two blasts together add up gently).
+    fx.noise(t + 0.004, { len: 0.9 * long, f: [220, 55], type: 'lowpass', q: 0.6, vol: 0.5 * low * Math.sqrt(g), a: 0.012, color: 'brown' });
+    // Debris: a quick shower, then a few late pieces, and the dirt hissing down.
+    fx.grains(t + 0.08, Math.round(6 + 6 * s), 0.35 * long, [1800, 6500], 0.12, 2.5);
+    fx.grains(t + 0.3, Math.round(3 + 5 * s), 0.6 * long, [1500, 5000], 0.06, 2.5);
+    fx.noise(t + 0.1, { len: 0.6 * long, f: [4200, 1800], q: 0.7, vol: 0.04 + 0.02 * s, a: 0.12, color: 'pink' });
+    // Something heavy landing (none for a small blast).
+    const thumps = s < 0.7 ? 0 : (s < 1.3 ? 1 : 2) + (fx.chance(0.5) ? 1 : 0);
+    for (let i = 0; i < thumps; i++) {
+      const at = t + fx.r(0.25, 0.75) * long;
+      fx.thud(at, fx.r(120, 170), 60, 0.07, 0.13);
+      fx.noise(at, { len: 0.06, f: fx.r(400, 700), q: 1.5, vol: 0.07 });
+    }
+    // A big one rolls on.
+    if (s > 1.2) fx.noise(t + 0.15, { len: 1.4 * (s - 0.6), f: [160, 70], type: 'lowpass', q: 0.5, vol: 0.22 * (s - 1), a: 0.25, color: 'brown', am: [fx.r(2, 4), 0.5] });
+  }
+
+  /**
+   * A reload fitted to the weapon (2026-12-10): its own parts (a magazine out and in with the click as it
+   * seats, a slide or charging handle, shells and a pump, a cylinder, a break action, a bolt, a belt, an energy
+   * cell, a crossbow's crank…), placed through the reload's time the way the reload movement goes (out of view
+   * in the middle, back up at the end), and all over before the reload is. The action is worked only when the
+   * magazine was empty (as the game's empty reload chambers a round). The parts are the weapon-handling
+   * presets, at their own levels; spent cases are not in it (the game's thrown-out cases make their own sound
+   * when they land), only the extractor or ejector working at that moment.
+   */
+  private reloadFitted(t: number, c: ReloadCue): void {
+    const T = Math.max(0.25, Math.min(8, c.seconds));
+    const fx = this.layer();
+    fx.pitch *= this.vary(0.03);
+    // A handling preset's level, 3 dB up (the player's own hands, close by).
+    const level = (id: string) => dbToGain((LEVEL.presets[id] ?? 0) + 3);
+    // When a part `len` seconds long starts, `u` of the way through: a little early or late each time, never past the end.
+    const when = (u: number, len: number) => t + Math.max(0, Math.min(u * T * fx.v(1, 0.03), T - len - 0.03));
+    // A part too long for a quick reload is left out (`false`): the reload never runs past its time.
+    const part = (id: string, u: number, len: number, gain = 1, pitch = 1): boolean => {
+      if (len > T - 0.05) return false;
+      const b = fx.bus(0, level(id) * gain).bus(1);
+      b.pitch = fx.pitch * pitch;
+      HANDLING[id].make(b, when(u, len));
+      return true;
+    };
+    // The belt laid in, or on a quick reload just its links rattling.
+    const belt = (u: number) => {
+      if (!part('belt-feed', u, 0.78)) hand.grains(when(u, 0.12), 5, 0.1, [2500, 6000], 0.2, 4);
+    };
+    // Hands-on sounds made here, at a magazine's level.
+    const hand = fx.bus(0, level('mag-in')).bus(1);
+    const n = Math.max(1, Math.min(4, Math.round(c.rounds)));
+    const shells = (from: number, to: number, count: number, pitch = 1) => {
+      for (let i = 0; i < count; i++) part('shell-insert', count > 1 ? from + ((to - from) * i) / (count - 1) : from, 0.1, 0.9, pitch);
+    };
+    const eject = c.eject !== undefined && c.eject < T * 0.9 ? c.eject / T : 0.25;
+    switch (c.style) {
+      case 'pistol':
+        part('mag-out', 0.12, 0.13);
+        part('mag-in', 0.5, 0.14);
+        if (c.empty) part('slide-release', 0.8, 0.09);
+        break;
+      case 'smg':
+        part('mag-out', 0.12, 0.13, 1, 1.08);
+        part('mag-in', 0.5, 0.14, 1, 1.08);
+        if (c.empty) part('cock', 0.7, 0.27, 1, 1.1);
+        break;
+      case 'rifle':
+        part('mag-out', 0.1, 0.13);
+        part('mag-in', 0.5, 0.14);
+        if (c.empty) part('cock', 0.7, 0.27);
+        break;
+      case 'auto-grenade':
+        part('mag-out', 0.12, 0.13, 1, 0.8);
+        part('mag-in', 0.5, 0.15, 1, 0.8);
+        if (c.empty) part('cock', 0.72, 0.3, 1, 0.85);
+        break;
+      case 'lmg': {
+        // The feed cover lifted, the belt laid in, the cover slammed shut, the bolt pulled back.
+        clack(hand, when(0.08, 0.05), 1500, 0.5);
+        belt(0.3);
+        const shut = when(0.62, 0.08);
+        clack(hand, shut, 1250, 0.75);
+        hand.thud(shut, 260, 140, 0.05, 0.25);
+        if (c.empty) part('cock', 0.78, 0.27, 1, 0.9);
+        break;
+      }
+      case 'minigun':
+        part('mag-out', 0.1, 0.13, 1, 0.85);
+        belt(0.35);
+        part('mag-in', 0.65, 0.15, 1, 0.85);
+        break;
+      case 'pump':
+        shells(0.12, 0.62, n);
+        if (c.empty) part('pump', 0.76, 0.28);
+        break;
+      case 'autoshotgun':
+        shells(0.12, 0.62, n);
+        if (c.empty) part('slide-release', 0.8, 0.09, 1, 0.9);
+        break;
+      case 'lever':
+        shells(0.12, 0.62, n, 1.05);
+        if (c.empty) {
+          const at = when(0.78, 0.2);
+          clack(hand, at, 2500, 0.3);
+          slide(hand, at + 0.02, 2000, 1400, 0.06, 0.18);
+          clack(hand, at + 0.14, 1700, 0.4);
+        }
+        break;
+      case 'break':
+      case 'grenade': {
+        // Opened on its hinge, the spent ones pulled out, fresh ones pushed in, snapped shut.
+        const big = c.style === 'grenade' ? 0.8 : 1;
+        const open = when(0.05, 0.08);
+        clack(hand, open, 1500 * big, 0.45);
+        hand.thud(open, 220 * big, 120 * big, 0.05, 0.2);
+        slide(hand, when(eject, 0.06), 1400 * big, 900 * big, 0.05, 0.2);
+        shells(0.45, 0.62, Math.min(n, c.style === 'grenade' ? 3 : 2), big);
+        const shut = when(0.82, 0.08);
+        clack(hand, shut, 1300 * big, 0.8);
+        hand.thud(shut, 260 * big, 130 * big, 0.05, 0.3);
+        break;
+      }
+      case 'revolver':
+        part('cylinder-open', 0.05, 0.11);
+        // The ejector rod pushed: the cases slide out together.
+        slide(hand, when(eject, 0.07), 1700, 1100, 0.06, 0.18);
+        if (n >= 3) {
+          part('shell-insert', 0.5, 0.1, 0.9, 1.15);
+          hand.click(when(0.57, 0.02), 3000, 0.2, 0.008, 4); // the speedloader's knob turned
+        } else shells(0.45, 0.6, n, 1.15);
+        part('cylinder-close', 0.8, 0.1);
+        break;
+      case 'bolt':
+        part('bolt-open', 0.08, 0.25);
+        if (n >= 3) {
+          // A clip of rounds thumbed down into the magazine.
+          slide(hand, when(0.4, 0.12), 900, 1500, 0.1, 0.22);
+          part('shell-insert', 0.5, 0.1, 0.9, 0.95);
+        } else shells(0.35, 0.55, n, 0.95);
+        part('bolt-close', 0.8, 0.12);
+        break;
+      case 'flintlock': {
+        // Powder poured, the ball dropped in, rammed home in two strokes, the hammer cocked.
+        hand.noise(when(0.08, 0.25), { len: 0.25, f: [2600, 3400], q: 1.2, vol: 0.12, a: 0.05, color: 'pink' });
+        hand.click(when(0.26, 0.03), 900, 0.25, 0.02, 3);
+        slide(hand, when(0.36, 0.14), 400, 900, 0.12, 0.2);
+        slide(hand, when(0.5, 0.14), 900, 400, 0.12, 0.2);
+        hand.thud(when(0.6, 0.05), 260, 160, 0.04, 0.25);
+        clack(hand, when(0.85, 0.05), 2200, 0.5);
+        break;
+      }
+      case 'rocket': {
+        // The latch opened, the rocket slid into the tube and seated, the launcher armed.
+        clack(hand, when(0.1, 0.05), 1800, 0.35);
+        slide(hand, when(0.3, 0.32), 650, 1200, 0.3, 0.2);
+        const seat = when(0.64, 0.08);
+        clack(hand, seat, 1100, 0.7);
+        hand.thud(seat, 240, 120, 0.06, 0.35);
+        hand.click(when(0.86, 0.02), 3200, 0.25, 0.008, 4);
+        break;
+      }
+      case 'energy':
+        if (!part('cell-out', 0.1, 0.42)) clack(hand, when(0.1, 0.05), 2200, 0.35);
+        if (!part('cell-in', 0.45, 0.58)) {
+          const at = when(0.5, 0.12);
+          clack(hand, at, 2000, 0.5);
+          hand.tone(at + 0.03, { len: 0.06, f: 1760, vol: 0.05 });
+        }
+        break;
+      case 'magic': {
+        // Power gathering again: a soft rising shimmer.
+        const ring = Math.min(0.45, 0.45 * T);
+        [0.2, 0.35, 0.5].forEach((u, i) => hand.ring(when(u, ring + 0.05), 1400 * (1 + i * 0.25), ring, 0.04, GLASS));
+        const swell = Math.min(0.5, 0.5 * T);
+        hand.noise(when(0.15, swell), { len: swell, f: [800, 2600], q: 2, vol: 0.08, a: 0.6 * swell });
+        break;
+      }
+      case 'crossbow': {
+        // The crank turned (a ratchet clicking) as the string creaks back, the latch catching it, the bolt laid in.
+        const from = 0.05 * T;
+        const span = 0.6 * T;
+        creak(hand, t + from, span, 110, 0.035);
+        const clicks = Math.round(6 + 6 * Math.min(1, T / 2));
+        for (let i = 0; i < clicks; i++) hand.click(t + from + (span * (i + fx.r(0.2, 0.5))) / clicks, fx.r(2500, 3000), 0.28, 0.006, 4);
+        const latch = when(0.7, 0.06);
+        clack(hand, latch, 1300, 0.6);
+        part('bolt-load', 0.8, 0.16);
+        break;
+      }
+      case 'repeater':
+        part('bolt-load', 0.2, 0.16);
+        hand.grains(when(0.32, 0.15), 4, 0.12, [1800, 3200], 0.18, 3);
+        if (!part('crossbow-cock', 0.6, 0.4, 0.9, 1.15)) clack(hand, when(0.7, 0.05), 1500, 0.5);
+        break;
+    }
+  }
+
   /** A bow's string, or a crossbow's thump and string. */
   archery(t: number, a: { pitch: number; thump: number; crossbow: boolean; magic?: boolean; crude?: boolean }): void {
     if (a.crossbow) {
@@ -671,8 +1030,12 @@ class Classic {
     if (a.crude) this.burst(t + 0.03, { len: 0.15, type: 'bandpass', freq: 650, q: 6, vol: 0.3 });
   }
 
-  /** One of the game's own sounds, starting at `t`. */
-  make(id: SoundId, t: number): void {
+  /**
+   * One of the game's own sounds, starting at `t`. `cue`: what the game knows about this one: an
+   * explosion's size (blastSize), a reload's weapon and time (reloadCue).
+   */
+  make(id: SoundId, t: number, cue?: SoundCue): void {
+    const size = cue?.size ?? 1;
     const arch = ARCHERY_SOUNDS[id];
     if (arch) {
       this.archery(t, arch);
@@ -682,35 +1045,87 @@ class Classic {
       case 'knife':
         this.burst(t, { len: 0.16, type: 'bandpass', freq: 3400, to: 900, q: 1.2, vol: 0.35 });
         break;
-      case 'pistol':
+      // The firearms keep their original two parts (the burst and the kick, each varied a little a shot) and were
+      // polished (2026-12-10) with a sharper front, a body in the middle, the gas dying away and the action working.
+      case 'pistol': {
+        const k = this.vary(0.03);
         this.burst(t, { len: 0.14, type: 'bandpass', freq: 1900, to: 700, vol: 0.9 });
-        this.tone(t, { len: 0.09, type: 'sine', from: 150, to: 55, vol: 0.7 });
+        this.tone(t, { len: 0.09, type: 'sine', from: 150 * k, to: 55 * k, vol: 0.7 });
+        const fx = this.layer();
+        fx.noise(t, { len: 0.012, f: fx.r(3200, 3700), q: 1.1, vol: 0.4, a: 0.0004 }); // the crack
+        fx.noise(t, { len: 0.06, f: [720, 430], q: 1.3, vol: 0.7, a: 0.001 }); // body
+        fx.noise(t + 0.004, { len: 0.2, f: [1400, 260], type: 'lowpass', q: 0.5, vol: 0.13, a: 0.006, color: 'pink' }); // the gas dying away
+        fx.click(t + fx.v(0.032, 0.1), 3600, 0.06, 0.006, 3); // the slide back …
+        fx.click(t + fx.v(0.052, 0.1), 2300, 0.055, 0.008, 3); // … and home
         break;
-      case 'shotgun':
+      }
+      case 'shotgun': {
+        const k = this.vary(0.03);
         this.burst(t, { len: 0.42, type: 'lowpass', freq: 2600, to: 300, q: 0.5, vol: 1 });
-        this.tone(t, { len: 0.18, type: 'sine', from: 110, to: 38, vol: 0.9 });
+        this.tone(t, { len: 0.18, type: 'sine', from: 110 * k, to: 38 * k, vol: 0.9 });
         this.burst(t + 0.38, { len: 0.05, type: 'highpass', freq: 2500, vol: 0.35 }); // pump
         this.burst(t + 0.56, { len: 0.05, type: 'highpass', freq: 2000, vol: 0.35 });
+        const fx = this.layer();
+        fx.noise(t, { len: 0.018, f: fx.r(2000, 2400), q: 0.9, vol: 0.3, a: 0.0005 }); // the crack
+        fx.noise(t, { len: 0.14, f: [400, 220], q: 1, vol: 0.7, a: 0.002 }); // the wide body
+        // The pump: the fore-end slides back and the bolt clacks open, then forward and locks.
+        fx.noise(t + 0.355, { len: 0.06, f: [1300, 2300], q: 2.5, vol: 0.08, a: 0.02 });
+        fx.click(t + 0.4, 1300, 0.16, 0.012, 3);
+        fx.thud(t + 0.4, 330, 170, 0.03, 0.12);
+        fx.noise(t + 0.53, { len: 0.05, f: [2300, 1400], q: 2.5, vol: 0.07, a: 0.015 });
+        fx.click(t + 0.58, 1650, 0.18, 0.012, 3);
+        fx.thud(t + 0.58, 360, 180, 0.03, 0.14);
         break;
-      case 'rifle':
+      }
+      case 'rifle': {
+        const k = this.vary(0.03);
         this.burst(t, { len: 0.09, type: 'bandpass', freq: 2400, to: 900, vol: 0.8 });
-        this.tone(t, { len: 0.06, type: 'sine', from: 170, to: 70, vol: 0.5 });
+        this.tone(t, { len: 0.06, type: 'sine', from: 170 * k, to: 70 * k, vol: 0.5 });
+        const fx = this.layer();
+        fx.noise(t, { len: 0.008, f: fx.r(3900, 4600), q: 1, vol: 0.38, a: 0.0003 }); // the bullet's crack
+        fx.noise(t, { len: 0.045, f: [880, 520], q: 1.2, vol: 0.6, a: 0.001 }); // body
+        fx.noise(t + 0.003, { len: 0.15, f: [1600, 350], type: 'lowpass', q: 0.5, vol: 0.1, a: 0.005, color: 'pink' }); // the gas
+        fx.click(t + fx.v(0.022, 0.1), 2200, 0.05, 0.01, 2.5); // the bolt carrier
         break;
-      case 'minigun':
+      }
+      case 'minigun': {
+        const k = this.vary(0.04);
         this.burst(t, { len: 0.06, type: 'bandpass', freq: 2100, to: 1100, vol: 0.55 });
-        this.tone(t, { len: 0.04, type: 'sine', from: 140, to: 80, vol: 0.35 });
+        this.tone(t, { len: 0.04, type: 'sine', from: 140 * k, to: 80 * k, vol: 0.35 });
+        const fx = this.layer();
+        fx.noise(t, { len: 0.006, f: fx.r(3500, 4200), q: 1, vol: 0.24, a: 0.0003 }); // the crack
+        fx.noise(t, { len: 0.04, f: [820, 560], q: 1.2, vol: 0.48, a: 0.001 }); // body
+        // The barrels turning and the belt feeding: shots in a row overlap into the gun's own whirring rattle.
+        fx.tone(t, { len: 0.07, f: fx.r(250, 270), wave: 'sawtooth', vol: 0.022, a: 0.01, hold: 0.03 });
+        fx.click(t + fx.v(0.02, 0.2), fx.r(3000, 4600), 0.045, 0.008, 4);
         break;
-      case 'rocket':
+      }
+      case 'rocket': {
         this.burst(t, { len: 0.55, type: 'bandpass', freq: 500, to: 1600, q: 1.5, vol: 0.9 });
         this.tone(t, { len: 0.3, type: 'sawtooth', from: 90, to: 50, vol: 0.25 });
+        // Polished: the launch's thump and back-blast, and the motor catching (crackle), under the roar.
+        const fx = this.layer();
+        fx.click(t, 2400, 0.08, 0.006, 3);
+        fx.thud(t, 95 * this.vary(0.04), 42, 0.14, 0.16);
+        fx.noise(t, { len: 0.22, f: [1600, 300], type: 'lowpass', q: 0.6, vol: 0.14, a: 0.002, color: 'pink' });
+        fx.grains(t + 0.02, 10, 0.3, [1500, 5000], 0.045, 1.5);
         break;
+      }
       case 'explosion':
-        this.burst(t, { len: 1.3, type: 'lowpass', freq: 1400, to: 120, q: 0.4, vol: 1.2 });
-        this.tone(t, { len: 0.6, type: 'sine', from: 80, to: 28, vol: 1 });
+        this.blast(t, size, cue?.crowd);
         break;
-      case 'spin':
+      case 'spin': {
         this.tone(t, { len: 0.35, type: 'sawtooth', from: 60, to: 240, vol: 0.12 });
+        // Polished: the motor's whine rising with it and the barrels' rattle speeding up.
+        const fx = this.layer();
+        fx.tone(t, { len: 0.36, f: [300, 1150], vol: 0.012, a: 0.12, hold: 0.12 });
+        let at = t + 0.02;
+        for (let i = 0; i < 9; i++) {
+          fx.click(at, fx.r(2600, 3800), 0.03 * (0.5 + i / 16), 0.006, 4);
+          at += 0.055 - i * 0.004;
+        }
         break;
+      }
       case 'pickup':
         this.tone(t, { len: 0.09, type: 'square', from: 660, to: 660, vol: 0.12 });
         this.tone(t + 0.08, { len: 0.12, type: 'square', from: 990, to: 990, vol: 0.12 });
@@ -722,16 +1137,36 @@ class Classic {
         this.tone(t, { len: 0.12, type: 'square', from: 330, to: 330, vol: 0.12 });
         this.tone(t + 0.1, { len: 0.2, type: 'square', from: 495, to: 495, vol: 0.12 });
         break;
-      case 'reload':
+      case 'reload': {
+        // The game's reloads carry the weapon's design and reload time (reloadCue): fitted to them.
+        if (cue?.reload) {
+          this.reloadFitted(t, cue.reload);
+          break;
+        }
+        // Without one (a preview, an event's sound): the original two clicks, polished (2026-12-10) into a
+        // magazine released and sliding out, then pushed in, clacking home and catching (the seated click).
         this.burst(t, { len: 0.04, type: 'highpass', freq: 3000, vol: 0.4 });
         this.burst(t + 0.3, { len: 0.05, type: 'highpass', freq: 2200, vol: 0.45 });
+        const fx = this.layer();
+        clack(fx, t, 2500, 0.22);
+        slide(fx, t + 0.015, 1200, 800, 0.07, 0.13);
+        slide(fx, t + 0.25, 800, 1400, 0.05, 0.13);
+        clack(fx, t + 0.3, 1800, 0.34);
+        fx.click(t + 0.335, 3400, 0.1, 0.006, 4);
         break;
-      case 'empty':
+      }
+      case 'empty': {
         this.burst(t, { len: 0.03, type: 'highpass', freq: 4000, vol: 0.35 });
+        // Polished: the hammer or striker falling on nothing has a little body under the tick.
+        this.layer().click(t, 1800, 0.09, 0.012, 3);
         break;
-      case 'switch':
+      }
+      case 'switch': {
         this.burst(t, { len: 0.05, type: 'bandpass', freq: 1500, q: 2, vol: 0.3 });
+        // Polished: the weapon coming up in the hands (a short brush of handling before the click).
+        this.layer().noise(t, { len: 0.12, f: 2200, q: 0.8, vol: 0.05, a: 0.03, color: 'pink' });
         break;
+      }
       case 'hurt':
         this.tone(t, { len: 0.22, type: 'sawtooth', from: 210, to: 80, vol: 0.3 });
         break;
@@ -929,33 +1364,74 @@ class Classic {
         this.burst(t, { len: 0.22, type: 'bandpass', freq: 900, to: 380, q: 1.4, vol: 0.4 });
         this.burst(t + 0.12, { len: 0.08, type: 'lowpass', freq: 700, to: 200, vol: 0.45 });
         break;
-      case 'magnum':
+      case 'magnum': {
+        const k = this.vary(0.03);
         this.burst(t, { len: 0.3, type: 'bandpass', freq: 1500, to: 400, vol: 1.1 });
-        this.tone(t, { len: 0.2, type: 'sine', from: 120, to: 35, vol: 1 });
+        this.tone(t, { len: 0.2, type: 'sine', from: 120 * k, to: 35 * k, vol: 1 });
+        // Polished: the crack, the big-bore body, the frame's faint ring and the gas dying away (no slide: a revolver).
+        const fx = this.layer();
+        fx.noise(t, { len: 0.016, f: fx.r(2600, 3000), q: 1, vol: 0.34, a: 0.0005 });
+        fx.noise(t, { len: 0.1, f: [540, 300], q: 1.2, vol: 0.65, a: 0.002 });
+        fx.ring(t + 0.002, fx.r(2800, 3000), 0.16, 0.012);
+        fx.noise(t + 0.006, { len: 0.36, f: [1000, 200], type: 'lowpass', q: 0.5, vol: 0.15, a: 0.01, color: 'pink' });
         break;
-      case 'double':
+      }
+      case 'double': {
+        const k = this.vary(0.03);
         this.burst(t, { len: 0.55, type: 'lowpass', freq: 2400, to: 200, q: 0.5, vol: 1.2 });
-        this.tone(t, { len: 0.25, type: 'sine', from: 95, to: 30, vol: 1 });
+        this.tone(t, { len: 0.25, type: 'sine', from: 95 * k, to: 30 * k, vol: 1 });
         this.burst(t + 0.02, { len: 0.3, type: 'lowpass', freq: 1800, to: 250, q: 0.5, vol: 0.6 });
+        // Polished: each barrel's crack (the second a moment later) and the heavy body.
+        const fx = this.layer();
+        fx.noise(t + 0.001, { len: 0.02, f: fx.r(1800, 2100), q: 0.9, vol: 0.2, a: 0.001 });
+        fx.noise(t + 0.02, { len: 0.018, f: fx.r(1700, 2000), q: 0.9, vol: 0.14, a: 0.001 });
+        fx.noise(t + 0.003, { len: 0.16, f: [360, 200], q: 1, vol: 0.45, a: 0.004 });
         break;
-      case 'smg':
+      }
+      case 'smg': {
+        const k = this.vary(0.04);
         this.burst(t, { len: 0.05, type: 'bandpass', freq: 2800, to: 1400, vol: 0.5 });
-        this.tone(t, { len: 0.03, type: 'sine', from: 200, to: 100, vol: 0.3 });
+        this.tone(t, { len: 0.03, type: 'sine', from: 200 * k, to: 100 * k, vol: 0.3 });
+        // Polished: a pistol round's pop (more body, less crack than a rifle) and the open bolt slamming home.
+        const fx = this.layer();
+        fx.noise(t, { len: 0.006, f: fx.r(3300, 3900), q: 1, vol: 0.18, a: 0.0003 });
+        fx.noise(t, { len: 0.035, f: [1050, 650], q: 1.3, vol: 0.5, a: 0.001 });
+        fx.noise(t + 0.003, { len: 0.09, f: [1800, 500], type: 'lowpass', q: 0.5, vol: 0.05, a: 0.004, color: 'pink' });
+        fx.click(t + fx.v(0.018, 0.15), 1700, 0.06, 0.01, 2.5);
         break;
-      case 'grenade':
-        this.tone(t, { len: 0.13, type: 'sine', from: 300, to: 110, vol: 0.6 });
+      }
+      case 'grenade': {
+        this.tone(t, { len: 0.13, type: 'sine', from: 300 * this.vary(0.03), to: 110, vol: 0.6 });
         this.burst(t, { len: 0.15, type: 'lowpass', freq: 600, vol: 0.5 });
+        // Polished: the tube's hollow ring, a soft pop at the front and the round whooshing out.
+        const fx = this.layer();
+        fx.noise(t, { len: 0.01, f: 1800, q: 1, vol: 0.16, a: 0.0005 });
+        fx.noise(t, { len: 0.12, f: [270, 190], q: 5, vol: 0.32, a: 0.002 });
+        fx.noise(t + 0.03, { len: 0.18, f: [950, 600], q: 1.5, vol: 0.05, a: 0.04 });
         break;
-      case 'sniper':
+      }
+      case 'sniper': {
+        const k = this.vary(0.03);
         this.burst(t, { len: 0.45, type: 'bandpass', freq: 3000, to: 500, vol: 1.1 });
-        this.tone(t, { len: 0.3, type: 'sine', from: 140, to: 30, vol: 0.9 });
+        this.tone(t, { len: 0.3, type: 'sine', from: 140 * k, to: 30 * k, vol: 0.9 });
         this.burst(t + 0.15, { len: 0.8, type: 'lowpass', freq: 800, to: 150, q: 0.5, vol: 0.3 }); // the echo
+        // Polished: the supersonic snap and a fuller body, so its power is in the sound, not in loudness.
+        const fx = this.layer();
+        fx.noise(t, { len: 0.007, f: fx.r(4600, 5400), q: 0.9, vol: 0.42, a: 0.0003 });
+        fx.noise(t, { len: 0.12, f: [620, 330], q: 1.1, vol: 0.6, a: 0.002 });
         break;
-      case 'plasma':
-        this.tone(t, { len: 0.12, type: 'sawtooth', from: 900, to: 260, vol: 0.18 });
-        this.tone(t, { len: 0.1, type: 'sine', from: 1800, to: 600, vol: 0.12 });
+      }
+      case 'plasma': {
+        const k = this.vary(0.04);
+        this.tone(t, { len: 0.12, type: 'sawtooth', from: 900 * k, to: 260 * k, vol: 0.18 });
+        this.tone(t, { len: 0.1, type: 'sine', from: 1800 * k, to: 600 * k, vol: 0.12 });
         this.burst(t, { len: 0.06, type: 'highpass', freq: 4000, vol: 0.15 });
+        // Polished: the discharge's soft thump and an electric fizz trailing off (energy, not a firearm).
+        const fx = this.layer();
+        fx.tone(t, { len: 0.06, f: [240, 110], vol: 0.14 });
+        fx.noise(t + 0.02, { len: 0.12, f: 5200, q: 2, vol: 0.05, am: [fx.r(60, 80), 0.8] });
         break;
+      }
       // Drawing a bow: the wood creaks and the string strains.
       case 'bow_draw':
         this.tone(t, { len: 0.5, type: 'sawtooth', from: 70, to: 95, vol: 0.05 });
@@ -963,6 +1439,11 @@ class Classic {
         break;
       // Winding a crossbow: a ratchet, then the bolt clicks into place.
       case 'crossbow_reload':
+        // The game's reloads carry the crossbow's design and reload time (reloadCue): fitted to them.
+        if (cue?.reload) {
+          this.reloadFitted(t, cue.reload);
+          break;
+        }
         for (let i = 0; i < 6; i++) this.burst(t + i * 0.09, { len: 0.025, type: 'highpass', freq: 2600, vol: 0.32 });
         this.burst(t + 0.62, { len: 0.06, type: 'bandpass', freq: 1300, q: 3, vol: 0.5 });
         this.burst(t + 0.75, { len: 0.04, type: 'highpass', freq: 3200, vol: 0.35 });
@@ -1124,20 +1605,27 @@ export class Sounds {
     return g;
   }
 
-  /** Play a sound; `place` makes it come from somewhere in the world. */
-  play(id: SoundId, delay = 0, place?: SoundPlace): void {
+  /**
+   * Play a sound; `place` makes it come from somewhere in the world. `cue`: what the game knows about it
+   * (an explosion's size, a reload's weapon and time), for the made-in-code sound; a creator's recording
+   * plays as it is.
+   */
+  play(id: SoundId, delay = 0, place?: SoundPlace, cue?: SoundCue): void {
     const own = this.custom.get(id);
     this.last = { id, custom: !!own };
     this.played++;
     this.recent.push(id);
     if (this.recent.length > 16) this.recent.shift();
+    // A reload still sounding stops when the weapon is changed or the player dies (its reload was cut short).
+    if (id === 'switch' || id === 'death') this.stopReload();
+    if (id === 'explosion' && !own) cue = { ...cue, crowd: this.crowd(delay) };
     if (own) {
       this.recording(own, delay, place);
       return;
     }
     if (!place) {
       this.dest = null;
-      this.make(id, delay);
+      this.make(id, delay, cue);
       return;
     }
     const g = this.ctx.createGain();
@@ -1146,10 +1634,38 @@ export class Sounds {
     pan.pan.value = Math.max(-1, Math.min(1, place.pan));
     g.connect(pan).connect(this.out);
     this.dest = g;
-    this.make(id, delay);
+    this.make(id, delay, cue);
     this.dest = null;
     // Let the nodes go once the longest sound is over.
     setTimeout(() => g.disconnect(), 3000);
+  }
+
+  /** When the last few explosions went off (context time), for crowd(). */
+  private blasts: number[] = [];
+
+  /**
+   * The level of an explosion going off at `delay` from now: full on its own; lower for each other one that
+   * went off in the last fifth of a second, so a volley of blasts that land together sounds bigger without
+   * piling up into clipping (1, 0.43, 0.28, 0.2 … for blasts at the same moment).
+   */
+  private crowd(delay: number): number {
+    const now = this.ctx.currentTime + delay;
+    this.blasts = this.blasts.filter((at) => now - at < 0.2 && now >= at);
+    const near = this.blasts.reduce((a, at) => a + (1 - (now - at) / 0.2), 0);
+    this.blasts.push(now);
+    if (this.blasts.length > 8) this.blasts.shift();
+    return 1 / (1 + 1.3 * near);
+  }
+
+  /** The reload sounding now (its own gain, so a reload cut short can be silenced). */
+  private reloading: GainNode | null = null;
+
+  /** Fade out a reload that is still sounding (the weapon was changed, or the player died). */
+  stopReload(): void {
+    const g = this.reloading;
+    if (!g) return;
+    this.reloading = null;
+    g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.015);
   }
 
   /** Play a decoded recording once, straight to the speakers (event sounds). */
@@ -1176,10 +1692,19 @@ export class Sounds {
     src.start(this.ctx.currentTime + delay);
   }
 
-  private make(id: SoundId, delay: number): void {
-    this.k.dest = this.target;
+  private make(id: SoundId, delay: number, cue?: SoundCue): void {
+    let dest = this.target;
+    if (id === 'reload' || id === 'crossbow_reload') {
+      // Through a gain of its own, so a reload cut short can be faded out (stopReload).
+      this.stopReload();
+      const g = this.ctx.createGain();
+      g.connect(dest);
+      dest = g;
+      this.reloading = g;
+    }
+    this.k.dest = dest;
     this.k.pitch = 1;
-    this.k.make(id, this.ctx.currentTime + delay);
+    this.k.make(id, this.ctx.currentTime + delay, cue);
   }
 
   /**
@@ -1187,9 +1712,15 @@ export class Sounds {
    * pitch (1 = as designed). `alt`: its second fire mode. A built-in weapon's
    * id plays that weapon's own sound (or the creator's recording of it).
    */
-  weapon(preset: string, opts: { pitch?: number; alt?: boolean; place?: SoundPlace; gain?: number } = {}): void {
+  weapon(preset: string, opts: { pitch?: number; alt?: boolean; place?: SoundPlace; gain?: number; recording?: string } = {}): void {
     if (isClassic(preset) && !opts.alt && this.custom.has(preset)) {
       this.play(preset, 0, opts.place);
+      return;
+    }
+    // A weapon that used to play one of the game's own sounds keeps the creator's recording of it.
+    const rec = opts.recording;
+    if (rec && isClassic(rec) && !opts.alt && this.custom.has(rec)) {
+      this.play(rec, 0, opts.place);
       return;
     }
     playWeapon(this.ctx, this.placed(opts.place), preset, { pitch: opts.pitch, alt: opts.alt, gain: opts.gain, classic: this.k });
@@ -2384,7 +2915,7 @@ export const WEAPON_SOUNDS: readonly { id: string; name: string; group: string; 
     group: g.group,
     about: g.about,
     alt: g.alt ?? 'double',
-    /** One of the game's own weapon sounds, kept exactly as it was. */
+    /** One of the game's own weapon sounds (its own recipe: polished in place on 2026-12-10, at its own loudness). */
     classic: !!g.classic,
   }),
 );
@@ -2679,6 +3210,8 @@ const HANDLING: Recipes = {
     make: (fx, t) => {
       slide(fx, t, 800, 1400, 0.06, 0.3);
       clack(fx, t + 0.06, 1800, 0.7);
+      // Polished (2026-12-10): the catch clicking as the magazine seats.
+      fx.click(t + fx.v(0.092, 0.08), 3400, 0.28, 0.006, 4);
     },
   },
   'mag-drop': {

@@ -323,7 +323,8 @@ async function reception(page: Page, prefix: string): Promise<void> {
   await page.keyboard.up('KeyW');
   await expect(page.getByTestId('play-objective-done')).toContainText('Reach the lobby');
   await expect(page.getByTestId('play-objectives')).toContainText('Take the shotgun');
-  expect(await page.evaluate(() => window.sfm.play.state()!.audio.recent)).toContain('switch');
+  // The event's sound: a new 'Play a sound' starts on the secret chime (STY-66; it was the weapon-change sound before).
+  expect(await page.evaluate(() => window.sfm.play.state()!.audio.recent)).toContain('secret');
   expect(await page.evaluate(() => window.sfm.play.state()!.audio.played)).toBeGreaterThan(played);
   await at(page, 23.6, 20.5, 0);
   await shot(page, `${prefix}-shotgun-shown`);

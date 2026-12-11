@@ -691,7 +691,7 @@ Open them from the right panel (with nothing selected) → **Difficulty, weapons
 
 ## 9. Playing and testing
 
-Press **Play** (or F5) to play the map you are on. **Esc** pauses; the pause menu has the options and **Back to the editor**. **Look sensitivity** (how fast the mouse turns the view, 10 to 400%) is the first option in the pause menu and in the title screen's **Options**, also in exported games; it is kept for next time. A controller's look speed is in its own section when one is connected.
+Press **Play** (or F5) to play the map you are on. **Esc** pauses; the pause menu has the options and **Back to the editor**. **Look sensitivity** (how fast the mouse, a controller's right stick and the touch look area turn the view, 10 to 400%; a controller's own look speeds under Controller fine-tune it; with a controller, hold left or right on it and it moves faster the longer you hold) is the first option in the pause menu and in the title screen's **Options**, also in exported games; it is kept for next time. A controller's look speed is in its own section when one is connected.
 
 In-game controls (standard layout; the **alternative layout**, chosen in the pause menu under Controls, makes **Space** shoot, **V** jump and the **arrow keys** look up, down, left and right, so the whole game can be played on the keyboard):
 

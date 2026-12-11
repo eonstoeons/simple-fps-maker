@@ -875,6 +875,8 @@ export function Session(props: SessionProps) {
           const c = canvasRef.current;
           if (c && c.clientHeight) hp.aspect = c.clientWidth / c.clientHeight;
           hp.frame(() => g.state(), dt);
+          // LOOKS: the player's Look sensitivity turns the controller's view too.
+          pads.current!.lookScale = prefsRef.current.mouse / 100;
           const r = pads.current!.poll(pausedRef.current || heldRef.current ? null : g, dt);
           // The pause menu's buttons are the controller's menus (padNav.ts): D-pad to choose, A to press, B to go back.
           // (Split-screen: the shared menu gives the menus the controllers, SplitScreen.tsx.)

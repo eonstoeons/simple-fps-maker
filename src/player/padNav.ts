@@ -42,7 +42,7 @@ let before: boolean[] = [];
 /** The menus just got the controller: what it holds now is not a press there (read once, then acted on). */
 let fresh = false;
 let lastName: string | null = null;
-let held: { dir: Dir | null; next: number } = { dir: null, next: 0 };
+let held: { dir: Dir | null; next: number; repeats?: number } = { dir: null, next: 0 };
 let toastTimer = 0;
 
 /** The name a controller gives, without the browser's vendor and product numbers. */
@@ -164,7 +164,8 @@ function act(p: Gamepad, down: boolean[], now: number): void {
     if (dir) move(dir);
   } else if (dir && now >= held.next) {
     held.next = now + REPEAT;
-    move(dir);
+    held.repeats = (held.repeats ?? 0) + 1;
+    move(dir, held.repeats);
   }
   if (pressed(A) || (pressed(START) && !games)) press();
   if (pressed(B)) back();
@@ -259,7 +260,16 @@ export function nearest(from: { x: number; y: number }, dir: Dir, options: { el:
   return best;
 }
 
-function move(dir: Dir): void {
+/**
+ * LOOKS (owner, 2026-12-11): how far a slider moves for a held direction: one step at first, then a step more every
+ * three repeats, up to a tenth of its range, so a long one (Look sensitivity, 10 to 400) does not take ten seconds.
+ */
+export function sliderStep(step: number, min: number, max: number, repeats: number): number {
+  const most = Math.max(step, Math.round((max - min) / 10 / step) * step);
+  return Math.min(most, step * (1 + Math.floor(repeats / 3)));
+}
+
+function move(dir: Dir, repeats = 0): void {
   const targets = padTargets();
   const at = current(targets);
   if (!at) {
@@ -271,7 +281,8 @@ function move(dir: Dir): void {
     const step = Number(at.step) || 1;
     const min = at.min === '' ? 0 : Number(at.min);
     const max = at.max === '' ? 100 : Number(at.max);
-    const v = Math.max(min, Math.min(max, Number(at.value) + (dir === 'right' ? step : -step)));
+    const fast = sliderStep(step, min, max, repeats);
+    const v = Math.max(min, Math.min(max, Number(at.value) + (dir === 'right' ? fast : -fast)));
     setValue(at, String(v));
     return;
   }

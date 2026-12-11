@@ -67,3 +67,21 @@ test('padName drops the browser vendor numbers', () => {
   expect(padName('Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)')).toBe('Wireless Controller');
   expect(padName('(weird)')).toBe('Controller');
 });
+
+// LOOKS (owner, 2026-12-11): a slider held with the D-pad or stick speeds up, so Look sensitivity is quick to change.
+test('a held slider moves one step first, then faster, up to a tenth of its range a step', async () => {
+  const { sliderStep } = await import('./padNav');
+  // Look sensitivity: 10 to 400 in steps of 5.
+  expect(sliderStep(5, 10, 400, 0)).toBe(5);
+  expect(sliderStep(5, 10, 400, 2)).toBe(5);
+  expect(sliderStep(5, 10, 400, 3)).toBe(10);
+  expect(sliderStep(5, 10, 400, 30)).toBe(40);
+  expect(sliderStep(5, 10, 400, 300)).toBe(40);
+  // Steps stay whole steps; a short slider (0 to 10 in 1s) never jumps more than one.
+  expect(sliderStep(1, 0, 10, 50)).toBe(1);
+  // Time to cross Look sensitivity held: first press, 380 ms, then every 140 ms.
+  let v = 10;
+  let n = 0;
+  for (; v < 400; n++) v += sliderStep(5, 10, 400, n);
+  expect(0.38 + n * 0.14).toBeLessThan(4);
+});

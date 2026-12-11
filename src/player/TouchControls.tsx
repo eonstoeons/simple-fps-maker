@@ -14,6 +14,7 @@ import { ALL_WEAPON_IDS } from '../project/rules';
 import { DEFAULT_TOUCH_POSITIONS, defaultTouchLayout, stickInput, touchPosition, type TouchButton, type TouchLayout } from '../project/touch';
 import type { WeaponId } from '../project/types';
 import type { Game } from '../runtime/game';
+import { usePrefs } from './prefs';
 import { WEAPONS } from '../runtime/weapons';
 
 /** The stick's reach in pixels at size 1. */
@@ -82,6 +83,7 @@ export function TouchControls({
   const [stick, setStick] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null);
   const [firing, setFiring] = useState(false);
   const pointers = useRef(new Map<number, { role: 'move' | 'look'; x: number; y: number; ox: number; oy: number }>());
+  const prefs = usePrefs();
   /** The shoot and aim buttons are held down (so letting go can be done for them when the controls are hidden). */
   const fireHeld = useRef(false);
   const aimHeld = useRef(false);
@@ -128,7 +130,9 @@ export function TouchControls({
     const g = game.current;
     if (!p || !g) return;
     if (p.role === 'look') {
-      g.addLook((e.clientX - p.x) * 1.6 * layout.lookSpeed, (e.clientY - p.y) * 1.6 * layout.lookSpeed);
+      // LOOKS: the player's Look sensitivity on top of the layout's look speed.
+      const k = 1.6 * layout.lookSpeed * (prefs.mouse / 100);
+      g.addLook((e.clientX - p.x) * k, (e.clientY - p.y) * k);
       p.x = e.clientX;
       p.y = e.clientY;
       return;

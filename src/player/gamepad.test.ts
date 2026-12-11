@@ -136,3 +136,29 @@ test('a game without padLook still gets the controller look through addLook, as 
   pads.poll(g, 1 / 60);
   expect(did.some((d) => d.startsWith('addLook'))).toBe(true);
 });
+
+// LOOKS (owner, 2026-12-11: "look sensitivity doesn't work ... the sensitivity doesn't do anything when adjusted"):
+// the player's Look sensitivity turns the controller's view too, on top of the controller's own look speeds.
+test("the player's Look sensitivity scales the stick's turning; 100% is exactly as before", () => {
+  const { source, axes } = stickPad();
+  const pads = new Gamepads(source);
+  const { g, looks } = testGame();
+  const read = (scale: number, patch: Partial<typeof DEFAULT_PAD> = {}) => {
+    pads.settings = { ...DEFAULT_PAD, ...patch };
+    pads.lookScale = scale;
+    axes[2] = 0.8;
+    axes[3] = 0.6;
+    pads.poll(g, 1 / 60);
+    return looks[looks.length - 1];
+  };
+  const base = read(1);
+  expect(pads.lookScale).toBe(1);
+  expect(base.dx).toBeGreaterThan(0);
+  expect(read(2).dx).toBeCloseTo(base.dx * 2, 6);
+  expect(read(2).dy).toBeCloseTo(base.dy * 2, 6);
+  expect(read(0.25).dx).toBeCloseTo(base.dx / 4, 6);
+  // The controller's own look speed still fine-tunes it.
+  expect(read(2, { look: 50 }).dx).toBeCloseTo(base.dx, 6);
+  // A new reader starts at 100% (the game sets the player's each frame).
+  expect(new Gamepads(source).lookScale).toBe(1);
+});

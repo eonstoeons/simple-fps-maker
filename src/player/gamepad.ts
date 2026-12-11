@@ -281,6 +281,11 @@ const lastDownOf = new Map<number, boolean[]>();
 
 export class Gamepads {
   settings: PadSettings = loadPadSettings();
+  /**
+   * LOOKS (owner, 2026-12-11: "look sensitivity doesn't do anything" with the stick): the player's Look sensitivity
+   * (Options, 100: as it comes) on top of the controller's own look speeds, set by the game each frame.
+   */
+  lookScale = 1;
   /** The controller in use (its name), or null. */
   connected: string | null = null;
   private before: boolean[];
@@ -380,8 +385,8 @@ export class Gamepads {
       // A curve: small tilts turn finely, full tilt turns fast (how much: the player's choice).
       const power = PAD_CURVES.find((c) => c.id === s.curve)?.power ?? 1.6;
       const k = look.m > 0 ? (LOOK_SPEED * dt * Math.pow(look.m, power)) / look.m : 0;
-      const lx = look.x * k * (s.look / 100) * (s.invertX ? -1 : 1);
-      const ly = look.y * k * (s.lookY / 100) * (s.invertY ? -1 : 1);
+      const lx = look.x * k * (s.look / 100) * this.lookScale * (s.invertX ? -1 : 1);
+      const ly = look.y * k * (s.lookY / 100) * this.lookScale * (s.invertY ? -1 : 1);
       if (g.padLook) g.padLook(lx, ly, dt, { ads: s.ads / 100, assist: { on: s.aimAssist, strength: s.assistStrength }, active: look.m > 0 || move.m > 0 });
       else if (look.m > 0) g.addLook(lx, ly);
       if (pressed(map.jump)) g.jump();

@@ -1160,3 +1160,10 @@ Measured on the offline renderer as the game plays each sound (src/runtime/sound
 | id | sev | bug | status | test |
 | --- | --- | --- | --- | --- |
 | DN-1 | MEDIUM | Pre-existing: deleting a document in Story → Documents left the note objects that showed it on the maps (empty notes; the map check said "its document was deleted"). Generated documents have ordinary ids, so older generated maps cannot be told apart: the rule covers every floor note | fixed (c0edbcc): store.editStory deletes the 'document' objects whose document was deleted, in the same undo step, and says how many; computers and terminals stay (machines, not notes) | delete-notes.test (2), delete-notes.spec (1) |
+
+### LOOKS (owner, 2026-12-11: look sensitivity does nothing with the analog stick)
+
+| id | sev | bug | status | test |
+| --- | --- | --- | --- | --- |
+| LS-1 | MEDIUM | Pre-existing: the pause menu's Look sensitivity (prefs.mouse) only scaled the mouse; the controller's right stick used only its own Controller look speeds (gamepad.ts) and touch look only the layout's, so moving the slider did nothing to the stick | fixed: Gamepads.lookScale (the player's Look sensitivity, set each frame by Session) multiplies the stick's turning; touch look too; 100% is exactly as before; the option says it covers mouse, controller and touch | gamepad.test "Look sensitivity scales the stick", look-sensitivity-pad.spec (15.4 -> 45.8 deg/s for 50 -> 150%) |
+| LS-2 | LOW | Pre-existing: with a controller a slider moved one 5% step every 140 ms held, so Look sensitivity (10 to 400) took about 11 s to cross | fixed: padNav sliderStep speeds up a held slider (a step more every three repeats, up to a tenth of its range): under 4 s | padNav.test |

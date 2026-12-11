@@ -353,10 +353,12 @@ function Switch({
  * slider bar"): how fast the mouse turns the view, first in the pause menu and the title screen's Options (an exported
  * game has both). It was "Mouse speed" at the foot of the keyboard section; the same setting, so a choice made before
  * is kept. (A controller's look speed is in its own section below; the touch controls' in their layout.)
+ * LOOKS (owner, 2026-12-11): it turns the controller's and the touch controls' view too (their own speeds fine-tune it).
  */
 export function LookSensitivity() {
   const p = usePrefs();
   return (
+    <>
     <Range
       icon={<Mouse size={15} />}
       label="Look sensitivity"
@@ -368,6 +370,8 @@ export function LookSensitivity() {
       testId="play-mouse"
       onChange={(v) => setPrefs({ mouse: v })}
     />
+    <p className="play-option-note">Mouse, controller and touch. A controller's own look speed (Controller, below) fine-tunes it.</p>
+    </>
   );
 }
 

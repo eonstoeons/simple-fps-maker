@@ -23,7 +23,7 @@ import { HAZARDS, LIGHT_FX_NAMES, floorHazard } from '../../project/powers';
 import { NPC_CREATURES, creatureHint, creatureOf, npcCreature, thingInfo } from '../../project/things';
 import { CREATURE_GROUPS } from '../../assets/creatures';
 import { PROP_LIST, getProp, type Creature, type Prop } from '../../assets/library';
-import { LIMITS, enemySettingsOf } from '../../project/rules';
+import { LIMITS, enemySettingsOf, isFriendly } from '../../project/rules';
 import { WEATHER_KINDS, WEATHER_NAMES, type AssetMeta, type EnemySettings, type Thing, type WeatherKind } from '../../project/types';
 import { MapTypesSection } from './MapTypesSection';
 import { AppearsInModes, AppearsOn, Compass, DeleteButton, FriendlyToggle, HiddenToggle, Position, ThingBody } from './ThingProps';
@@ -82,6 +82,8 @@ export function PropertiesPanel() {
   let body;
   if (thing) {
     title = thingInfo(thing.type).name;
+    // STY-58: one made friendly is no boss (no boss bar: see isBossThing), so its title does not say "(boss)".
+    if (isFriendly(thing)) title = `${title.replace(/ (boss)$/, '')} (friendly)`;
     const creature = creatureOf(thing.type);
     const prop = thing.type === 'decoration' && typeof thing.props.art === 'string' ? getProp(thing.props.art) : undefined;
     if (creature) body = <CreatureProps thing={thing} creature={creature} />;

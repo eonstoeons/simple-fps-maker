@@ -6,6 +6,7 @@
  */
 import { doorAxis } from '../../project/ops';
 import { angleDir, isMarker, MARKER_COLORS, thingInfo } from '../../project/things';
+import { isFoe } from '../../project/rules';
 import { storedOrder } from '../../project/checkpoints';
 import { checkpointMarks } from '../checkpointMarks';
 import { spawnMarks } from '../spawnMarks';
@@ -694,6 +695,8 @@ function drawCellSet(ctx: CanvasRenderingContext2D, p: DrawParams, cells: number
 }
 
 const ENEMY_RING = '#e5483b';
+/** STY-58: a creature that is no enemy (made friendly, a friend or an animal): a green ring, not the red one. */
+const FRIEND_RING = '#3fb950';
 const TELE = '#b078ff';
 const CHECKPOINT = '#35d6c1';
 const LINK = '#5fd3ff';
@@ -893,19 +896,21 @@ function drawThing(ctx: CanvasRenderingContext2D, p: DrawParams, t: Thing, selec
       ctx.strokeRect(cx - size / 3, cy - size / 3, (size * 2) / 3, (size * 2) / 3);
     }
   } else if (info.enemy) {
-    // A red ring marks enemies, with a notch showing which way they face.
+    // A red ring marks enemies, with a notch showing which way they face (green: a creature that is no enemy).
     const a = (t.angle * Math.PI) / 180;
     const ring = Math.max(5, z * 0.42);
-    ctx.fillStyle = 'rgba(120,10,10,0.35)';
+    const foe = isFoe(t);
+    const ringColor = foe ? ENEMY_RING : FRIEND_RING;
+    ctx.fillStyle = foe ? 'rgba(120,10,10,0.35)' : 'rgba(20,90,40,0.35)';
     ctx.beginPath();
     ctx.arc(cx, cy, ring, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = ENEMY_RING;
+    ctx.strokeStyle = ringColor;
     ctx.lineWidth = Math.max(1.5, z / 22);
     if (t.props.ambush === true) ctx.setLineDash([3, 3]);
     ctx.stroke();
     ctx.setLineDash([]);
-    ctx.fillStyle = ENEMY_RING;
+    ctx.fillStyle = ringColor;
     ctx.beginPath();
     ctx.moveTo(cx + Math.cos(a) * (ring + Math.max(3, z * 0.14)), cy + Math.sin(a) * (ring + Math.max(3, z * 0.14)));
     ctx.lineTo(cx + Math.cos(a + 0.45) * ring, cy + Math.sin(a + 0.45) * ring);

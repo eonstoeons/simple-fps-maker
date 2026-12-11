@@ -132,14 +132,12 @@ test('probe: the person who gives the key stands behind the locked door', async 
   await page.keyboard.press('Escape');
   log('guard behind the door (after a map edit)', JSON.stringify(await keyProblems(page)), JSON.stringify(await page.evaluate(() => window.sfm.problems().map((p) => `${p.severity}:${p.id}`))));
   await shot(page, '02-guard-behind');
+  // STY-67: Play is gated by the map checker (DQA-11..14): this map is refused, and the notice says why.
   await page.getByTestId('play-button').click();
-  await expect.poll(() => page.evaluate(() => window.sfm.play.state()?.frames ?? 0), { timeout: 60_000 }).toBeGreaterThan(2);
-  const r = await page.evaluate(() => {
-    const p = window.sfm.play;
-    p.holdTime(true);
-    return { nav: p.navDistance(34.5, 21.5), exit: p.navDistance(38.5, 21.5) };
-  });
-  log('reachable?', JSON.stringify(r));
+  const notice = page.getByTestId('notice-dialog');
+  await expect(notice.getByText('Not ready to play yet')).toBeVisible();
+  log('play refused', JSON.stringify(await notice.innerText()));
+  await expect(page.getByTestId('play-view')).toBeHidden();
   log('errors', JSON.stringify(errors));
 });
 

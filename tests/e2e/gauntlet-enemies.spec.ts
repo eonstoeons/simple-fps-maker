@@ -801,6 +801,48 @@ test.describe('difficulty and cutscenes', () => {
     expect(Math.hypot(r.later.x - 20.5, r.later.y - 10.5), 'an ambush zombie that never saw the player stays put').toBeLessThan(0.2);
     expect(errors).toEqual([]);
   });
+
+  // ENM-17: a cutscene walked a creature with its whole body (the Warlord's 0.62), so it stuck in a one-cell doorway
+  // that it walks through in the game (as narrow as WALK_RADIUS). Watched and skipped, it gets through.
+  for (const skip of [false, true])
+    test(`a cutscene walks the Warlord through a one-cell doorway (${skip ? 'skipped' : 'watched'})`, async ({ page }) => {
+      const errors = collectErrors(page);
+      await page.goto('/');
+      await expect(page.getByTestId('home')).toBeVisible();
+      await page.evaluate(async () => {
+        const sfm = window.sfm;
+        await sfm.newProject('Big walk', 'empty');
+        sfm.createRoom(4, 4, 20, 11, { roomHeight: 16 }); // inside x 5..22, y 5..13
+        // A wall at x = 14 with a one-cell gap at y = 9: the Warlord east of it walks west through the gap.
+        sfm.paint(
+          [5, 6, 7, 8, 10, 11, 12, 13].map((y) => ({ x: 14, y })),
+          'wall',
+        );
+        sfm.placePlayerStart(6, 6, 0);
+        const w = sfm.placeThing(19, 9, 'enemy_boss', { angle: 180 })!;
+        sfm.setThingProps(w, { ambush: true });
+        const cut = sfm.story.addCutscene('It comes', [
+          { do: 'walk', thing: w, x: 17.5, y: 9.5 },
+          { do: 'walk', thing: w, x: 10.5, y: 9.5 },
+          { do: 'wait', seconds: 6 },
+        ]);
+        sfm.story.addEvent('Show it', { kind: 'start' }, [{ do: 'cutscene', id: cut }]);
+      });
+      await start(page);
+      const r = await page.evaluate((skip) => {
+        const p = window.sfm.play;
+        let s = p.simulate({}, 0.1);
+        const during = s.story.cutscene;
+        if (skip) p.skipCutscene();
+        s = p.simulate({}, skip ? 0.2 : 6);
+        const boss = s.enemies[0];
+        return { during, cut: s.story.cutscene, x: boss.x, y: boss.y };
+      }, skip);
+      expect(r.during, 'the cutscene was playing').toBe('It comes');
+      expect(r.cut).toBeNull();
+      expect(Math.hypot(r.x - 10.5, r.y - 9.5), `it got through the doorway (at ${r.x.toFixed(2)}, ${r.y.toFixed(2)})`).toBeLessThan(0.2);
+      expect(errors).toEqual([]);
+    });
 });
 
 test.describe('hearing', () => {

@@ -163,6 +163,19 @@ import { findSafeSpot, validateSpawn, walkRegion, type SpawnAt, type SpawnBody, 
 import { usedPackWeapons, usedPictures } from '../assets/used';
 import { getPackWeapon } from '../assets/weaponPacks';
 import { SWITCH_TIME, WEAPONS, type WeaponDef } from './weapons';
+import {
+  feelKickDegrees,
+  feelPicture,
+  feelRelease,
+  feelSeed,
+  feelSettleWeapon,
+  feelShot,
+  feelStep,
+  feelView,
+  newFeelState,
+  resolveFeel,
+  type WeaponFeel,
+} from '../project/feel';
 import { nextGoal, type StuckRoute } from './stuckHelp';
 import { ASSIST_RANGE, assistFollow, assistScale, pickAssistTarget, type AssistPick, type AssistTarget, type AssistView } from './aimassist';
 import { assistFor, controllerOf } from '../project/controller';
@@ -555,7 +568,7 @@ interface TeleportDest {
  */
 interface Effect {
   // prettier-ignore
-  kind: 'puff' | 'boom' | 'blood' | 'ichor' | 'oil' | 'fire' | 'tele' | 'splinter' | 'zap' | 'splash' | 'ripple' | 'bubble' | 'none' | 'sparks' | 'dust' | 'dirt' | 'glass' | 'powder' | 'acid' | 'frost' | 'magic' | 'shield' | 'smoke' | 'debris' | 'ember' | 'blast' | 'trail' | 'casing' | 'shell' | 'arc' | 'flame' | 'steam' | 'drip' | 'bleed' | 'heal' | 'sparkle' | 'leaf' | 'mist' | 'gas' | 'gloom' | 'lava' | 'spark' | 'ghost' | 'shade' | 'wisp' | 'curse' | 'holy';
+  kind: 'puff' | 'boom' | 'blood' | 'ichor' | 'oil' | 'fire' | 'tele' | 'splinter' | 'zap' | 'splash' | 'ripple' | 'bubble' | 'none' | 'sparks' | 'dust' | 'dirt' | 'glass' | 'powder' | 'acid' | 'frost' | 'magic' | 'shield' | 'smoke' | 'debris' | 'ember' | 'blast' | 'trail' | 'casing' | 'shell' | 'bigcase' | 'cell' | 'core' | 'shard' | 'arc' | 'flame' | 'steam' | 'drip' | 'bleed' | 'heal' | 'sparkle' | 'leaf' | 'mist' | 'gas' | 'gloom' | 'lava' | 'spark' | 'ghost' | 'shade' | 'wisp' | 'curse' | 'holy';
   x: number;
   y: number;
   z: number;
@@ -576,6 +589,12 @@ interface Effect {
   land?: number;
   /** A number 0 … 1 of its own (spin, flutter, which way it drifts). */
   r?: number;
+  /** A thrown-out case (effects.ts eject): its own gravity and bounce, how fast it tumbles, silent, and whether it has clinked. */
+  g?: number;
+  b?: number;
+  sp?: number;
+  q?: boolean;
+  k?: boolean;
 }
 
 interface Rocket {
@@ -869,8 +888,10 @@ export interface GameOptions {
   keep?: CarryRules;
   /** Music and sound-effect volume, 0 to 1 (default 1). */
   volumes?: { music: number; sfx: number };
-  /** The player's Head bob switch (default on). */
+  /** The player's Head bob switch (default on). Off, shots kick the view half as much. */
   bob?: boolean;
+  /** The player's Calm screen choice (default off): shots never kick the view and the weapon moves less. */
+  calm?: boolean;
   /** A multiplayer game (deathmatch, team, co-op, horde), offline with bots or online. */
   match?: MatchSetup;
   /** CKRT: this playthrough's checkpoint behavior (the pause menu's choice, kept for Continue); missing: the game settings'. */
@@ -921,6 +942,11 @@ export interface GameState {
   explosions: number;
   blood: number;
   /** Effects and weather now: effects by kind, placed effects running, what was made so far, specks drawn, the fear effect, the weather. */
+  /**
+   * Weapon feel now (src/project/feel.ts): the view's kick in degrees (up, right), the shots of the string being fired,
+   * cases still due out, spent cases held in the weapon in hand (a revolver's), and how much the view may kick (0 … 1).
+   */
+  recoil: { up: number; side: number; string: number; pending: number; spent: number; view: number };
   fx: {
     kinds: Record<string, number>;
     emitters: Record<string, number>;
@@ -1071,6 +1097,9 @@ function weaponDefs(settings: GameSettings): Record<WeaponId, WeaponDef> {
       out[w].spread = (ar.spread * Math.PI) / 180;
       out[w].projectile = { ...base, speed: ar.speed };
     }
+    // Its feel (recoil, cases, handling) with the creator's changes on top (only what they changed is kept).
+    const feel = out[w].feel;
+    if (s.feel && feel) out[w].feel = resolveFeel(feel, s.feel);
   }
   return out;
 }
@@ -1215,6 +1244,26 @@ export class Game {
   private bob = { phase: 0, amount: 0 };
   /** The player's Head bob switch: the view bobs while walking (the weapon always does). */
   viewBobOn = true;
+  /** The player's Calm screen choice: shots never kick the view, and the weapon moves less. */
+  calmOn = false;
+  /**
+   * Weapon feel (src/project/feel.ts, each weapon's def.feel): the view's kick (recoil) and the weapon picture's
+   * movement. Moved only by game ticks, so it holds still while the game is paused.
+   */
+  private kick = newFeelState();
+  /** Cases due out later: when a pump, bolt or lever is worked, or part way into a reload. Dropped on a switch or a death. */
+  private ejects: { left: number; w: WeaponId; n: number; reload: boolean }[] = [];
+  /** Spent cases still in a weapon that keeps them (a revolver's cylinder, a break action's barrels) until it reloads. */
+  private spent: Partial<Record<WeaponId, number>> = {};
+  /** The action being worked after a shot (a small movement): when it started (game time), its length and kind. */
+  private cycling: { at: number; len: number; kind: WeaponFeel['action']['action'] } | null = null;
+  /** Handling: the weapon lagging behind a turn (px), the facing last tick, the fastest fall while in the air, seconds a bow has been held drawn. */
+  private turnLag = 0;
+  private lastYaw: number | null = null;
+  private fallSpeed = 0;
+  private drawnFor = 0;
+  /** A draw let down without shooting (reload while drawing): fire must be let go before the next draw. */
+  private drawCancelled = false;
   /** The player's flashlight: on or off, and its battery (0 to 1). */
   readonly torch = { on: false, battery: 1 };
   /** Called once a frame before the game moves on (the player reads a controller here). */
@@ -1579,6 +1628,7 @@ export class Game {
     this.sheets = options.sheets ?? {};
     this.musicOn = options.music !== false;
     this.viewBobOn = options.bob !== false;
+    this.calmOn = options.calm === true;
     this.resetTorch();
     renderer.setPreset(options.preset);
     const mesh = new MeshBuilder(8192);
@@ -2474,6 +2524,9 @@ export class Game {
     this.drawn = 0;
     this.burstLeft = 0;
     this.swing = null;
+    // Nothing of the old weapon's comes out later (a pump or a reload cut short keeps its case).
+    this.ejects.length = 0;
+    this.cycling = null;
     return true;
   }
 
@@ -2690,6 +2743,7 @@ export class Game {
     this.assistFire = false;
     if (!this.dead && !scene && (this.assist.aim || this.assist.autoFire)) this.applyAssist(dt);
     if (!this.dead && !scene) this.tickWeapon(dt);
+    this.tickFeel(dt);
     if (this.runsWorld) {
       this.tickRockets(dt);
       this.tickFireballs(dt);
@@ -2915,7 +2969,14 @@ export class Game {
       e.yaw = Math.atan2(dy, dx);
       e.mode = 'chase';
       e.walk += step;
-      this.mover.move(e, (dx / d) * step, (dy / d) * step, dt, e.body);
+      // ENM-17: as narrow as it walks in the game, so a big one (the Warlord) goes through a one-cell doorway here too.
+      const r = e.body.r;
+      e.body.r = Math.min(r, WALK_RADIUS);
+      try {
+        this.mover.move(e, (dx / d) * step, (dy / d) * step, dt, e.body);
+      } finally {
+        e.body.r = r;
+      }
     }
   }
 
@@ -4565,6 +4626,7 @@ export class Game {
         if (d.id === this.weapon && !this.switchTo && !this.dead) this.strike(d);
       }
     }
+    if (this.ejects.length) this.tickEjects(dt);
     if (this.anim) {
       this.anim.t += dt;
       // WPN-20: the same rounding allowance as the swing's own countdown (1e-9), so a hit due exactly on a tick
@@ -4585,6 +4647,8 @@ export class Game {
         this.weapon = this.switchTo;
         this.switchTo = null;
         this.spin = 0;
+        // The new weapon comes up at rest (the view's kick keeps settling: it is the player's view).
+        feelSettleWeapon(this.kick);
         this.cooldown = Math.max(0, (this.restUntil.get(this.weapon) ?? 0) - this.time);
         this.restUntil.delete(this.weapon);
         // It comes up lowered: not aimed (and a knife or axe cannot aim at all).
@@ -4610,6 +4674,13 @@ export class Game {
     }
     if (this.reloadQueued) {
       this.reloadQueued = false;
+      // Reload while drawing a bow: the string is let down without shooting (the arrow stays on it).
+      if (this.drawing) {
+        this.drawing = false;
+        this.drawn = 0;
+        this.drawCancelled = true;
+        return;
+      }
       this.startReload();
       if (this.reloadLeft > 0) return;
     }
@@ -4641,7 +4712,8 @@ export class Game {
       // A bow: hold fire to draw (stronger and steadier the longer), let go to shoot.
       // With aim help on a phone, it lets go by itself once fully drawn.
       const assisted = this.assistFire && !this.controls.fire;
-      const hold = c.fire && !(assisted && this.drawn >= 1);
+      if (!c.fire) this.drawCancelled = false;
+      const hold = c.fire && !(assisted && this.drawn >= 1) && !this.drawCancelled;
       if (hold && this.cooldown <= 1e-9 && this.mags[w] > 0) {
         if (!this.drawing) {
           this.drawing = true;
@@ -4723,6 +4795,13 @@ export class Game {
     this.reloadTotal = time;
     this.reloadLeft = from === undefined ? Math.max(TICK, time) : time + from;
     this.anim = null;
+    // A weapon that keeps its spent cases (a revolver, a break action) throws them out part way in; an energy weapon its spent cell.
+    const cs = def.feel?.casing;
+    const spent = this.spent[this.weapon] ?? 0;
+    if (cs && cs.kind !== 'none' && cs.when === 'reload' && spent > 0) {
+      const n = cs.kind === 'cell' || cs.kind === 'core' ? 1 : Math.min(spent, Math.max(1, def.magazine));
+      this.ejects.push({ left: Math.min(cs.delay, this.reloadLeft * 0.9), w: this.weapon, n, reload: true });
+    }
     // A bow just nocks the next arrow, quietly; a crossbow winds and loads; a thrown weapon takes the next one in hand.
     if (def.archery?.draw || (def.thrown && def.reload < 0.3)) return;
     this.play(def.archery ? 'crossbow_reload' : 'reload');
@@ -4755,7 +4834,7 @@ export class Game {
     const eye = { x: p.x, y: p.y, z: p.eyeZ };
     if (def.projectile) {
       // Arrows and bolts wander a little (a full draw halves it); rockets, grenades and plasma go straight.
-      const wander = def.archery ? def.spread * (def.archery.draw > 0 ? 1 - 0.5 * drawn : 1) * this.aimSpread() : 0;
+      const wander = def.archery ? def.spread * (def.archery.draw > 0 ? 1 - 0.5 * drawn : 1) * this.aimSpread() * this.moveSpread(def) : 0;
       const sway = this.sway();
       const d = this.aim(p.yaw + sway.yaw + (this.rand() * 2 - 1) * wander, p.pitch + sway.pitch + (this.rand() * 2 - 1) * wander * 0.6);
       const shot = this.makeShot(def, this.me.slot, eye, d, drawn, this.damageBoost(def.id));
@@ -4775,21 +4854,139 @@ export class Game {
           ...b,
         });
       } else this.rockets.push(shot);
+      this.shotFeel(def, drawn);
       return;
     }
     const sway = this.sway();
-    const tight = this.aimSpread();
+    const tight = this.aimSpread() * this.moveSpread(def);
     const before = this.lastHit;
     for (let i = 0; i < def.pellets; i++) {
       const yaw = p.yaw + sway.yaw + (this.rand() * 2 - 1) * def.spread * tight;
       const pitch = p.pitch + sway.pitch + (this.rand() * 2 - 1) * def.spread * 0.6 * tight;
       this.resolveShot(this.me, def, eye, this.aim(yaw, pitch));
     }
-    // A spent case flies out of the gun; some shots show a tracer to where they went.
+    // A spent case flies out of the gun (when its feel says); some shots show a tracer to where they went.
     if (!isMelee(def.id)) {
-      this.fx.fired(def.fx ?? def.id, WEAPON_AMMO[def.id], !!this.settings.hands?.left);
+      if (def.feel) this.fx.shot();
+      else this.fx.fired(def.fx ?? def.id, WEAPON_AMMO[def.id], !!this.settings.hands?.left);
       this.fx.tracer(def.fx ?? def.id, this.lastHit !== before ? this.lastHit : null);
     }
+    this.shotFeel(def, drawn);
+  }
+
+  /**
+   * After a shot (src/project/feel.ts): the view and the weapon kick, its case comes out now or when the action is
+   * worked (or stays in a revolver until the reload), and it gives off what it gives off (sparks, steam…). The first
+   * shot of a string goes exactly where aimed; the kick moves the next.
+   */
+  private shotFeel(def: WeaponDef, drawn: number): void {
+    const f = def.feel;
+    if (!f || isMelee(def.id)) return;
+    const wa = this.weaponAim();
+    const bow = !!def.archery && def.archery.draw > 0;
+    this.kick.seed = feelSeed(def.id);
+    const motion = this.motionScale();
+    feelShot(this.kick, f, {
+      aim: this.aimEase(),
+      scoped: !!wa && isScope(wa.style) && this.aimT > 0.5,
+      camera: this.viewKickScale(),
+      motion,
+      ...(bow ? { power: Math.max(0.3, drawn) } : {}),
+    });
+    if (def.archery) feelRelease(this.kick, f, bow ? drawn : 1, motion);
+    const a = f.action;
+    if (a.cycle > 0 && a.action !== 'none') this.cycling = { at: this.time + (f.casing.when === 'cycle' ? f.casing.delay : 0), len: a.cycle, kind: a.action };
+    const c = f.casing;
+    const left = !!this.settings.hands?.left;
+    if (c.kind !== 'none') {
+      if (c.when === 'shot' || (c.when === 'cycle' && c.delay <= 0)) this.fx.eject(c, left, def.id);
+      else if (c.when === 'cycle') this.ejects.push({ left: c.delay, w: def.id, n: 1, reload: false });
+      else this.spent[def.id] = Math.min(99, (this.spent[def.id] ?? 0) + 1);
+    }
+    if (c.discharge !== 'none') this.fx.discharge(c.discharge, left);
+  }
+
+  /** Cases due out: each comes out on time, from the weapon still in hand (a switch or a death drops them). */
+  private tickEjects(dt: number): void {
+    const left = !!this.settings.hands?.left;
+    this.ejects = this.ejects.filter((e) => {
+      e.left -= dt;
+      if (e.left > 1e-9) return true;
+      const c = this.defs[e.w]?.feel?.casing;
+      if (c && e.w === this.weapon && !this.switchTo && !this.dead) {
+        this.fx.eject(c, left, e.w, e.n);
+        if (e.reload) this.spent[e.w] = 0;
+      }
+      return false;
+    });
+  }
+
+  private recoilInfo(): GameState['recoil'] {
+    const k = feelKickDegrees(this.kick);
+    const r = (v: number) => Math.round(v * 1000) / 1000;
+    return {
+      up: r(k.up),
+      side: r(k.side),
+      string: this.kick.string,
+      pending: this.ejects.length,
+      spent: this.spent[this.weapon] ?? 0,
+      view: this.viewKickScale(),
+    };
+  }
+
+  /**
+   * Shots stray more while moving and in the air, as the weapon's feel says (recoil.move and recoil.air, in percent of
+   * its spread; 0, as every weapon comes, changes nothing).
+   */
+  private moveSpread(def: WeaponDef): number {
+    const r = def.feel?.recoil;
+    if (!r || (!r.move && !r.air)) return 1;
+    return 1 + (r.move / 100) * this.bob.amount + (this.player.onGround ? 0 : r.air / 100);
+  }
+
+  /** How much shots may kick the view: none when the game or the player turned it off (Calm screen), half without head bob. */
+  private viewKickScale(): number {
+    if (this.settings.viewKick === false || this.calmOn) return 0;
+    return this.viewBobOn ? 1 : 0.5;
+  }
+
+  /** How much the weapon picture may move: less for a player who asked for a calm screen. */
+  private motionScale(): number {
+    return this.calmOn ? 0.5 : 1;
+  }
+
+  /** Each tick: the kick settles, the weapon springs back, it dips on landing and lags behind a turn. */
+  private tickFeel(dt: number): void {
+    if (this.dead) {
+      this.ejects.length = 0;
+      this.cycling = null;
+    }
+    const f = this.defs[this.weapon]?.feel;
+    if (!f) return;
+    const p = this.player;
+    const h = f.handling;
+    const motion = this.motionScale();
+    const heavy = Math.sqrt(h.weight / 100);
+    // Landing: a dip as hard as the fall (heavier weapons dip further).
+    if (!p.onGround) this.fallSpeed = Math.max(this.fallSpeed, -p.vz);
+    else if (this.fallSpeed > 0) {
+      if (this.fallSpeed > 4 && !this.dead) this.kick.vel[1] += Math.min(260, this.fallSpeed * 9) * (h.land / 100) * heavy * motion;
+      this.fallSpeed = 0;
+    }
+    // Turning: the weapon lags a little behind (more for a heavy one), and catches up.
+    let turn = 0;
+    if (this.lastYaw !== null) {
+      turn = p.yaw - this.lastYaw;
+      turn = Math.atan2(Math.sin(turn), Math.cos(turn)) / dt;
+    }
+    this.lastYaw = p.yaw;
+    const lag = Math.max(-14, Math.min(14, -turn * 2.2 * (h.turn / 100) * heavy * motion));
+    this.turnLag += (lag - this.turnLag) * Math.min(1, dt * 9);
+    if (Math.abs(this.turnLag) < 0.01) this.turnLag = 0;
+    // A bow held at full draw: how long (it shakes more after its hold time).
+    this.drawnFor = this.drawing && this.drawn >= 1 ? this.drawnFor + dt : 0;
+    if (this.cycling && this.time > this.cycling.at + this.cycling.len) this.cycling = null;
+    feelStep(this.kick, f, dt, this.aimEase());
   }
 
   /** A melee swing lands now (see fire): what is in reach in front of the player is hit. */
@@ -5351,10 +5548,11 @@ export class Game {
     // A thrown weapon (weapon library) leaves what it threw: a javelin stuck, a rock on the floor; picking it up gives one back.
     const th = def.thrown;
     const thrownAmmo = th ? WEAPON_AMMO[def.id] : null;
-    if (th && (!thrownAmmo || !(th.stuck ?? th.rest))) return;
+    if (th && !thrownAmmo) return;
     const type: ThingType = thrownAmmo ? `ammo_${thrownAmmo}` : quarrel ? 'ammo_bolts' : 'ammo_arrows';
-    const stuck = th ? (th.stuck ?? th.rest)! : quarrel ? 'fx_quarrel_stuck' : 'fx_arrow_stuck';
-    const sprite = this.renderer.hasLayer(stuck) ? stuck : thingInfo(type).sprite;
+    // WPN-21: a sling's stone (no landing picture of its own) lies as its ammunition's pick-up, as a thrown rock does.
+    const stuck = th ? (th.stuck ?? th.rest ?? null) : quarrel ? 'fx_quarrel_stuck' : 'fx_arrow_stuck';
+    const sprite = stuck && this.renderer.hasLayer(stuck) ? stuck : thingInfo(type).sprite;
     // It falls to the floor below it: on a lift, where the lift is now (and rides it from then on).
     const z = this.floorBelow(x, y, r.z);
     const id = `shaft-${++this.shafts}`;
@@ -6517,12 +6715,19 @@ export class Game {
     return !!wa && isScope(wa.style) && this.aimT > 0.9 && this.settings.aim.breath && this.controls.run && this.breath > 0;
   }
 
-  /** A scope drifts a little (a held breath steadies it). Applies to the view and to shots alike. */
+  /**
+   * A scope drifts a little (a held breath steadies it), and shots kick the view (recoil, src/project/feel.ts).
+   * Applies to the view and to shots alike, so the crosshair always shows where the next shot goes.
+   */
   private sway(): { yaw: number; pitch: number } {
+    const kick = feelView(this.kick);
     const wa = this.weaponAim();
-    if (!wa || !isScope(wa.style) || this.aimT <= 0) return { yaw: 0, pitch: 0 };
+    if (!wa || !isScope(wa.style) || this.aimT <= 0) return kick;
     const k = ((this.settings.aim.sway / 100) * this.aimEase() * (this.breathHeld() ? 0.1 : 1) * 0.012) / Math.sqrt(wa.zoom);
-    return { yaw: Math.sin(this.time * 0.9) * k + Math.sin(this.time * 2.3) * k * 0.3, pitch: Math.sin(this.time * 1.3 + 1) * k * 0.7 };
+    return {
+      yaw: Math.sin(this.time * 0.9) * k + Math.sin(this.time * 2.3) * k * 0.3 + kick.yaw,
+      pitch: Math.sin(this.time * 1.3 + 1) * k * 0.7 + kick.pitch,
+    };
   }
 
   /** Back to the start of a map: the flashlight as the creator set it, with a full battery. */
@@ -7175,30 +7380,51 @@ export class Game {
     const f = frames[name];
     const b = this.bob;
     const hands = this.settings.hands;
+    // How the weapon moves in the hands (its feel's handling: 100 % is the game's usual movement; heavier swings further).
+    const m = this.handling(def);
     // How much the hands sway (Game settings → Hands), less when aiming.
-    const steady = (1 - aimE * 0.8) * ((hands?.sway ?? 100) / 100);
-    let dx = Math.sin(b.phase) * 9 * b.amount * steady + (hands?.x ?? 0) * (1 - aimE);
-    let dy = Math.abs(Math.cos(b.phase)) * 7 * b.amount * steady + this.lowered * 300 + (hands?.y ?? 0) * (1 - aimE);
+    const steady = (1 - aimE * m.adsKeep) * ((hands?.sway ?? 100) / 100);
+    let dx = Math.sin(b.phase) * 9 * b.amount * steady * m.walk + (hands?.x ?? 0) * (1 - aimE);
+    let dy = Math.abs(Math.cos(b.phase)) * 7 * b.amount * steady * m.walk + this.lowered * 300 + (hands?.y ?? 0) * (1 - aimE);
+    let rot = 0;
+    let grow = 1;
     // Standing still, the hands breathe a little; running, they carry the weapon lower and to the side.
-    const rest = Math.max(0, 1 - b.amount * 3) * steady;
+    const rest = Math.max(0, 1 - b.amount * 3) * steady * m.idle;
     dx += Math.sin(this.time * 1.25) * 1.8 * rest;
     dy += (1 + Math.sin(this.time * 2.5)) * 1.6 * rest;
     if (this.controls.run && !this.anim && reloadT < 0 && !this.drawing) {
-      dx -= 14 * b.amount;
-      dy += 20 * b.amount;
+      dx -= 14 * b.amount * m.run;
+      dy += 20 * b.amount * m.run;
     }
     if (!aimPic && aimE > 0) dx += (VIEW_BASE.w / 2 - (f.x + f.w / 2)) * aimE * (this.settings.aim.centre / 100);
     if (reloadT >= 0) {
       const dip = reloadFrames || def.archery?.draw ? 36 : 190;
-      dy += Math.sin(reloadT * Math.PI) * dip;
-      dx += Math.sin(reloadT * Math.PI) * (dip / 6);
+      const r = this.reloadMove(def, reloadT, dip);
+      dx += r.dx;
+      dy += r.dy;
+      rot += r.rot;
+      grow *= r.grow;
     }
-    // A fully drawn bow trembles a little.
-    if (this.drawing && this.drawn >= 1) {
-      dx += Math.sin(this.time * 23) * 1.5;
-      dy += Math.sin(this.time * 17) * 1.2;
+    // A bow comes back as it is drawn; fully drawn it trembles a little (more once held past its hold time).
+    if (this.drawing) {
+      const bw = def.feel?.bow;
+      if (bw?.pull) {
+        dy += bw.pull * this.drawn * 0.5 * m.motion;
+        grow *= 1 + bw.pull * this.drawn * 0.003 * m.motion;
+      }
+      if (this.drawn >= 1) {
+        const tr = this.tremble(def) * m.motion;
+        dx += Math.sin(this.time * 23) * 1.5 * tr;
+        dy += Math.sin(this.time * 17) * 1.2 * tr;
+      }
     }
-    dy += Math.max(-10, Math.min(16, this.player.vz * 0.35));
+    dy += Math.max(-10, Math.min(16, this.player.vz * 0.35)) * m.jump;
+    // The kick of the last shots, the action being worked, the lag behind a turn (weapon feel).
+    const kick = this.kickOffset(def, aimPic);
+    dx += kick.dx;
+    dy += kick.dy;
+    rot += kick.rot;
+    if (!aimPic) grow *= kick.grow;
     this.viewFrame = `${this.weapon}/${name}`;
     const bw = VIEW_BASE.w;
     const bh = VIEW_BASE.h;
@@ -7206,11 +7432,96 @@ export class Game {
     if (aimPic && f.aim) {
       dx += bw / 2 - f.aim[0];
       dy += bh / 2 - f.aim[1];
-      return [{ id: this.viewFrame, x: f.x + dx, y: f.y + dy, w: f.w, h: f.h }];
+      return [this.turned({ id: this.viewFrame, x: f.x + dx, y: f.y + dy, w: f.w, h: f.h }, rot * 0.3)];
     }
     // Shrink towards the bottom centre of the screen, where the arms come in.
-    const k = (def.viewScale ?? 1) * this.handScale();
-    return [{ id: this.viewFrame, x: bw / 2 + (f.x - bw / 2) * k + dx, y: bh - (bh - f.y) * k + dy, w: f.w * k, h: f.h * k }];
+    const k = (def.viewScale ?? 1) * this.handScale() * grow;
+    return [this.turned({ id: this.viewFrame, x: bw / 2 + (f.x - bw / 2) * k + dx, y: bh - (bh - f.y) * k + dy, w: f.w * k, h: f.h * k }, rot)];
+  }
+
+  /** The weapon's handling (its feel) as multipliers of the game's usual weapon movement, less for a calm screen. */
+  private handling(def: WeaponDef): { walk: number; idle: number; run: number; jump: number; adsKeep: number; motion: number } {
+    const h = def.feel?.handling;
+    const motion = this.motionScale();
+    if (!h) return { walk: motion, idle: motion, run: motion, jump: motion, adsKeep: 0.8, motion };
+    const heavy = Math.sqrt(h.weight / 100);
+    return {
+      walk: (h.walk / 100) * heavy * motion,
+      idle: (h.idle / 100) * heavy * motion,
+      run: (h.run / 100) * motion,
+      jump: (h.jump / 100) * heavy * motion,
+      adsKeep: 1 - h.ads / 100,
+      motion,
+    };
+  }
+
+  /** How much a fully drawn bow trembles: its tension, growing once held past its hold time. */
+  private tremble(def: WeaponDef): number {
+    const bw = def.feel?.bow;
+    if (!bw) return 1;
+    const grow = bw.hold > 0 ? 1 + Math.min(2, Math.max(0, this.drawnFor - bw.hold) * 0.8) : 1;
+    return (bw.tension / 100) * grow;
+  }
+
+  /** How a reload moves the weapon (its feel's reload movement): dipped out of view, tilted to load, cranked, pulled back. `t`: 0 … 1 through it. */
+  private reloadMove(def: WeaponDef, t: number, dip: number): { dx: number; dy: number; rot: number; grow: number } {
+    const arc = Math.sin(t * Math.PI);
+    switch (def.feel?.action.reload ?? 'dip') {
+      case 'tilt':
+        return { dx: arc * (dip / 10), dy: arc * dip * 0.55, rot: arc * 0.32, grow: 1 };
+      case 'crank': {
+        const turn = Math.sin(t * Math.PI * 8);
+        return { dx: arc * turn * 7, dy: arc * dip * 0.35, rot: arc * turn * 0.06, grow: 1 };
+      }
+      case 'pull':
+        return { dx: arc * (dip / 12), dy: arc * dip * 0.45, rot: -arc * 0.1, grow: 1 + arc * 0.06 };
+      default:
+        return { dx: arc * (dip / 6), dy: arc * dip, rot: 0, grow: 1 };
+    }
+  }
+
+  /**
+   * The weapon picture's kick now (weapon feel): the last shots' jump, push back and tilt, its vibration (a spinning
+   * minigun's grows with the spin), the action being worked, and the lag behind a turn. It never rises far: the
+   * weapon must not cover the crosshair (an aim picture hardly rises at all).
+   */
+  private kickOffset(def: WeaponDef, aimPic: boolean): { dx: number; dy: number; rot: number; grow: number } {
+    const f = def.feel;
+    if (!f) return { dx: 0, dy: 0, rot: 0, grow: 1 };
+    const fp = feelPicture(this.kick, this.time);
+    let dx = fp.dx + this.turnLag;
+    let dy = Math.max(aimPic ? -3 : -12, fp.dy);
+    let rot = fp.rot;
+    const motion = this.motionScale();
+    if (def.spinUp && this.spin > 0 && f.recoil.shake > 0) {
+      const j = f.recoil.shake * 0.45 * this.spin * motion;
+      dx += Math.sin(this.time * 67) * j;
+      dy += Math.sin(this.time * 53 + 1) * j;
+    }
+    const cy = this.cycling;
+    if (cy && cy.len > 0) {
+      const u = (this.time - cy.at) / cy.len;
+      if (u >= 0 && u < 1) {
+        const bump = Math.sin(u * Math.PI) * motion;
+        if (cy.kind === 'pump') {
+          dy += 7 * bump;
+          dx -= 4 * bump;
+        } else if (cy.kind === 'bolt') {
+          dx += 6 * bump;
+          rot += 0.07 * bump;
+        } else if (cy.kind === 'lever') {
+          dy += 6 * bump;
+          rot -= 0.06 * bump;
+        } else if (cy.kind === 'cylinder') rot += 0.03 * bump;
+      }
+    }
+    return { dx, dy, rot, grow: fp.scale };
+  }
+
+  /** A weapon picture turned by `rot` (radians, clockwise) about the bottom middle of the picture, where the hands hold it. */
+  private turned(it: OverlayItem, rot: number): OverlayItem {
+    if (Math.abs(rot) < 1e-4) return it;
+    return { ...it, rot, pivot: [it.x + it.w / 2, it.y + it.h] };
   }
 
   /** The creator's own picture for the weapon in hand: idle, or its fire animation while firing. */
@@ -7241,22 +7552,31 @@ export class Game {
     }
     const [w, h] = this.ownImages.get(tex) ?? [64, 64];
     const b = this.bob;
-    let dx = Math.sin(b.phase) * 9 * b.amount;
-    let dy = Math.abs(Math.cos(b.phase)) * 7 * b.amount + this.lowered * 300;
+    const m = this.handling(def);
+    let dx = Math.sin(b.phase) * 9 * b.amount * m.walk;
+    let dy = Math.abs(Math.cos(b.phase)) * 7 * b.amount * m.walk + this.lowered * 300;
+    let rot = 0;
     if (this.reloadLeft > 0 && reloadTime > 0 && !reloadAnim) {
       const t = 1 - this.reloadLeft / reloadTime;
-      dy += Math.sin(t * Math.PI) * 190;
-      dx += Math.sin(t * Math.PI) * 30;
+      const r = this.reloadMove(def, t, 190);
+      dy += r.dy;
+      dx += (r.dx * 30) / (190 / 6);
+      rot += r.rot;
     }
-    // A kick while firing when there is no fire animation.
-    if (this.anim && !sheet?.animations.some((a) => a.name === 'fire')) dy += this.anim.i === 0 ? 10 : 0;
-    dy += Math.max(-10, Math.min(16, this.player.vz * 0.35));
+    // A kick while firing when there is no fire animation (the weapon's own kick, when its feel has one).
+    const kick = this.kickOffset(def, false);
+    const own = !!def.feel && def.feel.recoil.kick + def.feel.recoil.back > 0;
+    if (this.anim && !own && !sheet?.animations.some((a) => a.name === 'fire')) dy += this.anim.i === 0 ? 10 : 0;
+    dx += kick.dx;
+    dy += kick.dy;
+    rot += kick.rot;
+    dy += Math.max(-10, Math.min(16, this.player.vz * 0.35)) * m.jump;
     const bw = VIEW_BASE.w;
     const bh = VIEW_BASE.h;
     // As big as fits in the lower middle of the screen, keeping its shape.
-    const k = Math.min((bw * 0.4) / w, (bh * 0.5) / h) * (def.viewScale ?? 1) * this.handScale();
+    const k = Math.min((bw * 0.4) / w, (bh * 0.5) / h) * (def.viewScale ?? 1) * this.handScale() * kick.grow;
     this.viewFrame = `own/${tex}`;
-    return [{ id: this.viewFrame, x: bw / 2 - (w * k) / 2 + dx, y: bh - h * k + dy, w: w * k, h: h * k }];
+    return [this.turned({ id: this.viewFrame, x: bw / 2 - (w * k) / 2 + dx, y: bh - h * k + dy, w: w * k, h: h * k }, rot)];
   }
 
   /** How bright the weapon looks: the light where the player stands, plus muzzle flash. */
@@ -11188,6 +11508,7 @@ export class Game {
       explosions: this.effects.filter((e) => e.kind === 'boom').length,
       blood: this.effects.filter((e) => e.kind === 'blood' || e.kind === 'ichor' || e.kind === 'oil').length,
       fx: { kinds: countKinds(this.effects), ...this.fx.info(), weather: this.weather.info() },
+      recoil: this.recoilInfo(),
       rockets: this.rockets.length,
       fireballs: this.fireballs.length,
       pickups: this.pickups.map((pk) => ({ type: pk.type, x: pk.x, y: pk.y, z: Math.round(this.floatZ(pk.x, pk.y, pk.z) * 10) / 10, taken: pk.taken })),

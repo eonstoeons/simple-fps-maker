@@ -644,6 +644,8 @@ export function normalizeProject(raw: unknown): NormalizeResult {
       ...(settingsRaw.preventResourceSoftlocks === true ? { preventResourceSoftlocks: true } : {}),
       // CKRT: Persistent World Respawn only when chosen; anything else (older projects: missing) is Normal Checkpoints.
       ...(settingsRaw.checkpointRespawn === 'persistent' ? { checkpointRespawn: 'persistent' as const } : {}),
+      // Shots kick the view: on unless turned off (only "off" is kept; older projects: on, with each weapon's own recoil).
+      ...(settingsRaw.viewKick === false ? { viewKick: false } : {}),
       // Environmental audio: kept only what the creator set (missing: all automatic, as projects saved before it).
       ...((a) => (a ? { audio: a } : {}))(normalizeAudioSettings(settingsRaw.audio)),
     },

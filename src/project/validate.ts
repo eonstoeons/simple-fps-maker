@@ -18,7 +18,7 @@ import { solidRadius } from './presets';
 import { deadEndStairs } from './stairs';
 import { stepProblemId, stepProblems } from './stairSteps';
 import { MAX_STEP_UP, OPEN, PLAYER_HEIGHT, SKY, type Cell, type CellPos, type Floor, type KeyColor, type Level, type Thing } from './types';
-import { storyActions, type CutsceneStep, type EventAction, type GameEvent, type Story } from './story';
+import { storyActions, type Cutscene, type CutsceneStep, type EventAction, type GameEvent, type Story } from './story';
 import { mapsInTwoEpisodes, parseTarget, storyHolders } from './campaign';
 import { canTalk } from './conversation';
 import { flagName } from './dialogue';
@@ -175,7 +175,8 @@ export function storyOpenedDoors(level: Level, story?: Story): Set<string> {
     if (f >= 0) out.add(`${f}:${a.x}:${a.y}`);
   };
   for (const e of level.story?.events ?? []) e.actions.forEach(add);
-  for (const c of level.story?.cutscenes ?? []) c.steps.forEach(add);
+  // STY-58: only cutscenes something starts (one that never plays opens nothing).
+  for (const c of playedCutscenes(level, story)) c.steps.forEach(add);
   // Dialogue lines (and choices) open doors too, but only those of a dialogue something on this map starts. A dialogue nothing starts never opens its doors.
   for (const d of startedDialogues(level, story)) for (const a of talkActions(d)) add(a);
   return out;
@@ -194,7 +195,8 @@ export function storyGivenKeys(level: Level, story?: Story): Set<KeyColor> {
     if (k === 'red' || k === 'blue' || k === 'yellow') out.add(k);
   };
   for (const e of level.story?.events ?? []) e.actions.forEach(add);
-  for (const c of level.story?.cutscenes ?? []) c.steps.forEach(add);
+  // STY-58: only cutscenes something starts (a cutscene that never plays gives nothing).
+  for (const c of playedCutscenes(level, story)) c.steps.forEach(add);
   for (const d of startedDialogues(level, story)) for (const a of talkActions(d)) add(a);
   return out;
 }
@@ -209,22 +211,12 @@ function givenKeysByWho(level: Level, story?: Story): { always: Set<KeyColor>; p
     const k = a.item.slice(4);
     return k === 'red' || k === 'blue' || k === 'yellow' ? k : null;
   };
-  const talks = new Map((story?.dialogues ?? []).map((d) => [d.id, d]));
-  // The dialogues these actions start, and those their lines start in turn.
-  const started = (acts: readonly { do: string; id?: unknown }[]) => {
-    const out: Talk[] = [];
-    const start = (a: { do: string; id?: unknown }) => {
-      const d = a.do === 'dialogue' && typeof a.id === 'string' ? talks.get(a.id) : undefined;
-      if (d && !out.includes(d)) out.push(d);
-    };
-    acts.forEach(start);
-    for (let i = 0; i < out.length; i++) talkActions(out[i]).forEach(start);
-    return out;
-  };
-  const told = [...(level.story?.events ?? []).flatMap((e) => e.actions), ...(level.story?.cutscenes ?? []).flatMap((c) => c.steps)];
+  // STY-58: what the map's events start (dialogues and cutscenes, and what those start in turn): given whatever the
+  // player does. A cutscene nothing starts gives nothing; one only a person's dialogue starts counts for that person.
+  const events = (level.story?.events ?? []).flatMap((e) => e.actions);
+  const byEvents = startedBy(level, story, events);
   const always = new Set<KeyColor>();
-  const byStory = started(told);
-  for (const a of [...told, ...byStory.flatMap(talkActions)]) {
+  for (const a of [...events, ...byEvents.cutscenes.flatMap((c) => c.steps), ...byEvents.dialogues.flatMap(talkActions)]) {
     const k = keyOf(a);
     if (k) always.add(k);
   }
@@ -232,9 +224,9 @@ function givenKeysByWho(level: Level, story?: Story): { always: Set<KeyColor>; p
   level.floors.forEach((floor, f) => {
     for (const t of floor.things) {
       if (!canTalk(t)) continue;
-      const keys = [...new Set(started([{ do: 'dialogue', id: t.props.dialogue }]).flatMap((d) => talkActions(d).map(keyOf)))].filter(
-        (k): k is KeyColor => !!k && !always.has(k),
-      );
+      const theirs = startedBy(level, story, [{ do: 'dialogue', id: t.props.dialogue }]);
+      const acts = [...theirs.dialogues.flatMap(talkActions), ...theirs.cutscenes.flatMap((c) => c.steps)];
+      const keys = [...new Set(acts.map(keyOf))].filter((k): k is KeyColor => !!k && !always.has(k));
       if (keys.length) people.push({ f, x: Math.floor(t.x), y: Math.floor(t.y), keys });
     }
   });
@@ -248,19 +240,50 @@ function talkActions(d: Talk): EventAction[] {
   return d.lines.flatMap((l) => [...l.actions, ...l.choices.flatMap((c) => c.actions ?? [])]);
 }
 
-/** The dialogues something on this map starts: a person, an event, a cutscene, or a line of such a dialogue. */
-export function startedDialogues(level: Level, story?: Story): Talk[] {
+/**
+ * The dialogues and cutscenes that these actions start, and those they start in turn (a line or answer of a dialogue,
+ * a cutscene's step). STY-58: a cutscene nothing starts never plays, so what it would give, open or start is not
+ * counted. Without the story library a dialogue might start any cutscene (as the never-plays check): all count.
+ */
+function startedBy(level: Level, story: Story | undefined, seeds: readonly { do: string; id?: unknown }[]): { dialogues: Talk[]; cutscenes: Cutscene[] } {
   const talks = new Map((story?.dialogues ?? []).map((d) => [d.id, d]));
-  const started: Talk[] = [];
+  const scenes = new Map((level.story?.cutscenes ?? []).map((c) => [c.id, c]));
+  const dialogues: Talk[] = [];
+  const cutscenes: Cutscene[] = [];
   const start = (a: { do: string; id?: unknown }) => {
-    const d = a.do === 'dialogue' && typeof a.id === 'string' ? talks.get(a.id) : undefined;
-    if (d && !started.includes(d)) started.push(d);
+    if (typeof a.id !== 'string') return;
+    if (a.do === 'dialogue') {
+      const d = talks.get(a.id);
+      if (d && !dialogues.includes(d)) dialogues.push(d);
+    } else if (a.do === 'cutscene') {
+      const c = scenes.get(a.id);
+      if (c && !cutscenes.includes(c)) cutscenes.push(c);
+    }
   };
-  for (const f of level.floors) for (const t of f.things) if (canTalk(t)) start({ do: 'dialogue', id: t.props.dialogue });
-  for (const e of level.story?.events ?? []) e.actions.forEach(start);
-  for (const c of level.story?.cutscenes ?? []) c.steps.forEach(start);
-  for (let i = 0; i < started.length; i++) talkActions(started[i]).forEach(start);
-  return started;
+  seeds.forEach(start);
+  if (!story) for (const c of scenes.values()) start({ do: 'cutscene', id: c.id });
+  for (let i = 0, j = 0; i < dialogues.length || j < cutscenes.length; )
+    if (i < dialogues.length) talkActions(dialogues[i++]).forEach(start);
+    else cutscenes[j++].steps.forEach(start);
+  return { dialogues, cutscenes };
+}
+
+/** What starts things on this map: its people's dialogues and its events. */
+function mapStarts(level: Level): { do: string; id?: unknown }[] {
+  const out: { do: string; id?: unknown }[] = [];
+  for (const f of level.floors) for (const t of f.things) if (canTalk(t)) out.push({ do: 'dialogue', id: t.props.dialogue });
+  for (const e of level.story?.events ?? []) out.push(...e.actions);
+  return out;
+}
+
+/** The dialogues something on this map starts: a person, an event, a cutscene that plays, or a line of such a dialogue. */
+export function startedDialogues(level: Level, story?: Story): Talk[] {
+  return startedBy(level, story, mapStarts(level)).dialogues;
+}
+
+/** The cutscenes something on this map starts (an event, a dialogue, a cutscene that plays): those that can play. */
+export function playedCutscenes(level: Level, story?: Story): Cutscene[] {
+  return startedBy(level, story, mapStarts(level)).cutscenes;
 }
 
 export interface Progress {

@@ -7,6 +7,7 @@
 import type { WeaponId } from '../project/things';
 import type { ArcherySettings } from '../project/types';
 import { onProjectWeapons, PACK_WEAPON_LIST, type PackWeapon } from '../assets/weaponPacks';
+import { defaultFeel, resolveFeel, type FeelSource, type WeaponFeel } from '../project/feel';
 
 export interface WeaponDef {
   id: WeaponId;
@@ -85,6 +86,11 @@ export interface WeaponDef {
   ammoPerShot?: number;
   /** Weapon Studio: it never runs out (its magazine stays full, so it never reloads). */
   infinite?: boolean;
+  /**
+   * How it kicks, what it throws out and how it moves in the hands (src/project/feel.ts): its category's as it comes
+   * (a Weapon Studio weapon's with its design's changes). game.ts puts the creator's Game settings changes over it.
+   */
+  feel?: WeaponFeel;
 }
 
 export const WEAPONS: Record<WeaponId, WeaponDef> = {
@@ -203,6 +209,28 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
 };
 for (const w of ['pistol', 'shotgun', 'rifle'] as const) WEAPONS[w].aims = true;
 
+/** What a weapon's feel is worked out from (src/project/feel.ts defaultFeel): its numbers, and its library entry's kind and tags. */
+export function feelSourceOf(def: WeaponDef, p?: PackWeapon): FeelSource {
+  const base = def.base ?? def.id;
+  return {
+    id: def.id,
+    base,
+    ...(p ? { kind: p.kind, tags: p.tags } : {}),
+    ...(p?.studio?.category ? { category: p.studio.category } : {}),
+    damage: def.damage,
+    rate: def.rate,
+    magazine: def.magazine,
+    pellets: def.pellets,
+    reload: def.reload,
+    ...(def.burst ? { burst: def.burst } : {}),
+    frames: def.frames,
+    melee: base === 'knife' || base === 'axe',
+    thrown: !!def.thrown,
+  };
+}
+// The game's own weapons' feel, from their categories.
+for (const w of Object.values(WEAPONS)) w.feel = defaultFeel(feelSourceOf(w));
+
 /** Seconds to lower one weapon and raise the next. */
 export const SWITCH_TIME = 0.16;
 
@@ -279,6 +307,7 @@ export function packWeaponDef(p: PackWeapon, base: WeaponDef): WeaponDef {
     def.quiet = true;
     def.flash = 0;
   }
+  def.feel = defaultFeel(feelSourceOf(def, p));
   return def;
 }
 
@@ -309,6 +338,8 @@ export function studioWeaponDef(p: PackWeapon, base: WeaponDef): WeaponDef {
   def.aims = st.aim.on;
   if (st.aim.on && p.stats.scope) def.scope = p.stats.scope;
   else delete def.scope;
+  // Its feel: its category's, scaled by its numbers, with the design's own recoil, cases and handling on top.
+  def.feel = resolveFeel(defaultFeel(feelSourceOf(def, p)), st.feel);
   return def;
 }
 

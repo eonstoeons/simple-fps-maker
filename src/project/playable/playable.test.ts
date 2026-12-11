@@ -372,6 +372,28 @@ describe('PROG: can this map be finished?', () => {
     expect(check(near, 'campaign', true, storyOf([one])).failures).toEqual([]);
   });
 
+  it('a map that ends by a story event, with no exit, is finishable: after the event the map is over, not a trap (PROG-6)', () => {
+    // As story-event-draft and story-every-option: one room, one zombie, "every enemy is defeated → end the map".
+    const level = createLevel('Test', 30, 16);
+    let f: Floor = { ...level.floors[0], things: [] };
+    f = createRoom(f, { x: 4, y: 4, w: 20, h: 10 }, LOOK);
+    f = { ...f, things: [{ id: 'start', type: 'player_start', x: 6.5, y: 8.5, angle: 0, props: {} }] };
+    f = placeThing(f, 'enemy_zombie', { x: 16, y: 8 }, 180, 'z');
+    for (const act of [{ do: 'end' as const }, { do: 'goto' as const, episode: null, level: null, transition: null }]) {
+      const all: GameEvent = { ...newEvent('All dead', 'all_killed'), trigger: { kind: 'all_killed' }, actions: [act as GameEvent['actions'][number]] };
+      const kill: GameEvent = { ...newEvent('Zombie dead', 'kill'), trigger: { kind: 'kill', thing: 'z' }, actions: [act as GameEvent['actions'][number]] };
+      for (const ev of [all, kill])
+        for (const strict of [true, false]) {
+          const r = check(f, 'campaign', strict, storyOf([ev]));
+          expect(r.failures, `${act.do} ${ev.trigger.kind} strict ${strict}`).toEqual([]);
+          expect(r.ok).toBe(true);
+        }
+    }
+    // Still a real trap: an event that only shows a message leaves a map with no exit unfinishable.
+    const say: GameEvent = { ...newEvent('All dead', 'all_killed'), trigger: { kind: 'all_killed' }, actions: [{ do: 'message', text: 'Done' } as GameEvent['actions'][number]] };
+    expect(check(f, 'campaign', true, storyOf([say])).ok).toBe(false);
+  });
+
   it('a hidden key nothing shows, and a key past a one-way drop, are named for what they are (DQA-14)', () => {
     let f = placeDoor(base(), { x: 16, y: 5 }, { texture: 'door_metal', key: 'red' });
     f = placeThing(f, 'key_red', { x: 5, y: 7 }, 0, 'kr');

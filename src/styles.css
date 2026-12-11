@@ -5946,6 +5946,61 @@ body.sfm-player {
 .gs-archery-grid label span:first-child {
   color: var(--text-2);
 }
+/* A weapon's feel (FeelEditor): Game settings → Weapons → Feel… and the Weapon Studio's Feel tab. */
+.feel-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.feel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.feel-trace {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+}
+.feel-trace svg {
+  flex: none;
+  background: var(--bg-2, rgba(255, 255, 255, 0.03));
+  border-radius: 4px;
+}
+.feel-trace-axis {
+  stroke: var(--text-3);
+  stroke-width: 1;
+  opacity: 0.5;
+}
+.feel-trace-line {
+  fill: none;
+  stroke: var(--accent, #e8a23a);
+  stroke-width: 1.5;
+}
+.feel-trace figcaption {
+  font-size: 12px;
+}
+.feel-group {
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.08));
+  border-radius: 6px;
+  padding: 6px 10px 8px;
+  margin: 0;
+}
+.feel-group legend {
+  padding: 0 4px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.feel-group .select {
+  min-width: 0;
+  max-width: 175px;
+}
+.feel-changed span:first-child {
+  color: var(--accent, #e8a23a) !important;
+}
 /* Flashlight presets. */
 .gs-presets {
   display: grid;

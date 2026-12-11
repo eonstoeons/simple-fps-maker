@@ -501,7 +501,9 @@ export function goalNodes(m: Model, c: number): number[] | 'anywhere' {
   for (const s of m.switches) if (s.exit && visible(m, c, s)) out.push(...s.touch);
   for (let i = 0; i < m.events.length; i++) {
     const e = m.events[i];
-    if (!e.finishes || (e.bit >= 0 && fired(m, c, i))) continue;
+    if (!e.finishes) continue;
+    // PROG-6: once an event that ends the map (or goes to another) has happened, the map is over: not a trap.
+    if (e.bit >= 0 && fired(m, c, i)) return 'anywhere';
     if (e.touch === 'anywhere') return 'anywhere';
     out.push(...e.touch);
   }

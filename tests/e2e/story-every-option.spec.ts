@@ -362,7 +362,7 @@ test('every thing an event does to the map: doors, show and hide, darkness, soun
   await dlg(page).getByTestId('event-add-kind').selectOption('flag');
   await type(page, 'event-draft-flag', 'lit');
   await expect(dlg(page).getByTestId('event-summary')).toHaveText(
-    '0.5 seconds after the map starts → open the door at 28, 21, then show the Shotgun at 12, 19, then hide the Red key at 12, 23, then play the sound "Changing weapon",' +
+    '0.5 seconds after the map starts → open the door at 28, 21, then show the Shotgun at 12, 19, then hide the Red key at 12, 23, then play the sound "Secret found",' +
       ' then give the player assault rifle, then turn the flag "lit" on (saved)',
   );
   await done(page);

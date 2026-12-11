@@ -735,7 +735,8 @@ export function blankStep(kind: StepKind): CutsceneStep {
     case 'message':
       return { do: 'message', text: '' };
     case 'sound':
-      return { do: 'sound', sound: 'game:switch' };
+      // STY-66: a new "Play a sound" starts on a chime that suits a story moment, not a weapon sound ("Changing weapon").
+      return { do: 'sound', sound: 'game:secret' };
     case 'music':
       return { do: 'music', asset: null };
     case 'door':

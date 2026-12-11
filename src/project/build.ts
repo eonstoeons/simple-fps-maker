@@ -19,8 +19,8 @@
 import { decorationProps, getSprite } from '../assets/builtin';
 import { createLevel } from './defaults';
 import { replaceFloor, setMapPlayerStart } from './maps';
-import { createCorridor, createRoom, paintCells, placeDoor, placeThing, MIN_ROOM_SIZE } from './ops';
-import { bodyReaches, createPresetRoom, getRoomPreset, ROOM_PRESETS, solidRadius } from './presets';
+import { createCorridor, createRoom, paintCells, placeDoor, placeThing, wallSides, MIN_ROOM_SIZE } from './ops';
+import { bodyReaches, createPresetRoom, getRoomPreset, hangsOnWall, ROOM_PRESETS, solidRadius } from './presets';
 import { floorHazard } from './powers';
 import { isThingType } from './things';
 import {
@@ -295,6 +295,11 @@ export function buildLevel(plan: LevelPlan): BuildResult {
     }
     f = placeDoor(f, d.at, { texture: d.texture, key: d.key });
   }
+  // GEN-15: a sign, mirror or hose reel whose wall the corridors opened (both walls, at a corner) is taken down.
+  for (const r of plan.rooms ?? []) {
+    const rect = rooms.get(r.id);
+    if (rect && r.preset && getRoomPreset(r.preset)) f = dropHangingFree(f, rect);
+  }
 
   // The start.
   const startRoom = rooms.get(plan.start);
@@ -427,6 +432,18 @@ function keepWaysOpen(f: Floor, r: Rect): Floor {
     out.add(t);
   }
   return out.size ? { ...f, things: f.things.filter((t) => !out.has(t)) } : f;
+}
+
+/** Take out the room's wall props (signs, mirrors…) left with no wall beside them, after the corridors and doors are in. */
+function dropHangingFree(f: Floor, r: Rect): Floor {
+  const things = f.things.filter((t) => {
+    if (t.type !== 'decoration' || typeof t.props.art !== 'string' || !hangsOnWall(t.props.art)) return true;
+    const x = Math.floor(t.x);
+    const y = Math.floor(t.y);
+    if (x < r.x || y < r.y || x >= r.x + r.w || y >= r.y + r.h) return true;
+    return wallSides(f, { x, y }).length > 0;
+  });
+  return things.length === f.things.length ? f : { ...f, things };
 }
 
 /** Take out solid furniture standing right inside an opening in a room's wall, or reaching into that cell. */

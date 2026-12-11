@@ -163,6 +163,7 @@ import { AMMO_NAMES, DIFFICULTIES, WEAPON_AMMO, WEAPON_IDS, isWeapon, weaponSett
 import { LEFT_OUT_WEAPONS, PACK_WEAPON_LIST, findPackWeapons, getPackWeapon, type PackWeaponKind } from '../assets/weaponPacks';
 import { renameSettingsPatch, thingTypeId, weaponId } from '../assets/renamed';
 import { AIM_STYLES } from '../project/aiming';
+import { ACTION_KINDS as FEEL_ACTIONS, CASING_KINDS, DISCHARGES, EJECT_WHEN, FEEL_GROUPS, RELOAD_MOVES, kindFeel } from '../project/feel';
 import { BOSS_BARS, CROSSHAIRS, HUD_LIMITS, HUD_STYLES, hudOf, normalizeHud, type HudSettings } from '../project/hud';
 import { SKIES } from '../project/skies';
 import { DEFAULT_TEXTURES } from '../project/defaults';
@@ -295,6 +296,7 @@ const SETTINGS_KEYS = [
   'stuckHelp',
   'preventResourceSoftlocks',
   'checkpointRespawn',
+  'viewKick',
 ] as const;
 const ACTION_KINDS = [
   'sequence',
@@ -1644,6 +1646,8 @@ const api = {
       stuckHelp: s.stuckHelp !== false,
       preventResourceSoftlocks: s.preventResourceSoftlocks === true,
       checkpointRespawn: s.checkpointRespawn === 'persistent' ? ('persistent' as const) : ('normal' as const),
+      // Shots kick the view: on unless turned off (the project stores only "off").
+      viewKick: s.viewKick !== false,
     };
   },
   /** Change game settings, e.g. setGameSettings({ enemies: { zombie: { health: 10 } } }). Missing parts stay as they are. */
@@ -1684,6 +1688,7 @@ const api = {
     // Prevent resource softlocks: stored only when on, as the loader keeps it.
     if (settings.preventResourceSoftlocks !== true) delete settings.preventResourceSoftlocks;
     if (settings.checkpointRespawn !== 'persistent') delete settings.checkpointRespawn;
+    if (settings.viewKick !== false) delete settings.viewKick;
     store.updateGameSettings('Change game settings', (s) => (JSON.stringify(s) === JSON.stringify(settings) ? s : settings));
   },
   /** The game's HUD: its style, crosshair, which helpers it shows, the boss bar's look and the end credits. */
@@ -3642,6 +3647,34 @@ function checkMatchRules(mp: unknown): void {
   if (isObject(h)) pick('horde.refill', h.refill, ['none', 'ammo', 'all']);
 }
 
+/** A weapon's feel changes (setGameSettings weapons.<id>.feel): known parts, numbers for numbers, one of the choices for a choice. */
+function checkFeel(path: string, v: unknown): void {
+  if (!isObject(v)) bad(`setGameSettings: ${path} must be an object like { recoil: { up: 2 } }, not ${shown(v)}.`);
+  const all = kindFeel('rifle') as unknown as Record<string, Record<string, unknown>>;
+  const choices: Record<string, readonly string[]> = {
+    'casing.kind': CASING_KINDS,
+    'casing.when': EJECT_WHEN,
+    'casing.discharge': DISCHARGES,
+    'action.action': FEEL_ACTIONS,
+    'action.reload': RELOAD_MOVES,
+  };
+  for (const [g, part] of Object.entries(v)) {
+    if (!(g in all)) bad(`setGameSettings: ${path} has no "${g}".${didYouMean(g, FEEL_GROUPS)} It has: ${FEEL_GROUPS.join(', ')}.`);
+    if (!isObject(part)) bad(`setGameSettings: ${path}.${g} must be an object, not ${shown(part)}.`);
+    const keys = Object.keys(all[g]);
+    for (const [k, x] of Object.entries(part)) {
+      if (!keys.includes(k)) bad(`setGameSettings: ${path}.${g} has no "${k}".${didYouMean(k, keys)} It has: ${keys.join(', ')}.`);
+      const pick = choices[`${g}.${k}`];
+      const have = all[g][k];
+      if (pick) {
+        if (typeof x !== 'string' || !pick.includes(x)) bad(`setGameSettings: ${path}.${g}.${k} must be one of ${pick.join(', ')}, not ${shown(x)}.`);
+      } else if (typeof have === 'boolean') {
+        if (typeof x !== 'boolean') bad(`setGameSettings: ${path}.${g}.${k} must be true or false, not ${shown(x)}.`);
+      } else if (typeof x !== 'number' || !Number.isFinite(x)) bad(`setGameSettings: ${path}.${g}.${k} must be a number, not ${shown(x)}.`);
+    }
+  }
+}
+
 function checkSettings(patch: Record<string, unknown>, base: GameSettings): void {
   if (!isObject(patch)) bad(`setGameSettings needs an object like { enemies: { zombie: { health: 40 } } }, not ${shown(patch)}.`);
   for (const k of Object.keys(patch))
@@ -3659,6 +3692,11 @@ function checkSettings(patch: Record<string, unknown>, base: GameSettings): void
       if (!isObject(v)) bad(`setGameSettings: ${path} must be an object (see gameSettings().${path}), not ${shown(v)}.`);
       const generic = path.replace(/^weapons\.[^.]+$/, 'weapons.*');
       for (const [k, sub] of Object.entries(v)) {
+        // A weapon's feel (recoil, cases, handling): only the parts changed, checked against every part it can have.
+        if (generic === 'weapons.*' && k === 'feel') {
+          checkFeel(`${path}.feel`, sub);
+          continue;
+        }
         if (!(k in have)) {
           if (generic === 'weapons.*' && (k === 'archery' || k === 'aim')) {
             if (!isObject(sub)) bad(`setGameSettings: ${path}.${k} must be an object.`);
@@ -3687,6 +3725,7 @@ function checkSettings(patch: Record<string, unknown>, base: GameSettings): void
   for (const [k, v] of Object.entries(patch)) walk(k, (base as unknown as Record<string, unknown>)[k], v);
   const p = patch as DeepPartial<GameSettings>;
   if (p.stuckHelp !== undefined && typeof p.stuckHelp !== 'boolean') bad(`setGameSettings: stuckHelp must be true or false, not ${shown(p.stuckHelp)}.`);
+  if (p.viewKick !== undefined && typeof p.viewKick !== 'boolean') bad(`setGameSettings: viewKick must be true or false, not ${shown(p.viewKick)}.`);
   if (p.preventResourceSoftlocks !== undefined && typeof p.preventResourceSoftlocks !== 'boolean')
     bad(`setGameSettings: preventResourceSoftlocks must be true or false, not ${shown(p.preventResourceSoftlocks)}.`);
   if (p.checkpointRespawn !== undefined && p.checkpointRespawn !== 'normal' && p.checkpointRespawn !== 'persistent')

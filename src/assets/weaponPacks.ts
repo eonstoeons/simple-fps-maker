@@ -26,6 +26,7 @@ import weaponManifest from './builtin/weapons/weapons.json';
 import type { PackProblem } from './creatures';
 import type { WeaponFrame } from './builtin';
 import { soundPresetId, weaponId } from './renamed';
+import type { FeelOverrides } from '../project/feel';
 
 /** The game's own weapons (knife, pistol… crudexbow): a pack weapon's base is one of these. */
 export const CLASSIC_WEAPON_IDS: readonly string[] = Object.keys((weaponManifest as { weapons: Record<string, unknown> }).weapons);
@@ -131,6 +132,10 @@ export interface StudioWeaponExtras {
   fx: string | null;
   /** It has its own first-person pictures (else it shows its base's). */
   ownFrames: boolean;
+  /** Its Weapon Studio kind (pistol, revolver, assault-rifle…): the category its feel starts from. */
+  category?: string;
+  /** Its recoil, cases and handling as the design changed them from its category's (src/project/feel.ts). */
+  feel?: FeelOverrides;
 }
 
 /** An ammunition pickup from a pack: it refills one of the game's own kinds of ammunition. */

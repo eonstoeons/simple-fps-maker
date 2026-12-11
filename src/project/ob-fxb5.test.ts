@@ -129,5 +129,35 @@ describe('FXB-6: buildLevel keeps furnished rooms open from every way in', () =>
       });
     expect(bad).toEqual([]);
   });
+
+  // GEN-15: corridors that open both walls at a room's corner take down the sign, mirror or hose reel hung there
+  // (found by a sweep of 7956 layouts: 176 left one hanging, e.g. fire_station, bathroom and subway rooms).
+  it('with every preset, no wall prop is left hanging with no wall beside it', () => {
+    const bad: string[] = [];
+    for (const p of ROOM_PRESETS)
+      for (const dy of [2, 4, 5])
+        for (const width of [1, 2, 3]) {
+          const { level } = buildLevel({
+            rooms: [
+              { id: 'a', x: 2, y: 10, w: 9, h: 8, preset: p.id },
+              { id: 'b', x: 16, y: 10 + dy, w: 9, h: 8, preset: p.id },
+              { id: 'c', x: 18 + dy, y: 22, w: 8, h: 7, preset: p.id },
+            ],
+            links: [
+              { from: 'a', to: 'b', width },
+              { from: 'b', to: 'c', width },
+              { from: 'a', to: 'c' },
+            ],
+            start: 'a',
+            exit: 'c',
+            name: 'P',
+            width: 48,
+            height: 34,
+          });
+          const off = validateLevel(level, textureExists).filter((x) => x.id.startsWith('prop-off-wall'));
+          if (off.length) bad.push(`${p.id} dy ${dy} width ${width}: ${off.map((x) => x.message).join(' / ')}`);
+        }
+    expect(bad).toEqual([]);
+  });
 });
 

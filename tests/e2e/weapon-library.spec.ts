@@ -293,6 +293,42 @@ test('a thrown weapon throws its own picture, uses its own ammunition, and what 
   expect(star).toEqual(['thrown_throwing_star_0', 'thrown_throwing_star_1']);
 });
 
+// WPN-21: the slings shoot the same rocks a thrown rock is, but have no landing picture of their own:
+// their stone used to vanish. Now it lies as a rocks pick-up, and gives one rock back.
+test('a slingshot stone lands as a rocks pick-up, as a thrown rock does', async ({ page }) => {
+  const errors = collectErrors(page);
+  const recover = { archery: { recover: 100 } };
+  await arena(page, 'Slings', { weapons: { wooden_slingshot: recover, hunting_slingshot: recover, shepherds_sling: recover } });
+  await play(page);
+  for (const sling of ['wooden_slingshot', 'hunting_slingshot', 'shepherds_sling']) {
+    await give(page, sling);
+    const r = await page.evaluate(() => {
+      const p = window.sfm.play;
+      for (const k of p.state()!.pickups) if (k.type === 'ammo_rocks' && !k.taken) p.teleport(k.x, k.y);
+      p.simulate({}, 0.3);
+      p.teleport(6.5, 8.5);
+      p.face(0, -0.1);
+      p.simulate({ fire: true }, 0.6);
+      p.simulate({ fire: false }, 1 / 60);
+      p.simulate({}, 3);
+      const lying = p.state()!.pickups.filter((k) => k.type === 'ammo_rocks' && !k.taken);
+      return { lying, rocks: p.state()!.reserve.rocks };
+    });
+    expect(r.lying.length, sling).toBe(1);
+    const back = await page.evaluate(
+      ([x, y]) => {
+        const p = window.sfm.play;
+        p.teleport(x as number, y as number);
+        p.simulate({}, 0.3);
+        return p.state()!.reserve.rocks;
+      },
+      [r.lying[0].x, r.lying[0].y] as const,
+    );
+    expect(back, sling).toBe(r.rocks! + 1);
+  }
+  expect(errors).toEqual([]);
+});
+
 test('pack weapon and ammunition pickups: taken, selected with number keys and the wheel, and their ammunition counted', async ({ page }) => {
   const errors = collectErrors(page);
   await arena(page, 'Pickups');

@@ -69,4 +69,34 @@ describe('STY-41: keys the story gives', () => {
     blue.story.events = [{ ...newEvent('Blue', 'start'), actions: [{ do: 'give', item: 'key_blue' }] }];
     expect(ids(blue)).toEqual(expect.arrayContaining(['locked-no-key', 'exit-unreachable']));
   });
+
+  // STY-58 (test gap U7): a cutscene's "give" counts only when something plays the cutscene.
+  it('a cutscene that gives the key counts only when an event, a dialogue or a playing cutscene starts it', () => {
+    const story = emptyStory();
+    const scene = (id: string, steps: Level['story']['cutscenes'][number]['steps']) => ({ id, name: id, steps, skippable: true });
+    // Nothing plays it: the key never comes, and the map check says so (and that the cutscene never plays).
+    const idle = locked();
+    idle.story.cutscenes = [scene('gift', [giveRed])];
+    expect(storyGivenKeys(idle, story)).toEqual(new Set());
+    expect(ids(idle, story)).toEqual(expect.arrayContaining(['locked-no-key', 'cutscene-never-plays']));
+    // An event plays it: the key is had.
+    const played = locked();
+    played.story.cutscenes = [scene('gift', [giveRed])];
+    played.story.events = [{ ...newEvent('Intro', 'start'), actions: [{ do: 'cutscene', id: 'gift' }] }];
+    expect(storyGivenKeys(played, story)).toEqual(new Set(['red']));
+    expect(ids(played, story)).not.toContain('locked-no-key');
+    // Played by another cutscene that an event plays: had too; by one nothing plays: not.
+    const chained = locked();
+    chained.story.cutscenes = [scene('first', [{ do: 'cutscene', id: 'gift' }]), scene('gift', [giveRed])];
+    expect(storyGivenKeys(chained, story)).toEqual(new Set());
+    chained.story.events = [{ ...newEvent('Intro', 'start'), actions: [{ do: 'cutscene', id: 'first' }] }];
+    expect(storyGivenKeys(chained, story)).toEqual(new Set(['red']));
+    // A person's line plays it: the key comes from that person, so the door is no longer reported.
+    const line = newDialogue('Guide', { lines: [newLine({ text: 'Watch this.', actions: [{ do: 'cutscene', id: 'gift' } as EventAction] })] });
+    const talked = withTalker(locked(), 'npc', line);
+    talked.story.cutscenes = [scene('gift', [giveRed])];
+    expect(ids(talked, { ...emptyStory(), dialogues: [line] })).not.toContain('locked-no-key');
+    // Without the story library a dialogue might play it, so it still counts (as before).
+    expect(storyGivenKeys(idle)).toEqual(new Set(['red']));
+  });
 });

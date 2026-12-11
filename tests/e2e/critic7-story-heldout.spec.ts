@@ -642,12 +642,16 @@ test('NEW BUG (STY-41): a guard who stands behind the very door his key opens: t
   await lockedRooms(page);
   await guard(page, 34, 21);
   await placeObject(page, 'objects', 'pickup_health', 9, 18);
+  // STY-67: since the map checker gates Play (DQA-11..14), a map whose locked door can never open is not
+  // played at all: Play is refused and names the door (the guard behind it is never reached). Before that
+  // gate this test played the map and found the guard's nav distance -1.
   await page.getByTestId('play-button').click();
-  await playing(page);
-  const nav = await page.evaluate(() => window.sfm.play.navDistance(34.5, 21.5));
-  await page.evaluate(() => window.sfm.play.stop());
-  expect(nav, 'the guard cannot be reached').toBe(-1);
+  const notice = page.getByTestId('notice-dialog');
+  await expect(notice.getByText('Not ready to play yet')).toBeVisible();
+  await expect(notice).toContainText('The red door at (28, 21) never opens');
+  await expect(page.getByTestId('play-view')).toBeHidden();
   await shot(page, 'newbug-guard-behind-door');
+  await notice.getByRole('button', { name: 'OK' }).click();
   expect(await keyWarnings(page)).toEqual(['locked-no-key', 'exit-unreachable']);
 });
 

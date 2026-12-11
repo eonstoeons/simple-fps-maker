@@ -243,7 +243,14 @@ export function DocumentPick({
   none?: string;
 }) {
   const docs = useEditor((s) => s.project?.story.documents ?? []);
-  return <Select value={value} options={docs.map((d) => ({ id: d.id, name: d.name }))} onChange={onChange} testId={testId} none={none} />;
+  // STY-58: listed by the title the player sees (its name when it has none, and beside a title two documents share).
+  const titleOf = (d: (typeof docs)[number]) => d.title.trim() || d.name;
+  const options = docs.map((d) => {
+    const t = titleOf(d);
+    const shared = t !== d.name && docs.some((o) => o !== d && titleOf(o) === t);
+    return { id: d.id, name: shared ? `${t} (${d.name})` : t };
+  });
+  return <Select value={value} options={options} onChange={onChange} testId={testId} none={none} />;
 }
 
 /** One of the project's dialogues. */

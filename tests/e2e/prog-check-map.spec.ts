@@ -80,13 +80,17 @@ test('sfm.checkMap, sfm.fixMap and sfm.checkCampaign', async ({ page }) => {
   expect(fixed!.fixed.join(' ')).toContain('red key');
   expect(fixed!.left).toEqual([]);
   // Nothing left to fix: the map is not changed again.
+  // PROG-7: sfm.getProject() is a fresh copy each call, so the map is compared by content, and no undo step is added.
   const again = await page.evaluate(() => {
-    const was = window.sfm.getProject()!.levels[0];
+    const was = JSON.stringify(window.sfm.getProject()!.levels[0]);
+    const undo = window.sfm.history().undo;
     const r = window.sfm.fixMap();
-    return { r, same: window.sfm.getProject()!.levels[0] === was };
+    const now = window.sfm.history().undo;
+    return { r, same: JSON.stringify(window.sfm.getProject()!.levels[0]) === was, steps: [now.length - undo.length, now.at(-1) === undo.at(-1)] };
   });
   expect(again.r!.fixed).toEqual([]);
   expect(again.same).toBe(true);
+  expect(again.steps).toEqual([0, true]);
   expect(await page.evaluate(() => window.sfm.checkCampaign()!.ok)).toBe(true);
   expect(errors).toEqual([]);
 });

@@ -1603,3 +1603,52 @@ describe('a waiting batch that fails is taken out by what was done, not by what 
     expect([alike(out, structuredClone(out)), alike(out, { ...out, name: 'm' })]).toEqual([true, false]);
   });
 });
+
+// SAV-38: the saving critic's mutants E11, E13 and U15 survived the builders' tests (E9 and E10 were caught
+// only by the critic's held-out browser tests): each is now caught here.
+describe('SAV-38: what the saving mutants showed was untested', () => {
+  test('E13: a request waits before changing anything; the owner saves; it then draws and fails: the project is as saved, not unsaved', async () => {
+    const { s, db } = await storeWithDb();
+    const a = createProjectFromTemplate('A', 'empty');
+    await db.save(a);
+    await s.openProject(a.id);
+    const h = s.beginBatch('AI: request');
+    s.markBatchAsync(h);
+    // The owner's own edits are held back while it waits; Ctrl+S is not.
+    expect(room(s, 20)).toBe(false);
+    expect(await s.save()).toBe(true);
+    const saved = s.getState().project!;
+    expect([s.dirty, s.getState().savedProject === saved]).toEqual([false, true]);
+    expect(s.runBatch(h, () => s.asScript(() => room(s, 2)))).toBe(true);
+    expect(s.dirty).toBe(true);
+    s.endBatch(false, h);
+    // Taken back to what was saved: the saved object itself, so nothing reads as unsaved.
+    expect([rooms(s.getState().project!), s.getState().project === saved, s.dirty]).toEqual(['empty empty', true, false]);
+  });
+
+  test('E11: a change that would go into a batch begun on another project ends that batch instead (and a script is refused)', async () => {
+    const { s } = await storeWithDb();
+    const a = createProjectFromTemplate('A', 'empty');
+    const b = createProjectFromTemplate('B', 'empty');
+    put(s, a);
+    const h = s.beginBatch('AI: request');
+    s.runBatch(h, () => s.asScript(() => room(s, 2)));
+    s.markBatchAsync(h);
+    // Project B put in without the usual way of opening one (which ends the batch first): the backstop in edit.
+    put(s, b);
+    expect(s.asScript(() => room(s, 2)), 'a script call never lands in a project its batch did not begin on').toBe(false);
+    expect(rooms(s.getState().project!)).toBe('empty empty');
+    // The batch is over for B: the owner's change is its own undo step.
+    expect(room(s, 20)).toBe(true);
+    expect(s.getState().past.map((e) => e.label)).toEqual(['Draw room']);
+  });
+
+  test('U15: laying a change over a value something else changed first says so (and the change wins)', () => {
+    let clashes = 0;
+    expect(layOver({ n: 1, m: 1 }, { n: 2, m: 1 }, { n: 3, m: 5 }, () => clashes++)).toEqual({ n: 2, m: 5 });
+    expect(clashes).toBe(1);
+    // Untouched by anything else: no note.
+    expect(layOver({ n: 1 }, { n: 2 }, { n: 1 }, () => clashes++)).toEqual({ n: 2 });
+    expect(clashes).toBe(1);
+  });
+});

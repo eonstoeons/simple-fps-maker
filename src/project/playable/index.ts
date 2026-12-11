@@ -213,7 +213,7 @@ export function checkPlayable(level0: Level, opts: PlayableOptions = {}): Playab
 type Raw = Finding & { warn?: boolean; blocks?: boolean };
 
 /** The earlier check's space, when the map's shape is the very same (every floor the same but for its things). */
-function spaceFrom(from: PlayableReuse | undefined, level: Level): Space | null {
+export function spaceFrom(from: PlayableReuse | undefined, level: Level): Space | null {
   const old = from?.level;
   if (!old || !from.space || old.width !== level.width || old.height !== level.height || old.floors.length !== level.floors.length) return null;
   for (let f = 0; f < level.floors.length; f++) {
@@ -226,7 +226,7 @@ function spaceFrom(from: PlayableReuse | undefined, level: Level): Space | null 
 }
 
 /** The earlier check's walking nav on this space, when the solid things and teleporters are the same (with this map in it). */
-function navFrom(from: PlayableReuse | undefined, level: Level, space: Space, d: Difficulty): Nav | null {
+export function navFrom(from: PlayableReuse | undefined, level: Level, space: Space, d: Difficulty): Nav | null {
   const kept = from?.navs?.[d];
   if (!kept || kept.jump || kept.space !== space) return null;
   const bodies = navBodies(level, space, d);

@@ -15,12 +15,12 @@ import { doorState, KEY_COLORS } from '../playable/solve';
 import type { Level } from '../types';
 import { analyse, nodeOfSpot, within, type AnalyseOptions, type AreaHint, type MilestoneKind } from './analyse';
 import { checkCheckpoints, settleCheckpoints, type CheckpointReport } from './check';
-import { placeCheckpoints, type PlaceOptions, type PlacedCheckpoint } from './place';
+import { placeCheckpoints, type CrowdedSpot, type PlaceOptions, type PlacedCheckpoint } from './place';
 import type { CheckpointDensity } from './density';
 
 export * from './density';
-export { analyse, type AreaHint, type CheckpointMode } from './analyse';
-export { placeCheckpoints, type PlaceOptions, type PlaceResult, type PlacedCheckpoint } from './place';
+export { analyse, foeCrowds, type AreaHint, type CheckpointMode } from './analyse';
+export { clearlyEvener, placeCheckpoints, type CrowdedSpot, type PlaceOptions, type PlaceResult, type PlacedCheckpoint } from './place';
 export { BRANCH, checkpointOrder, type CheckpointOrder, type OrderedCheckpoint, type OrderOptions } from './order';
 export {
   checkCheckpoints,
@@ -48,6 +48,15 @@ export interface GeneratedCheckpoints {
    * checkpoints are off). The generator may try another variation on false.
    */
   beforeBoss: boolean | null;
+  /** How many were aimed for (DQA-30). */
+  target?: number;
+  /**
+   * The gaps along the main way, in route steps: from the start to the first checkpoint, between each two, and from the
+   * last to the exit (QA2-6's measure; absent when the way cannot be followed).
+   */
+  gaps?: number[];
+  /** With `room` on (PlaceOptions.room): spots on the main way only enemies crowd, where one is still wanted (DQA-30). */
+  crowded?: CrowdedSpot[];
 }
 
 /** Whether the map has a checkpoint just before its first boss on the main way (null: no boss, or no route). */
@@ -71,8 +80,11 @@ export function placeGenerated(level: Level, o: PlaceOptions & { density: Checkp
   const an = analyse(level, o);
   const res = placeCheckpoints(level, { ...o, analysis: an });
   const notes = [...res.warnings, ...res.skipped.map((s) => s.reason)];
+  // (DQA-30: what was aimed for, the gaps, and with `room` on the spots only enemies crowd.)
+  const extra = (lv: Level) => ({ target: res.target, ...(an.ok ? { gaps: routeGaps(an, lv) } : {}), ...(res.crowded ? { crowded: res.crowded } : {}) });
   const first = checkCheckpoints(res.level, { ...o, generated: true, analysis: an });
-  if (first.ok) return { level: res.level, placed: res.placed, ok: true, report: first, notes, beforeBoss: checkpointBeforeBoss(an, res.level) };
+  if (first.ok)
+    return { level: res.level, placed: res.placed, ok: true, report: first, notes, beforeBoss: checkpointBeforeBoss(an, res.level), ...extra(res.level) };
   const fixed = settleCheckpoints(res.level, { ...o, generated: true });
   const ids = new Set(checkpointsOf(fixed.level).map((c) => c.thing.id));
   return {
@@ -82,7 +94,22 @@ export function placeGenerated(level: Level, o: PlaceOptions & { density: Checkp
     report: fixed.report,
     notes: [...notes, ...fixed.done],
     beforeBoss: checkpointBeforeBoss(an, fixed.level),
+    ...extra(fixed.level),
   };
+}
+
+/** The gaps along the main way in route steps: start, each checkpoint on it (by its nearest step), exit (QA2-6). */
+export function routeGaps(an: ReturnType<typeof analyse>, level: Level): number[] {
+  const L = an.route.length;
+  if (!an.ok || !L) return [];
+  const at = checkpointsOf(level)
+    .map((c) => {
+      const node = nodeOfSpot(an.nav, c.floor, c.thing.x, c.thing.y);
+      return node >= 0 ? an.nearIdx[node] : -1;
+    })
+    .filter((i) => i >= 0);
+  const marks = [0, ...at, L - 1].sort((a, b) => a - b);
+  return marks.slice(1).map((m, k) => m - marks[k]);
 }
 
 /** The generator's areas as a hint (plan.areas and built.owner), for floor 0. */

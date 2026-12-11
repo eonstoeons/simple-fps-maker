@@ -21,7 +21,7 @@ import { BRANCH, checkpointOrder, eitherOrderSections } from './order';
 import type { SizeId } from '../generator/rules';
 import { storedOrder } from '../checkpoints';
 import type { Level, Thing } from '../types';
-import { analyse, areaGrid, BAD, badWords, nodeOfSpot, ON_WAY, phaseIndex, type AnalyseOptions, type Analysis, type MilestoneKind } from './analyse';
+import { analyse, areaGrid, BAD, badWords, foeCrowds, nodeOfSpot, ON_WAY, phaseIndex, type AnalyseOptions, type Analysis, type MilestoneKind } from './analyse';
 import { nodeCell } from '../playable/nav';
 import { canEnter, stateGraph } from '../playable/solve';
 import { isFoe } from '../rules';
@@ -42,6 +42,28 @@ export interface PlaceOptions extends AnalyseOptions {
    * preference), to compare the two on the same maps. Default true: such a spot wins (coordinator, 2026-12-08).
    */
   chokepointsFirst?: boolean;
+  /**
+   * Generated maps (DQA-30): when fewer are placed than aimed for (or none before the boss), or (QA2-6) a long stretch
+   * is left with none that a spot only enemies rule out would clearly shorten, also say where one was wanted and the
+   * only thing against the best spot there is enemies standing too near it (PlaceResult.crowded), found by the very
+   * windows, spacing and liking the placer uses. Nothing is moved here; default false (no change to any result).
+   */
+  room?: boolean;
+}
+
+/** DQA-30: a spot on the main way where a checkpoint is wanted and that breaks only the enemy rule. */
+export interface CrowdedSpot {
+  floor: number;
+  x: number;
+  y: number;
+  /** Its place on the main way (route index). */
+  routeIndex: number;
+  /** The enemies that make it "too close to enemies" (foeCrowds), by thing id and the floor they stand on. */
+  foes: { floor: number; id: string }[];
+  /** Wanted just before the boss (the spec's "at least one before any boss"). */
+  beforeBoss: boolean;
+  /** Which checkpoint still wanted it is for (0, 1, …, in the order asked): the spots of one group are choices, best first. */
+  group: number;
 }
 
 export interface PlacedCheckpoint {
@@ -70,6 +92,8 @@ export interface PlaceResult {
   target: number;
   /** Existing checkpoints whose numbers changed (renumbered in path order). */
   renumbered: number;
+  /** With `room` on: spots only enemies crowd where one is still wanted, best first (see PlaceOptions.room). */
+  crowded?: CrowdedSpot[];
 }
 
 /** Where a spot is judged from: its cell. */
@@ -82,12 +106,15 @@ export interface Spot {
   score: number;
 }
 
-/** Why a cell is no checkpoint spot (empty: it is a good one), judged for route step i (or its nearest). */
-export function spotProblems(an: Analysis, floor: number, x: number, y: number, i?: number): string[] {
+/**
+ * Why a cell is no checkpoint spot (empty: it is a good one), judged for route step i (or its nearest). `ignore`: BAD
+ * bits left out of the judgement (DQA-30: BAD.enemy, to find a spot only enemies crowd; default none, the full rules).
+ */
+export function spotProblems(an: Analysis, floor: number, x: number, y: number, i?: number, ignore = 0): string[] {
   const out: string[] = [];
   const fl = an.level.floors[floor];
   if (!fl || x < 0 || y < 0 || x >= fl.width || y >= fl.height) return ['off the map'];
-  const bits = an.bad[floor][y * fl.width + x];
+  const bits = an.bad[floor][y * fl.width + x] & ~ignore;
   if (bits) out.push(...badWords(bits));
   const node = nodeOfSpot(an.nav, floor, x, y);
   if (node < 0) return out.length ? out : ['not on open floor'];
@@ -275,8 +302,11 @@ function spotScore(an: Analysis, floor: number, x: number, y: number, i: number)
   return s;
 }
 
-/** The best spot by route step i (within `reach` cells of it; default: the way's own cell), or null. */
-export function spotNear(an: Analysis, i: number, reach = ON_WAY): Spot | null {
+/**
+ * The best spot by route step i (within `reach` cells of it; default: the way's own cell), or null. `ignore`: BAD bits
+ * left out (see spotProblems; default none).
+ */
+export function spotNear(an: Analysis, i: number, reach = ON_WAY, ignore = 0): Spot | null {
   const r = an.route[i];
   const fl = an.level.floors[r.floor];
   let best: Spot | null = null;
@@ -285,9 +315,9 @@ export function spotNear(an: Analysis, i: number, reach = ON_WAY): Spot | null {
       const x = r.x + dx;
       const y = r.y + dy;
       if (x < 0 || y < 0 || x >= fl.width || y >= fl.height) continue;
-      if (an.bad[r.floor][y * fl.width + x]) continue;
+      if (an.bad[r.floor][y * fl.width + x] & ~ignore) continue;
       // Judged by this route step and by where the checker places it (its nearest step), so the two always agree.
-      if (spotProblems(an, r.floor, x, y, i).length || spotProblems(an, r.floor, x, y).length) continue;
+      if (spotProblems(an, r.floor, x, y, i, ignore).length || spotProblems(an, r.floor, x, y, undefined, ignore).length) continue;
       const node = nodeOfSpot(an.nav, r.floor, x, y);
       // On the way itself: the player walks over it (the generated-map gate's own test).
       if (node < 0 || an.nearDist[node] < 0 || an.nearDist[node] > ON_WAY) continue;
@@ -319,6 +349,15 @@ const SPREAD: Record<Exclude<CheckpointDensity, 'off'>, number> = { few: 1.6, no
 // On a cell the main way runs through (QA2: the game lights a pad within 0.6 cells, so one beside the way can be
 // walked past); the gate allows one cell either side.
 const REACH: Record<Exclude<CheckpointDensity, 'off'>, number> = { few: ON_WAY, normal: ON_WAY, many: ON_WAY };
+
+/** DQA-30: how many spots that only enemies crowd are offered for each checkpoint still wanted. */
+const ROOM_OPTIONS = 8;
+
+/**
+ * QA2-6: the longest stretch of the main way with no checkpoint (route steps: start, checkpoints, exit) is clearly
+ * shorter: by a tenth, and 15 steps at least. Room is asked and made only for that, when the count is not the reason.
+ */
+export const clearlyEvener = (before: number, after: number): boolean => after <= Math.min(0.9 * before, before - 15);
 
 /** How strongly each kind of progress point anchors a checkpoint just after it (a door opened on the way on most). */
 const ANCHOR: Partial<Record<MilestoneKind, number>> = {
@@ -473,13 +512,20 @@ export function placeCheckpoints(level: Level, o: PlaceOptions = {}): PlaceResul
     if (got === undefined) cut.set(i, (got = crossedByEveryWay(an, s, i)));
     return got;
   };
-  type Pick = { floor: number; x: number; y: number; i: number; spot?: Spot; reason: string; keep?: Thing };
+  type Pick = { floor: number; x: number; y: number; i: number; spot?: Spot; reason: string; keep?: Thing; crowded?: boolean };
   const picks: Pick[] = have.map((h) => ({ floor: h.floor, x: h.x, y: h.y, i: h.i, reason: 'already on the map', keep: h.thing }));
-  const fits = (s: Spot, i: number) =>
+  // (`but`: as if that pick were not there, for a spot that would take its place: QA2-6.)
+  const fits = (s: Spot, i: number, but?: Pick) =>
     picks.every(
-      (p) => !tooClose(an, { floor: s.floor, x: s.x, y: s.y, i: checkAt(s.floor, s.x, s.y, i) }, { ...p, i: checkAt(p.floor, p.x, p.y, p.i) }, spread),
+      (p) =>
+        p === but || !tooClose(an, { floor: s.floor, x: s.x, y: s.y, i: checkAt(s.floor, s.x, s.y, i) }, { ...p, i: checkAt(p.floor, p.x, p.y, p.i) }, spread),
     );
-  const choose = (lo: number, hi: number, ideal: number, spacing: number): { i: number; s: Spot } | null => {
+  type Got = { i: number; s: Spot };
+  type Chooser<T extends Got> = (lo: number, hi: number, ideal: number, spacing: number) => T | null;
+  /** How much the placer likes step i's spot for a window, less the walk-round bonus and the tie-breaking jitter. */
+  const liking = (i: number, s: Spot, ideal: number, spacing: number) =>
+    -Math.abs(along(i) - ideal) / Math.max(1e-6, spacing) + 1.2 * after[i] + 0.25 * s.score;
+  const choose: Chooser<Got & { v: number }> = (lo, hi, ideal, spacing) => {
     let best: { i: number; s: Spot; v: number } | null = null;
     for (let i = Math.max(END_GAP, lo); i <= Math.min(L - END_GAP - 1, hi); i++) {
       const s = spotAt(i);
@@ -487,7 +533,7 @@ export function placeCheckpoints(level: Level, o: PlaceOptions = {}): PlaceResul
       // the plain minimum (coordinator: progress points win over even spacing).
       const gapHere = after[i] >= 1 ? minSteps : minGap;
       if (!s || !fits(s, i) || picks.some((p) => p.i >= 0 && Math.abs(p.i - i) < gapHere)) continue;
-      const base = -Math.abs(along(i) - ideal) / Math.max(1e-6, spacing) + 1.2 * after[i] + 0.25 * s.score + rng.next() * 0.01;
+      const base = liking(i, s, ideal, spacing) + rng.next() * 0.01;
       // The walk round (unavoidable) only when it could make this one the best (the same pick, far fewer walks: DQA-31).
       if (best && base + CHOKE <= best.v) continue;
       const v = base + (unavoidable(s, i) ? CHOKE : 0);
@@ -496,13 +542,20 @@ export function placeCheckpoints(level: Level, o: PlaceOptions = {}): PlaceResul
     return best;
   };
   // Before the boss first (spec: at least one before any boss), outside its arena.
+  // (Just before it; failing that, anywhere in the 60 steps before it: what "before the boss" is measured by.)
+  const beforeBoss = <T extends Got>(pick: Chooser<T>): T | null =>
+    boss
+      ? (pick(Math.max(END_GAP, boss.index - 45), boss.index - 3, along(Math.max(0, boss.index - 8)), 20 / Math.max(1, L)) ??
+        pick(Math.max(END_GAP, boss.index - 60), boss.index - 3, along(Math.max(0, boss.index - 8)), 20 / Math.max(1, L)))
+      : null;
+  let bossMissing = false;
   if (boss && want > 0 && !picks.some((p) => p.i < boss.index && p.i >= boss.index - 60)) {
-    // Just before it; failing that, anywhere in the 60 steps before it (what "before the boss" is measured by).
-    const got =
-      choose(Math.max(END_GAP, boss.index - 45), boss.index - 3, along(Math.max(0, boss.index - 8)), 20 / Math.max(1, L)) ??
-      choose(Math.max(END_GAP, boss.index - 60), boss.index - 3, along(Math.max(0, boss.index - 8)), 20 / Math.max(1, L));
+    const got = beforeBoss(choose);
     if (got) picks.push({ floor: got.s.floor, x: got.s.x, y: got.s.y, i: got.i, spot: got.s, reason: 'just before the boss, out of its sight' });
-    else skipped.push({ reason: 'No safe spot just before the boss (every place near its arena is in its sight or too cramped).', routeIndex: boss.index });
+    else {
+      bossMissing = true;
+      skipped.push({ reason: 'No safe spot just before the boss (every place near its arena is in its sight or too cramped).', routeIndex: boss.index });
+    }
   }
   // The start and the exit keep the checkpoints' spacing from them, unless a fight lies between (CKORD-004, DQA-29: on
   // a short way the only safe spot can be just before the last room's fight, near the exit).
@@ -512,10 +565,12 @@ export function placeCheckpoints(level: Level, o: PlaceOptions = {}): PlaceResul
   while (tail > L - 1 - minSteps && tail > 0 && route[L - 1].t - route[tail].t < END_FIGHT_SECONDS) tail--;
   const from = (m: number) => (m === 0 ? lead : m + minSteps);
   const upTo = (m: number) => (m === L - 1 ? tail : m - minSteps);
-  // Then evenly in play time.
-  const need = target - picks.length;
-  for (let k = 0; k < need; k++) {
-    // The biggest gap (how far along the way) between the start, the checkpoints so far and the exit.
+  /**
+   * The next spot evenly in play time: in the biggest gap (how far along the way) between the start, the checkpoints so
+   * far and the exit; nowhere there, in any other gap. 'none': no gap at all; null: no spot in any gap. `missed`: told
+   * of a biggest gap with no spot (QA2-6: where the spacing goes uneven).
+   */
+  const nextGap = <T extends Got>(pick: Chooser<T>, missed?: (a: number, b: number) => void): T | null | 'none' => {
     const marks = [0, ...picks.map((p) => p.i).filter((i) => i >= 0), L - 1].sort((a, b) => a - b);
     let gapAt = -1;
     let gap = 0;
@@ -526,30 +581,145 @@ export function placeCheckpoints(level: Level, o: PlaceOptions = {}): PlaceResul
         gapAt = j;
       }
     }
-    if (gapAt < 0) break;
+    if (gapAt < 0) return 'none';
     const a = marks[gapAt];
     const b = marks[gapAt + 1];
     const ideal = (along(a) + along(b)) / 2;
-    const got = choose(from(a), upTo(b), ideal, Math.max(10 / L, gap / 2));
+    const got = pick(from(a), upTo(b), ideal, Math.max(10 / L, gap / 2));
+    if (got) return got;
+    missed?.(a, b);
+    // Nowhere in the biggest gap: try every gap before giving up.
+    let any: T | null = null;
+    for (let j = 0; j + 1 < marks.length && !any; j++) {
+      if (j === gapAt) continue;
+      const a2 = marks[j];
+      const b2 = marks[j + 1];
+      any = pick(from(a2), upTo(b2), (along(a2) + along(b2)) / 2, Math.max(10 / L, (along(b2) - along(a2)) / 2));
+    }
+    return any;
+  };
+  // Then evenly in play time.
+  const need = target - picks.length;
+  const missedGaps: [number, number][] = [];
+  const miss = (a: number, b: number) => {
+    if (!missedGaps.some(([p, q]) => p === a && q === b)) missedGaps.push([a, b]);
+  };
+  // (QA2-6, `room`: each window a spot was chosen in, and how much it was liked; nothing else changes.)
+  const windows: { lo: number; hi: number; ideal: number; spacing: number; got: Got & { v: number } }[] = [];
+  const chooseSeen: Chooser<Got & { v: number }> = (lo, hi, ideal, spacing) => {
+    const got = choose(lo, hi, ideal, spacing);
+    if (got && o.room) windows.push({ lo, hi, ideal, spacing, got });
+    return got;
+  };
+  for (let k = 0; k < need; k++) {
+    const got = nextGap(chooseSeen, miss);
+    if (got === 'none') break;
     if (!got) {
-      // Nowhere in the biggest gap: try every gap before giving up.
-      let any: { i: number; s: Spot } | null = null;
-      for (let j = 0; j + 1 < marks.length && !any; j++) {
-        if (j === gapAt) continue;
-        const a2 = marks[j];
-        const b2 = marks[j + 1];
-        any = choose(from(a2), upTo(b2), (along(a2) + along(b2)) / 2, Math.max(10 / L, (along(b2) - along(a2)) / 2));
-      }
-      if (!any) {
-        skipped.push({
-          reason: `Only ${picks.length} safe spot${picks.length === 1 ? '' : 's'} on the main way (the rest are too close to enemies, doorways, the start or the exit, or to another checkpoint${either.length ? ', or where keys or switches can be taken in either order' : ''}).`,
-        });
-        break;
-      }
-      picks.push({ floor: any.s.floor, x: any.s.x, y: any.s.y, i: any.i, spot: any.s, reason: because[any.i] || 'on a long stretch' });
-      continue;
+      skipped.push({
+        reason: `Only ${picks.length} safe spot${picks.length === 1 ? '' : 's'} on the main way (the rest are too close to enemies, doorways, the start or the exit, or to another checkpoint${either.length ? ', or where keys or switches can be taken in either order' : ''}).`,
+      });
+      break;
     }
     picks.push({ floor: got.s.floor, x: got.s.x, y: got.s.y, i: got.i, spot: got.s, reason: because[got.i] || 'on a long stretch' });
+  }
+  // DQA-30 (generated maps, `room`): where one is still wanted (before the boss, then the gaps, by the same windows and
+  // spacing; QA2-6: and a biggest gap that had no spot, or a gap whose spot is one the placer liked less than a spot
+  // only enemies ruled out, where the spacing went uneven), the spots that break only the enemy rule, those crowded by
+  // the fewest enemies first, and the enemies that crowd each: a few to choose from for each checkpoint wanted. The
+  // first of each is held as a pick only while the next is chosen (so two are never asked for too close together),
+  // then taken out again: nothing is placed here.
+  const crowded: CrowdedSpot[] = [];
+  if (o.room && (bossMissing || picks.length < target || missedGaps.length || windows.length)) {
+    const crowdSpots = new Map<number, Spot | null>();
+    const crowdAt = (i: number) => {
+      if (!crowdSpots.has(i)) {
+        const s = i >= END_GAP && i < L - END_GAP && !inEither(i) ? spotNear(an, i, REACH[density], BAD.enemy) : null;
+        // (Only a spot the enemy rule rules out: any other is one the placer could already use.)
+        crowdSpots.set(i, s && an.bad[s.floor][s.y * an.level.floors[s.floor].width + s.x] & BAD.enemy ? s : null);
+      }
+      return crowdSpots.get(i)!;
+    };
+    const foesAt = (s: Spot) => {
+      const out: { floor: number; id: string }[] = [];
+      an.level.floors.forEach((fl, g) => {
+        for (const t of fl.things) if (foeCrowds(an.level, !!an.upper, s.floor, s.x, s.y, g, t)) out.push({ floor: g, id: t.id });
+      });
+      return out;
+    };
+    type Crowd = Got & { options: (Got & { foes: CrowdedSpot['foes'] })[] };
+    // As `choose` (the same window, spacing and liking, less the walk-round bonus), but every spot, fewest enemies first.
+    const crowdIn: Chooser<Crowd> = (lo, hi, ideal, spacing) => {
+      const list: (Got & { foes: CrowdedSpot['foes']; v: number })[] = [];
+      for (let i = Math.max(END_GAP, lo); i <= Math.min(L - END_GAP - 1, hi); i++) {
+        const s = crowdAt(i);
+        const gapHere = after[i] >= 1 ? minSteps : minGap;
+        if (!s || !fits(s, i) || picks.some((p) => p.i >= 0 && Math.abs(p.i - i) < gapHere)) continue;
+        list.push({ i, s, foes: foesAt(s), v: liking(i, s, ideal, spacing) });
+      }
+      list.sort((p, q) => p.foes.length - q.foes.length || q.v - p.v || p.i - q.i);
+      return list.length ? { i: list[0].i, s: list[0].s, options: list.slice(0, ROOM_OPTIONS) } : null;
+    };
+    let group = 0;
+    const ask = (got: Crowd, nearBoss: boolean) => {
+      picks.push({ floor: got.s.floor, x: got.s.x, y: got.s.y, i: got.i, spot: got.s, reason: '', crowded: true });
+      for (const c of got.options) crowded.push({ floor: c.s.floor, x: c.s.x, y: c.s.y, routeIndex: c.i, foes: c.foes, beforeBoss: nearBoss, group });
+      group++;
+    };
+    if (bossMissing) {
+      const got = beforeBoss(crowdIn);
+      if (got) ask(got, true);
+    }
+    while (picks.length < target) {
+      const got = nextGap(crowdIn);
+      if (!got || got === 'none') break;
+      ask(got, false);
+    }
+    // The longest stretch with none, with the checkpoints placed (one taken out, one put in).
+    const longestWith = (out: Pick | null, add: number) => {
+      const marks = [0, ...picks.filter((p) => !p.crowded && p !== out && p.i >= 0).map((p) => p.i), add, L - 1].sort((a, b) => a - b);
+      let most = 0;
+      for (let j = 0; j + 1 < marks.length; j++) most = Math.max(most, marks[j + 1] - marks[j]);
+      return most;
+    };
+    const longestNow = longestWith(null, 0);
+    // (A gap with no spot that is still a gap: nothing placed or asked for in it since; only spots that make it clearly
+    // shorter.)
+    for (const [a, b] of missedGaps) {
+      if (picks.some((p) => p.i > a && p.i < b)) continue;
+      const got = crowdIn(from(a), upTo(b), (along(a) + along(b)) / 2, Math.max(10 / L, (along(b) - along(a)) / 2));
+      const options = got ? got.options.filter((c) => clearlyEvener(longestNow, longestWith(null, c.i))) : [];
+      if (options.length) ask({ i: options[0].i, s: options[0].s, options }, false);
+    }
+    for (let k = picks.length - 1; k >= 0; k--) if (picks[k].crowded) picks.splice(k, 1);
+    // (A spot chosen where one only enemies ruled out is liked better, by the very same liking and walk-round bonus:
+    // that one in its place, so placing again picks it by itself. Asked for only; the map is judged after.)
+    const crowdCut = new Map<number, boolean>();
+    for (const w of windows) {
+      const mine = picks.find((p) => p.i === w.got.i && !p.keep);
+      if (!mine) continue;
+      const better: (Got & { foes: CrowdedSpot['foes']; v: number })[] = [];
+      for (let i = Math.max(END_GAP, w.lo); i <= Math.min(L - END_GAP - 1, w.hi); i++) {
+        const s = crowdAt(i);
+        const gapHere = after[i] >= 1 ? minSteps : minGap;
+        if (!s || !fits(s, i, mine) || picks.some((p) => p !== mine && p.i >= 0 && Math.abs(p.i - i) < gapHere)) continue;
+        if (!clearlyEvener(longestNow, longestWith(mine, i))) continue;
+        const base = liking(i, s, w.ideal, w.spacing);
+        // (Clearly better: more than the jitter the placer breaks ties with.)
+        if (base + CHOKE <= w.got.v + 0.02) continue;
+        let cut = false;
+        if (base <= w.got.v + 0.02) {
+          if (!crowdCut.has(i)) crowdCut.set(i, crossedByEveryWay(an, s, i));
+          cut = crowdCut.get(i)!;
+          if (!cut) continue;
+        }
+        better.push({ i, s, foes: foesAt(s), v: base + (cut ? CHOKE : 0) });
+      }
+      if (!better.length) continue;
+      better.sort((p, q) => p.foes.length - q.foes.length || q.v - p.v || p.i - q.i);
+      for (const c of better.slice(0, ROOM_OPTIONS))
+        crowded.push({ floor: c.s.floor, x: c.s.x, y: c.s.y, routeIndex: c.i, foes: c.foes, beforeBoss: false, group });
+      group++;
+    }
   }
   // Number everything in main-way order (existing ones with no place on the way keep their order, after).
   const ordered = [...picks].sort(
@@ -577,7 +747,8 @@ export function placeCheckpoints(level: Level, o: PlaceOptions = {}): PlaceResul
     placed.push({ id, n, floor: s.floor, x: s.x, y: s.y, angle: s.angle, routeIndex: p.i, reason: p.reason });
   });
   if (renumbered) warnings.push(`${renumbered} checkpoint${renumbered === 1 ? ' was' : 's were'} renumbered so the numbers go up along the way to the exit.`);
-  if (!placed.length && !renumbered) return { level, placed, skipped, warnings, target, renumbered };
+  const room = crowded.length ? { crowded } : {};
+  if (!placed.length && !renumbered) return { level, placed, skipped, warnings, target, renumbered, ...room };
   const out: Level = {
     ...level,
     floors: level.floors.map((fl, f) => {
@@ -611,7 +782,7 @@ export function placeCheckpoints(level: Level, o: PlaceOptions = {}): PlaceResul
       floors: out.floors.map((fl) => (fl.things.some((t) => stray.has(t.id)) ? { ...fl, things: fl.things.filter((t) => !stray.has(t.id)) } : fl)),
     };
     fin = checkpointOrder(kept, { ...o, analysis: an });
-    if (!fin.ok) return { level, placed: [], skipped, warnings, target, renumbered: 0 };
+    if (!fin.ok) return { level, placed: [], skipped, warnings, target, renumbered: 0, ...room };
   }
   if (fin.ok && fin.changed) {
     const nOf = new Map(fin.order.map((r) => [r.id, r.n]));
@@ -620,5 +791,5 @@ export function placeCheckpoints(level: Level, o: PlaceOptions = {}): PlaceResul
   }
   // Reported, not guessed: checkpoints a player may reach in either order (numbered by the shortest way).
   if (fin.ok) warnings.push(...fin.warnings.filter((w) => w.includes('either order')));
-  return { level: fin.ok ? fin.level : out, placed, skipped, warnings, target, renumbered };
+  return { level: fin.ok ? fin.level : out, placed, skipped, warnings, target, renumbered, ...room };
 }

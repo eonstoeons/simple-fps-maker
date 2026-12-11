@@ -4355,6 +4355,70 @@
     38,
     38
    ]
+  },
+  "fx_bigcase0": {
+   "name": "Large casing 1",
+   "kind": "effect"
+  },
+  "fx_bigcase1": {
+   "name": "Large casing 2",
+   "kind": "effect"
+  },
+  "fx_bigcase2": {
+   "name": "Large casing 3",
+   "kind": "effect"
+  },
+  "fx_bigcase3": {
+   "name": "Large casing 4",
+   "kind": "effect"
+  },
+  "fx_cell0": {
+   "name": "Spent energy cell 1",
+   "kind": "effect"
+  },
+  "fx_cell1": {
+   "name": "Spent energy cell 2",
+   "kind": "effect"
+  },
+  "fx_cell2": {
+   "name": "Spent energy cell 3",
+   "kind": "effect"
+  },
+  "fx_cell3": {
+   "name": "Spent energy cell 4",
+   "kind": "effect"
+  },
+  "fx_core0": {
+   "name": "Spent power core 1",
+   "kind": "effect"
+  },
+  "fx_core1": {
+   "name": "Spent power core 2",
+   "kind": "effect"
+  },
+  "fx_core2": {
+   "name": "Spent power core 3",
+   "kind": "effect"
+  },
+  "fx_core3": {
+   "name": "Spent power core 4",
+   "kind": "effect"
+  },
+  "fx_shard0": {
+   "name": "Alien fragments 1",
+   "kind": "effect"
+  },
+  "fx_shard1": {
+   "name": "Alien fragments 2",
+   "kind": "effect"
+  },
+  "fx_shard2": {
+   "name": "Alien fragments 3",
+   "kind": "effect"
+  },
+  "fx_shard3": {
+   "name": "Alien fragments 4",
+   "kind": "effect"
   }
  }
 }

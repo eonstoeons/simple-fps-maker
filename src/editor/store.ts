@@ -79,6 +79,8 @@ import { makeBundle, releaseSounds, type GameBundle } from '../player/bundle';
 import { registerProjectWeapons } from '../weaponstudio/engine';
 import type { WeaponDesign } from '../weaponstudio/def';
 import { weaponArtSource } from '../weaponstudio/browser';
+import { testRange } from '../weaponstudio/range';
+import type { WeaponId } from '../project/things';
 import { setProjectTextures } from '../assets/builtin';
 import { averageColor, cloneCanvas, decodeImage, encodePng, MAX_PICTURE_SIDE, pictureTooBig } from './art';
 import { textureCache } from './map/textureCache';
@@ -3468,6 +3470,24 @@ export class EditorStore {
         ? `Playing "${plan.title}" from its title screen.`
         : `Playtest of "${level.name}" started${target.kind === 'campaign' || target.kind === 'episode' ? ` (it goes on in "${plan.title}")` : ''}.`,
     );
+    return true;
+  }
+
+  /**
+   * Try a weapon in a test range (the Weapon Studio's Feel tab, Game settings → Weapons → Feel…): the real game, on a
+   * range map of its own with the weapon in hand, played from a copy (the project and its maps are not changed).
+   */
+  tryWeapon(w: WeaponId, name: string): boolean {
+    if (!this.state.play) this.settle();
+    const project = this.state.project;
+    if (!project || this.state.play) return false;
+    const level = testRange(w, name);
+    const copy = { ...project, levels: [...project.levels, level] };
+    void this.flushAutosave();
+    this.previewSound(null);
+    this.closeDialog();
+    this.set({ play: { level, bundle: this.bundle(copy), target: { kind: 'map', id: level.id }, fromTitle: false, intros: false } });
+    this.log('info', `Trying the ${name} in a test range (Esc, then Stop, to come back).`);
     return true;
   }
 

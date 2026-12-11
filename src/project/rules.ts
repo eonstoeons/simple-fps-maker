@@ -11,6 +11,7 @@ import { DEFAULT_MULTIPLAYER, normalizeMultiplayer } from './multiplayer';
 import { DEFAULT_FLASHLIGHT, normalizeFlashlight } from './flashlight';
 import { DEFAULT_HANDS, normalizeHands } from './hands';
 import { DEFAULT_AIM, defaultWeaponAim, normalizeAim, normalizeWeaponAim } from './aiming';
+import { normalizeFeel } from './feel';
 import { CREATURE_LIST, getCreature } from '../assets/library';
 import { LEFT_OUT_WEAPONS, PACK_WEAPON_LIST, getPackWeapon, onProjectWeapons, weaponBase, type PackWeapon } from '../assets/weaponPacks';
 import type { AimStyle, WeaponAim } from './aiming';
@@ -581,9 +582,13 @@ export function withWeaponSettings(weapons: GameSettings['weapons'], w: WeaponRe
     delete rest[w];
     return rest;
   }
-  const out = { ...weapons, [w]: value };
+  // Feel changes are kept only while there are some (none: the weapon's own feel, as it comes).
+  const feel = normalizeFeel(value.feel);
+  const { feel: _was, ...rest } = value;
+  void _was;
+  const out = { ...weapons, [w]: feel ? { ...rest, feel } : rest };
   const p = isClassicWeapon(w) ? undefined : getPackWeapon(w);
-  if (p && JSON.stringify(value) === JSON.stringify(packWeaponSettings(p))) delete out[w];
+  if (p && JSON.stringify(out[w]) === JSON.stringify(packWeaponSettings(p))) delete out[w];
   return out;
 }
 
@@ -766,6 +771,9 @@ export function normalizeRules(raw: Record<string, unknown>): GameRules {
       out.archery = arch;
     }
     out.aim = normalizeWeaponAim(r.aim, like, base.aim);
+    // Recoil, cases and handling: only what the creator changed (missing in older projects: as each weapon comes).
+    const feel = normalizeFeel(r.feel);
+    if (feel) out.feel = feel;
     return out;
   };
   // A game saved before aiming existed (no aim settings) keeps its minigun as it came then: it did not aim

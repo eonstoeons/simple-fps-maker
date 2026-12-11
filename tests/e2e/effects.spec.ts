@@ -161,8 +161,12 @@ test('effects: bullets mark each surface, guns throw cases, tracers, explosions,
   await look(page, 12.5, 5, 0);
   s = await page.evaluate(() => window.sfm.play.fire(0.03));
   expect(s.weapon).toBe('shotgun');
-  expect(s.fx.made.shell).toBe(1);
   expect(s.puffs).toBeGreaterThanOrEqual(4);
+  // The pump shotgun's shell comes out when the pump is worked (its second firing picture, 0.08 s after the shot:
+  // weapon feel, src/project/feel.ts), not on the shot itself.
+  expect(s.fx.made.shell ?? 0).toBe(0);
+  s = await sim(page, 0.1);
+  expect(s.fx.made.shell).toBe(1);
   await page.screenshot({ path: `${SHOTS}/e06-shotgun-shell.png` });
   await page.evaluate(() => {
     window.sfm.play.give('minigun');

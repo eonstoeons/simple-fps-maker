@@ -24,6 +24,7 @@ import type { SkyId } from './skies';
 import type { LevelStory, Story } from './story';
 import type { TouchSettings } from './touch';
 import type { ControllerSettings } from './controller';
+import type { FeelOverrides } from './feel';
 import type { MusicRecipe } from '../music/types';
 
 export const PROJECT_FORMAT = 'simple-fps-maker/project';
@@ -610,6 +611,11 @@ export interface WeaponSettings {
   archery?: ArcherySettings;
   /** Aiming down the sights with this weapon (when aiming is on: Game settings → Aiming). */
   aim?: WeaponAim;
+  /**
+   * How it kicks, what it throws out and how it moves in the hands: only what the creator changed from its category's
+   * (src/project/feel.ts). Absent: as it comes.
+   */
+  feel?: FeelOverrides;
 }
 
 /** An enemy's normal numbers, set by the creator. Placed enemies can override them. */
@@ -705,6 +711,12 @@ export interface GameSettings {
    * world; deathmatch, team and horde have no checkpoints. Players can switch it for their own game in the pause menu.
    */
   checkpointRespawn?: CheckpointRespawn;
+  /**
+   * Shots kick the view (recoil): the view and the aim jump with each shot and settle back (src/project/feel.ts).
+   * Missing (and every project made before it): on. false: the view stays still for the whole game (the weapon picture
+   * still kicks). Players can calm it further for themselves (the player's "calm" and view-bob choices).
+   */
+  viewKick?: boolean;
 }
 
 /** How the player comes back to a checkpoint after dying alone (GameSettings.checkpointRespawn). */

@@ -355,11 +355,20 @@ void main() {
 /** Screen-space pictures (the weapon in the player's hands), drawn over the world. */
 const OVERLAY_VS = `#version 300 es
 uniform vec4 uRect;
+// A turn: cosine, sine (of the angle in clip space), and the point it turns about (clip space); uHalf: half the screen in pixels.
+uniform vec4 uTurn;
+uniform vec2 uHalf;
 out vec2 vUV;
 void main() {
   vec2 c = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1));
   vUV = c;
-  gl_Position = vec4(mix(uRect.x, uRect.z, c.x), mix(uRect.y, uRect.w, c.y), 0.0, 1.0);
+  vec2 p = vec2(mix(uRect.x, uRect.z, c.x), mix(uRect.y, uRect.w, c.y));
+  if (uTurn.y != 0.0) {
+    vec2 d = (p - uTurn.zw) * uHalf;
+    d = vec2(d.x * uTurn.x - d.y * uTurn.y, d.x * uTurn.y + d.y * uTurn.x);
+    p = uTurn.zw + d / uHalf;
+  }
+  gl_Position = vec4(p, 0.0, 1.0);
 }`;
 
 const OVERLAY_FS = `#version 300 es
@@ -502,7 +511,7 @@ const SKY_UNIFORMS = [
 const LINE_UNIFORMS = ['uViewProj', 'uColor', 'uEye', 'uFogColor', 'uFogDensity', 'uAmbient', 'uTint', 'uDither', 'uFlash'] as const;
 const POINT_UNIFORMS = ['uViewProj', 'uPixels', 'uEye', 'uFogColor', 'uFogDensity', 'uAmbient', 'uTint', 'uDither', 'uFlash'] as const;
 const BLIT_UNIFORMS = ['uImage', 'uScale', 'uWobble', 'uTime', 'uVignette', 'uHeat', 'uGrain'] as const;
-const OVERLAY_UNIFORMS = ['uRect', 'uImage', 'uLight', 'uTint', 'uDither'] as const;
+const OVERLAY_UNIFORMS = ['uRect', 'uTurn', 'uHalf', 'uImage', 'uLight', 'uTint', 'uDither'] as const;
 
 type Vec3 = [number, number, number];
 const mixV = (a: readonly number[], b: readonly number[], t: number): Vec3 => [0, 1, 2].map((i) => a[i] + (b[i] - a[i]) * t) as Vec3;
@@ -553,6 +562,9 @@ export interface OverlayItem {
   h: number;
   /** Drawn mirrored left to right (a left-handed player). */
   flip?: boolean;
+  /** Turned clockwise by this many radians (a weapon's kick) about `pivot` (640 × 400 screen; default the picture's middle). */
+  rot?: number;
+  pivot?: [number, number];
 }
 
 export interface Camera {
@@ -1561,6 +1573,7 @@ export class Renderer {
     gl.uniform1f(this.overlayU.uLight, o.light);
     gl.uniform3fv(this.overlayU.uTint, hexToRgb(f.env.lightTint));
     gl.uniform1f(this.overlayU.uDither, this.preset === 'dos' ? 1 : 0);
+    gl.uniform2f(this.overlayU.uHalf, w / 2, h / 2);
     gl.bindVertexArray(this.emptyVao);
     for (const it of o.items) {
       const tex = this.overlayTex.get(it.id);
@@ -1580,6 +1593,14 @@ export class Renderer {
       const y1 = y0 + it.h * scale;
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.uniform4f(this.overlayU.uRect, (x0 / w) * 2 - 1, 1 - (y0 / h) * 2, (x1 / w) * 2 - 1, 1 - (y1 / h) * 2);
+      // Turned about its pivot (mirrored for a left-handed player); clockwise on screen is the other way in clip space (y up).
+      const rot = it.rot ? (it.flip ? -it.rot : it.rot) : 0;
+      if (rot) {
+        const [px, py] = it.pivot ?? [it.x + it.w / 2, it.y + it.h / 2];
+        const sx = w / 2 + (px - o.base.w / 2) * scale;
+        const sy = h - (o.base.h - py) * scale;
+        gl.uniform4f(this.overlayU.uTurn, Math.cos(-rot), Math.sin(-rot), (sx / w) * 2 - 1, 1 - (sy / h) * 2);
+      } else gl.uniform4f(this.overlayU.uTurn, 1, 0, 0, 0);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
   }

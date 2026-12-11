@@ -552,6 +552,60 @@ def casing_frames(sid, label, body, base, length, width, base_len):
 
 casing_frames('casing', 'Brass casing', (206, 160, 62), (176, 136, 52), 24, 9, 3)
 casing_frames('shell', 'Shotgun shell', (176, 36, 28), (214, 172, 70), 26, 11, 8)
+# A long rifle (or grenade) case: darker, longer brass with a thick rim.
+casing_frames('bigcase', 'Large casing', (196, 148, 56), (160, 118, 44), 34, 11, 4)
+
+
+def capsule_frames(sid, label, cap, glow, length, width, band, rings):
+    """A spent energy cell or power core tumbling: steel end caps round a glowing band (white-hot in the middle)."""
+    for i in range(4):
+        rgb, alpha = blank()
+        ang = i * math.pi / 4 + 0.35
+        ca, sa = math.cos(ang), math.sin(ang)
+        u = (XX - CX) * ca + (YY - CY) * sa  # along
+        v = -(XX - CX) * sa + (YY - CY) * ca  # across
+        # Rounded ends: a capsule.
+        r = width / 2
+        cu = np.clip(np.abs(u), 0, length / 2 - r)
+        m = np.hypot(np.abs(u) - cu, v) < r
+        shade = np.clip(1 - (v + r) / width, 0, 1)
+        steel = ramp(shade, [(0, np.array(cap) * 0.4), (0.55, cap), (0.8, np.minimum(255, np.array(cap) * 1.4)), (1, np.array(cap) * 0.75)])
+        rgb[m] = steel[m]
+        hot = np.clip(1 - np.abs(v) / r, 0, 1)
+        lit = ramp(hot, [(0, np.array(glow) * 0.5), (0.55, glow), (1, (255, 255, 255))])
+        mg = m & (np.abs(u) < band / 2)
+        rgb[mg] = lit[mg]
+        # Dark grooves across the steel.
+        for k in range(rings):
+            at = band / 2 + 1.5 + k * 2.5
+            g = m & (np.abs(np.abs(u) - at) < 0.6)
+            rgb[g] = np.array(cap) * 0.35
+        alpha |= m
+        add(f'fx_{sid}{i}', paint(rgb, alpha), f'{label} {i + 1}', 'combat')
+
+
+capsule_frames('cell', 'Spent energy cell', (150, 160, 172), (70, 200, 255), 26, 10, 10, 2)
+capsule_frames('core', 'Spent power core', (120, 112, 128), (255, 120, 40), 30, 15, 14, 2)
+
+# Alien fragments: a few sharp chitin shards with a sickly green glow along their edges.
+for i in range(4):
+    rgb, alpha = blank()
+    g = np.random.default_rng(560 + i)
+    for k in range(3):
+        a = i * math.pi / 4 + k * 2.1 + g.random() * 0.4
+        cx, cy = CX + math.cos(a) * 6 * (k > 0), CY + math.sin(a) * 6 * (k > 0)
+        n = 3 + (k % 2)
+        pts = []
+        for j in range(n):
+            b = a + j * math.tau / n + (g.random() - 0.5) * 0.7
+            rr = (5 + g.random() * 6) * (1.6 if j == 0 else 1)
+            pts.append((cx + math.cos(b) * rr, cy + math.sin(b) * rr))
+        m = polygon_mask(pts)
+        d = np.hypot(XX - cx, YY - cy)
+        col = ramp(np.clip(1 - d / 12, 0, 1), [(0, (40, 70, 30)), (0.5, (90, 150, 60)), (1, (190, 255, 120))])
+        rgb[m] = col[m]
+        alpha |= m
+    add(f'fx_shard{i}', paint(rgb, alpha), f'Alien fragments {i + 1}', 'combat')
 
 # Electric arc: crackling lines of lightning between points, with a blue glow.
 for i in range(3):

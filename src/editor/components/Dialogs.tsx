@@ -58,6 +58,8 @@ export function Modal({
   const ref = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  const keepRef = useRef(keepFocus);
+  keepRef.current = keepFocus;
   // Focus the first box once, when the window opens (not after every change in it).
   useEffect(() => {
     if (keepFocus) return;
@@ -72,6 +74,11 @@ export function Modal({
       // A question shown over a drawing window: Esc is for the question, not the drawing under it.
       const all = document.querySelectorAll('.modal');
       if (all[all.length - 1] !== ref.current) return;
+      // TSAVE-3: Tab and Shift+Tab go round the window in front, never out to the editor behind it.
+      if (e.key === 'Tab' && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        if (ref.current) tabAround(e, ref.current, !keepRef.current);
+        return;
+      }
       // A number box that puts its number back on Esc gets the first Esc (see NumBox).
       const box = document.activeElement;
       if (e.key === 'Escape' && box instanceof HTMLElement && box.hasAttribute('data-esc-reverts') && ref.current?.contains(box)) return;
@@ -108,6 +115,41 @@ export function Modal({
       </div>
     </div>
   );
+}
+
+const TABBABLE = 'a[href], button, input, select, textarea, summary, [tabindex], [contenteditable="true"]';
+
+/**
+ * TSAVE-3: Tab from a window's last control goes to its first, and Shift+Tab from its first to its last, so the
+ * keyboard stays in the window in front (it is modal: the editor behind it cannot be used meanwhile). In between, the
+ * browser moves the focus as usual. The keyboard is left alone when it is somewhere else on purpose (a menu or picker
+ * over the window); when nothing has it, it is brought into the window, unless the window leaves the keyboard where it
+ * is (`claimLost` false: a notice over a window the owner may be typing in).
+ */
+function tabAround(e: KeyboardEvent, el: HTMLElement, claimLost: boolean): void {
+  const at = document.activeElement;
+  const inside = !!at && el.contains(at);
+  const lost = !at || at === document.body || at === document.documentElement;
+  if (!inside && !(lost && claimLost)) return;
+  const stops = [...el.querySelectorAll<HTMLElement>(TABBABLE)].filter(
+    (x) => x.tabIndex >= 0 && !x.matches(':disabled') && !x.closest('[inert]') && x.getClientRects().length > 0 && getComputedStyle(x).visibility !== 'hidden',
+  );
+  if (!stops.length) {
+    e.preventDefault();
+    el.focus();
+    return;
+  }
+  const first = stops[0];
+  const last = stops[stops.length - 1];
+  let to: HTMLElement | null = null;
+  if (!inside || !at) to = e.shiftKey ? last : first;
+  else {
+    const way = e.shiftKey ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING;
+    if (!stops.some((x) => x !== at && at.compareDocumentPosition(x) & way)) to = e.shiftKey ? last : first;
+  }
+  if (!to) return;
+  e.preventDefault();
+  to.focus();
 }
 
 /** Is this window the one in front? (A question can open over a drawing window, which waits under it.) */

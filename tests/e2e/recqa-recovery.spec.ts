@@ -9,6 +9,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { SourceMapConsumer } from 'source-map-js';
 import { gunzipSync } from 'node:zlib';
+import { readZip } from '../../src/project/zip';
 import { collectErrors, newProject, openTab } from './helpers';
 
 const INTERRUPTED = 'An interrupted session was detected. A recoverable version of this project is available.';
@@ -52,6 +53,9 @@ const ui = {
     await ui.reach(page, /version history/i);
     const d = ui.history(page);
     await expect(d).toBeVisible();
+    // TSAVE-2: the window reads its list from browser storage after it opens, saying "Loading…" until then; the
+    // tests read the list, so they wait for it (reading at once failed when storage was slow to answer, e.g. under load).
+    await expect(d.getByText(/^Loading…$/)).toHaveCount(0, { timeout: 30_000 });
     return d;
   },
   async createBackup(page: Page): Promise<number> {
@@ -126,13 +130,13 @@ const wait = (ms: number, v: string) => new Promise<string>((r) => setTimeout(()
 async function stackOf(page: Page): Promise<string> {
   const cdp = await page.context().newCDPSession(page);
   const paused = new Promise<string>((resolve) => {
-    cdp.on('Debugger.paused', (e: { callFrames: { functionName: string; url: string; location: { lineNumber: number; columnNumber: number } }[] }) => {
+    cdp.on('Debugger.paused', (e) => {
       const out = e.callFrames.slice(0, 12).map((f) => {
         const file = f.url.replace(/^https?:\/\/[^/]+\//, '');
         const map = `.agents/recqa/dist/${file}.map`;
         if (file && existsSync(map)) {
           const c = new SourceMapConsumer(JSON.parse(readFileSync(map, 'utf8')));
-          const o = c.originalPositionFor({ line: f.location.lineNumber + 1, column: f.location.columnNumber });
+          const o = c.originalPositionFor({ line: f.location.lineNumber + 1, column: f.location.columnNumber ?? 0 });
           if (o.source) return `${o.name ?? f.functionName ?? '?'} ${o.source.replace(/^.*?src\//, 'src/')}:${o.line}`;
         }
         return `${f.functionName || '(anon)'} ${file}:${f.location.lineNumber + 1}:${f.location.columnNumber}`;
@@ -151,8 +155,8 @@ async function stackOf(page: Page): Promise<string> {
   await Promise.race([cdp.send('Debugger.enable'), wait(5000, 'x')]);
   await Promise.race([cdp.send('Debugger.pause'), wait(5000, 'x')]);
   const where = await Promise.race([paused, wait(8000, 'no JavaScript running (the page is waiting, not busy)')]);
-  // Let the test end: the stuck page is crashed so closing it does not wait on it.
-  await cdp.send('Page.crash').catch(() => undefined);
+  // Let the test end: the stuck page is crashed so closing it does not wait on it (Chrome never answers Page.crash).
+  await Promise.race([cdp.send('Page.crash').catch(() => undefined), wait(3000, 'x')]);
   return dialog + where;
 }
 
@@ -198,7 +202,9 @@ async function killTab(page: Page): Promise<Page> {
   const cdp = await context.newCDPSession(page);
   const crashed = page.waitForEvent('crash', { timeout: 10_000 }).catch(() => null);
   step('crashing the tab');
-  await cdp.send('Page.crash').catch(() => undefined);
+  // TSAVE-2: Chrome never answers Page.crash (the tab it would answer from is gone), so the crash event is awaited,
+  // not the command (awaiting it used the whole test time, and the browser context was closed by then).
+  void cdp.send('Page.crash').catch(() => undefined);
   await crashed;
   step('crashed; closing it');
   await Promise.race([page.close({ runBeforeUnload: false }).catch(() => undefined), wait(10_000, 'x')]);
@@ -361,8 +367,12 @@ test.describe('RECQA backups and version history (UI)', () => {
     let dlg = await ui.openHistory(page);
     expect((await dlg.innerText()).replace(/\s+/g, ' ')).toMatch(/before .*(generat|new map|random map)/i);
     await page.keyboard.press('Escape');
-    const n0 = (await dlg.innerText().catch(() => '')).length;
-    void n0;
+    // TSAVE-2: the window's text is not read again once it is closed (that waited for it until the test timed out),
+    // and the pack is made after the script's burst of changes is over: changes a script makes within 30 s of each
+    // other share the one version made before the first (SCRIPT_BACKUP_GAP_MS), so a pack made at once kept none of
+    // its own and the check below passed on the map generation's version.
+    await expect(dlg).toBeHidden();
+    await page.waitForTimeout(31_000);
     const r = await page.evaluate(() =>
       (window.sfm as unknown as { generatePack: (o: unknown) => unknown }).generatePack({
         title: 'RQA Pack',
@@ -372,7 +382,9 @@ test.describe('RECQA backups and version history (UI)', () => {
     );
     expect(r).toBeTruthy();
     dlg = await ui.openHistory(page);
-    expect((await dlg.innerText()).replace(/\s+/g, ' ')).toMatch(/before (campaign|game pack|pack|generat)/i);
+    const text = (await dlg.innerText()).replace(/\s+/g, ' ');
+    expect(text, 'the pack kept a version of its own').toMatch(/before (campaign|game pack|pack)/i);
+    expect(text, 'the map generation’s version is still there').toMatch(/before map generation/i);
   });
 
   test('U3 U4: no technical words in Version History; routine editing and autosave show no backup pop-ups', async ({ page }) => {
@@ -584,9 +596,19 @@ test.describe('RECQA export and portability', () => {
     expect(out, 'the export ran').not.toBeNull();
     const html = Buffer.from(out!, 'base64').toString('utf8');
     expect(html.length).toBeGreaterThan(1000);
-    expect(html).toContain('RQAKEEPTOKEN');
+    // TSAVE-2: the game's data is a zipped package inside the page (base64), so what the game holds is read from
+    // what it unpacks to (a text search of the page cannot find a map name in it). The version names are looked for
+    // there, not in the page: the page is the app itself, whose code holds those words.
+    const tag = /<script[^>]*id="sfm-game"[^>]*>([^<]*)<\/script>/.exec(html);
+    expect(tag, 'the game data is inside the page').toBeTruthy();
+    const zip = await readZip(new Uint8Array(Buffer.from(tag![1], 'base64')));
+    const game = new TextDecoder().decode(zip.get('project.json')!);
+    const data = [...zip].filter(([k]) => !k.startsWith('assets/')).map(([, v]) => new TextDecoder().decode(v));
+    expect(data.length, 'the game data has its project and manifest').toBeGreaterThanOrEqual(2);
+    expect(game).toContain('RQAKEEPTOKEN');
     expect(html).not.toContain('RQA gone after restore');
-    expect(html).not.toMatch(/Before Restor|Manual (backup|snapshot)|Automatic Backup|Before AI/i);
+    expect(data.join('\n')).not.toContain('RQA gone after restore');
+    expect(data.join('\n')).not.toMatch(/Before Restor|Manual (backup|snapshot)|Automatic Backup|Before AI/i);
     expect(await page.evaluate(() => JSON.stringify(window.sfm.getProject()))).toBe(projBefore);
     // Exporting deletes no backup data.
     step('K4 read stores again');
@@ -652,7 +674,10 @@ test.describe('RECQA compatibility in the browser', () => {
     await page.evaluate((id) => window.sfm.openProject(id), dump.ids.rep);
     expect(await mapNames(page)).toEqual(['Gate (second save)', 'Yard', 'Tower', 'The Pit', 'Arena One', 'Arena Two']);
     expect(await page.evaluate(() => window.sfm.getProject()!.assets.length)).toBe(7);
-    await expect(page.getByText(/repaired|damaged/i)).toHaveCount(0);
+    // No message says it was repaired or damaged: no window, pop-up note or Activity line ("… needed repairs" too).
+    // (TSAVE-2: not any text on the page, which also matched the built-in "Damaged Wall" texture on the texture shelf.)
+    const said = page.locator('[role="dialog"], [data-testid="toasts"], [data-testid="activity-list"]').filter({ hasText: /repair|damaged/i });
+    await expect(said).toHaveCount(0);
     // The generated campaign: its unsaved change, left by a tab that closed, is offered (not applied).
     await page.keyboard.press('Escape');
     await page.evaluate((id) => window.sfm.openProject(id), dump.ids.gen);
@@ -715,11 +740,17 @@ test.describe('RECQA two tabs', () => {
     await b.keyboard.press('Escape');
     // Tab A: unsaved work.
     await sfm(page, 'addMap', 'starter-room', 'RQA tab A unsaved');
+    // Tab B: unsaved work of its own too, so its restore keeps a new version first. (TSAVE-2: with nothing changed in
+    // tab B, the manual backup already holds its project, and since RQA-1 a restore then reuses that version instead of
+    // making another, so there was no version made in tab B for tab A to list.)
+    await sfm(b, 'addMap', 'starter-room', 'RQA tab B unsaved');
     // Tab B: restores the manual backup through the window.
     const dlg = await ui.openHistory(b);
     expect((await dlg.innerText()).replace(/\s+/g, ' ')).toMatch(/manual/i);
     await ui.restore(b, dlg, /manual/i);
     await expect(b.getByTestId('vh-note')).toBeVisible();
+    await expect(b.getByTestId('vh-note')).toContainText('Before Restoring a Version');
+    expect(await mapNames(b)).not.toContain('RQA tab B unsaved');
     // Tab A saves: it must not silently replace what tab B restored, and A's work stays open.
     await page.keyboard.press('Escape');
     const saved = await page.evaluate(() => window.sfm.save());
@@ -804,6 +835,44 @@ test.describe('RECQA keyboard', () => {
     await page.keyboard.press('Escape');
     await expect(dlg).toBeHidden();
     // After closing, the keyboard reaches the toolbar again (History button).
+    let back = false;
+    for (let k = 0; k < 40 && !back; k++) {
+      await page.keyboard.press('Tab');
+      back = await page.evaluate(() => document.activeElement?.getAttribute('data-testid') === 'history-button');
+    }
+    expect(back, 'Tab reaches the History button after the window closed').toBe(true);
+    expect(errors).toEqual([]);
+  });
+
+  test('U6b (TSAVE-3): the keyboard goes round inside Version History both ways: Tab from its last button to its first, Shift+Tab back', async ({ page }) => {
+    const errors = await start(page, 'RQA Keyboard Round');
+    await sfm(page, 'save');
+    await ui.createBackup(page);
+    await page.keyboard.press('Escape');
+    const dlg = await ui.openHistory(page);
+    const focused = () =>
+      page.evaluate(() => {
+        const a = document.activeElement as HTMLElement | null;
+        return { inside: !!a?.closest('[role="dialog"]'), name: (a?.getAttribute('aria-label') || a?.innerText || '').trim().slice(0, 40) };
+      });
+    // The window's last button is Done and its first is Close (its corner X).
+    await dlg.getByRole('button', { name: 'Done' }).focus();
+    await page.keyboard.press('Tab');
+    expect(await focused(), 'Tab from Done goes round to the first button').toEqual({ inside: true, name: 'Close' });
+    await page.keyboard.press('Shift+Tab');
+    expect(await focused(), 'Shift+Tab from the first button goes round to Done').toEqual({ inside: true, name: 'Done' });
+    // Shift+Tab all the way round stays inside and passes its Restore… buttons.
+    const seen: string[] = [];
+    for (let k = 0; k < 30; k++) {
+      await page.keyboard.press('Shift+Tab');
+      const f = await focused();
+      expect(f.inside, `Shift+Tab ${k} stays in the window (${JSON.stringify(f)})`).toBe(true);
+      seen.push(f.name);
+    }
+    expect(seen.join(' | ')).toMatch(/restore/i);
+    // Closed: the keyboard is not held any more (Tab reaches the toolbar's History button).
+    await page.keyboard.press('Escape');
+    await expect(dlg).toBeHidden();
     let back = false;
     for (let k = 0; k < 40 && !back; k++) {
       await page.keyboard.press('Tab');

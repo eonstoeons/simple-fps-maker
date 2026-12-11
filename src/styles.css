@@ -2033,6 +2033,11 @@ kbd {
 .home-quick-row .btn {
   justify-content: center;
 }
+/* DEMO-1: the demo campaign's button: one row, the whole width, apart from the buttons above. */
+.home-quick-demo {
+  grid-template-columns: 1fr;
+  margin-top: 6px;
+}
 .home-ai {
   border: 1px solid var(--line-2);
   border-radius: 8px;

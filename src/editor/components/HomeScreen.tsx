@@ -62,7 +62,8 @@ function QuickStart() {
           </button>
         ))}
       </div>
-      <div className="home-quick-row">
+      {/* DEMO-1: a row of its own, the whole width (in a third of it, its long name spilled over the Sci-fi button above). */}
+      <div className="home-quick-row home-quick-demo">
         <button
           className="btn"
           disabled={busy}

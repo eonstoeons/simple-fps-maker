@@ -1233,13 +1233,18 @@ export function populate(i: PopulateInput): Placed {
         wallSides(f, p).length &&
         toLate(p) < toLate(o.at),
     );
-    const sp = near.find((p) => plain(cell(p.x, p.y)) && !thingAt(p.x, p.y));
+    // SWX (owner, 2026-12-11: switches "a little easier to find depending on the complexity of the map"): up to normal
+    // complexity (3, the default) the switch is the free spot nearest its door, right by the door it opens; on simple maps
+    // (1-2) it is lit more widely too. Complex maps (4-5) keep the first spot along the corridor (up to 3 cells away).
+    const free = near.filter((p) => plain(cell(p.x, p.y)) && !thingAt(p.x, p.y));
+    const doorSteps = (p: CellPos) => Math.abs(p.x - o.at.x) + Math.abs(p.y - o.at.y);
+    const sp = i.complexity <= 3 ? [...free].sort((a, b) => doorSteps(a) - doorSteps(b))[0] : free[0];
     let wired = false;
     if (sp) {
       const id = put('switch', sp, 0, {});
       if (id) {
         f = { ...f, things: f.things.map((t) => (t.id === id ? { ...t, links: [o.at] } : t)) };
-        pool(sp, 1);
+        pool(sp, i.complexity <= 2 ? 2 : 1);
         wired = true;
       }
     }

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { REQUIRED_FRAMES, creatureEntries, parseCreaturePack, readCreature } from './creatures';
 import { parsePropPack, propEntries, propPictureSize } from './props';
-import { CLASSIC_ENEMY_IDS, CREATURE_LIST, PACK_PROBLEMS, PROP_LIST, getCreature, getProp } from './library';
+import { CLASSIC_ENEMY_IDS, CREATURE_LIST, PACK_PROBLEMS, PROP_LIST, getCreature, getProp, propFrontView } from './library';
 import { getSprite } from './builtin';
 
 const ROOT = join(__dirname, 'builtin');
@@ -238,5 +238,30 @@ describe('the browser tests’ own packs (tests/fixtures/packs)', () => {
       expect(size, x.id).toEqual({ w: x.sheet.cols * cell, h: Math.ceil(x.sheet.frames.length / x.sheet.cols) * cell });
     }
     for (const x of p.props) expect(pngSize(join(dir, 'test-props', x.file)), x.id).toEqual(propPictureSize(x));
+  });
+});
+
+describe('a library prop shown in the editor (3D view, Place Object picture, Properties)', () => {
+  // Owner, 2026-12-11: the shuttle craft, submarine, mech walker and the rest of Vehicles showed as a row of small
+  // copies: the whole sheet (every view side by side) was drawn as one picture. Only the front view is one prop.
+  it('is its front view: the left square of its sheet, one view tall', () => {
+    for (const id of ['shuttle_craft', 'submarine', 'mech', 'spaceship', 'hover_car', 'hover_tank', 'alien_craft', 'fighter_jet', 'walker_quad']) {
+      const p = getProp(id)!;
+      expect(p, id).toBeTruthy();
+      const { w, h } = propPictureSize(p);
+      expect(propFrontView(id, w, h), id).toEqual([0, 0, 64 * p.tiles, 64 * p.tiles]);
+      // Loaded at another scale, still one view.
+      expect(propFrontView(id, w / 2, h / 2), id).toEqual([0, 0, 32 * p.tiles, 32 * p.tiles]);
+    }
+  });
+  it('every prop with more than one view is cut to one; a one-view prop and anything not a library prop are left whole', () => {
+    for (const p of PROP_LIST) {
+      const { w, h } = propPictureSize(p);
+      if (p.views > 1) expect(propFrontView(p.id, w, h), p.id).toEqual([0, 0, h, h]);
+      else expect(propFrontView(p.id, w, h), p.id).toBeNull();
+    }
+    expect(propFrontView('deco_barrel', 64, 64)).toBeNull();
+    expect(propFrontView('my_own_sprite', 320, 64)).toBeNull();
+    expect(propFrontView('mech', 0, 0)).toBeNull();
   });
 });

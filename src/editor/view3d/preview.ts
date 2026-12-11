@@ -5,6 +5,7 @@
  * pictures; the player start and level exits are marked. It draws only when asked (render).
  */
 import { SPRITE_UNITS, decorationSize, getSprite } from '../../assets/builtin';
+import { propFrontView } from '../../assets/library';
 import { DEFAULT_TEXTURES } from '../../project/defaults';
 import { doorAxis } from '../../project/ops';
 import { SPAN_ROOF, buildSpace, spanAt, standHeight, type Space } from '../../project/space';
@@ -250,6 +251,15 @@ export class Preview {
     if (src !== cache.missing) {
       const w = (src as { width: number }).width;
       const h = (src as { height: number }).height;
+      // A library prop: the cache holds its whole sheet (every view side by side; the map cuts its front view out with
+      // the sprite's box). Only that front view stands here, as in the game: the whole sheet stood as a row of small
+      // copies, one per view (owner, 2026-12-11: vehicles "spawn 4").
+      const front = propFrontView(id, w, h);
+      if (front) {
+        let cut = squared.get(src);
+        if (!cut || cut.id !== id) squared.set(src, (cut = { id, source: src, rect: front }));
+        return cut;
+      }
       if (w === h) return { id, source: src };
       let sq = squared.get(src);
       if (!sq || sq.id !== id) squared.set(src, (sq = fitSquare({ id, source: src })));

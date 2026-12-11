@@ -137,6 +137,17 @@ export const PROPS: ReadonlyMap<string, Prop> = props;
 /** Every pack prop, by group and then name. */
 export const PROP_LIST: readonly Prop[] = [...props.values()].sort((a, b) => a.group.localeCompare(b.group) || a.name.localeCompare(b.name));
 export const getProp = (id: string): Prop | undefined => props.get(id);
+/**
+ * Where a library prop's front view is in a loaded picture `w` × `h` of it: a square from the left (x, y, width,
+ * height). Its sheet holds every view side by side, so drawn whole it shows a row of small copies (owner,
+ * 2026-12-11: vehicles "spawn 4"). null: not a library prop, or the picture is that one view already.
+ */
+export function propFrontView(id: string, w: number, h: number): [number, number, number, number] | null {
+  if (!getProp(id) || !w || !h || w === h) return null;
+  // A sheet is one view tall, at whatever scale it was loaded.
+  const side = Math.min(w, h);
+  return [0, 0, side, side];
+}
 /** The prop groups, in order. */
 export const PROP_GROUPS: readonly string[] = [...new Set(PROP_LIST.map((p) => p.group))];
 

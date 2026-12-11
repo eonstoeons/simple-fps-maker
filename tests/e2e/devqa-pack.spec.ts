@@ -30,6 +30,10 @@ function watch(page: Page) {
     if (m.type() === 'error') errors.push(`console: ${m.text()}`);
   });
   page.on('requestfailed', (r) => {
+    // DQA-39: a closed title screen's music (a paused <audio> playing a blob: WAV) is let go when the element is collected
+    // or the page moves on, and the browser then cancels its stream (net::ERR_ABORTED), the same on 0ea2d07. Not a
+    // missing or broken file: those fail otherwise and are still counted.
+    if (r.resourceType() === 'media' && r.url().startsWith('blob:') && r.failure()?.errorText === 'net::ERR_ABORTED') return;
     failed.push(`${r.url().slice(0, 120)} ${r.failure()?.errorText ?? ''} (${r.resourceType()})`);
     console.log(`[PACKQA] request failed here: ${r.url().slice(0, 80)} ${r.failure()?.errorText ?? ''} (${r.resourceType()})`);
   });

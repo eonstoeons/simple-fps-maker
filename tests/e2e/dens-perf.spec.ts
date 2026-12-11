@@ -12,7 +12,8 @@ test.use({ actionTimeout: 60_000 });
 
 async function measure(page: Page, enemyDensity: string, code: string) {
   await page.goto('/');
-  await expect(page.getByTestId('home')).toBeVisible();
+  // The second run reopens the first run's project (Settings: reopen last, on by default): either screen is a start.
+  await expect(page.getByTestId('home').or(page.getByTestId('editor')).first()).toBeVisible();
   await page.evaluate(() => localStorage.setItem('sfm.play.touch', 'off'));
   await page.evaluate(async () => window.sfm.newProject('DENS perf', 'empty'));
   await expect(page.getByTestId('editor')).toBeVisible();

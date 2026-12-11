@@ -68,7 +68,8 @@ async function frames(page: Page, seconds: number) {
 
 async function measure(page: Page, [mode, size, theme, setting, code]: [string, string, string, string, string], enemyDensity: string) {
   await page.goto('/');
-  await expect(page.getByTestId('home')).toBeVisible();
+  // The second run reopens the first run's project (Settings: reopen last, on by default): either screen is a start.
+  await expect(page.getByTestId('home').or(page.getByTestId('editor')).first()).toBeVisible();
   await page.evaluate(() => localStorage.setItem('sfm.play.touch', 'off'));
   await page.evaluate(async () => window.sfm.newProject('VQA perf', 'empty'));
   await expect(page.getByTestId('editor')).toBeVisible();

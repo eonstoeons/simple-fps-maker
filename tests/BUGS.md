@@ -1147,3 +1147,10 @@ Measured on the offline renderer as the game plays each sound (src/runtime/sound
 | id | sev | bug | status | test |
 | --- | --- | --- | --- | --- |
 | AP-1 | INFO | Built next to the Max ammo box (same kinds, same "stays on the floor when full" rule); the online host's trust bound for guests treats it as a Max ammo box (it never gives more). No regressions found: src/assets, src/api, src/export, src/editor 659 passed; things.test updated for the new palette entry | done | ammoPack.test (3), ammo-pack.spec (1) |
+
+### STARTW (owner, 2026-12-11: under Weapons, the ability to select the starting weapon)
+
+| id | sev | bug | status | test |
+| --- | --- | --- | --- | --- |
+| SW-1 | INFO | What was there: the Start with column (which weapons the player has); the weapon in hand was always the pistol, else the first gun. Added: player.startWeapon (absent in older projects: they start exactly as before), always carried (also on a map with its own start weapons, by bots in co-op, and in exports), held at the start and after a respawn; the Weapons tab's Starting weapon list; setGameSettings accepts it (a weapon id or null), anything else is refused | done | startWeapon.test (5), start-weapon.spec (1) |
+| SW-2 | INFO | Not regressions, seen during the checks under load: ckqa-order "under 250 ms" (619 ms while tsc ran; passes alone) and an api test at 6.5 s over the 5 s default (passes with a longer timeout) | load timing | vitest |

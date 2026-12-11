@@ -104,6 +104,8 @@ export function usedBuiltins(project: Project): UsedBuiltins {
   // The start weapons (the knife when none is set).
   const start = ALL_WEAPON_IDS.filter((w) => weapons?.[w]?.start);
   for (const w of start.length ? start : ['knife']) u.weapons.add(w);
+  // STARTW: the starting weapon is always carried.
+  if (settings.player?.startWeapon) u.weapons.add(settings.player.startWeapon);
   // Only the multiplayer modes the game shows (on, offered, and with a map for them: spec 1 §6.1) need their pictures.
   const offered = (m: MatchMode) => !!multiplayer?.enabled && multiplayer.modes?.[m] !== false && project.levels.some((l) => mapTypesOf(l)[m]);
   if (MATCH_MODES.some(offered)) u.fighters = true;

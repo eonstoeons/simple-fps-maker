@@ -27,6 +27,7 @@ import {
   isMelee,
   shotsWithReloads,
   startWeapons,
+  handWeapon,
   weaponSettingsOf,
   withEnemySettings,
   withWeaponSettings,
@@ -136,6 +137,21 @@ const LIBRARY_GROUPS: { name: string; weapons: PackWeapon[] }[] = [...new Set(PA
   name,
   weapons: PACK_WEAPON_LIST.filter((w) => w.group === name),
 }));
+
+/**
+ * STARTW: the weapons to choose the starting weapon from: those it starts with now, the game's own, and the library
+ * weapons placed on the maps (and the chosen one, wherever it comes from).
+ */
+function startChoices(settings: GameSettings, placed: string): { name: string; ids: WeaponId[] }[] {
+  const now = startWeapons(settings);
+  const own = WEAPON_IDS.filter((w) => !now.includes(w));
+  const lib = [...new Set(placed.split(',').filter(Boolean))].filter((w) => getPackWeapon(w) && !now.includes(w as WeaponId)) as WeaponId[];
+  return [
+    { name: 'Weapons it starts with', ids: now },
+    { name: "The game's own weapons", ids: own },
+    { name: 'Library weapons on the maps', ids: lib },
+  ].filter((g) => g.ids.length);
+}
 
 /** Pack weapons placed on any map of the project, as "id,id…" (a string, so the editor store can compare it). */
 function placedPackWeapons(project: { levels: { floors: { things: { type: string }[] }[] }[] } | null | undefined): string {
@@ -686,8 +702,42 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
             {startWeapons(settings)
               .map((w) => weaponThing(w).name)
               .join(', ') || 'the knife (nothing is ticked)'}
-            .
+            . In hand: {weaponThing(handWeapon(startWeapons(settings).length ? startWeapons(settings) : ['knife'], settings.player.startWeapon)).name}.
           </p>
+          {/* STARTW (owner, 2026-12-11): the weapon the player holds when the game starts. */}
+          <label className="gs-start-weapon" data-tip="The weapon in the player's hands when the game starts (and after a respawn). It is always carried: choosing one ticks its Start with box.">
+            <span>Starting weapon</span>
+            <select
+              className="select"
+              data-testid="gs-start-weapon"
+              value={settings.player.startWeapon ?? ''}
+              onChange={(e) => {
+                const w = e.target.value as WeaponId | '';
+                if (!w)
+                  update('Starting weapon: automatic', (s) => {
+                    const { startWeapon: _was, ...player } = s.player;
+                    return { ...s, player };
+                  });
+                else
+                  update(`Start with the ${weaponThing(w).name.toLowerCase()} in hand`, (s) => ({
+                    ...s,
+                    player: { ...s.player, startWeapon: w },
+                    weapons: weaponSettingsOf(s, w).start ? s.weapons : withWeaponSettings(s.weapons, w, { ...weaponSettingsOf(s, w), start: true }),
+                  }));
+              }}
+            >
+              <option value="">Automatic (the pistol, else the first gun it starts with)</option>
+              {startChoices(settings, placed).map((g) => (
+                <optgroup key={g.name} label={g.name}>
+                  {g.ids.map((w) => (
+                    <option key={w} value={w}>
+                      {weaponThing(w).name}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </label>
           <table className={`gs-table${basics ? ' basics' : ''}`}>
             <thead>
               <tr>
@@ -870,7 +920,15 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
                           type="checkbox"
                           checked={ws.start}
                           data-testid={`gs-weapon-${w}-start`}
-                          onChange={(e) => set({ start: e.target.checked }, e.target.checked ? 'at the start' : 'not at the start')}
+                          onChange={(e) =>
+                            // STARTW: unticking the starting weapon also sets the starting weapon back to automatic.
+                            !e.target.checked && settings.player.startWeapon === w
+                              ? update(`Change ${info.name.toLowerCase()} not at the start`, (s) => {
+                                  const { startWeapon: _was, ...player } = s.player;
+                                  return { ...s, player, weapons: withWeaponSettings(s.weapons, w, { ...weaponSettingsOf(s, w), start: false }) };
+                                })
+                              : set({ start: e.target.checked }, e.target.checked ? 'at the start' : 'not at the start')
+                          }
                         />
                       </td>
                     </tr>

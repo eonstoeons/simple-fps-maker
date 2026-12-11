@@ -600,9 +600,21 @@ export function withWeaponSettings(weapons: GameSettings['weapons'], w: WeaponRe
   return out;
 }
 
-/** The weapons a game starts with (Game settings → Weapons → Start with): the game's own and pack weapons. */
-export function startWeapons(settings: Pick<GameSettings, 'weapons'>): WeaponId[] {
-  return ALL_WEAPON_IDS.filter((w) => weaponSettingsOf(settings, w).start);
+/**
+ * The weapons a game starts with (Game settings → Weapons → Start with): the game's own and pack weapons, and the
+ * starting weapon (STARTW: always carried, even when its own box is not ticked).
+ */
+export function startWeapons(settings: Pick<GameSettings, 'weapons'> & { player?: Pick<PlayerSettings, 'startWeapon'> }): WeaponId[] {
+  const out = ALL_WEAPON_IDS.filter((w) => weaponSettingsOf(settings, w).start);
+  const pick = settings.player?.startWeapon;
+  if (pick && isWeapon(pick) && !out.includes(pick)) out.push(pick);
+  return out;
+}
+
+/** STARTW: the weapon in hand at the start, from what the player carries: the chosen one, else the pistol, else the first gun. */
+export function handWeapon(owned: readonly WeaponId[], pick?: WeaponId): WeaponId {
+  if (pick && owned.includes(pick)) return pick;
+  return owned.includes('pistol') ? 'pistol' : (owned.find((w) => !isMelee(w)) ?? owned[0] ?? 'knife');
 }
 
 /** A weapon that holds one round at a time (Magazine 1, or a bow, which always holds one arrow): it reloads after every shot. */
@@ -827,6 +839,8 @@ export function normalizeRules(raw: Record<string, unknown>): GameRules {
     walkSpeed: Math.round(clampNum(pr.walkSpeed, LIMITS.speed, d.player.walkSpeed) * 10) / 10,
     runSpeed: Math.round(clampNum(pr.runSpeed, LIMITS.speed, d.player.runSpeed) * 10) / 10,
     viewBob: Math.round(clampNum(pr.viewBob, LIMITS.viewBob, d.player.viewBob)),
+    // STARTW: kept as written (a weapon id); a weapon the game no longer has is skipped when it starts.
+    ...(typeof pr.startWeapon === 'string' && /^[a-z][a-z0-9_]{0,63}$/.test(pr.startWeapon) ? { startWeapon: pr.startWeapon as WeaponId } : {}),
   };
   for (const a of AMMO_TYPES) player.startAmmo[a] = Math.round(clampNum(ar[a], LIMITS.startAmmo, d.player.startAmmo[a]));
   // Own sounds and looks: only known names, pointing at an asset id (checked against the assets by the caller).

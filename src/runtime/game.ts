@@ -26,6 +26,7 @@ import {
   appearsOn,
   isMelee,
   startWeapons,
+  handWeapon,
   weaponSettingsOf,
   enemyStats,
   settingsForMode,
@@ -1754,7 +1755,7 @@ export class Game {
     // People to talk to wear one of the same colours.
     for (const f of level.floors) for (const t of f.things) if (t.type === 'npc' && !(typeof t.props.art === 'string' && t.props.art)) colors.push(npcColor(t));
     // Weapon library weapons: only those this map places, the game starts with, or the player carries in.
-    const packIds = usedPackWeapons(level, options.settings?.weapons, options.carry?.owned ?? []);
+    const packIds = usedPackWeapons(level, options.settings?.weapons, [...(options.carry?.owned ?? []), ...(options.settings?.player?.startWeapon ? [options.settings.player.startWeapon] : [])]);
     const placedSprites = mapSprites(level, Object.values(options.settings?.looks ?? {}));
     const [images, enemies, weapons, fighters, props, packSprites] = await Promise.all([
       // Built-in sprites: every kind the game shows by itself (pickups, effects…), and the decorations and documents this map places.
@@ -2284,7 +2285,10 @@ export class Game {
   private freshKit(): PlayerCarry {
     // The map's own start weapons (a themed generated map: a sword and a bow on an ancient map), else the game's.
     const own = (this.level.startWeapons ?? []).filter((w) => this.defs[w]);
-    const owned = own.length ? [...own] : startWeapons(this.settings);
+    const owned = (own.length ? [...own] : startWeapons(this.settings)).filter((w) => this.defs[w]);
+    // STARTW: the creator's starting weapon is always carried (on a map with its own start weapons too).
+    const pick = this.settings.player.startWeapon && this.defs[this.settings.player.startWeapon] ? this.settings.player.startWeapon : undefined;
+    if (pick && !owned.includes(pick)) owned.push(pick);
     if (!owned.length) owned.push('knife');
     const mags = {} as Record<WeaponId, number>;
     for (const w of ALL_WEAPON_IDS) mags[w] = this.defs[w].magazine;
@@ -2295,7 +2299,7 @@ export class Game {
       const a = WEAPON_AMMO[w];
       if (a) reserve[a] = Math.min(AMMO_MAX[a], Math.max(reserve[a], Math.round(((WEAPON_PICKUP_AMMO[w] ?? 0) * 2 * this.rules.startAmmo) / 100)));
     }
-    const weapon = owned.includes('pistol') ? 'pistol' : (owned.find((w) => !isMelee(w)) ?? owned[0]);
+    const weapon = handWeapon(owned, pick);
     return this.matchKit({ health: this.rules.startHealth, armor: 0, owned, mags, reserve, weapon });
   }
 

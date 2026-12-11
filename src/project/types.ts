@@ -761,6 +761,11 @@ export interface PlayerSettings {
   runSpeed: number;
   /** How much the view bobs while walking, 0 (none) to 100. */
   viewBob: number;
+  /**
+   * STARTW (owner, 2026-12-11): the weapon the player holds at the start (Game settings → Weapons → Starting weapon),
+   * always carried. Absent (older projects, "Automatic"): the pistol, else the first gun the game starts with.
+   */
+  startWeapon?: WeaponId;
 }
 
 export interface GameSettings {

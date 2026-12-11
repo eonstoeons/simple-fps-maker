@@ -3865,6 +3865,11 @@ function checkSettings(patch: Record<string, unknown>, base: GameSettings): void
           if (sub !== null && sub !== 'round' && sub !== 'game') bad(`setGameSettings: ${path}.lasts must be 'round', 'game' or null (its seconds), not ${shown(sub)}.`);
           continue;
         }
+        // STARTW: the weapon in hand at the start (absent until one is chosen); null: automatic again.
+        if (path === 'player' && k === 'startWeapon') {
+          if (sub !== null && !isWeapon(sub)) bad(`setGameSettings: player.startWeapon must be a weapon id (sfm.weapons()) or null (automatic), not ${shown(sub)}.`);
+          continue;
+        }
         if (!(k in have)) {
           if (generic === 'weapons.*' && (k === 'archery' || k === 'aim')) {
             if (!isObject(sub)) bad(`setGameSettings: ${path}.${k} must be an object.`);

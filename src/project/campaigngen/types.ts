@@ -17,6 +17,7 @@ import type { CampaignBrief } from '../request/types';
 import type { DocKind, GoalKind } from '../story';
 import type { Atmosphere, PlaceCondition } from '../generator/brief';
 import type { SettingId } from '../generator/themes';
+import type { PowerDuration } from '../powers';
 
 export type { Atmosphere, PlaceCondition };
 
@@ -96,6 +97,8 @@ export interface CampaignSettings {
   checkpoints?: 'off' | 'few' | 'many';
   /** DENS: enemy density on every mission's map (generator GenOptions.enemyDensity; absent: normal, so older plans read back unchanged). */
   enemyDensity?: 'sparse' | 'increased' | 'heavy';
+  /** PWR: power-ups on every mission's map, each lasting this long (generator GenOptions.powerups; absent: off, so older plans read back unchanged). */
+  powerups?: PowerDuration;
   /**
    * VOICE: who reads the campaign's intro, chapter cards and endings aloud: a female or male narrator ('auto': one only
    * when the campaign is story-rich, its kind from the seed). Absent: no narration (as before). Its voice is one of the

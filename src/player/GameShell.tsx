@@ -150,6 +150,8 @@ function savedCarry(v: unknown): PlayerCarry | null {
     typeof v.weapon === 'string' &&
     (v.backpack === undefined || typeof v.backpack === 'number') &&
     (v.flags === undefined || (Array.isArray(v.flags) && v.flags.every((f) => typeof f === 'string')));
+  // PWR: power-ups that last the entire game (an unknown one is left out when the map starts).
+  if (ok && v.powers !== undefined && !(Array.isArray(v.powers) && v.powers.every((x) => typeof x === 'string'))) delete v.powers;
   return ok ? (v as unknown as PlayerCarry) : null;
 }
 

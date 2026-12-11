@@ -1,6 +1,7 @@
 /** The campaign generator's settings: defaults, and reading them back safely (light: no generator code, for normalize.ts). */
 import type { CampaignSettings } from './types';
 import { normalizeBrief } from '../request/types';
+import { isDuration } from '../powers';
 
 export const GEN_VERSION = 1;
 
@@ -62,6 +63,8 @@ export function normalizeSettings(raw: unknown): CampaignSettings {
     ...(r.checkpoints === 'off' || r.checkpoints === 'few' || r.checkpoints === 'many' ? { checkpoints: r.checkpoints } : {}),
     // DENS: the enemy density (only when not normal).
     ...(r.enemyDensity === 'sparse' || r.enemyDensity === 'increased' || r.enemyDensity === 'heavy' ? { enemyDensity: r.enemyDensity } : {}),
+    // PWR: power-ups on every map and how long each lasts (only when on).
+    ...(isDuration(r.powerups) ? { powerups: r.powerups } : {}),
     // VOICE: the narrator (only when there is one).
     ...(r.narrator === 'female' || r.narrator === 'male' || r.narrator === 'auto' ? { narrator: r.narrator } : {}),
     // DESC: the description's brief (only when there is one, so older plans read back unchanged).

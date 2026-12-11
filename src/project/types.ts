@@ -357,6 +357,8 @@ export type PowerId = 'invuln' | 'berserk' | 'damage' | 'speed' | 'suit' | 'invi
 export interface PowerSettings {
   /** How long it lasts (0 = until the end of the map), where it lasts. */
   seconds: number;
+  /** PWR: timed ones: lasts until the end of the round or for the entire game instead of `seconds` (absent: `seconds`). */
+  lasts?: 'round' | 'game';
   /** Its strength: a multiplier, a share, or how much it gives. */
   amount: number;
   /** The most it can take health or armor up to, where it gives them. */
@@ -864,6 +866,8 @@ export interface EndlessSettings {
   checkpoints?: 'off' | 'few' | 'many';
   /** DENS: enemy density on each map (generator GenOptions.enemyDensity); absent: normal. */
   enemyDensity?: 'sparse' | 'increased' | 'heavy';
+  /** PWR: power-ups on each map, each lasting this long (generator GenOptions.powerups); absent: off. */
+  powerups?: '15' | '30' | '60' | 'round' | 'game';
 }
 
 /** The parts of the game settings edited in the Game settings window. */

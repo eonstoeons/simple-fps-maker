@@ -5447,6 +5447,19 @@ body.sfm-player {
   flex-direction: column;
   gap: 4px;
 }
+/* PWR: a timed power-up's duration (and its seconds when Custom). */
+.gs-power-lasts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.gs-power-lasts .select {
+  max-width: 190px;
+}
+/* PWR: the generators' Power-ups option: its durations under the switch. */
+.power-gen-lasts {
+  margin-top: 6px;
+}
 .gs-sub {
   margin: 16px 0 4px;
   font: 700 12px var(--ui);

@@ -155,7 +155,7 @@ import {
 } from '../project/types';
 import { EMITTERS } from '../runtime/effects';
 import { copyArea, pasteArea, type MapClip } from '../project/clip';
-import { HAZARDS, POWERS } from '../project/powers';
+import { HAZARDS, POWERS, POWER_DURATIONS, isDuration, isTimed } from '../project/powers';
 import { GLOVES, HAND_FINISHES, SKINS, SLEEVES, normalizeHands, rgbToHex, type HandSettings } from '../project/hands';
 import { currentAngle, type WaterPatch } from '../project/water';
 import { PLACEABLE, isEnemy, isSwitch, isThingType, isWallThing, thingInfo, type WeaponId } from '../project/things';
@@ -177,7 +177,7 @@ import {
   withAudio,
   withSoundTweak,
 } from '../project/audioSettings';
-import type { AudioSettings, SoundTweak } from '../project/types';
+import type { AudioSettings, PowerId, PowerSettings, SoundTweak } from '../project/types';
 import type { EnvPrefs } from '../runtime/envaudio';
 import { SKIES } from '../project/skies';
 import { DEFAULT_TEXTURES } from '../project/defaults';
@@ -398,12 +398,16 @@ const TYPE_PROPS: Partial<Record<ThingType, readonly string[]>> = {
   computer: ['doc'],
   artifact: ARTIFACT_PROPS,
   npc: ['name', 'dialogue', 'art', 'color'],
+  // PWR: a timed power-up's own duration ('15', '30', '60', 'round' or 'game'), instead of the game settings'.
+  ...Object.fromEntries(POWERS.filter((p) => isTimed(p.id)).map((p) => [p.thing, ['lasts']])),
 };
 
 /** An object's settings may only be ones its type has: a misspelt one would do nothing. */
 function checkProps(type: ThingType, props: Record<string, unknown>, what: string): void {
   const allowed = [...COMMON_PROPS, ...(isEnemy(type) ? ENEMY_PROPS : (TYPE_PROPS[type] ?? []))];
   onlyKeys(props, allowed, `${what} (a ${thingInfo(type).name.toLowerCase()})`);
+  if (props.lasts !== undefined && !isDuration(props.lasts))
+    bad(`${what}.lasts must be one of ${POWER_DURATIONS.map((d) => `'${d}'`).join(', ')}, not ${shown(props.lasts)}.`);
   // A boss's or a person's name shows over the boss bar or the words they say: the editor and the game keep 40 letters.
   if (typeof props.name === 'string' && props.name.trim().length > 40)
     bad(`${what}.name is ${props.name.trim().length} letters long${emojiNote(props.name)}; a name shown in the game can have up to 40.`);
@@ -1710,6 +1714,18 @@ const api = {
       const p = (patch.weapons as Record<string, DeepPartial<WeaponSettings>>)[id];
       weapons = withWeaponSettings(weapons, id, merge(was, p));
     }
+    // PWR: a power-up given seconds (and no lasts) lasts those seconds; lasts null goes back to its seconds.
+    const pw = (patch.powerups ?? {}) as Record<string, { seconds?: unknown; lasts?: unknown } | undefined>;
+    if (isObject(out.powerups))
+      for (const [id, p] of Object.entries(pw)) {
+        const cur = (out.powerups as Record<string, PowerSettings>)[id];
+        if (!p || !cur) continue;
+        if (p.lasts === null || (p.seconds !== undefined && p.lasts === undefined)) {
+          const c = { ...cur };
+          delete c.lasts;
+          (out.powerups as Record<string, PowerSettings>)[id] = c;
+        }
+      }
     const next: GameSettings = { ...out, enemies, weapons, hands: normalizeHands(out.hands), hazardEnemies: out.hazardEnemies !== false };
     // What is played now is what a saved game plays: the parts changed are kept as the game keeps them when it loads them.
     const kept = checkKept('setGameSettings', patch, next, (v) => normalizeRules(v as Record<string, unknown>)) as Record<string, unknown>;
@@ -3840,6 +3856,13 @@ function checkSettings(patch: Record<string, unknown>, base: GameSettings): void
         // A weapon's feel (recoil, cases, handling): only the parts changed, checked against every part it can have.
         if (generic === 'weapons.*' && k === 'feel') {
           checkFeel(`${path}.feel`, sub);
+          continue;
+        }
+        // PWR: a timed power-up may last until the end of the round or the entire game (null: its seconds again).
+        if (/^powerups.[a-z_]+$/.test(path) && k === 'lasts') {
+          const id = path.slice('powerups.'.length) as PowerId;
+          if (!isTimed(id)) bad(`setGameSettings: ${path} lasts no time (only timed power-ups have lasts).`);
+          if (sub !== null && sub !== 'round' && sub !== 'game') bad(`setGameSettings: ${path}.lasts must be 'round', 'game' or null (its seconds), not ${shown(sub)}.`);
           continue;
         }
         if (!(k in have)) {

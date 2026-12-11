@@ -34,6 +34,7 @@ import { bad, didYouMean, failNull, shown } from './errors';
 import { CHECKPOINT_DENSITIES, isDensity } from '../project/checkpointgen/density';
 import { ENEMY_DENSITIES, isEnemyDensity } from '../project/generator/rules';
 import { isRespawnChoice, withRespawn, type RespawnChoice } from '../project/checkpointgen/respawn';
+import { POWER_DURATIONS, isDuration } from '../project/powers';
 
 /** What each option means, in plain words (sfm.generator.options().explain). */
 export const OPTION_HELP: Record<keyof GenOptions, string> = {
@@ -82,6 +83,8 @@ export const OPTION_HELP: Record<keyof GenOptions, string> = {
   armsTheme: "With armsEra: the world's own theme (its weapons always fit its own era, and are used when the place's theme has none that fit).",
   armsEraStrict: "With armsEra: true when the era was asked for outright (a description's 'no guns'): the world's own theme's weapons are filtered too.",
   armsTierCap: 'Campaigns whose weapons grow stronger: the strongest weapon power (1 to 5) this map hands out. Leave it out for all.',
+  powerups:
+    "Power-ups placed where they help (before hard fights and the boss, in battles, off the main way for explorers), each lasting '15', '30' or '60' seconds, 'round' (until the end of the round) or 'game' (the entire game / campaign). Off unless given (false or 'off': off; true: '30'). Placed after the map is made, so the rest of the map stays the same.",
 };
 
 const options = (raw: unknown, call: string): Partial<GenOptions> => {
@@ -110,6 +113,16 @@ const options = (raw: unknown, call: string): Partial<GenOptions> => {
     bad(`${call}: route ${shown(o.route)} is not one: ${ROUTE_IDS.join(', ')}.`);
   if (o.checkpoints !== undefined && !isDensity(o.checkpoints))
     bad(`${call}: checkpoints ${shown(o.checkpoints)} is not one: ${CHECKPOINT_DENSITIES.join(', ')}.`, "Use checkpoints: 'normal' (or 'off', 'few', 'many').");
+  // PWR: the Power-ups option: one of the five durations (15, 30, 60 as numbers too; true: 30 seconds), or off.
+  const pw = (o as { powerups?: unknown }).powerups;
+  if (pw !== undefined) {
+    const d = pw === true ? '30' : typeof pw === 'number' ? String(pw) : pw;
+    if (pw === false || pw === null || pw === 'off') {
+      const { powerups: _off, ...rest } = o;
+      o = rest;
+    } else if (isDuration(d)) o = { ...o, powerups: d };
+    else bad(`${call}: powerups ${shown(pw)} is not one: ${POWER_DURATIONS.join(', ')} (or false for off).`, "Use powerups: '30' (or '15', '60', 'round', 'game').");
+  }
   // DENS: the enemy density.
   if (o.enemyDensity !== undefined && !isEnemyDensity(o.enemyDensity))
     bad(`${call}: enemyDensity ${shown(o.enemyDensity)} is not one: ${ENEMY_DENSITIES.join(', ')}.`, "Use enemyDensity: 'normal' (or 'sparse', 'increased', 'heavy').");
@@ -132,6 +145,9 @@ function report(r: GenResult) {
     resolved: r.resolved,
     music: r.music ? { name: r.music.name, mood: r.music.mood, genre: r.music.genre, from: r.music.source } : null,
     options: r.options,
+    // PWR: the power-ups the Power-ups option placed (absent: off or none).
+    ...(r.powerups ? { powerups: r.powerups.map((p) => ({ ...p })) } : {}),
+    ...(r.powerupNotes ? { powerupNotes: [...r.powerupNotes] } : {}),
     ms: Math.round(r.ms),
   };
 }
@@ -265,6 +281,8 @@ export const generatorCalls = {
     checkpoints?: GenOptions['checkpoints'];
     /** DENS: the enemy density, kept as given (left out: Normal; never left to chance). */
     enemyDensity?: GenOptions['enemyDensity'] | 'normal';
+    /** PWR: power-ups and how long each lasts, kept as given (left out or false: off; never left to chance). */
+    powerups?: GenOptions['powerups'] | false;
     checkpointRespawn?: RespawnChoice;
   }) {
     const { checkpointRespawn, ...given } = opts ?? {};
@@ -285,8 +303,10 @@ export const generatorCalls = {
     if (o.route !== undefined && !(ROUTE_IDS as readonly string[]).includes(o.route)) bad(`sfm.randomMap: route ${shown(o.route)} is not one: ${ROUTE_IDS.join(', ')}.`);
     if (o.enemyDensity !== undefined && !isEnemyDensity(o.enemyDensity))
       bad(`sfm.randomMap: enemyDensity ${shown(o.enemyDensity)} is not one: ${ENEMY_DENSITIES.join(', ')}.`);
+    if (o.powerups !== undefined && o.powerups !== false && !isDuration(o.powerups))
+      bad(`sfm.randomMap: powerups ${shown(o.powerups)} is not one: ${POWER_DURATIONS.join(', ')} (or false for off).`);
     // The way round is never left to chance: straightforward unless asked for (owner spec Part 13).
-    const base = { ...locks, ...(o.mode ? { mode: o.mode } : {}), ...(o.music !== undefined ? { music: o.music } : {}), ...(o.code ? { code: o.code } : {}), ...(o.route ? { route: o.route } : {}), ...(o.checkpoints ? { checkpoints: o.checkpoints } : {}), ...(o.enemyDensity ? { enemyDensity: o.enemyDensity } : {}) };
+    const base = { ...locks, ...(o.mode ? { mode: o.mode } : {}), ...(o.music !== undefined ? { music: o.music } : {}), ...(o.code ? { code: o.code } : {}), ...(o.route ? { route: o.route } : {}), ...(o.checkpoints ? { checkpoints: o.checkpoints } : {}), ...(o.enemyDensity ? { enemyDensity: o.enemyDensity } : {}), ...(o.powerups ? { powerups: o.powerups } : {}) };
     if (!o.code) base.code = codeFrom(crypto.getRandomValues(new Uint32Array(1))[0]);
     const r = randomOptions(base, keys, o.chaos ?? 30);
     // Fail closed: a map that did not pass is never added; the next codes are tried first (same options).
@@ -325,6 +345,10 @@ export const generatorCalls = {
     // DENS: the enemy density on Endless maps; 'normal' is the default (not stored).
     const dens = (patch as { enemyDensity?: unknown }).enemyDensity;
     if (dens !== undefined && !isEnemyDensity(dens)) bad(`sfm.setEndless: enemyDensity must be one of ${ENEMY_DENSITIES.join(', ')}, not ${shown(dens)}.`);
+    // PWR: power-ups on Endless maps: one of the five durations, or false / 'off' for none (the default).
+    const pw = (patch as { powerups?: unknown }).powerups;
+    const pwOff = pw === false || pw === null || pw === 'off';
+    if (pw !== undefined && !pwOff && !isDuration(pw)) bad(`sfm.setEndless: powerups must be one of ${POWER_DURATIONS.join(', ')} or false, not ${shown(pw)}.`);
     if (patch.themes !== undefined) {
       if (!Array.isArray(patch.themes)) bad(`sfm.setEndless: themes must be a list of theme ids, not ${shown(patch.themes)}.`);
       const ids = allThemes().map((t) => t.id);
@@ -336,6 +360,7 @@ export const generatorCalls = {
       if (route === 'straightforward') delete next.route;
       if (cps === 'normal') delete next.checkpoints;
       if (dens === 'normal') delete next.enemyDensity;
+      if (pwOff) delete next.powerups;
       return { ...s, endless: normalizeEndless(next) };
     });
     return endlessOf(store.getState().project!.settings);

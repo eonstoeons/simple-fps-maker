@@ -5,6 +5,7 @@ import { endlessOf } from '../../project/endlessSettings';
 import type { EndlessSettings, GameSettings } from '../../project/types';
 import { store } from '../store';
 import { Segmented, Toggle } from './controls';
+import { PowerGenField } from './PowerDuration';
 
 export function EndlessTab({ settings }: { settings: GameSettings }) {
   const e = endlessOf(settings);
@@ -66,6 +67,8 @@ export function EndlessTab({ settings }: { settings: GameSettings }) {
             onChange={(d) => update('Endless enemy density', { enemyDensity: d === 'normal' ? undefined : d })}
             testId="gs-endless-enemy-density"
           />
+          {/* PWR (owner spec, 2026-12-11): power-ups placed where they help on each map (off by default). */}
+          <PowerGenField value={e.powerups} onChange={(v) => update(`Endless power-ups: ${v ? `on, ${v}` : 'off'}`, { powerups: v })} testId="gs-endless-powerups" />
           <h4 className="gs-sub">How fast it gets harder</h4>
           <Segmented
             value={e.climb}

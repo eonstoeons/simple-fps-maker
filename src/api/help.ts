@@ -1338,7 +1338,8 @@ export const HELP: Record<string, HelpEntry> = {
   },
   powerUps: {
     group: 'Game settings',
-    about: 'Every power-up: its object type, what it does, and its settings.',
+    about:
+      "Every power-up: its object type, what it does, and its settings. A timed one lasts its seconds, or (settings.lasts) 'round': until the end of the round (the map; Horde: the wave; deathmatch and team: the match) or 'game': the entire game (it comes along to every later map). Set it with setGameSettings({ powerups: { speed: { lasts: 'game' } } }), or seconds: setGameSettings({ powerups: { speed: { seconds: 15 } } }) (lasts: null goes back to the seconds). A placed one can have its own: setThingProps(id, { lasts: '60' }) ('15', '30', '60', 'round' or 'game').",
     args: [],
     returns: '{ id, type, name, hint, fields, settings }[]',
     example: 'sfm.powerUps().map((p) => p.type)',

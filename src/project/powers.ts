@@ -6,7 +6,7 @@
 import type { BarrelSettings, Cell, HazardKind, PowerId, PowerSettings, ThingType } from './types';
 
 export interface PowerField {
-  key: keyof PowerSettings;
+  key: 'seconds' | 'amount' | 'max';
   label: string;
   /** Shown after the number. */
   unit: string;
@@ -185,20 +185,84 @@ export function powerOfThing(type: ThingType): PowerInfo | null {
 /** Timed power-ups (they have a "Lasts" setting). */
 export const isTimed = (id: PowerId): boolean => powerInfo(id).fields.some((f) => f.key === 'seconds');
 
+/**
+ * PWR (owner spec, 2026-12-11): every timed power-up lasts 30 seconds in a new project (and in a saved one that has no
+ * number for it). A project saved with other numbers keeps them (a "Custom" duration in the Power-ups section).
+ */
 export const DEFAULT_POWERS: Record<PowerId, PowerSettings> = {
   invuln: { seconds: 30, amount: 1, max: 0 },
-  berserk: { seconds: 0, amount: 4, max: 100 },
+  berserk: { seconds: 30, amount: 4, max: 100 },
   damage: { seconds: 30, amount: 2, max: 0 },
   speed: { seconds: 30, amount: 1.5, max: 0 },
-  suit: { seconds: 60, amount: 1, max: 0 },
-  invis: { seconds: 45, amount: 70, max: 0 },
-  goggles: { seconds: 120, amount: 1, max: 0 },
+  suit: { seconds: 30, amount: 1, max: 0 },
+  invis: { seconds: 30, amount: 70, max: 0 },
+  goggles: { seconds: 30, amount: 1, max: 0 },
   map: { seconds: 0, amount: 1, max: 0 },
   mega: { seconds: 0, amount: 100, max: 200 },
   backpack: { seconds: 0, amount: 2, max: 0 },
   health_bonus: { seconds: 0, amount: 2, max: 200 },
   armor_bonus: { seconds: 0, amount: 2, max: 200 },
 };
+
+/**
+ * PWR: how long a timed power-up lasts, the five choices of the Power-ups section (and of the map and campaign
+ * generators): 15, 30 or 60 seconds, until the end of the round, or the entire game.
+ *
+ * - The round: the map (campaign, co-op, a single map), the wave in Horde, the match in deathmatch and team.
+ * - The entire game: it comes along to every later map of a campaign or an endless run (PlayerCarry.powers).
+ *
+ * Kept in PowerSettings as `seconds` (15, 30, 60, or any other number of seconds: "Custom") with `lasts` 'round' or
+ * 'game' when it is one of those; and on a placed power-up as its own `props.lasts` (generated maps), which wins.
+ */
+export const POWER_DURATIONS = ['15', '30', '60', 'round', 'game'] as const;
+export type PowerDuration = (typeof POWER_DURATIONS)[number];
+export const DEFAULT_DURATION: PowerDuration = '30';
+export const DURATION_INFO: Record<PowerDuration, { name: string; hint: string }> = {
+  '15': { name: '15 s', hint: 'Lasts 15 seconds.' },
+  '30': { name: '30 s', hint: 'Lasts 30 seconds.' },
+  '60': { name: '60 s', hint: 'Lasts 60 seconds.' },
+  round: {
+    name: 'Until the end of the round',
+    hint: 'Lasts until the round ends: the end of the map (in Horde, the wave; in deathmatch and team, the match).',
+  },
+  game: { name: 'Entire game / campaign', hint: 'Lasts for the rest of the game: it comes along to every later map of a campaign.' },
+};
+export const isDuration = (v: unknown): v is PowerDuration => typeof v === 'string' && (POWER_DURATIONS as readonly string[]).includes(v);
+
+/** How long one pickup of a power lasts: seconds, or until the round or the game ends. */
+export type PowerSpan = number | 'round' | 'game';
+
+/**
+ * How long a timed power lasts when picked up: the placed power-up's own duration (`props.lasts`) when it has one,
+ * else the game settings' (Berserk's older "0 seconds" is until the end of the map: the round).
+ */
+export function powerSpan(s: PowerSettings, own?: unknown): PowerSpan {
+  if (isDuration(own)) return own === 'round' || own === 'game' ? own : Number(own);
+  if (s.lasts === 'round' || s.lasts === 'game') return s.lasts;
+  return s.seconds > 0 ? s.seconds : 'round';
+}
+
+/** The duration the Power-ups section shows for these settings: one of the five, or null for any other seconds (Custom). */
+export function durationOf(s: PowerSettings): PowerDuration | null {
+  const span = powerSpan(s);
+  if (typeof span !== 'number') return span;
+  const d = String(span);
+  return isDuration(d) ? d : null;
+}
+
+/** These settings with one of the five durations (the rest kept). */
+export function withDuration(s: PowerSettings, d: PowerDuration): PowerSettings {
+  const rest: PowerSettings = { ...s };
+  delete rest.lasts;
+  return d === 'round' || d === 'game' ? { ...rest, lasts: d } : { ...rest, seconds: Number(d) };
+}
+
+/** Plain words for how long it lasts: "for 30 seconds", "until the end of the map", "for the rest of the game". */
+export function spanWords(span: PowerSpan, round = 'map'): string {
+  if (span === 'round') return `until the end of the ${round}`;
+  if (span === 'game') return 'for the rest of the game';
+  return `for ${span} second${span === 1 ? '' : 's'}`;
+}
 
 export interface HazardInfo {
   id: HazardKind;

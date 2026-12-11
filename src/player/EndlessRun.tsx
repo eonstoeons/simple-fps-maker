@@ -124,8 +124,9 @@ export function EndlessRun({ bundle, once = false, onExit }: { bundle: GameBundl
         key={`${n}-${tries}`}
         bundle={map.bundle}
         level={map.level}
-        carry={e.keepWeapons ? carry : null}
-        keep={KEEP_ALL}
+        carry={e.keepWeapons ? carry : carry?.powers?.length ? carry : null}
+        // PWR: weapons not kept: only the power-ups that last the entire game come along (the rest starts fresh).
+        keep={e.keepWeapons || !carry?.powers?.length ? KEEP_ALL : { health: false, ammo: false, weapons: false }}
         difficulty={map.difficulty}
         runKey={`endless-${start}-${n}-${tries}`}
         test={false}

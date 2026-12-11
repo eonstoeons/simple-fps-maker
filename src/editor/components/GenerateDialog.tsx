@@ -5,7 +5,7 @@
  * weak parts, and the music picked for it. Keep adds it to the project in one step (one undo).
  */
 import { ChevronDown, ChevronRight, Dices, ListOrdered, LoaderCircle, Music, Play, RefreshCw, Sparkles, Square } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { MOODS, MUSIC_LIBRARY, type MoodId } from '../../music';
 import {
   GEN_MODES,
@@ -38,6 +38,7 @@ import { LOCK_KEYS, randomOptions, type LockKey } from '../../project/generator/
 import { SCORE_NAMES, diagnose, type ScorePart } from '../../project/generator/score';
 import { WEATHER_KINDS, WEATHER_NAMES, type Difficulty, type WeatherKind } from '../../project/types';
 import { mapShot } from '../mapShots';
+import { PowerGenField } from './PowerDuration';
 import { drawThumbnail } from '../map/render';
 import { textureCache } from '../map/textureCache';
 import { store, useEditor } from '../store';
@@ -138,7 +139,12 @@ export function GenerateDialog({ mode, episode }: { mode?: GenMode; episode?: st
   const o = saved.options;
   const themes = useMemo(() => allThemes(), []);
   const ctx = useMemo(() => contextOf(project), [project]);
-  const set = (patch: Partial<GenOptions>) => setSaved((s) => ({ ...s, options: { ...s.options, ...patch } }));
+  // PWR: how many choices the person has changed (a map being made shows its own options only if none changed since).
+  const edits = useRef(0);
+  const set = (patch: Partial<GenOptions>) => {
+    edits.current++;
+    setSaved((s) => ({ ...s, options: { ...s.options, ...patch } }));
+  };
   const opts = (c = code): Partial<GenOptions> => ({ ...o, code: c });
 
   const run = (label: string, fn: () => void) => {
@@ -154,13 +160,17 @@ export function GenerateDialog({ mode, episode }: { mode?: GenMode; episode?: st
       }
     }, 30);
   };
-  const generate = (c = code, options = opts(c)) =>
+  const generate = (c = code, options = opts(c)) => {
+    // PWR: a choice changed while this map was being made (the first map is made as the screen opens) is kept: the
+    // map's own options are shown only when nothing was changed meanwhile (before, a choice made then was undone).
+    const asked = edits.current;
     run('Generating…', () => {
       const r = generateMap(options, ctx, () => performance.now());
       setResult(r);
       setMusicAvoid([]);
-      setSaved((s) => ({ ...s, options: { ...r.options, code: undefined, sketch: null } }));
+      setSaved((s) => (edits.current === asked ? { ...s, options: { ...r.options, code: undefined, sketch: null } } : s));
     });
+  };
   // The first map as soon as the screen opens.
   useEffect(() => generate(), []);
   // Remember the choices for next time.
@@ -424,6 +434,8 @@ export function GenerateDialog({ mode, episode }: { mode?: GenMode; episode?: st
               />
             </Field>
           )}
+          {/* PWR (owner spec, 2026-12-11): power-ups placed where they help (off by default), and how long each lasts. */}
+          <PowerGenField value={o.powerups} onChange={(powerups) => set({ powerups })} testId="gen-powerups" />
           {/* DENS (owner spec 2.C): how many enemies, apart from how tough they are (horde's come in waves). */}
           {(!versus || (o.mode !== 'horde' && !!o.monsters)) && (
             <Field label="Enemy density" hint={`${ENEMY_DENSITY[o.enemyDensity ?? 'normal'].hint} How tough they are is the difficulty's.`}>

@@ -46,6 +46,8 @@ import { CK_UPPER } from '../checkpointgen/analyse';
 import { CK_ROOM, makeRoomForCheckpoints } from './ckroom';
 import { checkpointsOf } from '../checkpoints';
 import { tooRoundabout } from './route';
+import { placePowerups, type PlacedPower } from './powerups';
+import { isDuration, type PowerDuration } from '../powers';
 import { characterVoice } from '../voices';
 
 export type { GenMode, SizeId, SettingId };
@@ -131,6 +133,12 @@ export interface GenOptions {
    * map. The enemy density's extras grow smoothly over a campaign (populate). Not part of the map's seed.
    */
   campaignStep?: number;
+  /**
+   * PWR (owner spec, 2026-12-11): power-ups placed where they help (before hard fights, in battles, off the main way),
+   * each lasting this long ('15' | '30' | '60' seconds, 'round' or 'game'); absent: off (the default), and the map is
+   * made exactly as without it. Placed from their own random stream after the map is made: never part of its seed.
+   */
+  powerups?: PowerDuration;
 }
 
 export const ROUTE_IDS = ['straightforward', 'exploring', 'complex'] as const;
@@ -221,6 +229,10 @@ export interface GenResult {
   repaired?: string[];
   /** CKGEN: checkpoint notes in plain words (fewer than aimed for and why, fixes made); absent: none. */
   checkpointNotes?: string[];
+  /** PWR: the power-ups the Power-ups option placed, where and why; absent: off or none. */
+  powerups?: PlacedPower[];
+  /** PWR: power-up notes in plain words (fewer than aimed for and why); absent: none. */
+  powerupNotes?: string[];
   /**
    * VERT: the floors above the ground, one entry per walkable part (its floor, the room under it, its kind, its cells,
    * the flight of stairs that reaches it); absent: none.
@@ -288,6 +300,8 @@ export function normalizeOptions(raw: Partial<GenOptions>): GenOptions {
     // CKGEN: campaign and co-op only (Normal unless asked); deathmatch, team and horde never have checkpoints.
     checkpoints: o.mode === 'campaign' || o.mode === 'coop' ? (isDensity(o.checkpoints) ? o.checkpoints : DEFAULT_DENSITY) : undefined,
     enemyDensity: cleanEnemyDensity(o.enemyDensity),
+    // PWR: kept only when it is one of the five durations (anything else: off).
+    ...(isDuration(o.powerups) ? { powerups: o.powerups } : {}),
     // DENS: kept only when it is a finite number, clamped to 0..1.
     ...(typeof o.campaignStep === 'number' && Number.isFinite(o.campaignStep) ? { campaignStep: Math.min(1, Math.max(0, o.campaignStep)) } : {}),
   };
@@ -988,6 +1002,26 @@ export function buildOnce(
     const cp2 = CK_ROOM.on && cp1.ok && cp1.crowded?.length ? withRoom(cp1) : null;
     if (!cp2 || !settle(cp2)) settle(cp1);
   }
+  // PWR (owner spec, 2026-12-11): the Power-ups option, on the map as handed out (its checkpoints too), placed by the
+  // way through the gate proved (campaign and co-op) or over the arena. The checks below run on the map with them.
+  let powerPlaced: PlacedPower[] = [];
+  let powerNotes: string[] = [];
+  if (o.powerups && (!campaignLike || gate.ok)) {
+    const pw = placePowerups(level, {
+      mode: o.mode,
+      lasts: o.powerups,
+      size: o.size,
+      seed: seedText,
+      difficulty: o.difficulty,
+      story,
+      ...(campaignLike ? { hint: storeyHint(areaHint(built.owner, level.floors[0].width, plan.areas), level, plan, built.storeys ?? []) } : {}),
+      ...(gateLevel === level ? { reuse: gateReuse } : {}),
+      budget: densityBudget(o.size, o.mode, o.enemyDensity),
+    });
+    level = pw.level;
+    powerPlaced = pw.placed;
+    powerNotes = pw.notes;
+  }
   // (DQA-31: the gate's space, when the gate checked this very map; its cells are the same.)
   const check = checkMap(level, o.mode, placed.stats, ids.docs, o.size, o.hybrid, o.difficulty, {
     ...extra,
@@ -1052,6 +1086,8 @@ export function buildOnce(
     score,
     ...(repaired.length ? { repaired } : {}),
     ...(checkpointNotes.length ? { checkpointNotes } : {}),
+    ...(powerPlaced.length ? { powerups: powerPlaced } : {}),
+    ...(powerNotes.length ? { powerupNotes: powerNotes } : {}),
     options: o,
     resolved: { theme: theme.id, setting, layout, personality: personalityId, ...(place ? { place: place.id } : arena?.place ? { place: arena.place.id } : {}), ...(form ? { form } : {}), ...(hordeStyle ? { hordeStyle } : {}) },
     placed,

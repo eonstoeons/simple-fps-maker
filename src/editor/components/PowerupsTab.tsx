@@ -4,13 +4,15 @@
  * behave. Every number has limits that keep the game playable.
  */
 import { RotateCcw } from 'lucide-react';
-import { BARREL_LIMITS, DEFAULT_BARRELS, DEFAULT_HAZARDS, DEFAULT_POWERS, HAZARDS, HAZARD_LIMIT, POWERS } from '../../project/powers';
+import { BARREL_LIMITS, DEFAULT_BARRELS, DEFAULT_HAZARDS, DEFAULT_POWERS, DURATION_INFO, HAZARDS, HAZARD_LIMIT, POWERS } from '../../project/powers';
+import { durationOf, withDuration } from '../../project/powers';
 import type { BarrelSettings, GameSettings, PowerSettings } from '../../project/types';
 import { getTexture } from '../../assets/builtin';
 import { store } from '../store';
 import { NumBox } from './GameSettingsDialog';
 import { Toggle } from './controls';
 import { SpriteThumb } from './SpriteThumb';
+import { PowerDurationSelect } from './PowerDuration';
 
 export function PowerupsTab({ settings }: { settings: GameSettings }) {
   const update = (label: string, fn: (s: GameSettings) => GameSettings) => store.updateGameSettings(label, fn);
@@ -33,20 +35,59 @@ export function PowerupsTab({ settings }: { settings: GameSettings }) {
               </div>
               <div className="gs-power-fields">
                 {p.fields.length === 0 && <span className="muted">Nothing to set.</span>}
-                {p.fields.map((f) => (
-                  <label key={f.key} className="gs-field" data-tip={f.hint}>
-                    <span>{f.label}</span>
-                    <NumBox
-                      value={cur[f.key]}
-                      min={f.min}
-                      max={f.max}
-                      step={f.step}
-                      suffix={f.key === 'seconds' && f.min === 0 && cur[f.key] === 0 ? 's · whole map' : f.unit}
-                      testId={`gs-power-${p.id}-${f.key}`}
-                      onChange={(v) => set({ [f.key]: v }, f.label.toLowerCase())}
-                    />
-                  </label>
-                ))}
+                {p.fields.map((f) =>
+                  // PWR: how long a timed one lasts: one of the five durations (a saved project's other number of
+                  // seconds shows as Custom, with its seconds to change).
+                  f.key === 'seconds' ? (
+                    <div key={f.key} className="gs-power-lasts">
+                      <label
+                        className="gs-field"
+                        data-tip={`How long it lasts. ${durationOf(cur) ? DURATION_INFO[durationOf(cur)!].hint : 'A custom number of seconds.'}`}
+                      >
+                        <span>{f.label}</span>
+                        <PowerDurationSelect
+                          value={durationOf(cur)}
+                          custom={cur.seconds}
+                          testId={`gs-power-${p.id}-lasts`}
+                          onChange={(d) =>
+                            d &&
+                            update(`Change ${p.name.toLowerCase()} duration`, (s) => ({
+                              ...s,
+                              powerups: { ...s.powerups, [p.id]: withDuration(s.powerups[p.id], d) },
+                            }))
+                          }
+                        />
+                      </label>
+                      {durationOf(cur) === null && (
+                        <label className="gs-field" data-tip={f.hint}>
+                          <span>Seconds</span>
+                          <NumBox
+                            value={cur.seconds}
+                            min={1}
+                            max={f.max}
+                            step={f.step}
+                            suffix="s"
+                            testId={`gs-power-${p.id}-seconds`}
+                            onChange={(v) => set({ seconds: v }, 'duration')}
+                          />
+                        </label>
+                      )}
+                    </div>
+                  ) : (
+                    <label key={f.key} className="gs-field" data-tip={f.hint}>
+                      <span>{f.label}</span>
+                      <NumBox
+                        value={cur[f.key]}
+                        min={f.min}
+                        max={f.max}
+                        step={f.step}
+                        suffix={f.unit}
+                        testId={`gs-power-${p.id}-${f.key}`}
+                        onChange={(v) => set({ [f.key]: v }, f.label.toLowerCase())}
+                      />
+                    </label>
+                  ),
+                )}
               </div>
             </div>
           );

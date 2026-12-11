@@ -150,7 +150,7 @@ export function InventoryPanel({
               {hud.powers.map((p) => (
                 <li key={p.id} data-testid={`inv-power-${p.id}`}>
                   <span>{p.name}</span>
-                  <span className="inv-count">{p.left === null ? 'this map' : `${Math.ceil(p.left)} s`}</span>
+                  <span className="inv-count">{p.left === null ? (p.until === 'game' ? 'whole game' : `this ${p.until ?? 'map'}`) : `${Math.ceil(p.left)} s`}</span>
                 </li>
               ))}
             </ul>

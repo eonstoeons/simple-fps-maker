@@ -8,7 +8,8 @@ import { useEffect, useState, type RefObject } from 'react';
 import { DIFFICULTIES, LIMITS } from '../../project/rules';
 import { PLAY_MODES, modesValue, type PlayMode } from '../../project/multiplayer';
 import { isEnemy, isStoryThing, isWallThing, thingInfo } from '../../project/things';
-import { powerOfThing } from '../../project/powers';
+import { DURATION_INFO, durationOf, isDuration, isTimed, powerOfThing } from '../../project/powers';
+import { PowerDurationSelect } from './PowerDuration';
 import { StoryThingProps } from './StoryThingProps';
 import { ConversationEditor, TalkerName } from './ConversationEditor';
 import type { EnemySettings, Thing } from '../../project/types';
@@ -470,16 +471,32 @@ function PowerNote({ thing }: { thing: Thing }) {
   const p = powerOfThing(thing.type)!;
   const cur = useEditor((s) => s.project?.settings.powerups[p.id]);
   if (!cur) return null;
-  const parts = p.fields.map(
-    (f) => `${f.label} ${f.key === 'seconds' && cur.seconds === 0 ? 'the whole map' : `${cur[f.key]}${f.unit === 's' ? ' s' : ` ${f.unit}`}`}`,
+  // PWR: how long it lasts is shown as its duration (this one's own when it has one: a generated map's).
+  const own = isDuration(thing.props.lasts) ? thing.props.lasts : null;
+  const setting = durationOf(cur);
+  const settingName = setting ? DURATION_INFO[setting].name : `Custom: ${cur.seconds} s`;
+  const parts = p.fields.map((f) =>
+    f.key === 'seconds' ? `${f.label} ${own ? DURATION_INFO[own].name : settingName}` : `${f.label} ${cur[f.key]}${f.unit === 's' ? ' s' : ` ${f.unit}`}`,
   );
   return (
-    <p className="panel-note" data-testid="prop-power-note">
-      {parts.length ? `${parts.join(' · ')}. ` : ''}
-      <button className="link-btn" onClick={() => store.openDialog({ kind: 'game-settings', tab: 'powerups' })}>
-        Change in Game settings → Power-ups
-      </button>
-    </p>
+    <>
+      {isTimed(p.id) && (
+        <Field label="Lasts" hint="How long this power-up lasts. As set in Power-ups: the game settings' duration for every one of its kind.">
+          <PowerDurationSelect
+            value={own}
+            inherit={`As set in Power-ups (${settingName})`}
+            testId="prop-power-lasts"
+            onChange={(d) => commands.setThingProps(thing.id, { lasts: d ?? undefined }, d ? `Power-up lasts: ${DURATION_INFO[d].name}` : 'Power-up lasts as set in Power-ups')}
+          />
+        </Field>
+      )}
+      <p className="panel-note" data-testid="prop-power-note">
+        {parts.length ? `${parts.join(' · ')}. ` : ''}
+        <button className="link-btn" onClick={() => store.openDialog({ kind: 'game-settings', tab: 'powerups' })}>
+          Change in Game settings → Power-ups
+        </button>
+      </p>
+    </>
   );
 }
 

@@ -128,6 +128,8 @@ export type NetEvent =
   | { k: 'show'; id: string }
   | { k: 'key'; color: KeyColor }
   | { k: 'msg'; text: string }
+  /** PWR: the round ended (Horde: a wave was beaten): power-ups that last until the end of the round wear off. */
+  | { k: 'round' }
   /** The dialogue line on the host's screen (null: it ended). */
   | { k: 'talk'; v: DialogueView | null }
   | { k: 'revive' }
@@ -208,6 +210,7 @@ export const HOST_EVENTS: ReadonlySet<string> = new Set([
   'show',
   'key',
   'msg',
+  'round',
   'talk',
   'revive',
   'up',

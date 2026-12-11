@@ -136,6 +136,8 @@ export interface MatchHost {
   revive(f: Fighter): void;
   /** Put the items taken back (horde: between waves). */
   restoreItems(): void;
+  /** PWR: the round ended (a wave was beaten): power-ups that last until the end of the round wear off. */
+  roundOver?(): void;
   /** Something to tell everyone (kills, waves). */
   announce(text: string): void;
   /** The match is over. */
@@ -395,6 +397,7 @@ export class Match {
     }
     this.phase = 'break';
     this.breakLeft = hz.breakTime;
+    h.roundOver?.();
     h.restoreItems();
     // NET: "Refill between waves".
     if (hz.refill !== 'none') h.refill?.(hz.refill);

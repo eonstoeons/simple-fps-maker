@@ -186,6 +186,8 @@ export function missionOptions(b: Bible, index: number, brief: MissionBrief): Pa
     ...(b.settings.checkpoints ? { checkpoints: b.settings.checkpoints } : {}),
     // DENS: the campaign's enemy density (Normal unless changed).
     ...(b.settings.enemyDensity ? { enemyDensity: b.settings.enemyDensity } : {}),
+    // PWR: the campaign's Power-ups choice (off unless turned on).
+    ...(b.settings.powerups ? { powerups: b.settings.powerups } : {}),
     // ERA: weapons of the world's era (an old world's maps hand out no guns), the world's own theme's when the place has none.
     ...(campaignArmsEra(b)
       ? { armsEra: campaignArmsEra(b), armsTheme: themeById(b.world.primary) ? b.world.primary : undefined, ...(b.settings.brief?.weapons?.era ? { armsEraStrict: true } : {}) }

@@ -35,6 +35,7 @@ import { checkRequest, scanLevels, type CheckLine } from '../../project/request/
 import type { CampaignPart, Interpretation } from '../../project/request/types';
 import { DescribeBox, RequestReport, Understood } from './DescribeParts';
 import { extraCampaign } from '../../project/request/extra';
+import { PowerGenField } from './PowerDuration';
 
 const LS = 'sfm.campaigngen.last';
 /** DESC: the description last written (remembered like the choices). */
@@ -571,6 +572,8 @@ function Choices({
           testId="cg-enemy-density"
         />
       </Field>
+      {/* PWR (owner spec, 2026-12-11): power-ups on every mission's map (off by default), and how long each lasts. */}
+      <PowerGenField value={s.powerups} onChange={(v) => set({ powerups: v })} testId="cg-powerups" />
       <Field label="Checkpoints" hint={DENSITY_INFO[s.checkpoints ?? 'normal'].hint}>
         <Segmented
           value={s.checkpoints ?? 'normal'}

@@ -1,5 +1,6 @@
 /** Endless mode's settings (Game settings → Endless): defaults and tidying, with nothing else imported (normalize.ts uses it). */
 import type { EndlessSettings, GameSettings } from './types';
+import { isDuration } from './powers';
 
 export const ENDLESS_DEFAULTS: EndlessSettings = {
   on: false,
@@ -40,5 +41,7 @@ export function normalizeEndless(raw: unknown): EndlessSettings {
     ...(r.route === 'exploring' || r.route === 'complex' ? { route: r.route } : {}),
     ...(r.checkpoints === 'off' || r.checkpoints === 'few' || r.checkpoints === 'many' ? { checkpoints: r.checkpoints } : {}),
     ...(r.enemyDensity === 'sparse' || r.enemyDensity === 'increased' || r.enemyDensity === 'heavy' ? { enemyDensity: r.enemyDensity } : {}),
+    // PWR: power-ups on each map and how long each lasts (only when on).
+    ...(isDuration(r.powerups) ? { powerups: r.powerups } : {}),
   };
 }

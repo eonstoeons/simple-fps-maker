@@ -6,7 +6,7 @@
  * result; the Game settings dialog edits the stored values.
  */
 import { isLookId, isSoundId } from './media';
-import { BARREL_LIMITS, DEFAULT_BARRELS, DEFAULT_HAZARDS, DEFAULT_POWERS, HAZARD_LIMIT, POWERS } from './powers';
+import { BARREL_LIMITS, DEFAULT_BARRELS, DEFAULT_HAZARDS, DEFAULT_POWERS, HAZARD_LIMIT, POWERS, isTimed } from './powers';
 import { DEFAULT_MULTIPLAYER, normalizeMultiplayer } from './multiplayer';
 import { DEFAULT_FLASHLIGHT, normalizeFlashlight } from './flashlight';
 import { DEFAULT_HANDS, normalizeHands } from './hands';
@@ -836,6 +836,9 @@ export function normalizeRules(raw: Record<string, unknown>): GameRules {
     const r: Record<string, unknown> = isObj(pwr[info.id]) ? (pwr[info.id] as Record<string, unknown>) : {};
     const out: PowerSettings = { ...powerups[info.id] };
     for (const f of info.fields) out[f.key] = clampNum(r[f.key], [f.min, f.max], out[f.key]);
+    // PWR: timed ones may last until the end of the round or the entire game (anything else: their seconds).
+    delete out.lasts;
+    if (isTimed(info.id) && (r.lasts === 'round' || r.lasts === 'game')) out.lasts = r.lasts;
     powerups[info.id] = out;
   }
   const hazards = d.hazards;

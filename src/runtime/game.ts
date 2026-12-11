@@ -50,7 +50,7 @@ import {
 import { WEAPON_IDS, angleDir, isEnemy, isItem, isMarker, isPower, isThingType, npcCreature, thingInfo, type WeaponId } from '../project/things';
 import { canTalk, talkerName } from '../project/conversation';
 import { flagName } from '../project/dialogue';
-import { POWERS, floorHazard, powerInfo, powerOfThing } from '../project/powers';
+import { POWERS, POWER_IDS, floorHazard, isDuration, isTimed, powerInfo, powerOfThing, powerSpan, spanWords, type PowerDuration, type PowerSpan } from '../project/powers';
 import { isScope, type AimStyle } from '../project/aiming';
 import { collectLifts, liftAt, startLift, stepLifts, type LiftState } from './lifts';
 import {
@@ -346,8 +346,8 @@ export interface Hud {
   owned: WeaponId[];
   keys: KeyColor[];
   dead: boolean;
-  /** Power-ups working now: seconds left (null: until the end of the map). */
-  powers: { id: PowerId; name: string; left: number | null }[];
+  /** Power-ups working now: seconds left (null: until the end of the round, or `until`: 'game' for the rest of the game). */
+  powers: { id: PowerId; name: string; left: number | null; until?: 'wave' | 'match' | 'game' }[];
   /** The screen tint of the strongest power-up working now (a CSS colour). */
   tint: string | null;
   /** A boss fighting the player: its name and how much health it has left (0 to 1). */
@@ -489,6 +489,8 @@ interface Pickup {
   dropped?: boolean;
   /** Lying on a lift: it rides along. */
   lift?: LiftState;
+  /** PWR: a power-up's own duration (a generated map's), instead of the game settings'. */
+  lasts?: PowerDuration;
 }
 
 interface Barrel {
@@ -775,6 +777,8 @@ export interface PlayerCarry {
   flags?: string[];
   /** Keys a story "give" handed over as the map ended (an answer that gives a key and goes to another map): they come along. */
   keys?: KeyColor[];
+  /** PWR: timed power-ups working that last the entire game: they come along to every later map. */
+  powers?: PowerId[];
   /** Online co-op host: what each guest (by slot) had to shoot with at the end of the map, as the host counted it. */
   guests?: Record<number, { owned: WeaponId[]; ammo: Record<AmmoType, number>; backpack?: number }>;
 }
@@ -1028,7 +1032,7 @@ export interface GameState {
   /** The map's checkpoints in this mode (none in deathmatch and horde), and whether each is lit (reached, or passed by a higher one). */
   /** `look`: how checkpoints look on this map (QA2-9: its theme, checkpointStyle.ts). */
   checkpoints: { id: string; n: number; x: number; y: number; floor: number; lit: boolean; look: CheckpointStyle }[];
-  powers: { id: PowerId; left: number | null }[];
+  powers: { id: PowerId; left: number | null; lasts?: 'round' | 'game' }[];
   secrets: { found: number; total: number };
   hazard: HazardKind | null;
   /** The player and water: in it (wading or swimming), swimming, head under, breath left (seconds), its colour, sound muffled. */
@@ -1492,6 +1496,8 @@ export class Game {
   private bosses = new Map<string, string>();
   /** Power-ups working now: seconds left (Infinity: until the end of the map). */
   private powers = new Map<PowerId, number>();
+  /** PWR: the power-ups in `powers` that last until the end of the round or the entire game (their seconds left: Infinity). */
+  private powerScope = new Map<PowerId, 'round' | 'game'>();
   private backpack = 1;
   mapRevealed = false;
   /** Cells the player has seen, per floor (for the automap). */
@@ -2129,7 +2135,9 @@ export class Game {
       // NET: deathmatch and team with power-ups off.
       if (isPower(t.type) && this.versusRules()?.powerups === false) return;
       const lift = liftAt(this.lifts, f, Math.floor(t.x), Math.floor(t.y)) ?? undefined;
-      this.pickups.push({ id: t.id, type: t.type, x: t.x, y: t.y, z, sprite: info.sprite, light, taken: false, lift });
+      // PWR: a power-up with its own duration (generated maps) keeps it.
+      const lasts = isPower(t.type) && isDuration(t.props.lasts) ? t.props.lasts : undefined;
+      this.pickups.push({ id: t.id, type: t.type, x: t.x, y: t.y, z, sprite: info.sprite, light, taken: false, lift, ...(lasts ? { lasts } : {}) });
     }
   }
 
@@ -2233,6 +2241,8 @@ export class Game {
         mags: this.keep.ammo ? c.mags : fresh.mags,
         reserve: this.keep.ammo ? c.reserve : fresh.reserve,
         ...(this.keep.ammo && c.backpack ? { backpack: c.backpack } : {}),
+        // PWR: power-ups that last the entire game come along whatever else is kept.
+        ...(c.powers?.length ? { powers: c.powers } : {}),
       };
     }
     if (this.carry) return structuredClone(this.carry);
@@ -2294,6 +2304,7 @@ export class Game {
       ...(this.backpack > 1 ? { backpack: this.backpack } : {}),
       ...(this.flags.size ? { flags: [...this.flags] } : {}),
       ...(this.handedKeys.size ? { keys: [...this.handedKeys] } : {}),
+      ...(this.gamePowers().length ? { powers: this.gamePowers() } : {}),
       ...(this.net?.role === 'host' && this.netTrust.size
         ? {
             guests: Object.fromEntries(
@@ -2355,6 +2366,7 @@ export class Game {
     this.resetTorch();
     this.teleArmed = true;
     this.powers.clear();
+    this.powerScope.clear();
     this.mapRevealed = false;
     for (const s of this.seen) s.fill(0);
     this.seenTimer = 0;
@@ -2406,6 +2418,12 @@ export class Game {
     this.reserve = { ...noAmmo(), ...kit.reserve };
     this.weapon = this.defs[kit.weapon] ? kit.weapon : (this.owned.values().next().value ?? 'knife');
     this.needWeapons(this.owned);
+    // PWR: power-ups that last the entire game, brought along from the last map.
+    for (const id of kit.powers ?? [])
+      if (POWER_IDS.includes(id) && isTimed(id)) {
+        this.powers.set(id, Infinity);
+        this.powerScope.set(id, 'game');
+      }
     // Keys handed over by the story as the last map ended come along; no others.
     this.keys = new Set((this.carry?.keys ?? []).filter((k) => k === 'red' || k === 'blue' || k === 'yellow'));
     this.handedKeys.clear();
@@ -3865,6 +3883,46 @@ export class Game {
     }
   }
 
+  /** PWR: the power-ups working that last the entire game. */
+  private gamePowers(): PowerId[] {
+    return [...this.powerScope].filter(([id, s]) => s === 'game' && this.powers.has(id)).map(([id]) => id);
+  }
+
+  /** PWR: every power-up ends, except (keepGame) those that last the entire game. */
+  private dropPowers(keepGame: boolean): void {
+    for (const id of [...this.powers.keys()])
+      if (!keepGame || this.powerScope.get(id) !== 'game') {
+        this.powers.delete(id);
+        this.powerScope.delete(id);
+      }
+  }
+
+  /** PWR: the round ended (Horde: a wave was beaten): power-ups that last until the end of the round wear off. */
+  endRoundPowers(): void {
+    for (const [id, s] of [...this.powerScope])
+      if (s === 'round') {
+        this.powerScope.delete(id);
+        if (this.powers.delete(id)) this.onMessage(`${powerInfo(id).name} has worn off.`);
+      }
+  }
+
+  /** PWR: what "the round" is in this mode, in words: the wave (Horde), the match (deathmatch, team), else the map. */
+  private roundWord(): 'map' | 'wave' | 'match' {
+    return this.mode === 'horde' ? 'wave' : this.mode === 'deathmatch' || this.mode === 'team' ? 'match' : 'map';
+  }
+
+  /** PWR: a timed power-up starts (or goes on longer): never shorter than one already working. */
+  private startPower(id: PowerId, span: PowerSpan): void {
+    if (span === 'round' || span === 'game') {
+      const was = this.powers.get(id) === Infinity ? this.powerScope.get(id) : undefined;
+      this.powers.set(id, Infinity);
+      this.powerScope.set(id, was === 'game' || span === 'game' ? 'game' : 'round');
+      return;
+    }
+    if (this.powers.get(id) === Infinity) return;
+    this.powers.set(id, Math.max(1, span));
+  }
+
   private speedFactor(): number {
     return this.powers.has('speed') ? this.settings.powerups.speed.amount : 1;
   }
@@ -3878,8 +3936,10 @@ export class Game {
   }
 
   /** Pick up a power-up. False when it would do nothing (it stays for later). */
-  private takePower(id: PowerId): boolean {
+  private takePower(id: PowerId, own?: PowerDuration): boolean {
     const s = this.settings.powerups[id];
+    // PWR: how long it lasts: the power-up's own duration, else the game settings'.
+    const span = powerSpan(s, own);
     const info = powerInfo(id);
     const ammoScale = this.rules.ammoPickups / 100;
     switch (id) {
@@ -3908,14 +3968,14 @@ export class Game {
         break;
       case 'berserk':
         this.health = Math.max(this.health, s.max);
-        this.powers.set(id, s.seconds > 0 ? s.seconds : Infinity);
+        this.startPower(id, span);
         if (this.owned.has('knife')) this.selectWeapon('knife');
         else if (this.owned.has('axe')) this.selectWeapon('axe');
-        this.onMessage(`Berserk! The knife hits ${s.amount}× harder${s.seconds > 0 ? ` for ${s.seconds} seconds` : ''}.`);
+        this.onMessage(`Berserk! The knife hits ${s.amount}× harder ${spanWords(span, this.roundWord())}.`);
         break;
       default:
-        this.powers.set(id, Math.max(1, s.seconds));
-        this.onMessage(`${info.name} for ${s.seconds} seconds!`);
+        this.startPower(id, span);
+        this.onMessage(`${info.name} ${spanWords(span, this.roundWord())}!`);
     }
     this.play('powerup');
     return true;
@@ -3927,7 +3987,10 @@ export class Game {
     for (const info of POWERS) {
       const left = this.powers.get(info.id);
       if (left === undefined) continue;
-      out.push({ id: info.id, name: info.short ?? info.name, left: left === Infinity ? null : Math.ceil(left) });
+      const scope = left === Infinity ? this.powerScope.get(info.id) : undefined;
+      const word = this.roundWord();
+      const until = scope === 'game' ? 'game' : left === Infinity && word !== 'map' ? word : undefined;
+      out.push({ id: info.id, name: info.short ?? info.name, left: left === Infinity ? null : Math.ceil(left), ...(until ? { until } : {}) });
     }
     return out;
   }
@@ -5917,7 +5980,7 @@ export class Game {
       } else if (powerOfThing(pk.type)) {
         const id = powerOfThing(pk.type)!.id;
         if (dry) return id !== 'mega' || this.health < this.settings.powerups.mega.max;
-        if (!this.takePower(id)) return false;
+        if (!this.takePower(id, pk.lasts)) return false;
       } else return false;
       return true;
     }
@@ -8640,7 +8703,8 @@ export class Game {
     this.deadFor = 0;
     this.health = kit.health;
     this.armor = 0;
-    this.powers.clear();
+    // PWR: dying ends every power-up (in co-op and Horde, one that lasts the entire game stays).
+    this.dropPowers(this.mode === 'coop' || this.mode === 'horde');
     if (!keep) {
       this.owned = new Set(kit.owned);
       this.mags = { ...kit.mags };
@@ -8816,6 +8880,11 @@ export class Game {
       hordeRoles: () => new Set([...(game.match?.settings.horde.enemies ?? []), ...game.hordeCreatures].filter((k) => k !== 'boss').map((k) => game.roleOf(k))),
       entryCount: () => game.hordeSpots.length,
       revive: (f) => game.revive(f),
+      // PWR: a wave was beaten: power-ups that last until the end of the round wear off, here and for every guest.
+      roundOver: () => {
+        game.endRoundPowers();
+        game.net?.event({ k: 'round' });
+      },
       restoreItems: () => {
         for (const pk of game.pickups)
           if (pk.taken && !pk.dropped) {
@@ -9434,8 +9503,9 @@ export class Game {
         t.ammo[a] = Math.max(t.ammo[a], Math.round(AMMO_MAX[a] * t.backpack) + mags);
       }
     if (pw === 'damage' || pw === 'berserk' || pw === 'speed') {
-      const secs = this.settings.powerups[pw].seconds;
-      t.powers.set(pw, this.time + (secs > 0 ? secs + 2 : Infinity));
+      // PWR: the power-up's own duration, else the game settings'.
+      const span = powerSpan(this.settings.powerups[pw], pk.lasts);
+      t.powers.set(pw, this.time + (typeof span === 'number' ? span + 2 : Infinity));
     }
   }
 
@@ -10158,6 +10228,9 @@ export class Game {
       case 'msg':
         if (ev.text) this.onAnnounce(ev.text);
         return;
+      case 'round':
+        this.endRoundPowers();
+        return;
       case 'talk':
         this.remoteTalk = ev.v ? { ...ev.v, holds: false, pause: false, remote: true } : null;
         this.onDialogue(this.remoteTalk);
@@ -10757,7 +10830,8 @@ export class Game {
       weapon: this.switchTo ?? this.weapon,
       keys: [...this.keys],
       backpack: this.backpack,
-      powers: [...this.powers].map(([id, left]) => [id, left === Infinity ? -1 : left] as [PowerId, number]),
+      // (PWR: -1 until the end of the round, -2 for the entire game.)
+      powers: [...this.powers].map(([id, left]) => [id, left === Infinity ? (this.powerScope.get(id) === 'game' ? -2 : -1) : left] as [PowerId, number]),
       kills: this.kills,
       itemsTaken: this.itemsTaken,
       secrets: [...this.secretsFound],
@@ -10833,6 +10907,7 @@ export class Game {
     this.keys = new Set(save.keys);
     this.backpack = save.backpack;
     this.powers = new Map(save.powers.map(([id, left]) => [id, left < 0 ? Infinity : left]));
+    this.powerScope = new Map(save.powers.flatMap(([id, left]) => (left < 0 ? [[id, left <= -2 ? 'game' : 'round'] as [PowerId, 'round' | 'game']] : [])));
     this.kills = save.kills;
     this.itemsTaken = save.itemsTaken;
     this.secretsFound = new Set(save.secrets);
@@ -11233,7 +11308,8 @@ export class Game {
     this.deadFor = 0;
     this.hurtBy = -1;
     this.health = Math.max(1, this.rules.startHealth);
-    this.powers.clear();
+    // PWR: power-ups end (those that last the entire game stay: the game goes on).
+    this.dropPowers(true);
     this.hazardTimer = 0;
     this.hazardNow = null;
     this.resetWater();
@@ -11759,7 +11835,11 @@ export class Game {
         lit: c.n <= (this.checkpoint?.n ?? 0),
         look: this.checkpointLook,
       })),
-      powers: [...this.powers].map(([id, left]) => ({ id, left: left === Infinity ? null : Math.round(left * 10) / 10 })),
+      powers: [...this.powers].map(([id, left]) => ({
+        id,
+        left: left === Infinity ? null : Math.round(left * 10) / 10,
+        ...(left === Infinity ? { lasts: this.powerScope.get(id) ?? ('round' as const) } : {}),
+      })),
       secrets: { found: this.secretsFound.size, total: this.secretCount },
       hazard: this.hazardNow,
       water: {

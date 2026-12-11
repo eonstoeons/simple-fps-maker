@@ -36,6 +36,7 @@ import { CREATURE_GROUPS } from '../../assets/creatures';
 import { CREATURE_LIST, type Creature } from '../../assets/library';
 import { LibThumb } from './Sidebar';
 import { FeelEditor } from './FeelEditor';
+import { ListenInRoom, SoundTweakEditor } from './EnvAudioPanel';
 import { feelKindOf } from '../../project/feel';
 import { WEAPONS, feelSourceOf, type WeaponDef } from '../../runtime/weapons';
 import { enemyThing, weaponThing } from '../../project/things';
@@ -394,6 +395,8 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
   const [more, setMore] = useState<Set<WeaponId>>(() => new Set());
   /** Weapons whose feel (recoil, cases, handling) is open. */
   const [feelOpen, setFeelOpen] = useState<Set<WeaponId>>(() => new Set());
+  /** Weapons whose sound (environmental audio: reverb, reach, muffling…) is open. */
+  const [soundOpen, setSoundOpen] = useState<Set<WeaponId>>(() => new Set());
   const settings = useEditor((s) => s.project?.settings);
   const studioWeapons = useEditor((s) => s.project?.weapons) ?? [];
   const basics = useEditor((s) => s.settings.basics);
@@ -728,6 +731,7 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
                   const wdef = (WEAPONS as unknown as Record<string, WeaponDef>)[w];
                   const feels = !knife && !!wdef?.feel && !w.startsWith('ws_');
                   const feelShown = feels && feelOpen.has(w);
+                  const soundShown = soundOpen.has(w);
                   const row = (
                     <tr key={w} data-testid={`gs-weapon-${w}`}>
                       <th>
@@ -772,6 +776,22 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
                               {feelShown ? 'Less' : ws.feel ? 'Feel… (changed)' : 'Feel…'}
                             </button>
                           )}
+                          <button
+                            className="link-btn gs-more"
+                            data-testid={`gs-weapon-${w}-sound`}
+                            aria-expanded={soundShown}
+                            data-tip="How its shots sound in the world: volume, reverb, reach, muffling by walls."
+                            onClick={() =>
+                              setSoundOpen((m) => {
+                                const n = new Set(m);
+                                if (soundShown) n.delete(w);
+                                else n.add(w);
+                                return n;
+                              })
+                            }
+                          >
+                            {soundShown ? 'Less' : ws.sound ? 'Sound… (changed)' : 'Sound…'}
+                          </button>
                         </small>
                       </th>
                       <td>
@@ -871,10 +891,29 @@ export function GameSettingsDialog({ tab: first }: { tab?: Tab }) {
                       </td>
                     </tr>
                   ) : null;
-                  if (!ar || !open) return feelRow ? [row, feelRow] : [row];
+                  const soundRow = soundShown ? (
+                    <tr key={`${w}-sound`} className="gs-archery" data-testid={`gs-wsound-${w}`}>
+                      <td colSpan={8}>
+                        <SoundTweakEditor
+                          tweak={ws.sound}
+                          reach={w === 'rocket' || w === 'grenade' ? 36 : 24}
+                          testId={`gs-wsound-${w}-editor`}
+                          onChange={(next, what) =>
+                            update(`Change ${info.name.toLowerCase()} sound: ${what}`, (s) => {
+                              const { sound: _was, ...rest } = weaponSettingsOf(s, w);
+                              return { ...s, weapons: withWeaponSettings(s.weapons, w, next ? { ...rest, sound: next } : rest) };
+                            })
+                          }
+                        />
+                        <ListenInRoom sound={wdef?.sound?.preset ?? wdef?.base ?? w} own={ws.sound} testId={`gs-wsound-${w}-listen`} />
+                      </td>
+                    </tr>
+                  ) : null;
+                  const extra = [...(feelRow ? [feelRow] : []), ...(soundRow ? [soundRow] : [])];
+                  if (!ar || !open) return [row, ...extra];
                   return [
                     row,
-                    ...(feelRow ? [feelRow] : []),
+                    ...extra,
                     <tr key={`${w}-archery`} className="gs-archery" data-testid={`gs-archery-${w}`}>
                       <td colSpan={8}>
                         <div className="gs-archery-grid">

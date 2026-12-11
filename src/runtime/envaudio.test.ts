@@ -8,7 +8,7 @@ import { createRoom } from '../project/ops';
 import { buildSpace } from '../project/space';
 import type { AudioSettings, Level } from '../project/types';
 import { AcousticMap, neutralRoom, type RoomInfo } from './acoustics';
-import { EnvChain, GameAudioEnv, IR_SECONDS, QUALITY_TAPS, distanceLaw, limitCurve, makeImpulse } from './envaudio';
+import { EnvChain, GameAudioEnv, IR_SECONDS, QUALITY_TAPS, distanceLaw, limitCurve, makeImpulse, roomPreview } from './envaudio';
 import { Sounds, type SoundPlace } from './sound';
 import { OfflineRenderer, measure, windowsDb } from './sound-offline';
 
@@ -280,4 +280,33 @@ describe('Sounds with an environment', () => {
     const out = ren.render(1);
     expect(measure(out.left, out.right, SR).peak).toBeGreaterThan(0.01);
   }, 60_000);
+});
+
+describe("the editor's listen in a room", () => {
+  it('gives a sound the kind of place it is heard in, with the game settings and its own tweak', () => {
+    const ren = new OfflineRenderer(SR);
+    const ctx = ren.asContext;
+    const pv = roomPreview(ctx, ctx.destination, 'warehouse', undefined);
+    expect(pv.sink).not.toBeNull();
+    expect(pv.sink!.room?.type).toBe('warehouse');
+    const shot = pv.place('pistol');
+    expect(shot?.env?.reverb).toBeGreaterThan(0);
+    // A pickup stays dry; a weapon's own tweak turns its room off.
+    expect(pv.place('pickup')?.env).toBeUndefined();
+    expect(pv.place('pistol', undefined, { environment: false, volume: 50 })).toEqual({ vol: 0.5, pan: 0 });
+    // The creator's reverb for gunshots doubles the send.
+    const more = roomPreview(ctx, ctx.destination, 'warehouse', { sounds: { 'cat:gunshot': { reverb: 200 } } });
+    expect(more.place('pistol')!.env!.reverb).toBeCloseTo(shot!.env!.reverb * 2, 6);
+    pv.dispose();
+    more.dispose();
+  });
+
+  it('with the environment off, plays the sound dry with no chain', () => {
+    const ren = new OfflineRenderer(SR);
+    const ctx = ren.asContext;
+    const pv = roomPreview(ctx, ctx.destination, 'hangar', { environment: false });
+    expect(pv.sink).toBeNull();
+    expect(pv.place('pistol')).toBeUndefined();
+    pv.dispose();
+  });
 });

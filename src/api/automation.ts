@@ -534,7 +534,12 @@ const api = {
   setEnvironment(patch: Partial<Environment>): boolean {
     const full = environmentPatch(patch, 'setEnvironment');
     // A map that already looks as asked answers true too.
-    return store.setEnvironment(full) || (Object.keys(full) as (keyof Environment)[]).every((k) => needLevel().environment[k] === full[k]);
+    return (
+      store.setEnvironment(full) ||
+      (Object.keys(full) as (keyof Environment)[]).every((k) =>
+        k === 'acoustics' ? JSON.stringify(needLevel().environment.acoustics) === JSON.stringify(full.acoustics) : needLevel().environment[k] === full[k],
+      )
+    );
   },
   /** The map's weather (snow, a storm, a sandstorm…; 'none' for none) and how strong it is, 0 to 100. A storm also turns the rain on. */
   setWeather(kind: WeatherKind, strength?: number): boolean {

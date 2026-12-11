@@ -477,9 +477,9 @@ export interface SoundTweak {
   range?: number;
   /** How much walls, floors and doors muffle it, percent. */
   occlusion?: number;
-  /** false: it plays from the player, with no direction or distance. */
+  /** false: placed as the game always had it: plain distance and side (no muffling, direction round corners or room). */
   spatial?: boolean;
-  /** false: dry, with no reverb, echoes or muffling by walls. */
+  /** false: dry, with no reverb, reflections or echoes (walls still muffle it, by occlusion). */
   environment?: boolean;
   /** Extra random pitch each time it plays, percent (0 to 20). */
   pitchVar?: number;

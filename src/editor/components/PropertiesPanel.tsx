@@ -26,6 +26,7 @@ import { PROP_LIST, getProp, type Creature, type Prop } from '../../assets/libra
 import { LIMITS, enemySettingsOf, isFriendly } from '../../project/rules';
 import { WEATHER_KINDS, WEATHER_NAMES, type AssetMeta, type EnemySettings, type Thing, type WeatherKind } from '../../project/types';
 import { MapTypesSection } from './MapTypesSection';
+import { MapSoundSection } from './EnvAudioPanel';
 import { AppearsInModes, AppearsOn, Compass, DeleteButton, FriendlyToggle, HiddenToggle, Position, ThingBody } from './ThingProps';
 import { LibThumb } from './Sidebar';
 import { elevationRange, findPlayerStart } from '../../project/maps';
@@ -941,6 +942,7 @@ function LevelProps({ level, floor }: { level: Level; floor: Floor }) {
           <Slider value={env.ambientLight} min={0} max={100} onChange={(ambientLight) => store.setEnvironment({ ambientLight })} testId="prop-ambient" />
         </Field>
       </section>
+      <MapSoundSection level={level} project={project} />
       <MapTypesSection level={level} project={project} />
       <section className="prop-section">
         <h3>Game</h3>

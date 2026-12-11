@@ -23,10 +23,12 @@ import {
   ROOM_PRESETS,
   SOUND_SPEED,
   neutralRoom,
+  presetRoom,
   soundCategory,
   sourceTaps,
   type Heard,
   type RoomInfo,
+  type RoomType,
   type SoundCatalog,
   type Tap,
 } from './acoustics';
@@ -819,4 +821,38 @@ export class GameAudioEnv {
     this.chain?.dispose();
     this.chain = null;
   }
+}
+
+/**
+ * The editor's "listen in a room": one sound as the player would hear their own in a typical place of a kind, with
+ * the game's environmental audio settings (reverb, the sound's tweaks, quality). `place(id)` gives the SoundPlace to
+ * play it with on a Sounds whose env is `sink`; `dispose()` when done (after its tail).
+ */
+export function roomPreview(
+  ctx: BaseAudioContext,
+  dest: AudioNode,
+  type: RoomType,
+  settings: AudioSettings | undefined,
+  catalog: SoundCatalog = soundCatalog(),
+): { sink: EnvChain | null; place: (id: string, category?: SoundCategory, own?: SoundTweak) => SoundPlace | undefined; dispose: () => void } {
+  const s = audioOf({ audio: settings });
+  const chain = s.environment ? new EnvChain(ctx, dest, s.quality) : null;
+  if (chain) {
+    chain.level = s.reverb / 100;
+    chain.update(presetRoom(type), 0);
+  }
+  const place = (id: string, category?: SoundCategory, own?: SoundTweak): SoundPlace | undefined => {
+    const cat = category ?? soundCategory(id, catalog);
+    const prof = CATEGORY[cat];
+    const tw: SoundTweak = { ...s.sounds[`cat:${cat}`], ...s.sounds[id], ...own };
+    const vol = (tw.volume ?? 100) / 100;
+    if (!chain || tw.environment === false || prof.reverb + prof.early + prof.echo <= 0) return vol === 1 ? undefined : { vol, pan: 0 };
+    const k = (tw.reverb ?? 100) / 100;
+    return {
+      vol,
+      pan: 0,
+      env: { category: cat, near: true, reverb: prof.reverb * k * vol, early: prof.early * Math.min(1.5, k) * vol, echo: prof.echo * k * vol },
+    };
+  };
+  return { sink: chain, place, dispose: () => chain?.dispose() };
 }

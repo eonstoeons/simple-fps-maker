@@ -10,7 +10,7 @@
  * right-click → Delete, with the real mouse and keyboard. sfm only places a few objects and reads the map back.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { cellPoint, collectErrors, dragCells } from './helpers';
+import { cellPoint, collectErrors, dragCells, showCell } from './helpers';
 
 const START = process.env.Q3D_URL ?? '/';
 type Mode = '3d' | 'split';
@@ -84,6 +84,7 @@ async function standIn(page: Page, mode: Mode, x: number, y: number) {
   if (mode === '3d') await page.getByTestId('view-mode-split').click();
   const prev = (await page.locator('.tool-btn.on').first().getAttribute('data-tool')) ?? 'select';
   await tool(page, 'select');
+  await showCell(page, x, y);
   const p = await cellPoint(page, x, y);
   await page.mouse.click(p.x, p.y);
   await page.keyboard.press('Escape');

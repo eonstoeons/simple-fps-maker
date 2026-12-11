@@ -16,7 +16,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { cellPoint, collectErrors, dragCells } from './helpers';
+import { cellPoint, collectErrors, dragCells, showCell } from './helpers';
 
 const START = process.env.Q3D_URL ?? '/';
 const tool = (page: Page, id: string) => page.locator(`.tool-btn[data-tool="${id}"]`).click();
@@ -66,6 +66,7 @@ async function standIn(page: Page, floor: number, x: number, y: number) {
   await page.getByTestId(`floor-${floor}`).click();
   const prev = (await page.locator('.tool-btn.on').first().getAttribute('data-tool')) ?? 'select';
   await tool(page, 'select');
+  await showCell(page, x, y);
   const p = await cellPoint(page, x, y);
   await page.mouse.click(p.x, p.y);
   await page.keyboard.press('Escape');

@@ -7,6 +7,36 @@ export async function cellPoint(page: Page, x: number, y: number): Promise<{ x: 
   return { x: box.x + v.x + (x + 0.5) * v.zoom, y: box.y + v.y + (y + 0.5) * v.zoom };
 }
 
+/**
+ * QA3D-E1: scroll the 2D map so cell x, y is well inside its pane, as the owner would before clicking it. In Map + 3D the
+ * pane is narrower and the map stays centred where it was (AUD-12), so a cell near the map's edge can be outside it (a
+ * click there lands on the floor bar). Waits first until the pane and the view stay put: the map re-centres itself in a
+ * ResizeObserver, after layout. Nothing changes when the cell is already well inside.
+ */
+export async function showCell(page: Page, x: number, y: number): Promise<void> {
+  let last = '';
+  await expect
+    .poll(
+      async () => {
+        const now = JSON.stringify([await page.getByTestId('map-canvas').boundingBox(), await page.evaluate(() => window.sfm.getView())]);
+        const same = now === last;
+        last = now;
+        return same;
+      },
+      { intervals: [100] },
+    )
+    .toBe(true);
+  const box = (await page.getByTestId('map-canvas').boundingBox())!;
+  const v = await page.evaluate(() => window.sfm.getView());
+  const px = v.x + (x + 0.5) * v.zoom;
+  const py = v.y + (y + 0.5) * v.zoom;
+  const edge = 2 * v.zoom;
+  if (px >= edge && py >= edge && px <= box.width - edge && py <= box.height - edge) return;
+  const to = { x: Math.round(box.width / 2 - (x + 0.5) * v.zoom), y: Math.round(box.height / 2 - (y + 0.5) * v.zoom), zoom: v.zoom };
+  await page.evaluate((to) => window.sfm.setView(to), to);
+  await expect.poll(() => page.evaluate(() => window.sfm.getView())).toMatchObject(to);
+}
+
 export async function clickCell(page: Page, x: number, y: number, opts: { button?: 'left' | 'right' } = {}): Promise<void> {
   const p = await cellPoint(page, x, y);
   await page.mouse.click(p.x, p.y, opts);

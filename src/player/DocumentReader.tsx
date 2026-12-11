@@ -9,7 +9,7 @@ import type { StoryDocument } from '../project/story';
 import { isPixelArt, pictureUrl, soundUrl, type GameBundle } from './bundle';
 import { pressesFocused, screenKeys } from './focusKeys';
 import { useScreenOwner } from './paneContext';
-import { usePrefs } from './prefs';
+import { usePrefs, voiceVolume } from './prefs';
 import { RichText } from './richText';
 
 export function DocumentReader({ bundle, doc, screen, onClose }: { bundle: GameBundle; doc: StoryDocument; screen: boolean; onClose: () => void }) {
@@ -36,7 +36,7 @@ export function DocumentReader({ bundle, doc, screen, onClose }: { bundle: GameB
       a.onended = () => setPlaying(false);
       audioRef.current = a;
     }
-    a.volume = prefs.volVoice;
+    a.volume = voiceVolume(prefs);
     if (a.paused) {
       void a.play().catch(() => setPlaying(false));
       setPlaying(true);

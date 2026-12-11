@@ -11,6 +11,7 @@ import { WEAPON_FRAMES } from '../../assets/builtin';
 import type { HandSettings } from '../../project/hands';
 import { useHandPicture } from '../handPictures';
 import { store, useEditor } from '../store';
+import { EnvironmentalAudio } from './EnvAudioPanel';
 import { ArtThumb } from './ArtThumb';
 import { SpriteThumb } from './SpriteThumb';
 
@@ -35,6 +36,7 @@ export function SoundsTab({ settings }: { settings: GameSettings }) {
         Use your own sounds in place of the game&rsquo;s. Import or record them in Files / Creation Studio first. Sounds made by enemies and explosions come from where they
         happen: quieter far away, and from the left or right.
       </p>
+      <EnvironmentalAudio settings={settings} />
       {sounds.length === 0 && <p className="panel-note warn">You have no sounds yet. Open the Files / Creation Studio tab and press Import sounds or Record.</p>}
       {groupsOf(GAME_SOUNDS).map(([group, list]) => (
         <section key={group} className="gs-media-group">

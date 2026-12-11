@@ -28,7 +28,9 @@ import {
 } from '../project/media';
 import { cutFrame } from './adjust';
 
-import { Sounds } from '../runtime/sound';
+import { Sounds, WEAPON_SOUNDS } from '../runtime/sound';
+import { roomPreview } from '../runtime/envaudio';
+import type { RoomType } from '../runtime/acoustics';
 import { renderLayer, toBuffer } from '../runtime/tunes';
 import { findMadeMusic, hasStoredFile, isMadeMusic, musicAsset } from '../project/music';
 import type { MusicLayer, MusicRecipe } from '../music';
@@ -66,7 +68,8 @@ import { readImportSource } from './importSource';
 import { ProjectLoadError, ProjectStore, type Autosave, type ProjectSummary } from '../project/storage';
 import { VersionKeeper } from './versionKeeper';
 import { buildTemplateLevel, createProjectFromTemplate, type TemplateId } from '../project/templates';
-import type { AssetMeta, Difficulty, Floor, GameSettings, Level, Project, Thing } from '../project/types';
+import type { AssetMeta, Difficulty, Floor, GameSettings, Level, MapAcoustics, Project, SoundTweak, Thing } from '../project/types';
+import { normalizeMapAcoustics } from '../project/audioSettings';
 import { MAX_MAP_SIZE, MIN_MAP_SIZE } from '../project/types';
 import { MATCH_MODES, type MapModes, type MatchMode } from '../project/multiplayer';
 import { setMapTypes, titleModes, type MapTypes, type NewMapKind } from '../project/mapTypes';
@@ -1275,6 +1278,34 @@ export class EditorStore {
       new Sounds(this.previewCtx).play(id);
       this.set({ previewing: `game:${id}` });
       setTimeout(() => this.state.previewing === `game:${id}` && this.set({ previewing: null }), 900);
+    } catch {
+      /* no sound in this browser */
+    }
+  }
+
+  /**
+   * Environmental audio (Game settings → Sounds): hear a sound as the player would hear their own in a typical place
+   * of a kind, with the game's reverb, quality and the sound's tweaks. `id`: a game sound, a sound preset or a weapon
+   * sound preset.
+   */
+  previewSoundInRoom(id: string, room: RoomType, own?: SoundTweak): void {
+    this.previewAudio?.stop();
+    this.previewAudio = null;
+    try {
+      this.previewCtx ??= new AudioContext();
+      const ctx = this.previewCtx;
+      if (ctx.state === 'suspended') void ctx.resume();
+      const pv = roomPreview(ctx, ctx.destination, room, this.state.project?.settings.audio);
+      const sounds = new Sounds(ctx);
+      sounds.env = pv.sink;
+      const place = pv.place(id, undefined, own);
+      if (GAME_SOUNDS.some((s) => s.id === id)) sounds.play(id as SoundId, 0, place);
+      else if (WEAPON_SOUNDS.some((s) => s.id === id)) sounds.weapon(id, { place });
+      else sounds.preset(id, { place });
+      // The reverb tail rings out, then its nodes go.
+      setTimeout(() => pv.dispose(), 9000);
+      this.set({ previewing: `room:${id}` });
+      setTimeout(() => this.state.previewing === `room:${id}` && this.set({ previewing: null }), 1200);
     } catch {
       /* no sound in this browser */
     }
@@ -3686,8 +3717,27 @@ export class EditorStore {
           : 'Change atmosphere';
     return this.editLevel(label, (l) => {
       const env = { ...l.environment, ...patch };
-      const same = (Object.keys(patch) as (keyof typeof env)[]).every((k) => l.environment[k] === env[k]);
-      return same ? l : { ...l, environment: env };
+      // The map's acoustics are an object: the same settings again change nothing.
+      const same = (Object.keys(patch) as (keyof typeof env)[]).every((k) =>
+        k === 'acoustics' ? JSON.stringify(l.environment.acoustics) === JSON.stringify(env.acoustics) : l.environment[k] === env[k],
+      );
+      if (same) return l;
+      if (env.acoustics === undefined) delete env.acoustics;
+      return { ...l, environment: env };
+    });
+  }
+
+  /**
+   * How this map sounds (environmental audio, Map properties → Sound of this map): a kind of place, size, decay,
+   * reflections, absorption and texture materials on top of what is worked out from the map. null: all automatic.
+   */
+  setMapAcoustics(patch: Partial<MapAcoustics> | null, label = 'Change the sound of this map'): boolean {
+    return this.editLevel(label, (l) => {
+      const next = patch === null ? undefined : normalizeMapAcoustics({ ...l.environment.acoustics, ...patch });
+      if (JSON.stringify(next) === JSON.stringify(l.environment.acoustics)) return l;
+      const { acoustics: _was, ...rest } = l.environment;
+      void _was;
+      return { ...l, environment: next ? { ...rest, acoustics: next } : rest };
     });
   }
 

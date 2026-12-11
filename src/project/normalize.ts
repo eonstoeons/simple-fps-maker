@@ -33,6 +33,7 @@ import {
 import { normalizeTouchSettings } from './touch';
 import { normalizeController } from './controller';
 import { normalizeHud } from './hud';
+import { normalizeAudioSettings, normalizeMapAcoustics } from './audioSettings';
 import { readRecipe } from './music';
 import { isThingType, npcCreature } from './things';
 import { normalizeWeapons } from '../weaponstudio/engine';
@@ -266,6 +267,8 @@ function normEnvironment(raw: unknown): Environment {
       : {}),
     // Kept only when set (older maps stay as they were); a picture since deleted just shows the drawn sky.
     ...(typeof raw.skyPicture === 'string' && raw.skyPicture.trim() ? { skyPicture: raw.skyPicture.trim().slice(0, 120) } : {}),
+    // Acoustic overrides: kept only when set (older maps: all automatic).
+    ...((a) => (a ? { acoustics: a } : {}))(normalizeMapAcoustics(raw.acoustics)),
   };
 }
 
@@ -643,6 +646,8 @@ export function normalizeProject(raw: unknown): NormalizeResult {
       ...(settingsRaw.checkpointRespawn === 'persistent' ? { checkpointRespawn: 'persistent' as const } : {}),
       // Shots kick the view: on unless turned off (only "off" is kept; older projects: on, with each weapon's own recoil).
       ...(settingsRaw.viewKick === false ? { viewKick: false } : {}),
+      // Environmental audio: kept only what the creator set (missing: all automatic, as projects saved before it).
+      ...((a) => (a ? { audio: a } : {}))(normalizeAudioSettings(settingsRaw.audio)),
     },
     levels,
     assets,

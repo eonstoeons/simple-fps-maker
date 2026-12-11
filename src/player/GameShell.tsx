@@ -696,7 +696,7 @@ function useMenuMusic(bundle: GameBundle, id: string | null | undefined) {
     if (!url) return;
     const a = new Audio(url);
     a.loop = true;
-    a.volume = 0.45 * prefs().volMusic * (prefs().music ? 1 : 0);
+    a.volume = 0.45 * prefs().volMusic * prefs().volMaster * (prefs().music ? 1 : 0);
     // Browsers only play sound after the first click or key: try again then.
     const start = () => void a.play().catch(() => {});
     start();
@@ -711,8 +711,8 @@ function useMenuMusic(bundle: GameBundle, id: string | null | undefined) {
     };
   }, [url]);
   useEffect(() => {
-    if (ref.current) ref.current.volume = 0.45 * p.volMusic * (p.music ? 1 : 0);
-  }, [p.volMusic, p.music]);
+    if (ref.current) ref.current.volume = 0.45 * p.volMusic * p.volMaster * (p.music ? 1 : 0);
+  }, [p.volMusic, p.volMaster, p.music]);
 }
 
 function DifficultyPicker({

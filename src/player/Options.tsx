@@ -7,6 +7,7 @@ import {
   Footprints,
   Gamepad2,
   Hand,
+  Headphones,
   Keyboard,
   Mic,
   Mouse,
@@ -14,8 +15,10 @@ import {
   RotateCw,
   ScanEye,
   Sun,
+  Volume1,
   Volume2,
   Waves,
+  Wind,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { CROSSHAIRS } from '../project/hud';
@@ -36,6 +39,7 @@ import { padGameControls } from './padControls';
 import { assistFor, DEFAULT_CONTROLLER, type ControllerSettings } from '../project/controller';
 import { PRESETS } from '../runtime/renderer';
 import {
+  AUDIO_QUALITY_PREFS,
   GAME_ACTIONS,
   HUD_COLORS,
   HUD_SIZES,
@@ -45,6 +49,7 @@ import {
   reservedKey,
   setPrefs,
   usePrefs,
+  type AudioQualityPref,
   type ControlScheme,
   type GameAction,
   type KeyBindings,
@@ -88,9 +93,42 @@ export function SoundOptions({ hasMusic }: { hasMusic: boolean }) {
           <span className="play-switch" aria-hidden />
         </label>
       )}
+      <Volume icon={<Volume1 size={15} />} label="Master volume" value={p.volMaster} testId="play-vol-master" onChange={(v) => setPrefs({ volMaster: v })} />
       <Volume icon={<Music size={15} />} label="Music volume" value={p.volMusic} testId="play-vol-music" onChange={(v) => setPrefs({ volMusic: v })} />
       <Volume icon={<Volume2 size={15} />} label="Sound effects" value={p.volSfx} testId="play-vol-sfx" onChange={(v) => setPrefs({ volSfx: v })} />
       <Volume icon={<Mic size={15} />} label="Voice volume" value={p.volVoice} testId="play-vol-voice" onChange={(v) => setPrefs({ volVoice: v })} />
+      <Volume icon={<Wind size={15} />} label="Ambience" value={p.volAmbience} testId="play-vol-ambience" onChange={(v) => setPrefs({ volAmbience: v })} />
+      <label className="play-option volume">
+        <Waves size={15} />
+        <span>Reverb and echoes</span>
+        <input
+          type="range"
+          min={0}
+          max={150}
+          step={5}
+          value={p.audioReverb}
+          data-testid="play-audio-reverb"
+          onChange={(e) => setPrefs({ audioReverb: Number(e.target.value) })}
+        />
+        <span className="play-volume-value">{p.audioReverb}%</span>
+      </label>
+      <label className="play-option" title="Sounds come round corners from the opening, duller from behind; passing sounds change pitch.">
+        <Headphones size={15} />
+        <span>3D sound</span>
+        <input type="checkbox" checked={p.audio3d} data-testid="play-audio-3d" onChange={(e) => setPrefs({ audio3d: e.target.checked })} />
+        <span className="play-switch" aria-hidden />
+      </label>
+      <label className="play-option" title="Low: fewer reflections and a shorter reverb, for slower computers.">
+        <Volume2 size={15} />
+        <span>Audio quality</span>
+        <select value={p.audioQuality} data-testid="play-audio-quality" onChange={(e) => setPrefs({ audioQuality: e.target.value as AudioQualityPref })}>
+          {AUDIO_QUALITY_PREFS.map((q) => (
+            <option key={q} value={q}>
+              {q === 'auto' ? 'As the game is made' : q[0].toUpperCase() + q.slice(1)}
+            </option>
+          ))}
+        </select>
+      </label>
       <label className="play-option">
         <Mic size={15} />
         <span>Voices and narration</span>

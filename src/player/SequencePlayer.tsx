@@ -11,7 +11,7 @@ import { useMusicUrl } from './musicUrl';
 import { isPixelArt, pictureUrl, soundUrl, type GameBundle } from './bundle';
 import { pressesFocused, screenKeys } from './focusKeys';
 import { useScreenOwner } from './paneContext';
-import { usePrefs } from './prefs';
+import { usePrefs, voiceVolume } from './prefs';
 import { RichText } from './richText';
 import { pickVoice } from '../project/voices';
 import { logVoice } from './voice';
@@ -97,7 +97,7 @@ export function SequencePlayer({ bundle, sequence, onDone }: { bundle: GameBundl
     if (!musicUrl) return;
     const a = new Audio(musicUrl);
     a.loop = true;
-    a.volume = 0.5 * prefs.volMusic * (prefs.music ? 1 : 0);
+    a.volume = 0.5 * prefs.volMusic * prefs.volMaster * (prefs.music ? 1 : 0);
     void a.play().catch(() => {});
     musicRef.current = a;
     return () => {
@@ -110,7 +110,7 @@ export function SequencePlayer({ bundle, sequence, onDone }: { bundle: GameBundl
     const voice = prefs.narration ? soundUrl(bundle, sequence.narration) : null;
     if (voice) {
       const a = new Audio(voice);
-      a.volume = prefs.volVoice;
+      a.volume = voiceVolume(prefs);
       void a.play().catch(() => {});
       longVoiceRef.current = a;
     }
@@ -129,7 +129,7 @@ export function SequencePlayer({ bundle, sequence, onDone }: { bundle: GameBundl
     const fx = soundUrl(bundle, slide.sound);
     if (fx) {
       const a = new Audio(fx);
-      a.volume = prefs.volSfx;
+      a.volume = prefs.volSfx * prefs.volMaster;
       void a.play().catch(() => {});
     }
     let narrated = false;
@@ -138,7 +138,7 @@ export function SequencePlayer({ bundle, sequence, onDone }: { bundle: GameBundl
     if (voice) {
       narrated = true;
       const a = new Audio(voice);
-      a.volume = prefs.volVoice;
+      a.volume = voiceVolume(prefs);
       if (sequence.advance === 'narration') a.onended = goOn;
       a.onerror = () => {
         if (sequence.advance === 'narration') goOn();
@@ -153,7 +153,7 @@ export function SequencePlayer({ bundle, sequence, onDone }: { bundle: GameBundl
     } else if (sequence.speak && prefs.narration && canSpeak() && !sequence.narration) {
       narrated = true;
       const text = [slide.title, slide.text].filter((s) => s.trim()).join('. ');
-      stops.push(speak(text, { voice: sequence.voice, rate: sequence.rate, volume: prefs.volVoice }, () => sequence.advance === 'narration' && goOn()));
+      stops.push(speak(text, { voice: sequence.voice, rate: sequence.rate, volume: voiceVolume(prefs) }, () => sequence.advance === 'narration' && goOn()));
     }
     // Timed slides, and narration-paced slides that have nothing to listen to.
     if (sequence.advance === 'timed' || (sequence.advance === 'narration' && !narrated)) {

@@ -202,6 +202,16 @@ export interface PlayerPrefs {
   volMusic: number;
   volSfx: number;
   volVoice: number;
+  /** Everything at once, 0 to 1: music, sound effects and voices follow it. */
+  volMaster: number;
+  /** Rain, wind, weather and other ambience, 0 to 1. */
+  volAmbience: number;
+  /** Environmental audio: reverb, reflections and echoes, percent (0 to 150; 100: as the game has them). */
+  audioReverb: number;
+  /** 3D sound: sounds come round corners from the opening, duller from behind, passing sounds change pitch. */
+  audio3d: boolean;
+  /** Audio quality ('auto': as the game is made). */
+  audioQuality: AudioQualityPref;
   /** Play narration (recordings and the device voice). */
   narration: boolean;
   /** The player's own on-screen control layout (null: the creator's). */
@@ -237,6 +247,10 @@ export interface PlayerPrefs {
   crosshairColor: string | null;
 }
 
+/** The player's audio quality choice: the game's, or their own (a slower computer: 'low'). */
+export type AudioQualityPref = 'auto' | 'low' | 'medium' | 'high';
+export const AUDIO_QUALITY_PREFS: readonly AudioQualityPref[] = ['auto', 'low', 'medium', 'high'];
+
 const LS = {
   preset: 'sfm.play.preset',
   touch: 'sfm.play.touch',
@@ -249,6 +263,7 @@ const LS = {
   text: 'sfm.play.text',
   keys: 'sfm.play.keys',
   access: 'sfm.play.access',
+  audio: 'sfm.play.audio',
 };
 
 function get(key: string): string | null {
@@ -311,6 +326,12 @@ function read(): PlayerPrefs {
   } catch {
     acc = {};
   }
+  let aud: Record<string, unknown> = {};
+  try {
+    aud = JSON.parse(get(LS.audio) ?? '{}') ?? {};
+  } catch {
+    aud = {};
+  }
   const pct = (v: unknown, lo: number, hi: number, d: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : d);
   return {
     keys,
@@ -333,6 +354,11 @@ function read(): PlayerPrefs {
     volMusic: clamp01(vol.music, 1),
     volSfx: clamp01(vol.sfx, 1),
     volVoice: clamp01(vol.voice, 1),
+    volMaster: clamp01(vol.master, 1),
+    volAmbience: clamp01(vol.ambience, 1),
+    audioReverb: pct(aud.reverb, 0, 150, 100),
+    audio3d: aud.spatial !== false,
+    audioQuality: AUDIO_QUALITY_PREFS.includes(aud.quality as AudioQualityPref) ? (aud.quality as AudioQualityPref) : 'auto',
     narration: get(LS.narration) !== 'off',
     layout,
     bob: get(LS.bob) !== 'off',
@@ -365,14 +391,30 @@ export function prefs(): PlayerPrefs {
   return current;
 }
 
+/** How loud spoken lines and narration play: the voice volume under the master volume. */
+export const voiceVolume = (p: Pick<PlayerPrefs, 'volVoice' | 'volMaster'>): number => p.volVoice * p.volMaster;
+
+/** The player's environmental audio choices, as the game takes them. */
+export const audioPrefsOf = (p: Pick<PlayerPrefs, 'audioReverb' | 'audio3d' | 'audioQuality' | 'volAmbience'>) => ({
+  reverb: p.audioReverb / 100,
+  spatial: p.audio3d,
+  quality: p.audioQuality,
+  ambience: p.volAmbience,
+});
+
 export function setPrefs(patch: Partial<PlayerPrefs>): void {
   current = { ...current, ...patch };
   if ('preset' in patch) put(LS.preset, current.preset);
   if ('scheme' in patch) put(LS.scheme, current.scheme);
   if ('music' in patch) put(LS.music, current.music ? 'on' : 'off');
   if ('touch' in patch) put(LS.touch, current.touch === null ? null : current.touch ? 'on' : 'off');
-  if ('volMusic' in patch || 'volSfx' in patch || 'volVoice' in patch)
-    put(LS.volumes, JSON.stringify({ music: current.volMusic, sfx: current.volSfx, voice: current.volVoice }));
+  if ('volMusic' in patch || 'volSfx' in patch || 'volVoice' in patch || 'volMaster' in patch || 'volAmbience' in patch)
+    put(
+      LS.volumes,
+      JSON.stringify({ music: current.volMusic, sfx: current.volSfx, voice: current.volVoice, master: current.volMaster, ambience: current.volAmbience }),
+    );
+  if ('audioReverb' in patch || 'audio3d' in patch || 'audioQuality' in patch)
+    put(LS.audio, JSON.stringify({ reverb: current.audioReverb, spatial: current.audio3d, quality: current.audioQuality }));
   if ('narration' in patch) put(LS.narration, current.narration ? 'on' : 'off');
   if ('layout' in patch) put(LS.layout, current.layout ? JSON.stringify(current.layout) : null);
   if ('bob' in patch) put(LS.bob, current.bob ? 'on' : 'off');

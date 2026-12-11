@@ -12,6 +12,7 @@ import { DEFAULT_FLASHLIGHT, normalizeFlashlight } from './flashlight';
 import { DEFAULT_HANDS, normalizeHands } from './hands';
 import { DEFAULT_AIM, defaultWeaponAim, normalizeAim, normalizeWeaponAim } from './aiming';
 import { normalizeFeel } from './feel';
+import { normalizeSoundTweak } from './audioSettings';
 import { CREATURE_LIST, getCreature } from '../assets/library';
 import { LEFT_OUT_WEAPONS, PACK_WEAPON_LIST, getPackWeapon, onProjectWeapons, weaponBase, type PackWeapon } from '../assets/weaponPacks';
 import type { AimStyle, WeaponAim } from './aiming';
@@ -584,9 +585,12 @@ export function withWeaponSettings(weapons: GameSettings['weapons'], w: WeaponRe
   }
   // Feel changes are kept only while there are some (none: the weapon's own feel, as it comes).
   const feel = normalizeFeel(value.feel);
-  const { feel: _was, ...rest } = value;
+  // Its sound tweak (environmental audio) likewise: kept only while it changes something.
+  const sound = normalizeSoundTweak(value.sound);
+  const { feel: _was, sound: _sound, ...rest } = value;
   void _was;
-  const out = { ...weapons, [w]: feel ? { ...rest, feel } : rest };
+  void _sound;
+  const out = { ...weapons, [w]: { ...rest, ...(feel ? { feel } : {}), ...(sound ? { sound } : {}) } };
   const p = isClassicWeapon(w) ? undefined : getPackWeapon(w);
   if (p && JSON.stringify(out[w]) === JSON.stringify(packWeaponSettings(p))) delete out[w];
   return out;
@@ -774,6 +778,9 @@ export function normalizeRules(raw: Record<string, unknown>): GameRules {
     // Recoil, cases and handling: only what the creator changed (missing in older projects: as each weapon comes).
     const feel = normalizeFeel(r.feel);
     if (feel) out.feel = feel;
+    // How its shots sound (environmental audio): kept only when set.
+    const sound = normalizeSoundTweak(r.sound);
+    if (sound) out.sound = sound;
     return out;
   };
   // A game saved before aiming existed (no aim settings) keeps its minigun as it came then: it did not aim

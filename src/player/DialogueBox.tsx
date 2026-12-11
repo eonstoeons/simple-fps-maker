@@ -15,7 +15,7 @@ import type { DialogueView } from '../runtime/talk';
 import { isPixelArt, pictureUrl, soundUrl, type GameBundle } from './bundle';
 import { pressesFocused, screenKeys } from './focusKeys';
 import { useScreenOwner } from './paneContext';
-import { TEXT_SPEEDS, usePrefs } from './prefs';
+import { TEXT_SPEEDS, usePrefs, voiceVolume } from './prefs';
 import { canSpeak } from './SequencePlayer';
 import { playRecording, speakLine, type VoiceStop } from './voice';
 
@@ -158,7 +158,7 @@ export function DialogueBox({
       if (!ok) setHeard(false);
     };
     const url = soundUrl(bundle, view.line.audio);
-    const volume = prefs.volVoice;
+    const volume = voiceVolume(prefs);
     if (url) {
       setSpeaking(true);
       setHeard(true);

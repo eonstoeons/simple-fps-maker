@@ -17,6 +17,7 @@ import { BUILTIN_TEXTURES } from '../assets/builtin';
 import { SPAN_SKY, columnIndex, spanAt, type Space } from '../project/space';
 import type { Thing } from '../project/types';
 import { UNIT } from './mesh';
+import type { SoundCategory } from '../project/audioSettings';
 import type { CasingKind, Discharge, FeelCasing } from '../project/feel';
 
 /** An effect in the game's list (game.ts Effect): world units, y up. */
@@ -415,8 +416,11 @@ export interface FxHost {
   /** A standing picture along a line: centre (x, y), facing `angle` (its normal), from height b up h, w wide (seen from both sides). */
   panel(x: number, y: number, angle: number, b: number, w: number, h: number, texture: string, light: number): void;
   hasLayer(id: string): boolean;
-  /** A sound preset (the first of `ids` that exists) from a place in the world. */
-  sound(ids: string[], x: number, y: number, gain?: number): void;
+  /**
+   * A sound preset (the first of `ids` that exists) from a place in the world. `category`: its kind for the
+   * environmental audio (a case landing is a 'casing'), `z` its height (steps).
+   */
+  sound(ids: string[], x: number, y: number, gain?: number, category?: SoundCategory, z?: number): void;
   /** Placed decorations near a point (a possessed object shakes them). */
   decorationsNear(x: number, y: number, r: number): { x: number; y: number }[];
   /** Give the player health (healing light); false when full or dead. */
@@ -601,7 +605,7 @@ export class Effects {
           const ids = CASE_SOUNDS[e.kind];
           if (ids && !e.q && t - this.clinkAt > 0.06) {
             this.clinkAt = t;
-            this.host.sound(ids, nx, ny, 0.5);
+            this.host.sound(ids, nx, ny, 0.5, 'casing', nz / UNIT);
           }
         }
       } else if (look.rest || e.kind === 'leaf') {

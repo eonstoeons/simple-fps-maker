@@ -2,7 +2,7 @@ import { Pause, Volume2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { SPOKEN_DOC_KINDS, type StoryDocument } from '../project/story';
 import type { GameBundle } from './bundle';
-import { usePrefs } from './prefs';
+import { usePrefs, voiceVolume } from './prefs';
 import { canSpeak } from './SequencePlayer';
 import { speakLine } from './voice';
 
@@ -39,7 +39,7 @@ export function DocVoice({ bundle, doc, auto }: { bundle: GameBundle; doc: Story
         voice: speaker?.voice ?? '',
         pitch: speaker?.pitch ?? (doc.kind === 'hologram' ? 1.15 : 1),
         rate: speaker?.rate ?? 1,
-        volume: prefs.volVoice,
+        volume: voiceVolume(prefs),
         radio: doc.kind === 'radio' || !!speaker?.radio,
       },
       () => setSpeaking(false),

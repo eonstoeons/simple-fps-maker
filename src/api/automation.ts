@@ -165,6 +165,20 @@ import { renameSettingsPatch, thingTypeId, weaponId } from '../assets/renamed';
 import { AIM_STYLES } from '../project/aiming';
 import { ACTION_KINDS as FEEL_ACTIONS, CASING_KINDS, DISCHARGES, EJECT_WHEN, FEEL_GROUPS, RELOAD_MOVES, kindFeel } from '../project/feel';
 import { BOSS_BARS, CROSSHAIRS, HUD_LIMITS, HUD_STYLES, hudOf, normalizeHud, type HudSettings } from '../project/hud';
+import {
+  ACOUSTIC_MATERIALS,
+  ACOUSTIC_ROOMS,
+  AUDIO_LIMITS,
+  AUDIO_QUALITIES,
+  SOUND_CATEGORIES,
+  audioOf,
+  isTweakKey,
+  normalizeMapAcoustics,
+  withAudio,
+  withSoundTweak,
+} from '../project/audioSettings';
+import type { AudioSettings, SoundTweak } from '../project/types';
+import type { EnvPrefs } from '../runtime/envaudio';
 import { SKIES } from '../project/skies';
 import { DEFAULT_TEXTURES } from '../project/defaults';
 import { cannotAddFloor } from '../project/maps';
@@ -278,7 +292,19 @@ let copied: MapClip | null = null;
 let quickSaved: QuickSave | null = null;
 const batches: BatchRecord[] = [];
 
-const ENV_KEYS = ['sky', 'fogColor', 'fogDensity', 'ambientLight', 'lightTint', 'music', 'rain', 'weather', 'weatherStrength', 'skyPicture'] as const;
+const ENV_KEYS = [
+  'sky',
+  'fogColor',
+  'fogDensity',
+  'ambientLight',
+  'lightTint',
+  'music',
+  'rain',
+  'weather',
+  'weatherStrength',
+  'skyPicture',
+  'acoustics',
+] as const;
 const HEX = /^#[0-9a-f]{6}$/i;
 const SETTINGS_KEYS = [
   'difficulty',
@@ -508,7 +534,12 @@ const api = {
   setEnvironment(patch: Partial<Environment>): boolean {
     const full = environmentPatch(patch, 'setEnvironment');
     // A map that already looks as asked answers true too.
-    return store.setEnvironment(full) || (Object.keys(full) as (keyof Environment)[]).every((k) => needLevel().environment[k] === full[k]);
+    return (
+      store.setEnvironment(full) ||
+      (Object.keys(full) as (keyof Environment)[]).every((k) =>
+        k === 'acoustics' ? JSON.stringify(needLevel().environment.acoustics) === JSON.stringify(full.acoustics) : needLevel().environment[k] === full[k],
+      )
+    );
   },
   /** The map's weather (snow, a storm, a sandstorm…; 'none' for none) and how strong it is, 0 to 100. A storm also turns the rain on. */
   setWeather(kind: WeatherKind, strength?: number): boolean {
@@ -1750,6 +1781,56 @@ const api = {
     store.updateGameSettings('Change the hands', (s) => ({ ...s, hands }));
     return clone(hands);
   },
+  // --- environmental audio
+  /** The environmental audio settings (Game settings → Sounds), defaults filled in, with what each can be. */
+  audioSettings() {
+    return {
+      ...clone(audioOf(needProject().settings)),
+      rooms: ACOUSTIC_ROOMS.map((r) => r.id),
+      materials: ACOUSTIC_MATERIALS.map((m) => m.id),
+      categories: SOUND_CATEGORIES.map((c) => c.id),
+      qualities: AUDIO_QUALITIES.map((q) => q.id),
+      limits: clone(AUDIO_LIMITS),
+    };
+  },
+  /**
+   * Change the environmental audio, e.g. setAudio({ reverb: 150, occlusion: false }). Only what is given changes;
+   * null puts a setting back to its default. Returns the settings now.
+   */
+  setAudio(patch: { [K in Exclude<keyof AudioSettings, 'sounds'>]?: AudioSettings[K] | null }) {
+    if (!isObject(patch)) bad(`setAudio needs an object like { reverb: 150 }, not ${shown(patch)}.`);
+    const p = patch as Record<string, unknown>;
+    onlyKeys(p, ['environment', 'reverb', 'spatial', 'occlusion', 'footsteps', 'doors', 'ambience', 'quality'], 'setAudio: patch');
+    for (const k of ['environment', 'spatial', 'occlusion', 'footsteps', 'doors'])
+      if (p[k] != null && typeof p[k] !== 'boolean') bad(`setAudio: ${k} must be true or false, not ${shown(p[k])}.`);
+    for (const k of ['reverb', 'ambience'] as const) if (p[k] != null) num(p[k], `setAudio: ${k}`, AUDIO_LIMITS[k]);
+    if (p.quality != null)
+      oneOfOr(
+        p.quality,
+        AUDIO_QUALITIES.map((q) => q.id),
+        'setAudio: quality',
+      );
+    const clean = Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v === null ? undefined : v])) as Partial<AudioSettings>;
+    store.updateGameSettings('Change the environmental audio', (s) => {
+      const next = withAudio(s, clean);
+      return JSON.stringify(next.audio) === JSON.stringify(s.audio) ? s : next;
+    });
+    return clone(audioOf(needProject().settings));
+  },
+  /**
+   * How one kind of sound ('cat:gunshot', 'cat:footstep'…) or one sound ('pistol', 'step-metal') plays: its volume,
+   * reverb, reach, muffling, direction, pitch variation. null: as it comes.
+   */
+  setSoundTweak(key: string, tweak: SoundTweak | null): boolean {
+    if (typeof key !== 'string' || !isTweakKey(key))
+      bad(`setSoundTweak: ${shown(key)} is not a kind of sound ('cat:' and one of ${SOUND_CATEGORIES.map((c) => c.id).join(', ')}) or a sound id.`);
+    const t = tweak === null ? null : checkTweak(tweak, 'setSoundTweak: tweak');
+    store.updateGameSettings('Change how a sound plays', (s) => {
+      const next = withSoundTweak(s, key, t);
+      return JSON.stringify(next.audio) === JSON.stringify(s.audio) ? s : next;
+    });
+    return true;
+  },
   // --- music and sounds
   /** The project's sounds and music: imported files, and tunes made in the app (a recipe, no file). */
   sounds() {
@@ -2772,6 +2853,31 @@ const api = {
     aimAssist(): { id: string | null; q: number } | null {
       return getActiveGame()?.assistTarget() ?? null;
     },
+    /**
+     * How a sound at (x, y) would reach the player now (environmental audio): its level, how muffled (occlusion 0 … 1,
+     * low-pass Hz) and the way it came (direct, an opening, a door, a wall, a floor). z: its height in steps.
+     */
+    hear(x: number, y: number, z?: number) {
+      num(x, 'play.hear: x');
+      num(y, 'play.hear: y');
+      if (z !== undefined) num(z, 'play.hear: z');
+      return needGame().hearAt(x, y, z);
+    },
+    /** The place the player is in as the environmental audio hears it: kind, reverb time, reflections, echoes, the last sounds. */
+    acoustics() {
+      return getActiveGame()?.acoustics() ?? null;
+    },
+    /** The player's own environmental audio choices while playing (as Options → Sound sets them). */
+    setAudioPrefs(prefs: Partial<EnvPrefs>): boolean {
+      if (!isObject(prefs)) bad(`play.setAudioPrefs needs an object like { reverb: 0.5 }, not ${shown(prefs)}.`);
+      onlyKeys(prefs as Record<string, unknown>, ['reverb', 'spatial', 'quality', 'ambience'], 'play.setAudioPrefs');
+      if (prefs.reverb !== undefined) num(prefs.reverb, 'play.setAudioPrefs: reverb', [0, 1.5]);
+      if (prefs.ambience !== undefined) num(prefs.ambience, 'play.setAudioPrefs: ambience', [0, 1.5]);
+      if (prefs.spatial !== undefined && typeof prefs.spatial !== 'boolean') bad(`play.setAudioPrefs: spatial must be true or false.`);
+      if (prefs.quality !== undefined) oneOfOr(prefs.quality, ['auto', ...AUDIO_QUALITIES.map((q) => q.id)], 'play.setAudioPrefs: quality');
+      needGame().setAudioPrefs(prefs);
+      return true;
+    },
     /** The dialogue line on screen (null: none), with its speaker and choices. */
     dialogue() {
       return getActiveGame()?.talk.view() ?? null;
@@ -3288,11 +3394,50 @@ function environmentPatch(patch: unknown, call: string): Partial<Environment> {
         )} sfm.sounds() lists them; for a built-in tune use sfm.setMapMusic('hospital-ward'), which adds it first.`,
       );
   }
+  if (p.acoustics != null) checkAcoustics(p.acoustics, `${call}: acoustics`);
   let full: Partial<Environment> = p.sky !== undefined && p.fogColor === undefined ? { ...p, fogColor: SKIES[p.sky].fog } : { ...p };
   if ((full.skyPicture as unknown) === null) full = { ...full, skyPicture: undefined };
+  // A map's acoustics (environmental audio): replaced as a whole; null or all automatic takes them away.
+  if (full.acoustics !== undefined) full = { ...full, acoustics: full.acoustics === null ? undefined : normalizeMapAcoustics(full.acoustics) };
   if (full.weather === 'none') full = { ...full, weather: undefined };
   else if (full.weather === 'storm' && full.rain === undefined) full = { ...full, rain: true };
   return full;
+}
+
+/** A map's acoustics (setEnvironment({ acoustics })): known keys, rooms, materials and ranges, or throw. */
+function checkAcoustics(v: unknown, what: string): void {
+  if (!isObject(v)) bad(`${what} must be an object like { room: 'warehouse', decay: 150 }, or null, not ${shown(v)}.`);
+  const a = v as Record<string, unknown>;
+  onlyKeys(a, ['room', 'size', 'decay', 'reflections', 'absorption', 'materials'], what);
+  if (a.room !== undefined)
+    oneOfOr(
+      a.room,
+      ACOUSTIC_ROOMS.map((r) => r.id),
+      `${what}.room`,
+    );
+  for (const k of ['size', 'decay', 'reflections', 'absorption'] as const) if (a[k] !== undefined) num(a[k], `${what}.${k}`, AUDIO_LIMITS.map[k]);
+  if (a.materials !== undefined) {
+    if (!isObject(a.materials))
+      bad(`${what}.materials must be an object of texture id → material, like { wall_concrete: 'metal' }, not ${shown(a.materials)}.`);
+    for (const [t, m] of Object.entries(a.materials as Record<string, unknown>))
+      oneOfOr(
+        m,
+        ACOUSTIC_MATERIALS.map((x) => x.id),
+        `${what}.materials.${t}`,
+      );
+  }
+}
+
+/** A sound tweak (setSoundTweak, a weapon's sound): known keys within range, or throw. */
+function checkTweak(v: unknown, what: string): SoundTweak {
+  if (!isObject(v)) bad(`${what} must be an object like { volume: 80, reverb: 50 }, or null, not ${shown(v)}.`);
+  const t = v as Record<string, unknown>;
+  const L = AUDIO_LIMITS.tweak;
+  onlyKeys(t, [...Object.keys(L), 'spatial', 'environment'], what);
+  for (const k of Object.keys(L) as (keyof typeof L)[]) if (t[k] !== undefined) num(t[k], `${what}.${k}`, L[k]);
+  for (const k of ['spatial', 'environment'])
+    if (t[k] !== undefined && typeof t[k] !== 'boolean') bad(`${what}.${k} must be true or false, not ${shown(t[k])}.`);
+  return t as SoundTweak;
 }
 
 /** A template id from TEMPLATES (the list is read from the templates, so it never drifts), or throw listing them. */

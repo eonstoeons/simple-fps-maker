@@ -599,7 +599,8 @@ export interface EnemyHost {
   throwFireball(e: Enemy, t: Target, spread?: number, missile?: 'fire' | 'rocket' | 'bolt'): void;
   /** How likely the enemy's attack on this target is to miss on purpose (a shadow cloak), 0 to 1. */
   missChance(t: Target): number;
-  sound(id: string, x: number, y: number): void;
+  /** A sound from (x, y); `z` its height (steps), for the environmental audio (another floor, through a floor). */
+  sound(id: string, x: number, y: number, z?: number): void;
   /** A library creature's voice, at its position. */
   voice?(e: Enemy, kind: VoiceKind): void;
 }
@@ -727,7 +728,7 @@ export class EnemyBrain {
       return;
     }
     const sound = { idle: 'idle', alert: 'sight', attack: 'attack', pain: 'pain', death: 'death', step: '' }[kind];
-    if (sound) this.host.sound(`${e.def.id}_${sound}`, e.x, e.y);
+    if (sound) this.host.sound(`${e.def.id}_${sound}`, e.x, e.y, enemyMiddle(e) + 1);
   }
 
   /** Wake an enemy (it heard gunfire, or was hurt). Calm creatures are startled instead (the timid ones run). */

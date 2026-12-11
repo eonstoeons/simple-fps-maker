@@ -2430,6 +2430,9 @@ kbd {
   border-bottom: 1px solid var(--line);
 }
 .play-option {
+  /* The hidden checkbox inside (position: absolute) belongs to its row, so it scrolls with the menu and a
+     switch below the fold can be focused and reached (it stayed where the menu first put it). */
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -11607,4 +11610,32 @@ p.music-style-note {
   color: #fff;
   font-size: 14px;
   pointer-events: none;
+}
+
+/* Environmental audio: Game settings → Sounds, a weapon's Sound…, Map properties → Sound of this map. */
+.gs-audio {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line, rgba(255, 255, 255, 0.08));
+}
+.gs-audio .gs-row {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.gs-audio-tweak {
+  margin: 4px 0 8px;
+}
+.gs-audio-listen {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.map-sound-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+}
+.map-sound-materials {
+  margin-top: 6px;
 }

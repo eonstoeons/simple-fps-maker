@@ -15,7 +15,9 @@ import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { ensureFixture, openExport, openSource, runSession, tick, validate, type Format } from './expqa-driver';
 import { fingerprint, OUT, record, richProject } from './expqa-lib';
-import { readSfm } from '../../src/project/sfm';
+// EXPQA-3: not src/project/sfm, whose project checks load the asset lists (.json); Node 26 refuses those imports without
+// an import attribute, and Playwright then loads no spec at all. The package is read with the app's own zip reader instead.
+import { readZip } from '../../src/project/zip';
 
 test.use({ launchOptions: { args: ['--js-flags=--expose-gc'] } });
 
@@ -99,10 +101,16 @@ test.describe('EXPQA stress', () => {
     const r = await measured(page, browser, ['html', 'sfm', 'zip'], 'big-audio', { buildMs: Date.now() - t0, audio });
     // The .sfm carries every sound whole (about 1.9 MB each). The file deflates them (d82f689), and these test tones
     // pack down to almost nothing, so its size says nothing: read it back instead (AUD-7; src/project/sfm-sounds.test.ts).
-    const back = await readSfm(new Uint8Array(readFileSync(r.files.get('sfm')!)));
-    const sounds = back.project.assets.filter((a) => a.kind === 'sound' && !a.recipe);
+    // Read the way src/project/package.ts readPackage does: project.json, and each stored file at assets/<file or id>.
+    const zip = await readZip(new Uint8Array(readFileSync(r.files.get('sfm')!)));
+    const projectKey = [...zip.keys()].find((k) => k === 'project.json' || k.endsWith('/project.json'));
+    expect(projectKey, 'project.json in the .sfm').toBeTruthy();
+    const prefix = projectKey!.slice(0, -'project.json'.length);
+    type Asset = { kind: string; recipe?: unknown; file?: string; id: string; name: string };
+    const project = JSON.parse(new TextDecoder().decode(zip.get(projectKey!)!)) as { assets: Asset[] };
+    const sounds = project.assets.filter((a) => a.kind === 'sound' && !a.recipe);
     expect(sounds).toHaveLength(8);
-    for (const a of sounds) expect(back.files.get(a.file ?? a.id)?.length ?? 0, a.name).toBeGreaterThan(1_500_000);
+    for (const a of sounds) expect(zip.get(`${prefix}assets/${a.file ?? a.id}`)?.length ?? 0, a.name).toBeGreaterThan(1_500_000);
     expect(r.freeze).toBeLessThanOrEqual(5000);
   });
 

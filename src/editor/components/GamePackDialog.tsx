@@ -364,7 +364,9 @@ function Choices({
           <Field label="Campaign maps">
             <Stepper value={o.campaign.count} min={1} max={PACK_MAX_CAMPAIGN} onChange={(v) => setC({ count: v })} testId="pack-campaign-count" />
           </Field>
-          <Toggle checked={o.campaign.story} onChange={(v) => setC({ story: v })} label="Story (people, notes and choices)" testId="pack-story" />
+          <p className="panel-note" data-testid="pack-gameplay-note">
+            Gameplay only: no story is written for you (no people, dialogue, notes or cutscenes). Add your own on any map afterwards.
+          </p>
           <Field label="Layout">
             <Segmented
               value={o.campaign.layout}

@@ -240,7 +240,7 @@ export function MapsPanel() {
     <div className="maps-panel">
       <div className="btn-row map-generate-top">
         <GenerateButton testId="generate-map" label="Generate map" />
-        <button className="btn btn-small" data-testid="generate-campaign" title="A whole campaign of 1 to 100 maps with its story" onClick={() => store.openDialog({ kind: 'campaign-gen' })}>
+        <button className="btn btn-small" data-testid="generate-campaign" title="A whole campaign of 1 to 100 playable maps in order (gameplay only: add your own story afterwards)" onClick={() => store.openDialog({ kind: 'campaign-gen' })}>
           <Sparkles size={13} /> Generate campaign
         </button>
         <button

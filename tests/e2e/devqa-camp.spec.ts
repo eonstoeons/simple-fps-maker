@@ -108,8 +108,9 @@ test('CAMP: plan and build a 4-map campaign, undo/redo, 3D, Playtest, save and r
     return out;
   }, aMaps);
   expect(probs, 'map check errors on the built maps').toEqual([]);
+  // GAMEPLAY (owner, 2026-12-11): generated maps carry no story (no documents, dialogues, cards or speakers).
   const storyA = await storyOf(page, aMaps);
-  expect(storyA.length, 'the maps carry their story').toBeGreaterThan(200);
+  expect(storyA, 'the maps carry no generated story').toBe('[[],[],[],[]]');
 
   // 4. One Undo takes the whole campaign away; Redo brings it back the same.
   const full = JSON.stringify(sorted(await page.evaluate(() => window.sfm.getProject())));
@@ -188,8 +189,17 @@ test('CAMP: plan and build a 4-map campaign, undo/redo, 3D, Playtest, save and r
   expect(again.plans.length).toBe(1);
   expect(again.episodes.length, 'no extra episodes').toBe(a.episodes.length);
 
-  // 8. A second campaign: the first one's story stays as it was (DQA-5).
+  // 8. A second campaign: the first one's story stays as it was (DQA-5). The creator writes their own on its map 1 first.
+  await page.evaluate((lid) => {
+    const sfm = window.sfm;
+    sfm.switchMap(lid);
+    const d = sfm.addDialogue('Own words');
+    sfm.addLine(d, 'My own story starts here.', { speaker: sfm.addSpeaker('Me') });
+    sfm.triggerDialogue(d, 'start');
+    sfm.story.addDocument('Own note', { text: 'Written by the creator.' });
+  }, again.plans[0].built[0]);
   const storyBefore = await storyOf(page, again.plans[0].built);
+  expect(storyBefore.length, 'the creator story is on campaign 1').toBeGreaterThan(60);
   await planAndBuild(page, 'DQA-CAMP-2', 3);
   const two = await projectSummary(page);
   expect(two.plans.length).toBe(2);

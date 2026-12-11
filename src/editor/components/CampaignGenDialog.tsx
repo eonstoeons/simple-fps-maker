@@ -1,24 +1,24 @@
 /**
  * The Generate campaign window (Maps panel → Generate campaign): a whole campaign of 1 to 100 maps from a few choices.
- * First the plan (the world, the story, the outline of every mission) to read and change: rename missions, lock the
- * ones you like, make a new version of one mission or one chapter while the rest stay as they are. Then Build, which
- * makes the maps with their story, an episode per chapter and one campaign (one undo). The plan is saved in the
- * project, so it can be opened again later to change and build again.
+ * GAMEPLAY (owner, 2026-12-11: "generate the gameplay first, let users create the story"): the campaign is gameplay
+ * only: playable maps in order with enemies, weapons, pickups, keys, secrets, bosses and exits, and no story at all (no
+ * people, dialogue, notes, cutscenes, intro or ending cards, narrator). The creator adds their own story afterwards.
+ * Generate makes it all in one go; Plan first shows the maps to rename, lock or make again before Build. Either way
+ * the maps, an episode per chapter and one campaign are added in one undo step. The plan is saved in the project, so
+ * it can be opened again later to change and build again.
  */
 import { Dices, Lock, LockOpen, RefreshCw, Sparkles } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { codeFrom } from '../../project/generator';
 import { contextOf } from '../../project/generator/project';
-import { planWithCheck, rememberCampaign, summaryOf, type OriginalityResult } from '../../project/originality';
+import { planWithCheck, rememberCampaign, type OriginalityResult } from '../../project/originality';
 import { planCampaign, regenerateChapter, regenerateMission } from '../../project/campaigngen/bible';
 import { buildCampaignAsync, planIdFor } from '../../project/campaigngen/build';
-import { formatMoment } from '../../project/campaigngen/calendar';
 import { HORROR_KINDS } from '../../project/campaigngen/horror';
 import { CAMPAIGN_PRESETS, applyPreset } from '../../project/campaigngen/presets';
 import { DEFAULT_SETTINGS, normalizeSettings } from '../../project/campaigngen/settings';
-import { STATUS_WORDS, fateOf } from '../../project/campaigngen/words';
 import { genreName } from '../../project/campaigngen/world';
-import { GENRE_IDS, type Bible, type CampaignSettings, type Finding, type GenreChoice } from '../../project/campaigngen/types';
+import { GENRE_IDS, type Bible, type CampaignSettings, type GenreChoice } from '../../project/campaigngen/types';
 import type { Project } from '../../project/types';
 import { store, useEditor } from '../store';
 import { Modal } from './Dialogs';
@@ -41,7 +41,7 @@ const LS = 'sfm.campaigngen.last';
 /** DESC: the description last written (remembered like the choices). */
 const LS_DESC = 'sfm.campaigngen.desc';
 const DESC_EXAMPLE =
-  'Example: A psychological horror campaign about a scientist trapped in an underground research facility. The people helping him are secretly responsible for the outbreak. Tell it through recordings and conversations. 8 missions with two boss fights, a tragic ending, and a mystery left for a sequel.';
+  'Example: A 12-map military sci-fi campaign on large maps with lots of enemies, two boss fights, no zombies, and weapons that get stronger as you go.';
 /** The settings without a description's brief. */
 const withoutBrief = (x: CampaignSettings): CampaignSettings => {
   const { brief: _b, ...rest } = x;
@@ -75,11 +75,10 @@ export function CampaignGenDialog({ record }: { record?: string }) {
   // CKGEN (Blocks 5-6): the checkpoint behavior; Normal for every new campaign (never remembered from the last one).
   const [respawn, setRespawn] = useState<RespawnChoice>(() => (saved ? respawnOf(project) : 'normal'));
   const [bible, setBible] = useState<Bible | null>(() => (saved ? saved.bible : null));
-  const [findings, setFindings] = useState<Finding[]>(() => saved?.findings ?? []);
   const [orig, setOrig] = useState<OriginalityResult | null>(null);
   // The plan's id: a saved plan's own, else made from the choices (see planIdFor).
   const [planId, setPlanId] = useState<string | undefined>(saved?.id);
-  const [tab, setTab] = useState<'outline' | 'bible' | 'checks' | 'request'>('outline');
+  const [tab, setTab] = useState<'outline' | 'request'>('outline');
   // DESC: the description, what was understood from it, and what of it the owner unticked.
   const [desc, setDescState] = useState(() => saved?.bible.settings.brief?.text ?? (() => {
     try {
@@ -192,44 +191,68 @@ export function CampaignGenDialog({ record }: { record?: string }) {
       /* private mode: not remembered */
     }
   };
-  const plan = (seed = seedPinned && s.seed.trim() ? s.seed : newSeed()) =>
-    run('Planning the campaign…', () => {
-      // Through the originality check: a campaign too close to another work or an earlier one is planned again.
-      const p = store.getState().project;
-      // DESC: the description is read (again, if it changed) before planning; the owner's own choices win.
-      const cur = desc.trim() ? (reading && reading.it.text === desc ? s : readDesc().settings) : s.brief ? readDesc().settings : s;
-      if (seed !== s.seed) set({ seed });
-      // Compared with the other campaigns this project remembers, never with this plan's own earlier build.
-      const id = saved?.id ?? planIdFor({ ...cur, seed });
-      const checked = planWithCheck(
-        (sd) => planCampaign({ ...cur, seed: sd }),
-        (m) => m.bible,
-        seed,
-        { memory: p?.originality ?? null, id },
-      );
-      setPlanId(id);
-      const r = checked.value;
-      setBible(r.bible);
-      setFindings(r.findings);
-      setOrig(checked.result);
-      setTab('outline');
-      setNote('');
-      // DESC: the plan checked against the description.
-      const it = desc.trim() ? (reading && reading.it.text === desc ? reading.it : interpret(desc, { mode: 'campaign' })) : null;
-      setReport(it ? checkRequest(it.requirements.filter((x) => !dropped.has(x.id)), r.bible) : []);
-    });
+  /** The plan from the choices (GAMEPLAY: always gameplay only), shown in the window. Returns it and its id. */
+  const makePlan = (seed: string): { bible: Bible; id: string } => {
+    // Through the originality check: a campaign too close to an earlier one is planned again.
+    const p = store.getState().project;
+    // DESC: the description is read (again, if it changed) before planning; the owner's own choices win.
+    const cur0 = desc.trim() ? (reading && reading.it.text === desc ? s : readDesc().settings) : s.brief ? readDesc().settings : s;
+    const cur: CampaignSettings = { ...cur0, gameplayOnly: true };
+    if (seed !== s.seed) set({ seed });
+    // Compared with the other campaigns this project remembers, never with this plan's own earlier build.
+    const id = saved?.id ?? planIdFor({ ...cur, seed });
+    const checked = planWithCheck(
+      (sd) => planCampaign({ ...cur, seed: sd }),
+      (m) => m.bible,
+      seed,
+      { memory: p?.originality ?? null, id },
+    );
+    setPlanId(id);
+    const r = checked.value;
+    setBible(r.bible);
+    setOrig(checked.result);
+    setTab('outline');
+    setNote('');
+    // DESC: the plan checked against the description.
+    const it = desc.trim() ? (reading && reading.it.text === desc ? reading.it : interpret(desc, { mode: 'campaign' })) : null;
+    setReport(it ? checkRequest(it.requirements.filter((x) => !dropped.has(x.id)), r.bible) : []);
+    return { bible: r.bible, id };
+  };
+  const nextSeed = () => (seedPinned && s.seed.trim() ? s.seed : newSeed());
+  const plan = (seed = nextSeed()) => run('Planning the campaign…', () => void makePlan(seed));
+  // GAMEPLAY: the whole campaign in one go: planned, then every map built (one undo step).
+  const generateAll = () => {
+    if (busy) return;
+    setBusy('Planning the campaign…');
+    setTimeout(() => {
+      let made: { bible: Bible; id: string };
+      try {
+        made = makePlan(nextSeed());
+      } catch (e) {
+        store.log('error', `Could not make the campaign: ${(e as Error).message}`, true);
+        setBusy(null);
+        return;
+      }
+      void build(undefined, made.bible, made.id);
+    }, 30);
+  };
 
   // A map at a time, the window saying how far it is ("Building map 12 of 100…"); one undo step at the end.
-  const build = async (chapters?: number[]) => {
+  const build = async (chapters?: number[], planned: Bible | null = bible, id: string | undefined = planId) => {
     const p = store.getState().project;
-    if (!p || !bible || busy) return;
+    if (!p || !planned) {
+      setBusy(null);
+      return;
+    }
+    // GAMEPLAY: built as gameplay only, a plan from before included (its maps already built keep what they have).
+    const bible: Bible = planned.settings.gameplayOnly ? planned : { ...planned, settings: { ...planned.settings, gameplayOnly: true } };
     setBusy('Building the maps…');
     try {
       const t0 = performance.now();
       const r = await buildCampaignAsync(p, bible, {
         ctx: contextOf(p),
         chapters,
-        recordId: planId,
+        recordId: id,
         createdAt: Date.now(),
         now: () => performance.now(),
         onProgress: (done, total) => setBusy(`Building map ${Math.min(done + 1, total)} of ${total}…`),
@@ -272,7 +295,11 @@ export function CampaignGenDialog({ record }: { record?: string }) {
       if (first) store.switchLevel(first);
       store.closeDialog();
       const secs = ((performance.now() - t0) / 1000).toFixed(1);
-      store.log('info', `Built "${bible.plan.title}": ${r.built} maps in ${secs} s, ${bible.plan.chapters.length} episode(s) in one campaign.${extraTitles.length ? ` Also built ${extraTitles.join(' and ')} as separate campaigns.` : ''}`, true);
+      store.log(
+        'info',
+        `Built "${bible.plan.title}": all ${r.built} maps in ${secs} s (each one checked: it can be finished), ${bible.plan.chapters.length} episode(s) in one campaign. No story was added: add your own on any map in the Story tab.${extraTitles.length ? ` Also built ${extraTitles.join(' and ')} as separate campaigns.` : ''}`,
+        true,
+      );
       if (lines.length) {
         const done = lines.filter((l) => l.status === 'done').length;
         store.log('info', `Your description: ${done} of ${lines.length} done.`, true);
@@ -297,21 +324,20 @@ export function CampaignGenDialog({ record }: { record?: string }) {
     if (!bible) return;
     const r = regenerateMission(bible, i, { newPlace: true });
     setBible(r.bible);
-    setNote(
-      r.review.length ? `Mission ${i + 1} changed. Read again: ${r.review.map((k) => k + 1).join(', ')}.` : `Mission ${i + 1} changed; nothing else had to.`,
-    );
+    setNote(`Map ${i + 1} will be made again; the others stay as they are.`);
   };
   const newChapter = (c: number) => {
     if (!bible) return;
     const r = regenerateChapter(bible, c, { newPlace: true });
     setBible(r.bible);
-    setNote(`Chapter ${c + 1} changed (locked missions kept).${r.review.length ? ` Read again: ${r.review.map((k) => k + 1).join(', ')}.` : ''}`);
+    setNote(`Episode ${c + 1}'s maps will be made again (locked maps kept).`);
   };
 
   const built = new Set(saved?.built.map((x) => x.missionId) ?? []);
   const unbuiltChapter = bible?.plan.chapters.find((c) => !bible.outline.slice(c.from, c.to + 1).every((m) => built.has(m.id)));
   const heavy = (bible?.outline.length ?? s.length) > 20;
-  const open = findings.filter((f) => !f.fixed && (f.class === 'contradiction' || f.class === 'missing-explanation'));
+  // A plan made before campaigns were gameplay only: building again makes its maps gameplay only.
+  const olderPlan = !!bible && !bible.settings.gameplayOnly;
 
   const footer = bible ? (
     <>
@@ -320,7 +346,7 @@ export function CampaignGenDialog({ record }: { record?: string }) {
       </button>
       {heavy && unbuiltChapter && (
         <button className="btn" onClick={() => build([unbuiltChapter.index])} disabled={!!busy} data-testid="cg-build-chapter">
-          Build chapter {unbuiltChapter.index + 1} only
+          Build episode {unbuiltChapter.index + 1} only
         </button>
       )}
       <button className="btn btn-primary" onClick={() => build()} disabled={!!busy} data-testid="cg-build">
@@ -328,9 +354,14 @@ export function CampaignGenDialog({ record }: { record?: string }) {
       </button>
     </>
   ) : (
-    <button className="btn btn-primary" onClick={() => plan()} disabled={!!busy} data-testid="cg-plan">
-      <Sparkles size={14} /> {busy ?? 'Plan the campaign'}
-    </button>
+    <>
+      <button className="btn" onClick={() => plan()} disabled={!!busy} data-testid="cg-plan" data-tip="See the maps first: rename them, lock the ones you like, make one again, then Build.">
+        Plan first
+      </button>
+      <button className="btn btn-primary" onClick={generateAll} disabled={!!busy} data-testid="cg-generate">
+        <Sparkles size={14} /> {busy ?? `Generate ${s.length} map${s.length === 1 ? '' : 's'}`}
+      </button>
+    </>
   );
 
   return (
@@ -341,8 +372,18 @@ export function CampaignGenDialog({ record }: { record?: string }) {
       testId="campaign-gen-dialog"
       footer={footer}
     >
+      {busy?.startsWith('Building map') && !bible && (
+        <p className="panel-note" role="status" data-testid="cg-progress">
+          {busy} Closing the window stops it (nothing is added).
+        </p>
+      )}
       {!bible ? (
         <>
+          <p className="panel-note" data-testid="cg-gameplay-note">
+            A whole campaign of playable maps in order: enemies, weapons that get stronger as you go, ammo, health and armour, keys and
+            doors, secrets, boss fights and exits. No story is written for you: no people, dialogue, notes or cutscenes. Add your own on any map
+            afterwards (Story tab), or keep it pure action.
+          </p>
           {/* DESC: describe it in your own words (optional); the choices below work as before. */}
           <DescribeBox
             text={desc}
@@ -358,14 +399,18 @@ export function CampaignGenDialog({ record }: { record?: string }) {
       ) : (
         <div className="cg-plan" data-testid="cg-outline">
           <PlanHead b={bible} />
+          {olderPlan && (
+            <p className="panel-note" data-testid="cg-older-plan">
+              This plan was made when campaigns came with a story. Building it again makes its maps gameplay only; maps already built keep what
+              they have.
+            </p>
+          )}
           <Segmented
             value={tab}
             onChange={setTab}
             testId="cg-tabs"
             options={[
-              { value: 'outline', label: 'Missions' },
-              { value: 'bible', label: 'World and people' },
-              { value: 'checks', label: `Checks${open.length ? ` (${open.length})` : ''}` },
+              { value: 'outline', label: 'Maps' },
               ...(report.length || bible.settings.brief ? [{ value: 'request' as const, label: 'Your description' }] : []),
             ]}
           />
@@ -381,8 +426,6 @@ export function CampaignGenDialog({ record }: { record?: string }) {
           )}
           {tab === 'outline' && orig && <OriginalitySummary result={orig} busy={!!busy} onRedo={() => plan(codeFrom((Math.random() * 2 ** 32) >>> 0))} />}
           {tab === 'outline' && <Outline b={bible} edit={edit} newMission={newMission} newChapter={newChapter} built={built} />}
-          {tab === 'bible' && <BibleView b={bible} />}
-          {tab === 'checks' && <Checks findings={findings} orig={orig} />}
           {tab === 'request' && (
             <>
               {bible.settings.brief && (
@@ -414,10 +457,10 @@ const newSeed = () => codeFrom(crypto.getRandomValues(new Uint32Array(1))[0]);
 const LENGTHS = { short: 4, medium: 8, long: 15 } as const;
 type LengthKind = keyof typeof LENGTHS | 'custom';
 const LENGTH_HINT: Record<LengthKind, string> = {
-  short: 'Short: 4 missions. One complete story: the problem, what is behind it, and the end of it.',
-  medium: 'Medium: 8 missions in chapters, with a midpoint and a low point before the end.',
-  long: 'Long: 15 missions over several chapters: more places, people, turns and discoveries.',
-  custom: 'Custom: set the number of maps below. The story is planned for that many from the start.',
+  short: 'Short: 4 maps in one episode, ending in a boss fight.',
+  medium: 'Medium: 8 maps in two episodes, harder as they go, with boss fights.',
+  long: 'Long: 15 maps over three episodes: more places, enemies and weapons along the way.',
+  custom: 'Custom: any number of maps from 1 to 100, in episodes of about five to seven.',
 };
 
 function Choices({
@@ -492,8 +535,7 @@ function Choices({
           />
         </Field>
       )}
-      {/* LEN (owner brief 2026-12-09, campaign length): Short, Medium, Long or any number; the story is planned for the
-          length from the start (one clear arc when short, chapters, a midpoint and a low point when longer). */}
+      {/* LEN (owner brief 2026-12-09, campaign length): Short, Medium, Long or any number from 1 to 100. */}
       <Field label="Length" hint={LENGTH_HINT[lengthKind]}>
         <Segmented
           value={lengthKind}
@@ -505,22 +547,22 @@ function Choices({
             {
               value: 'short',
               label: 'Short',
-              tip: `${LENGTHS.short} missions: one complete story, start to finish.`,
+              tip: `${LENGTHS.short} maps in one episode.`,
             },
             {
               value: 'medium',
               label: 'Medium',
-              tip: `${LENGTHS.medium} missions: chapters, a midpoint and a low point before the end.`,
+              tip: `${LENGTHS.medium} maps in two episodes.`,
             },
             {
               value: 'long',
               label: 'Long',
-              tip: `${LENGTHS.long} missions: several chapters, more places, people and turns.`,
+              tip: `${LENGTHS.long} maps over three episodes.`,
             },
             {
               value: 'custom',
               label: 'Custom',
-              tip: 'Any number of missions from 1 to 100.',
+              tip: 'Any number of maps from 1 to 100.',
             },
           ]}
           testId="cg-length-kind"
@@ -582,42 +624,14 @@ function Choices({
           testId="cg-checkpoints"
         />
       </Field>
-      <Field
-        label="Narrator"
-        hint={
-          s.narrator === 'auto'
-            ? 'A narrator reads the intro, chapter cards and ending aloud when the campaign has plenty of story (Story at least half); female or male, picked by the seed.'
-            : s.narrator
-              ? `A ${s.narrator} voice reads the intro, chapter cards and ending aloud (the player's own device voice of that kind; which one, by the seed). People in the story always speak in their own voices. Players can turn narration off in Options.`
-              : 'No narration: the intro, chapter cards and ending are read, not spoken. People in the story still speak in their own voices.'
-        }
-      >
-        <Segmented
-          value={s.narrator ?? 'off'}
-          onChange={(v) => set({ narrator: v === 'off' ? undefined : v })}
-          options={[
-            { value: 'off', label: 'Off' },
-            { value: 'female', label: 'Female' },
-            { value: 'male', label: 'Male' },
-            { value: 'auto', label: 'Auto' },
-          ]}
-          testId="cg-narrator"
-        />
-      </Field>
       <CheckpointRespawnChoice value={respawn} onChange={setRespawn} testId="cg-checkpoint-respawn" />
-      <Field label="Story" hint="How much story: people, secrets, scenes.">
-        <Slider value={pct(s.story)} min={0} max={100} onChange={(v) => set({ story: v / 100, preset: null })} testId="cg-story" />
-      </Field>
-      <Field label="Fighting">
+      <Field label="Fighting" hint="How much of each map is fighting: more enemies and battles, fewer quiet stretches.">
         <Slider value={pct(s.combat)} min={0} max={100} onChange={(v) => set({ combat: v / 100, preset: null })} testId="cg-combat" />
       </Field>
-      <Field label="Exploring">
+      <Field label="Exploring" hint="How much there is to find off the main way: side rooms, secrets, supplies.">
         <Slider value={pct(s.exploration)} min={0} max={100} onChange={(v) => set({ exploration: v / 100, preset: null })} testId="cg-explore" />
       </Field>
-      <Field label="Documents" hint="Notes, logs and letters to find.">
-        <Slider value={pct(s.documents)} min={0} max={100} onChange={(v) => set({ documents: v / 100, preset: null })} testId="cg-docs" />
-      </Field>
-      <Field label="Horror">
+      <Field label="Horror" hint="How dark and frightening the places are: light, mood and what you meet.">
         <Slider value={pct(s.horror)} min={0} max={100} onChange={(v) => set({ horror: v / 100, preset: null })} testId="cg-horror" />
       </Field>
       <Field
@@ -665,12 +679,10 @@ function PlanHead({ b }: { b: Bible }) {
       </h4>
       <p className="panel-note">
         {genreName(w.primary)}
-        {w.secondary ? ` with ${genreName(w.secondary).toLowerCase()}` : ''} · {w.era.name} · {b.outline.length} mission{b.outline.length === 1 ? '' : 's'} in{' '}
-        {b.plan.chapters.length} chapter
-        {b.plan.chapters.length === 1 ? '' : 's'}
+        {w.secondary ? ` with ${genreName(w.secondary).toLowerCase()}` : ''} · {w.era.name} · {b.outline.length} map{b.outline.length === 1 ? '' : 's'} in{' '}
+        {b.plan.chapters.length} episode
+        {b.plan.chapters.length === 1 ? '' : 's'} · {b.outline.filter((m) => m.boss).length} boss fight{b.outline.filter((m) => m.boss).length === 1 ? '' : 's'}
       </p>
-      <p>{b.plan.premise}</p>
-      {w.bridge && <p className="panel-note">How they fit together: {w.bridge.text}</p>}
     </div>
   );
 }
@@ -695,18 +707,17 @@ function Outline({
         <div key={ch.id} className="cg-chapter">
           <div className="btn-row" style={{ justifyContent: 'space-between' }}>
             <b>
-              Chapter {ch.index + 1}: {ch.name}
+              Episode {ch.index + 1}: {ch.name}
             </b>
             <button
               className="btn btn-small"
               onClick={() => newChapter(ch.index)}
               data-testid={`cg-new-chapter-${ch.index}`}
-              title="Make the chapter's missions again (locked ones stay)"
+              title="Make the episode's maps again (locked ones stay)"
             >
               <RefreshCw size={13} /> New version
             </button>
           </div>
-          <p className="panel-note">{ch.summary}</p>
           <ol start={ch.from + 1} style={{ margin: '4px 0 10px', paddingLeft: 26 }}>
             {b.outline.slice(ch.from, ch.to + 1).map((m) => {
               const p = places.get(m.place);
@@ -720,7 +731,7 @@ function Outline({
                       value={m.edits?.title ?? m.title}
                       maxLength={80}
                       disabled={locked}
-                      aria-label={`Mission ${m.index + 1} title`}
+                      aria-label={`Map ${m.index + 1} name`}
                       onChange={(e) => edit((x) => (x.outline[m.index].edits = { ...x.outline[m.index].edits, title: e.target.value }))}
                     />
                     <button
@@ -745,7 +756,7 @@ function Outline({
                     <button
                       className="btn btn-small"
                       disabled={locked}
-                      title="Make this mission again (the others stay)"
+                      title="Make this map again (the others stay)"
                       data-testid={`cg-new-mission-${m.index}`}
                       onClick={() => newMission(m.index)}
                     >
@@ -753,110 +764,16 @@ function Outline({
                     </button>
                   </div>
                   <div className="panel-note">
-                    {m.type.replace('-', ' ')} · {p?.name} ({CONDITION_WORDS[m.condition] ?? m.condition}) · {formatMoment(b.world.calendar, m.start)}
-                    {m.boss ? ' · boss' : ''}
+                    {m.type.replace('-', ' ')} · {p?.name} ({CONDITION_WORDS[m.condition] ?? m.condition})
+                    {m.boss ? ' · boss fight' : ''}
                     {built.has(m.id) ? ' · built' : ''}
                   </div>
-                  {m.review.length > 0 && <div className="panel-note warn">Read again: {m.review.join(' ')}</div>}
                 </li>
               );
             })}
           </ol>
         </div>
       ))}
-    </div>
-  );
-}
-
-function BibleView({ b }: { b: Bible }) {
-  const w = b.world;
-  return (
-    <div className="cg-bible" style={{ maxHeight: '52vh', overflow: 'auto' }} data-testid="cg-bible">
-      <h4 className="gen-head">The threat</h4>
-      <p>
-        <b>{w.threat.name}</b>: it began as {w.threat.initial}. {w.outbreak ? `${w.outbreak.transmission}` : ''}
-      </p>
-      <h4 className="gen-head">People</h4>
-      <ul>
-        {b.plan.characters.map((c) => (
-          <li key={c.id}>
-            <b>{c.name}</b>, {c.role}. {c.motivation ? `Wants ${c.motivation}.` : ''} <span className="panel-note">{fateOf(c, STATUS_WORDS)}</span>
-          </li>
-        ))}
-      </ul>
-      <h4 className="gen-head">Places</h4>
-      <ul>
-        {w.places.map((p) => (
-          <li key={p.id}>
-            <b>{p.name}</b>: {p.what}, {p.region}. {p.history}
-          </li>
-        ))}
-      </ul>
-      <h4 className="gen-head">Groups</h4>
-      <ul>
-        {w.factions.map((f) => (
-          <li key={f.id}>
-            <b>{f.name}</b> ({f.hostile ? 'hostile' : 'friendly'}): {f.purpose}
-          </li>
-        ))}
-      </ul>
-      <h4 className="gen-head">Questions the campaign answers</h4>
-      <ul>
-        {b.plan.mysteries.map((m) => (
-          <li key={m.id}>
-            {m.question} <span className="panel-note">{m.reveal >= 0 ? `answered in mission ${m.reveal + 1}` : 'left open'}</span>
-          </li>
-        ))}
-      </ul>
-      <h4 className="gen-head">The world's rules</h4>
-      <ul>
-        {w.rules.map((r, k) => (
-          <li key={k}>{r}</li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function Checks({ findings, orig }: { findings: Finding[]; orig: OriginalityResult | null }) {
-  const fixed = findings.filter((f) => f.fixed);
-  const kept = findings.filter((f) => !f.fixed && (f.class === 'intentional-mystery' || f.class === 'unreliable'));
-  const open = findings.filter((f) => !f.fixed && (f.class === 'contradiction' || f.class === 'missing-explanation'));
-  const minor = findings.filter((f) => !f.fixed && f.class === 'minor');
-  const list = (xs: Finding[]) => (
-    <ul>
-      {xs.slice(0, 60).map((f, k) => (
-        <li key={k}>
-          {f.mission >= 0 ? `Mission ${f.mission + 1}: ` : ''}
-          {f.message}
-          {f.fixed ? <span className="panel-note"> {f.fixed}</span> : null}
-        </li>
-      ))}
-    </ul>
-  );
-  return (
-    <div className="cg-checks" style={{ maxHeight: '52vh', overflow: 'auto' }} data-testid="cg-checks">
-      <p className="panel-note">The plan is checked for mistakes in time, people, places and facts before any map is made.</p>
-      {orig && (
-        <>
-          <p data-testid="cg-originality">{summaryOf(orig)}</p>
-          <ul>
-            {orig.findings.slice(0, 20).map((f, k) => (
-              <li key={k}>
-                {f.why} <span className="panel-note">{f.suggestion}</span>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      <h4 className="gen-head">Problems left: {open.length}</h4>
-      {open.length ? list(open) : <p>None.</p>}
-      <h4 className="gen-head">Fixed: {fixed.length}</h4>
-      {list(fixed)}
-      <h4 className="gen-head">Kept on purpose: {kept.length}</h4>
-      {list(kept)}
-      <h4 className="gen-head">Small things: {minor.length}</h4>
-      {list(minor)}
     </div>
   );
 }

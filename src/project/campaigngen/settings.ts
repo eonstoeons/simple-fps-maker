@@ -67,6 +67,8 @@ export function normalizeSettings(raw: unknown): CampaignSettings {
     ...(isDuration(r.powerups) ? { powerups: r.powerups } : {}),
     // VOICE: the narrator (only when there is one).
     ...(r.narrator === 'female' || r.narrator === 'male' || r.narrator === 'auto' ? { narrator: r.narrator } : {}),
+    // GAMEPLAY: a gameplay-only campaign (only when it is one, so older plans read back unchanged).
+    ...(r.gameplayOnly === true ? { gameplayOnly: true } : {}),
     // DESC: the description's brief (only when there is one, so older plans read back unchanged).
     ...(() => {
       const brief = normalizeBrief(r.brief);

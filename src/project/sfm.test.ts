@@ -13,6 +13,8 @@ import { DEFAULT_PACK_OPTIONS } from './pack/save';
 import type { PackOptions } from './pack/types';
 import type { Project } from './types';
 import { createZip, readZip } from './zip';
+import { newDialogue, newLine, newSpeaker } from './dialogue';
+import { newDocument, newEvent, newSequence, newSlide } from './story';
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -30,10 +32,30 @@ const PACK: Partial<PackOptions> = {
   music: true,
 };
 
-/** A project with a generated campaign (checkpoints, story), standalone mode maps, Persistent respawn and own files. */
+/**
+ * A project with a generated campaign (checkpoints), standalone mode maps, Persistent respawn, own files, and a story.
+ * GAMEPLAY (owner, 2026-12-11): a generated campaign has no story of its own, so the creator's story is added afterwards
+ * (a speaker, a dialogue when map 1 starts, a note, an intro card), as a creator would.
+ */
 function richProject(): { project: Project; files: Map<string, Uint8Array> } {
   const base = createProjectFromTemplate('Rich Sfm', 'empty');
   const project = generatePack(base, PACK).project;
+  const spk = newSpeaker('Control');
+  const dlg = newDialogue('Radio check', { lines: [newLine({ speaker: spk.id, text: 'Control here. Find the way out.' })] });
+  const doc = newDocument('Left behind', 'note', 'The east stairs are still clear.');
+  const seq = newSequence('Arrival');
+  seq.slides = [newSlide({ title: 'Sfm Harbour', text: 'Night.' })];
+  project.story = {
+    ...project.story,
+    speakers: [...project.story.speakers, spk],
+    dialogues: [...project.story.dialogues, dlg],
+    documents: [...project.story.documents, doc],
+    sequences: [...project.story.sequences, seq],
+  };
+  const first = project.levels[0];
+  const ev = newEvent('Radio at the start', 'start');
+  ev.actions = [{ do: 'dialogue', id: dlg.id }];
+  first.story = { ...first.story, intro: seq.id, events: [...first.story.events, ev] };
   project.settings.checkpointRespawn = 'persistent';
   project.assets.push({ id: 'tex_own', name: 'Own Wall', kind: 'texture', mime: 'image/png', size: 4, category: 'wall' });
   project.assets.push({ id: 'snd_own', name: 'Own Bang', kind: 'sound', mime: 'audio/wav', size: 6 });

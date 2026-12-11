@@ -60,6 +60,12 @@ export function checkRequest(reqs: readonly Requirement[], b: Bible, built?: Bui
   const line = (r: Requirement, status: CheckStatus, how: string) => out.push({ id: r.id, label: r.label, status, how });
   for (const r of reqs) {
     const id = r.id;
+    // GAMEPLAY (owner, 2026-12-11): a gameplay-only campaign writes no story, so a story request is never reported done.
+    // (A title is still given to the campaign.)
+    if (b.settings.gameplayOnly && r.kind === 'story' && id !== 'title') {
+      line(r, 'not', 'Not written for you: the campaign is gameplay only. Add it yourself on any map afterwards (Story tab).');
+      continue;
+    }
     if (id === 'maps') {
       const c = /exactly (\d+)/.exec(r.label);
       const min = /at least (\d+)/.exec(r.label);

@@ -42,6 +42,8 @@ import { writeNote, type NoteKind } from './notes';
 export interface PopulateInput {
   plan: Plan;
   built: Built;
+  /** GAMEPLAY: false: no notes or documents to read (absent: as always). */
+  notes?: boolean;
   mode: GenMode;
   difficulty: Difficulty;
   complexity: number;
@@ -2023,7 +2025,7 @@ export function populate(i: PopulateInput): Placed {
   };
   // Designed maps: a note that points at a real secret (in a room on the way, not the secret's own), and one that
   // warns of the first set piece (in the quiet room before it).
-  if (designed && i.placeInfo && !i.story?.documents.length) {
+  if (designed && i.placeInfo && !i.story?.documents.length && i.notes !== false) {
     const lay = (a: (typeof areas)[number], kind: NoteKind, about: (typeof areas)[number]) => {
       const free = spots(a.id, { edge: true });
       const p = free.length ? free[nrng.int(0, free.length - 1)] : undefined;
@@ -2064,7 +2066,7 @@ export function populate(i: PopulateInput): Placed {
       // An intact place has no bodies yet; a brief with its own documents gets no generic note.
       const scene = tune?.noBodies ? kit.scene.filter((x) => !BODY_PROPS.test(x)) : kit.scene;
       near.forEach((p, k) => {
-        if (k === 0 && !i.story?.documents.length) {
+        if (k === 0 && !i.story?.documents.length && i.notes !== false) {
           const id = put('document', p, 0, {});
           if (id && i.placeInfo) {
             // Designed maps: a note about this place and its rooms, each a different kind.

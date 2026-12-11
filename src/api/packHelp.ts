@@ -41,8 +41,8 @@ export const PACK_HELP: Record<string, HelpEntry> = {
           opt(
             'campaign',
             'boolean | { … }',
-            "false: no campaign. Or { enabled, count (1-30), story (true/false), layout ('straightforward' | 'exploring' | 'complex'), checkpoints ('off' | 'few' | 'normal' | 'many', default 'normal'), difficulty, coop }.",
-            '{ count: 5, story: true, layout: straightforward, coop: true }',
+            "false: no campaign. Or { enabled, count (1-30), layout ('straightforward' | 'exploring' | 'complex'), checkpoints ('off' | 'few' | 'normal' | 'many', default 'normal'), difficulty, coop }. The campaign is gameplay only (no people, dialogue, notes or cutscenes): add your own story afterwards. story (true/false) is still accepted from older scripts and changes nothing.",
+            '{ count: 5, layout: straightforward, coop: true }',
           ),
           opt('horde', 'integer | { … }', 'Horde maps (0-10), or { count, difficulty, waves }.', '2'),
           opt('arena', '{ … }', 'Short form: { count, team }: count deathmatch maps, and team maps (true: as many, or a number).'),
@@ -69,7 +69,7 @@ export const PACK_HELP: Record<string, HelpEntry> = {
     ],
     returns: `${PACK_REPORT} (null when it cannot or a check fails: sfm.lastError() says why)`,
     example:
-      "sfm.generatePack({ title: 'Dead Harbour', theme: 'zombie', themeMode: 'matching', campaign: { count: 5, story: true }, horde: { count: 2 }, arena: { count: 2, team: true } })",
+      "sfm.generatePack({ title: 'Dead Harbour', theme: 'zombie', themeMode: 'matching', campaign: { count: 5 }, horde: { count: 2 }, arena: { count: 2, team: true } })",
     notes:
       "Every map is checked (finishable, starts and entries in reach, music there) and the pack as a whole (campaign order, title-screen menus, the full export). Horde and arena maps are standalone maps with their own types. A new project's blank Map 1 makes way. Nothing is added when a check fails, when a campaign map cannot be made to pass, or when nothing is chosen (campaign off and no other maps). The same choices again make a new pack with its own campaign. It can take a few seconds per map.",
     fails: 'null',

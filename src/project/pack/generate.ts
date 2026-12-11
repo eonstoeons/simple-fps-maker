@@ -90,6 +90,9 @@ export function campaignSettingsFor(o: PackOptions): Partial<CampaignSettings> {
     // DESC: what a description asked of the campaign (sliders it set, its story); nothing when there was none.
     ...((o.tune ?? {}) as Partial<CampaignSettings>),
     ...(o.brief ? { brief: o.brief } : {}),
+    // GAMEPLAY (owner, 2026-12-11): the pack's campaign is gameplay only; the creator adds their own story afterwards.
+    // (campaign.story is still read from older saved choices and scripts, and changes nothing now.)
+    gameplayOnly: true,
   };
 }
 

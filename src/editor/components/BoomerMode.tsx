@@ -203,7 +203,8 @@ export function BoomerSection({ episode }: { episode?: string }) {
       <p className="pbs-note">
         <Lock size={13} /> The generator makes everything: the buildings and outdoors, the creatures, weapons, ammunition, health, armour, power-ups, secrets
         and lighting. The map is then locked: you can play it, rename it, change its settings and make it again, but not edit it by hand (you can always make an
-        editable copy).
+        editable copy). Its own choices are below; untick Pure Boomer Shooter Mode to get every other choice back (theme, mode, size, layout,
+        enemies and the rest).
       </p>
       <Field label="Map name">
         <input

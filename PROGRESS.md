@@ -2,6 +2,37 @@
 
 Status of each phase against [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md). Newest first.
 
+## Gameplay first: the Campaign Generator writes no story. Built
+
+Date: 2026-12-11. On the feature branch.
+
+The owner asked for the Campaign Generator to generate the gameplay first and let users create the story: a whole
+campaign of any length in one go, with no automatic story (no storyline, cutscenes, dialogue, people, notes, lore,
+story objectives or intro and ending cards), every customization kept, the story tools in the editor kept, and no
+claim of success when a map failed.
+
+### What was there already (kept)
+
+- Every choice of the window except the three story ones: presets, genres, horror kind, outbreak start, length (1 to
+  100), size, difficulty, enemy density, power-ups, checkpoints and respawn, Fighting, Exploring, Horror, seed, the
+  description box, the plan with lock and new version per map and per episode, Build episode N only.
+- Fail-closed building (a map that cannot be finished after four tries stops the build; nothing is added).
+- The story tools (cutscenes, dialogue, speakers, documents, events, objectives) for the creator's own story.
+- The Storytelling Director itself (the library default when a caller does not ask for gameplay only).
+- Plans saved before: they open; building them again makes their maps gameplay only.
+
+### What changed
+
+- `campaigngen/gameplay.ts` (new): a gameplay-only planner (episodes, map kinds never twice in a row, boss fights
+  at episode ends and the last map, rising threat) and empty mission stories. `CampaignSettings.gameplayOnly`.
+- `build.ts`: gameplay-only builds write no story, place no notes or landmarks, add no chapter, intro or ending cards
+  and no narrator; weapons grow stronger over 3 or more maps; a revisited place gets its own layout.
+- Map generator: `notes: false` places no notes (scene props instead); absent, maps are made exactly as before.
+- Window: Narrator, Story and Documents controls removed; Generate N maps (one step) beside Plan first; the plan shows
+  Maps (World and people, Checks and the dates removed); a note says to add your own story afterwards.
+- Game pack: its campaign is gameplay only; the Story checkbox is replaced by a note (`campaign.story` still read).
+- Description check: story requests on a gameplay-only campaign are "not done", never "done" (GP-1).
+
 ## Describe exactly what you want; weapons that fit the era; four old bugs. Built
 
 Date: 2026-12-10. On the feature branch.

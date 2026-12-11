@@ -70,6 +70,8 @@ export const OPTION_HELP: Record<keyof GenOptions, string> = {
   route:
     "Campaign and co-op: 'straightforward' (the default: one clear main way, few keys, each near the way on), 'exploring' (more side rooms, still clear) or 'complex' (more keys, loops and backtracking).",
   breadcrumbs: 'Campaign and co-op: a trail of small health vials along the way on (off unless true). The rest of the map stays the same.',
+  notes:
+    'False: no notes or documents to read on the map (gameplay only; add your own story afterwards). Left out or true: the map is made exactly as before.',
   checkpoints:
     "Campaign and co-op: checkpoints on the way to the exit, numbered in the order the player reaches them: 'off', 'few', 'normal' (the default) or 'many'. Never in deathmatch, team or horde. The rest of the map stays the same.",
   enemyDensity:

@@ -12,6 +12,7 @@ import { auditMission, auditOutline, isConfirmed } from './continuity';
 import { CONDITION_RANK, laterToReview, makeOutline, outlineOne, retimeToOutline } from './outline';
 import { advanceState, initialState } from './state';
 import { STORY, type StoryFns } from './storyEntry';
+import { GAMEPLAY_PLAN } from './gameplay';
 import { GEN_VERSION, normalizeSettings } from './settings';
 import { makeWorld } from './world';
 import type { Bible, CampaignSettings, CampaignState, Finding, MissionStory, PlaceCondition, PlanStoryOptions } from './types';
@@ -88,8 +89,10 @@ export function fixOutline(b: Bible, findings: Finding[]): Finding[] {
 }
 
 /** Phase A: the bible. */
-export function planCampaign(raw: Partial<CampaignSettings>, story: StoryFns = STORY): { bible: Bible; findings: Finding[] } {
+export function planCampaign(raw: Partial<CampaignSettings>, storyFns?: StoryFns): { bible: Bible; findings: Finding[] } {
   const settings = normalizeSettings(raw);
+  // GAMEPLAY: a gameplay-only campaign is planned without the storyteller (gameplay.ts): no people, facts or mysteries.
+  const story = storyFns ?? (settings.gameplayOnly ? GAMEPLAY_PLAN : STORY);
   const world = makeWorld(settings);
   // DESC: a description steers the planner (who is behind it, when, the people's names, chapters, ending, structure).
   const brief = settings.brief;

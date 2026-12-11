@@ -139,6 +139,12 @@ export interface GenOptions {
    * made exactly as without it. Placed from their own random stream after the map is made: never part of its seed.
    */
   powerups?: PowerDuration;
+  /**
+   * GAMEPLAY (owner, 2026-12-11: "generate the gameplay first, let users create the story"): false places no notes or
+   * documents to read (a gameplay-only campaign; the creator adds their own story afterwards). Absent or true: the map
+   * is made exactly as before.
+   */
+  notes?: boolean;
 }
 
 export const ROUTE_IDS = ['straightforward', 'exploring', 'complex'] as const;
@@ -721,6 +727,7 @@ export function buildOnce(
   const placed = populate({
     plan,
     built,
+    ...(o.notes === false ? { notes: false } : {}),
     mode: o.mode,
     difficulty: o.difficulty,
     complexity: o.complexity,

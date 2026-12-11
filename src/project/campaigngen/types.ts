@@ -111,6 +111,14 @@ export interface CampaignSettings {
    * and weapons it named. Absent: a campaign from the choices alone, exactly as before (ids and maps unchanged).
    */
   brief?: CampaignBrief;
+  /**
+   * GAMEPLAY (owner, 2026-12-11: "generate the gameplay first, let users create the story"): the campaign is made with
+   * no story at all: no people, dialogue, notes, documents, cutscenes, intro or ending cards, narrator or story
+   * objectives; only playable maps in order (gameplay.ts), with weapons that grow stronger along the way. The
+   * creator adds their own story afterwards with the editor. Absent: a campaign written by the storyteller, as before.
+   * The Generate campaign window and the game pack always set it.
+   */
+  gameplayOnly?: boolean;
 }
 
 // ---------------------------------------------------------------- time

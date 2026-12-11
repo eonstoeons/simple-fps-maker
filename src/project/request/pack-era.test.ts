@@ -113,6 +113,8 @@ describe('DESC: the game pack window', () => {
       documents: 0.5,
       mapSize: o.size,
       difficulty: o.campaign.difficulty,
+      // GAMEPLAY (owner, 2026-12-11): a pack's campaign is always gameplay only (no story written).
+      gameplayOnly: true,
     });
   });
 

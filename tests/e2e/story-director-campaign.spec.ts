@@ -1,7 +1,9 @@
 /**
- * STR: a generated campaign told by the Storytelling Director, played in the real window. Map 1 in Playtest and
- * then in the co-op test (Test Multiplayer, Co-op, 1 bot): the mission's own dialogue plays (the handler's words
- * from the written story), and a placed document opens in the reader with its written text.
+ * STR, then GAMEPLAY (owner, 2026-12-11: "generate the gameplay first, let users create the story"): a campaign from
+ * the Generate campaign window is gameplay only (no dialogue, notes or people); the creator's own story, added to
+ * map 1 afterwards (a speaker, a dialogue when the map starts, a note placed by the start), plays in the real window:
+ * in Playtest and then in the co-op test (Test Multiplayer, Co-op, 1 bot) the lines are heard and the note opens in
+ * the reader with its text.
  */
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
@@ -95,7 +97,7 @@ async function readNote(page: Page, levelId: string): Promise<{ doc: string; sho
   return null;
 }
 
-test('map 1 of a Storytelling Director campaign: its dialogue and documents in Playtest and in the co-op test', async ({ page }) => {
+test('map 1 of a generated campaign: no story of its own; a story added afterwards plays in Playtest and in the co-op test', async ({ page }) => {
   mkdirSync(SHOTS, { recursive: true });
   const errors = collectErrors(page);
   await page.goto('/');
@@ -117,28 +119,55 @@ test('map 1 of a Storytelling Director campaign: its dialogue and documents in P
   await page.getByTestId('cg-build').click();
   await expect(page.getByTestId('campaign-gen-dialog')).toHaveCount(0, { timeout: 240_000 });
 
-  const info = await page.evaluate(() => {
+  // Generated: gameplay only, nothing to hear or read.
+  const made = await page.evaluate(() => {
     const p = window.sfm.getProject()!;
     const r = p.campaignPlans![0];
-    const lid = r.built[0].levelId;
-    const lv = p.levels.find((l) => l.id === lid)!;
-    const said = new Set(p.story.dialogues.flatMap((d) => d.lines.map((l) => l.text)));
-    const docs = Object.fromEntries(p.story.documents.map((d) => [d.id, d.pages.map((pg) => pg.text).join('\n')]));
-    const craft = (r.bible.plan as { craft?: { quality?: { average: number } } }).craft;
     return {
-      lid,
-      name: lv.name,
-      premise: r.bible.plan.premise,
-      director: !!craft,
-      quality: craft?.quality?.average ?? null,
-      said: [...said],
-      docs,
-      findings: r.findings.length,
+      lid: r.built[0].levelId,
+      gameplayOnly: !!r.bible.settings.gameplayOnly,
+      story: p.story.dialogues.length + p.story.documents.length + p.story.speakers.length + p.story.sequences.length,
     };
   });
-  console.log(`map 1 "${info.name}", director: ${info.director}, plan quality ${info.quality}, audit findings ${info.findings}`);
-  console.log('premise:', info.premise);
-  expect(info.director).toBe(true);
+  expect(made).toEqual({ lid: made.lid, gameplayOnly: true, story: 0 });
+  // The creator's own story, added afterwards with the story tools: a voice on the radio when the map starts, and a
+  // note left by the start.
+  const info = await page.evaluate((lid) => {
+    const sfm = window.sfm;
+    sfm.switchMap(lid);
+    const control = sfm.addSpeaker('Control', { style: 'radio', radio: true });
+    const d = sfm.addDialogue('Radio check');
+    sfm.addLine(d, 'Control here. You are on your own down there.', { speaker: control });
+    sfm.addLine(d, 'Find the way out and do not stop for anyone.', { speaker: control });
+    sfm.triggerDialogue(d, 'start');
+    const doc = sfm.story.addDocument('Left behind', { kind: 'note', text: 'If you are reading this, the east stairs are still clear.' });
+    const start = sfm.things().find((t) => t.type === 'player_start')!;
+    const taken = new Set(sfm.things().map((t) => `${Math.floor(t.x)},${Math.floor(t.y)}`));
+    let placed: string | null = null;
+    for (let r = 1; r <= 4 && !placed; r++)
+      for (const [dx, dy] of [
+        [r, 0],
+        [-r, 0],
+        [0, r],
+        [0, -r],
+      ]) {
+        const x = Math.floor(start.x) + dx;
+        const y = Math.floor(start.y) + dy;
+        if (taken.has(`${x},${y}`)) continue;
+        placed = sfm.placeThing(x, y, 'document', { props: { doc } });
+        if (placed) break;
+      }
+    const p = sfm.getProject()!;
+    return {
+      lid,
+      placed,
+      said: p.story.dialogues.flatMap((x) => x.lines.map((l) => l.text)),
+      docs: Object.fromEntries(p.story.documents.map((x) => [x.id, x.pages.map((pg) => pg.text).join('\n')])),
+    };
+  }, made.lid);
+  console.log('added:', JSON.stringify(info).slice(0, 400));
+  expect(info.placed).toBeTruthy();
+  expect(info.said.length).toBe(2);
 
   for (const mode of ['playtest', 'coop'] as const) {
     await page.evaluate((lid) => window.sfm.switchMap(lid), info.lid);
@@ -154,7 +183,7 @@ test('map 1 of a Storytelling Director campaign: its dialogue and documents in P
     await page.screenshot({ path: `${SHOTS}/${mode}-map1.png` });
     console.log(`${mode}: slides ${JSON.stringify(slides)}`);
     console.log(`${mode}: heard ${heard.length} line(s): ${JSON.stringify(heard).slice(0, 700)}`);
-    expect(heard.length, `${mode}: the mission's opening words play`).toBeGreaterThan(0);
+    expect(heard.length, `${mode}: the creator's words play`).toBeGreaterThan(0);
     for (const h of heard) expect(info.said, `${mode}: "${h}" is a written line`).toContain(h);
     const read = await readNote(page, info.lid);
     console.log(`${mode}: read ${read?.doc}: ${read?.shown.slice(0, 300).replace(/\s+/g, ' ')}`);

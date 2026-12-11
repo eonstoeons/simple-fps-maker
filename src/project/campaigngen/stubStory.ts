@@ -28,7 +28,7 @@ import {
   type WrittenScene,
 } from './types';
 
-const STRUCTURE_OF: Record<string, { name: string; phases: string[]; types: MissionType[] }> = {
+export const STRUCTURE_OF: Record<string, { name: string; phases: string[]; types: MissionType[] }> = {
   outbreak: {
     name: 'the catastrophe',
     phases: ['The First Night', 'Spread', 'Collapse', 'The Long Road', 'Reckoning'],

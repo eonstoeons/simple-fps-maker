@@ -697,8 +697,10 @@ test('PACKQA 3b: the window: counts kept in range, nothing to make cannot start,
 
   // Esc while it is making the maps: the window closes and nothing is added, now or later.
   await setToggle(page, 'pack-campaign', true);
-  await stepper(page, 'pack-campaign-count', 3);
-  await stepper(page, 'pack-horde', 1);
+  // (GAMEPLAY, 2026-12-11: a gameplay-only campaign is made faster than one with a story, so a bigger pack keeps the
+  // window working long enough to press Esc in the middle.)
+  await stepper(page, 'pack-campaign-count', 10);
+  await stepper(page, 'pack-horde', 2);
   const before = await page.evaluate(() => ({ p: JSON.stringify(window.sfm.getProject()!.levels), undo: window.sfm.history().undo.length }));
   await page.getByTestId('pack-generate').click();
   await expect(page.getByTestId('pack-progress')).toBeVisible();

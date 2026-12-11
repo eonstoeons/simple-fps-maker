@@ -27,6 +27,7 @@ import { formatMoment } from './calendar';
 import { allProvides } from './compat';
 import { auditCampaign } from './continuity';
 import { STORY, type StoryFns } from './storyEntry';
+import { GAMEPLAY_PLAN, gameplayStory } from './gameplay';
 import { normalizeSettings } from './settings';
 import { characterVoice, voiceSpec, VOICE_VARIANTS } from '../voices';
 import type { Bible, CampaignPlanRecord, CampaignSettings, Finding, FlagCheck, MissionStory, WrittenScene } from './types';
@@ -48,7 +49,8 @@ export function campaignKey(b: Bible): string {
  */
 export function narratorOf(b: Bible): string | null {
   const n = b.settings.narrator;
-  if (!n) return null;
+  // GAMEPLAY: nothing to narrate in a gameplay-only campaign.
+  if (!n || b.settings.gameplayOnly) return null;
   const h = hashString(`${b.settings.seed}|narrator`);
   if (n === 'auto') return b.settings.story >= 0.5 ? voiceSpec(h % 2 === 0 ? 'female' : 'male', (h >>> 1) % VOICE_VARIANTS) : null;
   return voiceSpec(n, h % VOICE_VARIANTS);
@@ -160,6 +162,16 @@ export function missionBrief(b: Bible, index: number, st: MissionStory): Mission
   };
 }
 
+/**
+ * GAMEPLAY: a mission's map code. A return visit to a place shares the place's code (the same map, met again in the
+ * story); a gameplay-only campaign has no story to return to, so every map gets its own layout instead.
+ */
+export function gameplayCode(b: Bible, index: number): string {
+  const m = b.outline[index];
+  if (!b.settings.gameplayOnly || !b.outline.slice(0, index).some((x) => x.code === m.code)) return m.code;
+  return nextCode(m.code, 100 + index);
+}
+
 /** The generator's settings for a mission. */
 export function missionOptions(b: Bible, index: number, brief: MissionBrief): Partial<GenOptions> {
   const m = b.outline[index];
@@ -178,7 +190,7 @@ export function missionOptions(b: Bible, index: number, brief: MissionBrief): Pa
     weapons: 'theme',
     mixIn: p.mix && p.mix !== theme ? p.mix : null,
     boss: m.boss,
-    code: m.code,
+    code: gameplayCode(b, index),
     music: true,
     place: p.kind,
     brief,
@@ -193,7 +205,9 @@ export function missionOptions(b: Bible, index: number, brief: MissionBrief): Pa
       ? { armsEra: campaignArmsEra(b), armsTheme: themeById(b.world.primary) ? b.world.primary : undefined, ...(b.settings.brief?.weapons?.era ? { armsEraStrict: true } : {}) }
       : {}),
     // DESC: weapons that grow stronger through the campaign: basic ones first, the strongest only in the last missions.
-    ...(b.settings.brief?.weapons?.progression && n > 1 ? { armsTierCap: Math.min(5, 2 + Math.round(step * 3)) } : {}),
+    // GAMEPLAY: a gameplay-only campaign of three or more maps always does (owner, 2026-12-11: "middle maps introduce
+    // ... additional weapons"): the arsenal grows map by map.
+    ...((b.settings.brief?.weapons?.progression && n > 1) || (b.settings.gameplayOnly && n > 2) ? { armsTierCap: Math.min(5, 2 + Math.round(step * 3)) } : {}),
   };
 }
 
@@ -564,9 +578,18 @@ export function buildMission(
   ctx: GenContext = DEFAULT_CONTEXT,
   x: MissionExtras = {},
 ): { project: Project; levelId: string; result: GenResult } {
-  const st = x.plain ? plainStory(st0) : st0;
-  const brief = missionBrief(b, index, st);
-  const opts: Partial<GenOptions> = { ...missionOptions(b, index, brief), ...(x.gen ?? {}), music: x.music ?? true };
+  const gameplay = !!b.settings.gameplayOnly;
+  const st = gameplay ? gameplayStory(b, index) : x.plain ? plainStory(st0) : st0;
+  const brief0 = missionBrief(b, index, st);
+  // GAMEPLAY: no sign naming the landmark either (nothing to read on the map).
+  const brief: MissionBrief = gameplay ? { ...brief0, landmark: undefined } : brief0;
+  const opts: Partial<GenOptions> = {
+    ...missionOptions(b, index, brief),
+    ...(x.gen ?? {}),
+    music: x.music ?? true,
+    // GAMEPLAY: no notes or documents to read on the map.
+    ...(gameplay ? { notes: false } : {}),
+  };
   const m = b.outline[index];
   const title = m.edits?.title ?? m.title;
   // Fail closed (owner spec 6.4): only a map that passes the generator's checks and, with its story in place, PROG's
@@ -574,7 +597,7 @@ export function buildMission(
   // stops with the reason and nothing of it is added.
   let why = '';
   for (let t = 0; t <= 3; t++) {
-    const result = generateMap(t ? { ...opts, code: nextCode(m.code, 20 + t) } : opts, ctx);
+    const result = generateMap(t ? { ...opts, code: nextCode(opts.code ?? m.code, 20 + t) } : opts, ctx);
     if (!result.ok) {
       why = result.check.failures[0] ?? 'it did not pass its checks';
       continue;
@@ -713,10 +736,14 @@ export async function buildCampaignAsync(
 export function startCampaignBuild(project0: Project, b: Bible, o: BuildOptions = {}): CampaignBuild {
   const now = o.now ?? (() => 0);
   const t0 = now();
-  const story = o.story ?? STORY;
+  const gameplay = !!b.settings.gameplayOnly;
+  const story = o.story ?? (gameplay ? GAMEPLAY_PLAN : STORY);
   const want = new Set(o.chapters ?? b.plan.chapters.map((c) => c.index));
   const last = Math.max(...b.plan.chapters.filter((c) => want.has(c.index)).map((c) => c.to));
-  const written = writeAll(b, story, last + 1);
+  // GAMEPLAY: nothing is written (the storyteller is never asked): every mission's story is empty.
+  const written = gameplay
+    ? { stories: b.outline.slice(0, last + 1).map((_, i) => gameplayStory(b, i)), findings: [] as Finding[] }
+    : writeAll(b, story, last + 1);
   const recordId = o.recordId ?? `cgp_${campaignKey(b)}`;
   const old = (project0.campaignPlans ?? []).find((r) => r.id === recordId);
   let project = project0;
@@ -766,8 +793,10 @@ export function startCampaignBuild(project0: Project, b: Bible, o: BuildOptions 
       const levels = b.outline.filter((m) => m.chapter === ch.index && levelOf.has(m.id)).map((m) => levelOf.get(m.id)!);
       if (!levels.length) continue;
       const had = old?.episodes[ch.index] ? episodes.findIndex((e) => e.id === old.episodes[ch.index]) : -1;
-      const seqId = `seq_c_${idPart(recordId)}_chp${ch.index}`;
-      sequences.push(sequence(seqId, `${ch.name}: intro`, [slide(`sld_c_${idPart(recordId)}_chp${ch.index}`, ch.name, ch.summary, `Chapter ${ch.index + 1}`)], narratorOf(b)));
+      // GAMEPLAY: no chapter card (no story text): the episode is its maps in order.
+      const seqId = gameplay ? null : `seq_c_${idPart(recordId)}_chp${ch.index}`;
+      if (seqId)
+        sequences.push(sequence(seqId, `${ch.name}: intro`, [slide(`sld_c_${idPart(recordId)}_chp${ch.index}`, ch.name, ch.summary, `Chapter ${ch.index + 1}`)], narratorOf(b)));
       const name = b.plan.chapters.length > 1 ? `${ch.index + 1}. ${ch.name}` : b.plan.title;
       if (had >= 0) {
         episodes[had] = { ...episodes[had], name: name.slice(0, 80), levels, intro: seqId };
@@ -778,7 +807,7 @@ export function startCampaignBuild(project0: Project, b: Bible, o: BuildOptions 
         episodeIds[ch.index] = ep.id;
       }
     }
-    // The campaign: the premise before it, the ending after it.
+    // The campaign: the premise before it, the ending after it (GAMEPLAY: neither: no story text).
     const intro = sequence(`seq_c_${idPart(recordId)}_intro`, `${b.plan.title}: intro`, [
       slide(`sld_c_${idPart(recordId)}_intro0`, b.plan.title, b.plan.premise),
       slide(`sld_c_${idPart(recordId)}_intro1`, 'What you must do', b.plan.primaryObjective),
@@ -786,26 +815,28 @@ export function startCampaignBuild(project0: Project, b: Bible, o: BuildOptions 
     const ending = sequence(`seq_c_${idPart(recordId)}_end`, `${b.plan.title}: ending`, [
       slide(`sld_c_${idPart(recordId)}_end0`, 'The End', b.plan.ending.text),
     ], narratorOf(b));
-    sequences.push(intro, ending);
+    if (!gameplay) sequences.push(intro, ending);
+    const introId = gameplay ? null : intro.id;
+    const endingId = gameplay ? null : ending.id;
     const order = b.plan.chapters.map((c) => episodeIds[c.index]).filter((x): x is string => !!x);
     let campaigns = [...project.campaigns];
     const hadC = old ? campaigns.findIndex((c) => c.id === old.campaignId) : -1;
     let campaignId: string;
     if (hadC >= 0) {
-      campaigns[hadC] = { ...campaigns[hadC], name: b.plan.title.slice(0, 80), episodes: order, intro: intro.id, ending: ending.id };
+      campaigns[hadC] = { ...campaigns[hadC], name: b.plan.title.slice(0, 80), episodes: order, intro: introId, ending: endingId };
       campaignId = campaigns[hadC].id;
     } else {
       const c = {
         ...newCampaign(b.plan.title.slice(0, 80), order, b.settings.difficulty),
         description: b.plan.premise.slice(0, 300),
-        intro: intro.id,
-        ending: ending.id,
+        intro: introId,
+        ending: endingId,
         carryEpisodes: { ...KEEP_ALL },
       };
       campaigns = [...campaigns, c];
       campaignId = c.id;
     }
-    const findings = [...written.findings, ...auditCampaign(b, written.stories)];
+    const findings = gameplay ? [] : [...written.findings, ...auditCampaign(b, written.stories)];
     const record: CampaignPlanRecord = {
       id: recordId,
       bible: b,

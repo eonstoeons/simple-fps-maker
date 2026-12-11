@@ -138,6 +138,8 @@ const nid = () => `thg_gen${++serial}`;
  * that compare with the placement before it.
  */
 export const PLACE_SAFETY = { on: true };
+/** DNS-4: what keeps an enemy where it is when nowhere in reach is better (enemyCheck.ts foeSpotProblem's words, and the quiet patches'). */
+const SOFT_FOE_PROBLEMS = ['too close to another enemy', 'by the start', 'by a quiet patch'];
 /**
  * DENS (S7): enemies and supplies on the floors above (storeys.ts). On (2026-12-08, once the map check covered the
  * floors above and VQA found every thing up there reachable, no keys, maps without storeys unchanged). SFM_UPSTAIRS=0
@@ -909,6 +911,7 @@ export function populate(i: PopulateInput): Placed {
     const starts = f.things.filter((t) => t.type === 'player_start' || t.type === 'start_coop').map((t) => ({ x: t.x, y: t.y }));
     const foes = f.things.filter((t) => isFoe(t)).sort((p, q) => Number(q.props.boss === true) - Number(p.props.boss === true));
     const kept: { x: number; y: number; r: number }[] = [];
+    let stuckNow = 0;
     const headroom = foeHeadroom;
     /**
      * What is wrong with an enemy of body r standing in the middle of cell (x, y), needing `head` headroom (empty:
@@ -934,9 +937,25 @@ export function populate(i: PopulateInput): Placed {
           const k = y * W + x;
           if (built.owner[k] === owner && Math.hypot(x - x0, y - y0) <= 12 && !thingAt(x, y) && !nearOpening(x, y) && !nearSolid(x, y)) cands.push({ x, y });
         }
-      const to = byDist(cands, { x: x0, y: y0 }).find((p) => !why(p.x, p.y, r, head));
+      let to = byDist(cands, { x: x0, y: y0 }).find((p) => !why(p.x, p.y, r, head));
+      // DNS-4: an enemy whose own spot is broken (in a wall or a prop, on a door, stairs or lift, no headroom) and whose
+      // own area has no spot that keeps every rule goes to the nearest such spot in a neighbouring area, within the same
+      // reach (not the start's, a quiet one's, nor a boss, which keeps its own arena). One that only stands too close
+      // to another or by the start stays as before.
+      if (!to && SOFT_FOE_PROBLEMS.indexOf(bad) < 0 && t.props.boss !== true) {
+        const near: CellPos[] = [];
+        for (let y = 0; y < H; y++)
+          for (let x = 0; x < half; x++) {
+            const k = y * W + x;
+            const o = built.owner[k];
+            if (o < 0 || o === owner || o === startArea || quiet.has(o)) continue;
+            if (Math.hypot(x - x0, y - y0) <= 12 && !thingAt(x, y) && !nearOpening(x, y) && !nearSolid(x, y)) near.push({ x, y });
+          }
+        to = byDist(near, { x: x0, y: y0 }).find((p) => !why(p.x, p.y, r, head));
+      }
       if (!to) {
-        stats.stuck = (stats.stuck ?? 0) + 1;
+        // (Counted once however many passes find it: the last pass's number stands.)
+        stuckNow++;
         kept.push({ x: t.x, y: t.y, r });
         continue;
       }
@@ -946,6 +965,8 @@ export function populate(i: PopulateInput): Placed {
       kept.push({ x: to.x + 0.5, y: to.y + 0.5, r });
       (stats.moved ??= []).push(bad);
     }
+    if (stuckNow) stats.stuck = stuckNow;
+    else delete stats.stuck;
   };
   if (enemiesWanted) {
     const density =

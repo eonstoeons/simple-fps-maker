@@ -2430,6 +2430,9 @@ kbd {
   border-bottom: 1px solid var(--line);
 }
 .play-option {
+  /* The hidden checkbox inside (position: absolute) belongs to its row, so it scrolls with the menu and a
+     switch below the fold can be focused and reached (it stayed where the menu first put it). */
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;

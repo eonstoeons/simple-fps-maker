@@ -881,7 +881,9 @@ function cueModel(level: Level, nav: NavM, owner: Int16Array): Cues {
   const signs = new Map<number, { x: number; y: number }[]>();
   let signCount = 0;
   for (const t of f.things) {
-    if (t.type !== 'sign' || t.props.medium === false || t.props.hidden === true) continue;
+    // A direction sign on a post counts as a sign (DQA-28: open ground with no wall); a landmark's name post does not.
+    const post = t.type === 'sign_post' && typeof t.props.icon === 'string' && t.props.icon.startsWith('arrow');
+    if ((t.type !== 'sign' && !post) || t.props.medium === false || t.props.hidden === true) continue;
     const x = Math.floor(t.x);
     const y = Math.floor(t.y);
     if (x < 0 || y < 0 || x >= W || y >= H) continue;

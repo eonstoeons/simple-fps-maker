@@ -2217,27 +2217,29 @@ export function populate(i: PopulateInput): Placed {
             spots0.push({ p, w, icon: -w[1] === dx && w[0] === dy ? 'arrow_right' : 'arrow_left' });
           }
         }
+      // (In the wild: a carved trail stone.)
+      const stone = OLD.has(theme) || NONE.has(theme);
+      const words = NONE.has(theme)
+        ? 'TRAIL'
+        : OLD.has(theme)
+          ? last
+            ? 'THE WAY OUT'
+            : 'ONWARD'
+          : last && !RUIN.has(theme)
+            ? 'EXIT'
+            : last
+              ? 'OUT'
+              : 'THIS WAY';
+      const template = stone ? 'stone' : RUIN.has(theme) ? 'scrawl' : last ? 'exit' : theme === 'scifi' ? 'sector' : 'arrow';
+      const near = (p: CellPos, all: boolean) => !(all ? edge : [inside]).some((e) => Math.max(Math.abs(p.x - e.x), Math.abs(p.y - e.y)) > 3);
+      const free = (p: CellPos) =>
+        p.x >= 1 && p.y >= 1 && p.x < W - 1 && p.y < H - 1 && placeOf[p.y * W + p.x] === z && plain(cell(p.x, p.y)) && !thingAt(p.x, p.y);
       // (Within 3 cells of every cell of the way out near it, `edge`, so a walk leaving by any of them passes it (DQA-28:
       // a wide opening); else within 3 of the cell this walk leaves by.)
       for (const { p, w, icon, all } of [...spots0.map((s) => ({ ...s, all: true })), ...spots0.map((s) => ({ ...s, all: false }))]) {
-        if (p.x < 1 || p.y < 1 || p.x >= W - 1 || p.y >= H - 1 || placeOf[p.y * W + p.x] !== z || !plain(cell(p.x, p.y)) || thingAt(p.x, p.y)) continue;
-        if ((all ? edge : [inside]).some((e) => Math.max(Math.abs(p.x - e.x), Math.abs(p.y - e.y)) > 3)) continue;
+        if (!free(p) || !near(p, all)) continue;
         const wall = cell(p.x + w[0], p.y + w[1]);
         if (!wall || wall.kind === 'floor' || wall.door) continue;
-        // (In the wild: a carved trail stone.)
-        const stone = OLD.has(theme) || NONE.has(theme);
-        const words = NONE.has(theme)
-          ? 'TRAIL'
-          : OLD.has(theme)
-            ? last
-              ? 'THE WAY OUT'
-              : 'ONWARD'
-            : last && !RUIN.has(theme)
-              ? 'EXIT'
-              : last
-                ? 'OUT'
-                : 'THIS WAY';
-        const template = stone ? 'stone' : RUIN.has(theme) ? 'scrawl' : last ? 'exit' : theme === 'scifi' ? 'sector' : 'arrow';
         const angle = w[0] === 1 ? 0 : w[1] === 1 ? 90 : w[0] === -1 ? 180 : 270;
         if (!put('sign', p, angle, { template, text: words, icon, size: 'medium' })) continue;
         signedPlaces.add(z);
@@ -2245,6 +2247,20 @@ export function populate(i: PopulateInput): Placed {
         if (z < CORRIDOR) signed.add(z);
         return true;
       }
+      // DQA-28: open ground with no wall near the way out (a cave floor, a yard): the same sign on a post beside the
+      // opening, its arrow straight on (a post is seen from every side, and never blocks the way).
+      for (const all of [true, false])
+        for (const k of [1, -1, 2, -2, 3, -3])
+          for (const back of [0, 1, 2]) {
+            const p = { x: inside.x + k * right[0] - back * dx, y: inside.y + k * right[1] - back * dy };
+            if (!free(p) || !near(p, all)) continue;
+            const angle = dx === -1 ? 0 : dy === -1 ? 90 : dx === 1 ? 180 : 270;
+            if (!put('sign_post', p, angle, { template, text: words, icon: 'arrow_up', size: 'medium' })) continue;
+            signedPlaces.add(z);
+            signsAt.push({ z, p });
+            if (z < CORRIDOR) signed.add(z);
+            return true;
+          }
       return false;
     };
     // DQA-28 (owner spec Block 3: the next goal within about three rooms, or clear cues all the way): the legs of the

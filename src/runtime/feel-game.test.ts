@@ -211,10 +211,16 @@ describe('cases come out as the weapon works', () => {
   });
 
   it('melee weapons and bows throw nothing and do not kick the view', () => {
-    for (const w of ['knife', 'longbow'] as WeaponId[]) {
+    for (const w of ['knife', 'longbow', 'shortbow'] as WeaponId[]) {
       const g = game(w);
-      g.simulate({ fire: true }, w === 'longbow' ? 1 : TICK);
-      g.simulate({}, 0.5);
+      // A swing, or a bow drawn and let go: the view never moves (the bow's release snaps only its picture).
+      let most = 0;
+      for (let t = 0; t < (w === 'knife' ? 1 : 1.6); t += TICK) {
+        g.simulate({ fire: w === 'knife' ? t < TICK : t < 1 }, TICK);
+        most = Math.max(most, Math.abs(g.state().recoil.up), Math.abs(g.state().recoil.side));
+      }
+      expect(g.state().shots, w).toBeGreaterThan(0);
+      expect(most, w).toBe(0);
       const kinds = Object.keys(g.state().fx.made).filter((k) => ['casing', 'shell', 'bigcase', 'cell', 'core', 'shard'].includes(k));
       expect(kinds, w).toEqual([]);
     }

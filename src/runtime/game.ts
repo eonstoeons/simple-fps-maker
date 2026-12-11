@@ -2969,7 +2969,14 @@ export class Game {
       e.yaw = Math.atan2(dy, dx);
       e.mode = 'chase';
       e.walk += step;
-      this.mover.move(e, (dx / d) * step, (dy / d) * step, dt, e.body);
+      // ENM-17: as narrow as it walks in the game, so a big one (the Warlord) goes through a one-cell doorway here too.
+      const r = e.body.r;
+      e.body.r = Math.min(r, WALK_RADIUS);
+      try {
+        this.mover.move(e, (dx / d) * step, (dy / d) * step, dt, e.body);
+      } finally {
+        e.body.r = r;
+      }
     }
   }
 
@@ -5541,10 +5548,11 @@ export class Game {
     // A thrown weapon (weapon library) leaves what it threw: a javelin stuck, a rock on the floor; picking it up gives one back.
     const th = def.thrown;
     const thrownAmmo = th ? WEAPON_AMMO[def.id] : null;
-    if (th && (!thrownAmmo || !(th.stuck ?? th.rest))) return;
+    if (th && !thrownAmmo) return;
     const type: ThingType = thrownAmmo ? `ammo_${thrownAmmo}` : quarrel ? 'ammo_bolts' : 'ammo_arrows';
-    const stuck = th ? (th.stuck ?? th.rest)! : quarrel ? 'fx_quarrel_stuck' : 'fx_arrow_stuck';
-    const sprite = this.renderer.hasLayer(stuck) ? stuck : thingInfo(type).sprite;
+    // WPN-21: a sling's stone (no landing picture of its own) lies as its ammunition's pick-up, as a thrown rock does.
+    const stuck = th ? (th.stuck ?? th.rest ?? null) : quarrel ? 'fx_quarrel_stuck' : 'fx_arrow_stuck';
+    const sprite = stuck && this.renderer.hasLayer(stuck) ? stuck : thingInfo(type).sprite;
     // It falls to the floor below it: on a lift, where the lift is now (and rides it from then on).
     const z = this.floorBelow(x, y, r.z);
     const id = `shaft-${++this.shafts}`;

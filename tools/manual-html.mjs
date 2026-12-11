@@ -236,11 +236,18 @@ footer { margin-top: 80px; padding-top: 20px; border-top: 1px solid var(--line);
   td:first-child { white-space: normal; }
 }
 @media print {
+  /* On paper (and in the PDF, npm run manual:pdf): a light palette, each chapter on a new page. */
+  :root { --bg: #fff; --panel: #f6f4ef; --panel-2: #efece5; --line: #d6d0c4; --text: #111; --text-2: #3d3b37; --text-3: #5c5953; --accent: #a65600; --accent-soft: rgba(166, 86, 0, 0.08); }
   nav, body::before { display: none; }
   .layout { display: block; }
   body { background: #fff; color: #111; }
   p, li, strong { color: #111; }
+  code { color: #6b3a00; }
   main { max-width: none; padding: 0; }
+  h2 { break-before: page; }
+  h2, h3, h4 { break-after: avoid; }
+  .table { overflow: visible; }
+  tr { break-inside: avoid; }
   figure { break-inside: avoid; }
   figure img { box-shadow: none; }
 }

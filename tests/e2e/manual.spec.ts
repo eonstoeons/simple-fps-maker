@@ -845,3 +845,44 @@ test('manual pictures: Asset Studio characters, Weapon Studio, controller settin
   await page.getByTestId('export-settings-publishing').scrollIntoViewIfNeeded();
   await shot(page, 'export-stores');
 });
+
+test('manual pictures: the demo campaign, Paintball Mode and the family-friendly options', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('/');
+  await expect(page.getByTestId('home')).toBeVisible();
+  // The quick starts on the home screen, with the demo campaign under them.
+  await shot(page, 'home-demo', page.locator('.home-quick-demo').locator('xpath=..'));
+  // Paintball Mode on (as a player turns it on in Options), then a shotgun blast at a zombie.
+  await page.evaluate(() => localStorage.setItem('sfm.play.access', JSON.stringify({ paintball: true })));
+  await page.reload();
+  await expect(page.getByTestId('home').or(page.getByTestId('editor'))).toBeVisible();
+  await page.evaluate(async () => {
+    const sfm = window.sfm;
+    await sfm.newProject('Paint Range', 'empty');
+    sfm.createRoom(2, 2, 16, 7, { roomHeight: 32, wall: 'wall_concrete', floor: 'floor_concrete', ceiling: 'ceil_panels' });
+    sfm.placePlayerStart(4, 5, 0);
+    sfm.placeThing(7, 5, 'enemy_zombie');
+  });
+  expect(await page.evaluate(() => window.sfm.play.start())).toBe(true);
+  await expect(page.getByTestId('play-view')).toBeVisible();
+  await page.evaluate(() => {
+    const p = window.sfm.play;
+    p.holdTime(true);
+    p.give('shotgun' as never);
+    p.simulate({ weapon: 'shotgun' as never }, 0.8);
+    p.face(0);
+    p.fire(0.02);
+  });
+  await shot(page, 'game-paintball', page.getByTestId('play-view'));
+  // The two switches in the pause menu (the title screen's Options has them too).
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('play-menu')).toBeVisible();
+  await page.getByTestId('play-paintball').locator('xpath=..').scrollIntoViewIfNeeded();
+  // Just the rows from Head bob to Paintball Mode's note.
+  const menu = (await page.getByTestId('play-menu').boundingBox())!;
+  const from = (await page.getByTestId('play-bob').locator('xpath=..').boundingBox())!;
+  const to = (await page.getByTestId('play-paintball').locator('xpath=../following-sibling::p[1]').boundingBox())!;
+  await page.waitForTimeout(350);
+  const y = from.y - 8;
+  await page.screenshot({ path: `${DIR}/options-family.jpg`, type: 'jpeg', quality: 82, clip: { x: menu.x, y, width: menu.width, height: to.y + to.height + 10 - y } });
+});

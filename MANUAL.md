@@ -2,6 +2,8 @@
 
 Version V1.0 (1.0.0). This manual covers everything in the app: building maps, filling them with enemies, items and story, lifts, secrets and power-ups, putting maps together into episodes and campaigns, testing, multiplayer (deathmatch, team, co-op and horde, with bots, online with up to 8 players through invite codes, or split-screen for up to 4 on one computer), game controllers (playing, and building with one: on your own or up to 4 people together on one screen), and exporting the finished game for players.
 
+This edition also covers what was added on 11 December 2026: see [What's new since V1.0](#whats-new-since-v10).
+
 All the pictures were taken from the app itself, with a small demo project called *Relay Station*.
 
 ---
@@ -9,6 +11,8 @@ All the pictures were taken from the app itself, with a small demo project calle
 ## Contents
 
 **[Quick start](#quick-start):** from nothing to a game you can share, in six steps.
+
+**[What's new since V1.0](#whats-new-since-v10):** the demo campaign, family-friendly options, ammo drops, power-up durations, environmental audio and safer recovery.
 
 1. [Getting started](#1-getting-started)
 2. [The editor at a glance](#2-the-editor-at-a-glance)
@@ -46,6 +50,19 @@ All the pictures were taken from the app itself, with a small demo project calle
 
 ---
 
+## What's new since V1.0
+
+- **A demo campaign to play and pull apart:** *The Long Way Round*, five maps of a zombie outbreak, one click from the home screen. See [The home screen](#the-home-screen).
+- **Family-friendly options for players:** **Disable Gore** and **Paintball Mode**, two switches in Options. See [Family-friendly options](#family-friendly-options-disable-gore-and-paintball-mode).
+- **Enemies sometimes drop ammo packs**, as often as **Game settings → Difficulty → Enemies that drop ammo** says. See [Game settings](#8-game-settings).
+- **Power-ups last as long as you choose:** 15 s, 30 s, 60 s, until the end of the round, or the entire game, for every kind and for each one you place; generated maps can place them where they help. See [Power-ups](#power-ups).
+- **Environmental audio:** rooms answer with reverb and echoes, walls and closed doors muffle what is behind them, and sounds come from where they are. See [Environmental audio](#environmental-audio).
+- **Weapons sound fuller:** layered shots, explosions sized to their blast, and reload sounds that fit each weapon's reload.
+- **Safer recovery after a crash:** recovered changes are saved at once and never offered again, nothing is thrown away until Version History holds it, and unsaved work left behind can be found from the home screen. See [Version History, backups and recovery](#version-history-backups-and-recovery).
+- **Switches easier to find in generated maps:** on Simple, Standard and Layered maps a shortcut's switch sits right beside the door it opens. See [Generating a whole map](#generating-a-whole-map).
+
+---
+
 ## 1. Getting started
 
 Simple FPS Maker - Retro is one file: **Simple FPS Maker - Retro.html**. Double-click it and it opens in your web browser (Chrome, Edge, Firefox or Safari). It doesn't need the internet or an install. Your projects are saved inside the browser on that computer.
@@ -58,9 +75,12 @@ Simple FPS Maker - Retro is one file: **Simple FPS Maker - Retro.html**. Double-
 
 - **New project** makes a project from a template.
 - **Start from a game, ready to play:** one click on Horror, Classic, Military, Sci-fi, Fantasy or Survival makes a small finished game in that style (see [A new project](#a-new-project)). Press **Play** to try it, then change anything.
+- **Demo campaign: The Long Way Round** opens a finished campaign as a project of its own (*Dead District*): a zombie outbreak in five maps (*Day One*, *No Way Out*, *The Hinge*, *Plainly Written* and *The Last Door*) over three episodes (*Hope*, *Cost* and *Loss*). Play it from its title screen, see how it is made, and change anything; it is a copy, so the demo itself stays as it was.
 - **Make it with AI (optional)** explains how an AI assistant that can drive a web browser (Claude Code, Codex and the like) can build with you through the same commands as the editor, with a prompt to copy. The app itself never calls an AI and never sends your work anywhere. Each change an assistant makes is listed in the **Activity** panel in plain words ("AI: two rooms: 140 cells and 1 object on Map 1"), with a **Show** button, and one **Ctrl+Z** undoes all of it.
 - **Import project** opens a backup file (`.sfm`), or any game exported from Simple FPS Maker - Retro (`.html`, `.exe`, `.sh`, the Mac or Android `.zip`) as a project you can edit. It opens straight away.
 - Each project card can be opened, backed up or deleted.
+
+![The quick starts and the demo campaign on the home screen](docs/manual/images/home-demo.jpg)
 
 ### A new project
 
@@ -125,10 +145,14 @@ Each version is read back and checked before it is listed as **Checked, safe to 
 - brings back a project you deleted, as long as its versions are still kept.
 
 If the browser closed before you saved, you'll see *"An interrupted session was detected. A recoverable version of this project is available."* You can:
-- recover the latest session;
-- open the last saved version (the unsaved changes are kept in Version History);
+- recover the latest session: the changes open **and are saved at once**, so the project opens with them next time and you are not asked again. The saved version they replace is kept in Version History (**Before Recovering Unsaved Changes**);
+- open the last saved version (the unsaved changes are kept in Version History first; if that can't be done, the recovery copy stays and you're asked again next time, so nothing is lost);
 - compare the two;
 - ignore it for now (you're asked again next time).
+
+If more than one session was interrupted (two tabs, say), you're asked about each in turn, newest first: **Recover unsaved changes? (1 of 2)**. Once the newer changes are recovered, the older ones can't quietly replace them: keep them as a new project, so nothing is lost, or discard them.
+
+Deleting a project keeps its unsaved changes in Version History too (**Unsaved Changes Before Deleting the Project**), so **Recover Project** can bring them back. And with no project open, **Recover a project** also lists **Unsaved work left behind**: projects with changes that were never saved. **Open and recover…** opens one and offers its changes.
 
 **Backup and storage** (**History → Backup and Storage Settings**):
 - **How often:** set how often the timed backups happen.
@@ -167,6 +191,8 @@ If the browser closed before you saved, you'll see *"An interrupted session was 
 Campaign and Co-op maps are maps of a place: a hospital, a mall, a monastery, a refinery, a frontier town, picked by the map code from the theme's places, or chosen under **More options → Place**. The place decides the map's outline (an H of wings, rooms round a courtyard, one long run, scattered buildings…; **Outline** chooses one yourself), which rooms sit where, the map's name and the notes you find, written about that place and its people, with authors and dates. Fights come in a rhythm: quiet rooms, small fights, bigger set pieces and a climax near the exit, with a weapon in the quiet room before each big fight; hidden enemies may appear when you reach the middle of a room, take something, read a note or open a door. One note hints at a real secret. **Map presets** (Classic, Exploration, Combat arena, Horror, Complex facility, Open and nonlinear, Tight and claustrophobic, Experimental) set the choices for that kind of map and make it at once. Weather, light, difficulty and music never move a wall: the same code keeps the same layout. A run never repeats the layout of its last few maps.
 
 **Layout** says how easy the way round a Campaign or Co-op map is. **Straightforward** (the default, also for runs, story campaigns, game packs and Endless) has one clear main way, lit a little brighter, short side rooms that hold something, no maze, and at most one key on Small and Medium maps (two on Large ones), always in or next to the room where you first see its locked door. **Some exploring** adds side rooms, keys and secrets while the way on stays clear. Tick **Complex layouts with backtracking and more exploration** for every key the complexity allows, long loops and backtracking. On Straightforward maps a few signs in the theme's style (a stencilled board in a base, a scrawl in a ruin, carved stone in a castle; none in the wild) point the way on where a side way branches off. Tick **Breadcrumbs** for a trail of small health vials along the way on; the rest of the map stays the same. If a map cannot be made as asked so that it can surely be finished, a simpler one of the same theme is made instead and the preview says "Simplified this map to ensure it is playable."; a map that does not pass the checks (including a strict check that every key, door, switch and item can be used and the exit reached) is never shown, kept, added to a run or played in Endless. Because of these rules, an old map code can now give a different map than it did in earlier versions; maps already in your projects do not change.
+
+**Switches.** A shortcut door opens with a switch on its far side. On **Simple**, **Standard** and **Layered** maps (Layered is the default) the switch sits right beside the door it opens, and on Simple and Standard maps it is lit a little more widely too; on **Complex** and **Epic** maps it can be up to three steps along the corridor.
 
 **Complexity and floors.** On Campaign and Co-op maps the complexity also sets how tall the buildings are. Simple maps stay on one floor; Standard maps now and then have one room with a floor above (Medium maps and bigger); Layered maps aim for buildings of two or three floors, Complex three or four, Epic four or five. These are aims, not rules: Small maps stay low (three floors at most), caves, ruins and the wilds mostly keep to one floor, a floor that does not fit is left out, and Deathmatch, Team and Horde maps are not changed. The keys and the exit are always on the ground floor, so the floors above are there to explore: each holds something worth the climb (a weapon, ammunition, health or armor), and so does every side room with only one way in. On Straightforward and Some exploring maps a key is never far off the way to the exit; Complex layouts may still send you back and forth.
 
@@ -430,6 +456,15 @@ In the game the music follows the action by itself: calm while you explore, tens
 
 > Tunes made in the app have no singing. Horror, industrial, sci-fi and retro sound best; the rock and metal of the Action style is the weakest. A tune is a loop of about 6 seconds to 3 minutes, as its **Speed** and **Length** set it (the built-in tunes are 20 to 60 seconds). When a map starts, its tune takes about a second to make: the map starts at once and the music joins in.
 
+### Environmental audio
+
+Each map sounds like the place it is. The size of a room, what its walls are made of and how open it is give it its reverb, reflections and echoes; walls, floors and closed doors muffle what is behind them; and sounds come from where they are: round corners through the opening, duller from behind, changing pitch as they pass. Footsteps follow what the floor is made of, and doors sound as they open and close. It is all worked out from the map itself, so there is nothing to set up.
+
+- **Game settings → Sounds → Environmental audio** (the whole game): a switch for each part (**Reverb, reflections and echoes from each map**; **Walls, floors and closed doors muffle sounds behind them**; **3D sound**; **The player's footsteps, by what the floor is made of**; **Doors sound as they open and close**), the **Reverb** and **Ambience** levels, the **Quality**, then **Kinds of sound** (gunshots, heavy weapons, explosions, energy and magic, bows and crossbows, melee, impacts, shell casings, footsteps, creatures, doors, machines and switches) and **One sound**, each with its own volume, reach, reverb and the like. **Listen** plays a sound in a typical place before you play.
+- **Map properties → Sound of this map** (with nothing selected): the **Kind of place**, **Automatic (from the rooms)** or one kind for the whole map (small room, room, large hall, warehouse, hangar, industrial metal, corridor, long hallway, stairwell, tunnel, basement, metal container, courtyard or outdoors), its **Size**, **Decay**, **Reflections** and **Absorption**, and **What the textures are made of…** (concrete, brick, stone, cave rock, tile, plaster, metal, metal grate, wood, glass, carpet, fabric), which footsteps, impacts and the room's sound follow.
+- **A weapon's own sound:** open **Game settings → Weapons → Sound…** for it.
+- **Players** have their own in **Options → Sound**: **Master volume**, **Ambience**, **Reverb and echoes**, **3D sound** and **Audio quality** (**Low**: fewer reflections and a shorter reverb, for slower computers).
+
 ### The Animation studio
 
 The studio draws pictures that move: an enemy that walks, attacks and dies, a gun that fires and reloads, a torch that flickers. Open it with **Files / Creation Studio → Animation studio…**, with **Animate…** in the pixel art maker, or by right-clicking one of your sprites.
@@ -603,7 +638,9 @@ The **Power-ups** tab of the library has twelve:
 | Backpack | Carry more ammunition |
 | Health bonus, Armor bonus | A little extra, even above 100 |
 
-How long each one lasts and how strong it is are set for the whole game in **Game settings → Power-ups**. **0 seconds** means it lasts until the end of the map. **Reset** puts the usual numbers back.
+How long each one lasts and how strong it is are set for the whole game in **Game settings → Power-ups**. Each kind lasts **15 s**, **30 s** (the usual), **60 s**, **Until the end of the round** (the end of the map; in Horde the wave, in deathmatch and team the match) or **Entire game / campaign** (it comes along to every later map of a campaign, and survives saves, Continue and checkpoint respawns). A number saved by an older version shows as **Custom** with its seconds, and still works. A power-up you place can have its own: select it and pick **Lasts** in its properties (**As set in Power-ups** follows the game settings). **Reset** puts the usual numbers back.
+
+**Power-ups in generated maps.** **Generate a map**, the campaign generator and **Endless / Random map** have a **Power-ups** switch, off at first. On, it places a few power-ups where they help: protection before the boss and the big fights, more damage at fights, a hazard suit before slime, acid or lava, light goggles in the darkest stretch, speed on long walks, and some off the main way for explorers. Under the switch, pick how long they last. Off, the map is made exactly as before.
 
 ![Power-up settings](docs/manual/images/powerup-settings.jpg)
 
@@ -625,7 +662,7 @@ Open them from the right panel (with nothing selected) → **Difficulty, weapons
 
 ![Game settings](docs/manual/images/game-settings.jpg)
 
-- **Difficulty:** four levels (Easy, Medium, Hard, Insane), how much damage enemies do and take, ammunition, and whether players choose. Easy is gentle: enemies hit for under a third of what they do on Medium and attack less often, so a new player survives many hits. In Horde, Easy enemies hit about half as hard as on Medium; in Deathmatch and Team, Easy plays as it always did.
+- **Difficulty:** four levels (Easy, Medium, Hard, Insane), how much damage enemies do and take, ammunition, and whether players choose. Easy is gentle: enemies hit for under a third of what they do on Medium and attack less often, so a new player survives many hits. In Horde, Easy enemies hit about half as hard as on Medium; in Deathmatch and Team, Easy plays as it always did. **Enemies that drop ammo** is the share of enemies that leave a small ammo pack when they die: 35% on Easy, 25% on Medium, 20% on Hard and 15% on Insane (0 turns it off). A pack is half an ammo pickup, for the weapon in hand when its ammo isn't full (otherwise for the ammo that's lowest), and nothing drops when every kind is full. Which enemies drop is fixed for each enemy, so the same map plays the same way. Enemies with a drop of their own (a soldier's bullets, say) drop it as before. Projects made before this get the usual shares.
 - **Weapons:** damage, fire rate, magazines, and which weapons players start with. The fire rate (**Shots / s**) is how fast a weapon fires while its magazine has rounds; a reload takes its **Reload** time on top. So a weapon with **Magazine** 1 fires once every 1 ÷ Shots/s + Reload seconds, and a bow (it always holds one arrow) also needs the time to draw it fully. For those weapons the table shows the real rate under Shots / s. Bows and crossbows have their own **Arrows… / Bolts…** settings (see [Bows and crossbows](#bows-and-crossbows)).
 - **Aiming:** on at first (**Hold to aim**): players hold the **right mouse button** or **Q** (LT on a controller, the aim button on a phone) to raise their weapon to their eye. **Press to aim** raises it with one press and lowers it with the next; **Hip-fire only** turns aiming off, as in classic shooters. Every ranged weapon aims, the minigun too; melee weapons do not. (Games made before this version keep the choice they were saved with: pick **Hold to aim** here to turn it on.) Aiming zooms in a little, steadies shots and slows walking; you set how much of each. Each weapon can aim or not, with its own sight (iron sights, red dot, holographic, precision, energy, targeting display, simple zoom) or a **scope** (the weapon disappears and the view is seen through a round scope; holding **Shift** steadies it for 3 seconds). The **Sniper rifle** and the **Hunting crossbow** have scopes.
 - **Flashlight:** whether players have one (they do unless you turn it off), presets (standard, narrow, wide, weak, bright, futuristic, coloured, horror, damaged, rechargeable), brightness, reach, beam width and softness, colour and flicker. The battery never runs out unless you turn on **The battery runs down**; then you choose how long it lasts, how much a battery pickup puts back and how fast a recharge station fills it.
@@ -667,6 +704,23 @@ In-game controls (standard layout; the **alternative layout**, chosen in the pau
 - **F5:** quick save. **F9:** load it again (also from the pause menu, and after dying). The save is for the map you are on. After dying, **Load your save** is the first button (and Enter) when there is a save; the buttons sit below the middle of the screen and take clicks only after a moment, so a late shot does not restart the map.
 
 Players can turn **head bob** off in Options (on the title screen and in the pause menu).
+
+### Family-friendly options: Disable Gore and Paintball Mode
+
+Two switches in **Options**, on the title screen and in the pause menu (in exported games too), make a game gentler for children and families. Both are off at first, so a game plays as you made it. They are the player's own choice: each works the moment it is switched, is kept in the player's browser for next time, and the two work on their own or together.
+
+![The two switches in the pause menu](docs/manual/images/options-family.jpg)
+
+- **Disable Gore**: *Removes blood and gore-related visual effects.* Shots still hit and enemies still die exactly as before, but where blood would show, a small grey puff marks the hit; dripping blood falls as water; and bleeding walls, breathing flesh walls and blood decorations (pools, splats, sprays, handprints and the like) aren't shown. A machine's oil, sparks, dust, smoke and explosions stay as they are.
+- **Paintball Mode**: *Replaces conventional ranged ammunition with blue and green paintballs.* Every gun (each shotgun pellet too), bow, crossbow, plasma gun and thrown weapon fires blue and green paintballs that splat paint on enemies, walls, barrels and other players. Only the look changes: damage, fire rate, ammunition, reloading, spread, range and hits are exactly as before, and the weapons sound the same. Rockets and grenades still fly and explode as they always did, and knives and axes stay melee weapons.
+
+![Paintball Mode: a shotgun blast of blue and green paint](docs/manual/images/game-paintball.jpg)
+
+With both on, the paint shows (paint isn't gore). Good to know:
+- A paint splat fades as quickly as blood does: it isn't left on the enemy or the wall.
+- Blood drawn into a creature's or a texture's own picture stays, and so does a gory prop set to block the way, so nobody walks into something invisible.
+- A bow's arrow that can be picked up again still lies there as an arrow.
+- Online, each player's choice is for their own screen: a host playing in Paintball Mode shows its paint to everyone, and paintballs in flight are seen only by the one who fired them.
 
 **Controllers.** Plug in a game controller (Xbox, PlayStation or similar) and press a button: it works straight away, alongside the keyboard and mouse, and the hints on screen change to controller buttons. Left stick: move (push it all the way, or click it, to run). Right stick: look. **RT** shoot, **LT** aim, **A** jump, **X** use, **B** reload, **Y**/**RB** next weapon, **LB** previous weapon, **D-pad up** flashlight, **Start** pause, **Back** the map. While a controller is connected, the pause menu has its settings: look speed, dead zone, invert up and down, and vibration. Unplugging it lets go of everything it was holding. During a map, story screens, documents, conversations and cutscenes take **A** to go on and **B** to close or skip (the D-pad turns pages and picks answers); after dying, **A** starts again, and on the score screen **A** does what its main button does. The title screen and the pause menu work with it too: a short note says the controller was detected, the **D-pad** or left stick moves between buttons, **A** presses the lit one and **B** goes back. The browser only shows a controller after one of its buttons is pressed, and it may still want one click or key press before sound plays or the mouse is captured.
 

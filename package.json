@@ -27,6 +27,7 @@
     "catalog": "node tools/asset-catalog.mjs",
     "manual:shots": "node tools/manual-shots.mjs",
     "manual:html": "node tools/manual-html.mjs",
+    "manual:pdf": "node tools/manual-pdf.mjs",
     "art": "python tools/art/textures.py",
     "art:models": "node tools/art/models.mjs",
     "art:sprites": "python tools/art/sprites.py"

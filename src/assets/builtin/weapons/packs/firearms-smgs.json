@@ -544,8 +544,9 @@
    ],
    "pickup": "suppressed_smg",
    "sound": {
-    "preset": "smg",
-    "pitch": 1.6
+    "preset": "suppressed",
+    "pitch": 1.22,
+    "recording": "smg"
    },
    "notes": "Quiet shots (a muffled sound would suit it)."
   },

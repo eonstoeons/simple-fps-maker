@@ -133,7 +133,7 @@ import type { NetSync } from '../net/protocol';
 import { Renderer, TEX_SIZE, skyLook, type FrameInput, type OverlayItem, type Preset } from './renderer';
 import { LightReach } from './lightReach';
 import { hexToRgb } from './gl';
-import { Sounds, isSoundPreset, isWeaponSound, type SoundId } from './sound';
+import { Sounds, blastSize, isSoundPreset, isWeaponSound, reloadCue, type SoundCue, type SoundId } from './sound';
 import { renderLayer, renderSting, toBuffer } from './tunes';
 import type { MusicRecipe, StingerId } from '../music';
 import { frameAt, frameId, pickAnimation, pickViewAnimation, type SpriteSheet } from '../project/media';
@@ -4804,7 +4804,7 @@ export class Game {
     }
     // A bow just nocks the next arrow, quietly; a crossbow winds and loads; a thrown weapon takes the next one in hand.
     if (def.archery?.draw || (def.thrown && def.reload < 0.3)) return;
-    this.play(def.archery ? 'crossbow_reload' : 'reload');
+    this.play(def.archery ? 'crossbow_reload' : 'reload', { reload: reloadCue(def, time, Math.min(def.magazine - this.mags[this.weapon], this.reserve[a]), this.reloadEmpty) });
   }
 
   /** Fire once. `drawn`: how far a bow was drawn (0 to 1; everything else fires at full strength). */
@@ -5029,7 +5029,7 @@ export class Game {
       place = { vol, pan: (dist > 0.01 ? (dx * -Math.sin(p.yaw) + dy * Math.cos(p.yaw)) / dist : 0) * 0.8 };
     }
     if (a.ctx.state === 'suspended') void a.ctx.resume();
-    this.sounds.weapon(s.preset, { pitch: s.pitch, place });
+    this.sounds.weapon(s.preset, { pitch: s.pitch, place, recording: s.recording });
   }
 
   /** The picture a thrown weapon's shot shows now (it turns through them), when it has one loaded. */
@@ -5578,7 +5578,7 @@ export class Game {
     // Debris, embers and smoke (a big blast also a second, larger fireball).
     this.fx.explosion(x, y, z, r);
     this.lastHit = { x, y, z, dist: 0, sky: false };
-    this.play('explosion');
+    this.play('explosion', { size: blastSize(damage, r) });
     // Enemies near the blast hear it (not those near the player, if it went off far away).
     if (this.runsWorld && this.noisesAt.length < 16) this.noisesAt.push({ x, y, z });
     const p = this.player;
@@ -6138,11 +6138,12 @@ export class Game {
     }
   }
 
-  private play(id: SoundId): void {
+  /** `cue`: what the sound needs to know (an explosion's size, a reload's weapon and time; sound.ts SoundCue). */
+  private play(id: SoundId, cue?: SoundCue): void {
     const a = this.audio;
     if (!a || !this.sounds) return;
     if (a.ctx.state === 'suspended') void a.ctx.resume();
-    if (a.ctx.state !== 'closed') this.sounds.play(id);
+    if (a.ctx.state !== 'closed') this.sounds.play(id, 0, undefined, cue);
   }
 
   /** A sound from a place in the world: quieter further off, and from its side. */

@@ -798,8 +798,9 @@
    ],
    "pickup": "suppressed_sniper",
    "sound": {
-    "preset": "sniper",
-    "pitch": 1.5
+    "preset": "suppressed",
+    "pitch": 0.72,
+    "recording": "sniper"
    },
    "notes": "Quiet shots (a muffled sound would suit it)."
   },

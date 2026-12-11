@@ -1379,8 +1379,9 @@
    ],
    "pickup": "suppressed_rifle",
    "sound": {
-    "preset": "rifle",
-    "pitch": 1.6
+    "preset": "suppressed",
+    "pitch": 0.88,
+    "recording": "rifle"
    },
    "notes": "Quiet shots (a muffled sound would suit it)."
   },

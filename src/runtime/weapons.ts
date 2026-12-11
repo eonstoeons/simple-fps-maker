@@ -52,7 +52,7 @@ export interface WeaponDef {
   /** The game's own weapon it works like. */
   base?: WeaponId;
   /** Its shot: a weapon sound preset (src/runtime/sound.ts WEAPON_SOUNDS) at a pitch. */
-  sound?: { preset: string; pitch: number };
+  sound?: { preset: string; pitch: number; recording?: string };
   /** The game's own weapon whose spent cases and tracers it shows (none for energy and magic weapons). */
   fx?: string;
   /** Shots in each burst: a tap fires the whole burst; holding fire fires burst after burst. */

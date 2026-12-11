@@ -85,8 +85,12 @@ export interface PackWeapon {
   profile?: string;
   /** The 64 × 64 pickup picture. */
   pickupUrl: string;
-  /** A weapon sound preset (src/runtime/sound.ts WEAPON_SOUNDS) and its pitch. */
-  sound: { preset: string; pitch: number };
+  /**
+   * A weapon sound preset (src/runtime/sound.ts WEAPON_SOUNDS) and its pitch. `recording`: the game's own
+   * sound whose recording it plays when a creator has replaced that sound with one (kept for a weapon whose
+   * preset was changed, so a project that gave it its own recording still hears it).
+   */
+  sound: { preset: string; pitch: number; recording?: string };
   notes: string;
   /** Thrown weapons: the kind of ammunition they use up (rocks, javelins…). */
   ammo?: string;
@@ -346,7 +350,11 @@ export function parseWeaponPack(
       stats,
       frames,
       pickupUrl,
-      sound: { preset: typeof sound.preset === 'string' ? soundPresetId(sound.preset) : base, pitch: num(sound.pitch) ? Math.max(0.25, Math.min(4, sound.pitch)) : 1 },
+      sound: {
+        preset: typeof sound.preset === 'string' ? soundPresetId(sound.preset) : base,
+        pitch: num(sound.pitch) ? Math.max(0.25, Math.min(4, sound.pitch)) : 1,
+        ...(typeof sound.recording === 'string' && sound.recording ? { recording: sound.recording } : {}),
+      },
       notes: typeof raw.notes === 'string' ? raw.notes : '',
       ...(anim ? { anim } : {}),
       ...(anims ? { anims } : {}),

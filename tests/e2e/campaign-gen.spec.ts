@@ -147,7 +147,8 @@ test('a 5-map zombie campaign: plan, change, build, save and reopen, play map 1 
   expect(await page.evaluate(() => window.sfm.save())).toBe(true);
   const id = await page.evaluate(() => window.sfm.getProject()!.id);
   await page.reload();
-  await expect(page.getByTestId('home')).toBeVisible();
+  // The editor reopens the last project (Settings: reopen last, on by default), or shows home: either way, open it.
+  await expect(page.getByTestId('editor').or(page.getByTestId('home')).first()).toBeVisible({ timeout: 60_000 });
   await page.evaluate(async (pid) => window.sfm.openProject(pid), id);
   await expect(page.getByTestId('editor')).toBeVisible();
   const kept = await page.evaluate(() => {

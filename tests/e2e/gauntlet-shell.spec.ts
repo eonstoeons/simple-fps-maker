@@ -646,6 +646,9 @@ test('title screen: Enter on a focused button (Options) presses that button, not
 /** A fake controller (standard layout) the page reads through navigator.getGamepads. */
 async function fakePad(page: Page): Promise<void> {
   await page.addInitScript(() => {
+    // SH-32: these tests were written before the "Controller detected" box (e281366), which pauses the game until it is
+    // answered; they test what the controller does, so the box is off, as in the other controller specs.
+    localStorage.setItem('sfm.padPrompt', 'off');
     const pad = {
       id: 'Test Controller (STANDARD GAMEPAD)',
       index: 0,

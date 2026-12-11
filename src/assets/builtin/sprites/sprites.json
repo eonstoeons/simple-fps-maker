@@ -2626,6 +2626,24 @@
     "refill"
    ]
   },
+  "ammo_pack": {
+   "name": "Ammo pack",
+   "kind": "pickup",
+   "box": [
+    10,
+    12,
+    45,
+    52
+   ],
+   "tags": [
+    "ammo",
+    "pack",
+    "half",
+    "bag",
+    "supply",
+    "refill"
+   ]
+  },
   "fx_sparks0": {
    "name": "Metal sparks 1",
    "kind": "effect"

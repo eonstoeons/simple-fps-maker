@@ -94,7 +94,7 @@ export function reviewMap(i: ReviewInput): Review {
     const powers = themePowers(theme);
     for (const t of things) {
       if (t.type.startsWith('weapon_') && !i.arms.has(t.type.slice(7))) notes.push(`weapon ${t.type.slice(7)} does not fit the theme`);
-      if (t.type.startsWith('ammo_') && t.type !== 'ammo_all' && !ammo.has(t.type.slice(5))) notes.push(`${t.type} fits none of the map's weapons`);
+      if (t.type.startsWith('ammo_') && t.type !== 'ammo_all' && t.type !== 'ammo_pack' && !ammo.has(t.type.slice(5))) notes.push(`${t.type} fits none of the map's weapons`);
       if (t.type.startsWith('power_') && !powers.has(t.type)) notes.push(`${t.type} does not fit the theme`);
     }
     pass(1, 'Theme cohesion', [...new Set(notes)]);

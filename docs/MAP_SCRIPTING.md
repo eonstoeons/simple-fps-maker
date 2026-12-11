@@ -156,7 +156,7 @@ Object types (`thingTypes()` lists them all with names):
 - Pickups: `pickup_vial` (+10), `pickup_health` (+25), `pickup_medkit` (+50),
   `pickup_helmet` (+25 armor), `pickup_armor`, `pickup_battery` (flashlight),
   `ammo_bullets`, `ammo_shells`, `ammo_rockets`, `ammo_heavy`, `ammo_grenades`,
-  `ammo_cells`, `ammo_arrows`, `ammo_bolts`, `ammo_all` (the Max ammo box: every ammo type to the maximum), `key_red`, `key_blue`, `key_yellow`
+  `ammo_cells`, `ammo_arrows`, `ammo_bolts`, `ammo_all` (the Max ammo box: every ammo type to the maximum), `ammo_pack` (the Ammo pack: half of what each ammo type is missing), `key_red`, `key_blue`, `key_yellow`
 - Wall stations (version 7, beside a wall like a switch): `charger` (fills the
   flashlight battery), `medic_station` (heals; holds 100 health)
 - Power-ups: `power_invuln`, `power_berserk`, `power_damage`, `power_speed`,

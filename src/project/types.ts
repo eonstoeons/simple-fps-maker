@@ -280,6 +280,8 @@ export type ThingType =
   | 'ammo_arrows'
   | 'ammo_bolts'
   | 'ammo_all'
+  /** AMMOPACK (owner, 2026-12-11): refills half of the ammunition each kind is missing. */
+  | 'ammo_pack'
   /** Ammunition from the weapon library (ammo_revolver…), and thrown weapons' own (ammo_rocks…). */
   | `ammo_${string}`
   | 'key_red'

@@ -6009,6 +6009,17 @@ export class Game {
         this.onMessage('Max ammo: every weapon is full.');
         this.play('ammo');
         this.sting('item');
+      } else if (pk.type === 'ammo_pack') {
+        // AMMOPACK: half of what each kind of ammunition is missing, rounded up (the same kinds as the Max ammo box:
+        // rocks, javelins… only for the thrown weapons the player has). Magazines are not touched: reload as usual.
+        const owned = [...this.owned].filter((w) => this.defs[w].magazine > 0 && WEAPON_AMMO[w]);
+        const kinds = AMMO_TYPES.filter((t) => !THROWN_AMMO.includes(t) || owned.some((w) => WEAPON_AMMO[w] === t));
+        const short = kinds.filter((t) => this.reserve[t] < this.maxAmmo(t));
+        if (!short.length) return false; // all full: leave it for later
+        if (dry) return true;
+        for (const t of short) this.reserve[t] += Math.ceil((this.maxAmmo(t) - this.reserve[t]) / 2);
+        this.onMessage('Ammo pack: half of the missing ammo for every weapon.');
+        this.play('ammo');
       } else if (info.key) {
         if (dry) return true;
         this.keys.add(info.key);
@@ -9591,7 +9602,8 @@ export class Game {
       for (const a of AMMO_TYPES)
         if (!THROWN_AMMO.includes(a) || [...t.owned].some((w) => WEAPON_AMMO[w] === a)) t.ammo[a] += Math.ceil(AMMO_PICKUP[a] * scale);
     }
-    if (pk.type === 'ammo_all')
+    // (AMMOPACK: an ammo pack gives at most what a Max ammo box gives, so the same bound holds.)
+    if (pk.type === 'ammo_all' || pk.type === 'ammo_pack')
       // Each kind as much as it may carry (rocks, javelins… only for thrown weapons it has), and every weapon it has loaded.
       for (const a of AMMO_TYPES) {
         const uses = [...t.owned].filter((w) => WEAPON_AMMO[w] === a);

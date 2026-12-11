@@ -299,6 +299,7 @@ export const LOOKS: readonly LookInfo[] = [
       ['ammo_arrows', 'Arrows'],
       ['ammo_bolts', 'Bolts'],
       ['ammo_all', 'Max ammo box'],
+      ['ammo_pack', 'Ammo pack'],
       ['key_red', 'Red key'],
       ['key_blue', 'Blue key'],
       ['key_yellow', 'Yellow key'],

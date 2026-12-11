@@ -750,6 +750,7 @@ Planned: 10 · Blocked: 5 · Created: 0 · Integrated: 0 · Verified: 0 · Teste
 | Item | Status | Done | In the game | Kind | Source | Notes |
 | --- | --- | ---: | --- | --- | --- | --- |
 | Max ammo box (fills every weapon's ammo) | Tested and passed | 100% | Max ammo box (object) | collectible | D | Asked for by the owner on 2026-12-06. Fills every kind of ammunition to the most the player can carry and reloads every weapon they carry; stays on the floor when all is full. tests: aim-inputs.spec.ts, max-ammo.spec.ts, weapon-library.spec.ts +1. claimed by: coordinator. |
+| Ammo pack (half of the missing ammo, every weapon) | Tested and passed | 100% | Ammo pack (object) | collectible | D | Asked for by the owner on 2026-12-11. Gives back half of what each kind of ammunition is missing (rounded up; thrown ammunition only for thrown weapons the player has); magazines are not reloaded; stays on the floor when all is full. Own picture (a khaki canvas pack). tests: ammoPack.test.ts, ammo-pack.spec.ts. |
 
 ### Enemies and monsters
 

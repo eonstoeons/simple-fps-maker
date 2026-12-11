@@ -383,6 +383,14 @@ export const THINGS: readonly ThingInfo[] = [
     sprite: 'ammo_all',
     hint: 'Fills the ammo for every weapon to the maximum, and reloads the weapons the player carries.',
   },
+  // AMMOPACK (owner, 2026-12-11): a general ammo pack for every gun, half way to full.
+  {
+    type: 'ammo_pack',
+    name: 'Ammo pack',
+    tab: 'objects',
+    sprite: 'ammo_pack',
+    hint: 'Refills half of the ammo each weapon is missing (every kind of ammunition, rounded up). Left on the floor when every kind is full.',
+  },
   {
     type: 'charger',
     name: 'Recharge station',

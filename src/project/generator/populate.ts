@@ -11,7 +11,7 @@ import { getProp } from '../../assets/library';
 import { placeThing, updateCells, wallSides } from '../ops';
 import { ROOM_PRESETS, bodyReaches, solidRadius } from '../presets';
 import { AMMO_PICKUP, DEFAULT_WEAPONS, WEAPON_AMMO, isFoe, packWeaponSettings } from '../rules';
-import { badFoeCell, bodyBlocked, foeGap, foeRadius, inSolidProp, nearAStart, START_NEAR } from './enemyCheck';
+import { bodyBlocked, byQuietPatch, foeHeadroom, foeRadius, foeSpotProblem, inSolidProp, seesPatchOn, START_NEAR } from './enemyCheck';
 import { getPackWeapon } from '../../assets/weaponPacks';
 import { chooseKinds, chooseSecretArm, REPEAT_GAP, spreadArms, weaponCategory, type MixLeanings } from './weaponMix';
 import { EMPTY_CELL } from '../defaults';
@@ -730,24 +730,11 @@ export function populate(i: PopulateInput): Placed {
   const bossArea0 = plan.boss ?? plan.exit;
   const bossPlaced = !versus && enemiesWanted && bossArea0 !== null && (i.boss || ((i.size === 'large' || i.size === 'huge') && !gentle));
   const bossAt = bossPlaced && bossArea0 !== null ? byDist(spots(bossArea0, { lane: true }), centreOf(bossArea0))[0] : undefined;
-  /** The checkpoint placer's line of sight (checkpointgen/analyse.ts): between cell points, floor cells only, doors open. */
-  const seesCk = (x0: number, y0: number, x1: number, y1: number) => {
-    const steps = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.25);
-    for (let k = 1; k < steps; k++) {
-      const x = Math.floor(x0 + ((x1 - x0) * k) / steps);
-      const y = Math.floor(y0 + ((y1 - y0) * k) / steps);
-      const c = x >= 0 && y >= 0 && x < W && y < H ? cell(x, y) : undefined;
-      if (!c || c.kind !== 'floor' || c.window) return false;
-    }
-    return true;
-  };
-  /** Does anything at `p` (a foe, the boss) see the 3 by 3 round `h`, within `r` cells? */
-  const seesPatch = (p: CellPos, h: CellPos, r: number) => {
-    for (let dy = -1; dy <= 1; dy++)
-      for (let dx = -1; dx <= 1; dx++)
-        if (Math.hypot(h.x + dx - p.x, h.y + dy - p.y) <= r && seesCk(h.x + dx + 0.5, h.y + dy + 0.5, p.x + 0.5, p.y + 0.5)) return true;
-    return false;
-  };
+  /**
+   * Does anything at `p` (a foe, the boss) see the 3 by 3 round `h`, within `r` cells? By the checkpoint placer's line
+   * of sight (checkpointgen/analyse.ts: between cell points, floor cells only, doors open), on the floor as it is now.
+   */
+  const seesPatch = (p: CellPos, h: CellPos, r: number) => seesPatchOn(f, p, h, r);
   const hushes = ((): { area: number; at: CellPos }[] => {
     if (versus || (i.mode !== 'campaign' && i.mode !== 'coop')) return [];
     const want = ({ small: 1, medium: 2, large: 3, huge: 5 } as Record<string, number>)[i.size] ?? 2;
@@ -922,30 +909,13 @@ export function populate(i: PopulateInput): Placed {
     const starts = f.things.filter((t) => t.type === 'player_start' || t.type === 'start_coop').map((t) => ({ x: t.x, y: t.y }));
     const foes = f.things.filter((t) => isFoe(t)).sort((p, q) => Number(q.props.boss === true) - Number(p.props.boss === true));
     const kept: { x: number; y: number; r: number }[] = [];
-    const quiet = (x: number, y: number) =>
-      hushes.every((h) => Math.hypot(x - h.at.x, y - h.at.y) >= NEAR.hidden + 1.5 && !seesPatch({ x, y }, h.at, NEAR.enemySeen));
-    const headroom = (c: Cell) => (c.ceiling === 'sky' ? Infinity : c.ceilingHeight - c.floorHeight);
-    /** What is wrong with an enemy of body r standing in the middle of cell (x, y), needing `head` headroom (empty: nothing). */
-    const why = (x: number, y: number, r: number, head: number): string => {
-      const c = cell(x, y);
-      if (badFoeCell(c))
-        return c?.stairs !== undefined
-          ? 'on stairs'
-          : c?.door
-            ? 'in a doorway'
-            : c?.lift
-              ? 'on a lift'
-              : c?.window
-                ? 'in a window'
-                : 'on a floor it cannot stand on';
-      if (headroom(c) < head) return 'no headroom';
-      if (bodyBlocked(f, x + 0.5, y + 0.5, r)) return 'its body in a wall or over a ledge';
-      if (inSolidProp(f.things, x + 0.5, y + 0.5, r)) return 'inside a prop';
-      if (kept.some((q) => Math.hypot(q.x - x - 0.5, q.y - y - 0.5) < foeGap(q.r, r))) return 'too close to another enemy';
-      if (nearAStart(f, x + 0.5, y + 0.5, starts)) return 'by the start';
-      if (hushGrid[y * W + x] || !quiet(x, y)) return 'by a quiet patch';
-      return '';
-    };
+    const headroom = foeHeadroom;
+    /**
+     * What is wrong with an enemy of body r standing in the middle of cell (x, y), needing `head` headroom (empty:
+     * nothing): the shared rules (enemyCheck.ts foeSpotProblem, which the checkpoints' room uses too), then the quiet patches.
+     */
+    const why = (x: number, y: number, r: number, head: number): string =>
+      foeSpotProblem(f, x, y, r, head, kept, starts) || (hushGrid[y * W + x] || byQuietPatch(f, x, y, hushes) ? 'by a quiet patch' : '');
     for (const t of foes) {
       const r = foeRadius(t.type);
       const x0 = Math.floor(t.x);

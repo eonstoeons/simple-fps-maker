@@ -95,6 +95,13 @@ test('game settings: click every control on every tab, no errors, survives reope
       }
       if (!(await dialog.isVisible())) {
         console.log('SETTINGS CLOSED by', t, JSON.stringify(info));
+        // SH-31: a window that took its place (Weapon Studio…) or a game it started (a weapon's test range) is closed first.
+        for (let k = 0; k < 3 && (await page.locator('[role=dialog]').count()); k++) {
+          await page.keyboard.press('Escape');
+          await page.waitForTimeout(200);
+        }
+        if (await page.getByTestId('play-view').isVisible()) await page.evaluate(() => window.sfm.play.stop());
+        await expect(page.getByTestId('editor')).toBeVisible();
         await openSettings(page);
         await page.getByTestId('game-settings-tabs').getByRole('radio', { name: t, exact: true }).click();
       }
@@ -105,12 +112,19 @@ test('game settings: click every control on every tab, no errors, survives reope
     console.log('tab', t, 'used', clicked, 'of', n);
   }
   await dialog.getByTestId('game-settings-done').click();
-  const s1 = await page.evaluate(() => JSON.stringify(window.sfm.getProject()!.settings));
+  // SH-31: compared by content (keys sorted): a reopened project lists its settings in the saved order, which may
+  // differ from the order they were changed in (viewKick, preventResourceSoftlocks), with every value the same.
+  const canon = (): string => {
+    const sort = (v: unknown): unknown =>
+      Array.isArray(v) ? v.map(sort) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sort((v as Record<string, unknown>)[k])])) : v;
+    return JSON.stringify(sort(window.sfm.getProject()!.settings));
+  };
+  const s1 = await page.evaluate(`(${canon.toString()})()`) as string;
   await page.keyboard.press('Control+s');
   await page.waitForTimeout(1500);
   await page.reload();
   await expect(page.getByTestId('editor')).toBeVisible();
-  const s2 = await page.evaluate(() => JSON.stringify(window.sfm.getProject()!.settings));
+  const s2 = await page.evaluate(`(${canon.toString()})()`) as string;
   if (s1 !== s2) {
     const a = JSON.parse(s1);
     const b = JSON.parse(s2);

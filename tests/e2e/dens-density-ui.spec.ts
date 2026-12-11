@@ -72,10 +72,21 @@ test('the map generator: Normal by default, Heavy more and Sparse fewer for one 
   await expect(page.getByTestId('generate-dialog')).toHaveCount(0);
   const kept = await foes(page);
   expect(kept, 'the kept map has its enemies').toBeGreaterThan(normal);
+  // DNS-5: the kept map is added beside Map 1, and a reopened project shows Map 1 first: count the kept map's own enemies.
+  const keptId = await page.evaluate(() => window.sfm.getLevel()!.id);
   expect(await page.evaluate(() => window.sfm.save())).toBe(true);
   await page.reload();
   await expect(page.getByTestId('editor')).toBeVisible({ timeout: 60_000 });
-  expect(await foes(page)).toBe(kept);
+  const after = await page.evaluate(
+    (id) =>
+      window.sfm
+        .getProject()!
+        .levels.find((l) => l.id === id)
+        ?.floors.flatMap((f) => f.things)
+        .filter((t) => t.type.startsWith('enemy_')).length ?? -1,
+    keptId,
+  );
+  expect(after, 'the kept map is still there with every enemy').toBe(kept);
   expect(errors).toEqual([]);
 });
 

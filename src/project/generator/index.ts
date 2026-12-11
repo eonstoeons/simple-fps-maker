@@ -31,7 +31,7 @@ import { scoreLevel, type Score } from './score';
 import { pickMusic, type MusicPick } from './music';
 import { START_REPAIR, fairStartsOn } from './spawns';
 import { HORDE_PASS, hordeLayout, pickStyle } from './horde';
-import { buildStoreys, fitUnderStoreys, storeyHint, storeyLevels, type StoreyPart } from './storeys';
+import { buildStoreys, fitUnderStoreys, STOREY_SWITCH, storeyHint, storeyLevels, type StoreyPart } from './storeys';
 import { COVER_PASS, coverPass } from './versus';
 import { arenaSetup } from './arena/setup';
 import { gatherSupplies } from './arena/supplies';
@@ -41,7 +41,9 @@ import { repairGeneratedSpawns } from '../playable/spawnGate';
 import { repairMap } from '../playable/repair';
 import { jumpBypasses } from '../playable/bypass';
 import type { PlayableReuse } from '../playable';
-import { areaHint, DEFAULT_DENSITY, isDensity, placeGenerated, type CheckpointDensity } from '../checkpointgen';
+import { areaHint, clearlyEvener, DEFAULT_DENSITY, isDensity, placeGenerated, type CheckpointDensity, type GeneratedCheckpoints } from '../checkpointgen';
+import { CK_UPPER } from '../checkpointgen/analyse';
+import { CK_ROOM, makeRoomForCheckpoints } from './ckroom';
 import { checkpointsOf } from '../checkpoints';
 import { tooRoundabout } from './route';
 import { characterVoice } from '../voices';
@@ -912,7 +914,7 @@ export function buildOnce(
   // to fail, the map goes out as the gate passed it, without checkpoints (fewer is always safe), and says so.
   let checkpointNotes: string[] = [];
   if (campaignLike && gate.ok && o.checkpoints && o.checkpoints !== 'off') {
-    const cp = placeGenerated(level, {
+    const ckOpts = {
       mode: o.mode as 'campaign' | 'coop',
       story,
       density: o.checkpoints,
@@ -922,23 +924,69 @@ export function buildOnce(
       budget: densityBudget(o.size, o.mode, o.enemyDensity),
       // (The areas of the ground, floors[0]: CKGEN reads the hint for floor 0 only.)
       hint: storeyHint(areaHint(built.owner, level.floors[0].width, plan.areas), level, plan, built.storeys ?? []),
+    };
+    const cp1 = placeGenerated(level, {
+      ...ckOpts,
+      // (DQA-30: where one is still wanted, also the spots only enemies crowd.)
+      ...(CK_ROOM.on ? { room: true } : {}),
       // (DQA-31: the space and walking nav the gate built for this very map; CKGEN's analyse checks they are.)
       ...(gateLevel === level ? { reuse: gateReuse } : {}),
     });
-    checkpointNotes = cp.notes;
-    if (!cp.ok) checkpointNotes = [...cp.notes, `Checkpoints left out: ${cp.report.failed[0]?.message ?? 'they did not pass their checks'}`];
-    else if (cp.level !== level) {
+    // DQA-30 and QA2-6 (coordinator's ruling: make room, never loosen the checkpoint rules): fewer than aimed for, or
+    // none before the boss, or a long stretch with none, and spots on the main way that only enemies crowd: those
+    // enemies are moved by the enemy placer's own rules within their own areas (ckroom.ts) and the checkpoints placed
+    // again on that map. Kept only when it has more checkpoints (or the one before the boss), or as many with the longest
+    // stretch with none clearly shorter, never fewer, and scores no lower than the bar; else the map stays as it was.
+    // The gate below checks whichever is kept; should it fail that, the first placing is checked instead.
+    const withRoom = (first: GeneratedCheckpoints): GeneratedCheckpoints | null => {
+      const room = makeRoomForCheckpoints(level, built, first.crowded ?? [], first.placed, placed.stats.quiet ?? [], CK_UPPER.on && STOREY_SWITCH.on);
+      if (!room.moved.length) return null;
+      // (Only enemies moved: the gate's space and walking nav are used again where they are the very same, DQA-31.)
+      const cp = placeGenerated(room.level, { ...ckOpts, ...(gateLevel === level ? { from: gateReuse } : {}) });
+      const n = (c: GeneratedCheckpoints) => checkpointsOf(c.level).length;
+      const boss = (c: GeneratedCheckpoints) => (c.beforeBoss === true ? 1 : 0);
+      // (QA2-6: as many, with the longest stretch with none clearly shorter: a tenth and 15 steps at least.)
+      const longest = (c: GeneratedCheckpoints) => Math.max(0, ...(c.gaps ?? []));
+      const evener = clearlyEvener(longest(first), longest(cp));
+      if (!cp.ok || n(cp) < n(first) || boss(cp) < boss(first)) return null;
+      if (n(cp) === n(first) && boss(cp) === boss(first) && !evener) return null;
+      // (A variation the bar would keep is never one it would then turn down.)
+      const s0 = scoreLevel(level, o.mode, o.difficulty).total;
+      const s1 = scoreLevel(room.level, o.mode, o.difficulty).total;
+      if (s1 < s0 && s1 < RULES.bar) return null;
+      const k = new Set(room.moved.map((m) => m.id)).size;
+      return {
+        ...cp,
+        notes: [
+          ...cp.notes,
+          `To make room for a checkpoint, ${k} enem${k === 1 ? 'y was' : 'ies were'} moved a few steps within ${k === 1 ? 'its' : 'their'} room.`,
+        ],
+      };
+    };
+    /** The gate again on the map with its checkpoints: true when it is kept (or nothing was added). */
+    const settle = (cp: GeneratedCheckpoints): boolean => {
+      checkpointNotes = cp.notes;
+      if (!cp.ok) {
+        checkpointNotes = [...cp.notes, `Checkpoints left out: ${cp.report.failed[0]?.message ?? 'they did not pass their checks'}`];
+        return false;
+      }
+      if (cp.level === level) return true;
       const againReuse: PlayableReuse = {};
       // (DQA-31: PROG's `from`: only pads were added, so the gate's space and navs are used again where they are the
-      // very same; the check itself runs in full on the map with them.)
+      // very same; the check itself runs in full on the map with them. Enemies moved to make room change neither.)
       const again = checkGenerated(cp.level, o.mode, story, againReuse, gateLevel === level ? gateReuse : undefined);
-      if (again.ok) {
-        level = cp.level;
-        gate = again;
-        gateReuse = againReuse;
-        gateLevel = level;
-      } else checkpointNotes = [...cp.notes, `Checkpoints left out: the map check failed with them (${again.failures[0]?.message ?? 'unknown'})`];
-    }
+      if (!again.ok) {
+        checkpointNotes = [...cp.notes, `Checkpoints left out: the map check failed with them (${again.failures[0]?.message ?? 'unknown'})`];
+        return false;
+      }
+      level = cp.level;
+      gate = again;
+      gateReuse = againReuse;
+      gateLevel = level;
+      return true;
+    };
+    const cp2 = CK_ROOM.on && cp1.ok && cp1.crowded?.length ? withRoom(cp1) : null;
+    if (!cp2 || !settle(cp2)) settle(cp1);
   }
   // (DQA-31: the gate's space, when the gate checked this very map; its cells are the same.)
   const check = checkMap(level, o.mode, placed.stats, ids.docs, o.size, o.hybrid, o.difficulty, {

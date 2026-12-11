@@ -126,13 +126,14 @@ const wait = (ms: number, v: string) => new Promise<string>((r) => setTimeout(()
 async function stackOf(page: Page): Promise<string> {
   const cdp = await page.context().newCDPSession(page);
   const paused = new Promise<string>((resolve) => {
-    cdp.on('Debugger.paused', (e: { callFrames: { functionName: string; url: string; location: { lineNumber: number; columnNumber: number } }[] }) => {
+    // (The protocol's own event type: AUD-8.)
+    cdp.on('Debugger.paused', (e) => {
       const out = e.callFrames.slice(0, 12).map((f) => {
         const file = f.url.replace(/^https?:\/\/[^/]+\//, '');
         const map = `.agents/recqa/dist/${file}.map`;
         if (file && existsSync(map)) {
           const c = new SourceMapConsumer(JSON.parse(readFileSync(map, 'utf8')));
-          const o = c.originalPositionFor({ line: f.location.lineNumber + 1, column: f.location.columnNumber });
+          const o = c.originalPositionFor({ line: f.location.lineNumber + 1, column: f.location.columnNumber ?? 0 });
           if (o.source) return `${o.name ?? f.functionName ?? '?'} ${o.source.replace(/^.*?src\//, 'src/')}:${o.line}`;
         }
         return `${f.functionName || '(anon)'} ${file}:${f.location.lineNumber + 1}:${f.location.columnNumber}`;

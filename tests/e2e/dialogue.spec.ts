@@ -11,7 +11,8 @@ const state = (page: Page) => page.evaluate(() => window.sfm.play.state()!);
 
 declare global {
   interface Window {
-    __spoken: { text: string; pitch: number; rate: number }[];
+    // One shape for every spec that logs speech (dialogue: rate; voice-types: the voice): global declarations must match (AUD-8).
+    __spoken: { text: string; pitch: number; rate?: number; voice?: string }[];
     __holdSpeech: boolean;
     __endSpeech: () => void;
   }

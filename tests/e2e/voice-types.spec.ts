@@ -9,7 +9,8 @@ import { collectErrors, openTab } from './helpers';
 
 declare global {
   interface Window {
-    __spoken: { text: string; voice: string; pitch: number }[];
+    // One shape for every spec that logs speech (dialogue: rate; voice-types: the voice): global declarations must match (AUD-8).
+    __spoken: { text: string; pitch: number; rate?: number; voice?: string }[];
   }
 }
 

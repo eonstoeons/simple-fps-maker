@@ -487,7 +487,9 @@ describe('SPWNQA multiplayer: starts that are unsafe or shared', () => {
       g.damage(100000);
       g.respawnLocal();
       const bad = judgeAt(g, inner(g).player, inner(g).playerBody);
-      if (bad.length) seen.push({ slot: 0, at, bad });
+      // AUD-8: where the player came back (as judgeFighters writes it); 'at' was never defined, so a bad start threw instead.
+      const p = inner(g).player;
+      if (bad.length) seen.push({ slot: 0, at: `${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)}`, bad });
     }
     record('deathmatch: unsafe starts', seen);
     expect(seen).toEqual([]);

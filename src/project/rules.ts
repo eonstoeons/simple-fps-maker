@@ -292,6 +292,7 @@ export const DEFAULT_DIFFICULTY_LEVELS: Record<Difficulty, DifficultyRules> = {
     healthPickups: 150,
     ammoPickups: 150,
     pickupCount: 100,
+    enemyAmmoDrops: 35,
   },
   medium: {
     name: 'Medium',
@@ -308,6 +309,7 @@ export const DEFAULT_DIFFICULTY_LEVELS: Record<Difficulty, DifficultyRules> = {
     healthPickups: 100,
     ammoPickups: 100,
     pickupCount: 100,
+    enemyAmmoDrops: 25,
   },
   hard: {
     name: 'Hard',
@@ -324,6 +326,7 @@ export const DEFAULT_DIFFICULTY_LEVELS: Record<Difficulty, DifficultyRules> = {
     healthPickups: 85,
     ammoPickups: 85,
     pickupCount: 90,
+    enemyAmmoDrops: 20,
   },
   insane: {
     name: 'Insane',
@@ -340,6 +343,7 @@ export const DEFAULT_DIFFICULTY_LEVELS: Record<Difficulty, DifficultyRules> = {
     healthPickups: 60,
     ammoPickups: 60,
     pickupCount: 75,
+    enemyAmmoDrops: 15,
   },
 };
 
@@ -741,7 +745,8 @@ export function normalizeRules(raw: Record<string, unknown>): GameRules {
     if (typeof r.description === 'string') out.description = r.description.slice(0, 300);
     for (const key of Object.keys(base) as (keyof DifficultyRules)[]) {
       if (key === 'name' || key === 'description') continue;
-      const lim = key === 'enemyCount' || key === 'pickupCount' ? LIMITS.enemyCount : key === 'startHealth' ? LIMITS.startHealth : LIMITS.percent;
+      const lim =
+        key === 'enemyCount' || key === 'pickupCount' || key === 'enemyAmmoDrops' ? LIMITS.enemyCount : key === 'startHealth' ? LIMITS.startHealth : LIMITS.percent;
       (out as Record<string, number | string>)[key] = Math.round(clampNum(r[key], lim, base[key] as number));
     }
     // Balance on: a row still holding the old built-in enemy health was never changed by its creator.

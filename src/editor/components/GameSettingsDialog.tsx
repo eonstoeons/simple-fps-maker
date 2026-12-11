@@ -217,6 +217,14 @@ const DIFF_ROWS: { key: keyof DifficultyRules; label: string; hint: string; suff
   { key: 'startAmmo', label: 'Starting ammo', hint: 'Of the starting ammunition set on the Player tab.', suffix: '%', lim: LIMITS.percent },
   { key: 'healthPickups', label: 'Health pack strength', hint: 'How much each health pack heals (normally 25).', suffix: '%', lim: LIMITS.percent },
   { key: 'ammoPickups', label: 'Ammo pickup size', hint: 'How much ammunition each ammo pickup and weapon pickup gives.', suffix: '%', lim: LIMITS.percent },
+  // ADROP (owner, 2026-12-11): enemies sometimes leave a small ammo pack.
+  {
+    key: 'enemyAmmoDrops',
+    label: 'Enemies that drop ammo',
+    hint: 'Share of enemies that leave a small ammo pack when they die (for the weapon in hand). Enemies with a drop of their own always drop it. 0: none.',
+    suffix: '%',
+    lim: LIMITS.pickupCount,
+  },
   {
     key: 'pickupCount',
     label: 'Supplies that appear',

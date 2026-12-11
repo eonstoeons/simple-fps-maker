@@ -676,6 +676,8 @@ export interface DifficultyRules {
   ammoPickups: number;
   /** Share of the health, armor and ammo pickups placed on a map that appear. */
   pickupCount: number;
+  /** ADROP (owner, 2026-12-11): share of enemies (those with no drop of their own) that leave a small ammo pack when they die. */
+  enemyAmmoDrops: number;
 }
 
 export interface DifficultySettings {

@@ -47,7 +47,7 @@ import {
   standHeight,
   type Space,
 } from '../project/space';
-import { WEAPON_IDS, angleDir, isEnemy, isItem, isMarker, isPower, isThingType, npcCreature, thingInfo, type WeaponId } from '../project/things';
+import { THINGS, WEAPON_IDS, angleDir, isEnemy, isItem, isMarker, isPower, isThingType, npcCreature, thingInfo, type WeaponId } from '../project/things';
 import { canTalk, talkerName } from '../project/conversation';
 import { flagName } from '../project/dialogue';
 import { POWERS, POWER_IDS, floorHazard, isDuration, isTimed, powerInfo, powerOfThing, powerSpan, spanWords, type PowerDuration, type PowerSpan } from '../project/powers';
@@ -1123,6 +1123,16 @@ const aName = (name: string): string => (/^[aeiou]/i.test(name) ? 'an ' : 'a ') 
 const ENEMY_MODES: readonly EnemyMode[] = ['idle', 'chase', 'attack', 'pain', 'dead', 'wander', 'flee'];
 /** Big creatures walk the map as if this wide, so they fit through one-cell doorways. */
 const WALK_RADIUS = 0.45;
+
+/** ADROP: the ammo pickup object for each kind of ammunition (what an enemy's ammo pack looks like and gives). */
+const AMMO_THING = new Map(THINGS.filter((t) => t.ammo && t.type.startsWith('ammo_')).map((t) => [t.ammo!, t.type]));
+
+/** ADROP: a steady number 0..99 for a name (FNV-1a): which enemies drop ammo is the same in every replay and for every player. */
+const percentOf = (name: string): number => {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < name.length; i++) h = Math.imul(h ^ name.charCodeAt(i), 0x01000193);
+  return (h >>> 0) % 100;
+};
 
 /** A steady pseudo-random number in 0..1 for a seed (visual flicker; the same every run). */
 const hash01 = (n: number): number => {
@@ -3935,6 +3945,20 @@ export class Game {
     return k;
   }
 
+  /**
+   * ADROP (owner, 2026-12-11): the small ammo pack (half an ammo pickup, before the difficulty's ammo pickup size) an
+   * enemy with no drop of its own leaves, for the difficulty's share of enemies (fixed by the enemy's id), or null. It is
+   * ammunition for the weapon in hand, else the kind the player has least of (for what they carry); none when all are full.
+   */
+  private ammoDrop(id: string): { type: string; amount: number } | null {
+    const chance = this.rules.enemyAmmoDrops ?? 0;
+    if (chance <= 0 || percentOf(id) >= chance) return null;
+    const usable = this.usableAmmo().filter((a) => AMMO_THING.has(a) && this.reserve[a] < this.maxAmmo(a));
+    const held = WEAPON_AMMO[this.switchTo ?? this.weapon];
+    const a = held && usable.includes(held) ? held : usable.sort((x, y) => this.reserve[x] / this.maxAmmo(x) - this.reserve[y] / this.maxAmmo(y))[0];
+    return a ? { type: AMMO_THING.get(a)!, amount: Math.max(1, Math.round(AMMO_PICKUP[a] / 2)) } : null;
+  }
+
   /** Pick up a power-up. False when it would do nothing (it stays for later). */
   private takePower(id: PowerId, own?: PowerDuration): boolean {
     const s = this.settings.powerups[id];
@@ -5309,12 +5333,15 @@ export class Game {
       }
       if (foe) this.match?.killedEnemy(by);
       this.storyRunner.notify('kill', { thing: e.id });
-      const dropType = e.def.drop?.type;
-      if (e.def.drop && isThingType(dropType)) {
+      const own = e.def.drop && isThingType(e.def.drop.type) ? e.def.drop : null;
+      // ADROP (owner, 2026-12-11): an enemy with no drop of its own sometimes leaves a small ammo pack (ammoDrop).
+      const drop = own ?? this.ammoDrop(e.id);
+      const dropType = drop?.type;
+      if (drop && isThingType(dropType)) {
         const info = thingInfo(dropType);
         // Killed in mid-air: what it drops lands on the floor below. Ammo is as generous as the difficulty's ammo pickups.
         const z = e.onGround ? e.z : this.floorBelow(e.x, e.y, e.z);
-        const amount = dropType.startsWith('ammo_') ? Math.max(1, Math.round((e.def.drop.amount * this.rules.ammoPickups) / 100)) : e.def.drop.amount;
+        const amount = dropType.startsWith('ammo_') ? Math.max(1, Math.round((drop.amount * this.rules.ammoPickups) / 100)) : drop.amount;
         if (this.net?.role === 'host') this.net.event({ k: 'addpk', id: `drop-${e.id}`, type: dropType, x: e.x, y: e.y, z, amount });
         this.pickups.push({
           id: `drop-${e.id}`,

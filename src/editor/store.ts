@@ -55,6 +55,7 @@ import {
   setMapPlayerStart,
 } from '../project/maps';
 import { numberCheckpoints } from '../project/checkpoints';
+import { removeThings } from '../project/ops';
 import { normalizeProject, projectFingerprint, projectTooBig, serializeProject } from '../project/normalize';
 import { lockReason } from '../project/boomer/lock';
 import { alike, layOver } from './merge';
@@ -3646,11 +3647,29 @@ export class EditorStore {
 
   // ------------------------------------------------------------ story, episodes and campaigns
 
-  /** Change the project's story library (sequences and documents). Removed ones are taken out of every map. */
+  /**
+   * Change the project's story library (sequences and documents). Removed ones are taken out of every map.
+   * NOTES (owner, 2026-12-11): a note on a map only shows its document, so the notes that showed a deleted document
+   * (the map generator's and hand-placed ones) are deleted with it, in the same undo step. A computer or terminal is a
+   * machine and stays (it shows nothing until another document is chosen).
+   */
   editStory(label: string, fn: (s: Story) => Story): boolean {
-    return this.edit(label, (p) => {
+    let notes = 0;
+    const ok = this.edit(label, (p) => {
       const story = fn(p.story);
-      const levels = p.levels.map((l) => {
+      const kept = new Set(story.documents.map((d) => d.id));
+      const gone = new Set(p.story.documents.filter((d) => !kept.has(d.id)).map((d) => d.id));
+      notes = 0;
+      const levels = p.levels.map((l0) => {
+        let l = l0;
+        if (gone.size) {
+          const floors = l.floors.map((f) => {
+            const ids = f.things.filter((t) => t.type === 'document' && gone.has(String(t.props.doc ?? ''))).map((t) => t.id);
+            notes += ids.length;
+            return ids.length ? removeThings(f, ids) : f;
+          });
+          if (floors.some((f, k) => f !== l.floors[k])) l = { ...l, floors };
+        }
         const ls = structuredClone(l.story);
         dropMissingStoryRefs(ls, story);
         return JSON.stringify(ls) === JSON.stringify(l.story) ? l : { ...l, story: ls };
@@ -3662,6 +3681,8 @@ export class EditorStore {
           : x;
       return { ...p, story, levels, episodes: p.episodes.map(fix), campaigns: p.campaigns.map(fix) };
     });
+    if (ok && notes) this.log('info', `Also deleted the ${notes === 1 ? 'note' : `${notes} notes`} on the maps that showed it (Undo brings ${notes === 1 ? 'it' : 'them'} back).`, true);
+    return ok;
   }
 
   /** Change the current map's story (intro, outro, events, cutscenes). */

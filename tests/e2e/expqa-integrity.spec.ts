@@ -14,7 +14,7 @@ import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { readZip } from '../../src/project/zip';
 import { ALL, downloads, ensureFixture, jobs, openExport, openSource, runSession, tick, validate, waitSettled, type Format } from './expqa-driver';
-import { collect, embeddedPackage, fingerprint, OUT, record, sha } from './expqa-lib';
+import { collect, diffPaths, embeddedPackage, fingerprint, OUT, record, sha } from './expqa-lib';
 
 /** One combination: tick, Export Selected once, every file there and valid, names consistent, source unchanged. */
 async function combo(page: Page, browser: Browser, formats: readonly Format[], label: string): Promise<void> {
@@ -46,7 +46,15 @@ async function combo(page: Page, browser: Browser, formats: readonly Format[], l
   const after = await fingerprint(page);
   if (!formats.includes('android')) expect(after).toEqual(before);
   else expect(after.files).toEqual(before.files);
-  for (const [f, file] of s.files) await validate(browser, f, file, source, before, join(dir, `v-${f}`));
+  // EXPQA-1: with Android ticked, the project file is written from the project as it now is, key included (the
+  // editable file keeps the key so updates sign alike). That key, and the save that kept it, must be the only change.
+  let expected = source;
+  if (formats.includes('android')) {
+    const now = (await page.evaluate(() => window.sfm.getProject())) as unknown as Record<string, unknown>;
+    expect(diffPaths(source, now).map((d) => d.split(':')[0]).sort()).toEqual(['.settings.export.signingKey', '.updatedAt']);
+    expected = now;
+  }
+  for (const [f, file] of s.files) await validate(browser, f, file, expected, before, join(dir, `v-${f}`));
   expect(errors.filter((e) => !/favicon/i.test(e))).toEqual([]);
 }
 
@@ -344,7 +352,9 @@ test.describe('EXPQA integrity', () => {
     expect(await fingerprint(page)).toEqual(before);
     // Storage back: Retry failed exports finishes them. (A job that completed anyway must still be a whole, valid file:
     // the .sfm is checked below with every sound byte for byte.)
-    if (settled.some((j) => j.status !== 'completed')) {
+    // EXPQA-2: a session that could not start made no rows: it must have said why, and Export runs it again.
+    if (settled.length === 0) await expect(page.getByTestId('export-error')).toContainText(/w/);
+    if (settled.length === 0 || settled.some((j) => j.status !== 'completed')) {
       const retry = page.getByTestId('export-retry-failed');
       if (await retry.count()) await retry.click();
       else await page.getByTestId('export-go').click();

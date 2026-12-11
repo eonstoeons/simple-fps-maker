@@ -680,9 +680,17 @@ export class EditorStore {
     );
   }
 
-  /** Waits while browser storage is still opening (see storage()); rejects with the reason when it is not there. */
-  async storageReady(): Promise<void> {
-    await this.storage();
+  /**
+   * Waits while browser storage is still opening (see storage()), and while the list of projects is read from it just
+   * after (`ready`); rejects with the reason when it is not there.
+   */
+  async storageReady(limitMs = 30_000): Promise<void> {
+    const until = Date.now() + limitMs;
+    await this.storage(limitMs);
+    // TSAVE-4: storage is open before its list of projects has been read. sfm.openProject, called in between, waited
+    // for this and then for itself again with no pause, so the list could never be read and the tab stopped answering.
+    while (!this.state.ready && Date.now() < until) await new Promise((r) => setTimeout(r, 50));
+    if (!this.state.ready) throw new Error(`Browser storage did not open within ${limitMs / 1000} seconds. Reload the page and try again.`);
   }
 
   /** Make a project from a template, save it right away and open it. */

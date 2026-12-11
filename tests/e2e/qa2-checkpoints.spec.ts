@@ -11,7 +11,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { collectErrors } from './helpers';
 
-const OUT = 'C:/Users/User/Documents/SIMPLE-FPS-MAKER/.agents/qa2/out/ck';
+// (SFM_QA2_OUT: somewhere else, e.g. a worktree's own .agents, so a run there never writes into the main checkout.)
+const OUT = process.env.SFM_QA2_OUT ?? 'C:/Users/User/Documents/SIMPLE-FPS-MAKER/.agents/qa2/out/ck';
 
 const MAPS: Record<string, Record<string, unknown>> = {
   'ck-straight': { theme: 'military', mode: 'campaign', size: 'medium', complexity: 3, route: 'straightforward', checkpoints: 'normal', code: 'QA2K-101S' },

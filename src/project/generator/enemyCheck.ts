@@ -14,6 +14,7 @@ import { isFoe } from '../rules';
 import { bodyReaches, solidRadius } from '../presets';
 import { buildSpace, cellSpan, reachableSpans, type Space } from '../space';
 import { enemyDef } from '../../runtime/enemies';
+import { NEAR, seesAcross } from '../checkpointgen/analyse';
 import { MAX_STEP_UP, OPEN, type Cell, type CellPos, type EnemyId, type Floor, type Level, type Thing } from '../types';
 
 /** Nearer than this to a start is always too near. */
@@ -85,6 +86,59 @@ export function inSolidProp(things: readonly Thing[], x: number, y: number, r: n
     const pr = solidRadius(p);
     return pr > 0 && Math.hypot(p.x - x, p.y - y) < pr + r;
   });
+}
+
+/** The headroom over a cell (open sky: no limit). */
+export const foeHeadroom = (c: Cell): number => (c.ceiling === 'sky' ? Infinity : c.ceilingHeight - c.floorHeight);
+
+/**
+ * What is wrong with an enemy of body r standing in the middle of cell (x, y) of `floor`, needing `head` headroom, with
+ * `others` (the other enemies kept: their middles and bodies) and `starts` (empty: nothing). The generator's safety pass
+ * (populate.ts settleFoes) and the room it makes for checkpoints (ckroom.ts, DQA-30) both judge a spot by this, so both
+ * hold the same rules. (x, y) must be on the floor.
+ */
+export function foeSpotProblem(
+  floor: Floor,
+  x: number,
+  y: number,
+  r: number,
+  head: number,
+  others: readonly { x: number; y: number; r: number }[],
+  starts: readonly { x: number; y: number }[],
+): string {
+  const c = floor.cells[y * floor.width + x];
+  if (badFoeCell(c))
+    return c?.stairs !== undefined
+      ? 'on stairs'
+      : c?.door
+        ? 'in a doorway'
+        : c?.lift
+          ? 'on a lift'
+          : c?.window
+            ? 'in a window'
+            : 'on a floor it cannot stand on';
+  if (foeHeadroom(c) < head) return 'no headroom';
+  if (bodyBlocked(floor, x + 0.5, y + 0.5, r)) return 'its body in a wall or over a ledge';
+  if (inSolidProp(floor.things, x + 0.5, y + 0.5, r)) return 'inside a prop';
+  if (others.some((q) => Math.hypot(q.x - x - 0.5, q.y - y - 0.5) < foeGap(q.r, r))) return 'too close to another enemy';
+  if (nearAStart(floor, x + 0.5, y + 0.5, starts)) return 'by the start';
+  return '';
+}
+
+/**
+ * LVL's quiet patches (populate.ts `hushes`, kept for checkpoints): does something at cell `p` see the 3 by 3 round `h`
+ * within `r` cells, by the checkpoint placer's own line of sight (checkpointgen seesAcross)?
+ */
+export function seesPatchOn(floor: Floor, p: CellPos, h: CellPos, r: number): boolean {
+  for (let dy = -1; dy <= 1; dy++)
+    for (let dx = -1; dx <= 1; dx++)
+      if (Math.hypot(h.x + dx - p.x, h.y + dy - p.y) <= r && seesAcross(floor, h.x + dx + 0.5, h.y + dy + 0.5, p.x + 0.5, p.y + 0.5)) return true;
+  return false;
+}
+
+/** An enemy at cell (x, y) is by a quiet patch: nearer its middle than a hidden enemy may be (and a cell more), or in sight of it (NEAR.enemySeen). */
+export function byQuietPatch(floor: Floor, x: number, y: number, patches: readonly { at: CellPos }[]): boolean {
+  return !patches.every((h) => Math.hypot(x - h.at.x, y - h.at.y) >= NEAR.hidden + 1.5 && !seesPatchOn(floor, { x, y }, h.at, NEAR.enemySeen));
 }
 
 export function enemyFindings(level: Level, given?: Space) {

@@ -23,7 +23,7 @@ import { buildSpace, cellSpan, columnIndex, SPAN_ROOF } from '../space';
 import { floorHazard } from '../powers';
 import { isFoe } from '../rules';
 import { deepActions } from '../playable/solve';
-import { inMode, type PlayableReuse } from '../playable';
+import { inMode, navFrom, spaceFrom, type PlayableReuse } from '../playable';
 import { buildNav, nodeAt, nodeCell, seesFrom, type Nav } from '../playable/nav';
 import {
   actionsIn,
@@ -113,6 +113,12 @@ export interface AnalyseOptions {
    * are used instead of built again. Used only when it was built from the same map object (else built afresh).
    */
   reuse?: PlayableReuse;
+  /**
+   * What a playability check of this map built before only things that change no way through were moved (DQA-30: enemies
+   * moved to make room for a checkpoint): its space and walking nav are used where they are the very same (PROG's own
+   * `from` rules, playable spaceFrom and navFrom), else built afresh.
+   */
+  from?: PlayableReuse;
 }
 
 /** Why a cell is no place for a checkpoint (bits of Analysis.bad). */
@@ -246,9 +252,12 @@ export function analyse(level0: Level, o: AnalyseOptions = {}): Analysis {
   const mode = o.mode ?? 'campaign';
   const level = inMode(level0, mode);
   const same = o.reuse && o.reuse.level === level ? o.reuse : undefined;
-  const space = same?.space ?? buildSpace(level);
+  const space = same?.space ?? (!same && o.from ? spaceFrom(o.from, level) : null) ?? buildSpace(level);
   const kept = same?.navs?.[o.difficulty ?? 'medium'];
-  const nav = kept && !kept.jump && kept.space === space ? kept : buildNav(level, space, o.difficulty ?? 'medium');
+  const nav =
+    kept && !kept.jump && kept.space === space
+      ? kept
+      : ((!same && o.from ? navFrom(o.from, level, space, o.difficulty ?? 'medium') : null) ?? buildNav(level, space, o.difficulty ?? 'medium'));
   const model = buildModel(nav, o.story);
   const starts: { f: number; t: Thing }[] = [];
   level.floors.forEach((fl, f) =>
@@ -743,14 +752,7 @@ export function badCells(level: Level, nav: Nav, mode: CheckpointMode, startSpac
       return true;
     };
     // Line of sight across this floor's cells (doors see-through, as the solver's seesFrom).
-    const sees = (x0: number, y0: number, x1: number, y1: number) => {
-      const steps = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.25);
-      for (let i = 1; i < steps; i++) {
-        const c = cellAt(Math.floor(x0 + ((x1 - x0) * i) / steps), Math.floor(y0 + ((y1 - y0) * i) / steps));
-        if (!c || c.kind !== 'floor' || c.window) return false;
-      }
-      return true;
-    };
+    const sees = (x0: number, y0: number, x1: number, y1: number) => seesAcross(fl, x0, y0, x1, y1);
     for (let y = 0; y < H; y++)
       for (let x = 0; x < W; x++) {
         const i = y * W + x;
@@ -875,6 +877,40 @@ export function badCells(level: Level, nav: Nav, mode: CheckpointMode, startSpac
     void mode;
     return bad;
   });
+}
+
+/** Line of sight across one floor's cells, from (x0, y0) to (x1, y1): no wall, window or edge of the map between (doors see-through, as the solver's seesFrom). */
+export function seesAcross(fl: Level['floors'][number], x0: number, y0: number, x1: number, y1: number): boolean {
+  const W = fl.width;
+  const H = fl.height;
+  const steps = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.25);
+  for (let i = 1; i < steps; i++) {
+    const x = Math.floor(x0 + ((x1 - x0) * i) / steps);
+    const y = Math.floor(y0 + ((y1 - y0) * i) / steps);
+    const c = x >= 0 && y >= 0 && x < W && y < H ? fl.cells[y * W + x] : null;
+    if (!c || c.kind !== 'floor' || c.window) return false;
+  }
+  return true;
+}
+
+/**
+ * DQA-30: whether enemy `t` (standing on floor `g`) is one of those that make cell (x, y) of floor `f` "too close to
+ * enemies" (BAD.enemy), by the very distances and sight badCells marks with (NEAR.enemy, NEAR.hidden, NEAR.enemySeen;
+ * with upper floors on, NEAR.otherFloor from another floor). A boss never counts here: it marks BAD.boss, a rule of its
+ * own. Read only: the generator uses it to know which enemies to move to make room for a checkpoint.
+ */
+export function foeCrowds(level: Level, upper: boolean, f: number, x: number, y: number, g: number, t: Thing): boolean {
+  if (!isFoe(t) || t.type === 'enemy_boss' || t.props.boss === true) return false;
+  const fl = level.floors[f];
+  const own = level.floors[g];
+  if (!fl || !own) return false;
+  const d = Math.hypot(x + 0.5 - t.x, y + 0.5 - t.y);
+  if (g !== f) return upper && level.floors.length > 1 && d <= NEAR.otherFloor;
+  const ox = Math.floor(t.x);
+  const oy = Math.floor(t.y);
+  if (ox < 0 || oy < 0 || ox >= own.width || oy >= own.height) return false;
+  if (d <= (t.props.hidden === true ? NEAR.hidden : NEAR.enemy)) return true;
+  return d <= NEAR.enemySeen && seesAcross(fl, x + 0.5, y + 0.5, t.x, t.y);
 }
 
 /** The area map for a floor: the ground's always; an upper floor's only with upper floors on (VERT's storeys). */

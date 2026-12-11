@@ -11,6 +11,7 @@ import { DEFAULT_MULTIPLAYER, normalizeMultiplayer } from './multiplayer';
 import { DEFAULT_FLASHLIGHT, normalizeFlashlight } from './flashlight';
 import { DEFAULT_HANDS, normalizeHands } from './hands';
 import { DEFAULT_AIM, defaultWeaponAim, normalizeAim, normalizeWeaponAim } from './aiming';
+import { normalizeSoundTweak } from './audioSettings';
 import { CREATURE_LIST, getCreature } from '../assets/library';
 import { LEFT_OUT_WEAPONS, PACK_WEAPON_LIST, getPackWeapon, onProjectWeapons, weaponBase, type PackWeapon } from '../assets/weaponPacks';
 import type { AimStyle, WeaponAim } from './aiming';
@@ -766,6 +767,9 @@ export function normalizeRules(raw: Record<string, unknown>): GameRules {
       out.archery = arch;
     }
     out.aim = normalizeWeaponAim(r.aim, like, base.aim);
+    // How its shots sound (environmental audio): kept only when set.
+    const sound = normalizeSoundTweak(r.sound);
+    if (sound) out.sound = sound;
     return out;
   };
   // A game saved before aiming existed (no aim settings) keeps its minigun as it came then: it did not aim

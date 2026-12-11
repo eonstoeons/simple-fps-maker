@@ -26,6 +26,44 @@ export interface SoundPlace {
   vol: number;
   /** −1 (left) … 1 (right). */
   pan: number;
+  /** How the place around the listener colours it (envaudio.ts). Absent: dry, exactly as before. */
+  env?: PlaceEnv;
+}
+
+/** One of a sound's own reflections: seconds after it, level (of the sound's input), side, damping (Hz). */
+export interface EnvTap {
+  delay: number;
+  gain: number;
+  pan: number;
+  hz: number;
+}
+
+/** A sound's share of the environment: its kind, how muffled, and how much goes to the room's reverb, reflections and echoes. */
+export interface PlaceEnv {
+  /** Its kind (SoundCategory), for voice limits. */
+  category: string;
+  /** The player's own sound: the dry sound goes straight out, unpanned, as before. */
+  near?: boolean;
+  /** Low-pass on the dry sound (Hz): air over distance, walls, behind the listener. */
+  lowpass?: number;
+  /** Send levels (of the sound's input) to the shared reverb, the listener's early reflections, the echoes. */
+  reverb: number;
+  early: number;
+  echo: number;
+  /** Its own reflections (a sound elsewhere in the room). */
+  taps?: readonly EnvTap[];
+  /** Playback rate (Doppler, the creator's pitch variation), where the sound can take it. */
+  rate?: number;
+}
+
+/** The shared environment chain a Sounds sends into (envaudio.ts EnvChain). */
+export interface EnvSink {
+  readonly reverbIn: AudioNode;
+  readonly earlyIn: AudioNode;
+  readonly echoIn: AudioNode;
+  readonly tapsIn: AudioNode;
+  /** A sound started: its input (faded when too many of its kind ring at once) and how long it lasts. */
+  voice(category: string, input: GainNode, seconds: number): void;
 }
 
 // ------------------------------------------------------------ building blocks
@@ -1107,6 +1145,87 @@ export class Sounds {
     return this.dest ?? this.out;
   }
 
+  /** The environment's shared chain (reverb, reflections, echoes), when the game has one. */
+  env: EnvSink | null = null;
+  /** Sounds routed through the environment, and their nodes let go of (for tests). */
+  envRouted = 0;
+  envFreed = 0;
+
+  /**
+   * A sound with an environment (place.env): its input (gain 1) goes dry (level, muffling, side) to the output and
+   * into the shared chain's reverb, reflections and echoes, plus its own reflections. Every node is let go of after
+   * `keep` seconds (or by the returned free(), for recordings).
+   */
+  private routed(place: SoundPlace & { env: PlaceEnv }, keep: number): { input: GainNode; free: () => void } {
+    const ctx = this.ctx;
+    const e = place.env;
+    const sink = this.env;
+    const nodes: AudioNode[] = [];
+    const gain = (v: number) => {
+      const g = ctx.createGain();
+      g.gain.value = v;
+      nodes.push(g);
+      return g;
+    };
+    const input = gain(1);
+    let dry: AudioNode = gain(place.vol);
+    input.connect(dry);
+    if (e.lowpass && e.lowpass < 19000) {
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = Math.max(80, e.lowpass);
+      lp.Q.value = 0.6;
+      nodes.push(lp);
+      dry = dry.connect(lp);
+    }
+    if (!e.near) {
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = Math.max(-1, Math.min(1, place.pan));
+      nodes.push(pan);
+      dry = dry.connect(pan);
+    }
+    dry.connect(this.out);
+    let tail = 0;
+    if (sink) {
+      const send = (v: number, to: AudioNode) => {
+        if (!(v > 0.0005)) return;
+        input.connect(gain(Math.min(4, v))).connect(to);
+      };
+      send(e.reverb, sink.reverbIn);
+      send(e.early, sink.earlyIn);
+      send(e.echo, sink.echoIn);
+      for (const t of e.taps ?? []) {
+        if (!(t.gain > 0.001)) continue;
+        const d = ctx.createDelay(Math.max(0.05, t.delay + 0.01));
+        d.delayTime.value = t.delay;
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = Math.max(200, Math.min(20000, t.hz));
+        const p = ctx.createStereoPanner();
+        p.pan.value = Math.max(-1, Math.min(1, t.pan));
+        nodes.push(d, lp, p);
+        input
+          .connect(d)
+          .connect(lp)
+          .connect(gain(Math.min(1, t.gain)))
+          .connect(p)
+          .connect(sink.tapsIn);
+        tail = Math.max(tail, t.delay);
+      }
+      sink.voice(e.category, input, keep);
+    }
+    this.envRouted++;
+    let done = false;
+    const free = () => {
+      if (done) return;
+      done = true;
+      this.envFreed++;
+      for (const n of nodes) n.disconnect();
+    };
+    if (keep > 0 && Number.isFinite(keep)) setTimeout(free, (keep + tail) * 1000);
+    return { input, free };
+  }
+
   /**
    * Where a sound from a place in the world should go: a gain and panner into
    * the effects output (let go of after a while). No place: the output itself.
@@ -1114,6 +1233,7 @@ export class Sounds {
    */
   placed(place?: SoundPlace, keep = 4): AudioNode {
     if (!place) return this.out;
+    if (place.env) return this.routed(place as SoundPlace & { env: PlaceEnv }, keep).input;
     const g = this.ctx.createGain();
     g.gain.value = place.vol;
     const pan = this.ctx.createStereoPanner();
@@ -1140,6 +1260,12 @@ export class Sounds {
       this.make(id, delay);
       return;
     }
+    if (place.env) {
+      this.dest = this.routed(place as SoundPlace & { env: PlaceEnv }, 3).input;
+      this.make(id, delay, place.env.rate);
+      this.dest = null;
+      return;
+    }
     const g = this.ctx.createGain();
     g.gain.value = place.vol;
     const pan = this.ctx.createStereoPanner();
@@ -1163,7 +1289,14 @@ export class Sounds {
     const src = this.ctx.createBufferSource();
     src.buffer = buffer;
     let end: AudioNode = this.out;
-    if (place) {
+    if (place?.env) {
+      const r = this.routed(place as SoundPlace & { env: PlaceEnv }, 0);
+      const rate = place.env.rate ?? 1;
+      if (rate !== 1) src.playbackRate.value = rate;
+      end = r.input;
+      // Let go once it has played, its reflections and echoes too.
+      src.onended = () => setTimeout(r.free, 600);
+    } else if (place) {
       const g = this.ctx.createGain();
       g.gain.value = place.vol;
       const pan = this.ctx.createStereoPanner();
@@ -1176,9 +1309,9 @@ export class Sounds {
     src.start(this.ctx.currentTime + delay);
   }
 
-  private make(id: SoundId, delay: number): void {
+  private make(id: SoundId, delay: number, rate = 1): void {
     this.k.dest = this.target;
-    this.k.pitch = 1;
+    this.k.pitch = rate > 0 ? rate : 1;
     this.k.make(id, this.ctx.currentTime + delay);
   }
 
@@ -1192,12 +1325,16 @@ export class Sounds {
       this.play(preset, 0, opts.place);
       return;
     }
-    playWeapon(this.ctx, this.placed(opts.place), preset, { pitch: opts.pitch, alt: opts.alt, gain: opts.gain, classic: this.k });
+    const rate = opts.place?.env?.rate;
+    const pitch = rate && rate !== 1 ? (opts.pitch ?? 1) * rate : opts.pitch;
+    playWeapon(this.ctx, this.placed(opts.place), preset, { pitch, alt: opts.alt, gain: opts.gain, classic: this.k });
   }
 
   /** One of the library's sound presets (SOUND_PRESETS): footsteps, handling, doors, objects, horror, weather. */
   preset(id: string, opts: { pitch?: number; gain?: number; place?: SoundPlace; delay?: number } = {}): void {
-    playSound(this.ctx, this.placed(opts.place, 8), id, { pitch: opts.pitch, gain: opts.gain, delay: opts.delay });
+    const rate = opts.place?.env?.rate;
+    const pitch = rate && rate !== 1 ? (opts.pitch ?? 1) * rate : opts.pitch;
+    playSound(this.ctx, this.placed(opts.place, opts.place?.env ? 8 + (opts.delay ?? 0) : 8), id, { pitch, gain: opts.gain, delay: opts.delay });
   }
 
   /** A footstep on a surface (SURFACES); `run` is quicker and harder, `land` is a landing after a jump or fall. */

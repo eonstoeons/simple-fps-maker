@@ -836,6 +836,138 @@ export class OfflineDelay extends OfflineNode {
   }
 }
 
+/** In-place radix-2 FFT (re, im of length n, a power of two); `inv` for the inverse (scaled by 1/n). */
+function fft(re: Float64Array, im: Float64Array, inv: boolean): void {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) {
+      [re[i], re[j]] = [re[j], re[i]];
+      [im[i], im[j]] = [im[j], im[i]];
+    }
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    const ang = ((inv ? 2 : -2) * Math.PI) / len;
+    const wr = Math.cos(ang);
+    const wi = Math.sin(ang);
+    for (let i = 0; i < n; i += len) {
+      let cr = 1;
+      let ci = 0;
+      for (let k = 0; k < len / 2; k++) {
+        const ar = re[i + k + len / 2] * cr - im[i + k + len / 2] * ci;
+        const ai = re[i + k + len / 2] * ci + im[i + k + len / 2] * cr;
+        re[i + k + len / 2] = re[i + k] - ar;
+        im[i + k + len / 2] = im[i + k] - ai;
+        re[i + k] += ar;
+        im[i + k] += ai;
+        const t = cr * wr - ci * wi;
+        ci = cr * wi + ci * wr;
+        cr = t;
+      }
+    }
+  }
+  if (inv) for (let i = 0; i < n; i++) ((re[i] /= n), (im[i] /= n));
+}
+
+/**
+ * A convolver (reverb from an impulse response), as uniformly partitioned FFT convolution in blocks of 128. A mono
+ * input with a stereo response comes out stereo; `normalize` is not modelled (the game sets it false).
+ */
+export class OfflineConvolver extends OfflineNode {
+  normalize = true;
+  private ir: Float64Array[][][] = [];
+  private irBuf: OfflineBuffer | null = null;
+  /** Spectra of the latest input blocks, newest first: [block][channel] → [re, im]. */
+  private hist: [Float64Array, Float64Array][][] = [];
+  private prevIn: Float32Array[] = [];
+  private live = 0;
+
+  get buffer(): OfflineBuffer | null {
+    return this.irBuf;
+  }
+  set buffer(b: OfflineBuffer | null) {
+    this.irBuf = b;
+    this.ir = [];
+    this.hist = [];
+    this.live = 0;
+    if (!b) return;
+    const N = BLOCK * 2;
+    const parts = Math.ceil(b.length / BLOCK);
+    for (let c = 0; c < Math.min(2, b.numberOfChannels); c++) {
+      const d = b.getChannelData(c);
+      const list: Float64Array[][] = [];
+      for (let p = 0; p < parts; p++) {
+        const re = new Float64Array(N);
+        const im = new Float64Array(N);
+        for (let i = 0; i < BLOCK && p * BLOCK + i < d.length; i++) re[i] = d[p * BLOCK + i];
+        fft(re, im, false);
+        list.push([re, im]);
+      }
+      this.ir.push(list);
+    }
+  }
+
+  protected process(b: number): Chans {
+    const x = this.mix(b);
+    if (!this.ir.length) return silent();
+    const N = BLOCK * 2;
+    const parts = this.ir[0].length;
+    const inCh = x.length ? x.length : Math.max(1, this.prevIn.length);
+    const outCh = this.ir.length > 1 || inCh > 1 ? 2 : 1;
+    let loud = false;
+    for (const c of x) for (let i = 0; i < BLOCK && !loud; i++) if (c[i] !== 0) loud = true;
+    if (!loud && this.live <= 0) {
+      // Idle (the tail has rung out): nothing to compute.
+      this.hist = [];
+      this.prevIn = [];
+      return silent();
+    }
+    // This block's input spectrum per channel (the last block and this one: overlap-save).
+    const spectra: [Float64Array, Float64Array][] = [];
+    let any = false;
+    for (let c = 0; c < inCh; c++) {
+      const cur = x[c] ?? new Float32Array(BLOCK);
+      const prev = this.prevIn[c] ?? new Float32Array(BLOCK);
+      const re = new Float64Array(N);
+      const im = new Float64Array(N);
+      for (let i = 0; i < BLOCK; i++) {
+        re[i] = prev[i];
+        re[BLOCK + i] = cur[i];
+        if (cur[i] !== 0) any = true;
+      }
+      fft(re, im, false);
+      spectra.push([re, im]);
+      this.prevIn[c] = Float32Array.from(cur);
+    }
+    this.hist.unshift(spectra);
+    if (this.hist.length > parts) this.hist.length = parts;
+    this.live = any ? parts + 1 : this.live - 1;
+    if (this.live <= 0 && !any) return silent();
+    const out: Chans = [];
+    for (let o = 0; o < outCh; o++) {
+      const irc = this.ir[Math.min(o, this.ir.length - 1)];
+      const ar = new Float64Array(N);
+      const ai = new Float64Array(N);
+      for (let p = 0; p < this.hist.length; p++) {
+        const sp = this.hist[p][Math.min(o, this.hist[p].length - 1)];
+        const [hr, hi] = irc[p];
+        const [xr, xi] = sp;
+        for (let k = 0; k < N; k++) {
+          ar[k] += xr[k] * hr[k] - xi[k] * hi[k];
+          ai[k] += xr[k] * hi[k] + xi[k] * hr[k];
+        }
+      }
+      fft(ar, ai, true);
+      const y = new Float32Array(BLOCK);
+      for (let i = 0; i < BLOCK; i++) y[i] = ar[BLOCK + i];
+      out.push(y);
+    }
+    return out;
+  }
+}
+
 export class OfflineDestination extends OfflineNode {
   readonly maxChannelCount = 2;
   protected process(b: number): Chans {
@@ -883,6 +1015,9 @@ export class OfflineRenderer {
   }
   createDelay(max = 1): OfflineDelay {
     return new OfflineDelay(this, max);
+  }
+  createConvolver(): OfflineConvolver {
+    return new OfflineConvolver(this);
   }
   createPeriodicWave(real: ArrayLike<number>, imag: ArrayLike<number>, opts?: { disableNormalization?: boolean }): OfflinePeriodicWave {
     return new OfflinePeriodicWave(real, imag, !opts?.disableNormalization);

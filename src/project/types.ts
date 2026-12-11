@@ -395,6 +395,118 @@ export interface Environment {
    * from `sky`. Absent: the drawn sky.
    */
   skyPicture?: string;
+  /**
+   * How the map sounds (environmental audio: reverb, reflections, echoes): absent or 'auto' parts are worked out from
+   * the map's shape and textures as the game is played (see src/runtime/acoustics.ts). Absent: all automatic.
+   */
+  acoustics?: MapAcoustics;
+}
+
+/** A kind of place, for the environmental audio (src/project/audioSettings.ts ACOUSTIC_ROOMS has their names). */
+export type AcousticRoom =
+  | 'small-room'
+  | 'room'
+  | 'hall'
+  | 'warehouse'
+  | 'hangar'
+  | 'industrial'
+  | 'corridor'
+  | 'long-hallway'
+  | 'stairwell'
+  | 'tunnel'
+  | 'basement'
+  | 'container'
+  | 'courtyard'
+  | 'outdoor';
+
+/** What a surface is made of, for the sound (src/project/audioSettings.ts ACOUSTIC_MATERIALS). */
+export type AcousticMaterialId =
+  | 'concrete'
+  | 'brick'
+  | 'stone'
+  | 'rock'
+  | 'tile'
+  | 'plaster'
+  | 'metal'
+  | 'grate'
+  | 'wood'
+  | 'glass'
+  | 'carpet'
+  | 'fabric'
+  | 'dirt'
+  | 'grass'
+  | 'sand'
+  | 'snow'
+  | 'ice'
+  | 'water'
+  | 'flesh'
+  | 'neutral';
+
+/**
+ * A map's acoustic overrides (Map properties → Sound of this map). Every field is optional: absent is automatic.
+ * Percentages: 100 is as detected.
+ */
+export interface MapAcoustics {
+  /** The kind of place everywhere on this map, instead of working it out where the player is. Absent: automatic. */
+  room?: AcousticRoom;
+  /** Room size, percent: bigger rooms have later reflections and a longer decay. */
+  size?: number;
+  /** Reverb decay time, percent. */
+  decay?: number;
+  /** Early reflections and echoes, percent (0: none). */
+  reflections?: number;
+  /** Absorption, percent: more is drier and duller. */
+  absorption?: number;
+  /** Texture id → what it is made of, for textures the automatic guess gets wrong (the creator's own textures). */
+  materials?: Record<string, AcousticMaterialId>;
+}
+
+export type AudioQuality = 'low' | 'medium' | 'high';
+
+/**
+ * How one sound (a game sound id, a sound preset id or a weapon) or one kind of sound ('cat:gunshot') plays with the
+ * environmental audio. Every field is optional: absent is the sound's own behaviour.
+ */
+export interface SoundTweak {
+  /** Volume, percent. */
+  volume?: number;
+  /** Reverb and echo send, percent of its kind's. */
+  reverb?: number;
+  /** How far it is heard, in map cells. */
+  range?: number;
+  /** How much walls, floors and doors muffle it, percent. */
+  occlusion?: number;
+  /** false: it plays from the player, with no direction or distance. */
+  spatial?: boolean;
+  /** false: dry, with no reverb, echoes or muffling by walls. */
+  environment?: boolean;
+  /** Extra random pitch each time it plays, percent (0 to 20). */
+  pitchVar?: number;
+  /** Stereo spread, percent (the player's own sounds). */
+  width?: number;
+}
+
+/**
+ * Environmental audio for the whole game (Game settings → Sounds). Absent fields: the defaults (audioOf in
+ * src/project/audioSettings.ts); a project saved before it has none and gets them all.
+ */
+export interface AudioSettings {
+  /** Reverb, reflections, echoes and muffling by walls, from each map's shape and textures. Default on. */
+  environment?: boolean;
+  /** Reverb and echo strength, percent (default 100). */
+  reverb?: number;
+  /** Sounds come from their direction (default on). */
+  spatial?: boolean;
+  /** Walls, floors and closed doors muffle sounds behind them (default on). */
+  occlusion?: boolean;
+  /** Footsteps of the player and the creatures, by what the floor is made of (default on). */
+  footsteps?: boolean;
+  /** Rain, weather and other ambience, percent (default 100). */
+  ambience?: number;
+  /** The game's audio quality (players can change it in Options): fewer reflections on 'low'. Default 'medium'. */
+  quality?: AudioQuality;
+  /** Per kind of sound ('cat:gunshot'), per game sound or sound preset: how it plays. */
+  sounds?: Record<string, SoundTweak>;
 }
 
 /**
@@ -610,6 +722,8 @@ export interface WeaponSettings {
   archery?: ArcherySettings;
   /** Aiming down the sights with this weapon (when aiming is on: Game settings → Aiming). */
   aim?: WeaponAim;
+  /** How its shots sound in the environmental audio: volume, reverb, range, pitch variation… Absent: as it comes. */
+  sound?: SoundTweak;
 }
 
 /** An enemy's normal numbers, set by the creator. Placed enemies can override them. */
@@ -705,6 +819,8 @@ export interface GameSettings {
    * world; deathmatch, team and horde have no checkpoints. Players can switch it for their own game in the pause menu.
    */
   checkpointRespawn?: CheckpointRespawn;
+  /** Environmental audio (Game settings → Sounds): reverb, echoes, muffling by walls, footsteps. Missing: all automatic. */
+  audio?: AudioSettings;
 }
 
 /** How the player comes back to a checkpoint after dying alone (GameSettings.checkpointRespawn). */

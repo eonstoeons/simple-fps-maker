@@ -10,6 +10,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { collectErrors } from './helpers';
+import { HEIGHT_STEPS_PER_WALL } from '../../src/project/types';
 
 const tool = (page: Page, id: string) => page.locator(`.tool-btn[data-tool="${id}"]`).click();
 const hover = (page: Page) =>
@@ -74,7 +75,10 @@ test('Q3D-5: from Floor 2, the cell over the top stair: what the 3D view says, a
 
   // From Floor 2, standing beyond the stairs' top and looking down at that cell.
   await to3dOn(page, 1);
-  await page.evaluate(([x, y, z]) => window.sfm.view.setCamera({ x: x + 0.5, y: y + 3.5, z: z + 5, yaw: 270, pitch: -50 }), [tx, ty, before.rise] as const);
+  // DQA-40: aimed at the cell, so it is in the middle of the picture whatever the canvas's shape. At pitch -50 it sat about
+  // 38 degrees above the middle (5 height steps up over 3 cells), in sight only on a canvas about as tall as it is wide.
+  const pitch = (-Math.atan2(5 / HEIGHT_STEPS_PER_WALL, 3) * 180) / Math.PI;
+  await page.evaluate(([x, y, z, pitch]) => window.sfm.view.setCamera({ x: x + 0.5, y: y + 3.5, z: z + 5, yaw: 270, pitch }), [tx, ty, before.rise, pitch] as const);
   await tool(page, 'erase');
   const p = (await page.evaluate(([x, y, z]) => window.sfm.view.screenPoint(x, y, z), [tx + 0.5, ty + 0.5, before.rise] as const))!;
   expect(p, 'the top stair cell is in sight').not.toBeNull();

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { cellPoint, clickCell, dragCells } from './helpers';
+import { cellPoint, clickCell, dragCells, openTab } from './helpers';
 
 // HUNT probes: the 2D map tools one by one with the real mouse and keys. Each change: Ctrl+Z puts the map back
 // exactly, Ctrl+Y brings the change back exactly; no console errors.
@@ -12,6 +12,13 @@ function collectAll(page: Page): string[] {
     if (m.type() === 'error' || m.type() === 'warning') out.push(`${m.type()}: ${m.text()}`);
   });
   return out;
+}
+
+/** Pick a texture in the Textures panel (as view3d-parity does): the paint tools and Fill use the one picked. */
+async function texture(page: Page, tab: 'floors' | 'ceilings', search: string, id: string): Promise<void> {
+  await openTab(page, tab);
+  await page.getByTestId('tex-search').fill(search);
+  await page.getByTestId(`tex-${id}`).click();
 }
 
 const level = (page: Page) => page.evaluate(() => JSON.stringify(window.sfm.getLevel()));
@@ -80,14 +87,19 @@ test('2D tools: each change undoes and redoes exactly, no errors', async ({ page
   await step(page, 'corridor', () => dragCells(page, [12, 9], [25, 9]), problems);
   await key('d');
   await step(page, 'door', () => clickCell(page, 18, 9), problems);
-  await key('w');
-  await step(page, 'window', () => clickCell(page, 10, 12), problems);
   await key('b');
   await step(page, 'wall paint', () => dragCells(page, [24, 8], [27, 8]), problems);
   await key('f');
   await step(page, 'floor paint', () => dragCells(page, [24, 8], [26, 8]), problems);
+  // HUNT-1: the window tool cuts only a wall with open space on both sides (10,12 had none: floor above, nothing
+  // below). The wall row drawn across the second room, opened again from 24 to 26, leaves 27,8 with floor above and below.
+  await key('w');
+  await step(page, 'window', () => clickCell(page, 27, 8), problems);
+  // New rooms already have the panel's first textures, so painting with them changes nothing: pick others first.
+  await texture(page, 'ceilings', 'pressed tin', 'ceil_tin');
   await key('c');
   await step(page, 'ceiling paint', () => clickCell(page, 25, 10), problems);
+  await texture(page, 'floors', 'terrazzo', 'floor_terrazzo');
   await key('g');
   await step(page, 'fill', () => clickCell(page, 10, 18), problems);
   await key('e');

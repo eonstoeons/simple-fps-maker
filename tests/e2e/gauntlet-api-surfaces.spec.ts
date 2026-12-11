@@ -526,11 +526,14 @@ test('old open walls are found by the checker and repaired; names, lifts and qui
     await sfm.play.start();
     sfm.play.holdTime(true);
     const load = [sfm.play.quickLoad(), sfm.lastError()?.code ?? null];
+    // A game is running but nothing on screen can be skipped.
+    const skipPlaying = [sfm.shell.skipStory(), sfm.lastError()?.code ?? null];
     sfm.play.damage(1000);
     const save = [sfm.play.quickSave(), sfm.lastError()?.code ?? null];
     sfm.play.stop();
+    // API-46: stop closes the game and its screens at once (QGN-4), so afterwards there is no game to skip in.
     const skip = [sfm.shell.skipStory(), sfm.lastError()?.code ?? null];
-    return { ...out, lift, load, save, skip, killed, helpPlay };
+    return { ...out, lift, load, save, skip, skipPlaying, killed, helpPlay };
   });
   expect(r.killed.real).toBe('string');
   expect(r.killed.typo).toContain(`when.thing: there is no object "${r.killed.boss}x" on this project's maps. Did you mean '${r.killed.boss}'`);
@@ -548,7 +551,8 @@ test('old open walls are found by the checker and repaired; names, lifts and qui
   expect(r.lift).toBeNull();
   expect(r.load).toEqual([null, 'no_quick_save']);
   expect(r.save).toEqual([false, 'cannot_save']);
-  expect(r.skip).toEqual([false, 'nothing_to_skip']);
+  expect(r.skipPlaying).toEqual([false, 'nothing_to_skip']);
+  expect(r.skip).toEqual([false, 'not_here']);
 });
 
 test('a picture with a very long name (from an old file) shows cut short and the page does not freeze', async ({ page }) => {

@@ -871,7 +871,8 @@ test('the command-line tool: --help is an answer, a bad help name is a plain mes
 });
 
 /** Examples that answer false or null without that being a failure (nothing to show, not a multiplayer game). */
-const NOT_FAILURES = ['play.match', 'shell.position'];
+// backups.status().problem: null while saving and Version History work (API-47).
+const NOT_FAILURES = ['play.match', 'shell.position', 'backups.status'];
 /** Examples that are refused in this scene, with a reason (the player is alive; no story screen shows). */
 const REFUSED_HERE = ['play.respawn', 'shell.skipStory'];
 /** Host an online co-op game on this page from its title screen, as a person does. */
@@ -896,7 +897,7 @@ async function joinScreen(p: Page, name: string): Promise<void> {
 }
 
 /** Examples that start a playtest of their own (the scene stops any other first). */
-const STARTERS = ['play.start', 'play.startGame', 'play.stop', 'play.fromTitle', 'play.testMultiplayer'];
+const STARTERS = ['play.start', 'play.startGame', 'play.stop', 'play.fromTitle', 'play.testMultiplayer', 'play.splitScreen'];
 
 test('every example in sfm.help() runs in a scene that fits it', async ({ page, browser }) => {
   test.setTimeout(300_000);
@@ -1049,8 +1050,23 @@ test('every example in sfm.help() runs in a scene that fits it', async ({ page, 
       for (let i = 0; i < 100 && !sfm.play.match()?.fighters.some((f) => f.kind === 'bot'); i++) await new Promise((r) => setTimeout(r, 100));
       sfm.play.holdTime(true);
     };
+    /** API-47: a version in Version History for the examples that name one (id), made just before. */
+    const version = (name: string) => async () => {
+      const v = await sfm.backups.create('Example version');
+      if (!v) throw new Error(`no version: ${sfm.lastError()?.message}`);
+      instead[name] = { id: v.id };
+    };
     /** What an example needs just before it runs. */
     const before: Record<string, () => unknown> = {
+      // API-47 (examples added 2026-12-08, after this test): a change since the newest version, a version, a pack.
+      'backups.auto': async () => {
+        await sfm.backups.create('Example version');
+        sfm.placeThing(11, 4, 'barrel');
+      },
+      'backups.restore': version('backups.restore'),
+      'backups.compare': version('backups.compare'),
+      'backups.rename': version('backups.rename'),
+      checkPack: () => sfm.packs()?.length || sfm.generatePack({ title: 'Example pack', campaign: { count: 1 } }) || Promise.reject(new Error(`no pack: ${sfm.lastError()?.message}`)),
       undo: () => sfm.placeThing(11, 4, 'barrel'),
       redo: () => (sfm.placeThing(11, 4, 'barrel'), sfm.undo()),
       changes: () => sfm.changes().at(-1)?.floors[0] || sfm.batch('Scene: a barrel', () => sfm.placeThing(11, 4, 'barrel')),

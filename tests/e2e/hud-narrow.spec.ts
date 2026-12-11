@@ -35,7 +35,7 @@ for (const [w, h] of [
   [1024, 768],
   [1280, 720],
 ] as const)
-  test(`${w}×${h}, touch controls off: the keyboard help covers neither the health nor the weapon and ammo boxes, in every HUD style`, async ({
+  test(`${w}×${h}, touch controls off: the keyboard help covers neither the health nor the weapon and ammo boxes, and those never cover each other, in every HUD style`, async ({
     page,
   }) => {
     test.setTimeout(180_000);
@@ -55,6 +55,9 @@ for (const [w, h] of [
       // Wholly on the screen, and a readable line, not a column of single words.
       if (hint.x < 0 || hint.x + hint.width > w || hint.y < 0 || hint.y + hint.height > h) bad.push(`${style}: off the screen ${JSON.stringify(hint)}`);
       if (hint.width < 200) bad.push(`${style}: squeezed to ${Math.round(hint.width)} px wide`);
+      // GEN-20: the weapon and ammo box and the health and armour boxes never cover each other, and both are wholly on the screen.
+      if (boxes.length === 2 && overlap(boxes[0], boxes[1]) > 0) bad.push(`${style}: the weapon box covers the health boxes ${JSON.stringify(boxes)}`);
+      for (const b of boxes) if (b.x < 0 || b.x + b.width > w + 0.5 || b.y < 0 || b.y + b.height > h + 0.5) bad.push(`${style}: ${b.s} off the screen ${JSON.stringify(b)}`);
     }
     expect(bad).toEqual([]);
   });

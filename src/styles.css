@@ -11639,3 +11639,25 @@ p.music-style-note {
 .map-sound-materials {
   margin-top: 6px;
 }
+
+/* GEN-20: a phone-wide window with touch controls off has no room for the two bottom boxes side by side (they need
+   about 470-530 px): the weapon and ammo box goes above the health and armour box (whose tallest, fantasy, is 78 px),
+   and the ammo warning and the keyboard help go above it in turn. The minimal style's boxes fit, so it stays. */
+@media (max-width: 560px) {
+  .play-view:not(.touch):not(.hud-minimal) .play-weapon-box {
+    bottom: 104px;
+  }
+  .play-view:not(.touch):not(.hud-minimal) .play-warning.ammo {
+    bottom: 196px;
+  }
+  .play-view:not(.touch):not(.hud-minimal) .play-hint {
+    bottom: 228px;
+  }
+  /* The boomer bar's weapon box is taller (104 px). */
+  .play-view.hud-boomer:not(.touch) .play-warning.ammo {
+    bottom: 220px;
+  }
+  .play-view.hud-boomer:not(.touch) .play-hint {
+    bottom: 252px;
+  }
+}

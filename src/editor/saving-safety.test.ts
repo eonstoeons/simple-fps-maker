@@ -1108,6 +1108,26 @@ describe('browser storage still opening', () => {
     inner.state = { ...inner.state, ready: true };
     await expect(s.createProject('Never', 'empty')).rejects.toThrow(/Browser storage is not available/);
   });
+
+  // TSAVE-4: storage open, its list of projects not read yet. sfm.openProject waited only for storage, then waited
+  // again at once, and again, with no pause: the list was never read and the tab stopped answering.
+  test('storageReady waits for the list of projects too, not only for storage to open', async () => {
+    const { s } = await storeWithDb();
+    const inner = s as unknown as { state: EditorState; set: (p: Partial<EditorState>) => void };
+    expect(inner.state.ready).toBe(false);
+    let done = false;
+    const waiting = s.storageReady().then(() => (done = true));
+    await new Promise((r) => setTimeout(r, 200));
+    expect(done).toBe(false);
+    inner.set({ ready: true });
+    await waiting;
+    expect(done).toBe(true);
+  });
+
+  test('storageReady gives the reason when the list of projects never comes', async () => {
+    const { s } = await storeWithDb();
+    await expect(s.storageReady(300)).rejects.toThrow(/did not open within/);
+  });
 });
 
 describe('picture sizes from the header', () => {

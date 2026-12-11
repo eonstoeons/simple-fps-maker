@@ -7,6 +7,9 @@ import { GENRES } from '../../project/genres';
 import { ContextMenu, type MenuItem } from './ContextMenu';
 import { LogoMark } from './icons';
 import { APP_VERSION_LABEL } from '../../project/package';
+// DEMO (owner, 2026-12-11): the promotional package's demo campaign, built into the app (and so into the standalone
+// file: Vite inlines it). Opened like any imported backup file, so opening it again asks to replace or keep both.
+import DEMO_SFM from '../../assets/demo/the-long-way-round.sfm?url';
 
 function ago(t: number): string {
   const s = Math.round((Date.now() - t) / 1000);
@@ -35,6 +38,18 @@ function QuickStart() {
       setBusy(false);
     }
   };
+  const demo = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const blob = await (await fetch(DEMO_SFM)).blob();
+      await store.importPackage(blob, 'The Long Way Round - Zombie Outbreak.sfm', { open: true });
+    } catch (e) {
+      store.log('error', `Could not open the demo campaign: ${(e as Error).message}`, true);
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <div className="home-quick" data-testid="home-quick">
       <h3>
@@ -46,6 +61,17 @@ function QuickStart() {
             {SHORT[g.id]}
           </button>
         ))}
+      </div>
+      <div className="home-quick-row">
+        <button
+          className="btn"
+          disabled={busy}
+          data-tip="A finished 5-map zombie outbreak campaign in 3 episodes, made with the campaign generator: play it, or open it to see how it is made."
+          onClick={() => void demo()}
+          data-testid="quick-demo"
+        >
+          Demo campaign: The Long Way Round
+        </button>
       </div>
     </div>
   );

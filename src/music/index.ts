@@ -23,6 +23,7 @@ export { MUSIC_LIBRARY, type LibraryTrack } from './library';
 export { STINGERS, renderStinger, type StingerId } from './stingers';
 export { INSTRUMENT_NAMES } from './synth';
 export { SCALE_NAMES, KEY_NAMES } from './theory';
+export { fingerprint, freshSeed, recentPrints, rememberPrint, similarity, TOO_ALIKE, type MusicPrint } from './variety';
 export { compose };
 
 /** The moods a recipe can have. */

@@ -96,6 +96,12 @@ export interface MusicRecipe {
   swing?: number;
   /** 0 (dry) … 1 (a cathedral). */
   reverb?: number;
+  /**
+   * VARY: 1: the seed also writes the form, chord progressions, chord speed, drum grooves, riffs, which instrument of
+   * each family plays and the arrangement (variety.ts), so every new tune of a mood and genre is its own piece. Left
+   * out: as before (tunes saved before it sound the same).
+   */
+  vary?: 1;
 }
 
 /** A finished stereo track (or stinger). */

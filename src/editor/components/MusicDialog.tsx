@@ -11,6 +11,9 @@ import {
   MUSIC_GENRES,
   MUSIC_LIBRARY,
   compose,
+  freshSeed,
+  recentPrints,
+  rememberPrint,
   variation,
   type GenreId,
   type LibraryTrack,
@@ -122,7 +125,8 @@ interface Maker {
 
 function freshMaker(): Maker {
   const seed = newSeed();
-  return { mood: 'eerie', genre: 'horror', energy: 40, seed, extra: {}, name: autoName('eerie', 'horror', seed), typed: false };
+  // VARY: a tune made here is its own piece (form, chords, groove, instruments, arrangement), not only a new melody.
+  return { mood: 'eerie', genre: 'horror', energy: 40, seed, extra: { vary: 1 }, name: autoName('eerie', 'horror', seed), typed: false };
 }
 
 function makerFrom(r: MusicRecipe, name = r.name): Maker {
@@ -356,10 +360,14 @@ export function MusicDialog() {
     setNote(`A new tune like "${from.base.name}". Press Listen to hear it.`);
   };
   const newTune = () => {
-    const seed = newSeed();
+    // VARY (owner, 2026-12-11): the same mood and style, a new piece: a seed whose music (form, chords, groove, opening
+    // melody, instruments, speed) is unlike the tunes made on this computer lately, not only a new number.
+    const extra: Partial<MusicRecipe> = { ...withoutStyle(maker.extra), vary: 1 };
+    const got = freshSeed(recipeOf({ ...maker, extra }), recentPrints(), compose, newSeed);
+    rememberPrint(got.print);
     like.current = null;
-    setMaker((m) => ({ ...m, seed, extra: withoutStyle(m.extra), name: m.typed ? m.name : autoName(m.mood, m.genre, seed) }));
-    setNote('A new tune. Press Listen to hear it.');
+    setMaker((m) => ({ ...m, seed: got.seed, extra: { ...withoutStyle(m.extra), vary: 1 }, name: m.typed ? m.name : autoName(m.mood, m.genre, got.seed) }));
+    setNote(`A new tune: sections ${got.print.form.split('').join('-')}, chords ${[...new Set(got.print.chords)].slice(0, 4).join(' ')}. Press Listen to hear it.`);
   };
   const change = (patch: Partial<Pick<Maker, 'mood' | 'genre'>>) =>
     setMaker((m) => {

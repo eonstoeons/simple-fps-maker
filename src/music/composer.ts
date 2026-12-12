@@ -13,6 +13,7 @@ import { DRUM_STYLES, GENRE_DEFS, MOOD_DEFS, type DrumStyleId, type GenreDef, ty
 import { DRUM } from './synth';
 import { chordPcs, nearestPc, parseChord, parseKey, scalePcs, scaleTonality, SCALES, voiceLead, type Chord } from './theory';
 import type { MusicRecipe, NoteEvent, PartRole, ScaleId, Score, ScorePart } from './types';
+import { arrange, familyInstrument, makeForm, makeRiff, mutateGroove, varyFork, walkProgression } from './variety';
 
 const clamp = (x: number, a: number, b: number) => (x < a ? a : x > b ? b : x);
 const num = (x: unknown, d: number) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
@@ -22,7 +23,7 @@ const mod = (x: number, m: number) => ((x % m) + m) % m;
 export function cleanRecipe(r: MusicRecipe): MusicRecipe {
   const mood = MOOD_DEFS[r.mood] ? r.mood : 'tense';
   const genre = GENRE_DEFS[r.genre] ? r.genre : 'horror';
-  return {
+  const out: MusicRecipe = {
     ...r,
     v: 1,
     name: typeof r.name === 'string' ? r.name : 'Untitled',
@@ -31,6 +32,9 @@ export function cleanRecipe(r: MusicRecipe): MusicRecipe {
     genre,
     intensity: clamp(num(r.intensity, 0.5), 0, 1),
   };
+  // VARY: 1 or nothing.
+  if (out.vary !== 1) delete out.vary;
+  return out;
 }
 
 interface Slot {
@@ -72,6 +76,8 @@ interface Ctx {
   /** Seconds per beat. */
   spb: number;
   seed: number;
+  /** VARY: the variety forks' root (variety.ts), or null: as before. */
+  vary: Rng | null;
 }
 
 const FORMS: Record<number, string> = { 2: 'AB', 3: 'AAB', 4: 'AABB', 5: 'AABBC', 6: 'AABBCC', 7: 'AABBCCB', 8: 'AABBCCAB' };
@@ -83,12 +89,17 @@ export function compose(recipe: MusicRecipe): Score {
   const mood = MOOD_DEFS[r.mood];
   const genre = GENRE_DEFS[r.genre];
   const energy = clamp(0.5 * mood.energy + 0.5 * r.intensity, 0, 1);
+  // VARY: the seed writes more than the melodies (variety.ts); without it, exactly as before.
+  const vary = r.vary === 1;
 
   const tr = root.fork('tempo');
   const bpm =
     r.tempo !== undefined
       ? Math.round(clamp(num(r.tempo, 100), 40, 220))
-      : Math.round(genre.tempo[0] + (genre.tempo[1] - genre.tempo[0]) * clamp(energy + tr.range(-0.12, 0.12), 0, 1));
+      : Math.round(
+          genre.tempo[0] +
+            (genre.tempo[1] - genre.tempo[0]) * clamp(energy + (vary ? varyFork(root, 'tempo').range(-0.3, 0.3) : tr.range(-0.12, 0.12)), 0, 1),
+        );
   const bpb = root.fork('meter').chance(genre.waltz * (1 - mood.energy)) ? 3 : 4;
   const bars = clamp(Math.round(num(r.bars, genre.bars) / 4) * 4, 8, 32);
   const key = parseKey(r.key) ?? parseKey(root.fork('key').pick(genre.keys)) ?? 0;
@@ -98,7 +109,8 @@ export function compose(recipe: MusicRecipe): Score {
       : (() => {
           const both = mood.scales.filter((s) => genre.scales.includes(s));
           const list = both.length ? both : mood.scales;
-          // Earlier scales in the mood's list fit it best.
+          // Earlier scales in the mood's list fit it best (VARY: any of them as often).
+          if (vary) return varyFork(root, 'scale').pick(list);
           return root.fork('scale').weighted(
             list,
             list.map((_, i) => 1 / (i + 1)),
@@ -107,7 +119,7 @@ export function compose(recipe: MusicRecipe): Score {
   const tonality = scaleTonality(scale);
 
   // Form: one letter per 4-bar phrase.
-  const form = FORMS[bars / 4] ?? 'AABB';
+  const form = vary ? makeForm(varyFork(root, 'form'), bars / 4) : (FORMS[bars / 4] ?? 'AABB');
   const letters = [...new Set(form)];
   const progPool = mood.prog[tonality].length ? mood.prog[tonality] : mood.prog[tonality === 'major' ? 'minor' : 'major'];
   const pr = root.fork('progressions');
@@ -118,10 +130,13 @@ export function compose(recipe: MusicRecipe): Score {
     [order[i], order[j]] = [order[j], order[i]];
   }
   const progs: Record<string, string[]> = {};
-  letters.forEach((l, i) => (progs[l] = progPool[order[i % order.length]]));
+  // VARY: most sections walk a new progression from the mood's own chord moves.
+  const vp = vary ? varyFork(root, 'progressions') : null;
+  letters.forEach((l, i) => (progs[l] = vp && vp.chance(0.7) ? walkProgression(progPool, vp) : progPool[order[i % order.length]]));
 
   // Harmonic rhythm: bars per chord.
   let hr = genre.hr;
+  if (vary && varyFork(root, 'hr').chance(0.35)) hr = hr >= 2 ? 1 : 2;
   if (bpm >= 150 && hr < 2) hr = 2;
   if (bpm < 75 && hr > 1 && root.fork('hr').chance(0.5)) hr = 1;
   if (r.mood === 'frantic' && hr > 1) hr = 1;
@@ -182,19 +197,28 @@ export function compose(recipe: MusicRecipe): Score {
     phrases,
     spb: 60 / bpm,
     seed: r.seed,
+    vary: vary ? varyFork(root, 'parts') : null,
   };
+  if (vary) {
+    // VARY: the same mood, its melodies a little busier or sparser, higher or lower, its chord colours more or less often.
+    const vm = varyFork(root, 'mood');
+    c.mood = { ...mood, density: mood.density * vm.range(0.75, 1.3), register: mood.register + vm.int(-3, 3), colorProb: clamp(mood.colorProb * vm.range(0.6, 1.5), 0, 1) };
+    if (r.swing === undefined && genre.swing > 0) c.swing = clamp(genre.swing + varyFork(root, 'swing').range(-0.12, 0.15), 0, 1);
+  }
 
   const parts: ScorePart[] = [];
   for (const plan of genre.parts) {
     const role = plan.role as PartRole;
     if (r.layers && r.layers[role] === false) continue;
-    const inst = r.instruments?.[role] ?? plan.inst;
+    const inst = r.instruments?.[role] ?? (vary ? familyInstrument(plan.inst, varyFork(root, 'inst:' + plan.id)) : plan.inst);
     const rng = root.fork('part:' + plan.id);
     const notes = generate(c, plan, rng, root.fork('pattern:' + plan.gen + ':' + String(plan.opt?.mode ?? '')));
     finish(c, plan, notes, rng);
     const layers: [boolean, boolean, boolean] = [plan.layers.includes('b'), plan.layers.includes('t'), plan.layers.includes('c')];
     parts.push({ id: plan.id, role, inst, layers, pan: plan.pan, gain: plan.gain, rev: plan.rev, dly: plan.dly, notes });
   }
+  // VARY: the arrangement (a breakdown, a hook that comes in late).
+  if (vary) arrange(parts, phrases, 4 * bpb, varyFork(root, 'arrange'));
 
   const rv = r.reverb;
   const reverb =
@@ -664,10 +688,12 @@ function genGuitar(c: Ctx, o: Opt, pattern: Rng): NoteEvent[] {
   const mode = String(o.mode ?? 'full');
   const out: NoteEvent[] = [];
   const pats: Record<string, string> = {};
+  const gr = c.vary ? c.vary.fork('guitar:' + mode) : null;
   const steps = c.bpb * 4;
   for (let bar = 0; bar < c.bars; bar++) {
     const ph = phraseAt(c, bar);
-    const pat = (pats[ph.letter + (bar % 2)] ??= mode === 'chug' ? pattern.pick(CHUGS) : pattern.pick(RIFFS));
+    // (VARY: most riffs are written new, in the same notation.)
+    const pat = (pats[ph.letter + (bar % 2)] ??= gr && gr.chance(0.65) ? makeRiff(gr, mode) : mode === 'chug' ? pattern.pick(CHUGS) : pattern.pick(RIFFS));
     const t0 = bar * c.bpb;
     for (let k = 0; k < steps; k++) {
       const ch = pat[k % 16];
@@ -706,9 +732,12 @@ function genDrums(c: Ctx, o: Opt, pattern: Rng): NoteEvent[] {
     return out;
   }
   const list = (c.bpb === 3 ? (kind === 'main' ? style.main3 : style.perc3) : undefined) ?? (kind === 'main' ? style.main : style.perc);
-  const base = Math.min(list.length - 1, Math.floor(c.intensity * list.length));
+  const dv = c.vary ? c.vary.fork('drums:' + kind) : null;
+  // (VARY: the style's next groove up or down, and each section's played its own way.)
+  const base = Math.max(0, Math.min(list.length - 1, Math.floor(c.intensity * list.length) + (dv ? dv.int(-1, 1) : 0)));
   const grooves: Record<string, Groove> = {};
   for (const l of 'ABC') grooves[l] = list[l === 'A' ? base : Math.min(list.length - 1, base + (pattern.chance(0.6) ? 1 : 0))];
+  if (dv) for (const l of 'ABC') grooves[l] = mutateGroove(grooves[l], dv, c.intensity);
   const fillEvery = c.intensity > 0.6 ? 1 : 2;
   for (let bar = 0; bar < c.bars; bar++) {
     const ph = phraseAt(c, bar);

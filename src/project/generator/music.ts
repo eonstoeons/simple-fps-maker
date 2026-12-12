@@ -125,6 +125,9 @@ export function pickMusic(i: MusicInput): MusicPick {
     genre,
     intensity: Math.round(Math.max(0.1, Math.min(0.95, intensity + rng.range(-0.1, 0.1))) * 100) / 100,
     bars: 16,
+    // VARY (owner, 2026-12-11): each map's own tune is its own piece (form, chords, groove, instruments), not only a
+    // new melody; still the same tune every time from the same map code.
+    vary: 1,
   };
   return { source: 'made', track: null, name, mood, genre, recipe };
 }
